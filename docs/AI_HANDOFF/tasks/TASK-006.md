@@ -197,3 +197,8 @@ FINDINGS:
     - file: src/core/userPlaybooks.js:150 — resolvePlaybook returns frontmatter `id` which may differ from `policyName`; harmless today
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Fix commit d18e58d1 touched only task docs; `git status` clean for src/ + tests/ — no new diff.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

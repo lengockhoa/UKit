@@ -204,3 +204,8 @@ RESOLVED:
   - runInstallPipeline.js:275 — buildUserPaths({homeDir}) now inside try; userRoot=null on early failure is safe (install.js:288 prints userRoot only in the non-error branch)
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: executor model unverified — human, please confirm before merge (same-model gateway).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

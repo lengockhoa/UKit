@@ -149,3 +149,8 @@ FINDINGS:
     - file: templates/.claude/ukit/index/route-task.mjs:4616 — readMergedConfig returns {} (not null) when both layers are missing; matches src readMergedRuntimeConfig contract and all call sites use optional chaining — noted for parity awareness only
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Executor and reviewer both report devin/swe-2 — model isolation cannot be verified on this gateway; human please confirm before merge. Mirror helpers (mergeConfigObjects/readPlaybookBody/resolveWorkflowPolicy) verified line-by-line against src/core/runtimeConfig.js + src/core/userPlaybooks.js: identical precedence, frontmatter rules, safe-name check, and blocked-key set. contracts/policyByMode literals untouched (parity suite green); workflowPolicySource correctly gated on emitted policy.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

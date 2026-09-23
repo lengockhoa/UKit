@@ -131,3 +131,8 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-010.md — Executor Report has no explicit RED_OUTPUT field; RED evidence is described in ISSUES ("Unknown memory subcommand: --user" / missing User layer line) rather than pasted output. Acceptable here, but future reports should paste the failing output.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor self-reports devin/swe-2, identical to reviewer model — same-model gateway, flagged per orchestrator instruction (not refused); human should confirm executor model before merge. Code verified correct: --user dispatch is position-independent, skips project-runtime requirement, misuse errors before any write; doctor section is advisory-only and tolerant of missing dirs (loadPlaybooks/readRecordStore ENOENT-safe).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

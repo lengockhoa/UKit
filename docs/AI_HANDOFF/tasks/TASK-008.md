@@ -129,3 +129,8 @@ FINDINGS:
     - file: src/cli/commands/playbook.js:15 — `builtins` injection exists only to test the empty-state branch (unreachable with shipped builtins); acceptable since it mirrors the existing `builtins` param on listPlaybooks/resolvePlaybook (src/core/userPlaybooks.js:126,156).
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor model unverified — reviewer and executor both report devin/swe-2 (same-model gateway); flagged per pipeline instruction, not refused. Human, please confirm model isolation before merge.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

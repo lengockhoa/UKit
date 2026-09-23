@@ -124,3 +124,8 @@ FINDINGS:
     - file: src/manifest/validateManifest.js:103-110 — a user-level `type:'link'` item emits two errors (no-link + mergeStrategy-must-be-skip) since link items carry no mergeStrategy; harmless noise, both constraints genuinely violated
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor model == reviewer model (devin/swe-2) — treated as executor-model-unverified per R2 'unknown' row; human please confirm before merge. Root `level` restricted to 'user' matches task wording ("optional manifest-root `level: 'user'`").
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

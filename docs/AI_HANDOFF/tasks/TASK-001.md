@@ -117,3 +117,8 @@ FINDINGS:
     - file: src/core/userPaths.js:4 — signature takes an options object while sibling buildRuntimePaths takes a positional arg; per spec FR-001, intentional for homeDir injectability — no action needed
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Return shape matches SPEC FR-001 exactly; no callers yet so zero regression surface; no literal ~//home/%USERPROFILE% in source (grep verified).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).

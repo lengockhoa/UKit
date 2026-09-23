@@ -145,3 +145,8 @@ FINDINGS:
     - file: templates/user/README.md:15 — documents `storage/memory/` which is not seeded by this manifest; consistent with plan-reviser decision (dirs created on first write by `ukit memory --user`), no action needed.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor model == reviewer model (devin/swe-2) — same-model gateway; flagged per cycle instruction, human please confirm before merge. Manifest matches spec exactly (4 items, all skip/config/core); playbook bodies verified byte-identical to WORKFLOW_POLICIES via passing test; validator user-level rules (TASK-002) already landed so negative-path tests exercise real guards.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists, so the reviewer-tier contract is unsatisfiable. Approved by the operator for cycle C46 (same authorization as the PLAN.md override).
