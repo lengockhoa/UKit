@@ -8,6 +8,7 @@ import {
   deriveTaskRoute,
   buildRouteSummary,
   checkWorklogBudget,
+  deriveFastPath,
   deriveRiskFloor,
   resolveRouteSchemaStage,
   resolveRouteStage,
@@ -2074,6 +2075,159 @@ describe('riskFloor + reason codes (FR-002/FR-003)', () => {
       expect(schemaOnly.routeSummary.execution.riskFloor).toBeNull();
       expect(schemaOnly.routeSummary.evidence.riskSignals).toEqual([]);
       expect(schemaOnly.routeSummary.ceremonyBudget.limits).toEqual({});
+    });
+  });
+});
+
+// TASK-003 (SPEC §5 FR-004): Fast Path advisory — eligible tiny-fix/local-fix
+// routes carry routeSummary.fastPath and a `fastPath=on | suppress: …` segment;
+// ineligible routes keep the field for telemetry but emit no segment. Stage off
+// → no field, no segment, byte-identical route.
+describe('Fast Path enforcement (FR-004)', () => {
+  const fastPathConfig = {
+    routing: {
+      fastPath: { stage: 'shadow' },
+      rigor: { stage: 'shadow' },
+    },
+  };
+
+  describe('deriveFastPath', () => {
+    it('returns null without a riskFloor and reports informational codes as reasons', () => {
+      expect(deriveFastPath({ executionMode: 'tiny-fix', targetFile: 'src/x.js' })).toBeNull();
+
+      const result = deriveFastPath({
+        executionMode: 'local-fix',
+        targetFile: 'src/x.js',
+        riskFloor: { floor: 'none', codes: ['established-precedent', 'explicit-local-target'] },
+        verificationRecommendation: { commands: ['yarn test src/x.test.js'] },
+      });
+      expect(result).toEqual({
+        eligible: true,
+        suppressed: ['design', 'smart', 'subagents', 'broad-verify'],
+        reasons: ['established-precedent', 'explicit-local-target'],
+      });
+    });
+  });
+
+  describe('deriveTaskRoute — stage-gated emission', () => {
+    it('eligible local-fix emits the fastPath field and suppress segment', async () => {
+      await seedOrchestrationLadderFixtureProject();
+      // A sibling test file gives the lane a targeted verification command —
+      // local-fix policy is 'targeted-if-covered', so commands stay empty
+      // without one and eligibility would fail the verification clause.
+      await createRouteFixtureFile(
+        'src/pages/AdminHome.test.js',
+        'import { AdminHome } from "./AdminHome.js";\n',
+      );
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'Update the small loading message in this page',
+        targetFile: 'src/pages/AdminHome.js',
+        runtimeConfig: fastPathConfig,
+      });
+
+      expect(route.routingContext.executionMode).toBe('local-fix');
+      expect(route.routeSummary.fastPath.eligible).toBe(true);
+      expect(route.routeSummary.fastPath.suppressed)
+        .toEqual(['design', 'smart', 'subagents', 'broad-verify']);
+      expect(route.routeSummary.fastPath.stage).toBe('shadow');
+      expect(route.routeSummary.line).toContain('fastPath=on');
+      expect(route.routeSummary.line)
+        .toContain('suppress: design,smart,subagents,broad-verify');
+    });
+
+    it('eligible tiny-fix emits the same fastPath signal', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'Change 0 to - in this helper',
+        targetFile: 'src/core/fileOps.js',
+        runtimeConfig: fastPathConfig,
+      });
+
+      expect(route.routingContext.executionMode).toBe('tiny-fix');
+      expect(route.routeSummary.fastPath.eligible).toBe(true);
+      expect(route.routeSummary.line).toContain('fastPath=on');
+      expect(route.routeSummary.line)
+        .toContain('suppress: design,smart,subagents,broad-verify');
+    });
+
+    it('risk-floor blocks eligibility — field set, line silent', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'Update this shared hook and map all affected mirrors before editing',
+        targetFile: '.claude/hooks/skill-router.sh',
+        runtimeConfig: fastPathConfig,
+      });
+
+      expect(route.routeSummary.riskFloor.floor).toBe('high-risk');
+      expect(route.routeSummary.fastPath.eligible).toBe(false);
+      expect(route.routeSummary.line).not.toContain('fastPath=');
+      expect(route.routeSummary.line).not.toContain('suppress:');
+    });
+
+    it('no target and no context primaryTargets → ineligible, field still set', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'Fix the typo in the greeting helper',
+        runtimeConfig: fastPathConfig,
+      });
+
+      expect(route.routeSummary.fastPath.eligible).toBe(false);
+      expect(route.routeSummary.line).not.toContain('fastPath=');
+      expect(route.routeSummary.line).not.toContain('suppress:');
+
+      // Isolate the missing-target clause on an otherwise-eligible lane.
+      expect(deriveFastPath({
+        executionMode: 'local-fix',
+        targetFile: null,
+        riskFloor: { floor: 'none', codes: [] },
+        verificationRecommendation: { commands: ['yarn test'] },
+        contextPreview: { primaryTargets: [] },
+      }).eligible).toBe(false);
+    });
+
+    it('stage off → no fastPath key, no segment, byte-identical route', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const args = {
+        rootDir: tmpDir,
+        promptText: 'Change 0 to - in this helper',
+        targetFile: 'src/core/fileOps.js',
+      };
+      const baseline = await deriveTaskRoute(args);
+      const explicitOff = await deriveTaskRoute({
+        ...args,
+        runtimeConfig: { routing: { fastPath: { stage: 'off' } } },
+      });
+
+      expect('fastPath' in baseline.routeSummary).toBe(false);
+      expect('fastPath' in explicitOff.routeSummary).toBe(false);
+      expect(baseline.routeSummary.line).not.toContain('fastPath=');
+      expect(explicitOff.routeSummary).toEqual(baseline.routeSummary);
+    });
+
+    it('local-build is never eligible even with a local target', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'Implement a summary card for this page',
+        targetFile: 'src/pages/AdminHome.js',
+        runtimeConfig: fastPathConfig,
+      });
+
+      expect(route.routingContext.executionMode).toBe('local-build');
+      expect(route.routeSummary.fastPath.eligible).toBe(false);
+      expect(route.routeSummary.line).not.toContain('fastPath=');
+      expect(route.routeSummary.line).not.toContain('suppress:');
     });
   });
 });

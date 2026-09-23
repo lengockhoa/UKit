@@ -171,6 +171,13 @@ export const ROUTE_RISK_REASON_CODES = Object.freeze([
 const ROUTE_RISK_FLOOR_RAISING_CODES = new Set(ROUTE_RISK_REASON_CODES.slice(0, 6));
 const ROUTE_RISK_ENGINES = ['claude code', 'codex', 'omp'];
 
+// FR-004 (M01.3'): Fast Path eligibility vocabulary. The suppressed list is fixed
+// text per SPEC — deliberately not configurable. Reasons are the informational
+// risk codes (the last two ROUTE_RISK_REASON_CODES entries) present on the route.
+const FAST_PATH_MODES = new Set(['tiny-fix', 'local-fix']);
+const FAST_PATH_SUPPRESSED = Object.freeze(['design', 'smart', 'subagents', 'broad-verify']);
+const FAST_PATH_REASON_CODES = new Set(ROUTE_RISK_REASON_CODES.slice(6));
+
 // 'informational' is a real router emission (no completion contract) even though it is
 // not part of the seven-lane EXECUTION_MODE_ORDER ladder.
 export const ROUTE_EXECUTION_MODES = [...EXECUTION_MODE_ORDER, 'informational'];
@@ -266,6 +273,48 @@ function formatRiskFloorSegment(riskFloor = null) {
     ? riskFloor.codes.filter((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code))
     : riskFloor.codes;
   return printed.length > 0 ? `risk=${riskFloor.floor}(${printed.join(',')})` : null;
+}
+
+// FR-004 (M01.3'): Fast Path eligibility predicate. Returns null when no riskFloor
+// was supplied — eligibility must never be derived without the floor check, so a
+// missing floor means "not computed", not "none". Eligible iff the lane is
+// tiny-fix/local-fix, exactly one local target is known, the floor is 'none',
+// a bounded verification path exists (targeted commands or the tiny-fix
+// 'minimal-or-targeted' contract policy), and the target is not shared-impact.
+export function deriveFastPath({
+  executionMode = null,
+  targetFile = null,
+  riskFloor = null,
+  verificationRecommendation = null,
+  contextPreview = null,
+} = {}) {
+  if (!riskFloor) {
+    return null;
+  }
+  const reasons = (riskFloor.codes ?? []).filter((code) => FAST_PATH_REASON_CODES.has(code));
+  const hasLocalTarget = Boolean(targetFile) || contextPreview?.primaryTargets?.length === 1;
+  const hasBoundedVerification = (verificationRecommendation?.commands?.length ?? 0) > 0
+    || buildExecutionContract(executionMode)?.verificationPolicy === 'minimal-or-targeted';
+  const eligible = FAST_PATH_MODES.has(executionMode)
+    && hasLocalTarget
+    && riskFloor.floor === 'none'
+    && hasBoundedVerification
+    && !isSharedImpactFile(targetFile);
+  return {
+    eligible,
+    suppressed: eligible ? [...FAST_PATH_SUPPRESSED] : [],
+    reasons,
+  };
+}
+
+// Route-line segment (FR-004): emitted only for eligible routes — ineligible
+// routes keep the routeSummary.fastPath field for telemetry but stay silent.
+function formatFastPathSegment(fastPath = null) {
+  if (!fastPath?.eligible) {
+    return null;
+  }
+  const reasons = fastPath.reasons?.length ? ` (${fastPath.reasons.join(',')})` : '';
+  return `fastPath=on | suppress: ${FAST_PATH_SUPPRESSED.join(',')}${reasons}`;
 }
 
 
@@ -800,6 +849,26 @@ export function buildRouteSummary({
       })
     : null;
   const riskSegment = formatRiskFloorSegment(riskFloor);
+  // FR-004 (M01.3'): fastPath is emitted whenever its own stage is on — the field
+  // is always set then (eligible or not) so telemetry/harness can read it; the
+  // route-line segment prints only for eligible routes.
+  const fastPathStage = resolveRouteStage(runtimeConfig, 'fastPath');
+  const fastPath = fastPathStage !== 'off'
+    ? {
+        eligible: false,
+        suppressed: [],
+        reasons: [],
+        ...deriveFastPath({
+          executionMode,
+          targetFile: routingContext.targetFile ?? null,
+          riskFloor,
+          verificationRecommendation,
+          contextPreview: contextRecommendation?.preview ?? null,
+        }),
+        stage: fastPathStage,
+      }
+    : null;
+  const fastPathSegment = formatFastPathSegment(fastPath);
   const resolvedRouteFields = routeSchemaStage !== 'off'
     ? buildResolvedRouteFields({
         routingContext,
@@ -851,6 +920,7 @@ export function buildRouteSummary({
     formatCompactSegment('styles', styleFiles),
     editGuardHint ? `editGuard=${editGuardHint}` : null,
     riskSegment,
+    fastPathSegment,
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
     workflowPolicyName ? `workflow=${workflowPolicyName}` : null,
@@ -874,6 +944,8 @@ export function buildRouteSummary({
     ...(resolvedRouteFields ?? {}),
     // FR-003 additive top-level field — present only when a risk stage is on.
     ...(riskFloor ? { riskFloor } : {}),
+    // FR-004 additive top-level field — present only when fastPath stage is on.
+    ...(fastPath ? { fastPath } : {}),
     continuationState,
     autonomyLevel,
     continuousExecution,

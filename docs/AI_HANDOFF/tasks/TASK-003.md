@@ -1,6 +1,6 @@
 # TASK-003 — Fast Path enforcement (M01.3')
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -21,6 +21,7 @@ Path (the state-checked half, completion evidence, already rides the Stop gate).
 - `templates/.claude/ukit/index/route-task.mjs` — literal mirror (parity-locked).
 
 ## Progress
+- 2026-09-23T15:05:00+07:00 · milestone: FR-004 fastPath eligibility + suppress segment · last-green: vitest tests/index/taskRouting.test.js + resolvedRouteContract.test.js + executionContractSync.test.js — 157/157 pass · files: src/index/taskRouting.js, templates/.claude/ukit/index/route-task.mjs, tests/index/taskRouting.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -84,3 +85,31 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp (Oh My Pi)
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecT003-2
+- RED_OUTPUT: `vitest run tests/index/taskRouting.test.js -t 'Fast Path'` → 6 failed / 1 passed (stage-off case passes trivially pre-impl); representative: `TypeError: Cannot read properties of undefined (reading 'eligible')` at `route.routeSummary.fastPath.eligible` — field absent before implementation.
+- STATUS: DONE
+- SUMMARY: `deriveFastPath` exported from `src/index/taskRouting.js` and mirrored in `route-task.mjs`; `buildRouteSummary` emits `routeSummary.fastPath = {eligible, suppressed, reasons, stage}` whenever `routing.fastPath.stage != off` and adds `fastPath=on | suppress: design,smart,subagents,broad-verify (<reasons>)` to the route line only for eligible routes. Stage off → no field, no segment, byte-identical.
+- TEST_PLAN_FOLLOWED: task §Test Cases — all 6 covered + 1 added unit case (null-without-riskFloor + reasons filtering on `deriveFastPath` directly).
+- FILES_CHANGED:
+  - src/index/taskRouting.js: FAST_PATH_* constants; `deriveFastPath` + `formatFastPathSegment`; `buildRouteSummary` fastPath field + line segment.
+  - templates/.claude/ukit/index/route-task.mjs: literal mirror of the same.
+  - tests/index/taskRouting.test.js: `deriveFastPath` import + `Fast Path enforcement (FR-004)` describe (7 tests).
+- TESTS_ADDED:
+  - tests/index/taskRouting.test.js: deriveFastPath null/reasons unit; eligible local-fix emits field+segment; eligible tiny-fix; risk-floor blocks; no-target ineligible; stage-off byte-identical; local-build never eligible.
+- VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/taskRouting.test.js tests/index/resolvedRouteContract.test.js tests/consistency/executionContractSync.test.js
+  result: 157 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/index/resolvedRouteContract.test.js (33 tests) 43ms
+    ✓ tests/consistency/executionContractSync.test.js (31 tests) 95ms
+    ✓ tests/index/taskRouting.test.js (93 tests) 1173ms
+    Test Files  3 passed (3)
+    Tests  157 passed (157)
+- ISSUES: Spec ambiguity resolved — `suppressed` is `[]` when ineligible (SPEC lists the fixed array unconditionally, but emitting a suppression list on a non-suppressing route would be false telemetry; TASK-007's ceremony delta reads this field). Case-1 fixture seeds `src/pages/AdminHome.test.js` so `verificationRecommendation.commands` is non-empty — local-fix policy is `targeted-if-covered`, so commands stay empty without a related test and eligibility would fail the verification clause. Milestone commit 0bea58fa on handoff/task-003.
+- HANDOFF_TO_REVIEWER: yes — DONE with fresh PASS output; reviewer picks up pending_review.
+- NEXT: ready for review
