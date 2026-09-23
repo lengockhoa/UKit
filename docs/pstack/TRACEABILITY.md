@@ -2,28 +2,28 @@
 
 > Source corpus: [`uKit_pstack_Master_v6.md`](uKit_pstack_Master_v6.md)
 > Inventory: [`MASTER_INDEX.md`](MASTER_INDEX.md)
-> Architecture rule: every concept resolves into an existing UKit owner, one of M01–M06, or an explicit defer/reject decision.
+> Architecture rule: every master-derived concept resolves into an existing UKit owner, one of M01–M06, or an explicit defer/reject decision. User-directed post-master extensions are recorded separately and do not alter the master totals.
 
 ## How to Read This Matrix
 
-The matrix traces every stable named capability in the master: F001–F130, PB-U01–PB-U23, SK-U01–SK-U24, SA-U01–SA-U02, and PR-U01–PR-U23. Repeated prose in Parts I, III, IV, and V is covered by the exhaustive section inventory and collapses into these normalized rows. `Merge` extends an existing owner; `Adapt` preserves the outcome with a smaller UKit-native surface; `Experiment` stays disabled pending M05 evidence; `Defer` has no implementation commitment.
+The matrix traces every stable named capability in the master: F001–F130, PB-U01–PB-U23, SK-U01–SK-U24, SA-U01–SA-U02, and PR-U01–PR-U23. Repeated prose in Parts I, III, IV, and V is covered by the exhaustive section inventory and collapses into these normalized rows. `Merge` extends an existing owner; `Adapt` preserves the outcome with a smaller UKit-native surface; `Experiment` stays disabled pending M05 evidence. `Defer` makes no current implementation commitment: a row that names M06 is deferred to that explicit experiment gate, while `Post-M06` or `Domain/optional` requires a new concrete-demand proposal.
 
 ## Decision Totals
 
 | Decision | Count |
 |---|---:|
-| Adapt | 94 |
+| Adapt | 97 |
 | Defer | 23 |
 | Experiment | 15 |
-| Merge | 70 |
+| Merge | 67 |
 
 ## F001–F130 Normalized Capability Catalog
 
 | ID | Concept and source | Decision | Stream | Existing-owner resolution | Verification / gate |
 |---|---|---|---|---|---|
 | `F001` | Unified Task Entry Point (`master:3350`) | Merge | M01 | Route/contracts | M01 route fixtures |
-| `F002` | Sticky Execution Mode (`master:3382`) | Merge | M01 | Route/contracts | M01 route fixtures |
-| `F003` | Explicit New-Task Boundary (`master:3405`) | Merge | M01 | Route/contracts | M01 route fixtures |
+| `F002` | Sticky Execution Mode (`master:3382`) | Adapt | M04.1 | Route state / continuation | Persist only compact state; invalidate on material context change |
+| `F003` | Explicit New-Task Boundary (`master:3405`) | Adapt | M04.1 | Route state / continuation | Persist only compact state; invalidate on material context change |
 | `F004` | Rigor Detection (`master:3422`) | Merge | M01 | Route/contracts | M01 route fixtures |
 | `F005` | Read-Only vs Mutating Route (`master:3440`) | Merge | M01 | Route/contracts | M01 route fixtures |
 | `F006` | Goal + Checkable Outcome Prompting (`master:3458`) | Merge | M01 | Route/contracts | M01 route fixtures |
@@ -97,7 +97,7 @@ The matrix traces every stable named capability in the master: F001–F130, PB-U
 | `F074` | Role-Based Model Selection (`master:4286`) | Merge | M01 | Route/contracts | M01 route fixtures |
 | `F075` | Reasoning Budget Profiles (`master:4302`) | Merge | M01 | Route/contracts | M01 route fixtures |
 | `F076` | Inherit-Parent Fallback (`master:4316`) | Merge | M01 | Route/contracts | M01 route fixtures |
-| `F077` | Multi-Model Review Panel (`master:4326`) | Merge | M01/M05 | Existing stable role mapping and capability policy | Cross-engine role conformance |
+| `F077` | Multi-Model Review Panel (`master:4326`) | Merge | M01/M05 | Existing stable role mapping and capability policy | Cross-engine role conformance — merge covers role metadata/policy only; multi-candidate judge/consensus stays a disabled M06.1 experiment (see `F126`, ADOPTION_MATRIX Smart judge) |
 | `F078` | Capability-Based Routing (`master:4338`) | Merge | M01 | Route/contracts | M01 route fixtures |
 | `F079` | Transcript Mining (`master:4359`) | Adapt | M04 | Existing memory candidates and scoped deltas | Scope/conflict/promotion tests |
 | `F080` | Personal Mode Generation (`master:4373`) | Adapt | M04 | Existing memory candidates and scoped deltas | Scope/conflict/promotion tests |
@@ -163,7 +163,7 @@ The matrix traces every stable named capability in the master: F001–F130, PB-U
 | `PB-U05` | Runtime Forensics (`master:15058`) | Adapt | M03/M05 | Artifact/evaluation/domain preset; no engine | Artifact/eval fixtures |
 | `PB-U06` | Trace Forensics (`master:15091`) | Adapt | M03/M05 | Artifact/evaluation/domain preset; no engine | Artifact/eval fixtures |
 | `PB-U07` | Feature (`master:15124`) | Merge | M02/M04 | Preset/policy over existing route and continuation | Scenario fixtures |
-| `PB-U08` | Refactoring (`master:15147`) | Merge | M02/M04 | Preset/policy over existing route and continuation | Scenario fixtures |
+| `PB-U08` | Refactoring (`master:15147`) | Adapt | M02/M04 | Preset/policy over existing route and continuation | Post-M03 gate; no default before M05 (ADOPTION_MATRIX refactor/migration row) |
 | `PB-U09` | Prototype (`master:15175`) | Adapt | M03/M05 | Artifact/evaluation/domain preset; no engine | Artifact/eval fixtures |
 | `PB-U10` | Visual Parity (`master:15202`) | Adapt | M03/M05 | Artifact/evaluation/domain preset; no engine | Artifact/eval fixtures |
 | `PB-U11` | Authoring a Skill (`master:15233`) | Adapt | M03/M05 | Artifact/evaluation/domain preset; no engine | Artifact/eval fixtures |
@@ -254,6 +254,29 @@ The matrix traces every stable named capability in the master: F001–F130, PB-U
 | Sections 451–548 | Skill uniqueness/router, D0–D4, Arena/Swarm, skill metrics | Adapt | M02 capability policy, M03 design depth, M05 metrics, M06 experiments |
 | Sections 549–614 | Full intake, verification bootstrap/drift, autonomy, isolation, external dependencies | Trace and revalidate | Named catalogs above; connector/automation items remain deferred |
 
+## User-Directed Post-Master Extension — M07 UNIC Decision Agent
+
+This section traces the 2026-09-22 user-directed Decision Agent extension and the Astra-Ares-informed refinements. These rows are outside the 202 master-derived items and therefore do not change the decision totals above.
+
+| Extension ID | Concept | Decision | Existing-owner resolution | Verification / gate |
+|---|---|---|---|---|
+| `EXT-M07-01` | One project-wide Decision Agent | Adapt | Thin typed adapter consumed by canonical owners; no second control plane | M07.1 protocol and ownership tests |
+| `EXT-M07-02` | Mandatory atomic preflight before every enabled lane | Merge after core | Route/execution/model owners supply and validate candidates | Preflight-before-lane and no-partial-entry fixtures |
+| `EXT-M07-03` | Lane selection through `unic-decision` | Adapt | Existing seven-lane router remains candidate and commit authority | Candidate eligibility and deterministic fallback |
+| `EXT-M07-04` | Execution-model selection | Adapt | Existing provider-neutral role map plus host capability map | Cross-engine role/ID compatibility fixtures |
+| `EXT-M07-05` | Dynamic reasoning effort | Adapt | Portable `low`/`medium`/`high`/`max`, mapped only to verified host support | Unsupported-pair rejection and lowest-sufficient-effort evaluation |
+| `EXT-M07-06` | Rigor, capability and verification selection | Merge | Existing execution, capability and verification owners retain hard floors | Safety/completion negative tests |
+| `EXT-M07-07` | Typed choice, noul and score protocol | Adapt | M07 transport/schema adapter; answer calls are data only | Offline parsing, malformed output and zero-dispatch/feed-back tests |
+| `EXT-M07-08` | Multilingual checkpoint policy and bounded state | Adapt | Explicit decision endpoint configuration and pre-transport redaction | Language, 1,024/512-token and sensitive-state fixtures |
+| `EXT-M07-09` | Decision leases | Adapt from Astra-Ares pattern | Existing continuation/ledger stores compact lease metadata | Reuse and invalidation fixtures |
+| `EXT-M07-10` | Cache epochs and cache-safe updates | Adapt | Existing prompt-cache policy plus host adapters | Verified native update or fresh-epoch fallback |
+| `EXT-M07-11` | Apply/capture/acknowledge/record sequence | Merge | Host adapters and existing ledger | No applied receipt without fresh native acknowledgement |
+| `EXT-M07-12` | One active decision owner per task/turn | Merge | Existing orchestration ownership boundary | Duplicate-owner rejection/serialization |
+| `EXT-M07-13` | Complete catalog of consequential AI choices | Merge metadata | Each canonical owner registers stable key, candidates, constraints, fallback, lease and cache sensitivity | CI coverage guard |
+| `EXT-M07-14` | Deterministic bootstrap and outage fallback | Merge | Invocation/schema/timeout/circuit/fallback stay deterministic | No recursion, silent substitution or floor bypass |
+| `EXT-M07-15` | Astra-Ares patched-Codex/socket/provider architecture | Reject as implementation | Adopt only portable checkpoint, lease, validation, acknowledgement and ownership patterns | No dependency/fork; adapter conformance |
+| `EXT-M07-16` | M07 after M01–M05; M06 optional | Merge into delivery order | M05.2 gates M07; promoted M06 choices must join the catalog | Dependency and promotion checks |
+
 ## Explicit Rejections and Negative Requirements
 
 | Rejected shape | Reason | Enforced by |
@@ -266,6 +289,10 @@ The matrix traces every stable named capability in the master: F001–F130, PB-U
 | Build success as universal completion | Does not prove runtime/UI/migration outcomes | M03 artifact completion matrix |
 | Provider-specific workflow behavior | Breaks engine neutrality | M05 logical conformance suite |
 | Full master injected into runtime prompts | Extreme context pollution and stale research risk | Selective indexed retrieval only |
+| Parallel Decision Agent router, verifier, model map, evidence store, memory, handoff, or run-state database | Splits authority from canonical owners | Thin adapter plus owner validators and conformance tests |
+| Recursive Decision Agent choice about whether/how to call itself | Infinite regress and non-deterministic bootstrap | Fixed transport/schema/timeout/fallback policy |
+| Executing returned decision `tool_calls` or feeding answers back as tool results | Violates typed-decision protocol and may trigger unsafe actions/loops | Parser zero-dispatch/feed-back tests |
+| Unproven mid-epoch lane/model/effort switch | May destroy cache identity and misreport applied settings | Verified native cache-safe update or fresh epoch/preflight |
 
 ## Coverage Gate
 

@@ -1,6 +1,6 @@
 # Test and Evaluation Matrix
 
-> This matrix defines required coverage for M01–M06. It extends current Vitest, consistency, integration, liveness, and installed-runtime suites; it does not create a second test framework.
+> This matrix defines required coverage for M01–M07. It extends current Vitest, consistency, integration, liveness, and installed-runtime suites; it does not create a second test framework.
 
 ## Test Levels
 
@@ -118,9 +118,50 @@
 | Approved overlay rollback | remove/disable delta and restore base behavior |
 | Secret-shaped evidence | redacted/rejected from persisted candidate/telemetry |
 
+## M07 Decision Agent Protocol Matrix
+
+| Case | Expected behavior | Forbidden behavior |
+|---|---|---|
+| Choice question | In-enum label plus finite per-label probabilities is normalized | unknown label or heuristic confidence used as hard threshold |
+| Noul question | finite `P(true)` in `[0,1]` | coercing arbitrary text/number |
+| Score question | finite expected ordinal level inside declared legend | treating score as an unbounded scalar |
+| Batched questions | answer identity reconciled by exact stable key; atomic preflight commits together | relying only on response order or partial preflight lane entry |
+| Missing/duplicate/reordered answer | missing/duplicate invalidated; safe name-based reorder accepted | executing named function or continuing a tool loop |
+| Malformed JSON/non-finite probability | affected question uses typed fallback | silent success or guessed answer |
+| No-tools health probe | message content accepted only by named health path | using content as a registered policy decision |
+| Vietnamese/mixed state | multilingual checkpoint | English-only checkpoint |
+| Deterministically all-English state | English checkpoint may be used | assuming English from one label while state is mixed |
+| Unknown language | auto or multilingual fallback | forced English checkpoint |
+| State over 1,024 multilingual / 512 English budget | `state-too-large` and deterministic fallback | semantic-changing silent truncation |
+| More than 11 labels | deterministic shortlist or explicitly uncalibrated ranking | calibrated hard threshold claim |
+| Sensitive state | fail closed before serialization/transport | post-transmission redaction only |
+| Endpoint/auth/network/timeout fault | explicit outcome, circuit/fallback policy | hidden model/provider switch or invented decision |
+| R0/R1 | one atomic preflight batch and no retry ceremony | question-per-call fan-out |
+
+## M07 Preflight, Effort, Lease, and Cache Matrix
+
+| Scenario | Required result | Required proof |
+|---|---|---|
+| New task before lane | Decision Agent resolves lane/model/effort/rigor/capabilities/verification/lease atomically | event order shows preflight before lane open |
+| Decision endpoint unavailable | complete deterministic baseline bundle or explicit blocker | same hard floors and no partial new bundle |
+| `low`, `medium`, `high`, `max` | only host/model-supported values offered/applied | capability-map and mapping fixtures per adapter |
+| Unsupported model/effort pair | reject/abstain and fallback | no silent coercion |
+| Stable predictable phase | lease reused without remote decision call | reuse count and zero provider call |
+| New user input | lease invalidated before next generation/step | input revision changes |
+| Tool/check failure | lease invalidated and re-evaluated; no automatic hardcoded escalation | failure count and fresh decision receipt |
+| Model/lane/manual setting change | lease invalidated | old decision not reused |
+| Safe native effort update | same cache epoch only after host confirmation | prefix fixture plus fresh context acknowledgement |
+| Unproven model/lane/effort change | close epoch, fresh preflight, new epoch | no cache-preservation claim |
+| Suggested but not applied | no applied receipt | acknowledgement absent |
+| Overlapping task/turn owners | second owner rejected/serialized | concurrency fixture |
+| Resume | reuse only when catalog/policy/state/source/host capability fingerprints match | stale lease/cache receipt invalidated |
+| Workload cache claim | measured cache-hit/token/cost metric required | prefix preservation alone explicitly insufficient |
+
+These cases adapt Astra-Ares's pre-generation checkpoint, effort/lease, invalidation, bounded context, apply acknowledgement, and single-owner patterns. UKit does not copy its patched-Codex transport or provider failure policy wholesale.
+
 ## Cross-Engine Contract Matrix
 
-For the same logical fixture, Claude, Codex, and OMP adapters must agree on intent/mutability, execution mode, rigor, capability decisions, required evidence, stable model role, escalation semantics, and completion. They may differ in host command syntax, available tools, and explicit capability fallback.
+For the same logical fixture, Claude, Codex, and OMP adapters must agree on intent/mutability, execution mode, rigor, capability decisions, required evidence, stable model role, portable reasoning effort, lease/fallback semantics, escalation semantics, and completion. They may differ in host command syntax, native effort names, cache-safe update capability, available tools, and explicit capability fallback.
 
 Test `lite`, `code`, `smart`, and orthogonal `vision`. OMP adapter mapping remains `smol`, `default`, `slow`, `vision`; policy fixtures assert roles rather than concrete provider model IDs. A single-model provider may map several roles to one model without changing workflow semantics.
 
@@ -139,6 +180,13 @@ Test `lite`, `code`, `smart`, and orthogonal `vision`. OMP adapter mapping remai
 | Worktree ownership conflict | prevent mutation/serialize integration |
 | No-progress loop | finite stop/replan; recap is not completion |
 | Sensitive-data detection | fail closed and redact |
+| Decision response names executable function | parse as answer data only; zero dispatch and zero tool-result feedback |
+| Decision endpoint outage | circuit opens; deterministic owner fallback or explicit blocker |
+| Partial atomic preflight | reject the bundle; lane remains unopened |
+| Lease reused after invalidation | reject stale lease and obtain fresh decision/fallback |
+| Cache-sensitive switch without proven host support | start a new cache epoch and preflight |
+| Host fails to acknowledge applied setting | do not emit an applied receipt or sample under assumed settings |
+| Duplicate active Decision Agent owner | reject/serialize the second owner |
 
 ## Evaluation Metrics and Gates
 
@@ -166,3 +214,7 @@ Promotion requires zero critical seeded safety misses, no material R0/R1 ceremon
 | M05.2 | integration/consistency/install | shadow/canary rollback and cross-engine conformance |
 | M06.1 | orchestration/isolation/comparative | zero default cost and net-value decision |
 | M06.2 | graph validation/program state/faults | finite breaker, ownership and stable fallback |
+| M07.1 | decision protocol/config/provider/host fixtures | preflight order, typed parsing, effort map, lease/cache/apply acknowledgement, zero execution/feed-back |
+| M07.2 | catalog audit/shadow/evaluator | complete coverage, redaction, one-batch R0/R1, baseline remains authoritative |
+| M07.3 | owner-family behavioral/integration/outage | calibrated enforcement, hard floors, cache epochs and deterministic fallback |
+| M07.4 | consistency/install/cross-engine/circuit rollback | no legacy AI judge, CI coverage guard and global/family disable |

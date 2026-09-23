@@ -24,9 +24,9 @@ Each concept is judged on user value, frequency, risk reduction, fit with existi
 | Sticky execution mode / new-task boundary | Compact route and continuation exist | Adapt | Route state / continuation | Persist only compact state; invalidate on material context change | M04.1 |
 | Bug-fix playbook | Debug route, triage, root-cause policies exist | Merge now | `find-cause` workflow | Highest-value workflow; hypothesis and bounded recovery are additions | M02.2 |
 | Feature/issue playbook | `local-build`, shared and impact lanes exist | Merge now | Implementation workflow | Compose existing lanes rather than add public commands | M02.3 |
-| Refactor/migration playbooks | Risk and impact primitives exist | Adapt later | Implementation + design policies | Add as presets after bug/issue workflows validate composition | Post-M03 |
+| Refactor/migration playbooks | Risk and impact primitives exist | Adapt later | Implementation + design policies | Propose bounded presets only after M02 workflows and M03 verification/design contracts pass; generalized composition remains M06.2 | Post-M03 gate; no default before M05 |
 | 23 named playbooks | No need for public one-to-one surface | Reject as commands; adapt behavior | Internal workflow policy | Large command surface adds confusion and overlap | M02-M03 |
-| PBIR/full workflow runtime | No first-class general IR | Defer | Existing control plane | Start with typed route + two workflows; promote only if duplication metrics justify | Post-M04 |
+| PBIR/full workflow runtime | No first-class general IR | Defer to experiment gate | Existing control plane | Start with typed route + two workflows; test a general IR only if duplication metrics justify it | M06.2 after M05 |
 | Dynamic playbook synthesis | No stable eval baseline | Experiment later | Existing workflow policy | High contamination and predictability risk | M06.2 |
 
 ## Context, Understanding, and Design
@@ -55,7 +55,7 @@ Each concept is judged on user value, frequency, risk reduction, fit with existi
 | Hypothesis ledger | No explicit debugging structure | Adapt | Bug workflow state | Bounded hypotheses; rejected paths prevent loops | M02.2 |
 | TDD | Testing skill and route exist | Adapt conditionally | Capability policy + issue workflow | Trigger from behavior/regression evidence; never default for trivial work | M02.1/M02.3 |
 | Cleanup/no-comments/unslop lenses | Review and docs skills exist | Merge behavior | Quality review | Lenses, not mandatory stages or public skills | M02.1/M03.1 |
-| Smart judge | Smart tier and diff review exist | Adapt | Review policy | Evidence-triggered and budgeted | M03.2/M06 |
+| Smart judge | Smart tier and diff review exist | Split | Review policy | A single evidence-triggered smart review may be adapted in M03.3; multi-candidate judge/consensus stays a disabled M06.1 experiment | M03.3 single-review; M06.1 judge |
 | Green build = done | Known anti-pattern | Reject | Completion predicate | Require outcome-appropriate evidence | M03.1 |
 | Every review comment accepted | Known anti-pattern | Reject | Review synthesis | Findings need evidence and applicability checks | M03.1 |
 | Full verification on every task | Conflicts with targeted-first policy | Reject | Verification planner | Violates ceremony budget and latency goals | M01.2/M03.1 |

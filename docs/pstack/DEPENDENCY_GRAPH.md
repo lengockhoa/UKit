@@ -52,7 +52,7 @@ The quality path is M01.4 → M02.1 → M02.2/M02.3 → M03.1. It ensures hidden
 
 The durability path is M03.1/M03.3 → M04.1 → M04.2. Persistence is deliberately late so unstable vocabulary is not frozen into runtime state.
 
-The promotion path begins at M05.1 in parallel with M01.1, but M05.2 cannot promote defaults until the affected upstream contracts and rollback checks are complete. M06 remains downstream of stable evaluation and is never on the default-runtime critical path.
+The promotion path begins at M05.1 in parallel with M01.1, but M05.2 cannot promote defaults until the affected upstream contracts and rollback checks are complete. M07 is the post-core decision path: M05.2 → M07.1 → M07.2 → M07.3 → M07.4. M06 remains downstream of stable evaluation, independent of M07 delivery, and never sits on the default-runtime critical path; any M06 behavior later promoted must register its consequential choices before M07.4 coverage can pass.
 
 ## Milestone Dependency Contracts
 
@@ -71,9 +71,13 @@ The promotion path begins at M05.1 in parallel with M01.1, but M05.2 cannot prom
 | M04.1 | Stable M01–M03 vocabulary | Route/workflow/receipts/next action | Versioned compact resumable record | M04.2, M05.2, M06.2 |
 | M04.2 | M04.1 | Completed outcomes, corrections, suppressions/escalations | Advisory candidates and validated delta overlays | M05.2 |
 | M05.1 | Current baseline; schema from M01.1 for final fixtures | Representative repositories and expected labels | Corpus, baseline, evaluator self-tests | M05.2 |
-| M05.2 | M01–M04 behavior + M05.1 | Shadow results, adapter outputs, rollback fixtures | Canary/default promotion decision | M06 and default enablement |
-| M06.1 | M03.3 + M04.1 + M05.2 | Concrete task class with measured single-agent gap | Deliberation experiment verdict | Optional M06.2 evidence |
-| M06.2 | M04.1 + M05.2; M06.1 where deliberation used | Stable blocks, state, validation and finite recovery | Dynamic/program experiment verdict | No automatic successor |
+| M05.2 | M01–M04 behavior + M05.1 | Shadow results, adapter outputs, rollback fixtures | Canary/default promotion decision | M06, M07 and default enablement |
+| M06.1 | M03.3 + M04.1 + M05.2 | Concrete task class with measured single-agent gap | Deliberation experiment verdict | Optional M06.2 evidence; M07 registration if promoted |
+| M06.2 | M04.1 + M05.2; M06.1 where deliberation used | Stable blocks, state, validation and finite recovery | Dynamic/program experiment verdict | M07 registration if promoted; no automatic successor |
+| M07.1 | M01–M05 installed, evaluated and rollback-proven | Canonical owners, UNIC endpoint contract, host capability/cache behavior | C13–C16 plus a C17 catalog schema stub, disabled adapter, offline protocol fixtures | M07.2 |
+| M07.2 | M07.1 | Consequential-choice inventory and baseline policy | Complete catalog, mandatory shadow preflight, redacted comparisons | M07.3 |
+| M07.3 | M07.2 | Calibrated probabilities, host capability maps, lease/cache evidence | Canaried preflight and registered-family enforcement | M07.4 |
+| M07.4 | M07.3 | Canary quality/latency/outage evidence and adapter fixtures | Default Decision Agent coverage and CI guard | Post-core completion |
 
 ## Safe Parallel Work
 
@@ -85,6 +89,8 @@ The promotion path begins at M05.1 in parallel with M01.1, but M05.2 cannot prom
 | M04.1 state fixtures and M05 metric definitions | Read-only contract work | Runtime state owner changes remain single-writer |
 | Cross-engine adapter fixtures | Separate temporary install targets | Canonical logical contract changes land first |
 | M06 read-only candidates | Isolated fact/design outputs | Judge integration and all mutations are serialized |
+| M07 protocol fixtures and M05 evaluation maintenance | Transport fixtures do not change canonical policy | Catalog/owner/config changes merge serially |
+| M07 per-host adapter fixtures | Claude/Codex/OMP use isolated temporary targets | Logical contracts and capability maps land first |
 
 No two workers may mutate the same worktree concurrently. Source/template mirrors count as one logical change and must be verified together.
 
@@ -92,7 +98,7 @@ No two workers may mutate the same worktree concurrently. Source/template mirror
 
 Every milestone starts only after its hard prerequisites are green and current UKit/upstream assumptions are revalidated. Each milestone exits with source edits, installed-mirror parity where applicable, targeted verification, negative-requirement checks, and rollback evidence. A recap, design, or shadow report is not implementation completion.
 
-M01–M04 may ship additive disabled/shadow behavior incrementally. Default behavior changes require the corresponding M05 canary gate. M06 promotion requires a narrowly named task class and measured net gain; otherwise the experiment is removed or stays disabled.
+M01–M04 may ship additive disabled/shadow behavior incrementally. Default behavior changes require the corresponding M05 canary gate. M06 promotion requires a narrowly named task class and measured net gain; otherwise the experiment is removed or stays disabled. M07 starts after the M01–M05 core gate and promotes each decision family independently through off, shadow, canary, and default. No Decision Agent default is allowed before mandatory preflight ordering, deterministic outage fallback, cache-epoch handling, native application acknowledgement, and cross-engine conformance pass.
 
 ## Dependency Change Protocol
 

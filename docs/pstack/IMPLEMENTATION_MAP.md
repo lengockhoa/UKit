@@ -100,6 +100,25 @@ A new evaluator helper is allowed only for shared fixture loading/comparison. It
 
 Experiment files should be deletable with flags off and without migration of stable route/workflow state.
 
+## M07 — Project-wide UNIC Decision Agent
+
+| File/surface | Milestones | Planned change | Required verification |
+|---|---|---|---|
+| `src/core/runtimeConfig.js` | M07.1–M07.4 | Add bounded `decisionPlane` config, global/per-family stages, checkpoint resolution, effort vocabulary/mappings, leases, cache policy, timeout and circuit breaker; do not repurpose generation tiers | Schema/default/override/migration tests and emergency disable |
+| New cohesive `src/decision/` helper or equivalent private module | M07.1 | Encode bounded state/questions, call OpenAI-compatible endpoint, parse non-executable `tool_calls`, normalize choice/noul/score, redact and classify failures | Offline protocol fixtures, zero dispatch/feed-back, malformed/adversarial cases |
+| Existing provider/secret configuration | M07.1 | Resolve endpoint and credential through environment/private provider mechanism; remove any literal provider credential from shipped docs/templates | Secret scan, permission/config tests, redacted errors |
+| `src/index/taskRouting.js` + `src/core/executionContracts.js` | M07.1–M07.4 | Build atomic preflight candidates; validate lane/model/effort/rigor/capability/verification/lease bundle; retain deterministic floors and fallback | Preflight-before-lane, cross-field validation, baseline equivalence and outage tests |
+| Existing model/subagent policy and agent definitions | M07.1–M07.4 | Expose host-supported model roles and effort mappings; consume selected model/effort without provider-specific route semantics | low/medium/high/max, unsupported combination, role neutrality, adapter mapping |
+| `src/index/routeCatalog.js`, workflow and bug owners | M07.2–M07.4 | Register capability/workflow/hypothesis decisions and owner-controlled candidates | Catalog coverage, lease invalidation and state-transition tests |
+| `src/index/verificationPlan.js`, impact/context/review policy | M07.2–M07.4 | Register verification, precedent, novelty and finding decisions while preserving required evidence | Probability threshold, hard-floor and completion-negative tests |
+| Continuation/ledger/learning owners | M07.1–M07.4 | Store compact decision lease/cache epoch/application receipts; register continuation/learning decisions | Resume freshness, no raw state, overlay authority and old-reader tests |
+| Execution-host adapters for Claude/Codex/OMP | M07.1–M07.4 | Apply selected settings, capture fresh context, acknowledge actual lane/model/effort; support native cache-safe update only when proven | Prefix fixture, new-epoch fallback, acknowledgement, one-owner and cross-engine conformance |
+| `templates/.claude/ukit/index/` and runtime mirrors | M07.1–M07.4 where consumed | Ship compact Decision Agent adapter/config/receipt behavior required by installed projects | Source/template parity and temporary-install smoke |
+| Diagnostics/status | M07.2–M07.4 | Show redacted stage, coverage, probability band, lease reuse/invalidation, cache epoch, acknowledgement and fallback | Snapshot/redaction/unknown-usage tests |
+| `tests/fixtures/decision/`, targeted unit/integration/consistency suites | M07.1–M07.4 | Add protocol, language, preflight, effort, lease, cache, outage, catalog and adapter fixtures | Offline CI; opt-in live health probe only |
+
+The shared Decision Agent module owns transport, schema normalization, leases/checkpoint protocol, and receipt normalization only. It must not own a second route table, risk classifier, safety policy, verification plan, completion predicate, model-tier ladder, or persistence database. Existing `templates/.claude/ukit/index/unic-gateway.mjs` detects the current Anthropic-compatible session for vision and intentionally ignores `OPENAI_BASE_URL`; M07 must not broaden that boolean. It may reuse naming/redaction conventions, but typed-decision endpoint configuration needs an explicit owner.
+
 ## Documentation and Tracking Surfaces
 
 `docs/pstack/STATUS.md` tracks milestone state and compact exit evidence. `docs/WORKLOG.md` records significant implementation cycles. `TRACEABILITY.md` changes only when concept decisions/destinations change. `CONTRACTS.md`, this map, `TEST_MATRIX.md`, and `MIGRATION_ROLLBACK.md` are updated whenever implementation reveals a changed contract, source owner, verification class, or rollback boundary.

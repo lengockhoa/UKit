@@ -1,6 +1,6 @@
 # Migration, Rollout, and Rollback Plan
 
-> Goal: introduce the six streams without a flag day, state loss, adapter divergence, or duplicate policy authority.
+> Goal: introduce the seven streams without a flag day, state loss, adapter divergence, or duplicate policy authority.
 
 ## Migration Principles
 
@@ -63,6 +63,32 @@ Experiments are disabled by default and store no required core state. They fall 
 
 Rollback turns off the mode, cancels bounded pending work, preserves relevant evidence, serializes/cleans isolated worktrees safely, and resumes the stable workflow where possible.
 
+### M07
+
+M07 begins only after the M01–M05 core is installed, evaluated, and rollback-proven. The Decision Agent adapter and catalog first land at `off`; offline fixtures prove protocol parsing, redaction, host capability mapping, lease invalidation, cache epochs, and application acknowledgement before any outbound decision call can affect execution.
+
+M07.2 enables one mandatory **shadow** preflight before an eligible lane opens. The deterministic baseline still opens the lane; the shadow bundle is compared but never committed. Later registered decision families enter shadow independently. An R0/R1 task receives at most one atomic preflight batch and no retry fan-out.
+
+M07.3 canaries the atomic preflight first on named low-risk cohorts, then promotes decision families one at a time. A canary bundle is committed only when it is complete, schema-valid, inside owner-supplied candidates, compatible with the selected host/model, above any family threshold, and consistent with deterministic risk, safety, verification, permission, and completion floors. A partial preflight never opens a lane.
+
+M07.4 promotes a family to `default` only after quality, latency, outage, lease, cache, acknowledgement, and cross-engine gates pass. Promotion does not make the Decision Agent a second policy owner: existing owners still construct candidates, validate answers, and commit state.
+
+Rollback is available at two boundaries. A per-family stage reduction returns that family to deterministic owner policy while other proven families continue. A global emergency disable prevents all outbound Decision Agent calls and uses the complete deterministic baseline bundle before lane entry. If deterministic policy cannot produce a safe complete bundle, the lane remains unopened with an explicit blocker. Rollback never substitutes another provider/model silently, reuses a stale lease, treats a suggestion as applied, or weakens hard floors.
+
+Lease and cache state are disposable optimization metadata. On rollback, active leases are invalidated, pending batches are abandoned, and unacknowledged settings are not recorded as applied. Cache-sensitive lane/model/effort changes occur before a new epoch unless the host has already proven and acknowledged a native cache-safe update. Decision receipts remain redacted evidence; raw state, prompts, source excerpts, credentials, secret-like values, unrestricted paths, and personal data are never retained.
+
+## M07 Promotion and Rollback Gates
+
+| Transition | Required evidence | Rollback target |
+|---|---|---|
+| `off → shadow` | Offline typed-protocol, secret-scan, endpoint/config, deterministic fallback, one-owner, and zero-dispatch/feed-back tests | `off` |
+| Shadow preflight → canary preflight | Preflight always precedes lane open; baseline comparison has no critical safety miss; bounded latency; complete host capability maps | Shadow preflight |
+| Family shadow → family canary | Complete catalog entry, calibrated threshold or explicit ranking-only policy, owner validator, fallback, lease/cache sensitivity, negative fixtures | Family shadow |
+| Family canary → family default | Non-regressed quality, acceptable latency/cost, outage simulation, native application acknowledgement, cross-engine conformance | Family canary or shadow |
+| Global default coverage | Every enabled lane has accepted/fallback preflight; no uncataloged consequential AI judge; CI coverage guard passes | Per-family stages or global `off` |
+
+Immediate M07 stage reduction occurs on secret leakage, executable dispatch of returned `tool_calls`, feedback of answers as tool results, partial preflight lane entry, unsupported effort application, stale-lease reuse, unsafe cache-preservation claims, missing host acknowledgement recorded as applied, duplicate active owner, silent provider substitution, hard-floor bypass, or deterministic-fallback drift.
+
 ## State Schema Migration
 
 | From | To | Reader behavior | Writer behavior | Rollback |
@@ -71,6 +97,7 @@ Rollback turns off the mode, cancels bounded pending work, preserves relevant ev
 | Ephemeral workflow | Workflow v1 | No old state required | In-memory/versioned | Drop ephemeral record |
 | Current ledger/continuation | Compact run v1 | Adapter maps existing route/completion/next action | Flagged atomic write | Ignore new fields/use old record |
 | Current candidate records | Candidate/overlay v1 | Normalize existing candidate shape | Report-only, then approved deltas | Disable overlay/remove delta |
+| No decision metadata | Decision receipt/lease/cache v1 | Defaults to no active lease and deterministic owner policy | Additive, bounded, redacted write after validation/acknowledgement | Disable Decision Agent; ignore/invalidate optimization state |
 | v1 → future major | Explicit migrator required | Reject unknown unsafe semantics | Never overwrite unreadable major | Restore previous version/record |
 
 All state writes use existing atomic/locking discipline. There is no synchronous filesystem work on deadline-guarded hook paths. Migrations are idempotent and preserve a recoverable prior record until the new read/write cycle is verified.
@@ -79,7 +106,20 @@ All state writes use existing atomic/locking discipline. There is no synchronous
 
 M01.2 produces a key inventory with these outcomes: `canonical-input`, `derived-output`, `deprecated-alias`, or `unrelated`. Each Ceremony Budget dimension has one resolved authority. Deprecated aliases emit bounded diagnostics in shadow/canary, then are removed only in a versioned release with tests and changelog/worklog evidence.
 
-Feature-stage keys must support stream or narrowly scoped capability rollback. Avoid one giant `pstackEnabled` switch because it prevents isolated canary and rollback. Conversely, do not create a switch for every research concept; flags align to implemented behavior boundaries such as route schema, rigor shadow/enforcement, Fast Path, escalation source, artifact class, resume schema, overlay application, and named M06 experiment.
+Feature-stage keys must support stream or narrowly scoped capability rollback. Avoid one giant `pstackEnabled` switch because it prevents isolated canary and rollback. Conversely, do not create a switch for every research concept; flags align to implemented behavior boundaries such as route schema, rigor shadow/enforcement, Fast Path, escalation source, artifact class, resume schema, overlay application, named M06 experiment, and M07 preflight/decision-family stages. M07 additionally has one global outbound-call emergency switch; it disables transport, not deterministic owner policy.
+
+Named keys (defaults; all live under `.ukit/storage/config.json` and are deep-merged over `runtimeConfig.js` defaults — a key absent from user config resolves to its default, so rollback is `stage: "off"` or key removal, never a repurposed existing key):
+
+| Key | Default | Controls |
+|---|---|---|
+| `routing.routeSchema.stage` | `"off"` | M01.1 additive route fields emission |
+| `routing.rigor.stage` | `"off"` | M01.2 shadow → M01.3/M01.4 enforcement |
+| `routing.fastPath.stage` | `"off"` | M01.3 R0/R1 ceremony suppression |
+| `routing.escalation.stage` | `"off"` | M01.4 evidence-driven transitions (per-source subkeys allowed) |
+| `decisionPlane.stage` | `"off"` | M07 per-family stages (`decisionPlane.families.<family>.stage`) |
+| `decisionPlane.emergencyDisabled` | `false` | M07 global outbound-call kill switch; deterministic owner policy unaffected |
+
+Every stage key treats absence as `off`. Stage keys are additive namespaces; `validateRuntimeConfig` must accept them without rejecting unknown siblings.
 
 ## Source and Installed-Mirror Migration
 
@@ -105,4 +145,4 @@ Each behavior has a test that enables it, creates representative state, disables
 
 A feature advances only when its contract and owner are stable, targeted and negative tests pass, source/mirror parity is green, shadow differences are understood, seeded safety cases have no critical miss, R0/R1 ceremony remains within baseline guardrails, state/telemetry is redacted, cross-engine logical conformance passes where applicable, and one-boundary rollback has been demonstrated.
 
-Promotion evidence is recorded compactly in `STATUS.md`; detailed implementation evidence goes to `docs/WORKLOG.md`. Documentation status never substitutes for source/test evidence.
+Promotion evidence is recorded compactly in [`docs/pstack/STATUS.md`](STATUS.md); detailed implementation evidence goes to `docs/WORKLOG.md`. Documentation status never substitutes for source/test evidence.

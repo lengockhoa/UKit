@@ -128,7 +128,7 @@ A ceremony budget is a ceiling, not a checklist. Unused allowance must not be co
 | R3 | 8-14 | 2-3 | expanded | 1-3 | 0-2 | D1-D2, D3 only with alternatives | impact + targeted + broaden on risk | independent diff/contract |
 | R4 | bounded plan | evidence-driven | explicit high-risk budget | 2-4 | 1-3 | D2-D4 | full relevant matrix + runtime/artifact evidence | adversarial/judge |
 
-The table is an evaluation hypothesis, not a second source of runtime constants. M01 must reconcile it with current `orchestration.contracts`, `subagents.decisionPolicy.stepBudgets`, context budgets, advisor limits, and escalation settings. The canonical resolved budget is compiled from those existing owners; redundant legacy knobs are migrated or deprecated rather than allowed to disagree.
+The table is an evaluation hypothesis, not a second source of runtime constants. M01 must reconcile it with current `orchestration.contracts`, `subagents.decisionPolicy.stepBudgets`, code-intelligence/context budgets, and escalation settings (the deleted advisor knobs are not inputs). The canonical resolved budget is compiled from those existing owners; redundant legacy knobs are migrated or deprecated rather than allowed to disagree.
 
 Exact numeric defaults are intentionally finalized through M01 shadow data and M05 evaluation. Runtime config should own them once measured. Documentation must point to keys rather than duplicate changing values. “Workflow steps” count semantic policy/workflow transitions; Fast Path locate work and compact receipt emission are operations, so the four visible Fast Path labels do not imply four workflow phases.
 

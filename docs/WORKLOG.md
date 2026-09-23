@@ -1,6 +1,23 @@
 # Worklog
 
 
+## 2026-09-23 — pstack docs recovered after SMB zeroing incident
+
+- Twelve `docs/pstack/` files were zeroed at 09:29 on the SMB share (README, STATUS, MIGRATION_ROLLBACK, ROADMAP, CONTRACTS, TRACEABILITY, ADOPTION_MATRIX, DEPENDENCY_GRAPH, IMPLEMENTATION_MAP, TEST_MATRIX, and stream roadmaps M01/M03/M04) after tombstone (`.smbdelete*`) cleanup triggered server-side deferred-delete processing. Rule going forward: never delete or truncate `.smbdelete*` entries from the mounted session; share cleanup belongs on the host.
+- Recovery was evidence-based: three files restored from verbatim in-context reads taken minutes before the zeroing; ten from `git checkout HEAD` plus post-HEAD deltas replayed from session transcripts. Fidelity proofs: TEST_MATRIX blob `9f0f5e2e` byte-identical to the pre-incident working tree; TRACEABILITY staged to `e4406f91` (matches the transcript's diff post-image) plus the six attested external-edit lines; IMPLEMENTATION_MAP and DEPENDENCY_GRAPH recovered from review-agent diff hunks and cross-checked against final reads.
+- Applied the pending review fixes during recovery: DEPENDENCY_GRAPH M07.1 output contract now reads `C13–C16 plus a C17 catalog schema stub`, and IMPLEMENTATION_MAP orders M06 before M07.
+- Redacted the literal provider key block in the repo-local gitignored `.claude/config/providers.md` with the same environment-guidance text used for the shipped template; a split-pattern repo-wide scan now returns zero matches.
+- Accepted the on-disk TRACEABILITY reclassification (Adapt 97 / Merge 67; F002, F003, PB-U08 → Adapt) as consistent with ADOPTION_MATRIX timing decisions.
+- Committed the recovered documentation immediately as a protective snapshot before re-running the full consistency suite.
+
+## 2026-09-23 — pstack M07 UNIC Decision Agent roadmap integrated
+
+- Extended the controlled pstack program to seven streams and twenty milestones while preserving M01–M05 as the deterministic core and M06 as optional experiments.
+- Added the post-core M07 project-wide Decision Agent specification: atomic pre-lane preflight, owner-bounded typed choices, execution model and portable reasoning effort, leases, cache epochs, native application acknowledgement, deterministic fallback, and per-family rollout/rollback.
+- Studied Astra-Ares as a design reference and adopted its portable pre-generation checkpoint, effort/lease, invalidation, bounded-context, fresh-context acknowledgement, and single-owner patterns; rejected its patched-Codex/socket/provider architecture as a UKit dependency.
+- Propagated M07 through architecture, C13–C17 contracts, roadmap, dependency graph, implementation map, test matrix, migration/rollback, implementation tasks, status, adoption, and separate post-master traceability without altering the 202 master-derived totals.
+- Removed a committed literal provider credential from the shipped provider document and deleted a credential-bearing staging copy that would have shipped via `npm pack`; the key value remains in git history (since the first commit) and inside already-published npm tarballs, so rotation at the provider is still required (pending user action). Repaired the malformed master index to one valid inventory plus one final maintenance section, and retained deterministic safety, verification, completion, permission, write-ownership, and release authority in existing owners.
+
 ## 2026-09-22 — UKit no longer overwrites user permission mode (2.7.11)
 
 - Root cause of "mode flips from Bypass Permissions to Plan": `ukit install`/`update` rewrote `.claude/settings.json` wholesale via `merge_env_overwrite_with_backup`, so the template's `permissions.defaultMode: "bypassPermissions"` clobbered a user-chosen mode on every install. (The older culprit — VSCode ext `tjcg.auto-accept-claude-code` deleting `defaultMode` — is already uninstalled on this machine.)

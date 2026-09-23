@@ -1,7 +1,7 @@
 # UKit Evolution Roadmaps — Selected pstack Capabilities
 
 > Status: merge-first architecture baseline
-> Updated: 2026-09-22
+> Updated: 2026-09-23
 > Research source: [`uKit_pstack_Master_v6.md`](uKit_pstack_Master_v6.md)
 
 ## Purpose

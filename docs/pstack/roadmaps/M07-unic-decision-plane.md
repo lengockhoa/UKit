@@ -8,7 +8,7 @@ After the core pstack-derived control plane is installed and evaluated, create o
 
 ## Existing Owner and Baseline
 
-M01-M05 establish the canonical route, Ceremony Budget, capability policy, workflows, verification/completion contracts, compact state, and evaluation gates. UKit already has UNIC gateway detection, provider configuration, model tiers, and cross-engine adapters. M07 extends those owners after the core pstack roadmap is usable; it does not introduce a second router, policy table, verifier, completion gate, model-tier ladder, or state database.
+M01-M05 establish the canonical route, Ceremony Budget, capability policy, workflows, verification/completion contracts, compact state, and evaluation gates. UKit already has UNIC gateway detection (Anthropic-compatible only), model tiers, and cross-engine adapters; it does NOT yet have an OpenAI-compatible transport, `tool_calls` answer parsing, host-declared capability maps, reasoning-effort control, prompt-cache hit metrics, a deterministic English-only classifier, or a `src/decision/` registry — these are M07 build items, not existing infrastructure. M07 extends those owners after the core pstack roadmap is usable; it does not introduce a second router, policy table, verifier, completion gate, model-tier ladder, or state database.
 
 The endpoint is OpenAI-compatible, but the model is not a chat/text model and its `tool_calls` are not executable tools. A thin typed-decision adapter translates existing owner questions to the protocol and returns normalized evidence to those owners.
 
@@ -21,6 +21,8 @@ M07 does not send unrestricted prompts, execute returned tool calls, feed decisi
 ## Entry Gate — After Core pstack Installation
 
 M07 starts only after M01-M05 are implemented and the affected behavior has passed source/mirror parity, shadow/canary evaluation, rollback, and cross-engine conformance. M06 remains optional and does not block M07; any later M06 experiment must register its consequential choices with M07 before promotion.
+
+Before M07.1 estimation, a per-engine feasibility spike must prove (or descope) host-side apply→capture→acknowledge for lane/model/effort mid-session: today all three engines are configured statically at install time, and Claude Code fixes model/effort at process start. Missing infrastructure to build in M07.1: OpenAI-compatible `/v1/chat/completions` transport, `tool_calls` answer parsing, endpoint/credential resolution beyond `ANTHROPIC_*` (`unic-gateway.mjs` intentionally ignores `OPENAI_BASE_URL`), host capability maps, reasoning-effort mapping, cache-hit instrumentation, deterministic language classifier, decision registry/lease/cache-epoch state, and the CI coverage guard.
 
 Before implementation, revalidate the deployed UNIC endpoint and current Laya protocol against a non-production probe. Record supported model IDs, authentication mechanism, payload limits, response shape, timeout behavior, and whether the short alias `unic-decision` is accepted server-side. Never commit credentials or copy provider secrets into documentation, fixtures, telemetry, or generated templates.
 

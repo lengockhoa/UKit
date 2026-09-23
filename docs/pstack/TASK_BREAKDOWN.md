@@ -1,6 +1,6 @@
 # Milestone Task Breakdown
 
-> Execution queue for the sixteen milestones in [`ROADMAP.md`](ROADMAP.md).
+> Execution queue for the twenty milestones in [`ROADMAP.md`](ROADMAP.md).
 > This is not `docs/TASKS.md` and does not assert that implementation has started.
 
 ## Task Rules
@@ -31,7 +31,7 @@ Exit evidence: route/contract/consistency suites pass; no mode, mutability, comp
 
 | ID | Task | Output | Verification |
 |---|---|---|---|
-| M01.2-T1 | Inventory contract, step, context, advisor, subagent and escalation knobs | Reconciliation table | Every budget dimension has one authority |
+| M01.2-T1 | Inventory contract, step, context, subagent and escalation knobs (advisor knobs deleted 2026-09-22 — excluded) | Reconciliation table | Every budget dimension has one authority |
 | M01.2-T2 | Mark keys canonical input, derived output, alias or unrelated | Migration map | Config fixtures detect disagreement |
 | M01.2-T3 | Add rigor order, default priors and hard minimum risk predicates | Pure classifier | R0–R4 golden cases |
 | M01.2-T4 | Compile Ceremony Budget from current owners | One route budget | No duplicate override test |
@@ -278,6 +278,84 @@ Exit evidence: exact zero experiment calls/prompt content on R0–R2.
 | M06.2-T8 | Compare with best static workflow and decide promote/defer/remove | Experiment verdict | M05 net-value gate |
 
 Exit evidence: no automatic stable-playbook promotion and no new program-state database.
+
+## M07.1 — Decision Agent Protocol, Preflight, and Cache Contracts
+
+**Deliverable:** disabled, offline-proven typed-decision adapter and host contracts; no runtime behavior change.
+
+| ID | Task | Output | Verification |
+|---|---|---|---|
+| M07.1-T1 | Revalidate UNIC OpenAI-compatible request/response contract and checkpoint names without sending repository content | Versioned endpoint assumptions | Offline fixture plus opt-in redacted health probe |
+| M07.1-T2 | Add bounded `decisionPlane` config with global/family stages, private credential resolution, timeout, circuit, language routing and emergency disable | Config schema/defaults | Config migration, override, redaction and secret-scan tests |
+| M07.1-T3 | Define stable choice, noul and score question encoders and exact-key batch reconciliation | C13/C14 implementation | Valid, reordered, missing, duplicate, malformed and non-finite fixtures |
+| M07.1-T4 | Parse returned `tool_calls[].function.arguments` once as answer data | Non-executable parser | Zero tool dispatch and zero tool-result feedback assertions |
+| M07.1-T5 | Enforce multilingual/English/auto checkpoint rules, 1,024/512 state budgets and deterministic over-budget fallback | Request builder | Vietnamese, mixed, English, unknown and boundary fixtures |
+| M07.1-T6 | Implement deterministic candidate and cross-field validation for atomic preflight | Preflight validator | Partial, out-of-enum, hard-floor and incompatible bundle rejection |
+| M07.1-T7 | Add per-host model/effort capability maps for portable `low`, `medium`, `high`, `max` | Capability contract | Supported/unsupported mapping fixtures for Claude, Codex and OMP |
+| M07.1-T8 | Implement decision leases and all invalidation signals without letting the agent decide its own invocation | Lease reducer | Input/failure/model/lane/manual/risk/source/phase invalidation tests |
+| M07.1-T9 | Implement cache epochs and verified-native-update gate | Cache contract | Prefix-preservation fixture, acknowledged safe update, fresh-epoch fallback |
+| M07.1-T10 | Apply settings, capture fresh host context, acknowledge, then record compact receipt | Application adapter | No applied receipt without native acknowledgement |
+| M07.1-T11 | Enforce one active Decision Agent owner per task/turn | Ownership guard | Duplicate owner rejection/serialization test |
+| M07.1-T12 | Implement typed endpoint/auth/network/timeout outcomes, bounded same-provider retry and deterministic owner fallback | Failure/circuit policy | Outage matrix; no silent provider/model substitution |
+| M07.1-T13 | Add redaction and forbidden-state gates before serialization and persistence | Data boundary | Credentials, secret-like values, prompts, source excerpts, paths and personal data rejected |
+| M07.1-T14 | Mirror only required compact protocol/config behavior into shipped runtime | Installed adapter | Source/mirror parity and temporary-install smoke |
+
+Exit evidence: all M07.1 tests pass offline while `decisionPlane.stage = off`, and no enabled path can dispatch a returned decision call as a function.
+
+## M07.2 — Complete Decision Catalog and Shadow Preflight
+
+**Deliverable:** every consequential M01–M05 AI choice is registered and observed in shadow while deterministic policy remains authoritative.
+
+| ID | Task | Output | Verification |
+|---|---|---|---|
+| M07.2-T1 | Inventory consequential nondeterministic choices across route, model, capabilities, workflow, verification, design/review, continuation and learning | Catalog coverage report | Owner-by-owner audit; no uncataloged AI judge |
+| M07.2-T2 | Register stable key, owner, type, candidates, hard constraints, threshold/ranking policy, fallback, lease and cache sensitivity for each choice | Decision catalog v1 | Schema and duplicate-key tests |
+| M07.2-T3 | Add atomic preflight group for lane, model role/ID, reasoning effort, rigor, capabilities, verification depth and lease | Shadow preflight | Event order proves preflight before lane open |
+| M07.2-T4 | Build minimal owner-bounded state packets and deterministic fingerprints | State compiler | Token-budget, semantic completeness and freshness fixtures |
+| M07.2-T5 | Batch independent questions and preserve owner-declared atomic groups | Batch planner | One-batch R0/R1 and no partial commit tests |
+| M07.2-T6 | Compare Decision Agent output with deterministic baseline without affecting execution | Shadow evaluator | Baseline output/route remains byte- or contract-equivalent |
+| M07.2-T7 | Record redacted proposal, probability band, lease reuse/invalidation, cache epoch, latency and fallback metadata | Shadow diagnostics | Snapshot and forbidden-content tests |
+| M07.2-T8 | Add CI guard requiring a catalog disposition for each new consequential AI decision | Coverage guard | Intentionally uncataloged fixture fails |
+| M07.2-T9 | Evaluate shadow accuracy, ceremony, latency and outage behavior by rigor/task class | Promotion report | M05 comparative gates; no R0/R1 retry fan-out |
+
+Exit evidence: mandatory shadow preflight precedes every eligible lane, the baseline remains authoritative, and catalog coverage has no unexplained gap.
+
+## M07.3 — Bounded Decision Agent Enforcement
+
+**Deliverable:** canaried atomic preflight followed by independently promoted owner families.
+
+| ID | Task | Output | Verification |
+|---|---|---|---|
+| M07.3-T1 | Select named low-risk cohort and promote atomic preflight to canary | Canary config | Cohort isolation and one-boundary rollback |
+| M07.3-T2 | Commit only complete preflight bundles after candidate, host, cache and hard-floor validation | Preflight enforcement | Partial/unsafe/adversarial bundles cannot open lane |
+| M07.3-T3 | Canary route/model/effort/rigor choices, using the lowest sufficient effort | Preflight policy | Quality/latency comparison and unsupported-effort rejection |
+| M07.3-T4 | Canary capability and workflow/hypothesis families | Owner integrations | Existing active-set, transition and root-cause invariants preserved |
+| M07.3-T5 | Canary verification and fallback-needed families | Planner integration | Required evidence/completion cannot be waived |
+| M07.3-T6 | Canary design/review and finding-disposition families | Review integration | Rigor ceiling, smart/Arena gates and evidence dispositions preserved |
+| M07.3-T7 | Canary continuation/next-action and learning classification families | State/learning integration | Freshness, scope, manual promotion and overlay authority preserved |
+| M07.3-T8 | Prove lease reuse and invalidation under real owner transitions | Lease evidence | Provider-call reduction without stale reuse |
+| M07.3-T9 | Prove cache-safe native updates where supported and fresh epochs elsewhere | Cache evidence | No unmeasured cache-economics claim |
+| M07.3-T10 | Simulate endpoint outage, malformed output, circuit open and recovery for every enforced family | Failure evidence | Deterministic fallback or explicit safe blocker |
+| M07.3-T11 | Measure quality, correction, latency, token/call cost and ceremony against M05 baseline | Canary scorecard | Family-specific promotion verdict |
+
+Exit evidence: every enforced choice is owner-validated and acknowledged; no decision response bypasses safety, permission, evidence, completion, retry, or release policy.
+
+## M07.4 — Default Project Coverage and Cross-Engine Conformance
+
+**Deliverable:** one auditable default Decision Agent gateway for all registered consequential AI policy, with global and family rollback.
+
+| ID | Task | Output | Verification |
+|---|---|---|---|
+| M07.4-T1 | Promote each passing family independently through canary to default | Versioned stage manifest | Per-family evidence and rollback proof |
+| M07.4-T2 | Require accepted or complete deterministic-fallback preflight before every enabled lane | Lane gate | No lane opens from partial/stale state |
+| M07.4-T3 | Remove or route remaining legacy AI judges through the catalog | Single gateway coverage | CI guard and code/search audit |
+| M07.4-T4 | Prove normalized decision/fallback conformance across Claude, Codex and OMP | Adapter contract report | Same logical fixtures; documented host-only differences |
+| M07.4-T5 | Require any promoted M06 choice to register owner, candidates, lease/cache and fallback policy | Experiment integration gate | Unregistered promoted choice rejected |
+| M07.4-T6 | Exercise global outbound-call emergency disable and every family rollback | Operational rollback evidence | Deterministic baseline remains usable; leases invalidated |
+| M07.4-T7 | Run installed-project, liveness, concurrency, security and package smoke suites | Distribution evidence | One active owner, no secret leakage, source/mirror parity |
+| M07.4-T8 | Update status, contracts, maps, tests, migration evidence and worklog; release if package version changes | Completion record | Documentation consistency and mandatory npm release checks when applicable |
+
+Exit evidence: all enabled lanes have validated preflight, all later consequential AI choices are cataloged, and outage/rollback preserves deterministic UKit safety and completion semantics.
 
 ## Program-Level Completion Tasks
 

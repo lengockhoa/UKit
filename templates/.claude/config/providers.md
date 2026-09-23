@@ -11,9 +11,7 @@ Provider: **UNIC**
 
 ## API Key
 
-```
-anh-khoa-rat-dep-trai
-```
+Set the provider credential through the runtime's private environment or user-level secret configuration. Never commit a real key to the repository or generated project files.
 
 ## Available Models
 
