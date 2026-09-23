@@ -406,3 +406,13 @@ so no non-header line of a moved entry exists in both files.
 - Merge-per-key precedence: project config wins keys, user wins personal data; `loadRuntimeConfig(projectRoot, {homeDir})` deep-merges defaults←user←project; invalid user-only config warns + falls back (errors.length>0 gate).
 - Install seeds user layer (`platform.user.yaml` + `templates/user/`); router + route-task.mjs mirror are user-layer aware; `ukit playbook` CLI; `ukit memory --user`; doctor user-layer section.
 - 10 tasks, 3 waves, 1 fix round; all approved. Model-tier guard overridden (single-model gateway devin/swe-2).
+
+## 2026-09-23 — C47: v3 reshape remainder
+
+- `riskFloor` + reason codes on routes (FR-002/003): `deriveRiskFloor` in taskRouting.js + route-task.mjs mirror; `risk=high-risk(<codes>)` route-line segment; stage key `routing.rigor.stage`.
+- Fast Path (FR-004): `deriveFastPath` eligibility + `suppress:` segment; stage key `routing.fastPath.stage`.
+- Monotonic escalation lite (FR-005): `computeRiskEscalation` + `escalate=` segment; stage key `routing.escalation.stage`; ledger risk gate (TASK-005).
+- Fixture corpus (FR-007): `tests/fixtures/v3RouteCorpus.js` — 28 cases EN+VI, per-code coverage via real `deriveRiskFloor`.
+- Ceremony measurement (FR-008): `scripts/bench/v3-ceremony.mjs` + `tests/benchmarks/v3Ceremony.test.js`; measured delta modest (suppressed=12).
+- All stage keys default `off` — byte-identical legacy routes. 7/7 tasks approved after 1 fix round; model-tier guard overridden (single-model gateway).
+- Release: 3.0.0 published to npm (2.8.0 deprecated — re-versioned as major for UserLayer/ProjectLayer).
