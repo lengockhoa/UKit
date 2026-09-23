@@ -32,7 +32,7 @@ const LIVE_FILES = [
   'docs/AI_HANDOFF/tasks/_TEMPLATE.md',
 ];
 // Historical records: never scanned, never rewritten.
-const EXCLUDED_RE = /^docs\/(WORKLOG[^/]*\.md|archive\/|research\/|plans\/|AI_REPORT\/|AI_HANDOFF\/archive\/)/;
+const EXCLUDED_RE = /^docs\/(WORKLOG[^/]*\.md|archive\/|research\/|plans\/|AI_REPORT\/|AI_HANDOFF\/(?!RULES\.md|INDEX\.md|ACTIVE\.md|RUN\.md|tasks\/_TEMPLATE\.md$))/;
 // Inside these files, dated TSV log rows are append-only history and exempt.
 const DATED_ROW_EXEMPT_FILES = new Set(['docs/pstack/SPEC-decision-log.md']);
 const DATED_ROW_RE = /^\d{4}-\d{2}-\d{2}T/;
@@ -50,15 +50,13 @@ function walk(dir, out = []) {
   return out;
 }
 
-// The exact set of repo-relative files this guard scans.
+// The exact set of repo-relative files this guard scans: every dir in
+// LIVE_DIRS (recursive, .md only) plus every file in LIVE_FILES.
 function scannedFiles() {
   const files = [];
-  // docs/*.md — top level only, no recursion into historical subtrees.
-  for (const e of fs.readdirSync(abs('docs'), { withFileTypes: true })) {
-    if (e.isFile() && e.name.endsWith('.md')) files.push(`docs/${e.name}`);
+  for (const dir of LIVE_DIRS) {
+    files.push(...walk(dir).filter((f) => f.endsWith('.md')));
   }
-  // docs/pstack/** — recursive, all .md.
-  files.push(...walk('docs/pstack').filter((f) => f.endsWith('.md')));
   files.push(...LIVE_FILES);
   return [...new Set(files)].filter((f) => !EXCLUDED_RE.test(f) && fs.existsSync(abs(f)));
 }

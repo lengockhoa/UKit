@@ -1,6 +1,6 @@
 Command: handoff-fullstack
 Goal: Ship remaining v3 reshape work (M05.2 rescope, stage-key shadow rollout, rename aftermath)
 Base: main
-Phase: I3
-Cursor: wave 1 done (T001+T003+T005 PASS); wave 2 — TASK-002 + TASK-004 executing
-Next: I4 consolidate after wave 2 copy-back
+Phase: R2
+Cursor: all 5 tasks pending_review; review batch 1 (T001+T002) running
+Next: review batches 2 (T003+T004) and 3 (T005)

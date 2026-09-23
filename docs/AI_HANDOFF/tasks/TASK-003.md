@@ -154,3 +154,24 @@ Note: none
 
 HANDOFF_TO_REVIEWER: yes — orchestrator flips INDEX.md to pending_review per pipeline contract.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same-model refusal waived — task file carries human-approved Model-Tier Guard Override: gateway binds all tiers to devin/swe-2)
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/routeTaskRiskEscalation.test.js tests/hooks/executionLedgerRiskGate.test.js
+  result: 21 pass / 0 fail
+  command: diff .claude/ukit/index/route-task.mjs template_project/.claude/ukit/index/route-task.mjs
+  result: exit 0 (byte-identical)
+  command: diff .claude/ukit/runtime/execution-ledger.mjs template_project/.claude/ukit/runtime/execution-ledger.mjs
+  result: exit 0 (byte-identical)
+TEST_PLAN_COVERAGE: all-followed — 8/8 cases; cases 5 (no-stage fail-closed) and 7 (off→null) pre-existed and still pass; RED_OUTPUT contains real vitest assertion failures
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: template_project/.claude/ukit/index/route-task.mjs:3715-3725 — FR-005 comment block above computeRiskEscalation documents sources/levels/off but not the new `stage` field on the return shape; one-line mention would keep the doc comment complete
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor model unverified (same gateway-bound model as reviewer) — human please confirm before merge per isolation contract. Diff is minimal and correct: additive `stage` field, fail-closed on absent/malformed stage, all riskEscalation consumers (applyEscalationToRouteSummary, appendRiskEscalationSegment, compactRouteSummary) verified unaffected.

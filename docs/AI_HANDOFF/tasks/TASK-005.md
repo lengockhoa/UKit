@@ -131,3 +131,41 @@ VERIFICATION:
 ISSUES: 19 pre-existing consistency failures on the branch base (docContracts registry paths, templateParity mirrors, etc.) — unrelated to this task, left for the wave-level pass. Historical docs untouched: git diff shows no changes under archive/, research/, plans/, AI_REPORT/, WORKLOG*, or dated decision-log rows.
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true; status set to pending_review in INDEX.md
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same-model refusal waived by task-file Model-Tier Guard Override — human-approved, gateway binds all tiers to devin/swe-2)
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/consistency/templatePathStaleness.test.js
+  result: 4 pass / 0 fail
+  command: grep -rn "templates/" <live-doc list> | grep -v "SPEC-decision-log"
+  result: CLEAN
+  command: ./node_modules/.bin/vitest run tests/consistency/
+  result: 495 pass / 6 fail — all 6 unrelated to this diff (5× instructionRender/contextDocsParity = pre-existing v3.0.0→v3.0.1 version-stamp drift in committed CLAUDE.md/AGENTS.md; 1× docRegistry/docContracts = docs/ENGINE_CONFORMANCE.md orphan from TASK-001)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases implemented verbatim; RED_OUTPUT contains real failing-test output (named tests + counts)
+FINDINGS:
+  critical: none
+  important:
+    - file: tests/consistency/templatePathStaleness.test.js:23-26 — `LIVE_DIRS` is dead code: `scannedFiles()` (lines ~53-63) hardcodes `docs` (top-level) + `docs/pstack` (recursive) and never reads the constant. The header comment (lines 19-21) instructs maintainers to extend `LIVE_DIRS` for new live doc dirs — doing so silently changes nothing, so future stale `templates/` refs in a new live dir go undetected. Fix: either delete `LIVE_DIRS` and point the comment at `scannedFiles()`, or restructure it to `[{dir, recursive}]` entries and iterate it in `scannedFiles()`.
+  minor:
+    - file: docs/GATEWAY.md:142 — historical incident quote reworded (literal `templates/docs/PROMPT_CACHING` → "docs/PROMPT_CACHING under the pre-rename template root"); acceptable, evidence (len=29) preserved, noted for the record.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Executor model equals reviewer model; override is human-approved on the task file so review proceeded — human should still sanity-check before merge. Sweep itself is correct: all `templates/X` → `template_project/X` mappings verified, historical trees untouched, dated TSV rows preserved, ompDocsSync frozen-list removal justified by FR-006.
+
+## Executor Report (fix round 1)
+
+STATUS: PASS
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: orchestrator-inline
+SUMMARY: Wired LIVE_DIRS into scannedFiles() (was dead code — dirs hardcoded); extended EXCLUDED_RE to skip docs/AI_HANDOFF/** except the pinned LIVE_FILES (cycle docs legitimately discuss the rename).
+RED_OUTPUT: |
+  First run after wiring LIVE_DIRS: FAIL — docs/AI_HANDOFF/PLAN.md + tasks/*.md
+  legitimately reference `templates/` (they describe the rename); fixed by
+  excluding AI_HANDOFF except the 5 pinned live files.
+VERIFICATION:
+  command: yarn vitest run tests/consistency/templatePathStaleness.test.js
+  result: 4 pass / 0 fail / exit 0
+NEXT: ready for re-review
