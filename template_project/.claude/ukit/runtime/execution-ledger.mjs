@@ -973,7 +973,7 @@ const JOURNAL_VERSION = 1;
 const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
-const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress']);
+const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run']);
 const RECEIPT_KINDS = new Set(['source', 'write', 'verification']);
 
 function journalPathFor(target) {
@@ -1090,6 +1090,28 @@ function sanitizeReceiptForJournal(receipt) {
   return clean;
 }
 
+// TASK-007 (M04.1, FR-015): the resumable-run event carries a bounded pointer to
+// the C10 record — never the record itself (it lives under .ukit/storage/runs/).
+// Whitelisted fields only, each coerced to a bounded string/number so a journal
+// record can never carry prompt text or unbounded payloads.
+const JOURNAL_RUN_FIELDS = ['taskId', 'taskBoundary', 'stage', 'status', 'updatedAt'];
+const JOURNAL_RUN_FIELD_MAX = 160;
+
+function sanitizeRunForJournal(run) {
+  if (!run || typeof run !== 'object' || Array.isArray(run)) return null;
+  const clean = {};
+  for (const key of JOURNAL_RUN_FIELDS) {
+    const value = run[key];
+    if (value === undefined || value === null || value === '') continue;
+    if (typeof value === 'number') {
+      if (Number.isFinite(value)) clean[key] = value;
+      continue;
+    }
+    clean[key] = String(value).slice(0, JOURNAL_RUN_FIELD_MAX);
+  }
+  return typeof clean.taskId === 'string' && clean.taskId ? clean : null;
+}
+
 function buildJournalRecord({ event, eventId, payload, routeState }) {
   return {
     v: JOURNAL_VERSION,
@@ -1102,7 +1124,9 @@ function buildJournalRecord({ event, eventId, payload, routeState }) {
     type: event.type,
     event: event.type === 'receipt'
       ? { receipt: sanitizeReceiptForJournal(event.receipt), vibecode: event.vibecode === true }
-      : { ...event, type: undefined },
+      : event.type === 'resumable-run'
+        ? { run: sanitizeRunForJournal(event.run) }
+        : { ...event, type: undefined },
   };
 }
 
@@ -1160,6 +1184,12 @@ function parseJournalRecord(line, expectedSessionKey) {
     const receipt = record.event.receipt;
     if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
   }
+  if (record.type === 'resumable-run') {
+    const run = record.event.run;
+    if (!run || typeof run !== 'object' || typeof run.taskId !== 'string' || !run.taskId) {
+      return null;
+    }
+  }
   return record;
 }
 
@@ -1194,6 +1224,9 @@ function applyJournalRecord(ledger, record) {
   }
   if (record.type === 'notified') {
     return { ledger: { ...ledger, notified: true, updatedAt: Date.now() }, value: null };
+  }
+  if (record.type === 'resumable-run') {
+    return { ledger: applyResumableRunToLedger(ledger, record.event?.run), value: null };
   }
   if (record.type === 'stop-progress') {
     return applyStopProgressToLedger(ledger);
@@ -1424,6 +1457,25 @@ function applyStopProgressToLedger(ledger) {
   };
 }
 
+// TASK-007 (FR-015): the resumable-run event lands as a bounded pointer on the
+// ledger — newest updatedAt wins so a journaled replay can never resurrect a
+// superseded record pointer.
+function applyResumableRunToLedger(ledger, run) {
+  if (!run || typeof run !== 'object' || typeof run.taskId !== 'string' || !run.taskId) {
+    return ledger;
+  }
+  const incomingAt = Number.isFinite(run.updatedAt) ? run.updatedAt : Date.now();
+  const currentAt = Number.isFinite(ledger?.resumableRun?.updatedAt)
+    ? ledger.resumableRun.updatedAt
+    : -Infinity;
+  if (incomingAt < currentAt) return ledger;
+  return {
+    ...ledger,
+    resumableRun: { ...run, updatedAt: incomingAt },
+    updatedAt: Date.now(),
+  };
+}
+
 function liveBaseLedger(event, current, payload, routeState, harness, fallbackLedger) {
   if (event.type === 'receipt') {
     // A missing/foreign route state must never blank the evidence this session already
@@ -1481,6 +1533,8 @@ export async function recordLedgerEvent(event, {
       ledger = applyContinuationToLedger(ledger, event);
     } else if (event.type === 'notified') {
       ledger = { ...ledger, notified: true, updatedAt: Date.now() };
+    } else if (event.type === 'resumable-run') {
+      ledger = applyResumableRunToLedger(ledger, event.run);
     } else if (event.type === 'stop-progress') {
       if (!current && drained.applied === 0) {
         // A stop with no ledger at all creates nothing (historic noteStopProgress shape).

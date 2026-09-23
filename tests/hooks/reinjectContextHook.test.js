@@ -3,6 +3,11 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
+import {
+  RESUMABLE_RUN_SCHEMA_VERSION,
+  writeResumableRun,
+  resumableRunSourceFingerprint,
+} from '../../template_project/.claude/ukit/runtime/resumable-run.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const REINJECT_CONTEXT_HOOK = path.join(
@@ -1075,5 +1080,107 @@ describe('reinject-context hook', () => {
     // Below the clamp: 10 must clamp to 160 — the long line no longer fits.
     const clampedLow = await runWithBudget(10);
     expect(clampedLow).not.toContain(skillSignalLine);
+  });
+
+  // TASK-007 (M04.1, FR-015): on compaction resume the hook consumes the same C10
+  // record route-task persisted — phase/nextAction/hypotheses reinjected bounded,
+  // no master-doc reread. Stage off → the record is ignored entirely.
+  it('reinjects the persisted resumable run phase and next action after compaction', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ continuity: { resumableRun: { stage: 'shadow' } } }),
+      'utf8',
+    );
+    const fingerprint = await resumableRunSourceFingerprint(tmpDir);
+    const write = await writeResumableRun(tmpDir, {
+      schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+      taskId: 'task-resume-1',
+      taskBoundary: 'boundary-resume-1',
+      route: { routeVersion: 'rv1', mode: 'local-build', rigor: 'R1', contractVersion: 'cv1' },
+      budget: { policyVersion: 'pv1', consumed: 100, remaining: 900 },
+      workflow: { workflowId: 'wf', workflowVersion: 'wv1', phase: 'implement', completedBlocks: ['scope'] },
+      invariants: [],
+      hypotheses: ['h1: the lock timeout lost the receipt'],
+      decisions: [],
+      evidenceRefs: [],
+      escalationHistory: [],
+      unresolvedFailures: [],
+      nextAction: 'produce-verification-evidence',
+      sourceSnapshot: fingerprint,
+    }, { config: { continuity: { resumableRun: { stage: 'shadow' } } } });
+    expect(write.ok).toBe(true);
+
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/core/fileOps.js',
+            resumableRun: { taskId: 'task-resume-1', taskBoundary: 'boundary-resume-1', stage: 'shadow' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).toContain('Resumed run phase: implement');
+    expect(output).toContain('Resumed next action: produce-verification-evidence');
+    expect(output).toContain('h1: the lock timeout lost the receipt');
+  });
+
+  it('ignores the resumable record when continuity.resumableRun.stage is off', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ continuity: { resumableRun: { stage: 'off' } } }),
+      'utf8',
+    );
+    const fingerprint = await resumableRunSourceFingerprint(tmpDir);
+    const write = await writeResumableRun(tmpDir, {
+      schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+      taskId: 'task-resume-off',
+      taskBoundary: 'boundary-off',
+      route: { routeVersion: 'rv1', mode: 'local-build', rigor: 'R1', contractVersion: 'cv1' },
+      budget: { policyVersion: 'pv1', consumed: 0, remaining: 0 },
+      workflow: { workflowId: 'wf', workflowVersion: 'wv1', phase: 'implement', completedBlocks: [] },
+      invariants: [],
+      hypotheses: [],
+      decisions: [],
+      evidenceRefs: [],
+      escalationHistory: [],
+      unresolvedFailures: [],
+      nextAction: 'produce-verification-evidence',
+      sourceSnapshot: fingerprint,
+    }, { config: { continuity: { resumableRun: { stage: 'shadow' } } } });
+    expect(write.ok).toBe(true);
+
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/core/fileOps.js',
+            resumableRun: { taskId: 'task-resume-off', taskBoundary: 'boundary-off', stage: 'off' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).not.toContain('Resumed run phase');
+    expect(output).not.toContain('Resumed next action');
   });
 });

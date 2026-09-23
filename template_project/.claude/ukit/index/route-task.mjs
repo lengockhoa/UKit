@@ -18,6 +18,14 @@ import {
 import { ROUTE_CATALOG } from './route-catalog.mjs';
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
+import { recordLedgerEvent } from '../runtime/execution-ledger.mjs';
+import {
+  RESUMABLE_RUN_SCHEMA_VERSION,
+  readResumableRun,
+  resumableRunSourceFingerprint,
+  safeTaskId,
+  writeResumableRun,
+} from '../runtime/resumable-run.mjs';
 
 const {
   resolveContext,
@@ -1436,6 +1444,8 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     recentOutputSnapshot,
     previousRouteSummary: null,
     escalationConfig,
+    sessionId: normalizedInput.sessionId ?? null,
+    indexGeneratedAtMs,
   });
   const sharedState = createSharedRouteState({
     route,
@@ -1657,6 +1667,8 @@ async function main() {
     recentOutputSnapshot,
     previousRouteSummary: previousState?.routeSummary ?? null,
     escalationConfig,
+    sessionId,
+    indexGeneratedAtMs,
   });
   await seedHelperCaches({
     rootDir,
@@ -2011,6 +2023,167 @@ export async function runRouteDecisionShadow({
   return receipt;
 }
 
+// --- M04.1 resumable run emit (TASK-007, SPEC §5 FR-013..FR-015) --------------
+// At route finalize, stage != 'off' persists/updates the C10 record under
+// .ukit/storage/runs/<taskId>.json through resumable-run.mjs's fail-closed
+// lock/journal path, then lands a bounded `resumable-run` pointer event on the
+// execution ledger. Stage 'off' (or absent/malformed) returns null before any
+// I/O — the route stays byte-identical. Every failure is advisory: routing never
+// fails over run-state persistence.
+
+// Same absent/malformed → 'off' contract as the routing.* stage resolvers; the
+// stage key lives under continuity.resumableRun (TASK-001 config block).
+export function resolveResumableRunStage(config = null) {
+  const stage = config?.continuity?.resumableRun?.stage;
+  return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
+}
+
+// The logical task boundary is the explicit user prompt — a new prompt means a
+// new task, so the persisted record resets instead of merging stale plans.
+// Hashed: prompt text never persists (C10 redaction contract).
+function resumableTaskBoundary(routingContext = {}) {
+  const text = String(
+    routingContext.lastExplicitUserPromptText ?? routingContext.promptText ?? '',
+  ).trim();
+  return text
+    ? crypto.createHash('sha256').update(text).digest('hex').slice(0, 32)
+    : 'no-prompt';
+}
+
+// Session-scoped when a session id exists (one record file per session, reset by
+// taskBoundary); prompt-scoped otherwise so concurrent anonymous routes never
+// collide on a shared 'default' file.
+function resumableTaskId({ sessionId = null, taskBoundary }) {
+  return safeTaskId(sessionId || `prompt-${taskBoundary}`);
+}
+
+// Merge semantics: within the same taskBoundary the record is UPDATED — plans
+// (hypotheses/decisions/failures) and completed receipts carry forward; a new
+// boundary starts a fresh record. The phase that just completed is appended to
+// completedBlocks when it changes.
+function buildResumableRunRecord({
+  taskId,
+  taskBoundary,
+  routeSummary,
+  previousRecord = null,
+  sourceSnapshot,
+}) {
+  const previous = previousRecord && previousRecord.taskBoundary === taskBoundary
+    ? previousRecord
+    : null;
+  const phase = String(
+    routeSummary?.continuationState?.nextMilestone
+      ?? routeSummary?.nextActionType
+      ?? 'routed',
+  ).slice(0, 512);
+  const completedBlocks = [...(previous?.workflow?.completedBlocks ?? [])];
+  const previousPhase = previous?.workflow?.phase;
+  if (previousPhase && previousPhase !== phase && !completedBlocks.includes(previousPhase)) {
+    completedBlocks.push(previousPhase);
+  }
+  const nextAction = routeSummary?.nextActionCommand ?? routeSummary?.nextActionType ?? null;
+  return {
+    schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+    taskId,
+    taskBoundary,
+    route: {
+      routeVersion: String(ROUTE_VERSION),
+      mode: String(routeSummary?.executionMode ?? 'unknown'),
+      rigor: String(routeSummary?.execution?.rigor ?? 'unresolved'),
+      contractVersion: String(ROUTE_CONTRACT_VERSION),
+    },
+    budget: {
+      policyVersion: String(routeSummary?.ceremonyBudget?.policyVersion ?? ROUTE_CONTRACT_VERSION),
+      consumed: 0,
+      remaining: Number.isFinite(routeSummary?.ceremonyBudget?.limits?.maxReadPasses)
+        ? routeSummary.ceremonyBudget.limits.maxReadPasses
+        : 0,
+    },
+    workflow: {
+      workflowId: String(routeSummary?.workflowPolicyName ?? 'route'),
+      workflowVersion: 'v1',
+      phase,
+      completedBlocks,
+    },
+    invariants: previous?.invariants ?? [],
+    hypotheses: previous?.hypotheses ?? [],
+    decisions: previous?.decisions ?? [],
+    evidenceRefs: previous?.evidenceRefs ?? [],
+    escalationHistory: previous?.escalationHistory ?? [],
+    unresolvedFailures: previous?.unresolvedFailures ?? [],
+    nextAction: typeof nextAction === 'string' ? nextAction.slice(0, 512) : null,
+    sourceSnapshot,
+  };
+}
+
+/**
+ * Emit/update the C10 record at route finalize. Returns the bounded pointer
+ * ({taskId, taskBoundary, stage, status}) that rides routeSummary.resumableRun
+ * additively, or null when the stage is off. Never throws.
+ */
+export async function emitResumableRun({
+  rootDir = process.cwd(),
+  config = null,
+  routeSummary = null,
+  routingContext = {},
+  sessionId = null,
+  indexGeneratedAtMs = null,
+  projectVerification = null,
+  signal = null,
+  deadlineMs = null,
+} = {}) {
+  const stage = resolveResumableRunStage(config);
+  if (stage === 'off') return null;
+  try {
+    const taskBoundary = resumableTaskBoundary(routingContext);
+    const taskId = resumableTaskId({ sessionId, taskBoundary });
+    const fingerprint = await resumableRunSourceFingerprint(rootDir, { indexGeneratedAtMs });
+    const sourceSnapshot = {
+      source: String(projectVerification?.fingerprint ?? 'none'),
+      ...fingerprint,
+    };
+    // Read-then-write: within the same boundary the record is updated (plans and
+    // receipts carry forward); a boundary change reads 'absent' → fresh record.
+    const resumed = await readResumableRun(rootDir, { taskId, taskBoundary });
+    const previousRecord = resumed.status === 'fresh' || resumed.status === 'stale'
+      ? resumed.record
+      : null;
+    const record = buildResumableRunRecord({
+      taskId,
+      taskBoundary,
+      routeSummary,
+      previousRecord,
+      sourceSnapshot,
+    });
+    const write = await writeResumableRun(rootDir, record, {
+      signal,
+      deadlineMs: deadlineMs ?? undefined,
+      config: { continuity: { resumableRun: { stage } } },
+    });
+    const status = write.ok
+      ? 'written'
+      : (write.journaled ? 'journaled' : `skipped-${write.reason ?? 'unknown'}`);
+    const pointer = { taskId, taskBoundary, stage, status };
+    // Ledger pointer event — same fail-closed journal discipline; advisory only.
+    try {
+      await recordLedgerEvent(
+        { type: 'resumable-run', run: { ...pointer, updatedAt: record.updatedAt ?? Date.now() } },
+        {
+          projectRoot: rootDir,
+          payload: sessionId ? { session_id: sessionId } : {},
+          signal,
+          deadlineMs: deadlineMs ?? undefined,
+        },
+      );
+    } catch {
+      // ledger pointer loss is advisory — the record itself is already durable
+    }
+    return pointer;
+  } catch {
+    return null; // persistence must never fail the route
+  }
+}
+
 async function finalizeTaskRoute({
   rootDir = process.cwd(),
   commandNamespace = '.claude',
@@ -2023,6 +2196,8 @@ async function finalizeTaskRoute({
   recentOutputSnapshot = null,
   previousRouteSummary = null,
   escalationConfig = null,
+  sessionId = null,
+  indexGeneratedAtMs = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const activeSkills = preparedRoute?.activeSkills ?? [];
@@ -2131,6 +2306,23 @@ async function finalizeTaskRoute({
   });
   if (decisionShadow) {
     routeSummary.decisionPlane = decisionShadow;
+  }
+  // M04.1 (TASK-007): stage-gated resumable-run emit. 'off' → null and nothing
+  // else happens (byte-identical route); any other stage → the C10 record is
+  // persisted/updated under .ukit/storage/runs/ and a bounded pointer lands on
+  // the execution ledger. The pointer rides routeSummary.resumableRun so the
+  // shared route state carries the taskId reinject-context resumes from.
+  const resumableRun = await emitResumableRun({
+    rootDir: absoluteRoot,
+    config: escalationConfig,
+    routeSummary,
+    routingContext,
+    sessionId,
+    indexGeneratedAtMs,
+    projectVerification,
+  });
+  if (resumableRun) {
+    routeSummary.resumableRun = resumableRun;
   }
   const approachSelector = routeSummary?.approachSelector ?? null;
 
@@ -4822,6 +5014,10 @@ export function compactRouteSummary(routeSummary = null) {
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,
+    // M04.1 (TASK-007): the resumable-run pointer survives compaction so
+    // reinject-context resumes from the same taskId/boundary. Conditional
+    // spread — stage-off output stays byte-identical (no key when absent).
+    ...(routeSummary.resumableRun ? { resumableRun: routeSummary.resumableRun } : {}),
     // v3 advisory blocks: survive compaction so printRouteState and cached/shared route
     // states still emit them. Null when the lane suppresses them — cheap either way.
     workflowPolicyName: routeSummary.workflowPolicyName ?? null,

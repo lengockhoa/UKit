@@ -21,7 +21,7 @@ Wire the C10 record into the live path: `route-task.mjs` emits/updates it at rou
 
 ## Progress
 
-<!-- milestone entries appended by executor -->
+- 2026-09-24T02:08:30+07:00 · milestone: resumable-run wiring green · last-green: resumableRunWiring 6/6 + reinjectContextHook 25/25 + verification set 46/46 + adjacent 110/110 · files: template_project/.claude/ukit/index/route-task.mjs, template_project/.claude/ukit/runtime/execution-ledger.mjs, template_project/.claude/ukit/runtime/reinject-context.mjs, template_project/.claude/ukit/runtime/resumable-run.mjs, tests/hooks/resumableRunWiring.test.js, tests/hooks/reinjectContextHook.test.js · drift: resumable-run.mjs gained resumableRunSourceFingerprint — the shared producer/consumer fingerprint helper the FR-014 resume contract needs (one format, no duplicated derivation)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -68,3 +68,54 @@ yarn test tests/hooks/resumableRunWiring.test.js tests/hooks/reinjectContextHook
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:W5T007
+SUMMARY: Wired the C10 resumable-run record into the live path: route-task.mjs emits/updates it at route finalize behind continuity.resumableRun.stage (emitResumableRun + resolveResumableRunStage, pointer rides routeSummary.resumableRun through compaction), execution-ledger.mjs accepts a bounded `resumable-run` journal event (sanitize/parse/apply, newest-updatedAt wins), and reinject-context.mjs reinjects phase/nextAction/hypotheses from the same record on compaction resume (stage-off → zero reads). resumable-run.mjs gained resumableRunSourceFingerprint — the single shared producer/consumer fingerprint (index generatedAt + raw config hash).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 covered (route emit happy, reinject resume happy, stage-off byte-identical, task-boundary reset, stale invalidation, journal-under-lock-timeout)
+FILES_CHANGED:
+  - template_project/.claude/ukit/index/route-task.mjs: emitResumableRun/resolveResumableRunStage/buildResumableRunRecord + finalize wiring + compactRouteSummary carry
+  - template_project/.claude/ukit/runtime/execution-ledger.mjs: 'resumable-run' in LEDGER_EVENT_TYPES + sanitizeRunForJournal + parse/apply + recordLedgerEvent branch
+  - template_project/.claude/ukit/runtime/reinject-context.mjs: buildResumableRunLines + dynamicLines wiring + anchor prefixes
+  - template_project/.claude/ukit/runtime/resumable-run.mjs: resumableRunSourceFingerprint export
+  - tests/hooks/resumableRunWiring.test.js: new (6 tests)
+  - tests/hooks/reinjectContextHook.test.js: +2 tests (resume consumption, stage-off ignore)
+TESTS_ADDED:
+  - tests/hooks/resumableRunWiring.test.js: writes a valid C10 record at stage != off; stage off writes no record and keeps the route byte-identical; new explicit task boundary resets the record; source/index change marks stale and invalidates plans only; commits a resumable-run event onto the ledger; journals a resumable-run event under lock timeout and reconciles on next lock
+  - tests/hooks/reinjectContextHook.test.js: reinjects the persisted resumable run phase and next action after compaction; ignores the resumable record when stage is off
+RED_OUTPUT: |
+  FAIL  tests/hooks/resumableRunWiring.test.js > route finalize emits the resumable run record > writes a valid C10 record under .ukit/storage/runs at stage != off
+  AssertionError: expected undefined to be truthy   (routeSummary.resumableRun absent)
+  FAIL  ... > a new explicit task boundary resets the record instead of merging stale state
+  FAIL  ... > a source/index change between persist and resume marks the record stale and invalidates plans only
+    (resumableRunSourceFingerprint not exported)
+  FAIL  ... > commits a resumable-run event onto the ledger when the lock is free
+  AssertionError: expected undefined to be true   (result.committed — 'resumable-run' rejected as invalid-event)
+  FAIL  ... > journals a resumable-run event under lock timeout and reconciles it on the next lock
+  AssertionError: expected undefined to be true   (journaled)
+   Test Files  1 failed (1)   Tests  5 failed | 1 passed (6)
+VERIFICATION:
+  command: yarn test tests/hooks/resumableRunWiring.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/executionLedgerRiskGate.test.js tests/index/routeTaskAtomicWrites.test.js
+  result: 4 files / 46 tests, all pass
+  output_excerpt: |
+     ✓ tests/hooks/resumableRunWiring.test.js (6 tests) 597ms
+     ✓ tests/index/routeTaskAtomicWrites.test.js (5 tests) 2567ms
+     ✓ tests/hooks/reinjectContextHook.test.js (25 tests) 2773ms
+     ✓ tests/hooks/executionLedgerRiskGate.test.js (10 tests) 3ms
+     Test Files  4 passed (4)
+     Tests  46 passed (46)
+  adjacent_regression: |
+    yarn test tests/hooks/executionLedger.test.js tests/hooks/executionLedgerConcurrency.test.js
+      tests/hooks/executionLedgerDrainCommitRace.test.js tests/core/resumableRun.test.js
+      tests/index/routeTaskUserLayer.test.js tests/index/routeTaskRiskEscalation.test.js
+      tests/index/routeTaskLimits.test.js tests/index/resolvedRouteContract.test.js
+    → Test Files 8 passed (8), Tests 110 passed (110)
+ISSUES: none — installed-copy sync is automatic via manifests/platform.full.yaml directory items (same as TASK-006)
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, per handoff protocol
+NEXT: ready for review
+```

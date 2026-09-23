@@ -535,6 +535,40 @@ export async function invalidateResumableRun(projectRoot, taskId, codes, {
   return { ok: false, reason: outcome?.reason ?? 'busy' };
 }
 
+/**
+ * The shared resume-side fingerprint (TASK-007, FR-014/FR-015): the two keys a
+ * consumer can recompute cheaply at resume time — `index` (the code-index meta
+ * artifact's generatedAt stamp; a rebuild always changes it) and `config` (a
+ * content hash of the raw project runtime config). Producers MAY snapshot more
+ * keys (e.g. a project-verification `source` fingerprint); readers only compare
+ * the keys they pass in. `indexGeneratedAtMs` lets the route path pass the value
+ * it already computed instead of re-reading the artifact.
+ */
+export async function resumableRunSourceFingerprint(projectRoot, { indexGeneratedAtMs } = {}) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  let index = indexGeneratedAtMs;
+  if (index === undefined) {
+    const meta = await readJson(
+      path.join(projectRoot, '.cache', 'index', 'meta.json'),
+      null,
+    );
+    const parsed = Date.parse(String(meta?.generatedAt ?? ''));
+    index = Number.isNaN(parsed) ? null : parsed;
+  }
+  let configText = null;
+  try {
+    configText = await fs.readFile(runtimePaths.configPath, 'utf8');
+  } catch {
+    configText = null;
+  }
+  return {
+    index: index === null || index === undefined ? 'none' : String(index),
+    config: configText === null
+      ? 'none'
+      : crypto.createHash('sha256').update(configText).digest('hex').slice(0, 32),
+  };
+}
+
 // --- CLI (diagnostics) ---------------------------------------------------------
 
 async function main() {

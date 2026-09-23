@@ -20,6 +20,10 @@ import {
   writeCompactPressureState,
   writeThresholdCompactPlan,
 } from './compact-threshold.mjs';
+import {
+  readResumableRun,
+  resumableRunSourceFingerprint,
+} from './resumable-run.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -66,6 +70,46 @@ const INLINE_SUMMARY_TAIL_PATTERNS = [
   /\b(Duration|Start at)\b/i,
 ];
 
+
+// TASK-007 (M04.1, FR-015): on compaction resume, consume the SAME C10 record
+// route-task persisted (no second format, no master-doc reread). The shared
+// route state carries the bounded pointer (routeSummary.resumableRun); the
+// record under .ukit/storage/runs/ supplies phase/nextAction/hypotheses.
+// Stage 'off' (or absent/malformed) → no read at all. A stale record still
+// reinjects its surviving sections — the invalidation already dropped the
+// dependent plans. Never throws: resume is advisory.
+async function buildResumableRunLines(projectRoot, state, config) {
+  try {
+    const stage = config?.continuity?.resumableRun?.stage;
+    if (typeof stage !== 'string' || stage === 'off') return [];
+    const pointer = state?.routeSummary?.resumableRun;
+    if (!pointer || typeof pointer.taskId !== 'string' || !pointer.taskId) return [];
+    const sourceFingerprint = await resumableRunSourceFingerprint(projectRoot);
+    const resumed = await readResumableRun(projectRoot, {
+      taskId: pointer.taskId,
+      taskBoundary: typeof pointer.taskBoundary === 'string' ? pointer.taskBoundary : undefined,
+      sourceFingerprint,
+    });
+    if (resumed.status === 'absent' || resumed.status === 'invalid') return [];
+    const record = resumed.record;
+    if (!record) return [];
+    const lines = [];
+    if (resumed.status === 'stale') {
+      lines.push('- Resumed run: stale — source/index changed since persist; dependent plans were invalidated, completed receipts kept.');
+    }
+    const phase = String(record.workflow?.phase ?? '').trim();
+    if (phase) lines.push(`- Resumed run phase: ${phase}`);
+    const nextAction = typeof record.nextAction === 'string' ? record.nextAction.trim() : '';
+    if (nextAction) lines.push(`- Resumed next action: ${nextAction}`);
+    for (const hypothesis of (Array.isArray(record.hypotheses) ? record.hypotheses : []).slice(0, 3)) {
+      const text = String(hypothesis ?? '').trim();
+      if (text) lines.push(`- Resumed hypothesis: ${text}`);
+    }
+    return lines;
+  } catch {
+    return [];
+  }
+}
 async function main() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR && path.isAbsolute(process.env.CLAUDE_PROJECT_DIR)
     ? process.env.CLAUDE_PROJECT_DIR
@@ -109,6 +153,7 @@ async function main() {
     ...await buildPreviousContextLines(projectRoot, state, config),
     ...await buildRecentOutputLines(projectRoot, config),
     ...await buildResolverHintLines(projectRoot, state),
+    ...await buildResumableRunLines(projectRoot, state, config),
     ...await buildDuraOneHintLines(projectRoot),
     // Post-compact discipline: the host summary keeps whatever it kept — the fastest way to
     // re-inflate a just-compacted session is re-reading old files/logs to "recover" detail
@@ -141,6 +186,9 @@ async function main() {
     || line.startsWith('- Decision rule:')
     || line.startsWith('- Previous context:')
     || line.startsWith('- Recent command output:')
+    || line.startsWith('- Resumed run')
+    || line.startsWith('- Resumed next action:')
+    || line.startsWith('- Resumed hypothesis:')
     || line.startsWith('- Recent delegation hint:')
   ));
   const maxTokens = Math.max(160, Math.min(640, Number(config.memory?.maxInjectionTokens) || 320));
