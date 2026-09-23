@@ -1,6 +1,6 @@
 # TASK-008 — `ukit playbook` command
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -26,6 +26,8 @@ body.
 - `tests/cli/playbookCommand.test.js` — (new) the tests below.
 
 ## Progress
+
+- 2026-09-23T12:25:00 · milestone: playbook CLI · last-green: vitest tests/cli/playbookCommand.test.js + tests/cli/index.test.js → 27/27 PASS; smoke `node bin/ukit playbook list|show|--help` + unknown-id exit 1 · files: src/cli/commands/playbook.js, src/cli/index.js, tests/cli/playbookCommand.test.js, tests/cli/index.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -71,3 +73,41 @@ Split from the original TASK-008 draft (validator counted 8 target files). The
 `memory --user` + doctor + README surface moved to TASK-010.
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT008
+SUMMARY: Added `ukit playbook list|show` — list prints `id | source | lanes` rows from
+  listPlaybooks (builtin/user/project), show prints `source: <level>` + resolved body
+  via resolvePlaybook; unknown id throws `Unknown playbook: <id>` (bin exits 1);
+  `--help` text; empty state prints the named-builtins line. Dispatch + help entry
+  wired in src/cli/index.js.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented verbatim, plus a
+  --help test and an index.test.js routing test.
+FILES_CHANGED:
+  - src/cli/commands/playbook.js: new runPlaybook + printPlaybookHelp
+  - src/cli/index.js: playbook dispatch + help entry
+  - tests/cli/playbookCommand.test.js: new — 6 tests
+  - tests/cli/index.test.js: playbook mock + routing test
+TESTS_ADDED:
+  - tests/cli/playbookCommand.test.js: list builtin+user rows; show user body;
+    show builtin body; unknown id throws; empty state; --help
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/cli/playbookCommand.test.js tests/cli/index.test.js
+  result: 27 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/cli/index.test.js (21 tests) 7ms
+    Test Files  2 passed (2)
+         Tests  27 passed (27)
+  RED: confirmed — suite failed at import (playbook.js missing) before implementation.
+  Smoke: `node bin/ukit playbook --help|list|show bug-fix|show nope` — help text,
+  user/builtin rows, `source: user` + body, `Unknown playbook: nope` exit=1.
+ISSUES: none — note: `runPlaybook` accepts an optional `builtins` injection so the
+  empty-state branch (unreachable with shipped builtins) is testable.
+HANDOFF_TO_REVIEWER: yes — handoff pipeline, STATUS DONE.
+NEXT: ready for review
+```

@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { deriveTaskRoute, buildRouteSummary, checkWorklogBudget } from '../../src/index/taskRouting.js';
+import { deriveTaskRoute, buildRouteSummary, checkWorklogBudget, WORKFLOW_POLICIES } from '../../src/index/taskRouting.js';
 import { ORCHESTRATION_LADDER_CASES } from '../fixtures/orchestrationLadderCases.js';
 
 let tmpDir;
@@ -1808,5 +1808,97 @@ describe('buildRouteSummary — v3 advisory blocks', () => {
       runtimeConfig: { modelRoles: { code: 'smart', 'fast-worker': 'inherit-parent' } },
     });
     expect(again.modelRolesBlock).toBe(summary.modelRolesBlock);
+  });
+});
+
+// TASK-007 (SPEC FR-009): deriveTaskRoute resolves the lane's workflow policy through
+// resolvePlaybook — project playbook > user playbook > builtin — and stamps
+// routeSummary.workflowPolicySource. homeDir is injected so tests never touch the
+// developer's real ~/.ukit.
+describe('deriveTaskRoute — user-level playbook layer', () => {
+  let homeDir;
+
+  beforeEach(async () => {
+    homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-user-home-'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(homeDir, { recursive: true, force: true });
+  });
+
+  async function writePlaybook(dir, name, body) {
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, `${name}.md`), body, 'utf8');
+  }
+
+  const debugPrompt = 'Debug why this test is flaky in fileOps';
+
+  it('emits the user playbook body with workflowPolicySource user', async () => {
+    await writePlaybook(
+      path.join(homeDir, '.ukit', 'playbooks'),
+      'bug-fix',
+      '---\nid: bug-fix\nlanes: [find-cause]\n---\nUSER BUG FIX PLAYBOOK\n',
+    );
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: debugPrompt,
+      targetFile: 'src/core/fileOps.js',
+      homeDir,
+    });
+
+    expect(route.routeSummary.executionMode).toBe('find-cause');
+    expect(route.routeSummary.workflowPolicyName).toBe('bug-fix');
+    expect(route.routeSummary.workflowPolicy).toBe('USER BUG FIX PLAYBOOK');
+    expect(route.routeSummary.workflowPolicySource).toBe('user');
+  });
+
+  it('project playbook beats user playbook', async () => {
+    await writePlaybook(
+      path.join(homeDir, '.ukit', 'playbooks'),
+      'bug-fix',
+      '---\nid: bug-fix\n---\nUSER BUG FIX PLAYBOOK\n',
+    );
+    await writePlaybook(
+      path.join(tmpDir, '.ukit', 'playbooks'),
+      'bug-fix',
+      '---\nid: bug-fix\n---\nPROJECT BUG FIX PLAYBOOK\n',
+    );
+
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: debugPrompt,
+      targetFile: 'src/core/fileOps.js',
+      homeDir,
+    });
+
+    expect(route.routeSummary.executionMode).toBe('find-cause');
+    expect(route.routeSummary.workflowPolicy).toBe('PROJECT BUG FIX PLAYBOOK');
+    expect(route.routeSummary.workflowPolicySource).toBe('project');
+  });
+
+  it('falls back to the builtin policy when no playbook files exist', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: debugPrompt,
+      targetFile: 'src/core/fileOps.js',
+      homeDir,
+    });
+
+    expect(route.routeSummary.executionMode).toBe('find-cause');
+    expect(route.routeSummary.workflowPolicy).toBe(WORKFLOW_POLICIES['bug-fix']);
+    expect(route.routeSummary.workflowPolicySource).toBe('builtin');
+  });
+
+  it('omits workflowPolicySource on lanes with no workflow policy', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'what does this function do?',
+      homeDir,
+    });
+
+    expect(route.routeSummary.workflowPolicy).toBeNull();
+    expect(route.routeSummary.workflowPolicyName).toBeNull();
+    expect('workflowPolicySource' in route.routeSummary).toBe(false);
   });
 });

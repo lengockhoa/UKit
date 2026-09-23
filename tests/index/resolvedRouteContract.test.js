@@ -312,7 +312,9 @@ describe('deriveTaskRoute — stage flag end to end', () => {
   it('emits no grouped fields when the project has no config', async () => {
     const route = await deriveTaskRoute({
       rootDir: tmpDir,
-      promptText: 'fix the typo in the label',
+      // Informational lane carries no workflow policy — keeps the frozen key set
+      // exact (workflowPolicySource is emitted only when a policy is emitted).
+      promptText: 'what does this function do?',
     });
     expect(route.routeSummary.routeVersion).toBeUndefined();
     expect(route.routeSummary.intent).toBeUndefined();

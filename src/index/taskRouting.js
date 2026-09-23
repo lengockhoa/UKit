@@ -13,6 +13,7 @@ import {
   MODEL_TIER_BY_CONTRACT,
 } from '../core/executionContracts.js';
 import { resolveModelRoles, readMergedRuntimeConfig } from '../core/runtimeConfig.js';
+import { resolvePlaybook } from '../core/userPlaybooks.js';
 
 // --- v3 route-side advisory blocks (docs/pstack/SPEC-playbook-todo.md, ------------------
 // SPEC-principle-index.md, SPEC-model-roles.md). All three are additive stdout text —
@@ -419,12 +420,13 @@ export async function deriveTaskRoute({
   commandNamespace = '.claude',
   autonomyLevel = 'balanced',
   runtimeConfig = null,
+  homeDir = undefined,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   // M01.1: additive route-schema stage. Absent config / absent key / unknown value all
   // resolve to "off" — the route then stays byte-identical to the pre-M01.1 shape.
   const resolvedRuntimeConfig = runtimeConfig
-    ?? await readMergedRuntimeConfig(absoluteRoot);
+    ?? await readMergedRuntimeConfig(absoluteRoot, { homeDir });
   const routeSchemaStage = resolveRouteSchemaStage(resolvedRuntimeConfig);
   const normalizedPrompt = String(promptText || '').trim();
   const normalizedCommand = String(commandText || '').trim();
@@ -550,6 +552,13 @@ export async function deriveTaskRoute({
     ? await checkHandoffBudget(absoluteRoot)
     : null;
   const worklogBudget = await checkWorklogBudget(absoluteRoot);
+  // SPEC FR-009: the lane's workflow policy resolves through the playbook layer —
+  // project playbook > user playbook > builtin. resolvePlaybook already falls back to
+  // the builtin table, so a null result only means the lane has no policy at all.
+  const workflowPolicyName = WORKFLOW_POLICY_BY_MODE[executionMode] ?? null;
+  const resolvedWorkflowPolicy = workflowPolicyName
+    ? await resolvePlaybook(workflowPolicyName, { projectRoot: absoluteRoot, homeDir })
+    : null;
   const routeSummary = buildRouteSummary({
     activeSkills,
     routingContext: {
@@ -572,6 +581,7 @@ export async function deriveTaskRoute({
     worklogBudget,
     routeSchemaStage,
     runtimeConfig: resolvedRuntimeConfig,
+    resolvedWorkflowPolicy,
   });
   const approachSelector = routeSummary?.approachSelector ?? null;
 
@@ -612,6 +622,7 @@ export function buildRouteSummary({
   contextDocs = null,
   routeSchemaStage = 'off',
   runtimeConfig = null,
+  resolvedWorkflowPolicy = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -687,7 +698,9 @@ export function buildRouteSummary({
   // v3 advisory blocks (SPEC-playbook-todo / SPEC-principle-index / SPEC-model-roles):
   // additive stdout text only — never change mode selection.
   const workflowPolicyName = WORKFLOW_POLICY_BY_MODE[executionMode] ?? null;
-  const workflowPolicy = workflowPolicyName ? WORKFLOW_POLICIES[workflowPolicyName] : null;
+  const workflowPolicy = workflowPolicyName
+    ? (resolvedWorkflowPolicy?.body ?? WORKFLOW_POLICIES[workflowPolicyName])
+    : null;
   const principleIndex = shouldEmitPrincipleIndex({ taskType, executionMode })
     ? PRINCIPLE_INDEX
     : null;
@@ -739,6 +752,9 @@ export function buildRouteSummary({
     contextDocs: resolvedContextDocs,
     workflowPolicyName,
     workflowPolicy,
+    // TASK-007: emitted only when a policy is emitted — the stage-off route shape
+    // stays unchanged on lanes that carry no workflow policy.
+    ...(workflowPolicy ? { workflowPolicySource: resolvedWorkflowPolicy?.source ?? 'builtin' } : {}),
     principleIndex,
     modelRolesBlock,
     line: summaryLine || 'task=unknown',

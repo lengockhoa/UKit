@@ -9,6 +9,7 @@ import { runUpdate } from './commands/update.js';
 import { runCode } from './commands/code.js';
 import { runMetrics } from './commands/metrics.js';
 import { runFeedback } from './commands/feedback.js';
+import { runPlaybook } from './commands/playbook.js';
 
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
@@ -67,6 +68,11 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     return;
   }
 
+  if (command === 'playbook') {
+    await runPlaybook({ projectRoot, argv: commandArgv });
+    return;
+  }
+
   if (command === 'metrics') {
     await runMetrics({ projectRoot, argv: commandArgv });
     return;
@@ -110,6 +116,7 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
     console.log('  code               Context compiler surface (peek/search/context/impact)');
     console.log('  status             Show UKit runtime status');
     console.log('  memory             Inspect shared UKit memory');
+    console.log('  playbook           List/show playbooks (project > user > builtin)');
     console.log('  metrics            Telemetry roll-up (route outcomes, failure patterns, memory)');
     console.log('  feedback           Record or list wrong-route feedback labels');
     console.log('  update             Upgrade the global UKit CLI to the latest version');

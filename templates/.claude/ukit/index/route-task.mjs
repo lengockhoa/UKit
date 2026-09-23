@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 // module-bottom direct-CLI check. Normal-path fs stays async.
 import * as fsSync from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -585,7 +586,7 @@ async function resolveVisionModel({ rootDir = process.cwd() } = {}) {
     gateway = null;
   }
 
-  const config = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
+  const config = await readMergedConfig(rootDir);
   const fallbackModel = config?.orchestration?.modelTiers?.vision?.fallbackModel;
 
   if (gateway?.unicMode && gateway.aliasAvailable === false) {
@@ -856,10 +857,22 @@ async function buildRouteHotFingerprint({ rootDir, input, budget }) {
   }
 
   if (!payload.ioBudgetExhausted && !budget.expired()) {
-    const configPath = path.join(absoluteRoot, '.ukit', 'storage', 'config.json');
-    const configStat = await countRouteIo(budget, statOrNothing(configPath));
-    payload.config = configStat
-      ? { ...statFingerprintTuple(configStat), content: await countRouteIo(budget, readJson(configPath, null)) }
+    // Fingerprint both layers: a user-config edit must invalidate the hot cache the
+    // same way a project-config edit does.
+    const projectConfigStat = await countRouteIo(
+      budget,
+      statOrNothing(path.join(absoluteRoot, '.ukit', 'storage', 'config.json')),
+    );
+    const userConfigStat = await countRouteIo(
+      budget,
+      statOrNothing(path.join(os.homedir(), '.ukit', 'storage', 'config.json')),
+    );
+    payload.config = (projectConfigStat || userConfigStat)
+      ? {
+          project: statFingerprintTuple(projectConfigStat),
+          user: statFingerprintTuple(userConfigStat),
+          content: await countRouteIo(budget, readMergedConfig(absoluteRoot)),
+        }
       : null;
   }
 
@@ -1110,7 +1123,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
   // Phase 2 — bounded full computation. Mirrors main()'s pipeline minus the shared-state,
   // audit and helper-cache-seeding writes (main() stays the single writer for those).
   const escalationConfig = scan.configJson
-    ?? await readJson(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'), null);
+    ?? await readMergedConfig(absoluteRoot);
   const preparedRoute = await prepareTaskRoute({
     rootDir: absoluteRoot,
     promptText: normalizedInput.promptText,
@@ -1244,7 +1257,7 @@ async function main() {
   const previousStateOwnershipBlocked = hasRouteStateOwner(persistedPreviousState)
     && !isRouteStateCompatible(persistedPreviousState, sessionId);
   const previousState = previousStateOwnershipBlocked ? {} : persistedPreviousState;
-  const escalationConfig = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
+  const escalationConfig = await readMergedConfig(rootDir);
   const targetFile = readFlagValue(args, '--target');
   const taskType = readFlagValue(args, '--type');
   const commandText = readFlagValue(args, '--tool-command') ?? '';
@@ -1639,6 +1652,12 @@ async function finalizeTaskRoute({
     contextRecommendation,
     verificationRecommendation,
   });
+  // SPEC FR-009 mirror: project playbook > user playbook > builtin. resolveWorkflowPolicy
+  // already falls back to the builtin table, so null only means the lane has no policy.
+  const workflowPolicyName = WORKFLOW_POLICY_BY_MODE[routingContext.executionMode] ?? null;
+  const resolvedWorkflowPolicy = workflowPolicyName
+    ? await resolveWorkflowPolicy(workflowPolicyName, { projectRoot: absoluteRoot })
+    : null;
   const routeSummary = buildRouteSummary({
     activeSkills,
     routingContext,
@@ -1647,6 +1666,7 @@ async function finalizeTaskRoute({
     nextAction,
     routeSchemaStage: resolveRouteSchemaStage(escalationConfig),
     runtimeConfig: escalationConfig,
+    resolvedWorkflowPolicy,
   });
   routeSummary.continuationState = advanceContinuationState(
     routeSummary.continuationState,
@@ -2597,6 +2617,7 @@ function buildRouteSummary({
   contextDocs = null,
   routeSchemaStage = 'off',
   runtimeConfig = null,
+  resolvedWorkflowPolicy = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -2683,7 +2704,9 @@ function buildRouteSummary({
   // v3 advisory blocks (SPEC-playbook-todo / SPEC-principle-index / SPEC-model-roles):
   // additive stdout text only — never change mode selection.
   const workflowPolicyName = WORKFLOW_POLICY_BY_MODE[executionMode] ?? null;
-  const workflowPolicy = workflowPolicyName ? WORKFLOW_POLICIES[workflowPolicyName] : null;
+  const workflowPolicy = workflowPolicyName
+    ? (resolvedWorkflowPolicy?.body ?? WORKFLOW_POLICIES[workflowPolicyName])
+    : null;
   const principleIndex = shouldEmitPrincipleIndex({ taskType, executionMode })
     ? PRINCIPLE_INDEX
     : null;
@@ -2733,6 +2756,9 @@ function buildRouteSummary({
     contextDocs: resolvedContextDocs,
     workflowPolicyName,
     workflowPolicy,
+    // TASK-007: emitted only when a policy is emitted — the stage-off route shape
+    // stays unchanged on lanes that carry no workflow policy.
+    ...(workflowPolicy ? { workflowPolicySource: resolvedWorkflowPolicy?.source ?? 'builtin' } : {}),
     principleIndex,
     modelRolesBlock,
     ...(visionLane ? {
@@ -4186,6 +4212,9 @@ function compactRouteSummary(routeSummary = null) {
     // states still emit them. Null when the lane suppresses them — cheap either way.
     workflowPolicyName: routeSummary.workflowPolicyName ?? null,
     workflowPolicy: routeSummary.workflowPolicy ?? null,
+    ...(routeSummary.workflowPolicy ? {
+      workflowPolicySource: routeSummary.workflowPolicySource ?? 'builtin',
+    } : {}),
     principleIndex: routeSummary.principleIndex ?? null,
     modelRolesBlock: routeSummary.modelRolesBlock ?? null,
     ...(routeSummary.escalatedTier ? {
@@ -4528,6 +4557,134 @@ async function readJson(filePath, fallback = null) {
   } catch {
     return fallback;
   }
+}
+
+// --- User-level .ukit layer (SPEC §5 FR-006/FR-009) -------------------------------
+// Self-contained mirror of src/core/runtimeConfig.js merge semantics and
+// src/core/userPlaybooks.js resolution — this file cannot import from src/.
+const BLOCKED_MERGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+const PROJECT_MANAGED_USER_KEYS = new Set(['version', 'agent']);
+const warnedManagedUserKeys = new Set();
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// Plain-object recursion; arrays and scalars are replaced wholesale. `override` wins.
+function mergeConfigObjects(base, override) {
+  if (!isPlainObject(base) || !isPlainObject(override)) {
+    return override === undefined ? base : override;
+  }
+  const merged = { ...base };
+  for (const [key, value] of Object.entries(override)) {
+    if (BLOCKED_MERGE_KEYS.has(key)) {
+      continue;
+    }
+    const current = merged[key];
+    if (isPlainObject(current) && isPlainObject(value)) {
+      merged[key] = mergeConfigObjects(current, value);
+      continue;
+    }
+    merged[key] = value;
+  }
+  return merged;
+}
+
+// `version`/`agent` are project-managed: a stale user file must not pin a project to
+// an old version or a removed agent. Warn once per process per stripped key.
+function stripProjectManagedKeys(userRaw) {
+  if (!isPlainObject(userRaw)) {
+    return userRaw;
+  }
+  const stripped = { ...userRaw };
+  for (const key of PROJECT_MANAGED_USER_KEYS) {
+    if (!(key in stripped)) {
+      continue;
+    }
+    delete stripped[key];
+    if (!warnedManagedUserKeys.has(key)) {
+      warnedManagedUserKeys.add(key);
+      console.warn(`[UKit] Ignoring project-managed key "${key}" in user-level config (~/.ukit/storage/config.json).`);
+    }
+  }
+  return stripped;
+}
+
+// Raw merged view (pre-validation): user layer under the project layer, project wins
+// every key. Missing or malformed files are skipped — never throws.
+async function readMergedConfig(rootDir) {
+  const projectRaw = await readJson(path.join(rootDir, '.ukit', 'storage', 'config.json'), null);
+  const userRaw = await readJson(path.join(os.homedir(), '.ukit', 'storage', 'config.json'), null);
+  return mergeConfigObjects(stripProjectManagedKeys(userRaw) ?? {}, projectRaw ?? {});
+}
+
+// Playbook file format (SPEC FR-009): optional `---` frontmatter then the markdown
+// body. Returns the trimmed body, or null when the file is missing, malformed, or
+// carries no usable body (caller falls through to the next precedence level).
+async function readPlaybookBody(filePath) {
+  let raw;
+  try {
+    raw = await fs.readFile(filePath, 'utf8');
+  } catch {
+    return null;
+  }
+  let body = raw;
+  if (raw.startsWith('---\n')) {
+    // In `---\n---` the closing fence's leading \n is the newline that terminates the
+    // opening fence; `---x` is not a closing fence.
+    const fenceIndex = raw.indexOf('\n---', 3);
+    if (fenceIndex === -1) {
+      console.warn(`[UKit] Warning: skipping malformed playbook ${filePath}`);
+      return null;
+    }
+    const after = raw.slice(fenceIndex + 4);
+    if (after.length > 0 && !after.startsWith('\n')) {
+      console.warn(`[UKit] Warning: skipping malformed playbook ${filePath}`);
+      return null;
+    }
+    body = after.replace(/^\n/, '');
+  }
+  const trimmed = body.trim();
+  if (trimmed === '') {
+    console.warn(`[UKit] Warning: skipping malformed playbook ${filePath}`);
+    return null;
+  }
+  return trimmed;
+}
+
+function isSafePlaybookName(policyName) {
+  return (
+    typeof policyName === 'string'
+    && policyName !== ''
+    && !policyName.includes('/')
+    && !policyName.includes('\\')
+    && !policyName.includes('..')
+  );
+}
+
+// Resolves a workflow policy through the playbook layer: project playbook > user
+// playbook > builtin table. Returns { body, source } or null when nothing matches.
+async function resolveWorkflowPolicy(policyName, { projectRoot } = {}) {
+  if (!isSafePlaybookName(policyName)) {
+    return null;
+  }
+  for (const [dir, source] of [
+    [projectRoot ? path.join(projectRoot, '.ukit', 'playbooks') : null, 'project'],
+    [path.join(os.homedir(), '.ukit', 'playbooks'), 'user'],
+  ]) {
+    if (dir === null) {
+      continue;
+    }
+    const body = await readPlaybookBody(path.join(dir, `${policyName}.md`));
+    if (body !== null) {
+      return { body, source };
+    }
+  }
+  const builtinBody = WORKFLOW_POLICIES[policyName];
+  if (typeof builtinBody === 'string' && builtinBody !== '') {
+    return { body: builtinBody, source: 'builtin' };
+  }
+  return null;
 }
 
 function normalize(text) {

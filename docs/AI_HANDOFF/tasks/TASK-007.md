@@ -1,6 +1,6 @@
 # TASK-007 — Router + route-task.mjs mirror integration
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -39,6 +39,8 @@ and both the in-process router and the shipped standalone mirror read the merged
   - Parity-locked tables (`const contracts`, `const policyByMode`) byte-identical.
 
 ## Progress
+
+- 2026-09-23T12:35:00+07:00 · milestone: task-007 router+mirror user-layer awareness · last-green: vitest 144/144 (taskRouting + routeTaskUserLayer + resolvedRouteContract + executionContractSync) · files: src/index/taskRouting.js, templates/.claude/ukit/index/route-task.mjs, tests/index/taskRouting.test.js, tests/index/routeTaskUserLayer.test.js, tests/index/resolvedRouteContract.test.js · drift: tests/index/resolvedRouteContract.test.js — stage-off key-set test switched to an informational prompt (its old prompt routes to find-cause, a policy lane that now legitimately emits workflowPolicySource)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -90,5 +92,43 @@ This task deliberately owns BOTH `taskRouting.js` and `route-task.mjs` — they 
 same change on two surfaces; splitting them would chain two waves over one behavior.
 The mirror's merge/frontmatter helpers are small self-contained copies (documented
 mirror pattern, same as `contracts`). Keep them minimal — ~40 lines total.
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT007
+SUMMARY: deriveTaskRoute resolves the lane's workflow policy through resolvePlaybook (project > user > builtin) and stamps routeSummary.workflowPolicySource; route-task.mjs mirror gains self-contained readMergedConfig (user ← project deep-merge, version/agent stripped, proto keys blocked) at all four raw config-read sites plus resolveWorkflowPolicy with identical precedence; hot-cache fingerprint now stats both config layers.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 covered (4 new tests in taskRouting.test.js, 6 in new routeTaskUserLayer.test.js, regression via the two contract suites)
+FILES_CHANGED:
+  - src/index/taskRouting.js: deriveTaskRoute gains homeDir (forwarded to readMergedRuntimeConfig + resolvePlaybook); buildRouteSummary gains resolvedWorkflowPolicy param, emits workflowPolicySource only when a policy is emitted
+  - templates/.claude/ukit/index/route-task.mjs: +os import; +mergeConfigObjects/stripProjectManagedKeys/readMergedConfig/readPlaybookBody/isSafePlaybookName/resolveWorkflowPolicy; 4 raw config reads → readMergedConfig; fingerprint stats both layers; finalizeTaskRoute resolves policy; compactRouteSummary carries workflowPolicySource
+  - tests/index/taskRouting.test.js: +describe 'deriveTaskRoute — user-level playbook layer' (4 tests)
+  - tests/index/routeTaskUserLayer.test.js: new — mirror playbook precedence + merged config (6 tests)
+  - tests/index/resolvedRouteContract.test.js: stage-off key-set test uses informational prompt (old prompt legitimately emits workflowPolicySource on the find-cause lane)
+TESTS_ADDED:
+  - tests/index/taskRouting.test.js: user playbook emitted; project beats user; builtin fallback; no-policy lane omits workflowPolicySource
+  - tests/index/routeTaskUserLayer.test.js: user playbook emitted; project beats user; builtin fallback; user config supplies routeSchema.stage; project wins per key; malformed user config falls back without throwing
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/taskRouting.test.js tests/index/routeTaskUserLayer.test.js tests/index/resolvedRouteContract.test.js tests/consistency/executionContractSync.test.js
+  result: 144 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/index/routeTaskUserLayer.test.js (6 tests) 333ms
+    Test Files  4 passed (4)
+    Tests  144 passed (144)
+RED_OUTPUT: |
+  tests/index/routeTaskUserLayer.test.js — 4 failed pre-implementation:
+    expected 'You own this bug. Reproduce, root-cau…' to be 'USER BUG FIX PLAYBOOK'
+    expected 'You own this bug. Reproduce, root-cau…' to be 'PROJECT BUG FIX PLAYBOOK'
+    expected undefined to be 1 (routeVersion — user config ignored)
+  tests/index/taskRouting.test.js — 3 failed pre-implementation:
+    expected builtin text to be 'USER BUG FIX PLAYBOOK' / 'PROJECT BUG FIX PLAYBOOK'
+    expected undefined to be 'builtin' (workflowPolicySource)
+ISSUES: none — contracts/policyByMode literals byte-identical (parity suite green); workflowPolicySource absent on no-policy lanes (frozen key set intact)
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
+```
 
 ---
