@@ -399,3 +399,10 @@ so no non-header line of a moved entry exists in both files.
 - TASK-005: system prompt diet — AGENTS.md 17055→13113B (~23%); all RULE markers + manifest anchors intact; UNATTENDED-02 now 2 attempts / 2 strategies.
 - Reviews: T001+T005 needed one fix round (cache keys; missing Executor Report + size); all 5 approved/approved_minor.
 - Pre-existing failures exempt (verified on clean tree): docContracts dead-docs (docs/pstack orphans), docRegistry coverage, ompDocsSync HISTORY.md.
+
+## 2026-09-23 — C46: User-Level .ukit layer
+
+- Added `~/.ukit/` user layer (os.homedir — Windows/Linux/macOS correct), immutable on `ukit update` (mergeStrategy: skip), canonical API: `src/core/userPaths.js`, `src/core/memory/userMemory.js`, `src/core/userPlaybooks.js`.
+- Merge-per-key precedence: project config wins keys, user wins personal data; `loadRuntimeConfig(projectRoot, {homeDir})` deep-merges defaults←user←project; invalid user-only config warns + falls back (errors.length>0 gate).
+- Install seeds user layer (`platform.user.yaml` + `templates/user/`); router + route-task.mjs mirror are user-layer aware; `ukit playbook` CLI; `ukit memory --user`; doctor user-layer section.
+- 10 tasks, 3 waves, 1 fix round; all approved. Model-tier guard overridden (single-model gateway devin/swe-2).
