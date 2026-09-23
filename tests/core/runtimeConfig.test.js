@@ -921,3 +921,65 @@ describe('user-level config merge (TASK-004)', () => {
     expect(merged.version).toBeUndefined();
   });
 });
+
+// C47 TASK-001: v3 stage keys routing.rigor / routing.fastPath / routing.escalation.
+// Same contract as routing.routeSchema — optional-present, additive-namespaced,
+// stage ∈ off|shadow|canary|default.
+describe('routing.* stage keys (TASK-001 C47)', () => {
+  const STAGE_KEYS = ['rigor', 'fastPath', 'escalation'];
+
+  // case 1
+  it('ships all three stage keys at "off" in the defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    for (const key of STAGE_KEYS) {
+      expect(config.routing[key].stage).toBe('off');
+    }
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  // case 2
+  it('accepts every reserved stage value on each key', () => {
+    for (const key of STAGE_KEYS) {
+      for (const stage of ['off', 'shadow', 'canary', 'default']) {
+        const config = buildDefaultRuntimeConfig({ routing: { [key]: { stage } } });
+        const validation = validateRuntimeConfig(config);
+        expect(validation.errors.filter((e) => e.startsWith(`routing.${key}`))).toEqual([]);
+        expect(validation.valid).toBe(true);
+      }
+    }
+  });
+
+  // case 3
+  it('rejects an invalid stage value naming the offending key', () => {
+    const config = buildDefaultRuntimeConfig({ routing: { fastPath: { stage: 'loud' } } });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain(
+      'routing.fastPath.stage must be one of: off, shadow, canary, default.',
+    );
+  });
+
+  // case 4
+  it('stays valid for a pre-C47 config carrying only routing.routeSchema', () => {
+    const config = buildDefaultRuntimeConfig();
+    config.routing = { routeSchema: { stage: 'off' } };
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(true);
+    expect(validation.errors.filter((e) => e.startsWith('routing'))).toEqual([]);
+  });
+
+  // case 5
+  it('rejects a non-object stage key naming the key itself', () => {
+    const config = buildDefaultRuntimeConfig({ routing: { rigor: 'off' } });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('routing.rigor must be an object.');
+  });
+});

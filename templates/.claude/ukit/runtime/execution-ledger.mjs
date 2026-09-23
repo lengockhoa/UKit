@@ -1628,10 +1628,16 @@ function explicitBroadVerificationRequested(state = {}) {
 function requiredEvidence(state = {}) {
   const routeSummary = state?.routeSummary || {};
   const contractEvidence = routeSummary.executionContract?.completionEvidence;
-  if (Array.isArray(contractEvidence) && contractEvidence.length > 0) {
-    return [...new Set(contractEvidence)];
+  const required = Array.isArray(contractEvidence) && contractEvidence.length > 0
+    ? [...contractEvidence]
+    : [...(routeSummary.completionState?.missingEvidence || [])];
+  // FR-006 (M01.4' tail): a route persisted with a high riskEscalation must re-verify at
+  // Stop even when its own contract only demands write evidence. The route state is the
+  // carrier — no config read here; absent/malformed/non-high fields are a no-op.
+  if (routeSummary.riskEscalation?.level === 'high') {
+    required.push('verification-evidence');
   }
-  return [...new Set(routeSummary.completionState?.missingEvidence || [])];
+  return [...new Set(required)];
 }
 
 function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {

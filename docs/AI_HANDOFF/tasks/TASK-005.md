@@ -86,3 +86,37 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecT005-2
+- RED_OUTPUT: |
+    FAIL tests/hooks/executionLedgerRiskGate.test.js > FR-006: high risk escalation re-checks verification at Stop > high escalation adds verification-evidence to the required set
+    AssertionError: expected false to be true // Object.is equality
+    Test Files  1 failed (1) · Tests  1 failed | 4 passed (5)
+
+STATUS: DONE
+SUMMARY: `requiredEvidence(state)` in execution-ledger.mjs now appends `'verification-evidence'` (deduped via the existing Set spread) when `state.routeSummary.riskEscalation?.level === 'high'`. No config read, no new I/O — the persisted route state is the carrier. Absent/malformed/non-high fields leave the required set byte-identical.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented as written.
+FILES_CHANGED:
+  - templates/.claude/ukit/runtime/execution-ledger.mjs: requiredEvidence builds a mutable copy of the contract/missing-evidence list, pushes 'verification-evidence' on high escalation, returns deduped Set spread.
+  - tests/hooks/executionLedgerRiskGate.test.js: NEW — 5 tests covering high adds evidence, satisfied verification releases, absent field backward compat, elevated no-op, malformed string no-op.
+TESTS_ADDED:
+  - tests/hooks/executionLedgerRiskGate.test.js: high escalation adds verification-evidence; satisfied verification releases; absent riskEscalation unchanged; elevated level does not add evidence; malformed field ignored.
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/hooks/executionLedgerRiskGate.test.js tests/hooks/executionLedger.test.js  (cwd: .worktrees/task-005)
+  result: 29 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/hooks/executionLedgerRiskGate.test.js (5 tests) 3ms
+    ✓ tests/hooks/executionLedger.test.js (24 tests) 409ms
+    Test Files  2 passed (2)
+    Tests  29 passed (29)
+ISSUES: none
+HANDOFF_TO_REVIEWER: yes — per handoff pipeline; task status should move to pending_review.
+NEXT: ready for review
+
+### Progress
+
+- 2026-09-23T14:27:00+07:00 · milestone: FR-006 stop-gate re-check · last-green: vitest 29/29 (executionLedgerRiskGate 5 + executionLedger 24) · files: templates/.claude/ukit/runtime/execution-ledger.mjs, tests/hooks/executionLedgerRiskGate.test.js · drift: none

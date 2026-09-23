@@ -84,7 +84,10 @@
     "defaultModel": "claude-sonnet-5"
   },
   "routing": {
-    "routeSchema": { "stage": "off" }
+    "routeSchema": { "stage": "off" },
+    "rigor": { "stage": "off" },
+    "fastPath": { "stage": "off" },
+    "escalation": { "stage": "off" }
   },
   "modelRoles": {
     "code": "code",

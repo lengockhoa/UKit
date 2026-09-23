@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Implement all remaining v3 reshape items (M01.2' riskFloor, M01.3' Fast Path, M01.4' escalation lite, M02' playbook policies, M05.1' fixture corpus) per docs/pstack/V3_RESHAPE.md
+Goal: Implement all remaining v3 reshape items (riskFloor, Fast Path, escalation lite, fixture corpus) per docs/pstack/V3_RESHAPE.md
 Base: main
-Phase: P2
-Cursor: plan written — SPEC.md + PLAN.md + 7 task files + INDEX/ACTIVE updated; all tasks ready, validator ok
-Next: P2.5 independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan) → P3 commit plan
+Phase: I3
+Cursor: plan committed (27ad8d82), 7 tasks ready — wave 1 batch 1 (TASK-001+005) spawning
+Next: run wave 1 batches, then waves 2-5
 QuietScans: 0/2

@@ -259,6 +259,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     // key treats absence as "off"; stages promote off -> shadow -> canary -> default.
     routing: {
       routeSchema: { stage: 'off' },
+      rigor: { stage: 'off' },
+      fastPath: { stage: 'off' },
+      escalation: { stage: 'off' },
     },
     // SPEC-model-roles: role→tier map injected into delegating-lane route output.
     // Values are tier names or 'inherit-parent' — never raw provider model IDs.
@@ -537,12 +540,16 @@ export function validateRuntimeConfig(config) {
       errors.push('routing must be an object.');
     } else {
       const VALID_ROUTE_STAGES = new Set(['off', 'shadow', 'canary', 'default']);
-      if (config.routing.routeSchema !== undefined) {
-        if (!isPlainObject(config.routing.routeSchema)) {
-          errors.push('routing.routeSchema must be an object.');
-        } else if (config.routing.routeSchema.stage !== undefined
-          && !VALID_ROUTE_STAGES.has(config.routing.routeSchema.stage)) {
-          errors.push(`routing.routeSchema.stage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+      for (const key of ['routeSchema', 'rigor', 'fastPath', 'escalation']) {
+        const stageKey = config.routing[key];
+        if (stageKey === undefined) {
+          continue;
+        }
+        if (!isPlainObject(stageKey)) {
+          errors.push(`routing.${key} must be an object.`);
+        } else if (stageKey.stage !== undefined
+          && !VALID_ROUTE_STAGES.has(stageKey.stage)) {
+          errors.push(`routing.${key}.stage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
         }
       }
     }

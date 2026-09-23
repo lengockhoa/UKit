@@ -25,6 +25,7 @@ Add the three v3 stage keys (`routing.rigor.stage`, `routing.fastPath.stage`,
   (~line 86-88), same shape as `routeSchema`.
 
 ## Progress
+- 2026-09-23T14:27:20+0700 · milestone: stage-key plumbing green · last-green: vitest 73/73 (runtimeConfig + parity + compactDefault) · files: src/core/runtimeConfig.js, templates/ukit/storage/config.json, tests/core/runtimeConfig.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -87,3 +88,50 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecT001-2
+- RED_OUTPUT: |
+    × routing.* stage keys (TASK-001 C47) > ships all three stage keys at "off" in the defaults
+    × routing.* stage keys (TASK-001 C47) > rejects an invalid stage value naming the offending key
+    × routing.* stage keys (TASK-001 C47) > rejects a non-object stage key naming the key itself
+    Tests  4 failed | 59 passed (63)
+    (4th failure = pre-existing TASK-008 permissionMode test: ENOENT on worktree-local
+    .ukit/storage/config.json — gitignored file absent in fresh worktree; resolved by
+    copying the repo-local config into the worktree, unrelated to this change.)
+
+STATUS: DONE
+SUMMARY: Added routing.rigor/fastPath/escalation stage keys (default `off`) to
+  buildDefaultRuntimeConfig() and the shipped config template; extended the routing.*
+  validation block to check all four stage keys against VALID_ROUTE_STAGES with the
+  existing object-check + stage-check pattern (looped, identical error strings).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented verbatim.
+FILES_CHANGED:
+  - src/core/runtimeConfig.js: 3 new keys in routing defaults; validation loop over
+    ['routeSchema','rigor','fastPath','escalation']
+  - templates/ukit/storage/config.json: mirrored 3 keys at "off" in routing block
+  - tests/core/runtimeConfig.test.js: new describe 'routing.* stage keys (TASK-001 C47)'
+    with cases 1–5
+TESTS_ADDED:
+  - tests/core/runtimeConfig.test.js: ships all three stage keys at "off"; accepts every
+    reserved stage value on each key; rejects invalid stage naming the key; stays valid
+    for pre-C47 routeSchema-only config; rejects non-object stage key
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/core/runtimeConfigCompactDefault.test.js
+  result: 73 pass / 0 fail (3 files)
+  output_excerpt: |
+    ✓ tests/consistency/runtimeConfigParity.test.js (3 tests) 5ms
+    ✓ tests/core/runtimeConfigCompactDefault.test.js (7 tests) 5ms
+    ✓ tests/core/runtimeConfig.test.js (63 tests) 73ms
+    Test Files  3 passed (3)
+         Tests  73 passed (73)
+ISSUES: Worktree lacked gitignored .ukit/storage/config.json → 3 ENOENT failures on
+  first green run (pre-existing env gap, also fails on clean tree); fixed by copying the
+  repo-local config into the worktree. Parity test does not enumerate routing keys →
+  no change needed there (verified by reading it).
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, reviewer phase per pipeline.
+NEXT: ready for review
