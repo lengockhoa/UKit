@@ -24,7 +24,7 @@ pstack planning docs that re-generated this cycle's already-shipped goal.
 
 ## Progress
 
-<!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+- 2026-09-23T19:25:00+07:00 · milestone: docs-sync-verdict · last-green: v3-ceremony fresh run exit 0 (suppressed 0→12, eligible 3); v3Ceremony + templatePathStaleness 8/8; content assertions verified · files: docs/pstack/STATUS.md, docs/pstack/V3_RESHAPE.md, docs/pstack/ROADMAP.md, docs/pstack/TASK_BREAKDOWN.md, docs/pstack/IMPLEMENTATION_MAP.md, docs/pstack/DEPENDENCY_GRAPH.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -96,3 +96,42 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecTask002
+- RED_OUTPUT: |
+  Docs-task RED = content assertions failing pre-edit (no new test file per §Test Files):
+    $ grep -n "Next: implement the v3 specs" docs/pstack/STATUS.md
+    60: ... Next: implement the v3 specs in order — playbook-todo + principle-index + model-roles (route-side), typed-verdicts (ledger), decision-log (ledger).
+    $ grep -l "Superseded by" docs/pstack/{ROADMAP,TASK_BREAKDOWN,IMPLEMENTATION_MAP,DEPENDENCY_GRAPH}.md
+    (no matches — exit 1)
+    $ grep -n "shipped C4|shadow-rolled|verdict recorded" docs/pstack/V3_RESHAPE.md
+    (no matches — exit 1)
+  Baseline guard tests pre-edit: v3Ceremony + templatePathStaleness 8/8 PASS (they guard, not assert, the new content).
+- Verification Output: |
+  $ node scripts/bench/v3-ceremony.mjs          → exit 0
+    summary: caseCount=28; fastPathOff {suppressed:0, elapsedMs:48}; fastPathOn {suppressed:12, elapsedMs:31};
+    delta {suppressed:12, elapsedMs:-17, fastPathEligibleCount:3}   (elapsedMs timing-noisy across runs: second run 50→30/−20)
+  $ yarn test tests/benchmarks/v3Ceremony.test.js tests/consistency/templatePathStaleness.test.js
+    Test Files 2 passed (2) · Tests 8 passed (8)
+  $ yarn test:release-core
+    Test Files 239 passed (239) · Tests 3664 passed (3664) · Duration 114.39s
+  Content assertions (case 4):
+    "Next: implement the v3 specs" → 0 matches; banners present in all 4 docs;
+    verdict cites fresh numbers (suppressed=12, eligible=3); no `templates/` tokens in edited docs.
+- Status: DONE
+- FILES_CHANGED:
+  - docs/pstack/STATUS.md — Current State notes v3 core shipped; Program Board → M01/M02/M03 Implemented, M04/M06 Deferred, M05 Evaluated (fresh delta cited), M07 Rejected (cut → decision table v2); Next Action = program-gate verdict with fresh numbers + keep-deferred decision.
+  - docs/pstack/V3_RESHAPE.md — header status → approved/core shipped; §4 per-milestone status (C46/C47/C48/C49); §8 verdict record.
+  - docs/pstack/ROADMAP.md, TASK_BREAKDOWN.md, IMPLEMENTATION_MAP.md, DEPENDENCY_GRAPH.md — identical superseded banner at top.
+  - docs/AI_HANDOFF/tasks/TASK-002.md — Progress milestone + this report.
+- TESTS_ADDED: none (docs task — verification rides existing guards per §Test Files)
+- ISSUES: |
+  Worktree environment repairs (gitignored, not in diff): node_modules installed via yarn (a symlink to main's node_modules broke block-dangerous containment tests — realpath escapes root); dev mirrors synced via scripts/install/sync-installed-mirror.mjs; installed-state files copied from main repo (CLAUDE.md, AGENTS.md, .codex/, .ukit/, .claude/{agents,commands,config,skills,settings*}, docs/WORKLOG_ARCHIVE.md); copied .ukit/storage/config.json version corrected 3.0.0→3.0.1 (main repo's installed config is stale vs its own package.json — pre-existing drift in main, not caused by this task).
+  elapsedMs in the verdict is marked timing-noisy; suppressed/eligible counts are the stable delta.
+- Note: milestone commit eb1e1adb on handoff/task-002; working tree clean except gitignored env files.
+- HANDOFF_TO_REVIEWER: yes — STATUS DONE, all verification green.
+- NEXT: ready for review

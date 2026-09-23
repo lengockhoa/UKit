@@ -1,5 +1,7 @@
 # File-by-File Implementation Map
 
+> Superseded by V3_RESHAPE.md (2026-09-23); kept as design reference — milestone status lives in STATUS.md.
+
 > This map is an implementation forecast, not authorization for broad edits.
 > Before each milestone, refresh/query the index and read the exact source to be changed. Source and tests may have evolved since this plan.
 

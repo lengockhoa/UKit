@@ -1,5 +1,7 @@
 # Dependency Graph and Delivery Order
 
+> Superseded by V3_RESHAPE.md (2026-09-23); kept as design reference — milestone status lives in STATUS.md.
+
 > Scope: the seven merge-first streams and twenty milestones in [`ROADMAP.md`](ROADMAP.md).
 > Rule: dependencies are behavioral contracts, not permission to create parallel subsystems.
 

@@ -1,5 +1,7 @@
 # Consolidated Program Roadmap
 
+> Superseded by V3_RESHAPE.md (2026-09-23); kept as design reference — milestone status lives in STATUS.md.
+
 ## Strategy
 
 The program has seven implementation streams, not a new subsystem for every pstack idea. It contains twenty incremental milestones so work can ship in small, trackable cycles. M01-M05 establish and evaluate the deterministic core; M07 then adds a project-wide Decision Agent for all consequential AI policy; M06 remains optional experimentation. Every milestone modifies an existing owner or adds a thin adapter/policy consumed by that owner. Detailed dependencies, contracts, file surfaces, tests, migration, and implementation tasks live in the companion documents linked below.

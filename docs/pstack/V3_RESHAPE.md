@@ -1,6 +1,6 @@
 # UKit v3 Reshape — pstack Integration, Simplified
 
-> Status: proposal for owner approval. Supersedes nothing yet; on approval it re-scopes ROADMAP.md.
+> Status: approved — v3 core shipped (C46–C49). Supersedes ROADMAP.md, TASK_BREAKDOWN.md, IMPLEMENTATION_MAP.md, DEPENDENCY_GRAPH.md (2026-09-23); milestone status in §4 below and in STATUS.md.
 > Basis: upstream revalidation (pstack 0.15.3, commit 70b2dc8), adversarial architecture critique, and a mechanics-level study of pstack internals (2026-09-23).
 > Rule carried over unchanged: merge into existing owners; no second router, verifier, evidence store, model-tier table, or handoff system.
 
@@ -31,12 +31,12 @@ UKit's plan inverted this: it built classification machinery (R0–R4, ceremony 
 ## 4. v3 Scope — Six-Milestone Core
 
 ```text
-M01.2'  riskFloor + reason codes            (advisory, cheap)
-M01.3'  Fast Path enforcement               (advisory + state-checked)
-M01.4'  Monotonic escalation lite           (state-checked)
-M02'    Bug-fix + issue playbook policies   (advisory, verbatim-todo contract)
-M03.1'  Typed verdicts + patch-id currency  (state-checked, rides the Stop gate)
-M05.1'  Fixture corpus EN+VI, ceremony delta (measurement)
+M01.2'  riskFloor + reason codes            (advisory, cheap)            — shipped C47; limits= route-text fragment C49
+M01.3'  Fast Path enforcement               (advisory + state-checked)   — shipped C47; stage rolled to shadow C48
+M01.4'  Monotonic escalation lite           (state-checked)              — shipped C47; stage rolled to shadow C48
+M02'    Bug-fix + issue playbook policies   (advisory, verbatim-todo contract) — shipped C46
+M03.1'  Typed verdicts + patch-id currency  (state-checked, rides the Stop gate) — shipped C46
+M05.1'  Fixture corpus EN+VI, ceremony delta (measurement)               — shipped C47; delta measured + verdict recorded C49
 ```
 
 Plus three cross-cutting mechanics ported directly from pstack (§6). Everything else from the 20-milestone program is gated on evidence the core changed something (§8).
@@ -127,6 +127,8 @@ UKit port: a grouped index block in the skill-router output (or RULES.md), leaf 
 ## 8. Program Gate
 
 The six core milestones ship behind the existing named stage keys (`routing.rigor.stage`, `routing.fastPath.stage`, `routing.escalation.stage` — already in MIGRATION_ROLLBACK). M05.1' measures the ceremony delta. Only if the delta is real do the deferred items (M04.1, M05.2 rescope, M06) get re-decided. The program stops when the measured value stops.
+
+Verdict recorded 2026-09-23 (C49): fresh harness run — 28 cases, suppressed 0→12, elapsedMs 48→31 (timing-noisy; suppressed/eligible stable), fastPathEligibleCount=3. Delta real but modest → M04.1, M04.2, M05.2-rescope-remainder, and M06 stay deferred; no canary promotion on this delta. Recorded in STATUS.md.
 
 ## 9. What Stays Exactly As Designed
 

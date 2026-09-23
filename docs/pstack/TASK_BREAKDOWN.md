@@ -1,5 +1,7 @@
 # Milestone Task Breakdown
 
+> Superseded by V3_RESHAPE.md (2026-09-23); kept as design reference — milestone status lives in STATUS.md.
+
 > Execution queue for the twenty milestones in [`ROADMAP.md`](ROADMAP.md).
 > This is not `docs/TASKS.md` and does not assert that implementation has started.
 
