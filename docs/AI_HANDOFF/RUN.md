@@ -1,7 +1,6 @@
 Command: handoff-fullstack
-Goal: Ship v3 reshape leftovers — limits→route-text fragment, M05.1' program-gate verdict, stale pstack doc banners
+Goal: Finish all assigned-but-unfinished work — v3 reshape leftovers (mechanics #6/#7/#10, decision table v2) + stale queue cleanup
 Base: main
-Phase: done
-Cursor: cycle C49 complete — 2/2 tasks approved, archived to archive/cycle-49/, pushed ec6a6ed7 to main
-Next: none — run complete
-QuietScans: 2/2
+Phase: P3
+Cursor: P2.5 done — plan Approved round 1 (minor nits only); PLAN_REVIEW appended
+Next: P3 — commit plan via ukit-small-task-maintainer, then I3 wave 1 (5 parallel tasks)

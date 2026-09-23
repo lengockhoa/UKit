@@ -1,0 +1,100 @@
+# TASK-004 — Mechanic #10: mechanical validators + panel aggregation scripts
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-007, FR-008
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Ship the two script-enforced gates: `handoff-doc-validator.mjs` (PLAN.md section
+order, TASK Task-Gate fields, Executor Report header fields — exit 1 on
+violation) and `review-panel-aggregate.mjs` (Agreement Map + consensus verdict
+from reviewer verdict blocks — advisory, exit 0). Canonical logic in `src/core/`,
+literal `.mjs` twins for user installs (C12 taskBudgetValidator pattern).
+
+## Target Files
+
+- `src/core/handoffDocValidator.js` — (new) `validateHandoffDoc(markdown, kind)` for kind ∈ `plan|task|executor-report`.
+- `src/core/reviewPanelAggregate.js` — (new) `aggregatePanelVerdicts(verdicts[])`.
+- `template_project/.claude/ukit/index/handoff-doc-validator.mjs` — (new) literal twin CLI, exit 1 on FAIL.
+- `.claude/ukit/index/handoff-doc-validator.mjs` — (new) byte-identical twin.
+- `template_project/.claude/ukit/index/review-panel-aggregate.mjs` — (new) literal twin CLI, exit 0 always.
+- `.claude/ukit/index/review-panel-aggregate.mjs` — (new) byte-identical twin.
+- `tests/core/handoffDocValidator.test.js` — (new).
+- `tests/core/reviewPanelAggregate.test.js` — (new).
+
+## Progress
+
+(planner note: executor appends milestone entries here per the milestone protocol)
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | `validateHandoffDoc(validPlan,'plan')` | `{ok:true, failures:[]}` | plan text with §1..§6 + Planner Report + PLANNER_MODEL |
+| 2 | edge (structure) | plan missing `§4` heading | `ok:false`, failure names missing section | fixture |
+| 3 | edge (ordering) | plan with §3 before §2 | `ok:false`, order violation named | fixture |
+| 4 | edge (structure) | task missing `Test Cases` / report missing `RED_OUTPUT` | `ok:false` naming the field | fixtures |
+| 5 | edge (empty) | empty string input | `ok:false`, all required sections listed | `''` |
+| 6 | unit (happy) | `aggregatePanelVerdicts` with 2×`VERDICT: APPROVED` | `{verdict:'approved'}`, agreement map populated | verdict block texts |
+| 7 | edge (consensus) | 1×CRITICAL + 1×APPROVED | `{verdict:'changes_requested'}`, critical finding in highSignal | fixtures |
+| 8 | edge (malformed+parity) | one verdict block unparsable; `.mjs` twins byte-identical | `unparsed` names it, exit 0; `fs.equals` true for both pairs | fixtures + files on disk |
+
+## Test Files
+
+- `tests/core/handoffDocValidator.test.js` — cases 1–5 + CLI exit-code case.
+- `tests/core/reviewPanelAggregate.test.js` — cases 6–8.
+
+## Verification Commands
+
+```bash
+yarn test tests/core/handoffDocValidator.test.js tests/core/reviewPanelAggregate.test.js
+yarn test tests/consistency/templateParity.test.js
+node .claude/ukit/index/handoff-doc-validator.mjs docs/AI_HANDOFF/PLAN.md docs/AI_HANDOFF/tasks/TASK-001.md
+node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-001.md
+```
+
+## Acceptance Criteria
+
+- [ ] `validateHandoffDoc(markdown, kind)` enforces: plan → §1..§6 headings in order + `## Planner Report` + `PLANNER_MODEL:`; task → Goal/Target Files/Test Cases/Test Files/Verification Commands/Acceptance Criteria/Dependencies/Interfaces + Status field; executor-report → EXECUTOR_TOOL/EXECUTOR_MODEL/EXECUTOR_SUBAGENT/RED_OUTPUT.
+- [ ] CLI prints `FAIL <file>: <rule>` per violation, `PASS` when clean; exit 1/0 respectively.
+- [ ] `aggregatePanelVerdicts` returns `{agreementMap, verdict, highSignal, unparsed}`; consensus rules per SPEC §5 FR-008.
+- [ ] Both `.mjs` twins byte-identical between `template_project/` and `.claude/`; behavior-identical to `src/core/` canonical (tested).
+- [ ] All Verification Commands PASS.
+
+## Dependencies
+
+- (none)
+
+## Interfaces
+
+- Consumes: handoff doc formats from `docs/AI_HANDOFF/tasks/_TEMPLATE.md` + PLAN.md contract; verdict block format from `code-reviewer.md`.
+- Produces: `validateHandoffDoc(markdown, kind) → {ok:boolean, failures:string[]}`; `aggregatePanelVerdicts(verdicts:string[]) → {agreementMap:[{finding,members[]}], verdict:'approved'|'approved_minor'|'changes_requested', highSignal:[{finding,members[]}], unparsed:string[]}`; CLIs `handoff-doc-validator.mjs <file...>` (exit 1 on fail) and `review-panel-aggregate.mjs <file...>` (exit 0).
+
+---
+
+## Discussion
+
+### 2026-09-23 · planner · devin/swe-2
+Validator is a REAL gate (exit 1), unlike task-budget-validator which is advisory
+(exit 0) — keep that difference explicit in the file header so a future edit
+doesn't "fix" the exit code. Invocation wiring (P2 + R5 text) lives in TASK-003's
+handoff-fullstack.md edits to keep same-wave Target Files disjoint — the CLI
+contract named there is the one specified here.
+
+### 2026-09-23 · planner · devin/swe-2 — task-budget validator dismissal
+`task-budget-validator.mjs` verdict: `needs_breakdown` (8 target files > 3).
+Dismissed: 6 of the 8 are byte-identical mirror twins (`template_project/` ↔
+`.claude/`) and canonical↔twin pairs that MUST ship in one task — splitting them
+across waves leaves parity tests red mid-cycle. Effective novel-file count is 4.
+
+---
+
+<!--
+Phase 3 executor append Executor Report below this line.
+-->
