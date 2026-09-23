@@ -1,6 +1,6 @@
 # TASK-009 — platform.user.yaml + templates/user seed tree
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -34,6 +34,9 @@ pstack-derived playbook seeds.
   `src/index/taskRouting.js`, frontmatter `id` + `lanes`) — seed content, same task.
 
 ## Progress
+
+- 2026-09-23T12:05:00 · milestone: user-manifest-green · last-green: `vitest run tests/manifest/userManifest.test.js tests/manifest/selectItems.test.js` — 27/27 pass · files: manifests/platform.user.yaml, templates/user/README.md, templates/user/storage/config.json, templates/user/playbooks/bug-fix.md, templates/user/playbooks/issue-implementation.md, tests/manifest/userManifest.test.js · drift: none
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -95,3 +98,32 @@ item and `templates/user/storage/memory/.gitkeep` removed — no consuming FR, a
 `writeFileAtomic` creates parent dirs on first write (SPEC §7 updated).
 
 ---
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT009
+SUMMARY: Shipped `manifests/platform.user.yaml` (level: user, 4 config items, all `mergeStrategy: skip`) plus the `templates/user/` seed tree: ownership README, minimal `storage/config.json` defaults, and two playbook seeds whose bodies are byte-identical to `WORKFLOW_POLICIES`.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 3 covered; added a 4th test asserting `config.json` seed parses to the specified minimal defaults (install would silently seed broken JSON otherwise).
+FILES_CHANGED:
+  - manifests/platform.user.yaml: new — version 1, name ukit-user-layer, level user, autoDiscoverTemplates false; items user-readme/user-config/user-playbook-bugfix/user-playbook-issue
+  - templates/user/README.md: new — ~/.ukit ownership doc, layout, precedence rules
+  - templates/user/storage/config.json: new — modelRoles + autonomy + compact minimal defaults
+  - templates/user/playbooks/bug-fix.md: new — frontmatter id+lanes([find-cause]), body verbatim from WORKFLOW_POLICIES['bug-fix']
+  - templates/user/playbooks/issue-implementation.md: new — frontmatter id+lanes([local-build, shared-edit, map-impact]), body verbatim from WORKFLOW_POLICIES['issue-implementation']
+  - tests/manifest/userManifest.test.js: new — 4 tests (load/shape, schema-guard negative paths, playbook byte-identity, config defaults)
+TESTS_ADDED:
+  - tests/manifest/userManifest.test.js: loads and every item resolves to user level with skip merge strategy; passes validation only because every item is skip + non-link; playbook seed bodies are byte-identical to WORKFLOW_POLICIES; user config seed parses to the minimal defaults
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/manifest/userManifest.test.js tests/manifest/selectItems.test.js
+  result: 27 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/manifest/selectItems.test.js (23 tests) 103ms
+    ✓ tests/manifest/userManifest.test.js (4 tests) 17ms
+    Test Files  2 passed (2)
+         Tests  27 passed (27)
+  RED evidence (pre-implementation): all 4 tests failed — ENOENT on manifests/platform.user.yaml and templates/user/** (files absent).
+ISSUES: none — `lanes` values taken from WORKFLOW_POLICY_BY_MODE (bug-fix→find-cause; issue-implementation→local-build/shared-edit/map-impact), matching TASK-006's fixture expectation.
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE; set pending_review in INDEX.md per pipeline.
+NEXT: ready for review

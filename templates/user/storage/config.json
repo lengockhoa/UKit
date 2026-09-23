@@ -1,0 +1,16 @@
+{
+  "modelRoles": {
+    "code": "code",
+    "judgment": "smart",
+    "review-panel": ["smart", "code", "lite"],
+    "fast-worker": "lite",
+    "vision": "vision"
+  },
+  "autonomy": {
+    "level": "balanced"
+  },
+  "compact": {
+    "tokenThreshold": 150000,
+    "hardCapTokens": 500000
+  }
+}

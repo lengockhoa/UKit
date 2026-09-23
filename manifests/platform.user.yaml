@@ -1,0 +1,53 @@
+version: 1
+name: ukit-user-layer
+level: user
+autoDiscoverTemplates: false
+description: >
+  UKit user-level manifest. Seeds ~/.ukit/ (resolved via os.homedir()) with personal
+  defaults: ownership README, minimal config, and playbook seeds. Every item is
+  mergeStrategy: skip — seed-once semantics; UKit never overwrites user files.
+
+items:
+  - id: user-readme
+    type: config
+    sourceTemplate: user/README.md
+    targetPath: README.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-config
+    type: config
+    sourceTemplate: user/storage/config.json
+    targetPath: storage/config.json
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-bugfix
+    type: config
+    sourceTemplate: user/playbooks/bug-fix.md
+    targetPath: playbooks/bug-fix.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-issue
+    type: config
+    sourceTemplate: user/playbooks/issue-implementation.md
+    targetPath: playbooks/issue-implementation.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core

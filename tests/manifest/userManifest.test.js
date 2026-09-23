@@ -1,0 +1,94 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { dirname, resolve } from 'node:path';
+import YAML from 'yaml';
+import { loadManifest } from '../../src/manifest/loadManifest.js';
+import { validateManifest } from '../../src/manifest/validateManifest.js';
+import { WORKFLOW_POLICIES } from '../../src/index/taskRouting.js';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const userManifestPath = resolve(repoRoot, 'manifests/platform.user.yaml');
+const templatesRoot = resolve(repoRoot, 'templates');
+
+const EXPECTED_ITEMS = [
+  { id: 'user-readme', sourceTemplate: 'user/README.md', targetPath: 'README.md' },
+  { id: 'user-config', sourceTemplate: 'user/storage/config.json', targetPath: 'storage/config.json' },
+  { id: 'user-playbook-bugfix', sourceTemplate: 'user/playbooks/bug-fix.md', targetPath: 'playbooks/bug-fix.md' },
+  {
+    id: 'user-playbook-issue',
+    sourceTemplate: 'user/playbooks/issue-implementation.md',
+    targetPath: 'playbooks/issue-implementation.md',
+  },
+];
+
+async function readPlaybookSeed(id) {
+  const raw = await fs.readFile(resolve(templatesRoot, `user/playbooks/${id}.md`), 'utf8');
+  const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
+  expect(match, `${id}.md must start with frontmatter`).toBeTruthy();
+  const frontmatter = YAML.parse(match[1]);
+  // Seed files end with a trailing newline; the policy body does not.
+  const body = match[2].endsWith('\n') ? match[2].slice(0, -1) : match[2];
+  return { frontmatter, body };
+}
+
+describe('manifests/platform.user.yaml', () => {
+  it('loads and every item resolves to user level with skip merge strategy', async () => {
+    const manifest = await loadManifest(userManifestPath);
+
+    expect(manifest.version).toBe(1);
+    expect(manifest.name).toBe('ukit-user-layer');
+    expect(manifest.level).toBe('user');
+    expect(manifest.autoDiscoverTemplates).toBe(false);
+    expect(manifest.items).toHaveLength(EXPECTED_ITEMS.length);
+
+    for (const expected of EXPECTED_ITEMS) {
+      const item = manifest.items.find((entry) => entry.id === expected.id);
+      expect(item, `missing item ${expected.id}`).toBeTruthy();
+      expect(item.type).toBe('config');
+      expect(item.sourceTemplate).toBe(expected.sourceTemplate);
+      expect(item.targetPath).toBe(expected.targetPath);
+      expect(item.mergeStrategy).toBe('skip');
+      expect(item.level ?? manifest.level).toBe('user');
+      expect(item.enabledByDefault).toBe(true);
+      expect(item.requires ?? []).toEqual([]);
+      expect(item.variables ?? []).toEqual([]);
+      expect(item.packs).toContain('core');
+    }
+  });
+
+  it('passes validation only because every item is skip + non-link', async () => {
+    const manifest = await loadManifest(userManifestPath);
+    expect(validateManifest(manifest).errors).toEqual([]);
+
+    const withOverwrite = structuredClone(manifest);
+    withOverwrite.items[0].mergeStrategy = 'overwrite_with_backup';
+    expect(validateManifest(withOverwrite).valid).toBe(false);
+
+    const withLink = structuredClone(manifest);
+    withLink.items[0].type = 'link';
+    expect(validateManifest(withLink).valid).toBe(false);
+  });
+
+  it('playbook seed bodies are byte-identical to WORKFLOW_POLICIES', async () => {
+    for (const id of ['bug-fix', 'issue-implementation']) {
+      const { frontmatter, body } = await readPlaybookSeed(id);
+      expect(frontmatter.id).toBe(id);
+      expect(body).toBe(WORKFLOW_POLICIES[id]);
+    }
+  });
+
+  it('user config seed parses to the minimal defaults', async () => {
+    const raw = await fs.readFile(resolve(templatesRoot, 'user/storage/config.json'), 'utf8');
+    const config = JSON.parse(raw);
+    expect(config.modelRoles).toEqual({
+      code: 'code',
+      judgment: 'smart',
+      'review-panel': ['smart', 'code', 'lite'],
+      'fast-worker': 'lite',
+      vision: 'vision',
+    });
+    expect(config.autonomy).toEqual({ level: 'balanced' });
+    expect(config.compact).toEqual({ tokenThreshold: 150000, hardCapTokens: 500000 });
+  });
+});

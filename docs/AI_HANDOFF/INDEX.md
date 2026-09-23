@@ -17,7 +17,7 @@ Cycle: C46 — User-Level .ukit layer (~/.ukit)
 | TASK-006 | Playbook store (userPlaybooks.js) | medium | M | ready | - | - | tasks/TASK-006.md |
 | TASK-007 | Router + route-task.mjs mirror integration | high | L | ready | - | - | tasks/TASK-007.md |
 | TASK-008 | `ukit playbook` command | medium | S | ready | - | - | tasks/TASK-008.md |
-| TASK-009 | platform.user.yaml + templates/user seed tree | high | S | ready | - | - | tasks/TASK-009.md |
+| TASK-009 | platform.user.yaml + templates/user seed tree | high | S | pending_review | omp:ExecT009 | - | tasks/TASK-009.md |
 | TASK-010 | memory --user + doctor section + README | medium | M | ready | - | - | tasks/TASK-010.md |
 
 Updated: 2026-09-23 (C46 planned — 10 tasks, 3 waves)
