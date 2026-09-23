@@ -7,9 +7,11 @@ import { listMemoryItems, proposePatternCandidate } from '../../src/core/memory/
 import { getRecord, queryRecords } from '../../src/core/memory/storeV2.js';
 
 let tmpDir;
+let homeDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memory-'));
+  homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-home-'));
   await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({
     name: 'demo-project',
     packageManager: 'npm@10.0.0',
@@ -59,6 +61,7 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
+  await fs.rm(homeDir, { recursive: true, force: true });
 });
 
 describe('runMemory', () => {
@@ -983,5 +986,67 @@ describe('memory episode', () => {
     episodes = await queryRecords(tmpDir, { type: 'episode' });
     expect(episodes.length).toBe(1);
     expect(episodes[0].meta.sessionId).toBe('sess-new');
+  });
+});
+
+// ---- `ukit memory --user` — user-level store at ~/.ukit (TASK-010, FR-011) ----
+
+describe('memory --user', () => {
+  const userRecordsPath = () => path.join(homeDir, '.ukit', 'storage', 'memory', 'v2', 'records.json');
+
+  async function capture(argv) {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+    try {
+      await runMemory({ projectRoot: tmpDir, homeDir, argv });
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output.join('\n');
+  }
+
+  it('adds and lists a user-scope record without touching the project store', async () => {
+    const addOut = await capture(['--user', 'v2', 'add', '--type', 'project_rule', '--scope', 'user', 'Prefer pnpm over npm']);
+    expect(addOut).toContain('mem_');
+
+    const listOut = await capture(['--user', 'v2', 'list']);
+    expect(listOut).toContain('Prefer pnpm over npm');
+
+    const doc = JSON.parse(await fs.readFile(userRecordsPath(), 'utf8'));
+    expect(doc.records).toHaveLength(1);
+    expect(doc.records[0].text).toBe('Prefer pnpm over npm');
+
+    // Project store untouched.
+    const projectRecords = await queryRecords(tmpDir);
+    expect(projectRecords.some((r) => r.text === 'Prefer pnpm over npm')).toBe(false);
+  });
+
+  it('accepts the bare `memory --user add` form (no v2 token)', async () => {
+    await capture(['--user', 'add', 'user-level note']);
+    const listOut = await capture(['--user', 'list']);
+    expect(listOut).toContain('user-level note');
+  });
+
+  it('rejects --user on a non-v2 subcommand with a clear error and no write', async () => {
+    await expect(runMemory({ projectRoot: tmpDir, homeDir, argv: ['--user', 'search', 'x'] }))
+      .rejects.toThrow(/--user/);
+    await expect(fs.access(userRecordsPath())).rejects.toThrow();
+  });
+
+  it('supports get/update/stats/forget round-trip on the user store', async () => {
+    const addOut = await capture(['--user', 'v2', 'add', 'round-trip note']);
+    const id = addOut.match(/mem_[0-9a-f]{12}/)[0];
+
+    const getOut = await capture(['--user', 'v2', 'get', id]);
+    expect(getOut).toContain('round-trip note');
+
+    await capture(['--user', 'v2', 'update', id, '--status', 'stale']);
+    const statsOut = await capture(['--user', 'v2', 'stats']);
+    expect(statsOut).toContain('total=1');
+    expect(statsOut).toContain('stale');
+
+    await capture(['--user', 'v2', 'forget', id]);
+    const doc = JSON.parse(await fs.readFile(userRecordsPath(), 'utf8'));
+    expect(doc.records).toHaveLength(0);
   });
 });

@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
+import { addUserRecord } from '../../src/core/memory/userMemory.js';
 
 const PACKAGE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -11,14 +12,17 @@ const PACKAGE_ROOT = path.resolve(
 );
 
 let tmpDir;
+let homeDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-doctor-'));
+  homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-doctor-home-'));
   process.exitCode = undefined;
 });
 
 afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
+  await fs.rm(homeDir, { recursive: true, force: true });
   process.exitCode = undefined;
 });
 
@@ -160,11 +164,17 @@ async function seedUnattendedFixture({ approvalMode = 'yolo', bridge = true } = 
   await fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# x\n\n## Unattended Completion Loop\n');
 }
 
-async function captureDoctor(argv = []) {
+async function captureDoctor(argv = [], { homeDir: homeDirOverride } = {}) {
   const output = [];
   const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
   try {
-    await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv, ompPath: '/nonexistent/omp-binary-for-tests' });
+    await runDoctor({
+      packageRoot: PACKAGE_ROOT,
+      projectRoot: tmpDir,
+      argv,
+      homeDir: homeDirOverride,
+      ompPath: '/nonexistent/omp-binary-for-tests',
+    });
   } finally {
     logSpy.mockRestore();
   }
@@ -788,5 +798,41 @@ describe('runDoctor', () => {
         runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: ['--docs', '--bogus'] }),
       ).rejects.toThrow('Unknown option: --bogus');
     });
+  });
+});
+
+// ---- `ukit doctor` user-layer section (TASK-010, FR-011) ----
+
+describe('doctor user layer', () => {
+  it('reports "not seeded" when ~/.ukit is absent and does not throw', async () => {
+    await seedRuntime();
+    const combined = await captureDoctor([], { homeDir });
+    expect(combined).toContain('User layer: not seeded (run ukit install)');
+  });
+
+  it('reports present with config/playbook/memory counts', async () => {
+    await seedRuntime();
+    await fs.mkdir(path.join(homeDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(path.join(homeDir, '.ukit', 'storage', 'config.json'), JSON.stringify({ compact: { tokenThreshold: 150000 } }));
+    await fs.mkdir(path.join(homeDir, '.ukit', 'playbooks'), { recursive: true });
+    await fs.writeFile(path.join(homeDir, '.ukit', 'playbooks', 'bug-fix.md'), '---\nid: bug-fix\nlanes: [find-cause]\n---\nbody\n');
+    await addUserRecord({ type: 'derived_fact', scope: 'user', text: 'x', createdBy: 'test' }, { homeDir });
+
+    const combined = await captureDoctor([], { homeDir });
+    expect(combined).toContain(`User layer: present (${path.join(homeDir, '.ukit')})`);
+    expect(combined).toContain('config: ok');
+    expect(combined).toContain('playbooks: 1');
+    expect(combined).toContain('memory records: 1');
+  });
+
+  it('reports config: invalid for a malformed user config and continues', async () => {
+    await seedRuntime();
+    await fs.mkdir(path.join(homeDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(path.join(homeDir, '.ukit', 'storage', 'config.json'), '{ not json');
+
+    const combined = await captureDoctor([], { homeDir });
+    expect(combined).toContain('User layer: present');
+    expect(combined).toContain('config: invalid');
+    expect(combined).toContain('Doctor report');
   });
 });

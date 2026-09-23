@@ -15,6 +15,15 @@ import {
   stats as v2Stats,
   updateRecord,
 } from '../../core/memory/storeV2.js';
+import {
+  addUserRecord,
+  getUserRecord,
+  loadUserRecords,
+  queryUserRecords,
+  saveUserRecords,
+  updateUserRecord,
+  userMemoryStats,
+} from '../../core/memory/userMemory.js';
 import { runMigration } from '../../core/memory/migrate.js';
 import { getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
@@ -23,6 +32,7 @@ import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
 import { listLedgerFiles, LEDGER_DIR_REL } from '../../diagnostics/ledgerFiles.js';
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
@@ -178,6 +188,122 @@ async function runMemoryV2(projectRoot, args) {
   }
 
   throw new Error(`Unknown memory v2 op: ${op}. Expected list|show|promote|stale|migrate.`);
+}
+
+// ---- `ukit memory --user` — user-level store at ~/.ukit (FR-011) ----
+// Same v2 record document, no v1→v2 migration (the user layer starts at v2).
+// Ops: list|add|get|update|forget|stats; an optional `v2` token is accepted so
+// `memory --user v2 add` and `memory --user add` are equivalent. Any other
+// subcommand under --user is a misuse error — v1 lanes stay project-level.
+
+const USER_MEMORY_OPS = new Set(['list', 'add', 'get', 'update', 'forget', 'stats']);
+
+async function runUserMemory(homeDir, args) {
+  const rest = (args[0] ?? '').toLowerCase() === 'v2' ? args.slice(1) : args;
+  const op = (rest[0] ?? 'list').toLowerCase();
+  const opArgs = rest.slice(1);
+
+  if (!USER_MEMORY_OPS.has(op)) {
+    throw new Error(
+      `--user only supports v2 ops (list|add|get|update|forget|stats); got "${op}".`,
+    );
+  }
+
+  if (op === 'list') {
+    const typeFlag = extractFlag(opArgs, '--type');
+    const scopeFlag = extractFlag(typeFlag.rest, '--scope');
+    const statusFlag = extractFlag(scopeFlag.rest, '--status');
+    const records = await queryUserRecords({
+      type: typeFlag.value ?? undefined,
+      scope: scopeFlag.value ?? undefined,
+      status: statusFlag.value ?? undefined,
+    }, { homeDir });
+    if (records.length === 0) {
+      console.log('[UKit] No user memory records found.');
+      return;
+    }
+    for (const record of records) {
+      const scopeLabel = record.project_id ?? record.scope;
+      console.log(`${record.id} [${record.type}/${scopeLabel}/${record.status}] — ${record.text}`);
+    }
+    return;
+  }
+
+  if (op === 'add') {
+    const typeFlag = extractFlag(opArgs, '--type');
+    const scopeFlag = extractFlag(typeFlag.rest, '--scope');
+    const provenanceFlag = extractFlag(scopeFlag.rest, '--provenance');
+    const text = provenanceFlag.rest.join(' ').trim();
+    if (!text) {
+      throw new Error('Missing record text. Usage: ukit memory --user add [--type <type>] [--scope <scope>] <text>');
+    }
+    const record = await addUserRecord({
+      type: typeFlag.value ?? 'derived_fact',
+      scope: scopeFlag.value ?? 'user',
+      text,
+      provenance: provenanceFlag.value ?? 'cli',
+      createdBy: 'cli',
+    }, { homeDir });
+    console.log(`[UKit] Added user record ${record.id}.`);
+    return;
+  }
+
+  if (op === 'get') {
+    const id = opArgs.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory --user get <id>');
+    }
+    const record = await getUserRecord(id, { homeDir });
+    if (!record) {
+      throw new Error(`User memory record not found: ${id}`);
+    }
+    console.log(JSON.stringify(record, null, 2));
+    return;
+  }
+
+  if (op === 'update') {
+    const id = opArgs[0];
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory --user update <id> [--status <s>] [--type <t>] [--scope <s>] [text]');
+    }
+    const statusFlag = extractFlag(opArgs.slice(1), '--status');
+    const typeFlag = extractFlag(statusFlag.rest, '--type');
+    const scopeFlag = extractFlag(typeFlag.rest, '--scope');
+    const text = scopeFlag.rest.join(' ').trim();
+    const patch = {};
+    if (statusFlag.value != null) patch.status = statusFlag.value;
+    if (typeFlag.value != null) patch.type = typeFlag.value;
+    if (scopeFlag.value != null) patch.scope = scopeFlag.value;
+    if (text) patch.text = text;
+    if (Object.keys(patch).length === 0) {
+      throw new Error('Nothing to update. Pass --status/--type/--scope or new text.');
+    }
+    const updated = await updateUserRecord(id, patch, { homeDir });
+    if (!updated) {
+      throw new Error(`User memory record not found: ${id}`);
+    }
+    console.log(`[UKit] Updated user record ${updated.id}.`);
+    return;
+  }
+
+  if (op === 'forget') {
+    const id = opArgs.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory --user forget <id>');
+    }
+    const records = await loadUserRecords({ homeDir });
+    const remaining = records.filter((r) => r.id !== id);
+    if (remaining.length === records.length) {
+      throw new Error(`User memory record not found: ${id}`);
+    }
+    await saveUserRecords(remaining, { homeDir });
+    console.log(`[UKit] Forgot user record ${id}.`);
+    return;
+  }
+
+  // op === 'stats'
+  const stats = await userMemoryStats({ homeDir });
+  console.log(`[UKit] User memory: total=${stats.total} byType=${JSON.stringify(stats.byType)} byStatus=${JSON.stringify(stats.byStatus)} invalidSkipped=${stats.invalidSkipped}`);
 }
 
 // ---- `ukit memory promote` — MEMORY.md `## ukit-learned` lane (SPEC §7a) ----
@@ -366,17 +492,28 @@ async function runMemoryEpisode(projectRoot, args) {
   console.log(`[UKit] episode: recorded ${record.id} for session ${sessionId}`);
 }
 
-export async function runMemory({ projectRoot, argv = [] }) {
+export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = [] }) {
+  const userFlagIndex = argv.indexOf('--user');
+  const isUser = userFlagIndex >= 0;
   const runtimePaths = buildRuntimePaths(projectRoot);
-  if (!(await pathExists(runtimePaths.runtimeRoot))) {
+  // --user operates on ~/.ukit and does not require the project runtime.
+  if (!isUser && !(await pathExists(runtimePaths.runtimeRoot))) {
     throw new Error('Shared UKit runtime not found. Run `ukit install` first.');
   }
 
-  const [subcommandRaw, ...rest] = argv;
+  const argvRest = isUser
+    ? [...argv.slice(0, userFlagIndex), ...argv.slice(userFlagIndex + 1)]
+    : argv;
+  const [subcommandRaw, ...rest] = argvRest;
   const subcommand = (subcommandRaw ?? 'list').toLowerCase();
 
   if (HELP_FLAGS.has(subcommand)) {
     printMemoryHelp();
+    return;
+  }
+
+  if (isUser) {
+    await runUserMemory(homeDir, argvRest);
     return;
   }
 
@@ -615,4 +752,6 @@ export function printMemoryHelp() {
   console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
   console.log('  episode [--dry-run] [--session <id>]  Write a session episode record from the exec-ledger');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
+  console.log('  v2 <list|show|promote|stale|migrate>  Operate on the project v2 record store');
+  console.log('  --user [v2] <list|add|get|update|forget|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json');
 }

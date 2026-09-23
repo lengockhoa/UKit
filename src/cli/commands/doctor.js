@@ -27,6 +27,9 @@ import { inspectUnattendedMode } from '../../core/unattendedDoctor.js';
 import { inspectPermissions } from '../../core/permissionDoctor.js';
 import { inspectHookChainHealth } from '../../core/hookChainDoctor.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
+import { buildUserPaths } from '../../core/userPaths.js';
+import { loadPlaybooks } from '../../core/userPlaybooks.js';
+import { userMemoryStats } from '../../core/memory/userMemory.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
 const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--json']);
@@ -94,7 +97,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   const stack = await detectStack(projectRoot);
   const providers = await detectProviders(projectRoot);
   const installMeta = await readJsonIfExists(pathConfig.installMetaPath);
-  const runtimeConfigInspection = await inspectRuntimeConfig(projectRoot);
+  const runtimeConfigInspection = await inspectRuntimeConfig(projectRoot, { homeDir });
 
   const trackedPaths = Array.isArray(installMeta?.files)
     ? installMeta.files
@@ -287,6 +290,24 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     console.log(`[UKit]   ${ok(checks.codexSettingsLocalExists)}  .codex/settings.local.json`);
   }
   console.log(`[UKit]   ${ok(checks.allProvidersConfigured)}  All providers configured`);
+
+  // FR-011 — user-layer health (~/.ukit). Advisory only: a missing or broken
+  // user layer never fails the project report.
+  const userPaths = buildUserPaths({ homeDir });
+  if (!(await pathExists(userPaths.userRoot))) {
+    console.log('[UKit] User layer: not seeded (run ukit install)');
+  } else {
+    const userConfigState = !runtimeConfigInspection.user.exists
+      ? 'absent'
+      : runtimeConfigInspection.user.parseError
+        ? 'invalid'
+        : 'ok';
+    const userPlaybooks = await loadPlaybooks(userPaths.playbooksDir);
+    const userStats = await userMemoryStats({ homeDir });
+    console.log(
+      `[UKit] User layer: present (${userPaths.userRoot}) | config: ${userConfigState} | playbooks: ${userPlaybooks.size} | memory records: ${userStats.total}`,
+    );
+  }
 
   console.log('[UKit] Project rules checks:');
   for (const check of projectChecks) {
