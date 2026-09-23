@@ -120,3 +120,22 @@ HANDOFF_TO_REVIEWER: yes — DONE with fresh green verification
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same-model gateway — isolation unsatisfiable on this host)
+VERIFICATION_RERUN:
+  command: yarn test tests/core/userLayerInstall.test.js tests/integration/installPipeline.test.js tests/cli/installCommand.test.js
+  result: 149 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 4/4 required cases (seed missing, immutability, failure isolation, dry-run) with real assertions; BUT Executor Report has no RED_OUTPUT field — no pasted failing-test output, so TDD red phase is unproven (TASK-001/002 reports both included it)
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/AI_HANDOFF/tasks/TASK-003.md (Executor Report) — missing RED_OUTPUT; re-run the 4 tests against pre-implementation code (or git stash) and paste real failure output, or justify N/A
+  minor:
+    - file: src/core/runInstallPipeline.js:273 — buildUserPaths({homeDir}) runs outside the try; a non-string homeDir would throw TypeError and fail the project install, weakening the "advisory, never fails" guarantee. Move inside try (default os.homedir() makes this unreachable in practice)
+    - file: src/cli/commands/install.js:288 + runInstallPipeline.js:312 — warning emitted twice on user-pass failure (pipeline warn + CLI warn); executor flagged as cosmetic, both sites are spec-required — no action
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Code itself is correct: user writes excluded from project install.json/prune, dry-run writes nothing, marker written via writeJson, rows tagged layer:'user' consumed only by diff.js. Sole blocker is the missing RED_OUTPUT evidence.

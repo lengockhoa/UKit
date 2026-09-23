@@ -120,3 +120,24 @@ HANDOFF_TO_REVIEWER: yes — handoff pipeline; reviewer picks up pending_review
 NEXT: ready for review
 ```
 
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same-model gateway — unverified)
+VERIFICATION_RERUN:
+  command: yarn test tests/core/userPlaybooks.test.js
+  result: 11 pass / 0 fail
+  command: yarn test tests/index/taskRouting.test.js
+  result: 79 pass / 0 fail (cycle regression — taskRouting↔userPlaybooks edge is live in tree)
+TEST_PLAN_COVERAGE: all-followed — 4/4 required cases (dir load, precedence chain, empty-body/no-frontmatter, missing dirs) with real assertions + 7 extras; BUT Executor Report has no RED_OUTPUT field — "RED confirmed first (module-not-found)" in ISSUES is a bare claim, no pasted failing output (TASK-001/002 reports included it; TASK-003 was bounced for the same gap)
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/AI_HANDOFF/tasks/TASK-006.md (Executor Report) — missing RED_OUTPUT; re-run the suite against pre-implementation state (git stash / delete module) and paste real failure output, or justify N/A
+  minor:
+    - file: src/core/userPlaybooks.js:17 — `raw.startsWith('---\n')` rejects CRLF files; a Windows-authored `---\r\n` playbook is treated as body text (frontmatter ignored). Spec silent; acceptable, note for future hardening.
+    - file: src/core/userPlaybooks.js:150 — resolvePlaybook returns frontmatter `id`, which may differ from the looked-up `policyName`; harmless today (consumers use `body`), but the contract `{id,body,source}` is slightly misleading.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Code itself is correct: precedence project>user>builtin exact, malformed/empty-body/unreadable files skipped with warning, isSafePolicyName blocks traversal, cyclic import is call-time-only and both suites pass. Sole blocker is missing RED_OUTPUT evidence.

@@ -119,3 +119,21 @@ HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true; status set to pendin
 NEXT: ready for review
 ```
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; equals reviewer model — gateway binds all tiers, isolation unsatisfiable on this host)
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/core/runtimeConfig.test.js tests/core/runtimeConfigMergeSafety.test.js tests/core/runtimeConfigVersion.test.js tests/core/runtimeConfigCompactDefault.test.js tests/consistency/runtimeConfigParity.test.js
+  result: 78 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 5/5 required cases + readMergedRuntimeConfig raw-merge case, all with real assertions; executor report has no RED_OUTPUT field (TDD red-phase evidence absent — paste real failing output on resubmit)
+FINDINGS:
+  critical: none
+  important:
+    - file: src/core/runtimeConfig.js:888 — `loadRuntimeConfig` gates warn+fallback on `inspection.exists` (project file only). With no project config and an invalid user layer, the invalid merged config is returned silently — verified: user `{autonomy.level:'bogus', compact.tokenThreshold:-5}` + no project file → `loadRuntimeConfig` returns those values, zero warns. Violates SPEC.md:287 contract ("falls back to defaults on invalid") and acceptance criterion "invalid merged config still warns + falls back". Fix: gate on `inspection.errors.length > 0` (equivalent for all existing cases; adds user-only-invalid coverage). Do NOT change `valid` itself — spec keeps it project-file-scoped.
+  minor:
+    - file: src/core/runtimeConfig.js:141 — `readUserConfig` maps non-ENOENT read errors (e.g. EACCES) to `parseError`; acceptable conflation but the field name misleads — consider `error` or a comment noting it covers read failures too.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Executor model == reviewer model (devin/swe-2) — treated as executor-model-unverified per R2 'unknown' row; human please confirm before merge. Merge order, strip-keys warn-once, and router swap to readMergedRuntimeConfig all verified correct; `{}` vs `null` return is equivalent for resolveRouteSchemaStage.

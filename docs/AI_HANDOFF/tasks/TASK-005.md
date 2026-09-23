@@ -120,3 +120,21 @@ ISSUES: none — PATCHABLE_FIELDS exported once from recordStore.js (per Discuss
 HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
 NEXT: ready for review
 ```
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same-model gateway — isolation unsatisfiable on this host)
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/core/userMemory.test.js tests/core/memoryV2.test.js tests/core/memoryMigration.test.js
+  result: 24 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 4/4 required cases (CRUD round-trip, absent file, merged user-wins, storeV2 regression) + corrupt-file, schemaVersion-2 doc, query/stats, normalize-drop; all real assertions; BUT Executor Report has no RED_OUTPUT field — no pasted failing-test output, so TDD red phase is unproven (TASK-001/002 reports included it)
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/AI_HANDOFF/tasks/TASK-005.md (Executor Report) — missing RED_OUTPUT; re-run the new tests against pre-implementation code (or git stash) and paste real failure output, or justify N/A
+  minor:
+    - file: src/core/memory/recordStore.js:81 — applyRecordPatch error prefix renamed from `updateRecord:` to `applyRecordPatch:`; no test pins the string, verified by grep — no action needed
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Code itself is correct: recordStore extraction is verbatim, storeV2 public API + lazy ensureMigrated flow unchanged, userMemory has no migration path, PATCHABLE_FIELDS exported once per Discussion, loadMergedRecords user-wins verified by test. Sole blocker is the missing RED_OUTPUT evidence.

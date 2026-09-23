@@ -127,3 +127,21 @@ VERIFICATION:
 ISSUES: none — `lanes` values taken from WORKFLOW_POLICY_BY_MODE (bug-fix→find-cause; issue-implementation→local-build/shared-edit/map-impact), matching TASK-006's fixture expectation.
 HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE; set pending_review in INDEX.md per pipeline.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/manifest/userManifest.test.js tests/manifest/selectItems.test.js
+  result: 27 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 3 required cases covered (load/shape, schema-guard negative paths, playbook byte-identity) plus a 4th test pinning config.json seed defaults
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-009.md (Executor Report) — RED evidence is described ("ENOENT on manifests/platform.user.yaml and templates/user/**") rather than pasted failing output; acceptable here since absent files make ENOENT the only possible RED, but paste real output in future reports.
+    - file: templates/user/README.md:15 — documents `storage/memory/` which is not seeded by this manifest; consistent with plan-reviser decision (dirs created on first write by `ukit memory --user`), no action needed.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor model == reviewer model (devin/swe-2) — same-model gateway; flagged per cycle instruction, human please confirm before merge. Manifest matches spec exactly (4 items, all skip/config/core); playbook bodies verified byte-identical to WORKFLOW_POLICIES via passing test; validator user-level rules (TASK-002) already landed so negative-path tests exercise real guards.
