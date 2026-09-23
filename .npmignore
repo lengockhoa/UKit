@@ -4,9 +4,11 @@
 # publish-safe adapter presets under templates/adapter-presets/**,
 # templates/CLAUDE.md, or templates/AGENTS.md.
 
-# OS metadata
+# OS metadata and SMB deferred-delete tombstones. Tombstones can remain visible
+# after a server-side delete; they are never release payload.
 .DS_Store
 Thumbs.db
+.smbdelete*
 
 # Dev-only perf audit tooling (TASK-233) — repo tooling, not shipped runtime.
 scripts/perf/
@@ -22,3 +24,9 @@ scripts/perf/
 
 !templates/docs/STATUS.md
 !templates/docs/TASKS.md
+
+# Keep this after all template re-inclusions: npm ignore negation is ordered,
+# so the generic allow-list above must not re-include SMB tombstones.
+.smbdelete*
+templates/.claude/**/.smbdelete*
+templates/.codex/**/.smbdelete*
