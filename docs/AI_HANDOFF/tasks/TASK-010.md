@@ -22,6 +22,8 @@ Extend the engine-conformance triangle (manifest ↔ doc ↔ test) with the new 
 ## Progress
 
 <!-- milestone entries appended by executor -->
+- 2026-09-24T02:20+07:00 · milestone: red — 4 new conformance tests fail (mechanisms absent), 9 existing pass · last-green: none · files: tests/consistency/engineConformance.test.js · drift: none
+- 2026-09-24T02:21+07:00 · milestone: green-verify — 19/19 pass (engineConformance 13 + hostCapabilityMatrix 6) · last-green: yarn test tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js · files: manifests/engineConformance.yaml, docs/ENGINE_CONFORMANCE.md, tests/consistency/engineConformance.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -65,4 +67,42 @@ yarn test tests/consistency/engineConformance.test.js tests/consistency/hostCapa
 
 (chưa có comment)
 
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:W6T010
+SUMMARY: Extended the engine-conformance triangle with the four C52 mechanisms (decision-plane-preflight, resumable-run-state, learning-overlays under state-checked; experiment-flags under advisory), each with per-host support + evidence/degradation notes and a promotionEvidence block {stage:'off', evaluatedAt:null, verdict:'not-evaluated', evidenceRef:null}. Validator now shape-checks mechanisms + promotionEvidence; doc parser/mismatch checker cover mechanism rows.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (happy parity, promotionEvidence shape, codex-never-enforced degradation, invalid verdict rejection, stale-doc-row detection)
+FILES_CHANGED:
+  - manifests/engineConformance.yaml: +mechanisms maps under state-checked (3 rows) and advisory (1 row), each with promotionEvidence
+  - docs/ENGINE_CONFORMANCE.md: +4 mechanism tables with degradation notes, +Promotion evidence section
+  - tests/consistency/engineConformance.test.js: validateHostCells/validatePromotionEvidence helpers, mechanism row parsing + parity check, 5 new tests
+TESTS_ADDED:
+  - tests/consistency/engineConformance.test.js: C52 mechanism rows exist+validate; promotionEvidence initial shape; codex-never-enforced; invalid/missing verdict rejected; stale doc row reported
+RED_OUTPUT: |
+   FAIL  tests/consistency/engineConformance.test.js > C52 mechanism rows exist under their classes and validate (FR-019)
+   FAIL  tests/consistency/engineConformance.test.js > every C52 mechanism carries promotionEvidence {stage:off, verdict:not-evaluated} (FR-020)
+     TypeError: Cannot read properties of undefined (reading 'resumable-run-state')
+   FAIL  tests/consistency/engineConformance.test.js > edge: promotionEvidence with missing/invalid verdict is rejected
+     TypeError: Cannot read properties of undefined (reading 'resumable-run-state')
+   FAIL  tests/consistency/engineConformance.test.js > edge: a doc mechanism row missing from the manifest is reported
+     AssertionError: expected docText not to be docText (no resumable-run-state row yet)
+   Test Files  1 failed (1)
+        Tests  4 failed | 9 passed (13)
+VERIFICATION:
+  command: yarn test tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js
+  result: 19 pass / 0 fail / exit 0
+  output_excerpt: |
+     ✓ tests/consistency/hostCapabilityMatrix.test.js (6 tests) 23ms
+     ✓ tests/consistency/engineConformance.test.js (13 tests) 78ms
+     Test Files  2 passed (2)
+          Tests  19 passed (19)
+ISSUES: none — codex cells all degraded/advisory (no hook surface); learning-overlays evidence is the shared core-module test (host-agnostic gate)
+HANDOFF_TO_REVIEWER: yes — file-based handoff per run procedure
+NEXT: ready for review
+```
 ---

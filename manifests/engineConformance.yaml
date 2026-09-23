@@ -24,9 +24,38 @@ classes:
       claude-code: { support: enforced, evidence: tests/hooks/executionLedgerRiskGate.test.js }
       codex:       { support: degraded, note: 'no Stop hook; completionEvidence is advisory in .codex/README.md' }
       omp:         { support: enforced, evidence: tests/hooks/ompHookBridge.test.js }
+    # C52 mechanism rows (FR-019). Each carries promotionEvidence (FR-020):
+    # {stage, evaluatedAt, verdict, evidenceRef}; verdict enum
+    # not-evaluated|net-gain|neutral|negative; not-evaluated => null date/ref.
+    mechanisms:
+      decision-plane-preflight:
+        hosts:
+          claude-code: { support: enforced, evidence: tests/decision/shadow.test.js }
+          codex:       { support: degraded, note: 'no hook surface; route-task shadow/preflight runs only when invoked manually, receipts advisory' }
+          omp:         { support: enforced, evidence: tests/index/unicDecision.test.js }
+        promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }
+      resumable-run-state:
+        hosts:
+          claude-code: { support: enforced, evidence: tests/hooks/resumableRunWiring.test.js }
+          codex:       { support: degraded, note: 'no session-start/stop hooks; resume record is advisory context, never auto-reinjected' }
+          omp:         { support: enforced, evidence: tests/hooks/reinjectContextHook.test.js }
+        promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }
+      learning-overlays:
+        hosts:
+          claude-code: { support: enforced, evidence: tests/core/deltaOverlays.test.js }
+          codex:       { support: degraded, note: 'overlay approval gate lives in shared runtime; codex consumes rendered policy without a hook gate' }
+          omp:         { support: enforced, evidence: tests/core/deltaOverlays.test.js }
+        promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }
   advisory:
     description: stdout/prompt text the model is asked to respect (routes, suppress, budgets)
     hosts:
       claude-code: { support: advisory }
       codex:       { support: advisory }
       omp:         { support: advisory }
+    mechanisms:
+      experiment-flags:
+        hosts:
+          claude-code: { support: advisory }
+          codex:       { support: advisory }
+          omp:         { support: advisory }
+        promotionEvidence: { stage: off, evaluatedAt: null, verdict: not-evaluated, evidenceRef: null }

@@ -44,6 +44,42 @@ Persisted state a gate reads (completionEvidence, ledger counters, riskEscalatio
 | codex | degraded | no Stop hook; completionEvidence is advisory in .codex/README.md |
 | omp | enforced | tests/hooks/ompHookBridge.test.js |
 
+#### decision-plane-preflight
+
+Stage-gated decision-plane shadow/preflight at route finalize; receipts persist to
+`decisions.tsv` (state a gate reads). Codex has no hook surface, so the shadow runs
+only when `route-task.mjs` is invoked manually — receipts are advisory there.
+
+| Mechanism | Host | Support | Evidence / degradation |
+|---|---|---|---|
+| decision-plane-preflight | claude-code | enforced | tests/decision/shadow.test.js |
+| decision-plane-preflight | codex | degraded | no hook surface; route-task shadow/preflight runs only when invoked manually, receipts advisory |
+| decision-plane-preflight | omp | enforced | tests/index/unicDecision.test.js |
+
+#### resumable-run-state
+
+Compact-resumable run record (C10): `route-task.mjs` persists it at finalize and
+`reinject-context.mjs` re-injects phase/nextAction on compaction resume. Codex has
+no session-start/stop hooks, so the record is advisory context, never auto-reinjected.
+
+| Mechanism | Host | Support | Evidence / degradation |
+|---|---|---|---|
+| resumable-run-state | claude-code | enforced | tests/hooks/resumableRunWiring.test.js |
+| resumable-run-state | codex | degraded | no session-start/stop hooks; resume record is advisory context, never auto-reinjected |
+| resumable-run-state | omp | enforced | tests/hooks/reinjectContextHook.test.js |
+
+#### learning-overlays
+
+Delta overlays (C11) apply only approved deltas over a base contract/workflow
+version; the approval gate is persisted state in the shared runtime. Codex consumes
+the rendered policy without a hook gate, so the row is degraded there.
+
+| Mechanism | Host | Support | Evidence / degradation |
+|---|---|---|---|
+| learning-overlays | claude-code | enforced | tests/core/deltaOverlays.test.js |
+| learning-overlays | codex | degraded | overlay approval gate lives in shared runtime; codex consumes rendered policy without a hook gate |
+| learning-overlays | omp | enforced | tests/core/deltaOverlays.test.js |
+
 ### advisory
 
 Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
@@ -52,7 +88,20 @@ Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
 |---|---|---|
 | claude-code | advisory | — |
 | codex | advisory | — |
+
 | omp | advisory | — |
+
+#### experiment-flags
+
+Deliberation/dynamic-workflow experiments behind `experiments.*` flags
+(disabled-by-default). Output is advisory scorecard text on every host; no host
+blocks on it.
+
+| Mechanism | Host | Support | Evidence / degradation |
+|---|---|---|---|
+| experiment-flags | claude-code | advisory | — |
+| experiment-flags | codex | advisory | — |
+| experiment-flags | omp | advisory | — |
 
 ## Legend
 
@@ -62,3 +111,12 @@ Stdout/prompt text the model is asked to respect (routes, suppress, budgets).
   cell carries a `note` explaining the gap.
 - **advisory** — stdout/prompt text the model is asked to respect; no enforcement
   expected on any host.
+
+## Promotion evidence
+
+Each C52 mechanism row in the manifest carries a `promotionEvidence` block
+`{stage, evaluatedAt, verdict, evidenceRef}` (FR-020). `verdict` ∈
+`not-evaluated | net-gain | neutral | negative`; while `not-evaluated`,
+`evaluatedAt` and `evidenceRef` stay `null`. All four C52 mechanisms ship at
+`stage: off`, `verdict: not-evaluated` — promotion requires a `net-gain`
+scorecard plus maintainer review (FR-023).

@@ -16,15 +16,86 @@ const OMP_BRIDGE_PATH = 'template_project/.omp/hooks/pre/ukit-bridge.js';
 const HOSTS = ['claude-code', 'codex', 'omp'];
 const CLASSES = ['host-enforced', 'state-checked', 'advisory'];
 const SUPPORTS = ['enforced', 'degraded', 'advisory'];
+// C52 mechanism rows (FR-019): mechanism name -> the class it is filed under.
+const MECHANISMS = {
+  'decision-plane-preflight': 'state-checked',
+  'resumable-run-state': 'state-checked',
+  'learning-overlays': 'state-checked',
+  'experiment-flags': 'advisory',
+};
+// FR-020 promotionEvidence enums.
+const PROMOTION_STAGES = ['off', 'shadow', 'canary', 'on'];
+const PROMOTION_VERDICTS = ['not-evaluated', 'net-gain', 'neutral', 'negative'];
 
 function loadManifest() {
   return yaml.parse(fs.readFileSync(abs(MANIFEST_PATH), 'utf8'));
 }
 
 // Validate a parsed engine-conformance doc; returns problem strings (empty = valid).
-// Schema (SPEC FR-001): version 1; routeParity{mechanism,evidence}; exactly the 3
-// classes x 3 hosts; support in {enforced,degraded,advisory}; enforced requires an
-// existing tests/** evidence file; degraded requires a note.
+// Schema (SPEC FR-001/FR-019/FR-020): version 1; routeParity{mechanism,evidence};
+// exactly the 3 classes x 3 hosts; support in {enforced,degraded,advisory};
+// enforced requires an existing tests/** evidence file; degraded requires a note;
+// optional per-class mechanisms map with the same host-cell rules; optional
+// promotionEvidence {stage,evaluatedAt,verdict,evidenceRef} per mechanism.
+// Validate one {host: {support, evidence|note}} map; label prefixes problem strings.
+function validateHostCells(hosts, label, problems) {
+  if (!hosts || typeof hosts !== 'object') {
+    problems.push(`${label}: hosts map missing`);
+    return;
+  }
+  for (const key of Object.keys(hosts)) {
+    if (!HOSTS.includes(key)) problems.push(`${label}: unknown host ${key}`);
+  }
+  for (const host of HOSTS) {
+    const cell = hosts[host];
+    if (!cell || typeof cell !== 'object') {
+      problems.push(`${label}/${host}: cell missing`);
+      continue;
+    }
+    if (!SUPPORTS.includes(cell.support)) {
+      problems.push(`${label}/${host}: invalid support ${JSON.stringify(cell.support)}`);
+      continue;
+    }
+    if (cell.support === 'enforced') {
+      if (typeof cell.evidence !== 'string' || !cell.evidence.startsWith('tests/')) {
+        problems.push(`${label}/${host}: enforced requires evidence under tests/**`);
+      } else if (!fs.existsSync(abs(cell.evidence))) {
+        problems.push(`${label}/${host}: evidence file missing: ${cell.evidence}`);
+      }
+    }
+    if (cell.support === 'degraded') {
+      if (typeof cell.note !== 'string' || cell.note.trim() === '') {
+        problems.push(`${label}/${host}: degraded requires a note`);
+      }
+    }
+  }
+}
+
+// FR-020: optional promotionEvidence {stage, evaluatedAt, verdict, evidenceRef}.
+// verdict 'not-evaluated' requires evaluatedAt/evidenceRef to be null.
+function validatePromotionEvidence(pe, label, problems) {
+  if (!pe || typeof pe !== 'object') {
+    problems.push(`${label}: promotionEvidence must be an object`);
+    return;
+  }
+  if (!PROMOTION_STAGES.includes(pe.stage)) {
+    problems.push(`${label}: promotionEvidence.stage must be one of ${PROMOTION_STAGES.join('|')}`);
+  }
+  if (!PROMOTION_VERDICTS.includes(pe.verdict)) {
+    problems.push(`${label}: promotionEvidence.verdict must be one of ${PROMOTION_VERDICTS.join('|')}`);
+  }
+  const isoDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
+  if (pe.verdict === 'not-evaluated') {
+    if (pe.evaluatedAt !== null) problems.push(`${label}: promotionEvidence.evaluatedAt must be null while not-evaluated`);
+    if (pe.evidenceRef !== null) problems.push(`${label}: promotionEvidence.evidenceRef must be null while not-evaluated`);
+  } else {
+    if (!isoDate(pe.evaluatedAt)) problems.push(`${label}: promotionEvidence.evaluatedAt must be an ISO date`);
+    if (typeof pe.evidenceRef !== 'string' || pe.evidenceRef.trim() === '') {
+      problems.push(`${label}: promotionEvidence.evidenceRef must be a non-empty string`);
+    }
+  }
+}
+
 function validateManifest(doc) {
   const problems = [];
   if (!doc || typeof doc !== 'object') return ['manifest is not an object'];
@@ -58,34 +129,24 @@ function validateManifest(doc) {
       problems.push(`class ${cls}: entry missing`);
       continue;
     }
-    const hosts = entry.hosts;
-    if (!hosts || typeof hosts !== 'object') {
-      problems.push(`class ${cls}: hosts map missing`);
-      continue;
-    }
-    for (const key of Object.keys(hosts)) {
-      if (!HOSTS.includes(key)) problems.push(`class ${cls}: unknown host ${key}`);
-    }
-    for (const host of HOSTS) {
-      const cell = hosts[host];
-      if (!cell || typeof cell !== 'object') {
-        problems.push(`${cls}/${host}: cell missing`);
-        continue;
-      }
-      if (!SUPPORTS.includes(cell.support)) {
-        problems.push(`${cls}/${host}: invalid support ${JSON.stringify(cell.support)}`);
-        continue;
-      }
-      if (cell.support === 'enforced') {
-        if (typeof cell.evidence !== 'string' || !cell.evidence.startsWith('tests/')) {
-          problems.push(`${cls}/${host}: enforced requires evidence under tests/**`);
-        } else if (!fs.existsSync(abs(cell.evidence))) {
-          problems.push(`${cls}/${host}: evidence file missing: ${cell.evidence}`);
-        }
-      }
-      if (cell.support === 'degraded') {
-        if (typeof cell.note !== 'string' || cell.note.trim() === '') {
-          problems.push(`${cls}/${host}: degraded requires a note`);
+    validateHostCells(entry.hosts, `class ${cls}`, problems);
+    // FR-019: optional per-class mechanisms map — same host-cell rules, plus an
+    // optional promotionEvidence block per mechanism (FR-020).
+    const mechs = entry.mechanisms;
+    if (mechs !== undefined) {
+      if (!mechs || typeof mechs !== 'object') {
+        problems.push(`class ${cls}: mechanisms must be a map`);
+      } else {
+        for (const mech of Object.keys(mechs)) {
+          const m = mechs[mech];
+          if (!m || typeof m !== 'object') {
+            problems.push(`${cls}/${mech}: entry missing`);
+            continue;
+          }
+          validateHostCells(m.hosts, `${cls}/${mech}`, problems);
+          if (m.promotionEvidence !== undefined) {
+            validatePromotionEvidence(m.promotionEvidence, `${cls}/${mech}`, problems);
+          }
         }
       }
     }
@@ -95,7 +156,9 @@ function validateManifest(doc) {
 
 // Parse the doc's per-class tables. A heading line `## <class>` (or `###`) selects
 // the class; rows `| <host> | <support> | <evidence/note> |` fill its cells.
-// Returns { <class>: { <host>: <support> } }.
+// Mechanism rows `| <mechanism> | <host> | <support> | <evidence/note> |` under a
+// class heading fill tables.mechanisms[mech] = { class, hosts: {host: support} }.
+// Returns { <class>: { <host>: <support> }, mechanisms: {...} }.
 function parseDocTables(docText) {
   const tables = {};
   let currentClass = null;
@@ -106,11 +169,17 @@ function parseDocTables(docText) {
       continue;
     }
     if (!currentClass) continue;
-    const row = line.match(/^\|\s*`?([a-z-]+)`?\s*\|\s*`?([a-z-]+)`?\s*\|/);
+    const row = line.match(/^\|\s*(.+?)\s*\|\s*$/);
     if (!row) continue;
-    const [, host, support] = row;
-    if (!HOSTS.includes(host) || !SUPPORTS.includes(support)) continue;
-    (tables[currentClass] ??= {})[host] = support;
+    const cells = row[1].split('|').map((c) => c.trim().replace(/^`|`$/g, ''));
+    if (HOSTS.includes(cells[0]) && SUPPORTS.includes(cells[1])) {
+      (tables[currentClass] ??= {})[cells[0]] = cells[1];
+      continue;
+    }
+    if (HOSTS.includes(cells[1]) && SUPPORTS.includes(cells[2])) {
+      const mech = (tables.mechanisms ??= {})[cells[0]] ??= { class: currentClass, hosts: {} };
+      mech.hosts[cells[1]] = cells[2];
+    }
   }
   return tables;
 }
@@ -124,6 +193,37 @@ function docManifestMismatches(doc, tables) {
       const got = tables[cls]?.[host];
       if (got !== want) {
         mismatches.push(`${cls}/${host}: doc=${got ?? '(missing)'} manifest=${want ?? '(missing)'}`);
+      }
+    }
+  }
+  // FR-019 mechanism rows: doc must mirror manifest cell-for-cell, filed under
+  // the same class heading.
+  const manifestMechs = {};
+  for (const cls of CLASSES) {
+    for (const mech of Object.keys(doc.classes?.[cls]?.mechanisms ?? {})) {
+      manifestMechs[mech] = { class: cls, entry: doc.classes[cls].mechanisms[mech] };
+    }
+  }
+  const docMechs = tables.mechanisms ?? {};
+  for (const mech of new Set([...Object.keys(manifestMechs), ...Object.keys(docMechs)])) {
+    const m = manifestMechs[mech];
+    const t = docMechs[mech];
+    if (m && !t) {
+      mismatches.push(`${m.class}/${mech}: doc row missing`);
+      continue;
+    }
+    if (!m && t) {
+      mismatches.push(`${t.class}/${mech}: manifest row missing`);
+      continue;
+    }
+    if (t.class !== m.class) {
+      mismatches.push(`${mech}: doc files under ${t.class}, manifest under ${m.class}`);
+    }
+    for (const host of HOSTS) {
+      const want = m.entry.hosts?.[host]?.support;
+      const got = t.hosts?.[host];
+      if (got !== want) {
+        mismatches.push(`${m.class}/${mech}/${host}: doc=${got ?? '(missing)'} manifest=${want ?? '(missing)'}`);
       }
     }
   }
@@ -233,5 +333,82 @@ describe('engine conformance contract (M05.2 rescope, FR-001/FR-002)', () => {
     const cells = row.split('|').map((c) => c.trim());
     // cells: ['', 'stop-gate', 'claude-code', 'codex', 'omp', '']
     expect(cells[4]).toBe('tested');
+  });
+
+  it('C52 mechanism rows exist under their classes and validate (FR-019)', () => {
+    const doc = loadManifest();
+    for (const [mech, cls] of Object.entries(MECHANISMS)) {
+      const entry = doc.classes?.[cls]?.mechanisms?.[mech];
+      expect(entry, `${cls}/${mech} missing from manifest`).toBeDefined();
+      for (const host of HOSTS) {
+        expect(
+          SUPPORTS.includes(entry.hosts?.[host]?.support),
+          `${cls}/${mech}/${host} support`,
+        ).toBe(true);
+      }
+    }
+    expect(validateManifest(doc)).toEqual([]);
+  });
+
+  it('every C52 mechanism carries promotionEvidence {stage:off, verdict:not-evaluated} (FR-020)', () => {
+    const doc = loadManifest();
+    for (const [mech, cls] of Object.entries(MECHANISMS)) {
+      const pe = doc.classes[cls].mechanisms[mech].promotionEvidence;
+      expect(pe, `${cls}/${mech} promotionEvidence`).toEqual({
+        stage: 'off',
+        evaluatedAt: null,
+        verdict: 'not-evaluated',
+        evidenceRef: null,
+      });
+    }
+  });
+
+  it('edge: no codex cell is enforced — codex has no hook surface (degradation)', () => {
+    const doc = loadManifest();
+    for (const cls of CLASSES) {
+      expect(doc.classes[cls].hosts.codex.support).not.toBe('enforced');
+      for (const mech of Object.keys(doc.classes[cls].mechanisms ?? {})) {
+        const cell = doc.classes[cls].mechanisms[mech].hosts.codex;
+        expect(cell.support, `${cls}/${mech}/codex`).not.toBe('enforced');
+        if (cell.support === 'degraded') {
+          expect(typeof cell.note === 'string' && cell.note.trim() !== '').toBe(true);
+        }
+      }
+    }
+  });
+
+  it('edge: promotionEvidence with missing/invalid verdict is rejected', () => {
+    const doc = loadManifest();
+    const missing = structuredClone(doc);
+    delete missing.classes['state-checked'].mechanisms['resumable-run-state']
+      .promotionEvidence.verdict;
+    expect(
+      validateManifest(missing).some((p) => p.includes('resumable-run-state') && p.includes('verdict')),
+    ).toBe(true);
+    const invalid = structuredClone(doc);
+    invalid.classes['state-checked'].mechanisms['resumable-run-state']
+      .promotionEvidence.verdict = 'looks-good';
+    expect(
+      validateManifest(invalid).some((p) => p.includes('resumable-run-state') && p.includes('verdict')),
+    ).toBe(true);
+    const evaluatedNoDate = structuredClone(doc);
+    evaluatedNoDate.classes['advisory'].mechanisms['experiment-flags']
+      .promotionEvidence = { stage: 'shadow', evaluatedAt: null, verdict: 'net-gain', evidenceRef: null };
+    expect(
+      validateManifest(evaluatedNoDate).some((p) => p.includes('experiment-flags')),
+    ).toBe(true);
+  });
+
+  it('edge: a doc mechanism row missing from the manifest is reported', () => {
+    const doc = loadManifest();
+    const docText = fs.readFileSync(abs(DOC_PATH), 'utf8');
+    const stale = docText.replace(
+      /^\|\s*resumable-run-state\s*\|.*$/gm,
+      '| ghost-mechanism | claude-code | advisory | stale doc row |',
+    );
+    expect(stale).not.toBe(docText);
+    const mismatches = docManifestMismatches(doc, parseDocTables(stale));
+    expect(mismatches.some((m) => m.includes('resumable-run-state'))).toBe(true);
+    expect(mismatches.some((m) => m.includes('ghost-mechanism'))).toBe(true);
   });
 });
