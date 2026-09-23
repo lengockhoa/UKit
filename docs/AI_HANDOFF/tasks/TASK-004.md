@@ -1,6 +1,6 @@
 # TASK-004 — Monotonic escalation lite (M01.4')
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -30,6 +30,7 @@ immediately. Persisted via `compactRouteSummary` so the Stop gate (TASK-005) can
 
 ## Progress
 
+- 2026-09-23T15:16:13+0700 · milestone: green — all 8 cases pass · last-green: vitest 133/133 (routeTaskRiskEscalation 9, taskRouting 93, executionContractSync 31) · files: templates/.claude/ukit/index/route-task.mjs, tests/index/routeTaskRiskEscalation.test.js · drift: none
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -106,3 +107,31 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecT004-2
+- RED_OUTPUT: `TypeError: computeRiskEscalation is not a function` — 9/9 tests failed on first run (export absent pre-implementation)
+
+STATUS: DONE
+SUMMARY: Added `computeRiskEscalation` (monotonic, idempotent, per-source flags, stage-off → null) to `route-task.mjs`; extended `computeEscalation`/`applyEscalationToRouteSummary` so `level:'high'` raises the effective cap to `smart` and treats the repeat-count threshold as satisfied (`escalationReason` prefixed `risk-floor:`); merged `previousRouteSummary.riskEscalation` in `finalizeTaskRoute` and the cached-route rescue path; added `riskEscalation` to the `compactRouteSummary` whitelist; appended `escalate=<level>(<sources>)` to `routeSummary.line` on both paths (strip-then-append keeps replay idempotent).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 8 cases implemented (9 test fns; case 5 split stage-off assertions, plus a stuck-risk source case)
+FILES_CHANGED:
+  - templates/.claude/ukit/index/route-task.mjs: computeRiskEscalation + appendRiskEscalationSegment added; computeEscalation risk-driven branch (cap→smart, threshold satisfied, risk-floor: reason); applyEscalationToRouteSummary + compactRouteSummary exported; finalizeTaskRoute + rescue path merge riskEscalation and append escalate= segment
+  - tests/index/routeTaskRiskEscalation.test.js: NEW — 9 tests covering all 8 required cases
+TESTS_ADDED:
+  - tests/index/routeTaskRiskEscalation.test.js: risk-floor immediate escalation; cap raised to smart; stuck-risk source; monotonic no-de-escalation; idempotent replay; stage-off null (incl. persisted previous); per-source flag; compaction persistence; end-to-end escalate= segment via routeTask
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/routeTaskRiskEscalation.test.js tests/index/taskRouting.test.js tests/consistency/executionContractSync.test.js
+  result: 133 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/consistency/executionContractSync.test.js (31 tests) 33ms
+    ✓ tests/index/routeTaskRiskEscalation.test.js (9 tests) 217ms
+    ✓ tests/index/taskRouting.test.js (93 tests) 1189ms
+    Test Files  3 passed (3)
+    Tests  133 passed (133)
+ISSUES: none — note: `risk-floor:` reason prefix applied literally per SPEC FR-005 even when only `stuck-risk` fires (spec pins the prefix); per-source flags gate current detection only, previous sources union through per spec.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, task status set to pending_review
+NEXT: ready for review

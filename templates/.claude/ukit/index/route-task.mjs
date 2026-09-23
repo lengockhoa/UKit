@@ -1543,11 +1543,24 @@ async function main() {
         }
       : null;
     if (rescuedRouteSummary) {
+      // FR-005: the rescued summary IS the previous route state — merge its
+      // persisted riskEscalation with current evidence (monotonic, idempotent).
+      const riskEscalation = computeRiskEscalation({
+        routeSummary: rescuedRouteSummary,
+        previousRouteSummary: cachedRouteState.routeSummary,
+        config: escalationConfig,
+      });
+      if (riskEscalation) {
+        rescuedRouteSummary.riskEscalation = riskEscalation;
+      } else {
+        delete rescuedRouteSummary.riskEscalation;
+      }
       applyRescueBiasToRouteSummary(rescuedRouteSummary);
       applyEscalationToRouteSummary(rescuedRouteSummary, {
         config: escalationConfig,
         targetFile: cachedRouteState.routingContext?.targetFile ?? null,
       });
+      appendRiskEscalationSegment(rescuedRouteSummary);
     }
     const sharedState = {
       ...cachedRouteState,
@@ -1837,11 +1850,25 @@ async function finalizeTaskRoute({
     previousRouteSummary?.continuationState ?? null,
     resolveEscalationSettings(escalationConfig),
   );
+  // FR-005: merge risk evidence with the persisted previous riskEscalation AFTER
+  // advanceContinuationState (stuckRisk is already advanced). Stage 'off'
+  // returns null → the field is dropped, not carried forward.
+  const riskEscalation = computeRiskEscalation({
+    routeSummary,
+    previousRouteSummary,
+    config: escalationConfig,
+  });
+  if (riskEscalation) {
+    routeSummary.riskEscalation = riskEscalation;
+  } else {
+    delete routeSummary.riskEscalation;
+  }
   applyRescueBiasToRouteSummary(routeSummary);
   applyEscalationToRouteSummary(routeSummary, {
     config: escalationConfig,
     targetFile: routingContext.targetFile ?? null,
   });
+  appendRiskEscalationSegment(routeSummary);
   const approachSelector = routeSummary?.approachSelector ?? null;
 
   return {
@@ -3610,18 +3637,24 @@ function resolveEscalationSettings(config = null) {
  * Escalates exactly one rung above `modelTier` on `tierOrder`, capped at `cap`. Returns null when
  * escalation is disabled, `repeatCount` hasn't reached `debugLoopThreshold`, or `modelTier` isn't
  * on the cost ladder (e.g. no contract selected). Never returns 'vision'.
+ * FR-005: when `riskEscalation.level === 'high'` the repeat-count threshold is treated as
+ * satisfied (immediate one-rung escalation) and the effective cap rises to 'smart', overriding
+ * the configured cap; the reason is prefixed `risk-floor:` so consumers can tell risk-driven
+ * escalation from repeat-count escalation.
  */
 function computeEscalation({
   modelTier = null,
   repeatCount = null,
   config = null,
   targetFile = null,
+  riskEscalation = null,
 } = {}) {
-  if (!modelTier || !Number.isFinite(repeatCount)) {
+  if (!modelTier) {
     return null;
   }
   const settings = resolveEscalationSettings(config);
-  if (!settings.enabled || repeatCount < settings.debugLoopThreshold) {
+  const riskDriven = riskEscalation?.level === 'high';
+  if (!settings.enabled || (!riskDriven && (!Number.isFinite(repeatCount) || repeatCount < settings.debugLoopThreshold))) {
     return null;
   }
   const currentIndex = settings.tierOrder.indexOf(modelTier);
@@ -3629,18 +3662,23 @@ function computeEscalation({
     return null;
   }
   const capIndex = settings.tierOrder.indexOf(settings.cap);
-  const effectiveCapIndex = capIndex === -1 ? settings.tierOrder.length - 1 : capIndex;
+  const smartIndex = settings.tierOrder.indexOf('smart');
+  const effectiveCapIndex = riskDriven
+    ? (smartIndex === -1 ? settings.tierOrder.length - 1 : smartIndex)
+    : (capIndex === -1 ? settings.tierOrder.length - 1 : capIndex);
   const escalatedIndex = Math.min(currentIndex + 1, effectiveCapIndex);
   const escalatedTier = settings.tierOrder[escalatedIndex];
 
   return {
     escalatedTier,
-    escalationReason: `repeat-count=${repeatCount} threshold=${settings.debugLoopThreshold} file=${targetFile ?? 'null'}`,
+    escalationReason: riskDriven
+      ? `risk-floor: level=${riskEscalation.level} sources=${(riskEscalation.sources ?? []).join(',')} file=${targetFile ?? 'null'}`
+      : `repeat-count=${repeatCount} threshold=${settings.debugLoopThreshold} file=${targetFile ?? 'null'}`,
   };
 }
 
 /** Attaches escalatedTier/escalationReason to routeSummary, additive alongside modelTier. */
-function applyEscalationToRouteSummary(routeSummary = null, { config = null, targetFile = null } = {}) {
+export function applyEscalationToRouteSummary(routeSummary = null, { config = null, targetFile = null } = {}) {
   if (!routeSummary || typeof routeSummary !== 'object') {
     return routeSummary;
   }
@@ -3650,6 +3688,7 @@ function applyEscalationToRouteSummary(routeSummary = null, { config = null, tar
     repeatCount: routeSummary.continuationState?.repeatCount ?? null,
     config,
     targetFile,
+    riskEscalation: routeSummary.riskEscalation ?? null,
   });
 
   if (escalation) {
@@ -3666,6 +3705,64 @@ function applyEscalationToRouteSummary(routeSummary = null, { config = null, tar
     escalatedTier: escalation?.escalatedTier ?? null,
   });
 
+  return routeSummary;
+}
+
+// FR-005 (M01.4'): monotonic risk-evidence escalation. Sources are `risk-floor`
+// (routeSummary.riskFloor.floor === 'high-risk') and `stuck-risk`
+// (routeSummary.continuationState.stuckRisk === 'high' — read off the CURRENT
+// summary, which finalizeTaskRoute has already advanced). Sources merge as the
+// sorted union of current evidence and the persisted previous
+// riskEscalation.sources, so replaying the same evidence is a no-op and the
+// level can never decrease within a run (none < elevated < high). Stage 'off'
+// returns null unconditionally — a mid-run stage flip drops the field entirely
+// so the Stop gate sees nothing and the stage-off byte-identity contract holds.
+// Per-source flags: routing.escalation.sources.<source>: false disables that
+// source's current detection (absent = all sources on).
+const RISK_ESCALATION_LEVELS = { none: 0, elevated: 1, high: 2 };
+
+export function computeRiskEscalation({
+  routeSummary = null,
+  previousRouteSummary = null,
+  config = null,
+} = {}) {
+  if (resolveRouteStage(config, 'escalation') === 'off') {
+    return null;
+  }
+  const sourceFlags = config?.routing?.escalation?.sources ?? {};
+  const isSourceEnabled = (source) => sourceFlags[source] !== false;
+  const currentSources = [];
+  if (isSourceEnabled('risk-floor') && routeSummary?.riskFloor?.floor === 'high-risk') {
+    currentSources.push('risk-floor');
+  }
+  if (isSourceEnabled('stuck-risk') && routeSummary?.continuationState?.stuckRisk === 'high') {
+    currentSources.push('stuck-risk');
+  }
+  const previous = previousRouteSummary?.riskEscalation ?? null;
+  const sources = unique([...(previous?.sources ?? []), ...currentSources]).sort();
+  const derivedLevel = sources.some((source) => source === 'risk-floor' || source === 'stuck-risk')
+    ? 'high'
+    : (sources.length > 0 ? 'elevated' : 'none');
+  const previousLevel = RISK_ESCALATION_LEVELS[previous?.level] ?? 0;
+  const level = RISK_ESCALATION_LEVELS[derivedLevel] >= previousLevel
+    ? derivedLevel
+    : previous.level;
+  return { level, sources };
+}
+
+// FR-005: buildRouteSummary runs before riskEscalation exists, so the
+// `escalate=<level>(<sources>)` segment is appended here, where the merge
+// happens. Any previously emitted segment is stripped first — replay on a
+// rescued compacted summary must not double-append (idempotent).
+function appendRiskEscalationSegment(routeSummary = null) {
+  if (!routeSummary || typeof routeSummary.line !== 'string') {
+    return routeSummary;
+  }
+  const baseLine = routeSummary.line.replace(/(?: \| )?escalate=\S+$/, '');
+  const riskEscalation = routeSummary.riskEscalation;
+  routeSummary.line = riskEscalation && riskEscalation.level !== 'none'
+    ? `${baseLine} | escalate=${riskEscalation.level}(${(riskEscalation.sources ?? []).join(',')})`
+    : baseLine;
   return routeSummary;
 }
 
@@ -4386,7 +4483,7 @@ function compactRecentOutput(recentOutput = null) {
   };
 }
 
-function compactRouteSummary(routeSummary = null) {
+export function compactRouteSummary(routeSummary = null) {
   if (!routeSummary) {
     return null;
   }
@@ -4428,6 +4525,10 @@ function compactRouteSummary(routeSummary = null) {
       escalatedTier: routeSummary.escalatedTier,
       escalationReason: routeSummary.escalationReason ?? null,
     } : {}),
+    // FR-005: riskEscalation is the Stop-gate carrier (FR-006) — it must survive
+    // skill-router-state.json compaction. Conditional spread keeps stage-off
+    // output byte-identical (no key emitted when the field is absent).
+    ...(routeSummary.riskEscalation ? { riskEscalation: routeSummary.riskEscalation } : {}),
     // M01.1 compact whitelist (C01): grouped fields survive compaction minus verbose
     // evidence; absent entirely when the route schema stage is off.
     ...(compactResolvedRoute(routeSummary) ?? {}),
