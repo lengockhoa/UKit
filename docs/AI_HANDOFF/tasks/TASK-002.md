@@ -1,0 +1,91 @@
+# TASK-002 — `ukit doctor --conformance` flag
+
+- Status: `ready`
+- Size: `S`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-003; §8; §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Expose the conformance contract as a diagnostic surface: `ukit doctor --conformance`
+prints the enforcement-class matrix per host; missing/malformed manifest degrades to
+an `unavailable` line without throwing.
+
+## Target Files
+
+- `src/cli/commands/doctor.js` — add `--conformance` to `KNOWN_FLAGS`, `SUPPORTED_FLAGS_LIST`, `printDoctorHelp`; when present, load `manifests/engineConformance.yaml` via `yaml.parse` (dependency already present) and print `[UKit]   <host> · <class>: <support> (<evidence|note>)` per cell; on missing/malformed manifest print `[UKit]   conformance: unavailable (<reason>)` and continue.
+- `tests/cli/doctorCommand.test.js` — extend with the cases below (follow existing flag-test patterns in this file).
+
+## Progress
+
+<!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | `--conformance` prints one line per host×class | output contains 9 lines matching `/<host> · <class>: (enforced\|degraded\|advisory)/` covering all 3 hosts × 3 classes; exit code 0 | real `manifests/engineConformance.yaml` (TASK-001) |
+| 2 | happy | `--help` lists the flag | `printDoctorHelp` output contains `--conformance` | — |
+| 3 | happy | flag absent → output unchanged | doctor run without the flag prints no `conformance`/`enforced`/`degraded` lines | fixture project |
+| 4 | edge (missing data) | manifest file absent | prints `conformance: unavailable`, does not throw, exit code 0 | packageRoot without `manifests/engineConformance.yaml` |
+| 5 | edge (malformed) | manifest parses but is not the expected shape (e.g. `version: 2` or missing `classes`) | prints `conformance: unavailable (<reason>)`, does not throw | fixture manifest with wrong shape |
+
+## Test Files
+
+- `tests/cli/doctorCommand.test.js` — chứa các test ở trên.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/cli/doctorCommand.test.js
+node bin/ukit doctor --conformance
+node bin/ukit doctor --help
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS.
+- [ ] `node bin/ukit doctor --conformance` prints the matrix against the real manifest.
+- [ ] Missing/malformed manifest → `unavailable` line, no throw, exit 0.
+- [ ] Không regression ở suite liên quan (`tests/cli/`).
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-001 (consumes `manifests/engineConformance.yaml` schema)
+
+## Interfaces
+
+- Consumes: `manifests/engineConformance.yaml` — `version: 1`; `classes.<class>.hosts.<host> = { support: 'enforced'|'degraded'|'advisory', evidence?: string, note?: string }`; class ∈ {`host-enforced`, `state-checked`, `advisory`}; host ∈ {`claude-code`, `codex`, `omp`} (produced by TASK-001).
+- Produces: `(none)` — terminal diagnostic surface.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host
+
+---
+
+## Discussion
+
+### 2026-09-23 · planner · devin/swe-2
+Advisory report only — never fails the run and never gates on `degraded` cells;
+degradation is documented state, not a defect. `--json` combination is out of
+scope (SPEC §8 pins the human-readable surface; add JSON later only if a consumer
+asks).
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->

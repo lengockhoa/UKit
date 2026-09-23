@@ -1,7 +1,6 @@
 Command: handoff-fullstack
-Goal: Implement all remaining v3 reshape items (riskFloor, Fast Path, escalation lite, fixture corpus) per docs/pstack/V3_RESHAPE.md
+Goal: Ship remaining v3 reshape work (M05.2 rescope, stage-key shadow rollout, rename aftermath)
 Base: main
-Phase: done
-Cursor: cycle C47 complete — 7/7 tasks approved, archived to archive/cycle-47/, pushed to main
-Next: none — run complete
-QuietScans: 2/2
+Phase: P2.5
+Cursor: plan written — 5 tasks, 2 waves; review running
+Next: P3 commit plan after review verdict

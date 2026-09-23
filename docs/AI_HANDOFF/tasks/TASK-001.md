@@ -1,0 +1,96 @@
+# TASK-001 — Engine conformance contract (M05.2 rescope): manifest + doc + consistency test
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-001, FR-002; §7; §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Create the machine-readable + human-readable conformance contract for the rescoped
+M05.2 gate (same logical route on all 3 engines; same completion semantics where the
+host supports blocking; documented degradation elsewhere), pin it with a consistency
+test, and fix the stale `omp stop-gate: unknown` cell in the existing capability
+matrix while touching the same manifest/doc pair.
+
+## Target Files
+
+- `manifests/engineConformance.yaml` (new) + `manifests/hostCapabilities.yaml` (one cell: omp `stop-gate` → `tested`, evidence `tests/hooks/ompHookBridge.test.js`) — conformance manifest per SPEC FR-001 schema; capability-matrix cell fix.
+- `docs/ENGINE_CONFORMANCE.md` (new) + `docs/HOST_CAPABILITY_MATRIX.md` (matching omp stop-gate row) — human mirror per SPEC FR-002.
+- `tests/consistency/engineConformance.test.js` (new) — schema + doc-sync + route-parity-mechanism assertions.
+
+## Progress
+
+<!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | manifest parses: version 1, exactly classes {host-enforced, state-checked, advisory} × hosts {claude-code, codex, omp} | validation returns zero problems | real `manifests/engineConformance.yaml` |
+| 2 | happy | every `enforced` cell names an existing test file | each `evidence` path resolves under repo root | real manifest |
+| 3 | happy | doc table agrees with YAML | every host×class `support` cell in `docs/ENGINE_CONFORMANCE.md` equals the YAML value | real manifest + doc |
+| 4 | happy | route-parity mechanism holds | `manifests/platform.full.yaml` contains `multi-codex-ukit-link` (`.claude/ukit` → `.codex/ukit`) and `ukit-index-route-task-script` (target `.claude/ukit/index/route-task.mjs`); `template_project/.omp/hooks/pre/ukit-bridge.js` imports `../../../.claude/ukit/runtime/execution-ledger.mjs` | real files |
+| 5 | edge (schema) | `enforced` cell without `evidence`, or evidence path that does not exist | validator reports a problem (mutated in-memory doc, not the real file) | mutated manifest object |
+| 6 | edge (schema) | `degraded` cell without `note`; unknown host/class/support value | validator reports a problem for each | mutated manifest object |
+| 7 | edge (doc-sync) | doc cell disagrees with YAML (`enforced` vs `degraded`) | comparison fails on that cell | mutated doc text |
+| 8 | happy | omp stop-gate cell corrected | `hostCapabilities.yaml` omp `stop-gate.state === 'tested'` with evidence `tests/hooks/ompHookBridge.test.js`; `docs/HOST_CAPABILITY_MATRIX.md` row matches; existing `hostCapabilityMatrix.test.js` stays green | real files |
+
+## Test Files
+
+- `tests/consistency/engineConformance.test.js` — cases 1–8 (new file; follow `tests/consistency/hostCapabilityMatrix.test.js` structure: `yaml.parse`, `abs()` helper, validateManifest-style validator, parseDocTable-style parser).
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js
+```
+
+## Acceptance Criteria
+
+- [ ] All tests in §Test Cases PASS.
+- [ ] `manifests/engineConformance.yaml` matches SPEC FR-001 schema exactly (3 classes, 3 hosts, support enum, evidence/note rules).
+- [ ] `docs/ENGINE_CONFORMANCE.md` states the rescope gate + route-parity mechanism and its tables agree with the YAML.
+- [ ] omp `stop-gate` is `tested` in both `hostCapabilities.yaml` and `docs/HOST_CAPABILITY_MATRIX.md`.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none)
+
+## Interfaces
+
+- Consumes: `(none)`
+- Produces: `manifests/engineConformance.yaml` schema consumed by TASK-002 (`ukit doctor --conformance` loads this file with `yaml.parse` and prints one line per host×class: `[UKit]   <host> · <class>: <support> (<evidence|note>)`).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host
+
+---
+
+## Discussion
+
+### 2026-09-23 · planner · devin/swe-2
+Codex cells are `degraded` by design (no hook surface — rescope documents the gap,
+does not close it). omp `stop-gate` was `unknown` in hostCapabilities.yaml although
+`runSessionStop` → `evaluateCompletion` is implemented and tested — fixed here as
+part of the same manifest/doc pair. Evidence paths are asserted to exist, so a
+renamed test file fails the guard — intended.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->
