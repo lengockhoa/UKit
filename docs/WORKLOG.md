@@ -9,6 +9,8 @@
 - Redacted the literal provider key block in the repo-local gitignored `.claude/config/providers.md` with the same environment-guidance text used for the shipped template; a split-pattern repo-wide scan now returns zero matches.
 - Accepted the on-disk TRACEABILITY reclassification (Adapt 97 / Merge 67; F002, F003, PB-U08 → Adapt) as consistent with ADOPTION_MATRIX timing decisions.
 - Committed the recovered documentation immediately as a protective snapshot before re-running the full consistency suite.
+- Release-payload verification after recovery: `npm pack --dry-run` completed successfully for `@ngockhoale/ukit@2.7.13` with 532 files and no `.smbdelete*` path after explicit `package.json` exclusion rules. This packaging fix is committed as `5fe393dd` and intentionally leaves SMB tombstones untouched on the share.
+- Fresh targeted Vitest execution remains an environment blocker, not an assertion failure: the local installation cannot load Rollup's native optional dependency from `node_modules/rollup/dist/native.js` (`MODULE_NOT_FOUND`), and subsequent host-side test attempts were denied by the configured shell-execution policy. Prior targeted green evidence remains recorded in `docs/pstack/STATUS.md`; do not represent it as a fresh rerun until the dependency and policy constraints are resolved.
 
 ## 2026-09-23 — pstack M07 UNIC Decision Agent roadmap integrated
 
