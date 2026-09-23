@@ -9,6 +9,17 @@ import {
   MODEL_TIER_BY_CONTRACT,
   buildConfigContracts,
 } from '../../src/core/executionContracts.js';
+import {
+  ROUTE_INTENT_KINDS,
+  ROUTE_MODEL_TIERS,
+  ROUTE_MUTABILITIES,
+  ROUTE_RIGOR_LEVELS,
+  ROUTE_SCHEMA_STAGES,
+  ROUTE_VERSION,
+  compactResolvedRoute,
+  resolveRouteSchemaStage,
+  validateResolvedRoute,
+} from '../../src/index/taskRouting.js';
 import { buildDefaultRuntimeConfig } from '../../src/core/runtimeConfig.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -124,5 +135,93 @@ describe('in-process routing consumes the canonical module', () => {
 
   it('taskRouting.js no longer carries its own literal contract table', () => {
     expect(taskRoutingSource.includes('const contracts = {')).toBe(false);
+  });
+});
+
+describe('route-task.mjs resolved-route contract stays locked to the canonical owner (M01.1)', () => {
+  const loadMirror = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+
+  it('exports the same route vocabulary constants', async () => {
+    const mirror = await loadMirror();
+    expect(mirror.ROUTE_VERSION).toBe(ROUTE_VERSION);
+    expect([...mirror.ROUTE_SCHEMA_STAGES].sort()).toEqual([...ROUTE_SCHEMA_STAGES].sort());
+    expect([...mirror.ROUTE_INTENT_KINDS].sort()).toEqual([...ROUTE_INTENT_KINDS].sort());
+    expect([...mirror.ROUTE_MUTABILITIES].sort()).toEqual([...ROUTE_MUTABILITIES].sort());
+    expect([...mirror.ROUTE_RIGOR_LEVELS].sort()).toEqual([...ROUTE_RIGOR_LEVELS].sort());
+    expect([...mirror.ROUTE_MODEL_TIERS].sort()).toEqual([...ROUTE_MODEL_TIERS].sort());
+    expect([...mirror.ROUTE_EXECUTION_MODES].sort())
+      .toEqual([...EXECUTION_MODE_ORDER, 'informational'].sort());
+  });
+
+  it('resolves the schema stage identically', async () => {
+    const mirror = await loadMirror();
+    for (const config of [
+      null,
+      {},
+      { routing: { routeSchema: { stage: 'bogus' } } },
+      { routing: { routeSchema: { stage: 'off' } } },
+      { routing: { routeSchema: { stage: 'shadow' } } },
+      { routing: { routeSchema: { stage: 'canary' } } },
+      { routing: { routeSchema: { stage: 'default' } } },
+    ]) {
+      expect(mirror.resolveRouteSchemaStage(config)).toBe(resolveRouteSchemaStage(config));
+    }
+  });
+
+  it('validates resolved routes identically', async () => {
+    const mirror = await loadMirror();
+    const fixtures = [
+      null,
+      'route',
+      { routeVersion: ROUTE_VERSION },
+      {
+        routeVersion: ROUTE_VERSION,
+        intent: { kind: 'teleport', mutability: 'sometimes', goal: null, doneConditions: [] },
+        execution: { mode: 'warp', rigor: 'R9', phase: null, contractVersion: 1, modelTier: 'vision' },
+        evidence: { observations: [], riskSignals: [], activationReasons: [], suppressionReasons: [], completionRequirements: [] },
+        ceremonyBudget: { policyVersion: 1, rigor: 'R7', limits: {}, consumed: {}, exceptions: [] },
+        capabilityPolicy: { policyVersion: 1, required: [], recommended: [], suppressed: [], activeSkillIds: [] },
+        escalation: { current: { mode: 'nope', rigor: 'RX' }, ceiling: 'review-release', triggers: [], history: [] },
+      },
+      {
+        routeVersion: ROUTE_VERSION,
+        intent: { kind: 'mutation', mutability: 'mutating', goal: 'fix it', doneConditions: [] },
+        execution: { mode: 'local-fix', rigor: null, phase: null, contractVersion: 1, modelTier: 'code' },
+        evidence: { observations: [], riskSignals: [], activationReasons: [], suppressionReasons: [], completionRequirements: ['write-evidence'] },
+        ceremonyBudget: { policyVersion: 1, rigor: null, limits: {}, consumed: {}, exceptions: [] },
+        capabilityPolicy: { policyVersion: 1, required: [], recommended: [], suppressed: [], activeSkillIds: [] },
+        escalation: { current: { mode: 'local-fix', rigor: null }, ceiling: 'review-release', triggers: [], history: [] },
+      },
+    ];
+    for (const fixture of fixtures) {
+      expect(mirror.validateResolvedRoute(fixture)).toEqual(validateResolvedRoute(fixture));
+    }
+  });
+
+  it('compacts resolved routes identically', async () => {
+    const mirror = await loadMirror();
+    const stageOn = {
+      routeVersion: ROUTE_VERSION,
+      intent: { kind: 'mutation', mutability: 'mutating', goal: 'fix it', doneConditions: [] },
+      execution: { mode: 'local-fix', rigor: null, phase: null, contractVersion: 1, modelTier: 'code' },
+      evidence: {
+        observations: ['o'],
+        riskSignals: ['r'],
+        activationReasons: ['a'],
+        suppressionReasons: ['s'],
+        completionRequirements: ['write-evidence'],
+      },
+      ceremonyBudget: { policyVersion: 1, rigor: null, limits: {}, consumed: {}, exceptions: [] },
+      capabilityPolicy: { policyVersion: 1, required: [], recommended: [], suppressed: [], activeSkillIds: [] },
+      escalation: { current: { mode: 'local-fix', rigor: null }, ceiling: 'review-release', triggers: [], history: [] },
+    };
+    for (const fixture of [null, { line: 'task=x' }, stageOn]) {
+      expect(mirror.compactResolvedRoute(fixture)).toEqual(compactResolvedRoute(fixture));
+    }
+  });
+
+  it('shipped template config carries the stage key default', () => {
+    expect(templateConfig?.routing?.routeSchema?.stage).toBe('off');
+    expect(buildDefaultRuntimeConfig().routing.routeSchema.stage).toBe('off');
   });
 });

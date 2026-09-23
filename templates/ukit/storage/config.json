@@ -83,6 +83,9 @@
     "enabled": true,
     "defaultModel": "claude-sonnet-5"
   },
+  "routing": {
+    "routeSchema": { "stage": "off" }
+  },
   "orchestration": {
     "enabled": true,
     "orchestratorModel": "claude-sonnet-5",

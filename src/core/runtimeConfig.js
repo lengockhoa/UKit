@@ -137,6 +137,11 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       enabled: true,
       defaultModel: 'claude-sonnet-5',
     },
+    // M01.1 stage keys (docs/pstack/MIGRATION_ROLLBACK named-keys table). Every stage
+    // key treats absence as "off"; stages promote off -> shadow -> canary -> default.
+    routing: {
+      routeSchema: { stage: 'off' },
+    },
     orchestration: {
       enabled: true,
       orchestratorModel: 'claude-sonnet-5',
@@ -393,6 +398,26 @@ export function validateRuntimeConfig(config) {
     pushBooleanError(errors, config.router.enabled, 'router.enabled');
     if (typeof config.router.defaultModel !== 'string' || config.router.defaultModel.trim() === '') {
       errors.push('router.defaultModel must be a non-empty string.');
+    }
+  }
+
+  // routing.* stage keys are optional-present and additive-namespaced: absent → valid
+  // (pre-M01.1 configs); present → each known stage key must hold a reserved stage.
+  // Unknown siblings under routing.* stay valid so later milestones can add stages
+  // without breaking older validators.
+  if (config.routing !== undefined) {
+    if (!isPlainObject(config.routing)) {
+      errors.push('routing must be an object.');
+    } else {
+      const VALID_ROUTE_STAGES = new Set(['off', 'shadow', 'canary', 'default']);
+      if (config.routing.routeSchema !== undefined) {
+        if (!isPlainObject(config.routing.routeSchema)) {
+          errors.push('routing.routeSchema must be an object.');
+        } else if (config.routing.routeSchema.stage !== undefined
+          && !VALID_ROUTE_STAGES.has(config.routing.routeSchema.stage)) {
+          errors.push(`routing.routeSchema.stage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+        }
+      }
     }
   }
 
