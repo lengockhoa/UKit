@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
+import { parse } from 'yaml';
 import { pathExists, readJsonIfExists } from '../../core/fileOps.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -32,8 +33,8 @@ import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
-const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--json']);
-const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs, --permissions, --json';
+const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--conformance', '--json']);
+const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs, --permissions, --conformance, --json';
 
 export function printDoctorHelp() {
   console.log('Usage: ukit doctor [options]');
@@ -47,6 +48,7 @@ export function printDoctorHelp() {
   console.log('  --docs          Run doc-contract checks (manifests/documentation.yaml projects only)');
   console.log('  --permissions   Print the full per-host permission report table');
   console.log('  --json          Emit the permission report as JSON ({permissions:{...}})');
+  console.log('  --conformance   Print the engine conformance matrix (enforcement class per host)');
 }
 
 function printPermissionSection(permissionReport, { verbose }) {
@@ -88,6 +90,40 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     const permissionReport = await inspectPermissions({ projectRoot, ompPath });
     console.log(JSON.stringify({ permissions: permissionReport }, null, 2));
     if (permissionReport.failures.length > 0) process.exitCode = 1;
+    return;
+  }
+
+  // TASK-002 / FR-003 — `--conformance` is a standalone diagnostic surface: it
+  // prints the enforcement-class matrix from manifests/engineConformance.yaml
+  // and returns. Missing/malformed manifest degrades to an `unavailable` line;
+  // it never throws and never affects the exit code (advisory report only).
+  if (argv.includes('--conformance')) {
+    const conformancePath = path.join(packageRoot, 'manifests', 'engineConformance.yaml');
+    let conformance = null;
+    let unavailableReason = null;
+    try {
+      conformance = parse(await fs.readFile(conformancePath, 'utf8'));
+    } catch (error) {
+      unavailableReason = error?.code === 'ENOENT'
+        ? 'manifests/engineConformance.yaml not found'
+        : (error?.message ?? String(error));
+    }
+    const classes = conformance?.classes;
+    if (!unavailableReason && (conformance?.version !== 1 || !classes || typeof classes !== 'object')) {
+      unavailableReason = 'unexpected manifest shape (expected version: 1 with classes)';
+    }
+    if (unavailableReason) {
+      console.log(`[UKit]   conformance: unavailable (${unavailableReason})`);
+      return;
+    }
+    console.log('[UKit] Engine conformance matrix:');
+    for (const [className, classEntry] of Object.entries(classes)) {
+      const hosts = classEntry?.hosts ?? {};
+      for (const [host, cell] of Object.entries(hosts)) {
+        const detail = cell?.evidence ?? cell?.note;
+        console.log(`[UKit]   ${host} · ${className}: ${cell?.support ?? 'unknown'}${detail ? ` (${detail})` : ''}`);
+      }
+    }
     return;
   }
 

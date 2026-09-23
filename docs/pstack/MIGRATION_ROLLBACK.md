@@ -108,18 +108,20 @@ M01.2 produces a key inventory with these outcomes: `canonical-input`, `derived-
 
 Feature-stage keys must support stream or narrowly scoped capability rollback. Avoid one giant `pstackEnabled` switch because it prevents isolated canary and rollback. Conversely, do not create a switch for every research concept; flags align to implemented behavior boundaries such as route schema, rigor shadow/enforcement, Fast Path, escalation source, artifact class, resume schema, overlay application, named M06 experiment, and M07 preflight/decision-family stages. M07 additionally has one global outbound-call emergency switch; it disables transport, not deterministic owner policy.
 
-Named keys (defaults; all live under `.ukit/storage/config.json` and are deep-merged over `runtimeConfig.js` defaults — a key absent from user config resolves to its default, so rollback is `stage: "off"` or key removal, never a repurposed existing key):
+Named keys (shipped defaults in `template_project/ukit/storage/config.json` and `.ukit/storage/config.json`, deep-merged over `runtimeConfig.js` defaults — a key absent from user config resolves to its default, so rollback is `stage: "off"` or key removal, never a repurposed existing key):
 
-| Key | Default | Controls |
+| Key | Shipped default | Controls |
 |---|---|---|
 | `routing.routeSchema.stage` | `"off"` | M01.1 additive route fields emission |
-| `routing.rigor.stage` | `"off"` | M01.2 shadow → M01.3/M01.4 enforcement |
-| `routing.fastPath.stage` | `"off"` | M01.3 R0/R1 ceremony suppression |
-| `routing.escalation.stage` | `"off"` | M01.4 evidence-driven transitions (per-source subkeys allowed) |
+| `routing.rigor.stage` | `"shadow"` | M01.2 shadow → M01.3/M01.4 enforcement |
+| `routing.fastPath.stage` | `"shadow"` | M01.3 R0/R1 ceremony suppression |
+| `routing.escalation.stage` | `"shadow"` | M01.4 evidence-driven transitions (per-source subkeys allowed) |
 | `decisionPlane.stage` | `"off"` | M07 per-family stages (`decisionPlane.families.<family>.stage`) |
 | `decisionPlane.emergencyDisabled` | `false` | M07 global outbound-call kill switch; deterministic owner policy unaffected |
 
 Every stage key treats absence as `off`. Stage keys are additive namespaces; `validateRuntimeConfig` must accept them without rejecting unknown siblings.
+
+The shipped `"shadow"` values above are the rollout lever only — the code default in `buildDefaultRuntimeConfig` remains `"off"` for every key, so rollback is `stage: "off"` or removing the key from the config file; no code change is required.
 
 ## Source and Installed-Mirror Migration
 

@@ -1,6 +1,6 @@
 # TASK-004 — Stage-key shadow rollout: shipped config flip + rollback doc
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -25,6 +25,7 @@ named-keys table in MIGRATION_ROLLBACK.md.
 ## Progress
 
 <!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+- 2026-09-23T17:26:54+0700 · milestone: green+verify · last-green: 103 tests pass across stageRollout/runtimeConfig/runtimeConfigParity/configDocsSync/runtimeConfigCompactDefault; both configs carry identical routing block · files: template_project/ukit/storage/config.json, .ukit/storage/config.json, docs/pstack/MIGRATION_ROLLBACK.md, tests/manifest/stageRollout.test.js, tests/core/runtimeConfig.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -97,3 +98,44 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExT004 (feature-implementer)
+- RED_OUTPUT: |
+  FAIL tests/manifest/stageRollout.test.js > ships rigor/fastPath/escalation at "shadow" with routeSchema still "off"
+    Expected: "shadow" / Received: "off" (routing.rigor.stage)
+  FAIL tests/manifest/stageRollout.test.js > keeps the repo's own install config routing block identical to the shipped block
+    installConfig.routing { rigor/fastPath/escalation: "shadow" } ≠ shippedConfig.routing { all "off" }
+  Test Files 1 failed (1) — Tests 2 failed | 1 passed (3)
+  (runtimeConfig.test.js additions passed on first run — regression pins of existing behavior, per task §Test Files)
+
+STATUS: DONE
+SUMMARY: Flipped `routing.rigor`/`routing.fastPath`/`routing.escalation` to `"shadow"` in the shipped config (`routeSchema` stays `"off"`); added the identical `routing` block to `.ukit/storage/config.json` (previously absent); updated the MIGRATION_ROLLBACK.md named-keys table to `"shadow"` shipped defaults with a note that the code floor stays `"off"` and rollback is `stage:"off"` or key removal. `buildDefaultRuntimeConfig` untouched.
+TEST_PLAN_FOLLOWED: task §Test Cases — cases 1, 2, 4 in new tests/manifest/stageRollout.test.js; cases 3, 5, 6 appended to tests/core/runtimeConfig.test.js as describe 'routing.* rollout floor (C48 TASK-004)'.
+FILES_CHANGED:
+  - template_project/ukit/storage/config.json: routing.rigor/fastPath/escalation stage off → shadow; routeSchema stays off
+  - .ukit/storage/config.json: added routing block (routeSchema off; rigor/fastPath/escalation shadow) — gitignored install config, updated in main checkout and copied into worktree
+  - docs/pstack/MIGRATION_ROLLBACK.md: named-keys table → "Shipped default" column, three rows at "shadow"; added code-floor/rollback note
+  - tests/manifest/stageRollout.test.js: new — cases 1, 2, 4
+  - tests/core/runtimeConfig.test.js: new describe 'routing.* rollout floor (C48 TASK-004)' — cases 3, 5, 6; added resolveRouteStage import from src/index/taskRouting.js
+TESTS_ADDED:
+  - tests/manifest/stageRollout.test.js: shipped config carries shadow; repo's own config matches; validator accepts the flipped config
+  - tests/core/runtimeConfig.test.js: code defaults stay off; deleting routing block reverts to off; malformed stage resolves off + validator reports
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/manifest/stageRollout.test.js tests/core/runtimeConfig.test.js tests/consistency/runtimeConfigParity.test.js tests/consistency/configDocsSync.test.js tests/core/runtimeConfigCompactDefault.test.js
+  result: 103 pass / 0 fail (5 files)
+  output_excerpt: |
+    ✓ tests/consistency/configDocsSync.test.js (24 tests)
+    ✓ tests/core/runtimeConfigCompactDefault.test.js (7 tests)
+    ✓ tests/consistency/runtimeConfigParity.test.js (3 tests)
+    ✓ tests/core/runtimeConfig.test.js (66 tests)
+    ✓ tests/manifest/stageRollout.test.js (3 tests)
+    Test Files  5 passed (5) — Tests  103 passed (103)
+  command: node -e "const c=require('./template_project/ukit/storage/config.json'); console.log(JSON.stringify(c.routing))"
+  result: {"routeSchema":{"stage":"off"},"rigor":{"stage":"shadow"},"fastPath":{"stage":"shadow"},"escalation":{"stage":"shadow"}}
+ISSUES: Worktree lacked gitignored dev mirrors (.ukit/storage/config.json, root CLAUDE.md/AGENTS.md) — copied from main checkout so file-dependent tests run; .ukit/storage/config.json is a declared target so the copy carries the new routing block. TASK-003 dependency verified present in worktree (execution-ledger.mjs stage!=='shadow' guard at line ~1640) before flipping.
+HANDOFF_TO_REVIEWER: yes — status set to pending_review; per handoff contract the reviewer is a separate session/model.
+NEXT: ready for review

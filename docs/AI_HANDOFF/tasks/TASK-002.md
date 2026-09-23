@@ -1,6 +1,6 @@
 # TASK-002 — `ukit doctor --conformance` flag
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -23,6 +23,7 @@ an `unavailable` line without throwing.
 ## Progress
 
 <!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+- 2026-09-23T17:26:00 · milestone: green — doctor --conformance flag + matrix surface · last-green: vitest tests/cli/doctorCommand.test.js 46/46 pass; node bin/ukit doctor --conformance prints 9-cell matrix exit 0 · files: src/cli/commands/doctor.js, tests/cli/doctorCommand.test.js, docs/AI_HANDOFF/tasks/TASK-002.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -79,6 +80,40 @@ scope (SPEC §8 pins the human-readable surface; add JSON later only if a consum
 asks).
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExT002 (feature-implementer)
+- RED_OUTPUT: |
+    FAIL tests/cli/doctorCommand.test.js > runDoctor --conformance > prints one line per host×class from the real manifest
+    Error: Unknown option: --conformance. Supported: --help, -h, --skills, --gateway, --docs, --permissions, --json
+     ❯ Module.runDoctor src/cli/commands/doctor.js:77:11
+    Test Files  1 failed (1) — Tests 4 failed | 42 passed (46)
+
+STATUS: DONE
+SUMMARY: Added `--conformance` to `ukit doctor`: standalone diagnostic surface that prints the 3×3 enforcement-class matrix from `manifests/engineConformance.yaml` (`[UKit]   <host> · <class>: <support> (<evidence|note>)`), degrading to `conformance: unavailable (<reason>)` on missing/malformed manifest without throwing or touching the exit code.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (matrix, --help listing, flag-absent silence, missing manifest, malformed shape).
+FILES_CHANGED:
+  - src/cli/commands/doctor.js: `--conformance` added to KNOWN_FLAGS/SUPPORTED_FLAGS_LIST/printDoctorHelp; early-return block parses `manifests/engineConformance.yaml` via `yaml.parse` and prints the matrix or the `unavailable` line.
+  - tests/cli/doctorCommand.test.js: new `runDoctor --conformance` describe with 5 tests + `seedPackageRootWithoutConformance` fixture helper.
+TESTS_ADDED:
+  - tests/cli/doctorCommand.test.js: prints one line per host×class; lists --conformance in --help; prints no conformance lines when flag absent; unavailable on absent manifest; unavailable on wrong shape.
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/cli/doctorCommand.test.js
+  result: 46 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/cli/doctorCommand.test.js (46 tests) 835ms
+    Test Files  1 passed (1)
+         Tests  46 passed (46)
+  command: node bin/ukit doctor --conformance
+  result: exit 0 — 9 matrix lines printed (claude-code/codex/omp × host-enforced/state-checked/advisory)
+  command: node bin/ukit doctor --help
+  result: exit 0 — `--conformance` listed in Options
+ISSUES: none — `--conformance` is a standalone surface (early return like `--json`), so a packageRoot missing the manifest still exits 0 with the `unavailable` line.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, fresh PASS output above.
+NEXT: ready for review
 
 <!--
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.

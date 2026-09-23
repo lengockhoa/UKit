@@ -181,6 +181,88 @@ async function captureDoctor(argv = [], { homeDir: homeDirOverride } = {}) {
   return output.join('\n');
 }
 
+// TASK-002 / FR-003 — `ukit doctor --conformance` prints the enforcement-class
+// matrix from manifests/engineConformance.yaml; missing/malformed manifest
+// degrades to an `unavailable` line without throwing.
+async function seedPackageRootWithoutConformance({ conformanceYaml } = {}) {
+  const fakeRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-doctor-pkg-'));
+  await fs.mkdir(path.join(fakeRoot, 'manifests'), { recursive: true });
+  if (conformanceYaml !== undefined) {
+    await fs.writeFile(path.join(fakeRoot, 'manifests', 'engineConformance.yaml'), conformanceYaml);
+  }
+  return fakeRoot;
+}
+
+describe('runDoctor --conformance', () => {
+  it('prints one line per host×class from the real manifest', async () => {
+    const combined = await captureDoctor(['--conformance']);
+    const lines = combined
+      .split('\n')
+      .filter((line) => /[a-z-]+ · [a-z-]+: (enforced|degraded|advisory)/.test(line));
+    expect(lines).toHaveLength(9);
+    for (const host of ['claude-code', 'codex', 'omp']) {
+      for (const cls of ['host-enforced', 'state-checked', 'advisory']) {
+        expect(lines.some((line) => line.includes(`${host} · ${cls}:`))).toBe(true);
+      }
+    }
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('lists --conformance in --help output', async () => {
+    const combined = await captureDoctor(['--help']);
+    expect(combined).toContain('--conformance');
+  });
+
+  it('prints no conformance lines when the flag is absent', async () => {
+    await seedRuntime();
+    const combined = await captureDoctor([]);
+    expect(combined).not.toContain('conformance');
+    expect(combined).not.toMatch(/· [a-z-]+: (enforced|degraded|advisory)/);
+  });
+
+  it('prints conformance: unavailable when the manifest file is absent', async () => {
+    const fakeRoot = await seedPackageRootWithoutConformance();
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+    try {
+      await runDoctor({
+        packageRoot: fakeRoot,
+        projectRoot: tmpDir,
+        argv: ['--conformance'],
+        homeDir,
+        ompPath: '/nonexistent/omp-binary-for-tests',
+      });
+    } finally {
+      logSpy.mockRestore();
+      await fs.rm(fakeRoot, { recursive: true, force: true });
+    }
+    const combined = output.join('\n');
+    expect(combined).toContain('conformance: unavailable');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('prints conformance: unavailable when the manifest has the wrong shape', async () => {
+    const fakeRoot = await seedPackageRootWithoutConformance({ conformanceYaml: 'version: 2\n' });
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+    try {
+      await runDoctor({
+        packageRoot: fakeRoot,
+        projectRoot: tmpDir,
+        argv: ['--conformance'],
+        homeDir,
+        ompPath: '/nonexistent/omp-binary-for-tests',
+      });
+    } finally {
+      logSpy.mockRestore();
+      await fs.rm(fakeRoot, { recursive: true, force: true });
+    }
+    const combined = output.join('\n');
+    expect(combined).toMatch(/conformance: unavailable \(.+\)/);
+    expect(process.exitCode).toBeUndefined();
+  });
+});
+
 describe('runDoctor', () => {
   it('passes when the shared ukit runtime is healthy', async () => {
     await seedRuntime();

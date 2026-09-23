@@ -11,6 +11,7 @@ import {
   resolveModelRoles,
   validateRuntimeConfig,
 } from '../../src/core/runtimeConfig.js';
+import { resolveRouteStage } from '../../src/index/taskRouting.js';
 
 let tmpDir;
 
@@ -981,5 +982,44 @@ describe('routing.* stage keys (TASK-001 C47)', () => {
 
     expect(validation.valid).toBe(false);
     expect(validation.errors).toContain('routing.rigor must be an object.');
+  });
+});
+
+// C48 TASK-004: rollout regression pins. The shipped config flips rigor/fastPath/
+// escalation to "shadow" (tests/manifest/stageRollout.test.js); the code floor stays
+// "off" so rollback is `stage:"off"` or key removal — never a code change.
+describe('routing.* rollout floor (C48 TASK-004)', () => {
+  const ALL_STAGE_KEYS = ['routeSchema', 'rigor', 'fastPath', 'escalation'];
+
+  // case 3
+  it('keeps every routing stage at "off" in the code defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    for (const key of ALL_STAGE_KEYS) {
+      expect(config.routing[key].stage).toBe('off');
+    }
+  });
+
+  // case 5
+  it('reverts every stage to "off" when the routing block is absent (rollback)', () => {
+    const merged = buildDefaultRuntimeConfig({});
+    delete merged.routing;
+
+    for (const key of ALL_STAGE_KEYS) {
+      expect(resolveRouteStage(merged, key)).toBe('off');
+    }
+    expect(resolveRouteStage(null, 'rigor')).toBe('off');
+  });
+
+  // case 6
+  it('resolves a malformed stage to "off" while the validator reports it', () => {
+    const config = buildDefaultRuntimeConfig({ routing: { escalation: { stage: 'loud' } } });
+
+    expect(resolveRouteStage(config, 'escalation')).toBe('off');
+    const validation = validateRuntimeConfig(config);
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain(
+      'routing.escalation.stage must be one of: off, shadow, canary, default.',
+    );
   });
 });

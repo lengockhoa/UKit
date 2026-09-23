@@ -85,9 +85,9 @@
   },
   "routing": {
     "routeSchema": { "stage": "off" },
-    "rigor": { "stage": "off" },
-    "fastPath": { "stage": "off" },
-    "escalation": { "stage": "off" }
+    "rigor": { "stage": "shadow" },
+    "fastPath": { "stage": "shadow" },
+    "escalation": { "stage": "shadow" }
   },
   "modelRoles": {
     "code": "code",
