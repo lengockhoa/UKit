@@ -72,9 +72,9 @@ Users override per session naturally: "use smart for code role" → the injected
 | File | Change |
 |---|---|
 | `src/core/runtimeConfig.js` | `modelRoles` defaults + validation (tier names or `inherit-parent`; arrays for panels) |
-| `templates/ukit/storage/config.json` | `modelRoles` default block |
+| `template_project/ukit/storage/config.json` | `modelRoles` default block |
 | `src/index/taskRouting.js` | emit role block on delegating lanes |
-| `templates/.claude/ukit/index/route-task.mjs` | literal mirror |
+| `template_project/.claude/ukit/index/route-task.mjs` | literal mirror |
 | `.omp/config.yml` modelRoles doc | align omp tier aliases to the same role vocabulary (doc only — resolution already exists) |
 | `tests/core/runtimeConfig.test.js` | defaults, invalid value fallback, panel arrays |
 | `tests/index/taskRouting.test.js` + parity test | emission on delegating lanes, suppression on fast lanes |

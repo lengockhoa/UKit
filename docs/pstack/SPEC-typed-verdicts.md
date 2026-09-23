@@ -2,7 +2,7 @@
 
 > Status: ready-to-implement spec. Ported from pstack `orch/store.ts` verdict enum,
 > shipping playbook verdict-currency rule, and verifier≠author doctrine (v0.15.3).
-> Owner: `templates/.claude/ukit/runtime/execution-ledger.mjs` (verdict records) +
+> Owner: `template_project/.claude/ukit/runtime/execution-ledger.mjs` (verdict records) +
 > `src/index/verificationPlan.js` (verdict emission) + Stop evaluation.
 > Class: **state-checked** — rides the existing fail-closed Stop gate; this is the
 > one mechanic where enforcement is literal, not advisory.
@@ -67,10 +67,10 @@ Cost: two git calls, only at Stop-evaluation when a verdict exists — inside th
 
 | File | Change |
 |---|---|
-| `templates/.claude/ukit/runtime/execution-ledger.mjs` | verdict record write path (extend existing receipt write), `verdictCurrent()`, stale/check-only branches in `evaluateCompletion` + recovery instructions |
+| `template_project/.claude/ukit/runtime/execution-ledger.mjs` | verdict record write path (extend existing receipt write), `verdictCurrent()`, stale/check-only branches in `evaluateCompletion` + recovery instructions |
 | `src/index/verificationPlan.js` | `verdictKind` hint per routed command |
 | `src/index/taskRouting.js` | none — verdict lives in ledger, not route (keeps M01.1 route stable) |
-| `templates/.claude/hooks/*.sh` | verification-recording hook passes verdict fields through (same payload path as existing receipts) |
+| `template_project/.claude/hooks/*.sh` | verification-recording hook passes verdict fields through (same payload path as existing receipts) |
 | `tests/hooks/executionLedgerCli.test.js` | verdict write/read, stale patch-id, check-only rejection, recovery-instruction text |
 | `tests/fixtures/` | git-repo fixture with rebase + tests-only-diff cases for `verdictCurrent` |
 

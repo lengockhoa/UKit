@@ -73,7 +73,7 @@ One line in the policy header: `If the user says "new task", re-route — do not
 | File | Change |
 |---|---|
 | `src/index/taskRouting.js` | `WORKFLOW_POLICIES` const (2 policies) + emission predicate on matching lanes inside routeSummary text |
-| `templates/.claude/ukit/index/route-task.mjs` | literal mirror (parity-locked) |
+| `template_project/.claude/ukit/index/route-task.mjs` | literal mirror (parity-locked) |
 | `tests/index/taskRouting.test.js` | policy emitted on find-cause/local-build/shared-edit/map-impact; absent on tiny-fix/local-fix/informational |
 | `tests/consistency/executionContractSync.test.js` | mirror parity |
 

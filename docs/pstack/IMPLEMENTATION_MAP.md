@@ -5,7 +5,7 @@
 
 ## Ownership Rules
 
-Canonical behavior stays in `src/`; shipped mirrors under `templates/` receive only the compact/runtime representation they require. A new helper is allowed only when it removes cohesive duplicated policy and is imported by an existing owner. It may not own separate risk scoring, model mapping, verification, completion, persistence, or configuration.
+Canonical behavior stays in `src/`; shipped mirrors under `template_project/` receive only the compact/runtime representation they require. A new helper is allowed only when it removes cohesive duplicated policy and is imported by an existing owner. It may not own separate risk scoring, model mapping, verification, completion, persistence, or configuration.
 
 Changes to templates require manifest/install/parity checks. Changes to package version invoke the repository npm release policy in the same cycle. Documentation work alone does not require a release.
 
@@ -18,7 +18,7 @@ Changes to templates require manifest/install/parity checks. Changes to package 
 | `src/core/runtimeConfig.js` | M01.2–M01.4 | Reconcile current contract/context/subagent/advisor/escalation knobs into canonical configurable inputs and flags `off/shadow/canary/default` | Config schema/default/override tests; no duplicate authority |
 | `src/index/resolveContext.js` | M01.3–M01.4 | Respect context ceiling; emit bounded shared/precedent evidence that can escalate | Resolver budget and hidden-shared-edge fixtures |
 | `src/index/impactContext.js` and impact catalog | M01.4 | Return structured impact receipts/reason codes without becoming a second route | Impact and route transition tests |
-| `templates/.claude/ukit/index/route-task.mjs` | M01.1–M01.4 | Shipped compact route/rigor/budget/escalation fields and runtime enforcement needed by installed projects | Source/template fingerprint and temporary-install smoke |
+| `template_project/.claude/ukit/index/route-task.mjs` | M01.1–M01.4 | Shipped compact route/rigor/budget/escalation fields and runtime enforcement needed by installed projects | Source/template fingerprint and temporary-install smoke |
 | Route/CLI consumers such as `src/cli/commands/indexTools.js` | M01.1–M01.2 | Render new fields additively; keep old output compatibility where promised | CLI snapshot/contract tests |
 | `tests/index/taskRouting.test.js` | M01.1–M01.4 | Golden English/Vietnamese route, risk-floor, Fast Path, hidden-risk and replay cases | Targeted Vitest |
 | `tests/consistency/executionContractSync.test.js` and mapping consistency suites | M01.1–M01.4 | Lock canonical tables, compact fields and role neutrality | Consistency suite |
@@ -52,7 +52,7 @@ Potential helper: `src/index/workflowPolicies.js` may hold static block/transiti
 | `src/index/impactContext.js` / impact catalog | M03.2 | Emit new boundary/interface/state/persistence/cross-engine signals | Impact tests |
 | `src/index/taskRouting.js` | M03.2–M03.3 | Select actual D0–D4 depth within rigor ceiling; activate challenge/review conditionally | Design-depth and vague-keyword negative cases |
 | Existing architect/reviewer/model/subagent policy | M03.3 | Reuse roles for D1/D2 and focused review; keep fan-out disabled pending M06 | Agent policy and no-Arena tests |
-| `templates/.claude/ukit/index/verify-context.mjs`, `post-edit-verify.mjs`, `route-task.mjs` | M03.1–M03.3 where consumed | Carry compact verification/evidence/design decisions needed in installed runtime | Temporary-install behavior/parity |
+| `template_project/.claude/ukit/index/verify-context.mjs`, `post-edit-verify.mjs`, `route-task.mjs` | M03.1–M03.3 where consumed | Carry compact verification/evidence/design decisions needed in installed runtime | Temporary-install behavior/parity |
 | `tests/index/verificationPlan.test.js`, `impactContext.test.js`, ledger tests | M03.1–M03.3 | Artifact, precedent, design and finding-disposition matrices | Targeted + consistency suites |
 
 Potential helpers: an evidence-class constants module or completion-predicate validator is acceptable only under the existing planner/ledger ownership.
@@ -61,10 +61,10 @@ Potential helpers: an evidence-class constants module or completion-predicate va
 
 | File/surface | Milestones | Planned change | Required verification |
 |---|---|---|---|
-| `templates/.claude/ukit/runtime/execution-ledger.mjs` | M04.1 | Persist versioned compact route/workflow/evidence/escalation references; support freshness and old reader | Ledger, concurrency, drain/commit race tests |
-| `templates/.claude/ukit/runtime/stop-coordinator.mjs` | M04.1 | Evaluate remaining completion from new compact state; remain sole stop owner | Stop/liveness/no-premature-completion tests |
-| `templates/.claude/ukit/runtime/reinject-context.mjs` and compact runtime | M04.1 | Reinject only verified facts, decisions, active hypotheses and next action | Compaction/resume context-size tests |
-| `templates/.claude/ukit/runtime/task-watchdog.mjs` | M04.1 | Consume progress/next-action state without synchronous I/O or second retry loop | Deadline and no-progress tests |
+| `template_project/.claude/ukit/runtime/execution-ledger.mjs` | M04.1 | Persist versioned compact route/workflow/evidence/escalation references; support freshness and old reader | Ledger, concurrency, drain/commit race tests |
+| `template_project/.claude/ukit/runtime/stop-coordinator.mjs` | M04.1 | Evaluate remaining completion from new compact state; remain sole stop owner | Stop/liveness/no-premature-completion tests |
+| `template_project/.claude/ukit/runtime/reinject-context.mjs` and compact runtime | M04.1 | Reinject only verified facts, decisions, active hypotheses and next action | Compaction/resume context-size tests |
+| `template_project/.claude/ukit/runtime/task-watchdog.mjs` | M04.1 | Consume progress/next-action state without synchronous I/O or second retry loop | Deadline and no-progress tests |
 | `src/core/memory/store.js`, `storeV2.js`, records/migration/hygiene | M04.2 | Store observations/candidates and approved delta metadata using existing APIs | Memory V2, migration, hygiene, scope tests |
 | `src/learning/patternProposals.js`, `tuning.js` | M04.2 | Generate advisory conditional proposals from repeated evidence; no auto-application | Proposal recurrence/conflict tests |
 | `src/core/runtimeConfig.js` | M04.1–M04.2 | Version/size/redaction/feature flags; preserve current storage namespace | Config compatibility tests |
@@ -113,11 +113,11 @@ Experiment files should be deletable with flags off and without migration of sta
 | `src/index/verificationPlan.js`, impact/context/review policy | M07.2–M07.4 | Register verification, precedent, novelty and finding decisions while preserving required evidence | Probability threshold, hard-floor and completion-negative tests |
 | Continuation/ledger/learning owners | M07.1–M07.4 | Store compact decision lease/cache epoch/application receipts; register continuation/learning decisions | Resume freshness, no raw state, overlay authority and old-reader tests |
 | Execution-host adapters for Claude/Codex/OMP | M07.1–M07.4 | Apply selected settings, capture fresh context, acknowledge actual lane/model/effort; support native cache-safe update only when proven | Prefix fixture, new-epoch fallback, acknowledgement, one-owner and cross-engine conformance |
-| `templates/.claude/ukit/index/` and runtime mirrors | M07.1–M07.4 where consumed | Ship compact Decision Agent adapter/config/receipt behavior required by installed projects | Source/template parity and temporary-install smoke |
+| `template_project/.claude/ukit/index/` and runtime mirrors | M07.1–M07.4 where consumed | Ship compact Decision Agent adapter/config/receipt behavior required by installed projects | Source/template parity and temporary-install smoke |
 | Diagnostics/status | M07.2–M07.4 | Show redacted stage, coverage, probability band, lease reuse/invalidation, cache epoch, acknowledgement and fallback | Snapshot/redaction/unknown-usage tests |
 | `tests/fixtures/decision/`, targeted unit/integration/consistency suites | M07.1–M07.4 | Add protocol, language, preflight, effort, lease, cache, outage, catalog and adapter fixtures | Offline CI; opt-in live health probe only |
 
-The shared Decision Agent module owns transport, schema normalization, leases/checkpoint protocol, and receipt normalization only. It must not own a second route table, risk classifier, safety policy, verification plan, completion predicate, model-tier ladder, or persistence database. Existing `templates/.claude/ukit/index/unic-gateway.mjs` detects the current Anthropic-compatible session for vision and intentionally ignores `OPENAI_BASE_URL`; M07 must not broaden that boolean. It may reuse naming/redaction conventions, but typed-decision endpoint configuration needs an explicit owner.
+The shared Decision Agent module owns transport, schema normalization, leases/checkpoint protocol, and receipt normalization only. It must not own a second route table, risk classifier, safety policy, verification plan, completion predicate, model-tier ladder, or persistence database. Existing `template_project/.claude/ukit/index/unic-gateway.mjs` detects the current Anthropic-compatible session for vision and intentionally ignores `OPENAI_BASE_URL`; M07 must not broaden that boolean. It may reuse naming/redaction conventions, but typed-decision endpoint configuration needs an explicit owner.
 
 ## Documentation and Tracking Surfaces
 

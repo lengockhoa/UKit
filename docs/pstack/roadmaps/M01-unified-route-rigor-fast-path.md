@@ -6,7 +6,7 @@ Extend the current execution-contract ladder so a single route decides both the 
 
 ## Existing Owner and Baseline
 
-The canonical contract owner is `src/core/executionContracts.js`. `src/index/taskRouting.js` selects modes, resolves context, derives verification, and returns route/continuation state. `src/core/runtimeConfig.js` derives config contracts. The installed `templates/.claude/ukit/index/route-task.mjs` carries a literal mirror protected by consistency tests. Current low-cost behavior already exists in `tiny-fix` and `local-fix`; current escalation exists for repeated debug failure at model-tier level.
+The canonical contract owner is `src/core/executionContracts.js`. `src/index/taskRouting.js` selects modes, resolves context, derives verification, and returns route/continuation state. `src/core/runtimeConfig.js` derives config contracts. The installed `template_project/.claude/ukit/index/route-task.mjs` carries a literal mirror protected by consistency tests. Current low-cost behavior already exists in `tiny-fix` and `local-fix`; current escalation exists for repeated debug failure at model-tier level.
 
 This stream extends those owners. It must not add `rigorRouter.js`, another contract registry, another model map, or adapter-specific policy.
 

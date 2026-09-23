@@ -47,7 +47,7 @@ Exec — guard-the-context-window: bulk to subagents; summaries in main thread.
 
 ### 2.2 Leaf skills
 
-Location: `templates/.claude/skills/principle-<name>/SKILL.md` (mirrored to `.claude/skills/` on install like every skill). Frontmatter:
+Location: `template_project/.claude/skills/principle-<name>/SKILL.md` (mirrored to `.claude/skills/` on install like every skill). Frontmatter:
 
 ```yaml
 ---
@@ -92,9 +92,9 @@ Index entries are stable names: "use subtract-before-you-add" redirects work in 
 | File | Change |
 |---|---|
 | `src/index/taskRouting.js` | `PRINCIPLE_INDEX` const + emit on non-trivial routes inside `routeSummary` text block (behind existing route emission — no new stage key needed; additive stdout line) |
-| `templates/.claude/ukit/index/route-task.mjs` | literal mirror of the index block + emission predicate (parity-locked by executionContractSync) |
-| `templates/.claude/skills/principle-*/SKILL.md` | 15 new leaf skills |
-| `templates/.claude/skills/` manifest/install list | register the 15 skills |
+| `template_project/.claude/ukit/index/route-task.mjs` | literal mirror of the index block + emission predicate (parity-locked by executionContractSync) |
+| `template_project/.claude/skills/principle-*/SKILL.md` | 15 new leaf skills |
+| `template_project/.claude/skills/` manifest/install list | register the 15 skills |
 | `tests/index/taskRouting.test.js` | index emitted on non-trivial, suppressed on tiny-fix |
 | `tests/consistency/executionContractSync.test.js` | mirror parity for the index block |
 

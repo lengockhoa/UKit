@@ -155,7 +155,7 @@ Before treating v1.1.0 as production-ready, changes should respect all of the fo
 ### 8.2 Verify before claiming readiness
 
 - targeted tests for the changed area
-- integration verification when templates/install/runtime are touched
+- integration verification when template_project/, installer, or runtime code is touched
 - release verification before claiming ship-readiness
 
 ### 8.3 Prefer incremental rollout over risky “big intelligence” wiring

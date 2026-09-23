@@ -57,7 +57,7 @@ Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`
 
 **Reshaped 2026-09-23** per [`V3_RESHAPE.md`](V3_RESHAPE.md): the 20-milestone program is superseded by a 6-milestone core + cross-cutting mechanics. M07 Decision Agent is replaced by a deterministic decision table (decision table v2); R0–R4 collapses to `riskFloor`; C02-consumed/C03-graph/C05-invalidation/C13–C17 are cut. Ready-to-implement specs: `SPEC-playbook-todo.md`, `SPEC-principle-index.md`, `SPEC-typed-verdicts.md`, `SPEC-model-roles.md`, `SPEC-decision-log.md`.
 
-M01.1 is implemented (2026-09-23): additive `ResolvedTaskRoute` v1 behind `routing.routeSchema.stage` (default `off` = byte-identical legacy route), validator + compact whitelist in `src/index/taskRouting.js` mirrored in `templates/.claude/ukit/index/route-task.mjs`, 29 new contract tests + parity coverage green (121 route/contract tests, 79 config/liveness tests). Next: implement the v3 specs in order — playbook-todo + principle-index + model-roles (route-side), typed-verdicts (ledger), decision-log (ledger).
+M01.1 is implemented (2026-09-23): additive `ResolvedTaskRoute` v1 behind `routing.routeSchema.stage` (default `off` = byte-identical legacy route), validator + compact whitelist in `src/index/taskRouting.js` mirrored in `template_project/.claude/ukit/index/route-task.mjs`, 29 new contract tests + parity coverage green (121 route/contract tests, 79 config/liveness tests). Next: implement the v3 specs in order — playbook-todo + principle-index + model-roles (route-side), typed-verdicts (ledger), decision-log (ledger).
 
 ## Update Protocol
 

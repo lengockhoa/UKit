@@ -50,8 +50,8 @@ When the user asks for a reviewable trail (or lane is `shared-edit`/`map-impact`
 
 | File | Change |
 |---|---|
-| `templates/.claude/ukit/runtime/execution-ledger.mjs` | `appendDecision()` + formula-guard + header init (inside the existing store owner — no new file) |
-| `templates/.claude/ukit/index/route-task.mjs` | no change — logging is runtime, not route |
+| `template_project/.claude/ukit/runtime/execution-ledger.mjs` | `appendDecision()` + formula-guard + header init (inside the existing store owner — no new file) |
+| `template_project/.claude/ukit/index/route-task.mjs` | no change — logging is runtime, not route |
 | `src/index/taskRouting.js` | workflow policy text gains the audit-trail line (with SPEC-playbook-todo) |
 | `.gitignore` template | `.ukit/storage/decisions.tsv` ignored by default |
 | `tests/hooks/executionLedgerCli.test.js` | append, header-once, cell sanitization, formula-guard, append-only (no update API) |

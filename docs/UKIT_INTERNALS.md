@@ -58,7 +58,7 @@ the root contract is the only carrier — keep both in sync with
 
 ## Skill Quality (maintainer-only)
 
-- When editing a template skill/agent under `templates/.claude/`, read
+- When editing a template skill/agent under `template_project/.claude/`, read
   `.claude/skills/skill-quality/SKILL.md` before shipping the change.
 
 ## Shared Runtime — detail
@@ -289,12 +289,12 @@ Internals: `src/core/permissionPolicy.js` compiles the semantic policy (preceden
   line). To surface diagnostics from an earlier step, have the step that owns the
   verdict include them.
 - The same test also guards the settings↔bridge mirror: `HOOK_EVENT_MAP` in
-  `templates/.omp/hooks/pre/ukit-bridge.js` must equal the settings chain args 1:1
+  `template_project/.omp/hooks/pre/ukit-bridge.js` must equal the settings chain args 1:1
   per event/matcher.
 
 ## Compressed contract detail (cycle 45 diet)
 
-Detail dropped from `templates/instructions/core.md` during the ~25% system-prompt diet; semantics unchanged.
+Detail dropped from `template_project/instructions/core.md` during the ~25% system-prompt diet; semantics unchanged.
 
 - **Prompt Caching one-liners** — CTX-01 deterministic segment bytes · CTX-02 keep roles and order · CTX-03 keep tool IDs and continuation state · CTX-04 no clock/random IDs in static blocks · CTX-05 compaction starts a new epoch · CTX-06 never change data to match a cache · CTX-07 no unconfirmed cache fields · CTX-08 tool-result reuse needs valid freshness · CTX-09 missing usage is unknown, not zero · CTX-10 never cut a required check to reduce calls. Full ruleset: `docs/PROMPT_CACHING.md`.
 - **Common skill triggers** — review/audit/diff/PR → `code-review` · bug/error/crash/triage → `debugging-toolkit` · test/spec/coverage → `testing-quality` · docs/README/changelog/`docs/` edits → `docs-quality` · open-ended/status/continue/queued task → `next-step` · wrap up/`docs/STATUS.md` → `update-status` · auth/security/token/permission/risky → `discover-security` · stale workspace/reinstall/cleanup → `repo-maintenance` (all under `.claude/skills/<name>/SKILL.md`).

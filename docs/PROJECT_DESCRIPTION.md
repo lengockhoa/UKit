@@ -57,7 +57,8 @@ Các lệnh maintainer/debug đã có nhưng không phải đường onboarding 
 npm package @ngockhoale/ukit
   ├─ bin/ukit
   ├─ src/                         package-side installer/CLI/library
-  ├─ templates/                   shipped project assets
+  ├─ template_project/            shipped project assets
+  ├─ template_user/               shipped user-layer assets
   ├─ manifests/                   machine-readable installation contracts
   └─ scripts/                    maintainer/index/release entrypoints
 
@@ -84,9 +85,9 @@ project sau khi cài
 ### Hai lớp runtime
 
 1. **Package-side `src/`**: chạy trực tiếp từ npm để cài, update, diff, doctor, uninstall, index, memory và release tooling.
-2. **Install-side `templates/.claude/ukit/`**: được copy vào project. Các hook của AI host chạy các `.mjs`/`.sh` trong cây này ở process riêng và ghi state vào `.ukit/storage`.
+2. **Install-side `template_project/.claude/ukit/`**: được copy vào project. Các hook của AI host chạy các `.mjs`/`.sh` trong cây này ở process riêng và ghi state vào `.ukit/storage`.
 
-Một số module có source twin: ví dụ compact threshold có cả `src/core/compact/threshold.js` và `templates/.claude/ukit/runtime/compact-threshold.mjs`. Đây là vùng cần parity test vì source package và runtime đã cài phải cùng semantics.
+Một số module có source twin: ví dụ compact threshold có cả `src/core/compact/threshold.js` và `template_project/.claude/ukit/runtime/compact-threshold.mjs`. Đây là vùng cần parity test vì source package và runtime đã cài phải cùng semantics.
 
 ### Persistence namespaces
 
@@ -166,7 +167,7 @@ Các merge strategy quan trọng:
 
 ## 8. Skills hiện có
 
-Canonical skills nằm trong `templates/.claude/skills/`, sau đó được cài vào `.claude/skills/`. Có **37 thư mục `SKILL.md`** hiện diện trong template tree:
+Canonical skills nằm trong `template_project/.claude/skills/`, sau đó được cài vào `.claude/skills/`. Có **37 thư mục `SKILL.md`** hiện diện trong template tree:
 
 - **Core workflow/quality:** `delivery`, `docs-quality`, `repo-maintenance`, `next-step`, `update-status`, `executing-plans`, `project-learning`, `skill-quality`, `verification-before-completion`, `testing-quality`, `testing-anti-patterns`, `test-driven-development`, `subagent-driven-development`.
 - **Debug/review/security:** `debugging-toolkit`, `root-cause-tracing`, `code-review`, `discover-security`, `research`.
@@ -253,7 +254,7 @@ Claude settings khai báo lifecycle `PreToolUse`, `PostToolUse`, `UserPromptSubm
 
 ## 11. Runtime config và model orchestration
 
-Nguồn defaults là `templates/ukit/storage/config.json`, được render version hiện tại. Các nhóm chính:
+Nguồn defaults là `template_project/ukit/storage/config.json`, được render version hiện tại. Các nhóm chính:
 
 - `autonomy`: balanced mặc định, ảnh hưởng verification/delegation.
 - `security`: sensitive-data gate bật mặc định, allowlist do human quản lý.
@@ -428,7 +429,7 @@ Tại thời điểm chụp Git snapshot **trước khi tạo báo cáo này**, 
 ## 16. Các khoảng trống/drift cần advisor biết
 
 1. `QUICK_START.md` đang dùng package name `@ukit/cli`, trong khi package thật là `@ngockhoale/ukit`; đây là drift user-facing ưu tiên cao.
-2. Root `docs/TASKS.md` và `docs/UKIT_INTERNALS.md` không hiện diện, trong khi một số contract tham chiếu chúng; bản shipped source thực tế của internal guide là `templates/docs/UKIT_INTERNALS.md`.
+2. Root `docs/TASKS.md` và `docs/UKIT_INTERNALS.md` không hiện diện, trong khi một số contract tham chiếu chúng; bản shipped source thực tế của internal guide là `template_project/docs/UKIT_INTERNALS.md`.
 3. `docs/PROJECT.md` còn placeholder ở Data Flow, Business Rules và Dangerous Areas; không nên để AI suy đoán từ phần trống.
 4. `docs/STATUS.md` đã ghi C25 ship nhưng vẫn còn wording cũ và không phản ánh C26 working tree.
 5. `src/core/codeintel/` mới có packet/freshness/providers; chưa có semantic provider/LSP, retriever, compiler, manifest/router v2 hoặc `ukit code` command.
@@ -503,10 +504,10 @@ Mỗi lần cần refresh description, dùng mốc Git được lưu ở đầu 
 - `src/index/buildIndex.js`, `queryIndex.js`, `taskRouting.js`, `verificationPlan.js` — index/advisor context.
 - `src/core/projectImportant.js`, `sensitiveValueScanner.js` — owner context và secret gate.
 - `src/core/memory/store.js`, `retrieval.js`, `hygiene.js`, `records.js` — memory hiện tại và v2 foundation.
-- `templates/.claude/settings.json`, `templates/.claude/hooks/` — Claude lifecycle.
-- `templates/.omp/config.yml`, `templates/.omp/hooks/pre/ukit-bridge.js` — omp adapter.
-- `templates/.codex/settings.json` — Codex adapter.
-- `templates/instructions/`, `src/render/instructionRenderer.js`, `manifests/instructionRules.yaml` — canonical instruction system.
-- `.ukit/storage/config.json`, `templates/ukit/storage/config.json` — runtime policy/defaults.
+- `template_project/.claude/settings.json`, `template_project/.claude/hooks/` — Claude lifecycle.
+- `template_project/.omp/config.yml`, `template_project/.omp/hooks/pre/ukit-bridge.js` — omp adapter.
+- `template_project/.codex/settings.json` — Codex adapter.
+- `template_project/instructions/`, `src/render/instructionRenderer.js`, `manifests/instructionRules.yaml` — canonical instruction system.
+- `.ukit/storage/config.json`, `template_project/ukit/storage/config.json` — runtime policy/defaults.
 - `docs/AI_HANDOFF/RUN.md`, `INDEX.md`, `ACTIVE.md`, `PLAN.md`, `SPEC.md` — current engineering state and C26 roadmap.
 - `CHANGELOG.md`, `docs/RELEASE_CHECKLIST.md`, `PROJECT_IMPORTANT.md` — release evidence and mandatory publish policy.

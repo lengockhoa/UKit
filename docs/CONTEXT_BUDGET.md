@@ -5,7 +5,7 @@
 ## Retuning The Context Budget (maintainers)
 
 Switching to a model with a different context window is a **three-number edit in one file**:
-`templates/ukit/storage/config.json` → `compact`.
+`template_project/ukit/storage/config.json` → `compact`.
 
 | Key | Default | What it means |
 | --- | --- | --- |

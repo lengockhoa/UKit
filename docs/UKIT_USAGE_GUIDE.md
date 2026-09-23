@@ -182,7 +182,7 @@ When improving UKit itself:
 - keep `ukit install` as the single remembered command
 - keep the source-code index as priority #1 for navigation
 - keep hidden skills hidden unless a maintainer is debugging UKit
-- ship improvements into templates/hooks/router behavior so teammates do not need retraining
+- ship improvements into template_project/, hooks, and router behavior so teammates do not need retraining
 - document meaningful changes in `docs/MEMORY.md` and `docs/WORKLOG.md`
 
 ---

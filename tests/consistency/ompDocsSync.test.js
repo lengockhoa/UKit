@@ -167,7 +167,9 @@ describe('omp docs + package metadata', () => {
       'docs/AI_HANDOFF/archive',
       'docs/plans',
       'docs/_baseline',
-      'docs/UKIT_CODEV_PRINCIPLES.md',
+      // docs/UKIT_CODEV_PRINCIPLES.md was frozen here until the v3 reshape cycle:
+      // SPEC §5 FR-006 reclassifies it as a live doc and mandates the
+      // templates/ → template_project/ sweep (TASK-005), so it left the list.
     ];
 
     // The cycle branched from the plan commit; anything before it is not ours to judge.

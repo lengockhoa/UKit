@@ -139,7 +139,7 @@ unrelated content.
 Observed live on 2026-09-13 (UNIC gateway, Claude Code session): a request was blocked under
 the `high-entropy-string` rule, and the guard's own diagnostic — echoed back to the client as
 `matched value: ...` — revealed that the offending "secret" was the ordinary repo-relative
-path `templates/docs/PROMPT_CACHING` (reported as `temp...NG(len=29)`). A second block the
+path `docs/PROMPT_CACHING` under the pre-rename template root (reported as `temp...NG(len=29)`). A second block the
 same session matched `docs/AI_HANDOFF/PROPOSAL-C17-context-runtime`. Both are kebab/snake-case
 paths with digits: high character variety, zero secret content. (An additional
 `credential-assignment` match of 21 characters was reported in the same window; its exact

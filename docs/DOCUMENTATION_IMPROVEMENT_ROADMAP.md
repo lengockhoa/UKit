@@ -50,9 +50,9 @@ Adopt the proposal, with four UKit-specific adaptations.
 
 First, do not assume nested `AGENTS.md` is portable. Path-scoped instruction discovery varies by host and version. A nested file may be useful where a host has verified support, but UKit’s portable baseline must remain its own router, skills, index, and explicit context resolution.
 
-Second, do not hand-maintain separate full instruction manuals. `templates/CLAUDE.md` and `templates/AGENTS.md` currently contain the same large shared body, protected by `tests/consistency/contextDocsParity.test.js`. That test prevents silent drift, but the two files are still duplicated authoring surfaces. The target should be one canonical core contract rendered into host-native files, with a small allowlisted host-specific overlay.
+Second, do not hand-maintain separate full instruction manuals. `template_project/CLAUDE.md` and `template_project/AGENTS.md` currently contain the same large shared body, protected by `tests/consistency/contextDocsParity.test.js`. That test prevents silent drift, but the two files are still duplicated authoring surfaces. The target should be one canonical core contract rendered into host-native files, with a small allowlisted host-specific overlay.
 
-Third, distinguish repository docs from installed-project docs. UKit’s own `docs/` includes product history, release evidence, research, active state, specifications, and handoff artifacts. The `templates/docs/` tree is a product surface delivered to other repositories. They need different budgets and lifecycle policies. A useful internal spec may be inappropriate as a default file in every installed project.
+Third, distinguish repository docs from installed-project docs. UKit’s own `docs/` includes product history, release evidence, research, active state, specifications, and handoff artifacts. The `template_project/docs/` tree is a product surface delivered to other repositories. They need different budgets and lifecycle policies. A useful internal spec may be inappropriate as a default file in every installed project.
 
 Fourth, preserve owner-controlled instructions. `PROJECT_IMPORTANT.md` is already the canonical owner file, seeded once and protected from reinstall/uninstall. It should remain independent from generated core instructions. Progressive disclosure must not weaken this ownership or copy its body into generated files.
 
@@ -101,13 +101,13 @@ UKit also has a strong separation between owner content and generated content. `
 
 The template root files are roughly 288–305 lines and include classification, execution, routing, runtime, caching, safe patch, handoff, status, subagent policy, autonomy, model tiers, vision, skills, project snapshot, DuraOne conditions, and completion rules. Much of this is valuable, but not all of it needs to be loaded for every task.
 
-The same core body is manually maintained in both `templates/CLAUDE.md` and `templates/AGENTS.md`. Tests catch divergence after edits, but do not remove the duplicate authoring burden.
+The same core body is manually maintained in both `template_project/CLAUDE.md` and `template_project/AGENTS.md`. Tests catch divergence after edits, but do not remove the duplicate authoring burden.
 
 Opportunity: retain only universal invariants, task classification, completion contract, the smallest context-routing contract, and links. Move detailed procedures into skills and host overlays.
 
 #### B. Adapter documentation has already drifted
 
-`templates/.codex/README.md` restates a large portion of root behavior and still labels the runtime as `v1.5.0`, while the package is `2.6.4`. The root `README.md` still contains prominent `v1.3.1` runtime sections. This demonstrates the exact failure mode the proposed model is intended to prevent: prose copied from configuration or release state becomes stale.
+`template_project/.codex/README.md` restates a large portion of root behavior and still labels the runtime as `v1.5.0`, while the package is `2.6.4`. The root `README.md` still contains prominent `v1.3.1` runtime sections. This demonstrates the exact failure mode the proposed model is intended to prevent: prose copied from configuration or release state becomes stale.
 
 Opportunity: adapter README files should explain adapter-specific mechanics only. Shared behavior should be referenced from the generated root contract or produced from the same canonical source. Literal version headings should be generated or removed.
 
@@ -163,7 +163,7 @@ L0 is the portable bootstrap that tells each host how to honor L1; owner instruc
 
 ### 3.2 Canonical core contract
 
-Introduce one canonical, host-neutral source such as `templates/instructions/core.md` or a structured equivalent. It should contain only behavior required across every host:
+Introduce one canonical, host-neutral source such as `template_project/instructions/core.md` or a structured equivalent. It should contain only behavior required across every host:
 
 - product promise and one-command workflow;
 - classification rule for trivial/simple/risky work;
@@ -355,7 +355,7 @@ Parity means equivalent decisions and completion evidence, not identical wording
 
 - One canonical core contract.
 - Small Claude, Codex, and omp overlays.
-- A deterministic renderer for `templates/CLAUDE.md`, `templates/AGENTS.md`, and the appropriate omp sticky subset.
+- A deterministic renderer for `template_project/CLAUDE.md`, `template_project/AGENTS.md`, and the appropriate omp sticky subset.
 - Semantic parity tests based on required rule IDs.
 
 **Implementation steps**
@@ -461,7 +461,7 @@ Command validation must be safe. Prefer syntax/target existence checks and fixtu
 3. Enforce `WORKLOG.md` as a bounded recent log and rotate oldest entries using the existing archive rule.
 4. Remove stale session handoff from `docs/MEMORY.md`; retain only durable decisions and unresolved risks.
 5. Refactor root `README.md` into a concise user journey: what UKit is, install, supported hosts, how it works at a high level, and links to maintainer/development references.
-6. Reduce `templates/.codex/README.md` to Codex-specific setup and troubleshooting, or generate it if it must repeat shared facts.
+6. Reduce `template_project/.codex/README.md` to Codex-specific setup and troubleshooting, or generate it if it must repeat shared facts.
 7. Update or archive version-bound product-principle text; prefer stable capability language over host/version inventories.
 8. Review `BUGFIX.md`, `BUG_TEMPLATE.md`, and `BUG_METRICS.md` against actual usage. Keep `BUG_INDEX.md` compatibility because it feeds indexing; consolidate the rest unless measured value justifies separate files.
 
@@ -520,9 +520,9 @@ Budgets are maintainability signals, not permission to delete required context. 
 
 | Priority | Surface | Problem | Recommended change | Verification |
 |---|---|---|---|---|
-| P0 | `templates/CLAUDE.md`, `templates/AGENTS.md` | duplicated large shared body | generate from canonical core plus overlays | deterministic render + rule-ID parity + host task corpus |
+| P0 | `template_project/CLAUDE.md`, `template_project/AGENTS.md` | duplicated large shared body | generate from canonical core plus overlays | deterministic render + rule-ID parity + host task corpus |
 | P0 | `docs/STATUS.md` | historical material in current-state file | archive history; retain bounded live snapshot | budget check + continuation benchmark |
-| P0 | `templates/.codex/README.md` | duplicate runtime guide and stale version | keep Codex-specific content only or generate shared facts | stale-version scan + Codex fixture |
+| P0 | `template_project/.codex/README.md` | duplicate runtime guide and stale version | keep Codex-specific content only or generate shared facts | stale-version scan + Codex fixture |
 | P0 | package/install artifact | docs can reference missing helper files | assert every referenced helper ships and runs in a clean fixture | `test:artifact` and install smoke |
 | P0 | ownership boundaries | automatic cleanup could overwrite user docs | encode owner/merge/archive policy in registry and tests | install/update/uninstall byte-preservation tests |
 | P1 | `docs/WORKLOG.md` | at/over intended budget | rotate history; keep recent evidence | doctor + archive-link test |
@@ -535,8 +535,8 @@ Budgets are maintainability signals, not permission to delete required context. 
 | P2 | bug-doc set | four files with overlapping procedures and uncertain use | keep machine-consumed index; consolidate procedures into skill/reference | index and debugging benchmark |
 | P2 | `docs/PROMPT_CACHING.md` | useful but too detailed for every installed project | ship concise invariant reference; retain research internally | caching tests + package-content review |
 | P2 | `docs/UKIT_CODEV_PRINCIPLES.md` | stale version/agent references | make version-neutral or convert decisions into ADRs | stale-name/version scan |
-| P2 | `templates/docs/CODE_MAP.md` | may duplicate index-derived facts | retain only boundaries, entry points, and dangerous areas | navigation benchmark |
-| P3 | `templates/docs/BUG_METRICS.md` | no demonstrated maintenance path | automate scorecard or stop installing by default | usage evidence and manifest test |
+| P2 | `template_project/docs/CODE_MAP.md` | may duplicate index-derived facts | retain only boundaries, entry points, and dangerous areas | navigation benchmark |
+| P3 | `template_project/docs/BUG_METRICS.md` | no demonstrated maintenance path | automate scorecard or stop installing by default | usage evidence and manifest test |
 
 ### 6.2 Architectural opportunities
 
