@@ -497,7 +497,7 @@ async function evalIndexAllDone(projectRoot) {
   const rows = String(text)
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => /^\|TASK-/i.test(line));
+    .filter((line) => /^\|\s*TASK-/i.test(line));
   if (rows.length === 0) return { pass: false, detail: 'INDEX.md has no task rows' };
   const failing = [];
   for (const row of rows) {
