@@ -29,6 +29,8 @@ assertions now that the fields exist.
 
 ## Progress
 
+- 2026-09-23T15:23:00 · milestone: green — harness + corpus assertions · last-green: vitest run tests/benchmarks/v3Ceremony.test.js tests/index/v3RouteCorpus.test.js → 10/10 pass; node scripts/bench/v3-ceremony.mjs exit 0 (28 cases, eligible=3, delta.suppressed=12) · files: scripts/bench/v3-ceremony.mjs, tests/benchmarks/v3Ceremony.test.js, tests/index/v3RouteCorpus.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -96,3 +98,57 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecT007-2
+- RED_OUTPUT: |
+    FAIL tests/benchmarks/v3Ceremony.test.js — all 4 tests: "Cannot find module
+    '…/.worktrees/task-007/scripts/bench/v3-ceremony.mjs'" (MODULE_NOT_FOUND).
+    tests/index/v3RouteCorpus.test.js: 6/6 pass — the new floor/eligibility test
+    locks behavior TASK-002/003 already shipped (expected; assertions are locks).
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT007-2
+SUMMARY: Built scripts/bench/v3-ceremony.mjs — seeds the ladder-shaped fixture,
+  runs all 28 V3_ROUTE_CORPUS cases through deriveTaskRoute with fastPath stage
+  off vs shadow (rigor shadow in both so riskFloor emits), and prints a JSON
+  (--tsv for tab-separated) per-case + summary delta report; always exits 0.
+  Extended v3RouteCorpus.test.js with staged riskFloor/fastPath assertions.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 covered (case 3 lives in
+  tests/index/v3RouteCorpus.test.js per the executor's-choice note; cases 1,2,4,5
+  in tests/benchmarks/v3Ceremony.test.js)
+FILES_CHANGED:
+  - scripts/bench/v3-ceremony.mjs: NEW — measurement harness, JSON/TSV report
+  - tests/benchmarks/v3Ceremony.test.js: NEW — 4 spawn-based tests
+  - tests/index/v3RouteCorpus.test.js: +1 test locking expectedRiskFloor /
+    expectedFastPathEligible against staged deriveTaskRoute
+TESTS_ADDED:
+  - tests/benchmarks/v3Ceremony.test.js: runs and emits a JSON report with
+    cases[] and summary.delta; measures a non-zero Fast Path delta on eligible
+    cases; --tsv emits a tab-separated table with a header row; keeps unroutable
+    cases as rows and still exits 0
+  - tests/index/v3RouteCorpus.test.js: locks expectedRiskFloor and
+    expectedFastPathEligible against staged deriveTaskRoute
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/benchmarks/v3Ceremony.test.js tests/index/v3RouteCorpus.test.js
+  result: 10 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/index/v3RouteCorpus.test.js (6 tests) 131ms
+    ✓ tests/benchmarks/v3Ceremony.test.js (4 tests) 627ms
+    Test Files  2 passed (2)
+         Tests  10 passed (10)
+  command: node scripts/bench/v3-ceremony.mjs
+  result: exit 0 — JSON report, 28 cases, summary.delta { skills:0,
+    helperCommands:0, advisoryBlocks:0, suppressed:12, elapsedMs:-18,
+    fastPathEligibleCount:3 }; --tsv emits header + 28 rows + SUMMARY row
+ISSUES: none — measured delta is real but modest (suppressed=12 across 3
+  eligible cases; skills/helper/advisory unchanged since suppression is advisory
+  text, not plan removal). That IS the FR-008 finding; harness reports it as-is.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, reviewer phase per pipeline
+NEXT: ready for review

@@ -177,6 +177,29 @@ describe('V3_ROUTE_CORPUS', () => {
     }
   });
 
+  it('locks expectedRiskFloor and expectedFastPathEligible against staged deriveTaskRoute', async () => {
+    // TASK-007: both risk stages on so routeSummary carries riskFloor + fastPath.
+    const runtimeConfig = {
+      routing: {
+        rigor: { stage: 'shadow' },
+        fastPath: { stage: 'shadow' },
+      },
+    };
+    for (const entry of V3_ROUTE_CORPUS) {
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: entry.prompt,
+        commandText: entry.commandText ?? '',
+        targetFile: entry.targetFile,
+        commandNamespace: '.codex',
+        runtimeConfig,
+      });
+
+      expect(route.routeSummary.riskFloor?.floor, entry.name).toBe(entry.expectedRiskFloor);
+      expect(route.routeSummary.fastPath?.eligible, entry.name).toBe(entry.expectedFastPathEligible);
+    }
+  });
+
   it('has no duplicate case names', () => {
     const names = V3_ROUTE_CORPUS.map((entry) => entry.name);
     expect(new Set(names).size).toBe(names.length);
