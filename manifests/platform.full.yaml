@@ -1815,6 +1815,32 @@ items:
     packs:
       - core
 
+  # Mechanic #10 (TASK-004): both scripts ship in template_project/ and must be
+  # manifest-listed or autoDiscoverTemplates:false skips them and the documented
+  # `node .claude/ukit/index/handoff-doc-validator.mjs` gate 404s on installs —
+  # the same bug class as BUG-C21-14 above.
+  - id: ukit-index-handoff-doc-validator-script
+    type: config
+    sourceTemplate: .claude/ukit/index/handoff-doc-validator.mjs
+    targetPath: .claude/ukit/index/handoff-doc-validator.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-review-panel-aggregate-script
+    type: config
+    sourceTemplate: .claude/ukit/index/review-panel-aggregate.mjs
+    targetPath: .claude/ukit/index/review-panel-aggregate.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: gitignore-root
     type: config
     sourceTemplate: .gitignore

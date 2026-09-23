@@ -31,6 +31,7 @@ literal `.mjs` twins for user installs (C12 taskBudgetValidator pattern).
 ## Progress
 
 - 2026-09-23T21:42+07:00 · milestone: green+verify · last-green: tests/core/handoffDocValidator.test.js 14/14 + tests/core/reviewPanelAggregate.test.js 8/8 + templateParity 3/3 + both CLIs on PLAN.md/TASK-001.md · files: src/core/handoffDocValidator.js, src/core/reviewPanelAggregate.js, template_project/.claude/ukit/index/handoff-doc-validator.mjs, .claude/ukit/index/handoff-doc-validator.mjs, template_project/.claude/ukit/index/review-panel-aggregate.mjs, .claude/ukit/index/review-panel-aggregate.mjs, tests/core/handoffDocValidator.test.js, tests/core/reviewPanelAggregate.test.js · drift: none
+- 2026-09-23T22:15+07:00 · milestone: manifest-fix · last-green: settingsHookCoverage 18/18 + handoffDocValidator 14/14 + reviewPanelAggregate 8/8 + templateParity 3/3 + both CLIs exit 0 · files: manifests/platform.full.yaml · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -151,3 +152,42 @@ VERIFICATION:
 ISSUES: none — worktree lacked gitignored .claude/ukit + node_modules; repaired locally (node_modules symlink to main checkout, .claude/.omp mirrored from template_project); neither enters the diff.
 HANDOFF_TO_REVIEWER: yes — STATUS DONE, all §Verification Commands pass fresh in this turn.
 NEXT: ready for review
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:FixTask004
+SUMMARY: Fixed the sole critical finding — registered `handoff-doc-validator.mjs` and `review-panel-aggregate.mjs` in `manifests/platform.full.yaml` as `type: config` entries (`ukit-index-handoff-doc-validator-script`, `ukit-index-review-panel-aggregate-script`) mirroring the `ukit-index-task-budget-validator-script` entry (sourceTemplate/targetPath `.claude/ukit/index/<name>.mjs`, `mergeStrategy: overwrite_with_backup`, `packs: [core]`), placed immediately after that entry with a comment referencing BUG-C21-14.
+FILES_CHANGED:
+  - manifests/platform.full.yaml: +26 lines — two `type: config` entries after `ukit-index-task-budget-validator-script` (~line 1818)
+TESTS_ADDED: none — existing `tests/manifest/settingsHookCoverage.test.js` is the regression gate (was 1 fail / 17 pass on HEAD; now 18/18 pass)
+VERIFICATION:
+  command: yarn test tests/manifest/settingsHookCoverage.test.js
+  result: 18 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/manifest/settingsHookCoverage.test.js (18 tests) 62ms
+    Tests  18 passed (18)
+  command: yarn test tests/core/handoffDocValidator.test.js tests/core/reviewPanelAggregate.test.js
+  result: 22 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/reviewPanelAggregate.test.js (8 tests) 61ms
+    ✓ tests/core/handoffDocValidator.test.js (14 tests)
+    Tests  22 passed (22)
+  command: yarn test tests/consistency/templateParity.test.js
+  result: 3 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/consistency/templateParity.test.js (3 tests) 9ms
+    Tests  3 passed (3)
+  command: node .claude/ukit/index/handoff-doc-validator.mjs docs/AI_HANDOFF/PLAN.md docs/AI_HANDOFF/tasks/TASK-001.md
+  result: exit 0
+  output_excerpt: |
+    PASS docs/AI_HANDOFF/PLAN.md
+    PASS docs/AI_HANDOFF/tasks/TASK-001.md
+  command: node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-001.md
+  result: exit 0
+  output_excerpt: |
+    VERDICT: approved_minor
+ISSUES: none — worktree again lacked gitignored `.claude/ukit`, `.claude/hooks`, `.omp` and `node_modules`; repaired locally (node_modules symlink to main checkout, mirrors copied from template_project/); none enter the diff. Minor finding (unanchored VERDICT regex, reviewPanelAggregate.js:46) left as-is per reviewer note — harmless, advisory tool.
+HANDOFF_TO_REVIEWER: yes — critical finding resolved, all §Verification Commands + coverage test pass fresh in this turn.
+NEXT: ready for re-review

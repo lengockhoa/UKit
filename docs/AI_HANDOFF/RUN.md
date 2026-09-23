@@ -1,6 +1,6 @@
 Command: handoff-fullstack
 Goal: Finish all assigned-but-unfinished work — v3 reshape leftovers (mechanics #6/#7/#10, decision table v2) + stale queue cleanup
 Base: main
-Phase: R2
-Cursor: I4 done — all 5 tasks pending_review; PLAN_COMMIT=428084ab; waves committed c35a4606+baf44ee2+559ae49d
-Next: R2–R4 — parallel code-reviewer per task, batches of 2 (maxParallelAgents=2)
+Phase: R4.5
+Cursor: reviews done — TASK-001/002/003 approved_minor; TASK-004 critical_block (manifest gap), TASK-005 critical_block (STATUS.md 151>150 lines)
+Next: R4.5 fix round 1 — parallel feature-implementer for TASK-004 + TASK-005

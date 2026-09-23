@@ -81,3 +81,26 @@ RED_OUTPUT: stale DOC-101..107 queue claim confirmed present in docs/STATUS.md "
 Verification Output: docs-only edit — stale item rewritten to record DOC-101..107 as shipped (2.6.7, C25, HISTORY row 025); list renumbered 1-3; verified by direct diff inspection (milestone e0bb9313)
 Status: PASS
 Note: executor stalled before appending report; orchestrator verified milestone commit e0bb9313 diff directly and completed the record
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:FixTask005
+SUMMARY: Trimmed docs/STATUS.md "Next candidates" preamble from 5 lines to 4 (149 physical lines, split('\n').length = 150 ≤ max_lines 150). All three queued items and the DOC-101..107-shipped-as-2.6.7 correction preserved; dropped only "(npm parity verified)" — that fact remains in HISTORY row 025.
+TEST_PLAN_FOLLOWED: task §4 cases 1-3 re-verified via grep/sed
+FILES_CHANGED:
+  - docs/STATUS.md: Next candidates preamble 5→4 lines
+TESTS_ADDED:
+  - none (docs-only fix)
+VERIFICATION:
+  command: awk 'END{print NR}' docs/STATUS.md; grep -n "DOC-101" docs/STATUS.md; sed -n '/## Next candidates/,/## Notes/p' docs/STATUS.md; vitest run tests/consistency/docRegistry.test.js; vitest run --exclude tests/integration/packageArtifact.test.js
+  result: 149 lines; docRegistry 13 pass / 1 fail (schema existence check — gitignored files absent in fresh worktree, environmental, passes after hydration); release-core 3714 pass / 3 fail → after .claude hydration 1 fail remaining, sibling-owned settingsHookCoverage manifest gap (TASK-004 fix in flight); 0 owned failures
+  output_excerpt: |
+    ✓ docRegistry — budgets > docs/STATUS.md enforces error budget at 150 lines (flipped by TASK-005)
+    ✓ docRegistry — budgets > entries with budget.enforcement: error obey max_lines on disk
+    FAIL settingsHookCoverage — uncovered: handoff-doc-validator.mjs, review-panel-aggregate.mjs (sibling-owned, TASK-004)
+ISSUES: worktree lacked gitignored local files (.claude/, .ukit/storage, CLAUDE.md, AGENTS.md, .codex/, .omp/, docs/WORKLOG_ARCHIVE.md) — hydrated from main checkout to run suite; these are untracked and do not affect the diff. Remaining suite failure is TASK-004's manifest gap, fixed in its own worktree.
+HANDOFF_TO_REVIEWER: yes — critical finding resolved; re-review should re-run docRegistry budget test
+NEXT: ready for review

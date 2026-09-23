@@ -119,11 +119,10 @@ stage+deadline+margin. Register: `docs/AI_HANDOFF/HISTORY.md` row 021 (archive p
 
 ## Next candidates
 
-Cycle C24 complete — DOCUMENTATION_IMPROVEMENT_ROADMAP first slice
-(DOC-001..006) shipped as 2.6.6 (npm parity verified). The follow-up slice
-DOC-101..107 (canonical core, rule IDs, parity→semantic tests, root shrink
-≥25%, WORKLOG rotation, PI_SPEC archive, README refactor) already shipped as
-2.6.7 in cycle C25 — see `docs/AI_HANDOFF/HISTORY.md` row 025.
+DOCUMENTATION_IMPROVEMENT_ROADMAP first slice (DOC-001..006) shipped as
+2.6.6 in C24. Follow-up slice DOC-101..107 (canonical core, rule IDs,
+parity→semantic tests, root shrink ≥25%, WORKLOG rotation, PI_SPEC archive,
+README refactor) shipped as 2.6.7 in C25 — `docs/AI_HANDOFF/HISTORY.md` row 025.
 
 1. **Pilot benchmark (PT-06/PT-09 + fixtures)** — still gated on a user-approved
    spending cap; no billable model call until then. Queue:
