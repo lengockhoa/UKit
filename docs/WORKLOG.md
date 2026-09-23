@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-09-23 — handoff C50: v3 reshape leftovers shipped
+
+- Cycle C50 (5 tasks, 1 wave × 3 batches, 1 fix round) closed the remaining v3 reshape work: mechanics #6/#7/#10, decision table v2, and a stale STATUS.md queue entry.
+- TASK-001: decision table v2 — `MODEL_TIER_BY_CONTRACT` extended with `(riskFloor, hostCapabilities) → tier/effort` resolution in `src/core/executionContracts.js` + `src/index/taskRouting.js` + shipped mirror; `resolveModelTier` exported; 11-case suite + parity matrix (10 modes × 4 floors × 4 caps).
+- TASK-002: mechanic #6 multi-model diversity review contract — panel rubric + consensus≥2 + lead-judgment buckets + Agreement Map landed in code-reviewer agent (claude+omp templates) and handoff-review command; 13/13 contract tests, 31/31 ompAgentParity.
+- TASK-003: mechanic #7 exit-predicate-first autonomous loop — checkable predicate before iteration 1, commit-if-advanced/discard-if-not, plateau-is-not-a-stop; stop-coordinator + handoff-fullstack/planner docs; 42/42 stopCoordinator.
+- TASK-004: mechanic #10 mechanical validators — `handoffDocValidator.js` + `reviewPanelAggregate.js` cores, `.claude/ukit/index/` CLIs (exit 1 on violation), manifest entries added in fix round 1 after reviewer caught the settingsHookCoverage gap.
+- TASK-005: stale queue cleanup — STATUS.md Next candidates no longer claims DOC-101..107 queued (shipped 2.6.7/C25); trimmed to 150-line budget in fix round 1.
+- Reviews: 3 approved_minor + 2 critical_block → both fixed and re-approved in fix round 1. Model-tier override per C46/C49 precedent. Pushed e317ecf7.
+
 ## 2026-09-23 — handoff C49: v3 reshape leftovers shipped
 
 - Cycle C49 (2 tasks, 2 waves, 0 fix rounds) closed the remaining v3 reshape work after a scope audit showed C47/C48 had already shipped the four named milestones (M01.2'/M01.3'/M01.4'/M05.1').
