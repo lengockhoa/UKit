@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Add a User-Level .ukit layer (~/.ukit/ via os.homedir(), immutable-by-update, standard data in/out) alongside Project-Level; merge-per-key precedence; templates classified per level; content = playbooks + memory + model/config defaults.
+Goal: Implement all remaining v3 reshape items (M01.2' riskFloor, M01.3' Fast Path, M01.4' escalation lite, M02' playbook policies, M05.1' fixture corpus) per docs/pstack/V3_RESHAPE.md
 Base: main
-Phase: done
-Cursor: cycle C46 complete — 10/10 tasks approved, archived to archive/cycle-46/, pushed to main
-Next: none — run complete
-QuietScans: 2/2
+Phase: P2
+Cursor: plan written — SPEC.md + PLAN.md + 7 task files + INDEX/ACTIVE updated; all tasks ready, validator ok
+Next: P2.5 independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan) → P3 commit plan
+QuietScans: 0/2
