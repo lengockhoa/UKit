@@ -104,3 +104,28 @@ VERIFICATION:
 ISSUES: worktree lacked gitignored local files (.claude/, .ukit/storage, CLAUDE.md, AGENTS.md, .codex/, .omp/, docs/WORKLOG_ARCHIVE.md) — hydrated from main checkout to run suite; these are untracked and do not affect the diff. Remaining suite failure is TASK-004's manifest gap, fixed in its own worktree.
 HANDOFF_TO_REVIEWER: yes — critical finding resolved; re-review should re-run docRegistry budget test
 NEXT: ready for review
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/consistency/docRegistry.test.js; yarn test:release-core
+  result: docRegistry 14 pass / 0 fail; release-core 3722 pass / 0 fail (243 files)
+TEST_PLAN_COVERAGE: all-followed — case 1: no DOC-101..107 queued claim (STATUS.md:121-125 records shipped 2.6.7/C25, HISTORY row 025); case 2: items numbered 1..3 contiguous; case 3: PT-06/PT-09, PT-07/PT-08, C17 entries preserved
+FINDINGS:
+  critical:
+    - none — prior critical (STATUS.md 151 > max_lines 150) resolved: split('\n').length = 150 ≤ 150; docRegistry budget tests green
+  important:
+    - none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-005.md:97 — report says dropped "(npm parity verified)"; phrase survives at STATUS.md:85 (C25 entry). Cosmetic report wording only; diff itself correct.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Same-model review waived per human-approved Model-Tier Guard Override (PLAN.md §146-149, C46/C49 precedent). Prior round's `## Reviewer Verdict` block was never appended to this file (only cursor recorded critical_block); this verdict supersedes it.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host (C46/C49 precedent, recorded in PLAN.md)

@@ -180,3 +180,7 @@ FINDINGS:
     - file: src/core/executionContracts.js:117 — if MODEL_TIER_BY_CONTRACT ever gains a tier absent from MODEL_TIER_ORDER, indexOf→-1 makes high-risk resolve to 'lite' (silent downgrade). All current tiers covered; add a guard or co-located comment when the ladder changes.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Same-model review is expected — gateway binds all tiers to devin/swe-2 under the human-approved Model-Tier Guard Override (C46/C49 precedent). Mirror resolver derives base tier from its shipped contracts table instead of a second literal table — semantically equivalent, parity-locked; acceptable deviation from "literal copy". advisoryOnly is intentionally not emitted on routes (router cannot observe host caps) — consistent with task Interfaces.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host (C46/C49 precedent, recorded in PLAN.md)

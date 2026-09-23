@@ -177,3 +177,7 @@ FINDINGS:
     - file: template_project/.claude/ukit/runtime/stop-coordinator.mjs:563-575 — predicate budget is "≤3 file reads" but `file-exists` terms are unbounded in the grammar (N terms → N stats); each stat is cheap and terms are planner-written, so deadline risk is theoretical.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Twins verified byte-identical via cmp (runtime, command, both planner agents). Predicate evaluator honors the deadline budget (INDEX.md read + file stats + one spawnSync git status, 2s timeout), no eval/shell-out of predicate text, `..`/absolute paths rejected. INDEX.md row left for orchestrator per assignment scope (task file only).
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host (C46/C49 precedent, recorded in PLAN.md)

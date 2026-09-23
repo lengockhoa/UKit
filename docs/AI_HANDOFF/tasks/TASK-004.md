@@ -191,3 +191,34 @@ VERIFICATION:
 ISSUES: none — worktree again lacked gitignored `.claude/ukit`, `.claude/hooks`, `.omp` and `node_modules`; repaired locally (node_modules symlink to main checkout, mirrors copied from template_project/); none enter the diff. Minor finding (unanchored VERDICT regex, reviewPanelAggregate.js:46) left as-is per reviewer note — harmless, advisory tool.
 HANDOFF_TO_REVIEWER: yes — critical finding resolved, all §Verification Commands + coverage test pass fresh in this turn.
 NEXT: ready for re-review
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/manifest/settingsHookCoverage.test.js
+  result: 18 pass / 0 fail
+  command: yarn test tests/core/handoffDocValidator.test.js tests/core/reviewPanelAggregate.test.js
+  result: 22 pass / 0 fail
+  command: yarn test tests/consistency/templateParity.test.js
+  result: 3 pass / 0 fail
+  command: node .claude/ukit/index/handoff-doc-validator.mjs docs/AI_HANDOFF/PLAN.md docs/AI_HANDOFF/tasks/TASK-001.md
+  result: exit 0 — PASS both files
+  command: node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-001.md
+  result: exit 0 — VERDICT: approved_minor
+TEST_PLAN_COVERAGE: all-followed — fix adds no new tests; settingsHookCoverage.test.js is the standing regression gate for the manifest gap and now passes 18/18.
+FINDINGS:
+  critical: none — manifest gap resolved: manifests/platform.full.yaml:1822-1841 registers both scripts as type:config entries (sourceTemplate/targetPath .claude/ukit/index/<name>.mjs, mergeStrategy overwrite_with_backup, enabledByDefault, packs:[core]), mirroring ukit-index-task-budget-validator-script with a BUG-C21-14 comment.
+  important: none
+  minor:
+    - file: src/core/reviewPanelAggregate.js:39 — VERDICT regex matches anywhere in text (not scoped to a `## Reviewer Verdict` block); harmless for an advisory exit-0 tool, left as-is per prior round.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Same-model review (executor and reviewer both devin/swe-2) — waived per human-approved Model-Tier Guard Override in PLAN.md §Model-Tier Guard Override (C46/C49 precedent). Fix is minimal and correct: 26-line manifest addition, no code churn.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host (C46/C49 precedent, recorded in PLAN.md)
