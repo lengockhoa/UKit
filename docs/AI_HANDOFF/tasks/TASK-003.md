@@ -1,6 +1,6 @@
 # TASK-003 — Install pipeline user-layer seeding pass
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -36,6 +36,9 @@ touched — as an advisory post-pass that can never fail the project install.
   when `userLayer.error` is set.
 
 ## Progress
+
+- 2026-09-23T12:13:00 · milestone: user-layer-seeding-green · last-green: tests/core/userLayerInstall.test.js 4/4, installPipeline 140/140, installCommand 5/5 · files: src/core/paths.js, src/core/runInstallPipeline.js, src/cli/commands/install.js, src/cli/commands/diff.js, tests/core/userLayerInstall.test.js · drift: src/cli/commands/diff.js — needed to satisfy acceptance "ukit diff shows user-layer rows" (absolute path for layer:'user' rows)
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -89,5 +92,31 @@ with `projectRoot = userPaths.userRoot`: `safeResolve` then confines targets to 
 user root, and `isSelfInstall` checks `<userRoot>/templates` which never exists —
 both verified safe. Do NOT pass user entries through `writeInstallMetadata` or
 `buildManagedRelativePathSet` — those are project-scoped.
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT003
+SUMMARY: runInstallPipeline gained an advisory user-layer pass (buildUserPaths → loadManifest(platform.user.yaml) → buildInstallPlan/diffInstallPlan/applyDiffResults rooted at ~/.ukit, try/catch → userLayer.error + console.warn); result gains userLayer={seeded,kept,skipped,error,userRoot} and user rows tagged layer:'user'; ~/.ukit/install.json marker written on real runs; install.js prints `[UKit] User layer: seeded=N kept=M (<userRoot>)` and the warning on error; diff.js prints absolute paths for user rows.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 (happy, immutability, failure isolation, dry-run)
+FILES_CHANGED:
+  - src/core/paths.js: added userManifestPath
+  - src/core/runInstallPipeline.js: homeDir param (default os.homedir()), runUserLayerPass helper, userLayer in both return shapes, user rows appended to rows
+  - src/cli/commands/install.js: user-layer summary/warning lines
+  - src/cli/commands/diff.js: absolute path display for layer:'user' rows
+TESTS_ADDED:
+  - tests/core/userLayerInstall.test.js: seeds missing user files; reinstall keeps user-edited file; failure isolation; dryRun lists without writing
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/userLayerInstall.test.js tests/integration/installPipeline.test.js tests/cli/installCommand.test.js
+  result: 149 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/cli/installCommand.test.js (5 tests)
+    ✓ tests/core/userLayerInstall.test.js (4 tests)
+    ✓ tests/integration/installPipeline.test.js (140 tests) — 27.8s
+ISSUES: Warning is emitted twice on failure (pipeline console.warn + install.js print) — both sites required by task spec; noted as cosmetic. INDEX.md status left to orchestrator (siblings edit it concurrently).
+HANDOFF_TO_REVIEWER: yes — DONE with fresh green verification
+NEXT: ready for review
 
 ---

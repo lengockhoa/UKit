@@ -12,7 +12,7 @@ import {
   EXECUTION_MODE_ORDER,
   MODEL_TIER_BY_CONTRACT,
 } from '../core/executionContracts.js';
-import { resolveModelRoles } from '../core/runtimeConfig.js';
+import { resolveModelRoles, readMergedRuntimeConfig } from '../core/runtimeConfig.js';
 
 // --- v3 route-side advisory blocks (docs/pstack/SPEC-playbook-todo.md, ------------------
 // SPEC-principle-index.md, SPEC-model-roles.md). All three are additive stdout text —
@@ -168,13 +168,6 @@ export function resolveRouteSchemaStage(config = null) {
   return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
 }
 
-async function readJsonFile(filePath) {
-  try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
-  } catch {
-    return null;
-  }
-}
 
 // A bare delivery command ("push this to git", "đẩy bộ này lên git") performs no
 // repository mutation the ledger could ever receipt. With no edit/review/debug/build
@@ -431,7 +424,7 @@ export async function deriveTaskRoute({
   // M01.1: additive route-schema stage. Absent config / absent key / unknown value all
   // resolve to "off" — the route then stays byte-identical to the pre-M01.1 shape.
   const resolvedRuntimeConfig = runtimeConfig
-    ?? await readJsonFile(path.join(absoluteRoot, '.ukit', 'storage', 'config.json'));
+    ?? await readMergedRuntimeConfig(absoluteRoot);
   const routeSchemaStage = resolveRouteSchemaStage(resolvedRuntimeConfig);
   const normalizedPrompt = String(promptText || '').trim();
   const normalizedCommand = String(commandText || '').trim();

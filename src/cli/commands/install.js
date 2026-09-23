@@ -284,6 +284,16 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     );
   }
 
+  if (result.userLayer) {
+    if (result.userLayer.error) {
+      console.warn(`[UKit] Warning: user-layer seeding skipped — ${result.userLayer.error}`);
+    } else {
+      console.log(
+        `[UKit] User layer: seeded=${result.userLayer.seeded} kept=${result.userLayer.kept} (${result.userLayer.userRoot})`,
+      );
+    }
+  }
+
   const providerNames = Object.keys(result.providerContext.providers);
   const providerStatus = providerNames
     .map((name) => `${name}=${result.providerContext.providers[name]?.supported ?? 'unknown'}`)

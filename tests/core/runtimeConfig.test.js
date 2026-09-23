@@ -7,6 +7,7 @@ import {
   buildDefaultRuntimeConfig,
   inspectRuntimeConfig,
   loadRuntimeConfig,
+  readMergedRuntimeConfig,
   resolveModelRoles,
   validateRuntimeConfig,
 } from '../../src/core/runtimeConfig.js';
@@ -804,5 +805,105 @@ describe('modelRoles (SPEC-model-roles)', () => {
     const { roles, warnings } = resolveModelRoles({});
     expect(warnings).toEqual([]);
     expect(roles['fast-worker']).toBe('lite');
+  });
+});
+
+// TASK-004 (C46 user-level .ukit): ~/.ukit/storage/config.json merges between the
+// built-in defaults and the project config — project wins every key, user supplies
+// personal defaults. `version`/`agent` are project-managed and stripped from the
+// user layer (warn once per process per key).
+describe('user-level config merge (TASK-004)', () => {
+  let homeDir;
+  const userConfigPath = () => path.join(homeDir, '.ukit', 'storage', 'config.json');
+  const writeUserConfig = async (content) => {
+    await fs.mkdir(path.dirname(userConfigPath()), { recursive: true });
+    await fs.writeFile(userConfigPath(), content);
+  };
+
+  beforeEach(async () => {
+    homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-user-home-'));
+  });
+
+  afterEach(async () => {
+    await fs.rm(homeDir, { recursive: true, force: true });
+  });
+
+  it('applies a user-level default when the project config lacks the key', async () => {
+    await writeUserConfig(JSON.stringify({ modelRoles: { judgment: 'code' } }));
+
+    const inspection = await inspectRuntimeConfig(tmpDir, { homeDir });
+
+    expect(inspection.user).toEqual({ exists: true, parseError: null });
+    expect(inspection.config.modelRoles.judgment).toBe('code');
+  });
+
+  it('lets the project config win per key while user-only sibling keys survive', async () => {
+    await writeUserConfig(JSON.stringify({ modelRoles: { judgment: 'code', code: 'lite' } }));
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ modelRoles: { judgment: 'smart' } }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir, { homeDir });
+
+    expect(inspection.config.modelRoles.judgment).toBe('smart');
+    expect(inspection.config.modelRoles.code).toBe('lite');
+  });
+
+  it('ignores a malformed user config but still applies the project config', async () => {
+    await writeUserConfig('{bad json');
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ modelRoles: { judgment: 'code' } }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir, { homeDir });
+
+    expect(inspection.user.exists).toBe(true);
+    expect(inspection.user.parseError).toBeTruthy();
+    expect(inspection.config.modelRoles.judgment).toBe('code');
+    expect(inspection.valid).toBe(true);
+  });
+
+  it('strips project-managed version/agent keys from the user layer and warns once', async () => {
+    await writeUserConfig(JSON.stringify({ version: '0.0.0', agent: 'codex' }));
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const inspection = await inspectRuntimeConfig(tmpDir, { homeDir });
+
+    expect(inspection.config.version).toBe(buildDefaultRuntimeConfig().version);
+    expect(inspection.config.agent).toBe(buildDefaultRuntimeConfig().agent);
+    const strippedWarnings = warnSpy.mock.calls.filter(([message]) =>
+      String(message).includes('project-managed'));
+    expect(strippedWarnings).toHaveLength(2);
+
+    warnSpy.mockClear();
+    await inspectRuntimeConfig(tmpDir, { homeDir });
+    const repeatWarnings = warnSpy.mock.calls.filter(([message]) =>
+      String(message).includes('project-managed'));
+    expect(repeatWarnings).toHaveLength(0);
+  });
+
+  it('reports user.exists=false and keeps project-only behavior when ~/.ukit is absent', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ modelRoles: { judgment: 'code' } }),
+    );
+
+    const inspection = await inspectRuntimeConfig(tmpDir, { homeDir });
+
+    expect(inspection.user).toEqual({ exists: false, parseError: null });
+    expect(inspection.config).toEqual(
+      buildDefaultRuntimeConfig({ modelRoles: { judgment: 'code' } }),
+    );
+  });
+
+  it('readMergedRuntimeConfig returns the raw merged object for router consumers', async () => {
+    await writeUserConfig(JSON.stringify({ routing: { routeSchema: { stage: 'shadow' } } }));
+
+    const merged = await readMergedRuntimeConfig(tmpDir, { homeDir });
+
+    expect(merged.routing.routeSchema.stage).toBe('shadow');
+    expect(merged.version).toBeUndefined();
   });
 });

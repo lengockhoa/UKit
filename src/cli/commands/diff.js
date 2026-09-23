@@ -36,8 +36,10 @@ export async function runDiff({ packageRoot, projectRoot, packageVersion, argv =
   console.log(`[UKit] Detected packs: ${result.stackContext.detectedPacks.join(', ')}`);
 
   for (const row of result.rows) {
-    const relPath = path.relative(projectRoot, row.targetPath);
-    console.log(`- [${row.action}] ${row.id} -> ${relPath}`);
+    // User-layer rows live under ~/.ukit — outside projectRoot — so a relative
+    // path would be a noisy ../../… chain; print the absolute target instead.
+    const displayPath = row.layer === 'user' ? row.targetPath : path.relative(projectRoot, row.targetPath);
+    console.log(`- [${row.action}] ${row.id} -> ${displayPath}`);
   }
 
   console.log(

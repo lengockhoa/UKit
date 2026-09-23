@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { loadManifest } from '../manifest/loadManifest.js';
 import { detectStack } from '../stack/detectStack.js';
@@ -14,9 +15,10 @@ import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
-import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath } from './fileOps.js';
+import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
+import { buildUserPaths } from './userPaths.js';
 
 const AUTO_PRUNE_OBSOLETE_PREFIXES = [
   '.claude/skills/',
@@ -247,6 +249,71 @@ async function pruneObsoleteManagedPaths({
 
   return removedCount;
 }
+// SPEC FR-004 — user-layer seeding pass. Runs after the project plan/diff (and
+// after the project apply on real installs): seeds ~/.ukit/ from
+// manifests/platform.user.yaml. Every user item is `mergeStrategy: skip`, so
+// existing user files are never touched — install only creates what is missing.
+// The pass is advisory: any failure is caught, warned, and reported via
+// `userLayer.error` — it must never fail the project install.
+// User-layer writes are deliberately NOT fed to writeInstallMetadata or
+// buildManagedRelativePathSet — those are project-scoped; the user layer has its
+// own marker at ~/.ukit/install.json.
+async function runUserLayerPass({
+  pathConfig,
+  homeDir,
+  stackContext,
+  variables,
+  selectedAdapterItemIds,
+  packageVersion,
+  dryRun,
+}) {
+  const userPaths = buildUserPaths({ homeDir });
+  const userLayer = { seeded: 0, kept: 0, skipped: 0, error: null, userRoot: userPaths.userRoot };
+  let userRows = [];
+  try {
+    // pathConfig.userManifestPath is set by buildPathConfig; fall back to the
+    // package layout (templatesRoot's sibling manifests/) for callers that build
+    // pathConfig by hand (tests, embedded runners).
+    const userManifestPath = pathConfig.userManifestPath
+      ?? path.join(pathConfig.templatesRoot, '..', 'manifests', 'platform.user.yaml');
+    const userManifest = await loadManifest(userManifestPath);
+    const userPlan = await buildInstallPlan({
+      manifest: userManifest,
+      stackContext,
+      templatesRoot: pathConfig.templatesRoot,
+      variables,
+      projectRoot: userPaths.userRoot,
+      selectedAdapterItemIds,
+    });
+    const userDiff = await diffInstallPlan(userPlan);
+    const userSummary = summarizeDiff(userDiff);
+    userRows = toDiffRows(userDiff).map((row) => ({ ...row, layer: 'user' }));
+
+    if (!dryRun) {
+      const { skippedByAction } = await applyDiffResults(userDiff, {
+        backupRoot: path.join(userPaths.userRoot, 'backups'),
+        projectRoot: userPaths.userRoot,
+      });
+      userLayer.seeded = userSummary.create - (skippedByAction?.create ?? 0);
+      userLayer.kept = userSummary.skip + userSummary.unchanged;
+      userLayer.skipped = (skippedByAction?.create ?? 0) + (skippedByAction?.update ?? 0);
+      // UKit-managed marker (not user data): records that the pass ran.
+      await writeJson(userPaths.installMetaPath, {
+        tool: 'ukit',
+        version: packageVersion,
+        seededAt: new Date().toISOString(),
+      });
+    } else {
+      userLayer.seeded = userSummary.create;
+      userLayer.kept = userSummary.skip + userSummary.unchanged;
+    }
+  } catch (error) {
+    userLayer.error = error?.message ?? String(error);
+    console.warn(`[UKit] Warning: user-layer seeding skipped — ${userLayer.error}`);
+  }
+  return { userLayer, userRows };
+}
+
 
 export async function runInstallPipeline({
   packageVersion,
@@ -255,6 +322,7 @@ export async function runInstallPipeline({
   selectedAdapterItemIds,
   retainedManagedRelativePaths = [],
   withCodegraph = false,
+  homeDir = os.homedir(),
 }) {
   // Check for an existing install before making any changes.
   // cleanupLegacyPaths() is only safe to run on reinstalls: on a fresh install
@@ -404,18 +472,39 @@ export async function runInstallPipeline({
       retainedManagedRelativePaths,
     });
 
+    const { userLayer, userRows } = await runUserLayerPass({
+      pathConfig,
+      homeDir,
+      stackContext,
+      variables,
+      selectedAdapterItemIds,
+      packageVersion,
+      dryRun: false,
+    });
+
     return {
       manifest,
       stackContext,
       projectContext,
       providerContext,
       summary,
-      rows: toDiffRows(diffResults),
+      rows: [...toDiffRows(diffResults), ...userRows],
       writes,
       hookRepair,
       gatewayResilience,
+      userLayer,
     };
   }
+
+  const { userLayer, userRows } = await runUserLayerPass({
+    pathConfig,
+    homeDir,
+    stackContext,
+    variables,
+    selectedAdapterItemIds,
+    packageVersion,
+    dryRun: true,
+  });
 
   return {
     manifest,
@@ -423,9 +512,10 @@ export async function runInstallPipeline({
     projectContext,
     providerContext,
     summary: plannedSummary,
-    rows: toDiffRows(diffResults),
+    rows: [...toDiffRows(diffResults), ...userRows],
     writes: [],
     hookRepair: { removals: [], files: [] },
     gatewayResilience: { customGateway: false, reason: 'dry-run' },
+    userLayer,
   };
 }

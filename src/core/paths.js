@@ -5,6 +5,7 @@ export function buildPathConfig({ packageRoot, projectRoot }) {
     packageRoot,
     projectRoot,
     manifestPath: path.join(packageRoot, 'manifests', 'platform.full.yaml'),
+    userManifestPath: path.join(packageRoot, 'manifests', 'platform.user.yaml'),
     templatesRoot: path.join(packageRoot, 'templates'),
     ukitRoot: path.join(projectRoot, '.claude', 'ukit', '.ukit'),
     installMetaPath: path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),

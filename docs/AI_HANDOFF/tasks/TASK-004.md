@@ -1,6 +1,6 @@
 # TASK-004 — Config merge defaults←user←project
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -36,6 +36,7 @@ Project wins every key; user supplies personal defaults.
 - `tests/core/runtimeConfig.test.js` — extend with merge cases.
 
 ## Progress
+- 2026-09-23T12:11:03+0700 · milestone: config-merge · last-green: 78/78 runtimeConfig suites + 104/104 taskRouting suites · files: src/core/runtimeConfig.js, src/index/taskRouting.js, tests/core/runtimeConfig.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -86,4 +87,35 @@ yarn test tests/core/runtimeConfig.test.js tests/core/runtimeConfigMergeSafety.t
 without pulling validation/warn semantics into the hot path. The mirror-side merged
 read is TASK-007's job (route-task.mjs cannot import src/).
 
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT004
+SUMMARY: inspectRuntimeConfig/loadRuntimeConfig now merge ~/.ukit/storage/config.json between built-in defaults and the project config (project wins per key); version/agent stripped from the user layer with once-per-process warns; new readMergedRuntimeConfig export serves the router; deriveTaskRoute reads the merged view.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented plus a readMergedRuntimeConfig raw-merge case
+FILES_CHANGED:
+  - src/core/runtimeConfig.js: +readUserConfig, +stripProjectManagedKeys (warn-once), +readMergedRuntimeConfig; inspectRuntimeConfig gains {homeDir} + user:{exists,parseError}; loadRuntimeConfig forwards {homeDir}
+  - src/index/taskRouting.js: deriveTaskRoute fallback now readMergedRuntimeConfig(absoluteRoot); dead readJsonFile helper removed
+  - tests/core/runtimeConfig.test.js: +describe 'user-level config merge (TASK-004)' (6 tests)
+TESTS_ADDED:
+  - tests/core/runtimeConfig.test.js: user default applies; project wins per key + user siblings survive; malformed user config ignored (user.parseError, project still applied); version/agent stripped + warn once; no ~/.ukit → user.exists=false + project-only parity; readMergedRuntimeConfig raw merge
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/runtimeConfig.test.js tests/core/runtimeConfigMergeSafety.test.js tests/core/runtimeConfigVersion.test.js tests/core/runtimeConfigCompactDefault.test.js tests/consistency/runtimeConfigParity.test.js
+  result: 78 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/consistency/runtimeConfigParity.test.js (3 tests)
+    ✓ tests/core/runtimeConfigCompactDefault.test.js (7 tests)
+    ✓ tests/core/runtimeConfig.test.js (57 tests)
+    ✓ tests/core/runtimeConfigMergeSafety.test.js (6 tests)
+    ✓ tests/core/runtimeConfigVersion.test.js (5 tests)
+    Test Files  5 passed (5) — Tests 78 passed (78)
+  extra: tests/index/taskRouting.test.js + resolvedRouteContract.test.js → 104 passed (router regression check)
+ISSUES: worktree lacked gitignored .ukit/storage/config.json → seeded from main checkout to satisfy the repo-local parity test (environment fix, not a code change)
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true; status set to pending_review in INDEX.md
+NEXT: ready for review
+```
 ---

@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { buildRuntimePaths } from './runtimePaths.js';
+import { buildUserPaths } from './userPaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 import { buildConfigContracts } from './executionContracts.js';
 
@@ -106,6 +107,60 @@ function mergeObjects(base, override) {
   }
 
   return merged;
+}
+
+// User-level layer (SPEC §5 FR-005): ~/.ukit/storage/config.json merges between the
+// built-in defaults and the project config — project wins every key. `version` and
+// `agent` are project-managed: a stale user file must not pin a project to an old
+// version or a removed agent, so they are stripped (warn once per process per key).
+const PROJECT_MANAGED_USER_KEYS = new Set(['version', 'agent']);
+const warnedManagedUserKeys = new Set();
+
+function stripProjectManagedKeys(userRaw) {
+  if (!isPlainObject(userRaw)) {
+    return userRaw;
+  }
+  const stripped = { ...userRaw };
+  for (const key of PROJECT_MANAGED_USER_KEYS) {
+    if (!(key in stripped)) {
+      continue;
+    }
+    delete stripped[key];
+    if (!warnedManagedUserKeys.has(key)) {
+      warnedManagedUserKeys.add(key);
+      console.warn(`[UKit] Ignoring project-managed key "${key}" in user-level config (~/.ukit/storage/config.json).`);
+    }
+  }
+  return stripped;
+}
+
+async function readUserConfig(homeDir) {
+  const userPaths = buildUserPaths(homeDir === undefined ? {} : { homeDir });
+  try {
+    const raw = await fs.readFile(userPaths.configPath, 'utf8');
+    return { exists: true, rawConfig: JSON.parse(raw), parseError: null };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return { exists: false, rawConfig: null, parseError: null };
+    }
+    return { exists: true, rawConfig: null, parseError: error?.message ?? String(error) };
+  }
+}
+
+// Raw merged view (pre-validation) for consumers that only need key values — the
+// router reads routing.* through this without pulling warn/validate semantics into
+// the hot path. Returns {} when neither layer exists or both are unreadable.
+export async function readMergedRuntimeConfig(projectRoot, { homeDir } = {}) {
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  let projectRaw = null;
+  try {
+    projectRaw = JSON.parse(await fs.readFile(runtimePaths.configPath, 'utf8'));
+  } catch {
+    projectRaw = null;
+  }
+  const user = await readUserConfig(homeDir);
+  const userLayer = user.parseError ? null : stripProjectManagedKeys(user.rawConfig);
+  return mergeObjects(userLayer ?? {}, projectRaw ?? {});
 }
 
 function pushBooleanError(errors, value, label) {
@@ -790,7 +845,7 @@ function normalizeLegacyOpencodeEntries(config) {
   return config;
 }
 
-export async function inspectRuntimeConfig(projectRoot) {
+export async function inspectRuntimeConfig(projectRoot, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   let exists = false;
   let rawConfig = null;
@@ -807,7 +862,11 @@ export async function inspectRuntimeConfig(projectRoot) {
     }
   }
 
-  const config = normalizeLegacyOpencodeEntries(buildDefaultRuntimeConfig(rawConfig ?? {}));
+  const user = await readUserConfig(homeDir);
+  const userLayer = user.parseError ? null : stripProjectManagedKeys(user.rawConfig);
+  const mergedRaw = mergeObjects(userLayer ?? {}, rawConfig ?? {});
+
+  const config = normalizeLegacyOpencodeEntries(buildDefaultRuntimeConfig(mergedRaw));
   const validation = validateRuntimeConfig(config);
   const errors = [
     ...(parseError ? [`config.json parse error: ${parseError}`] : []),
@@ -821,11 +880,12 @@ export async function inspectRuntimeConfig(projectRoot) {
     parseError,
     valid: exists && !parseError && validation.valid,
     errors,
+    user: { exists: user.exists, parseError: user.parseError },
   };
 }
 
-export async function loadRuntimeConfig(projectRoot) {
-  const inspection = await inspectRuntimeConfig(projectRoot);
+export async function loadRuntimeConfig(projectRoot, { homeDir } = {}) {
+  const inspection = await inspectRuntimeConfig(projectRoot, { homeDir });
   if (inspection.exists && !inspection.valid) {
     console.warn(`[UKit] Invalid UKit runtime config: ${inspection.errors.join('; ')}`);
     return buildDefaultRuntimeConfig();
