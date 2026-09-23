@@ -168,3 +168,28 @@ VERIFICATION:
   command: yarn vitest run tests/index/v3RouteCorpus.test.js
   result: 6 pass / 0 fail / exit 0
 NEXT: ready for re-review
+
+## Reviewer Verdict (round 2)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/v3RouteCorpus.test.js
+  result: 6 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 5 planned cases + staged-fields lock test; round-1 important finding fixed
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none — FLOOR_RAISING_DETECTORS mirror removed; computeFloor now calls real deriveRiskFloor (tests/index/v3RouteCorpus.test.js:63-70) and FLOOR_RAISING_CODES uses the same ROUTE_RISK_REASON_CODES.slice(0,6) the source uses (src/index/taskRouting.js:171). Per-code coverage + declared floors now track shipped semantics.
+  minor:
+    - file: tests/fixtures/v3RouteCorpus.js:9 — header comment still says expectedRiskFloor is "mirrored in the test"; the mirror is gone, floors are computed via real deriveRiskFloor. Reword.
+    - file: tests/fixtures/v3RouteCorpus.js — 'vi shared-edit config value' notes still claim hidden-impact but its prompt contains "shared", so isHiddenImpactCase excludes it (coverage still >=2 via the two EN cases). Reword the note.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor model devin/swe-2 equals reviewer model — executor-model isolation unverified; human confirm before merge. Round-1 important finding resolved; corpus data and all FR-007 minimums verified green through real deriveTaskRoute/deriveRiskFloor.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).

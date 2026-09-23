@@ -165,3 +165,8 @@ FINDINGS:
     - file: src/index/taskRouting.js:158 — ROUTE_RISK_FLOORS exported beyond the task's declared interface list; required by validateResolvedRoute, convention-consistent with sibling vocab Sets. No action needed.
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Executor self-reported devin/swe-2, identical to the reviewer gateway model — per run directive this is flagged as executor-model-unverified rather than refused; human please confirm model isolation before merge. Detector regexes verified verbatim against SPEC §5 FR-003 table; risk= segment prints floor-raising codes only on high-risk, informational on none; stage-off path confirmed byte-identical by test.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).

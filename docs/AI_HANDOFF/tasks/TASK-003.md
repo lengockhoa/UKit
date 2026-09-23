@@ -132,3 +132,8 @@ FINDINGS:
     - file: src/index/taskRouting.js:321 — stray double blank line after formatFastPathSegment. Cosmetic.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor self-reported devin/swe-2, identical to the reviewer gateway model — per run directive flagged as executor-model-unverified rather than refused; human please confirm model isolation before merge. deriveFastPath verified identical between src and route-task.mjs mirror (diff clean); eligibility predicate matches FR-004 clause-for-clause; stage-off byte-identical confirmed by test; suppressed list correctly hardcoded non-configurable per SPEC.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).

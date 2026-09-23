@@ -150,3 +150,8 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Executor model self-reported as devin/swe-2 — identical to reviewer model on this gateway; per run instructions flagged as executor-model-unverified rather than refused. Human, please confirm executor ran on a different model before merge. No lint/typecheck script exists in package.json — executor's N/A claim verified.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).

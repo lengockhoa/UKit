@@ -136,3 +136,8 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Executor model equals reviewer model — human should confirm executor identity before merge. Code itself is clean: optional-chaining on `riskEscalation?.level` correctly no-ops on absent/malformed/non-high; dedup preserved via Set spread; no config read or new I/O added.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).

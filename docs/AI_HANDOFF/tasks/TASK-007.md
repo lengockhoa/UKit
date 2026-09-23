@@ -171,3 +171,8 @@ FINDINGS:
     - file: tests/benchmarks/v3Ceremony.test.js:63-66 — hard-codes corpus target names (`src/index/taskRouting.js`, `CHANGELOG.md`); a corpus rename breaks this test for unrelated reasons. Deriving absent-target rows from the fixture would decouple it.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor self-reported devin/swe-2, identical to reviewer model — model isolation unverified this cycle (orchestrator-directed); human please confirm before merge. Harness is genuinely measurement-only: tmpdir writes cleaned in finally, per-case + top-level error capture, exit 0 always.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).

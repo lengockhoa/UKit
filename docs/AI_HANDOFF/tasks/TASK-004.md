@@ -152,3 +152,8 @@ FINDINGS:
     - file: templates/.claude/ukit/index/route-task.mjs:1548 — rescuedRouteSummary is the compacted persisted summary and `riskFloor` is not in the compactRouteSummary whitelist, so `risk-floor` cannot re-detect on the rescue path; previous `riskEscalation.sources` still union through and SPEC §10 blesses absent→none, so impact is limited to stage-flip-on rescues of pre-C47 routes.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: executor model unverified — EXECUTOR_MODEL self-reports devin/swe-2, identical to reviewer; batch instruction directs flag-only (no refusal). Human, please confirm before merge.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all model tiers to devin/swe-2 on this host — no opus/unic-smart lane exists; reviewer-tier contract unsatisfiable. Approved by the operator for cycle C47 (same authorization as the PLAN.md override).
