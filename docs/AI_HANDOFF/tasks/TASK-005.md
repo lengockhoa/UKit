@@ -68,3 +68,96 @@ yarn test tests/index/unicDecision.test.js tests/index/routeTaskRiskEscalation.t
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:W4T005 (feature-implementer)
+- Status: PASS
+
+### RED_OUTPUT (tests written first, run before implementation)
+
+```
+ FAIL  tests/index/unicDecision.test.js > unic-decision.mjs --fixture (offline replay) > replays a valid batch response: normalized answers, exit 0, zero dispatch
+ FAIL  tests/index/unicDecision.test.js > unic-decision.mjs --fixture (offline replay) > malformed args / duplicate names invalidate only their question (partial, exit 0)
+ FAIL  tests/index/unicDecision.test.js > unic-decision.mjs --health-probe > builds a no-tools request; plain message.content is accepted only for the probe
+ FAIL  tests/index/unicDecision.test.js > unic-decision.mjs --health-probe > a content-only response is NOT a batch answer (invalid, not dispatched)
+ FAIL  tests/index/unicDecision.test.js > protocol parity — mirror vs src/decision/protocol.js > same parse outcome on shared fixtures
+ FAIL  tests/index/unicDecision.test.js > protocol parity — mirror vs src/decision/protocol.js > same encoded request shape on shared questions
+Error: Failed to load url ../../template_project/.claude/ukit/index/unic-decision.mjs ... Does the file exist?
+ FAIL  tests/index/unicDecision.test.js > route-task decision-plane shadow hook > stage=shadow: adapter runs, redacted decisions.tsv row is appended, route stays deterministic
+AssertionError: expected undefined to be truthy (routeSummary.decisionPlane)
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 1 passed (8)
+```
+(The one pre-implementation pass is the stage-off byte-identity guard — correct: no hook existed yet.)
+
+### Verification Output (fresh run, this turn)
+
+```
+$ yarn test tests/index/unicDecision.test.js tests/index/routeTaskRiskEscalation.test.js tests/index/routeTaskAtomicWrites.test.js tests/consistency/installedMirrorSync.test.js
+ ✓ tests/index/unicDecision.test.js (8 tests)
+ ✓ tests/index/routeTaskRiskEscalation.test.js (12 tests)
+ ✓ tests/index/routeTaskAtomicWrites.test.js (5 tests)
+ ✓ tests/consistency/installedMirrorSync.test.js (4 tests)
+
+ Test Files  4 passed (4)
+      Tests  29 passed (29)
+```
+
+Adjacent regression suites also run green this turn:
+`tests/index/routeTaskLimits.test.js`, `routeTaskUserLayer.test.js`,
+`resolvedRouteContract.test.js`, `tests/consistency/executionContractSync.test.js`,
+`tests/hooks/executionLedgerCli.test.js`, `tests/manifest/validateManifest.test.js`
+(216 tests), plus `tests/consistency/templateParity.test.js` (3 tests) after
+syncing the installed mirror into the worktree (`.claude/` is gitignored, so the
+worktree had no live mirror until synced).
+
+### FILES_CHANGED
+
+- `template_project/.claude/ukit/index/unic-decision.mjs` (new) — standalone CLI:
+  `--health-probe` (no-tools request, plain message.content accepted only here),
+  `--fixture <path>` (offline replay, zero transport/dispatch), stdin batch JSON
+  default; literal mirror of `src/decision/protocol.js` encode/parse +
+  `src/core/gatewayProbe.js` endpoint/credential resolution (env → project
+  → home settings); sensitive-value gate + state budget gate mirrored; typed
+  outcomes; exit 0 for all typed outcomes, 1 only for usage/input errors.
+- `template_project/.claude/ukit/index/route-task.mjs` — `resolveDecisionPlaneStage`
+  / `resolveDecisionFamilyStage` (absent/malformed → 'off', `enabled:false` → off);
+  `runRouteDecisionShadow` (spawnSync of the CLI, deadline-capped at 3s+1s,
+  fail-silent), `buildShadowDecisionQuestions` (route/rigor families, registry-key
+  mirror), redacted receipt `{stage,outcomeClass,decisionKeys,probabilityBands,
+  checkpoint,latencyClass,fallbackCode,agreement}` attached additively as
+  `routeSummary.decisionPlane` (stage≠off only) and surviving
+  `compactRouteSummary`; decisions.tsv row via `appendDecisionReceipt`.
+- `template_project/.claude/ukit/runtime/execution-ledger.mjs` — new
+  `appendDecisionReceipt` typed wrapper (shadow|applied|fallback kinds; cells
+  coerced to bounded code strings — codes/bands only).
+- `manifests/platform.full.yaml` — new `ukit-index-unic-decision-script` item
+  (requires `ukit-runtime-scripts` for the scanner import); added to
+  `ukit-index-route-task-script` requires.
+- `tests/index/unicDecision.test.js` (new) — 8 tests covering all 6 task test
+  cases (fixture replay, health-probe shape, malformed→partial, stage-off
+  byte-identity + zero adapter invocation via marker-file seam
+  `UKIT_DECISION_CLI_PATH`, protocol parity vs src, decisions.tsv receipt row).
+- `tests/index/routeTaskRiskEscalation.test.js` — extended with stage-off
+  byte-identity test (decisionPlane.stage='off' → no decisionPlane field, no
+  decisions.tsv).
+- Installed mirror synced into worktree: `.claude/ukit/index/unic-decision.mjs`,
+  `.claude/ukit/index/route-task.mjs`, `.claude/ukit/runtime/execution-ledger.mjs`
+  (full `.claude/hooks` + `.claude/ukit` trees copied — gitignored, untracked).
+
+### ISSUES / NOTES
+
+- Edit-tool path resolution briefly targeted the main repo's
+  `template_project/.claude/ukit/index/route-task.mjs` (relative path resolved
+  against repo root, not the worktree); the leaked edits were fully reverted
+  (`git checkout`) and re-applied to the worktree via absolute paths. Main repo
+  working tree verified clean afterward.
+- `canary`/`default` stages currently record the same shadow receipt without
+  applying answers — answer application is TASK-004/src-side scope; the mirror
+  hook is receipt-only per FR-008 shadow semantics.
+- `unic-decision.mjs` has no circuit breaker (one-shot CLI — no cross-request
+  state); bounded same-request retry mirrors client.js.

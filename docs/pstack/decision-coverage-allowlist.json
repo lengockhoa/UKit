@@ -1,0 +1,77 @@
+[
+  {
+    "key": "client.js:resolveCheckpoint",
+    "reason": "deterministic",
+    "owner": "src/decision/client.js"
+  },
+  {
+    "key": "executionContracts.js:resolveModelTier",
+    "reason": "deterministic",
+    "owner": "src/core/executionContracts.js"
+  },
+  {
+    "key": "route-task.mjs:deriveFastPath",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:deriveRiskFloor",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:resolveModelRoles",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:resolveModelTier",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:resolveDecisionFamilyStage",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:resolveDecisionPlaneStage",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:resolveRouteSchemaStage",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "route-task.mjs:resolveRouteStage",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "taskRouting.js:deriveFastPath",
+    "reason": "deterministic",
+    "owner": "src/index/taskRouting.js"
+  },
+  {
+    "key": "taskRouting.js:deriveRiskFloor",
+    "reason": "deterministic",
+    "owner": "src/index/taskRouting.js"
+  },
+  {
+    "key": "taskRouting.js:deriveTaskRoute",
+    "reason": "deterministic",
+    "owner": "src/index/taskRouting.js"
+  },
+  {
+    "key": "taskRouting.js:resolveRouteSchemaStage",
+    "reason": "deterministic",
+    "owner": "src/index/taskRouting.js"
+  },
+  {
+    "key": "taskRouting.js:resolveRouteStage",
+    "reason": "deterministic",
+    "owner": "src/index/taskRouting.js"
+  }
+]

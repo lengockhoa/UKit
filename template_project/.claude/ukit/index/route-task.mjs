@@ -280,6 +280,22 @@ export function resolveRouteStage(config = null, key) {
   return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
 }
 
+// FR-008 (M07): decision-plane stage resolvers — same absent/malformed → 'off'
+// contract as routing.* stages. `decisionPlane.enabled === false` is the global
+// emergency disable and reads as 'off' regardless of stage keys.
+export function resolveDecisionPlaneStage(config = null) {
+  const plane = config?.decisionPlane;
+  if (!plane || typeof plane !== 'object' || plane.enabled === false) return 'off';
+  return ROUTE_SCHEMA_STAGES.has(plane.stage) ? plane.stage : 'off';
+}
+
+// Per-family override wins over the global stage; absence inherits it.
+export function resolveDecisionFamilyStage(config = null, family) {
+  const globalStage = resolveDecisionPlaneStage(config);
+  const override = config?.decisionPlane?.families?.[family]?.stage;
+  return ROUTE_SCHEMA_STAGES.has(override) ? override : globalStage;
+}
+
 // FR-003 (M01.2'): derive the additive riskFloor from hard signals. Codes are
 // collected in ROUTE_RISK_REASON_CODES table order; the floor is 'high-risk' iff
 // any of the first six (floor-raising) codes fired — informational codes never
@@ -1801,6 +1817,200 @@ async function prepareTaskRoute({
   };
 }
 
+// --- M07 decision-plane shadow hook (TASK-005, SPEC §5 FR-008/FR-011) ----------
+// Stage-gated adapter call at route finalize. 'off' (or enabled:false) → zero
+// adapter invocation, zero output change. Any other stage → the standalone
+// unic-decision.mjs CLI is spawned once with a bounded batch, its typed result
+// is folded into a redacted receipt (codes/bands only — never prompts, state
+// text, or raw probabilities), the receipt rides routeSummary.decisionPlane
+// additively, and one row is appended to .ukit/storage/decisions.tsv via
+// execution-ledger's appendDecision. Deterministic policy stays authoritative:
+// the shadow answer never rewrites a route field. Every failure path is
+// fail-silent to the deterministic baseline.
+const UNIC_DECISION_CLI_PATH = path.join(__routeTaskDir, 'unic-decision.mjs');
+const DECISION_SHADOW_TIMEOUT_CAP_MS = 3000;
+
+// Route-side shadow questions — mirror of the DECISION_REGISTRY entries owned
+// by taskRouting outside the preflight bundle (src/decision/registry.js).
+// Candidates are protocol-local labels, not user-facing prose.
+const ROUTE_SHADOW_QUESTIONS = Object.freeze([
+  {
+    decisionKey: 'route.intent-kind.v1',
+    family: 'route',
+    kind: 'choice',
+    instruction: 'Intent kind for the route: informational | mutation | investigation | review | delivery.',
+    candidates: ['informational', 'mutation', 'investigation', 'review', 'delivery'],
+  },
+  {
+    decisionKey: 'route.rigor.v1',
+    family: 'rigor',
+    kind: 'score',
+    instruction: 'R0-R4 rigor recommendation inside deterministic floors.',
+    candidates: ['r0', 'r1', 'r2', 'r3', 'r4'],
+  },
+]);
+
+// Only families whose resolved stage is not 'off' get a question.
+export function buildShadowDecisionQuestions(config = null) {
+  return ROUTE_SHADOW_QUESTIONS
+    .filter((q) => resolveDecisionFamilyStage(config, q.family) !== 'off')
+    .map(({ family, ...question }) => question);
+}
+
+// Probability → band for receipts. Bands only; raw probabilities never leave
+// the adapter result.
+function probabilityBand(value) {
+  if (!Number.isFinite(value)) return 'unknown';
+  if (value >= 0.8) return 'high';
+  if (value >= 0.5) return 'medium';
+  return 'low';
+}
+
+// Deterministic baselines the shadow answers are compared against. Only fields
+// the deterministic route already computes; null baseline → 'unknown'.
+function shadowBaselineFor(decisionKey, routeSummary) {
+  if (decisionKey === 'route.intent-kind.v1') return routeSummary?.intent?.kind ?? null;
+  if (decisionKey === 'route.rigor.v1') return routeSummary?.rigor ?? null;
+  return null;
+}
+
+// Fold a CLI batch result into the redacted receipt shape (FR-009):
+// {decisionKeys, probabilityBands, outcomeClass, checkpoint, latencyClass,
+//  fallbackCode, agreement}. Never carries state text, prompts, or secrets.
+function buildDecisionShadowReceipt({ stage, result, routeSummary }) {
+  const answers = Array.isArray(result?.answers) ? result.answers : [];
+  const probabilityBands = {};
+  let compared = 0;
+  let agreed = 0;
+  for (const answer of answers) {
+    if (answer?.validationStatus !== 'valid') continue;
+    const selectedProbability = answer.probabilities?.[answer.value];
+    probabilityBands[answer.decisionKey] = probabilityBand(selectedProbability);
+    const baseline = shadowBaselineFor(answer.decisionKey, routeSummary);
+    if (baseline !== null && baseline !== undefined) {
+      compared += 1;
+      if (answer.value === baseline) agreed += 1;
+    }
+  }
+  const agreement = compared === 0
+    ? 'unknown'
+    : agreed === compared ? 'agree' : agreed === 0 ? 'disagree' : 'mixed';
+  return {
+    stage,
+    outcomeClass: result?.status ?? 'unavailable',
+    decisionKeys: answers.map((a) => a?.decisionKey).filter(Boolean),
+    probabilityBands,
+    checkpoint: result?.checkpoint ?? null,
+    latencyClass: result?.latencyClass ?? 'unknown',
+    fallbackCode: result?.fallbackCode ?? null,
+    agreement,
+  };
+}
+
+/**
+ * Run the decision-plane shadow adapter for a finalized route. Returns the
+ * redacted receipt, or null when the plane is off / no family is enabled.
+ * Deadline-bounded (spawn timeout capped at DECISION_SHADOW_TIMEOUT_CAP_MS);
+ * every failure degrades to a receipt with outcomeClass 'unavailable' —
+ * never throws, never blocks the route.
+ */
+export async function runRouteDecisionShadow({
+  rootDir = process.cwd(),
+  config = null,
+  routeSummary = null,
+  routingContext = {},
+  spawnImpl = spawnSync,
+  appendDecisionImpl = null,
+  now = () => Date.now(),
+} = {}) {
+  const stage = resolveDecisionPlaneStage(config);
+  if (stage === 'off') return null;
+  const questions = buildShadowDecisionQuestions(config);
+  if (questions.length === 0) {
+    return { stage, outcomeClass: 'skipped', decisionKeys: [], probabilityBands: {},
+      checkpoint: null, latencyClass: 'unknown', fallbackCode: 'no-enabled-families',
+      agreement: 'unknown' };
+  }
+
+  const cliPath = process.env.UKIT_DECISION_CLI_PATH || UNIC_DECISION_CLI_PATH;
+  const timeoutMs = Math.min(
+    (Number.isFinite(config?.decisionPlane?.timeoutMs)
+      ? config.decisionPlane.timeoutMs
+      : DECISION_SHADOW_TIMEOUT_CAP_MS) + 1000,
+    DECISION_SHADOW_TIMEOUT_CAP_MS + 1000,
+  );
+  const batch = {
+    batchId: `route-shadow-${now().toString(36)}`,
+    boundary: 'route',
+    deadlineMs: Math.max(500, timeoutMs - 1000),
+    statePacket: {
+      stateVersion: 1,
+      taskClass: routingContext.taskClass ?? routingContext.taskType ?? 'unknown',
+      intentSignals: routingContext.intentMode ? [routingContext.intentMode] : [],
+      targetClass: routingContext.targetFile ? 'file-target' : 'no-target',
+      execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
+      riskSignals: routeSummary?.riskFloor?.codes ?? [],
+    },
+    questions,
+  };
+
+  let result = null;
+  const startedAt = now();
+  try {
+    const spawned = spawnImpl(
+      process.execPath,
+      [cliPath, '--root', rootDir],
+      {
+        cwd: rootDir,
+        input: JSON.stringify(batch),
+        encoding: 'utf8',
+        timeout: timeoutMs,
+      },
+    );
+    if (spawned && !spawned.error && spawned.status === 0 && spawned.stdout) {
+      result = JSON.parse(spawned.stdout);
+    } else {
+      result = { status: 'unavailable', fallbackCode: 'adapter-spawn-failed' };
+    }
+  } catch {
+    result = { status: 'unavailable', fallbackCode: 'adapter-spawn-failed' };
+  }
+  if (!result || typeof result !== 'object') {
+    result = { status: 'unavailable', fallbackCode: 'malformed-response' };
+  }
+  if (result.latencyClass == null) {
+    const elapsed = now() - startedAt;
+    result = {
+      ...result,
+      latencyClass: elapsed < 250 ? 'fast' : elapsed < 2000 ? 'normal' : 'slow',
+    };
+  }
+
+  const receipt = buildDecisionShadowReceipt({ stage, result, routeSummary });
+  // Append-only receipt row (decisions.tsv): codes/bands only via the ledger's
+  // typed receipt writer. The ledger module is imported lazily so the
+  // stage-off path never pays its load cost.
+  try {
+    const append = appendDecisionImpl
+      ?? (await import('../runtime/execution-ledger.mjs')).appendDecisionReceipt;
+    await append(rootDir, {
+      kind: 'shadow',
+      boundary: 'route',
+      stage,
+      outcomeClass: receipt.outcomeClass,
+      checkpoint: receipt.checkpoint,
+      latencyClass: receipt.latencyClass,
+      decisionKeys: receipt.decisionKeys,
+      agreement: receipt.agreement,
+      fallbackCode: receipt.fallbackCode,
+      now: now(),
+    });
+  } catch {
+    // Receipt loss is advisory — never fail the route over telemetry.
+  }
+  return receipt;
+}
+
 async function finalizeTaskRoute({
   rootDir = process.cwd(),
   commandNamespace = '.claude',
@@ -1910,6 +2120,18 @@ async function finalizeTaskRoute({
     targetFile: routingContext.targetFile ?? null,
   });
   appendRiskEscalationSegment(routeSummary);
+  // M07 (TASK-005): stage-gated decision-plane shadow call. 'off' → null and
+  // nothing else happens (byte-identical route); any other stage → bounded
+  // adapter batch, redacted receipt attached additively, decisions.tsv row.
+  const decisionShadow = await runRouteDecisionShadow({
+    rootDir: absoluteRoot,
+    config: escalationConfig,
+    routeSummary,
+    routingContext,
+  });
+  if (decisionShadow) {
+    routeSummary.decisionPlane = decisionShadow;
+  }
   const approachSelector = routeSummary?.approachSelector ?? null;
 
   return {
@@ -4617,6 +4839,10 @@ export function compactRouteSummary(routeSummary = null) {
     // skill-router-state.json compaction. Conditional spread keeps stage-off
     // output byte-identical (no key emitted when the field is absent).
     ...(routeSummary.riskEscalation ? { riskEscalation: routeSummary.riskEscalation } : {}),
+    // M07 (TASK-005): the decision-plane shadow receipt survives compaction so
+    // persisted route state keeps the redacted outcome. Conditional spread —
+    // stage-off output stays byte-identical (no key emitted when absent).
+    ...(routeSummary.decisionPlane ? { decisionPlane: routeSummary.decisionPlane } : {}),
     // M01.1 compact whitelist (C01): grouped fields survive compaction minus verbose
     // evidence; absent entirely when the route schema stage is off.
     ...(compactResolvedRoute(routeSummary) ?? {}),

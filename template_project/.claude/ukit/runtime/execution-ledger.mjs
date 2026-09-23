@@ -2175,6 +2175,57 @@ export async function appendDecision(projectRoot, {
   }
 }
 
+// --- M07 decision-plane receipts (TASK-005, SPEC §5 FR-008/FR-011) -----------
+// Typed wrapper over appendDecision for shadow/applied/fallback decision
+// receipts. The receipt contract is codes and bands only — never prompts,
+// state text, raw probabilities, or secrets — so every cell is coerced to a
+// bounded code string before it reaches the TSV. `kind` is the receipt class:
+// 'shadow' (advisory run, deterministic policy stayed authoritative),
+// 'applied' (canary/default accepted answer), 'fallback' (adapter failed and
+// the deterministic baseline stayed in force).
+const DECISION_RECEIPT_KINDS = new Set(['shadow', 'applied', 'fallback']);
+const DECISION_RECEIPT_CELL_MAX = 160;
+
+function receiptCell(value) {
+  return String(value ?? 'none')
+    .replace(/[\t\n\r]+/g, ' ')
+    .trim()
+    .slice(0, DECISION_RECEIPT_CELL_MAX) || 'none';
+}
+
+export async function appendDecisionReceipt(projectRoot, {
+  kind = 'shadow',
+  boundary = '',
+  stage = '',
+  outcomeClass = '',
+  checkpoint = null,
+  latencyClass = 'unknown',
+  decisionKeys = [],
+  agreement = 'unknown',
+  fallbackCode = null,
+  now = Date.now(),
+} = {}) {
+  if (!DECISION_RECEIPT_KINDS.has(kind)) {
+    return { appended: false, reason: 'invalid-receipt-kind' };
+  }
+  const keys = (Array.isArray(decisionKeys) ? decisionKeys : [])
+    .map((k) => receiptCell(k))
+    .join(',');
+  return appendDecision(projectRoot, {
+    phase: 'decision-plane',
+    decision: `${receiptCell(boundary || 'unknown')}-${kind}`,
+    why: `stage=${receiptCell(stage)}`,
+    evidence: [
+      receiptCell(checkpoint ?? 'no-checkpoint'),
+      receiptCell(latencyClass),
+      `keys=${keys || 'none'}`,
+    ].join(' '),
+    result: `${receiptCell(outcomeClass)} agree=${receiptCell(agreement)}`
+      + (fallbackCode ? ` fallback=${receiptCell(fallbackCode)}` : ''),
+    now,
+  });
+}
+
 function isDirectRun() {
   const argvPath = process.argv[1];
   if (!argvPath) return false;

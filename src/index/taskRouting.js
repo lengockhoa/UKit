@@ -14,7 +14,8 @@ import {
   ROUTE_EFFORTS,
   resolveModelTier,
 } from '../core/executionContracts.js';
-import { resolveModelRoles, readMergedRuntimeConfig } from '../core/runtimeConfig.js';
+import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '../core/runtimeConfig.js';
+import { runShadowDecisions } from '../decision/shadow.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
 
 // --- v3 route-side advisory blocks (docs/pstack/SPEC-playbook-todo.md, ------------------
@@ -378,6 +379,10 @@ function isDeliveryOnlyRequest({ signalText = '', scores = {}, targetFile = null
     && !targetFile;
 }
 
+
+// @decision-point route.intent-kind.v1 — intent kind is a registered
+// consequential decision (DECISION_REGISTRY); this deterministic mapping is
+// its fallback policy implementation.
 // CONTRACTS.md "Intent vocabulary mapping": taskType informs mode priors, not
 // intent.kind; intentMode maps to kind as question/explanation → informational,
 // ship/deliver → delivery, code change → mutation, root-cause/diagnosis →
@@ -629,6 +634,9 @@ export async function deriveTaskRoute({
   autonomyLevel = 'balanced',
   runtimeConfig = null,
   homeDir = undefined,
+  // TASK-004 (FR-008/FR-009): decision-plane runtime seam — transport/env/
+  // hostCapabilities overrides for the shadow evaluator. Unused at stage off.
+  decisionPlaneOptions = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   // M01.1: additive route-schema stage. Absent config / absent key / unknown value all
@@ -793,6 +801,45 @@ export async function deriveTaskRoute({
   });
   const approachSelector = routeSummary?.approachSelector ?? null;
 
+  // TASK-004 (SPEC §5 FR-008/FR-009): decision-plane hook. Stage resolves via
+  // the shared resolver — absent/malformed → 'off' → zero cost, byte-identical
+  // route. shadow → redacted receipt only (deterministic policy authoritative);
+  // canary/default → validated preflight bundle attached. Any failure degrades
+  // to the deterministic baseline with one bounded diagnostic.
+  const decisionPlaneStage = resolveConfigStage(resolvedRuntimeConfig, 'decisionPlane.stage');
+  if (decisionPlaneStage !== 'off' && resolvedRuntimeConfig?.decisionPlane?.enabled !== false) {
+    try {
+      const shadow = await runShadowDecisions({
+        route: routeSummary,
+        config: resolvedRuntimeConfig,
+        transport: decisionPlaneOptions?.transport,
+        hostCapabilities: decisionPlaneOptions?.hostCapabilities,
+        env: decisionPlaneOptions?.env,
+        projectRoot: absoluteRoot,
+        homeDir,
+        now: decisionPlaneOptions?.now,
+        deadlineMs: decisionPlaneOptions?.deadlineMs,
+      });
+      if (shadow?.receipt) {
+        routeSummary.decisionPlane = {
+          stage: decisionPlaneStage,
+          receipt: shadow.receipt,
+          ...(shadow.preflight ? { preflight: shadow.preflight } : {}),
+        };
+        if (shadow.receipt.fallbackCode) {
+          degradedWarnings.push(
+            `decision-plane ${decisionPlaneStage}: ${shadow.receipt.outcomeClass} (${shadow.receipt.fallbackCode})`,
+          );
+        }
+      }
+    } catch (error) {
+      degradedWarnings.push(
+        `decision-plane ${decisionPlaneStage}: unavailable (${error?.message ?? String(error)})`,
+      );
+    }
+  }
+
+
   return {
     activeSkills,
     routingContext: {
@@ -831,6 +878,10 @@ export function buildRouteSummary({
   routeSchemaStage = 'off',
   runtimeConfig = null,
   resolvedWorkflowPolicy = null,
+  // TASK-004 (FR-009): additive decision-plane block for callers that already
+  // hold a shadow/canary result (deriveTaskRoute attaches post-build since the
+  // evaluator consumes the built summary). Absent → no field, byte-identical.
+  decisionPlane = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -1015,6 +1066,9 @@ export function buildRouteSummary({
     ...(workflowPolicy ? { workflowPolicySource: resolvedWorkflowPolicy?.source ?? 'builtin' } : {}),
     principleIndex,
     modelRolesBlock,
+    // TASK-004 additive field — present only when a caller supplies a
+    // decision-plane result (stage != 'off').
+    ...(decisionPlane ? { decisionPlane } : {}),
     line: summaryLine || 'task=unknown',
   };
 }
@@ -1168,6 +1222,10 @@ function isInformationalPrompt({
   return questionSignal;
 }
 
+
+// @decision-point preflight.execution-lane.v1 — the execution lane is a
+// registered preflight decision; this deterministic ladder is its
+// 'deterministic-route' fallback policy implementation.
 function deriveExecutionMode({
   promptText = '',
   commandText = '',

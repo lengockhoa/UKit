@@ -2231,3 +2231,163 @@ describe('Fast Path enforcement (FR-004)', () => {
     });
   });
 });
+
+// TASK-004 (SPEC §5 FR-008/FR-009): decision-plane wiring — stage 'off' is
+// zero-cost and byte-identical; 'shadow' emits a redacted receipt while the
+// deterministic route stays authoritative; transport failure degrades to the
+// deterministic baseline with one bounded diagnostic.
+describe('decisionPlane stage gating (FR-008/FR-009)', () => {
+  const decisionEnv = {
+    ANTHROPIC_BASE_URL: 'https://unic.example.test',
+    ANTHROPIC_AUTH_TOKEN: 'token-abc',
+  };
+
+  function toolCall(name, args) {
+    return {
+      id: `call_${name}`,
+      type: 'function',
+      function: { name, arguments: JSON.stringify(args) },
+    };
+  }
+
+  function okResponse(calls) {
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            finish_reason: 'tool_calls',
+            message: { role: 'assistant', content: null, tool_calls: calls },
+          },
+        ],
+      }),
+    };
+  }
+
+  function preflightCalls(overrides = {}) {
+    const answers = {
+      'preflight.execution-lane.v1': 'tiny-fix',
+      'preflight.model-role.v1': 'lite',
+      'preflight.reasoning-effort.v1': 'low',
+      'preflight.rigor.v1': 2,
+      'preflight.capabilities.v1': 'none',
+      'preflight.verification-depth.v1': 'targeted',
+      'preflight.lease.v1': '1',
+      ...overrides,
+    };
+    return Object.entries(answers).map(([name, value]) =>
+      toolCall(name, { value, confidence: 0.8 }));
+  }
+
+  it("stage 'off' → zero transport calls, byte-identical routeSummary", async () => {
+    await seedOrchestrationLadderFixtureProject();
+    const calls = [];
+    const transport = async (url, init) => {
+      calls.push({ url, init });
+      return okResponse(preflightCalls());
+    };
+    const args = {
+      rootDir: tmpDir,
+      promptText: 'Change 0 to - in this helper',
+      targetFile: 'src/core/fileOps.js',
+    };
+
+    const baseline = await deriveTaskRoute(args);
+    const off = await deriveTaskRoute({
+      ...args,
+      runtimeConfig: { decisionPlane: { enabled: true, stage: 'off' } },
+      decisionPlaneOptions: { transport, env: decisionEnv },
+    });
+
+    expect(calls.length).toBe(0);
+    expect('decisionPlane' in off.routeSummary).toBe(false);
+    expect(off.routeSummary).toEqual(baseline.routeSummary);
+  });
+
+  it("stage 'shadow' → redacted receipt, deterministic route unchanged", async () => {
+    await seedOrchestrationLadderFixtureProject();
+    const calls = [];
+    const transport = async (url, init) => {
+      calls.push({ url, init });
+      return okResponse(preflightCalls());
+    };
+    const args = {
+      rootDir: tmpDir,
+      promptText: 'Change 0 to - in this helper',
+      targetFile: 'src/core/fileOps.js',
+    };
+
+    const baseline = await deriveTaskRoute(args);
+    const shadowed = await deriveTaskRoute({
+      ...args,
+      runtimeConfig: { decisionPlane: { enabled: true, stage: 'shadow' } },
+      decisionPlaneOptions: { transport, env: decisionEnv },
+    });
+
+    expect(calls.length).toBe(1);
+    const receipt = shadowed.routeSummary.decisionPlane?.receipt;
+    expect(receipt).toBeTruthy();
+    expect(receipt.outcomeClass).toBe('accepted');
+    expect(receipt.decisionKeys.length).toBe(7);
+    // Deterministic policy stays authoritative — every baseline field identical.
+    const { decisionPlane, ...shadowRest } = shadowed.routeSummary;
+    expect(shadowRest).toEqual(baseline.routeSummary);
+    // Redaction: receipt carries codes/bands only — no prompt or state text.
+    const serialized = JSON.stringify(receipt);
+    expect(serialized).not.toContain('Change 0');
+    expect(serialized).not.toContain('fileOps');
+  });
+
+  it('transport outage → deterministic baseline + one bounded diagnostic', async () => {
+    await seedOrchestrationLadderFixtureProject();
+    const transport = async () => {
+      throw new Error('ECONNREFUSED');
+    };
+    const args = {
+      rootDir: tmpDir,
+      promptText: 'Change 0 to - in this helper',
+      targetFile: 'src/core/fileOps.js',
+    };
+
+    const baseline = await deriveTaskRoute(args);
+    const shadowed = await deriveTaskRoute({
+      ...args,
+      runtimeConfig: { decisionPlane: { enabled: true, stage: 'shadow' } },
+      decisionPlaneOptions: { transport, env: decisionEnv },
+    });
+
+    const { decisionPlane, ...shadowRest } = shadowed.routeSummary;
+    expect(shadowRest).toEqual(baseline.routeSummary);
+    expect(decisionPlane.receipt.outcomeClass).toBe('unavailable');
+    expect(decisionPlane.receipt.fallbackCode).toBe('transport-error');
+    const diagnostics = (shadowed.degradedWarnings ?? [])
+      .filter((w) => w.startsWith('decision-plane'));
+    expect(diagnostics.length).toBe(1);
+  });
+
+  it("decisionPlane.enabled=false → zero calls, byte-identical routeSummary", async () => {
+    await seedOrchestrationLadderFixtureProject();
+    const calls = [];
+    const transport = async (url, init) => {
+      calls.push({ url, init });
+      return okResponse(preflightCalls());
+    };
+    const args = {
+      rootDir: tmpDir,
+      promptText: 'Change 0 to - in this helper',
+      targetFile: 'src/core/fileOps.js',
+    };
+
+    const baseline = await deriveTaskRoute(args);
+    const disabled = await deriveTaskRoute({
+      ...args,
+      runtimeConfig: { decisionPlane: { enabled: false, stage: 'shadow' } },
+      decisionPlaneOptions: { transport, env: decisionEnv },
+    });
+
+    expect(calls.length).toBe(0);
+    expect('decisionPlane' in disabled.routeSummary).toBe(false);
+    expect(disabled.routeSummary).toEqual(baseline.routeSummary);
+  });
+});

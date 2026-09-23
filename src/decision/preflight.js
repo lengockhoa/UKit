@@ -129,6 +129,25 @@ export function buildPreflightBatch({
   if (Object.keys(capabilitySets).length === 0) capabilitySets.none = [];
   const capabilityCandidates = Object.keys(capabilitySets);
 
+  // A choice question with no derivable candidates cannot be asked safely —
+  // encodeQuestion would reject it. Substitute the deterministic baseline
+  // singleton (the value the fallback bundle picks); when no deterministic
+  // label exists (e.g. no model role for an informational lane) the question
+  // is undecidable and is dropped from the batch and its atomic group.
+  const tierDecision = resolveModelTier({
+    executionMode: execution.mode ?? null,
+    riskFloor: { floor },
+    hostCapabilities,
+  });
+  const deterministicLabels = {
+    'preflight.execution-lane.v1': execution.mode ?? null,
+    'preflight.model-role.v1': tierDecision.tier ?? execution.modelTier ?? null,
+    'preflight.reasoning-effort.v1': tierDecision.effort ?? 'medium',
+    'preflight.capabilities.v1': 'none',
+    'preflight.verification-depth.v1': highRisk ? HIGH_RISK_MIN_DEPTH : 'targeted',
+    'preflight.lease.v1': String(Math.min(...leaseChoices)),
+  };
+
   const candidateMap = {
     rigor: rigorCandidates,
     lease: leaseChoices,
@@ -184,7 +203,11 @@ export function buildPreflightBatch({
     owner: 'taskRouting',
     hardConstraintRefs: [],
     ...q,
-  }));
+    candidates:
+      q.candidates.length === 0 && deterministicLabels[q.decisionKey] != null
+        ? [deterministicLabels[q.decisionKey]]
+        : q.candidates,
+  })).filter((q) => q.candidates.length > 0);
 
   const statePacket = buildStatePacket({
     taskClass: route?.intent?.kind,
@@ -210,7 +233,7 @@ export function buildPreflightBatch({
     languageClass,
     checkpoint: resolveCheckpoint(languageClass, config),
     questions,
-    atomicQuestionGroups: [[...PREFLIGHT_DECISION_KEYS]],
+    atomicQuestionGroups: [questions.map((q) => q.decisionKey)],
     stateBudget: dp.maxStateTokens ?? { multilingual: 1024, english: 512 },
     statePacket,
     taskBoundary,

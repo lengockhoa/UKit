@@ -228,4 +228,35 @@ describe('routeTask — escalate= segment (FR-005)', () => {
     expect(result.routeSummary.escalatedTier).toBeTruthy();
     expect(result.routeSummary.tierLane?.tier).toBe(result.routeSummary.escalatedTier);
   });
+
+  it('decisionPlane stage=off leaves the route byte-identical (TASK-005 FR-008)', async () => {
+    // The M07 shadow hook must not perturb the route when the plane is off:
+    // same summary shape, no decisionPlane field, no decisions.tsv receipt.
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({
+        routing: { escalation: { stage: 'shadow' } },
+        decisionPlane: { enabled: true, stage: 'off' },
+      }),
+    );
+    await writeProjectFile('migrations/0042.sql', 'ALTER TABLE sessions ADD COLUMN seen_at timestamptz;\n');
+    const { routeTask } = await loadRouteTaskModule();
+
+    const result = await routeTask(
+      {
+        rootDir: workRoot,
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042.sql',
+        adapter: 'claude',
+        commandNamespace: '.claude',
+      },
+      { deadlineMs: 20_000 },
+    );
+
+    expect(result.routeSummary.decisionPlane).toBeUndefined();
+    expect(result.routeSummary.riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
+    await expect(
+      fs.stat(path.join(workRoot, '.ukit', 'storage', 'decisions.tsv')),
+    ).rejects.toThrow();
+  });
 });
