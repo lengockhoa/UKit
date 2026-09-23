@@ -8,6 +8,7 @@ import {
   EXECUTION_MODE_ORDER,
   MODEL_TIER_BY_CONTRACT,
   buildConfigContracts,
+  buildExecutionContract,
 } from '../../src/core/executionContracts.js';
 import {
   ROUTE_INTENT_KINDS,
@@ -18,7 +19,9 @@ import {
   ROUTE_SCHEMA_STAGES,
   ROUTE_VERSION,
   compactResolvedRoute,
+  deriveCeremonyLimits,
   deriveRiskFloor,
+  formatLimitsSegment,
   resolveRouteSchemaStage,
   resolveRouteStage,
   validateResolvedRoute,
@@ -324,6 +327,31 @@ describe('route-task.mjs v3 advisory blocks stay locked to the canonical owner',
       { targetFile: 'src/x.js', contextPreview: { analogFiles: ['src/y.js'] } },
     ]) {
       expect(mirror.deriveRiskFloor(input)).toEqual(deriveRiskFloor(input));
+    }
+  });
+
+  it('mirrors the ceremony-limits helpers (FR-001/FR-002)', async () => {
+    const mirror = await loadMirror();
+    for (const contract of [
+      null,
+      {},
+      buildExecutionContract('tiny-fix'),
+      buildExecutionContract('local-fix'),
+      buildExecutionContract('find-cause'),
+      buildExecutionContract('review-release'),
+      { maxReadPasses: 2, maxContextPulls: 1, maxReadPassesBeforeReassess: 3 },
+      { maxReadPasses: '2', maxContextPulls: 0 },
+    ]) {
+      expect(mirror.deriveCeremonyLimits(contract)).toEqual(deriveCeremonyLimits(contract));
+    }
+    for (const limits of [
+      null,
+      {},
+      { maxReadPasses: 0, maxContextPulls: 0 },
+      { maxReadPasses: 2, maxContextPulls: 1, maxReadPassesBeforeReassess: 3 },
+      { maxReadPassesBeforeReassess: 3 },
+    ]) {
+      expect(mirror.formatLimitsSegment(limits)).toBe(formatLimitsSegment(limits));
     }
   });
 

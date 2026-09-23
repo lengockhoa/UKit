@@ -146,6 +146,17 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+  - id: docs-engine-conformance
+    path: docs/ENGINE_CONFORMANCE.md
+    class: canonical
+    audience: [agent, maintainer]
+    owner: adapter
+    source_of_truth: manifests/engineConformance.yaml
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual, test:tests/consistency/engineConformance.test.js]
+    archive_policy: never
+    notes: 'hand-authored mirror of manifests/engineConformance.yaml (M05.2 rescope); edit both together'
   - id: docs-gateway
     path: docs/GATEWAY.md
     class: canonical

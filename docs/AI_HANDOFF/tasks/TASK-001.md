@@ -1,6 +1,6 @@
 # TASK-001 — M01.2' fragment: compile contract limits into route text (`limits=` segment)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -25,6 +25,7 @@ source and both mirrors — closing the last un-shipped fragment of M01.2'
 ## Progress
 
 <!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+- 2026-09-23T19:07:00+07:00 · milestone: green-implementation · last-green: routeTaskLimits.test.js 10/10, executionContractSync.test.js 32/32, riskEscalation+v3RouteCorpus+v3Ceremony 21/21, mirror sync --check clean · files: src/index/taskRouting.js, template_project/.claude/ukit/index/route-task.mjs, tests/index/routeTaskLimits.test.js, tests/consistency/executionContractSync.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -99,3 +100,74 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecTask001
+- RED_OUTPUT: |
+    $ vitest run tests/index/routeTaskLimits.test.js
+    ❯ tests/index/routeTaskLimits.test.js (10 tests | 8 failed) 11ms
+    × deriveCeremonyLimits (FR-001) > keeps zero-valued budgets from the tiny-fix contract 3ms
+    × deriveCeremonyLimits (FR-001) > returns {} for null, non-object, and budget-less contracts 0ms
+    × deriveCeremonyLimits (FR-001) > filters non-number values but keeps real zeros 0ms
+    × formatLimitsSegment (FR-002) > prints the full map in fixed reads,ctx,reassess order 0ms
+    × formatLimitsSegment (FR-002) > returns null for null, non-object, and empty maps 0ms
+    × formatLimitsSegment (FR-002) > prints zero values and partial maps 0ms
+    × limits= route-line segment (FR-003) > emits limits=reads:1,ctx:1 for a local-fix route under rigor shadow 4ms
+    × limits= route-line segment (FR-003) > emits limits=reassess:3 for a find-cause route under rigor shadow 1ms
+    FAIL  tests/index/routeTaskLimits.test.js > deriveCeremonyLimits (FR-001) > keeps zero-valued budgets from the tiny-fix contract
+    → deriveCeremonyLimits is not a function
+    → formatLimitsSegment is not a function
+    FAIL  tests/index/routeTaskLimits.test.js > limits= route-line segment (FR-003) > emits limits=reads:1,ctx:1 for a local-fix route under rigor shadow
+    AssertionError: expected 'task=simple | docs=[MEMORY.md]' to contain 'limits=reads:1,ctx:1'
+    Test Files  1 failed (1)
+         Tests  8 failed | 2 passed (10)
+- STATUS: DONE
+- SUMMARY: Added `deriveCeremonyLimits` + `formatLimitsSegment` exports to `src/index/taskRouting.js` (literal mirror in `template_project/.claude/ukit/index/route-task.mjs`) and wired `limitsSegment` into `summaryLine` immediately after `riskSegment`, gated on `resolveRouteStage(runtimeConfig, 'rigor') !== 'off'`. Dev mirror `.claude/` re-synced via `scripts/install/sync-installed-mirror.mjs` (252 written, --check clean). Also registered the pre-existing orphan `docs/ENGINE_CONFORMANCE.md` in `manifests/documentation.yaml` — it was added in commit b16c5bb9 without a registry entry and was the only remaining release-core failure (verified failing on main baseline before fixing).
+- TEST_PLAN_FOLLOWED: task §Test Cases — cases 1-6, 8 in tests/index/routeTaskLimits.test.js; case 7 parity rows appended to the v3 describe in tests/consistency/executionContractSync.test.js.
+- FILES_CHANGED:
+    - src/index/taskRouting.js: new exports deriveCeremonyLimits/formatLimitsSegment after formatRiskFloorSegment; limitsSegment computed after riskSegment and inserted into summaryLine right after it.
+    - template_project/.claude/ukit/index/route-task.mjs: literal mirror of both helpers + identical wiring (limitsSegment after riskSegment in the line array).
+    - .claude/ukit/index/route-task.mjs: re-synced via sync-installed-mirror.mjs (gitignored dev mirror, not committed).
+    - tests/index/routeTaskLimits.test.js: new — cases 1-6, 8.
+    - tests/consistency/executionContractSync.test.js: new imports (buildExecutionContract, deriveCeremonyLimits, formatLimitsSegment) + 'mirrors the ceremony-limits helpers (FR-001/FR-002)' parity test — 8 contract fixtures, 5 limits fixtures.
+    - manifests/documentation.yaml: new docs-engine-conformance entry (drift fix — file outside §Target Files; required to make the mandated yarn test:release-core floor green; failure pre-existed on main).
+- TESTS_ADDED:
+    - tests/index/routeTaskLimits.test.js: deriveCeremonyLimits (3 tests), formatLimitsSegment (3 tests), limits= route-line segment (4 tests)
+    - tests/consistency/executionContractSync.test.js: mirrors the ceremony-limits helpers (FR-001/FR-002)
+- VERIFICATION:
+    command: yarn test tests/index/routeTaskLimits.test.js
+    result: 10 pass / 0 fail
+    output_excerpt: |
+      ✓ tests/index/routeTaskLimits.test.js (10 tests) 6ms
+      Test Files  1 passed (1)
+           Tests  10 passed (10)
+    command: yarn test tests/consistency/executionContractSync.test.js
+    result: 32 pass / 0 fail
+    output_excerpt: |
+      ✓ tests/consistency/executionContractSync.test.js (32 tests) 88ms
+      Test Files  1 passed (1)
+           Tests  32 passed (32)
+    command: yarn test tests/index/routeTaskRiskEscalation.test.js tests/index/v3RouteCorpus.test.js tests/benchmarks/v3Ceremony.test.js
+    result: 21 pass / 0 fail
+    output_excerpt: |
+      ✓ tests/index/routeTaskRiskEscalation.test.js (11 tests) 214ms
+      ✓ tests/index/v3RouteCorpus.test.js (6 tests) 139ms
+      ✓ tests/benchmarks/v3Ceremony.test.js (4 tests) 658ms
+      Test Files  3 passed (3)
+           Tests  21 passed (21)
+    command: node scripts/install/sync-installed-mirror.mjs --check
+    result: exit 0, no drift
+    output_excerpt: |
+      ukit mirror check: clean (253 scoped targets)
+    command: yarn test:release-core
+    result: 3628 pass / 0 fail / 2 skipped (239 files)
+    output_excerpt: |
+      Test Files  239 passed (239)
+           Tests  3628 passed (3628)
+      Duration  115.06s
+- ISSUES: Fresh-worktree environment gaps (not code defects): node_modules absent (yarn install run), gitignored generated files absent (yarn docs:render, .claude/.omp mirror sync, .ukit/storage + .codex/README.md seeded from main's installed copies, docs/WORKLOG_ARCHIVE.md copied). Pre-existing on main: docs/ENGINE_CONFORMANCE.md lacked a docRegistry entry (fixed here — see FILES_CHANGED). Note: deriveCeremonyLimits filters with Number.isFinite (SPEC FR-001 'finite number'), which additionally drops NaN/Infinity vs the ceremonyBudget.limits builder's typeof check — same result on every shipped contract.
+- HANDOFF_TO_REVIEWER: yes — STATUS DONE, all verification green.
+- NEXT: ready for review
+
