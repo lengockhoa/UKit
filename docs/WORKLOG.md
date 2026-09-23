@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-09-23 — handoff C49: v3 reshape leftovers shipped
+
+- Cycle C49 (2 tasks, 2 waves, 0 fix rounds) closed the remaining v3 reshape work after a scope audit showed C47/C48 had already shipped the four named milestones (M01.2'/M01.3'/M01.4'/M05.1').
+- TASK-001: `limits=` route-text segment wired after `riskSegment` in `src/index/taskRouting.js` + shipped mirror `route-task.mjs`, gated on `routing.rigor.stage != off`; stage-off byte-identical asserted. New `tests/index/routeTaskLimits.test.js` (10 cases); `executionContractSync` 32/32; release-core 3628/3628. Drift fix: registered orphan `docs/ENGINE_CONFORMANCE.md` in `manifests/documentation.yaml`.
+- TASK-002: M05.1' program-gate verdict recorded (suppressed 0→12, eligible 3; keep-deferred decision for M04.1/M04.2/M06) plus superseded banners across `docs/pstack/{STATUS,V3_RESHAPE,ROADMAP,TASK_BREAKDOWN,IMPLEMENTATION_MAP,DEPENDENCY_GRAPH}.md`; release-core 3664/3664.
+- Model-tier guard override reused per C46 precedent (gateway binds all tiers to devin/swe-2); override sections appended to both task files so the push-time guard honors it.
+- Reviews: TASK-001 approved_minor (latent Number.isFinite vs typeof divergence noted), TASK-002 approved. Pushed to main as 3a7f57c1.
 
 ## 2026-09-23 — pstack docs recovered after SMB zeroing incident
 

@@ -15,6 +15,18 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
+**2026-09-23 — cycle-49 handoff run CLOSED: v3 reshape leftovers shipped.**
+Scope audit found C47/C48 had already shipped the four named milestones
+(M01.2'/M01.3'/M01.4'/M05.1'); C49 closed the real leftovers: `limits=`
+route-text segment behind `routing.rigor.stage` (src/index/taskRouting.js +
+route-task.mjs mirror, stage-off byte-identical, 10-case suite), M05.1'
+program-gate verdict recorded (suppressed 0→12, eligible 3, M04/M06 stay
+deferred), superseded banners across six pstack tracking docs. 2/2 tasks
+done (1 approved_minor, 1 approved), 0 fix rounds; pushed 3a7f57c1 to main;
+archived `archive/cycle-49/`. Model-tier override reused per C46 precedent.
+Queued next: stage promotion shadow→canary (needs measured-evidence gate),
+decision table v2, cross-cutting mechanics #6/#7/#9/#10.
+
 **2026-09-23 — cycle-46 handoff run: User-Level `.ukit` layer on main (not yet
 versioned/published).** New `~/.ukit/` layer via `os.homedir()` (correct on
 Windows/Linux/macOS), immutable on `ukit update` (`level: "user"` manifests +
