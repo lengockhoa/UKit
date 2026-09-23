@@ -1,7 +1,6 @@
 Command: handoff-fullstack
-Goal: Finish all assigned-but-unfinished work — v3 reshape leftovers (mechanics #6/#7/#10, decision table v2) + stale queue cleanup
+Goal: Ship queued DOC-201..206 documentation slice — reframed: already shipped in C28; C51 = verify-and-close + stale pointer cleanup
 Base: main
-Phase: done
-Cursor: cycle C50 complete — 5/5 tasks approved, archived to archive/cycle-50/, pushed a74742e3 to main
-Next: none — run complete
-QuietScans: 2/2
+Phase: P2.5
+Cursor: P2 done — 2 tasks (acceptance-evidence verify, stale queue pointer cleanup), wave 1 parallel
+Next: P2.5 — independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan) on SPEC.md + PLAN.md
