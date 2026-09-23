@@ -106,3 +106,28 @@ HANDOFF_TO_REVIEWER: yes — file-based handoff per run procedure
 NEXT: ready for review
 ```
 ---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js
+  result: 19 pass / 0 fail (engineConformance 13 + hostCapabilityMatrix 6), exit 0
+TEST_PLAN_COVERAGE: all-followed — 5/5 cases implemented with real assertions; RED_OUTPUT contains genuine failing-test output (TypeError/AssertionError, 4 failed / 9 passed)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/cli/commands/doctor.js:117-122 — `ukit doctor --conformance` iterates `classEntry.hosts` only, so the four new `mechanisms` rows are silently omitted from the diagnostic surface (verified: output shows only the 9 class cells). Not a contract break — manifest/doc/test triangle is the conformance gate — but the diagnostic no longer reflects the full matrix; consider rendering mechanism rows in a follow-up.
+    - file: tests/consistency/engineConformance.test.js:172-184 — rewritten `parseDocTables` accepts any `| a | b | c |` row where cells[1]∈HOSTS and cells[2]∈SUPPORTS as a mechanism row; a malformed class-level row (e.g. `| claude-code | enforced |`) would be misparsed as a mechanism named "claude-code". Acceptable — parity checker would flag it — but the parser is now looser than the old strict regex.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Manifest rows carry correct classes (3× state-checked, 1× advisory), per-host support with real evidence files (all verified to exist) and codex degradation notes; promotionEvidence shape matches FR-020 exactly. Doc mirrors cell-for-cell; `####` subheadings correctly ignored by `#{2,3}` heading regex so mechanism tables inherit parent class. doctor --conformance smoke-tested: no break.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+Reason: single-model harness — the only available model is devin/swe-2, so executor and reviewer cannot differ. Human approved the override on 2026-09-23 for C52 (recorded in docs/AI_HANDOFF/PLAN.md §Model-Tier Guard Override). Review independence preserved via fresh-context reviewer subagent.

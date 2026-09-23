@@ -40,6 +40,11 @@
     "owner": "template_project/.claude/ukit/index/route-task.mjs"
   },
   {
+    "key": "route-task.mjs:resolveResumableRunStage",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
     "key": "route-task.mjs:resolveRouteSchemaStage",
     "reason": "deterministic",
     "owner": "template_project/.claude/ukit/index/route-task.mjs"

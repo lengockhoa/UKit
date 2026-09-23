@@ -113,3 +113,29 @@ NEXT: ready for review
 ```
 
 Status: PASS
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (omp:W3T003, feature-implementer)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/decision/registry.test.js tests/decision/preflight.test.js tests/decision/lease.test.js
+  result: 24 pass / 0 fail (exit 0, vitest 2.1.9, re-run on HEAD 30e8d53b)
+TEST_PLAN_COVERAGE: all-followed — 7/7 cases; RED_OUTPUT is real (3 module-not-found FAILs, exit 1)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/decision/preflight.js:206-210 vs :272-278 — buildPreflightBatch drops an undecidable question (e.g. model-role when resolveModelTier returns tier:null for an unknown mode and no modelTier fallback), but validatePreflightAnswers unconditionally requires answers for all 7 PREFLIGHT_DECISION_KEYS → such bundles always `blocked` → silent deterministic fallback. Safe, but contradicts the "dropped from the batch and its atomic group" intent; validator should consult batch.questions/atomicQuestionGroups for required keys, or the forced-fallback should be documented.
+    - file: src/decision/registry.js:60 — DECISION_REGISTRY is shallow-frozen; entry objects stay mutable, so a consumer can mutate catalog metadata. Deep-freeze entries or document the trust boundary.
+    - file: src/decision/lease.js:91 — invalidateLease on a malformed lease record without `invalidationCodes` throws a raw TypeError (undefined.includes) instead of the descriptive guard message; still throws, cosmetic only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Atomicity verified — blocked bundle is rejected by applyPreflight (never half-applied); cross-field model/effort check and high-risk floors enforced; all 10 lease codes + 3 epoch modes covered. No lint/typecheck script in package.json; test command is the full verification gate.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+Reason: single-model harness — devin/swe-2 is the only model available on this harness; executor and reviewer necessarily share it. Human-approved 2026-09-23 for C52 per docs/AI_HANDOFF/PLAN.md §Model-Tier Guard Override. Reviewer independence preserved via independent re-run of verification commands and fresh diff read.

@@ -104,3 +104,31 @@ $ yarn test tests/core/learningCandidates.test.js tests/core/memoryV2.test.js te
 ### Note
 
 `minSessions` is not in the TASK-001 config schema; read defensively from `learning.candidates.minSessions` with default 2 (matches `learning.proposals.minSessions` convention). Observations use `derived_fact` type (not `episode`) so they never surface as fake session items in memory listings.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/core/learningCandidates.test.js tests/core/memoryV2.test.js tests/core/patternCandidates.test.js tests/core/patternProposals.test.js
+  result: 35 pass / 0 fail (4 files, fresh run on main)
+TEST_PLAN_COVERAGE: all-followed — 5/5 §Test Cases implemented across 10 tests (happy path + idempotency; threshold; single-session; scope-leak pin; conflict/outranked; authority). RED_OUTPUT is a real vitest failure (module-not-found, non-zero exit).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/memory/store.js:633 — approving a learning candidate always promotes to `type:'project_rule', scope:'repo'` and mirrors text into project conventions (store.js:724-738), so a `user`- or `session`-scoped candidate silently escalates scope on manual approval. Scope is visible in the pending listing (`scope` field) so a human sees it, but consider preserving `meta.scope` on promotion or warning in CLI output.
+    - file: src/core/memory/learningCandidates.js:82-86 — `minSessions` is read from `learning.candidates.minSessions` but is absent from the TASK-001 config schema (runtimeConfig.js:428,1003-1009), so it is unvalidated; defensive default 2 is correct, but the schema should gain the key for parity with `learning.proposals.minSessions`.
+    - file: src/core/memory/learningCandidates.js:186 — `maybeCreateCandidate` scans `queryRecords(projectRoot, {})` unfiltered (all records, all projects) and returns after the first eligible group; fine at current scale and per the declared `→candidate|null` contract, but repeated calls are needed to drain multiple eligible signatures.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: FR-016/FR-018 fully traced: recurrence+cross-session gate, conservative scope, conditional-refinement conflicts, manual promotion via existing pending flow, unapproved candidates never read as policy (verified by test asserting zero project_rule/conventions). Executor model equals reviewer model — see Model-Tier Guard Override below.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: single-model harness — devin/swe-2 is the only model available on this harness, so executor and reviewer cannot differ.
+APPROVED: 2026-09-23 for C52 (recorded in docs/AI_HANDOFF/PLAN.md)
+SCOPE: TASK-008 review, batch 5 of C52 Phase 4.

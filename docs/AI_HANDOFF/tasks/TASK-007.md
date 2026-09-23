@@ -119,3 +119,32 @@ ISSUES: none — installed-copy sync is automatic via manifests/platform.full.ya
 HANDOFF_TO_REVIEWER: yes — STATUS DONE, per handoff protocol
 NEXT: ready for review
 ```
+
+---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/resumableRunWiring.test.js tests/hooks/reinjectContextHook.test.js tests/hooks/executionLedgerRiskGate.test.js tests/index/routeTaskAtomicWrites.test.js
+  result: 46 pass / 0 fail (4 files, re-run on main @ HEAD)
+TEST_PLAN_COVERAGE: all-followed — 6/6 cases (emit happy, resume happy, stage-off byte-identical, boundary reset, stale invalidation, journal-under-lock-timeout); RED_OUTPUT contains real assertion failures
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: template_project/.claude/ukit/runtime/reinject-context.mjs:80 — malformed non-'off' stage string still triggers a record read (check is `typeof stage !== 'string' || stage === 'off'`); route-side resolveResumableRunStage maps malformed → 'off'. Harmless (no record can exist without a valid stage write) but diverges from the shared absent/malformed → 'off' contract the comment claims.
+    - file: template_project/.claude/ukit/index/route-task.mjs:2163 — ledger pointer event uses `record.updatedAt ?? Date.now()`; buildResumableRunRecord never sets updatedAt so the fallback always fires, while writeResumableRun stamps its own updatedAt internally. Ordering still correct (newest-wins), but the ledger ts can differ from the persisted record's stamp by a few ms.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: One logical C10 record across route/ledger/reinject confirmed — pointer rides routeSummary.resumableRun through compaction, ledger carries bounded sanitized pointer only, reinject consumes the same file. Stage-off paths verified byte-identical (conditional spreads, null before I/O). Installed-copy sync is via manifest directory item (`.claude/ukit/` is gitignored) — claim verified.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: single-model harness — devin/swe-2 is the only model available on this harness, so executor and reviewer models are identical by necessity.
+APPROVED: 2026-09-23 for C52 (recorded in docs/AI_HANDOFF/PLAN.md)
+SCOPE: this review only; the same-model refusal in the reviewer contract is waived per the human-approved override.

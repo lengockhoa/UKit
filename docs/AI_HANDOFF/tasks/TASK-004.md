@@ -128,3 +128,51 @@ ISSUES: tests/consistency/* failures in the worktree are pre-existing environmen
 
 HANDOFF_TO_REVIEWER: yes — STATUS PASS, all §Test Cases green, verification commands pass fresh.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/decision/shadow.test.js tests/scripts/decisionCoverage.test.js tests/index/taskRouting.test.js tests/core/decisionTableV2.test.js
+  result: 119 pass / 2 fail — decisionCoverage.test.js: "exits 0 on the committed allowlist" + "seeded @decision-point annotation with a registered key stays covered" both fail (guard exits 1)
+  command: node scripts/audit/decision-coverage.mjs
+  result: exit 1 — "UNCOVERED route-task.mjs:resolveResumableRunStage; decision-coverage: FAIL — 1 uncovered"
+TEST_PLAN_COVERAGE: all-followed — 7/7 rows implemented with real assertions (34 expects in shadow.test.js, 10 in decisionCoverage.test.js, +4 stage-gating tests in taskRouting.test.js). RED_OUTPUT is real failing-test output.
+FINDINGS:
+  critical:
+    - file: docs/pstack/decision-coverage-allowlist.json — missing entry for `route-task.mjs:resolveResumableRunStage`. TASK-007 (wave 5, commit 0b55be1d) added `export function resolveResumableRunStage` to template_project/.claude/ukit/index/route-task.mjs:2036 — a scanned file — returning from ≥2-member choice set ROUTE_SCHEMA_STAGES, so the guard correctly flags it. The guard itself works as designed (true positive, deterministic stage resolver); fix = add `{"key":"route-task.mjs:resolveResumableRunStage","reason":"deterministic","owner":"template_project/.claude/ukit/index/route-task.mjs"}` to the allowlist. Until then `node scripts/audit/decision-coverage.mjs` exits 1 on main and 2 guard tests fail.
+  important: none
+  minor:
+    - file: src/decision/preflight.js:236 — `atomicQuestionGroups: [questions.map(q => q.decisionKey)]` emits `[[]]` if every question is dropped; harmless today (lane/effort/rigor/capability/depth candidates are never all empty) but an empty atomic group is a malformed batch shape if that ever changes.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: TASK-004's own diff is correct — stage gating, redacted receipt, fallback, and the guard all match FR-008/009/010; the failure is a cross-wave interaction (TASK-007's new decision point needs allowlisting in this task's file). Executor model equals reviewer model — covered by Model-Tier Guard Override below.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: single-model harness (devin/swe-2 only); override approved by human 2026-09-23 for cycle C52
+
+## Reviewer Verdict (re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/decision/shadow.test.js tests/scripts/decisionCoverage.test.js tests/index/taskRouting.test.js tests/core/decisionTableV2.test.js
+  result: 121 pass / 0 fail (4 files)
+  command: node scripts/audit/decision-coverage.mjs
+  result: exit 0 — "decision-coverage: ok — 18 decision points covered (registry: 2, allowlisted: 16)"
+TEST_PLAN_COVERAGE: all-followed — 7/7 rows implemented with real assertions; RED_OUTPUT from round 1 is real failing-test output.
+FINDINGS:
+  critical: none — round-1 critical resolved: `route-task.mjs:resolveResumableRunStage` now allowlisted (docs/pstack/decision-coverage-allowlist.json:42-46); guard exits 0, 18 covered.
+  important: none
+  minor:
+    - file: src/decision/preflight.js:236 — `atomicQuestionGroups: [questions.map(q => q.decisionKey)]` emits `[[]]` if every question is dropped; harmless today (lane/effort/rigor/capability/depth candidates are never all empty) but an empty atomic group is a malformed batch shape if that ever changes.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Re-review confirms the allowlist fix on main resolves the cross-wave gap; TASK-004's stage gating, redacted receipt, deterministic fallback, and coverage guard all match FR-008/009/010. Executor model equals reviewer model — covered by the Model-Tier Guard Override already on this file (human-approved 2026-09-23, cycle C52).

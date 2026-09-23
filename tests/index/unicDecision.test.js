@@ -349,4 +349,72 @@ describe('route-task decision-plane shadow hook', () => {
     expect(tsv).not.toContain('0.9');
     expect(row[5]).toContain('accepted');
   });
+
+  // Regression (fix round 1, reviewer finding 1): the rigor baseline lives at
+  // routeSummary.execution.rigor ('R0'-'R4'), not routeSummary.rigor — and the
+  // score answer (integer 1-5) maps to the candidate label before comparing.
+  it('rigor score answers count in agreement via the execution.rigor baseline', async () => {
+    const { runRouteDecisionShadow } = await loadRouteTaskModule();
+    const config = {
+      decisionPlane: {
+        enabled: true,
+        stage: 'shadow',
+        families: { route: { stage: 'off' }, rigor: { stage: 'shadow' } },
+      },
+    };
+    const spawnWithScore = (value) => () => ({
+      status: 0,
+      stdout: JSON.stringify({
+        status: 'accepted',
+        answers: [{
+          decisionKey: 'route.rigor.v1', kind: 'score', value,
+          probabilities: { r0: 0.1, r1: 0.2, r2: 0.6, r3: 0.1, r4: 0 },
+          validationStatus: 'valid', fallbackCode: null,
+        }],
+      }),
+    });
+    const routeSummary = { execution: { rigor: 'R2' } };
+    const agree = await runRouteDecisionShadow({
+      rootDir: workRoot, config, routeSummary,
+      spawnImpl: spawnWithScore(3), appendDecisionImpl: async () => {},
+    });
+    expect(agree.agreement).toBe('agree');
+    const disagree = await runRouteDecisionShadow({
+      rootDir: workRoot, config, routeSummary,
+      spawnImpl: spawnWithScore(5), appendDecisionImpl: async () => {},
+    });
+    expect(disagree.agreement).toBe('disagree');
+  });
+
+  // Regression (fix round 1, reviewer finding 2): probabilities are keyed by
+  // candidate label ('r0'-'r4'), not the integer score — the band must resolve
+  // instead of collapsing to 'unknown'.
+  it('probabilityBands resolves score answers by candidate label, not integer value', async () => {
+    const { runRouteDecisionShadow } = await loadRouteTaskModule();
+    const config = {
+      decisionPlane: {
+        enabled: true,
+        stage: 'shadow',
+        families: { route: { stage: 'off' }, rigor: { stage: 'shadow' } },
+      },
+    };
+    const receipt = await runRouteDecisionShadow({
+      rootDir: workRoot,
+      config,
+      routeSummary: { execution: { rigor: 'R2' } },
+      spawnImpl: () => ({
+        status: 0,
+        stdout: JSON.stringify({
+          status: 'accepted',
+          answers: [{
+            decisionKey: 'route.rigor.v1', kind: 'score', value: 3,
+            probabilities: { r0: 0.1, r1: 0.2, r2: 0.6, r3: 0.1, r4: 0 },
+            validationStatus: 'valid', fallbackCode: null,
+          }],
+        }),
+      }),
+      appendDecisionImpl: async () => {},
+    });
+    expect(receipt.probabilityBands['route.rigor.v1']).toBe('medium');
+  });
 });

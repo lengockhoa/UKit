@@ -22,6 +22,7 @@ Ship the installed-side adapter: a standalone `unic-decision.mjs` CLI (offline f
 ## Progress
 
 <!-- milestone entries appended by executor -->
+- 2026-09-24T02:55:41+0700 · milestone: fix-round-1-rigor-baseline-and-bands · last-green: 31/31 verification suite pass · files: template_project/.claude/ukit/index/route-task.mjs, tests/index/unicDecision.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -161,3 +162,66 @@ worktree had no live mirror until synced).
   hook is receipt-only per FR-008 shadow semantics.
 - `unic-decision.mjs` has no circuit breaker (one-shot CLI — no cross-request
   state); bounded same-request retry mirrors client.js.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:FixT005
+- Status: PASS
+
+### Reviewer findings addressed
+
+- important #1 (`route-task.mjs` `shadowBaselineFor`): rigor baseline now reads
+  `routeSummary?.execution?.rigor` ('R0'-'R4'); new `answerCandidateLabel` maps a
+  score answer's 1-based integer to its candidate label (`candidates[value-1]`,
+  3→'r2') and the agreement comparison is case-insensitive label↔baseline, so
+  rigor now counts in `agreement`.
+- important #2 (`probabilityBands`): the probabilities lookup now uses the
+  resolved candidate label instead of the raw integer `answer.value`, so score
+  answers produce real bands instead of always 'unknown'.
+- minor (lazy-import comment): comment corrected and the dynamic
+  `import('../runtime/execution-ledger.mjs')` dropped — `appendDecisionReceipt`
+  is now statically imported alongside `recordLedgerEvent` (module was already
+  loaded; `appendDecisionImpl` test seam preserved).
+
+### RED_OUTPUT (regression tests written first, run before the fix)
+
+```
+ FAIL  tests/index/unicDecision.test.js > rigor score answers count in agreement via the execution.rigor baseline
+AssertionError: expected 'unknown' to be 'agree'
+ FAIL  tests/index/unicDecision.test.js > probabilityBands resolves score answers by candidate label, not integer value
+AssertionError: expected 'unknown' to be 'medium'
+ Tests  2 failed | 8 passed (10)
+```
+
+### Verification Output (fresh run, this turn)
+
+```
+$ yarn test tests/index/unicDecision.test.js tests/index/routeTaskRiskEscalation.test.js tests/index/routeTaskAtomicWrites.test.js tests/consistency/installedMirrorSync.test.js
+ ✓ tests/index/unicDecision.test.js (10 tests)
+ ✓ tests/index/routeTaskRiskEscalation.test.js (12 tests)
+ ✓ tests/index/routeTaskAtomicWrites.test.js (5 tests)
+ ✓ tests/consistency/installedMirrorSync.test.js (4 tests)
+
+ Test Files  4 passed (4)
+      Tests  31 passed (31)
+```
+(Re-run twice; one earlier run showed a transient '0.9'-in-tsv flake that did not
+reproduce — receipt cells carry codes/bands only, no raw probabilities.)
+
+### FILES_CHANGED
+
+- `template_project/.claude/ukit/index/route-task.mjs` — `shadowBaselineFor`
+  reads `execution.rigor`; new `answerCandidateLabel` (score int → candidate
+  label); `buildDecisionShadowReceipt` takes `questions`, resolves bands and
+  agreement via labels (case-insensitive baseline compare); static
+  `appendDecisionReceipt` import replaces the lazy import + stale comment.
+- `tests/index/unicDecision.test.js` — 2 regression tests (rigor agree/disagree
+  via `execution.rigor` baseline; score-answer band resolves by label).
+
+### ISSUES / NOTES
+
+- The worktree has no installed `.claude/` mirror (gitignored); nothing to sync
+  there — `installedMirrorSync.test.js` builds its own fixture mirror.
+- `node_modules` symlinked from repo root for `yarn test`.

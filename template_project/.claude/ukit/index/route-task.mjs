@@ -18,7 +18,7 @@ import {
 import { ROUTE_CATALOG } from './route-catalog.mjs';
 import { detectUnicGateway } from './unic-gateway.mjs';
 import { withAsyncLock } from '../runtime/async-lock.mjs';
-import { recordLedgerEvent } from '../runtime/execution-ledger.mjs';
+import { appendDecisionReceipt, recordLedgerEvent } from '../runtime/execution-ledger.mjs';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
   readResumableRun,
@@ -1882,26 +1882,39 @@ function probabilityBand(value) {
 // the deterministic route already computes; null baseline → 'unknown'.
 function shadowBaselineFor(decisionKey, routeSummary) {
   if (decisionKey === 'route.intent-kind.v1') return routeSummary?.intent?.kind ?? null;
-  if (decisionKey === 'route.rigor.v1') return routeSummary?.rigor ?? null;
+  if (decisionKey === 'route.rigor.v1') return routeSummary?.execution?.rigor ?? null;
   return null;
+}
+
+// Map a validated answer value onto its candidate label. Choice answers already
+// carry the label; score answers carry a 1-based integer over the question's
+// ordered candidates (2 → 'r1'). Returns null when no label can be resolved.
+function answerCandidateLabel(answer, question) {
+  if (question?.kind === 'score') {
+    const candidates = Array.isArray(question.candidates) ? question.candidates : [];
+    return Number.isInteger(answer?.value) ? candidates[answer.value - 1] ?? null : null;
+  }
+  return typeof answer?.value === 'string' ? answer.value : null;
 }
 
 // Fold a CLI batch result into the redacted receipt shape (FR-009):
 // {decisionKeys, probabilityBands, outcomeClass, checkpoint, latencyClass,
 //  fallbackCode, agreement}. Never carries state text, prompts, or secrets.
-function buildDecisionShadowReceipt({ stage, result, routeSummary }) {
+function buildDecisionShadowReceipt({ stage, result, routeSummary, questions = [] }) {
+  const questionByKey = new Map(questions.map((q) => [q.decisionKey, q]));
   const answers = Array.isArray(result?.answers) ? result.answers : [];
   const probabilityBands = {};
   let compared = 0;
   let agreed = 0;
   for (const answer of answers) {
     if (answer?.validationStatus !== 'valid') continue;
-    const selectedProbability = answer.probabilities?.[answer.value];
+    const label = answerCandidateLabel(answer, questionByKey.get(answer.decisionKey));
+    const selectedProbability = label === null ? null : answer.probabilities?.[label];
     probabilityBands[answer.decisionKey] = probabilityBand(selectedProbability);
     const baseline = shadowBaselineFor(answer.decisionKey, routeSummary);
-    if (baseline !== null && baseline !== undefined) {
+    if (label !== null && baseline !== null && baseline !== undefined) {
       compared += 1;
-      if (answer.value === baseline) agreed += 1;
+      if (label.toLowerCase() === String(baseline).toLowerCase()) agreed += 1;
     }
   }
   const agreement = compared === 0
@@ -1998,13 +2011,11 @@ export async function runRouteDecisionShadow({
     };
   }
 
-  const receipt = buildDecisionShadowReceipt({ stage, result, routeSummary });
+  const receipt = buildDecisionShadowReceipt({ stage, result, routeSummary, questions });
   // Append-only receipt row (decisions.tsv): codes/bands only via the ledger's
-  // typed receipt writer. The ledger module is imported lazily so the
-  // stage-off path never pays its load cost.
+  // typed receipt writer (statically imported above alongside recordLedgerEvent).
   try {
-    const append = appendDecisionImpl
-      ?? (await import('../runtime/execution-ledger.mjs')).appendDecisionReceipt;
+    const append = appendDecisionImpl ?? appendDecisionReceipt;
     await append(rootDir, {
       kind: 'shadow',
       boundary: 'route',

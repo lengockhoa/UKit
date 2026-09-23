@@ -99,3 +99,28 @@ HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (omp:feature-implementer W3T009)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/core/deltaOverlays.test.js tests/core/memoryV2.test.js
+  result: 30 pass / 0 fail (fresh run on main, exit 0)
+TEST_PLAN_COVERAGE: all-followed — 5/5 task cases covered (happy apply, rollback, conflict, shape rejection, authority) plus listOverlays filters and candidate bridge; RED_OUTPUT is a real vitest module-resolution failure, acceptable for a new file.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/memory/deltaOverlays.js:346 — re-registering an overlay whose stored meta carries a `conflict` descriptor keeps the stale `meta.conflict` blob (spread preserves it while `status` is overwritten); cosmetic only, `status` remains source of truth — consider clearing `conflict` on re-register.
+    - file: src/core/memory/deltaOverlays.js:406 — `overlayFromCandidate` provenance guard is loose (any record with `meta.status` set passes the first check); mitigated by the `meta.status !== 'approved'` gate — tighten to require `provenance === 'learning-candidate'` for clarity.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Correctness verified — authority gate (approved+enabled only), base-version/contract conflict → typed `conflict` + persisted rebase descriptor, never silent apply; rollback expires record restoring base exactly; prototype-pollution/depth/size guards on op paths; stage 'off' makes register/list inert while rollback stays live (documented safety path). Diff is 2 new files only — zero regression surface; storeV2 usage matches TASK-008 conventions. No lint/typecheck script exists in package.json, so verification commands are complete.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+Reason: single-model harness — the only available model is devin/swe-2, so executor and reviewer models are identical; approved 2026-09-23 for C52 (see PLAN.md §Model-Tier Guard Override). Same-model refusal waived per human approval.
