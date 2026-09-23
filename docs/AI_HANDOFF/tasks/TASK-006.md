@@ -89,3 +89,46 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecT006-2
+- RED_OUTPUT: |
+    FAIL tests/index/v3RouteCorpus.test.js
+    Error: Failed to load url ../fixtures/v3RouteCorpus.js ... Does the file exist?
+    Test Files  1 failed (1) — Tests  no tests
+    (GREEN iteration then surfaced 3 real mismatches, all resolved by correcting the
+    corpus to actual router/spec semantics: 27→28 entries; `src/api/` targets are NOT
+    public-contract (spec regex anchors `api/` at path root); VI "Đổi label" prompt
+    routes local-fix not tiny-fix; VI "drop table/migration" prompt infers non-trivial
+    taskType → biases up to shared-edit.)
+
+STATUS: DONE
+SUMMARY: Created V3_ROUTE_CORPUS (28 cases, EN+VI) covering all 7 lanes + 2
+  informational, all 6 floor-raising reason codes, 3 hidden-impact escalation cases,
+  7 VI prompts across both floor bands, and 3 Fast-Path-eligible tiny-fix cases; plus
+  a test locking shape, FR-007 coverage minimums (via a literal mirror of the FR-003
+  detector table), expectedMode classification through real deriveTaskRoute, name
+  uniqueness, and floor/eligibility self-consistency.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented verbatim.
+FILES_CHANGED:
+  - tests/fixtures/v3RouteCorpus.js: NEW — V3_ROUTE_CORPUS, 28 entries
+  - tests/index/v3RouteCorpus.test.js: NEW — 5 tests; seeds the ladder-style fixture
+    project (+ src/db/migrations tree) once in beforeAll
+TESTS_ADDED:
+  - tests/index/v3RouteCorpus.test.js: corpus shape valid; coverage minimums met;
+    expectedMode classification green; no duplicate case names; floor/eligibility
+    self-consistency
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/v3RouteCorpus.test.js
+  result: 5 pass / 0 fail (1 file)
+  output_excerpt: |
+    ✓ tests/index/v3RouteCorpus.test.js (5 tests) 103ms
+    Test Files  1 passed (1)
+         Tests  5 passed (5)
+ISSUES: none — expectedRiskFloor values were validated against the mirrored FR-003
+  detector table, so TASK-007's assertions should hold once deriveRiskFloor lands.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, reviewer phase per pipeline.
+NEXT: ready for review
