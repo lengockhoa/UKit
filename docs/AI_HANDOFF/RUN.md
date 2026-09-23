@@ -1,7 +1,7 @@
 Command: handoff-fullstack
-Goal: Reduce UKit per-turn token cost and latency: configurable output-compression budget, slimmer system prompt, tighter unattended retry, hook-deadline/stall audit, omp session-end memory capture.
+Goal: Add a User-Level .ukit layer (~/.ukit/ via os.homedir(), immutable-by-update, standard data in/out) alongside Project-Level; merge-per-key precedence; templates classified per level; content = playbooks + memory + model/config defaults.
 Base: main
-Phase: done
-Cursor: cycle 45 complete — all 5 tasks approved, archived to archive/cycle-45/
-Next: none — run complete
-QuietScans: 2/2
+Phase: P2.5
+Cursor: P2 done — SPEC + PLAN + 10 tasks (3 waves), all ready
+Next: P2.5 independent plan review via code-reviewer (REVIEW_TARGET_TYPE=plan)
+QuietScans: 0/2
