@@ -131,9 +131,11 @@ function block(message) {
 function tierOf(model) {
   if (!model) return null;
   if (/unic-vision/i.test(model)) return 'vision';
-  if (/opus|unic-smart/i.test(model)) return 'smart';
-  if (/sonnet|unic-code/i.test(model)) return 'code';
-  if (/haiku|unic-lite/i.test(model)) return 'lite';
+  // omp tier aliases resolve through .omp/config.yml modelRoles:
+  // @slow → smart/opus lane, @default → code/sonnet lane, @smol → lite/haiku lane.
+  if (/opus|unic-smart|@?slow\b/i.test(model)) return 'smart';
+  if (/sonnet|unic-code|@?default\b/i.test(model)) return 'code';
+  if (/haiku|unic-lite|@?smol\b/i.test(model)) return 'lite';
   return 'unknown';
 }
 

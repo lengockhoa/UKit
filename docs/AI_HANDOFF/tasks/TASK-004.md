@@ -1,0 +1,75 @@
+# TASK-004 — M07 source wiring: shadow evaluator, route integration, CI coverage guard
+
+- Status: `ready`
+- Size: `L`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 (M07 layering, step 3)
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-008, FR-009, FR-010; §6 Integration
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Wire the decision plane into `src/index/taskRouting.js` behind `decisionPlane.stage` (off→zero cost; shadow→receipt only, deterministic policy authoritative; canary→validated preflight applied, fallback = decision-table-v2), add the redacted shadow evaluator, and ship the allowlisted CI coverage guard.
+
+## Target Files
+
+- `src/index/taskRouting.js` — stage-gated decision-plane hook in `deriveTaskRoute`/`buildRouteSummary`; deadline-bounded; fallback to `resolveModelTier` deterministic path; zero behavior change at `off`.
+- `src/decision/shadow.js` (new) — `runShadowDecisions({route,config,transport})` → redacted receipt `{decisionKeys,probabilityBands,outcomeClass,checkpoint,latencyClass,fallbackCode,agreement}`; never state text/prompts/secrets.
+- `scripts/audit/decision-coverage.mjs` (new) — CI guard: registered consequential decisions vs `DECISION_REGISTRY`; exit 1 on unregistered non-allowlisted; allowlist at `docs/pstack/decision-coverage-allowlist.json`.
+- `docs/pstack/decision-coverage-allowlist.json` (new) — committed allowlist `[{key,reason,owner}]` per FR-010.
+
+## Progress
+
+<!-- milestone entries appended by executor -->
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | stage `shadow` + fake transport | route output identical to baseline + redacted shadow receipt emitted | shadow fixture |
+| 2 | unit (happy) | coverage guard on committed allowlist | exit 0 | repo state |
+| 3 | edge (off) | `decisionPlane.stage='off'` | zero transport calls, byte-identical routeSummary | off config |
+| 4 | edge (fault) | transport outage during shadow | deterministic baseline returned, one bounded diagnostic, no throw | failing transport |
+| 5 | edge (redaction) | state containing prompt/source/secret | receipt carries codes/bands only; sensitive gate blocks transport | sensitive fixture |
+| 6 | edge (guard) | seeded unregistered consequential decision | audit exits 1 naming the key | fixture with extra decision point |
+| 7 | regression | decision-table-v2 fallback | `resolveModelTier` still resolves tier/effort when plane off/unavailable | existing suite |
+
+## Test Files
+
+- `tests/decision/shadow.test.js` (new)
+- `tests/scripts/decisionCoverage.test.js` (new)
+- `tests/index/taskRouting.test.js` — extend (stage-off byte-identity + shadow receipt)
+
+## Verification Commands
+
+```bash
+yarn test tests/decision/shadow.test.js tests/scripts/decisionCoverage.test.js tests/index/taskRouting.test.js tests/core/decisionTableV2.test.js
+node scripts/audit/decision-coverage.mjs
+```
+
+## Acceptance Criteria
+
+- [ ] All §Test Cases PASS.
+- [ ] `off` → zero calls + byte-identical route; `shadow` → receipt only; fallback proven.
+- [ ] Coverage guard exits 0 on allowlist, 1 on seeded gap.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-003 (consumes registry + preflight + lease)
+
+## Interfaces
+
+- Consumes: `DECISION_REGISTRY`, `buildPreflightBatch`, `validatePreflightAnswers`, `applyPreflight`, `createLease`, `invalidateLease` (TASK-003); `createDecisionClient`, `buildStatePacket` (TASK-002); `resolveModelTier` (existing fallback).
+- Produces: `runShadowDecisions({route,config,transport})→receipt`; routeSummary gains additive `decisionPlane` shadow field (stage≠off only); `scripts/audit/decision-coverage.mjs` CLI.
+
+---
+
+## Discussion
+
+### 2026-09-23 · planner · devin/swe-2
+Budget-validator note: Target Files = 4 (> maxTargetFiles=3). Dismissed — the 4th file `docs/pstack/decision-coverage-allowlist.json` is a small committed JSON allowlist that is part of the same coverage-guard deliverable as `scripts/audit/decision-coverage.mjs` (P2.5 Round-1 finding 1 required it be a declared target). Splitting it into its own task would be ceremony without value.
+
+---
