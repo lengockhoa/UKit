@@ -24,7 +24,7 @@ this, TASK-004's config flip would silently activate enforcement (accidental can
 
 ## Progress
 
-<!-- Executor appends milestone entries here per tasks/_TEMPLATE.md contract. -->
+- 2026-09-23T17:11:59+0700 · milestone: green-verify · last-green: vitest 21/21 pass on routeTaskRiskEscalation + executionLedgerRiskGate; both mirror diffs exit 0 · files: template_project/.claude/ukit/index/route-task.mjs, template_project/.claude/ukit/runtime/execution-ledger.mjs, tests/index/routeTaskRiskEscalation.test.js, tests/hooks/executionLedgerRiskGate.test.js, docs/AI_HANDOFF/tasks/TASK-003.md · drift: .claude/ukit mirror pair synced in worktree (gitignored runtime copy, required by §Verification Commands diffs)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -97,3 +97,60 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (ExT003)
+RED_OUTPUT: |
+  $ ../../node_modules/.bin/vitest run tests/index/routeTaskRiskEscalation.test.js tests/hooks/executionLedgerRiskGate.test.js
+   × FR-006: high risk escalation re-checks verification at Stop > stage shadow suppresses the verification-evidence demand (advisory only)
+   × computeRiskEscalation (FR-005) > risk-floor escalates immediately — one rung, risk-floor: reason
+   × computeRiskEscalation (FR-005) > stuck-risk fires from the advanced continuationState
+   × computeRiskEscalation (FR-005) > never de-escalates — previous high survives empty current signals
+   × computeRiskEscalation (FR-005) > replay is a no-op — identical inputs yield an identical result
+   × computeRiskEscalation (FR-005) > per-source flag disables that source
+   × computeRiskEscalation (FR-005) > stamps the resolved stage on every non-off result (canary/default)
+   × routeTask — escalate= segment (FR-005) > emits escalate=high(risk-floor) on the route line for a high-risk route
+  AssertionError: expected { level: 'high', …(1) } to deeply equal { level: 'high', …(2) }
+  - Expected  + Received
+    Object { "level": "high", "sources": Array ["risk-floor"], - "stage": "shadow" }
+   Test Files  2 failed (2)
+        Tests  8 failed | 13 passed (21)
+
+SUMMARY: `computeRiskEscalation` now returns `{ level, sources, stage }` with `stage` = resolved `resolveRouteStage(config, 'escalation')` (`off` still returns `null` first); `requiredEvidence` demands `verification-evidence` iff `level === 'high' && stage !== 'shadow'` — absent/malformed stage fails closed. Advisory surface (`escalate=` segment, `escalatedTier`, `tierLane`) unchanged under shadow; `compactRouteSummary` spreads `riskEscalation` wholesale so `stage` persists with no whitelist change.
+
+TEST_PLAN_FOLLOWED: task §Test Cases — all 8 cases covered (cases 5 and 7 already existed and still pass; case 4 extended the existing e2e test with escalatedTier/tierLane assertions).
+
+FILES_CHANGED:
+  - template_project/.claude/ukit/index/route-task.mjs: computeRiskEscalation resolves stage once, returns it on every non-off result
+  - template_project/.claude/ukit/runtime/execution-ledger.mjs: requiredEvidence suppresses verification-evidence when persisted stage === 'shadow'
+  - .claude/ukit/index/route-task.mjs + .claude/ukit/runtime/execution-ledger.mjs: gitignored runtime mirror synced byte-identical (worktree-local, not committed)
+  - tests/index/routeTaskRiskEscalation.test.js: stage stamped on all toEqual shapes; new canary/default stamping test; new compaction-survival test; e2e asserts advisory lane under shadow
+  - tests/hooks/executionLedgerRiskGate.test.js: new shadow-suppression, canary/default enforcement, malformed-stage fail-closed tests
+
+TESTS_ADDED:
+  - tests/index/routeTaskRiskEscalation.test.js: 'stamps the resolved stage on every non-off result (canary/default)', 'riskEscalation.stage survives compaction for the Stop-gate re-check'
+  - tests/hooks/executionLedgerRiskGate.test.js: 'stage shadow suppresses the verification-evidence demand (advisory only)', 'stage %s still enforces the verification-evidence demand' (canary, default), 'a malformed stage %p fails closed — still enforces' ('loud', 42)
+
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/routeTaskRiskEscalation.test.js tests/hooks/executionLedgerRiskGate.test.js
+  result: 21 pass / 0 fail
+  output_excerpt: |
+     ✓ tests/hooks/executionLedgerRiskGate.test.js (10 tests) 6ms
+     ✓ tests/index/routeTaskRiskEscalation.test.js (11 tests) 189ms
+     Test Files  2 passed (2)
+          Tests  21 passed (21)
+  command: diff .claude/ukit/index/route-task.mjs template_project/.claude/ukit/index/route-task.mjs
+  result: exit 0 (byte-identical)
+  command: diff .claude/ukit/runtime/execution-ledger.mjs template_project/.claude/ukit/runtime/execution-ledger.mjs
+  result: exit 0 (byte-identical)
+
+ISSUES: none — note the root `.claude/ukit` tree is gitignored, so the worktree mirror was populated by copying the main checkout's tree then overlaying the two edited files; only template_project copies are committed.
+
+Status: PASS
+Note: none
+
+HANDOFF_TO_REVIEWER: yes — orchestrator flips INDEX.md to pending_review per pipeline contract.
+NEXT: ready for review

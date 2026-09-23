@@ -9,7 +9,7 @@ Consistency enforced by `tests/consistency/hostCapabilityMatrix.test.js` — edi
 | subagents | tested | unknown | tested |
 | hooks | tested | unknown | tested |
 | session-start-injection | tested | unknown | tested |
-| stop-gate | tested | unknown | unknown |
+| stop-gate | tested | unknown | tested |
 | slash-commands | tested | unknown | observed |
 | owner-file-injection | tested | observed | unknown |
 | settings-env | tested | tested | observed |

@@ -1634,7 +1634,10 @@ function requiredEvidence(state = {}) {
   // FR-006 (M01.4' tail): a route persisted with a high riskEscalation must re-verify at
   // Stop even when its own contract only demands write evidence. The route state is the
   // carrier — no config read here; absent/malformed/non-high fields are a no-op.
-  if (routeSummary.riskEscalation?.level === 'high') {
+  // C48 FR-004: a record stamped `stage: 'shadow'` is advisory-only and does not demand
+  // verification-evidence; a missing or malformed stage fails closed (enforcing) so
+  // pre-C48 persisted records keep re-verifying until re-stamped.
+  if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
     required.push('verification-evidence');
   }
   return [...new Set(required)];

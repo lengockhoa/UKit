@@ -6,6 +6,9 @@ import { evaluateCompletion } from '../../template_project/.claude/ukit/runtime/
 // must additionally demand 'verification-evidence' — even when the route's own contract
 // only asks for write evidence (e.g. tiny-fix). The ledger reads the route state it
 // already loads: no config read, no new I/O. Absent/malformed/non-high fields are a no-op.
+// C48 FR-004: a persisted `stage: 'shadow'` suppresses the demand (advisory only);
+// 'canary'/'default' enforce, and a missing or malformed stage fails closed (enforcing)
+// so pre-C48 records keep re-verifying until re-stamped.
 
 const TINY_FIX_STATE = {
   requestKey: 'req-risk-gate',
@@ -77,5 +80,34 @@ describe('FR-006: high risk escalation re-checks verification at Stop', () => {
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);
     expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('stage shadow suppresses the verification-evidence demand (advisory only)', () => {
+    const state = stateWithEscalation({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
+    const result = evaluateCompletion({ state, ledger: WRITE_DONE_LEDGER });
+
+    expect(result.continue).toBe(false);
+    expect(result.complete).toBe(true);
+    expect(result.missingEvidence).not.toContain('verification-evidence');
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it.each(['canary', 'default'])('stage %s still enforces the verification-evidence demand', (stage) => {
+    const state = stateWithEscalation({ level: 'high', sources: ['risk-floor'], stage });
+    const result = evaluateCompletion({ state, ledger: WRITE_DONE_LEDGER });
+
+    expect(result.continue).toBe(true);
+    expect(result.missingEvidence).toContain('verification-evidence');
+  });
+
+  it.each(['loud', 42])('a malformed stage %p fails closed — still enforces', (stage) => {
+    const state = stateWithEscalation({ level: 'high', sources: ['risk-floor'], stage });
+    let result;
+    expect(() => {
+      result = evaluateCompletion({ state, ledger: WRITE_DONE_LEDGER });
+    }).not.toThrow();
+
+    expect(result.continue).toBe(true);
+    expect(result.missingEvidence).toContain('verification-evidence');
   });
 });

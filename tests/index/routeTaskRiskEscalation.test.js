@@ -66,7 +66,7 @@ describe('computeRiskEscalation (FR-005)', () => {
       previousRouteSummary: null,
       config: SHADOW_CONFIG,
     });
-    expect(riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'] });
+    expect(riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
 
     routeSummary.riskEscalation = riskEscalation;
     applyEscalationToRouteSummary(routeSummary, { config: SHADOW_CONFIG });
@@ -103,7 +103,7 @@ describe('computeRiskEscalation (FR-005)', () => {
       previousRouteSummary: null,
       config: SHADOW_CONFIG,
     });
-    expect(riskEscalation).toEqual({ level: 'high', sources: ['stuck-risk'] });
+    expect(riskEscalation).toEqual({ level: 'high', sources: ['stuck-risk'], stage: 'shadow' });
   });
 
   it('never de-escalates — previous high survives empty current signals', async () => {
@@ -116,7 +116,7 @@ describe('computeRiskEscalation (FR-005)', () => {
       previousRouteSummary: { riskEscalation: { level: 'high', sources: ['risk-floor'] } },
       config: SHADOW_CONFIG,
     });
-    expect(riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'] });
+    expect(riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
   });
 
   it('replay is a no-op — identical inputs yield an identical result', async () => {
@@ -129,7 +129,7 @@ describe('computeRiskEscalation (FR-005)', () => {
     const first = computeRiskEscalation(input);
     const second = computeRiskEscalation(input);
     expect(second).toEqual(first);
-    expect(second).toEqual({ level: 'high', sources: ['risk-floor'] });
+    expect(second).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
   });
 
   it('stage off → null unconditionally, even with a persisted previous riskEscalation', async () => {
@@ -164,7 +164,19 @@ describe('computeRiskEscalation (FR-005)', () => {
         },
       },
     });
-    expect(riskEscalation).toEqual({ level: 'none', sources: [] });
+    expect(riskEscalation).toEqual({ level: 'none', sources: [], stage: 'shadow' });
+  });
+
+  it('stamps the resolved stage on every non-off result (canary/default)', async () => {
+    const { computeRiskEscalation } = await loadRouteTaskModule();
+    for (const stage of ['canary', 'default']) {
+      const riskEscalation = computeRiskEscalation({
+        routeSummary: highRiskSummary(),
+        previousRouteSummary: null,
+        config: { routing: { escalation: { stage } } },
+      });
+      expect(riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage });
+    }
   });
 });
 
@@ -177,6 +189,16 @@ describe('compactRouteSummary (FR-005 persistence)', () => {
       executionContract: { modelTier: 'code' },
     });
     expect(compacted.riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'] });
+  });
+
+  it('riskEscalation.stage survives compaction for the Stop-gate re-check', async () => {
+    const { compactRouteSummary } = await loadRouteTaskModule();
+    const compacted = compactRouteSummary({
+      line: 'task=non-trivial | escalate=high(risk-floor)',
+      riskEscalation: { level: 'high', sources: ['risk-floor'], stage: 'shadow' },
+      executionContract: { modelTier: 'code' },
+    });
+    expect(compacted.riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
   });
 });
 
@@ -200,7 +222,10 @@ describe('routeTask — escalate= segment (FR-005)', () => {
       { deadlineMs: 20_000 },
     );
 
-    expect(result.routeSummary.riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'] });
+    expect(result.routeSummary.riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
     expect(result.routeSummary.line).toContain('escalate=high(risk-floor)');
+    // Advisory surface is not enforcement: shadow still emits the tier escalation lane.
+    expect(result.routeSummary.escalatedTier).toBeTruthy();
+    expect(result.routeSummary.tierLane?.tier).toBe(result.routeSummary.escalatedTier);
   });
 });

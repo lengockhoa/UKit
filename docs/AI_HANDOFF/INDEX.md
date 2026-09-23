@@ -9,7 +9,7 @@ Cycle: C48 — v3 reshape remainder (M05.2 conformance rescope, shadow rollout, 
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-001 | Engine conformance contract (M05.2 rescope): manifest + doc + consistency test | P1 | M | ready | - | - | tasks/TASK-001.md |
+| TASK-001 | Engine conformance contract (M05.2 rescope): manifest + doc + consistency test | P1 | M | pending_review | ExT001 | - | tasks/TASK-001.md |
 | TASK-002 | `ukit doctor --conformance` flag | P2 | S | ready | - | - | tasks/TASK-002.md |
 | TASK-003 | Shadow stage semantics: stamp `riskEscalation.stage`, suppress Stop-gate enforcement under shadow | P1 | M | ready | - | - | tasks/TASK-003.md |
 | TASK-004 | Stage-key shadow rollout: shipped config flip + rollback doc | P1 | S | ready | - | - | tasks/TASK-004.md |

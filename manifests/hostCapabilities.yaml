@@ -32,7 +32,7 @@ hosts:
     subagents:               { state: tested,    evidence: tests/consistency/ompAgentParity.test.js }
     hooks:                   { state: tested,    evidence: tests/hooks/ompHookBridge.test.js }
     session-start-injection: { state: tested,    evidence: tests/hooks/ompHookBridge.test.js }
-    stop-gate:               { state: unknown }
+    stop-gate:               { state: tested,    evidence: tests/hooks/ompHookBridge.test.js }
     slash-commands:          { state: observed,  note: 'delegation parentheticals checked by tests/consistency/ompCommandParity.test.js' }
     owner-file-injection:    { state: unknown }
     settings-env:            { state: observed,  note: 'template_project/.omp/config.yml modelRoles reviewed by ompAgentParity' }

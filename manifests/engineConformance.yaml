@@ -1,0 +1,32 @@
+# Engine conformance contract (M05.2 rescope — V3_RESHAPE §5).
+# Same logical route on all 3 engines; same completion semantics where the host
+# supports blocking; documented degradation elsewhere.
+# Every class x host cell carries a support value:
+#   enforced  — the host can hard-block / a gate reads persisted state (evidence required)
+#   degraded  — the mechanism exists only as advisory text on this host (note required)
+#   advisory  — stdout/prompt text the model is asked to respect; no enforcement expected
+# Human mirror: docs/ENGINE_CONFORMANCE.md
+# Consistency enforced by: tests/consistency/engineConformance.test.js
+version: 1
+routeParity:
+  mechanism: shared-mirror   # all engines route through the same route-task.mjs
+  evidence: tests/consistency/engineConformance.test.js
+classes:
+  host-enforced:
+    description: hook can hard-block (PreToolUse deny, Stop gate, hook deadlines)
+    hosts:
+      claude-code: { support: enforced, evidence: tests/hooks/blockDangerous.test.js }
+      codex:       { support: degraded, note: 'no PreToolUse hook surface; deny rules are advisory text in AGENTS.md/settings' }
+      omp:         { support: enforced, evidence: tests/hooks/ompHookBridge.test.js }
+  state-checked:
+    description: persisted state a gate reads (completionEvidence, ledger counters, riskEscalation)
+    hosts:
+      claude-code: { support: enforced, evidence: tests/hooks/executionLedgerRiskGate.test.js }
+      codex:       { support: degraded, note: 'no Stop hook; completionEvidence is advisory in .codex/README.md' }
+      omp:         { support: enforced, evidence: tests/hooks/ompHookBridge.test.js }
+  advisory:
+    description: stdout/prompt text the model is asked to respect (routes, suppress, budgets)
+    hosts:
+      claude-code: { support: advisory }
+      codex:       { support: advisory }
+      omp:         { support: advisory }

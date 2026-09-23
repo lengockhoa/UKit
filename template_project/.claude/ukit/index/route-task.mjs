@@ -3726,7 +3726,8 @@ export function computeRiskEscalation({
   previousRouteSummary = null,
   config = null,
 } = {}) {
-  if (resolveRouteStage(config, 'escalation') === 'off') {
+  const stage = resolveRouteStage(config, 'escalation');
+  if (stage === 'off') {
     return null;
   }
   const sourceFlags = config?.routing?.escalation?.sources ?? {};
@@ -3747,7 +3748,7 @@ export function computeRiskEscalation({
   const level = RISK_ESCALATION_LEVELS[derivedLevel] >= previousLevel
     ? derivedLevel
     : previous.level;
-  return { level, sources };
+  return { level, sources, stage };
 }
 
 // FR-005: buildRouteSummary runs before riskEscalation exists, so the
