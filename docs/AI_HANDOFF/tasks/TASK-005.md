@@ -225,3 +225,28 @@ reproduce — receipt cells carry codes/bands only, no raw probabilities.)
 - The worktree has no installed `.claude/` mirror (gitignored); nothing to sync
   there — `installedMirrorSync.test.js` builds its own fixture mirror.
 - `node_modules` symlinked from repo root for `yarn test`.
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: approved
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (omp:FixT005) — same-model; waived per human-approved Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override, C46/C49/C50/C51 precedent)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/index/unicDecision.test.js tests/index/routeTaskRiskEscalation.test.js tests/index/routeTaskAtomicWrites.test.js tests/consistency/installedMirrorSync.test.js
+  result: 31 pass / 0 fail (4 files, fresh run on main @ 47b505d5)
+TEST_PLAN_COVERAGE: all-followed — 2 regression tests added with real RED output (assertion failures pasted); prior 8 tests still green
+FINDINGS:
+  critical: none
+  important: none — both round-1 findings verified fixed on main:
+    - route-task.mjs:1885 — shadowBaselineFor now reads routeSummary?.execution?.rigor; score→label mapping via answerCandidateLabel (1892-1898) with case-insensitive compare (1917), so rigor counts in agreement
+    - route-task.mjs:1911-1913 — probabilityBands resolves the candidate label before indexing answer.probabilities; score answers produce real bands (test asserts 'medium')
+  minor: none — lazy import + stale comment also cleaned (static import at route-task.mjs:21)
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: execution.rigor is null in the deterministic route today (route-task.mjs:543), so the rigor baseline resolves to 'unknown' in production until a rigor resolver lands — correct fail-soft posture, not a defect of this fix. Executor model equals reviewer model — covered by the Model-Tier Guard Override already recorded for cycle C52.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+Reason: single-model harness (devin/swe-2 only); override approved by human 2026-09-23 for cycle C52.
