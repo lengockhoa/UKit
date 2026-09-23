@@ -17,10 +17,10 @@ The master records pstack snapshot `0.15.2`, observed on 2026-09-21. Astra-Ares 
 | M01 Unified route, rigor, Fast Path | Implemented | 1.1 + 1.2'–1.4' (v3) | execution contracts, task router, runtime config, mirrors | parity, golden classification, Fast Path, escalation tests; `risk=`/`suppress:`/`escalate=`/`limits=` segments live behind stage keys |
 | M02 Bug fix and issue implementation | Implemented | 2' playbook policies (v3) | router, triage, resolver, impact, workflow policy | bug-fix + issue-implementation policies shipped (SPEC-playbook-todo, C46) |
 | M03 Verification, evidence, conditional design | Implemented | 3.1' typed verdicts (v3) | verification plan, impact, ledger, model/review policy | typed verdicts + patch-id currency shipped (SPEC-typed-verdicts, C46) |
-| M04 Continuity and safe learning | Deferred | 4.1-4.2 | continuation, ledger, handoff, memory/learning | keep-deferred per M05.1' program-gate verdict (2026-09-23) |
-| M05 Evaluation and cross-engine rollout | Evaluated | 5.1' + 5.2-rescope (v3) | tests, diagnostics, adapter parity | ceremony delta measured 2026-09-23 (28 cases: suppressed 0→12, elapsedMs 48→31, eligible 3); conformance matrix shipped C48 |
-| M06 Advanced experiments | Deferred | 6.1-6.2 | existing orchestrator and model tiers | measured net gain or explicit rejection — keep-deferred per verdict |
-| M07 Project-wide UNIC Decision Agent | Rejected | 7.1-7.4 | current policy owners plus thin typed adapter and host adapters | cut by V3_RESHAPE → decision table v2 (deferred) |
+| M04 Continuity and safe learning | Implemented | 4.1 + 4.2 | continuation, ledger, handoff, memory/learning | resumable-run C10 record + ledger/route/reinject wiring (TASK-006/007); learning candidates + delta overlays (TASK-008/009); shipped C52 |
+| M05 Evaluation and cross-engine rollout | Implemented | 5.1' + 5.2-rescope (v3) | tests, diagnostics, adapter parity | ceremony delta measured 2026-09-23 (28 cases: suppressed 0→12, elapsedMs 48→31, eligible 3); conformance matrix extended with C52 mechanism rows + promotion evidence (TASK-010) |
+| M06 Advanced experiments | Implemented | 6.1 + 6.2 | existing orchestrator and model tiers | deliberation experiments (Arena/Swarm/smart-judge, TASK-011) + bounded dynamic workflow (TASK-012), both disabled-by-default behind experiments.* stage keys; shipped C52 |
+| M07 Project-wide UNIC Decision Agent | Implemented | 7.1-7.4 (realized) | decision registry, preflight, lease, shadow evaluator, coverage guard, unic-decision CLI mirror | reinstated by user 2026-09-23 as real Laya API implementation (unic-decision/laya-multilingual via UNIC gateway /v1/chat/completions); src/decision/* + route wiring + coverage guard shipped C52 |
 
 Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`, `Evaluated`, `Deferred`, and `Rejected`. A stream is not `Implemented` until source, installed mirrors, and targeted tests are complete. It is not `Evaluated` until behavior and cost gates pass.
 
@@ -55,9 +55,9 @@ Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`
 
 ## Next Action
 
-**Reshaped 2026-09-23** per [`V3_RESHAPE.md`](V3_RESHAPE.md): the 20-milestone program is superseded by a 6-milestone core + cross-cutting mechanics. M07 Decision Agent is replaced by a deterministic decision table (decision table v2); R0–R4 collapses to `riskFloor`; C02-consumed/C03-graph/C05-invalidation/C13–C17 are cut. Ready-to-implement specs: `SPEC-playbook-todo.md`, `SPEC-principle-index.md`, `SPEC-typed-verdicts.md`, `SPEC-model-roles.md`, `SPEC-decision-log.md`.
+**Program complete 2026-09-24 (C52).** All seven streams Implemented: v3 core (C46–C49) plus the previously deferred M04.1/M04.2/M05.2-rescope/M06 and a reinstated M07 implemented for real against the UNIC Laya typed-decision API — user decisions 2026-09-23 overrode the keep-deferred program-gate verdict and the decision-table-v2 cut. Stage keys ship `off`/`shadow` per spec; promotion to canary/default requires measured evidence per M05.2-rescope semantics.
 
-**Program-gate verdict (M05.1', measured 2026-09-23):** fresh `node scripts/bench/v3-ceremony.mjs` run — 28 cases; `fastPathOff` suppressed=0, elapsedMs=48; `fastPathOn` suppressed=12, elapsedMs=31; delta suppressed=+12, elapsedMs=−17, fastPathEligibleCount=3 (elapsedMs is timing-noisy across runs; suppressed/eligible are stable). The ceremony delta is real but modest: M04.1, M04.2, the M05.2 rescope remainder, and M06 stay deferred; stage promotion to canary is not justified by this delta — re-decide only on new evidence. v3 core complete: M01.1 + M01.2'–M01.4' (C47, plus the C49 `limits=` route-text fragment), M02'/M03.1' (C46), M05.1' (C47, evaluated above); all three stage keys shipped `shadow` (C48).
+**Program-gate verdict (M05.1', measured 2026-09-23):** fresh `node scripts/bench/v3-ceremony.mjs` run — 28 cases; `fastPathOff` suppressed=0, elapsedMs=48; `fastPathOn` suppressed=12, elapsedMs=31; delta suppressed=+12, elapsedMs=−17, fastPathEligibleCount=3 (elapsedMs is timing-noisy across runs; suppressed/eligible are stable). Verdict superseded for deferral purposes by user direction; the measurement remains the baseline for future stage-promotion decisions.
 
 ## Update Protocol
 

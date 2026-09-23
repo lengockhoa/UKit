@@ -1,4 +1,14 @@
 # Worklog
+## 2026-09-24 — handoff C52: remaining pstack backlog shipped (M04/M05.2/M06 + M07 Laya)
+
+- Cycle C52 (12 tasks, 6 waves, 1 fix round) shipped every deferred pstack item per user decision overriding the keep-deferred program-gate verdict, plus M07 reinstated as a real implementation against the UNIC Laya typed-decision API (`unic-decision/laya-multilingual` via OpenAI-compatible `/v1/chat/completions` on the configured UNIC gateway; env-indirection credentials, no literal keys).
+- M07: `src/decision/` protocol + state packet + typed client (TASK-002), registry + atomic preflight + lease/cache-epoch (TASK-003), shadow evaluator + route wiring + `scripts/audit/decision-coverage.mjs` CI guard with keyed allowlist (TASK-004), installed mirror `unic-decision.mjs` CLI + route-task shadow hook + ledger decision receipts (TASK-005).
+- M04.1: `resumable-run.mjs` C10 record + validation/freshness (TASK-006), wired through ledger journal event + route-task emit + reinject-context resume (TASK-007).
+- M04.2: learning candidates observation→scoped candidate (TASK-008), delta overlays validate/apply/conflict/rollback (TASK-009).
+- M05.2-rescope: engine conformance matrix extension + promotion evidence rows (TASK-010). M06: deliberation experiments Arena/Swarm/smart-judge (TASK-011) + bounded dynamic workflow experiment (TASK-012), both disabled-by-default.
+- Mid-flight fix: `handoff-model-guard.sh` `tierOf` now maps omp aliases `@slow→smart`, `@default→code`, `@smol→lite` (installed + template copies identical); human-approved Model-Tier Guard Override recorded for the single-model harness.
+- Review: 11×approved_minor + 1×approved after 1 fix round (TASK-005: shadowBaselineFor rigor read + probabilityBands score-key mismatch). Coverage guard green: 18 decision points. Pushed ac16e842.
+
 
 ## 2026-09-23 — release 3.0.3 shipped to npm
 
