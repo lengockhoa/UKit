@@ -20,6 +20,7 @@ Create the template-native `resumable-run.mjs` runtime module: the versioned, bo
 ## Progress
 
 <!-- milestone entries appended by executor -->
+- 2026-09-24T00:43:53+0700 · milestone: green — C10 resumable-run module + tests · last-green: yarn test tests/core/resumableRun.test.js tests/consistency/installedMirrorSync.test.js (16/16 pass) · files: template_project/.claude/ukit/runtime/resumable-run.mjs, tests/core/resumableRun.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -64,5 +65,49 @@ yarn test tests/core/resumableRun.test.js tests/consistency/installedMirrorSync.
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:W2T006 (feature-implementer)
+SUMMARY: Implemented template-native runtime/resumable-run.mjs — the versioned, bounded, redacted C10 record with validateResumableRun, writeResumableRun (fail-closed withAsyncLock + bounded JSONL journal, atomic tmp+rename, stage-gated on continuity.resumableRun.stage), readResumableRun (fresh|stale|invalid|absent + selective invalidation), invalidateResumableRun, RESUMABLE_RUN_SCHEMA_VERSION, safeTaskId, resumableRunPath. Installed-mirror sync is automatic: manifests/platform.full.yaml ships .claude/ukit/runtime as a directory item (ukit-runtime-scripts), verified by installedMirrorSync.test.js.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 7 cases covered (round-trip, schema validation, bounds, freshness/selective invalidation, corrupt, lock-timeout journal, redaction) plus absent/stage-off/boundary-reset/invalidate coverage.
+FILES_CHANGED:
+  - template_project/.claude/ukit/runtime/resumable-run.mjs: new module (validate/write/read/invalidate, journal reconcile, redaction via sensitive-value-scanner, fingerprints-only sourceSnapshot)
+  - tests/core/resumableRun.test.js: new test file (12 tests)
+TESTS_ADDED:
+  - tests/core/resumableRun.test.js: validateResumableRun (3), write/read (4), freshness+invalidation (4), fail-closed lock discipline (1)
+RED_OUTPUT: |
+  $ yarn test tests/core/resumableRun.test.js
+  FAIL  tests/core/resumableRun.test.js [ tests/core/resumableRun.test.js ]
+  Error: Failed to load url ../../template_project/.claude/ukit/runtime/resumable-run.mjs
+  (resolved id: ../../template_project/.claude/ukit/runtime/resumable-run.mjs) in
+  /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-006/tests/core/resumableRun.test.js.
+  Does the file exist?
+   ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+   Test Files  1 failed (1)
+        Tests  no tests
+VERIFICATION:
+  command: yarn test tests/core/resumableRun.test.js tests/consistency/installedMirrorSync.test.js
+  result: 16 pass / 0 fail / exit 0
+  output_excerpt: |
+     ✓ tests/core/resumableRun.test.js (12 tests) 170ms
+     ✓ tests/consistency/installedMirrorSync.test.js (4 tests) 1528ms
+       ✓ installed mirror sync tool > restores drifted mirror files — raw text and an unrendered token copy — and then reports clean 510ms
+       ✓ installed mirror sync tool > compares settings.json section-wise: managed env keys are tolerated in either direction 364ms
+       ✓ installed mirror sync tool > reports a mirror-only file instead of deleting it 360ms
+     Test Files  2 passed (2)
+          Tests  16 passed (16)
+ISSUES: none — one mid-implementation fix: writeResumableRun now honors a caller-provided updatedAt so journal reconciliation ordering is deterministic (journaled newest-wins snapshots); invalidateResumableRun drains the journal inside its lock so invalidation applies to the newest known state.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE; per handoff protocol the reviewer is a separate session picking pending_review (INDEX.md update is the orchestrator's step, not the executor's).
+NEXT: ready for review
+```
+
+---
 
 ---

@@ -22,6 +22,7 @@ Build the pure, offline-testable typed-decision core: question encoders, bounded
 ## Progress
 
 <!-- milestone entries appended by executor -->
+- 2026-09-24T00:42:07+0700 · milestone: green — protocol/statePacket/client implemented · last-green: yarn test tests/decision/{protocol,statePacket,client}.test.js → 39/39 pass · files: src/decision/protocol.js, src/decision/statePacket.js, src/decision/client.js, tests/decision/protocol.test.js, tests/decision/statePacket.test.js, tests/decision/client.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -70,3 +71,43 @@ yarn test tests/decision/protocol.test.js tests/decision/statePacket.test.js tes
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:W2T002 (feature-implementer)
+SUMMARY: Implemented the M07 typed-decision core: `src/decision/protocol.js` (encodeQuestion/encodeBatch/parseBatchResponse/classifyLanguage — tool_calls parsed as data, never dispatched), `src/decision/statePacket.js` (C13 packet builder, deterministic estimator + byte backstop, 1024/512 budget gate, pre-serialization sensitive-value gate via `sensitiveValueScanner`), `src/decision/client.js` (`createDecisionClient` + `resolveCheckpoint`; gatewayProbe env-indirection endpoint/auth, Bearer vs x-api-key by key source, deadline abort, one bounded transient retry, failureThreshold/cooldownMs circuit breaker, healthProbe).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 7 rows covered across the 3 test files.
+FILES_CHANGED:
+  - src/decision/protocol.js: new — question encoders, batch encoder, response parser, language classifier
+  - src/decision/statePacket.js: new — buildStatePacket/serializeStatePacket/estimateTokens/assertStateBudget/redactStatePacket
+  - src/decision/client.js: new — createDecisionClient/resolveCheckpoint
+  - tests/decision/protocol.test.js: new (14 tests)
+  - tests/decision/statePacket.test.js: new (11 tests)
+  - tests/decision/client.test.js: new (14 tests)
+TESTS_ADDED:
+  - tests/decision/protocol.test.js: encode choice/noul/score, encodeBatch body, accepted parse, malformed/duplicate/out-of-enum partial, missing-answer, abstained, malformed envelope, hostile-name no-dispatch, classifyLanguage VI/mixed/EN/unknown
+  - tests/decision/statePacket.test.js: whitelist build, deterministic serialization, 1024/1025-token boundary, 512 English budget, unknown→multilingual budget, blocked-sensitive, gate-disable
+  - tests/decision/client.test.js: accepted batch POST shape, VI→multilingual checkpoint, timeout, circuit open/half-open, blocked-sensitive pre-transport, state-too-large pre-transport, transient retry, endpoint-unconfigured, disabled plane, Bearer vs x-api-key, healthProbe
+RED_OUTPUT: |
+   FAIL  tests/decision/protocol.test.js [ tests/decision/protocol.test.js ]
+   FAIL  tests/decision/statePacket.test.js [ tests/decision/statePacket.test.js ]
+   FAIL  tests/decision/client.test.js [ tests/decision/client.test.js ]
+  Error: Failed to load url ../../src/decision/protocol.js ... Does the file exist?
+   Test Files  3 failed (3)
+        Tests  no tests
+VERIFICATION:
+  command: yarn test tests/decision/protocol.test.js tests/decision/statePacket.test.js tests/decision/client.test.js
+  result: 39 pass / 0 fail / exit 0
+  output_excerpt: |
+     ✓ tests/decision/protocol.test.js (14 tests) 5ms
+     ✓ tests/decision/statePacket.test.js (11 tests) 5ms
+     ✓ tests/decision/client.test.js (14 tests) 43ms
+     Test Files  3 passed (3)
+          Tests  39 passed (39)
+  Done in 0.63s.
+ISSUES: none — note: worktree needed `node_modules` symlink to repo root for `yarn test` (vitest binary); untracked, not committed.
+STATUS: PASS
+HANDOFF_TO_REVIEWER: yes — per wave-2 pipeline
+NEXT: ready for review
