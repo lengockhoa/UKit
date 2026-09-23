@@ -183,6 +183,36 @@ function pushNonEmptyStringError(errors, value, label) {
   }
 }
 
+// Reserved rollout stages for every feature-stage key (routing.*, decisionPlane.*,
+// continuity.*, learning.*). Stages promote off → shadow → canary → default;
+// absence always means 'off'. Single source of truth — validators and stage
+// resolvers share this set.
+export const VALID_ROUTE_STAGES = new Set(['off', 'shadow', 'canary', 'default']);
+
+// Generic stage resolver for dotted paths like 'decisionPlane.stage' or
+// 'continuity.resumableRun.stage'. Absent config, absent key, non-object
+// intermediate, or malformed stage value all resolve to 'off' — a bad config
+// can never promote a feature. The validator reports the same malformed value
+// as an error, so 'off' here is the safe fallback, not silent acceptance.
+export function resolveConfigStage(config = null, path) {
+  const keys = String(path ?? '').split('.');
+  let node = config;
+  for (const key of keys) {
+    if (!isPlainObject(node)) return 'off';
+    node = node[key];
+  }
+  return VALID_ROUTE_STAGES.has(node) ? node : 'off';
+}
+
+// Pushes a stage-enum error when `node.stage` is present but not reserved.
+// Absent stage is valid (absence = 'off'); a non-object node is reported by
+// the caller's own "must be an object" check.
+function pushStageError(errors, node, label) {
+  if (node.stage !== undefined && !VALID_ROUTE_STAGES.has(node.stage)) {
+    errors.push(`${label}.stage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+  }
+}
+
 export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
@@ -262,6 +292,36 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       rigor: { stage: 'off' },
       fastPath: { stage: 'off' },
       escalation: { stage: 'off' },
+    },
+    // C52 M07 UNIC Decision Agent (docs/pstack/UNIC_DECISION_SPEC §17). All
+    // stages ship 'off' — zero outbound calls, deterministic policy stays
+    // authoritative. `enabled:false` is the global emergency disable.
+    decisionPlane: {
+      enabled: true,
+      stage: 'off',
+      logicalModel: 'unic-decision',
+      checkpoints: {
+        default: 'unic-decision/laya-multilingual',
+        english: 'unic-decision/laya',
+        unknownLanguage: 'unic-decision/auto',
+      },
+      timeoutMs: 5000,
+      maxStateTokens: { multilingual: 1024, english: 512 },
+      maxEnumLabels: 11,
+      maxBatchQuestions: 8,
+      preflightRequired: true,
+      portableReasoningEfforts: ['low', 'medium', 'high', 'max'],
+      leaseChoices: [1, 2, 5, 10],
+      cachePolicy: {
+        decideBeforeLane: true,
+        freezeCacheSensitiveFields: true,
+        requireVerifiedNativeUpdate: true,
+      },
+      circuitBreaker: { failureThreshold: 3, cooldownMs: 30_000 },
+      // Per-family stage overrides (preflight, route, capability, verify,
+      // resume, learn, …) — absence = 'off'; names are declared by the
+      // decision registry, not here.
+      families: {},
     },
     // SPEC-model-roles: role→tier map injected into delegating-lane route output.
     // Values are tier names or 'inherit-parent' — never raw provider model IDs.
@@ -360,6 +420,25 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       proposals: { minCount: 3, minSessions: 2 },
       episodes: { autoWrite: false },
       tuning: { enabled: true, applyMode: 'manual' },
+      // C52 M04.2 stage keys (SPEC §5 FR-016–FR-018). candidates: repeated
+      // corrections/suppressions/escalations promote to a LearningCandidate
+      // only after minOccurrences + cross-session evidence; report-only at
+      // 'shadow'. overlays: delta overlays on policy fields; base-version
+      // mismatch → conflict, never silent apply. Promotion stays manual.
+      candidates: { stage: 'off', minOccurrences: 3 },
+      overlays: { stage: 'off' },
+    },
+    // C52 M04.1 compact resumable state (SPEC §5 FR-012–FR-015). Stage 'off'
+    // → no resumable-run records written or consumed; resume falls back to
+    // the existing reinject path.
+    continuity: {
+      resumableRun: { stage: 'off' },
+    },
+    // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
+    // zero calls and zero prompt content when off; no auto-promotion.
+    experiments: {
+      deliberation: { enabled: false },
+      dynamicWorkflow: { enabled: false, maxAttemptsPerFailure: 2, noProgressCap: 3 },
     },
     safePatch: {
       enabled: true,
@@ -539,7 +618,6 @@ export function validateRuntimeConfig(config) {
     if (!isPlainObject(config.routing)) {
       errors.push('routing must be an object.');
     } else {
-      const VALID_ROUTE_STAGES = new Set(['off', 'shadow', 'canary', 'default']);
       for (const key of ['routeSchema', 'rigor', 'fastPath', 'escalation']) {
         const stageKey = config.routing[key];
         if (stageKey === undefined) {
@@ -547,9 +625,133 @@ export function validateRuntimeConfig(config) {
         }
         if (!isPlainObject(stageKey)) {
           errors.push(`routing.${key} must be an object.`);
-        } else if (stageKey.stage !== undefined
-          && !VALID_ROUTE_STAGES.has(stageKey.stage)) {
-          errors.push(`routing.${key}.stage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+        } else {
+          pushStageError(errors, stageKey, `routing.${key}`);
+        }
+      }
+    }
+  }
+
+  // C52 M07 decisionPlane — optional-present, additive-namespaced. Absent →
+  // valid (pre-C52 configs); present → stage keys must hold reserved stages,
+  // present fields must be well-typed. families.* accepts arbitrary family
+  // names (declared by the decision registry) but every family stage is
+  // enum-checked.
+  if (config.decisionPlane !== undefined) {
+    if (!isPlainObject(config.decisionPlane)) {
+      errors.push('decisionPlane must be an object.');
+    } else {
+      const decisionPlane = config.decisionPlane;
+      if (decisionPlane.enabled !== undefined) {
+        pushBooleanError(errors, decisionPlane.enabled, 'decisionPlane.enabled');
+      }
+      pushStageError(errors, decisionPlane, 'decisionPlane');
+      if (decisionPlane.timeoutMs !== undefined) {
+        pushPositiveNumberError(errors, decisionPlane.timeoutMs, 'decisionPlane.timeoutMs');
+      }
+      if (decisionPlane.maxEnumLabels !== undefined) {
+        pushPositiveNumberError(errors, decisionPlane.maxEnumLabels, 'decisionPlane.maxEnumLabels');
+      }
+      if (decisionPlane.maxBatchQuestions !== undefined) {
+        pushPositiveNumberError(errors, decisionPlane.maxBatchQuestions, 'decisionPlane.maxBatchQuestions');
+      }
+      if (decisionPlane.preflightRequired !== undefined) {
+        pushBooleanError(errors, decisionPlane.preflightRequired, 'decisionPlane.preflightRequired');
+      }
+      if (decisionPlane.maxStateTokens !== undefined) {
+        if (!isPlainObject(decisionPlane.maxStateTokens)) {
+          errors.push('decisionPlane.maxStateTokens must be an object.');
+        } else {
+          pushPositiveNumberError(errors, decisionPlane.maxStateTokens.multilingual, 'decisionPlane.maxStateTokens.multilingual');
+          pushPositiveNumberError(errors, decisionPlane.maxStateTokens.english, 'decisionPlane.maxStateTokens.english');
+        }
+      }
+      if (decisionPlane.checkpoints !== undefined) {
+        if (!isPlainObject(decisionPlane.checkpoints)) {
+          errors.push('decisionPlane.checkpoints must be an object.');
+        } else {
+          for (const key of ['default', 'english', 'unknownLanguage']) {
+            if (decisionPlane.checkpoints[key] !== undefined) {
+              pushNonEmptyStringError(errors, decisionPlane.checkpoints[key], `decisionPlane.checkpoints.${key}`);
+            }
+          }
+        }
+      }
+      if (decisionPlane.leaseChoices !== undefined && !Array.isArray(decisionPlane.leaseChoices)) {
+        errors.push('decisionPlane.leaseChoices must be an array.');
+      }
+      if (decisionPlane.portableReasoningEfforts !== undefined
+        && !Array.isArray(decisionPlane.portableReasoningEfforts)) {
+        errors.push('decisionPlane.portableReasoningEfforts must be an array.');
+      }
+      if (decisionPlane.cachePolicy !== undefined && !isPlainObject(decisionPlane.cachePolicy)) {
+        errors.push('decisionPlane.cachePolicy must be an object.');
+      }
+      if (decisionPlane.circuitBreaker !== undefined) {
+        if (!isPlainObject(decisionPlane.circuitBreaker)) {
+          errors.push('decisionPlane.circuitBreaker must be an object.');
+        } else {
+          if (decisionPlane.circuitBreaker.failureThreshold !== undefined) {
+            pushPositiveNumberError(errors, decisionPlane.circuitBreaker.failureThreshold, 'decisionPlane.circuitBreaker.failureThreshold');
+          }
+          if (decisionPlane.circuitBreaker.cooldownMs !== undefined) {
+            pushPositiveNumberError(errors, decisionPlane.circuitBreaker.cooldownMs, 'decisionPlane.circuitBreaker.cooldownMs');
+          }
+        }
+      }
+      if (decisionPlane.families !== undefined) {
+        if (!isPlainObject(decisionPlane.families)) {
+          errors.push('decisionPlane.families must be an object.');
+        } else {
+          for (const [family, familyConfig] of Object.entries(decisionPlane.families)) {
+            if (!isPlainObject(familyConfig)) {
+              errors.push(`decisionPlane.families.${family} must be an object.`);
+            } else {
+              pushStageError(errors, familyConfig, `decisionPlane.families.${family}`);
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // C52 M04.1 continuity — optional-present; resumableRun carries one stage key.
+  if (config.continuity !== undefined) {
+    if (!isPlainObject(config.continuity)) {
+      errors.push('continuity must be an object.');
+    } else if (config.continuity.resumableRun !== undefined) {
+      if (!isPlainObject(config.continuity.resumableRun)) {
+        errors.push('continuity.resumableRun must be an object.');
+      } else {
+        pushStageError(errors, config.continuity.resumableRun, 'continuity.resumableRun');
+      }
+    }
+  }
+
+  // C52 M06 experiments — optional-present; both experiments are
+  // disabled-by-default booleans plus bounded breakers.
+  if (config.experiments !== undefined) {
+    if (!isPlainObject(config.experiments)) {
+      errors.push('experiments must be an object.');
+    } else {
+      if (config.experiments.deliberation !== undefined) {
+        if (!isPlainObject(config.experiments.deliberation)) {
+          errors.push('experiments.deliberation must be an object.');
+        } else {
+          pushBooleanError(errors, config.experiments.deliberation.enabled, 'experiments.deliberation.enabled');
+        }
+      }
+      if (config.experiments.dynamicWorkflow !== undefined) {
+        if (!isPlainObject(config.experiments.dynamicWorkflow)) {
+          errors.push('experiments.dynamicWorkflow must be an object.');
+        } else {
+          pushBooleanError(errors, config.experiments.dynamicWorkflow.enabled, 'experiments.dynamicWorkflow.enabled');
+          if (config.experiments.dynamicWorkflow.maxAttemptsPerFailure !== undefined) {
+            pushPositiveNumberError(errors, config.experiments.dynamicWorkflow.maxAttemptsPerFailure, 'experiments.dynamicWorkflow.maxAttemptsPerFailure');
+          }
+          if (config.experiments.dynamicWorkflow.noProgressCap !== undefined) {
+            pushPositiveNumberError(errors, config.experiments.dynamicWorkflow.noProgressCap, 'experiments.dynamicWorkflow.noProgressCap');
+          }
         }
       }
     }
@@ -795,6 +997,24 @@ export function validateRuntimeConfig(config) {
           if (!VALID_APPLY_MODES.has(learning.tuning.applyMode)) {
             errors.push(`learning.tuning.applyMode must be one of: ${[...VALID_APPLY_MODES].join(', ')}.`);
           }
+        }
+      }
+      // C52 M04.2 stage keys — same optional-present contract as routing.*.
+      if (learning.candidates !== undefined) {
+        if (!isPlainObject(learning.candidates)) {
+          errors.push('learning.candidates must be an object.');
+        } else {
+          pushStageError(errors, learning.candidates, 'learning.candidates');
+          if (learning.candidates.minOccurrences !== undefined) {
+            pushPositiveNumberError(errors, learning.candidates.minOccurrences, 'learning.candidates.minOccurrences');
+          }
+        }
+      }
+      if (learning.overlays !== undefined) {
+        if (!isPlainObject(learning.overlays)) {
+          errors.push('learning.overlays must be an object.');
+        } else {
+          pushStageError(errors, learning.overlays, 'learning.overlays');
         }
       }
     }

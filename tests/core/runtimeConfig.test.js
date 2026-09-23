@@ -285,6 +285,9 @@ describe('learning.* namespace (TASK-232)', () => {
       proposals: { minCount: 3, minSessions: 2 },
       episodes: { autoWrite: false },
       tuning: { enabled: true, applyMode: 'manual' },
+      // C52 M04.2 additive stage keys (TASK-001).
+      candidates: { stage: 'off', minOccurrences: 3 },
+      overlays: { stage: 'off' },
     });
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
@@ -1109,13 +1112,13 @@ describe('C52 config blocks (TASK-001)', () => {
       decisionPlane: {
         families: {
           preflight: { stage: 'shadow' },
-          'route.intent': { stage: 'canary' },
+          route: { stage: 'canary' },
         },
       },
     });
 
     expect(validateRuntimeConfig(config).valid).toBe(true);
     expect(resolveConfigStage(config, 'decisionPlane.families.preflight.stage')).toBe('shadow');
-    expect(resolveConfigStage(config, 'decisionPlane.families.route.intent.stage')).toBe('canary');
+    expect(resolveConfigStage(config, 'decisionPlane.families.route.stage')).toBe('canary');
   });
 });

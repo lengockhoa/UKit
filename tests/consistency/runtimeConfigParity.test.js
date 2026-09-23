@@ -80,6 +80,11 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
   // (decisionPlane / continuity / learning.candidates+overlays / experiments)
   // deep-equal to the code defaults — same drift class as BUG-C21-17.
   it('shipped template carries the C52 blocks identical to the code defaults', () => {
+    const shipped = JSON.parse(
+      readFileSync(resolve(repoRoot, 'template_project/ukit/storage/config.json'), 'utf8'),
+    );
+    const defaults = buildDefaultRuntimeConfig();
+
     // toEqual on two undefined subtrees passes vacuously — pin presence first.
     expect(defaults.decisionPlane?.stage).toBe('off');
     expect(shipped.decisionPlane).toEqual(defaults.decisionPlane);

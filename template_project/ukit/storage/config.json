@@ -89,6 +89,30 @@
     "fastPath": { "stage": "shadow" },
     "escalation": { "stage": "shadow" }
   },
+  "decisionPlane": {
+    "enabled": true,
+    "stage": "off",
+    "logicalModel": "unic-decision",
+    "checkpoints": {
+      "default": "unic-decision/laya-multilingual",
+      "english": "unic-decision/laya",
+      "unknownLanguage": "unic-decision/auto"
+    },
+    "timeoutMs": 5000,
+    "maxStateTokens": { "multilingual": 1024, "english": 512 },
+    "maxEnumLabels": 11,
+    "maxBatchQuestions": 8,
+    "preflightRequired": true,
+    "portableReasoningEfforts": ["low", "medium", "high", "max"],
+    "leaseChoices": [1, 2, 5, 10],
+    "cachePolicy": {
+      "decideBeforeLane": true,
+      "freezeCacheSensitiveFields": true,
+      "requireVerifiedNativeUpdate": true
+    },
+    "circuitBreaker": { "failureThreshold": 3, "cooldownMs": 30000 },
+    "families": {}
+  },
   "modelRoles": {
     "code": "code",
     "judgment": "smart",
@@ -238,7 +262,16 @@
     "feedback": { "enabled": true, "maxEvents": 200 },
     "proposals": { "minCount": 3, "minSessions": 2 },
     "episodes": { "autoWrite": false },
-    "tuning": { "enabled": true, "applyMode": "manual" }
+    "tuning": { "enabled": true, "applyMode": "manual" },
+    "candidates": { "stage": "off", "minOccurrences": 3 },
+    "overlays": { "stage": "off" }
+  },
+  "continuity": {
+    "resumableRun": { "stage": "off" }
+  },
+  "experiments": {
+    "deliberation": { "enabled": false },
+    "dynamicWorkflow": { "enabled": false, "maxAttemptsPerFailure": 2, "noProgressCap": 3 }
   },
   "safePatch": {
     "enabled": true,
