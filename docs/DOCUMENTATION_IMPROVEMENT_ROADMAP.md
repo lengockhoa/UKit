@@ -681,24 +681,24 @@ This program must not:
 
 ### P2 — Progressive routing and enforcement
 
-| ID | Work item | Depends on | Acceptance evidence |
-|---|---|---|---|
-| DOC-201 | add context-layer metadata to routing/skills | DOC-101 | selected documents visible in bounded route trace |
-| DOC-202 | add host capability matrix with evidence states | DOC-002 | every capability is tested, observed, or unknown |
-| DOC-203 | implement documentation contract validator | DOC-001, DOC-102 | links, versions, variables, commands, budgets checked |
-| DOC-204 | integrate checks into doctor/release/package tests | DOC-203 | actionable maintainer diagnostics; no new user command required |
-| DOC-205 | consolidate bug docs while preserving index input | DOC-201 | triage/index benchmark passes |
-| DOC-206 | split prompt-caching shipped invariants from internal research | DOC-001 | installed content is concise; CTX rules remain enforced |
+| ID | Work item | Depends on | Acceptance evidence | Status |
+|---|---|---|---|---|
+| DOC-201 | add context-layer metadata to routing/skills | DOC-101 | selected documents visible in bounded route trace | shipped C28 · 2.6.8 |
+| DOC-202 | add host capability matrix with evidence states | DOC-002 | every capability is tested, observed, or unknown | shipped C28 · 2.6.8 |
+| DOC-203 | implement documentation contract validator | DOC-001, DOC-102 | links, versions, variables, commands, budgets checked | shipped C28 · 2.6.8 |
+| DOC-204 | integrate checks into doctor/release/package tests | DOC-203 | actionable maintainer diagnostics; no new user command required | shipped C28 · 2.6.8 |
+| DOC-205 | consolidate bug docs while preserving index input | DOC-201 | triage/index benchmark passes | shipped C28 · 2.6.8 |
+| DOC-206 | split prompt-caching shipped invariants from internal research | DOC-001 | installed content is concise; CTX rules remain enforced | shipped C28 · 2.6.8 |
 
 ### P3 — Optimization and governance
 
-| ID | Work item | Depends on | Acceptance evidence |
-|---|---|---|---|
-| DOC-301 | add benchmark scorecard and trend report | DOC-002, DOC-203 | release-to-release quality/efficiency visible |
-| DOC-302 | test optional path-scoped rules | DOC-202, DOC-201 | demonstrated benefit on at least one repeated-error case |
-| DOC-303 | detect unreferenced/duplicate docs | DOC-001, DOC-203 | advisory report reviewed with low false-positive rate |
-| DOC-304 | automate archive eligibility suggestions | DOC-301 | suggestions only; owner-controlled files excluded |
-| DOC-305 | revisit budgets and remove expired compatibility layers | two release cycles | ADR/retrospective evidence supports change |
+| ID | Work item | Depends on | Acceptance evidence | Status |
+|---|---|---|---|---|
+| DOC-301 | add benchmark scorecard and trend report | DOC-002, DOC-203 | release-to-release quality/efficiency visible | shipped C29 · 2.6.8 |
+| DOC-302 | test optional path-scoped rules | DOC-202, DOC-201 | demonstrated benefit on at least one repeated-error case | shipped C29 · 2.6.8 |
+| DOC-303 | detect unreferenced/duplicate docs | DOC-001, DOC-203 | advisory report reviewed with low false-positive rate | shipped C29 · 2.6.8 |
+| DOC-304 | automate archive eligibility suggestions | DOC-301 | suggestions only; owner-controlled files excluded | shipped C29 · 2.6.8 |
+| DOC-305 | revisit budgets and remove expired compatibility layers | two release cycles | ADR/retrospective evidence supports change | shipped C29 · 2.6.8 |
 
 Recommended execution order is P0 → P1 → P2 → P3. Do not start with bulk file moves or aggressive line reduction; the registry, tests, and baseline must exist first.
 

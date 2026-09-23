@@ -89,8 +89,8 @@ core/overlay renderer (`template_project/instructions/` + `yarn docs:render`/`:c
 parity→semantic+mutation tests, root-contract shrink ≥25% (CLAUDE 288→214,
 AGENTS 305→229) with internals extracted to shipped `template_project/docs/UKIT_INTERNALS.md`,
 WORKLOG/MEMORY rotation, PI_SPEC archive, user-first README.
-Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 025. Next queued: DOC-201..206 (P2)
-per `docs/AI_HANDOFF/INDEX.md` + carried P3 follow-ups listed there.
+Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 025. DOC-201..206 (P2) shipped in
+C28 (HISTORY row 028, 2.6.8); carried P3 follow-ups (DOC-301..305) shipped in C29 (row 029).
 
 **2026-09-19 — cycle-24 handoff run CLOSED: documentation roadmap first slice
 (DOC-001..DOC-006) shipped as 2.6.6** (npm parity verified, pushed to main).

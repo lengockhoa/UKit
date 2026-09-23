@@ -27,7 +27,7 @@ source. Same defect class as C50 TASK-005.
 
 ## Progress
 
-<!-- executor appends milestone entries per taskProgressGuard contract -->
+- 2026-09-23T18:05:00+07:00 · milestone: stale-pointer-cleanup · last-green: all 4 verification commands pass (grep exit 1 on stale claim; shipped record at STATUS.md:92; 11 roadmap rows marked; docs:render:check clean) · files: docs/STATUS.md, docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md, docs/AI_HANDOFF/tasks/TASK-002.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -88,3 +88,67 @@ Phase 4 reviewer append `## Reviewer Verdict` below Executor Report.
 Executor Report MUST open with EXECUTOR_TOOL / EXECUTOR_MODEL /
 EXECUTOR_SUBAGENT / RED_OUTPUT (FR-013).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:ExecC51T002 (feature-implementer)
+- STATUS: DONE
+
+### RED_OUTPUT
+
+```
+=== T1: stale claim (expect match now = RED) ===
+92:Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 025. Next queued: DOC-201..206 (P2)
+exit=0
+=== T3: DOC-20 count + shipped marker ===
+9
+(no "shipped" marker on any DOC-20x/DOC-30x row — matches were unrelated prose)
+```
+
+### Verification Output
+
+```
+$ grep -n "Next queued: DOC-201..206" docs/STATUS.md
+exit=1   # no match — stale claim removed
+
+$ grep -n "DOC-201..206" docs/STATUS.md
+92:Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 025. DOC-201..206 (P2) shipped in
+93:C28 (HISTORY row 028, 2.6.8); carried P3 follow-ups (DOC-301..305) shipped in C29 (row 029).
+
+$ grep -n "DOC-20" docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md   # rows present + shipped marker
+686:| DOC-201 | ... | shipped C28 · 2.6.8 |
+687:| DOC-202 | ... | shipped C28 · 2.6.8 |
+688:| DOC-203 | ... | shipped C28 · 2.6.8 |
+689:| DOC-204 | ... | shipped C28 · 2.6.8 |
+690:| DOC-205 | ... | shipped C28 · 2.6.8 |
+691:| DOC-206 | ... | shipped C28 · 2.6.8 |
+(+ prose refs at 116/126/691 unchanged; DOC-301..305 rows 697-701 marked shipped C29 · 2.6.8)
+
+$ yarn docs:render:check
+$ node scripts/docs/render-instructions.mjs --check
+Done in 0.21s.   # exit 0
+```
+
+### Files Changed
+
+- `docs/STATUS.md` — replaced stale `Next queued: DOC-201..206 (P2)` clause inside the
+  C25 close-out entry with the shipped record (C28 / HISTORY 028 / 2.6.8; P3 follow-ups
+  C29 / row 029). Rest of the historical entry untouched.
+- `docs/DOCUMENTATION_IMPROVEMENT_ROADMAP.md` — added `Status` column to §9 P2 and P3
+  tables; all 11 rows marked `shipped C28 · 2.6.8` / `shipped C29 · 2.6.8`. No rows deleted.
+
+### Notes
+
+- Version attribution verified via git history: `537710c5 release: 2.6.8 — code-intel
+  plane + memory v2 + docs governance (C26–C29)` — C28 and C29 both shipped under 2.6.8.
+- `yarn docs:render:check` initially failed in the worktree because gitignored generated
+  files (CLAUDE.md, AGENTS.md, template_project renders) were absent; ran `yarn docs:render`
+  to materialize them locally (gitignored — not in diff), then `--check` passed clean.
+  Main checkout was already green, confirming no real drift.
+- Scope note: P0/P1 tables left unmarked per task scope (P2/P3 only); they are also
+  shipped (C24/C25) but annotating them was not requested.
+
+HANDOFF_TO_REVIEWER: yes — per handoff pipeline.
+NEXT: ready for review
