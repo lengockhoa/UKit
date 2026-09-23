@@ -35,6 +35,9 @@ resolves a policy name through the precedence chain builtin < user < project.
 
 ## Progress
 
+- 2026-09-23T12:20:01+0700 · milestone: green — playbook store implemented, 11/11 tests pass · last-green: `vitest run tests/core/userPlaybooks.test.js` (11 pass) + `tests/index/taskRouting.test.js` (75 pass, no cycle regression) · files: src/core/userPlaybooks.js, tests/core/userPlaybooks.test.js · drift: none
+
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -88,3 +91,32 @@ appears, drop the default and let callers pass `builtins`. Executor: pick whiche
 keeps the module graph acyclic and note the choice in Executor Report.
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT006
+SUMMARY: New src/core/userPlaybooks.js — loadPlaybooks(dir) (hand-rolled frontmatter, malformed/empty-body/unreadable files skipped with warning), resolvePlaybook(policyName,{projectRoot,homeDir,builtins}) with precedence project > user > builtin, listPlaybooks merged view (builtin lanes derived from WORKFLOW_POLICY_BY_MODE inverse). builtins defaults to WORKFLOW_POLICIES imported from taskRouting.js — the future taskRouting→userPlaybooks edge (TASK-007) is cycle-safe because the binding is only dereferenced inside function bodies, never at module top-level.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 covered plus extras (unterminated frontmatter, unreadable file, unknown policy → null, listPlaybooks merge/empty)
+FILES_CHANGED:
+  - src/core/userPlaybooks.js: new module (loadPlaybooks/resolvePlaybook/listPlaybooks)
+  - tests/core/userPlaybooks.test.js: new suite, 11 tests
+TESTS_ADDED:
+  - tests/core/userPlaybooks.test.js: loadPlaybooks (5), resolvePlaybook (4), listPlaybooks (2)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/userPlaybooks.test.js
+  result: 11 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/userPlaybooks.test.js (11 tests) 25ms
+    Test Files  1 passed (1)
+    Tests  11 passed (11)
+  command: ../../node_modules/.bin/vitest run tests/index/taskRouting.test.js
+  result: 75 pass / 0 fail / exit 0 (regression check on the new core→index import edge)
+ISSUES: none — RED confirmed first (module-not-found); one bug found and fixed during GREEN (empty frontmatter `---\n---` missed closing fence; search offset 4→3)
+HANDOFF_TO_REVIEWER: yes — handoff pipeline; reviewer picks up pending_review
+NEXT: ready for review
+```
+

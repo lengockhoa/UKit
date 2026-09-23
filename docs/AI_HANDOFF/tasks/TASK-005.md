@@ -35,6 +35,9 @@ user wins id collision).
 
 ## Progress
 
+- 2026-09-23T12:17:30+07:00 · milestone: recordStore+userMemory GREEN · last-green: vitest 24/24 (userMemory 7, memoryV2 10, memoryMigration 7) · files: src/core/memory/recordStore.js, src/core/memory/userMemory.js, src/core/memory/storeV2.js, tests/core/userMemory.test.js · drift: none
+
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -87,3 +90,33 @@ update logic or is imported by userMemory — keep one copy (export from recordS
 records.js, executor's choice; do not duplicate the constant).
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT005
+SUMMARY: Extracted the v2 record-document core into recordStore.js (readRecordStore/writeRecordStore + shared PATCHABLE_FIELDS/isRawRecord/applyRecordPatch), delegated storeV2.js internals to it with public API + lazy migration unchanged, and added userMemory.js (user CRUD/query/stats at ~/.ukit/storage/memory/v2/records.json, no migration) plus loadMergedRecords (project ++ user, user wins id collision).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 covered (CRUD round-trip, absent file, merged user-wins, storeV2 regression) plus corrupt-file, schemaVersion-2 doc, query/stats, and normalize-drop cases.
+FILES_CHANGED:
+  - src/core/memory/recordStore.js: new — readRecordStore/writeRecordStore (verbatim from storeV2 readStore/saveRecords), PATCHABLE_FIELDS, isRawRecord, applyRecordPatch
+  - src/core/memory/storeV2.js: readStore/saveRecords/updateRecord delegate to recordStore.js; signatures and ensureMigrated flow unchanged
+  - src/core/memory/userMemory.js: new — loadUserRecords/saveUserRecords/addUserRecord/updateUserRecord/getUserRecord/queryUserRecords/userMemoryStats ({homeDir}={}) + loadMergedRecords
+  - tests/core/userMemory.test.js: new — 7 tests
+TESTS_ADDED:
+  - tests/core/userMemory.test.js: user CRUD round-trip; absent records.json; corrupt records.json; schemaVersion-2 atomic doc + query/stats; saveUserRecords normalize-drop; merged user-wins id collision; empty user store merge
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/userMemory.test.js tests/core/memoryV2.test.js tests/core/memoryMigration.test.js
+  result: 24 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/memoryV2.test.js (10 tests) 33ms
+    ✓ tests/core/userMemory.test.js (7 tests) 36ms
+    ✓ tests/core/memoryMigration.test.js (7 tests) 50ms
+    Test Files  3 passed (3)
+    Tests  24 passed (24)
+ISSUES: none — PATCHABLE_FIELDS exported once from recordStore.js (per Discussion); applyRecordPatch error prefix renamed to applyRecordPatch: (no test pins the old string).
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
+```

@@ -13,7 +13,7 @@ Cycle: C46 — User-Level .ukit layer (~/.ukit)
 | TASK-002 | Manifest `level` field in validateManifest | high | S | ready | - | - | tasks/TASK-002.md |
 | TASK-003 | Install pipeline user-layer seeding pass | high | M | ready | - | - | tasks/TASK-003.md |
 | TASK-004 | Config merge defaults←user←project | high | M | pending_review | omp:ExecT004 | - | tasks/TASK-004.md |
-| TASK-005 | recordStore extraction + userMemory store | high | M | ready | - | - | tasks/TASK-005.md |
+| TASK-005 | recordStore extraction + userMemory store | high | M | pending_review | omp:ExecT005 | - | tasks/TASK-005.md |
 | TASK-006 | Playbook store (userPlaybooks.js) | medium | M | ready | - | - | tasks/TASK-006.md |
 | TASK-007 | Router + route-task.mjs mirror integration | high | L | ready | - | - | tasks/TASK-007.md |
 | TASK-008 | `ukit playbook` command | medium | S | ready | - | - | tasks/TASK-008.md |

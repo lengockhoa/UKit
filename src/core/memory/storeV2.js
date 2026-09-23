@@ -4,14 +4,19 @@
 // Read ops call ensureMigrated() first so every consumer triggers the lazy
 // v1→v2 migration (SPEC §4); migrate.js is lazy-imported to break the
 // storeV2↔migrate import cycle (runMigration writes via saveRecords).
+// The record-document read/write core lives in recordStore.js (FR-007) so the
+// user-level store (userMemory.js) shares it without the migration flow.
 
 import fs from 'node:fs/promises';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createRecord, normalizeRecord } from './records.js';
-
-const SCHEMA_VERSION = 2;
+import {
+  readRecordStore,
+  writeRecordStore,
+  applyRecordPatch,
+  isRawRecord,
+} from './recordStore.js';
 
 // Per-process memoization for ensureMigrated — one-shot check per projectRoot.
 const migratedRoots = new Set();
@@ -43,11 +48,6 @@ async function ensureMigrated(projectRoot) {
   }
 }
 
-function isRawRecord(input) {
-  return input && typeof input === 'object' && typeof input.id === 'string'
-    && typeof input.status === 'string';
-}
-
 /**
  * loadRecords(projectRoot) → record[] — tolerant: invalid entries skipped.
  */
@@ -59,23 +59,7 @@ export async function loadRecords(projectRoot) {
 
 async function readStore(projectRoot) {
   const paths = buildRuntimePaths(projectRoot);
-  let doc;
-  try {
-    doc = await readJsonIfExists(paths.memoryV2RecordsPath);
-  } catch {
-    return { records: [], invalidSkipped: 1 };
-  }
-  if (!doc) return { records: [], invalidSkipped: 0 };
-
-  const rawRecords = Array.isArray(doc.records) ? doc.records : [];
-  const records = [];
-  let invalidSkipped = Array.isArray(doc.records) ? 0 : 1;
-  for (const raw of rawRecords) {
-    const normalized = normalizeRecord(raw);
-    if (normalized) records.push(normalized);
-    else invalidSkipped += 1;
-  }
-  return { records, invalidSkipped };
+  return readRecordStore(paths.memoryV2RecordsPath);
 }
 
 /**
@@ -83,13 +67,7 @@ async function readStore(projectRoot) {
  */
 export async function saveRecords(projectRoot, records) {
   const paths = buildRuntimePaths(projectRoot);
-  const normalized = (Array.isArray(records) ? records : [])
-    .map((raw) => normalizeRecord(raw))
-    .filter(Boolean);
-  await writeJson(paths.memoryV2RecordsPath, {
-    schemaVersion: SCHEMA_VERSION,
-    records: normalized,
-  });
+  await writeRecordStore(paths.memoryV2RecordsPath, records);
 }
 
 /**
@@ -108,31 +86,17 @@ export async function addRecord(projectRoot, recordInput) {
   return record;
 }
 
-const PATCHABLE_FIELDS = ['type', 'scope', 'text', 'provenance', 'confidence',
-  'valid_until', 'status', 'project_id', 'meta', 'source_fingerprint'];
-
 /**
  * updateRecord(projectRoot, id, patch) → record | null
  */
 export async function updateRecord(projectRoot, id, patch = {}) {
   await ensureMigrated(projectRoot);
-  const { records } = await readStore(projectRoot);
-  const index = records.findIndex((r) => r.id === id);
-  if (index === -1) return null;
-
-  const next = { ...records[index] };
-  for (const field of PATCHABLE_FIELDS) {
-    if (Object.prototype.hasOwnProperty.call(patch, field)) {
-      next[field] = patch[field];
-    }
-  }
-  const normalized = normalizeRecord(next);
-  if (!normalized) {
-    throw new Error(`updateRecord: patch produces an invalid record (id ${id})`);
-  }
-  records[index] = normalized;
-  await saveRecords(projectRoot, records);
-  return normalized;
+  const paths = buildRuntimePaths(projectRoot);
+  const { records } = await readRecordStore(paths.memoryV2RecordsPath);
+  const result = applyRecordPatch(records, id, patch);
+  if (!result) return null;
+  await writeRecordStore(paths.memoryV2RecordsPath, result.records);
+  return result.record;
 }
 
 /**
