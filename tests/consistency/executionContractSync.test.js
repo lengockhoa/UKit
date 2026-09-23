@@ -14,10 +14,13 @@ import {
   ROUTE_MODEL_TIERS,
   ROUTE_MUTABILITIES,
   ROUTE_RIGOR_LEVELS,
+  ROUTE_RISK_REASON_CODES,
   ROUTE_SCHEMA_STAGES,
   ROUTE_VERSION,
   compactResolvedRoute,
+  deriveRiskFloor,
   resolveRouteSchemaStage,
+  resolveRouteStage,
   validateResolvedRoute,
 } from '../../src/index/taskRouting.js';
 import {
@@ -291,6 +294,37 @@ describe('route-task.mjs v3 advisory blocks stay locked to the canonical owner',
     }
     expect(mirror.formatModelRolesBlock(resolveModelRoles(null).roles))
       .toBe(formatModelRolesBlock(resolveModelRoles(null).roles));
+  });
+
+  it('mirrors the riskFloor vocabulary and helpers (FR-002/FR-003)', async () => {
+    const mirror = await loadMirror();
+    expect([...mirror.ROUTE_RISK_REASON_CODES]).toEqual([...ROUTE_RISK_REASON_CODES]);
+    for (const config of [
+      null,
+      {},
+      { routing: { rigor: { stage: 'bogus' } } },
+      { routing: { rigor: { stage: 42 } } },
+      { routing: { rigor: { stage: 'shadow' } } },
+      { routing: { fastPath: { stage: 'canary' } } },
+      { routing: { escalation: { stage: 'default' } } },
+    ]) {
+      for (const key of ['rigor', 'fastPath', 'escalation', 'routeSchema']) {
+        expect(mirror.resolveRouteStage(config, key)).toBe(resolveRouteStage(config, key));
+      }
+    }
+    for (const input of [
+      {},
+      { promptText: 'drop the sessions table', targetFile: 'migrations/0042_drop_sessions.sql' },
+      { targetFile: '.claude/hooks/x.sh' },
+      { targetFile: 'package.json' },
+      { targetFile: 'templates/.claude/hooks/x.sh' },
+      { activeSkillIds: ['discover-security'] },
+      { executionMode: 'map-impact' },
+      { promptText: 'keep claude code and codex in parity' },
+      { targetFile: 'src/x.js', contextPreview: { analogFiles: ['src/y.js'] } },
+    ]) {
+      expect(mirror.deriveRiskFloor(input)).toEqual(deriveRiskFloor(input));
+    }
   });
 
   it('template config.json carries the modelRoles defaults', () => {

@@ -22,6 +22,7 @@ fastPath/escalation stages per SPEC).
 - `templates/.claude/ukit/index/route-task.mjs` — literal mirror of every addition above (parity-locked; this file cannot import `src/`).
 
 ## Progress
+- 2026-09-23T14:54:30+0700 · milestone: riskFloor + reason codes · last-green: vitest 150/150 (taskRouting + resolvedRouteContract + executionContractSync) · files: src/index/taskRouting.js, templates/.claude/ukit/index/route-task.mjs, tests/index/taskRouting.test.js, tests/index/resolvedRouteContract.test.js, tests/consistency/executionContractSync.test.js · drift: test files are the task's declared ## Test Files
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -99,3 +100,51 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT002-2
+RED_OUTPUT: |
+  13 failed | 137 passed (150) — all new riskFloor tests fail on missing exports
+  (deriveRiskFloor/resolveRouteStage/ROUTE_RISK_REASON_CODES undefined) plus the
+  two pre-existing tests pinning the old execution/ceremonyBudget shape:
+  × riskFloor + reason codes (FR-002/FR-003) > resolveRouteStage > resolves each stage key and degrades absent/malformed to off
+  × riskFloor + reason codes (FR-002/FR-003) > deriveRiskFloor > freezes exactly the eight reason codes in SPEC table order
+  × riskFloor + reason codes (FR-002/FR-003) > deriveRiskFloor > each floor-raising signal produces its code and a high-risk floor
+  × riskFloor + reason codes (FR-002/FR-003) > deriveRiskFloor > informational codes never raise the floor
+  × riskFloor + reason codes (FR-002/FR-003) > deriveTaskRoute — stage-gated emission > stage-on route carries riskFloor, the risk= segment, and C01 fields
+  × riskFloor + reason codes (FR-002/FR-003) > deriveTaskRoute — stage-gated emission > all stages off stays byte-identical — no risk fields anywhere
+  × riskFloor fields (FR-003) > populates execution.riskFloor, evidence.riskSignals, and ceremonyBudget.limits
+  × riskFloor fields (FR-003) > routeSchema on without a risk stage keeps riskFloor null and limits empty
+  × riskFloor fields (FR-003) > validator rejects unknown reason codes and impossible floors
+  × riskFloor fields (FR-003) > validator accepts every shipped reason code
+  × route schema stage on — additive grouped fields > emits the C01 groups while retaining every legacy field
+  × validateResolvedRoute > rejects impossible enum values
+  × route-task.mjs v3 advisory blocks > mirrors the riskFloor vocabulary and helpers (FR-002/FR-003)
+SUMMARY: Implemented FR-002/FR-003 — ROUTE_RISK_REASON_CODES (frozen, 8 codes, table order), resolveRouteStage(config, key), deriveRiskFloor({...}) → {floor, codes}; routeSummary.riskFloor emitted iff any of rigor/fastPath/escalation stages ≠ off; C01 execution.riskFloor + evidence.riskSignals + ceremonyBudget.limits (numeric contract fields only) when routeSchema also on; risk=<floor>(<codes>) line segment; validator extended. Literal mirror in route-task.mjs.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 cases implemented (1-5 in taskRouting.test.js, 6 + C01 assertions in resolvedRouteContract.test.js, mirror parity in executionContractSync.test.js)
+FILES_CHANGED:
+  - src/index/taskRouting.js: ROUTE_RISK_FLOORS/ROUTE_RISK_REASON_CODES/ROUTE_RISK_FLOOR_RAISING_CODES/ROUTE_RISK_ENGINES, resolveRouteStage, deriveRiskFloor, formatRiskFloorSegment; buildResolvedRouteFields gains riskFloor param (execution.riskFloor, evidence.riskSignals, ceremonyBudget.limits); validateResolvedRoute gains riskFloor enum + riskSignals membership checks; buildRouteSummary computes stage-gated riskFloor + risk= segment + top-level field
+  - templates/.claude/ukit/index/route-task.mjs: literal mirror of all of the above (buildNormalizedRouteSignalText in place of buildRouteSignalText)
+  - tests/index/taskRouting.test.js: new describe 'riskFloor + reason codes (FR-002/FR-003)' — cases 1-5
+  - tests/index/resolvedRouteContract.test.js: execution expectation gains riskFloor:null; validator mutation row; new describe 'riskFloor fields (FR-003)' — case 6 + C01 assertions
+  - tests/consistency/executionContractSync.test.js: new it 'mirrors the riskFloor vocabulary and helpers (FR-002/FR-003)' in the v3-advisory-blocks describe
+TESTS_ADDED:
+  - tests/index/taskRouting.test.js: resolveRouteStage (1), deriveRiskFloor (3), deriveTaskRoute stage-gated emission (3)
+  - tests/index/resolvedRouteContract.test.js: riskFloor fields (4)
+  - tests/consistency/executionContractSync.test.js: mirror parity (1)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/taskRouting.test.js tests/index/resolvedRouteContract.test.js tests/consistency/executionContractSync.test.js
+  result: 150 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/index/resolvedRouteContract.test.js (33 tests) 39ms
+    ✓ tests/consistency/executionContractSync.test.js (31 tests) 86ms
+    ✓ tests/index/taskRouting.test.js (86 tests) 1053ms
+    Test Files  3 passed (3)
+    Tests  150 passed (150)
+ISSUES: none — interpretation note: ceremonyBudget.limits populates only when riskFloor is computed (a risk stage on) AND routeSchema on; routeSchema-on-alone keeps limits {} (pinned by test).
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, file-based review handoff per pipeline
+NEXT: ready for review

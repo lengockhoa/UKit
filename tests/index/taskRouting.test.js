@@ -4,7 +4,16 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { deriveTaskRoute, buildRouteSummary, checkWorklogBudget, WORKFLOW_POLICIES } from '../../src/index/taskRouting.js';
+import {
+  deriveTaskRoute,
+  buildRouteSummary,
+  checkWorklogBudget,
+  deriveRiskFloor,
+  resolveRouteSchemaStage,
+  resolveRouteStage,
+  ROUTE_RISK_REASON_CODES,
+  WORKFLOW_POLICIES,
+} from '../../src/index/taskRouting.js';
 import { ORCHESTRATION_LADDER_CASES } from '../fixtures/orchestrationLadderCases.js';
 
 let tmpDir;
@@ -1900,5 +1909,171 @@ describe('deriveTaskRoute — user-level playbook layer', () => {
     expect(route.routeSummary.workflowPolicy).toBeNull();
     expect(route.routeSummary.workflowPolicyName).toBeNull();
     expect('workflowPolicySource' in route.routeSummary).toBe(false);
+  });
+});
+
+// TASK-002 (SPEC §5 FR-002/FR-003): riskFloor + reason codes. Top-level additive
+// routeSummary.riskFloor is emitted whenever ANY of rigor/fastPath/escalation stages
+// is on; C01 evidence.riskSignals/execution.riskFloor/ceremonyBudget.limits populate
+// only when routeSchema is on too. All stages off → byte-identical route.
+describe('riskFloor + reason codes (FR-002/FR-003)', () => {
+  describe('resolveRouteStage', () => {
+    it('resolves each stage key and degrades absent/malformed to off', () => {
+      const config = {
+        routing: {
+          rigor: { stage: 'shadow' },
+          fastPath: { stage: 'canary' },
+          escalation: { stage: 'default' },
+        },
+      };
+      expect(resolveRouteStage(config, 'rigor')).toBe('shadow');
+      expect(resolveRouteStage(config, 'fastPath')).toBe('canary');
+      expect(resolveRouteStage(config, 'escalation')).toBe('default');
+      for (const bad of [null, {}, { routing: {} }, { routing: { rigor: {} } },
+        { routing: { rigor: { stage: 42 } } }, { routing: { rigor: { stage: 'loud' } } }]) {
+        expect(resolveRouteStage(bad, 'rigor')).toBe('off');
+      }
+      expect(resolveRouteStage({ routing: { routeSchema: { stage: 'shadow' } } }, 'routeSchema'))
+        .toBe(resolveRouteSchemaStage({ routing: { routeSchema: { stage: 'shadow' } } }));
+    });
+  });
+
+  describe('deriveRiskFloor', () => {
+    it('freezes exactly the eight reason codes in SPEC table order', () => {
+      expect([...ROUTE_RISK_REASON_CODES]).toEqual([
+        'security-sensitive',
+        'shared-impact',
+        'public-contract',
+        'schema-change',
+        'destructive-action',
+        'cross-engine',
+        'established-precedent',
+        'explicit-local-target',
+      ]);
+      expect(Object.isFrozen(ROUTE_RISK_REASON_CODES)).toBe(true);
+    });
+
+    it('each floor-raising signal produces its code and a high-risk floor', () => {
+      const dropMigration = deriveRiskFloor({
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042_drop_sessions.sql',
+      });
+      expect(dropMigration.floor).toBe('high-risk');
+      expect(dropMigration.codes).toEqual([
+        'schema-change',
+        'destructive-action',
+        'explicit-local-target',
+      ]);
+
+      expect(deriveRiskFloor({ targetFile: '.claude/hooks/x.sh' }).codes)
+        .toContain('shared-impact');
+      expect(deriveRiskFloor({ targetFile: 'package.json' }).codes)
+        .toContain('public-contract');
+      expect(deriveRiskFloor({ activeSkillIds: ['discover-security'] }).codes)
+        .toContain('security-sensitive');
+      expect(deriveRiskFloor({ promptText: 'rotate the auth token' }).codes)
+        .toContain('security-sensitive');
+      expect(deriveRiskFloor({ executionMode: 'shared-edit' }).codes)
+        .toContain('shared-impact');
+      expect(deriveRiskFloor({ targetFile: 'templates/.claude/hooks/x.sh' }).codes)
+        .toEqual(expect.arrayContaining(['cross-engine', 'shared-impact']));
+      expect(deriveRiskFloor({ promptText: 'keep claude code and codex in parity' }).codes)
+        .toContain('cross-engine');
+      for (const result of [
+        deriveRiskFloor({ targetFile: '.claude/hooks/x.sh' }),
+        deriveRiskFloor({ targetFile: 'package.json' }),
+        deriveRiskFloor({ activeSkillIds: ['discover-security'] }),
+      ]) {
+        expect(result.floor).toBe('high-risk');
+      }
+    });
+
+    it('informational codes never raise the floor', () => {
+      const result = deriveRiskFloor({
+        targetFile: 'src/x.js',
+        contextPreview: { analogFiles: ['src/y.js'] },
+      });
+      expect(result.floor).toBe('none');
+      expect(result.codes).toEqual(
+        expect.arrayContaining(['explicit-local-target', 'established-precedent']),
+      );
+      expect(deriveRiskFloor({}).codes).toEqual([]);
+      expect(deriveRiskFloor({}).floor).toBe('none');
+    });
+  });
+
+  describe('deriveTaskRoute — stage-gated emission', () => {
+    it('stage-on route carries riskFloor, the risk= segment, and C01 fields', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042_drop_sessions.sql',
+        runtimeConfig: {
+          routing: {
+            rigor: { stage: 'shadow' },
+            routeSchema: { stage: 'shadow' },
+          },
+        },
+      });
+
+      expect(route.routeSummary.riskFloor.floor).toBe('high-risk');
+      expect(route.routeSummary.line)
+        .toContain('risk=high-risk(schema-change,destructive-action)');
+      expect(route.routeSummary.evidence.riskSignals)
+        .toEqual(route.routeSummary.riskFloor.codes);
+      expect(route.routeSummary.execution.riskFloor).toBe('high-risk');
+      const limits = route.routeSummary.ceremonyBudget.limits;
+      expect(Object.keys(limits).length).toBeGreaterThan(0);
+      for (const [key, value] of Object.entries(limits)) {
+        expect(['maxReadPasses', 'maxContextPulls', 'maxReadPassesBeforeReassess'])
+          .toContain(key);
+        expect(typeof value).toBe('number');
+        expect(route.routeSummary.executionContract[key]).toBe(value);
+      }
+    });
+
+    it('malformed stage resolves off — no riskFloor key, no throw', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042_drop_sessions.sql',
+        runtimeConfig: { routing: { rigor: { stage: 42 } } },
+      });
+
+      expect('riskFloor' in route.routeSummary).toBe(false);
+      expect(route.routeSummary.line).not.toContain('risk=');
+    });
+
+    it('all stages off stays byte-identical — no risk fields anywhere', async () => {
+      await seedOrchestrationLadderFixtureProject();
+
+      const route = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042_drop_sessions.sql',
+      });
+
+      expect('riskFloor' in route.routeSummary).toBe(false);
+      expect('evidence' in route.routeSummary).toBe(false);
+      expect('execution' in route.routeSummary).toBe(false);
+      expect('ceremonyBudget' in route.routeSummary).toBe(false);
+      expect(route.routeSummary.line).not.toContain('risk=');
+
+      // routeSchema on alone still leaves riskFloor absent and limits empty.
+      const schemaOnly = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042_drop_sessions.sql',
+        runtimeConfig: { routing: { routeSchema: { stage: 'shadow' } } },
+      });
+      expect('riskFloor' in schemaOnly.routeSummary).toBe(false);
+      expect(schemaOnly.routeSummary.execution.riskFloor).toBeNull();
+      expect(schemaOnly.routeSummary.evidence.riskSignals).toEqual([]);
+      expect(schemaOnly.routeSummary.ceremonyBudget.limits).toEqual({});
+    });
   });
 });

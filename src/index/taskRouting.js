@@ -155,6 +155,22 @@ export const ROUTE_INTENT_KINDS = new Set(['informational', 'delivery', 'mutatio
 export const ROUTE_MUTABILITIES = new Set(['read-only', 'mutating', 'mixed']);
 export const ROUTE_RIGOR_LEVELS = new Set(['R0', 'R1', 'R2', 'R3', 'R4']);
 export const ROUTE_MODEL_TIERS = new Set(['lite', 'code', 'smart']);
+export const ROUTE_RISK_FLOORS = new Set(['none', 'high-risk']);
+// SPEC §5 FR-003: fixed table order — codes are emitted and printed in this order.
+// The first six raise the floor to 'high-risk'; the last two are informational only.
+export const ROUTE_RISK_REASON_CODES = Object.freeze([
+  'security-sensitive',
+  'shared-impact',
+  'public-contract',
+  'schema-change',
+  'destructive-action',
+  'cross-engine',
+  'established-precedent',
+  'explicit-local-target',
+]);
+const ROUTE_RISK_FLOOR_RAISING_CODES = new Set(ROUTE_RISK_REASON_CODES.slice(0, 6));
+const ROUTE_RISK_ENGINES = ['claude code', 'codex', 'omp'];
+
 // 'informational' is a real router emission (no completion contract) even though it is
 // not part of the seven-lane EXECUTION_MODE_ORDER ladder.
 export const ROUTE_EXECUTION_MODES = [...EXECUTION_MODE_ORDER, 'informational'];
@@ -168,6 +184,90 @@ export function resolveRouteSchemaStage(config = null) {
   const stage = config?.routing?.routeSchema?.stage;
   return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
 }
+
+// FR-002: generic stage resolver — every routing.<key>.stage shares the same
+// absent/malformed → 'off' contract. resolveRouteSchemaStage stays as the
+// routeSchema-specific spelling of this helper.
+export function resolveRouteStage(config = null, key) {
+  const stage = config?.routing?.[key]?.stage;
+  return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
+}
+
+// FR-003 (M01.2'): derive the additive riskFloor from hard signals. Codes are
+// collected in ROUTE_RISK_REASON_CODES table order; the floor is 'high-risk' iff
+// any of the first six (floor-raising) codes fired — informational codes never
+// raise it. Detectors read the normalized signal text (same source the mode
+// ladder uses) plus the raw target path and context preview.
+export function deriveRiskFloor({
+  promptText = '',
+  commandText = '',
+  targetFile = null,
+  executionMode = null,
+  activeSkillIds = [],
+  contextPreview = null,
+} = {}) {
+  const signalText = buildRouteSignalText(promptText, commandText);
+  const target = String(targetFile || '');
+  const skillIds = Array.isArray(activeSkillIds) ? activeSkillIds : [];
+  const codes = [];
+  if (
+    /\b(auth|security|token|permission|secret|credential|password|vulnerab|exploit|xss|injection)\b/i.test(signalText)
+    || skillIds.includes('discover-security')
+  ) {
+    codes.push('security-sensitive');
+  }
+  if (isSharedImpactFile(targetFile) || executionMode === 'shared-edit' || executionMode === 'map-impact') {
+    codes.push('shared-impact');
+  }
+  if (
+    /(^|\/)(package\.json|manifests\/|.*\.d\.ts$|(^|\/)api\/|openapi|swagger)/i.test(target)
+    || /\b(public api|breaking change|api contract|semver)\b/i.test(signalText)
+  ) {
+    codes.push('public-contract');
+  }
+  if (
+    /(^|\/)(migrations?|db|database|prisma|schema)/i.test(target)
+    || /\b(migration|migrate|schema|alter table|add column|drop column)\b/i.test(signalText)
+  ) {
+    codes.push('schema-change');
+  }
+  if (/\b(delete|drop|truncate|destroy|wipe|uninstall|rm -rf|purge)\b/i.test(signalText)) {
+    codes.push('destructive-action');
+  }
+  const engineHits = ROUTE_RISK_ENGINES.filter(
+    (name) => new RegExp(`\\b${name}\\b`, 'i').test(signalText),
+  ).length;
+  if (
+    /\bcross[- ]engine\b|\ball engines\b/i.test(signalText)
+    || engineHits >= 2
+    || /^templates\/\.(claude|codex|omp)\//i.test(target)
+  ) {
+    codes.push('cross-engine');
+  }
+  if ((contextPreview?.analogFiles?.length ?? 0) > 0 || (contextPreview?.styleFiles?.length ?? 0) > 0) {
+    codes.push('established-precedent');
+  }
+  if (target && !isSharedImpactFile(targetFile)) {
+    codes.push('explicit-local-target');
+  }
+  return {
+    floor: codes.some((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code)) ? 'high-risk' : 'none',
+    codes,
+  };
+}
+
+// Route-line segment (FR-003): on 'high-risk' only the floor-raising codes print;
+// on 'none' the informational codes do. Empty list → no segment at all.
+function formatRiskFloorSegment(riskFloor = null) {
+  if (!riskFloor) {
+    return null;
+  }
+  const printed = riskFloor.floor === 'high-risk'
+    ? riskFloor.codes.filter((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code))
+    : riskFloor.codes;
+  return printed.length > 0 ? `risk=${riskFloor.floor}(${printed.join(',')})` : null;
+}
+
 
 
 // A bare delivery command ("push this to git", "đẩy bộ này lên git") performs no
@@ -232,6 +332,7 @@ function buildResolvedRouteFields({
   executionMode = null,
   executionContract = null,
   completionState = null,
+  riskFloor = null,
 } = {}) {
   const signalText = buildRouteSignalText(routingContext.promptText, routingContext.commandText);
   const deliveryOnly = isDeliveryOnlyRequest({
@@ -254,13 +355,14 @@ function buildResolvedRouteFields({
     execution: {
       mode: executionMode,
       rigor: null,
+      riskFloor: riskFloor?.floor ?? null,
       phase: null,
       contractVersion: ROUTE_CONTRACT_VERSION,
       modelTier: executionContract?.modelTier ?? MODEL_TIER_BY_CONTRACT[executionMode] ?? null,
     },
     evidence: {
       observations: [],
-      riskSignals: [],
+      riskSignals: riskFloor?.codes ?? [],
       activationReasons: [],
       suppressionReasons: [],
       completionRequirements: unique(completionState?.missingEvidence ?? []),
@@ -268,7 +370,13 @@ function buildResolvedRouteFields({
     ceremonyBudget: {
       policyVersion: ROUTE_CONTRACT_VERSION,
       rigor: null,
-      limits: {},
+      limits: riskFloor
+        ? Object.fromEntries(
+            ['maxReadPasses', 'maxContextPulls', 'maxReadPassesBeforeReassess']
+              .filter((key) => typeof executionContract?.[key] === 'number')
+              .map((key) => [key, executionContract[key]]),
+          )
+        : {},
       consumed: {},
       exceptions: [],
     },
@@ -324,6 +432,9 @@ export function validateResolvedRoute(route = null) {
     if (route.execution.rigor !== null && !ROUTE_RIGOR_LEVELS.has(route.execution.rigor)) {
       errors.push(`execution.rigor must be null or one of: ${[...ROUTE_RIGOR_LEVELS].join(', ')}.`);
     }
+    if (route.execution.riskFloor !== null && !ROUTE_RISK_FLOORS.has(route.execution.riskFloor)) {
+      errors.push(`execution.riskFloor must be null or one of: ${[...ROUTE_RISK_FLOORS].join(', ')}.`);
+    }
     if (route.execution.contractVersion !== ROUTE_CONTRACT_VERSION) {
       errors.push(`execution.contractVersion must be ${ROUTE_CONTRACT_VERSION}.`);
     }
@@ -338,6 +449,12 @@ export function validateResolvedRoute(route = null) {
       if (!Array.isArray(route.evidence[key])) {
         errors.push(`evidence.${key} must be an array.`);
       }
+    }
+    if (Array.isArray(route.evidence.riskSignals)
+      && route.evidence.riskSignals.some(
+        (code) => typeof code !== 'string' || !ROUTE_RISK_REASON_CODES.includes(code),
+      )) {
+      errors.push(`evidence.riskSignals entries must be one of: ${ROUTE_RISK_REASON_CODES.join(', ')}.`);
     }
   }
   if (!isObject(route.ceremonyBudget)) {
@@ -667,6 +784,22 @@ export function buildRouteSummary({
     nextActionType: nextAction?.type ?? null,
     completionState,
   });
+  // FR-003 (M01.2'): riskFloor is a top-level additive field emitted whenever ANY
+  // of rigor/fastPath/escalation stages is on — fastPath/escalation consumers read
+  // it even when routeSchema is off. All three off → absent, byte-identical route.
+  const riskStageOn = ['rigor', 'fastPath', 'escalation']
+    .some((key) => resolveRouteStage(runtimeConfig, key) !== 'off');
+  const riskFloor = riskStageOn
+    ? deriveRiskFloor({
+        promptText: routingContext.promptText,
+        commandText: routingContext.commandText,
+        targetFile: routingContext.targetFile ?? null,
+        executionMode,
+        activeSkillIds: activeSkills.map((entry) => entry.id),
+        contextPreview: contextRecommendation?.preview ?? null,
+      })
+    : null;
+  const riskSegment = formatRiskFloorSegment(riskFloor);
   const resolvedRouteFields = routeSchemaStage !== 'off'
     ? buildResolvedRouteFields({
         routingContext,
@@ -674,6 +807,7 @@ export function buildRouteSummary({
         executionMode,
         executionContract,
         completionState,
+        riskFloor,
       })
     : null;
   const helperHint = compactHelperHint(
@@ -716,6 +850,7 @@ export function buildRouteSummary({
     formatCompactSegment('tests', relatedTests),
     formatCompactSegment('styles', styleFiles),
     editGuardHint ? `editGuard=${editGuardHint}` : null,
+    riskSegment,
     delegationRecommendation?.hint ? `delegate=${delegationRecommendation.hint}` : null,
     policyMode ? `policy=${policyMode}` : null,
     workflowPolicyName ? `workflow=${workflowPolicyName}` : null,
@@ -737,6 +872,8 @@ export function buildRouteSummary({
     completionState,
     // M01.1 additive C01 groups — present only when routing.routeSchema.stage != "off".
     ...(resolvedRouteFields ?? {}),
+    // FR-003 additive top-level field — present only when a risk stage is on.
+    ...(riskFloor ? { riskFloor } : {}),
     continuationState,
     autonomyLevel,
     continuousExecution,

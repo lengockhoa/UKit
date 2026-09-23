@@ -10,6 +10,7 @@ import {
   resolveRouteSchemaStage,
   validateResolvedRoute,
   ROUTE_CONTRACT_VERSION,
+  ROUTE_RISK_REASON_CODES,
   ROUTE_VERSION,
 } from '../../src/index/taskRouting.js';
 import { buildDefaultRuntimeConfig, validateRuntimeConfig } from '../../src/core/runtimeConfig.js';
@@ -127,6 +128,7 @@ describe('route schema stage on — additive grouped fields', () => {
     expect(summary.execution).toEqual({
       mode: 'local-fix',
       rigor: null,
+      riskFloor: null,
       phase: null,
       contractVersion: ROUTE_CONTRACT_VERSION,
       modelTier: 'code',
@@ -242,6 +244,7 @@ describe('validateResolvedRoute', () => {
       ['ceremonyBudget.rigor', 'R7', (r) => { r.ceremonyBudget.rigor = 'R7'; }],
       ['escalation.current.mode', 'nope', (r) => { r.escalation.current.mode = 'nope'; }],
       ['escalation.current.rigor', 'RX', (r) => { r.escalation.current.rigor = 'RX'; }],
+      ['execution.riskFloor', 'R3', (r) => { r.execution.riskFloor = 'R3'; }],
     ];
     for (const [field, , mutate] of mutations) {
       const route = JSON.parse(JSON.stringify(base));
@@ -262,6 +265,60 @@ describe('validateResolvedRoute', () => {
     expect(result.errors).toContain('evidence.observations must be an array.');
     expect(result.errors).toContain('capabilityPolicy.required must be an array.');
     expect(result.errors).toContain('escalation.triggers must be an array.');
+  });
+});
+
+describe('riskFloor fields (FR-003)', () => {
+  const riskOnSummary = (overrides = {}) => buildRouteSummary(legacyInput({
+    ...overrides,
+    routeSchemaStage: 'shadow',
+    runtimeConfig: { routing: { rigor: { stage: 'shadow' } } },
+  }));
+
+  it('populates execution.riskFloor, evidence.riskSignals, and ceremonyBudget.limits', () => {
+    const summary = riskOnSummary({
+      routingContext: {
+        executionMode: 'local-build',
+        promptText: 'drop the sessions table',
+        targetFile: 'migrations/0042_drop_sessions.sql',
+      },
+    });
+
+    expect(summary.riskFloor.floor).toBe('high-risk');
+    expect(summary.execution.riskFloor).toBe('high-risk');
+    expect(summary.evidence.riskSignals).toEqual(summary.riskFloor.codes);
+    expect(summary.ceremonyBudget.limits).toEqual({ maxReadPasses: 2, maxContextPulls: 1 });
+    expect(summary.ceremonyBudget.rigor).toBeNull();
+    expect(validateResolvedRoute(summary).valid).toBe(true);
+  });
+
+  it('routeSchema on without a risk stage keeps riskFloor null and limits empty', () => {
+    const summary = stageOnSummary();
+    expect('riskFloor' in summary).toBe(false);
+    expect(summary.execution.riskFloor).toBeNull();
+    expect(summary.evidence.riskSignals).toEqual([]);
+    expect(summary.ceremonyBudget.limits).toEqual({});
+  });
+
+  it('validator rejects unknown reason codes and impossible floors', () => {
+    const badSignal = JSON.parse(JSON.stringify(riskOnSummary()));
+    badSignal.evidence.riskSignals = ['bogus'];
+    const signalResult = validateResolvedRoute(badSignal);
+    expect(signalResult.valid).toBe(false);
+    expect(signalResult.errors.some((e) => e.startsWith('evidence.riskSignals'))).toBe(true);
+
+    const badFloor = JSON.parse(JSON.stringify(riskOnSummary()));
+    badFloor.execution.riskFloor = 'R3';
+    const floorResult = validateResolvedRoute(badFloor);
+    expect(floorResult.valid).toBe(false);
+    expect(floorResult.errors.some((e) => e.startsWith('execution.riskFloor'))).toBe(true);
+  });
+
+  it('validator accepts every shipped reason code', () => {
+    const route = JSON.parse(JSON.stringify(riskOnSummary()));
+    route.evidence.riskSignals = [...ROUTE_RISK_REASON_CODES];
+    route.execution.riskFloor = 'high-risk';
+    expect(validateResolvedRoute(route).valid).toBe(true);
   });
 });
 
