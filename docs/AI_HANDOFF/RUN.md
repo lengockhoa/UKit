@@ -6,3 +6,4 @@ Cursor: cycle C52 complete — 12/12 tasks approved, archived to archive/cycle-5
 Next: none — run complete
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 2/2
+Evidence: re-invocation sweep 2026-09-24 — INDEX 12/12 done (verified via row scan, 0 non-done), tasks/ empty, git clean at a898569a, pstack STATUS all Implemented; no new work found, no files changed
