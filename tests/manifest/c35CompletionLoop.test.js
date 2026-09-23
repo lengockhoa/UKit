@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
-// TASK-012 — unattended completion-loop guidance in templates/instructions/core.md
+// TASK-012 — unattended completion-loop guidance in template_project/instructions/core.md
 // rendered into CLAUDE.md/AGENTS.md via `yarn docs:render` (SPEC §9, FR-008).
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const CORE = resolve(repoRoot, 'templates/instructions/core.md');
+const CORE = resolve(repoRoot, 'template_project/instructions/core.md');
 const CLAUDE = resolve(repoRoot, 'CLAUDE.md');
 const AGENTS = resolve(repoRoot, 'AGENTS.md');
 

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recordExecutionReceipt } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { recordExecutionReceipt } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 // TASK-027 fix round 2 — the drain-side journal commit must hold the journal-local lock.
 //
@@ -18,7 +18,7 @@ import { recordExecutionReceipt } from '../../templates/.claude/ukit/runtime/exe
 // serializes the two critical sections and the record always survives.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const ledgerScript = path.join(repoRoot, 'templates/.claude/ukit/runtime/execution-ledger.mjs');
+const ledgerScript = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
 
 // Gate: while armed, the Nth readFile of the armed journal path snapshots the file and
 // then stalls inside the read — widening the commit's read->rm window so a racing

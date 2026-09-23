@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 // code-side defaults, CLAUDE_CODE_AUTO_COMPACT_WINDOW in .claude/settings.json, and
 // compaction.thresholdTokens in .omp/config.yml — is read or derived from here, so retuning
 // UKit for a different model context window is a three-number edit in
-// templates/ukit/storage/config.json and nothing else.
-const SHIPPED_CONFIG_URL = new URL('../../../templates/ukit/storage/config.json', import.meta.url);
+// template_project/ukit/storage/config.json and nothing else.
+const SHIPPED_CONFIG_URL = new URL('../../../template_project/ukit/storage/config.json', import.meta.url);
 
 // Only reachable if the package ships without its own templates. Deliberately conservative:
 // a 200k model survives these, a 1M model merely compacts earlier than it had to.

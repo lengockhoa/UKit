@@ -12,7 +12,7 @@ import os from 'node:os';
 // forever, so the only way out is the deadline.
 
 const MODULE = path.resolve('.claude/ukit/runtime/compact-threshold.mjs');
-const MODULE_TEMPLATE = path.resolve('templates/.claude/ukit/runtime/compact-threshold.mjs');
+const MODULE_TEMPLATE = path.resolve('template_project/.claude/ukit/runtime/compact-threshold.mjs');
 
 function runWithHungStdin(mod, env = {}) {
   return new Promise((resolve, reject) => {

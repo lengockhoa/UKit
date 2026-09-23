@@ -53,7 +53,7 @@ async function readGitignore() {
 describe('ensureGitignore', () => {
   // Regression (C13): the block's dir entries used to be written UNANCHORED
   // (`.claude/`), which also ignores SAME-NAMED dirs at ANY depth — hiding
-  // templates/.claude and templates/.omp from git (the C12 trap, re-proven
+  // template_project/.claude and template_project/.omp from git (the C12 trap, re-proven
   // live when `ukit install` re-added the unanchored block after the manual
   // C12 anchoring). The writer must emit root-anchored forms.
   const UNANCHORED_DIR_ENTRIES = [
@@ -72,7 +72,7 @@ describe('ensureGitignore', () => {
     return splitLines(content).some((line) => UNANCHORED_DIR_ENTRIES.includes(line));
   }
 
-  it('writes root-anchored entries so subdirectory dirs (templates/.claude) stay trackable', async () => {
+  it('writes root-anchored entries so subdirectory dirs (template_project/.claude) stay trackable', async () => {
     const changed = await ensureGitignore(tmpDir);
     expect(changed).toBe(true);
 
@@ -720,11 +720,11 @@ describe('omp adapter — gitignore entries (TASK-007)', () => {
     expect(content).toContain('node_modules/');
   });
 
-  // The wave-1 trap: templates/.gitignore ships `.omp/`, which would also hide
-  // templates/.omp/** from THIS repo unless those files are already tracked.
-  it('templates/.omp is fully tracked in git despite the shipped .omp/ ignore rule', async () => {
+  // The wave-1 trap: template_project/.gitignore ships `.omp/`, which would also hide
+  // template_project/.omp/** from THIS repo unless those files are already tracked.
+  it('template_project/.omp is fully tracked in git despite the shipped .omp/ ignore rule', async () => {
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-    const tracked = execFileSync('git', ['ls-files', 'templates/.omp/'], { cwd: repoRoot, encoding: 'utf8' })
+    const tracked = execFileSync('git', ['ls-files', 'template_project/.omp/'], { cwd: repoRoot, encoding: 'utf8' })
       .split('\n')
       .filter(Boolean)
       .sort();
@@ -737,7 +737,7 @@ describe('omp adapter — gitignore entries (TASK-007)', () => {
         else if (entry.isFile()) onDisk.push(path.relative(repoRoot, entryPath).replace(/\\/g, '/'));
       }
     };
-    await walk(path.join(repoRoot, 'templates', '.omp'));
+    await walk(path.join(repoRoot, 'template_project', '.omp'));
 
     expect(tracked).toEqual(onDisk.sort());
   });

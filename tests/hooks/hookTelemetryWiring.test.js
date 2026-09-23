@@ -22,8 +22,8 @@ import { spawn } from 'node:child_process';
 // instead of guessing a file name.
 
 const ROOT = process.cwd();
-const TEMPLATE_HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
-const TEMPLATE_RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const TEMPLATE_HOOKS = path.join(ROOT, 'template_project', '.claude', 'hooks');
+const TEMPLATE_RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 
 const tmpDirs = [];
 function makeTmpDir(prefix = 'ukit-wiring-') {

@@ -23,9 +23,9 @@ const NO_BREVITY_RULE = 'Never grade brevity or line count as a quality win';
 
 const VERDICTS = ['APPROVED', 'APPROVED-WITH-MINOR', 'CHANGES-REQUESTED', 'CRITICAL'];
 
-const claudeTemplate = abs('templates/.claude/agents/code-reviewer.md');
+const claudeTemplate = abs('template_project/.claude/agents/code-reviewer.md');
 const claudeActive = abs('.claude/agents/code-reviewer.md');
-const ompMirror = abs('templates/.omp/agents/code-reviewer.md');
+const ompMirror = abs('template_project/.omp/agents/code-reviewer.md');
 
 function read(filePath) {
   return fs.readFileSync(filePath, 'utf8');
@@ -63,7 +63,7 @@ describe('test 1 — happy: all 5 solution-discipline questions land in the Clau
 });
 
 describe('test 2 — happy (mirror integrity): active twin is byte-identical to the template', () => {
-  it('templates/.claude/agents/code-reviewer.md byte-equals .claude/agents/code-reviewer.md', () => {
+  it('template_project/.claude/agents/code-reviewer.md byte-equals .claude/agents/code-reviewer.md', () => {
     expect(fs.readFileSync(claudeActive).equals(fs.readFileSync(claudeTemplate))).toBe(true);
   });
 });

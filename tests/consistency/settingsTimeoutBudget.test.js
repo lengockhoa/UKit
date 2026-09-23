@@ -7,7 +7,7 @@ import fs from 'node:fs';
 // silent-kill, orphaned child, decision lost. Contract: registered timeout must
 // strictly EXCEED the hook's internal worst case with margin.
 
-const SETTINGS = ['.claude/settings.json', 'templates/.claude/settings.json'];
+const SETTINGS = ['.claude/settings.json', 'template_project/.claude/settings.json'];
 
 // Internal worst cases measured from the shipped scripts (ms):
 //   stage 2000 (UKIT_HOOK_STAGE_MS default) + each sequential node block's deadline.

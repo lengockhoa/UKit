@@ -9,7 +9,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 // that inject into model context.
 //
 // Event map matters here and is taken from the LIVE wiring in
-// `templates/.claude/settings.json`, not from the task/PLAN prose:
+// `template_project/.claude/settings.json`, not from the task/PLAN prose:
 //   - skill-router.sh            -> UserPromptSubmit (dynamic-last)
 //   - context-window-guard.sh    -> UserPromptSubmit (dynamic-last; NOT SessionStart)
 //   - reinject-context.sh        -> PreCompact
@@ -18,9 +18,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 //   - session-start.md           -> NOT wired into settings.json (manifest-only static doc)
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOKS_DIR = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks');
-const RUNTIME_DIR = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
-const SETTINGS_TEMPLATE = path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json');
+const HOOKS_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks');
+const RUNTIME_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
+const SETTINGS_TEMPLATE = path.join(PROJECT_ROOT, 'template_project', '.claude', 'settings.json');
 const SKILL_ROUTER_HOOK = path.join(HOOKS_DIR, 'skill-router.sh');
 const REINJECT_CONTEXT_HOOK = path.join(HOOKS_DIR, 'reinject-context.sh');
 const SESSION_START_HOOKS = [
@@ -31,7 +31,7 @@ const SESSION_START_HOOKS = [
 ];
 const ROUTE_CATALOG_TEMPLATE = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'index',

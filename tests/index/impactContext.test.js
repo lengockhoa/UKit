@@ -102,10 +102,10 @@ describe('resolveImpactContext', () => {
 
     try {
       await fs.mkdir(path.join(tmpDir, 'src/index'), { recursive: true });
-      await fs.mkdir(path.join(tmpDir, 'templates/.claude/ukit/index/lib'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, 'template_project/.claude/ukit/index/lib'), { recursive: true });
 
       await fs.writeFile(path.join(tmpDir, 'src/index/buildIndex.js'), 'export function buildCodeIndex() {}');
-      await fs.writeFile(path.join(tmpDir, 'templates/.claude/ukit/index/lib/index-core.mjs'), 'export function buildCodeIndex() {}');
+      await fs.writeFile(path.join(tmpDir, 'template_project/.claude/ukit/index/lib/index-core.mjs'), 'export function buildCodeIndex() {}');
 
       await buildCodeIndex({ rootDir: tmpDir });
 
@@ -116,7 +116,7 @@ describe('resolveImpactContext', () => {
 
       expect(impact.riskLabels).toContain('shared-index-runtime');
       expect(impact.mirrorCounterparts).toContainEqual(expect.objectContaining({
-        filePath: 'templates/.claude/ukit/index/lib/index-core.mjs',
+        filePath: 'template_project/.claude/ukit/index/lib/index-core.mjs',
       }));
       expect(impact.requiresImpactCheck).toBe(true);
     } finally {
@@ -131,7 +131,7 @@ describe('resolveImpactContext', () => {
       riskLabels: ['shared-index-runtime'],
       callees: [{ symbol: 'collectFiles' }],
       callers: [{ filePath: 'src/cli/commands/install.js' }],
-      mirrorCounterparts: [{ filePath: 'templates/.claude/ukit/index/lib/index-core.mjs' }],
+      mirrorCounterparts: [{ filePath: 'template_project/.claude/ukit/index/lib/index-core.mjs' }],
       relatedTests: ['tests/index/indexing.test.js'],
       recommendedTestFiles: ['tests/index/indexing.test.js'],
     });
@@ -139,6 +139,6 @@ describe('resolveImpactContext', () => {
     expect(summary).toContain('Changed: src/index/buildIndex.js');
     expect(summary).toContain('Symbols: buildCodeIndex');
     expect(summary).toContain('Risk: shared-index-runtime');
-    expect(summary).toContain('Mirrors: templates/.claude/ukit/index/lib/index-core.mjs');
+    expect(summary).toContain('Mirrors: template_project/.claude/ukit/index/lib/index-core.mjs');
   });
 });

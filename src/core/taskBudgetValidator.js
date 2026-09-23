@@ -27,7 +27,7 @@
 //                               never crash.
 //
 // Parsing is deliberately markdown-light and dependency-free so the validator can be
-// duplicated byte-for-byte into the shipped CLI twin (templates/.claude/ukit/index/
+// duplicated byte-for-byte into the shipped CLI twin (template_project/.claude/ukit/index/
 // task-budget-validator.mjs) without dragging `src/` into user installs.
 
 export const DEFAULT_CRITERIA = Object.freeze({

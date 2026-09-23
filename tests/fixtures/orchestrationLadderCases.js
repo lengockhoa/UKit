@@ -86,13 +86,13 @@ export const ORCHESTRATION_LADDER_CASES = [
   {
     name: 'shared-edit small runtime update',
     prompt: 'Update this shared runtime helper message',
-    targetFile: 'templates/.claude/ukit/runtime/reinject-context.mjs',
+    targetFile: 'template_project/.claude/ukit/runtime/reinject-context.mjs',
     expectedMode: 'shared-edit',
   },
   {
     name: 'shared-edit local shared config change',
     prompt: 'Change this shared orchestration contract value safely',
-    targetFile: 'templates/ukit/storage/config.json',
+    targetFile: 'template_project/ukit/storage/config.json',
     expectedMode: 'shared-edit',
   },
   {
@@ -104,13 +104,13 @@ export const ORCHESTRATION_LADDER_CASES = [
   {
     name: 'map-impact route contract across helpers',
     prompt: 'Change this shared route contract and inspect impact across installed helpers',
-    targetFile: 'templates/.claude/ukit/index/route-task.mjs',
+    targetFile: 'template_project/.claude/ukit/index/route-task.mjs',
     expectedMode: 'map-impact',
   },
   {
     name: 'map-impact adapter-wide config check',
     prompt: 'Adjust this shared runtime config and check all affected adapters before writing',
-    targetFile: 'templates/ukit/storage/config.json',
+    targetFile: 'template_project/ukit/storage/config.json',
     expectedMode: 'map-impact',
   },
   {

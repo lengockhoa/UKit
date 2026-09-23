@@ -7,10 +7,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 const RULES = 'docs/AI_HANDOFF/RULES.md';
-const T_RULES = 'templates/docs/AI_HANDOFF/RULES.md';
-const PLANNER = 'templates/.claude/agents/handoff-planner.md';
+const T_RULES = 'template_project/docs/AI_HANDOFF/RULES.md';
+const PLANNER = 'template_project/.claude/agents/handoff-planner.md';
 const M_PLANNER = '.claude/agents/handoff-planner.md';
-const REVIEWER = 'templates/.claude/agents/code-reviewer.md';
+const REVIEWER = 'template_project/.claude/agents/code-reviewer.md';
 const M_REVIEWER = '.claude/agents/code-reviewer.md';
 
 let failed = 0;

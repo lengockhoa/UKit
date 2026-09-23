@@ -1,0 +1,3268 @@
+#!/bin/bash
+# Hook: route prompt/tool signals to the smallest useful installed skill set.
+# Used from UserPromptSubmit and PreToolUse so end users do not need to name skills.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=/dev/null
+if source "$SCRIPT_DIR/../ukit/runtime/hook-input.sh" 2>/dev/null; then
+# TASK-019: arm advisory latency telemetry; the finish row is written by the
+# shared cleanup path before the staged payload is removed. A missing
+# runtime (pre-install tree) simply leaves telemetry off.
+source "$SCRIPT_DIR/../ukit/runtime/hook-telemetry.sh" 2>/dev/null || true
+  trap ukit_cleanup_hook_input EXIT
+  # Bounded stdin (H01): stage before anything reads it; the shell var is capped,
+  # env passes only the staged-file path — never the payload.
+  ukit_stage_hook_input 2097152 truncate
+  __ukit_main_stage_rc=$?
+  if [ "$__ukit_main_stage_rc" -ne 0 ]; then
+    # Infra failure during staging (mktemp/truncate): payload was never
+    # inspected — announce the degrade (SPEC §8), never a silent pass.
+    ukit_emit_input_degraded advisory "skill-router"
+  fi
+# BUG-C21-01: a truncated/stalled staged payload must be announced (SPEC §8), never silently passed.
+ukit_input_degraded && ukit_emit_input_degraded advisory "skill-router"
+else
+  # Runtime helper missing (pre-install tree): the SAME bounded staging,
+  # inline - `cat >/dev/null` used to block forever on a producer that never
+  # closes the pipe (R4.5). Read cap+1 in the background, bound the wait.
+  UKIT_INPUT_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-hook-in.XXXXXX")"
+  if [ -e /dev/fd/0 ]; then
+    exec 8<&0
+    head -c 2097153 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
+  else
+    head -c 2097153 > "$UKIT_INPUT_FILE" 2>/dev/null &
+  fi
+  __ukit_reader=$!
+  __ukit_stage_ms="${UKIT_HOOK_STAGE_MS:-2000}"
+  case "$__ukit_stage_ms" in
+    ''|*[!0-9]*) __ukit_stage_ms=2000 ;;
+  esac
+  [ "$__ukit_stage_ms" -gt 0 ] 2>/dev/null || __ukit_stage_ms=2000
+  printf -v __ukit_stage_s '%d.%03d' $((__ukit_stage_ms / 1000)) $((__ukit_stage_ms % 1000))
+  ( sleep "$__ukit_stage_s" 2>/dev/null; kill -9 "$__ukit_reader" 2>/dev/null ) <&- >/dev/null 2>&1 &
+  __ukit_waiter=$!
+  wait "$__ukit_reader" 2>/dev/null
+  __ukit_stage_rc=$?
+  kill "$__ukit_waiter" 2>/dev/null
+  wait "$__ukit_waiter" 2>/dev/null
+  exec 8<&-
+  __ukit_size="$(wc -c < "$UKIT_INPUT_FILE" 2>/dev/null | tr -d '[:space:]')"
+  if [ "$__ukit_stage_rc" -ne 0 ] || [ "$__ukit_size" -gt 2097152 ]; then
+    # BUG-C21-01 fallback parity (SPEC §8): a truncated/stalled staged payload
+    # must be announced, never silently acted on — same shape as the helper
+    # path's ukit_emit_input_degraded.
+    rm -f "$UKIT_INPUT_FILE"
+    UKIT_INPUT_FILE=""
+    printf '%s\n' '{"systemMessage":"UKit skill-router: tool-call payload was truncated or stalled during stdin staging; skipped this pass rather than act on incomplete input."}'
+    exit 0
+  fi
+  trap '[ -n "$UKIT_INPUT_FILE" ] && rm -f "$UKIT_INPUT_FILE"' EXIT
+fi
+INPUT="$(cat "$UKIT_INPUT_FILE")"
+PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
+
+# Internal orchestration envelopes are not user requests. Ignore them before routing or
+# compact-pressure bookkeeping so task results cannot replace the active completion contract.
+case "$INPUT" in
+  *"<task-notification"*|*"<tool-result"*|*"<system-reminder"*|*"<local-command-caveat"*)
+    INTERNAL_ORCHESTRATION=$(INPUT_FILE="$UKIT_INPUT_FILE" node -e '
+// wall-clock watchdog: never let a wedged parse outlive the hook (same arm as the router heredoc below)
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+// BUG-C21-04: the staged read is async — a sync read on a stalled mount parks
+// the event loop and the deadline above could never fire.
+require("fs").promises.readFile(process.env.INPUT_FILE || "", "utf8").then((rawInput) => {
+try {
+  const payload = JSON.parse(rawInput || "{}");
+  const candidates = [payload?.prompt, payload?.user_prompt, payload?.text, payload?.message, payload?.input]
+    .filter((value) => typeof value === "string")
+    .map((value) => value.trim());
+  const block = (name) => new RegExp(`^<${name}(?:\\s[^>]*)?>[\\s\\S]*<\\/${name}>$`, "i");
+  const internal = candidates.some((value) => (
+    block("task-notification").test(value)
+    || block("tool-result").test(value)
+    || block("system-reminder").test(value)
+    || /^<local-command-caveat(?:\s[^>]*)?>[\s\S]*<\/local-command-stdout>$/i.test(value)
+  ));
+  process.stdout.write(internal ? "1" : "0");
+} catch {
+  process.stdout.write("0");
+}
+}).catch(() => process.stdout.write("0"));
+' 2>/dev/null)
+    if [ "$INTERNAL_ORCHESTRATION" = "1" ]; then
+      exit 0
+    fi
+    ;;
+esac
+
+# Worktree early-exit: when the tool call is scoped to a disposable .worktrees/task-*
+# tree, there is nothing to route — exit before spawning the router. Reads
+# tool_input.file_path / tool_input.path / tool_input.command (never tool_input.pattern).
+# Skips only when ".worktrees/" starts a path component. Fails OPEN: any parse
+# problem, missing field, or node error falls through to the normal hook path below.
+# Pure-bash pre-check first: the node guard can only ever match when the literal
+# ".worktrees/" substring is present, so this case is a strict superset and avoids
+# paying the node spawn cost on the far more common non-worktree call.
+case "$INPUT" in
+  *".worktrees/"*)
+    if printf '%s' "$INPUT" | node -e '
+// wall-clock watchdog: never let a wedged stdin read outlive the hook (same arm as the router heredoc below)
+// BUG-C21-06 class: the deadline must NOT exit 0 — the wrapper reads exit 0 as
+// "worktree match → skip routing", so a stalled pre-check would silently drop
+// the router. Non-zero falls through to the normal hook path below.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
+setTimeout(() => process.exit(1), HOOK_DEADLINE_MS).unref();
+const chunks = [];
+process.stdin.on("data", (c) => chunks.push(c));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    const toolInput = (payload && typeof payload === "object" && payload.tool_input
+      && typeof payload.tool_input === "object") ? payload.tool_input : {};
+    const candidates = [toolInput.file_path, toolInput.path, toolInput.command];
+    const QMARKS = String.fromCharCode(34, 39, 96);
+    const worktreeComponent = new RegExp("(^|[\\/\\s=" + QMARKS + "])\\.worktrees/");
+    process.exit(candidates.some((v) => typeof v === "string" && worktreeComponent.test(v)) ? 0 : 1);
+  } catch {
+    process.exit(1);
+  }
+});
+' >/dev/null 2>&1; then
+      exit 0
+    fi
+    ;;
+esac
+
+STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
+HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
+THRESHOLD_SCRIPT="$HOOK_DIR/../ukit/runtime/compact-threshold.mjs"
+
+# Sidechain early-exit: PreToolUse/PostToolUse payloads carry agent_id/agent_type only
+# when the tool call runs INSIDE a subagent (documented marker). A subagent's Edit/Bash
+# must not re-key or re-classify the MAIN request's route — that churn swapped
+# completionEvidence mid-request and made the main Stop gate demand the wrong evidence.
+# Fails OPEN: any parse problem, missing field, or node error falls through to normal
+# routing. Pure-bash pre-check first: the node guard can only match when the literal
+# "agent_id" key appears, so ordinary calls never pay the node spawn.
+case "$INPUT" in
+  *'"agent_id"'*|*'"agent_type"'*)
+    if printf '%s' "$INPUT" | node -e '
+// wall-clock watchdog: never let a wedged stdin read outlive the hook (same arm as the router heredoc below)
+// BUG-C21-06 class: deadline exit(0) reads as "subagent → skip routing"; a
+// stalled pre-check must fall through instead. Exit non-zero on expiry.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 3000;
+setTimeout(() => process.exit(1), HOOK_DEADLINE_MS).unref();
+const chunks = [];
+process.stdin.on("data", (c) => chunks.push(c));
+process.stdin.on("end", () => {
+  try {
+    const payload = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+    process.exit(payload && typeof payload === "object"
+      && (payload.agent_id || payload.agent_type) ? 0 : 1);
+  } catch {
+    process.exit(1);
+  }
+});
+' >/dev/null 2>&1; then
+      exit 0
+    fi
+    ;;
+esac
+
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FILE" HOOK_DIR="$HOOK_DIR" node <<'NODE'
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { pathToFileURL } = require('url');
+
+// Wall-clock watchdog. This hook runs on the UserPromptSubmit/PreToolUse hot path but has
+// no host-side process-group kill: when indexed-context resolution hangs (a wedged import,
+// a stalled mount), the host kills only THIS bash wrapper, the node grandchild below is
+// reparented to launchd, and it spins forever. Verified: exactly one orphan leaked per run
+// of the router timeout test, 200+ accumulated over days. Self-exit at the deadline so a
+// hang can never outlive the hook. Advisory only — an early exit just drops the routing
+// hint, the same posture as a cache miss. Same watchdog task-watchdog.sh/handoff-resume.sh
+// already carry; keep this one aligned with them.
+const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+
+(async () => {
+  const STOPWORDS = new Set([
+    'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
+    'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
+    'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
+  ]);
+
+  // BUG-C21-04: every fs call in this deadline-guarded block is async — a sync
+  // read/stat/scan on a stalled mount parks the event loop and the unref'd
+  // deadline above can never fire (orphan node grandchild).
+  const fsp = fs.promises;
+
+  async function pathExists(filePath) {
+    try { await fsp.access(filePath); return true; } catch { return false; }
+  }
+
+  async function readJson(filePath, fallback = null) {
+    try {
+      return JSON.parse(await fsp.readFile(filePath, 'utf8'));
+    } catch {
+      return fallback;
+    }
+  }
+
+  async function ensureDir(filePath) {
+    await fsp.mkdir(path.dirname(filePath), { recursive: true });
+  }
+
+  async function writeJsonFileAtomic(filePath, text) {
+    // tmp+rename: readers see old-or-new, never a torn/half file. A truncated
+    // skill-router-state.json parses as `{}` downstream and completion-gate.sh then
+    // releases a premature Stop with no message — the mid-run silent-stop class.
+    await ensureDir(filePath);
+    const tempPath = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
+    try {
+      await fsp.writeFile(tempPath, text);
+      await fsp.rename(tempPath, filePath);
+    } catch (error) {
+      try {
+        await fsp.rm(tempPath, { force: true });
+      } catch {}
+      throw error;
+    }
+  }
+
+  function defaultRuntimeConfig() {
+    return {
+      memory: {
+        enabled: true,
+        progressiveRetrieval: true,
+      },
+    };
+  }
+
+  function deepMerge(base, override) {
+    if (!override || typeof override !== 'object' || Array.isArray(override)) {
+      return override === undefined ? base : override;
+    }
+
+    const merged = { ...base };
+    for (const [key, value] of Object.entries(override)) {
+      if (
+        value
+        && typeof value === 'object'
+        && !Array.isArray(value)
+        && merged[key]
+        && typeof merged[key] === 'object'
+        && !Array.isArray(merged[key])
+      ) {
+        merged[key] = deepMerge(merged[key], value);
+        continue;
+      }
+
+      merged[key] = value;
+    }
+
+    return merged;
+  }
+
+  function buildRuntimePaths(projectRoot) {
+    const runtimeRoot = path.join(projectRoot, '.ukit');
+    const storageRoot = path.join(runtimeRoot, 'storage');
+    const memoryRoot = path.join(storageRoot, 'memory');
+
+    return {
+      configPath: path.join(storageRoot, 'config.json'),
+      userMemoryPath: path.join(memoryRoot, 'user.json'),
+      projectsDir: path.join(memoryRoot, 'projects'),
+      sessionsDir: path.join(memoryRoot, 'sessions'),
+    };
+  }
+
+  async function loadRuntimeConfig(projectRoot) {
+    const runtimePaths = buildRuntimePaths(projectRoot);
+    const raw = await readJson(runtimePaths.configPath, {});
+    return deepMerge(defaultRuntimeConfig(), raw && typeof raw === 'object' ? raw : {});
+  }
+
+  async function readIndexGeneratedAtMs(projectRoot) {
+    const artifact = await readJson(path.join(projectRoot, '.cache', 'index', 'files.json'), null);
+    const generatedAtRaw = String(artifact?.generatedAt || '').trim();
+    if (!generatedAtRaw) {
+      return null;
+    }
+
+    const generatedAtMs = Date.parse(generatedAtRaw);
+    return Number.isNaN(generatedAtMs) ? null : generatedAtMs;
+  }
+
+  async function loadRouteCatalog(projectRoot) {
+    const routeCatalogPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'route-catalog.mjs');
+    if (!(await pathExists(routeCatalogPath))) {
+      return [];
+    }
+
+    try {
+      const mod = await import(pathToFileURL(routeCatalogPath).href);
+      return Array.isArray(mod.ROUTE_CATALOG) ? mod.ROUTE_CATALOG : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async function loadLanguageTools(projectRoot) {
+    const candidatePaths = [
+      path.join(projectRoot, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs'),
+      process.env.HOOK_DIR
+        ? path.resolve(process.env.HOOK_DIR, '..', 'ukit', 'index', 'lib', 'index-core.mjs')
+        : null,
+    ].filter(Boolean);
+
+    for (const indexCorePath of candidatePaths) {
+      if (!(await pathExists(indexCorePath))) {
+        continue;
+      }
+
+      try {
+        const mod = await import(pathToFileURL(indexCorePath).href);
+        if (typeof mod.buildRouteSignalText === 'function') {
+          return {
+            buildRouteSignalText: mod.buildRouteSignalText,
+          };
+        }
+      } catch {}
+    }
+
+    return {
+      buildRouteSignalText: (...values) => values
+        .map((value) => String(value || '').trim())
+        .filter(Boolean)
+        .join('\n')
+        .toLowerCase(),
+    };
+  }
+
+  async function existsSkill(projectRoot, relativePath) {
+    return pathExists(path.join(projectRoot, relativePath));
+  }
+
+  function scoreSkillRouteEntry(entry, routeSignals = {}) {
+    let score = 0;
+    const reasons = [];
+
+    for (const signal of entry.signals) {
+      const { directText, normalizedText } = getSignalTexts(signal.type, routeSignals);
+      signal.regex.lastIndex = 0;
+      const directMatch = signal.regex.test(directText);
+      signal.regex.lastIndex = 0;
+      const normalizedMatch = !directMatch && Boolean(normalizedText) && signal.regex.test(normalizedText);
+      if (!directMatch && !normalizedMatch) continue;
+      score += directMatch
+        ? signal.score
+        : Math.max(1, signal.score - 1);
+      reasons.push(signal.type);
+    }
+
+    score += deriveSkillPriorityBoost(entry.id, routeSignals);
+
+    return {
+      id: entry.id,
+      path: entry.path,
+      contextMode: entry.contextMode || 'indexed',
+      score,
+      order: entry.order,
+      reasons: [...new Set(reasons)],
+    };
+  }
+
+  function shouldKeepRouteEntryForIntent(entry, intentMode) {
+    if (entry.id === 'next-step' && ['scoped-advice', 'docs-specific'].includes(intentMode)) {
+      return false;
+    }
+
+    if (entry.id === 'update-status' && intentMode === 'docs-specific') {
+      return false;
+    }
+
+    if (entry.id === 'docs-quality' && ['open-ended-status', 'status-update'].includes(intentMode)) {
+      return false;
+    }
+
+    if (entry.id === 'code-review' && intentMode === 'implement-specific') {
+      return false;
+    }
+
+    return true;
+  }
+
+  function deriveSkillPriorityBoost(skillId, routeSignals = {}) {
+    const combinedPromptSignals = [
+      routeSignals.promptRawText || '',
+      routeSignals.promptNormalizedText || '',
+      routeSignals.commandRawText || '',
+      routeSignals.commandNormalizedText || '',
+    ].join('\n');
+    const rawPromptSignals = [
+      routeSignals.promptRawText || '',
+      routeSignals.commandRawText || '',
+    ].join('\n');
+
+    if (
+      skillId === 'testing-quality'
+      && /\b(test|tests|spec|coverage|mock|fixture|assert|vitest|jest|playwright)\b/.test(combinedPromptSignals)
+    ) {
+      return 1;
+    }
+
+    if (
+      skillId === 'code-review'
+      && /\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply)\b/.test(rawPromptSignals)
+      && !/\b(review|audit|diff|pr feedback|code review|kiem tra|soat)\b/.test(rawPromptSignals)
+    ) {
+      return -4;
+    }
+
+    return 0;
+  }
+
+  function getSignalTexts(signalType, routeSignals = {}) {
+    if (signalType === 'command') {
+      return {
+        directText: routeSignals.commandRawText || '',
+        normalizedText: routeSignals.commandNormalizedText || '',
+      };
+    }
+
+    if (signalType === 'file') {
+      return {
+        directText: routeSignals.fileText || '',
+        normalizedText: '',
+      };
+    }
+
+    return {
+      directText: routeSignals.promptRawText || '',
+      normalizedText: routeSignals.promptNormalizedText || '',
+    };
+  }
+
+  function deriveIntentMode({ promptText = '', commandText = '', targetFile = null } = {}) {
+    const lower = buildRouteSignalText(promptText, commandText);
+    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const taskQueueNext = hasTaskQueueNextSignal(lower, raw);
+    const docsSpecific = hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext });
+    const statusUpdate = hasStatusUpdateSignal(lower, raw);
+    const openEndedStatus = hasOpenEndedStatusSignal(lower, raw) || taskQueueNext;
+    const concreteTask = hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext });
+
+    if (docsSpecific) {
+      return 'docs-specific';
+    }
+
+    if (statusUpdate) {
+      return 'status-update';
+    }
+
+    if (concreteTask && openEndedStatus) {
+      return 'scoped-advice';
+    }
+
+    if (openEndedStatus) {
+      return 'open-ended-status';
+    }
+
+    if (concreteTask) {
+      if (/\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|timeout)\b/.test(lower)) {
+        return 'debug-specific';
+      }
+      if (/\b(review|audit|diff|pr feedback|code review|kiem tra|soat)\b/.test(raw)) {
+        return 'review-specific';
+      }
+      if (/\b(implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply)\b/.test(raw)) {
+        return 'implement-specific';
+      }
+    }
+
+    return null;
+  }
+
+  function hasStatusUpdateSignal(lower, raw) {
+    return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
+      || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
+      || /\b(wrap up|handoff|end this session|ending this session|session summary|before final)\b/.test(lower)
+      || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
+      || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
+  }
+
+  function hasOpenEndedStatusSignal(lower, raw) {
+    return /\b(what next|what is next|what's next|next step|next steps|project status|current status|where are we|continue|continue from last session|roadmap|status\.md|task queue|tasks\.md|next queued task|pick next task|work from tasks)\b/.test(lower)
+      || /\b(lam gi tiep|buoc tiep theo|tiep theo lam gi|lam tiep|dang o dau|trang thai project|tinh trang project|task tiep theo|viec tiep theo trong tasks)\b/.test(lower)
+      || /(?<![A-Za-z0-9_])(làm gì tiếp|bước tiếp theo|tiếp theo làm gì|làm tiếp|đang ở đâu|trạng thái project|tình trạng project|task tiếp theo|việc tiếp theo trong tasks)(?![A-Za-z0-9_])/.test(raw);
+  }
+
+  function hasTaskQueueNextSignal(lower, raw) {
+    return /\b(task queue|tasks\.md|next queued task|pick next task|work from tasks|next task from tasks|ready for ai)\b/.test(lower)
+      || /\b(task tiếp theo|việc tiếp theo trong tasks|làm task trong tasks|lấy task tiếp theo)\b/.test(raw);
+  }
+
+  function hasConcreteTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
+    if (targetFile && !isStatusFileTarget(targetFile) && !(taskQueueNext && isTasksFileTarget(targetFile))) {
+      return true;
+    }
+
+    return /\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|implement|build|create|add|ship|deliver|refactor|integrate|integration|scaffold|feature|update|change|modify|inject|apply|review|audit|diff|pr feedback|code review|auth|login|api|endpoint|test|spec)\b/.test(lower)
+      || /(?<![A-Za-z0-9_])(sửa|fix|lỗi|bug|debug|implement|cài|thêm|review|kiểm tra|soát|đăng nhập)(?![A-Za-z0-9_])/.test(raw);
+  }
+
+  function hasDocsSpecificTaskSignal(lower, raw, targetFile, { taskQueueNext = false } = {}) {
+    if (!targetFile || !isDocsTarget(targetFile)) {
+      return /\b(clean tasks|cleanup tasks|prune tasks|dedupe tasks|clear completed tasks|dọn tasks|dọn task)\b/.test(lower)
+        || /\b(dọn tasks|dọn task|dọn danh sách task|xóa task đã xong)\b/.test(raw);
+    }
+
+    if (taskQueueNext && isTasksFileTarget(targetFile) && !/\b(clean|cleanup|prune|dedupe|edit|template|wording|format|structure)\b/.test(lower)) {
+      return false;
+    }
+
+    const targetName = path.posix.basename(String(targetFile || '').replaceAll('\\', '/')).toLowerCase();
+    const explicitStatusUpdate = hasExplicitStatusUpdateSignal(lower, raw);
+
+    if (!isStatusFileTarget(targetFile)) {
+      if (explicitStatusUpdate && !mentionsTargetDoc(lower, targetName)) {
+        return false;
+      }
+
+      return mentionsTargetDoc(lower, targetName)
+        || /\b(edit|write|improve|document|docs?|readme|changelog|worklog|memory|code map|template|wording|copy|grammar|format|structure|heading|section|handoff notes?)\b/.test(lower)
+        || /(?<![A-Za-z0-9_])(câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu|ghi chú bàn giao)(?![A-Za-z0-9_])/.test(raw);
+    }
+
+    return /\b(template|wording|edit|copy|grammar|format|structure|heading|section|docs?)\b/.test(lower)
+      || /(?<![A-Za-z0-9_])(mẫu|câu chữ|chỉnh|sửa chữ|ngữ pháp|định dạng|cấu trúc|tài liệu)(?![A-Za-z0-9_])/.test(raw);
+  }
+
+  function hasExplicitStatusUpdateSignal(lower, raw) {
+    return /\b(update|refresh|write|sync|record|capture|summarize|summarise).{0,64}\b(status\.md|project status|current state|next candidates|session state)\b/.test(lower)
+      || /\b(status\.md|project status).{0,64}\b(update|refresh|write|sync|record|capture|summarize|summarise)\b/.test(lower)
+      || /\b(cap nhat|ghi lai|tong ket|chot session|ban giao).{0,64}\b(status|trang thai|viec tiep theo)\b/.test(lower)
+      || /\b(cập nhật|ghi lại|tổng kết|chốt session|bàn giao).{0,64}\b(status|trạng thái|việc tiếp theo)\b/.test(raw);
+  }
+
+  function mentionsTargetDoc(lower, targetName) {
+    if (!targetName) {
+      return false;
+    }
+
+    const escaped = targetName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const withoutExt = escaped.replace(/\\\.md$/i, '');
+    return new RegExp(`\\b(?:${escaped}|${withoutExt})\\b`, 'i').test(lower);
+  }
+
+  function isStatusFileTarget(targetFile) {
+    return /(?:^|\/)docs\/STATUS\.md$|(?:^|\/)STATUS\.md$/i.test(String(targetFile || ''));
+  }
+
+  function isTasksFileTarget(targetFile) {
+    return /(?:^|\/)docs\/TASKS\.md$|(?:^|\/)TASKS\.md$/i.test(String(targetFile || ''));
+  }
+
+  function isDocsTarget(targetFile) {
+    const normalized = String(targetFile || '').replaceAll('\\', '/');
+    return /(?:^|\/)docs\/.+\.md$|(?:^|\/)(?:README|CHANGELOG|AGENTS|CLAUDE|STATUS)\.md$/i.test(normalized);
+  }
+
+  function shouldUseIndexedContext({ activeSkills = [], targetFile = null } = {}) {
+    if (activeSkills.length === 0) {
+      return Boolean(targetFile);
+    }
+
+    const primarySkill = activeSkills[0] || null;
+    const primaryIsStandalone = primarySkill?.contextMode === 'standalone';
+    if (!primaryIsStandalone) {
+      return true;
+    }
+
+    if (isStandaloneNonIndexedTarget(primarySkill, targetFile)) {
+      return false;
+    }
+
+    if (activeSkills.some((skill) => skill?.contextMode !== 'standalone')) {
+      return true;
+    }
+
+    return isCodeIndexedTarget(targetFile);
+  }
+
+  function isStandaloneNonIndexedTarget(primarySkill, targetFile) {
+    if (typeof targetFile !== 'string' || !targetFile.trim()) {
+      return false;
+    }
+
+    const normalized = targetFile.replaceAll('\\', '/');
+    if (primarySkill?.id === 'docker-packaging') {
+      return /(?:^|\/)(?:Dockerfile|docker-compose(?:\.ya?ml)?|compose\.ya?ml|\.dockerignore)$/i.test(normalized);
+    }
+
+    return false;
+  }
+
+  function isCodeIndexedTarget(filePath) {
+    if (typeof filePath !== 'string' || !filePath.trim()) {
+      return false;
+    }
+
+    const normalized = filePath.replaceAll('\\', '/');
+    if (/\.(?:[cm]?js|jsx|tsx?|vue|py|rb|go|rs|java|kt|swift|php|cs|c|cc|cpp|cxx|h|hpp|m|mm|scala|sh|bash|zsh|sql|psql|css|scss|sass|less|html|xml|json|ya?ml|toml)$/i.test(normalized)) {
+      return true;
+    }
+
+    return /(?:^|\/)(?:src|test|tests|app|lib|components|pages|screens|layouts|composables|api|routes?|controllers?|services?|db|database|migrations?|prisma|SQL)\//i.test(normalized);
+  }
+
+  function extractPrompt(payload) {
+    const candidates = [
+      payload.prompt,
+      payload.user_prompt,
+      payload.text,
+      payload.message,
+      payload.input,
+    ];
+    return candidates.find((value) => typeof value === 'string' && value.trim()) || '';
+  }
+
+  function normalizeRelativeFile(projectRoot, rawFilePath) {
+    if (typeof rawFilePath !== 'string' || !rawFilePath.trim()) {
+      return null;
+    }
+
+    const trimmed = rawFilePath.trim();
+    if (path.isAbsolute(trimmed)) {
+      const relative = path.relative(projectRoot, trimmed);
+      if (relative && !relative.startsWith('..') && !path.isAbsolute(relative)) {
+        return relative.replaceAll('\\', '/');
+      }
+      return trimmed.replaceAll('\\', '/');
+    }
+
+    return trimmed.replace(/^\.\/+/, '').replaceAll('\\', '/');
+  }
+
+  function buildRouteRequestKey({
+    commandNamespace = '.claude',
+    indexGeneratedAtMs = null,
+    projectFingerprint = null,
+    activeSkills = [],
+    routingContext = {},
+    previousContextFingerprint = null,
+  }) {
+    return buildCompactMachineKey('route-v3', {
+      commandNamespace,
+      indexGeneratedAtMs,
+      projectFingerprint,
+      skillIds: activeSkills.map((item) => item.id),
+      skillPaths: activeSkills.map((item) => item.path),
+      skillContextModes: activeSkills.map((item) => item.contextMode || 'indexed'),
+      promptText: routingContext.promptText || '',
+      lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText || '',
+      commandText: routingContext.commandText || '',
+      targetFile: routingContext.targetFile || '',
+      contextIntent: routingContext.contextIntent || '',
+      taskType: routingContext.taskType || '',
+      executionMode: routingContext.executionMode || '',
+      previousContextFingerprint: previousContextFingerprint || null,
+    });
+  }
+
+  function buildRouteStateFingerprint({
+    activeSkills = [],
+    routingContext = {},
+    previousContext = null,
+    routeSummary = null,
+  } = {}) {
+    return buildCompactMachineKey('routefp-v3', {
+      skills: activeSkills.map((item) => item.id),
+      taskType: routingContext?.taskType || null,
+      executionMode: routeSummary?.executionMode || null,
+      approachRiskLevel: routeSummary?.approachSelector?.riskLevel || null,
+      approachContextPolicy: routeSummary?.approachSelector?.contextPolicy || null,
+      approachVerificationPolicy: routeSummary?.approachSelector?.verificationPolicy || null,
+      approachCompletionRule: routeSummary?.approachSelector?.completionRule || null,
+      continuationRequired: routeSummary?.continuationState?.required || null,
+      continuationReasons: unique(routeSummary?.continuationState?.reasons ?? []),
+      continuationMilestone: routeSummary?.continuationState?.nextMilestone || null,
+      continuationRepeatCount: routeSummary?.continuationState?.repeatCount || null,
+      continuationStuckRisk: routeSummary?.continuationState?.stuckRisk || null,
+      continuationRescueMode: routeSummary?.continuationState?.rescueMode || null,
+      previousContextLine: previousContext?.line || null,
+      previousContextIds: unique(previousContext?.selectedIds ?? []),
+      policyMode: routeSummary?.policyMode || null,
+      delegateHint: routeSummary?.delegateHint || null,
+      nextActionType: routeSummary?.nextActionType || null,
+      nextActionCommand: routeSummary?.nextActionCommand || null,
+      helperHint: routeSummary?.helperHint || null,
+      completionRule: routeSummary?.executionContract?.completionRule || null,
+      completionMissingEvidence: unique(routeSummary?.completionState?.missingEvidence ?? []),
+      primaryCommands: [...new Set((routeSummary?.primaryCommands || []).filter(Boolean))],
+      fallbackCommands: [...new Set((routeSummary?.fallbackCommands || []).filter(Boolean))],
+      preferredOrder: [...new Set((routeSummary?.preferredOrder || []).filter(Boolean))],
+    });
+  }
+
+  function buildCompactMachineKey(prefix, payload) {
+    return `${prefix}:${stableMachineDigest(payload)}`;
+  }
+
+  function stableMachineDigest(payload) {
+    return crypto
+      .createHash('sha256')
+      .update(JSON.stringify(payload))
+      .digest('base64url');
+  }
+
+  function unique(values = []) {
+    return [...new Set((values || []).filter(Boolean))];
+  }
+
+  function deriveContextIntent({ promptText, commandText, targetFile, selectedIds }) {
+    if (promptText.trim()) {
+      return promptText.trim();
+    }
+
+    if (commandText.includes('triage.mjs')) {
+      return `debug ${commandText.trim()}`.trim();
+    }
+
+    if (commandText.includes('query-index.mjs')) {
+      return `investigate ${commandText.trim()}`.trim();
+    }
+
+    if (/\b(test|vitest|jest|playwright|cypress)\b/i.test(commandText)) {
+      return targetFile ? `fix failing test around ${targetFile}` : 'fix failing test';
+    }
+
+    if (targetFile) {
+      if (/^docs\//i.test(targetFile)) {
+        return `update docs for ${targetFile}`;
+      }
+      return `work on ${targetFile}`;
+    }
+
+    if (selectedIds.includes('docs-quality')) return 'update documentation';
+    if (selectedIds.includes('debugging-toolkit')) return 'debug failing issue';
+    if (selectedIds.includes('testing-quality')) return 'write targeted test';
+    if (selectedIds.includes('code-review')) return 'review change for regressions';
+    if (selectedIds.includes('repo-maintenance')) return 'refresh stale workspace';
+    if (selectedIds.includes('discover-security')) return 'review security-sensitive change';
+    return '';
+  }
+
+  function inferTaskType({ promptText, commandText, selectedIds, buildRouteSignalText, targetFile = null }) {
+    const lower = buildRouteSignalText(promptText, commandText);
+
+    if (
+      selectedIds.includes('discover-security')
+      || selectedIds.includes('repo-maintenance')
+      || /\b(auth|security|token|permission|secret|migration|uninstall|delete all|drop table|race|flaky|timeout)\b/.test(lower)
+    ) {
+      return 'non-trivial';
+    }
+
+    let inferred = 'simple';
+    if (/\b(typo|label|text|rename|color|spacing|toggle|comment)\b/.test(lower)) {
+      inferred = 'trivial';
+    }
+
+    if ((inferred === 'simple' || inferred === 'trivial') && isSharedImpactFile(targetFile)) {
+      return 'shared-simple';
+    }
+
+    return inferred;
+  }
+
+  function shellEscape(value) {
+    if (typeof value !== 'string') return '';
+    return `'${value.replace(/'/g, `'\\''`)}'`;
+  }
+
+  function buildContextCommand({ intent, targetFile, taskType }) {
+    const parts = ['node .claude/ukit/index/resolve-context.mjs'];
+    if (intent) {
+      parts.push(shellEscape(intent));
+    }
+    if (targetFile) {
+      parts.push('--target', shellEscape(targetFile));
+    }
+    if (taskType) {
+      parts.push('--type', taskType);
+    }
+    return parts.join(' ');
+  }
+
+  function buildVerificationHelperCommand({ intent, targetFile, taskType }) {
+    const parts = ['node .claude/ukit/index/verify-context.mjs'];
+    if (intent) {
+      parts.push(shellEscape(intent));
+    }
+    if (targetFile) {
+      parts.push('--target', shellEscape(targetFile));
+    }
+    if (taskType) {
+      parts.push('--type', taskType);
+    }
+    return parts.join(' ');
+  }
+
+  async function buildContextRecommendation({ projectRoot, intent, targetFile, taskType }) {
+    if (!intent && !targetFile) {
+      return null;
+    }
+
+    const recommendation = {
+      command: buildContextCommand({ intent, targetFile, taskType }),
+      preview: null,
+    };
+
+    const indexCorePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'lib', 'index-core.mjs');
+    if (!(await pathExists(indexCorePath))) {
+      return recommendation;
+    }
+
+    try {
+      const mod = await import(pathToFileURL(indexCorePath).href);
+      if (typeof mod.resolveContext !== 'function') {
+        return recommendation;
+      }
+
+      const result = await mod.resolveContext({
+        rootDir: projectRoot,
+        intent,
+        targetFile,
+        taskType,
+      });
+
+      recommendation.preview = {
+        taskType: result.taskType,
+        primaryTargets: result.primaryTargets ?? [],
+        analogFiles: result.analogFiles ?? [],
+        sharedAbstractions: result.sharedAbstractions ?? [],
+        relatedTests: result.relatedTests ?? [],
+        styleFiles: result.styleFiles ?? [],
+      };
+      return recommendation;
+    } catch {
+      return recommendation;
+    }
+  }
+
+  async function readProjectPackage(projectRoot) {
+    return readJson(path.join(projectRoot, 'package.json'), null);
+  }
+
+  async function readProjectVerificationFingerprint(projectRoot) {
+    let pkg = null;
+    const entries = [];
+
+    try {
+      const packageJsonPath = path.join(projectRoot, 'package.json');
+      const raw = await fsp.readFile(packageJsonPath, 'utf8');
+      const stat = await fsp.stat(packageJsonPath);
+      pkg = JSON.parse(raw);
+      entries.push({
+        filePath: 'package.json',
+        size: stat.size,
+        mtimeMs: stat.mtimeMs,
+      });
+    } catch {
+      entries.push({
+        filePath: 'package.json',
+        size: null,
+        mtimeMs: null,
+      });
+    }
+
+    const trackedFiles = getDeclaredPackageManager(pkg)
+      ? []
+      : [
+          'package-lock.json',
+          'pnpm-lock.yaml',
+          'yarn.lock',
+          'bun.lockb',
+          'bun.lock',
+        ];
+    entries.push(...(await Promise.all(trackedFiles.map(async (relativePath) => {
+      try {
+        const stat = await fsp.stat(path.join(projectRoot, relativePath));
+        return {
+          filePath: relativePath,
+          size: stat.size,
+          mtimeMs: stat.mtimeMs,
+        };
+      } catch {
+        return {
+          filePath: relativePath,
+          size: null,
+          mtimeMs: null,
+        };
+      }
+    }))));
+
+    return {
+      pkg,
+      entries,
+      fingerprint: JSON.stringify(entries),
+    };
+  }
+
+  function getDeclaredPackageManager(pkg) {
+    const declared = typeof pkg?.packageManager === 'string'
+      ? pkg.packageManager.split('@')[0]
+      : null;
+    if (declared && ['npm', 'yarn', 'pnpm', 'bun'].includes(declared)) {
+      return declared;
+    }
+
+    return null;
+  }
+
+  async function detectProjectId(projectRoot) {
+    const pkg = await readJson(path.join(projectRoot, 'package.json'), null);
+    if (typeof pkg?.name === 'string' && pkg.name.trim()) {
+      return pkg.name.trim();
+    }
+
+    return path.basename(projectRoot);
+  }
+
+  async function readDirectoryJsonItems(dirPath) {
+    let entries = [];
+    try {
+      entries = await fsp.readdir(dirPath, { withFileTypes: true });
+    } catch {
+      return [];
+    }
+
+    const items = [];
+    for (const entry of entries) {
+      if (!entry.isFile() || !entry.name.endsWith('.json')) {
+        continue;
+      }
+
+      const fullPath = path.join(dirPath, entry.name);
+      const content = await readJson(fullPath, null);
+      if (content && typeof content === 'object') {
+        items.push({
+          fileName: entry.name,
+          filePath: fullPath,
+          content,
+        });
+      }
+    }
+
+    return items.sort((left, right) => left.fileName.localeCompare(right.fileName));
+  }
+
+  async function listMemoryItems(projectRoot) {
+    const runtimePaths = buildRuntimePaths(projectRoot);
+    const userMemory = (await readJson(runtimePaths.userMemoryPath, null)) ?? { preferences: {}, rules: [] };
+    const projectMemories = await readDirectoryJsonItems(runtimePaths.projectsDir);
+    const sessionMemories = await readDirectoryJsonItems(runtimePaths.sessionsDir);
+
+    return [
+      {
+        id: 'user:user',
+        type: 'user',
+        content: userMemory,
+      },
+      ...projectMemories.map((item) => ({
+        id: `project:${item.content.id ?? item.fileName.replace(/\.json$/, '')}`,
+        type: 'project',
+        content: item.content,
+      })),
+      ...sessionMemories.map((item) => ({
+        id: `session:${item.content.id ?? item.fileName.replace(/\.json$/, '')}`,
+        type: 'session',
+        content: item.content,
+      })),
+    ];
+  }
+
+  function normalizeMemoryText(text) {
+    return String(text ?? '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function tokenizeMemoryText(text) {
+    return normalizeMemoryText(text)
+      .split(/\s+/)
+      .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
+  }
+
+  function getMemoryTimestamp(item) {
+    return item.content?.updatedAt
+      ?? item.content?.endedAt
+      ?? item.content?.startedAt
+      ?? 0;
+  }
+
+  function buildMemorySegments(item) {
+    const content = item.content ?? {};
+    if (item.type === 'project') {
+      return [
+        { text: content.name, weight: 2 },
+        { text: content.architecture, weight: 3 },
+        { text: (content.techStack ?? []).join(' '), weight: 2 },
+        { text: (content.activeRules ?? []).join(' '), weight: 2 },
+        { text: (content.decisions ?? []).map((decision) => `${decision.what} ${decision.why}`).join(' '), weight: 7 },
+      ];
+    }
+
+    if (item.type === 'session') {
+      return [
+        { text: content.taskDescription, weight: 4 },
+        { text: content.outcome, weight: 1 },
+        { text: (content.keyActions ?? []).join(' '), weight: 3 },
+        { text: (content.nextSteps ?? []).join(' '), weight: 2 },
+        { text: (content.filesChanged ?? []).join(' '), weight: 1 },
+        { text: (content.decisionsMade ?? []).map((decision) => `${decision.what} ${decision.why}`).join(' '), weight: 4 },
+      ];
+    }
+
+    return [
+      { text: JSON.stringify(content.preferences ?? {}), weight: 1 },
+      { text: (content.rules ?? []).join(' '), weight: 2 },
+    ];
+  }
+
+  function scoreMemoryItem(item, queryTokens) {
+    if (queryTokens.length === 0) {
+      return 0;
+    }
+
+    let score = 0;
+    for (const segment of buildMemorySegments(item)) {
+      const segmentTokens = new Set(tokenizeMemoryText(segment.text));
+      for (const token of queryTokens) {
+        if (segmentTokens.has(token)) {
+          score += segment.weight;
+        }
+      }
+    }
+
+    if (score === 0) {
+      return 0;
+    }
+
+    // TASK-027 CTX-01/CTX-04: the ranking must be a pure function of the logical memory
+    // content. A recency bonus scaled by Date.now() made the score — and therefore the
+    // injected previous-context block, its persisted order, and the PreCompact reinjection —
+    // shift on every wall-clock tick. Eligibility is unchanged (still score > 0); only the
+    // volatile ordering signal is dropped.
+    return score;
+  }
+
+  function buildPreviousContextSnippet(item) {
+    const content = item.content ?? {};
+    if (item.type === 'project') {
+      const decisions = (content.decisions ?? []).map((decision) => decision.what).slice(0, 2).join('; ');
+      const rules = (content.activeRules ?? []).slice(0, 2).join('; ');
+      return `[project] ${content.name ?? content.id ?? 'project'} — decisions: ${decisions || 'n/a'}${rules ? ` — rules: ${rules}` : ''}`;
+    }
+
+    if (item.type === 'session') {
+      const actions = (content.keyActions ?? []).slice(0, 2).join('; ');
+      const nextSteps = (content.nextSteps ?? []).slice(0, 1).join('; ');
+      return `[session] ${content.taskDescription ?? item.id} — outcome: ${content.outcome ?? 'unknown'}${actions ? ` — actions: ${actions}` : ''}${nextSteps ? ` — next: ${nextSteps}` : ''}`;
+    }
+
+    const rules = (content.rules ?? []).slice(0, 2).join('; ');
+    return `[user] rules: ${rules || 'n/a'}`;
+  }
+
+  async function buildPreviousContextSnapshot({
+    projectRoot,
+    routingContext = {},
+    config = defaultRuntimeConfig(),
+  } = {}) {
+    if (!config?.memory?.enabled || !config?.memory?.progressiveRetrieval) {
+      return null;
+    }
+
+    const taskQuery = String(
+      routingContext?.lastExplicitUserPromptText
+      || routingContext?.promptText
+      || routingContext?.targetFile
+      || ''
+    ).trim();
+    if (!taskQuery) {
+      return null;
+    }
+
+    const projectId = await detectProjectId(projectRoot);
+    const items = await listMemoryItems(projectRoot);
+    const queryTokens = tokenizeMemoryText(taskQuery);
+    const rankedItems = items
+      .filter((item) => item.type !== 'user')
+      .filter((item) => (
+        item.type === 'project'
+          ? (item.content?.id === projectId)
+          : (item.type === 'session' ? item.content?.projectId === projectId : true)
+      ))
+      .map((item) => ({
+        item,
+        score: scoreMemoryItem(item, queryTokens),
+      }))
+      .filter((entry) => entry.score > 0)
+      // CTX-01: ties break on the stable logical id (never on a volatile timestamp), so the
+      // same memory set always yields the same injected order regardless of when the
+      // entries were last written/ended.
+      .sort((left, right) => (
+        right.score - left.score
+        || left.item.id.localeCompare(right.item.id)
+      ))
+      .slice(0, 2)
+      .map((entry) => entry.item);
+
+    if (rankedItems.length === 0) {
+      return null;
+    }
+
+    return {
+      line: rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | '),
+      selectedIds: rankedItems.map((item) => item.id),
+      fingerprint: buildCompactMachineKey('route-memory-v1', {
+        taskQuery: normalizeMemoryText(taskQuery),
+        projectId,
+        items: rankedItems.map((item) => ({
+          id: item.id,
+          timestamp: getMemoryTimestamp(item),
+        })),
+      }),
+    };
+  }
+
+  async function detectPackageManager(projectRoot, pkg) {
+    const declared = getDeclaredPackageManager(pkg);
+    if (declared) return declared;
+
+    if (await pathExists(path.join(projectRoot, 'pnpm-lock.yaml'))) return 'pnpm';
+    if (await pathExists(path.join(projectRoot, 'yarn.lock'))) return 'yarn';
+    if (await pathExists(path.join(projectRoot, 'bun.lockb')) || await pathExists(path.join(projectRoot, 'bun.lock'))) return 'bun';
+    return 'npm';
+  }
+
+  function buildScriptCommand(packageManager, scriptName, args = []) {
+    const safeArgs = args.filter(Boolean);
+
+    if (packageManager === 'npm') {
+      if (scriptName === 'test') {
+        return ['npm', 'test', safeArgs.length > 0 ? '--' : '', ...safeArgs]
+          .filter(Boolean)
+          .join(' ');
+      }
+
+      return ['npm', 'run', scriptName, safeArgs.length > 0 ? '--' : '', ...safeArgs]
+        .filter(Boolean)
+        .join(' ');
+    }
+
+    return [packageManager, scriptName, ...safeArgs].join(' ');
+  }
+
+  async function buildVerificationRecommendation({
+    projectRoot,
+    selectedIds,
+    contextRecommendation,
+    contextIntent,
+    targetFile,
+    taskType,
+    pkg = null,
+  }) {
+    const resolvedPkg = pkg || (await readProjectPackage(projectRoot)) || {};
+    const scripts = typeof resolvedPkg.scripts === 'object' && resolvedPkg.scripts ? resolvedPkg.scripts : {};
+    const packageManager = await detectPackageManager(projectRoot, resolvedPkg);
+    const preview = contextRecommendation?.preview || {};
+    const relatedTests = [...new Set([
+      ...(Array.isArray(preview.relatedTests) ? preview.relatedTests : []),
+      ...(targetFile && /\.(test|spec)\./.test(targetFile) ? [targetFile] : []),
+    ])];
+    const primaryTargets = [...new Set([
+      ...(Array.isArray(preview.primaryTargets) ? preview.primaryTargets : []),
+      ...(targetFile ? [targetFile] : []),
+    ])];
+    const commands = [];
+    const fallbackCommands = [];
+    const reasons = [];
+    const notes = [];
+    const docsOnly = primaryTargets.length > 0
+      && primaryTargets.every((filePath) => /^docs\//.test(filePath));
+    const highRisk = taskType === 'non-trivial'
+      || selectedIds.some((id) => id === 'discover-security' || id === 'repo-maintenance');
+
+    let mode = 'minimal';
+
+    if (docsOnly) {
+      mode = 'docs-only';
+      reasons.push('docsOnly');
+      if (scripts.lint) {
+        fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
+      }
+      notes.push('Docs-focused change: prefer docs syntax/format checks if available; broad test runs are not the default.');
+      const commandList = [...new Set(commands)];
+      const fallbackList = [...new Set(fallbackCommands.filter((command) => !commandList.includes(command)))];
+      const reasonList = [...new Set(reasons)];
+      return {
+        packageManager,
+        mode,
+        helperCommand: buildVerificationHelperCommand({ intent: contextIntent, targetFile, taskType }),
+        commands: commandList,
+        fallbackCommands: fallbackList,
+        reasons: reasonList,
+        notes,
+        relatedTests,
+        primaryTargets,
+        executionPolicy: deriveExecutionPolicy({
+          taskType: preview.taskType || taskType,
+          mode,
+          commands: commandList,
+          fallbackCommands: fallbackList,
+          reasons: reasonList,
+          context: {
+            primaryTargets,
+            sharedAbstractions: Array.isArray(preview.sharedAbstractions) ? preview.sharedAbstractions : [],
+            relatedTests,
+          },
+        }),
+      };
+    }
+
+    if (relatedTests.length > 0) {
+      mode = 'targeted-tests-first';
+      reasons.push('relatedTests');
+      if (scripts.test) {
+        for (const testFile of relatedTests.slice(0, 2)) {
+          commands.push(buildScriptCommand(packageManager, 'test', [testFile]));
+        }
+      } else {
+        notes.push(`Run the most relevant related tests first: ${relatedTests.slice(0, 2).join(', ')}`);
+      }
+    }
+
+    if (highRisk) {
+      reasons.push('riskySkillOrTask');
+      if (scripts.test) {
+        const broaderTest = buildScriptCommand(packageManager, 'test');
+        if (!commands.includes(broaderTest)) {
+          fallbackCommands.push(broaderTest);
+        }
+      }
+    }
+
+    if (selectedIds.some((id) => ['debugging-toolkit', 'testing-quality', 'code-review', 'discover-security', 'repo-maintenance'].includes(id))) {
+      if (scripts.lint) {
+        fallbackCommands.push(buildScriptCommand(packageManager, 'lint'));
+      }
+      if (scripts.typecheck) {
+        fallbackCommands.push(buildScriptCommand(packageManager, 'typecheck'));
+      }
+    }
+
+    if (commands.length === 0 && scripts.test && (highRisk || selectedIds.some((id) => ['testing-quality', 'code-review'].includes(id)))) {
+      mode = highRisk ? 'broader-verification' : 'default-test-first';
+      reasons.push(highRisk ? 'highRiskFallback' : 'defaultTestScript');
+      commands.push(buildScriptCommand(packageManager, 'test'));
+    }
+
+    if (commands.length === 0 && fallbackCommands.length === 0) {
+      notes.push('Match verification effort to scope; no project test/lint/typecheck scripts were detected.');
+    }
+
+    const commandList = [...new Set(commands)];
+    const fallbackList = [...new Set(fallbackCommands.filter((command) => !commandList.includes(command)))];
+    const reasonList = [...new Set(reasons)];
+
+    return {
+      packageManager,
+      mode,
+      helperCommand: buildVerificationHelperCommand({ intent: contextIntent, targetFile, taskType }),
+      commands: commandList,
+      fallbackCommands: fallbackList,
+      reasons: reasonList,
+      notes: [...new Set(notes)],
+      relatedTests,
+      primaryTargets,
+      executionPolicy: deriveExecutionPolicy({
+        taskType: preview.taskType || taskType,
+        mode,
+        commands: commandList,
+        fallbackCommands: fallbackList,
+        reasons: reasonList,
+        context: {
+          primaryTargets,
+          sharedAbstractions: Array.isArray(preview.sharedAbstractions) ? preview.sharedAbstractions : [],
+          relatedTests,
+        },
+      }),
+    };
+  }
+
+  function deriveExecutionPolicy({
+    taskType = 'simple',
+    mode = 'minimal',
+    commands = [],
+    fallbackCommands = [],
+    reasons = [],
+    context = {},
+  }) {
+    const relatedTests = Array.isArray(context.relatedTests) ? context.relatedTests : [];
+    const sharedAbstractions = Array.isArray(context.sharedAbstractions) ? context.sharedAbstractions : [];
+    const docsOnly = mode === 'docs-only' || reasons.includes('docsOnly');
+    const risky = taskType === 'non-trivial'
+      || reasons.includes('riskySkillOrTask')
+      || reasons.includes('highRiskFallback');
+    const hasPrimaryCommands = commands.length > 0;
+    const hasTargetedPrimaryCommands = mode === 'targeted-tests-first' && hasPrimaryCommands;
+    const sharedScope = sharedAbstractions.length > 0;
+    const noRelatedTests = relatedTests.length === 0;
+    const broadOnlyPrimary = hasPrimaryCommands && !hasTargetedPrimaryCommands && noRelatedTests;
+    const autonomyLevel = runtimeConfig?.autonomy?.level || 'balanced';
+    const isConservative = autonomyLevel === 'conservative';
+    const isFreeRun = autonomyLevel === 'free-run';
+    const requiresHumanConfirmationForBroadOrRisky = !isFreeRun && risky && broadOnlyPrimary;
+    const shouldAutoRunPrimaryCommands = hasPrimaryCommands && !docsOnly && !requiresHumanConfirmationForBroadOrRisky;
+    const shouldEscalateToFallbacks = !docsOnly && fallbackCommands.length > 0 && (risky || sharedScope);
+    const shouldAutoRunFallbacks = shouldEscalateToFallbacks && !requiresHumanConfirmationForBroadOrRisky && !isConservative;
+
+    let policyMode = 'recommend-only';
+    if (docsOnly) {
+      policyMode = 'docs-light';
+    } else if (hasTargetedPrimaryCommands && shouldEscalateToFallbacks) {
+      policyMode = 'auto-run-targeted-then-fallback';
+    } else if (hasTargetedPrimaryCommands) {
+      policyMode = 'auto-run-targeted';
+    } else if (requiresHumanConfirmationForBroadOrRisky) {
+      policyMode = 'confirm-then-broad';
+    } else if (shouldAutoRunPrimaryCommands) {
+      policyMode = 'auto-run-primary';
+    }
+
+    return {
+      policyMode,
+      shouldAutoRunPrimaryCommands,
+      shouldAutoRunTargetedVerification: hasTargetedPrimaryCommands && shouldAutoRunPrimaryCommands,
+      shouldEscalateToFallbacks,
+      shouldAutoRunFallbacks,
+      requiresHumanConfirmationForBroadOrRisky,
+      preferredOrder: [...commands, ...fallbackCommands],
+      reasons: [...new Set([
+        ...reasons,
+        sharedScope ? 'sharedScope' : null,
+        noRelatedTests ? 'noRelatedTests' : null,
+      ].filter(Boolean))],
+    };
+  }
+
+  function deriveNextAction({
+    activeSkills = [],
+    contextRecommendation = null,
+    verificationRecommendation = null,
+  }) {
+    const policy = verificationRecommendation?.executionPolicy || null;
+    const primaryCommands = Array.isArray(verificationRecommendation?.commands) ? verificationRecommendation.commands : [];
+    const fallbackCommands = Array.isArray(verificationRecommendation?.fallbackCommands) ? verificationRecommendation.fallbackCommands : [];
+
+    if (policy?.requiresHumanConfirmationForBroadOrRisky) {
+      return {
+        type: 'ask-user-confirmation',
+        reason: 'Ask before broad verification because index evidence could not localize a safe targeted lane.',
+        followUpCommands: [...primaryCommands, ...fallbackCommands],
+      };
+    }
+
+    if (policy?.shouldAutoRunPrimaryCommands && primaryCommands.length > 0) {
+      return {
+        type: 'run-primary-verification',
+        command: primaryCommands[0],
+        reason: 'Targeted related verification is available from indexed context.',
+        followUpCommands: fallbackCommands,
+      };
+    }
+
+    if (policy?.shouldAutoRunFallbacks && fallbackCommands.length > 0) {
+      return {
+        type: 'run-fallback-verification',
+        command: fallbackCommands[0],
+        reason: 'No primary verification command was auto-runnable, but routed fallbacks are allowed.',
+        followUpCommands: fallbackCommands.slice(1),
+      };
+    }
+
+    if (contextRecommendation?.command) {
+      return {
+        type: 'pull-indexed-context',
+        command: contextRecommendation.command,
+        reason: 'Resolve the minimal indexed file bundle before widening reads.',
+      };
+    }
+
+    if (activeSkills.length > 0) {
+      return {
+        type: 'read-skill-instructions',
+        skillPaths: activeSkills.map((item) => item.path),
+        reason: 'Open the matching project-local skill before acting.',
+      };
+    }
+
+    return {
+      type: 'inspect-structure',
+      reason: 'No strong route found; inspect repository structure and indexed files first.',
+    };
+  }
+
+  function deriveDelegationRecommendation({
+    activeSkills = [],
+    routingContext = {},
+    contextRecommendation = null,
+    verificationRecommendation = null,
+  } = {}) {
+    const skillIds = activeSkills.map((item) => item.id);
+    const lower = `${routingContext.promptText || ''}\n${routingContext.commandText || ''}`.toLowerCase();
+    const preview = contextRecommendation?.preview || {};
+    const contextBreadth = countDelegationContextBreadth(preview);
+    const hasExplicitTarget = Boolean(routingContext.targetFile);
+    const localizedIndexedLane = hasExplicitTarget && contextBreadth > 0 && contextBreadth <= 3;
+    const hasRelatedTests = Array.isArray(preview.relatedTests) && preview.relatedTests.length > 0;
+    const when = contextRecommendation?.command ? 'after-context' : 'now';
+
+    if (routingContext.taskType === 'trivial') {
+      return null;
+    }
+
+    if (
+      skillIds.includes('executing-plans')
+      || /\b(execute this plan|follow this plan|implementation plan|rollout plan|controlled batches?|review checkpoints?|batch execution|execute in batches)\b/.test(lower)
+    ) {
+      return {
+        hint: 'subagent-driven-development',
+        when,
+        reason: 'Explicit plan/batch execution is separable enough for deliberate subagent passes.',
+      };
+    }
+
+    const noisyDebugLane = skillIds.includes('debugging-toolkit') && (
+      Boolean(String(routingContext.commandText || '').trim())
+      || /\b(debug|error|crash|stack(?: trace)?|failing|flake|flaky|timeout|triage|root cause)\b/.test(lower)
+      || verificationRecommendation?.executionPolicy?.policyMode === 'confirm-then-broad'
+    );
+    if (noisyDebugLane && (!localizedIndexedLane || !hasRelatedTests || contextBreadth >= 4)) {
+      return {
+        hint: 'bug-debugger',
+        when,
+        reason: 'A noisy reproduce/trace/fix loop benefits from isolated debugging context.',
+      };
+    }
+
+    const hasImplementationSkill = skillIds.some((id) => DELEGATABLE_IMPLEMENTATION_SKILL_IDS.has(id));
+    const clearImplementationSignal = /\b(implement|build|create|add|ship|deliver|refactor|integrat(?:e|ion)|scaffold|feature)\b/.test(lower);
+    const multiLaneSignal = /\b(multiple|several|parallel|independent|across files|across modules|batch)\b/.test(lower);
+    if (
+      hasImplementationSkill
+      && clearImplementationSignal
+      && routingContext.taskType === 'non-trivial'
+      && (!localizedIndexedLane || !hasExplicitTarget || contextBreadth >= 4 || multiLaneSignal)
+    ) {
+      return {
+        hint: 'feature-implementer',
+        when,
+        reason: 'A broader implementation lane can be delegated without dragging all details through the main context.',
+      };
+    }
+
+    return null;
+  }
+
+  function buildRouteSummary({
+    activeSkills = [],
+    routingContext = {},
+    contextRecommendation = null,
+    verificationRecommendation = null,
+    nextAction = null,
+  }) {
+    const delegationRecommendation = deriveDelegationRecommendation({
+      activeSkills,
+      routingContext,
+      contextRecommendation,
+      verificationRecommendation,
+    });
+    const preview = contextRecommendation?.preview || {};
+    const primaryTargets = summarizeCompactList(Array.isArray(preview.primaryTargets) ? preview.primaryTargets : [], 2);
+    const relatedTests = summarizeCompactList(Array.isArray(preview.relatedTests) ? preview.relatedTests : [], 2);
+    const styleFiles = summarizeCompactList(Array.isArray(preview.styleFiles) ? preview.styleFiles : [], 1);
+    const primaryCommands = [...new Set(Array.isArray(verificationRecommendation?.commands) ? verificationRecommendation.commands.filter(Boolean) : [])];
+    const fallbackCommands = [...new Set(Array.isArray(verificationRecommendation?.fallbackCommands) ? verificationRecommendation.fallbackCommands.filter(Boolean) : [])];
+    const preferredOrder = [...new Set(
+      Array.isArray(verificationRecommendation?.executionPolicy?.preferredOrder)
+        ? verificationRecommendation.executionPolicy.preferredOrder.filter(Boolean)
+        : [...primaryCommands, ...fallbackCommands]
+    )];
+    const policyMode = verificationRecommendation?.executionPolicy?.policyMode || null;
+    const compactHelperLane = nextAction?.type === 'pull-indexed-context'
+      && typeof contextRecommendation?.command === 'string'
+      && contextRecommendation.command.trim();
+    const executionMode = routingContext.executionMode || null;
+    const executionScores = routingContext.executionScores || null;
+    const executionCandidates = routingContext.executionCandidates || null;
+    const approachSelector = buildApproachSelectorResult({
+      executionMode,
+      executionScores,
+      executionCandidates,
+    });
+    const executionContract = buildExecutionContract(executionMode);
+    const completionState = buildCompletionState({
+      executionMode,
+      verificationRecommendation,
+    });
+    const continuationState = buildContinuationState({
+      nextActionType: nextAction?.type || null,
+      completionState,
+    });
+    const helperHint = compactHelperHint(
+      compactHelperLane
+        ? contextRecommendation?.command
+        : (
+          nextAction?.command
+            ? null
+            : verificationRecommendation?.helperCommand
+        ),
+    );
+    const nextActionCommand = compactHelperLane ? null : nextAction?.command || null;
+    const line = [
+      routingContext.taskType ? `task=${routingContext.taskType}` : null,
+      formatCompactSegment('targets', primaryTargets),
+      formatCompactSegment('tests', relatedTests),
+      formatCompactSegment('styles', styleFiles),
+      policyMode ? `policy=${policyMode}` : null,
+    ].filter(Boolean).join(' | ');
+
+    return {
+      primaryCommands,
+      fallbackCommands,
+      preferredOrder,
+      policyMode,
+      executionMode,
+      executionScores,
+      executionCandidates,
+      approachSelector,
+      executionContract,
+      completionState,
+      continuationState,
+      delegateHint: delegationRecommendation?.hint || null,
+      nextActionType: nextAction?.type || null,
+      nextActionCommand,
+      helperHint,
+      line: line || 'task=unknown',
+    };
+  }
+
+  function deriveExecutionScores({
+    promptText = '',
+    commandText = '',
+    targetFile = null,
+    intentMode = null,
+    taskType = null,
+  } = {}) {
+    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const sharedRisk = isSharedImpactFile(targetFile);
+    const directTransformSignal = /\b(change|replace|set|rename|convert|swap)\b/.test(raw) || /\bchange\s+.+\s+to\s+.+\b/.test(raw);
+    const smallFixSignal = /\b(adjust|tweak|patch|fix|modify|update|apply)\b/.test(raw);
+    const buildSignal = /\b(build|create|add|implement|feature)\b/.test(raw);
+    const debugSignal = intentMode === 'debug-specific' || /\b(root cause|debug|triage|flaky|investigate|why)\b/.test(raw);
+    const reviewSignal = intentMode === 'review-specific' || /\b(review|audit|verify|release readiness)\b/.test(raw);
+    const failureSignal = /\b(failing|failed|broken|error|crash|timeout|undefined|exception|eacces|trace)\b/.test(raw);
+    const impactSignal = /\b(map impact|impact|blast radius|all affected|across (?:runtime|templates|helpers|adapters|mirrors)|affected adapters|affected mirrors|inspect impact)\b/.test(raw);
+    const boundedEditSignal = /\b(one[- ]line|small|tiny|single|local|guard|log line|loading message|label)\b/.test(raw);
+    const implementSignal = /\b(implement|apply|update|modify|add|create|ship|deliver|fix)\b/.test(raw)
+      || /\bchange\s+.+\s+to\s+.+\b/.test(raw);
+    const explicitTarget = Boolean(targetFile);
+
+    let editCertainty = 0;
+    if (directTransformSignal) {
+      editCertainty = 3;
+    } else if (smallFixSignal) {
+      editCertainty = 2;
+    } else if (buildSignal) {
+      editCertainty = 1;
+    }
+
+    let investigationNeed = 0;
+    if (debugSignal) {
+      investigationNeed = 3;
+    } else if (failureSignal) {
+      investigationNeed = 2;
+    }
+
+    let blastRadius = 0;
+    if (sharedRisk) {
+      blastRadius = 3;
+    } else if (taskType === 'non-trivial' || taskType === 'shared-simple') {
+      blastRadius = 2;
+    } else if (!targetFile) {
+      blastRadius = 1;
+    }
+
+    let verificationBurden = 1;
+    if (reviewSignal || sharedRisk) {
+      verificationBurden = 3;
+    } else if (debugSignal || taskType === 'non-trivial') {
+      verificationBurden = 2;
+    }
+
+    let ambiguity = 0;
+    if (!targetFile) {
+      ambiguity = 2;
+    } else if (buildSignal && !directTransformSignal && !smallFixSignal) {
+      ambiguity = 1;
+    }
+
+    return {
+      editCertainty,
+      investigationNeed,
+      blastRadius,
+      verificationBurden,
+      ambiguity,
+      sharedRisk,
+      directTransformSignal,
+      smallFixSignal,
+      buildSignal,
+      debugSignal,
+      reviewSignal,
+      failureSignal,
+      impactSignal,
+      boundedEditSignal,
+      implementSignal,
+      explicitTarget,
+    };
+  }
+
+  function isInformationalPrompt({
+    promptText = '',
+    commandText = '',
+    scores = null,
+  } = {}) {
+    if (String(commandText || '').trim()) return false;
+    const raw = String(promptText || '').toLowerCase().trim();
+    if (!raw) return false;
+    const questionSignal = raw.includes('?')
+      || /\b(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
+      || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu|nghĩa là|được không|không\b)/.test(raw);
+    // '?' or a leading/Vietnamese interrogative — required to overrule error wording.
+    const strongQuestion = raw.includes('?')
+      || /^(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
+      || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu)/.test(raw);
+    if (scores) {
+      if (
+        scores.implementSignal
+        || scores.reviewSignal
+        || scores.debugSignal
+        || scores.impactSignal
+        || scores.smallFixSignal
+        || scores.directTransformSignal
+      ) {
+        return false;
+      }
+      if (scores.failureSignal && !strongQuestion) {
+        return false;
+      }
+    }
+    const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|build|chạy|cài)(?![A-Za-z0-9_])/.test(raw);
+    if (implementWords) return false;
+    const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
+    if (investigationWords) return false;
+    // \b never matches around 'lỗi' (diacritics are not \w), so test it as a plain
+    // substring: an error report is informational only when phrased as a question.
+    if (raw.includes('lỗi') && !strongQuestion) return false;
+    const reviewWords = /\b(review|audit|verify)\b/.test(raw);
+    if (reviewWords) return false;
+    return questionSignal;
+  }
+
+  function deriveExecutionMode({
+    promptText = '',
+    commandText = '',
+    targetFile = null,
+    intentMode = null,
+    executionScores = {},
+    executionCandidates = null,
+    signalText = '',
+  } = {}) {
+    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const signalRaw = `${raw}\n${String(signalText || '').toLowerCase()}`;
+    const scores = executionScores;
+    const candidates = executionCandidates ?? buildExecutionModeCandidates({
+      promptText,
+      commandText,
+      targetFile,
+      intentMode,
+      executionScores,
+    });
+    const explicitReviewLead = /\b(review this|audit this|review\b.*\brelease readiness|verify\b.*\brelease readiness)\b/.test(raw);
+    const strongImpactLead = scores.sharedRisk
+      && (scores.impactSignal || /\b(check all affected|map all affected|across all affected)\b/.test(raw));
+    const boundedLocalBuildCandidate = scores.buildSignal && scores.boundedEditSignal && scores.explicitTarget && !scores.sharedRisk;
+    const releaseVerificationContinuation = /\b(?:pending\s+diff[- ]review|self-install|verify\s+(?:consistency|release)|release\s+(?:verification|readiness))\b/.test(raw)
+      && /\b(?:release|tag|publish|push|report)\b/.test(raw);
+    // A bare delivery command ("push this to git", "đẩy bộ này lên git") performs no
+    // repository mutation the ledger could ever receipt. With no edit/review/debug/
+    // build signal present, routing it to an investigation lane fabricates write debt
+    // and the completion gate then demands an edit that cannot exist. Delivery-only
+    // requests carry no completion contract instead.
+    const deliveryWordSignal = /\bgit\s+push\b/.test(signalRaw)
+      || /\bpush\b[^\n]{0,60}\b(?:git|github|gitlab|remote|origin|repo)\b/.test(signalRaw)
+      || /\b(?:git|github|gitlab|remote|origin|repo)\b[^\n]{0,60}\bpush\b/.test(signalRaw)
+      || /\bday\b(?:\s+\S+){0,3}?\s+len\b/.test(signalRaw);
+    const deliveryOnlySignal = deliveryWordSignal
+      && scores.editCertainty === 0
+      && !scores.implementSignal
+      && !scores.reviewSignal
+      && !scores.debugSignal
+      && !scores.failureSignal
+      && !scores.impactSignal
+      && !scores.buildSignal
+      && !scores.directTransformSignal
+      && !scores.smallFixSignal
+      && !scores.sharedRisk
+      && !targetFile;
+
+    if (isInformationalPrompt({ promptText, commandText, scores })) {
+      return 'informational';
+    }
+
+    if (
+      releaseVerificationContinuation
+      || ((intentMode === 'review-specific' || explicitReviewLead) && !scores.implementSignal)
+    ) {
+      return 'review-release';
+    }
+
+    const trimmedPromptText = String(promptText || '').trim();
+    const foldedPromptText = trimmedPromptText
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u0111/g, 'd');
+    const leadingInterrogative = /^(?:what|how|which|when|where|who)\b/.test(foldedPromptText)
+      || /^(?:lam sao|the nao|nhu the nao|nhu nao|vi sao|tai sao|khi nao|bao gio|bao nhieu|o dau|phai lam gi|lam gi|lam cach nao)\b/.test(foldedPromptText);
+    const questionShapedPrompt = /\?\s*$/.test(trimmedPromptText)
+      || leadingInterrogative
+      || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText);
+    // Implement verbs (Vietnamese included — the English-only scores above cannot see
+    // them) mark an action order even when phrased as a question ("ban sua giup toi…?" is
+    // an edit order, not a consultation). A leading interrogative overrides them:
+    // "Lam sao ma do duoc khi toi cai…?" asks HOW something is done, it does not order
+    // the action performed.
+    const consultationImplementWords = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|chạy|cài)(?![A-Za-z0-9_])/.test(trimmedPromptText);
+    const consultationOnlySignal = questionShapedPrompt
+      && (leadingInterrogative || !consultationImplementWords)
+      && scores.editCertainty === 0
+      && !scores.implementSignal
+      && !scores.reviewSignal
+      && !scores.debugSignal
+      && !scores.failureSignal
+      && !scores.impactSignal
+      && !scores.buildSignal
+      && !scores.directTransformSignal
+      && !scores.smallFixSignal
+      && !scores.sharedRisk
+      && !targetFile;
+    
+    if (deliveryOnlySignal || consultationOnlySignal) {
+      return 'informational';
+    }
+
+    if (strongImpactLead || (scores.blastRadius >= 3 && (scores.ambiguity >= 2 || scores.investigationNeed >= 2))) {
+      return 'map-impact';
+    }
+
+    if (scores.sharedRisk && scores.failureSignal && scores.investigationNeed >= 2 && !scores.impactSignal) {
+      return 'shared-edit';
+    }
+
+    if (scores.blastRadius >= 3 || scores.sharedRisk) {
+      return 'shared-edit';
+    }
+
+    if (scores.investigationNeed >= 3 || (scores.failureSignal && scores.investigationNeed >= 2)) {
+      return 'find-cause';
+    }
+
+    if (scores.directTransformSignal && !scores.explicitTarget && scores.investigationNeed === 0 && !scores.sharedRisk) {
+      return 'local-build';
+    }
+
+    if (
+      scores.editCertainty >= 3
+      && scores.ambiguity <= 1
+      && scores.blastRadius === 0
+      && scores.verificationBurden <= 1
+    ) {
+      return 'tiny-fix';
+    }
+
+    if (boundedLocalBuildCandidate && scores.investigationNeed === 0) {
+      return 'local-fix';
+    }
+
+    if (
+      /\b(build|create|add|implement|feature|summary card)\b/.test(raw)
+      && scores.investigationNeed === 0
+      && scores.blastRadius < 3
+      && !scores.boundedEditSignal
+    ) {
+      return 'local-build';
+    }
+
+    if (scores.editCertainty >= 2 && scores.investigationNeed === 0 && scores.blastRadius === 0) {
+      return 'local-fix';
+    }
+
+    return applySafeUpwardBias(candidates, 'local-build');
+  }
+
+  function buildExecutionModeCandidates({
+    promptText = '',
+    commandText = '',
+    targetFile = null,
+    intentMode = null,
+    executionScores = {},
+  } = {}) {
+    const scores = executionScores;
+    const raw = `${promptText || ''}\n${commandText || ''}`.toLowerCase();
+    const explicitReviewLead = (intentMode === 'review-specific' || /\b(review this|audit this|review\b.*\brelease readiness|verify\b.*\brelease readiness)\b/.test(raw))
+      && !scores.implementSignal;
+
+    const modeScores = {
+      'tiny-fix': (
+        (scores.editCertainty * 4)
+        + (scores.directTransformSignal ? 4 : 0)
+        + (scores.explicitTarget ? 1 : 0)
+        - (scores.failureSignal ? 4 : 0)
+        - (scores.blastRadius * 4)
+        - (scores.ambiguity * 2)
+      ),
+      'local-fix': (
+        (scores.editCertainty * 3)
+        + (scores.boundedEditSignal ? 3 : 0)
+        + (scores.explicitTarget ? 1 : 0)
+        - (scores.failureSignal ? 2 : 0)
+        - (scores.blastRadius * 4)
+      ),
+      'local-build': (
+        (scores.buildSignal ? 6 : 0)
+        + (scores.editCertainty * 1)
+        + (scores.explicitTarget ? 1 : 0)
+        - (scores.boundedEditSignal ? 3 : 0)
+        - (scores.failureSignal ? 3 : 0)
+        - (scores.blastRadius * 4)
+      ),
+      'find-cause': (
+        (scores.investigationNeed * 4)
+        + (scores.failureSignal ? 3 : 0)
+        + (scores.debugSignal ? 2 : 0)
+        - (scores.blastRadius >= 3 ? 1 : 0)
+      ),
+      'shared-edit': (
+        (scores.sharedRisk ? 8 : 0)
+        + (scores.editCertainty * 1)
+        + (scores.buildSignal ? 1 : 0)
+        - (scores.impactSignal ? 2 : 0)
+      ),
+      'map-impact': (
+        (scores.sharedRisk ? 7 : 0)
+        + (scores.impactSignal ? 5 : -5)
+        + (scores.ambiguity * 2)
+        + scores.investigationNeed
+      ),
+      'review-release': (
+        (explicitReviewLead ? 10 : 0)
+        + (scores.reviewSignal ? 3 : 0)
+        - (scores.implementSignal ? 5 : 0)
+      ),
+    };
+
+    return Object.entries(modeScores)
+      .map(([mode, score]) => ({ mode, score }))
+      .sort((a, b) => b.score - a.score || executionModeRank(a.mode) - executionModeRank(b.mode));
+  }
+
+  function applySafeUpwardBias(candidates = [], fallbackMode = 'local-build') {
+    const [topCandidate, competingCandidate] = candidates;
+    if (!topCandidate) {
+      return fallbackMode;
+    }
+
+    if (!competingCandidate) {
+      return topCandidate.mode;
+    }
+
+    const scoreGap = Number(topCandidate.score ?? 0) - Number(competingCandidate.score ?? 0);
+    const rankGap = executionModeRank(competingCandidate.mode) - executionModeRank(topCandidate.mode);
+    if (scoreGap <= 1 && rankGap === 1) {
+      return competingCandidate.mode;
+    }
+
+    return topCandidate.mode;
+  }
+
+  function executionModeRank(mode = '') {
+    const orderedModes = [
+      'tiny-fix',
+      'local-fix',
+      'local-build',
+      'find-cause',
+      'shared-edit',
+      'map-impact',
+      'review-release',
+    ];
+
+    const index = orderedModes.indexOf(mode);
+    return index >= 0 ? index : orderedModes.length;
+  }
+
+  function buildExecutionContract(executionMode = null) {
+    if (!executionMode) {
+      return null;
+    }
+
+    const contracts = {
+      'tiny-fix': {
+        maxReadPasses: 0,
+        maxContextPulls: 0,
+        verificationPolicy: 'minimal-or-targeted',
+        completionRule: 'never-claim-done-without-write',
+        delegationPolicy: 'disallow',
+        completionEvidence: ['write-evidence'],
+      },
+      'local-fix': {
+        maxReadPasses: 1,
+        maxContextPulls: 1,
+        verificationPolicy: 'targeted-if-covered',
+        completionRule: 'require-write',
+        delegationPolicy: 'disallow',
+        completionEvidence: ['write-evidence'],
+      },
+      'local-build': {
+        maxReadPasses: 2,
+        maxContextPulls: 1,
+        verificationPolicy: 'targeted-if-covered',
+        completionRule: 'require-write',
+        delegationPolicy: 'disallow-by-default',
+        completionEvidence: ['write-evidence'],
+      },
+      'find-cause': {
+        maxReadPassesBeforeReassess: 3,
+        verificationPolicy: 'root-cause-then-targeted',
+        completionRule: 'never-claim-fixed-without-write-and-verification',
+        delegationPolicy: 'allow-specialized-debug-lane',
+        completionEvidence: ['write-evidence', 'verification-evidence'],
+      },
+      'shared-edit': {
+        maxReadPasses: 2,
+        maxContextPulls: 2,
+        verificationPolicy: 'targeted-then-widen-on-risk',
+        completionRule: 'require-write-and-verification',
+        delegationPolicy: 'allow-qualified-sidecar',
+        completionEvidence: ['write-evidence', 'verification-evidence'],
+        mirrorConsistencyRequired: true,
+      },
+      'map-impact': {
+        maxReadPasses: 3,
+        maxContextPulls: 3,
+        verificationPolicy: 'impact-first-then-targeted-then-widen-on-risk',
+        completionRule: 'require-impact-evidence-before-edit-claim',
+        delegationPolicy: 'allow-impact-sidecar',
+        completionEvidence: ['impact-evidence', 'write-evidence', 'verification-evidence'],
+        mirrorConsistencyRequired: true,
+      },
+      'review-release': {
+        verificationPolicy: 'evidence-first',
+        completionRule: 'report-findings-not-implementation',
+        delegationPolicy: 'allow-review-sidecar',
+        completionEvidence: ['verification-evidence'],
+      },
+    };
+
+    return contracts[executionMode] ? { ...contracts[executionMode] } : null;
+  }
+
+  function buildApproachSelectorResult({
+    executionMode = null,
+    executionScores = null,
+    executionCandidates = null,
+  } = {}) {
+    if (!executionMode) {
+      return null;
+    }
+
+    const executionContract = buildExecutionContract(executionMode);
+    const policyByMode = {
+      'tiny-fix': {
+        riskLevel: 'minimal',
+        contextPolicy: 'confirm-target-only',
+      },
+      'local-fix': {
+        riskLevel: 'local',
+        contextPolicy: 'bounded-local',
+      },
+      'local-build': {
+        riskLevel: 'local',
+        contextPolicy: 'bounded-with-related-files',
+      },
+      'find-cause': {
+        riskLevel: 'investigation',
+        contextPolicy: 'trace-then-bounded-context',
+      },
+      'shared-edit': {
+        riskLevel: 'shared',
+        contextPolicy: 'bounded-with-related-tests',
+      },
+      'map-impact': {
+        riskLevel: 'wide',
+        contextPolicy: 'impact-map-first',
+      },
+      'review-release': {
+        riskLevel: 'release',
+        contextPolicy: 'evidence-review-only',
+      },
+    };
+    const selectedPolicy = policyByMode[executionMode] ?? {
+      riskLevel: 'local',
+      contextPolicy: 'bounded-local',
+    };
+
+    return {
+      executionMode,
+      executionScores: executionScores ? { ...executionScores } : null,
+      riskLevel: selectedPolicy.riskLevel,
+      contextPolicy: selectedPolicy.contextPolicy,
+      verificationPolicy: executionContract?.verificationPolicy ?? null,
+      completionRule: executionContract?.completionRule ?? null,
+      competingMode: executionCandidates?.[1]?.mode ?? null,
+      competingScoreGap: executionCandidates?.length >= 2
+        ? Number(executionCandidates[0]?.score ?? 0) - Number(executionCandidates[1]?.score ?? 0)
+        : null,
+      candidateModes: (executionCandidates ?? []).slice(0, 3).map((entry) => ({
+        mode: entry.mode,
+        score: entry.score,
+      })),
+    };
+  }
+
+  function buildCompletionState({ executionMode = null, verificationRecommendation = null } = {}) {
+    if (!executionMode || executionMode === 'informational') {
+      return null;
+    }
+
+    const contract = buildExecutionContract(executionMode);
+    const missingEvidence = [...(contract?.completionEvidence ?? [])];
+    const requiresVerification = missingEvidence.includes('verification-evidence');
+    if (
+      requiresVerification
+      && verificationRecommendation
+      && !(verificationRecommendation.commands?.length || verificationRecommendation.fallbackCommands?.length)
+    ) {
+      missingEvidence.push('verification-plan');
+    }
+
+    let reason = 'completion evidence is still required';
+    if (['tiny-fix', 'local-fix', 'local-build', 'shared-edit'].includes(executionMode)) {
+      reason = 'implement request has not produced an edit yet';
+    } else if (executionMode === 'review-release') {
+      reason = 'review/release evidence is still required before final claim';
+    } else if (executionMode === 'map-impact') {
+      reason = 'impact evidence is still required before safe completion claim';
+    }
+
+    return {
+      claimAllowed: false,
+      missingEvidence,
+      reason,
+    };
+  }
+
+  function buildContinuationState({
+    nextActionType = null,
+    completionState = null,
+  } = {}) {
+    const reasons = [];
+    const missingEvidence = unique(completionState?.missingEvidence ?? []);
+
+    if (nextActionType === 'pull-indexed-context') {
+      reasons.push('pending-bounded-context');
+    }
+
+    if (nextActionType === 'read-skill-instructions') {
+      reasons.push('pending-skill-read');
+    }
+
+    if (missingEvidence.includes('write-evidence')) {
+      reasons.push('missing-write-evidence');
+    }
+
+    if (missingEvidence.includes('verification-evidence') || missingEvidence.includes('verification-plan')) {
+      reasons.push('missing-verification-evidence');
+    }
+
+    if (missingEvidence.includes('impact-evidence')) {
+      reasons.push('missing-impact-evidence');
+    }
+
+    const nextMilestone = reasons.includes('pending-bounded-context')
+      ? 'complete-bounded-context-then-continue'
+      : (
+        reasons.includes('missing-write-evidence')
+          ? 'produce-write-evidence'
+          : (
+            reasons.includes('missing-verification-evidence')
+              ? 'produce-verification-evidence'
+              : (
+                reasons.includes('missing-impact-evidence')
+                  ? 'produce-impact-evidence'
+                  : null
+              )
+          )
+      );
+
+    return {
+      required: reasons.length > 0,
+      reasons,
+      doneLanguageBlocked: reasons.length > 0,
+      stopAllowedOnlyFor: reasons.length > 0 ? ['real-blocker'] : [],
+      nextMilestone,
+      repeatCount: reasons.length > 0 ? 1 : 0,
+      stuckRisk: null,
+      rescueMode: null,
+      wideningBlocked: false,
+      milestonePriority: reasons.length > 0 ? 'normal' : null,
+    };
+  }
+
+  function advanceContinuationState(continuationState = null, previousContinuationState = null) {
+    if (!continuationState || typeof continuationState !== 'object') {
+      return continuationState;
+    }
+
+    if (!continuationState.required) {
+      return {
+        ...continuationState,
+        repeatCount: 0,
+        stuckRisk: null,
+        rescueMode: null,
+        wideningBlocked: false,
+        milestonePriority: null,
+      };
+    }
+
+    const currentReasons = unique(continuationState.reasons ?? []);
+    const previousReasons = unique(previousContinuationState?.reasons ?? []);
+    const sameMilestone = Boolean(
+      previousContinuationState?.required
+      && continuationState.nextMilestone
+      && previousContinuationState.nextMilestone === continuationState.nextMilestone
+      && JSON.stringify(previousReasons) === JSON.stringify(currentReasons)
+    );
+    const repeatCount = sameMilestone
+      ? Math.max(1, Number(previousContinuationState?.repeatCount ?? 1) + 1)
+      : 1;
+    const rescueMode = repeatCount >= 2
+      ? (
+        currentReasons.includes('pending-bounded-context')
+          ? 'finish-current-milestone-before-more-reading'
+          : (
+            currentReasons.includes('missing-write-evidence')
+              ? 'finish-write-before-more-analysis'
+              : 'finish-required-milestone-before-widening'
+          )
+      )
+      : null;
+    const stuckRisk = repeatCount >= 3
+      ? 'high'
+      : (repeatCount === 2 ? 'elevated' : null);
+    const wideningBlocked = repeatCount >= 2 && Boolean(rescueMode);
+    const nextMilestone = repeatCount >= 2 && currentReasons.includes('missing-write-evidence')
+      ? 'finish-write-before-more-analysis'
+      : (
+        repeatCount >= 2 && currentReasons.includes('pending-bounded-context')
+          ? 'finish-current-milestone-before-more-reading'
+          : continuationState.nextMilestone
+      );
+
+    return {
+      ...continuationState,
+      nextMilestone,
+      repeatCount,
+      stuckRisk,
+      rescueMode,
+      wideningBlocked,
+      milestonePriority: wideningBlocked ? 'execute-current-milestone' : 'normal',
+    };
+  }
+
+  function applyRescueBiasToRouteSummary(routeSummary = null) {
+    if (!routeSummary || typeof routeSummary !== 'object') {
+      return routeSummary;
+    }
+
+    const continuationState = routeSummary.continuationState;
+    if (
+      continuationState?.repeatCount >= 2
+      && continuationState?.wideningBlocked
+      && (continuationState.reasons ?? []).includes('missing-write-evidence')
+    ) {
+      routeSummary.nextActionType = 'execute-current-milestone';
+      routeSummary.nextActionCommand = null;
+      routeSummary.helperHint = null;
+    }
+
+    return routeSummary;
+  }
+
+  const SHARED_IMPACT_PATTERNS = [
+    /^\.claude\/hooks\//,
+    /^\.claude\/ukit\//,
+    /^\.codex\//,
+    /^src\/index\//,
+    /^src\/core\/(runInstallPipeline|applyPlan|buildPlan|diffPlan|metadata|migrateLegacy|uninstall|runtimeConfig|runtimePaths)\.js$/,
+    /^src\/core\/(output|token|compact)\//,
+    /^template_project\/\.claude\/hooks\//,
+    /^template_project\/\.claude\/ukit\//,
+    /^manifests\/platform\.full\.yaml$/,
+    /^template_project\//,
+  ];
+
+  function isSharedImpactFile(filePath) {
+    const normalized = String(filePath ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
+    if (!normalized) {
+      return false;
+    }
+    return SHARED_IMPACT_PATTERNS.some((pattern) => pattern.test(normalized));
+  }
+
+  function summarizeCompactList(values, limit = 2) {
+    const normalized = [...new Set((values || []).filter(Boolean))];
+    return {
+      items: normalized.slice(0, limit),
+      total: normalized.length,
+    };
+  }
+
+  function countDelegationContextBreadth(preview = {}) {
+    return [
+      ...new Set([
+        ...((Array.isArray(preview.primaryTargets) ? preview.primaryTargets : []).filter(Boolean)),
+        ...((Array.isArray(preview.analogFiles) ? preview.analogFiles : []).filter(Boolean)),
+        ...((Array.isArray(preview.sharedAbstractions) ? preview.sharedAbstractions : []).filter(Boolean)),
+        ...((Array.isArray(preview.relatedTests) ? preview.relatedTests : []).filter(Boolean)),
+      ]),
+    ].length;
+  }
+
+  function formatCompactSegment(label, summary) {
+    const items = summary?.items || [];
+    if (items.length === 0) {
+      return null;
+    }
+
+    const extraCount = Math.max((summary?.total || items.length) - items.length, 0);
+    return `${label}=${items.join(',')}${extraCount > 0 ? `,+${extraCount}` : ''}`;
+  }
+
+  function compactHelperHint(command) {
+    if (typeof command !== 'string' || !command.trim()) {
+      return null;
+    }
+
+    const normalized = command.trim().replace(/\s+/g, ' ');
+    const scriptMatch = normalized.match(/^node\s+([^\s]+)(?:\s+(.*))?$/i);
+    if (!scriptMatch) {
+      return normalized.length > 96 ? `${normalized.slice(0, 93)}...` : normalized;
+    }
+
+    const scriptName = scriptMatch[1].split('/').pop() || scriptMatch[1];
+    const rest = scriptMatch[2] || '';
+    const targetMatch = rest.match(/--target\s+("[^"]+"|'[^']+'|\S+)/);
+    const typeMatch = rest.match(/--type\s+(\S+)/);
+    const parts = [scriptName];
+
+    if (targetMatch) {
+      parts.push(`target=${stripShellQuotes(targetMatch[1])}`);
+    }
+    if (typeMatch) {
+      parts.push(`type=${typeMatch[1]}`);
+    }
+
+    return parts.join(' ');
+  }
+
+  function stripShellQuotes(value) {
+    return String(value || '').replace(/^['"]|['"]$/g, '');
+  }
+
+  function deriveCanonicalSkillPath(skillId) {
+    const normalized = String(skillId || '').trim();
+    if (!normalized) {
+      return null;
+    }
+
+    return `.claude/skills/${normalized}/SKILL.md`;
+  }
+
+  function getActiveSkillPath(skill = {}) {
+    const explicitPath = typeof skill?.path === 'string' ? skill.path.trim() : '';
+    if (explicitPath) {
+      return explicitPath;
+    }
+
+    return deriveCanonicalSkillPath(skill?.id);
+  }
+
+  function getActiveSkillPaths(activeSkills = []) {
+    return unique(activeSkills.map((item) => getActiveSkillPath(item)).filter(Boolean));
+  }
+
+  function compactActiveSkills(activeSkills = []) {
+    return activeSkills.map((item) => ({
+      id: item.id,
+    }));
+  }
+
+  function compactPreviousContext(previousContext = null) {
+    if (!previousContext || typeof previousContext !== 'object') {
+      return null;
+    }
+
+    const line = typeof previousContext.line === 'string' ? previousContext.line.trim() : '';
+    if (!line) {
+      return null;
+    }
+
+    return {
+      line,
+      selectedIds: unique(previousContext.selectedIds ?? []).slice(0, 3),
+    };
+  }
+
+  function compactRoutingContext(routingContext = {}) {
+    return {
+      lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText || '',
+      taskType: routingContext.taskType || null,
+      intentMode: routingContext.intentMode || null,
+      executionMode: routingContext.executionMode || null,
+    };
+  }
+
+  function compactHelpers({
+    verificationRecommendation = null,
+    routeSummary = null,
+  } = {}) {
+    const verificationHelperHint = routeSummary?.helperHint
+      ? null
+      : compactHelperHint(verificationRecommendation?.helperCommand || null);
+
+    if (!verificationHelperHint) {
+      return null;
+    }
+
+    return {
+      verificationHelperHint,
+    };
+  }
+
+  function compactRouteSummary(routeSummary = null) {
+    if (!routeSummary) {
+      return null;
+    }
+
+    return {
+      line: routeSummary.line || 'task=unknown',
+      primaryCommands: [...new Set((routeSummary.primaryCommands || []).filter(Boolean))].slice(0, 2),
+      fallbackCommands: [...new Set((routeSummary.fallbackCommands || []).filter(Boolean))].slice(0, 3),
+      preferredOrder: [...new Set((routeSummary.preferredOrder || []).filter(Boolean))].slice(0, 5),
+      policyMode: routeSummary.policyMode || null,
+      executionMode: routeSummary.executionMode || null,
+      executionScores: routeSummary.executionScores || null,
+      approachSelector: routeSummary.approachSelector || null,
+      executionContract: routeSummary.executionContract || null,
+      completionState: routeSummary.completionState || null,
+      continuationState: routeSummary.continuationState || null,
+      delegateHint: routeSummary.delegateHint || null,
+      nextActionType: routeSummary.nextActionType || null,
+      nextActionCommand: routeSummary.nextActionCommand || null,
+      helperHint: routeSummary.helperHint || null,
+    };
+  }
+
+  function buildRouteAuditEntry({
+    routingContext = {},
+    routeSummary = {},
+    state = null,
+  } = {}) {
+    const candidateModes = Array.isArray(routeSummary?.approachSelector?.candidateModes)
+      ? routeSummary.approachSelector.candidateModes
+      : [];
+
+    return {
+      ts: Date.now(),
+      source: state?.source || 'skill-router',
+      requestKey: state?.requestKey || null,
+      adapter: routingContext.adapter || 'claude',
+      promptFingerprint: stableMachineDigest({
+        prompt: routingContext.lastExplicitUserPromptText || '',
+        adapter: routingContext.adapter || 'claude',
+      }),
+      targetFile: routingContext.targetFile || null,
+      taskType: routingContext.taskType || null,
+      executionMode: routeSummary.executionMode || null,
+      competingMode: routeSummary?.approachSelector?.competingMode || null,
+      competingScoreGap: routeSummary?.approachSelector?.competingScoreGap || null,
+      candidateModes: candidateModes.slice(0, 3),
+      nextActionType: routeSummary.nextActionType || null,
+      nextMilestone: routeSummary?.continuationState?.nextMilestone || null,
+      repeatCount: routeSummary?.continuationState?.repeatCount || null,
+      rescueMode: routeSummary?.continuationState?.rescueMode || null,
+      wideningBlocked: routeSummary?.continuationState?.wideningBlocked || null,
+    };
+  }
+
+  // Owner-token lock protocol, protocol-compatible with runtime token-utils withFileLock
+  // and the advisory permission hooks (mkdir-based `<file>.lock` + owner liveness).
+  // route-audit.json is a read-modify-write merge: without the lock, 16 concurrent
+  // router invocations were verified to keep only 13/16 entries (lost updates).
+  function isPidAlive(pid) {
+    if (!Number.isInteger(pid) || pid <= 0) return false;
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (error) {
+      return error?.code === 'EPERM';
+    }
+  }
+
+  async function readLockOwner(lockPath) {
+    const owner = await readJson(path.join(lockPath, 'owner'), null);
+    return owner && Number.isInteger(owner.pid) && typeof owner.token === 'string'
+      ? owner
+      : null;
+  }
+
+  async function withStateLock(lockPath, fn, { onUnlocked } = {}) {
+    // Advisory bookkeeping: liveness over strictness — if the lock cannot be acquired
+    // within maxWaitMs the merge cannot run safely, so callers that must never lose
+    // data pass `onUnlocked` (an atomic append-only fallback) instead of running an
+    // unlocked read-modify-write (BUG-C23-15: the old unlocked merge was the exact
+    // lost-update race the lock exists to prevent — under I/O contention it silently
+    // dropped entries).
+    const staleMs = 10000;
+    // Cap the wait below the hook self-deadline: a wait that outlives the deadline
+    // dies by process.exit before the sidecar fallback can ever stage the entry.
+    const maxWaitMs = Math.min(5000, Math.max(500, HOOK_DEADLINE_MS - 500));
+    const startedAt = Date.now();
+    const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString('hex')}`;
+    let held = false;
+    while (!held) {
+      try {
+        await fsp.mkdir(lockPath);
+        try {
+          await fsp.writeFile(path.join(lockPath, 'owner'), JSON.stringify({
+            pid: process.pid,
+            token: ownerToken,
+            ts: Date.now(),
+          }));
+        } catch (error) {
+          try {
+            await fsp.rm(lockPath, { recursive: true, force: true });
+          } catch {}
+          throw error;
+        }
+        held = true;
+      } catch (error) {
+        if (!error || error.code !== 'EEXIST') return fn();
+        try {
+          const stat = await fsp.stat(lockPath);
+          if (Date.now() - stat.mtimeMs > staleMs) {
+            const owner = await readLockOwner(lockPath);
+            if (!owner || !isPidAlive(owner.pid)) {
+              try {
+                await fsp.rm(lockPath, { recursive: true, force: true });
+                continue;
+              } catch {}
+            }
+          }
+        } catch {}
+        if (Date.now() - startedAt > maxWaitMs) break;
+        await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
+      }
+    }
+    if (!held && onUnlocked) return onUnlocked('lock-wait-expired');
+    try {
+      return await fn();
+    } finally {
+      if (held) {
+        const owner = await readLockOwner(lockPath);
+        if (owner?.token === ownerToken) {
+          try {
+            await fsp.rm(lockPath, { recursive: true, force: true });
+          } catch {}
+        }
+      }
+    }
+  }
+
+  async function appendRouteAuditEntry(filePath, entry) {
+    if (!entry || typeof entry !== 'object') {
+      return;
+    }
+    // The sandbox starts without .ukit/storage/cache. Create it before the
+    // sidecar append and lock acquisition; otherwise both operations fail with
+    // ENOENT and withStateLock falls through to an unlocked read-modify-write.
+    await ensureDir(filePath);
+
+    // BUG-C23-15: the entry is STAGED to an append-only sidecar before the lock is
+    // attempted (small appendFile is atomic — no read-modify-write, so no lost
+    // updates even under full contention). Every lock holder folds all staged
+    // entries into route-audit.json inside its merge; the hook's self-deadline can
+    // kill a process mid-lock-wait, so a synchronous last-chance fold is also armed
+    // on process exit — whichever process exits last folds every staged entry. The
+    // audit entry can never be silently dropped; the unlocked path announces
+    // itself instead of silently losing data.
+    const sidecarPath = `${filePath}.unlocked.jsonl`;
+    const lockPath = `${filePath}.lock`;
+
+    function entryDedupeKey(item) {
+      return stableMachineDigest({
+        requestKey: item?.requestKey || null,
+        executionMode: item?.executionMode || null,
+        nextActionType: item?.nextActionType || null,
+        nextMilestone: item?.nextMilestone || null,
+        repeatCount: item?.repeatCount || null,
+        rescueMode: item?.rescueMode || null,
+      });
+    }
+
+    function parseSidecarLines(raw) {
+      const recovered = [];
+      for (const line of String(raw || '').split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const item = JSON.parse(line);
+          if (item && typeof item === 'object') recovered.push(item);
+        } catch {}
+      }
+      return recovered;
+    }
+
+    function mergeEntries(staged, parsed, newEntry) {
+      const dedupeKey = newEntry ? entryDedupeKey(newEntry) : null;
+      const merged = [];
+      const seen = new Set();
+      for (const item of [newEntry, ...staged, ...(Array.isArray(parsed?.entries) ? parsed.entries : [])]) {
+        if (!item || typeof item !== 'object') continue;
+        const key = entryDedupeKey(item);
+        if (dedupeKey && key === dedupeKey && item !== newEntry) continue;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+      return merged.slice(0, 40);
+    }
+
+    // Synchronous last-chance fold for the self-deadline kill path: process.on('exit')
+    // handlers run before exit without the event loop, so sync fs is legal here.
+    // Bounded spin-retry on the mkdir lock so the LAST exiting process still folds
+    // staged entries after the previous holder releases. The sidecar is claimed by
+    // rename (atomic): appends in flight land on the claimed inode and are read,
+    // appends after the claim create a fresh sidecar for the next fold.
+    // `fsSync` aliases the SAME fs module — used ONLY by process.on('exit')
+    // handlers below (event loop is gone; async cannot run). The C21-04 guard
+    // intentionally does not match this handle so normal-path sync fs stays
+    // forbidden while the exit-fold path is legal by construction.
+    const fsSync = fs;
+    function claimSidecarSync() {
+      const claimedPath = `${sidecarPath}.claim-${process.pid}-${Date.now()}`;
+      try {
+        fsSync.renameSync(sidecarPath, claimedPath);
+      } catch {
+        return null;
+      }
+      return claimedPath;
+    }
+
+    function foldSidecarSync() {
+      const deadline = Date.now() + 300;
+      let held = false;
+      while (!held && Date.now() < deadline) {
+        try {
+          fsSync.mkdirSync(lockPath);
+          held = true;
+        } catch (error) {
+          if (!error || error.code !== 'EEXIST') return;
+          try {
+            const stat = fsSync.statSync(lockPath);
+            let owner = null;
+            try {
+              owner = JSON.parse(fsSync.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
+            } catch {}
+            // The watchdog may call process.exit while this process is in the
+            // async merge. Its finally block cannot run after that synchronous
+            // exit, so the exit fold must reclaim its own abandoned lock before
+            // folding the staged sidecar. A live foreign owner remains protected.
+            const ownInterruptedLock = owner?.pid === process.pid;
+            if (ownInterruptedLock || Date.now() - stat.mtimeMs > 10000) {
+              if (ownInterruptedLock || !owner || !isPidAlive(owner.pid)) {
+                fsSync.rmSync(lockPath, { recursive: true, force: true });
+                continue;
+              }
+            }
+          } catch {}
+          const until = Date.now() + 5;
+          while (Date.now() < until) { /* spin */ }
+        }
+      }
+      if (!held) return;
+      try {
+        const claimedPath = claimSidecarSync();
+        if (!claimedPath) return;
+        let staged = [];
+        try {
+          staged = parseSidecarLines(fsSync.readFileSync(claimedPath, 'utf8'));
+        } catch {}
+        try {
+          fsSync.rmSync(claimedPath, { force: true });
+        } catch {}
+        if (!staged.length) return;
+        let parsed = { entries: [] };
+        try {
+          parsed = JSON.parse(fsSync.readFileSync(filePath, 'utf8'));
+        } catch {}
+        const tmpPath = `${filePath}.exitfold-${process.pid}`;
+        fsSync.writeFileSync(tmpPath, JSON.stringify({
+          entries: mergeEntries(staged, parsed, null),
+        }));
+        fsSync.renameSync(tmpPath, filePath);
+      } finally {
+        try {
+          fsSync.rmSync(lockPath, { recursive: true, force: true });
+        } catch {}
+      }
+    }
+
+    try {
+      await fsp.appendFile(sidecarPath, `${JSON.stringify(entry)}\n`);
+    } catch {}
+    if (!appendRouteAuditEntry._exitFoldArmed) {
+      appendRouteAuditEntry._exitFoldArmed = true;
+      process.on('exit', foldSidecarSync);
+    }
+
+    await withStateLock(lockPath, async () => {
+      // Claim staged lines atomically inside the lock: rename detaches the inode,
+      // so lines appended during the fold land in a fresh sidecar for the next pass
+      // instead of being deleted unread.
+      const claimedPath = `${sidecarPath}.claim-${process.pid}-${Date.now()}`;
+      let claimed = false;
+      try {
+        await fsp.rename(sidecarPath, claimedPath);
+        claimed = true;
+      } catch {}
+      const sidecarEntries = claimed
+        ? parseSidecarLines(await fsp.readFile(claimedPath, 'utf8').catch(() => ''))
+        : [];
+      if (claimed) {
+        try {
+          await fsp.rm(claimedPath, { force: true });
+        } catch {}
+      }
+
+      let parsed = { entries: [] };
+      if (await pathExists(filePath)) {
+        try {
+          parsed = JSON.parse(await fsp.readFile(filePath, 'utf8'));
+        } catch {
+          parsed = { entries: [] };
+        }
+      }
+
+      await writeJsonFileAtomic(filePath, JSON.stringify({
+        entries: mergeEntries(sidecarEntries, parsed, entry),
+      }));
+    }, {
+      onUnlocked: async (reason) => {
+        // Already staged above — the next locked merge or the exit fold picks it up.
+        try {
+          process.stdout.write(`${JSON.stringify({
+            systemMessage: `UKit skill-router: route-audit lock ${reason} — this audit entry was staged to the append-only sidecar and will be folded into route-audit.json.`,
+          })}\n`);
+        } catch {}
+      },
+    });
+  }
+
+  function shouldIncludePreviousContext({ routingContext = {}, useIndexedContext = true } = {}) {
+    const taskType = String(routingContext?.taskType || '').trim();
+    const hasExplicitTarget = Boolean(String(routingContext?.targetFile || '').trim());
+
+    if (!hasExplicitTarget) {
+      return true;
+    }
+
+    if (!useIndexedContext) {
+      return true;
+    }
+
+    return taskType !== 'simple' && taskType !== 'trivial';
+  }
+
+  function hasRouteSummaryField(routeSummary, field) {
+    return Boolean(
+      routeSummary
+      && typeof routeSummary === 'object'
+      && Object.prototype.hasOwnProperty.call(routeSummary, field),
+    );
+  }
+
+  function extractRouteLineSegment(line, label) {
+    if (typeof line !== 'string' || !line.trim()) {
+      return null;
+    }
+
+    const match = line.match(new RegExp(`(?:^|\\|\\s*)${label}=([^|]+)`, 'i'));
+    return match ? `${label}=${String(match[1] || '').trim()}` : null;
+  }
+
+  function formatDisplayRouteSummary(routeSummary = null, routingContext = {}) {
+    const line = String(routeSummary?.line ?? '').trim();
+    const taskSegment = routingContext?.taskType
+      ? `task=${routingContext.taskType}`
+      : extractRouteLineSegment(line, 'task');
+    const policySegment = routeSummary?.policyMode
+      ? `policy=${routeSummary.policyMode}`
+      : (
+        hasRouteSummaryField(routeSummary, 'policyMode')
+          ? null
+          : extractRouteLineSegment(line, 'policy')
+      );
+
+    const segments = [
+      taskSegment,
+      extractRouteLineSegment(line, 'targets'),
+      extractRouteLineSegment(line, 'tests'),
+      extractRouteLineSegment(line, 'styles'),
+      policySegment,
+    ].filter(Boolean);
+
+    return segments.join(' | ') || 'task=unknown';
+  }
+
+  function formatDisplayNextAction(routeSummary = null) {
+    if (!routeSummary || typeof routeSummary !== 'object') {
+      return '';
+    }
+
+    const nextActionCommand = String(routeSummary.nextActionCommand ?? '').trim();
+    if (nextActionCommand) {
+      return nextActionCommand;
+    }
+
+    const nextActionType = String(routeSummary.nextActionType ?? '').trim();
+    if (!nextActionType || nextActionType === 'read-skill-instructions' || nextActionType === 'pull-indexed-context') {
+      return '';
+    }
+
+    return nextActionType;
+  }
+
+  const DELEGATABLE_IMPLEMENTATION_SKILL_IDS = new Set([
+    'delivery',
+    'frontend',
+    'frontend-vue',
+    'backend-api',
+    'postgres',
+    'sql-optimization-patterns',
+  ]);
+
+  function compactRouteCacheState(sharedState = {}) {
+    if (!sharedState || typeof sharedState !== 'object') {
+      return sharedState;
+    }
+
+    const compactState = { ...sharedState };
+    delete compactState.source;
+    delete compactState.ts;
+    return compactState;
+  }
+
+  let rawInput = '';
+  try { rawInput = await fsp.readFile(process.env.INPUT_FILE || '', 'utf8'); } catch {}
+  const projectRoot = process.env.PROJECT_ROOT || process.cwd();
+  const statePath = process.env.STATE_FILE || path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
+  const routeCachePath = path.join(projectRoot, '.claude', 'ukit', 'route-cache.json');
+  const routeAuditPath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-audit.json');
+  const cacheUtilsPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'cache-utils.mjs');
+
+  let payload = {};
+  try {
+    payload = JSON.parse(rawInput || '{}');
+  } catch {
+    payload = {};
+  }
+
+  const sessionCandidate = payload.session_id ?? payload.sessionId;
+  const sessionId = sessionCandidate === undefined || sessionCandidate === null
+    ? null
+    : String(sessionCandidate).trim() || null;
+  const storedPrevious = await readJson(statePath, {});
+  // Route state is project-local, while hook ledgers are session-local. Do not let a
+  // differently-bound snapshot become the contract for a new session.
+  const previous = sessionId
+    ? (storedPrevious?.sessionId && String(storedPrevious.sessionId).trim() === sessionId
+      ? storedPrevious
+      : {})
+    : storedPrevious;
+  const runtimeConfig = await loadRuntimeConfig(projectRoot);
+
+  const promptText = extractPrompt(payload);
+  const commandText = payload.tool_input?.command || payload.command || '';
+  const filePath = normalizeRelativeFile(projectRoot, payload.tool_input?.file_path || payload.file_path || '');
+  const { buildRouteSignalText } = await loadLanguageTools(projectRoot);
+  const routeSignals = {
+    promptRawText: String(promptText || '').toLowerCase(),
+    promptNormalizedText: buildRouteSignalText(promptText),
+    commandRawText: String(commandText || '').toLowerCase(),
+    commandNormalizedText: buildRouteSignalText(commandText),
+    fileText: String(filePath || '').toLowerCase(),
+  };
+  const intentMode = deriveIntentMode({
+    promptText,
+    commandText,
+    targetFile: filePath,
+  });
+
+  const catalog = await loadRouteCatalog(projectRoot);
+
+  const scoredCatalog = catalog
+    .map((entry) => scoreSkillRouteEntry(entry, routeSignals))
+    .filter((entry) => entry.score > 0);
+  const active = [];
+  for (const entry of scoredCatalog) {
+    if (await existsSkill(projectRoot, entry.path)) {
+      active.push(entry);
+    }
+  }
+  const keptActive = active.filter((entry) => shouldKeepRouteEntryForIntent(entry, intentMode));
+  active.length = 0;
+  active.push(...keptActive);
+
+  const now = Date.now();
+  const debounceMs = 10 * 60 * 1000;
+  const previousTs = Number(previous?.ts || 0);
+  const informationalNoTargetPrompt = isInformationalPrompt({ promptText, commandText }) && !filePath;
+  // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
+  // mutation-free action and typically matches no skill. It must not inherit the
+  // previous request's completion contract — carrying find-cause/map-impact debt
+  // forward here made the Stop gate demand an edit that a push can never produce.
+  const noRouteScores = deriveExecutionScores({
+    promptText,
+    commandText,
+    targetFile: filePath,
+    intentMode,
+    taskType: '',
+  });
+  const noRouteSignalRaw = [
+    routeSignals.promptRawText || '',
+    routeSignals.promptNormalizedText || '',
+    routeSignals.commandRawText || '',
+    routeSignals.commandNormalizedText || '',
+  ].join('\n');
+  const deliveryWordSignal = /\bgit\s+push\b/.test(noRouteSignalRaw)
+    || /\bpush\b[^\n]{0,60}\b(?:git|github|gitlab|remote|origin|repo)\b/.test(noRouteSignalRaw)
+    || /\b(?:git|github|gitlab|remote|origin|repo)\b[^\n]{0,60}\bpush\b/.test(noRouteSignalRaw)
+    || /\bday\b(?:\s+\S+){0,3}?\s+len\b/.test(noRouteSignalRaw);
+  const deliveryOnlyNoRoute = deliveryWordSignal
+    && noRouteScores.editCertainty === 0
+    && !noRouteScores.implementSignal
+    && !noRouteScores.reviewSignal
+    && !noRouteScores.debugSignal
+    && !noRouteScores.failureSignal
+    && !noRouteScores.impactSignal
+    && !noRouteScores.buildSignal
+    && !noRouteScores.directTransformSignal
+    && !noRouteScores.smallFixSignal
+    && !noRouteScores.sharedRisk
+    && !filePath;
+
+  if (active.length === 0 || informationalNoTargetPrompt) {
+    const lastExplicitUserPromptText = promptText.trim()
+      || previous?.routingContext?.lastExplicitUserPromptText
+      || '';
+    const routingContext = {
+      promptText,
+      lastExplicitUserPromptText,
+      commandText,
+      targetFile: filePath,
+      contextIntent: '',
+      taskType: '',
+      ...((informationalNoTargetPrompt || deliveryOnlyNoRoute) ? { executionMode: 'informational' } : {}),
+    };
+    const previousContext = await buildPreviousContextSnapshot({
+      projectRoot,
+      routingContext,
+      config: runtimeConfig,
+    });
+    const fingerprint = buildRouteStateFingerprint({
+      activeSkills: [],
+      routingContext,
+      previousContext,
+      routeSummary: null,
+    });
+
+    if (
+      previous?.fingerprint === fingerprint
+      && !previous?.routeSummary
+      && Array.isArray(previous?.activeSkills)
+      && previous.activeSkills.length === 0
+      && now - previousTs < debounceMs
+    ) {
+      process.exit(0);
+    }
+
+    await ensureDir(statePath);
+    // A no-route prompt (short nudge, informational question) must not wipe the last full
+    // route: completion-gate.sh reads routeSummary/requestKey from this state to decide
+    // whether a Stop is premature. Downgrading to a route-less state here silently disarms
+    // the gate mid-task, so carry the previous route forward until a real route replaces it.
+    await writeJsonFileAtomic(statePath, JSON.stringify({
+      ...(sessionId ? { sessionId } : {}),
+      fingerprint,
+      ts: now,
+      source: 'skill-router',
+      activeSkills: [],
+      routingContext: compactRoutingContext(routingContext),
+      ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
+      ...(previous?.routeSummary && !deliveryOnlyNoRoute ? { routeSummary: previous.routeSummary } : {}),
+      ...(previous?.requestKey && !deliveryOnlyNoRoute ? { requestKey: previous.requestKey } : {}),
+    }));
+    process.exit(0);
+  }
+
+  active.sort((a, b) => b.score - a.score || a.order - b.order);
+  const selected = active.slice(0, 2);
+  const selectedIds = selected.map((entry) => entry.id);
+  const contextIntent = deriveContextIntent({
+    promptText,
+    commandText,
+    targetFile: filePath,
+    selectedIds,
+  });
+  const taskType = inferTaskType({
+    promptText,
+    commandText,
+    selectedIds,
+    buildRouteSignalText,
+  });
+  const executionScores = deriveExecutionScores({
+    promptText,
+    commandText,
+    targetFile: filePath,
+    intentMode,
+    taskType,
+  });
+  const executionCandidates = buildExecutionModeCandidates({
+    promptText,
+    commandText,
+    targetFile: filePath,
+    intentMode,
+    executionScores,
+  });
+  const executionMode = deriveExecutionMode({
+    promptText,
+    commandText,
+    targetFile: filePath,
+    intentMode,
+    executionScores,
+    executionCandidates,
+    signalText: `${routeSignals.promptNormalizedText || ''}\n${routeSignals.commandNormalizedText || ''}`,
+  });
+  const lastExplicitUserPromptText = promptText.trim()
+    || previous?.routingContext?.lastExplicitUserPromptText
+    || '';
+  const routingContext = {
+    promptText,
+    lastExplicitUserPromptText,
+    commandText,
+    targetFile: filePath,
+    contextIntent,
+    taskType,
+    intentMode,
+    executionScores,
+    executionCandidates,
+    executionMode,
+  };
+  const useIndexedContext = shouldUseIndexedContext({
+    activeSkills: selected,
+    targetFile: filePath,
+  });
+  const previousContext = shouldIncludePreviousContext({
+    routingContext,
+    useIndexedContext,
+  })
+    ? await buildPreviousContextSnapshot({
+        projectRoot,
+        routingContext,
+        config: runtimeConfig,
+      })
+    : null;
+  const indexGeneratedAtMs = useIndexedContext
+    ? await readIndexGeneratedAtMs(projectRoot)
+    : null;
+  const projectVerification = useIndexedContext
+    ? await readProjectVerificationFingerprint(projectRoot)
+    : null;
+  const requestKey = buildRouteRequestKey({
+    commandNamespace: '.claude',
+    indexGeneratedAtMs,
+    projectFingerprint: projectVerification?.fingerprint || null,
+    activeSkills: selected,
+    routingContext,
+    previousContextFingerprint: previousContext?.fingerprint || null,
+  });
+  // Persist the completion contract BEFORE any cache import or indexed-context resolution.
+  // Those later steps can take longer than the host's PreToolUse hook timeout. Previously a
+  // timeout killed this process before its only state write, and completion-gate.sh then had
+  // no route to evaluate — so it released Stop with no message. This provisional state has
+  // the full execution/evidence contract; the final richer state below atomically replaces it.
+  const provisionalRouteSummary = buildRouteSummary({
+    activeSkills: selected,
+    routingContext,
+  });
+  provisionalRouteSummary.continuationState = advanceContinuationState(
+    provisionalRouteSummary.continuationState,
+    previous?.routeSummary?.continuationState || null,
+  );
+  applyRescueBiasToRouteSummary(provisionalRouteSummary);
+  const provisionalState = {
+    ...(sessionId ? { sessionId } : {}),
+    requestKey,
+    ts: now,
+    source: 'skill-router-provisional',
+    activeSkills: compactActiveSkills(selected),
+    routingContext: compactRoutingContext(routingContext),
+    ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
+    routeSummary: compactRouteSummary(provisionalRouteSummary),
+  };
+  provisionalState.fingerprint = buildRouteStateFingerprint(provisionalState);
+  await ensureDir(statePath);
+  await writeJsonFileAtomic(statePath, JSON.stringify(provisionalState));
+
+  let cacheUtils = null;
+  if (await pathExists(cacheUtilsPath)) {
+    try {
+      cacheUtils = await import(pathToFileURL(cacheUtilsPath).href);
+    } catch {
+      cacheUtils = null;
+    }
+  }
+
+  if (
+    previous?.requestKey === requestKey
+    && previous?.routeSummary
+    && now - previousTs < debounceMs
+  ) {
+    process.exit(0);
+  }
+
+  const cachedRouteState = typeof cacheUtils?.readRecentCacheEntry === 'function'
+    ? await cacheUtils.readRecentCacheEntry(routeCachePath, requestKey, {
+        maxEntries: cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+        touch: true,
+      })
+    : null;
+  const sessionCompatibleCachedRoute = !sessionId
+    || Boolean(cachedRouteState?.sessionId)
+      && String(cachedRouteState.sessionId).trim() === sessionId;
+  if (
+    sessionCompatibleCachedRoute
+    && cachedRouteState?.requestKey === requestKey
+    && cachedRouteState?.routeSummary
+    && Array.isArray(cachedRouteState?.activeSkills)
+  ) {
+    const rescuedRouteSummary = cachedRouteState.routeSummary
+      ? {
+          ...cachedRouteState.routeSummary,
+          continuationState: advanceContinuationState(
+            cachedRouteState.routeSummary.continuationState || null,
+            cachedRouteState.routeSummary.continuationState || null,
+          ),
+        }
+      : null;
+    if (rescuedRouteSummary) {
+      applyRescueBiasToRouteSummary(rescuedRouteSummary);
+    }
+    const reusedState = {
+      ...cachedRouteState,
+      ...(sessionId ? { sessionId } : {}),
+      source: 'skill-router',
+      ts: now,
+      requestKey,
+      routeSummary: rescuedRouteSummary,
+    };
+    reusedState.fingerprint = buildRouteStateFingerprint(reusedState);
+
+    if (previous?.fingerprint === reusedState.fingerprint && now - previousTs < debounceMs) {
+      process.exit(0);
+    }
+
+    await ensureDir(statePath);
+    await writeJsonFileAtomic(statePath, JSON.stringify(reusedState));
+    await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+      state: reusedState,
+    }));
+
+    process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(reusedState.activeSkills || []).join(', ')}\n`);
+    process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(reusedState.routeSummary, reusedState.routingContext)}\n`);
+    const reusedNextDisplay = formatDisplayNextAction(reusedState.routeSummary);
+    if (reusedNextDisplay) {
+      process.stdout.write(`[ukit-skill-router] Next: ${reusedNextDisplay}\n`);
+    }
+    if (reusedState.routeSummary?.delegateHint) {
+      process.stdout.write(`[ukit-skill-router] Delegate: ${reusedState.routeSummary.delegateHint}\n`);
+    }
+    if (
+      reusedState.routeSummary?.helperHint
+      && !reusedState.routeSummary?.nextActionCommand
+      && reusedState.routeSummary?.nextActionType !== 'pull-indexed-context'
+    ) {
+      process.stdout.write(`[ukit-skill-router] Helper: ${reusedState.routeSummary.helperHint}\n`);
+    }
+    process.exit(0);
+  }
+
+  const contextRecommendation = useIndexedContext
+    ? await buildContextRecommendation({
+        projectRoot,
+        intent: contextIntent,
+        targetFile: filePath,
+        taskType,
+      })
+    : null;
+  const verificationRecommendation = useIndexedContext
+    ? await buildVerificationRecommendation({
+        projectRoot,
+        selectedIds,
+        contextRecommendation,
+        contextIntent,
+        targetFile: filePath,
+        taskType,
+        pkg: projectVerification?.pkg,
+      })
+    : null;
+  const nextAction = deriveNextAction({
+    activeSkills: selected,
+    contextRecommendation,
+    verificationRecommendation,
+  });
+    const routeSummary = buildRouteSummary({
+      activeSkills: selected,
+      routingContext,
+      contextRecommendation,
+      verificationRecommendation,
+      nextAction,
+    });
+    routeSummary.continuationState = advanceContinuationState(
+      routeSummary.continuationState,
+      previous?.routeSummary?.continuationState || null,
+    );
+    applyRescueBiasToRouteSummary(routeSummary);
+
+  const fingerprint = buildRouteStateFingerprint({
+    activeSkills: selected,
+    routingContext,
+    previousContext,
+    routeSummary,
+  });
+
+  if (previous?.fingerprint === fingerprint && now - previousTs < debounceMs) {
+    process.exit(0);
+  }
+
+  await ensureDir(statePath);
+  const helpers = compactHelpers({
+    verificationRecommendation,
+    routeSummary,
+  });
+  const sharedState = {
+    ...(sessionId ? { sessionId } : {}),
+    requestKey,
+    fingerprint,
+    ts: now,
+    source: 'skill-router',
+    activeSkills: compactActiveSkills(selected),
+    routingContext: compactRoutingContext(routingContext),
+    ...(previousContext ? { previousContext: compactPreviousContext(previousContext) } : {}),
+    ...(helpers ? { helpers } : {}),
+    routeSummary: compactRouteSummary(routeSummary),
+  };
+  await writeJsonFileAtomic(statePath, JSON.stringify(sharedState));
+  await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+    routingContext,
+    routeSummary,
+    state: sharedState,
+  }));
+  if (typeof cacheUtils?.writeRecentCacheEntry === 'function') {
+    await cacheUtils.writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
+      maxEntries: cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+    });
+  }
+
+  process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(selected).join(', ')}\n`);
+  process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(routeSummary, routingContext)}\n`);
+  const nextDisplay = formatDisplayNextAction(routeSummary);
+  if (nextDisplay) {
+    process.stdout.write(`[ukit-skill-router] Next: ${nextDisplay}\n`);
+  }
+  if (routeSummary.delegateHint) {
+    process.stdout.write(`[ukit-skill-router] Delegate: ${routeSummary.delegateHint}\n`);
+  }
+    if (
+      routeSummary.helperHint
+      && !routeSummary.nextActionCommand
+      && routeSummary.nextActionType !== 'pull-indexed-context'
+    ) {
+      process.stdout.write(`[ukit-skill-router] Helper: ${routeSummary.helperHint}\n`);
+    }
+})().catch((error) => {
+  const detail = error?.message || String(error);
+  process.stderr.write(`[ukit-skill-router] ${detail}\n`);
+  // BUG-C23-07: a crashed router abandons configured routing work — announce the
+  // degrade (SPEC §8(ii)); fail-open posture kept (exit 0).
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: `UKit skill-router crashed (${detail.slice(0, 200)}) — routing advice skipped this turn; the session continues unrouted.`,
+    })}\n`);
+  } catch {}
+  process.exit(0);
+});
+NODE
+
+if [ -f "$THRESHOLD_SCRIPT" ]; then
+  # The 'prompt' phase only bookkeeps prompt-bearing events — a tool payload has no
+  # prompt text and that phase exits before doing anything. Every PreToolUse/
+  # PostToolUse call used to pay a second full node spawn for that no-op, doubling the
+  # per-mutation hook latency. Tool payloads always carry tool_name; skip them.
+  case "$INPUT" in
+    *'"tool_name"'*) ;;
+    *) printf '%s' "$INPUT" | CLAUDE_PROJECT_DIR="$PROJECT_ROOT" node "$THRESHOLD_SCRIPT" prompt 2>/dev/null || true ;;
+  esac
+fi
+
+exit 0

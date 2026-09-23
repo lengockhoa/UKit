@@ -29,7 +29,7 @@ function readFrontmatterModel(filePath) {
 describe('claude agent definitions bind the fingerprinted tier roles', () => {
   for (const [agent, tier] of Object.entries(AGENT_TIER_BINDINGS)) {
     it(`${agent} binds the ${tier} role`, () => {
-      const filePath = abs(`templates/.claude/agents/${agent}.md`);
+      const filePath = abs(`template_project/.claude/agents/${agent}.md`);
       expect(fs.existsSync(filePath)).toBe(true);
       const modelLine = readFrontmatterModel(filePath);
       expect(modelLine).toBeTruthy();
@@ -46,7 +46,7 @@ describe('claude agent definitions bind the fingerprinted tier roles', () => {
   }
 
   it('defines a binding for every shipped template agent', () => {
-    const shipped = fs.readdirSync(abs('templates/.claude/agents'))
+    const shipped = fs.readdirSync(abs('template_project/.claude/agents'))
       .filter((f) => f.endsWith('.md'))
       .map((f) => f.replace(/\.md$/, ''));
     expect(shipped.sort()).toEqual(Object.keys(AGENT_TIER_BINDINGS).sort());
@@ -56,7 +56,7 @@ describe('claude agent definitions bind the fingerprinted tier roles', () => {
 describe('omp agent definitions bind the fingerprinted tier roles', () => {
   for (const [agent, tier] of Object.entries(AGENT_TIER_BINDINGS)) {
     it(`${agent} binds @${tier}`, () => {
-      const filePath = abs(`templates/.omp/agents/${agent}.md`);
+      const filePath = abs(`template_project/.omp/agents/${agent}.md`);
       expect(fs.existsSync(filePath)).toBe(true);
       expect(readFrontmatterModel(filePath).startsWith(`"@${OMP_TIER_ROLES[tier]}"`)).toBe(true);
     });
@@ -64,7 +64,7 @@ describe('omp agent definitions bind the fingerprinted tier roles', () => {
 });
 
 describe('omp modelRoles resolve to the stable unic-* labels', () => {
-  const configText = fs.readFileSync(abs('templates/.omp/config.yml'), 'utf8');
+  const configText = fs.readFileSync(abs('template_project/.omp/config.yml'), 'utf8');
 
   it('maps every role to its unic-* label', () => {
     for (const [role, label] of Object.entries(OMP_MODEL_ROLES)) {
@@ -74,7 +74,7 @@ describe('omp modelRoles resolve to the stable unic-* labels', () => {
 });
 
 describe('config modelTiers keep the stable tier structure', () => {
-  const config = JSON.parse(fs.readFileSync(abs('templates/ukit/storage/config.json'), 'utf8'));
+  const config = JSON.parse(fs.readFileSync(abs('template_project/ukit/storage/config.json'), 'utf8'));
   const modelTiers = config?.orchestration?.modelTiers ?? {};
   const escalation = config?.orchestration?.escalation ?? {};
 

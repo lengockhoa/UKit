@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
-const TEMPLATE_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'handoff-model-guard.sh');
+const TEMPLATE_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'handoff-model-guard.sh');
 const LIVE_HOOK = path.join(worktreeRoot, '.claude', 'hooks', 'handoff-model-guard.sh');
 
 function extractTierOf(scriptSource) {

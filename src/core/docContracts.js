@@ -47,21 +47,21 @@ const STALE_VERSION_ALLOWLIST = {
     'same interpolated runtime.nodeVersion — environment fact, not a UKit release pin',
   'docs/WORKLOG_ARCHIVE.md':
     'worklog history records past versions as release facts — immutable historical prose',
-  'templates/.gitignore':
+  'template_project/.gitignore':
     'comment records the release that removed a legacy adapter — historical fact',
-  'templates/.claude/agents/code-reviewer.md':
+  'template_project/.claude/agents/code-reviewer.md':
     'rubric row quotes the literal "v1.5.5+ contract" reviewer refusal wording — contractual string',
-  'templates/.omp/agents/code-reviewer.md':
+  'template_project/.omp/agents/code-reviewer.md':
     'omp mirror of the same reviewer rubric row — contractual string',
-  'templates/.claude/ukit/index/unic-gateway.mjs':
+  'template_project/.claude/ukit/index/unic-gateway.mjs':
     'code comments record the omp version gateway detection was verified against — evidence',
-  'templates/.omp/hooks/pre/ukit-bridge.js':
+  'template_project/.omp/hooks/pre/ukit-bridge.js':
     'code comments record omp versions verified during source reads — evidence',
-  'templates/.omp/config.yml':
+  'template_project/.omp/config.yml':
     'comment records the omp version the config keys were verified against — evidence',
 };
 
-// Files covered by stale-version + render-vars beyond `templates/` generated
+// Files covered by stale-version + render-vars beyond `template_project/` generated
 // surfaces: the repo-rendered root instructions (registry class is `canonical`
 // because they are also the project-owner file) and derived mirrors.
 const RENDERED_EXTRA_TARGETS = ['CLAUDE.md', 'AGENTS.md'];
@@ -240,10 +240,10 @@ async function checkLinks(rootDir, registry) {
         const resolved = path.normalize(path.join(path.dirname(rel), target));
         let ok = await existsPath(path.join(rootDir, resolved));
         // Tolerances: (a) root-relative links (docs write `docs/x.md` from repo
-        // root), (b) runtime surfaces shipped under templates/ (`.omp/...` in
-        // source repo lives at templates/.omp/...).
+        // root), (b) runtime surfaces shipped under template_project/ (`.omp/...` in
+        // source repo lives at template_project/.omp/...).
         if (!ok) ok = await existsPath(path.join(rootDir, target));
-        if (!ok) ok = await existsPath(path.join(rootDir, 'templates', target));
+        if (!ok) ok = await existsPath(path.join(rootDir, 'template_project', target));
         if (!ok) broken.push(`${rel}:${i + 1} → ${target}`);
       }
     }
@@ -271,10 +271,10 @@ async function checkStaleVersion(rootDir, registry) {
     return makeCheck(id, label, 'error', { skipped: true, detail: 'package.json version unreadable' });
   }
   // Scanned set mirrors staleVersionProse: any-extension files under
-  // canonical/generated templates/ entries + the rendered root instructions.
+  // canonical/generated template_project/ entries + the rendered root instructions.
   const files = new Set(RENDERED_EXTRA_TARGETS);
   for (const e of registry.entries) {
-    if (typeof e.path !== 'string' || !e.path.startsWith('templates/')) continue;
+    if (typeof e.path !== 'string' || !e.path.startsWith('template_project/')) continue;
     if (!['canonical', 'generated'].includes(e.class)) continue;
     if (e.path.endsWith('/')) {
       for (const f of await walkFiles(rootDir, e.path.slice(0, -1))) files.add(f);
@@ -307,11 +307,11 @@ async function checkRenderVars(rootDir, registry) {
   const id = 'render-vars';
   const label = 'no unresolved {{var}} placeholders in rendered targets';
   // Rendered surfaces: repo outputs (CLAUDE.md/AGENTS.md) + derived mirrors.
-  // templates/ generated files legitimately keep {{var}} for install-time
+  // template_project/ generated files legitimately keep {{var}} for install-time
   // interpolation, so they are out of scope.
   const targets = new Set(RENDERED_EXTRA_TARGETS);
   for (const e of registry.entries) {
-    if (typeof e.path !== 'string' || e.class !== 'derived' || e.path.startsWith('templates/')) continue;
+    if (typeof e.path !== 'string' || e.class !== 'derived' || e.path.startsWith('template_project/')) continue;
     // Only .md doc surfaces are render targets — scripts/components/templates
     // inside derived dirs legitimately use {{ }} as their own placeholders.
     if (e.path.endsWith('/')) {
@@ -353,7 +353,7 @@ async function checkCommands(rootDir, registry) {
       const name = m[1];
       const inRepo = await existsPath(path.join(rootDir, '.claude/commands/ukit', name));
       const inTemplates = await existsPath(
-        path.join(rootDir, 'templates/.claude/commands/ukit', name),
+        path.join(rootDir, 'template_project/.claude/commands/ukit', name),
       );
       if (!inRepo && !inTemplates) missing.push(`${rel}: .claude/commands/ukit/${name}`);
     }
@@ -579,11 +579,11 @@ async function checkRegistry(rootDir, registry, fileExists) {
 }
 
 async function checkTemplates(rootDir) {
-  const id = 'templates';
+  const id = 'template_project';
   const label = '_TEMPLATE.md copies declare the Executor Report header fields (FR-013)';
   const copies = [
     'docs/AI_HANDOFF/tasks/_TEMPLATE.md',
-    'templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md',
+    'template_project/docs/AI_HANDOFF/tasks/_TEMPLATE.md',
   ];
   const foundAny = await Promise.all(
     copies.map((rel) => existsPath(path.join(rootDir, rel))),

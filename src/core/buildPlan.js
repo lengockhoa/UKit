@@ -75,8 +75,8 @@ async function isSelfInstall({ templatesRoot, projectRoot }) {
 }
 
 // In the UKit source repo, docs/ holds canonical sources that deliberately diverge from the
-// shipped copies under templates/ (docs/PROMPT_CACHING.md is the full ruleset while
-// templates/docs/ ships a distilled version). The refresh-on-update strategy would silently
+// shipped copies under template_project/ (docs/PROMPT_CACHING.md is the full ruleset while
+// template_project/docs/ ships a distilled version). The refresh-on-update strategy would silently
 // clobber those canonical files, so downgrade docs overwrites to skip: seed a missing doc, but
 // never overwrite one that already exists.
 async function downgradeSelfInstallDocOverwrites(planEntries, { templatesRoot, projectRoot }) {
@@ -267,7 +267,7 @@ export async function buildInstallPlan({
     });
   }
 
-  // Auto-discover files in templates/ not covered by manifest
+  // Auto-discover files in template_project/ not covered by manifest
   if (manifest.autoDiscoverTemplates === true) {
     const allTemplateFiles = await walkDirectory(templatesRoot);
 

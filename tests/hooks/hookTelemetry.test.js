@@ -5,10 +5,10 @@ import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
 
 const ROOT = process.cwd();
-const RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const TELEMETRY_MJS = path.join(RUNTIME, 'hook-telemetry.mjs');
 const TELEMETRY_SH = path.join(RUNTIME, 'hook-telemetry.sh');
-const GUARD = path.join(ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
+const GUARD = path.join(ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.sh');
 const CHAIN_RUNNER = path.join(RUNTIME, 'hook-chain-runner.mjs');
 
 // Shared versioned schema core (TASK-019): direct-hook rows and OMP chain rows

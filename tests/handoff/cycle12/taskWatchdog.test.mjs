@@ -23,14 +23,14 @@ const worktreeRoot = path.resolve(__dirname, '../../..');
 
 const TEMPLATE_HOOK = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.claude',
   'hooks',
   'task-watchdog.sh',
 );
 const TEMPLATE_RUNTIME = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',
@@ -40,7 +40,7 @@ const TEMPLATE_RUNTIME = path.join(
 // runtime (TASK-028); sandboxes must stage that sibling dependency alongside it.
 const TEMPLATE_RUNTIME_ASYNC_LOCK = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',
@@ -48,14 +48,14 @@ const TEMPLATE_RUNTIME_ASYNC_LOCK = path.join(
 );
 const TEMPLATE_SETTINGS = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.claude',
   'settings.json',
 );
 const MANIFEST_PATH = path.join(worktreeRoot, 'manifests', 'platform.full.yaml');
 const TEMPLATE_CONFIG = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   'ukit',
   'storage',
   'config.json',
@@ -91,8 +91,8 @@ Sandbox task used to drive the watchdog hook.
 
 ## Target Files
 
-- \`templates/.claude/hooks/task-watchdog.sh\`
-- \`templates/.claude/ukit/runtime/task-watchdog.mjs\`
+- \`template_project/.claude/hooks/task-watchdog.sh\`
+- \`template_project/.claude/ukit/runtime/task-watchdog.mjs\`
 
 ## Progress
 

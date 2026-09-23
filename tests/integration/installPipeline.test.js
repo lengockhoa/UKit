@@ -69,7 +69,7 @@ afterEach(async () => {
 function pathConfig() {
   return {
     projectRoot: tmpDir,
-    templatesRoot: path.join(PACKAGE_ROOT, 'templates'),
+    templatesRoot: path.join(PACKAGE_ROOT, 'template_project'),
     manifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'),
     installMetaPath: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'),
   };
@@ -78,7 +78,7 @@ function pathConfig() {
 describe('install pipeline integration', { timeout: 60_000 }, () => {
   it('continues install when the optional packaged .gitignore template is missing', async () => {
     const templatesWithoutGitignore = path.join(tmpDir, 'templates-without-gitignore');
-    await fs.cp(path.join(PACKAGE_ROOT, 'templates'), templatesWithoutGitignore, { recursive: true });
+    await fs.cp(path.join(PACKAGE_ROOT, 'template_project'), templatesWithoutGitignore, { recursive: true });
     await fs.rm(path.join(templatesWithoutGitignore, '.gitignore'), { force: true });
 
     const pc = {
@@ -963,7 +963,7 @@ describe('install pipeline integration', { timeout: 60_000 }, () => {
     // hook-process.mjs, transcript-tail.mjs, ...) went missing and broke imports of the
     // installed execution-ledger.mjs. Pinning the whole dir makes a new module install
     // automatically instead of needing a manifest edit.
-    const packagedRuntimeDir = path.join(PACKAGE_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+    const packagedRuntimeDir = path.join(PACKAGE_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
     const installedRuntimeDir = path.join(tmpDir, '.claude', 'ukit', 'runtime');
     const collectRelativeFiles = async (dir) => {
       const out = [];
@@ -6909,8 +6909,8 @@ export async function getIndexArtifactGeneratedAt() {
 
   it('does not install unmanaged templates when auto-discovery is disabled', async () => {
     // Create an unmanaged template file
-    await fs.mkdir(path.join(PACKAGE_ROOT, 'templates', 'extra'), { recursive: true });
-    await fs.writeFile(path.join(PACKAGE_ROOT, 'templates', 'extra', 'unmanaged.md'), '# Unmanaged');
+    await fs.mkdir(path.join(PACKAGE_ROOT, 'template_project', 'extra'), { recursive: true });
+    await fs.writeFile(path.join(PACKAGE_ROOT, 'template_project', 'extra', 'unmanaged.md'), '# Unmanaged');
 
     try {
       const result = await runInstallPipeline({
@@ -6924,7 +6924,7 @@ export async function getIndexArtifactGeneratedAt() {
       expect(unmanagedExists).toBe(false);
     } finally {
       // Cleanup
-      await fs.rm(path.join(PACKAGE_ROOT, 'templates', 'extra'), { recursive: true, force: true });
+      await fs.rm(path.join(PACKAGE_ROOT, 'template_project', 'extra'), { recursive: true, force: true });
     }
   });
 
@@ -7426,7 +7426,7 @@ describe('PROJECT_IMPORTANT.md seed-once semantics (TASK-040)', { timeout: 60_00
     await install(pc);
 
     const expected = await fs.readFile(
-      path.join(PACKAGE_ROOT, 'templates', SEED_PATH),
+      path.join(PACKAGE_ROOT, 'template_project', SEED_PATH),
     );
     const seeded = await fs.readFile(path.join(tmpDir, SEED_PATH));
     expect(seeded.equals(expected)).toBe(true);
@@ -7441,7 +7441,7 @@ describe('PROJECT_IMPORTANT.md seed-once semantics (TASK-040)', { timeout: 60_00
 
     await install(pc);
 
-    const expected = await fs.readFile(path.join(PACKAGE_ROOT, 'templates', SEED_PATH));
+    const expected = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', SEED_PATH));
     const reseeded = await fs.readFile(path.join(tmpDir, SEED_PATH));
     expect(reseeded.equals(expected)).toBe(true);
   });

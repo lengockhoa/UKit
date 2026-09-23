@@ -12,8 +12,8 @@ const lineCount = (p) => {
 };
 
 const STUBS = ['docs/BUGFIX.md', 'docs/BUG_TEMPLATE.md', 'docs/BUG_METRICS.md'];
-const TEMPLATE_STUBS = STUBS.map((p) => `templates/${p}`);
-const TEMPLATE_INDEX = 'templates/docs/BUG_INDEX.md';
+const TEMPLATE_STUBS = STUBS.map((p) => `template_project/${p}`);
+const TEMPLATE_INDEX = 'template_project/docs/BUG_INDEX.md';
 
 describe('DOC-205 — consolidated bug docs (repo)', () => {
   it('docs/BUG_INDEX.md contains the absorbed sections and register markers', () => {
@@ -36,7 +36,7 @@ describe('DOC-205 — consolidated bug docs (repo)', () => {
 });
 
 describe('DOC-205 — consolidated bug docs (templates parity)', () => {
-  it('templates/docs/BUG_INDEX.md carries the same sections', () => {
+  it('template_project/docs/BUG_INDEX.md carries the same sections', () => {
     const text = read(TEMPLATE_INDEX);
     for (const marker of [
       '## Bugfix SOP',

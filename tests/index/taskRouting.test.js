@@ -50,9 +50,9 @@ async function seedOrchestrationLadderFixtureProject() {
   await createRouteFixtureFile('src/pages/AdminHome.js', 'export function AdminHome() { return true; }\n');
   await createRouteFixtureFile('src/api/auth/login.js', 'export async function login() { return { ok: true }; }\n');
   await createRouteFixtureFile('.claude/hooks/skill-router.sh', '#!/bin/bash\necho skill-router\n');
-  await createRouteFixtureFile('templates/.claude/ukit/runtime/reinject-context.mjs', 'export function reinject() { return true; }\n');
-  await createRouteFixtureFile('templates/.claude/ukit/index/route-task.mjs', 'export function routeTask() { return true; }\n');
-  await createRouteFixtureFile('templates/ukit/storage/config.json', '{ "version": "1.4.2" }\n');
+  await createRouteFixtureFile('template_project/.claude/ukit/runtime/reinject-context.mjs', 'export function reinject() { return true; }\n');
+  await createRouteFixtureFile('template_project/.claude/ukit/index/route-task.mjs', 'export function routeTask() { return true; }\n');
+  await createRouteFixtureFile('template_project/ukit/storage/config.json', '{ "version": "1.4.2" }\n');
 
   await buildCodeIndex({ rootDir: tmpDir });
 }
@@ -90,7 +90,7 @@ describe('deriveTaskRoute', () => {
     const route = await deriveTaskRoute({
       rootDir: tmpDir,
       promptText: 'Add a small shared runtime change and inspect impact across all affected adapters first',
-      targetFile: 'templates/ukit/storage/config.json',
+      targetFile: 'template_project/ukit/storage/config.json',
       commandNamespace: '.codex',
     });
 
@@ -1976,7 +1976,7 @@ describe('riskFloor + reason codes (FR-002/FR-003)', () => {
         .toContain('security-sensitive');
       expect(deriveRiskFloor({ executionMode: 'shared-edit' }).codes)
         .toContain('shared-impact');
-      expect(deriveRiskFloor({ targetFile: 'templates/.claude/hooks/x.sh' }).codes)
+      expect(deriveRiskFloor({ targetFile: 'template_project/.claude/hooks/x.sh' }).codes)
         .toEqual(expect.arrayContaining(['cross-engine', 'shared-impact']));
       expect(deriveRiskFloor({ promptText: 'keep claude code and codex in parity' }).codes)
         .toContain('cross-engine');

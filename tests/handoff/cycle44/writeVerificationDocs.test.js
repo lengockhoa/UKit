@@ -27,8 +27,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const FULLSTACK = path.join(ROOT, 'templates', '.claude', 'commands', 'ukit', 'handoff-fullstack.md');
-const CLEAR = path.join(ROOT, 'templates', '.claude', 'commands', 'ukit', 'handoff-clear.md');
+const FULLSTACK = path.join(ROOT, 'template_project', '.claude', 'commands', 'ukit', 'handoff-fullstack.md');
+const CLEAR = path.join(ROOT, 'template_project', '.claude', 'commands', 'ukit', 'handoff-clear.md');
 
 const fullstack = fs.readFileSync(FULLSTACK, 'utf8');
 const clear = fs.readFileSync(CLEAR, 'utf8');

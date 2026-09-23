@@ -11,10 +11,10 @@ import {
 import {
   readCompactPressureState as mirrorReadCompactPressureState,
   updateCompactPressureFromPrompt as mirrorUpdateCompactPressureFromPrompt,
-} from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
+} from '../../template_project/.claude/ukit/runtime/compact-threshold.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const RESET_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'reset-compact-pressure.sh');
+const RESET_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'reset-compact-pressure.sh');
 
 let tmpDir;
 

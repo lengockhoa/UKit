@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HOOK = path.join(ROOT, 'templates', '.claude', 'hooks', 'session-episode.sh');
+const HOOK = path.join(ROOT, 'template_project', '.claude', 'hooks', 'session-episode.sh');
 const CONFIG_RELATIVE = path.join('.ukit', 'storage', 'config.json');
 
 let tmpRoot;

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { buildDefaultRuntimeConfig } from '../../src/core/runtimeConfig.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const TEMPLATE_PATH = path.resolve(__dirname, '../../templates/ukit/storage/config.json');
+const TEMPLATE_PATH = path.resolve(__dirname, '../../template_project/ukit/storage/config.json');
 const ACTIVE_PATH = path.resolve(__dirname, '../../.ukit/storage/config.json');
 
 describe('compact.tokenThreshold default is 150,000', () => {

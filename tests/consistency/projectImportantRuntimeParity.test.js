@@ -6,19 +6,19 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // TASK-038 parity gate (spec §12.2): the installed runtime mirrors under
-// templates/.claude/ukit/runtime/ cannot import package source, so they are
+// template_project/.claude/ukit/runtime/ cannot import package source, so they are
 // deliberate mirrors of src/core/. This suite runs the WHOLE shared fixture
 // corpus through BOTH implementations and asserts byte-identical observable
 // output so the two can never drift.
 
 import * as SRC from '../../src/core/projectImportant.js';
 import * as SRC_SCANNER from '../../src/core/sensitiveValueScanner.js';
-import * as RT from '../../templates/.claude/ukit/runtime/project-important.mjs';
-import * as RT_SCANNER from '../../templates/.claude/ukit/runtime/sensitive-value-scanner.mjs';
+import * as RT from '../../template_project/.claude/ukit/runtime/project-important.mjs';
+import * as RT_SCANNER from '../../template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURES = path.join(ROOT, 'tests', 'fixtures', 'projectImportant');
-const TEMPLATE_RT = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const TEMPLATE_RT = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const LIVE_RT = path.join(ROOT, '.claude', 'ukit', 'runtime');
 
 const sha256 = (v) => createHash('sha256').update(v).digest('hex');

@@ -10,11 +10,11 @@ import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.j
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
 
-const configPath = abs('templates/.omp/config.yml');
-const rulesPath = abs('templates/.omp/RULES.md');
-const agentsPath = abs('templates/.omp/AGENTS.md');
-const rootAgentsPath = abs('templates/AGENTS.md');
-const agentsDir = abs('templates/.omp/agents');
+const configPath = abs('template_project/.omp/config.yml');
+const rulesPath = abs('template_project/.omp/RULES.md');
+const agentsPath = abs('template_project/.omp/AGENTS.md');
+const rootAgentsPath = abs('template_project/AGENTS.md');
+const agentsDir = abs('template_project/.omp/agents');
 const activeConfigJsonPath = abs('.ukit/storage/config.json');
 
 function readText(p) {
@@ -132,7 +132,7 @@ describe('omp context layer', () => {
 
   describe('6. cross-file alias contract', () => {
     if (!fs.existsSync(agentsDir)) {
-      it.skip('templates/.omp/agents/ does not exist yet (TASK-002 not landed) — skipping cross-file alias check', () => {});
+      it.skip('template_project/.omp/agents/ does not exist yet (TASK-002 not landed) — skipping cross-file alias check', () => {});
     } else {
       it('config roles cover every role referenced by the ported agents', () => {
         const config = parseConfig();

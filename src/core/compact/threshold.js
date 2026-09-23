@@ -4,8 +4,8 @@ import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import {
   readContextCapacityRecord,
   SOFT_TO_CAP_RATIO,
-} from '../../../templates/.claude/ukit/runtime/compact-threshold.mjs';
-import { resolveContextCapTokens } from '../../../templates/.claude/ukit/runtime/context-capacity.mjs';
+} from '../../../template_project/.claude/ukit/runtime/compact-threshold.mjs';
+import { resolveContextCapTokens } from '../../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { buildCompactMachineKey, compressLine, estimateTokenCount } from '../token/index.js';
 import { compactContextBlock } from './index.js';
@@ -605,7 +605,7 @@ export function resolveThresholdCompactBudget({
 // advisories), and a brand-new session must not inherit a sibling's totals. The newest
 // record's flat fields stay projected at the document's top level so readers that predate
 // this shape (raw JSON readers) still see a coherent state.
-// Mirrors templates/.claude/ukit/runtime/compact-threshold.mjs — keep in lockstep.
+// Mirrors template_project/.claude/ukit/runtime/compact-threshold.mjs — keep in lockstep.
 const PRESSURE_SESSIONS_MAX = 8;
 
 function normalizeSessionId(value) {

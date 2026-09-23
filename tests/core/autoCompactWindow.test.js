@@ -7,9 +7,9 @@ import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.j
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienceEnv.js';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const SETTINGS = path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json');
+const SETTINGS = path.join(PROJECT_ROOT, 'template_project', '.claude', 'settings.json');
 const MIRROR = path.join(PROJECT_ROOT, '.claude', 'settings.json');
-const CONFIG = path.join(PROJECT_ROOT, 'templates', 'ukit', 'storage', 'config.json');
+const CONFIG = path.join(PROJECT_ROOT, 'template_project', 'ukit', 'storage', 'config.json');
 
 const readJson = (p) => JSON.parse(fs.readFileSync(p, 'utf8'));
 

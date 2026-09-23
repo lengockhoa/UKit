@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
-const GATE = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'completion-gate.sh');
+const GATE = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'completion-gate.sh');
 const GATE_INSTALLED = path.join(worktreeRoot, '.claude', 'hooks', 'completion-gate.sh');
 
 let passed = 0;

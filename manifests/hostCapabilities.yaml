@@ -35,5 +35,5 @@ hosts:
     stop-gate:               { state: unknown }
     slash-commands:          { state: observed,  note: 'delegation parentheticals checked by tests/consistency/ompCommandParity.test.js' }
     owner-file-injection:    { state: unknown }
-    settings-env:            { state: observed,  note: 'templates/.omp/config.yml modelRoles reviewed by ompAgentParity' }
+    settings-env:            { state: observed,  note: 'template_project/.omp/config.yml modelRoles reviewed by ompAgentParity' }
     context-files:           { state: observed,  note: 'omp consumes AGENTS.md/CLAUDE.md context layer; no dedicated test' }

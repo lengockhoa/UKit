@@ -125,7 +125,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   RULES.md/_TEMPLATE.md/code-reviewer edits, project pattern-learning schema + CLI wiring in
     //   store.js/memory.js, more tasks to follow in the same wave): raised once for the whole wave to
     //   5,283,000.
-    // + Task 13 of the v2.0.1 plan trimmed ~5,300 words out of templates/.claude/skills SKILL.md
+    // + Task 13 of the v2.0.1 plan trimmed ~5,300 words out of template_project/.claude/skills SKILL.md
     //   files via companion-file extraction and in-place dedup, and removed 3 orphaned barrel
     //   index.js re-export files (src/core/router, src/core/validation, src/core/memory). Net effect
     //   on the packed artifact was small: most of the package is binary assets (canvas fonts, OOXML
@@ -155,7 +155,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   policy paragraphs in RULES.md — each with its templates mirror — took packed to 1,731,274
     //   and unpacked to 5,423,206, 3,206 bytes over the previous unpacked limit. Packed had 8,726
     //   bytes left, which this release's CHANGELOG entry would have eaten, so both are raised.
-    // + omp (Oh My Pi) adapter wave: the new templates/.omp/ tree — AGENTS.md, RULES.md, config.yml
+    // + omp (Oh My Pi) adapter wave: the new template_project/.omp/ tree — AGENTS.md, RULES.md, config.yml
     //   and six ported task agents — added ~51,000 bytes unpacked on its own, taking packed to
     //   1,736,913 and unpacked to 5,482,619, i.e. 22,619 bytes over the previous unpacked limit.
     //   Packed had 23,087 bytes left, which this cycle's remaining work would have eaten: the hook
@@ -171,7 +171,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   omp silent-stall root causes took unpacked to 5,610,753 — 753 bytes over. Raised once here
     //   with modest headroom; packed still had headroom and is left alone.
     // + 2.2.11 same-day follow-up: the two source-verified TODO(verify) comments in
-    //   templates/.omp/hooks/pre/ukit-bridge.js plus the 2.2.11 CHANGELOG entry took unpacked to
+    //   template_project/.omp/hooks/pre/ukit-bridge.js plus the 2.2.11 CHANGELOG entry took unpacked to
     //   5,612,846 — 846 bytes over. Raised once here with modest headroom; packed still had
     //   headroom and is left alone.
     // + Broken-hook auto-repair wave: src/core/repairBrokenHooks.js (generic detection +
@@ -185,7 +185,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   extraction in index-core.mjs + src/index, and handoff-model-guard in-place
     //   model-revalidation took unpacked to 5,634,228 — 6,228 bytes over. Raised once here
     //   with modest headroom; packed still had headroom and is left alone.
-    // + Sensitive-data gate wave: templates/.claude/hooks/sensitive-data-guard.sh (~8 KB,
+    // + Sensitive-data gate wave: template_project/.claude/hooks/sensitive-data-guard.sh (~8 KB,
     //   blocks secrets/keys/private files from reaching the AI on Read/Grep/Bash/prompt
     //   lanes) took unpacked to 5,650,108 — 108 bytes over. Raised once here with modest
     //   headroom; packed still had headroom and is left alone.
@@ -210,7 +210,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   recognition, and their regression tests took unpacked to 5,695,158 (158 over).
     //   Raised once here with modest headroom; packed still had headroom and is left alone.
     // + Long-Run Continuity wave (2.3.6): the new anti-stall/compact-recovery section added
-    //   to templates/CLAUDE.md + templates/AGENTS.md took unpacked to 5,700,756 (756 over).
+    //   to template_project/CLAUDE.md + template_project/AGENTS.md took unpacked to 5,700,756 (756 over).
     //   Raised once here with modest headroom; packed still had headroom and is left alone.
     // + State-file lock wave (post-2.3.6): withFileLock in src/core/fileOps.js + the
     //   token-utils.mjs mirror (shared with compact-threshold.mjs / output-compression.mjs),
@@ -323,7 +323,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   subtract from it, so `scripts/perf/**` has shipped since the v2.7.2
     //   tarball (verified against that tag's pack output). Re-verify with
     //   `npm pack --dry-run --json` before trusting either file.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_263_000);
+    // + C48 template split: templates/ → template_project/ + template_user/ (user-layer
+    //   seeds now ship in the tarball). Measured 2,301,432; ceiling = measured + ~1%.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_325_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -354,7 +356,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   script. Measured on the merged tree: unpacked 6,219,269. Raise only the unpacked
     //   ceiling once with modest headroom — packed is raised above.
     // + C20 Phase 9 regression gate (TASK-046): PROJECT_IMPORTANT.md owner-file lane —
-    //   templates/PROJECT_IMPORTANT.md seed, project-important.sh hook, and the
+    //   template_project/PROJECT_IMPORTANT.md seed, project-important.sh hook, and the
     //   project-important.mjs + sensitive-value-scanner.mjs runtime modules. Measured on
     //   the merged waves 1-5 tree: packed 2,000,788 (20,788 over the previous 1,980,000),
     //   unpacked 6,355,774 (125,774 over the previous 6,230,000 — the merged C20 runtime
@@ -395,14 +397,16 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C42 wave (same growth as the packed ceiling above): unpacked 7,198,807
     //   on the merged tree (63,807 over 7,135,000; 7,125,457 at the C41 commit).
     //   Raised once to measured + ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_271_000);
+    //   C48 template split added template_user/ (user-layer seeds) to the tarball:
+    //   unpacked 7,399,267. Raised once to measured + ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_475_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
-      .filter((filePath) => filePath.startsWith('templates/.claude/skills/canvas-design/canvas-fonts/'));
+      .filter((filePath) => filePath.startsWith('template_project/.claude/skills/canvas-design/canvas-fonts/'));
     const canvasFontBinaries = canvasFontFiles.filter((filePath) => filePath.endsWith('.ttf'));
 
-    expect(canvasFontFiles).toContain('templates/.claude/skills/canvas-design/canvas-fonts/Outfit-Regular.ttf');
+    expect(canvasFontFiles).toContain('template_project/.claude/skills/canvas-design/canvas-fonts/Outfit-Regular.ttf');
     expect(canvasFontBinaries.length).toBeLessThanOrEqual(22);
   });
 
@@ -416,7 +420,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
     const requiredRootFiles = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE'];
     const requiredPublishFiles = [];
-    for (const publishDir of packageJson.files || []) {
+    for (const publishDir of (packageJson.files || []).filter((entry) => !entry.startsWith('!'))) {
       const absoluteDir = path.join(PACKAGE_ROOT, publishDir);
       const files = await walkFiles(absoluteDir);
       for (const filePath of files) {
@@ -441,8 +445,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
     const readableFiles = [
       'src/cli/commands/install.js',
-      'templates/CLAUDE.md',
-      'templates/AGENTS.md',
+      'template_project/CLAUDE.md',
+      'template_project/AGENTS.md',
       'manifests/platform.full.yaml',
     ];
     for (const filePath of readableFiles) {
@@ -453,8 +457,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
     const executableFiles = [
       'bin/ukit',
-      'templates/.claude/hooks/skill-router.sh',
-      'templates/.claude/hooks/verification-guard.sh',
+      'template_project/.claude/hooks/skill-router.sh',
+      'template_project/.claude/hooks/verification-guard.sh',
     ];
     for (const filePath of executableFiles) {
       const mode = modeByPath.get(filePath);
@@ -590,7 +594,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     expect(stdout).toContain('duraone');
   });
 
-  // case 10: templates/.omp/** is force-added into git, so it is easy for it to be
+  // case 10: template_project/.omp/** is force-added into git, so it is easy for it to be
   // tracked locally yet absent from the tarball. Only a real pack proves it ships.
   // TASK-046 / spec §17 Phase 9: the PROJECT_IMPORTANT.md owner-file lane must ship in
   // the tarball — the seed, the SessionStart hook, and both runtime modules the hook
@@ -600,16 +604,16 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const packedPaths = new Set(packMeta.files.map((entry) => entry.path));
 
     const required = [
-      'templates/PROJECT_IMPORTANT.md',
-      'templates/.claude/hooks/project-important.sh',
-      'templates/.claude/ukit/runtime/project-important.mjs',
-      'templates/.claude/ukit/runtime/sensitive-value-scanner.mjs',
+      'template_project/PROJECT_IMPORTANT.md',
+      'template_project/.claude/hooks/project-important.sh',
+      'template_project/.claude/ukit/runtime/project-important.mjs',
+      'template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs',
     ];
     const missing = required.filter((filePath) => !packedPaths.has(filePath));
     expect(missing).toEqual([]);
 
     const modeByPath = new Map(packMeta.files.map((entry) => [entry.path, Number(entry.mode ?? 0)]));
-    expect(modeByPath.get('templates/.claude/hooks/project-important.sh') & 0o001).toBe(0o001);
+    expect(modeByPath.get('template_project/.claude/hooks/project-important.sh') & 0o001).toBe(0o001);
   });
 
   it('seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed install', async () => {
@@ -624,7 +628,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const artifactRoot = await installPackedCli({ projectDir, args: ['install'] });
 
     // Seed created with exact template bytes.
-    const expected = await fs.readFile(path.join(artifactRoot, 'templates', 'PROJECT_IMPORTANT.md'));
+    const expected = await fs.readFile(path.join(artifactRoot, 'template_project', 'PROJECT_IMPORTANT.md'));
     const seeded = await fs.readFile(path.join(projectDir, 'PROJECT_IMPORTANT.md'));
     expect(seeded.equals(expected)).toBe(true);
 

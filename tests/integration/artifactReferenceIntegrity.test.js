@@ -17,7 +17,7 @@ const PACKAGE_ROOT = path.resolve(
 // Reference extraction + resolution (SPEC §8)
 //
 // Every internal command/file referenced by a shipped instruction/skill doc
-// (`templates/**/*.md`, code spans + fenced blocks) must resolve into the
+// (`template_project/**/*.md`, code spans + fenced blocks) must resolve into the
 // `npm pack` artifact, a repo path, or the declared allowlist below.
 // Failure format: `<file>: '<token>' → expected <path> missing from npm pack artifact`
 // ---------------------------------------------------------------------------
@@ -32,6 +32,8 @@ const ALLOWLIST = {
   '.codex/skills/': 'symlink mirror directory created at install, not a packed file',
   '.ukit/storage/cache/tee/': 'runtime-generated raw tool-output dir, created at session time',
   '.ukit/storage/cache/vision/': 'runtime-generated vision-analysis cache dir, created at session time',
+  '.ukit/playbooks/': 'project-level playbook dir seeded/managed at runtime, not a packed file',
+  '.ukit/storage/memory/v2/records.json': 'runtime-generated memory store, created at session time',
 
   // Consumer-project docs referenced as conventions, not shipped/owned by ukit
   'docs/TASKS.md': 'consumer-project local AI task queue doc, seeded/managed at runtime not shipped',
@@ -85,7 +87,7 @@ const ALLOWLIST = {
   'scripts/validate_pdf.py': 'pdf-processing-pro docs reference helper script not shipped under skill dir (pre-existing gap)',
 
   // `ukit handoff-clear` in prose refers to the Claude slash command
-  // (templates/.claude/commands/ukit/handoff-clear.md), not a CLI subcommand.
+  // (template_project/.claude/commands/ukit/handoff-clear.md), not a CLI subcommand.
   'ukit handoff-clear': 'Claude slash command (/ukit:handoff-clear), not a src/cli/commands subcommand',
 };
 
@@ -163,15 +165,15 @@ export function resolveRef(token, ctx) {
     const expected = `src/cli/commands/${m[1]}.js`;
     return commands.has(m[1]) ? { ok: true, expected } : { ok: false, expected };
   }
-  if (token.startsWith('.claude/')) return fileRes(`templates/${token}`);
+  if (token.startsWith('.claude/')) return fileRes(`template_project/${token}`);
   if ((m = token.match(/^\.codex\/(skills|ukit|agents)\/(.+)$/))) {
     // .codex/<group>/<rest> is an install-time symlink mirror of .claude/<group>/<rest>
-    return fileRes(`templates/.claude/${m[1]}/${m[2]}`);
+    return fileRes(`template_project/.claude/${m[1]}/${m[2]}`);
   }
-  if (token.startsWith('.codex/')) return fileRes(`templates/${token}`);
-  if (token.startsWith('.omp/')) return fileRes(`templates/${token}`);
+  if (token.startsWith('.codex/')) return fileRes(`template_project/${token}`);
+  if (token.startsWith('.omp/')) return fileRes(`template_project/${token}`);
   if (token.startsWith('.ukit/')) {
-    return fileRes(`templates/${token.replace(/^\.ukit\//, 'ukit/')}`);
+    return fileRes(`template_project/${token.replace(/^\.ukit\//, 'ukit/')}`);
   }
   if (/^(?:bin|scripts|src|manifests|tests)\//.test(token)) {
     if (inPack(token) || repoExists(token)) return { ok: true, expected: token };
@@ -187,7 +189,7 @@ export function resolveRef(token, ctx) {
     return { ok: false, expected: token };
   }
   if (token.startsWith('docs/')) {
-    const templated = `templates/${token}`;
+    const templated = `template_project/${token}`;
     if (inPack(templated)) return { ok: true, expected: templated };
     if (repoExists(token)) return { ok: true, expected: token };
     return { ok: false, expected: templated };
@@ -238,7 +240,7 @@ function ctx(sourceFile) {
 describe('artifact reference integrity', () => {
   it('every internal ref in shipped docs resolves into the npm pack artifact', () => {
     const failures = [];
-    const templatesDir = path.join(PACKAGE_ROOT, 'templates');
+    const templatesDir = path.join(PACKAGE_ROOT, 'template_project');
     for (const file of walkMarkdown(templatesDir)) {
       const rel = path.relative(PACKAGE_ROOT, file).split(path.sep).join('/');
       const content = fs.readFileSync(file, 'utf8');
@@ -261,41 +263,41 @@ describe('artifact reference integrity', () => {
     expect(refs).toContain('.claude/ukit/index/definitely-missing-helper.mjs');
     const result = resolveRef(
       '.claude/ukit/index/definitely-missing-helper.mjs',
-      ctx('templates/CLAUDE.md'),
+      ctx('template_project/CLAUDE.md'),
     );
     expect(result.ok).toBe(false);
     expect(result.expected).toBe(
-      'templates/.claude/ukit/index/definitely-missing-helper.mjs',
+      'template_project/.claude/ukit/index/definitely-missing-helper.mjs',
     );
   });
 
   it('resolves .codex symlink paths through the .claude mirror', () => {
     const skill = resolveRef('.codex/skills/docs-quality/SKILL.md', ctx('x.md'));
-    expect(skill.expected).toBe('templates/.claude/skills/docs-quality/SKILL.md');
+    expect(skill.expected).toBe('template_project/.claude/skills/docs-quality/SKILL.md');
     expect(skill.ok).toBe(true);
 
     const helper = resolveRef('.codex/ukit/index/triage.mjs', ctx('x.md'));
-    expect(helper.expected).toBe('templates/.claude/ukit/index/triage.mjs');
+    expect(helper.expected).toBe('template_project/.claude/ukit/index/triage.mjs');
     expect(helper.ok).toBe(true);
   });
 
   it('maps docs/X.md through shipped templates then repo docs (two-context)', () => {
-    const viaTemplate = resolveRef('docs/MEMORY.md', ctx('templates/CLAUDE.md'));
-    expect(viaTemplate.expected).toBe('templates/docs/MEMORY.md');
+    const viaTemplate = resolveRef('docs/MEMORY.md', ctx('template_project/CLAUDE.md'));
+    expect(viaTemplate.expected).toBe('template_project/docs/MEMORY.md');
     expect(viaTemplate.ok).toBe(true);
 
     // Repo-only doc: no shipped template, exists at repo docs/
-    const repoOnly = resolveRef('docs/STATUS.md', ctx('templates/CLAUDE.md'));
+    const repoOnly = resolveRef('docs/STATUS.md', ctx('template_project/CLAUDE.md'));
     expect(repoOnly.ok).toBe(true);
 
-    const missing = resolveRef('docs/DEFINITELY-MISSING.md', ctx('templates/CLAUDE.md'));
+    const missing = resolveRef('docs/DEFINITELY-MISSING.md', ctx('template_project/CLAUDE.md'));
     expect(missing.ok).toBe(false);
-    expect(missing.expected).toBe('templates/docs/DEFINITELY-MISSING.md');
+    expect(missing.expected).toBe('template_project/docs/DEFINITELY-MISSING.md');
   });
 
   it('resolves runtime .ukit/ paths via packed templates or declared allowlist', () => {
-    const cfg = resolveRef('.ukit/storage/config.json', ctx('templates/CLAUDE.md'));
-    expect(cfg.expected).toBe('templates/ukit/storage/config.json');
+    const cfg = resolveRef('.ukit/storage/config.json', ctx('template_project/CLAUDE.md'));
+    expect(cfg.expected).toBe('template_project/ukit/storage/config.json');
     expect(cfg.ok).toBe(true);
 
     // Every allowlist entry must carry a non-empty justification.

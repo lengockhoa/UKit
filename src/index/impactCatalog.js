@@ -24,11 +24,11 @@ const SHARED_IMPACT_PATTERNS = [
     label: 'shared-token-runtime',
   },
   {
-    regex: /^templates\/\.claude\/hooks\//,
+    regex: /^template_project\/\.claude\/hooks\//,
     label: 'installed-hook-runtime',
   },
   {
-    regex: /^templates\/\.claude\/ukit\//,
+    regex: /^template_project\/\.claude\/ukit\//,
     label: 'installed-helper-runtime',
   },
   {
@@ -36,7 +36,7 @@ const SHARED_IMPACT_PATTERNS = [
     label: 'install-manifest',
   },
   {
-    regex: /^templates\//,
+    regex: /^template_project\//,
     label: 'published-template-surface',
   },
 ];
@@ -44,47 +44,47 @@ const SHARED_IMPACT_PATTERNS = [
 const MIRROR_PAIRS = [
   {
     source: 'src/index/buildIndex.js',
-    mirror: 'templates/.claude/ukit/index/lib/index-core.mjs',
+    mirror: 'template_project/.claude/ukit/index/lib/index-core.mjs',
     reason: 'installed index-core mirror embeds source index behavior',
   },
   {
     source: 'src/index/queryIndex.js',
-    mirror: 'templates/.claude/ukit/index/lib/index-core.mjs',
+    mirror: 'template_project/.claude/ukit/index/lib/index-core.mjs',
     reason: 'installed index-core mirror embeds source query behavior',
   },
   {
     source: 'src/index/resolveContext.js',
-    mirror: 'templates/.claude/ukit/index/lib/index-core.mjs',
+    mirror: 'template_project/.claude/ukit/index/lib/index-core.mjs',
     reason: 'installed index-core mirror embeds context resolution behavior',
   },
   {
     source: 'src/index/verificationPlan.js',
-    mirror: 'templates/.claude/ukit/index/lib/index-core.mjs',
+    mirror: 'template_project/.claude/ukit/index/lib/index-core.mjs',
     reason: 'installed index-core mirror embeds verification planning behavior',
   },
   {
     source: 'src/index/taskRouting.js',
-    mirror: 'templates/.claude/ukit/index/route-task.mjs',
+    mirror: 'template_project/.claude/ukit/index/route-task.mjs',
     reason: 'installed route-task helper mirrors source task routing behavior',
   },
   {
     source: 'src/index/routeCatalog.js',
-    mirror: 'templates/.claude/ukit/index/route-catalog.mjs',
+    mirror: 'template_project/.claude/ukit/index/route-catalog.mjs',
     reason: 'installed route catalog must match source route catalog',
   },
   {
     source: 'src/core/output/index.js',
-    mirror: 'templates/.claude/ukit/runtime/output-compression.mjs',
+    mirror: 'template_project/.claude/ukit/runtime/output-compression.mjs',
     reason: 'source output compression runtime should stay aligned with installed hook runtime',
   },
   {
     source: 'src/core/token/index.js',
-    mirror: 'templates/.claude/ukit/runtime/token-utils.mjs',
+    mirror: 'template_project/.claude/ukit/runtime/token-utils.mjs',
     reason: 'source token runtime should stay aligned with installed token utilities',
   },
   {
     source: 'src/core/compact/threshold.js',
-    mirror: 'templates/.claude/ukit/runtime/compact-threshold.mjs',
+    mirror: 'template_project/.claude/ukit/runtime/compact-threshold.mjs',
     reason: 'source compact threshold runtime should stay aligned with installed compact threshold hook',
   },
 ];

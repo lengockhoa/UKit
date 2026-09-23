@@ -50,9 +50,9 @@ test('findings JSON schema valid', () => {
 test('telemetry absent still yields measurable findings and never invents numbers', () => {
   const fixtureRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-perf-audit-'));
   // A registered hook group but no .ukit telemetry anywhere under the root.
-  fs.mkdirSync(path.join(fixtureRoot, 'templates', '.claude'), { recursive: true });
+  fs.mkdirSync(path.join(fixtureRoot, 'template_project', '.claude'), { recursive: true });
   fs.writeFileSync(
-    path.join(fixtureRoot, 'templates', '.claude', 'settings.json'),
+    path.join(fixtureRoot, 'template_project', '.claude', 'settings.json'),
     JSON.stringify({
       hooks: {
         PreToolUse: [{

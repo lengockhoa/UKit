@@ -13,11 +13,11 @@ import { spawnSync } from 'node:child_process';
 // (observed live this cycle). These assertions lock the async contract in.
 
 const RUNTIME = path.resolve('.claude/ukit/runtime/compact-threshold.mjs');
-const RUNTIME_TEMPLATE = path.resolve('templates/.claude/ukit/runtime/compact-threshold.mjs');
+const RUNTIME_TEMPLATE = path.resolve('template_project/.claude/ukit/runtime/compact-threshold.mjs');
 const GATE = path.resolve('.claude/hooks/context-hardcap-gate.sh');
-const GATE_TEMPLATE = path.resolve('templates/.claude/hooks/context-hardcap-gate.sh');
+const GATE_TEMPLATE = path.resolve('template_project/.claude/hooks/context-hardcap-gate.sh');
 const LEDGER = path.resolve('.claude/ukit/runtime/execution-ledger.mjs');
-const LEDGER_TEMPLATE = path.resolve('templates/.claude/ukit/runtime/execution-ledger.mjs');
+const LEDGER_TEMPLATE = path.resolve('template_project/.claude/ukit/runtime/execution-ledger.mjs');
 
 const ASYNC_EXPORTS = [
   'readContextCapacityRecord',

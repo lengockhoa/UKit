@@ -6,7 +6,7 @@ import { dirname, resolve, join, relative } from 'node:path';
 import os from 'node:os';
 
 // TASK-001 / cycle 38 — post-C37 residual inventory: every case-insensitive
-// `opencode` hit under src/, templates/, scripts/, tests/, docs/ (minus
+// `opencode` hit under src/, template_project/, scripts/, tests/, docs/ (minus
 // node_modules/.git/AI_HANDOFF archive) must land in the explicit keeper
 // allowlist below. Anything else is a residual the C37 sweep missed and the
 // test fails with the offending path(s). TASK-007 may reuse KEEPER_ALLOWLIST
@@ -14,7 +14,7 @@ import os from 'node:os';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-const SCAN_DIRS = ['src', 'templates', 'scripts', 'tests', 'docs'];
+const SCAN_DIRS = ['src', 'template_project', 'scripts', 'tests', 'docs'];
 const SKIP_DIRS = new Set(['node_modules', '.git']);
 const SKIP_PREFIXES = [
   // historical + pipeline docs — explicitly keeper-class, never residuals
@@ -42,7 +42,7 @@ const KEEPER_ALLOWLIST = new Set([
   // gitignore entry prevents a user artifact from being committed
   'src/core/uninstall.js',
   'src/core/ensureGitignore.js',
-  'templates/.gitignore',
+  'template_project/.gitignore',
   '.gitignore',
   // tests pinning the removal contract + steer behaviour
   'tests/manifest/c37OpencodeRemoval.test.js',
@@ -65,7 +65,7 @@ const KEEPER_ALLOWLIST = new Set([
 
 // dated docs/history are keeper-class by directory, not by filename — a
 // growing list of named docs would churn this allowlist on every worklog
-// entry. Live-code dirs (src/templates/scripts) get no such prefix: a hit
+// entry. Live-code dirs (src/template_project/scripts) get no such prefix: a hit
 // there is always a residual unless individually allowlisted above.
 const KEEPER_DOC_PREFIXES = [
   'docs/',
@@ -157,7 +157,7 @@ describe('C38 opencode residual inventory', () => {
       'src/core/runInstallPipeline.js',
       'src/core/uninstall.js',
       'src/core/ensureGitignore.js',
-      'templates/.gitignore',
+      'template_project/.gitignore',
       'tests/manifest/c37OpencodeRemoval.test.js',
     ];
     for (const rel of required) {

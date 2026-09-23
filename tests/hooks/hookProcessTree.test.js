@@ -9,13 +9,13 @@ import {
   runHookProcess,
   signalProcessTree,
   GROUP_KILL_SUPPORTED,
-} from '../../templates/.claude/ukit/runtime/hook-process.mjs';
+} from '../../template_project/.claude/ukit/runtime/hook-process.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
 const hookProcessPath = path.join(
   repoRoot,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',
@@ -23,7 +23,7 @@ const hookProcessPath = path.join(
 );
 const chainRunnerPath = path.join(
   repoRoot,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',

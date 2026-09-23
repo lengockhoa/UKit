@@ -23,7 +23,7 @@ Windows/Linux/macOS), immutable on `ukit update` (`level: "user"` manifests +
 Merge-per-key precedence: project wins config keys, user wins personal data;
 `loadRuntimeConfig(projectRoot, {homeDir})` deep-merges defaults←user←project
 with invalid-user-only warn+fallback. Install seeds user layer
-(`manifests/platform.user.yaml` + `templates/user/`); router + route-task.mjs
+(`manifests/platform.user.yaml` + `template_user/`); router + route-task.mjs
 mirror user-aware; `ukit playbook` CLI; `ukit memory --user`; doctor section.
 10/10 tasks approved after 1 fix round; model-tier guard overridden per
 human-approved PLAN.md override (single-model gateway devin/swe-2). Archived
@@ -73,9 +73,9 @@ Phase F; item mapping in `docs/AI_HANDOFF/archive/cycle-40/archive-note.md`.
 (DOC-101..DOC-107) shipped as 2.6.7** (npm parity verified, pushed to main,
 7/7 tasks done + reviewed, state cleared — repo idle/clean). Delivered: rule-ID
 manifest `manifests/instructionRules.yaml` (48 IDs + markers), deterministic
-core/overlay renderer (`templates/instructions/` + `yarn docs:render`/`:check`),
+core/overlay renderer (`template_project/instructions/` + `yarn docs:render`/`:check`),
 parity→semantic+mutation tests, root-contract shrink ≥25% (CLAUDE 288→214,
-AGENTS 305→229) with internals extracted to shipped `templates/docs/UKIT_INTERNALS.md`,
+AGENTS 305→229) with internals extracted to shipped `template_project/docs/UKIT_INTERNALS.md`,
 WORKLOG/MEMORY rotation, PI_SPEC archive, user-first README.
 Archive: pruned — see `docs/AI_HANDOFF/HISTORY.md` row 025. Next queued: DOC-201..206 (P2)
 per `docs/AI_HANDOFF/INDEX.md` + carried P3 follow-ups listed there.

@@ -4,7 +4,7 @@ import { writeFileAtomic } from './fileOps.js';
 
 // Root-anchored (leading `/`) so the block only ignores project-root entries.
 // Unanchored dir entries (`.claude/`) match same-named dirs at ANY depth and
-// hid templates/.claude from git — the C12 trap `ukit install` kept re-adding.
+// hid template_project/.claude from git — the C12 trap `ukit install` kept re-adding.
 // Entries with an inner slash (`.claude/ukit/...`) are already root-anchored
 // by gitignore semantics.
 const UKIT_ENTRIES = [

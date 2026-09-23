@@ -19,7 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 
 // The bug this guards, found 2026-08-22 while diagnosing "omp feels like it only uses one model":
-// templates/CLAUDE.md and templates/AGENTS.md are hand-maintained forks of the same instructions,
+// template_project/CLAUDE.md and template_project/AGENTS.md are hand-maintained forks of the same instructions,
 // read by different harnesses (Claude Code reads CLAUDE.md; omp/Codex/OpenCode read AGENTS.md).
 // AGENTS.md had silently fallen three minor versions behind — it was missing the entire
 // "3-Tier Model Routing" block, so omp was never told the tier table existed and defaulted to one
@@ -27,7 +27,7 @@ const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 //
 // DOC-103 (SPEC FR-008): the old per-section byte-equality loop and its per-host
 // allowlist objects are superseded by generated-output checks. Both files are now rendered from
-// templates/instructions/ sources by scripts/docs/render-instructions.mjs, so "same instruction
+// template_project/instructions/ sources by scripts/docs/render-instructions.mjs, so "same instruction
 // set" is proven by (a) rendered == disk, (b) every manifest rule marker delivered exactly once,
 // and (c) host-only sections defined exactly by the overlay sources — not by comparing two forks.
 
@@ -43,9 +43,9 @@ describe('rendered instruction artifacts match the committed files (FR-008a)', (
       [
         'AGENTS.md',
         'CLAUDE.md',
-        'templates/.omp/RULES.md',
-        'templates/AGENTS.md',
-        'templates/CLAUDE.md',
+        'template_project/.omp/RULES.md',
+        'template_project/AGENTS.md',
+        'template_project/CLAUDE.md',
       ].sort(),
     );
   });
@@ -63,31 +63,31 @@ describe('every marker_in-applicable rule ID is delivered exactly once per artif
   });
 
   it('fail-closed: a marker_in target absent from contentsByTarget lands in missingTargets', () => {
-    // Synthetic: rule declares marker_in 'templates/GONE.md' but the render map lacks it.
+    // Synthetic: rule declares marker_in 'template_project/GONE.md' but the render map lacks it.
     // Pre-DOC-203 this silently skipped; now it must report the absent target while
     // missing/duplicate keep their existing shape and semantics.
     const rules = [
-      { id: 'TST-01', kind: 'critical', marker_in: ['templates/GONE.md'] },
-      { id: 'TST-02', kind: 'critical', marker_in: ['templates/HERE.md'] },
+      { id: 'TST-01', kind: 'critical', marker_in: ['template_project/GONE.md'] },
+      { id: 'TST-02', kind: 'critical', marker_in: ['template_project/HERE.md'] },
     ];
     const contents = new Map([
-      ['templates/HERE.md', '<!-- RULE: TST-02 -->\nbody\n'],
+      ['template_project/HERE.md', '<!-- RULE: TST-02 -->\nbody\n'],
     ]);
     const report = ruleCoverageReport(rules, contents);
-    expect(report.missingTargets).toEqual(['templates/GONE.md']);
+    expect(report.missingTargets).toEqual(['template_project/GONE.md']);
     expect(report.missing).toEqual([]);
     expect(report.duplicate).toEqual([]);
   });
 
   it('fail-closed is additive: present targets keep identical missing/duplicate behavior', () => {
     const rules = [
-      { id: 'TST-01', kind: 'critical', marker_in: ['templates/GONE.md', 'templates/HERE.md'] },
-      { id: 'TST-02', kind: 'critical', marker_in: ['templates/HERE.md'] },
+      { id: 'TST-01', kind: 'critical', marker_in: ['template_project/GONE.md', 'template_project/HERE.md'] },
+      { id: 'TST-02', kind: 'critical', marker_in: ['template_project/HERE.md'] },
     ];
-    const contents = new Map([['templates/HERE.md', '<!-- RULE: TST-02 -->\n']]);
+    const contents = new Map([['template_project/HERE.md', '<!-- RULE: TST-02 -->\n']]);
     const report = ruleCoverageReport(rules, contents);
-    expect(report.missingTargets).toEqual(['templates/GONE.md']);
-    expect(report.missing).toEqual([{ target: 'templates/HERE.md', id: 'TST-01' }]);
+    expect(report.missingTargets).toEqual(['template_project/GONE.md']);
+    expect(report.missing).toEqual([{ target: 'template_project/HERE.md', id: 'TST-01' }]);
   });
 
   it('every critical rule actually carries a marker somewhere', async () => {
@@ -120,8 +120,8 @@ describe('overlay sources exactly define the host-only sections (FR-008c)', () =
 
   it('rendered AGENTS carries the overlay sections; rendered CLAUDE does not', async () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
-    const agents = rendered.get('templates/AGENTS.md');
-    const claude = rendered.get('templates/CLAUDE.md');
+    const agents = rendered.get('template_project/AGENTS.md');
+    const claude = rendered.get('template_project/CLAUDE.md');
     for (const heading of AGENTS_OVERLAY_SECTIONS) {
       expect(agents, `rendered AGENTS.md lost overlay section "${heading}"`).toContain(
         `## ${heading}`,
@@ -145,7 +145,7 @@ describe('repo-only content never leaks into template outputs (FR-008d)', () => 
   it('Release Policy is absent from all rendered template outputs', async () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: false });
     const templateOutputs = new Map(
-      [...rendered.entries()].filter(([target]) => target.startsWith('templates/')),
+      [...rendered.entries()].filter(([target]) => target.startsWith('template_project/')),
     );
     const violations = forbiddenContentViolations(templateOutputs, ['Release Policy']);
     expect(violations).toEqual([]);
@@ -180,7 +180,7 @@ describe('marker placement stays inside <!-- RULE… --> comments', () => {
 describe('context docs never hardcode the UKit version', () => {
   // AGENTS.md hardcoded "UKit v1.5.1" for three minor releases. A restated version goes stale
   // silently; the interpolated one cannot.
-  for (const doc of ['templates/CLAUDE.md', 'templates/AGENTS.md']) {
+  for (const doc of ['template_project/CLAUDE.md', 'template_project/AGENTS.md']) {
     it(`${doc} interpolates the version instead of restating it`, () => {
       const text = read(doc);
       expect(text).toContain('## UKit v{{ukit.version}} Shared Runtime');
@@ -232,7 +232,7 @@ describe('AGENTS.md Codex owner-instructions fallback', () => {
   ].join('\n');
 
   it('AGENTS.md contains the exact spec §11 section text', () => {
-    expect(read('templates/AGENTS.md')).toContain(SPEC_SECTION);
+    expect(read('template_project/AGENTS.md')).toContain(SPEC_SECTION);
   });
 
   it('the section is explicitly scoped to Codex', () => {
@@ -243,13 +243,13 @@ describe('AGENTS.md Codex owner-instructions fallback', () => {
   });
 
   it('CLAUDE.md does not gain an owner-instructions section', () => {
-    expect(read('templates/CLAUDE.md')).not.toContain('Project Owner Instructions');
+    expect(read('template_project/CLAUDE.md')).not.toContain('Project Owner Instructions');
   });
 
   it('AGENTS.md gains only the pointer — no owner-body embedding', () => {
     // Spec forbids copying the ~6,000-code-point owner body into AGENTS.md.
-    const agents = read('templates/AGENTS.md');
-    const claude = read('templates/CLAUDE.md');
+    const agents = read('template_project/AGENTS.md');
+    const claude = read('template_project/CLAUDE.md');
     expect(agents.length - claude.length).toBeLessThan(2000);
   });
 });

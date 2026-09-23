@@ -5,7 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const OUTPUT_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'compress-output.sh');
+const OUTPUT_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'compress-output.sh');
 
 let tmpDir;
 

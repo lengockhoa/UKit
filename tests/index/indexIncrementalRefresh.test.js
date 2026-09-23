@@ -248,7 +248,7 @@ describe('incremental refresh via changed-file hints', () => {
 
 describe('refresh-index CLI --changed performs incremental work', () => {
   it('parses only the changed file on a hinted refresh', async () => {
-    const cliPath = fileURLToPath(new URL('../../templates/.claude/ukit/index/refresh-index.mjs', import.meta.url));
+    const cliPath = fileURLToPath(new URL('../../template_project/.claude/ukit/index/refresh-index.mjs', import.meta.url));
     const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-incremental-cli-'));
 
     try {
@@ -359,7 +359,7 @@ describe('incremental refresh rejects hints and artifacts it cannot trust', () =
 describe('runtime mirror incremental parity', () => {
   it('supports changed and deleted hints in the runtime mirror', async () => {
     const { buildCodeIndex: runtimeBuildCodeIndex } = await import(
-      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
     );
     const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-incremental-mirror-'));
 
@@ -394,7 +394,7 @@ describe('runtime mirror incremental parity', () => {
   // every installed project actually runs, not only in src/.
   it('rejects an escaping hinted symlink in the runtime mirror too', async () => {
     const { buildCodeIndex: runtimeBuildCodeIndex } = await import(
-      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
     );
     const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-incremental-mirror-escape-'));
     const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-incremental-mirror-outside-'));

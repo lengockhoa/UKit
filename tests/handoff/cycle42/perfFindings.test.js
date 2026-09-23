@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const AUDIT = path.join(ROOT, 'scripts', 'perf', 'audit-perf.mjs');
-const TELEMETRY_MODULE = path.join('templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs');
+const TELEMETRY_MODULE = path.join('template_project', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs');
 const TELEMETRY_SUBPATH = ['.ukit', 'storage', 'cache', 'hook-latency'];
 
 function telemetryRow(hook, elapsedMs) {
@@ -34,9 +34,9 @@ function telemetryRow(hook, elapsedMs) {
 /** Fixture root: one registered hook group, optionally with the append API. */
 function makeRoot({ telemetryModule = false } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-cycle42-perf-'));
-  fs.mkdirSync(path.join(root, 'templates', '.claude'), { recursive: true });
+  fs.mkdirSync(path.join(root, 'template_project', '.claude'), { recursive: true });
   fs.writeFileSync(
-    path.join(root, 'templates', '.claude', 'settings.json'),
+    path.join(root, 'template_project', '.claude', 'settings.json'),
     JSON.stringify({
       hooks: {
         PreToolUse: [{

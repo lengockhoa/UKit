@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import { hashPayload } from '../../templates/.claude/ukit/index/extract-image.mjs';
+import { hashPayload } from '../../template_project/.claude/ukit/index/extract-image.mjs';
 
 // TASK-066 — BUG-C22-14 + BUG-C22-18 (extract-image.mjs vision markers):
 //  * C22-14: pruneMarkerDirs deleted marker dirs older than 24h INCLUDING the
@@ -17,7 +17,7 @@ import { hashPayload } from '../../templates/.claude/ukit/index/extract-image.mj
 //    and never converged; they are now removed past the same receipt TTL.
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const EXTRACTOR = path.join(REPO_ROOT, 'templates/.claude/ukit/index/extract-image.mjs');
+const EXTRACTOR = path.join(REPO_ROOT, 'template_project/.claude/ukit/index/extract-image.mjs');
 
 const tmpDirs = [];
 function mkTmp(prefix) {

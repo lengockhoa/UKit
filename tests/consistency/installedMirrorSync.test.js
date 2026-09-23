@@ -72,7 +72,7 @@ describe('installed mirror sync tool', { timeout: 120_000 }, () => {
     const tokenPath = path.join(tmpDir, tokenRelative);
     await fs.writeFile(
       tokenPath,
-      await fs.readFile(path.join(PACKAGE_ROOT, 'templates', tokenRelative), 'utf8'),
+      await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', tokenRelative), 'utf8'),
       'utf8',
     );
 
@@ -84,12 +84,12 @@ describe('installed mirror sync tool', { timeout: 120_000 }, () => {
     const apply = await runTool([]);
     expect(apply.code).toBe(0);
 
-    const plainTemplateBytes = await fs.readFile(path.join(PACKAGE_ROOT, 'templates', plainRelative));
+    const plainTemplateBytes = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', plainRelative));
     expect((await fs.readFile(plainPath)).equals(plainTemplateBytes)).toBe(true);
 
     const restoredTokens = await fs.readFile(tokenPath, 'utf8');
     expect(restoredTokens).not.toContain('{{');
-    expect(restoredTokens).not.toBe(await fs.readFile(path.join(PACKAGE_ROOT, 'templates', tokenRelative), 'utf8'));
+    expect(restoredTokens).not.toBe(await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', tokenRelative), 'utf8'));
 
     const recheck = await runTool(['--check']);
     expect(recheck.stdout).not.toMatch(/DRIFT|MIRROR-ONLY/);

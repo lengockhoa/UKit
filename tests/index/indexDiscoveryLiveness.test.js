@@ -242,7 +242,7 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
   it('propagates a stalled regular-file stat as a typed stat-walk timeout in source and mirror', async () => {
     const modules = [
       ['source', await import('../../src/index/buildIndex.js')],
-      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+      ['standalone mirror', await import('../../template_project/.claude/ukit/index/lib/index-core.mjs')],
     ];
 
     for (const [label, { discoverProjectFiles, IndexDiscoveryTimeoutError }] of modules) {
@@ -285,7 +285,7 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
   it('continues to skip a regular file that disappears with a non-timeout ENOENT in source and mirror', async () => {
     const modules = [
       ['source', await import('../../src/index/buildIndex.js')],
-      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+      ['standalone mirror', await import('../../template_project/.claude/ukit/index/lib/index-core.mjs')],
     ];
 
     for (const [label, { discoverProjectFiles }] of modules) {
@@ -315,7 +315,7 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
   it('propagates a stalled symlink stat as a typed stat-symlink timeout in source and mirror', async () => {
     const modules = [
       ['source', await import('../../src/index/buildIndex.js')],
-      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+      ['standalone mirror', await import('../../template_project/.claude/ukit/index/lib/index-core.mjs')],
     ];
 
     for (const [label, { discoverProjectFiles, IndexDiscoveryTimeoutError }] of modules) {
@@ -360,7 +360,7 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
   it('continues to skip a dangling symlink with a non-timeout ENOENT in source and mirror', async () => {
     const modules = [
       ['source', await import('../../src/index/buildIndex.js')],
-      ['standalone mirror', await import('../../templates/.claude/ukit/index/lib/index-core.mjs')],
+      ['standalone mirror', await import('../../template_project/.claude/ukit/index/lib/index-core.mjs')],
     ];
 
     for (const [label, { discoverProjectFiles }] of modules) {

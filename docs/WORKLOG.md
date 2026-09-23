@@ -416,3 +416,11 @@ so no non-header line of a moved entry exists in both files.
 - Ceremony measurement (FR-008): `scripts/bench/v3-ceremony.mjs` + `tests/benchmarks/v3Ceremony.test.js`; measured delta modest (suppressed=12).
 - All stage keys default `off` — byte-identical legacy routes. 7/7 tasks approved after 1 fix round; model-tier guard overridden (single-model gateway).
 - Release: 3.0.0 published to npm (2.8.0 deprecated — re-versioned as major for UserLayer/ProjectLayer).
+
+## 2026-09-23 — Template root split (templates/ → template_project/ + template_user/)
+
+- `templates/` renamed to `template_project/`; `templates/user/` moved out to `template_user/` — two clearly-separated template roots, per user request.
+- `buildPathConfig` gains `userTemplatesRoot` (`<packageRoot>/template_user`); user-layer install plan resolves `sourceTemplate` against it; `platform.user.yaml` sourceTemplates are now relative to `template_user/` (no `user/` prefix).
+- `package.json` `files` ships both roots; `.npmignore` un-ignores updated; packed/unpacked budgets bumped (2,325,000 / 7,475,000) since `template_user/` now ships.
+- Dev mirrors (`.claude/ukit/`, `.claude/hooks/`) re-synced from `template_project/` — they had drifted (missing C47 riskFloor/fastPath/escalation code).
+- Fixed pre-existing failures surfaced along the way: `packageVersion` major-2 pin (now plain semver), runtime config version 2.7.11→3.0.0, `routeCatalog` manual map for 15 principle skills, `packageArtifact` files-loop skipping `!` negations, `artifactReferenceIntegrity` allowlist for runtime `.ukit/` paths.

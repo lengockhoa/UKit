@@ -23,7 +23,7 @@ export async function initSkillAudit({ rootDir = process.cwd(), skillName } = {}
   const auditDir = getAuditDir(rootDir, skillName);
   await fs.mkdir(auditDir, { recursive: true });
 
-  const templateSourceDir = path.join(rootDir, 'templates/.claude/skills/skill-quality');
+  const templateSourceDir = path.join(rootDir, 'template_project/.claude/skills/skill-quality');
   const copied = [];
   const skipped = [];
 

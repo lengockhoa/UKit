@@ -11,7 +11,7 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 // `deny` (never `prompt` — prompts dead-end under unattended, SPEC §14).
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const OMP_TEMPLATE = path.join(repoRoot, 'templates', '.omp', 'config.yml');
+const OMP_TEMPLATE = path.join(repoRoot, 'template_project', '.omp', 'config.yml');
 
 function baseVariables(runtimeConfig) {
   return buildTemplateVariables({

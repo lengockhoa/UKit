@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { withFileLock } from '../../templates/.claude/ukit/runtime/token-utils.mjs';
+import { withFileLock } from '../../template_project/.claude/ukit/runtime/token-utils.mjs';
 
 // TASK-066 — BUG-C22-16: withFileLock's stat `catch { continue }` jumped to the
 // top of `while (!locked)` BEFORE the maxWait break and the backoff sleep — a

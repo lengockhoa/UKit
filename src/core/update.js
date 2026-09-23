@@ -21,7 +21,7 @@ const INSTALLED_MARKERS = ['.ukit', '.claude', 'CLAUDE.md', 'AGENTS.md', '.codex
 // signal-ignoring child blocks indefinitely, SIGKILL returns ~immediately with
 // ETIMEDOUT. Direct-child kill only (no process-group tree kill): these are
 // short-lived CLI one-shots; the detached-group TERM→KILL posture stays in
-// templates/.claude/ukit/runtime/hook-process.mjs where hooks need it.
+// template_project/.claude/ukit/runtime/hook-process.mjs where hooks need it.
 export const NPM_QUERY_TIMEOUT_MS = 15_000;
 export const NPM_INSTALL_TIMEOUT_MS = 10 * 60 * 1000;
 const KILL_ON_TIMEOUT = 'SIGKILL';

@@ -45,7 +45,7 @@ Thumbs.db
 *.sqlite
 *.db
 
-# UKit generated (do not edit) — anchored so templates/.claude, templates/.omp etc. stay tracked
+# UKit generated (do not edit) — anchored so template_project/.claude, template_project/.omp etc. stay tracked
 # (entries mirror src/core/ensureGitignore.js UKIT_ENTRIES, root-anchored since the
 #  C13 writer fix — unanchored entries hid same-named dirs at ANY depth, re-adding
 #  the C12 trap on every `ukit install`)

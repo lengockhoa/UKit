@@ -27,7 +27,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 // vitest with --root from the main repo, so cwd-based roots would read another tree's
 // templates and silently test the wrong implementation.
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const COORDINATOR_MODULE = path.join(TEMPLATE_RUNTIME, 'stop-coordinator.mjs');
 
 // Deliberately NOT secret-shaped: a synthetic marker proving redaction, nothing else.

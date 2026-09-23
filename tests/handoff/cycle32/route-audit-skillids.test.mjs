@@ -20,7 +20,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WORKTREE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
-const ROUTE_TASK = path.join(WORKTREE_ROOT, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs');
+const ROUTE_TASK = path.join(WORKTREE_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
 
 let workRoot;
 

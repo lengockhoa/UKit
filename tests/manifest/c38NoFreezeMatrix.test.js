@@ -23,16 +23,16 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 //
 // Host surfaces asserted per row (acceptance criterion — each row cites its
 // surface artifact):
-//   claude : templates/.claude/settings.json → permissions.{allow,ask,deny}
-//   omp    : templates/.omp/config.yml → tools.approval{,Mode} + bash.patterns
+//   claude : template_project/.claude/settings.json → permissions.{allow,ask,deny}
+//   omp    : template_project/.omp/config.yml → tools.approval{,Mode} + bash.patterns
 //   codex  : NO permission block exists (SPEC §14 report-only) — assertions run
 //            against the compiled semantic model only. Do not invent one.
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-const CLAUDE_SETTINGS = resolve(repoRoot, 'templates/.claude/settings.json');
-const OMP_CONFIG = resolve(repoRoot, 'templates/.omp/config.yml');
-const CODEX_SETTINGS = resolve(repoRoot, 'templates/.codex/settings.json');
+const CLAUDE_SETTINGS = resolve(repoRoot, 'template_project/.claude/settings.json');
+const OMP_CONFIG = resolve(repoRoot, 'template_project/.omp/config.yml');
+const CODEX_SETTINGS = resolve(repoRoot, 'template_project/.codex/settings.json');
 
 const SURFACE_FILES = Object.freeze({
   claude: CLAUDE_SETTINGS,
@@ -105,8 +105,8 @@ const SEMANTIC_MATRIX = Object.freeze([
     kind: 'safe',
     commands: ['yarn test', 'git status', 'ls'],
     surfaces: {
-      claude: 'templates/.claude/settings.json permissions.allow',
-      omp: 'templates/.omp/config.yml tools.approval.bash + bash.patterns allow',
+      claude: 'template_project/.claude/settings.json permissions.allow',
+      omp: 'template_project/.omp/config.yml tools.approval.bash + bash.patterns allow',
       codex: 'compiled policy only (report-only host — no surface)',
     },
   },
@@ -115,8 +115,8 @@ const SEMANTIC_MATRIX = Object.freeze([
     kind: 'destructive',
     commands: CANONICAL_DENY.map((e) => e.id),
     surfaces: {
-      claude: 'templates/.claude/settings.json permissions.deny',
-      omp: 'templates/.omp/config.yml bash.patterns[approval=deny]',
+      claude: 'template_project/.claude/settings.json permissions.deny',
+      omp: 'template_project/.omp/config.yml bash.patterns[approval=deny]',
       codex: 'compiled policy only (report-only host — no surface)',
     },
   },
@@ -126,7 +126,7 @@ const SEMANTIC_MATRIX = Object.freeze([
     commands: ['<any unclassified command>'],
     surfaces: {
       claude: 'compiled policy mode-fallback (claude ask list unreachable)',
-      omp: 'templates/.omp/config.yml tools.approval.* — no prompt value legal',
+      omp: 'template_project/.omp/config.yml tools.approval.* — no prompt value legal',
       codex: 'compiled policy only (report-only host — no surface)',
     },
   },
@@ -227,9 +227,9 @@ describe('FR-007 shared semantic matrix — destructive → deny + recovery (cas
       expect(surfaceDeny.has(canonical[host]),
         `${host} surface gained ${id} — update EXPECTED_SURFACE_GAPS`).toBe(false);
     }
-    // Each row cites the surface artifact it asserts against — a templates/
+    // Each row cites the surface artifact it asserts against — a template_project/
     // path for enforced hosts, the compiled-policy note for report-only codex.
-    expect(row.surfaces[host]).toMatch(/^templates\/|compiled policy/);
+    expect(row.surfaces[host]).toMatch(/^template_project\/|compiled policy/);
   });
 });
 

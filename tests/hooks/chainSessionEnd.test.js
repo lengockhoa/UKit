@@ -11,7 +11,7 @@ import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.j
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const RUNNER = path.join(ROOT, '.claude/ukit/runtime/hook-chain-runner.mjs');
-const SETTINGS = path.join(ROOT, 'templates/.claude/settings.json');
+const SETTINGS = path.join(ROOT, 'template_project/.claude/settings.json');
 
 const settings = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
 const sessionEnd = settings.hooks.SessionEnd;

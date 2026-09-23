@@ -27,7 +27,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
 const cliPath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'unic-gateway.mjs');
-const templateCliPath = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'index', 'unic-gateway.mjs');
+const templateCliPath = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index', 'unic-gateway.mjs');
 
 // --- fixture helpers -------------------------------------------------------
 
@@ -388,7 +388,7 @@ check('unic-vision present in catalog -> aliasAvailable true, catalogListed true
 check('mirror parity: the two copies are byte-identical', () => {
   const a = fs.readFileSync(cliPath);
   const b = fs.readFileSync(templateCliPath);
-  assert.ok(a.equals(b), 'templates/.claude/ukit/index/unic-gateway.mjs must be byte-identical to .claude/ukit/index/unic-gateway.mjs');
+  assert.ok(a.equals(b), 'template_project/.claude/ukit/index/unic-gateway.mjs must be byte-identical to .claude/ukit/index/unic-gateway.mjs');
 });
 
 // ============================================================================
@@ -510,7 +510,7 @@ check('fail-safe direction under ambiguity (a): no omp signal -> unicMode false,
 });
 
 // --- Test 23b (TASK-004 case 13b, edge): static config.yml resolves @vision --
-// TASK-003 writes templates/.omp/config.yml in the SAME wave as this task; this task does not
+// TASK-003 writes template_project/.omp/config.yml in the SAME wave as this task; this task does not
 // declare a dependency on TASK-003's completion order (plan review Round 2), so skip with a
 // message rather than hard-failing when the file is not there yet -- same shape as TASK-005 case 6.
 //
@@ -522,17 +522,17 @@ check('fail-safe direction under ambiguity (a): no omp signal -> unicMode false,
 // typo. The property being checked is unchanged -- whatever @vision resolves through must be the
 // literal unic-vision, never a vendor name.
 {
-  const ompConfigPath = path.join(worktreeRoot, 'templates', '.omp', 'config.yml');
-  const CASE_13B_NAME = 'fail-safe direction under ambiguity (b): @vision resolves to the literal unic-vision in templates/.omp/config.yml (TASK-004 case 13b)';
+  const ompConfigPath = path.join(worktreeRoot, 'template_project', '.omp', 'config.yml');
+  const CASE_13B_NAME = 'fail-safe direction under ambiguity (b): @vision resolves to the literal unic-vision in template_project/.omp/config.yml (TASK-004 case 13b)';
   if (fs.existsSync(ompConfigPath)) {
     check(CASE_13B_NAME, () => {
       const raw = fs.readFileSync(ompConfigPath, 'utf8');
       const match = raw.match(/^\s+["']?@?vision["']?\s*:\s*["']?([^"'\r\n#]+?)["']?\s*(?:#.*)?$/m);
-      assert.ok(match, 'a vision key must exist in templates/.omp/config.yml modelRoles');
+      assert.ok(match, 'a vision key must exist in template_project/.omp/config.yml modelRoles');
       assert.equal(match[1].trim(), 'unic-vision', '@vision must resolve to the literal unic-vision, never a vendor name');
     });
   } else {
-    skip(CASE_13B_NAME, 'templates/.omp/config.yml absent -- TASK-003 has not written it in this worktree yet');
+    skip(CASE_13B_NAME, 'template_project/.omp/config.yml absent -- TASK-003 has not written it in this worktree yet');
   }
 }
 

@@ -12,10 +12,10 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HOOK_SH = path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
-const HOOK_MJS = path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs');
-const SALVAGE_MJS = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs');
-const SCANNER_MODULE = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs');
+const HOOK_SH = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.sh');
+const HOOK_MJS = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.mjs');
+const SALVAGE_MJS = path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs');
+const SCANNER_MODULE = path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs');
 const LIVE_HOOK_MJS = path.join(REPO_ROOT, '.claude', 'hooks', 'sensitive-data-guard.mjs');
 const LIVE_HOOK_SH = path.join(REPO_ROOT, '.claude', 'hooks', 'sensitive-data-guard.sh');
 const LIVE_SALVAGE_MJS = path.join(REPO_ROOT, '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs');

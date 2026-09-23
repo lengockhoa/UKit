@@ -19,7 +19,7 @@ describe('impact catalog', () => {
   test('finds mirror counterparts for source index core files', () => {
     expect(findMirrorCounterparts(['src/index/buildIndex.js'])).toEqual([
       {
-        filePath: 'templates/.claude/ukit/index/lib/index-core.mjs',
+        filePath: 'template_project/.claude/ukit/index/lib/index-core.mjs',
         reason: 'installed index-core mirror embeds source index behavior',
         source: 'src/index/buildIndex.js',
       },
@@ -27,11 +27,11 @@ describe('impact catalog', () => {
   });
 
   test('finds source counterparts for installed mirrors', () => {
-    const mirrors = findMirrorCounterparts(['templates/.claude/ukit/runtime/output-compression.mjs']);
+    const mirrors = findMirrorCounterparts(['template_project/.claude/ukit/runtime/output-compression.mjs']);
     expect(mirrors).toContainEqual({
       filePath: 'src/core/output/index.js',
       reason: 'source output compression runtime should stay aligned with installed hook runtime',
-      source: 'templates/.claude/ukit/runtime/output-compression.mjs',
+      source: 'template_project/.claude/ukit/runtime/output-compression.mjs',
     });
   });
 

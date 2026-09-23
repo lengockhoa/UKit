@@ -4,7 +4,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { withFileLock, writeJson } from '../../templates/.claude/ukit/runtime/token-utils.mjs';
+import { withFileLock, writeJson } from '../../template_project/.claude/ukit/runtime/token-utils.mjs';
 
 // TASK-004 — F-5/F-5b: withFileLock policy unification.
 // The old implementation failed OPEN: after maxWaitMs it ran the read-modify-write

@@ -173,11 +173,11 @@ export function renderAll(layout, sourceTexts, varsByResolve = {}) {
 }
 
 const SOURCE_FILES = {
-  core: 'templates/instructions/core.md',
-  'overlay:claude': 'templates/instructions/overlays/claude.md',
-  'overlay:agents': 'templates/instructions/overlays/agents.md',
-  'overlay:omp-rules': 'templates/instructions/overlays/omp-rules.md',
-  'overlay:repo': 'templates/instructions/overlays/repo.md',
+  core: 'template_project/instructions/core.md',
+  'overlay:claude': 'template_project/instructions/overlays/claude.md',
+  'overlay:agents': 'template_project/instructions/overlays/agents.md',
+  'overlay:omp-rules': 'template_project/instructions/overlays/omp-rules.md',
+  'overlay:repo': 'template_project/instructions/overlays/repo.md',
 };
 
 /**
@@ -187,10 +187,10 @@ const SOURCE_FILES = {
 export async function renderInstructionsFromDisk({ repoRoot, write = true } = {}) {
   const abs = (p) => path.join(repoRoot, p);
   const layout = YAML.parse(
-    fs.readFileSync(abs('templates/instructions/layout.yaml'), 'utf8'),
+    fs.readFileSync(abs('template_project/instructions/layout.yaml'), 'utf8'),
   );
   const repoVars =
-    YAML.parse(fs.readFileSync(abs('templates/instructions/repo-vars.yaml'), 'utf8')) || {};
+    YAML.parse(fs.readFileSync(abs('template_project/instructions/repo-vars.yaml'), 'utf8')) || {};
   const pkg = JSON.parse(fs.readFileSync(abs('package.json'), 'utf8'));
 
   const sourceTexts = {};

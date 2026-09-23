@@ -16,13 +16,13 @@ import {
   PROJECT_IMPORTANT_ENVELOPE_HEADER,
   PROJECT_IMPORTANT_ENVELOPE_FOOTER,
   PROJECT_IMPORTANT_WARNINGS,
-} from '../../templates/.claude/ukit/runtime/project-important.mjs';
+} from '../../template_project/.claude/ukit/runtime/project-important.mjs';
 
 import {
   scanText,
   isSensitiveDataGateEnabled,
   loadSensitiveAllowlist,
-} from '../../templates/.claude/ukit/runtime/sensitive-value-scanner.mjs';
+} from '../../template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs';
 
 const FIXTURES = path.join(path.dirname(fileURLToPath(import.meta.url)), '../fixtures/projectImportant');
 const fixture = (name) => path.join(FIXTURES, name);

@@ -5,7 +5,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'verification-guard.sh');
+const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'verification-guard.sh');
 
 // TASK-034: every spawn gets an explicit timeout + killSignal so a spawn starved by
 // USB-volume I/O contention dies here with a killed-child diagnostic instead of hanging
@@ -86,8 +86,8 @@ describe('verification-progress concurrency (locked merge)', () => {
 });
 
 describe('skill-router state concurrency (atomic writes + locked audit merge)', () => {
-  const ROUTER_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'skill-router.sh');
-  const ROUTE_CATALOG = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'index', 'route-catalog.mjs');
+  const ROUTER_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh');
+  const ROUTE_CATALOG = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-catalog.mjs');
 
   function runRouterAsync(input) {
     return new Promise((resolve, reject) => {

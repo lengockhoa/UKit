@@ -1,8 +1,8 @@
 # npm release payload is already controlled by package.json `files`.
 # Keep this ignore list intentionally minimal so we do not accidentally strip
-# hidden template sources such as templates/.claude/**, templates/.codex/**,
-# publish-safe adapter presets under templates/adapter-presets/**,
-# templates/CLAUDE.md, or templates/AGENTS.md.
+# hidden template sources such as template_project/.claude/**, template_project/.codex/**,
+# publish-safe adapter presets under template_project/adapter-presets/**,
+# template_project/CLAUDE.md, or template_project/AGENTS.md.
 
 # OS metadata and SMB deferred-delete tombstones. Tombstones can remain visible
 # after a server-side delete; they are never release payload.
@@ -15,18 +15,18 @@ scripts/perf/
 
 # Explicitly keep release-critical template sources that npm/git ignore rules
 # can otherwise drop from the packed artifact.
-!templates/CLAUDE.md
-!templates/AGENTS.md
-!templates/.gitignore
-!templates/.claude/**
-!templates/.codex/**
-!templates/adapter-presets/**
+!template_project/CLAUDE.md
+!template_project/AGENTS.md
+!template_project/.gitignore
+!template_project/.claude/**
+!template_project/.codex/**
+!template_project/adapter-presets/**
 
-!templates/docs/STATUS.md
-!templates/docs/TASKS.md
+!template_project/docs/STATUS.md
+!template_project/docs/TASKS.md
 
 # Keep this after all template re-inclusions: npm ignore negation is ordered,
 # so the generic allow-list above must not re-include SMB tombstones.
 .smbdelete*
-templates/.claude/**/.smbdelete*
-templates/.codex/**/.smbdelete*
+template_project/.claude/**/.smbdelete*
+template_project/.codex/**/.smbdelete*

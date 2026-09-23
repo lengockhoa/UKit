@@ -14,7 +14,7 @@ import { pathToFileURL } from 'node:url';
 const PROJECT_ROOT = path.resolve(process.cwd());
 const ASYNC_LOCK_MODULE = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',

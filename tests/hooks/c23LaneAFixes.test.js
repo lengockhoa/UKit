@@ -5,9 +5,9 @@ import os from 'node:os';
 import fs from 'node:fs';
 
 const ROOT = process.cwd();
-const TEMPLATE_HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
-const TEMPLATE_RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
-const TEMPLATE_INDEX = path.join(ROOT, 'templates', '.claude', 'ukit', 'index');
+const TEMPLATE_HOOKS = path.join(ROOT, 'template_project', '.claude', 'hooks');
+const TEMPLATE_RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
+const TEMPLATE_INDEX = path.join(ROOT, 'template_project', '.claude', 'ukit', 'index');
 
 const tmpDirs = [];
 function makeTmpDir(prefix = 'ukit-c23a-') {

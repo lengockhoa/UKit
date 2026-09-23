@@ -24,7 +24,7 @@ import path from 'node:path';
 // defaults on the next install instead of being mistaken for user intent. Re-running
 // `ukit install` is a no-op once the keys are in place.
 //
-// Probe order mirrors `templates/.claude/ukit/index/unic-gateway.mjs` (env → project
+// Probe order mirrors `template_project/.claude/ukit/index/unic-gateway.mjs` (env → project
 // `.claude/settings.json` env → home `~/.claude/settings.json` env) but generalizes to ANY
 // non-empty `ANTHROPIC_BASE_URL`, not only `unicjsc.com`. The runtime template stays
 // scoped to UNIC because that's the lane-routing signal; here we only care that the user
@@ -82,7 +82,7 @@ function readBaseUrlFromSettingsFileSync(settingsPath) {
 
 /**
  * Detect whether ANY non-empty ANTHROPIC_BASE_URL is in scope, mirroring the probe order of
- * `templates/.claude/ukit/index/unic-gateway.mjs` but generalized. Probe order is strictly
+ * `template_project/.claude/ukit/index/unic-gateway.mjs` but generalized. Probe order is strictly
  * env → project `.claude/settings.json` → home `~/.claude/settings.json`; first non-empty
  * hit wins, and the returned `source` tells the caller which one matched.
  *

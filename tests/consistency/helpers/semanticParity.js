@@ -128,12 +128,12 @@ export function loadInstructionRules(repoRoot) {
 
 /**
  * → ordered array of `## ` headings declared by an overlay source file
- * (e.g. 'agents' → templates/instructions/overlays/agents.md). The reserved
+ * (e.g. 'agents' → template_project/instructions/overlays/agents.md). The reserved
  * preamble key is excluded — overlays declare sections, not preamble.
  */
 export function overlayHeadingSet(repoRoot, overlayName) {
   const text = fs.readFileSync(
-    path.join(repoRoot, `templates/instructions/overlays/${overlayName}.md`),
+    path.join(repoRoot, `template_project/instructions/overlays/${overlayName}.md`),
     'utf8',
   );
   return [...parseSections(text).keys()].filter((h) => h !== PREAMBLE_KEY);

@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 // Mirrors the liveness-test conventions of indexDiscoveryLiveness.test.js (TASK-021):
 // the router module is imported dynamically so a missing liveness export fails only
 // these tests instead of the whole file.
-const loadRouteTaskModule = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+const loadRouteTaskModule = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
 const { deriveTaskRoute } = await import('../../src/index/taskRouting.js');
 
 let workRoot;

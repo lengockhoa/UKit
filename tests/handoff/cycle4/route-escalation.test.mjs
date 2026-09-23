@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
 const routeTaskPath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'route-task.mjs');
-const templateRouteTaskPath = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs');
+const templateRouteTaskPath = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
 const liveConfigPath = path.join(worktreeRoot, '.ukit', 'storage', 'config.json');
 const sharedStatePath = path.join(worktreeRoot, '.claude', 'ukit', 'skill-router-state.json');
 const routeCachePath = path.join(worktreeRoot, '.claude', 'ukit', 'route-cache.json');
@@ -389,7 +389,7 @@ check('route-vision tests still pass', () => {
 check('mirror parity: the two copies are byte-identical', () => {
   const a = fs.readFileSync(routeTaskPath);
   const b = fs.readFileSync(templateRouteTaskPath);
-  assert.ok(a.equals(b), 'templates/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
+  assert.ok(a.equals(b), 'template_project/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
 });
 
 // --- WS-E tier-role wiring: tierLane hand-off instruction -------------------------------------

@@ -12,7 +12,7 @@ import { buildCodeIndex } from '../../src/index/buildIndex.js';
 // `spec`, `__tests__`, `manifests`) and only fall back to the project root when
 // NONE of them existed. A partial match was the trap: a repo with a top-level
 // `tests/` but its real code elsewhere indexed `tests/` and silently nothing
-// else. UKit's own repo hit exactly that, so `templates/` -- everything the tool
+// else. UKit's own repo hit exactly that, so `template_project/` -- everything the tool
 // actually ships -- was never indexed, and the AI kept being routed to `src/`.
 
 let tmpDir;
@@ -45,24 +45,24 @@ describe('index scan scope', () => {
   it('indexes code outside the old source-dir allowlist even when a listed dir exists', async () => {
     initGitRepo();
     // `tests/` is on the old allowlist, so the old logic stopped there and never
-    // reached `packages/` or `templates/`.
+    // reached `packages/` or `template_project/`.
     await writeFile('tests/smoke.test.js', 'test("ok", () => {});\n');
     await writeFile('packages/api/server.js', 'export function serve() {}\n');
-    await writeFile('templates/skills/review/SKILL.md', '# Review skill\n');
+    await writeFile('template_project/skills/review/SKILL.md', '# Review skill\n');
 
     const paths = await indexedPaths();
 
     expect(paths).toContain('packages/api/server.js');
-    expect(paths).toContain('templates/skills/review/SKILL.md');
+    expect(paths).toContain('template_project/skills/review/SKILL.md');
     expect(paths).toContain('tests/smoke.test.js');
   });
 
   it('indexes shell hooks, which are shipped assets but were never a tracked extension', async () => {
     initGitRepo();
     await writeFile('src/app.js', 'export const app = 1;\n');
-    await writeFile('templates/hooks/context-hardcap-gate.sh', '#!/usr/bin/env bash\nexit 0\n');
+    await writeFile('template_project/hooks/context-hardcap-gate.sh', '#!/usr/bin/env bash\nexit 0\n');
 
-    expect(await indexedPaths()).toContain('templates/hooks/context-hardcap-gate.sh');
+    expect(await indexedPaths()).toContain('template_project/hooks/context-hardcap-gate.sh');
   });
 
   it('takes scope from the project\'s own ignore rules instead of a layout guess', async () => {
@@ -95,11 +95,11 @@ describe('index scan scope', () => {
 });
 
 describe('shipped index bundle', () => {
-  // `templates/.claude/ukit/index/lib/index-core.mjs` is a hand-maintained copy of
+  // `template_project/.claude/ukit/index/lib/index-core.mjs` is a hand-maintained copy of
   // the index engine, and it is the copy that every installed project actually
   // runs. A fix landed only in `src/` reaches no user -- the same dev-mirror
   // divergence behind the hooks, Pattern Learning and Interfaces bugs.
-  const bundlePath = 'templates/.claude/ukit/index/lib/index-core.mjs';
+  const bundlePath = 'template_project/.claude/ukit/index/lib/index-core.mjs';
 
   it('carries the same discovery logic as src/index/buildIndex.js', async () => {
     const bundle = await fs.readFile(bundlePath, 'utf8');

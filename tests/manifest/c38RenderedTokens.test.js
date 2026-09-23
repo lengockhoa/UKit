@@ -13,14 +13,14 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 // placeholder into the file; once on disk, `mergeOmpConfig` reproduced the same
 // text ('unchanged') so nothing ever healed or reported it.
 //
-// This test renders EVERY text template under templates/ with the real variable
+// This test renders EVERY text template under template_project/ with the real variable
 // builder and asserts no `{{<ukit-namespace>.*}}` token survives. Tokens that
 // belong to downstream templating (Vue `{{ title }}`, Python f-string-adjacent
 // `{{self.X}}`, docs-manager `{{PROJECT_NAME}}`) are outside UKit namespaces and
 // are intentionally not flagged.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TEMPLATES_ROOT = path.join(repoRoot, 'templates');
+const TEMPLATES_ROOT = path.join(repoRoot, 'template_project');
 
 const BINARY_EXTENSIONS = new Set([
   '.ttf', '.otf', '.woff', '.woff2', '.png', '.jpg', '.jpeg', '.gif', '.ico',
@@ -60,7 +60,7 @@ function unresolvedUkitTokens(rendered, variables) {
 }
 
 describe('C38 — rendered artifacts carry zero unresolved UKit tokens', () => {
-  it('render output of full templates/ tree has no {{ukit-namespace.*}} leftovers', () => {
+  it('render output of full template_project/ tree has no {{ukit-namespace.*}} leftovers', () => {
     const variables = realVariables();
     const offenders = [];
     for (const filePath of walk(TEMPLATES_ROOT)) {

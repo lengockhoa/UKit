@@ -14,8 +14,8 @@ const abs = (p) => path.join(root, p);
 const read = (p) => fs.readFileSync(abs(p), 'utf8');
 
 const TARGETS = [
-  'templates/CLAUDE.md',
-  'templates/AGENTS.md',
+  'template_project/CLAUDE.md',
+  'template_project/AGENTS.md',
   'CLAUDE.md',
   'AGENTS.md',
 ];

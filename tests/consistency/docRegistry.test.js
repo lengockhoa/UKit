@@ -161,9 +161,9 @@ describe('docRegistry — schema (SPEC §7.1)', () => {
 });
 
 describe('docRegistry — coverage (SPEC §7.2, FR-001)', () => {
-  it('every .md under root, docs/, and templates/ is classified', () => {
+  it('every .md under root, docs/, and template_project/ is classified', () => {
     const doc = loadRegistry();
-    const files = [...walk('.').filter((f) => !f.includes('/')), ...walk('docs'), ...walk('templates')];
+    const files = [...walk('.').filter((f) => !f.includes('/')), ...walk('docs'), ...walk('template_project')];
     const uncovered = files.filter((f) => !matchEntry(doc, f));
     expect(uncovered).toEqual([]);
   });
@@ -172,11 +172,11 @@ describe('docRegistry — coverage (SPEC §7.2, FR-001)', () => {
 describe('docRegistry — matching semantics', () => {
   it('a deeper file entry overrides a dir entry', () => {
     const doc = loadRegistry();
-    // real-registry case: templates/docs/PROJECT.md must resolve to its file entry,
-    // not the templates/docs/ dir entry
-    const winner = matchEntry(doc, 'templates/docs/PROJECT.md');
+    // real-registry case: template_project/docs/PROJECT.md must resolve to its file entry,
+    // not the template_project/docs/ dir entry
+    const winner = matchEntry(doc, 'template_project/docs/PROJECT.md');
     expect(winner).toBeTruthy();
-    expect(winner.path).toBe('templates/docs/PROJECT.md');
+    expect(winner.path).toBe('template_project/docs/PROJECT.md');
     expect(winner.merge_strategy).toBe('skip');
   });
   it('deepest dir entry wins over a shallower dir entry', () => {
@@ -200,7 +200,7 @@ describe('docRegistry — manifest consistency (FR-002)', () => {
     expect(skipItems.length).toBeGreaterThan(0);
     const missing = [];
     for (const item of skipItems) {
-      let registryPath = `templates/${item.sourceTemplate}`;
+      let registryPath = `template_project/${item.sourceTemplate}`;
       // directory sourceTemplates map to a dir path ending '/'
       if (fs.existsSync(abs(registryPath)) && fs.statSync(abs(registryPath)).isDirectory()) {
         registryPath += '/';

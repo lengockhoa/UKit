@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(abs(p), 'utf8');
 // The user-facing docs that advertise which tools UKit supports. Historical records
 // (CHANGELOG entries below the top one, docs/plans, docs/research, AI_HANDOFF/archive)
 // are deliberately absent — they describe what shipped at the time and are frozen.
-const USER_DOCS = ['README.md', 'QUICK_START.md', 'docs/PROJECT.md', 'templates/docs/PROJECT.md'];
+const USER_DOCS = ['README.md', 'QUICK_START.md', 'docs/PROJECT.md', 'template_project/docs/PROJECT.md'];
 
 // RULES.md §Clear Handoff step 2 mandates rotation: once the archive holds more than 3
 // cycle dirs the oldest is deleted and folded into HISTORY.md. That deletion is
@@ -132,7 +132,7 @@ describe('omp docs + package metadata', () => {
       return found;
     };
 
-    expect(line('docs/PROJECT.md')).toBe(line('templates/docs/PROJECT.md'));
+    expect(line('docs/PROJECT.md')).toBe(line('template_project/docs/PROJECT.md'));
   });
 
   // case 6
@@ -287,14 +287,14 @@ describe('Antigravity removal is complete where it must be, retained where D5 sa
     'src/core/status.js': 'legacy detection',
     'src/core/uninstall.js': 'uninstall still cleans a legacy install',
     'src/index/routeCatalog.js': 'routing still scores the legacy path',
-    'templates/.claude/ukit/index/route-catalog.mjs': 'byte-identical mirror of the file above',
-    'templates/.claude/ukit/index/route-task.mjs':
+    'template_project/.claude/ukit/index/route-catalog.mjs': 'byte-identical mirror of the file above',
+    'template_project/.claude/ukit/index/route-task.mjs':
       '--adapter antigravity stays accepted for legacy invocations',
-    'templates/.gitignore': 'keeps leftovers ignored in user projects',
+    'template_project/.gitignore': 'keeps leftovers ignored in user projects',
   };
 
   // Walked here rather than shelled out to grep on purpose. A ripgrep-backed `grep` skips
-  // dot-directories by default, which hides templates/.claude/ and templates/.codex/ —
+  // dot-directories by default, which hides template_project/.claude/ and template_project/.codex/ —
   // exactly where the stale "Antigravity when installed" copy was still shipping to users.
   function grepFilesContaining(term, dirs) {
     const out = [];
@@ -322,7 +322,7 @@ describe('Antigravity removal is complete where it must be, retained where D5 sa
   }
 
   it('only the allowlisted legacy-retention files still mention antigravity', () => {
-    const found = grepFilesContaining('antigravity', ['src', 'manifests', 'templates']);
+    const found = grepFilesContaining('antigravity', ['src', 'manifests', 'template_project']);
     expect(found).toEqual(Object.keys(ALLOWED).sort());
   });
 
@@ -333,14 +333,14 @@ describe('Antigravity removal is complete where it must be, retained where D5 sa
       'manifests/platform.full.yaml',
       'src/cli/index.js',
       'src/manifest/selectItems.js',
-      'templates/docs/PROJECT.md',
+      'template_project/docs/PROJECT.md',
     ]) {
       expect(read(file).toLowerCase(), `${file} should not mention antigravity`).not.toContain(
         'antigravity',
       );
     }
 
-    expect(fs.existsSync(abs('templates/.antigravity'))).toBe(false);
-    expect(fs.existsSync(abs('templates/adapter-presets/antigravity'))).toBe(false);
+    expect(fs.existsSync(abs('template_project/.antigravity'))).toBe(false);
+    expect(fs.existsSync(abs('template_project/adapter-presets/antigravity'))).toBe(false);
   });
 });

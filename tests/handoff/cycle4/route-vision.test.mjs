@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
 const routeTaskPath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'route-task.mjs');
-const templateRouteTaskPath = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs');
+const templateRouteTaskPath = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
 const extractImagePath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'extract-image.mjs');
 const liveConfigPath = path.join(worktreeRoot, '.ukit', 'storage', 'config.json');
 
@@ -333,7 +333,7 @@ check('all 7 contract modelTiers unchanged', () => {
 check('mirror parity: the two copies are byte-identical', () => {
   const a = fs.readFileSync(routeTaskPath);
   const b = fs.readFileSync(templateRouteTaskPath);
-  assert.ok(a.equals(b), 'templates/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
+  assert.ok(a.equals(b), 'template_project/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
 });
 
 // --- cleanup -------------------------------------------------------------------

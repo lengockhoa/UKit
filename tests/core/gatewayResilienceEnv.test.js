@@ -9,7 +9,7 @@ import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.j
 
 // Repository root — the template is the committed settings source in clean checkouts.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const settingsTemplatePath = path.join(repoRoot, 'templates', '.claude', 'settings.json');
+const settingsTemplatePath = path.join(repoRoot, 'template_project', '.claude', 'settings.json');
 
 async function readSettingsTemplate() {
   return fs.readFile(settingsTemplatePath, 'utf8');

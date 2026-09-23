@@ -9,7 +9,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-const loadRouteTaskModule = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+const loadRouteTaskModule = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
 
 let workRoot;
 let homeDir;

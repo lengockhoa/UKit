@@ -18,7 +18,7 @@ import {
   buildCodeIndex as runtimeBuildCodeIndex,
   getFileOutline as runtimeGetFileOutline,
   INDEX_SCHEMA_VERSION as runtimeIndexSchemaVersion,
-} from '../../templates/.claude/ukit/index/lib/index-core.mjs';
+} from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 let tmpDir;
 
@@ -253,7 +253,7 @@ describe('index-core mirror parity: getFileOutline', () => {
 describe('index-core mirror parity: discovery liveness interface', () => {
   it('exposes the same deadline default and typed timeout error in source and mirror', async () => {
     const src = await import('../../src/index/buildIndex.js');
-    const runtime = await import('../../templates/.claude/ukit/index/lib/index-core.mjs');
+    const runtime = await import('../../template_project/.claude/ukit/index/lib/index-core.mjs');
 
     expect(typeof runtime.discoverProjectFiles).toBe('function');
     expect(runtime.DEFAULT_DISCOVERY_DEADLINE_MS).toBe(src.DEFAULT_DISCOVERY_DEADLINE_MS);
@@ -275,7 +275,7 @@ describe('index-core mirror parity: discovery liveness interface', () => {
 describe('index-core mirror parity: I/O concurrency and cancellation', () => {
   it('exposes the same concurrency constant, typed cancellation error, and mapLimit semantics', async () => {
     const src = await import('../../src/index/buildIndex.js');
-    const runtime = await import('../../templates/.claude/ukit/index/lib/index-core.mjs');
+    const runtime = await import('../../template_project/.claude/ukit/index/lib/index-core.mjs');
 
     expect(runtime.INDEX_IO_CONCURRENCY).toBe(src.INDEX_IO_CONCURRENCY);
     expect(runtime.INDEX_IO_CONCURRENCY).toBeGreaterThan(0);
@@ -322,7 +322,7 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
   it('shares the discovery snapshot version between source and runtime mirror', async () => {
     const { DISCOVERY_SNAPSHOT_VERSION: srcDiscoverySnapshotVersion } = await import('../../src/index/buildIndex.js');
     const { DISCOVERY_SNAPSHOT_VERSION: runtimeDiscoverySnapshotVersion } = await import(
-      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
     );
 
     expect(runtimeDiscoverySnapshotVersion).toBe(srcDiscoverySnapshotVersion);
@@ -331,7 +331,7 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
   it('builds identical files artifacts from a discovery snapshot in both', async () => {
     const { inspectIndexStaleness: srcInspectIndexStaleness } = await import('../../src/index/buildIndex.js');
     const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
-      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
     );
 
     await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
@@ -357,7 +357,7 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
   it('fails closed on a mutated or uncontained snapshot entry in both', async () => {
     const { inspectIndexStaleness: srcInspectIndexStaleness } = await import('../../src/index/buildIndex.js');
     const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
-      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
     );
 
     const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-outside-'));
@@ -399,7 +399,7 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
   });
 
   it('costs the runtime mirror two Git invocations for a changed-source refresh too', async () => {    const { inspectIndexStaleness: runtimeInspectIndexStaleness } = await import(
-      '../../templates/.claude/ukit/index/lib/index-core.mjs'
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
     );
 
     const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-core-parity-git-'));

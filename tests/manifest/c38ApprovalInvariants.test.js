@@ -17,9 +17,9 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 // including seeded reverts and reorder/comment-only edits.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const OMP_TEMPLATE = path.join(repoRoot, 'templates', '.omp', 'config.yml');
-const CLAUDE_SETTINGS = path.join(repoRoot, 'templates', '.claude', 'settings.json');
-const OMP_BRIDGE = path.join(repoRoot, 'templates', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
+const OMP_TEMPLATE = path.join(repoRoot, 'template_project', '.omp', 'config.yml');
+const CLAUDE_SETTINGS = path.join(repoRoot, 'template_project', '.claude', 'settings.json');
+const OMP_BRIDGE = path.join(repoRoot, 'template_project', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
 
 // Only legal approval values on the unattended surface. `prompt`/`ask`
 // dead-end with no human in the loop (SPEC §14).

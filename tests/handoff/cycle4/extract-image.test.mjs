@@ -18,7 +18,7 @@ import { dirname, resolve } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
 const scriptPath = resolve(repoRoot, '.claude/ukit/index/extract-image.mjs');
-const mirrorPath = resolve(repoRoot, 'templates/.claude/ukit/index/extract-image.mjs');
+const mirrorPath = resolve(repoRoot, 'template_project/.claude/ukit/index/extract-image.mjs');
 const fixturesDir = resolve(__dirname, 'fixtures');
 const fixtureBasic = path.join(fixturesDir, 'transcript-basic.jsonl');
 const fixtureMessy = path.join(fixturesDir, 'transcript-messy.jsonl');

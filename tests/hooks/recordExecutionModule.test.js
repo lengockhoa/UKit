@@ -12,9 +12,9 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HOOK_SH = path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'record-execution.sh');
-const HOOK_MJS = path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'record-execution.mjs');
-const LEDGER_MJS = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
+const HOOK_SH = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'record-execution.sh');
+const HOOK_MJS = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'record-execution.mjs');
+const LEDGER_MJS = path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
 const LEDGER_DEPS = ['async-lock.mjs', 'token-utils.mjs'];
 const LIVE_HOOK_MJS = path.join(REPO_ROOT, '.claude', 'hooks', 'record-execution.mjs');
 const LIVE_HOOK_SH = path.join(REPO_ROOT, '.claude', 'hooks', 'record-execution.sh');
@@ -261,7 +261,7 @@ describe('execution-ledger.mjs — setLedgerMessageEmitter', () => {
     fs.copyFileSync(LEDGER_MJS, ledgerCopy);
     for (const dep of LEDGER_DEPS) {
       fs.copyFileSync(
-        path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', dep),
+        path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', dep),
         path.join(fixtureDir, dep),
       );
     }
@@ -291,7 +291,7 @@ describe('execution-ledger.mjs — setLedgerMessageEmitter', () => {
     fs.copyFileSync(LEDGER_MJS, ledgerCopy);
     for (const dep of LEDGER_DEPS) {
       fs.copyFileSync(
-        path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', dep),
+        path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', dep),
         path.join(fixtureDir, dep),
       );
     }
@@ -356,7 +356,7 @@ describe('record-execution.sh — thin wrapper preserves the direct contract', (
 });
 
 // ---------------------------------------------------------------------------
-// Mirror parity: installed .claude/ copies are byte-identical to templates/.
+// Mirror parity: installed .claude/ copies are byte-identical to template_project/.
 // ---------------------------------------------------------------------------
 describe('.claude mirrors are byte-identical to templates', () => {
   it.each([

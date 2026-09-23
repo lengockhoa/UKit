@@ -69,7 +69,7 @@ describe('docContracts — report contract (SPEC §8)', () => {
       }),
     );
     expect(result.checks.map((c) => c.id).sort()).toEqual(
-      ['archive-suggestions', 'budgets', 'commands', 'dead-docs', 'links', 'registry', 'render-vars', 'stale-version', 'templates'].sort(),
+      ['archive-suggestions', 'budgets', 'commands', 'dead-docs', 'links', 'registry', 'render-vars', 'stale-version', 'template_project'].sort(),
     );
     for (const c of result.checks) {
       expect(['error', 'warning']).toContain(c.severity);
@@ -165,7 +165,7 @@ describe('docContracts — budgets check', () => {
     // TASK-004's Stall & Wait Reporting block grew the file to 165 lines, so the
     // warning budget moved 160→172 and this floor 158→170 — still ≥2% headroom
     // so routine edits do not immediately re-trip the advisory.
-    const content = fs.readFileSync(path.join(root, 'templates/instructions/core.md'), 'utf8');
+    const content = fs.readFileSync(path.join(root, 'template_project/instructions/core.md'), 'utf8');
     const lines = content.split('\n').length;
     expect(lines).toBeLessThanOrEqual(170);
   });
@@ -177,7 +177,7 @@ describe('docContracts — budgets check', () => {
     // must not list core.md post-shrink; note budgets.severity stays 'error'
     // by design — 'passed' is the violation signal
     expect(budgets.passed).toBe(true);
-    expect(budgets.detail ?? '').not.toMatch(/templates\/instructions\/core\.md/);
+    expect(budgets.detail ?? '').not.toMatch(/template_project\/instructions\/core\.md/);
   });
 });
 
@@ -434,7 +434,7 @@ describe('docContracts — archive-suggestions check (DOC-304 / FR-007..008)', (
 describe('docContracts — templates check (FR-013)', () => {
   it('both _TEMPLATE.md copies declare the 4-field Executor Report header', async () => {
     const result = await runDocContractChecks({ rootDir: root });
-    const templates = byId(result, 'templates');
+    const templates = byId(result, 'template_project');
     expect(templates.passed, templates.detail).toBe(true);
   });
 
@@ -449,14 +449,14 @@ describe('docContracts — templates check (FR-013)', () => {
     );
     writeFile(
       dir,
-      'templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md',
+      'template_project/docs/AI_HANDOFF/tasks/_TEMPLATE.md',
       '<!--\n- EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model>\n-->\n',
     );
 
     const result = await runDocContractChecks({ rootDir: dir });
-    const templates = byId(result, 'templates');
+    const templates = byId(result, 'template_project');
     expect(templates.passed).toBe(false);
-    expect(templates.detail).toMatch(/templates\/docs\/AI_HANDOFF\/tasks\/_TEMPLATE\.md/);
+    expect(templates.detail).toMatch(/template_project\/docs\/AI_HANDOFF\/tasks\/_TEMPLATE\.md/);
     expect(templates.detail).toMatch(/EXECUTOR_SUBAGENT/);
   });
 });

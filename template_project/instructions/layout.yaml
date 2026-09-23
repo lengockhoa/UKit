@@ -1,0 +1,147 @@
+version: 1
+description: >-
+  Deterministic layout for the five rendered instruction-contract outputs.
+  `sections` enumerates every ## block of the named source in output order;
+  reserved specifiers: `__preamble__` (source's leading non-## block, emitted
+  verbatim with no ## prefix) and `*` (all ## sections of the source in file
+  order). Every source ## section must be referenced by ≥1 output (FR-006).
+outputs:
+  - target: template_project/CLAUDE.md
+    h1: '# CLAUDE.md — {{project.name}}'
+    banner: '<!-- generated: template_project/instructions/ — edit sources, then yarn docs:render -->'
+    resolve_vars: false
+    sections:
+      - { from: core, heading: Core Rule }
+      - { from: core, heading: Fast Classification }
+      - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
+      - { from: core, heading: Long-Run Continuity }
+      - { from: core, heading: Index-First Loop }
+      - { from: core, heading: Automatic Skill Activation (mandatory) }
+      - { from: core, heading: Internal Helper Policy }
+      - { from: core, heading: Skill Quality (maintainer-only) }
+      - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
+      - { from: core, heading: Prompt Caching }
+      - { from: core, heading: Safe Patch Protocol }
+      - { from: core, heading: Handoff Quality Gate — OPT-IN }
+      - { from: core, heading: Context + Verification Budget }
+      - { from: core, heading: Living Status Workflow }
+      - { from: core, heading: Subagent Lanes (internal) }
+      - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
+      - { from: core, heading: 3-Tier Model Routing }
+      - { from: core, heading: Skills }
+      - { from: core, heading: Project Snapshot }
+      - { from: core, heading: Working Rules }
+      - { from: core, heading: DuraOne Skill — Conditional Activation }
+      - { from: core, heading: Completion Checklist }
+      - { from: core, heading: Handoff Fullstack Rules }
+      - { from: core, heading: Compact Instructions }
+    trailer: '{{codegraphSection}}'
+  - target: template_project/AGENTS.md
+    h1: '# AGENTS.md — {{project.name}}'
+    banner: '<!-- generated: template_project/instructions/ — edit sources, then yarn docs:render -->'
+    resolve_vars: false
+    sections:
+      - { from: core, heading: Core Rule }
+      - { from: core, heading: Fast Classification }
+      - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
+      - { from: core, heading: Long-Run Continuity }
+      - { from: core, heading: Index-First Loop }
+      - { from: core, heading: Automatic Skill Activation (mandatory) }
+      - { from: core, heading: Internal Helper Policy }
+      - { from: core, heading: Skill Quality (maintainer-only) }
+      - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
+      - { from: core, heading: Prompt Caching }
+      - { from: core, heading: Safe Patch Protocol }
+      - { from: core, heading: Handoff Quality Gate — OPT-IN }
+      - { from: core, heading: Context + Verification Budget }
+      - { from: core, heading: Living Status Workflow }
+      - { from: core, heading: Subagent Lanes (internal) }
+      - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
+      - { from: core, heading: 3-Tier Model Routing }
+      - { from: 'overlay:agents', heading: Project Owner Instructions — Codex }
+      - { from: core, heading: Skills }
+      - { from: core, heading: Project Snapshot }
+      - { from: core, heading: Working Rules }
+      - { from: core, heading: DuraOne Skill — Conditional Activation }
+      - { from: core, heading: Completion Checklist }
+      - { from: core, heading: Handoff Fullstack Rules }
+      - { from: core, heading: Compact Instructions }
+    trailer: '{{codegraphSection}}'
+  - target: template_project/.omp/RULES.md
+    h1: '# .omp/RULES.md — sticky always-apply rules'
+    banner: '<!-- generated: template_project/instructions/ — edit sources, then yarn docs:render -->'
+    resolve_vars: false
+    sections:
+      - { from: 'overlay:omp-rules', heading: __preamble__ }
+      - { from: 'overlay:omp-rules', heading: '*' }
+  - target: CLAUDE.md
+    h1: '# CLAUDE.md — @ngockhoale/ukit'
+    banner: '<!-- generated: template_project/instructions/ + repo overlay — edit sources, then yarn docs:render -->'
+    resolve_vars: true
+    sections:
+      - { from: 'overlay:repo', heading: Release Policy (mandatory — never replace) }
+      - { from: core, heading: Core Rule }
+      - { from: core, heading: Fast Classification }
+      - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
+      - { from: core, heading: Long-Run Continuity }
+      - { from: core, heading: Index-First Loop }
+      - { from: core, heading: Automatic Skill Activation (mandatory) }
+      - { from: core, heading: Internal Helper Policy }
+      - { from: core, heading: Skill Quality (maintainer-only) }
+      - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
+      - { from: core, heading: Prompt Caching }
+      - { from: core, heading: Safe Patch Protocol }
+      - { from: core, heading: Handoff Quality Gate — OPT-IN }
+      - { from: core, heading: Context + Verification Budget }
+      - { from: core, heading: Living Status Workflow }
+      - { from: core, heading: Subagent Lanes (internal) }
+      - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
+      - { from: core, heading: 3-Tier Model Routing }
+      - { from: core, heading: Skills }
+      - { from: core, heading: Project Snapshot }
+      - { from: core, heading: Working Rules }
+      - { from: core, heading: DuraOne Skill — Conditional Activation }
+      - { from: core, heading: Completion Checklist }
+      - { from: core, heading: Handoff Fullstack Rules }
+      - { from: core, heading: Compact Instructions }
+    trailer: '{{codegraphSection}}'
+  - target: AGENTS.md
+    h1: '# AGENTS.md — @ngockhoale/ukit'
+    banner: '<!-- generated: template_project/instructions/ + repo overlay — edit sources, then yarn docs:render -->'
+    resolve_vars: true
+    sections:
+      - { from: 'overlay:repo', heading: Release Policy (mandatory — never replace) }
+      - { from: core, heading: Core Rule }
+      - { from: core, heading: Fast Classification }
+      - { from: core, heading: Execution Contract (mandatory) }
+      - { from: core, heading: Stall & Wait Reporting }
+      - { from: core, heading: Long-Run Continuity }
+      - { from: core, heading: Index-First Loop }
+      - { from: core, heading: Automatic Skill Activation (mandatory) }
+      - { from: core, heading: Internal Helper Policy }
+      - { from: core, heading: Skill Quality (maintainer-only) }
+      - { from: core, heading: 'UKit v{{ukit.version}} Shared Runtime' }
+      - { from: core, heading: Prompt Caching }
+      - { from: core, heading: Safe Patch Protocol }
+      - { from: core, heading: Handoff Quality Gate — OPT-IN }
+      - { from: core, heading: Context + Verification Budget }
+      - { from: core, heading: Living Status Workflow }
+      - { from: core, heading: Subagent Lanes (internal) }
+      - { from: core, heading: Adaptive Autonomy }
+      - { from: core, heading: Unattended Completion Loop }
+      - { from: core, heading: 3-Tier Model Routing }
+      - { from: 'overlay:agents', heading: Project Owner Instructions — Codex }
+      - { from: core, heading: Skills }
+      - { from: core, heading: Project Snapshot }
+      - { from: core, heading: Working Rules }
+      - { from: core, heading: DuraOne Skill — Conditional Activation }
+      - { from: core, heading: Completion Checklist }
+      - { from: core, heading: Handoff Fullstack Rules }
+      - { from: core, heading: Compact Instructions }
+    trailer: '{{codegraphSection}}'

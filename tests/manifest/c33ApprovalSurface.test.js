@@ -10,7 +10,7 @@ import yaml from 'yaml';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
-const OMP_TEMPLATE = resolve(repoRoot, 'templates/.omp/config.yml');
+const OMP_TEMPLATE = resolve(repoRoot, 'template_project/.omp/config.yml');
 const OMP_LIVE = resolve(repoRoot, '.omp/config.yml');
 
 function loadYamlPreferLive(livePath, templatePath) {
@@ -26,7 +26,7 @@ const OMP_DENY_PATTERNS = [
 ];
 describe('omp approval.eval (TASK-001 case 1)', () => {
   it.each([
-    ['templates/.omp/config.yml', OMP_TEMPLATE],
+    ['template_project/.omp/config.yml', OMP_TEMPLATE],
     ...(existsSync(OMP_LIVE) ? [['.omp/config.yml (live)', OMP_LIVE]] : []),
   ])('%s does not set eval: prompt and value parses', (_label, path) => {
     const cfg = yaml.parse(readFileSync(path, 'utf8'));

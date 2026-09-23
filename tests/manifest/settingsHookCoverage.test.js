@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path';
 import yaml from 'yaml';
 
 // Regression guard for a bug class that no unit test caught: a hook can be wired into
-// templates/.claude/settings.json without a matching entry in manifests/platform.full.yaml.
+// template_project/.claude/settings.json without a matching entry in manifests/platform.full.yaml.
 // The repo's own .claude/ tree is a hand-maintained dev mirror, so the hook works locally
 // and every test stays green -- but `ukit install` never copies the file, so real users get
 // settings.json pointing at a script that does not exist and the feature silently does
@@ -25,7 +25,7 @@ function readHookRefs(settingsPath) {
 }
 
 const manifest = yaml.parse(readFileSync(resolve(repoRoot, 'manifests/platform.full.yaml'), 'utf8'));
-const templateSettings = resolve(repoRoot, 'templates/.claude/settings.json');
+const templateSettings = resolve(repoRoot, 'template_project/.claude/settings.json');
 const liveSettings = resolve(repoRoot, '.claude/settings.json');
 
 function readLiveHookRefs() {
@@ -34,7 +34,7 @@ function readLiveHookRefs() {
 }
 
 describe('settings.json hook coverage', () => {
-  it('gives every hook wired in templates/.claude/settings.json a manifest entry', () => {
+  it('gives every hook wired in template_project/.claude/settings.json a manifest entry', () => {
     const targets = new Set((manifest.items ?? []).map((item) => item.targetPath));
     const missing = [...readHookRefs(templateSettings)]
       .filter((hook) => !targets.has(`.claude/hooks/${hook}`))
@@ -47,7 +47,7 @@ describe('settings.json hook coverage', () => {
     const missing = (manifest.items ?? [])
       .filter((item) => item.type === 'hook')
       .map((item) => item.sourceTemplate)
-      .filter((sourceTemplate) => !existsSync(resolve(repoRoot, 'templates', sourceTemplate)))
+      .filter((sourceTemplate) => !existsSync(resolve(repoRoot, 'template_project', sourceTemplate)))
       .sort();
 
     expect(missing).toEqual([]);
@@ -65,7 +65,7 @@ describe('settings.json hook coverage', () => {
     expect(item.mergeStrategy).toBe('skip');
     expect(item.targetPath).toBe('PROJECT_IMPORTANT.md');
     expect(item.packs).toEqual(['core']);
-    expect(existsSync(resolve(repoRoot, 'templates', item.sourceTemplate))).toBe(true);
+    expect(existsSync(resolve(repoRoot, 'template_project', item.sourceTemplate))).toBe(true);
   });
 
   it('hook-sensitive-data-guard requires ukit-runtime-scripts (fail-closed ordering, TASK-040)', () => {
@@ -79,7 +79,7 @@ describe('settings.json hook coverage', () => {
       (item) => item.targetPath === '.claude/ukit/index/provision-worktree.mjs',
     );
     expect(hit).toBeDefined();
-    expect(existsSync(resolve(repoRoot, 'templates', hit.sourceTemplate))).toBe(true);
+    expect(existsSync(resolve(repoRoot, 'template_project', hit.sourceTemplate))).toBe(true);
   });
 });
 
@@ -89,7 +89,7 @@ describe('settings.json hook coverage', () => {
 // gate a silently abandoned decision. Every registered timeout must cover
 // stage-bound + deadline + margin.
 describe('hook timeout budget vs internal deadline (BUG-C21-05)', () => {
-  const templateHooksDir = resolve(repoRoot, 'templates/.claude/hooks');
+  const templateHooksDir = resolve(repoRoot, 'template_project/.claude/hooks');
   const settings = JSON.parse(readFileSync(templateSettings, 'utf8'));
 
   function declaredBudgetMs(hookName) {
@@ -145,13 +145,13 @@ describe('hook timeout budget vs internal deadline (BUG-C21-05)', () => {
 });
 
 // BUG-C21-14: autoDiscoverTemplates:false silently skips any template file without a
-// manifest item — task-budget-validator.mjs shipped in templates/ but never installed,
+// manifest item — task-budget-validator.mjs shipped in template_project/ but never installed,
 // so the agent-documented command 404'd on fresh installs. Every file under
-// templates/.claude/ukit/index/ must be covered by a manifest item.
+// template_project/.claude/ukit/index/ must be covered by a manifest item.
 describe('ukit index manifest coverage (BUG-C21-14)', () => {
   it('every template file under .claude/ukit/index/ is covered by a manifest item', async () => {
     const { readdirSync, statSync } = await import('node:fs');
-    const indexDir = resolve(repoRoot, 'templates/.claude/ukit/index');
+    const indexDir = resolve(repoRoot, 'template_project/.claude/ukit/index');
     const files = [];
     (function walk(dir) {
       for (const name of readdirSync(dir)) {
@@ -165,7 +165,7 @@ describe('ukit index manifest coverage (BUG-C21-14)', () => {
     for (const item of manifest.items ?? []) {
       // Link items' sourceTemplate is relative to projectRoot, not templatesRoot.
       if (item.type === 'link' || typeof item.sourceTemplate !== 'string') continue;
-      const src = resolve(repoRoot, 'templates', item.sourceTemplate);
+      const src = resolve(repoRoot, 'template_project', item.sourceTemplate);
       if (!existsSync(src)) continue;
       if (statSync(src).isDirectory()) {
         (function walk(dir) {
@@ -188,7 +188,7 @@ describe('ukit index manifest coverage (BUG-C21-14)', () => {
 // BUG-C21-16: verification-guard.sh was shipped + manifest-listed but registered on zero
 // events — the policy it enforces could never execute. It is a PreToolUse Bash gate.
 describe('verification-guard wiring (BUG-C21-16)', () => {
-  it('templates/.claude/settings.json registers verification-guard.sh on PreToolUse Bash', () => {
+  it('template_project/.claude/settings.json registers verification-guard.sh on PreToolUse Bash', () => {
     const settings = JSON.parse(readFileSync(templateSettings, 'utf8'));
     const bashCommands = (settings.hooks?.PreToolUse ?? [])
       .filter((entry) => entry.matcher === 'Bash')
@@ -198,7 +198,7 @@ describe('verification-guard wiring (BUG-C21-16)', () => {
   });
 
   it('omp bridge maps tool_call.Bash to verification-guard.sh as an advisory script', async () => {
-    const bridge = await import(resolve(repoRoot, 'templates/.omp/hooks/pre/ukit-bridge.js'));
+    const bridge = await import(resolve(repoRoot, 'template_project/.omp/hooks/pre/ukit-bridge.js'));
     expect(bridge.HOOK_EVENT_MAP.tool_call.Bash).toContain('verification-guard.sh');
     expect(bridge.ADVISORY_SCRIPTS.has('verification-guard.sh')).toBe(true);
     expect(bridge.FAIL_CLOSED_SCRIPTS.has('verification-guard.sh')).toBe(false);

@@ -40,9 +40,9 @@ async function seedV3RouteCorpusFixtureProject() {
   await createRouteFixtureFile('src/db/migrations/001_init.sql', 'CREATE TABLE sessions (id text);\n');
   await createRouteFixtureFile('src/db/migrations/002_drop_sessions.sql', 'DROP TABLE sessions;\n');
   await createRouteFixtureFile('.claude/hooks/skill-router.sh', '#!/bin/bash\necho skill-router\n');
-  await createRouteFixtureFile('templates/.claude/ukit/runtime/reinject-context.mjs', 'export function reinject() { return true; }\n');
-  await createRouteFixtureFile('templates/.claude/ukit/index/route-task.mjs', 'export function routeTask() { return true; }\n');
-  await createRouteFixtureFile('templates/ukit/storage/config.json', '{ "version": "1.4.2" }\n');
+  await createRouteFixtureFile('template_project/.claude/ukit/runtime/reinject-context.mjs', 'export function reinject() { return true; }\n');
+  await createRouteFixtureFile('template_project/.claude/ukit/index/route-task.mjs', 'export function routeTask() { return true; }\n');
+  await createRouteFixtureFile('template_project/ukit/storage/config.json', '{ "version": "1.4.2" }\n');
 
   await buildCodeIndex({ rootDir: tmpDir });
 }

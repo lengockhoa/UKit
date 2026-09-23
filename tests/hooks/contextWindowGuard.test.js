@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'context-window-guard.sh');
+const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'context-window-guard.sh');
 const MIRROR = path.join(PROJECT_ROOT, '.claude', 'hooks', 'context-window-guard.sh');
 
 let sandbox;
@@ -447,7 +447,7 @@ describe('context-window-guard.sh', () => {
     expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-window-guard\.sh/);
 
     const settings = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json'), 'utf8'),
+      fs.readFileSync(path.join(PROJECT_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8'),
     );
     const wired = JSON.stringify(settings.hooks.UserPromptSubmit);
     expect(wired).toMatch(/context-window-guard\.sh/);
@@ -491,7 +491,7 @@ describe('transcript-tail.mjs — bounded reverse-safe JSONL tail reader (H04)',
 
   beforeAll(async () => {
     ({ scanTranscriptTail, DEFAULT_TAIL_MAX_BYTES } = await import(
-      pathToFileURL(path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'transcript-tail.mjs')).href
+      pathToFileURL(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'transcript-tail.mjs')).href
     ));
   });
 
@@ -622,7 +622,7 @@ describe('context-capacity.mjs — negotiated capacity instead of a hard-coded 5
 
   beforeAll(async () => {
     capacityModule = await import(
-      pathToFileURL(path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'context-capacity.mjs')).href
+      pathToFileURL(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'context-capacity.mjs')).href
     );
   });
 
@@ -750,7 +750,7 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
 
   beforeAll(async () => {
     compactModule = await import(
-      pathToFileURL(path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'compact-threshold.mjs')).href
+      pathToFileURL(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'compact-threshold.mjs')).href
     );
   });
 

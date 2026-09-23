@@ -57,10 +57,10 @@ const HOTSPOT_P50_MS = 50;
 // telemetry `node --finish` child armed by hook-telemetry.sh.
 const PROCESSES_PER_HOOK_ROW = 3;
 
-const HOOKS_SUBPATH = ['templates', '.claude', 'hooks'];
+const HOOKS_SUBPATH = ['template_project', '.claude', 'hooks'];
 const CHAIN_RUNNER_LABEL = 'hook-chain-runner';
 // The ONE append API every hook writes through — the subject of the O5 benchmark.
-const TELEMETRY_MODULE_SUBPATH = ['templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'];
+const TELEMETRY_MODULE_SUBPATH = ['template_project', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'];
 
 // Index/router helpers a prompt or an edit pays a cold start for (SPEC §2.5).
 const ROUTER_HELPERS = [
@@ -383,7 +383,7 @@ function loadSettings(root, override) {
   const candidates = override
     ? [override]
     : [
-      path.join(root, 'templates', '.claude', 'settings.json'),
+      path.join(root, 'template_project', '.claude', 'settings.json'),
       path.join(root, '.claude', 'settings.json'),
     ];
   for (const candidate of candidates) {
@@ -438,7 +438,7 @@ function scratchRoot(label) {
 
 function benchmarkFloor(root, iterations) {
   const env = { ...process.env, CLAUDE_PROJECT_DIR: root };
-  const telemetryTwin = path.join(root, 'templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs');
+  const telemetryTwin = path.join(root, 'template_project', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs');
   const scratch = scratchRoot('floor');
   try {
     return {
@@ -464,7 +464,7 @@ function benchmarkFloor(root, iterations) {
 /** The telemetry writer a tree ships, preferring the template (like hooksDir). */
 function telemetryModulePath(root) {
   const candidates = [
-    path.join(root, 'templates', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'),
+    path.join(root, 'template_project', '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'),
     path.join(root, '.claude', 'ukit', 'runtime', 'hook-telemetry.mjs'),
   ];
   return candidates.find((candidate) => fs.existsSync(candidate)) || null;
@@ -554,9 +554,9 @@ function recentHotPathAdditions(root, sinceDays) {
         '--name-only',
         '--diff-filter=A',
         '--',
-        'templates/.claude/hooks',
-        'templates/.claude/ukit/runtime',
-        'templates/.claude/ukit/index',
+        'template_project/.claude/hooks',
+        'template_project/.claude/ukit/runtime',
+        'template_project/.claude/ukit/index',
         '.claude/hooks',
         '.claude/ukit/runtime',
       ],
@@ -763,7 +763,7 @@ function buildFindings(context) {
       id: 'c29-c32-hot-path-additions',
       area: `recent hot-path additions — ${addedFiles.length} files across ${additions.length} commits`,
       evidence: 'git-log',
-      evidenceDetail: `git log --since=${context.sinceDays} days ago --diff-filter=A -- templates/.claude/hooks templates/.claude/ukit/runtime templates/.claude/ukit/index: ${addedFiles.slice(0, 12).join(', ')}${addedFiles.length > 12 ? `, +${addedFiles.length - 12} more` : ''}`,
+      evidenceDetail: `git log --since=${context.sinceDays} days ago --diff-filter=A -- template_project/.claude/hooks template_project/.claude/ukit/runtime template_project/.claude/ukit/index: ${addedFiles.slice(0, 12).join(', ')}${addedFiles.length > 12 ? `, +${addedFiles.length - 12} more` : ''}`,
       p50ms: null,
       p95ms: null,
       totalMs: null,

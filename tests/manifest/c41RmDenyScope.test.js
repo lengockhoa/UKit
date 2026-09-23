@@ -14,8 +14,8 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 // surfaces; every other destructive pattern (git/dd/mkfs/fork-bomb) stays.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const OMP_TEMPLATE = path.join(repoRoot, 'templates', '.omp', 'config.yml');
-const CLAUDE_SETTINGS = path.join(repoRoot, 'templates', '.claude', 'settings.json');
+const OMP_TEMPLATE = path.join(repoRoot, 'template_project', '.omp', 'config.yml');
+const CLAUDE_SETTINGS = path.join(repoRoot, 'template_project', '.claude', 'settings.json');
 
 function renderOmpConfig() {
   const rendered = renderTemplateString(

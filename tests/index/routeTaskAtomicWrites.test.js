@@ -12,8 +12,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const routeTaskSourcePath = path.join(repoRoot, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs');
-const loadRouteTaskModule = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+const routeTaskSourcePath = path.join(repoRoot, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
+const loadRouteTaskModule = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
 
 let workRoot;
 

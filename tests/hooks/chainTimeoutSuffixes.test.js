@@ -10,7 +10,7 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const SETTINGS_TEMPLATE = path.join(ROOT, 'templates/.claude/settings.json');
+const SETTINGS_TEMPLATE = path.join(ROOT, 'template_project/.claude/settings.json');
 const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 
 // Authoritative script → original-timeout map (SPEC §FR-004).

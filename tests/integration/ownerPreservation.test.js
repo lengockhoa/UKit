@@ -18,7 +18,7 @@ const PACKAGE_ROOT = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../..',
 );
-const TEMPLATES_ROOT = path.join(PACKAGE_ROOT, 'templates');
+const TEMPLATES_ROOT = path.join(PACKAGE_ROOT, 'template_project');
 const MANIFEST_PATH = path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml');
 const REGISTRY_PATH = path.join(PACKAGE_ROOT, 'manifests', 'documentation.yaml');
 
@@ -62,7 +62,7 @@ function toPosix(relPath) {
 
 /**
  * The owner-preservation matrix is derived, never hardcoded: every manifest item
- * with `mergeStrategy: skip` maps to a registry entry at `templates/<sourceTemplate>`
+ * with `mergeStrategy: skip` maps to a registry entry at `template_project/<sourceTemplate>`
  * (dir sourceTemplates → dir `path` ending `/`), and dir items expand to every
  * nested template file exactly like buildPlan.js does. A new skip item added to
  * manifest + registry automatically enters this matrix.
@@ -85,7 +85,7 @@ async function collectSkipMatrix() {
   for (const item of items) {
     const sourceAbs = path.join(TEMPLATES_ROOT, item.sourceTemplate);
     const stat = await fs.stat(sourceAbs);
-    const registryPath = `templates/${toPosix(item.sourceTemplate)}${stat.isDirectory() ? '/' : ''}`;
+    const registryPath = `template_project/${toPosix(item.sourceTemplate)}${stat.isDirectory() ? '/' : ''}`;
     const registryEntry = (registry.entries ?? []).find((entry) => entry.path === registryPath);
     mappings.push({
       id: item.id,

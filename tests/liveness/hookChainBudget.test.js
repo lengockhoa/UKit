@@ -10,7 +10,7 @@ import path from 'node:path';
 
 const MODULES = [
   ['installed', path.resolve('.claude/ukit/runtime/hook-chain-budget.mjs')],
-  ['template', path.resolve('templates/.claude/ukit/runtime/hook-chain-budget.mjs')],
+  ['template', path.resolve('template_project/.claude/ukit/runtime/hook-chain-budget.mjs')],
 ];
 
 for (const [label, modPath] of MODULES) {

@@ -36,9 +36,9 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
 const routeTaskPath = path.join(worktreeRoot, '.claude', 'ukit', 'index', 'route-task.mjs');
-const templateRouteTaskPath = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs');
+const templateRouteTaskPath = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
 const liveConfigPath = path.join(worktreeRoot, '.ukit', 'storage', 'config.json');
-const templateAgentPath = path.join(worktreeRoot, 'templates', '.claude', 'agents', 'ukit-vision-analyst.md');
+const templateAgentPath = path.join(worktreeRoot, 'template_project', '.claude', 'agents', 'ukit-vision-analyst.md');
 const installedAgentPath = path.join(worktreeRoot, '.claude', 'agents', 'ukit-vision-analyst.md');
 
 // extract-image.mjs auto-discovers the transcript from os.homedir() when no --session is given.
@@ -295,14 +295,14 @@ check('installed .claude/agents/ukit-vision-analyst.md is mode 0644, content byt
   // Template must already be git mode 100644 (verify the durable invariant).
   const gitLsFiles = execFileSync(
     'git',
-    ['ls-files', '-s', 'templates/.claude/agents/ukit-vision-analyst.md'],
+    ['ls-files', '-s', 'template_project/.claude/agents/ukit-vision-analyst.md'],
     { cwd: worktreeRoot, encoding: 'utf8' },
   );
   // Format: "<mode> <hash> <stage>\t<path>" (whitespace between fields is one or more spaces,
   // and a tab separates the stage from the path).
   assert.match(
     gitLsFiles,
-    /\b100644\b\s+\S+\s+\S+\s+templates\/.claude\/agents\/ukit-vision-analyst\.md/,
+    /\b100644\b\s+\S+\s+\S+\s+template_project\/.claude\/agents\/ukit-vision-analyst\.md/,
     `template must be git mode 100644.\nGot:\n${gitLsFiles}`,
   );
 
@@ -348,7 +348,7 @@ check('C4 unic-gateway suite stays green (no diff in this cycle, contract unchan
 check('mirror parity: template route-task.mjs is byte-identical to installed route-task.mjs', () => {
   const a = fs.readFileSync(routeTaskPath);
   const b = fs.readFileSync(templateRouteTaskPath);
-  assert.ok(a.equals(b), 'templates/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
+  assert.ok(a.equals(b), 'template_project/.claude/ukit/index/route-task.mjs must be byte-identical to .claude/ukit/index/route-task.mjs');
 });
 
 // --- cleanup ----------------------------------------------------------------

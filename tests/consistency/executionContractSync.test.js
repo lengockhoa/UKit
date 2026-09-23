@@ -66,9 +66,9 @@ function extractObjectLiteral(source, marker) {
   return null;
 }
 
-const routeTaskSource = fs.readFileSync(abs('templates/.claude/ukit/index/route-task.mjs'), 'utf8');
+const routeTaskSource = fs.readFileSync(abs('template_project/.claude/ukit/index/route-task.mjs'), 'utf8');
 const taskRoutingSource = fs.readFileSync(abs('src/index/taskRouting.js'), 'utf8');
-const templateConfig = JSON.parse(fs.readFileSync(abs('templates/ukit/storage/config.json'), 'utf8'));
+const templateConfig = JSON.parse(fs.readFileSync(abs('template_project/ukit/storage/config.json'), 'utf8'));
 
 describe('canonical execution contract tables', () => {
   it('covers the seven execution modes in the canonical order', () => {
@@ -156,7 +156,7 @@ describe('in-process routing consumes the canonical module', () => {
 });
 
 describe('route-task.mjs resolved-route contract stays locked to the canonical owner (M01.1)', () => {
-  const loadMirror = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+  const loadMirror = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
 
   it('exports the same route vocabulary constants', async () => {
     const mirror = await loadMirror();
@@ -244,7 +244,7 @@ describe('route-task.mjs resolved-route contract stays locked to the canonical o
 });
 
 describe('route-task.mjs v3 advisory blocks stay locked to the canonical owner', () => {
-  const loadMirror = () => import('../../templates/.claude/ukit/index/route-task.mjs');
+  const loadMirror = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
 
   it('mirrors the workflow policies byte-for-byte', async () => {
     const mirror = await loadMirror();
@@ -317,7 +317,7 @@ describe('route-task.mjs v3 advisory blocks stay locked to the canonical owner',
       { promptText: 'drop the sessions table', targetFile: 'migrations/0042_drop_sessions.sql' },
       { targetFile: '.claude/hooks/x.sh' },
       { targetFile: 'package.json' },
-      { targetFile: 'templates/.claude/hooks/x.sh' },
+      { targetFile: 'template_project/.claude/hooks/x.sh' },
       { activeSkillIds: ['discover-security'] },
       { executionMode: 'map-impact' },
       { promptText: 'keep claude code and codex in parity' },

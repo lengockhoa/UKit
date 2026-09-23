@@ -6,9 +6,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const TEMPLATE_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'handoff-resume.sh');
+const TEMPLATE_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'handoff-resume.sh');
 const LIVE_HOOK = path.join(PROJECT_ROOT, '.claude', 'hooks', 'handoff-resume.sh');
-const RUNTIME_SRC = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
+const RUNTIME_SRC = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
 
 let sandbox;
 let hookPath;

@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HOOK = path.join(ROOT, 'templates', '.claude', 'hooks', 'project-important.sh');
-const TEMPLATE_RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const HOOK = path.join(ROOT, 'template_project', '.claude', 'hooks', 'project-important.sh');
+const TEMPLATE_RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const RUNTIME_FILES = ['project-important.mjs', 'sensitive-value-scanner.mjs'];
 const PROJECT_FILE = 'PROJECT_IMPORTANT.md';
 const CACHE_RELATIVE = path.join('.ukit', 'storage', 'cache', 'project-important.cache');

@@ -13,10 +13,10 @@ import yaml from 'yaml';
 // deterministic envelope or the frozen warning line, always exit 0.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TEMPLATE_HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
-const TEMPLATE_RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const TEMPLATE_HOOKS = path.join(ROOT, 'template_project', '.claude', 'hooks');
+const TEMPLATE_RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const HOOK = path.join(TEMPLATE_HOOKS, 'project-important.sh');
-const TEMPLATE_SETTINGS = path.join(ROOT, 'templates', '.claude', 'settings.json');
+const TEMPLATE_SETTINGS = path.join(ROOT, 'template_project', '.claude', 'settings.json');
 const LIVE_SETTINGS = path.join(ROOT, '.claude', 'settings.json');
 const LIVE_HOOK = path.join(ROOT, '.claude', 'hooks', 'project-important.sh');
 const MANIFEST = path.join(ROOT, 'manifests', 'platform.full.yaml');
@@ -114,7 +114,7 @@ describe('project-important.sh — SessionStart mandate hook (TASK-041)', () => 
     expect(item.mergeStrategy).toBe('overwrite_with_backup');
     expect(item.enabledByDefault).toBe(true);
     expect(item.packs).toEqual(['core']);
-    expect(fs.existsSync(path.join(ROOT, 'templates', item.sourceTemplate))).toBe(true);
+    expect(fs.existsSync(path.join(ROOT, 'template_project', item.sourceTemplate))).toBe(true);
 
     const settingsItem = (manifest.items ?? []).find((entry) => entry.id === 'claude-settings-json');
     expect(settingsItem.requires).toContain('hook-project-important');
@@ -238,7 +238,7 @@ describe('project-important.sh — SessionStart mandate hook (TASK-041)', () => 
     const m = /SCRIPT(?:_PATH)?="\$PROJECT_ROOT\/\.claude\/ukit\/(index|runtime)\/([\w./-]+\.mjs)"/.exec(source);
     expect(m, 'SCRIPT must resolve .claude/ukit/runtime/project-important.mjs').toBeTruthy();
     expect(m[2]).toBe('project-important.mjs');
-    const wrapped = path.join(ROOT, 'templates', '.claude', 'ukit', m[1], m[2]);
+    const wrapped = path.join(ROOT, 'template_project', '.claude', 'ukit', m[1], m[2]);
     expect(fs.existsSync(wrapped)).toBe(true);
     const wrappedSource = fs.readFileSync(wrapped, 'utf8');
     expect(wrappedSource).toMatch(

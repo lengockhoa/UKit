@@ -5,8 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const STORE = '../../templates/.claude/ukit/runtime/hook-payload-store.mjs';
-const BRIDGE = '../../templates/.omp/hooks/pre/ukit-bridge.js';
+const STORE = '../../template_project/.claude/ukit/runtime/hook-payload-store.mjs';
+const BRIDGE = '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 describe('TASK-008 OMP-6: async payload staging under a real deadline', () => {
   let dir;
@@ -161,7 +161,7 @@ describe('TASK-008 CX-10: codex requiredBeforeCompletion renders only existing s
 
   it('codex settings template uses the rendered variable, not hardcoded lint/typecheck', () => {
     const template = fs.readFileSync(
-      path.join(__dirname, '../../templates/.codex/settings.json'),
+      path.join(__dirname, '../../template_project/.codex/settings.json'),
       'utf8',
     );
     expect(template).toContain('{{verification.requiredBeforeCompletion}}');

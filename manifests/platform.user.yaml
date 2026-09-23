@@ -10,7 +10,7 @@ description: >
 items:
   - id: user-readme
     type: config
-    sourceTemplate: user/README.md
+    sourceTemplate: README.md
     targetPath: README.md
     requires: []
     mergeStrategy: skip
@@ -21,7 +21,7 @@ items:
 
   - id: user-config
     type: config
-    sourceTemplate: user/storage/config.json
+    sourceTemplate: storage/config.json
     targetPath: storage/config.json
     requires: []
     mergeStrategy: skip
@@ -32,7 +32,7 @@ items:
 
   - id: user-playbook-bugfix
     type: config
-    sourceTemplate: user/playbooks/bug-fix.md
+    sourceTemplate: playbooks/bug-fix.md
     targetPath: playbooks/bug-fix.md
     requires: []
     mergeStrategy: skip
@@ -43,7 +43,7 @@ items:
 
   - id: user-playbook-issue
     type: config
-    sourceTemplate: user/playbooks/issue-implementation.md
+    sourceTemplate: playbooks/issue-implementation.md
     targetPath: playbooks/issue-implementation.md
     requires: []
     mergeStrategy: skip

@@ -2,7 +2,7 @@
 /**
  * omp-native-tiers.test.mjs — TASK-001 / cycle36
  *
- * Manifest test for the omp native-tier re-seat: `templates/.omp/config.yml`
+ * Manifest test for the omp native-tier re-seat: `template_project/.omp/config.yml`
  * must pin omp's native roles `smol`/`default`/`slow` (+ `vision`) with
  * back-compat aliases `lite`/`code`/`smart`, and all six `.omp/agents/*`
  * frontmatter must bind the native `@smol`/`@default`/`@slow`/`@vision` roles.
@@ -21,8 +21,8 @@ import YAML from 'yaml';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const abs = (p) => path.join(ROOT, p);
 
-const CONFIG_PATH = abs('templates/.omp/config.yml');
-const AGENTS_DIR = abs('templates/.omp/agents');
+const CONFIG_PATH = abs('template_project/.omp/config.yml');
+const AGENTS_DIR = abs('template_project/.omp/agents');
 
 // Neutralize the {{compact.autoCompactWindow}} placeholder before parsing, same as
 // tests/consistency/ompAgentParity.test.js — raw, it parses as a nested flow mapping

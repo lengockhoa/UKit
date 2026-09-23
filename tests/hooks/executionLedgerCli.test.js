@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
-import { evaluateCompletion, recordExecutionReceipt, readExecutionLedger, readResumeIntent, writeResumeIntent, verdictCurrent } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { evaluateCompletion, recordExecutionReceipt, readExecutionLedger, readResumeIntent, writeResumeIntent, verdictCurrent } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { makeGitRepo } from '../fixtures/gitRepo.js';
 
 // Mirror of the ledger's evidencePromptKey(): the logical request identity is the prompt
@@ -23,7 +23,7 @@ function promptKeyOf(text) {
 // throughout. Only a scratch install under /tmp caught it.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const ledgerScript = path.join(repoRoot, 'templates/.claude/ukit/runtime/execution-ledger.mjs');
+const ledgerScript = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
 
 const ROUTE_STATE = {
   requestKey: 'req-1',
@@ -75,11 +75,11 @@ beforeEach(() => {
   fs.copyFileSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
   // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
-    path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
+    path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
     path.join(realRoot, 'runtime/token-utils.mjs'),
   );
   fs.copyFileSync(
-    path.join(repoRoot, 'templates/.claude/ukit/runtime/async-lock.mjs'),
+    path.join(repoRoot, 'template_project/.claude/ukit/runtime/async-lock.mjs'),
     path.join(realRoot, 'runtime/async-lock.mjs'),
   );
   fs.mkdirSync(path.join(realRoot, '.claude/ukit'), { recursive: true });
@@ -1852,11 +1852,11 @@ describe('resume intent identity', () => {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
       fs.copyFileSync(
-        path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
+        path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),
       );
       fs.copyFileSync(
-        path.join(repoRoot, 'templates/.claude/ukit/runtime/async-lock.mjs'),
+        path.join(repoRoot, 'template_project/.claude/ukit/runtime/async-lock.mjs'),
         path.join(root, 'runtime/async-lock.mjs'),
       );
       // NO skill-router-state.json at all: the router crashed/timed out before persisting.
@@ -1894,11 +1894,11 @@ describe('resume intent identity', () => {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
       fs.copyFileSync(
-        path.join(repoRoot, 'templates/.claude/ukit/runtime/token-utils.mjs'),
+        path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),
       );
       fs.copyFileSync(
-        path.join(repoRoot, 'templates/.claude/ukit/runtime/async-lock.mjs'),
+        path.join(repoRoot, 'template_project/.claude/ukit/runtime/async-lock.mjs'),
         path.join(root, 'runtime/async-lock.mjs'),
       );
       const out = execFileSync(process.execPath, [path.join(root, 'runtime/execution-ledger.mjs'), '--evaluate-stop'], {
@@ -2414,7 +2414,7 @@ describe('appendDecision (v3 decision log)', () => {
   afterEach(() => { fs.rmSync(tmp, { recursive: true, force: true }); });
 
   it('writes header once and appends sanitized rows', async () => {
-    const { appendDecision } = await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const { appendDecision } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const r1 = await appendDecision(tmp, { phase: 'route', decision: 'chose shared-edit', why: 'mirror flagged', evidence: 'src/x.js:88', result: 'correct', now: Date.parse('2026-09-23T02:00:00Z') });
     expect(r1.appended).toBe(true);
     const r2 = await appendDecision(tmp, { phase: 'fix', decision: 'second\trow\nwith\rbreaks', now: Date.parse('2026-09-23T02:01:00Z') });
@@ -2427,7 +2427,7 @@ describe('appendDecision (v3 decision log)', () => {
   });
 
   it('formula-guards cells starting with = + - @', async () => {
-    const { appendDecision } = await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const { appendDecision } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const r = await appendDecision(tmp, { phase: 'p', decision: '=cmd|"/c calc"!A1', evidence: '-file.js', result: '@mention', why: '+plus' });
     const row = fs.readFileSync(r.path, 'utf8').split('\n')[1];
     const cells = row.split('\t');
@@ -2438,7 +2438,7 @@ describe('appendDecision (v3 decision log)', () => {
   });
 
   it('rejects empty decision and exposes no update/delete API', async () => {
-    const mod = await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+    const mod = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const r = await mod.appendDecision(tmp, { phase: 'p' });
     expect(r.appended).toBe(false);
     expect(fs.existsSync(path.join(tmp, '.ukit', 'storage', 'decisions.tsv'))).toBe(false);

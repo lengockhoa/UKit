@@ -5,8 +5,8 @@ import os from 'node:os';
 import fs from 'node:fs';
 
 const ROOT = process.cwd();
-const TEMPLATE_HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
-const TEMPLATE_RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const TEMPLATE_HOOKS = path.join(ROOT, 'template_project', '.claude', 'hooks');
+const TEMPLATE_RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 
 const SPAWN_TIMEOUT_MS = 20_000;
 

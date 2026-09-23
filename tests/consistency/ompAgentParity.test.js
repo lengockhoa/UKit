@@ -29,11 +29,11 @@ function readFrontmatter(filePath) {
   return { frontmatter, body, raw };
 }
 
-const claudeAgentsDir = abs('templates/.claude/agents');
-const ompAgentsDir = abs('templates/.omp/agents');
+const claudeAgentsDir = abs('template_project/.claude/agents');
+const ompAgentsDir = abs('template_project/.omp/agents');
 
 describe('all six omp agents exist with required frontmatter', () => {
-  it('templates/.omp/agents/ contains exactly the 6 expected files', () => {
+  it('template_project/.omp/agents/ contains exactly the 6 expected files', () => {
     const entries = fs.existsSync(ompAgentsDir)
       ? fs.readdirSync(ompAgentsDir).filter((f) => f.endsWith('.md')).sort()
       : [];
@@ -50,7 +50,7 @@ describe('all six omp agents exist with required frontmatter', () => {
     }
   });
 
-  it('the six omp name values deep-equal the six names read from templates/.claude/agents/*.md', () => {
+  it('the six omp name values deep-equal the six names read from template_project/.claude/agents/*.md', () => {
     const claudeNames = AGENT_NAMES.map(
       (name) => readFrontmatter(path.join(claudeAgentsDir, `${name}.md`)).frontmatter.name
     ).sort();
@@ -195,11 +195,11 @@ describe('edge: vendor-name substitution — no ported agent hardcodes a vendor 
     }
   });
 
-  const configPath = abs('templates/.omp/config.yml');
+  const configPath = abs('template_project/.omp/config.yml');
   const configExists = fs.existsSync(configPath);
 
   (configExists ? it : it.skip)(
-    'resolving each model through modelRoles in templates/.omp/config.yml yields a unic-* name for all six (skipped: templates/.omp/config.yml does not exist yet — TASK-003 not run in this worktree)',
+    'resolving each model through modelRoles in template_project/.omp/config.yml yields a unic-* name for all six (skipped: template_project/.omp/config.yml does not exist yet — TASK-003 not run in this worktree)',
     () => {
       // Neutralize the {{compact.autoCompactWindow}} placeholder before parsing: raw, it parses
       // as a nested flow mapping whose inner map becomes a KEY, and the yaml lib warns

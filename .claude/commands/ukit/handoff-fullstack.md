@@ -222,7 +222,7 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    ```
 
 3. **Write `docs/AI_HANDOFF/SPEC.md`** — the detailed implementation spec, from
-   `templates/docs/AI_HANDOFF/SPEC.md`'s section list (or RULES.md §Spec). It must be
+   `template_project/docs/AI_HANDOFF/SPEC.md`'s section list (or RULES.md §Spec). It must be
    concrete enough that an executor implements without guessing: exact paths, module and
    API names, schemas, validation rules, permissions, empty/error states, migration
    behavior, and test expectations — every applicable section filled, open questions

@@ -57,7 +57,7 @@ function execOmpConfigGet(projectRoot, ompPath) {
 
 async function readTemplateDenyMatches() {
   try {
-    const text = await fs.readFile(path.join(PACKAGE_ROOT, 'templates', '.omp', 'config.yml'), 'utf8');
+    const text = await fs.readFile(path.join(PACKAGE_ROOT, 'template_project', '.omp', 'config.yml'), 'utf8');
     const parsed = parse(text.replace(TEMPLATE_PLACEHOLDER_PATTERN, '0'));
     const patterns = parsed?.bash?.patterns;
     if (!Array.isArray(patterns)) return [];

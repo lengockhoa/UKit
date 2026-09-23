@@ -9,7 +9,7 @@ import {
 import {
   estimateVerificationMinutes as estimateVerificationMinutesTwin,
   validateTaskFile as validateTaskFileTwin,
-} from '../../templates/.claude/ukit/index/task-budget-validator.mjs';
+} from '../../template_project/.claude/ukit/index/task-budget-validator.mjs';
 
 // Fixture 1 — small, well-formed task. 1 target bullet, 4 test-case rows, single trivial
 // vitest run, Goal does not start with investigate.

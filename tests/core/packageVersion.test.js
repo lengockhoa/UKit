@@ -17,9 +17,8 @@ describe('package.json version', () => {
     expect(atLeast242).toBe(true);
   });
 
-  it('version is valid semver major.minor.patch and starts with 2.', () => {
+  it('version is valid semver major.minor.patch', () => {
     expect(pkg.version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(pkg.version.startsWith('2.')).toBe(true);
   });
 
   it('runtime config version tracks the package version', (ctx) => {

@@ -6,9 +6,9 @@ import os from 'node:os';
 import { spawnSync, execFile } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'context-hardcap-gate.sh');
+const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'context-hardcap-gate.sh');
 const MIRROR = path.join(PROJECT_ROOT, '.claude', 'hooks', 'context-hardcap-gate.sh');
-const RUNTIME_SRC = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const RUNTIME_SRC = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 
 let sandbox;
 let hookPath;
@@ -541,7 +541,7 @@ describe('context-hardcap-gate.sh', () => {
     expect(manifest).toMatch(/sourceTemplate: \.claude\/hooks\/context-hardcap-gate\.sh/);
 
     const settings = JSON.parse(
-      fs.readFileSync(path.join(PROJECT_ROOT, 'templates', '.claude', 'settings.json'), 'utf8'),
+      fs.readFileSync(path.join(PROJECT_ROOT, 'template_project', '.claude', 'settings.json'), 'utf8'),
     );
     expect(JSON.stringify(settings.hooks.PreToolUse)).toMatch(/context-hardcap-gate\.sh/);
   });

@@ -354,7 +354,7 @@ function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0 } = {}) {
 }
 
 // --- tee/ cache bound (BUG-C21-07, FR-006) -----------------------------------
-// Mirror of the bound in templates/.claude/ukit/runtime/output-compression.mjs —
+// Mirror of the bound in template_project/.claude/ukit/runtime/output-compression.mjs —
 // keep the two implementations identical. persistRawOutput wrote one preserved
 // file per compression and nothing ever deleted from tee/. Sweeps are SAMPLED
 // (~1/16 writes, UKIT_TEE_SWEEP_PROBABILITY to force/disable) and BOUNDED

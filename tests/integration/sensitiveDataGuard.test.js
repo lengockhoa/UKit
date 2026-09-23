@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 // Encoded blobs, code, prose and keyword assignments must flow.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HOOKS = [
-  path.join(repoRoot, 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh'),
+  path.join(repoRoot, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.sh'),
   path.join(repoRoot, '.claude', 'hooks', 'sensitive-data-guard.sh'),
 ];
 
@@ -77,7 +77,7 @@ const ENV = { ...process.env, CLAUDE_PROJECT_DIR: os.tmpdir() };
 
 describe('sensitive-data-guard.sh — format-true-only policy', () => {
   for (const hookPath of HOOKS) {
-    const label = hookPath.includes(`${path.sep}templates${path.sep}`) ? 'template copy' : 'dev copy';
+    const label = hookPath.includes(`${path.sep}template_project${path.sep}`) ? 'template copy' : 'dev copy';
     describe(label, () => {
       for (const c of CASES) {
         it(c.name, () => {

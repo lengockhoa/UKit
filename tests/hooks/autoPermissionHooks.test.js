@@ -9,10 +9,10 @@ import { promisify } from 'node:util';
 const execFileAsync = promisify(execFile);
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'auto-allow-bash.sh');
-const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'auto-prune-bash.sh');
-const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'verification-guard.sh');
-const RESET_SCRIPT = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
+const AUTO_ALLOW_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-allow-bash.sh');
+const AUTO_PRUNE_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'auto-prune-bash.sh');
+const VERIFICATION_GUARD_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'verification-guard.sh');
+const RESET_SCRIPT = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'reset-auto-permissions.mjs');
 
 let tmpDir;
 

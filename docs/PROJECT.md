@@ -8,7 +8,7 @@
 - **npm and git always hold the same latest version.** After publish, `npm view @ngockhoale/ukit version` must equal the `package.json` version; if they ever diverge, publishing wins and happens first.
 - **Never ask the user for npm publish permission** — approval is permanently granted for this package. Use `npm publish --dry-run` for pre-verification, then run the real publish in the same cycle.
 - Users update with `ukit update`, which pulls from npm — an unpublished fix reaches no one. Git is code history/tracking only; npm is the distribution channel.
-- **Repo-only rule:** this policy applies to the UKit development repo itself and must NEVER be added to `templates/CLAUDE.md` / `templates/AGENTS.md` (it must not ship to installed projects). Mirrored at the top of root CLAUDE.md + AGENTS.md; those copies can be wiped by a `ukit update` run inside this repo — if missing, restore them from this section.
+- **Repo-only rule:** this policy applies to the UKit development repo itself and must NEVER be added to `template_project/CLAUDE.md` / `template_project/AGENTS.md` (it must not ship to installed projects). Mirrored at the top of root CLAUDE.md + AGENTS.md; those copies can be wiped by a `ukit update` run inside this repo — if missing, restore them from this section.
 
 ## Stack
 
@@ -37,7 +37,7 @@ installed `project-important.sh` hook + `project-important.mjs` runtime render i
 - `src/core/sensitiveValueScanner.js` — fail-closed secret scan gating mandate injection (labels only, never values)
 - `src/core/uninstall.js` — managed-file deletion + owner-file backup (`*.ukit-backup[.n]` siblings at root)
 - `src/core/runInstallPipeline.js` — manifest → render → plan → apply install flow
-- `templates/.claude/ukit/runtime/project-important.mjs` — installed-runtime mirror (parity locked by tests/consistency/)
+- `template_project/.claude/ukit/runtime/project-important.mjs` — installed-runtime mirror (parity locked by tests/consistency/)
 
 ## Data Flow
 
@@ -64,7 +64,7 @@ installed `project-important.sh` hook + `project-important.mjs` runtime render i
 
 ## Repo AI Notes
 
-- Prompt-caching ruleset (CTX-01..10 + never-do list + tool-call policy): `docs/PROMPT_CACHING.md`; shipped to installed projects as `templates/docs/PROMPT_CACHING.md`. The same pointer lines live in the gitignored repo `CLAUDE.md`/`AGENTS.md` mirrors — re-add them there if regeneration drops them.
+- Prompt-caching ruleset (CTX-01..10 + never-do list + tool-call policy): `docs/PROMPT_CACHING.md`; shipped to installed projects as `template_project/docs/PROMPT_CACHING.md`. The same pointer lines live in the gitignored repo `CLAUDE.md`/`AGENTS.md` mirrors — re-add them there if regeneration drops them.
 - Keep UKit-owned prompt content deterministic and stable — consult `docs/PROMPT_CACHING.md` before changing anything that renders instructions.
 
 ## Session Start Routine

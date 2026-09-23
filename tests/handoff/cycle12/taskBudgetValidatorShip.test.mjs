@@ -23,7 +23,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
 const TEMPLATE_TWIN = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'index',
@@ -31,14 +31,14 @@ const TEMPLATE_TWIN = path.join(
 );
 const CLAUDE_PLANNER_TEMPLATE = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.claude',
   'agents',
   'handoff-planner.md',
 );
 const OMP_PLANNER_TEMPLATE = path.join(
   worktreeRoot,
-  'templates',
+  'template_project',
   '.omp',
   'agents',
   'handoff-planner.md',

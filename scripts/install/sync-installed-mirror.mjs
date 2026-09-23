@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // C5 (docs/AI_REPORT/archive/2026-09-20-CORRECTNESS.md §C5) — scoped mirror sync/check.
 //
-// The installed `.claude/` + `.omp/` mirror is a *rendered* copy of `templates/.claude`
-// + `templates/.omp`, and hand-copying it drifted three separate ways this cycle:
+// The installed `.claude/` + `.omp/` mirror is a *rendered* copy of `template_project/.claude`
+// + `template_project/.omp`, and hand-copying it drifted three separate ways this cycle:
 // a template change never re-copied, a raw copy that kept its literal `{{token}}`
 // because nobody rendered it, and `settings.json`'s two gateway-injected env keys,
 // which make whole-file byte identity impossible by construction. Parallel lanes
@@ -26,7 +26,7 @@
 //     user-owned, not template-derived. They are excluded from drift AND from apply —
 //     a hands-off file must never read as drift, and this tool is not an installer.
 //   * Mirror-only detection is limited to the target directories of *selected,
-//     non-link* manifest items — directories UKit owns wholesale from `templates/`.
+//     non-link* manifest items — directories UKit owns wholesale from `template_project/`.
 //     A blanket walk of `.claude/` reports ~226 false positives, because pack-gated
 //     skill libraries (e.g. `.claude/skills/frontend-vue/**` on a `core`-only project)
 //     are present in the mirror but intentionally outside the current plan. Those

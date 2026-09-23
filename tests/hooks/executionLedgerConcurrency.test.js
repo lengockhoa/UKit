@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { recordExecutionReceipt } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { recordExecutionReceipt } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 // TASK-027 — preserve execution-ledger evidence on lock timeout.
 //
@@ -20,7 +20,7 @@ import { recordExecutionReceipt } from '../../templates/.claude/ukit/runtime/exe
 //      quarantined too, and the main ledger stays parseable throughout.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const ledgerScript = path.join(repoRoot, 'templates/.claude/ukit/runtime/execution-ledger.mjs');
+const ledgerScript = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
 
 const ROUTE_STATE = {
   requestKey: 'req-1',
@@ -578,7 +578,7 @@ describe('TASK-003 F-4: journal-full still advances the continuation counter', (
 
   it('regression: a journal-full continuation still reaches MAX_CONTINUATIONS', { timeout: 20_000 }, async () => {
     const { incrementContinuation, markNotified, readExecutionLedger, evaluateCompletion } =
-      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+      await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const ledgerFile = ledgerFileFor(SESSION);
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     fs.writeFileSync(ledgerFile, JSON.stringify({
@@ -625,7 +625,7 @@ describe('TASK-003 F-4: journal-full still advances the continuation counter', (
 
   it('the next acquired lock folds sidecar ticks into the ledger and clears the sidecar', { timeout: 20_000 }, async () => {
     const { incrementContinuation, readExecutionLedger } =
-      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+      await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const ledgerFile = ledgerFileFor(SESSION);
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     fs.writeFileSync(ledgerFile, JSON.stringify({
@@ -659,7 +659,7 @@ describe('TASK-003 F-4: journal-full still advances the continuation counter', (
 
   it('regression: a notified sidecar tick on an unchanged base stamp still merges — no infinite finalNotice', { timeout: 20_000 }, async () => {
     const { markNotified, readExecutionLedger, evaluateCompletion } =
-      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+      await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const ledgerFile = ledgerFileFor(SESSION);
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     // Ledger already at the cap with a committed continuation stamp T. The
@@ -697,7 +697,7 @@ describe('TASK-003 F-4: journal-full still advances the continuation counter', (
 
   it('regression: sidecar ticks on a missing main ledger are visible and survive the next commit', { timeout: 20_000 }, async () => {
     const { incrementContinuation, readExecutionLedger } =
-      await import('../../templates/.claude/ukit/runtime/execution-ledger.mjs');
+      await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const ledgerFile = ledgerFileFor(SESSION);
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     // No main ledger file at all: pre-fix mergeContinuationSidecar returned null

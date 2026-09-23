@@ -8,7 +8,7 @@
  *
  * Spawns the real .sh files with a PreToolUse JSON payload on stdin, with
  * CLAUDE_PROJECT_DIR pointed at an fs.mkdtempSync sandbox. Per PLAN §7.4, the
- * WHOLE templates/.claude/ukit/index/ and templates/.claude/ukit/runtime/
+ * WHOLE template_project/.claude/ukit/index/ and template_project/.claude/ukit/runtime/
  * trees are copied into each sandbox, so a partial-copy fail-open cannot masquerade
  * as a pass. Plain node:assert/strict script, NOT a vitest spec.
  */
@@ -22,11 +22,11 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
-const ROUTER_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'skill-router.sh');
-const STALE_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'stale-spec-guard.sh');
-const PROTECT_HOOK = path.join(worktreeRoot, 'templates', '.claude', 'hooks', 'protect-files.sh');
-const TEMPLATE_UKIT_INDEX = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'index');
-const TEMPLATE_UKIT_RUNTIME = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'runtime');
+const ROUTER_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'skill-router.sh');
+const STALE_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'stale-spec-guard.sh');
+const PROTECT_HOOK = path.join(worktreeRoot, 'template_project', '.claude', 'hooks', 'protect-files.sh');
+const TEMPLATE_UKIT_INDEX = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'index');
+const TEMPLATE_UKIT_RUNTIME = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'runtime');
 
 let failures = 0;
 function check(name, fn) {

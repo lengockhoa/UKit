@@ -18,7 +18,7 @@ import { resolvePlaybook } from '../core/userPlaybooks.js';
 // --- v3 route-side advisory blocks (docs/pstack/SPEC-playbook-todo.md, ------------------
 // SPEC-principle-index.md, SPEC-model-roles.md). All three are additive stdout text —
 // they never change mode selection. Static text is byte-stable for prompt-cache reuse.
-// Mirrored literally in templates/.claude/ukit/index/route-task.mjs (parity-locked by
+// Mirrored literally in template_project/.claude/ukit/index/route-task.mjs (parity-locked by
 // tests/consistency/executionContractSync.test.js).
 
 // SPEC-playbook-todo §2.1: numbered step lists the model copies verbatim into its todo
@@ -247,7 +247,7 @@ export function deriveRiskFloor({
   if (
     /\bcross[- ]engine\b|\ball engines\b/i.test(signalText)
     || engineHits >= 2
-    || /^templates\/\.(claude|codex|omp)\//i.test(target)
+    || /^template_project\/\.(claude|codex|omp)\//i.test(target)
   ) {
     codes.push('cross-engine');
   }
@@ -1073,7 +1073,7 @@ function deriveExecutionScores({
 // asking for an explanation, not a repository change. Routing it to an investigation or
 // edit lane fabricates write/verification debt the completion gate then enforces against an
 // answer turn. Kept byte-equivalent to the shipped copies in
-// templates/.claude/ukit/index/route-task.mjs and templates/.claude/hooks/skill-router.sh;
+// template_project/.claude/ukit/index/route-task.mjs and template_project/.claude/hooks/skill-router.sh;
 // this is the canonical copy those are mirror-tested against. It deliberately ignores
 // targetFile: an edit order phrased as a question is caught by implementWords below, while a
 // pure targeted question ("how does X work?") is still just a question.

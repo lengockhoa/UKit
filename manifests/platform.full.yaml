@@ -248,7 +248,7 @@ items:
 
   # Shipped internal-orchestration detail (tier tables, subagent policy, sidecar review,
   # small-task maintainer, helper/runtime/budget/status detail, DuraOne). Extracted from
-  # templates/instructions/core.md in DOC-104; `overwrite_with_backup` so `ukit update`
+  # template_project/instructions/core.md in DOC-104; `overwrite_with_backup` so `ukit update`
   # refreshes it alongside the root contracts that point at it.
   - id: docs-ukit-internals
     type: config
@@ -1799,11 +1799,11 @@ items:
     packs:
       - core
 
-  # BUG-C21-14: this file shipped in templates/ but was never manifest-listed, so
+  # BUG-C21-14: this file shipped in template_project/ but was never manifest-listed, so
   # autoDiscoverTemplates:false silently skipped it and the agent-documented
   # `node .claude/ukit/index/task-budget-validator.mjs` command 404'd on installs.
   # tests/manifest/settingsHookCoverage.test.js now asserts every file under
-  # templates/.claude/ukit/index/ is covered, which immunizes the next added module.
+  # template_project/.claude/ukit/index/ is covered, which immunizes the next added module.
   - id: ukit-index-task-budget-validator-script
     type: config
     sourceTemplate: .claude/ukit/index/task-budget-validator.mjs
@@ -1837,7 +1837,7 @@ items:
   # under `.omp/` would buy nothing. `.omp/agents/` must be real files because omp skips
   # `.claude/agents/*.md` outright (TASK_AGENT_CONFIG_SOURCE = ".omp").
   # `autoDiscoverTemplates: false` means a template file without an item here is silently
-  # never installed — every file under `templates/.omp/` needs exactly one entry below.
+  # never installed — every file under `template_project/.omp/` needs exactly one entry below.
 
   - id: multi-omp-agents-md
     type: config

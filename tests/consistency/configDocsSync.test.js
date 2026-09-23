@@ -18,16 +18,16 @@ function walkFiles(dir, ext, out = []) {
 
 // A template that carries {{ variables }} is rendered on install, so it is expected
 // to differ from the active copy. Every other template must stay byte-identical —
-// that invariant is what keeps `.claude/` and `templates/.claude/` from drifting.
-describe('templates/.claude stays in sync with .claude', () => {
-  const templateDocs = walkFiles(abs('templates/.claude'), '.md');
+// that invariant is what keeps `.claude/` and `template_project/.claude/` from drifting.
+describe('template_project/.claude stays in sync with .claude', () => {
+  const templateDocs = walkFiles(abs('template_project/.claude'), '.md');
 
   it('finds template docs to check', () => {
     expect(templateDocs.length).toBeGreaterThan(0);
   });
 
   for (const templatePath of templateDocs) {
-    const rel = path.relative(abs('templates'), templatePath);
+    const rel = path.relative(abs('template_project'), templatePath);
     const activePath = abs(rel);
     if (!fs.existsSync(activePath)) continue;
 
@@ -42,7 +42,7 @@ describe('templates/.claude stays in sync with .claude', () => {
 
 describe('handoff config stays in sync between active and template', () => {
   const active = JSON.parse(fs.readFileSync(abs('.ukit/storage/config.json'), 'utf8'));
-  const template = JSON.parse(fs.readFileSync(abs('templates/ukit/storage/config.json'), 'utf8'));
+  const template = JSON.parse(fs.readFileSync(abs('template_project/ukit/storage/config.json'), 'utf8'));
 
   it('has the same handoff settings in both copies', () => {
     // Compared value-by-value: key order between the two files is not meaningful.
@@ -68,8 +68,8 @@ describe('docs never hardcode a handoff config value', () => {
   const docs = [
     ...walkFiles(abs('.claude/commands/ukit'), '.md'),
     ...walkFiles(abs('.claude/agents'), '.md'),
-    ...walkFiles(abs('templates/.claude/commands/ukit'), '.md'),
-    ...walkFiles(abs('templates/.claude/agents'), '.md'),
+    ...walkFiles(abs('template_project/.claude/commands/ukit'), '.md'),
+    ...walkFiles(abs('template_project/.claude/agents'), '.md'),
     // docs/AI_HANDOFF/archive/ is a historical record and is deliberately not scanned.
     abs('docs/AI_HANDOFF/RULES.md'),
   ].filter((p) => fs.existsSync(p));
@@ -97,7 +97,7 @@ describe('docs never hardcode a handoff config value', () => {
 });
 
 // The bug this guards: a `ukit install` run inside this repo (self-install) overwrites root
-// CLAUDE.md/AGENTS.md from templates/, silently wiping the repo-local Release Policy mirror
+// CLAUDE.md/AGENTS.md from template_project/, silently wiping the repo-local Release Policy mirror
 // that docs/PROJECT.md mandates at the top of both files. PROJECT.md says the copies "can be
 // wiped … if missing, restore them"; this test fails loudly the moment that happens instead of
 // leaving it to be noticed by hand. Root CLAUDE.md/AGENTS.md are gitignored dev mirrors, so the

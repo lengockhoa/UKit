@@ -11,9 +11,9 @@ let tmpDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-skill-audit-'));
-  const templateDestDir = path.join(tmpDir, 'templates/.claude/skills/skill-quality');
+  const templateDestDir = path.join(tmpDir, 'template_project/.claude/skills/skill-quality');
   await fs.mkdir(templateDestDir, { recursive: true });
-  const templateSourceDir = path.join(REPO_ROOT, 'templates/.claude/skills/skill-quality');
+  const templateSourceDir = path.join(REPO_ROOT, 'template_project/.claude/skills/skill-quality');
   for (const fileName of [
     'pressure-scenario-template.md',
     'rationalization-table-template.md',

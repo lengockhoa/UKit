@@ -21,11 +21,11 @@ import {
   runSessionCompact,
   runSessionStop,
   default as hook,
-} from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+} from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, '../..');
-const templateSettingsPath = path.join(repoRoot, 'templates', '.claude', 'settings.json');
+const templateSettingsPath = path.join(repoRoot, 'template_project', '.claude', 'settings.json');
 
 // --- fixtures / helpers -----------------------------------------------------
 
@@ -126,7 +126,7 @@ function buildEditPayload() {
 describe('case 1: event table matches settings.json exactly', () => {
   const settings = JSON.parse(fs.readFileSync(templateSettingsPath, 'utf8'));
 
-  it('HOOK_EVENT_MAP deep-equals the ordered script lists parsed out of templates/.claude/settings.json', () => {
+  it('HOOK_EVENT_MAP deep-equals the ordered script lists parsed out of template_project/.claude/settings.json', () => {
     const expected = {
       tool_call: {
         'Read|Grep|Glob': scriptsForMatcher(settings.hooks.PreToolUse, 'Read|Grep|Glob'),
@@ -512,7 +512,7 @@ describe('case 6: real omp v17.4.2 event and exec contracts', () => {
       const payloadFile = path.join(root, 'payload.json');
       fs.writeFileSync(payloadFile, JSON.stringify({ session_id: 'runner-sess', tool_name: 'Bash' }));
 
-      const runner = path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
+      const runner = path.join(repoRoot, 'template_project', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
       const result = spawnSync(process.execPath, [runner, `@${payloadFile}`, script], {
         encoding: 'utf8',
         timeout: 15000,
@@ -1857,7 +1857,7 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
       ),
     }));
     try {
-      const isolated = await import('../../templates/.omp/hooks/pre/ukit-bridge.js');
+      const isolated = await import('../../template_project/.omp/hooks/pre/ukit-bridge.js');
       const execCalls = [];
       const pi = {
         exec: async (command, args, options) => {
@@ -1915,7 +1915,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
   }
 
   function runChainRunner(root, scriptPaths, payload, envExtra = {}, timeoutMs = 8000) {
-    const runner = path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
+    const runner = path.join(repoRoot, 'template_project', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
     return spawnSync(process.execPath, [runner, JSON.stringify(payload), ...scriptPaths], {
       encoding: 'utf8',
       timeout: timeoutMs,
@@ -2085,7 +2085,7 @@ describe('TASK-018: output overflow taxonomy and chain ceiling', () => {
     // Source-level contract: the runner maps process-level kinds onto the chain
     // vocabulary and never collapses two distinct failure modes.
     const runnerSource = fs.readFileSync(
-      path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs'),
+      path.join(repoRoot, 'template_project', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs'),
       'utf8',
     );
     for (const kind of ['ok', 'exit-code', 'output-overflow', 'timeout', 'signal', 'error', 'budget-exhausted']) {
@@ -2256,7 +2256,7 @@ describe('review fix round 1 (minor): diagnostic redaction order', () => {
 describe('live/template bridge parity', () => {
   it('keeps the ignored live OMP bridge byte-identical to its template', () => {
     const liveBridge = path.join(repoRoot, '.omp', 'hooks', 'pre', 'ukit-bridge.js');
-    const templateBridge = path.join(repoRoot, 'templates', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
+    const templateBridge = path.join(repoRoot, 'template_project', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
     expect(fs.readFileSync(liveBridge, 'utf8')).toBe(fs.readFileSync(templateBridge, 'utf8'));
   });
 });
@@ -2568,7 +2568,7 @@ describe('TASK-031: OMP bridge payload transport — O(1) critical path and clas
 });
 
 describe('TASK-031: hook-payload-store.mjs — atomic payload lifecycle unit contracts', () => {
-  const loadStore = () => import('../../templates/.claude/ukit/runtime/hook-payload-store.mjs');
+  const loadStore = () => import('../../template_project/.claude/ukit/runtime/hook-payload-store.mjs');
   let dir;
 
   beforeEach(() => {
@@ -2700,7 +2700,7 @@ describe('TASK-002: omp tool_result mints exactly one omp-harnessed receipt', ()
     tempRoots.push(root);
     // An installed project: .claude is the synced template tree. A symlink keeps
     // the fixture cheap while the runner resolves real hook/runtime paths.
-    fs.symlinkSync(path.join(repoRoot, 'templates', '.claude'), path.join(root, '.claude'), 'dir');
+    fs.symlinkSync(path.join(repoRoot, 'template_project', '.claude'), path.join(root, '.claude'), 'dir');
     return root;
   }
 

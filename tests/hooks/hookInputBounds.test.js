@@ -6,9 +6,9 @@ import fs from 'node:fs';
 import { Readable } from 'node:stream';
 
 const ROOT = process.cwd();
-const HOOK_INPUT_MJS = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-input.mjs');
-const HOOK_INPUT_SH = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-input.sh');
-const TEMPLATE_HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
+const HOOK_INPUT_MJS = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-input.mjs');
+const HOOK_INPUT_SH = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-input.sh');
+const TEMPLATE_HOOKS = path.join(ROOT, 'template_project', '.claude', 'hooks');
 const TASK_WATCHDOG = path.join(TEMPLATE_HOOKS, 'task-watchdog.sh');
 const SENSITIVE_GUARD = path.join(TEMPLATE_HOOKS, 'sensitive-data-guard.sh');
 const PROJECT_IMPORTANT_HOOK = path.join(TEMPLATE_HOOKS, 'project-important.sh');

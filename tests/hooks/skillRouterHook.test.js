@@ -8,14 +8,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const PROJECT_ROOT = path.resolve(process.cwd());
 const SKILL_ROUTER_HOOK = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'hooks',
   'skill-router.sh',
 );
 const CACHE_UTILS_TEMPLATE = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'index',
@@ -23,7 +23,7 @@ const CACHE_UTILS_TEMPLATE = path.join(
 );
 const ROUTE_CATALOG_TEMPLATE = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'index',

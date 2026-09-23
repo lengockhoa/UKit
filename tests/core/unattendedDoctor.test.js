@@ -8,7 +8,7 @@ import { inspectUnattendedMode } from '../../src/core/unattendedDoctor.js';
 import { inspectPermissions } from '../../src/core/permissionDoctor.js';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
 
-// TASK-003 / B3 (SPEC §5 FR-003) — `templates/.omp/config.yml` ships the literal
+// TASK-003 / B3 (SPEC §5 FR-003) — `template_project/.omp/config.yml` ships the literal
 // `{{compact.autoCompactWindow}}`. Parsed raw, the `yaml` lib reads `{{...}}` as a flow
 // mapping sitting in KEY position and Node warns "Keys with collection values will be
 // stringified" on every `ukit doctor`. The synthetic-fixture cases below redirect the
@@ -19,7 +19,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal();
   async function readFile(filePath, ...rest) {
     const normalized = String(filePath).replace(/\\/g, '/');
-    if (templateFixture.text !== null && normalized.endsWith('/templates/.omp/config.yml')) {
+    if (templateFixture.text !== null && normalized.endsWith('/template_project/.omp/config.yml')) {
       return templateFixture.text;
     }
     return actual.readFile(filePath, ...rest);
@@ -30,7 +30,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 // Hermetic: force the YAML-fallback path regardless of a host `omp` binary.
 const MISSING_OMP = '/nonexistent/omp-binary-for-tests';
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TEMPLATE_OMP_CONFIG = path.join(PACKAGE_ROOT, 'templates', '.omp', 'config.yml');
+const TEMPLATE_OMP_CONFIG = path.join(PACKAGE_ROOT, 'template_project', '.omp', 'config.yml');
 const COLLECTION_VALUES_WARNING = 'Keys with collection values';
 
 let tmpDir;

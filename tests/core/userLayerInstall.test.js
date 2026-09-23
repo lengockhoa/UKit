@@ -27,7 +27,7 @@ afterEach(async () => {
 function pathConfig(overrides = {}) {
   return {
     projectRoot,
-    templatesRoot: path.join(PACKAGE_ROOT, 'templates'),
+    templatesRoot: path.join(PACKAGE_ROOT, 'template_project'),
     manifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'),
     userManifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.user.yaml'),
     installMetaPath: path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json'),

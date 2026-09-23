@@ -10,8 +10,8 @@ import { renderTemplateString } from '../../src/render/renderTemplate.js';
 import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const RUNNER = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-chain-runner.mjs');
-const SETTINGS = path.join(ROOT, 'templates/.claude/settings.json');
+const RUNNER = path.join(ROOT, 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs');
+const SETTINGS = path.join(ROOT, 'template_project/.claude/settings.json');
 
 function tmpDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), 'chain-'));

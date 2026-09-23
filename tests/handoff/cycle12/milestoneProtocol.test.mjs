@@ -7,13 +7,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(root, p));
 
-const T_TEMPLATE = 'templates/docs/AI_HANDOFF/tasks/_TEMPLATE.md';
+const T_TEMPLATE = 'template_project/docs/AI_HANDOFF/tasks/_TEMPLATE.md';
 const A_TEMPLATE = 'docs/AI_HANDOFF/tasks/_TEMPLATE.md';
-const T_CLAUDE_AGENT = 'templates/.claude/agents/feature-implementer.md';
-const T_OMP_AGENT = 'templates/.omp/agents/feature-implementer.md';
+const T_CLAUDE_AGENT = 'template_project/.claude/agents/feature-implementer.md';
+const T_OMP_AGENT = 'template_project/.omp/agents/feature-implementer.md';
 const M_CLAUDE_AGENT = '.claude/agents/feature-implementer.md';
 const M_OMP_AGENT = '.omp/agents/feature-implementer.md';
-const T_FULLSTACK = 'templates/.claude/commands/ukit/handoff-fullstack.md';
+const T_FULLSTACK = 'template_project/.claude/commands/ukit/handoff-fullstack.md';
 const M_FULLSTACK = '.claude/commands/ukit/handoff-fullstack.md';
 
 const pairs = [

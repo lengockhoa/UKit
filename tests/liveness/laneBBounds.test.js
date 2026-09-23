@@ -10,11 +10,11 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-import * as outputCompression from '../../templates/.claude/ukit/runtime/output-compression.mjs';
+import * as outputCompression from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
 import * as coreOutput from '../../src/core/output/index.js';
-import * as hookTelemetry from '../../templates/.claude/ukit/runtime/hook-telemetry.mjs';
-import * as execLedger from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
-import * as ompBridge from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+import * as hookTelemetry from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
+import * as execLedger from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+import * as ompBridge from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const tmpDirs = [];
@@ -54,7 +54,7 @@ describe('BUG-C21-08 provision-worktree git timeout', () => {
     fs.mkdirSync(path.join(mainRoot, '.claude'), { recursive: true });
     fs.mkdirSync(wtPath, { recursive: true });
 
-    const script = path.join(repoRoot, 'templates/.claude/ukit/index/provision-worktree.mjs');
+    const script = path.join(repoRoot, 'template_project/.claude/ukit/index/provision-worktree.mjs');
     const res = spawnSync(process.execPath, [script, wtPath, '--main-root', mainRoot], {
       encoding: 'utf8',
       timeout: 15000, // outer guard: pre-fix the script would hang forever
@@ -75,7 +75,7 @@ describe('BUG-C21-08 provision-worktree git timeout', () => {
 // --- BUG-C21-07: tee/ preserved-output dir is bounded ------------------------
 describe('BUG-C21-07 tee cache bound', () => {
   for (const [label, mod] of [
-    ['templates/.claude/ukit/runtime/output-compression.mjs', outputCompression],
+    ['template_project/.claude/ukit/runtime/output-compression.mjs', outputCompression],
     ['src/core/output/index.js', coreOutput],
   ]) {
     it(`${label} exports a bounded tee sweeper`, () => {

@@ -14,7 +14,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const RUNNER = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-chain-runner.mjs');
+const RUNNER = path.join(ROOT, 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs');
 
 // A decision-shaped marker. If a truncated capture were replayed it would read
 // as the verdict, so its absence from stdout is the real assertion.

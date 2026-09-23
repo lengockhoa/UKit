@@ -18,7 +18,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RUNTIME_MODULE = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',

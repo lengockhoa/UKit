@@ -2,7 +2,7 @@
  * sensitiveValueScanner.js (TASK-036)
  *
  * Shared source-side extraction of the high-confidence secret *value* scanner
- * that lives in templates/.claude/hooks/sensitive-data-guard.sh. One semantic
+ * that lives in template_project/.claude/hooks/sensitive-data-guard.sh. One semantic
  * implementation is consumed by the runtime hook mirror (TASK-038/039) and the
  * PROJECT_IMPORTANT.md renderer (TASK-037).
  *

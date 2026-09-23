@@ -6,9 +6,9 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
 
-const COMMANDS_DIR = 'templates/.claude/commands/ukit';
-const AGENTS_DIR = abs('templates/.claude/agents');
-const OMP_AGENTS_DIR = abs('templates/.omp/agents');
+const COMMANDS_DIR = 'template_project/.claude/commands/ukit';
+const AGENTS_DIR = abs('template_project/.claude/agents');
+const OMP_AGENTS_DIR = abs('template_project/.omp/agents');
 
 // All six /ukit:* commands. Only four carry delegation sites — see TASK-005.
 const ALL_FILES = [
@@ -188,7 +188,7 @@ describe('omp command parity — additive delegation sites (TASK-005)', () => {
     for (const name of names) {
       expect(
         CONTRACT_AGENT_NAMES.has(name),
-        `"${name}" is not a file under templates/.claude/agents/`
+        `"${name}" is not a file under template_project/.claude/agents/`
       ).toBe(true);
     }
 
@@ -200,12 +200,12 @@ describe('omp command parity — additive delegation sites (TASK-005)', () => {
           .map((f) => f.replace(/\.md$/, ''))
       );
       for (const name of names) {
-        expect(ompNames.has(name), `"${name}" is not a file under templates/.omp/agents/`).toBe(true);
+        expect(ompNames.has(name), `"${name}" is not a file under template_project/.omp/agents/`).toBe(true);
       }
     } else {
-      // templates/.omp/agents/ is ported by TASK-002; this task must stay independently
+      // template_project/.omp/agents/ is ported by TASK-002; this task must stay independently
       // testable regardless of that task's completion order.
-      console.log('templates/.omp/agents/ absent — skipping omp-side agent name check (TASK-002 not yet applied)');
+      console.log('template_project/.omp/agents/ absent — skipping omp-side agent name check (TASK-002 not yet applied)');
     }
   });
 

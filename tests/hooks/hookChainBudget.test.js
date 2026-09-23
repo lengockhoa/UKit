@@ -10,10 +10,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderTemplateString } from '../../src/render/renderTemplate.js';
 import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
-import { HOOK_EVENT_MAP } from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+import { HOOK_EVENT_MAP } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const SETTINGS_TEMPLATE = path.join(ROOT, 'templates/.claude/settings.json');
+const SETTINGS_TEMPLATE = path.join(ROOT, 'template_project/.claude/settings.json');
 const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
 
 const MAX_STEPS = 8; // P5 budget cap (current max is 6)

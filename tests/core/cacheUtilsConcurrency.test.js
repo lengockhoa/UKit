@@ -5,7 +5,7 @@ import os from 'node:os';
 import {
   writeRecentCacheEntry,
   readRecentCacheEntry,
-} from '../../templates/.claude/ukit/index/cache-utils.mjs';
+} from '../../template_project/.claude/ukit/index/cache-utils.mjs';
 
 async function makeTmpProject() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-cache-utils-'));

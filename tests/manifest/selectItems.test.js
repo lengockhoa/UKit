@@ -8,7 +8,7 @@ import { toSelectedAdapterItemIds } from '../../src/cli/adapters.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const platformManifestPath = resolve(repoRoot, 'manifests/platform.full.yaml');
-const templatesRoot = resolve(repoRoot, 'templates');
+const templatesRoot = resolve(repoRoot, 'template_project');
 
 async function walk(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -241,7 +241,7 @@ describe('selectManifestItems', () => {
     // case 5: autoDiscoverTemplates is false, so a template file with no manifest item
     // is silently never installed. Checked in BOTH directions: a missing item and a
     // dangling sourceTemplate are equally bad and neither surfaces during a normal install.
-    it('every templates/.omp file has exactly one manifest item, and no item dangles', async () => {
+    it('every template_project/.omp file has exactly one manifest item, and no item dangles', async () => {
       const manifest = await loadManifest(platformManifestPath);
       const ompItems = manifest.items.filter((item) => item.id.startsWith('multi-omp-'));
 

@@ -1,0 +1,150 @@
+# /ukit:handoff-create — Phase 1 + 2: Plan
+
+**Role: PLANNER**
+**Tool: any** (Claude Code / Codex / omp — your choice)
+**Model split:**
+- Read/understand → lite model (haiku · unic-lite · cheapest available)
+- Write plan + tasks → strong model (Opus · unic-smart · strongest available)
+
+> **omp model tiers:** the tiers above map to `.omp/config.yml`'s `modelRoles`, referenced from agent frontmatter as `@smol` / `@default` / `@slow`.
+
+## Problem / feature
+$ARGUMENTS
+
+> **Can be run multiple times.** If the plan or tasks aren't satisfactory after the first run, re-run `/ukit:handoff-create` to refine until the plan is good — as long as no task has been implemented yet.
+> **NO git commit. NO git push.** This phase only writes docs files. No code changes.
+
+---
+
+## Question Policy — this is the one phase that may ask
+
+Planning is the **only** place in the handoff pipeline where asking the human is allowed, and
+it is where every ambiguity must be burned off. Whatever is left unresolved here becomes a
+guess during implementation, where nobody is available to correct it.
+
+**Ask once, up front, batched.** Before Step 1, if the **Problem / feature** section above leaves a choice that changes
+*what gets built* — not how — collect every such question into a **single** `AskUserQuestion`
+call (max 4 questions, each with a `(Recommended)` first option). Then close the window.
+
+Ask about: ambiguous scope boundaries, conflicting interpretations of the request, which
+existing subsystem to extend versus replace, and any acceptance criterion you would otherwise
+invent. Do **not** ask about: file layout, naming, test framework choice, library versions
+already used in the repo, or anything the codebase or `docs/` already answers — resolve those
+by reading, and record the resolution in `PLAN.md §3`.
+
+Record every answer verbatim in `PLAN.md §1 Intent`. Downstream phases treat that section as
+the human's own words and never re-ask.
+
+After the batched call, run Steps 1–2.5 to completion without further questions.
+
+---
+
+## Step 1 — Read context (lite model)
+
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "ukit-small-task-maintainer"` (omp: the `task` tool with `agent: "ukit-small-task-maintainer"`). Do NOT read these files yourself in the current session — this step is contracted to the lite tier (haiku/unic-lite), which only the spawned agent's frontmatter model guarantees. Ask the agent to:
+
+1. Read `docs/AI_HANDOFF/INDEX.md` → current tasks + statuses (or "empty")
+2. Read `docs/AI_HANDOFF/ACTIVE.md` → active cycle info (or "no active cycle")
+3. Read `docs/AI_HANDOFF/RULES.md` → PLAN.md 6-section format + Task Gate required fields
+4. Read `docs/AI_HANDOFF/tasks/_TEMPLATE.md` → task file structure
+5. Return a compact summary. Do NOT write anything yet.
+
+> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the lite model, run the steps above yourself, keep the summary in context.
+
+---
+
+## Step 2 — Write plan + tasks (strong model)
+
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "handoff-planner"` (omp: the `task` tool with `agent: "handoff-planner"`), passing it the Step 1 summary and the problem/feature description. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees.
+
+The planner agent does the following (use Step 1 summary — do NOT re-read files):
+
+1. Check INDEX.md task statuses:
+   - All tasks are `ready` (planning only) → **re-run allowed**: overwrite PLAN.md and TASK-xxx.md freely — this is iterative refinement.
+   - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **do not overwrite**: that cycle is mid-flight and its task files carry executor reports and verdicts. Report which tasks are in flight and point the human at `/ukit:handoff-review` (to finish the cycle) or `/ukit:handoff-clear` (to abandon it). Planning is the one phase where stopping is correct — there is nothing safe to do automatically here.
+   - No tasks → fresh cycle, proceed normally.
+
+2. Resolve base branch:
+   ```bash
+   BASE=$(git symbolic-ref --short HEAD)
+   ```
+
+3. Write `docs/AI_HANDOFF/SPEC.md` — the detailed implementation spec (BẮT BUỘC before tasks).
+   Follow `docs/AI_HANDOFF/SPEC.md`'s template sections (or `template_project/docs/AI_HANDOFF/SPEC.md`
+   on a fresh tree): problem/context, goals, non-goals, user journeys, functional requirements
+   with Given/When/Then + error cases, fullstack scope (backend, schema/migrations, API
+   contract, UI+state, integration, security, performance, observability, deploy/rollback),
+   data model, edge cases, test matrix, acceptance criteria, migration steps, open questions
+   with chosen defaults, review checklist.
+
+   The spec must be concrete enough that an executor implements it WITHOUT guessing: exact
+   file paths, module names, API methods, statuses, schemas, validation rules, permissions,
+   empty/error states, migration behavior, and test expectations. Open questions are
+   resolved to a chosen default recorded inline — the plan phase is the only question
+   window, so anything left "TBD" becomes a guess downstream.
+
+4. Write `docs/AI_HANDOFF/PLAN.md` — all 6 sections mandatory:
+   - §1 Intent — problem + success definition
+   - §2 Scope — in / out of scope. **Add a constraint**: same-wave tasks must not modify the same file (prevents merge conflicts). If two tasks need the same file, make one depend on the other.
+   - §3 Approach — solution, trade-offs, alternatives rejected
+   - §4 Test Plan — happy path + ≥2 edge cases of different kinds + regression if bugfix (non-negotiable)
+   - §5 Verification — exact shell commands executor will run
+   - §6 Acceptance — done checklist (prefer verifiable criteria with commands)
+
+   Append a footer — **mandatory**. The PLAN.md write itself goes through, but a hook then blocks task-file creation and the final push until this footer is present:
+   ```
+   ## Planner Report
+   PLANNER_MODEL: <your exact model ID>
+   ```
+
+5. Create `docs/AI_HANDOFF/tasks/TASK-001.md`, `TASK-002.md`... from `_TEMPLATE.md`
+   Every task MUST have:
+   - Spec references (SPEC.md section IDs this task implements)
+   - Target Files (exact paths — no two tasks in same wave share a file)
+   - Dependencies (`TASK-xxx` or `none` — wave structure inferred from this, not stored separately)
+   - Test Cases (Type | Name | Expected — ≥1 happy + ≥2 edge cases of different kinds)
+   - Test Files (exact paths)
+   - Verification Commands (runnable shell commands)
+   - Acceptance Criteria (verifiable checklist)
+   Missing any field → status: `needs_breakdown`, never `ready`
+
+6. Update `INDEX.md` — one row per task, `status=ready`
+
+7. Update `ACTIVE.md`:
+   ```
+   Cycle: <ID>   Date: <YYYY-MM-DD>   Base: <BASE>
+   Goal: <1 sentence>
+   Spec: docs/AI_HANDOFF/SPEC.md
+   Tasks: <N> total
+   Status: planning_done — ready for executor
+   ```
+   Note: wave structure is inferred from task Dependencies fields — not stored here.
+
+8. Report: task IDs, dependency graph, any `needs_breakdown` + reason
+
+> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the strong model, execute steps 1–7 above yourself.
+
+---
+
+## Step 2.5 — Independent plan review (strong model, separate agent)
+
+**Loop cap — check first:** count `### Round` entries in PLAN.md's `## Plan Review Log` (0 if the section doesn't exist yet).
+
+- count = 0 → run the review below.
+- count = 1 and the round returned `Issues Found` → planner revises once, then run **one** more review round.
+- count ≥ 2 → do NOT invoke the reviewer again, and do not stop. Have the planner apply every outstanding finding directly to `PLAN.md` and the affected `TASK-xxx.md` files, append `### Round <N> — findings applied without re-review` listing what changed, then finish.
+
+Two independent strong-model passes shape the plan before any code is written — that gate is
+intact. What it no longer does is hand a stalled plan back and wait.
+
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`), passing `REVIEW_TARGET_TYPE=plan` and the paths to `docs/AI_HANDOFF/PLAN.md` AND `docs/AI_HANDOFF/SPEC.md`. This MUST be a separate agent invocation from Step 2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
+
+1. Reviewer reads `SPEC.md` + `PLAN.md` (no diff, no task files, no executor report), checks Completeness / Consistency / Clarity / Scope / YAGNI plus the spec quality gate — every requirement testable, every fullstack layer covered, dependencies explicit, no vague instruction left — see `.claude/agents/code-reviewer.md` → Spec/Plan Review — and appends its verdict to PLAN.md's `## Plan Review Log` (new round entry, prior rounds kept).
+2. `Issues Found` → route back to Step 2: planner revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for another Step 2.5 review (this becomes the next round). Do NOT commit or hand off to executor on `Issues Found`.
+3. `Approved` → append `PLAN_REVIEW: Approved by <reviewer model>` to PLAN.md's `## Planner Report` footer, then proceed.
+
+> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the strong model in a **separate** chat/session from Step 2, paste PLAN.md, review using the Spec/Plan Review checklist in `.claude/agents/code-reviewer.md`.
+
+---
+
+**Next:** switch to code model → `/ukit:handoff-implement`

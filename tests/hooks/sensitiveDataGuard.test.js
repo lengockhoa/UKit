@@ -7,10 +7,10 @@ import { createHash } from 'node:crypto';
 import yaml from 'yaml';
 import { fileURLToPath } from 'node:url';
 
-const HOOK = path.join(process.cwd(), 'templates', '.claude', 'hooks', 'sensitive-data-guard.sh');
+const HOOK = path.join(process.cwd(), 'template_project', '.claude', 'hooks', 'sensitive-data-guard.sh');
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LIVE_HOOK = path.join(REPO_ROOT, '.claude', 'hooks', 'sensitive-data-guard.sh');
-const SCANNER_MODULE = path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs');
+const SCANNER_MODULE = path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'sensitive-value-scanner.mjs');
 
 let tempRoot;
 
@@ -391,7 +391,7 @@ describe('sensitive-data-guard.sh — machine-generated envelope lane (UserPromp
 });
 
 // TASK-039: the high-confidence secret-VALUE scan delegates to the shared
-// runtime module templates/.claude/ukit/runtime/sensitive-value-scanner.mjs.
+// runtime module template_project/.claude/ukit/runtime/sensitive-value-scanner.mjs.
 // File/path classification and Bash command shapes stay in the hook. These
 // cases pin the extraction contract: no drifted pattern copy, identical
 // verdicts through both lanes, fail-closed scanner posture, watchdog arming,
@@ -401,7 +401,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
   // TASK-002 (C40): the scan logic moved to the dual-mode module; pins now read
   // the .mjs — the .sh is staging + env + delegation only.
   const MODULE_SRC = fs.readFileSync(
-    path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
+    path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
     'utf8',
   );
 
@@ -453,11 +453,11 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     // module + the salvage helper it imports so the fail-closed lane tested is
     // the real delegation, not a missing-file node crash.
     fs.copyFileSync(
-      path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
+      path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
       path.join(hooksDir, 'sensitive-data-guard.mjs'),
     );
     fs.copyFileSync(
-      path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs'),
+      path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs'),
       path.join(runtimeDir, 'hook-field-salvage.mjs'),
     );
     fs.chmodSync(stagedHook, 0o755);
@@ -488,11 +488,11 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     const stagedHook = path.join(stage, 'hooks', 'sensitive-data-guard.sh');
     fs.copyFileSync(HOOK, stagedHook);
     fs.copyFileSync(
-      path.join(REPO_ROOT, 'templates', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
+      path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.mjs'),
       path.join(stage, 'hooks', 'sensitive-data-guard.mjs'),
     );
     fs.copyFileSync(
-      path.join(REPO_ROOT, 'templates', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs'),
+      path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-field-salvage.mjs'),
       path.join(stage, 'ukit', 'runtime', 'hook-field-salvage.mjs'),
     );
     fs.chmodSync(stagedHook, 0o755);
@@ -529,7 +529,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+(\s+\w+=\S+)*\s+node\s+"\$HOOK_DIR\/sensitive-data-guard\.mjs"/);
     const decl = /SCRIPT_PATH="\$HOOK_DIR\/\.\.\/(ukit\/[\w./-]+\.mjs)"/.exec(HOOK_SRC);
     expect(decl, 'hook must declare SCRIPT_PATH="$HOOK_DIR/../ukit/runtime/sensitive-value-scanner.mjs"').not.toBeNull();
-    const resolved = path.join(REPO_ROOT, 'templates', '.claude', decl[1]);
+    const resolved = path.join(REPO_ROOT, 'template_project', '.claude', decl[1]);
     expect(resolved).toBe(SCANNER_MODULE);
     expect(fs.existsSync(resolved)).toBe(true);
     const src = fs.readFileSync(resolved, 'utf8');

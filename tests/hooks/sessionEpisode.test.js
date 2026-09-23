@@ -11,9 +11,9 @@ import { spawnSync } from 'node:child_process';
 // AND `ukit` resolves on PATH. Exports UKIT_SESSION_ID from stdin session_id.
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const HOOK = path.join(ROOT, 'templates', '.claude', 'hooks', 'session-episode.sh');
+const HOOK = path.join(ROOT, 'template_project', '.claude', 'hooks', 'session-episode.sh');
 const LIVE_HOOK = path.join(ROOT, '.claude', 'hooks', 'session-episode.sh');
-const TEMPLATE_SETTINGS = path.join(ROOT, 'templates', '.claude', 'settings.json');
+const TEMPLATE_SETTINGS = path.join(ROOT, 'template_project', '.claude', 'settings.json');
 const LIVE_SETTINGS = path.join(ROOT, '.claude', 'settings.json');
 
 const SPAWN_TIMEOUT_MS = 15_000;

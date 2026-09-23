@@ -11,7 +11,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const RUNNER = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-chain-runner.mjs');
+const RUNNER = path.join(ROOT, 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs');
 
 // Runner resolves projectRoot as <firstScript>/../.. — lay fixtures out as
 // <tmp>/.claude/hooks/<name>.mjs (same convention as hookChainModuleSteps).

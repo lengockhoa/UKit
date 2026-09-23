@@ -274,16 +274,18 @@ async function runUserLayerPass({
     // project install — the whole pass is advisory.
     const userPaths = buildUserPaths({ homeDir });
     userLayer.userRoot = userPaths.userRoot;
-    // pathConfig.userManifestPath is set by buildPathConfig; fall back to the
-    // package layout (templatesRoot's sibling manifests/) for callers that build
-    // pathConfig by hand (tests, embedded runners).
+    // pathConfig.userManifestPath / userTemplatesRoot are set by buildPathConfig;
+    // fall back to the package layout (templatesRoot's siblings manifests/ and
+    // template_user/) for callers that build pathConfig by hand.
     const userManifestPath = pathConfig.userManifestPath
       ?? path.join(pathConfig.templatesRoot, '..', 'manifests', 'platform.user.yaml');
+    const userTemplatesRoot = pathConfig.userTemplatesRoot
+      ?? path.join(pathConfig.templatesRoot, '..', 'template_user');
     const userManifest = await loadManifest(userManifestPath);
     const userPlan = await buildInstallPlan({
       manifest: userManifest,
       stackContext,
-      templatesRoot: pathConfig.templatesRoot,
+      templatesRoot: userTemplatesRoot,
       variables,
       projectRoot: userPaths.userRoot,
       selectedAdapterItemIds,

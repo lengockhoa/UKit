@@ -24,7 +24,7 @@ describe('CLI flag parsing owns only --tools', () => {
 });
 
 describe('route-task.mjs helper commands are shell-safe', () => {
-  const source = read('templates/.claude/ukit/index/route-task.mjs');
+  const source = read('template_project/.claude/ukit/index/route-task.mjs');
 
   it('buildHelperCommand shell-escapes intent and target (no JSON.stringify quoting)', () => {
     expect(source).toContain('function shellEscape(str)');

@@ -10,7 +10,7 @@ import {
   buildCompactPressureState as runtimeBuildCompactPressureState,
   registerPromptPressure as runtimeRegisterPromptPressure,
   registerThresholdCompactPlan as runtimeRegisterThresholdCompactPlan,
-} from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
+} from '../../template_project/.claude/ukit/runtime/compact-threshold.mjs';
 
 describe('compact runtime parity', () => {
   it('runtime mirror default thresholds match source', async () => {

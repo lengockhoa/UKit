@@ -20,8 +20,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const RUNNER = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-chain-runner.mjs');
-const TELEMETRY_MJS = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-telemetry.mjs');
+const RUNNER = path.join(ROOT, 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs');
+const TELEMETRY_MJS = path.join(ROOT, 'template_project/.claude/ukit/runtime/hook-telemetry.mjs');
 
 // Runner resolves projectRoot as <firstScript>/../.. so telemetry lands under
 // <tmp>/.ukit/... — the same fixture layout as tests/hooks/chainTelemetryRowShape.test.js.

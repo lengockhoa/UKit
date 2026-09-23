@@ -5,7 +5,7 @@ import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const TEMPLATE_ROOT = path.join(PROJECT_ROOT, 'templates');
+const TEMPLATE_ROOT = path.join(PROJECT_ROOT, 'template_project');
 const ANCHOR_SEARCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'anchor-search.mjs');
 const SAFE_PATCH = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'safe-patch.mjs');
 const PRE_EDIT_BACKUP = path.join(TEMPLATE_ROOT, '.claude', 'ukit', 'index', 'pre-edit-backup.mjs');

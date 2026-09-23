@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { evaluateCompletion } from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+import { evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 // TASK-005 / SPEC §5 FR-006 — Stop-gate re-check on high risk escalation (M01.4' tail).
 // When the persisted route carries `riskEscalation.level === 'high'`, requiredEvidence

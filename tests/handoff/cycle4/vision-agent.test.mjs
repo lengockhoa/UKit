@@ -14,9 +14,9 @@ import { dirname, resolve, join } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
 
-const templatePath = join(repoRoot, 'templates/.claude/agents/ukit-vision-analyst.md');
+const templatePath = join(repoRoot, 'template_project/.claude/agents/ukit-vision-analyst.md');
 const livePath = join(repoRoot, '.claude/agents/ukit-vision-analyst.md');
-const agentsDir = join(repoRoot, 'templates/.claude/agents');
+const agentsDir = join(repoRoot, 'template_project/.claude/agents');
 
 const templateRaw = readFileSync(templatePath, 'utf8');
 const liveRaw = readFileSync(livePath, 'utf8');
@@ -136,7 +136,7 @@ for (const [file, modelPattern] of Object.entries(expectedPreexisting)) {
 console.log('vision-agent test 11: 5 pre-existing agents untouched - PASS');
 
 // --- Test 12: mirror parity ---
-assert.equal(templateRaw, liveRaw, 'templates/.claude/agents/ukit-vision-analyst.md and .claude/agents/ukit-vision-analyst.md must be byte-identical');
+assert.equal(templateRaw, liveRaw, 'template_project/.claude/agents/ukit-vision-analyst.md and .claude/agents/ukit-vision-analyst.md must be byte-identical');
 console.log('vision-agent test 12: mirror parity - PASS');
 
 // --- Test 13: omp template must decide by probe, never refuse by name ---
@@ -145,7 +145,7 @@ console.log('vision-agent test 12: mirror parity - PASS');
 // vision lane enforcement rules, I must refuse to open, describe…"), leaving
 // images unread even when the backend could have seen them. Both agent
 // templates must therefore bind refusal to the Read probe result only.
-const ompTemplatePath = join(repoRoot, 'templates/.omp/agents/ukit-vision-analyst.md');
+const ompTemplatePath = join(repoRoot, 'template_project/.omp/agents/ukit-vision-analyst.md');
 const ompRaw = readFileSync(ompTemplatePath, 'utf8');
 assert.match(ompRaw, /probe/i, 'omp analyst template must frame the first image read as the capability probe');
 assert.match(ompRaw, /never by the lane's name/i, 'omp analyst template must forbid refusing by lane name');

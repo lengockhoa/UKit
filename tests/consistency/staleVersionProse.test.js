@@ -12,21 +12,21 @@ const STALE_RE = /v\d+\.\d+\.\d+/g;
 const RENDER_VAR_RE = /\{\{[\s\S]*?\}\}/g;
 const SCANNED_CLASSES = new Set(['canonical', 'generated']);
 
-// Files under scanned templates/ surfaces that legitimately carry a vX.Y.Z literal
+// Files under scanned template_project/ surfaces that legitimately carry a vX.Y.Z literal
 // (2026-09-19 sweep). Every entry MUST state why; .md entries MUST carry a written
 // justification of why a doc surface pins a version string.
 const ALLOWLIST = {
-  'templates/.gitignore':
+  'template_project/.gitignore':
     'comment records the release that removed the Antigravity adapter — historical fact, not shipped prose',
-  'templates/.claude/agents/code-reviewer.md':
+  'template_project/.claude/agents/code-reviewer.md':
     'rubric row quotes the literal "v1.5.5+ contract" wording of the reviewer refusal reason — contractual string, not version-pinned framing',
-  'templates/.omp/agents/code-reviewer.md':
+  'template_project/.omp/agents/code-reviewer.md':
     'omp mirror of the same reviewer rubric row quoting the "v1.5.5+ contract" refusal reason — contractual string, not version-pinned framing',
-  'templates/.claude/ukit/index/unic-gateway.mjs':
+  'template_project/.claude/ukit/index/unic-gateway.mjs':
     'code comments record the omp version the gateway detection was verified against — verification evidence, not prose',
-  'templates/.omp/hooks/pre/ukit-bridge.js':
+  'template_project/.omp/hooks/pre/ukit-bridge.js':
     'code comments record omp versions verified during source reads — verification evidence, not prose',
-  'templates/.omp/config.yml':
+  'template_project/.omp/config.yml':
     'comment records the omp version the config keys were verified against — verification evidence, not prose',
 };
 
@@ -68,12 +68,12 @@ function walkAll(dirRel) {
 }
 
 // Build the set of repo-relative files scanned by this check: every file of any
-// extension beneath registry `templates/` entries whose class is canonical or
+// extension beneath registry `template_project/` entries whose class is canonical or
 // generated. Dir entries include all nested files.
 function scannedPaths(doc) {
   const files = new Set();
   for (const e of doc.entries) {
-    if (typeof e.path !== 'string' || !e.path.startsWith('templates/')) continue;
+    if (typeof e.path !== 'string' || !e.path.startsWith('template_project/')) continue;
     if (!SCANNED_CLASSES.has(e.class)) continue;
     if (e.path.endsWith('/')) {
       for (const f of walkAll(e.path.slice(0, -1))) files.add(f);
@@ -92,7 +92,7 @@ function scanRepoFile(doc, relPath, paths = scannedPaths(doc)) {
 }
 
 describe('staleVersionProse — adapter surface scan (SPEC §8, FR-007)', () => {
-  it('zero vX.Y.Z literals outside {{ }} on scanned templates/ surfaces', () => {
+  it('zero vX.Y.Z literals outside {{ }} on scanned template_project/ surfaces', () => {
     const doc = loadRegistry();
     const paths = scannedPaths(doc);
     expect(paths.size).toBeGreaterThan(0);
@@ -111,8 +111,8 @@ describe('staleVersionProse — render-var exemption', () => {
     const sample = '## UKit v{{ukit.version}} Shared Runtime';
     expect(findStaleLiterals(sample)).toEqual([]);
   });
-  it('real templates/CLAUDE.md + AGENTS.md carry no stale literal outside render vars', () => {
-    for (const rel of ['templates/CLAUDE.md', 'templates/AGENTS.md']) {
+  it('real template_project/CLAUDE.md + AGENTS.md carry no stale literal outside render vars', () => {
+    for (const rel of ['template_project/CLAUDE.md', 'template_project/AGENTS.md']) {
       if (!fs.existsSync(abs(rel))) continue;
       expect(findStaleLiterals(fs.readFileSync(abs(rel), 'utf8'))).toEqual([]);
     }

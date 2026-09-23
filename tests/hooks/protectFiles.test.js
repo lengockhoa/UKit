@@ -5,7 +5,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
-const HOOK = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks', 'protect-files.sh');
+const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'protect-files.sh');
 
 // TASK-223: decisions now exit 0 on the direct host — capture stderr on the
 // success path too (execFileSync only exposes it on a thrown error).

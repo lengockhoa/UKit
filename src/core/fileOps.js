@@ -2,9 +2,9 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 // The shipped runtime carries the single lock implementation; src and the
-// installed package always ship templates/ together (package.json files list),
+// installed package always ship template_project/ together (package.json files list),
 // so the protocol twin delegates instead of keeping a driftable copy.
-import { journalDroppedLockMutation, withAsyncLock, withTransientFsRetry } from '../../templates/.claude/ukit/runtime/async-lock.mjs';
+import { journalDroppedLockMutation, withAsyncLock, withTransientFsRetry } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
 
 export async function pathExists(targetPath) {
   try {
@@ -185,7 +185,7 @@ const LOCK_MAX_WAIT_MS = 5_000;
  * flows in one process (parallel subagents). The lock is a directory created next
  * to the target file: `mkdir` is atomic, so exactly one caller can create it.
  *
- * The entire lock protocol lives in templates/.claude/ukit/runtime/async-lock.mjs
+ * The entire lock protocol lives in template_project/.claude/ukit/runtime/async-lock.mjs
  * (TASK-004 fix round 1): owner stamping (pid + token + pstart), recycled-pid
  * detection via recordedProcessGone, claim+quarantine stale reclaim, and verified
  * release exist exactly once there — this function and the token-utils.mjs twin

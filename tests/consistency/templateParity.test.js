@@ -49,23 +49,23 @@ function assertMirror(templateDir, liveDir) {
 }
 
 describe('template ↔ live mirror byte parity', () => {
-  it('.claude/hooks mirrors templates/.claude/hooks byte-for-byte', () => {
+  it('.claude/hooks mirrors template_project/.claude/hooks byte-for-byte', () => {
     assertMirror(
-      path.join(ROOT, 'templates', '.claude', 'hooks'),
+      path.join(ROOT, 'template_project', '.claude', 'hooks'),
       path.join(ROOT, '.claude', 'hooks'),
     );
   });
 
-  it('.claude/ukit/runtime mirrors templates/.claude/ukit/runtime byte-for-byte', () => {
+  it('.claude/ukit/runtime mirrors template_project/.claude/ukit/runtime byte-for-byte', () => {
     assertMirror(
-      path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime'),
+      path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime'),
       path.join(ROOT, '.claude', 'ukit', 'runtime'),
     );
   });
 
-  it('.claude/ukit/index mirrors templates/.claude/ukit/index byte-for-byte', () => {
+  it('.claude/ukit/index mirrors template_project/.claude/ukit/index byte-for-byte', () => {
     assertMirror(
-      path.join(ROOT, 'templates', '.claude', 'ukit', 'index'),
+      path.join(ROOT, 'template_project', '.claude', 'ukit', 'index'),
       path.join(ROOT, '.claude', 'ukit', 'index'),
     );
   });

@@ -23,7 +23,7 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../../..');
-const templatePath = resolve(repoRoot, 'templates/ukit/storage/config.json');
+const templatePath = resolve(repoRoot, 'template_project/ukit/storage/config.json');
 const livePath = resolve(repoRoot, '.ukit/storage/config.json');
 
 // Test 1: both configs are valid JSON
@@ -34,7 +34,7 @@ let templateCfg;
 try {
   templateCfg = JSON.parse(templateRaw);
 } catch (e) {
-  console.error('FAIL: templates/ukit/storage/config.json is not valid JSON:', e.message);
+  console.error('FAIL: template_project/ukit/storage/config.json is not valid JSON:', e.message);
   process.exit(1);
 }
 
@@ -143,18 +143,18 @@ const runtimeDefaults = buildDefaultRuntimeConfig();
 assert.deepEqual(
   runtimeDefaults.orchestration?.modelTiers,
   templateCfg.orchestration.modelTiers,
-  'runtimeConfig.js orchestration.modelTiers must mirror templates/ukit/storage/config.json'
+  'runtimeConfig.js orchestration.modelTiers must mirror template_project/ukit/storage/config.json'
 );
 assert.deepEqual(
   runtimeDefaults.orchestration?.escalation,
   templateCfg.orchestration.escalation,
-  'runtimeConfig.js orchestration.escalation must mirror templates/ukit/storage/config.json'
+  'runtimeConfig.js orchestration.escalation must mirror template_project/ukit/storage/config.json'
 );
 for (const key of Object.keys(EXPECTED_VISION_SUBAGENT_KEYS)) {
   assert.deepEqual(
     runtimeDefaults.subagents?.[key],
     templateCfg.subagents[key],
-    `runtimeConfig.js subagents.${key} must mirror templates/ukit/storage/config.json`
+    `runtimeConfig.js subagents.${key} must mirror template_project/ukit/storage/config.json`
   );
 }
 
@@ -197,7 +197,7 @@ assert.deepEqual(
 assert.equal(
   templateCfg.version,
   '{{ukit.version}}',
-  'templates/ukit/storage/config.json must keep "version": "{{ukit.version}}" placeholder'
+  'template_project/ukit/storage/config.json must keep "version": "{{ukit.version}}" placeholder'
 );
 
 // Test 13: cycle-3 invariants hold (regression)

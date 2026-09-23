@@ -9,21 +9,21 @@ import { WORKFLOW_POLICIES } from '../../src/index/taskRouting.js';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const userManifestPath = resolve(repoRoot, 'manifests/platform.user.yaml');
-const templatesRoot = resolve(repoRoot, 'templates');
+const userTemplatesRoot = resolve(repoRoot, 'template_user');
 
 const EXPECTED_ITEMS = [
-  { id: 'user-readme', sourceTemplate: 'user/README.md', targetPath: 'README.md' },
-  { id: 'user-config', sourceTemplate: 'user/storage/config.json', targetPath: 'storage/config.json' },
-  { id: 'user-playbook-bugfix', sourceTemplate: 'user/playbooks/bug-fix.md', targetPath: 'playbooks/bug-fix.md' },
+  { id: 'user-readme', sourceTemplate: 'README.md', targetPath: 'README.md' },
+  { id: 'user-config', sourceTemplate: 'storage/config.json', targetPath: 'storage/config.json' },
+  { id: 'user-playbook-bugfix', sourceTemplate: 'playbooks/bug-fix.md', targetPath: 'playbooks/bug-fix.md' },
   {
     id: 'user-playbook-issue',
-    sourceTemplate: 'user/playbooks/issue-implementation.md',
+    sourceTemplate: 'playbooks/issue-implementation.md',
     targetPath: 'playbooks/issue-implementation.md',
   },
 ];
 
 async function readPlaybookSeed(id) {
-  const raw = await fs.readFile(resolve(templatesRoot, `user/playbooks/${id}.md`), 'utf8');
+  const raw = await fs.readFile(resolve(userTemplatesRoot, `playbooks/${id}.md`), 'utf8');
   const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   expect(match, `${id}.md must start with frontmatter`).toBeTruthy();
   const frontmatter = YAML.parse(match[1]);
@@ -79,7 +79,7 @@ describe('manifests/platform.user.yaml', () => {
   });
 
   it('user config seed parses to the minimal defaults', async () => {
-    const raw = await fs.readFile(resolve(templatesRoot, 'user/storage/config.json'), 'utf8');
+    const raw = await fs.readFile(resolve(userTemplatesRoot, 'storage/config.json'), 'utf8');
     const config = JSON.parse(raw);
     expect(config.modelRoles).toEqual({
       code: 'code',

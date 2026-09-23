@@ -17,11 +17,11 @@
 - `scripts/index/`        — executable entrypoints: index build/refresh/query
 - `scripts/bug/`          — executable entrypoint: bug triage
 - `scripts/skill/`        — maintainer-only: `audit-skill.mjs` scaffolds skill-quality pressure-test scenarios (`yarn skill:audit`), not a `ukit` command
-- `templates/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
-- `templates/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
-- `templates/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
-- `templates/docs/AI_HANDOFF/` — cross-AI handoff folder template: ACTIVE.md (snapshot), RULES.md (flow), PLAN.md (brainstorm), INDEX.md (task index), tasks/ (per-task files), archive/ (completed cycles); installed with skip merge strategy
-- `templates/`            — all asset templates installed into target projects
+- `template_project/.claude/ukit/index/` — index/triage scripts shipped into target projects by UKit
+- `template_project/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
+- `template_project/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
+- `template_project/docs/AI_HANDOFF/` — cross-AI handoff folder template: ACTIVE.md (snapshot), RULES.md (flow), PLAN.md (brainstorm), INDEX.md (task index), tasks/ (per-task files), archive/ (completed cycles); installed with skip merge strategy
+- `template_project/`            — all asset templates installed into target projects
 - `manifests/`            — platform manifests (platform.full.yaml is the only active one)
 - `tests/`                — vitest unit + integration tests
 
@@ -48,8 +48,8 @@
 - `src/index/impactCatalog.js`      — classifies shared/runtime/template impact risk and source↔installed mirror counterparts
 - `src/index/impactContext.js`      — resolves call/import/test/mirror impact context for changed files
 - `src/bug/triageBug.js`           — maps bug signature to fast/deep lane + suspects + test hint
-- `src/core/skillProfile.js`       — word-count budget check for `templates/.claude/skills/*/SKILL.md` (backs `ukit doctor --skills`)
-- `src/core/projectImportant.js`   — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-code-point limit, strict UTF-8 decode, O_NOFOLLOW/O_NONBLOCK open); installed mirror `templates/.claude/ukit/runtime/project-important.mjs` is parity-locked by tests/consistency/
+- `src/core/skillProfile.js`       — word-count budget check for `template_project/.claude/skills/*/SKILL.md` (backs `ukit doctor --skills`)
+- `src/core/projectImportant.js`   — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-code-point limit, strict UTF-8 decode, O_NOFOLLOW/O_NONBLOCK open); installed mirror `template_project/.claude/ukit/runtime/project-important.mjs` is parity-locked by tests/consistency/
 - `src/core/opencodeSteer.js`      — legacy `opencode.json` detection + steer-to-delete message (warn-only, never writes/reinstalls); consumed by status, doctor, install pipeline, projectImportant (C37)
 - `src/core/sensitiveValueScanner.js` — high-confidence secret scan (returns labels only, never values) gating mandate injection; installed mirror `sensitive-value-scanner.mjs`
 - `src/core/gatewayProbe.js` + `src/core/gatewayResilienceEnv.js` — gateway health probe + managed env posture (fail-fast stream + non-streaming fallback)

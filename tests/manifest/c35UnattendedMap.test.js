@@ -13,10 +13,10 @@ import yaml from 'yaml';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const OMP_LIVE = resolve(repoRoot, '.omp/config.yml');
-const OMP_TEMPLATE = resolve(repoRoot, 'templates/.omp/config.yml');
-const UKIT_TEMPLATE_CFG = resolve(repoRoot, 'templates/ukit/storage/config.json');
+const OMP_TEMPLATE = resolve(repoRoot, 'template_project/.omp/config.yml');
+const UKIT_TEMPLATE_CFG = resolve(repoRoot, 'template_project/ukit/storage/config.json');
 const UKIT_LIVE_CFG = resolve(repoRoot, '.ukit/storage/config.json');
-const PRESETS_DIR = resolve(repoRoot, 'templates/adapter-presets');
+const PRESETS_DIR = resolve(repoRoot, 'template_project/adapter-presets');
 
 const APPROVAL_TOOLS = ['bash', 'eval', 'task', 'read', 'grep', 'write', 'edit', 'lsp', 'browser', 'computer'];
 
@@ -43,7 +43,7 @@ function collectLeafStrings(node, out = []) {
 
 describe('full tools.approval map (case 3)', () => {
   it.each([
-    ['templates/.omp/config.yml', OMP_TEMPLATE],
+    ['template_project/.omp/config.yml', OMP_TEMPLATE],
     ...(existsSync(OMP_LIVE) ? [['.omp/config.yml', OMP_LIVE]] : []),
   ])('%s sets approval: allow for all ten tools', (_label, path) => {
     const cfg = loadYaml(path);
@@ -86,7 +86,7 @@ describe('adapter-presets zero-prompt scan (case 5)', () => {
 
 describe('orchestration.permissionMode (case 7)', () => {
   it.each([
-    ['templates/ukit/storage/config.json', UKIT_TEMPLATE_CFG],
+    ['template_project/ukit/storage/config.json', UKIT_TEMPLATE_CFG],
     ...(existsSync(UKIT_LIVE_CFG) ? [['.ukit/storage/config.json', UKIT_LIVE_CFG]] : []),
   ])('%s has orchestration.permissionMode === unattended once the key exists', (label, path) => {
     const cfg = JSON.parse(readFileSync(path, 'utf8'));

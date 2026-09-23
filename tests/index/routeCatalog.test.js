@@ -12,6 +12,23 @@ const MANUAL_DEFAULT_SKILL_REASONS = {
   'verification-before-completion': 'This is a completion guard skill, not a first-route task skill.',
   'skill-quality': 'Maintainer-only pre-ship pressure-test, deliberately invoked, not a first-route task skill.',
   'project-learning': 'Retrospective pattern detection triggered at task completion, not from initial-prompt signals; not a first-route task skill.',
+  // v3 principle-index skills: cited via PRINCIPLE_INDEX in taskRouting.js, not
+  // auto-routed — they are decision principles, not task lanes.
+  'principle-attack-the-premise': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-boundary-discipline': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-encode-lessons-in-structure': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-fix-root-causes': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-foundational-thinking': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-guard-the-context-window': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-laziness-protocol': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-migrate-callers-then-delete-legacy-apis': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-minimize-reader-load': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-model-the-domain': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-never-block-on-the-human': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-prove-it-works': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-sequence-verifiable-units': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-subtract-before-you-add': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
+  'principle-test-behavior-not-implementation': 'Principle-index skill, cited via PRINCIPLE_INDEX not auto-routed.',
 };
 
 function normalizeRouteCatalog(catalog) {
@@ -43,7 +60,7 @@ function extractDefaultInstalledSkillIds(manifest) {
 
 describe('route catalog drift guard', () => {
   it('keeps the installed template route catalog aligned with the source route catalog', async () => {
-    const templateModule = await import('../../templates/.claude/ukit/index/route-catalog.mjs');
+    const templateModule = await import('../../template_project/.claude/ukit/index/route-catalog.mjs');
 
     expect(normalizeRouteCatalog(templateModule.ROUTE_CATALOG)).toEqual(
       normalizeRouteCatalog(ROUTE_CATALOG),

@@ -14,16 +14,16 @@ const abs = (p) => path.join(root, p);
 const exists = (p) => fs.existsSync(abs(p));
 const read = (p) => fs.readFileSync(abs(p), 'utf8');
 
-// SPEC §7.1: the four marker-bearing contract files. templates/.omp/RULES.md and
+// SPEC §7.1: the four marker-bearing contract files. template_project/.omp/RULES.md and
 // .omp/RULES.md are marker-free by policy (per-turn line tax; <80 budget in
 // ompContextLayer.test.js) and must never appear in any rule's marker_in.
 const MARKER_FILES = [
-  'templates/CLAUDE.md',
-  'templates/AGENTS.md',
+  'template_project/CLAUDE.md',
+  'template_project/AGENTS.md',
   'CLAUDE.md',
   'AGENTS.md',
 ];
-const MARKER_FREE_FILES = ['templates/.omp/RULES.md', '.omp/RULES.md'];
+const MARKER_FREE_FILES = ['template_project/.omp/RULES.md', '.omp/RULES.md'];
 
 const ID_RE = /^[A-Z]+(-[A-Z]+)*-\d{2}$/;
 const MARKER_RE = /<!--\s*RULES?:\s*([A-Z0-9-]+(?:[\s,]+[A-Z0-9-]+)*)\s*-->/g;
@@ -159,15 +159,15 @@ describe('instructionRules.yaml — SPEC §7.1/§7.2/§7.3 (DOC-101)', () => {
   it('the two template contract files exist on disk', () => {
     // Root CLAUDE.md/AGENTS.md are gitignored dev mirrors — absent in fresh
     // clones and in worktrees; they are checked only when present on disk.
-    expect(exists('templates/CLAUDE.md')).toBe(true);
-    expect(exists('templates/AGENTS.md')).toBe(true);
+    expect(exists('template_project/CLAUDE.md')).toBe(true);
+    expect(exists('template_project/AGENTS.md')).toBe(true);
   });
 
   it('every declared ID appears inside markers exactly once per marker_in file, and every critical anchor survives there', () => {
     const manifest = loadManifest();
     const texts = loadMarkerFileTexts();
     expect(Object.keys(texts)).toEqual(
-      expect.arrayContaining(['templates/CLAUDE.md', 'templates/AGENTS.md']),
+      expect.arrayContaining(['template_project/CLAUDE.md', 'template_project/AGENTS.md']),
     );
     const problems = validateRules(manifest, texts);
     expect(problems, problems.join('\n')).toEqual([]);
@@ -217,13 +217,13 @@ describe('instructionRules.yaml — SPEC §7.1/§7.2/§7.3 (DOC-101)', () => {
           title: 'fake',
           kind: 'critical',
           statement: 'x',
-          marker_in: ['templates/CLAUDE.md'],
+          marker_in: ['template_project/CLAUDE.md'],
           anchor: 'THIS ANCHOR DOES NOT EXIST ANYWHERE',
         },
       ],
     };
     const problems = validateRules(syntheticRules, {
-      'templates/CLAUDE.md': read('templates/CLAUDE.md'),
+      'template_project/CLAUDE.md': read('template_project/CLAUDE.md'),
     });
     expect(problems.join('\n')).toContain('anchor for FAKE-01 missing');
     // real critical anchors survive in every existing marker_in file
@@ -247,7 +247,7 @@ describe('path-scoped rules — DOC-302 (FR-003/FR-004)', () => {
     title: 'x',
     kind: 'supporting',
     statement: 'x',
-    marker_in: ['templates/CLAUDE.md'],
+    marker_in: ['template_project/CLAUDE.md'],
   });
 
   it('matchPathScope: `**` matches any depth under the scoped dir', () => {

@@ -71,6 +71,6 @@ describe('release truthfulness', () => {
       paths.filter((p) => /(^|\/)(benchmarks?|run-artifacts|transcripts)\//i.test(p)),
     ).toEqual([]);
 
-    expect(paths).toContain('templates/.claude/hooks/skill-router.sh');
+    expect(paths).toContain('template_project/.claude/hooks/skill-router.sh');
   });
 });

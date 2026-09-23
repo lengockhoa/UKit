@@ -7,7 +7,7 @@ import {
   incrementContinuation,
   readExecutionLedger,
   recordExecutionReceipt,
-} from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
+} from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 // TASK-026 vibecode liveness circuit breaker. H18: vibecode bypasses MAX_CONTINUATIONS,
 // and continuation counts 0,1,5,6,7,20,100 ALL returned continue=true — an evidence-free

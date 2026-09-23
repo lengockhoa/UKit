@@ -26,8 +26,8 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const worktreeRoot = path.resolve(__dirname, '../../..');
-const HOOKS_DIR = path.join(worktreeRoot, 'templates', '.claude', 'hooks');
-const RUNTIME_SRC = path.join(worktreeRoot, 'templates', '.claude', 'ukit', 'runtime');
+const HOOKS_DIR = path.join(worktreeRoot, 'template_project', '.claude', 'hooks');
+const RUNTIME_SRC = path.join(worktreeRoot, 'template_project', '.claude', 'ukit', 'runtime');
 
 const results = [];
 function check(name, fn) {
@@ -212,10 +212,10 @@ for (const hookName of ['context-window-guard.sh', 'context-hardcap-gate.sh']) {
 // ── stop-coordinator parity: all four consumers share the terminal predicate ──
 check('all RUN.md consumers treat done|blocked as terminal', () => {
   for (const rel of [
-    'templates/.claude/hooks/handoff-resume.sh',
-    'templates/.claude/hooks/context-window-guard.sh',
-    'templates/.claude/hooks/context-hardcap-gate.sh',
-    'templates/.claude/ukit/runtime/stop-coordinator.mjs',
+    'template_project/.claude/hooks/handoff-resume.sh',
+    'template_project/.claude/hooks/context-window-guard.sh',
+    'template_project/.claude/hooks/context-hardcap-gate.sh',
+    'template_project/.claude/ukit/runtime/stop-coordinator.mjs',
   ]) {
     const src = fs.readFileSync(path.join(worktreeRoot, rel), 'utf8');
     assert.match(src, /\^\(done\|blocked\)|done\\b.*blocked\\b/, `${rel} has no done|blocked terminal predicate`);

@@ -80,7 +80,7 @@ function route(root, promptText = 'apply the checkout idempotency rule') {
 before(async () => {
   workRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-route-memory-v2-'));
   const mod = await import(
-    pathToFileURL(path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs')).href
+    pathToFileURL(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs')).href
   );
   routeTask = mod.routeTask;
 });
@@ -239,7 +239,7 @@ test('template mirror is byte-identical to the working copy', async () => {
     path.join(PROJECT_ROOT, '.claude', 'ukit', 'index', 'route-task.mjs'),
   );
   const mirror = await fs.readFile(
-    path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'index', 'route-task.mjs'),
+    path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs'),
   );
 
   assert.deepEqual(mirror, working);

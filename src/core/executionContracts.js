@@ -4,8 +4,8 @@
 // this file:
 //   - src/index/taskRouting.js  (in-process routing: contracts + risk profiles + mode order)
 //   - src/core/runtimeConfig.js (config defaults: contracts minus runtime-only keys)
-//   - templates/ukit/storage/config.json (literal mirror of the config defaults)
-//   - templates/.claude/ukit/index/route-task.mjs (shipped standalone CLI: contracts + tiers)
+//   - template_project/ukit/storage/config.json (literal mirror of the config defaults)
+//   - template_project/.claude/ukit/index/route-task.mjs (shipped standalone CLI: contracts + tiers)
 //
 // route-task.mjs runs inside target projects and cannot import from src/, so it keeps a
 // literal copy — tests/consistency/executionContractSync.test.js locks that copy to these

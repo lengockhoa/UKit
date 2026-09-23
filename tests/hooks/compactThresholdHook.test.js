@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 const PROJECT_ROOT = path.resolve(process.cwd());
 const COMPACT_THRESHOLD_SCRIPT = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'ukit',
   'runtime',

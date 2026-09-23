@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 const PROJECT_ROOT = path.resolve(process.cwd());
 const REINJECT_CONTEXT_HOOK = path.join(
   PROJECT_ROOT,
-  'templates',
+  'template_project',
   '.claude',
   'hooks',
   'reinject-context.sh',

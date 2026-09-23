@@ -1,0 +1,145 @@
+## Core Rule
+<!-- RULES: CORE-01 CORE-02 -->
+- One command: `ukit install`; then work in natural language inside **Claude Code / Codex / omp**.
+- **Quality first, then speed, then token discipline.**
+- **Never stop after read-only steps** — implement/apply/fix continues to Edit/Write + verification same turn.
+
+## Fast Classification
+<!-- RULE: CLS-01 -->
+- **Trivial** — typo, label, rename, spacing, flag, obvious config. Act directly; no docs/index/agents.
+<!-- RULE: CLS-02 -->
+- **Simple** — 1-2 files, clear scope, existing pattern. Act directly; smallest useful context only.
+<!-- RULE: CLS-03 -->
+- **Non-trivial / Risky** — auth, security, migration, uninstall, shared runtime, race/flaky, data-loss. Index-first → skill → targeted verification.
+
+## Execution Contract (mandatory)
+<!-- RULE: EXEC-01 -->
+- Implement/apply/fix: continue until the actual edit is made or a real blocker — never stop after read-only inspection.
+<!-- RULE: EXEC-03 -->
+- Routed states (`pull-indexed-context`, `continuation required`): treat it as an internal continuation step, not a stopping point; finish the named milestone first.
+<!-- RULE: EXEC-02 -->
+- **No "done"/"applied"/"fixed" after Read/Grep/analysis alone** — needs concrete Edit/Write evidence this turn, plus verification when risky.
+<!-- RULE: EXEC-04 -->
+- **Every stop says why — no silent idle.** User-only-action stops open with `WAITING ON YOU: <command/action>` + one-shot wakeup (~20-30 min) when available; report errors verbatim.
+
+## Stall & Wait Reporting
+<!-- RULE: STALL-01 -->
+- Announce long waits: `Waiting for API response / tool result — will keep retrying; check your network/API provider if this persists`. Surface errors verbatim; suspect network/API — **never blame UKit**.
+<!-- RULE: STALL-02 -->
+- Stall rules extend EXEC-04 (every stop says why); they do not replace it.
+<!-- RULE: STALL-03 -->
+- **Conditional workaround only:** one tool call per assistant message only when malformed/concatenated tool-input errors are observed or the harness is known-affected — healthy hosts keep parallel calls.
+
+## Long-Run Continuity
+<!-- RULES: LONG-01 LONG-02 -->
+- Near token-cap: **LAND one thing** end-to-end (edit + verify, ≤3 tool calls), **DEFER** the rest to `docs/STATUS.md` or bounded `docs/AI_HANDOFF/` tasks, **DELEGATE** broad work to subagents. Then compact.
+- After compact/handoff: continue from persisted disk state — never reread pre-compact context; delegate broadly, keep replies short.
+- A run ends only on completion evidence, a genuine blocker, or a user-only action — every stop names its reason.
+
+## Index-First Loop
+<!-- RULE: IDX-01 -->
+1. Check the index is fresh (`.cache/index/`); stale/missing → `node .claude/ukit/index/refresh-index.mjs`. Query: `query-index.mjs "<error|symbol|path>"`; bugs: `triage.mjs "<error>"`.
+<!-- RULE: IDX-02 -->
+2. Open only the **top 1-3 suspect files first**, then widen — `outline:` jumps to `Read(file, offset=<line>)`.
+<!-- RULE: IDX-03 -->
+   The outline locates code, not behaviour — **code you are about to change must still be read**. Analog/reuse → `resolve-context`; non-code lanes skip.
+
+## Automatic Skill Activation (mandatory)
+<!-- RULE: SKILL-01 -->
+- On every non-trivial task — and again after the first relevant tool calls — **auto-activate the matching skill immediately**; users never name skills. Match from prompt wording and tool/file evidence.
+<!-- RULES: SKILL-02 SKILL-03 -->
+- Smallest effective set (1-2 skills); upgrade as evidence sharpens. Prefer routed context/verification over broad reading; reuse `.claude/ukit/skill-router-state.json` route memory.
+
+### Common skill triggers
+- review/audit/diff → `code-review` · bug/error/crash → `debugging-toolkit` · test/coverage → `testing-quality` · docs/README/`docs/` → `docs-quality` (`.claude/skills/docs-quality/SKILL.md`) · open-ended/continue → `next-step` · wrap-up/`docs/STATUS.md` → `update-status` · auth/security/risky → `discover-security` · stale workspace/cleanup → `repo-maintenance`
+
+## Internal Helper Policy
+<!-- RULES: HELP-01 HELP-02 -->
+- Prefer the internal index helpers (`node .claude/ukit/index/route-task.mjs`, `resolve-context.mjs`, `verify-context.mjs`) for routing, context, verification.
+- **Do not ask normal contributors to run internal helper commands** or memorize maintainer commands (`ukit doctor`, `ukit diff`, `ukit uninstall`) — run them yourself.
+<!-- RULE: FALLBACK-01 -->
+- Missing/corrupt runtime or stale workspace → rerun `ukit install`.
+
+## Skill Quality (maintainer-only)
+- Editing `template_project/.claude/` skills/agents → read `.claude/skills/skill-quality/SKILL.md` first.
+
+## UKit v{{ukit.version}} Shared Runtime
+- Runtime state: `.ukit/storage/`; `config.json` holds toggles (compact, token pipeline, router, memory, validation, Safe Patch). `ukit memory recall "<task>"` before asking users to restate decisions; `learn`/`promote`/`episode` manage memory; inspect via `ukit status` / `ukit memory export`. Route memory: `.claude/ukit/skill-router-state.json` (`previous-context`/`recent-output` first); cache: `.ukit/storage/cache/output-history.json` + `retriever-lanes.jsonl` + `tee/`. Hooks degrade to exit 0; missing/corrupt runtime → rerun `ukit install`.
+## Prompt Caching
+<!-- RULES: CTX-01 CTX-02 CTX-03 CTX-04 CTX-05 CTX-06 CTX-07 CTX-08 CTX-09 CTX-10 -->
+- Full ruleset: `docs/PROMPT_CACHING.md` (read on demand).
+
+## Safe Patch Protocol
+<!-- RULES: SAFE-02 SAFE-03 SAFE-01 -->
+- Risky/shared/large edits: prefer unique current-file anchors over line numbers or stale pasted blocks; missing/ambiguous `old_string` → re-read source, then apply, adapt, or skip.
+- Preserve UTF-8 BOM/no-BOM and LF/CRLF on existing files. Helper: `node .claude/ukit/index/safe-patch.mjs`.
+
+## Handoff Quality Gate — OPT-IN
+<!-- RULE: HAND-01 -->
+Chỉ active khi task đi qua `docs/AI_HANDOFF/` ("execute task TASK-xxx" hoặc `docs/AI_HANDOFF/tasks/*.md`); daily prompt giữ flow cũ. Khi active: đọc `docs/AI_HANDOFF/RULES.md` (4 phase + state machine + self-report). Config: `.ukit/storage/config.json` → `handoff.*`.
+
+## Context + Verification Budget
+<!-- RULE: BUDGET-01 -->
+- **Trivial**: no docs, no index query unless the target is unclear. **Simple**: `docs/MEMORY.md` + resolver-selected files/tests. **Non-trivial**: + `docs/PROJECT.md` + `docs/CODE_MAP.md`.
+<!-- RULES: BUDGET-02 BUDGET-03 -->
+- `docs/STATUS.md` for open-ended/continue; `docs/TASKS.md` only for queued-task prompts; `docs/WORKLOG.md` recent entries only. Verification: targeted first, widen on risk/shared scope, ask before broad runs.
+
+## Living Status Workflow
+<!-- RULE: STATUS-01 -->
+- `docs/STATUS.md` = compact current state — not source truth, never replaces index-first investigation.
+- "What next?"/"continue" → `next-step`; after meaningful work → `update-status`. `docs/TASKS.md` = local AI task queue — prefer `Ready for AI`.
+
+## Subagent Lanes (internal)
+<!-- RULE: SUBAG-02 -->
+- `ukit-small-task-maintainer` (`subagents.smallTaskModel`, default `unic-lite`) = sidecar lane for safe/reversible UKit chores — never block the user task; risky work hands back.
+<!-- RULE: SUBAG-01 -->
+- Direct execution is default for trivial/simple work; delegate only on real context shrink or parallel gains. Never ask users to name agents or agent commands.
+
+## Adaptive Autonomy
+<!-- RULE: AUTO-01 -->
+- `autonomy.level` in `.ukit/storage/config.json`: `conservative` | `balanced` (default) | `free-run` | `vibecode` (one prompt to a finished result; stops only on completion evidence, a genuine blocker, or a dangerous-command decision).
+
+## Unattended Completion Loop
+<!-- RULE: UNATTENDED-01 -->
+- `orchestration.permissionMode: unattended` = no human in the loop — UNDERSTAND → PLAN → IMPLEMENT → VERIFY → FIX → REVERIFY → COMPLETE. A turn ends only on COMPLETE evidence, a real external blocker, or a deny.
+<!-- RULE: UNATTENDED-02 -->
+- `maxAttemptsPerFailure: 2`, `maxRecoveryStrategies: 2` distinct fix strategies before reassessing — retry the same edit, then fix the cause differently; never loop one strategy.
+<!-- RULE: UNATTENDED-03 -->
+- BLOCKED only on true external blockers: missing credentials, dead service, unreachable network/API. Test failures, lint errors, review findings, ambiguity are NOT blockers — feed FIX.
+<!-- RULE: UNATTENDED-04 -->
+- A deny (hook/gate/permission) never becomes a question: pick the next safer alternative satisfying the intent, record the substitution. Never emit "do you want me to…" — decide and proceed.
+
+## 3-Tier Model Routing
+<!-- RULES: TIER-01 TIER-02 -->
+**Internal orchestration only — end users still use natural language. No new commands.**
+
+| Tier | Alias | Claude model |
+|------|-------|--------------|
+| lite | `unic-lite` | claude-haiku |
+| code | `unic-code` | claude-sonnet |
+| smart | `unic-smart` | claude-opus |
+
+- A tier binds only via an agent's `model:` field (`.claude/agents/*.md`; `.omp/agents/*.md` `@smol`/`@default`/`@slow`/`@vision` via `modelRoles`) — the session model never changes mid-turn. Contract map: `tiny-fix` → lite · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → code · `review-release` → smart; escalation: same file/symbol failing `debugLoopThreshold` (2) → one tier up, cap `smart`. `unic-vision` = capability lane (not cost) — never guess images; route to `ukit-vision-analyst`.
+
+## Skills
+- Canonical skills: `.claude/skills/`; adapter mirrors may exist (`.codex/skills/` → symlink). **omp** reads `.claude/skills/` via its `claude` provider.
+
+## Project Snapshot
+- Project: {{project.name}} | Root: {{project.root}} | Packs: {{project.stack}} | PM: {{runtime.packageManager}} | OS: {{runtime.os}} | Node: {{runtime.nodeVersion}} | Provider: {{providers.unic}}
+
+## Working Rules
+- Keep scope tight; smallest correct change set; reuse existing code. Update `docs/WORKLOG.md` after significant work; source contradicts docs → update docs. Use `{{runtime.packageManager}}`.
+
+## DuraOne Skill — Conditional Activation
+<!-- RULE: DURA-01 -->
+DuraOne skill chỉ active khi pack `duraone` được cài hoặc `.claude/skills/duraone/SKILL.md` tồn tại — khi active, đọc SKILL.md + references trước khi code; khi không, dùng generic standards + index patterns.
+
+## Completion Checklist
+- Requirements implemented · No unrelated changes · Verification executed + reported · Docs updated when source truth changed.
+
+## Handoff Fullstack Rules
+<!-- RULE: HAND-02 -->
+- `docs/AI_HANDOFF/RUN.md` là run cursor có thẩm quyền; `Phase:` ≠ `done`/`blocked` = run còn sống — Stop gate từ chối stop, trả về `Next:`. Chỉ `HANDOFF FULLSTACK COMPLETE`/`BLOCKED` kết thúc run — recap/checkpoint không phải completion; resume tự động mọi task chưa xong. Kết thúc cycle: docs sync → archive `archive/cycle-NN/` → `Phase: done`; `handoff-clear` bắt buộc đóng RUN.md. Full rules: `docs/AI_HANDOFF/RULES.md`.
+
+## Compact Instructions
+Compact giữa handoff run: giữ goal, RUN.md path + phase, task inventory + task đang làm, `Next:` step, blockers, verification evidence, commits, worktree/copy-back state, "compact không phải completion". Sau compact: đọc lại RUN.md + INDEX.md rồi chạy `Next:`.

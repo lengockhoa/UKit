@@ -1910,7 +1910,7 @@ function areBugIndexSnapshotsEqual(previousSnapshot, nextSnapshot) {
  * fell back to the project root when NONE of them existed. Partial matches were
  * the trap: a repo with a top-level `tests/` but its code in `packages/` indexed
  * `tests/` and silently nothing else. UKit's own repo hit exactly that — `src`,
- * `tests` and `manifests` all exist, so `templates/` (the entire shipped payload)
+ * `tests` and `manifests` all exist, so `template_project/` (the entire shipped payload)
  * was never indexed, and three releases shipped features that were dead on
  * arrival because the index kept pointing at `src/` and the hand-maintained
  * `.claude/` dev mirror instead.
@@ -2115,7 +2115,7 @@ async function collectGitTrackedFiles(rootDir, discovery = null) {
       return false;
     }
     // Git already applied the project's own ignore rules, so dot-directories it
-    // still lists are deliberate (UKit's `templates/.claude/**` is force-added).
+    // still lists are deliberate (UKit's `template_project/.claude/**` is force-added).
     // All that is left to defend against is a build directory someone committed.
     return !relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment));
   });

@@ -5,8 +5,8 @@ import os from 'node:os';
 import { withFileLock } from '../../src/core/fileOps.js';
 import { appendOutputHistory } from '../../src/core/output/index.js';
 import { updateCompactPressureFromPrompt } from '../../src/core/compact/threshold.js';
-import { updateCompactPressureFromPrompt as mirrorUpdateCompactPressureFromPrompt } from '../../templates/.claude/ukit/runtime/compact-threshold.mjs';
-import { withFileLock as mirrorWithFileLock } from '../../templates/.claude/ukit/runtime/token-utils.mjs';
+import { updateCompactPressureFromPrompt as mirrorUpdateCompactPressureFromPrompt } from '../../template_project/.claude/ukit/runtime/compact-threshold.mjs';
+import { withFileLock as mirrorWithFileLock } from '../../template_project/.claude/ukit/runtime/token-utils.mjs';
 
 const DEFAULT_OUTPUT_HISTORY_MAX_ENTRIES = 25;
 

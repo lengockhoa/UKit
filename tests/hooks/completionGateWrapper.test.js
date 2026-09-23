@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // vitest with --root from the main repo, so cwd-based roots would read another tree's
 // templates and silently test the wrong implementation.
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TEMPLATE_DIR = path.join(PROJECT_ROOT, 'templates', '.claude', 'hooks');
+const TEMPLATE_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks');
 const GATE_TEMPLATE = path.join(TEMPLATE_DIR, 'completion-gate.sh');
 const RECORD_TEMPLATE = path.join(TEMPLATE_DIR, 'record-execution.sh');
 
@@ -113,7 +113,7 @@ describe('completion-gate.sh / record-execution.sh fail-loud wrappers', () => {
     // budget (LEDGER_BUDGET_MS = 1500ms) on purpose: that is the only ordering in which
     // the coordinator's own deadline, not the ledger child's budget, ends the run.
     const runtimeDirName = path.join('.claude', 'ukit', 'runtime');
-    const templateRuntime = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+    const templateRuntime = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
     for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
       const dest = path.join(sandbox, runtimeDirName, name);
       fs.mkdirSync(path.dirname(dest), { recursive: true });

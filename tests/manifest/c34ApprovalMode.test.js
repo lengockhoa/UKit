@@ -15,7 +15,7 @@ import yaml from 'yaml';
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
 const OMP_LIVE = resolve(repoRoot, '.omp/config.yml');
-const OMP_TEMPLATE = resolve(repoRoot, 'templates/.omp/config.yml');
+const OMP_TEMPLATE = resolve(repoRoot, 'template_project/.omp/config.yml');
 
 function loadYaml(path) {
   return yaml.parse(readFileSync(path, 'utf8'));
@@ -31,7 +31,7 @@ const OMP_DENY_PATTERNS = [
 ];
 
 describe('template approvalMode pin (case 1)', () => {
-  it('templates/.omp/config.yml sets tools.approvalMode: yolo', () => {
+  it('template_project/.omp/config.yml sets tools.approvalMode: yolo', () => {
     const cfg = loadYaml(OMP_TEMPLATE);
     expect(cfg.tools?.approvalMode).toBe('yolo');
   });
@@ -53,7 +53,7 @@ describe('live approvalMode pin (case 2)', () => {
 
 describe('boundary sweep — no prompt value anywhere (case 4)', () => {
   it.each([
-    ['templates/.omp/config.yml', OMP_TEMPLATE],
+    ['template_project/.omp/config.yml', OMP_TEMPLATE],
     ...(existsSync(OMP_LIVE) ? [['.omp/config.yml', OMP_LIVE]] : []),
   ])('%s contains no approval value outside {allow, deny} or absent', (_label, path) => {
     const cfg = loadYaml(path);
@@ -81,7 +81,7 @@ describe('boundary sweep — no prompt value anywhere (case 4)', () => {
 
 describe('deny-set + trailing allow preservation (case 6)', () => {
   it.each([
-    ['templates/.omp/config.yml', OMP_TEMPLATE],
+    ['template_project/.omp/config.yml', OMP_TEMPLATE],
     ...(existsSync(OMP_LIVE) ? [['.omp/config.yml', OMP_LIVE]] : []),
   ])('%s keeps all 15 deny patterns + trailing `*` allow', (_label, path) => {
     const cfg = loadYaml(path);

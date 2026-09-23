@@ -11,29 +11,29 @@ import {
   signalProcessTree,
   GROUP_KILL_SUPPORTED,
   KILL_GRACE_MS,
-} from '../../templates/.claude/ukit/runtime/hook-process.mjs';
-import { withAsyncLock, LOCK_MAX_SLICE_MS } from '../../templates/.claude/ukit/runtime/async-lock.mjs';
+} from '../../template_project/.claude/ukit/runtime/hook-process.mjs';
+import { withAsyncLock, LOCK_MAX_SLICE_MS } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
 import {
   scanTranscriptTail,
   DEFAULT_TAIL_MAX_BYTES,
-} from '../../templates/.claude/ukit/runtime/transcript-tail.mjs';
+} from '../../template_project/.claude/ukit/runtime/transcript-tail.mjs';
 import {
   resolveContextCapacity,
   resolveContextCapTokens,
   DEFAULT_CAPACITY_TOKENS,
-} from '../../templates/.claude/ukit/runtime/context-capacity.mjs';
+} from '../../template_project/.claude/ukit/runtime/context-capacity.mjs';
 import {
   appendTelemetryRow,
   telemetryDirFor,
   safeName,
-} from '../../templates/.claude/ukit/runtime/hook-telemetry.mjs';
+} from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
 import {
   createPayloadReference,
   probePayloadIntegrity,
   sweepStalePayloads,
-} from '../../templates/.claude/ukit/runtime/hook-payload-store.mjs';
-import { coordinateStopDecisions } from '../../templates/.claude/ukit/runtime/stop-coordinator.mjs';
-import { evaluateStopWatchdog } from '../../templates/.claude/ukit/runtime/task-watchdog.mjs';
+} from '../../template_project/.claude/ukit/runtime/hook-payload-store.mjs';
+import { coordinateStopDecisions } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
+import { evaluateStopWatchdog } from '../../template_project/.claude/ukit/runtime/task-watchdog.mjs';
 import { discoverProjectFiles, IndexDiscoveryTimeoutError } from '../../src/index/buildIndex.js';
 import { classifyHang } from '../../src/diagnostics/classifyHang.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienceEnv.js';
@@ -54,7 +54,7 @@ import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienc
 //      C19 MAP table at the bottom, which fails if a declared lane is unreachable.
 
 const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'templates', '.claude', 'ukit', 'runtime');
+const TEMPLATE_RUNTIME = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
 const CHAIN_RUNNER = path.join(TEMPLATE_RUNTIME, 'hook-chain-runner.mjs');
 
 const NODE_BIN = process.execPath;

@@ -18,9 +18,9 @@ const LADDER_ANCHORS = [
 // The daily-mode test rule that Ponytail must NOT be used to weaken (roadmap §3).
 const DAILY_TEST_RULE = 'Tests only when touched code already has coverage';
 
-const claudeTemplate = abs('templates/.claude/agents/feature-implementer.md');
+const claudeTemplate = abs('template_project/.claude/agents/feature-implementer.md');
 const claudeActive = abs('.claude/agents/feature-implementer.md');
-const ompMirror = abs('templates/.omp/agents/feature-implementer.md');
+const ompMirror = abs('template_project/.omp/agents/feature-implementer.md');
 
 function read(filePath) {
   return fs.readFileSync(filePath, 'utf8');
@@ -68,7 +68,7 @@ describe('test 1 — happy: ladder anchors land in the Claude template Plan/Impl
 });
 
 describe('test 2 — happy (mirror integrity): active twin is byte-identical to the template', () => {
-  it('templates/.claude/agents/feature-implementer.md byte-equals .claude/agents/feature-implementer.md', () => {
+  it('template_project/.claude/agents/feature-implementer.md byte-equals .claude/agents/feature-implementer.md', () => {
     expect(fs.readFileSync(claudeActive).equals(fs.readFileSync(claudeTemplate))).toBe(true);
   });
 });

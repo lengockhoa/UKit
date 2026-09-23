@@ -10,7 +10,7 @@ let projectRoot;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-bp-'));
-  templatesRoot = path.join(tmpDir, 'templates');
+  templatesRoot = path.join(tmpDir, 'template_project');
   projectRoot = path.join(tmpDir, 'project');
   await fs.mkdir(templatesRoot, { recursive: true });
   await fs.mkdir(projectRoot, { recursive: true });
@@ -356,7 +356,7 @@ describe('buildInstallPlan — self-install doc protection', () => {
   // silently stopped refreshing that project's docs.
   it('keeps docs overwrite behavior when UKit is installed under node_modules', async () => {
     const localPackageRoot = path.join(projectRoot, 'node_modules', '@ngockhoale', 'ukit');
-    const localTemplates = path.join(localPackageRoot, 'templates');
+    const localTemplates = path.join(localPackageRoot, 'template_project');
     const docsDir = path.join(localTemplates, 'docs');
     await fs.mkdir(docsDir, { recursive: true });
     await fs.writeFile(path.join(localTemplates, 'CLAUDE.md'), 'claude template');

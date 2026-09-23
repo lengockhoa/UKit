@@ -17,11 +17,11 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { translateExecResult } from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+import { translateExecResult } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 const ROOT = process.cwd();
-const RUNTIME = path.join(ROOT, 'templates', '.claude', 'ukit', 'runtime');
-const HOOKS = path.join(ROOT, 'templates', '.claude', 'hooks');
+const RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
+const HOOKS = path.join(ROOT, 'template_project', '.claude', 'hooks');
 const HOOK_INPUT = path.join(RUNTIME, 'hook-input.sh');
 const CHAIN_RUNNER = path.join(RUNTIME, 'hook-chain-runner.mjs');
 const BLOCK_DANGEROUS = path.join(HOOKS, 'block-dangerous.sh');

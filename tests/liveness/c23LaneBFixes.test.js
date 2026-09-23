@@ -13,9 +13,9 @@ import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const runtimeDir = path.join(repoRoot, 'templates', '.claude', 'ukit', 'runtime');
-const indexDir = path.join(repoRoot, 'templates', '.claude', 'ukit', 'index');
-const hooksDir = path.join(repoRoot, 'templates', '.claude', 'hooks');
+const runtimeDir = path.join(repoRoot, 'template_project', '.claude', 'ukit', 'runtime');
+const indexDir = path.join(repoRoot, 'template_project', '.claude', 'ukit', 'index');
+const hooksDir = path.join(repoRoot, 'template_project', '.claude', 'hooks');
 const tmpDirs = [];
 const fifos = [];
 
@@ -152,12 +152,12 @@ describe('BUG-C23-02 compact-threshold deadline write lost on same-tick exit', (
 describe('BUG-C23-03 blocking gates announce the reason on stdout', () => {
   it('stale-spec-check blocked edit emits §8 JSON + exit 2', () => {
     const root = mkTmp('ssc-block');
-    fs.mkdirSync(path.join(root, 'templates'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'templates', 'x.sh'), 'echo hello\n');
+    fs.mkdirSync(path.join(root, 'template_project'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'template_project', 'x.sh'), 'echo hello\n');
     const result = spawnSync('node', [path.join(indexDir, 'stale-spec-check.mjs')], {
       input: JSON.stringify({
         tool_name: 'Edit',
-        tool_input: { file_path: 'templates/x.sh', old_string: 'this string is definitely not in the file' },
+        tool_input: { file_path: 'template_project/x.sh', old_string: 'this string is definitely not in the file' },
       }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       encoding: 'utf8',
@@ -170,8 +170,8 @@ describe('BUG-C23-03 blocking gates announce the reason on stdout', () => {
 
   it('post-edit-verify blocked delta emits §8 JSON + exit 2', () => {
     const root = mkTmp('pev-block');
-    fs.mkdirSync(path.join(root, 'templates'), { recursive: true });
-    const target = path.join(root, 'templates', 'x.sh');
+    fs.mkdirSync(path.join(root, 'template_project'), { recursive: true });
+    const target = path.join(root, 'template_project', 'x.sh');
     fs.writeFileSync(target, 'a\nb\nc\nd\ne\n');
     // Seed the pre-edit backup manifest post-edit-verify reads.
     const rollbackDir = path.join(root, '.ukit', 'storage', 'backups', 'rollback');
@@ -181,9 +181,9 @@ describe('BUG-C23-03 blocking gates announce the reason on stdout', () => {
     fs.mkdirSync(manifestDir, { recursive: true });
     fs.writeFileSync(
       path.join(manifestDir, 'manifest.jsonl'),
-      `${JSON.stringify({ file: 'templates/x.sh', rollbackPath: '.ukit/storage/backups/rollback/x.sh' })}\n`,
+      `${JSON.stringify({ file: 'template_project/x.sh', rollbackPath: '.ukit/storage/backups/rollback/x.sh' })}\n`,
     );
-    // Deterministic block: templates/ is shared-risk-strict and deltaMaxHunks=0
+    // Deterministic block: template_project/ is shared-risk-strict and deltaMaxHunks=0
     // means ANY changed hunk exceeds the budget.
     fs.mkdirSync(path.join(root, '.ukit', 'storage'), { recursive: true });
     fs.writeFileSync(
@@ -192,7 +192,7 @@ describe('BUG-C23-03 blocking gates announce the reason on stdout', () => {
     );
     fs.writeFileSync(target, 'a1\nb\nc1\nd\ne1\n'); // 3 separated hunks > cap 1
     const result = spawnSync('node', [path.join(indexDir, 'post-edit-verify.mjs')], {
-      input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'templates/x.sh' } }),
+      input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: 'template_project/x.sh' } }),
       env: { ...process.env, CLAUDE_PROJECT_DIR: root },
       encoding: 'utf8',
       timeout: 15000,

@@ -440,7 +440,7 @@ describe('orchestration.permissionMode (TASK-008)', () => {
     const { fileURLToPath } = await import('node:url');
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
     const paths = [
-      path.join(repoRoot, 'templates', 'ukit', 'storage', 'config.json'),
+      path.join(repoRoot, 'template_project', 'ukit', 'storage', 'config.json'),
       path.join(repoRoot, '.ukit', 'storage', 'config.json'),
     ];
 

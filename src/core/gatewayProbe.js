@@ -10,7 +10,7 @@
  *     error envelope slip through and kill the user's turn.
  *
  * Self-contained and hermetic: `fetchImpl` is injectable. `resolveGatewayBaseUrl` mirrors the
- * 3-tier probe order from templates/.claude/ukit/index/unic-gateway.mjs (env → project
+ * 3-tier probe order from template_project/.claude/ukit/index/unic-gateway.mjs (env → project
  * .claude/settings.json → home ~/.claude/settings.json) but is intentionally duplicated
  * here per PLAN.md §3 (cross-task coupling is the cheaper-than-it-looks debt — see plan).
  *
@@ -65,7 +65,7 @@ function readSettingsBaseUrl(filePath) {
 
 /**
  * Detects the current custom-gateway base URL using the same 3-tier probe order as
- * `templates/.claude/ukit/index/unic-gateway.mjs` (generalized — fires on any non-empty
+ * `template_project/.claude/ukit/index/unic-gateway.mjs` (generalized — fires on any non-empty
  * value, not only the UNIC token):
  *   1. env.ANTHROPIC_BASE_URL
  *   2. <projectRoot>/.claude/settings.json -> env.ANTHROPIC_BASE_URL

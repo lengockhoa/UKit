@@ -15,7 +15,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 describe('shipped runtime config parity (BUG-C21-17)', () => {
   it('subagents.decisionPolicy.decisions matches the code default', () => {
     const shipped = JSON.parse(
-      readFileSync(resolve(repoRoot, 'templates/ukit/storage/config.json'), 'utf8'),
+      readFileSync(resolve(repoRoot, 'template_project/ukit/storage/config.json'), 'utf8'),
     );
     const defaults = buildDefaultRuntimeConfig();
 
@@ -28,7 +28,7 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
     // decisions-only parity left smallTaskUseCases/keepMainModelFor/optimizeOrder
     // drifting silently — same drift class as C21-17. Guard all of them.
     const shipped = JSON.parse(
-      readFileSync(resolve(repoRoot, 'templates/ukit/storage/config.json'), 'utf8'),
+      readFileSync(resolve(repoRoot, 'template_project/ukit/storage/config.json'), 'utf8'),
     );
     const defaults = buildDefaultRuntimeConfig();
 
@@ -51,7 +51,7 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
   // graph blocks and retriever.weights.vector added this cycle.
   it('every codeIntel key in the code default exists in the shipped template with the same value', () => {
     const shipped = JSON.parse(
-      readFileSync(resolve(repoRoot, 'templates/ukit/storage/config.json'), 'utf8'),
+      readFileSync(resolve(repoRoot, 'template_project/ukit/storage/config.json'), 'utf8'),
     );
     const defaults = buildDefaultRuntimeConfig();
 

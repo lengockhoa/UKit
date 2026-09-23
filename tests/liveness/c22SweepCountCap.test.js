@@ -4,10 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import * as outputCompression from '../../templates/.claude/ukit/runtime/output-compression.mjs';
-import * as hookTelemetry from '../../templates/.claude/ukit/runtime/hook-telemetry.mjs';
-import * as execLedger from '../../templates/.claude/ukit/runtime/execution-ledger.mjs';
-import * as ompBridge from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+import * as outputCompression from '../../template_project/.claude/ukit/runtime/output-compression.mjs';
+import * as hookTelemetry from '../../template_project/.claude/ukit/runtime/hook-telemetry.mjs';
+import * as execLedger from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+import * as ompBridge from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 // TASK-066 — BUG-C22-10/11/12/13: sampled sweeps capped their scan at
 // maxEntries=128 < maxFiles, so `overflow` computed from the scanned sample was

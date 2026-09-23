@@ -38,7 +38,7 @@ describe('instructionRenderer — committed render matches disk (DOC-102)', () =
 
   it('RULES.md preamble block reproduced verbatim between banner and ## 1.', async () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
-    const rules = rendered.get('templates/.omp/RULES.md');
+    const rules = rendered.get('template_project/.omp/RULES.md');
     expect(rules).toBeTruthy();
     const preamble =
       'omp re-attaches this file near every turn from its native location (`.omp/RULES.md` only, never a\n' +
@@ -102,22 +102,22 @@ describe('instructionRenderer — repo/template boundary', () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
     expect(rendered.get('CLAUDE.md')).toContain('## Release Policy');
     expect(rendered.get('AGENTS.md')).toContain('## Release Policy');
-    expect(rendered.get('templates/CLAUDE.md')).not.toContain('## Release Policy');
-    expect(rendered.get('templates/AGENTS.md')).not.toContain('## Release Policy');
-    expect(rendered.get('templates/.omp/RULES.md')).not.toContain('## Release Policy');
+    expect(rendered.get('template_project/CLAUDE.md')).not.toContain('## Release Policy');
+    expect(rendered.get('template_project/AGENTS.md')).not.toContain('## Release Policy');
+    expect(rendered.get('template_project/.omp/RULES.md')).not.toContain('## Release Policy');
   });
 
   it('markers from TASK-003 survive rendering', async () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
-    const claude = rendered.get('templates/CLAUDE.md');
+    const claude = rendered.get('template_project/CLAUDE.md');
     const manifest = YAML.parse(read('manifests/instructionRules.yaml'));
     const byId = new Map(manifest.rules.map((r) => [r.id, r]));
     for (const id of ['EXEC-01', 'CTX-01', 'IDX-02']) {
       const rule = byId.get(id);
       expect(rule, `manifest must declare ${id}`).toBeTruthy();
-      expect(rule.marker_in).toContain('templates/CLAUDE.md');
+      expect(rule.marker_in).toContain('template_project/CLAUDE.md');
       const markerRe = new RegExp(`<!--\\s*RULES?:[^>]*\\b${id}\\b[^>]*-->`);
-      expect(markerRe.test(claude), `rendered templates/CLAUDE.md lost marker ${id}`).toBe(true);
+      expect(markerRe.test(claude), `rendered template_project/CLAUDE.md lost marker ${id}`).toBe(true);
     }
   });
 });
@@ -130,12 +130,12 @@ describe('instructionRenderer — semantic-check mutations fail for the intended
     const rules = loadInstructionRules(repoRoot);
 
     const mutated = new Map(rendered);
-    const agents = mutated.get('templates/AGENTS.md');
+    const agents = mutated.get('template_project/AGENTS.md');
     expect(agents).toContain('<!-- RULE: EXEC-01 -->');
-    mutated.set('templates/AGENTS.md', agents.replace('<!-- RULE: EXEC-01 -->\n', ''));
+    mutated.set('template_project/AGENTS.md', agents.replace('<!-- RULE: EXEC-01 -->\n', ''));
 
     const report = ruleCoverageReport(rules, mutated);
-    expect(report.missing).toContainEqual({ target: 'templates/AGENTS.md', id: 'EXEC-01' });
+    expect(report.missing).toContainEqual({ target: 'template_project/AGENTS.md', id: 'EXEC-01' });
     // intended reason only — no collateral missing/duplicate elsewhere
     expect(report.missing).toHaveLength(1);
     expect(report.duplicate).toEqual([]);
@@ -146,13 +146,13 @@ describe('instructionRenderer — semantic-check mutations fail for the intended
     const rules = loadInstructionRules(repoRoot);
 
     const mutated = new Map(rendered);
-    const agents = mutated.get('templates/AGENTS.md');
+    const agents = mutated.get('template_project/AGENTS.md');
     expect(agents).toContain('<!-- RULE: IDX-02 -->');
-    mutated.set('templates/AGENTS.md', `${agents}\n<!-- RULE: IDX-02 -->\n`);
+    mutated.set('template_project/AGENTS.md', `${agents}\n<!-- RULE: IDX-02 -->\n`);
 
     const report = ruleCoverageReport(rules, mutated);
     expect(report.duplicate).toContainEqual({
-      target: 'templates/AGENTS.md',
+      target: 'template_project/AGENTS.md',
       id: 'IDX-02',
       count: 2,
     });
@@ -161,13 +161,13 @@ describe('instructionRenderer — semantic-check mutations fail for the intended
   });
 
   it('dropping a section reference from the layout → renderAll throws naming the dropped heading', () => {
-    const layout = YAML.parse(read('templates/instructions/layout.yaml'));
+    const layout = YAML.parse(read('template_project/instructions/layout.yaml'));
     const sourceTexts = {
-      core: read('templates/instructions/core.md'),
-      'overlay:claude': read('templates/instructions/overlays/claude.md'),
-      'overlay:agents': read('templates/instructions/overlays/agents.md'),
-      'overlay:omp-rules': read('templates/instructions/overlays/omp-rules.md'),
-      'overlay:repo': read('templates/instructions/overlays/repo.md'),
+      core: read('template_project/instructions/core.md'),
+      'overlay:claude': read('template_project/instructions/overlays/claude.md'),
+      'overlay:agents': read('template_project/instructions/overlays/agents.md'),
+      'overlay:omp-rules': read('template_project/instructions/overlays/omp-rules.md'),
+      'overlay:repo': read('template_project/instructions/overlays/repo.md'),
     };
 
     // mutation: remove the reference from EVERY output so the heading is truly
@@ -192,16 +192,16 @@ describe('instructionRenderer — semantic-check mutations fail for the intended
     const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
 
     const mutated = new Map(
-      [...rendered.entries()].filter(([target]) => target.startsWith('templates/')),
+      [...rendered.entries()].filter(([target]) => target.startsWith('template_project/')),
     );
     mutated.set(
-      'templates/AGENTS.md',
-      `${mutated.get('templates/AGENTS.md')}\n## Release Policy (mandatory — never replace)\n`,
+      'template_project/AGENTS.md',
+      `${mutated.get('template_project/AGENTS.md')}\n## Release Policy (mandatory — never replace)\n`,
     );
 
     const violations = forbiddenContentViolations(mutated, ['Release Policy']);
     expect(violations).toEqual([
-      { target: 'templates/AGENTS.md', needle: 'Release Policy' },
+      { target: 'template_project/AGENTS.md', needle: 'Release Policy' },
     ]);
   });
 });
@@ -212,8 +212,8 @@ describe('instructionRenderer — semantic-check mutations fail for the intended
 // anchor fails here even if --check is bypassed.
 describe('DOC-104 shrink — budgets, anchors, extraction', () => {
   const markerFiles = [
-    'templates/CLAUDE.md',
-    'templates/AGENTS.md',
+    'template_project/CLAUDE.md',
+    'template_project/AGENTS.md',
     'CLAUDE.md',
     'AGENTS.md',
   ];
@@ -221,10 +221,10 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
   it('rendered contract line budgets met', async () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
     const lines = (t) => rendered.get(t).split('\n').length - 1; // trailing \n
-    expect(lines('templates/CLAUDE.md')).toBeLessThanOrEqual(216);
-    expect(lines('templates/AGENTS.md')).toBeLessThanOrEqual(229);
-    const rules = rendered.get('templates/.omp/RULES.md');
-    expect(lines('templates/.omp/RULES.md')).toBeLessThan(80);
+    expect(lines('template_project/CLAUDE.md')).toBeLessThanOrEqual(216);
+    expect(lines('template_project/AGENTS.md')).toBeLessThanOrEqual(229);
+    const rules = rendered.get('template_project/.omp/RULES.md');
+    expect(lines('template_project/.omp/RULES.md')).toBeLessThan(80);
     // marker-free by SPEC §7.1 policy
     expect(rules).not.toMatch(/<!--\s*RULES?:/);
   });
@@ -247,20 +247,20 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
   });
 
   it('moved detail exists in shipped docs, not dropped', async () => {
-    const internalsPath = 'templates/docs/UKIT_INTERNALS.md';
+    const internalsPath = 'template_project/docs/UKIT_INTERNALS.md';
     expect(fs.existsSync(abs(internalsPath)), 'UKIT_INTERNALS.md must ship').toBe(true);
     const internals = read(internalsPath);
     expect(internals).toContain('# UKIT Internal Orchestration');
     for (const needle of ['unic-lite', 'ukit-small-task-maintainer', '3-Tier']) {
       expect(internals, `UKIT_INTERNALS.md missing ${needle}`).toContain(needle);
     }
-    expect(read('templates/docs/AI_HANDOFF/RULES.md')).toContain('RUN.md');
+    expect(read('template_project/docs/AI_HANDOFF/RULES.md')).toContain('RUN.md');
     // PROMPT_CACHING.md unchanged-or-grew vs its tracked size floor. The floor is
     // derived from manifests/documentation.yaml when a per-file registry entry
     // (or the covering `tpl-docs-dir` entry) declares `budget.min_lines`;
     // otherwise fall back to the named constant below, which mirrors the
-    // registry contract for `templates/docs/` (entry `tpl-docs-dir`).
-    const TPL_PROMPT_CACHING_PATH = 'templates/docs/PROMPT_CACHING.md';
+    // registry contract for `template_project/docs/` (entry `tpl-docs-dir`).
+    const TPL_PROMPT_CACHING_PATH = 'template_project/docs/PROMPT_CACHING.md';
     const TPL_PROMPT_CACHING_MIN_LINES_FALLBACK = 120; // registry: tpl-docs-dir covers this path; no budget.min_lines declared yet
     const docRegistry = YAML.parse(read('manifests/documentation.yaml'));
     const tplEntry =
@@ -297,7 +297,7 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
     const rendered = await renderInstructionsFromDisk({ repoRoot, write: false });
     for (const t of markerFiles) {
       const has = rendered.get(t).includes('Release Policy');
-      expect(has, `${t} Release Policy boundary flipped`).toBe(!t.startsWith('templates/'));
+      expect(has, `${t} Release Policy boundary flipped`).toBe(!t.startsWith('template_project/'));
     }
   });
 
@@ -322,6 +322,6 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
     const registry = YAML.parse(read('manifests/documentation.yaml'));
     const entry = registry.entries.find((e) => e.id === 'tpl-docs-ukit-internals');
     expect(entry, 'documentation.yaml missing tpl-docs-ukit-internals').toBeTruthy();
-    expect(entry.path).toBe('templates/docs/UKIT_INTERNALS.md');
+    expect(entry.path).toBe('template_project/docs/UKIT_INTERNALS.md');
   });
 });

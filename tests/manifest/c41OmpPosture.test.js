@@ -11,7 +11,7 @@ import {
   CANONICAL_PROTECTED,
   compilePermissionPolicy,
 } from '../../src/core/permissionPolicy.js';
-import { HOOK_EVENT_MAP, FAIL_CLOSED_SCRIPTS } from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+import { HOOK_EVENT_MAP, FAIL_CLOSED_SCRIPTS } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 // TASK-004 (cycle-41) / SPEC §FR-001..008, §10, §14 — the omp unattended
 // posture as a single audited surface: routine commands are NEVER prompted
@@ -22,10 +22,10 @@ import { HOOK_EVENT_MAP, FAIL_CLOSED_SCRIPTS } from '../../templates/.omp/hooks/
 // prompt-free, and the gate inventory covers every prompt-producing surface.
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const OMP_TEMPLATE = path.join(repoRoot, 'templates', '.omp', 'config.yml');
-const CLAUDE_SETTINGS = path.join(repoRoot, 'templates', '.claude', 'settings.json');
-const OMP_BRIDGE = path.join(repoRoot, 'templates', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
-const BLOCK_DANGEROUS_MJS = path.join(repoRoot, 'templates', '.claude', 'hooks', 'block-dangerous.mjs');
+const OMP_TEMPLATE = path.join(repoRoot, 'template_project', '.omp', 'config.yml');
+const CLAUDE_SETTINGS = path.join(repoRoot, 'template_project', '.claude', 'settings.json');
+const OMP_BRIDGE = path.join(repoRoot, 'template_project', '.omp', 'hooks', 'pre', 'ukit-bridge.js');
+const BLOCK_DANGEROUS_MJS = path.join(repoRoot, 'template_project', '.claude', 'hooks', 'block-dangerous.mjs');
 
 function renderOmpText(runtimeConfig) {
   return renderTemplateString(

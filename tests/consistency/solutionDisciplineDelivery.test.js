@@ -11,7 +11,7 @@ const abs = (p) => path.join(root, p);
 // parity here is checked by content anchors, not bytes — and because placeholders differ
 // between the two copies, the anchors must avoid `{{…}}` lines.
 const COPIES = [
-  'templates/.claude/skills/delivery/SKILL.md',
+  'template_project/.claude/skills/delivery/SKILL.md',
   '.claude/skills/delivery/SKILL.md',
 ];
 

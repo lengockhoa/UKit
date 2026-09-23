@@ -20,8 +20,8 @@ import { fileURLToPath } from 'node:url';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LIVE_HOOKS_DIR = path.join(PACKAGE_ROOT, '.claude', 'hooks');
-const TEMPLATE_HOOKS_DIR = path.join(PACKAGE_ROOT, 'templates', '.claude', 'hooks');
-const TEMPLATE_UKIT_DIR = path.join(PACKAGE_ROOT, 'templates', '.claude', 'ukit');
+const TEMPLATE_HOOKS_DIR = path.join(PACKAGE_ROOT, 'template_project', '.claude', 'hooks');
+const TEMPLATE_UKIT_DIR = path.join(PACKAGE_ROOT, 'template_project', '.claude', 'ukit');
 
 const INLINE_SPAWN = [/\bnode\s*<<'NODE'/, /\bnode\s+-e\s*'/];
 const WRAPPER_SPAWN = [
@@ -332,7 +332,7 @@ describe('hot-hook synchronous-fs hygiene (TASK-015 fix round 1)', () => {
 
 describe('hook watchdog coverage (orphan-leak class, 2.4.1 follow-up)', () => {
   it('arms the self-deadline watchdog in every shipped node-spawning hook', () => {
-    scanHooksDir(TEMPLATE_HOOKS_DIR, 'templates');
+    scanHooksDir(TEMPLATE_HOOKS_DIR, 'template_project');
   });
 
   it('keeps the live installed hooks byte-identical to the shipped templates', () => {

@@ -14,13 +14,13 @@ import {
   HOOK_EVENT_MAP,
   FAIL_CLOSED_SCRIPTS,
   ADVISORY_SCRIPTS,
-} from '../../templates/.omp/hooks/pre/ukit-bridge.js';
+} from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const SETTINGS_TEMPLATE = path.join(ROOT, 'templates/.claude/settings.json');
+const SETTINGS_TEMPLATE = path.join(ROOT, 'template_project/.claude/settings.json');
 const SETTINGS_INSTALLED = path.join(ROOT, '.claude/settings.json');
-const RUNNER = path.join(ROOT, 'templates/.claude/ukit/runtime/hook-chain-runner.mjs');
-const BRIDGE_TEMPLATE = path.join(ROOT, 'templates/.omp/hooks/pre/ukit-bridge.js');
+const RUNNER = path.join(ROOT, 'template_project/.claude/ukit/runtime/hook-chain-runner.mjs');
+const BRIDGE_TEMPLATE = path.join(ROOT, 'template_project/.omp/hooks/pre/ukit-bridge.js');
 const BRIDGE_INSTALLED = path.join(ROOT, '.omp/hooks/pre/ukit-bridge.js');
 
 // A chain arg is `"<path>.(sh|mjs)":<seconds>` — `.mjs` marks an in-proc module
