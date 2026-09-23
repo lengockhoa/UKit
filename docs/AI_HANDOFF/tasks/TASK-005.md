@@ -138,3 +138,44 @@ FINDINGS:
     - file: src/core/memory/recordStore.js:81 — applyRecordPatch error prefix renamed from `updateRecord:` to `applyRecordPatch:`; no test pins the string, verified by grep — no action needed
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Code itself is correct: recordStore extraction is verbatim, storeV2 public API + lazy ensureMigrated flow unchanged, userMemory has no migration path, PATCHABLE_FIELDS exported once per Discussion, loadMergedRecords user-wins verified by test. Sole blocker is the missing RED_OUTPUT evidence.
+
+## Executor Report (fix round 1)
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:FixT005
+SUMMARY: Reconstructed real RED evidence for the sole reviewer finding (missing RED_OUTPUT). No code change — code verified correct by reviewer.
+RED_OUTPUT: |
+  Method: in-worktree revert was attempted first (moved recordStore.js/userMemory.js to /tmp, `git checkout 6eb42e31 -- src/core/memory/storeV2.js`), but vitest's resolver silently fell back to the main repo's copies of the impl files and the suite passed — unusable evidence. Honest RED was instead produced in an isolated tree: `git archive 6eb42e31 | tar -x -C /tmp/t005-pre` (pre-impl commit, parent of impl commit f58a2a6f) + `git show f58a2a6f:tests/core/userMemory.test.js` copied in + node_modules symlinked to the main repo.
+  command: cd /tmp/t005-pre && ./node_modules/.bin/vitest run tests/core/userMemory.test.js
+  result: 1 failed suite / 0 tests collected — module under test does not exist at pre-impl commit
+  output_excerpt: |
+     RUN  v2.1.9 /private/tmp/t005-pre
+
+     ❯ tests/core/userMemory.test.js (0 test)
+
+    ⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+     FAIL  tests/core/userMemory.test.js [ tests/core/userMemory.test.js ]
+    Error: Failed to load url ../../src/core/memory/userMemory.js (resolved id: ../../src/core/memory/userMemory.js) in /private/tmp/t005-pre/tests/core/userMemory.test.js. Does the file exist?
+     ❯ loadAndTransform ../../../Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+     Test Files  1 failed (1)
+          Tests  no tests
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/userMemory.test.js tests/core/memoryV2.test.js tests/core/memoryMigration.test.js
+  result: 24 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/userMemory.test.js (7 tests) 31ms
+    ✓ tests/core/memoryV2.test.js (10 tests) 30ms
+    ✓ tests/core/memoryMigration.test.js (7 tests) 42ms
+    Test Files  3 passed (3)
+    Tests  24 passed (24)
+FILES_CHANGED:
+  - docs/AI_HANDOFF/tasks/TASK-005.md: appended this fix-round report (RED_OUTPUT evidence only)
+ISSUES: none — worktree impl files restored via `git checkout HEAD -- src/core/memory/`; `git status` clean for src/.
+HANDOFF_TO_REVIEWER: yes — sole finding addressed
+NEXT: ready for re-review
+```

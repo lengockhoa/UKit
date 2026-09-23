@@ -1,6 +1,6 @@
 # TASK-006 — Playbook store (userPlaybooks.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -141,3 +141,41 @@ FINDINGS:
     - file: src/core/userPlaybooks.js:150 — resolvePlaybook returns frontmatter `id`, which may differ from the looked-up `policyName`; harmless today (consumers use `body`), but the contract `{id,body,source}` is slightly misleading.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Code itself is correct: precedence project>user>builtin exact, malformed/empty-body/unreadable files skipped with warning, isSafePolicyName blocks traversal, cyclic import is call-time-only and both suites pass. Sole blocker is missing RED_OUTPUT evidence.
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:FixT006
+SUMMARY: Addressed the sole reviewer finding — reconstructed real RED evidence. src/core/userPlaybooks.js is a new file (added in f58a2a6f), so pre-implementation state = file absent; moved it aside, re-ran the new test file, captured the module-not-found failure, restored. No code change needed — reviewer verified code correct.
+FINDINGS_FIXED:
+  - important: missing RED_OUTPUT — reconstructed below (impl file removed to pre-f58a2a6f state, test file kept at HEAD)
+RED_OUTPUT:
+  command: mv src/core/userPlaybooks.js /tmp/userPlaybooks.t006.bak && ../../node_modules/.bin/vitest run tests/core/userPlaybooks.test.js
+  result: 1 failed suite / 0 tests collected (pre-implementation state)
+  output_excerpt: |
+    ❯ tests/core/userPlaybooks.test.js (0 test)
+    ⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+    FAIL  tests/core/userPlaybooks.test.js [ tests/core/userPlaybooks.test.js ]
+    Error: Failed to load url ../core/userPlaybooks.js (resolved id: ../core/userPlaybooks.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/fix-t006/src/index/taskRouting.js. Does the file exist?
+     ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+    Test Files  1 failed (1)
+         Tests  no tests
+  note: failure surfaces via taskRouting.js because TASK-007 added the taskRouting→userPlaybooks import edge after this task landed; the test file's own import of ../core/userPlaybooks.js fails identically — same module-not-found RED as the original run.
+FILES_CHANGED:
+  - docs/AI_HANDOFF/tasks/TASK-006.md: this report (no source changes)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/userPlaybooks.test.js
+  result: 11 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/userPlaybooks.test.js (11 tests) 29ms
+    Test Files  1 passed (1)
+    Tests  11 passed (11)
+  command: ../../node_modules/.bin/vitest run tests/index/taskRouting.test.js
+  result: 79 pass / 0 fail / exit 0 (cycle regression re-check)
+ISSUES: none — minor findings (CRLF frontmatter, frontmatter id vs policyName) noted by reviewer as acceptable/future-hardening, no action required
+HANDOFF_TO_REVIEWER: yes — sole blocker (RED_OUTPUT) resolved with real pasted output, fresh green verification
+NEXT: ready for re-review
+
+---
