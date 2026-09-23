@@ -1,7 +1,6 @@
 Command: handoff-fullstack
-Goal: Ship remaining v3 reshape work (M05.2 rescope, stage-key shadow rollout, rename aftermath)
+Goal: Ship v3 reshape leftovers — limits→route-text fragment, M05.1' program-gate verdict, stale pstack doc banners
 Base: main
-Phase: done
-Cursor: cycle C48 complete — 5/5 tasks approved, archived to archive/cycle-48/, pushed to main
-Next: none — run complete
-QuietScans: 2/2
+Phase: P3
+Cursor: P2+P2.5 done — 2 tasks (TASK-001→TASK-002 chain), plan Approved round 1, override recorded per C46
+Next: P3 — commit docs/AI_HANDOFF/ then I1 setup
