@@ -32,6 +32,8 @@ never relax the predicate".
 ## Progress
 
 (planner note: executor appends milestone entries here per the milestone protocol)
+- 2026-09-23T21:42+07:00 · milestone: predicate-evaluator-green · last-green: stopCoordinator 42/42 (6 new predicate tests RED→GREEN) · files: template_project/.claude/ukit/runtime/stop-coordinator.mjs, tests/hooks/stopCoordinator.test.js · drift: installed twin .claude/ukit/runtime/stop-coordinator.mjs seeded+synced in-worktree (gitignored, C44 precedent)
+- 2026-09-23T21:46+07:00 · milestone: contract-docs-green · last-green: stopCoordinator 42/42 + templateParity 3/3 + ompAgentParity 31/31 + runCursorTerminalPhase 10/10 · files: template_project/.claude/commands/ukit/handoff-fullstack.md, template_project/.claude/agents/handoff-planner.md, template_project/.omp/agents/handoff-planner.md, .claude/commands/ukit/handoff-fullstack.md · drift: installed twins .claude/agents/handoff-planner.md + .omp/agents/handoff-planner.md seeded+synced in-worktree (gitignored, C44 precedent)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -98,3 +100,54 @@ novel-file count is 5; the runtime change is the only logic.
 <!--
 Phase 3 executor append `## Executor Report` below this line.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecTask003
+RED_OUTPUT: |
+  yarn test tests/hooks/stopCoordinator.test.js (pre-implementation):
+    FAIL × 6 — all predicate assertions that require the new evaluator:
+      predicate: Phase done + failing predicate blocks and names the failed term
+        (expected 'block', received 'none' — legacy phase-only release)
+      predicate: git:clean term fails in a non-git sandbox → block, no throw
+      predicate: malformed ExitPredicate is unsatisfiable → block on done, no throw
+      predicate: file-exists term passes for a present file and fails for an absent one
+      predicate: file-exists rejects paths escaping the project root
+      predicate: stalled-cursor advisory reports the predicate state
+        (advisory text lacked 'index:all-done')
+    Test Files  1 failed (1)
+    Tests  6 failed | 36 passed (42)
+    (the 4 contract-pinning rows — all-done release, no-predicate legacy release,
+    blocked-stays-terminal, git:clean pass — pass trivially under legacy behavior;
+    they pin the contract, not the diff)
+Verification Output: |
+  $ yarn test tests/hooks/stopCoordinator.test.js
+    ✓ tests/hooks/stopCoordinator.test.js (42 tests) 1697ms
+    Test Files  1 passed (1) · Tests  42 passed (42)
+  $ yarn test tests/consistency/templateParity.test.js
+    ✓ tests/consistency/templateParity.test.js (3 tests) 9ms
+    Test Files  1 passed (1) · Tests  3 passed (3)
+  $ yarn test tests/consistency/ompAgentParity.test.js
+    ✓ tests/consistency/ompAgentParity.test.js (31 tests) 26ms
+    Test Files  1 passed (1) · Tests  31 passed (31)
+  $ node tests/handoff/cycle21/runCursorTerminalPhase.test.mjs
+    10/10 checks passed
+    (run via `node` — the file's own header states tests/handoff/** is excluded
+    from vitest; `yarn test` on it collects 0 tests)
+Status: PASS
+Note: |
+  Worktree env repaired per C44 precedent: `yarn install --frozen-lockfile` +
+  `node scripts/install/sync-installed-mirror.mjs` (252 files seeded). Installed
+  twins (.claude/ukit/runtime, .claude/agents, .omp/agents) are gitignored — they
+  exist in-worktree for tests but will NOT copy back; orchestrator must re-run
+  sync-installed-mirror.mjs (or ukit install) in the main checkout after copy-back.
+  `.claude/commands/ukit/handoff-fullstack.md` IS tracked (gitignore exception) —
+  edited identically to the template, verified byte-identical.
+  Mid-flight fix: the cycle21 test greps all four RUN.md consumers for a shared
+  `^(done|blocked)` terminal predicate — the evaluator keeps that exact shape
+  (`terminal` match) instead of two split regexes.
+  Predicate budget honored: ≤3 file reads (RUN.md + INDEX.md + file-exists stat)
+  + one `git status --porcelain` spawnSync (2s timeout); no eval, no shell-out of
+  predicate text; `file-exists` rejects absolute paths and `..` segments.

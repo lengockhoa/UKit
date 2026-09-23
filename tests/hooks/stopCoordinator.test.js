@@ -548,6 +548,22 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     );
   }
 
+  async function writeIndexMd(rows) {
+    const dir = path.join(sandbox, 'docs', 'AI_HANDOFF');
+    await fsp.mkdir(dir, { recursive: true });
+    await fsp.writeFile(
+      path.join(dir, 'INDEX.md'),
+      `${[
+        '# Handoff Task Index',
+        '',
+        '|ID|Title|Priority|Size|Status|Owner|Reviewer|File|',
+        '|---|---|---|---|---|---|---|---|',
+        ...rows,
+      ].join('\n')}\n`,
+      'utf8',
+    );
+  }
+
   beforeEach(() => {
     sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-handoff-cursor-'));
   });
@@ -579,6 +595,127 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     await writeRunMd({ Phase: 'blocked', Next: '-' });
 
     expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('predicate: Phase done + all(index:all-done) with all-done INDEX releases', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'all(index:all-done)' });
+    await writeIndexMd([
+      '|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|',
+      '|TASK-002|b|P1|M|cancelled_superseded|-|-|tasks/TASK-002.md|',
+    ]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('predicate: Phase done + failing predicate blocks and names the failed term', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'all(index:all-done)' });
+    await writeIndexMd([
+      '|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|',
+      '|TASK-002|b|P1|M|ready|-|-|tasks/TASK-002.md|',
+    ]);
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('index:all-done');
+    expect(result.reason).toContain('TASK-002');
+  });
+
+  it('predicate: Phase done without an ExitPredicate line keeps legacy release', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-' });
+    await writeIndexMd(['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('predicate: Phase blocked releases even when the predicate fails (terminal stays terminal)', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'blocked', Next: '-', ExitPredicate: 'all(index:all-done)' });
+    await writeIndexMd(['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('predicate: git:clean term fails in a non-git sandbox → block, no throw', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'all(git:clean)' });
+    await writeIndexMd(['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('git:clean');
+  });
+
+  it('predicate: git:clean term passes in a clean git sandbox', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    spawnSync('git', ['init', '-q'], { cwd: sandbox });
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'all(git:clean)' });
+    await writeIndexMd(['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
+    spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'add', '-A'], { cwd: sandbox });
+    spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'x'], { cwd: sandbox });
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+  });
+
+  it('predicate: malformed ExitPredicate is unsatisfiable → block on done, no throw', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'garbage(((' });
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('ExitPredicate');
+  });
+
+  it('predicate: file-exists term passes for a present file and fails for an absent one', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeIndexMd(['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
+
+    await writeRunMd({
+      Phase: 'done',
+      Next: '-',
+      ExitPredicate: 'all(index:all-done, file-exists:docs/AI_HANDOFF/RUN.md)',
+    });
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
+
+    await writeRunMd({
+      Phase: 'done',
+      Next: '-',
+      ExitPredicate: 'all(index:all-done, file-exists:docs/AI_HANDOFF/MISSING.md)',
+    });
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('file-exists:docs/AI_HANDOFF/MISSING.md');
+  });
+
+  it('predicate: file-exists rejects paths escaping the project root', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'file-exists:../../etc/passwd' });
+    await writeIndexMd(['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('file-exists:../../etc/passwd');
+  });
+
+  it('predicate: stalled-cursor advisory reports the predicate state', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({
+      Phase: 'I3',
+      Cursor: 'stuck',
+      Next: 'same step',
+      ExitPredicate: 'all(index:all-done)',
+    });
+    await writeIndexMd(['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
+    await writeConfig({ stopGateEnabled: true, stopGateMaxStalledBlocks: 2 });
+
+    await evaluateHandoffCursor({ projectRoot: sandbox });
+    await evaluateHandoffCursor({ projectRoot: sandbox });
+    const third = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(third.kind).toBe('advisory');
+    expect(third.systemMessage).toContain('stalled');
+    expect(third.systemMessage).toContain('index:all-done');
   });
 
   it('edge: absent RUN.md releases — no cursor, no gate', async () => {

@@ -59,7 +59,7 @@ resumable. If compaction does happen, the run resumes from the cursor automatica
 
 ### Run cursor — write after every step
 
-Maintain `docs/AI_HANDOFF/RUN.md`. Rewrite it (whole file, 6 lines) immediately after every
+Maintain `docs/AI_HANDOFF/RUN.md`. Rewrite it (whole file, 7 lines) immediately after every
 numbered step completes:
 
 ```
@@ -69,8 +69,14 @@ Base: <BASE branch>
 Phase: <P0|P1|P2|P2.5|P3|I1|I2|I3|I4|R1|R2|R3|R4|R4.5|R5|F|done|blocked>
 Cursor: wave <N> batch <M> — <what just finished>
 Next: <the exact next step to run>
+ExitPredicate: all(<term>[,<term>...])   # written once at P2; never relaxed
 QuietScans: <n>/<required>   # only while sweeping for stragglers near the end
 ```
+
+`ExitPredicate` grammar: `all(<term>[,<term>...])` or a single term; terms are
+`index:all-done`, `git:clean`, `file-exists:<relpath>`. The stop gate evaluates it
+mechanically when the cursor claims `Phase: done` — a `done` claim with failing terms
+is bounced back with the per-term state. Keep the line verbatim on every rewrite.
 
 This file is the resume contract. It costs one small write per step and is what turns an
 interrupted run into a continuable one.
@@ -172,9 +178,12 @@ The run must keep itself alive without the human watching.
 
 - **Stop gate (Claude Code, automatic):** while `RUN.md` `Phase:` is not `done`/`blocked`,
   `completion-gate.sh` refuses the stop with the cursor's `Next:` step. Recaps and
-  premature stops cannot park the run. A stalled-cursor breaker
+  premature stops cannot park the run. When RUN.md carries `ExitPredicate:`, a
+  `Phase: done` whose predicate fails is refused too — `done` means the predicate
+  evaluates true. A stalled-cursor breaker
   (`handoff.fullstack.stopGateMaxStalledBlocks`, default 12) releases the session if the
-  cursor has genuinely stopped advancing — the escape hatch, not the norm.
+  cursor has genuinely stopped advancing — the escape hatch, not the norm — and its
+  release advisory reports the predicate state, so a plateau is visible, not silent.
 - **Scheduled wakeup (when the harness offers one):** arm it at run start — Claude Code:
   `CronCreate` a ~`handoff.fullstack.idleWatchdogMin`-minute (default 5) session job with
   prompt `Resume HANDOFF FULLSTACK from docs/AI_HANDOFF/RUN.md — continue the Next: step`;
@@ -269,7 +278,13 @@ The planner agent does the following (use P1 summary — do NOT re-read files):
    ```
    Then **verify the write** (read back the `Status:` line).
 
-8. **Report:** task IDs, dependency graph, recovery/superseded tasks, any
+8. **Write `ExitPredicate:` into `docs/AI_HANDOFF/RUN.md`** — the mechanical definition of
+   done for this run: `all(<term>[,<term>...])` over `index:all-done`, `git:clean`,
+   `file-exists:<relpath>` (default `all(index:all-done, git:clean)`). Written once,
+   before iteration 1, and **never relaxed** — if the run cannot satisfy it, the plan is
+   wrong, not the gate. Then **verify the write** (read back the `ExitPredicate:` line).
+
+9. **Report:** task IDs, dependency graph, recovery/superseded tasks, any
    `needs_breakdown` tasks + reason.
 
 ### P2.5 — Independent plan review (strong model, separate agent)
@@ -455,7 +470,12 @@ Worktrees are **always deleted immediately** — no exceptions.
 A wave boundary is the only safe place to shed context, because everything of value is
 already on disk (task files hold the full logs, git holds the code). Do all four, in order:
 
-1. **Checkpoint the code** — one commit per wave, so every wave is independently revertible:
+1. **Checkpoint the code — commit-if-advanced.** One commit per wave, so every wave is
+   independently revertible — but only when the wave's diff advances the run's
+   `ExitPredicate` (a task moved toward `done`, a required file appeared, the worktree
+   got cleaner). A wave whose diff does not advance the predicate is **discarded**: its
+   copied-back changes are reverted and nothing is committed. A plateau is not a stop —
+   the run continues to the next wave or fix round; the predicate is never relaxed.
    ```bash
    git add -A && git commit -m "handoff: wave <N> — TASK-00x, TASK-00y"
    ```

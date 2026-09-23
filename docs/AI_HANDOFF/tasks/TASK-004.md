@@ -30,7 +30,7 @@ literal `.mjs` twins for user installs (C12 taskBudgetValidator pattern).
 
 ## Progress
 
-(planner note: executor appends milestone entries here per the milestone protocol)
+- 2026-09-23T21:42+07:00 · milestone: green+verify · last-green: tests/core/handoffDocValidator.test.js 14/14 + tests/core/reviewPanelAggregate.test.js 8/8 + templateParity 3/3 + both CLIs on PLAN.md/TASK-001.md · files: src/core/handoffDocValidator.js, src/core/reviewPanelAggregate.js, template_project/.claude/ukit/index/handoff-doc-validator.mjs, .claude/ukit/index/handoff-doc-validator.mjs, template_project/.claude/ukit/index/review-panel-aggregate.mjs, .claude/ukit/index/review-panel-aggregate.mjs, tests/core/handoffDocValidator.test.js, tests/core/reviewPanelAggregate.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -98,3 +98,56 @@ across waves leaves parity tests red mid-cycle. Effective novel-file count is 4.
 <!--
 Phase 3 executor append Executor Report below this line.
 -->
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecTask004
+RED_OUTPUT: |
+  FAIL  tests/core/handoffDocValidator.test.js — Failed to load url ../../src/core/handoffDocValidator.js (module did not exist)
+  FAIL  tests/core/reviewPanelAggregate.test.js — Failed to load url ../../src/core/reviewPanelAggregate.js (module did not exist)
+  Test Files  2 failed (2) · Tests  no tests
+SUMMARY: Implemented mechanic #10 — canonical validateHandoffDoc (plan §1..§6 order + Planner Report/PLANNER_MODEL; task sections + Status + embedded Executor Report fields; executor-report header fields) and aggregatePanelVerdicts (Agreement Map, consensus verdict, high-signal, unparsed), each with a literal .mjs CLI twin in template_project/ and .claude/ (validator exits 1 on violation; aggregator advisory exit 0).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 8 cases covered (cases 1-5 + CLI exit-code in handoffDocValidator.test.js; cases 6-8 in reviewPanelAggregate.test.js)
+FILES_CHANGED:
+  - src/core/handoffDocValidator.js: new — validateHandoffDoc(markdown, kind)
+  - src/core/reviewPanelAggregate.js: new — parseVerdictBlock + aggregatePanelVerdicts
+  - template_project/.claude/ukit/index/handoff-doc-validator.mjs: new — literal twin CLI, exit 1 on FAIL
+  - .claude/ukit/index/handoff-doc-validator.mjs: new — byte-identical twin (gitignored install artifact)
+  - template_project/.claude/ukit/index/review-panel-aggregate.mjs: new — literal twin CLI, exit 0 always
+  - .claude/ukit/index/review-panel-aggregate.mjs: new — byte-identical twin (gitignored install artifact)
+  - tests/core/handoffDocValidator.test.js: new — 14 tests
+  - tests/core/reviewPanelAggregate.test.js: new — 8 tests
+TESTS_ADDED:
+  - tests/core/handoffDocValidator.test.js: plan happy/missing-§4/out-of-order/no-PLANNER_MODEL, task happy/missing-Test-Cases/missing-Status/report-ok/report-missing-RED_OUTPUT, report happy/missing-RED_OUTPUT, empty plan/task, CLI exit 0/1
+  - tests/core/reviewPanelAggregate.test.js: 2-approve consensus, 1-critical→changes_requested + high-signal, malformed→unparsed, 2×changes-requested, empty panel, CLI exit-0 + map output, twin byte parity
+VERIFICATION:
+  command: yarn test tests/core/handoffDocValidator.test.js tests/core/reviewPanelAggregate.test.js
+  result: 22 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/reviewPanelAggregate.test.js (8 tests) 55ms
+    ✓ tests/core/handoffDocValidator.test.js (14 tests) 56ms
+    Test Files  2 passed (2)
+    Tests  22 passed (22)
+  command: yarn test tests/consistency/templateParity.test.js
+  result: 3 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/consistency/templateParity.test.js (3 tests) 8ms
+    Tests  3 passed (3)
+  command: node .claude/ukit/index/handoff-doc-validator.mjs docs/AI_HANDOFF/PLAN.md docs/AI_HANDOFF/tasks/TASK-001.md
+  result: exit 0
+  output_excerpt: |
+    PASS docs/AI_HANDOFF/PLAN.md
+    PASS docs/AI_HANDOFF/tasks/TASK-001.md
+  command: node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-001.md
+  result: exit 0
+  output_excerpt: |
+    AGREEMENT_MAP:
+      (none)
+    HIGH_SIGNAL:
+      (none)
+    UNPARSED: (none)
+    VERDICT: approved_minor
+ISSUES: none — worktree lacked gitignored .claude/ukit + node_modules; repaired locally (node_modules symlink to main checkout, .claude/.omp mirrored from template_project); neither enters the diff.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, all §Verification Commands pass fresh in this turn.
+NEXT: ready for review

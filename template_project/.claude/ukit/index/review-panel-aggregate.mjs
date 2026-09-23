@@ -1,0 +1,174 @@
+#!/usr/bin/env node
+// review-panel-aggregate.mjs — TASK-004 / Cycle C50 (shipped CLI twin)
+//
+// Self-contained twin of src/core/reviewPanelAggregate.js for user installs (no `src/`).
+// The logic below is a literal port — keep the two files behavior-identical when editing.
+//
+// ADVISORY — always exits 0. Aggregation output feeds the lead reviewer's
+// AGREEMENT_MAP field and the orchestrator's INDEX status update; it must never
+// break a pipeline.
+//
+// Usage:
+//   node .claude/ukit/index/review-panel-aggregate.mjs <TASK-xxx.md> [TASK-xxx.md...]
+//
+// Reads every `## Reviewer Verdict` block from the given task files, then prints:
+//   AGREEMENT_MAP: finding → member, member   (one line per finding)
+//   HIGH_SIGNAL:   finding → member, member   (≥2 members or any critical)
+//   UNPARSED:      <file>#verdict[<i>]         (blocks with no VERDICT line)
+//   VERDICT: approved | approved_minor | changes_requested
+
+import fs from 'node:fs';
+import process from 'node:process';
+import { pathToFileURL } from 'node:url';
+
+const SEVERITIES = ['critical', 'important', 'minor'];
+
+// Parse one `## Reviewer Verdict` block (format: code-reviewer.md §Output).
+// Returns null when no recognizable VERDICT line exists — the block is then
+// counted as absent and named in `unparsed`.
+export function parseVerdictBlock(text) {
+  const src = String(text ?? '');
+  const verdictMatch = src.match(/^VERDICT\s*:\s*(APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)\s*$/im);
+  if (!verdictMatch) return null;
+
+  const memberMatch = src.match(/^PANEL_MEMBER\s*:\s*(\S+)\s*$/im);
+  const member = memberMatch && memberMatch[1] !== '-' ? memberMatch[1] : null;
+
+  const findings = { critical: [], important: [], minor: [] };
+  const findingsMatch = src.match(/^FINDINGS:\s*$/im);
+  if (findingsMatch) {
+    const rest = src.slice(findingsMatch.index + findingsMatch[0].length);
+    let severity = null;
+    for (const line of rest.split('\n')) {
+      if (/^\S/.test(line)) break; // next top-level field ends FINDINGS
+      const sev = line.match(/^\s{2}(critical|important|minor)\s*:/);
+      if (sev) {
+        severity = sev[1];
+        continue;
+      }
+      const item = line.match(/^\s{4}-\s+(.+?)\s*$/);
+      if (item && severity) {
+        const text2 = item[1];
+        if (text2 !== 'none' && text2 !== '-') findings[severity].push(text2);
+      }
+    }
+  }
+
+  return { member, verdict: verdictMatch[1].toUpperCase(), findings };
+}
+
+// Normalize a finding bullet for identity comparison: two members report the
+// "identical finding" when the normalized text matches.
+function normalizeFinding(text) {
+  return String(text).replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+export function aggregatePanelVerdicts(verdicts) {
+  const list = Array.isArray(verdicts) ? verdicts : [];
+  const parsed = [];
+  const unparsed = [];
+
+  list.forEach((block, i) => {
+    const p = parseVerdictBlock(block);
+    if (p) parsed.push({ ...p, label: p.member || `verdict[${i}]` });
+    else unparsed.push(`verdict[${i}]`);
+  });
+
+  // Agreement Map: finding → set of panel members reporting it.
+  const map = new Map(); // normalized → { finding, members:Set, critical:boolean }
+  for (const p of parsed) {
+    for (const sev of SEVERITIES) {
+      for (const f of p.findings[sev]) {
+        const key = normalizeFinding(f);
+        let entry = map.get(key);
+        if (!entry) {
+          entry = { finding: f, members: new Set(), critical: sev === 'critical' };
+          map.set(key, entry);
+        }
+        entry.members.add(p.label);
+        if (sev === 'critical') entry.critical = true;
+      }
+    }
+  }
+
+  const agreementMap = [...map.values()].map((e) => ({
+    finding: e.finding,
+    members: [...e.members],
+  }));
+  const highSignal = [...map.values()]
+    .filter((e) => e.members.size >= 2 || e.critical)
+    .map((e) => ({ finding: e.finding, members: [...e.members] }));
+
+  const approvals = parsed.filter((p) => p.verdict === 'APPROVED').length;
+  const changeRequests = parsed.filter((p) => p.verdict === 'CHANGES-REQUESTED').length;
+  const hasCritical =
+    parsed.some((p) => p.verdict === 'CRITICAL') || parsed.some((p) => p.findings.critical.length > 0);
+
+  let verdict;
+  if (hasCritical || changeRequests >= 2) verdict = 'changes_requested';
+  else if (approvals >= 2) verdict = 'approved';
+  else verdict = 'approved_minor';
+
+  return { agreementMap, verdict, highSignal, unparsed };
+}
+
+// CLI-only helpers below (not part of the canonical module).
+
+// Extract every `## Reviewer Verdict` block from a task file. A block runs from
+// its heading to the next `## ` heading or EOF.
+function extractVerdictBlocks(markdown) {
+  const blocks = [];
+  const re = /^##\s+Reviewer Verdict\s*$/gm;
+  let m;
+  while ((m = re.exec(markdown)) !== null) {
+    const start = m.index;
+    const rest = markdown.slice(start + m[0].length);
+    const next = rest.search(/^##\s+/m);
+    blocks.push(next === -1 ? rest : rest.slice(0, next));
+  }
+  return blocks;
+}
+
+function main() {
+  const files = process.argv.slice(2);
+  if (files.length === 0) {
+    console.error('usage: review-panel-aggregate.mjs <TASK-xxx.md> [TASK-xxx.md...]');
+    process.exit(0); // advisory — never break a pipeline
+  }
+
+  const blocks = [];
+  const labels = [];
+  for (const file of files) {
+    let markdown;
+    try {
+      markdown = fs.readFileSync(file, 'utf8');
+    } catch (err) {
+      console.log(`UNPARSED: ${file} (unreadable: ${err.message})`);
+      continue;
+    }
+    for (const block of extractVerdictBlocks(markdown)) {
+      labels.push(file);
+      blocks.push(block);
+    }
+  }
+
+  const { agreementMap, verdict, highSignal, unparsed } = aggregatePanelVerdicts(blocks);
+
+  console.log('AGREEMENT_MAP:');
+  for (const e of agreementMap) console.log(`  ${e.finding} → ${e.members.join(', ')}`);
+  if (agreementMap.length === 0) console.log('  (none)');
+  console.log('HIGH_SIGNAL:');
+  for (const e of highSignal) console.log(`  ${e.finding} → ${e.members.join(', ')}`);
+  if (highSignal.length === 0) console.log('  (none)');
+  if (unparsed.length === 0) console.log('UNPARSED: (none)');
+  for (const u of unparsed) {
+    const idx = Number(u.slice('verdict['.length, -1));
+    console.log(`UNPARSED: ${labels[idx] ?? '?'}#${u}`);
+  }
+  console.log(`VERDICT: ${verdict}`);
+  process.exit(0);
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  main();
+}
