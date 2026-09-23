@@ -4,7 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
-import { deriveTaskRoute, ROUTE_EXECUTION_MODES } from '../../src/index/taskRouting.js';
+import { deriveTaskRoute, deriveRiskFloor, ROUTE_EXECUTION_MODES, ROUTE_RISK_REASON_CODES } from '../../src/index/taskRouting.js';
 import { isSharedImpactFile } from '../../src/index/impactCatalog.js';
 import { V3_ROUTE_CORPUS } from '../fixtures/v3RouteCorpus.js';
 
@@ -57,38 +57,18 @@ afterAll(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
 
-// SPEC FR-003 detector table, mirrored literally so the corpus' declared
-// expectedRiskFloor values are locked to the same semantics TASK-002 implements
-// and TASK-007 asserts. Keep in fixed table order.
-const FLOOR_RAISING_DETECTORS = [
-  ['security-sensitive', (entry) => /\b(auth|security|token|permission|secret|credential|password|vulnerab|exploit|xss|injection)\b/i
-    .test(`${entry.prompt}\n${entry.commandText ?? ''}`)],
-  ['shared-impact', (entry) => isSharedImpactFile(entry.targetFile)
-    || entry.expectedMode === 'shared-edit'
-    || entry.expectedMode === 'map-impact'],
-  ['public-contract', (entry) => (entry.targetFile != null
-      && /(^|\/)(package\.json|manifests\/|.*\.d\.ts$|(^|\/)api\/|openapi|swagger)/i.test(entry.targetFile))
-    || /\b(public api|breaking change|api contract|semver)\b/i.test(entry.prompt)],
-  ['schema-change', (entry) => (entry.targetFile != null
-      && /(^|\/)(migrations?|db|database|prisma|schema)/i.test(entry.targetFile))
-    || /\b(migration|migrate|schema|alter table|add column|drop column)\b/i.test(entry.prompt)],
-  ['destructive-action', (entry) => /\b(delete|drop|truncate|destroy|wipe|uninstall|rm -rf|purge)\b/i
-    .test(`${entry.prompt}\n${entry.commandText ?? ''}`)],
-  ['cross-engine', (entry) => {
-    const text = String(entry.prompt ?? '').toLowerCase();
-    const engineHits = ['claude code', 'codex', 'omp']
-      .filter((engine) => new RegExp(`\\b${engine.replace(' ', '[- ]')}\\b`).test(text)).length;
-    return engineHits >= 2
-      || /\bcross[- ]engine\b/.test(text)
-      || /\ball engines\b/.test(text)
-      || (entry.targetFile != null && /^templates\/\.(claude|codex|omp)\//.test(entry.targetFile));
-  }],
-];
+// Per-code coverage and declared floors are computed through the real
+// deriveRiskFloor implementation — no mirrored detector table, so corpus
+// expectations track the shipped semantics directly.
+const FLOOR_RAISING_CODES = ROUTE_RISK_REASON_CODES.slice(0, 6);
 
-function computeFloorCodes(entry) {
-  return FLOOR_RAISING_DETECTORS
-    .filter(([, detector]) => detector(entry))
-    .map(([code]) => code);
+function computeFloor(entry) {
+  return deriveRiskFloor({
+    promptText: entry.prompt,
+    commandText: entry.commandText ?? '',
+    targetFile: entry.targetFile,
+    executionMode: entry.expectedMode,
+  });
 }
 
 // A hidden-impact escalation case: the prompt reads like a local edit (no
@@ -131,16 +111,16 @@ describe('V3_ROUTE_CORPUS', () => {
       expect(laneCounts.get(mode) ?? 0, `lane ${mode}`).toBeGreaterThanOrEqual(2);
     }
 
-    // ≥1 case per floor-raising reason code, computed through the mirrored
-    // FR-003 detector table so coverage tracks the real semantics.
-    for (const [code] of FLOOR_RAISING_DETECTORS) {
-      const hits = V3_ROUTE_CORPUS.filter((entry) => computeFloorCodes(entry).includes(code));
+    // ≥1 case per floor-raising reason code, computed through the real
+    // deriveRiskFloor so coverage tracks the shipped semantics.
+    for (const code of FLOOR_RAISING_CODES) {
+      const hits = V3_ROUTE_CORPUS.filter((entry) => computeFloor(entry).codes.includes(code));
       expect(hits.length, `reason code ${code}`).toBeGreaterThanOrEqual(1);
     }
 
-    // Declared floors must match the mirrored detector semantics exactly.
+    // Declared floors must match the real deriveRiskFloor exactly.
     for (const entry of V3_ROUTE_CORPUS) {
-      const floor = computeFloorCodes(entry).length > 0 ? 'high-risk' : 'none';
+      const { floor } = computeFloor(entry);
       expect(entry.expectedRiskFloor, entry.name).toBe(floor);
     }
 

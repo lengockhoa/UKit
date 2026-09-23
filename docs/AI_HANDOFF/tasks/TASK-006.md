@@ -152,3 +152,19 @@ FINDINGS:
     - file: tests/fixtures/v3RouteCorpus.js — 'vi shared-edit config value' notes claim hidden-impact but its prompt contains "shared", failing the corpus' own isHiddenImpactCase predicate (coverage still >=2 via the two EN cases). Reword the note.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Executor model devin/swe-2 equals reviewer model — isolation unverified; human confirm before merge. Corpus data itself is sound: all 28 entries classify green through real deriveTaskRoute and every FR-007 minimum verified.
+
+## Executor Report (fix round 1)
+
+STATUS: PASS
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: orchestrator-inline (worktree fix lost uncommitted; redone on main)
+SUMMARY: FLOOR_RAISING_DETECTORS mirror table replaced with real deriveRiskFloor + ROUTE_RISK_REASON_CODES.slice(0,6); per-code coverage and declared-floor assertions now run the shipped implementation directly.
+RED_OUTPUT: |
+  First run after refactor: FAIL "en tiny-fix helper replacement: expected 'none' to be 'high-risk'"
+  — computeFloorCodes returned all codes incl. informational; fixed by using the real
+  floor field (deriveRiskFloor().floor) instead of codes.length>0.
+VERIFICATION:
+  command: yarn vitest run tests/index/v3RouteCorpus.test.js
+  result: 6 pass / 0 fail / exit 0
+NEXT: ready for re-review
