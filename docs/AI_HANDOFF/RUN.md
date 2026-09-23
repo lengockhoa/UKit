@@ -1,6 +1,6 @@
 Command: handoff-fullstack
 Goal: Ship v3 reshape leftovers — limits→route-text fragment, M05.1' program-gate verdict, stale pstack doc banners
 Base: main
-Phase: I3
-Cursor: wave 1 done — TASK-001 PASS (limits= segment, 3628/3628 release-core), committed 209511cd
-Next: I3 wave 2 — worktree + feature-implementer for TASK-002
+Phase: R2
+Cursor: I4 done — both tasks pending_review; PLAN_COMMIT=502755d0; waves committed 209511cd+b5404bc4
+Next: R2–R4 — parallel code-reviewer per task (model-isolation + verification rerun + diff verdict)

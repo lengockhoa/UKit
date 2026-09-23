@@ -171,3 +171,28 @@ check (src/core/docContracts.js).
 - HANDOFF_TO_REVIEWER: yes — STATUS DONE, all verification green.
 - NEXT: ready for review
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn test tests/index/routeTaskLimits.test.js tests/consistency/executionContractSync.test.js tests/index/routeTaskRiskEscalation.test.js tests/index/v3RouteCorpus.test.js tests/benchmarks/v3Ceremony.test.js
+  result: 63 pass / 0 fail (5 files)
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: initially DRIFT on gitignored .claude/ukit/index/route-task.mjs (stale local install in this checkout; committed template correct — re-synced, clean). Residual .omp/config.yml drift is pre-existing local customization; diff never touched template_project/.omp/.
+  command: yarn test:release-core
+  result: 3662 pass / 2 fail — both flaky timing tests (tests/hooks/asyncLock.test.js backoff-abort, tests/index/skillRouterLiveness.test.js deadline); different tests failed across two runs and both pass standalone; unrelated to this diff.
+TEST_PLAN_COVERAGE: all-followed — cases 1-6,8 in routeTaskLimits.test.js with real assertions incl. byte-identical stage-off baseline (toEqual on full summary); case 7 parity rows (8 contract + 5 limits fixtures) in executionContractSync.test.js. RED_OUTPUT shows real failing output.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/index/taskRouting.js:288 vs :456 — deriveCeremonyLimits filters Number.isFinite while ceremonyBudget.limits builder uses typeof === 'number'; the two views diverge on NaN/Infinity. Spec FR-001 says "finite number" so new code is correct; latent inconsistency only, no shipped contract produces non-finite values (disclosed by executor).
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Same-model review is covered by the human-approved Model-Tier Guard Override (PLAN.md §137, C46 precedent) — gateway binds all tiers to devin/swe-2. manifests/documentation.yaml entry (docs-engine-conformance) is outside §Target Files but fixes a pre-existing main-baseline release-core failure; well-formed and consistent with sibling entries.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+OVERRIDE_REASON: gateway binds all tiers to devin/swe-2; no smart-tier model available on this host (C46 precedent, recorded in PLAN.md)
