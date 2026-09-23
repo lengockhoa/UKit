@@ -132,6 +132,7 @@ describe('route schema stage on — additive grouped fields', () => {
       phase: null,
       contractVersion: ROUTE_CONTRACT_VERSION,
       modelTier: 'code',
+      effort: 'medium',
     });
     expect(summary.evidence).toEqual({
       observations: [],

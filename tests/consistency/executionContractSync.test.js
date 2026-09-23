@@ -7,8 +7,10 @@ import {
   EXECUTION_CONTRACTS,
   EXECUTION_MODE_ORDER,
   MODEL_TIER_BY_CONTRACT,
+  ROUTE_EFFORTS,
   buildConfigContracts,
   buildExecutionContract,
+  resolveModelTier,
 } from '../../src/core/executionContracts.js';
 import {
   ROUTE_INTENT_KINDS,
@@ -358,5 +360,38 @@ describe('route-task.mjs v3 advisory blocks stay locked to the canonical owner',
   it('template config.json carries the modelRoles defaults', () => {
     expect(templateConfig.modelRoles).toEqual(DEFAULT_MODEL_ROLES);
     expect(buildDefaultRuntimeConfig().modelRoles).toEqual(DEFAULT_MODEL_ROLES);
+  });
+});
+
+describe('route-task.mjs decision table v2 stays locked to the canonical resolver', () => {
+  const loadMirror = () => import('../../template_project/.claude/ukit/index/route-task.mjs');
+
+  it('mirrors the ROUTE_EFFORTS vocabulary', async () => {
+    const mirror = await loadMirror();
+    expect([...mirror.ROUTE_EFFORTS].sort()).toEqual([...ROUTE_EFFORTS].sort());
+  });
+
+  it('resolves tier/effort/advisoryOnly identically for every mode × floor × caps', async () => {
+    const mirror = await loadMirror();
+    for (const executionMode of [...EXECUTION_MODE_ORDER, 'informational', 'warp', null]) {
+      for (const riskFloor of [
+        undefined,
+        { floor: 'none', codes: [] },
+        { floor: 'high-risk', codes: ['schema-change'] },
+        { floor: 'bogus' },
+      ]) {
+        for (const hostCapabilities of [
+          undefined,
+          { canBindModel: true, canBindEffort: true },
+          { canBindModel: false, canBindEffort: false },
+          { canBindModel: true, canBindEffort: false },
+        ]) {
+          expect(
+            mirror.resolveModelTier({ executionMode, riskFloor, hostCapabilities }),
+            `${executionMode}/${riskFloor?.floor}/${JSON.stringify(hostCapabilities)}`,
+          ).toEqual(resolveModelTier({ executionMode, riskFloor, hostCapabilities }));
+        }
+      }
+    }
   });
 });

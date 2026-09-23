@@ -54,9 +54,11 @@ If that diff is empty → handoff-implement was not completed. Report which task
 
 **Batch the review set — mandatory.** Read `handoff.maxParallelAgents` from `.ukit/storage/config.json`. If more `pending_review` tasks exist than that, split into consecutive batches of at most that many; finish one batch's verdicts (2a–2d, appended to each task file) before starting the next.
 
-**Claude Code — MANDATORY, do this before anything else:** for each batch, call the Agent tool once per `pending_review` task **in parallel** (at most `handoff.maxParallelAgents`), each with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`, likewise invoked once per task in the batch, not once per wave). Reviewer agents only read the diff and append a verdict to their own task file — no worktree, no shared write target — so running them in parallel carries none of Phase 3's file-conflict risk. Do NOT review the diff yourself in the current session — this step is contracted to the strong tier (opus/unic-smart) and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees. Pass each agent: the task file path, the executor's report, and the diff.
+**Spawn the review panel — MANDATORY, do this before anything else:** read `modelRoles['review-panel']` from `.ukit/storage/config.json` → `modelRoles` (default `['smart','code','lite']`; omp tier aliases `@smol`/`@default`/`@slow`). For each `pending_review` task in the batch, call the Agent tool **once per panel entry** (in parallel, bounded by `handoff.maxParallelAgents`), each with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`, likewise invoked once per panel entry per task) — each member bound to its panel tier and setting `PANEL_MEMBER: <tier>` in its verdict. Reviewer agents only read the diff and append a verdict to their own task file — no worktree, no shared write target — so running them in parallel carries none of Phase 3's file-conflict risk. Do NOT review the diff yourself in the current session — this step is contracted to the panel tiers and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees. Pass each agent: the task file path, the executor's report, and the diff.
 
-The spawned reviewer agent performs 2a–2d below per task:
+Degenerate panel: if `modelRoles['review-panel']` is empty or has one entry, spawn a single reviewer and require `PANEL_MEMBER: solo` in its verdict.
+
+Each spawned reviewer agent performs 2a–2d below per task:
 
 ### 2a — Model isolation check (always first)
 
@@ -98,6 +100,7 @@ matches the task file's wording.
 VERDICT: approved | approved_minor | changes_requested | critical_block
 REVIEWER_MODEL: <your exact model ID>
 EXECUTOR_MODEL: <from Executor Report>
+PANEL_MEMBER: <panel tier | solo | ->
 VERIFICATION_RERUN: PASS | FAIL
 FINDINGS:
   critical: <file:line — what fails> | none
@@ -116,7 +119,29 @@ BLOCKING: <one line per critical/important finding, or "none">
 ```
 Do not paste the diff, the findings prose, or verification logs back into the orchestrator.
 
-### 2e — Orchestrator updates INDEX.md
+### 2e — Aggregate the panel + lead bucketing
+
+Once every panel member for a task has appended its `## Reviewer Verdict`, run:
+
+```bash
+node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-xxx.md
+```
+
+The script emits an Agreement Map (finding → set of panel members reporting it) and a
+consensus verdict (`approved` when ≥2 members approve and no critical;
+`changes_requested` when ≥1 critical or ≥2 request changes; else `approved_minor`).
+`consensus≥2 identical findings = high signal` — a finding reported by two or more
+members is high-signal. The consensus verdict, not any single member's vote, drives
+`NEXT_STATUS_FOR_INDEX`.
+
+Then the **lead member** (first entry in `modelRoles['review-panel']` = the judgment
+tier) applies the lead-judgment buckets to every finding — **Act on** / **Consider** /
+**Noted** / **Dismissed** — and appends a `## Panel Consensus` block to the task file
+carrying the Agreement Map and the bucketed findings. `Act on` findings feed Step 3's
+auto-fix loop; `Consider`/`Noted`/`Dismissed` are advisory. A high-signal finding must
+not be bucketed below `Consider` without a stated reason.
+
+### 2f — Orchestrator updates INDEX.md
 
 Set `status = NEXT_STATUS_FOR_INDEX`. Orchestrator writes INDEX, not the reviewer.
 
@@ -144,7 +169,7 @@ For round in 1..2:
    ```bash
    git add -A && git commit -m "handoff: fix round <N> — TASK-00x"
    ```
-4. Re-review **only the tasks touched this round**, in parallel, per 2a–2e. The reviewer must
+4. Re-review **only the tasks touched this round**, in parallel, per 2a–2f — panel spawn, aggregation, and lead bucketing included. The reviewers must
    still differ from the executor model and still re-runs verification itself.
 5. Update `INDEX.md` and `RUN.md`. Exit when everything is approved.
 
@@ -190,5 +215,5 @@ Then, as the last line:
 This is the only place this command may ask for a compaction. All state lives in git,
 `INDEX.md` and `RUN.md`, so a compacted or fresh session resumes with nothing lost.
 
-> Orchestrator (this session) handles Step 1, 2e, and 3 directly — those are not delegated.
-> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the strong model, run 2a–2d per task (one session at a time).
+> Orchestrator (this session) handles Step 1, 2e, 2f, and 3 directly — those are not delegated.
+> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the strong model, run 2a–2d per task (one session at a time, panel members sequentially), then run `review-panel-aggregate.mjs` and apply the lead buckets yourself.

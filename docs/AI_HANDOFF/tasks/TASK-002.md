@@ -30,7 +30,7 @@ lead-judgment buckets (Act on / Consider / Noted / Dismissed).
 
 ## Progress
 
-(planner note: executor appends milestone entries here per the milestone protocol)
+- 2026-09-23T21:14+07:00 · milestone: contract-green · last-green: reviewPanelContract 13/13 + ompAgentParity 31/31 · files: template_project/.claude/agents/code-reviewer.md, template_project/.omp/agents/code-reviewer.md, template_project/.claude/commands/ukit/handoff-review.md, tests/consistency/reviewPanelContract.test.js · drift: installed twins .claude/agents|commands + .omp/agents seeded+edited in-worktree (gitignored, C44 precedent)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -95,3 +95,41 @@ Effective novel-file count is 4.
 <!--
 Phase 3 executor append `## Executor Report` below this line.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecTask002-2
+RED_OUTPUT: |
+  yarn test tests/consistency/reviewPanelContract.test.js (pre-implementation):
+    FAIL — "expected text to contain '## Panel review'" / "modelRoles['review-panel']" /
+    "review-panel-aggregate.mjs" missing from all 4 agent files + both command files.
+    Test Files  1 failed (1)
+    Tests  10 failed | 3 passed (13)   ← the 3 passes are the byte-parity edge cases
+    (files identical pre-edit, as expected); all 10 contract-presence assertions RED.
+Verification Output: |
+  $ yarn test tests/consistency/reviewPanelContract.test.js
+    ✓ tests/consistency/reviewPanelContract.test.js (13 tests) 3ms
+    Test Files  1 passed (1) · Tests  13 passed (13)
+  $ yarn test tests/consistency/ompAgentParity.test.js
+    ✓ tests/consistency/ompAgentParity.test.js (31 tests) 26ms
+    Test Files  1 passed (1) · Tests  31 passed (31)
+  $ yarn test:release-core
+    Test Files  240 passed (240) · Tests  3641 passed (3641) · Duration 115.59s
+Status: PASS
+Note: |
+  Worktree env repaired per C44 precedent: node_modules installed via
+  `yarn install --frozen-lockfile` (a symlink broke block-dangerous realpath
+  containment — 3 hook/manifest tests failed until replaced), installed mirror
+  seeded via `node scripts/install/sync-installed-mirror.mjs` (249 files),
+  `yarn docs:render` + `.ukit/storage/config.json` + `.codex/.ukit` READMEs +
+  docs/WORKLOG_ARCHIVE.md copied from main checkout (all gitignored/generated).
+  One mid-flight fix: ompCommandParity case 1/5 pinned the `(omp: the `task` tool
+  with `agent: "…"`)` parenthetical + the literal "spawned agent's frontmatter
+  model guarantees" clause — spawn paragraph rewritten to keep both verbatim.
+  artifactReferenceIntegrity needed one allowlist entry for the same-wave forward
+  ref to TASK-004's review-panel-aggregate.mjs (marked removable once it lands).
+  Installed twins (.claude/, .omp/) are gitignored — they exist in-worktree for
+  tests but will NOT copy back; orchestrator must re-run sync-installed-mirror.mjs
+  (or ukit install) in the main checkout after copy-back.

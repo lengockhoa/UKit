@@ -90,6 +90,46 @@ export const MODEL_TIER_BY_CONTRACT = {
   'review-release': 'smart',
 };
 
+// Decision table v2 (V3_RESHAPE §5): MODEL_TIER_BY_CONTRACT stays the base row;
+// resolveModelTier adds the (riskFloor, hostCapabilities) columns. Deterministic —
+// no registry, no leases, no outbound capability calls.
+export const ROUTE_EFFORTS = new Set(['low', 'medium', 'high']);
+
+// Tier ladder for the one-band high-risk escalation; effort rides the resolved tier.
+const MODEL_TIER_ORDER = ['lite', 'code', 'smart'];
+const MODEL_TIER_EFFORT = {
+  lite: 'low',
+  code: 'medium',
+  smart: 'high',
+};
+
+/**
+ * Resolves {tier, effort, advisoryOnly} for a route. A 'high-risk' floor escalates
+ * the tier one band (lite→code→smart, capped at smart) and forces effort 'high'.
+ * Unknown mode → {tier:null, effort:null, advisoryOnly:true}. Missing/unknown
+ * riskFloor → 'none'. Missing hostCapabilities → advisoryOnly:true (the route text
+ * is all the host gets when it cannot bind model and effort).
+ */
+export function resolveModelTier({
+  executionMode = null,
+  riskFloor = null,
+  hostCapabilities = null,
+} = {}) {
+  const baseTier = MODEL_TIER_BY_CONTRACT[executionMode] ?? null;
+  if (!baseTier) {
+    return { tier: null, effort: null, advisoryOnly: true };
+  }
+  const highRisk = riskFloor?.floor === 'high-risk';
+  const tier = highRisk
+    ? MODEL_TIER_ORDER[Math.min(MODEL_TIER_ORDER.indexOf(baseTier) + 1, MODEL_TIER_ORDER.length - 1)]
+    : baseTier;
+  return {
+    tier,
+    effort: highRisk ? 'high' : MODEL_TIER_EFFORT[tier],
+    advisoryOnly: !(hostCapabilities?.canBindModel === true && hostCapabilities?.canBindEffort === true),
+  };
+}
+
 export const CONTRACT_RISK_PROFILES = {
   'tiny-fix': { riskLevel: 'minimal', contextPolicy: 'confirm-target-only' },
   'local-fix': { riskLevel: 'local', contextPolicy: 'bounded-local' },

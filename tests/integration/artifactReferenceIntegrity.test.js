@@ -89,6 +89,10 @@ const ALLOWLIST = {
   // `ukit handoff-clear` in prose refers to the Claude slash command
   // (template_project/.claude/commands/ukit/handoff-clear.md), not a CLI subcommand.
   'ukit handoff-clear': 'Claude slash command (/ukit:handoff-clear), not a src/cli/commands subcommand',
+
+  // Same-wave forward reference: the diversity-review contract (TASK-002) names the
+  // aggregation CLI that TASK-004 ships in the same wave. Remove once the script lands.
+  '.claude/ukit/index/review-panel-aggregate.mjs': 'forward ref to TASK-004 script landing in the same wave; contract text must name the CLI verbatim',
 };
 
 // Command set: src/cli/commands/*.js basenames minus internal helpers,
