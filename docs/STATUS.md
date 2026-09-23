@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-21
-- Updated by: C42 finalize (F3) — cycle archived to docs/AI_HANDOFF/archive/cycle-42/
+- Last meaningful update: 2026-09-23
+- Updated by: C46 finalize — user-level .ukit layer shipped to main; v3 pstack specs landed
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,25 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+**2026-09-23 — cycle-46 handoff run: User-Level `.ukit` layer on main (not yet
+versioned/published).** New `~/.ukit/` layer via `os.homedir()` (correct on
+Windows/Linux/macOS), immutable on `ukit update` (`level: "user"` manifests +
+`mergeStrategy: skip`), canonical API `src/core/userPaths.js`,
+`src/core/memory/{recordStore,userMemory}.js`, `src/core/userPlaybooks.js`.
+Merge-per-key precedence: project wins config keys, user wins personal data;
+`loadRuntimeConfig(projectRoot, {homeDir})` deep-merges defaults←user←project
+with invalid-user-only warn+fallback. Install seeds user layer
+(`manifests/platform.user.yaml` + `templates/user/`); router + route-task.mjs
+mirror user-aware; `ukit playbook` CLI; `ukit memory --user`; doctor section.
+10/10 tasks approved after 1 fix round; model-tier guard overridden per
+human-approved PLAN.md override (single-model gateway devin/swe-2). Archived
+`archive/cycle-46/`. Same session: v3 pstack-derived specs landed —
+playbook policies, principle index (15 leaves), modelRoles, typed verdicts +
+patch-id currency, decision log (`docs/pstack/SPEC-*.md`, `V3_RESHAPE.md`).
+Next v3 candidates per V3_RESHAPE: M01.2' riskFloor, M01.3' Fast Path,
+M01.4' escalation lite, M05.1' fixture corpus. Not shipped — no version bump,
+no npm publish.
 
 **2026-09-21 — cycle-42 handoff run shipped as 2.7.7: AI_REPORT findings
 remediated; reports archived.**
