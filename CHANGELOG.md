@@ -3,6 +3,10 @@
 All notable changes to UKit are documented here.
 
 
+## 3.0.0 - 2026-09-23
+
+- Same content as 2.8.0 — re-versioned as a major: the UserLayer/ProjectLayer split plus the new `templates/user/` template set is a breaking-scale change and belongs on 3.x. 2.8.0 is deprecated on npm.
+
 ## 2.8.0 - 2026-09-23
 
 - **User-Level `.ukit` layer (cycle C46)**: new `~/.ukit/` layer resolved via `os.homedir()` (correct on Windows/Linux/macOS), immutable on `ukit update` (`level: "user"` manifests + `mergeStrategy: skip`).
