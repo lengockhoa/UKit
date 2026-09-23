@@ -65,3 +65,57 @@ yarn test tests/core/experimentsDynamicWorkflow.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:W2T012 (feature-implementer)
+- STATUS: PASS
+
+### RED_OUTPUT
+
+```
+$ yarn test tests/core/experimentsDynamicWorkflow.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-012
+
+ ❯ tests/core/experimentsDynamicWorkflow.test.js (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/core/experimentsDynamicWorkflow.test.js [ tests/core/experimentsDynamicWorkflow.test.js ]
+Error: Failed to load url ../../src/core/experiments/dynamicWorkflow.js (resolved id: ../../src/core/experiments/dynamicWorkflow.js) in /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-012/tests/core/experimentsDynamicWorkflow.test.js. Does the file exist?
+ ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+
+ Test Files  1 failed (1)
+      Tests  no tests
+error Command failed with exit code 1.
+```
+
+### Verification Output
+
+```
+$ yarn test tests/core/experimentsDynamicWorkflow.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-012
+
+ ✓ tests/core/experimentsDynamicWorkflow.test.js (6 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Duration  155ms
+
+Done in 0.54s.
+```
+
+### Files Changed
+
+- `src/core/experiments/dynamicWorkflow.js` (new) — frozen `KNOWN_BLOCKS` catalog (scan-context/plan/edit/apply-patch/verify/report with permissions/owns/cost); `composeWorkflow` (catalog-only, disabled→`{status:'disabled'}`); `validateComposition` (rejects malformed-graph, duplicate-block, unknown-block, missing-dependency, cycle, permission-denied, ownership-conflict, budget-exceeded); `runProgram` (Kahn dependency order, per-task route/completion/strategies, runner as fault-injection hook, breakers `maxAttemptsPerFailure` + `noProgressCap` + strategies-exhausted, genuine-blocker classification, C10-shaped in-memory program state, fallback degradation, `promoted:false` always).
+- `tests/core/experimentsDynamicWorkflow.test.js` (new) — 6 tests covering all §Test Cases.
+
+### Note
+
+- node_modules symlinked from repo root per constraint (not committed; gitignored).
+- No cross-task import: C10 shape derived from CONTRACTS.md §C10 text only.
+- Module unwired (fixtures only) per M06 isolation; zero cost when disabled.
