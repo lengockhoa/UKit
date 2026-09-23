@@ -3,6 +3,10 @@
 All notable changes to UKit are documented here.
 
 
+## 3.0.3 - 2026-09-23
+
+- Same content as 3.0.2 (npm staged-publish never finalized; re-published as 3.0.3).
+
 ## 3.0.2 - 2026-09-23
 
 - **v3 reshape leftovers + docs verify-and-close (cycles C49–C51)**:
