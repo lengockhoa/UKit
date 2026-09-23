@@ -64,3 +64,39 @@ yarn test tests/core/userPaths.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT001
+SUMMARY: Created src/core/userPaths.js exporting buildUserPaths({homeDir = os.homedir()} = {}) — single source of truth for all ~/.ukit/ paths, mirroring buildRuntimePaths in src/core/runtimePaths.js. Pure sync function, no fs I/O, homeDir injectable.
+TEST_PLAN_FOLLOWED: task §Test Cases (3 cases) + 1 extra default-homeDir case
+FILES_CHANGED:
+  - src/core/userPaths.js: new — buildUserPaths returning {homeDir,userRoot,storageRoot,configPath,playbooksDir,memoryRoot,memoryV2Dir,memoryV2RecordsPath,installMetaPath}
+  - tests/core/userPaths.test.js: new — 4 vitest cases
+TESTS_ADDED:
+  - tests/core/userPaths.test.js: joins all paths under homeDir; Windows-style homeDir via path.join; pure sync no-fs on nonexistent homeDir; defaults homeDir to os.homedir()
+RED_OUTPUT: |
+  FAIL tests/core/userPaths.test.js
+  Error: Failed to load url ../../src/core/userPaths.js ... Does the file exist?
+  Test Files 1 failed (1) — module did not exist (expected RED)
+VERIFICATION:
+  command: yarn test tests/core/userPaths.test.js
+  result: 4 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/userPaths.test.js (4 tests) 2ms
+    Test Files  1 passed (1)
+    Tests  4 passed (4)
+  acceptance_checks: |
+    - grep '~|/home|%USERPROFILE%' src/core/userPaths.js → no matches
+    - homeDir defaults to os.homedir(), injectable via options arg
+    - regression probe: runtimeConfigMergeSafety.test.js 6/6 pass;
+      runtimeConfig.test.js 1 pre-existing fail (ENOENT .ukit/storage/config.json —
+      gitignored local state absent in fresh worktree; unrelated, new file has no callers)
+ISSUES: none
+HANDOFF_TO_REVIEWER: no — wave-1 batch execution; reviewer phase handled by orchestrator
+NEXT: ready for review
+```

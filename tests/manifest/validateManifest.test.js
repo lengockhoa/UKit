@@ -240,6 +240,85 @@ describe('validateManifest', () => {
     });
   });
 
+  describe('level field (TASK-002)', () => {
+    it('keeps project-level default: manifest without level validates as before', () => {
+      const result = validateManifest(makeManifest());
+      expect(result.valid).toBe(true);
+      expect(result.errors).toEqual([]);
+    });
+
+    it('accepts explicit item level project with any merge strategy', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ level: 'project' })] }),
+      );
+      expect(result.valid).toBe(true);
+      expect(result.errors).toEqual([]);
+    });
+
+    it('rejects invalid item level', () => {
+      const result = validateManifest(
+        makeManifest({ items: [makeItem({ level: 'global' })] }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('items[0].level'))).toBe(true);
+    });
+
+    it('rejects invalid root level', () => {
+      const result = validateManifest(makeManifest({ level: 'global' }));
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('`level`'))).toBe(true);
+    });
+
+    it('rejects user item with overwrite_with_backup strategy', () => {
+      const result = validateManifest(
+        makeManifest({
+          items: [makeItem({ level: 'user', mergeStrategy: 'overwrite_with_backup' })],
+        }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('items[0]'))).toBe(true);
+    });
+
+    it('rejects user item with type link', () => {
+      const result = validateManifest(
+        makeManifest({
+          items: [
+            makeItem({
+              level: 'user',
+              type: 'link',
+              mergeStrategy: undefined,
+              sourceTemplate: '.claude/commands/test.md',
+            }),
+          ],
+        }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('items[0]'))).toBe(true);
+    });
+
+    it('applies root level user to items without item-level field', () => {
+      const result = validateManifest(
+        makeManifest({
+          level: 'user',
+          items: [makeItem({ mergeStrategy: 'overwrite_with_backup' })],
+        }),
+      );
+      expect(result.valid).toBe(false);
+      expect(result.errors.some((e) => e.includes('items[0]'))).toBe(true);
+    });
+
+    it('accepts a valid user-level manifest', () => {
+      const result = validateManifest(
+        makeManifest({
+          level: 'user',
+          items: [makeItem({ level: 'user', mergeStrategy: 'skip' })],
+        }),
+      );
+      expect(result.valid).toBe(true);
+      expect(result.errors).toEqual([]);
+    });
+  });
+
   describe('platform.full.yaml — antigravity removal', () => {
     it('manifest defines no antigravity item and still loads', async () => {
       const manifest = await loadManifest(platformManifestPath);

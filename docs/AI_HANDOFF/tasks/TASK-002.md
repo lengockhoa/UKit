@@ -26,6 +26,8 @@ never be `type: link` — immutability becomes a schema guarantee, not a convent
 
 ## Progress
 
+- 2026-09-23T12:00Z · milestone: level-field-validation · last-green: vitest validateManifest+selectItems 61/61 pass · files: src/manifest/validateManifest.js, tests/manifest/validateManifest.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -71,3 +73,37 @@ the manifest + template content moved to TASK-009 so each task stays inside the
 target-file budget.
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:ExecT002
+SUMMARY: Added optional `level` field to manifest schema — root `level: 'user'` and item `level ∈ {'project','user'}` (default 'project'); user-level items must be `mergeStrategy: 'skip'` and must not be `type: 'link'`, with errors naming the item index.
+TEST_PLAN_FOLLOWED: task §Test Cases (all 4 cases covered, plus accept-path and invalid-level cases)
+FILES_CHANGED:
+  - src/manifest/validateManifest.js: VALID_ITEM_LEVELS set; root `level` check ('user' only when provided); per-item `level` validation; user-level guards (skip-only, no link)
+  - tests/manifest/validateManifest.test.js: new `level field (TASK-002)` describe — 8 tests
+TESTS_ADDED:
+  - tests/manifest/validateManifest.test.js: keeps project-level default; accepts explicit item level project; rejects invalid item level; rejects invalid root level; rejects user item with overwrite_with_backup; rejects user item with type link; applies root level user to items without item-level field; accepts a valid user-level manifest
+RED_OUTPUT: |
+  FAIL  tests/manifest/validateManifest.test.js > validateManifest > level field (TASK-002) > rejects user item with type link
+  AssertionError: expected true to be false // Object.is equality
+  FAIL  ... > applies root level user to items without item-level field
+  AssertionError: expected true to be false // Object.is equality
+  Test Files  1 failed (1)
+       Tests  5 failed | 33 passed (38)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/manifest/validateManifest.test.js tests/manifest/selectItems.test.js
+  result: 61 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/manifest/validateManifest.test.js (38 tests) 147ms
+    ✓ tests/manifest/selectItems.test.js (23 tests) 168ms
+    Test Files  2 passed (2)
+         Tests  61 passed (61)
+ISSUES: worktree has no node_modules — ran vitest via ../../node_modules/.bin/vitest (equivalent to `yarn test`); root `level` restricted to 'user' per task wording ("optional manifest-root `level: 'user'`")
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
+```

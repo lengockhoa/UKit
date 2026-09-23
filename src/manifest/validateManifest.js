@@ -2,6 +2,7 @@ import path from 'node:path';
 
 const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config', 'link']);
 const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append', 'prepend', 'merge_env_overwrite_with_backup']);
+const VALID_ITEM_LEVELS = new Set(['project', 'user']);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -31,6 +32,10 @@ export function validateManifest(manifest) {
 
   if (typeof manifest.name !== 'string' || manifest.name.trim() === '') {
     errors.push('Manifest `name` must be a non-empty string.');
+  }
+
+  if (manifest.level !== undefined && manifest.level !== 'user') {
+    errors.push("Manifest `level` must be 'user' when provided.");
   }
 
   if (!Array.isArray(manifest.items) || manifest.items.length === 0) {
@@ -89,6 +94,20 @@ export function validateManifest(manifest) {
       errors.push(
         `${prefix}.mergeStrategy must be one of: ${Array.from(VALID_MERGE_STRATEGIES).join(', ')}`,
       );
+    }
+
+    if (item.level !== undefined && !VALID_ITEM_LEVELS.has(item.level)) {
+      errors.push(`${prefix}.level must be one of: ${Array.from(VALID_ITEM_LEVELS).join(', ')}`);
+    }
+
+    if (manifest.level === 'user' || item.level === 'user') {
+      if (item.type === 'link') {
+        errors.push(`${prefix}.type must not be 'link' for user-level items.`);
+      }
+
+      if (item.mergeStrategy !== 'skip') {
+        errors.push(`${prefix}.mergeStrategy must be 'skip' for user-level items.`);
+      }
     }
 
     if (typeof item.enabledByDefault !== 'boolean') {
