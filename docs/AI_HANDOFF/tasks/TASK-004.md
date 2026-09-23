@@ -135,3 +135,20 @@ VERIFICATION:
 ISSUES: none — note: `risk-floor:` reason prefix applied literally per SPEC FR-005 even when only `stuck-risk` fires (spec pins the prefix); per-source flags gate current detection only, previous sources union through per spec.
 HANDOFF_TO_REVIEWER: yes — STATUS DONE, task status set to pending_review
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/routeTaskRiskEscalation.test.js tests/index/taskRouting.test.js tests/consistency/executionContractSync.test.js
+  result: 133 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 8 cases implemented as 9 tests (case 5 split stage-off assertions; +stuck-risk source case); RED_OUTPUT is a real failure (TypeError: computeRiskEscalation is not a function, 9/9 red)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: templates/.claude/ukit/index/route-task.mjs:1548 — rescuedRouteSummary is the compacted persisted summary and `riskFloor` is not in the compactRouteSummary whitelist, so `risk-floor` cannot re-detect on the rescue path; previous `riskEscalation.sources` still union through and SPEC §10 blesses absent→none, so impact is limited to stage-flip-on rescues of pre-C47 routes.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: executor model unverified — EXECUTOR_MODEL self-reports devin/swe-2, identical to reviewer; batch instruction directs flag-only (no refusal). Human, please confirm before merge.

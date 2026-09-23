@@ -132,3 +132,23 @@ ISSUES: none — expectedRiskFloor values were validated against the mirrored FR
   detector table, so TASK-007's assertions should hold once deriveRiskFloor lands.
 HANDOFF_TO_REVIEWER: yes — STATUS DONE, reviewer phase per pipeline.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/index/v3RouteCorpus.test.js
+  result: 6 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — 5 planned cases implemented plus 1 extra staged-fields lock test (riskFloor/fastPath via runtimeConfig shadow stage)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - file: tests/index/v3RouteCorpus.test.js:56 — FLOOR_RAISING_DETECTORS/computeFloorCodes duplicates the real deriveRiskFloor detector table (src/index/taskRouting.js:219-253) with copied regexes; per-code coverage can drift silently (floor-level cross-check cannot catch a lost code when other codes keep the floor high-risk). Reuse exported deriveRiskFloor or route.routeSummary.riskFloor.codes and count the 6 floor-raising code names.
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-006.md — VERIFICATION says "5 pass"; file has 6 tests, 6 pass on re-run. Stale count.
+    - file: tests/fixtures/v3RouteCorpus.js — 'vi shared-edit config value' notes claim hidden-impact but its prompt contains "shared", failing the corpus' own isHiddenImpactCase predicate (coverage still >=2 via the two EN cases). Reword the note.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Executor model devin/swe-2 equals reviewer model — isolation unverified; human confirm before merge. Corpus data itself is sound: all 28 entries classify green through real deriveTaskRoute and every FR-007 minimum verified.
