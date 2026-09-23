@@ -539,13 +539,28 @@ export async function runProjectHygiene(projectRoot, projectId) {
 }
 
 function patternCandidateFromRecord(record) {
+  const isLearningCandidate = record.provenance === 'learning-candidate';
   return {
     id: record.meta?.id ?? record.id,
     text: record.text,
     category: record.meta?.category ?? null,
     detectedFrom: record.meta?.detectedFrom ?? null,
     detectedAt: record.meta?.detectedAt ?? record.created_at ?? null,
-    status: record.meta?.legacyStatus ?? 'pending',
+    // Learning candidates carry C11 status 'proposed'; the pending listing
+    // keeps the legacy 'pending' label so consumers see one shape.
+    status: record.meta?.legacyStatus
+      ?? (isLearningCandidate && record.meta?.status === 'proposed' ? 'pending' : record.meta?.status)
+      ?? 'pending',
+    ...(isLearningCandidate ? {
+      kind: 'learning-candidate',
+      candidateStatus: record.meta?.status ?? 'proposed',
+      scope: record.meta?.scope ?? null,
+      proposalType: record.meta?.proposalType ?? null,
+      condition: record.meta?.condition ?? null,
+      proposedDelta: record.meta?.proposedDelta ?? null,
+      evidenceRefs: record.meta?.evidenceRefs ?? [],
+      conflicts: record.meta?.conflicts ?? [],
+    } : {}),
     _recordId: record.id,
   };
 }
@@ -594,8 +609,11 @@ async function listPendingPatternCandidatesV2(projectRoot, projectId) {
   const v2 = await storeV2();
   return (await v2.queryRecords(projectRoot, { projectId }))
     .filter((record) => record.type === 'derived_fact'
-      && record.meta?.legacyStatus === 'pending'
-      && record.status !== 'archived')
+      && record.status !== 'archived'
+      && (record.meta?.legacyStatus === 'pending'
+        // Learning candidates (TASK-008) surface through the same pending
+        // listing — no second store. C11 'proposed' maps to 'pending'.
+        || (record.provenance === 'learning-candidate' && record.meta?.status === 'proposed')))
     .map(patternCandidateFromRecord);
 }
 
@@ -608,18 +626,28 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
   }
 
   let updated;
+  const isLearningCandidate = target.provenance === 'learning-candidate';
   if (decision === 'approve') {
     updated = await v2.updateRecord(projectRoot, target.id, {
       type: 'project_rule',
       scope: 'repo',
       confidence: 0.9,
       provenance: `${target.provenance ?? 'pattern-candidate'};promoted-from:${target.id}`,
-      meta: { ...target.meta, legacyStatus: 'approved' },
+      meta: {
+        ...target.meta,
+        legacyStatus: 'approved',
+        // Keep the C11 status field in sync for learning candidates.
+        ...(isLearningCandidate ? { status: 'approved' } : {}),
+      },
     });
   } else {
     updated = await v2.updateRecord(projectRoot, target.id, {
       status: 'archived',
-      meta: { ...target.meta, legacyStatus: 'rejected' },
+      meta: {
+        ...target.meta,
+        legacyStatus: 'rejected',
+        ...(isLearningCandidate ? { status: 'rejected' } : {}),
+      },
     });
   }
   return patternCandidateFromRecord(updated ?? target);

@@ -65,3 +65,42 @@ yarn test tests/core/learningCandidates.test.js tests/core/memoryV2.test.js test
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:W2T008 (feature-implementer)
+- Status: PASS
+
+### RED_OUTPUT
+
+```
+$ vitest run tests/core/learningCandidates.test.js
+ FAIL  tests/core/learningCandidates.test.js [ tests/core/learningCandidates.test.js ]
+Error: Failed to load url ../../src/core/memory/learningCandidates.js (resolved id: ../../src/core/memory/learningCandidates.js) in tests/core/learningCandidates.test.js. Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+### Verification Output
+
+```
+$ yarn test tests/core/learningCandidates.test.js tests/core/memoryV2.test.js tests/core/patternCandidates.test.js tests/core/patternProposals.test.js
+ ✓ tests/core/memoryV2.test.js (10 tests) 31ms
+ ✓ tests/core/learningCandidates.test.js (10 tests) 53ms
+ ✓ tests/core/patternCandidates.test.js (11 tests) 66ms
+ ✓ tests/core/patternProposals.test.js (4 tests) 28ms
+ Test Files  4 passed (4)
+      Tests  35 passed (35)
+```
+
+### Files changed
+
+- `src/core/memory/learningCandidates.js` (new) — `observeLearningSignal`, `maybeCreateCandidate`, `classifyCandidateScope`, `detectCandidateConflicts`; memoryV2 records `provenance:'learning-observation'` / `'learning-candidate'`; gated by `learning.candidates.stage` ('off' → zero writes); recurrence (`minOccurrences`, default 3) + cross-session (`minSessions`, default 2) gate; conservative scope (any session signal → 'session'); target/value contradiction conflicts with `outranked` + `conditional-refinement`.
+- `src/core/memory/store.js` — bridge: `listPendingPatternCandidatesV2` surfaces proposed learning candidates (C11 'proposed' → 'pending'); `patternCandidateFromRecord` maps C11 fields; `resolvePatternCandidateV2` keeps `meta.status` in sync on approve/reject (manual promotion preserved).
+- `tests/core/learningCandidates.test.js` (new) — 10 tests covering all 5 §Test Cases.
+
+### Note
+
+`minSessions` is not in the TASK-001 config schema; read defensively from `learning.candidates.minSessions` with default 2 (matches `learning.proposals.minSessions` convention). Observations use `derived_fact` type (not `episode`) so they never surface as fake session items in memory listings.

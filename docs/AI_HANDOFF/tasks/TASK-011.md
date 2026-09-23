@@ -20,6 +20,8 @@ Implement the read-only deliberation experiment module — Arena (2–3 independ
 ## Progress
 
 <!-- milestone entries appended by executor -->
+- 2026-09-24T00:50:10 · milestone: red — experimentsDeliberation tests · last-green: none · files: tests/core/experimentsDeliberation.test.js · drift: none
+- 2026-09-24T00:51:30 · milestone: green — deliberation module · last-green: yarn test tests/core/experimentsDeliberation.test.js (6/6 pass) · files: src/core/experiments/deliberation.js, tests/core/experimentsDeliberation.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -63,5 +65,37 @@ yarn test tests/core/experimentsDeliberation.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:W2T011 (feature-implementer)
+SUMMARY: Implemented `src/core/experiments/deliberation.js` — `evaluateArenaActivation`, `runArena`, `evaluateSwarmActivation`, `smartJudge`, `emitExperimentScorecard` — all gated behind `experiments.deliberation.enabled` (default false, absent config = disabled). Judge findings are frozen (read-only); verdicts waiving hard constraints, selecting a violator, or lacking evidence citations (majority-only) are rejected. Scorecard gates promotion on `net-gain` + maintainer review.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 cases covered in `tests/core/experimentsDeliberation.test.js`.
+FILES_CHANGED:
+  - src/core/experiments/deliberation.js: new module (arena/swarm activation predicates, runArena with frozen findings + verdict post-checks, smartJudge deterministic rubric scorer, emitExperimentScorecard)
+  - tests/core/experimentsDeliberation.test.js: new suite, 6 tests
+TESTS_ADDED:
+  - tests/core/experimentsDeliberation.test.js: arena activation+runArena happy; swarm ≥3 lanes; suppression (precedent/reversible/cosmetic); judge floor (waive/violator/majority-only/mutating judge); disabled→zero calls/content; scorecard neutral/negative/net-gain
+RED_OUTPUT: |
+  FAIL  tests/core/experimentsDeliberation.test.js [ tests/core/experimentsDeliberation.test.js ]
+  Error: Failed to load url ../../src/core/experiments/deliberation.js (resolved id: ../../src/core/experiments/deliberation.js) in tests/core/experimentsDeliberation.test.js. Does the file exist?
+   ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+  Test Files  1 failed (1)
+       Tests  no tests
+VERIFICATION:
+  command: yarn test tests/core/experimentsDeliberation.test.js
+  result: 6 pass / 0 fail / exit 0
+  output_excerpt: |
+    RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-011
+    ✓ tests/core/experimentsDeliberation.test.js (6 tests) 4ms
+    Test Files  1 passed (1)
+         Tests  6 passed (6)
+ISSUES: none — one fixture-score correction during GREEN (event-sourced needed higher weighted score to win); module logic unchanged.
+HANDOFF_TO_REVIEWER: yes — file-based handoff per run procedure.
+NEXT: ready for review
+Status: PASS
 
 ---
