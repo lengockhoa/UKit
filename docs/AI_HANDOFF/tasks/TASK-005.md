@@ -169,3 +169,23 @@ VERIFICATION:
   command: yarn vitest run tests/consistency/templatePathStaleness.test.js
   result: 4 pass / 0 fail / exit 0
 NEXT: ready for re-review
+
+## Reviewer Verdict (round 2)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; unverified — same-model refusal waived by task-file Model-Tier Guard Override, human-approved)
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/consistency/templatePathStaleness.test.js
+  result: 4 pass / 0 fail
+  command: grep -rn "templates/" <live-doc list> | grep -v "SPEC-decision-log"
+  result: CLEAN
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases still implemented; fix-round RED_OUTPUT contains real failing output (PLAN.md + tasks/*.md flagged before AI_HANDOFF exclusion added)
+FINDINGS:
+  critical: none
+  important: none — round-1 finding resolved: LIVE_DIRS now drives scannedFiles() (test:23-26,53-58); EXCLUDED_RE covers docs/AI_HANDOFF/** except the 5 pinned live files (test:34), all of which exist and enter the scan set
+  minor:
+    - file: tests/consistency/templatePathStaleness.test.js:24 — inline comment says "top-level *.md only" but walk() recurses: every docs/** subtree is now scanned unless EXCLUDED_RE rejects it. Header comment ("explicit allowlist") is likewise now a denylist model. Behavior is safe (new live dirs auto-covered; new historical dirs fail loudly), but comments should be updated to match.
+    - file: tests/consistency/templatePathStaleness.test.js:80-90 — exclusion test asserts archive/research/plans/AI_REPORT/AI_HANDOFF-archive prefixes but never asserts an AI_HANDOFF cycle doc (e.g. PLAN.md, tasks/TASK-*.md) is absent from the scan set; the new lookahead branch is only covered transitively by test 1 passing.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor model equals reviewer model; override is human-approved on the task file so review proceeded — human should sanity-check before merge. Fix commit ffb3b79c touches only the guard test + handoff bookkeeping; no historical docs modified.
