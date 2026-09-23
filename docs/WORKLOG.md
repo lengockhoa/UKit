@@ -424,3 +424,12 @@ so no non-header line of a moved entry exists in both files.
 - `package.json` `files` ships both roots; `.npmignore` un-ignores updated; packed/unpacked budgets bumped (2,325,000 / 7,475,000) since `template_user/` now ships.
 - Dev mirrors (`.claude/ukit/`, `.claude/hooks/`) re-synced from `template_project/` — they had drifted (missing C47 riskFloor/fastPath/escalation code).
 - Fixed pre-existing failures surfaced along the way: `packageVersion` major-2 pin (now plain semver), runtime config version 2.7.11→3.0.0, `routeCatalog` manual map for 15 principle skills, `packageArtifact` files-loop skipping `!` negations, `artifactReferenceIntegrity` allowlist for runtime `.ukit/` paths.
+
+## 2026-09-23 — C48: v3 reshape remainder (M05.2 + shadow rollout + rename sweep)
+
+- **M05.2 conformance rescope**: `manifests/engineConformance.yaml` (3 classes × 3 hosts, support/evidence/note cells) + `docs/ENGINE_CONFORMANCE.md` + `docs/HOST_CAPABILITY_MATRIX.md` (omp stop-gate → tested) + `tests/consistency/engineConformance.test.js`. `ukit doctor --conformance` prints the 9-cell matrix.
+- **Shadow stage semantics**: `riskEscalation.stage` stamped on routes; execution-ledger suppresses `verification-evidence` demand when `stage === 'shadow'` (fail-closed on absent/malformed stage).
+- **Stage-key rollout**: shipped `template_project/ukit/storage/config.json` + repo `.ukit/storage/config.json` flipped `routing.{rigor,fastPath,escalation}.stage` off → shadow; `docs/pstack/MIGRATION_ROLLBACK.md` updated; `tests/manifest/stageRollout.test.js` pins rollout state.
+- **Rename sweep**: 17 live docs swept of stale `templates/` refs; `tests/consistency/templatePathStaleness.test.js` guards against regression (LIVE_DIRS/LIVE_FILES allowlist, historical trees excluded).
+- 5/5 tasks approved after 1 fix round (T005 dead-code LIVE_DIRS). Model-tier guard overridden (single-model gateway).
+- Release: 3.0.1 published to npm (template split shipped as patch per owner decision — breaking-scale changes stay on 3.0.x until the wave completes).
