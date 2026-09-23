@@ -1,0 +1,377 @@
+/**
+ * registry.js (TASK-003 / M07)
+ *
+ * Decision catalog (CONTRACTS.md C17, UNIC_DECISION_SPEC §5). Every
+ * consequential nondeterministic AI choice is registered here — or explicitly
+ * declared deterministic elsewhere. The registry is metadata consumed by the
+ * existing owners; it is NOT a second router and resolves nothing by itself.
+ *
+ * Module-level functions operate on the default registry preloaded with
+ * DECISION_REGISTRY (the shipped initial catalog). `createDecisionRegistry`
+ * builds an isolated instance for tests and embedders.
+ */
+
+import { VALID_ROUTE_STAGES } from '../core/runtimeConfig.js';
+
+export const DECISION_FAMILIES = new Set([
+  'preflight',
+  'route',
+  'rigor',
+  'capability',
+  'workflow',
+  'verify',
+  'review',
+  'resume',
+  'learn',
+]);
+
+export const DECISION_KINDS = new Set(['choice', 'noul', 'score']);
+
+// How a decision's answer interacts with the cache epoch (C16):
+//   frozen-in-epoch        — lane/model: frozen once the epoch opens
+//   verified-native-update — effort: may change mid-epoch only via a verified
+//                            native update that preserves prefix identity
+//   none                   — not part of the cache-sensitive preflight bundle
+export const CACHE_SENSITIVITY = new Set([
+  'frozen-in-epoch',
+  'verified-native-update',
+  'none',
+]);
+
+// Stable dotted key ending in an explicit schema version: `family.name.vN`.
+const DECISION_KEY_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.v[0-9]+$/;
+
+const REQUIRED_STRING_FIELDS = [
+  'decisionKey',
+  'family',
+  'owner',
+  'kind',
+  'candidatePolicy',
+  'probabilityPolicy',
+  'fallbackPolicy',
+  'telemetryClass',
+];
+
+/**
+ * The shipped initial catalog (SPEC §5 FR-005). Preflight questions are owned
+ * by taskRouting; the rest are registered to their existing owners. All ship
+ * at rolloutStage 'off' — deterministic policy stays authoritative until a
+ * family stage is promoted in runtime config.
+ */
+export const DECISION_REGISTRY = Object.freeze([
+  {
+    decisionKey: 'preflight.execution-lane.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Execution lane for the next task boundary, from host-eligible lanes.',
+    candidatePolicy: 'host-eligible-lanes',
+    hardConstraints: ['lane-eligibility'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-route',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'frozen-in-epoch',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'preflight.model-role.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Execution model role from the host-declared capability map.',
+    candidatePolicy: 'host-model-roles',
+    hardConstraints: ['host-capability-map'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'decision-table-v2',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'frozen-in-epoch',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'preflight.reasoning-effort.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Lowest portable reasoning effort sufficient for the next unresolved work.',
+    candidatePolicy: 'host-efforts-intersect-portable',
+    hardConstraints: ['model-effort-compatibility'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'decision-table-v2',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'verified-native-update',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'preflight.rigor.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'score',
+    description: 'Rigor level r0-r4 inside deterministic floors.',
+    candidatePolicy: 'floor-filtered-rigor',
+    hardConstraints: ['risk-floor'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-floor',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'preflight.capabilities.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Active capability set label from owner-derived bounded sets.',
+    candidatePolicy: 'owner-derived-sets',
+    hardConstraints: ['capability-availability'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-route',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'preflight.verification-depth.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Initial verification posture: sanity | targeted | impact | full.',
+    candidatePolicy: 'floor-filtered-depths',
+    hardConstraints: ['risk-floor'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-route',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'preflight.lease.v1',
+    schemaVersion: 1,
+    family: 'preflight',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Decision lease length from the owner-bounded lease choices.',
+    candidatePolicy: 'config-lease-choices',
+    hardConstraints: ['lease-choices'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'minimal-lease',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'preflight-bundle',
+  },
+  {
+    decisionKey: 'route.intent-kind.v1',
+    schemaVersion: 1,
+    family: 'route',
+    owner: 'taskRouting',
+    kind: 'choice',
+    description: 'Intent kind for the route: informational | mutation | investigation | review | delivery.',
+    candidatePolicy: 'owner-shortlist',
+    hardConstraints: ['lane-eligibility'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-route',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
+    decisionKey: 'route.rigor.v1',
+    schemaVersion: 1,
+    family: 'rigor',
+    owner: 'taskRouting',
+    kind: 'score',
+    description: 'R0-R4 rigor recommendation inside deterministic floors.',
+    candidatePolicy: 'floor-filtered-rigor',
+    hardConstraints: ['risk-floor', 'monotonic-escalation'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-floor',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
+    decisionKey: 'capability.impact.v1',
+    schemaVersion: 1,
+    family: 'capability',
+    owner: 'taskRouting',
+    kind: 'noul',
+    description: 'P(the impact/blast-radius capability should activate for this task).',
+    candidatePolicy: 'owner-shortlist',
+    hardConstraints: ['capability-availability', 'active-set-cap'],
+    probabilityPolicy: 'noul-threshold',
+    fallbackPolicy: 'deterministic-route',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
+    decisionKey: 'verify.depth.v1',
+    schemaVersion: 1,
+    family: 'verify',
+    owner: 'verificationPlan',
+    kind: 'choice',
+    description: 'Verification depth among allowed levels.',
+    candidatePolicy: 'floor-filtered-depths',
+    hardConstraints: ['required-evidence'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-verification-plan',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
+    decisionKey: 'resume.next-action.v1',
+    schemaVersion: 1,
+    family: 'resume',
+    owner: 'resumableRun',
+    kind: 'choice',
+    description: 'Next valid resumable action at a continuation boundary.',
+    candidatePolicy: 'owner-shortlist',
+    hardConstraints: ['task-boundary', 'source-freshness'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-continuation',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
+    decisionKey: 'learn.candidate-class.v1',
+    schemaVersion: 1,
+    family: 'learn',
+    owner: 'learningCandidates',
+    kind: 'choice',
+    description: 'Learning candidate classification for a captured signal.',
+    candidatePolicy: 'owner-shortlist',
+    hardConstraints: ['promotion-approval'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-classifier',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+]);
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function validateEntry(entry, index, seen) {
+  const label = isPlainObject(entry) && typeof entry.decisionKey === 'string'
+    ? entry.decisionKey
+    : `entry[${index}]`;
+  const errors = [];
+
+  if (!isPlainObject(entry)) {
+    return [`${label}: entry must be a plain object.`];
+  }
+  for (const field of REQUIRED_STRING_FIELDS) {
+    if (typeof entry[field] !== 'string' || entry[field].length === 0) {
+      errors.push(`${label}: ${field} must be a non-empty string.`);
+    }
+  }
+  if (typeof entry.decisionKey === 'string' && entry.decisionKey.length > 0) {
+    if (!DECISION_KEY_PATTERN.test(entry.decisionKey)) {
+      errors.push(`${label}: decisionKey must be a stable dotted key ending in .vN.`);
+    }
+    if (seen.has(entry.decisionKey)) {
+      errors.push(`${label}: duplicate decisionKey.`);
+    }
+    seen.add(entry.decisionKey);
+  }
+  if (!Number.isInteger(entry.schemaVersion) || entry.schemaVersion < 1) {
+    errors.push(`${label}: schemaVersion must be a positive integer.`);
+  }
+  if (typeof entry.family === 'string' && !DECISION_FAMILIES.has(entry.family)) {
+    errors.push(`${label}: family must be one of: ${[...DECISION_FAMILIES].join(', ')}.`);
+  }
+  if (typeof entry.kind === 'string' && !DECISION_KINDS.has(entry.kind)) {
+    errors.push(`${label}: kind must be one of: ${[...DECISION_KINDS].join(', ')}.`);
+  }
+  if (entry.rolloutStage !== undefined && !VALID_ROUTE_STAGES.has(entry.rolloutStage)) {
+    errors.push(`${label}: rolloutStage must be one of: ${[...VALID_ROUTE_STAGES].join(', ')}.`);
+  }
+  if (entry.hardConstraints !== undefined && !Array.isArray(entry.hardConstraints)) {
+    errors.push(`${label}: hardConstraints must be an array.`);
+  }
+  if (entry.cacheSensitivity !== undefined && !CACHE_SENSITIVITY.has(entry.cacheSensitivity)) {
+    errors.push(`${label}: cacheSensitivity must be one of: ${[...CACHE_SENSITIVITY].join(', ')}.`);
+  }
+  return errors;
+}
+
+/**
+ * Create an isolated decision registry.
+ * @param {object[]} [entries] initial entries (defaults to DECISION_REGISTRY)
+ */
+export function createDecisionRegistry(entries = DECISION_REGISTRY) {
+  const list = [];
+  const byKey = new Map(); // first registration wins for lookups
+
+  function registerDecision(entry) {
+    if (!isPlainObject(entry)) {
+      throw new TypeError('registerDecision requires a plain object entry.');
+    }
+    list.push(entry);
+    if (typeof entry.decisionKey === 'string' && !byKey.has(entry.decisionKey)) {
+      byKey.set(entry.decisionKey, entry);
+    }
+    return entry;
+  }
+
+  function getDecision(decisionKey) {
+    return byKey.get(decisionKey) ?? null;
+  }
+
+  function listDecisions({ family = null, stage = null } = {}) {
+    return list.filter(
+      (entry) =>
+        (family === null || entry.family === family) &&
+        (stage === null || entry.rolloutStage === stage),
+    );
+  }
+
+  function validateRegistry() {
+    const seen = new Set();
+    const errors = list.flatMap((entry, index) => validateEntry(entry, index, seen));
+    return { valid: errors.length === 0, errors };
+  }
+
+  for (const entry of entries) registerDecision(entry);
+  return { entries: list, registerDecision, getDecision, listDecisions, validateRegistry };
+}
+
+const defaultRegistry = createDecisionRegistry();
+
+export function registerDecision(entry) {
+  return defaultRegistry.registerDecision(entry);
+}
+
+export function getDecision(decisionKey) {
+  return defaultRegistry.getDecision(decisionKey);
+}
+
+export function listDecisions(filter = {}) {
+  return defaultRegistry.listDecisions(filter);
+}
+
+export function validateRegistry() {
+  return defaultRegistry.validateRegistry();
+}

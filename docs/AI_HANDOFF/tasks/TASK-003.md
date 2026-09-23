@@ -21,7 +21,8 @@ Add the decision catalog (C17), the atomic preflight bundle builder/validator/ap
 
 ## Progress
 
-<!-- milestone entries appended by executor -->
+- 2026-09-24T01:11:40 · milestone: red · last-green: none · files: tests/decision/registry.test.js, tests/decision/preflight.test.js, tests/decision/lease.test.js · drift: none
+- 2026-09-24T01:16:00 · milestone: green · last-green: yarn test tests/decision/ — 63 pass (24 new + 39 existing) · files: src/decision/registry.js, src/decision/preflight.js, src/decision/lease.js, tests/decision/registry.test.js, tests/decision/preflight.test.js, tests/decision/lease.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -70,3 +71,45 @@ yarn test tests/decision/registry.test.js tests/decision/preflight.test.js tests
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:W3T003 (feature-implementer)
+SUMMARY: Implemented src/decision/registry.js (C17 catalog: 13 shipped entries, registerDecision/getDecision/listDecisions/validateRegistry + isolated createDecisionRegistry), src/decision/preflight.js (buildPreflightBatch → atomic C13 batch, validatePreflightAnswers → cross-field bundle validation, applyPreflight → apply→capture→acknowledge→receipt, buildFallbackPreflight deterministic baseline), src/decision/lease.js (createLease/consumeLease/invalidateLease with all 10 spec codes, CACHE_EPOCH_MODES + applyEpochChange pre-lane|native-cache-safe|new-epoch).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 7 cases covered (registry happy+violations, atomic apply, cross-field reject, atomicity, lease codes/consume, unsafe mid-epoch change → new-epoch).
+FILES_CHANGED:
+  - src/decision/registry.js: new — C17 catalog + validators
+  - src/decision/preflight.js: new — atomic preflight bundle lifecycle
+  - src/decision/lease.js: new — lease + cache-epoch reducer
+  - tests/decision/registry.test.js: new — 8 tests
+  - tests/decision/preflight.test.js: new — 7 tests
+  - tests/decision/lease.test.js: new — 9 tests
+TESTS_ADDED:
+  - tests/decision/registry.test.js: catalog validates clean, preflight family/owner, getDecision, listDecisions filters, duplicate key, missing fields/bad enums, malformed key, isolated registry
+  - tests/decision/preflight.test.js: atomic batch shape, apply+receipt, advisory adapter-applied, model/effort reject, never-half-applied, high-risk floor, deterministic fallback
+  - tests/decision/lease.test.js: create/consume to 0, consume-throws-on-dead, bounded choices, all invalidation codes, unknown code, epoch modes, native-cache-safe, new-epoch, pre-lane
+RED_OUTPUT: |
+   FAIL  tests/decision/preflight.test.js — Failed to load url ../../src/decision/preflight.js. Does the file exist?
+   FAIL  tests/decision/registry.test.js — Failed to load url ../../src/decision/registry.js. Does the file exist?
+   FAIL  tests/decision/lease.test.js — Failed to load url ../../src/decision/lease.js. Does the file exist?
+   Test Files  3 failed (3) · Tests  no tests · exit code 1
+VERIFICATION:
+  command: yarn test tests/decision/registry.test.js tests/decision/preflight.test.js tests/decision/lease.test.js
+  result: 24 pass / 0 fail / exit 0
+  output_excerpt: |
+     ✓ tests/decision/lease.test.js (9 tests) 4ms
+     ✓ tests/decision/registry.test.js (8 tests) 3ms
+     ✓ tests/decision/preflight.test.js (7 tests) 4ms
+     Test Files  3 passed (3)
+     Tests  24 passed (24)
+  extra: yarn test tests/decision/ → 6 files, 63 tests, all pass (no regression in TASK-002 suites)
+ISSUES: none — one test-side fix during GREEN (languageClass default 'unknown' → 'auto' checkpoint is correct per FR-004; test now passes 'multilingual' explicitly)
+HANDOFF_TO_REVIEWER: yes — per handoff pipeline
+NEXT: ready for review
+```
+
+Status: PASS

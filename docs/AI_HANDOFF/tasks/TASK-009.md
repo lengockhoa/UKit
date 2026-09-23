@@ -20,6 +20,8 @@ Implement `DeltaOverlay` (C11): narrow insert/suppress/replace-field operations 
 ## Progress
 
 <!-- milestone entries appended by executor -->
+- 2026-09-24T01:07+07:00 · milestone: red — deltaOverlays test suite (20 tests) fails on missing module · last-green: none · files: tests/core/deltaOverlays.test.js · drift: none
+- 2026-09-24T01:09+07:00 · milestone: green — validate/apply/conflict/rollback implemented; 20/20 deltaOverlays + 10/10 memoryV2 pass · last-green: yarn test tests/core/deltaOverlays.test.js tests/core/memoryV2.test.js (30 pass) · files: src/core/memory/deltaOverlays.js, tests/core/deltaOverlays.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -62,5 +64,38 @@ yarn test tests/core/deltaOverlays.test.js tests/core/memoryV2.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (W3T009)
+SUMMARY: Implemented `src/core/memory/deltaOverlays.js` — C11 DeltaOverlay with `validateOverlay`, `applyOverlay` (typed result: applied/conflict/skipped), `registerOverlay`, `rollbackOverlay`, `listOverlays`, `overlayFromCandidate` (TASK-008 bridge), `OVERLAY_OPS`. Overlays persist as memoryV2 records (provenance `delta-overlay`); base-version/contract mismatch → `conflict` + rebase-review descriptor, persisted on the stored record when `projectRoot` is passed; only `approved`+`enabled` overlays apply; rollback expires the overlay restoring base exactly.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases covered (happy apply, rollback, conflict, shape rejection, authority) plus listOverlays filters and candidate bridge.
+FILES_CHANGED:
+  - src/core/memory/deltaOverlays.js: new module (validate/apply/register/rollback/list/overlayFromCandidate)
+  - tests/core/deltaOverlays.test.js: new suite, 20 tests
+TESTS_ADDED:
+  - tests/core/deltaOverlays.test.js: applyOverlay happy path; rollbackOverlay (expire + unknown id); base-version conflict (pure + persisted); validateOverlay shape guards (unknown op, full-copy, missing field/value, identity fields, oversized delta); authority (proposed/disabled/rejected/expired/conflict skipped, stage-off inert); listOverlays filters; overlayFromCandidate bridge; exports
+RED_OUTPUT: |
+  FAIL  tests/core/deltaOverlays.test.js [ tests/core/deltaOverlays.test.js ]
+  Error: Failed to load url ../../src/core/memory/deltaOverlays.js (resolved id: ../../src/core/memory/deltaOverlays.js) in tests/core/deltaOverlays.test.js. Does the file exist?
+   ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+   Test Files  1 failed (1)
+        Tests  no tests
+VERIFICATION:
+  command: yarn test tests/core/deltaOverlays.test.js tests/core/memoryV2.test.js
+  result: 30 pass / 0 fail / exit 0
+  output_excerpt: |
+    $ vitest run tests/core/deltaOverlays.test.js tests/core/memoryV2.test.js
+     ✓ tests/core/memoryV2.test.js (10 tests) 25ms
+     ✓ tests/core/deltaOverlays.test.js (20 tests) 44ms
+     Test Files  2 passed (2)
+          Tests  30 passed (30)
+    Done in 0.92s.
+ISSUES: none — node_modules symlinked from repo root per constraints; `applyOverlay` returns a typed result object (`{status, patched?}`) rather than bare `patched` so conflict/skipped outcomes are expressible per SPEC §6 typed-outcome convention.
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
 
 ---
