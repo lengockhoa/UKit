@@ -898,6 +898,20 @@ describe('user-level config merge (TASK-004)', () => {
     );
   });
 
+  it('warns and falls back to defaults when only the user layer exists and is invalid', async () => {
+    await writeUserConfig(
+      JSON.stringify({ autonomy: { level: 'bogus' }, compact: { tokenThreshold: -5 } }),
+    );
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const config = await loadRuntimeConfig(tmpDir, { homeDir });
+
+    const defaults = buildDefaultRuntimeConfig();
+    expect(config.autonomy.level).toBe(defaults.autonomy.level);
+    expect(config.compact.tokenThreshold).toBe(defaults.compact.tokenThreshold);
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('Invalid UKit runtime config'));
+  });
+
   it('readMergedRuntimeConfig returns the raw merged object for router consumers', async () => {
     await writeUserConfig(JSON.stringify({ routing: { routeSchema: { stage: 'shadow' } } }));
 

@@ -139,3 +139,49 @@ FINDINGS:
     - file: src/cli/commands/install.js:288 + runInstallPipeline.js:312 — warning emitted twice on user-pass failure (pipeline warn + CLI warn); executor flagged as cosmetic, both sites are spec-required — no action
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: executor model unverified — human, please confirm before merge (same-model gateway). Code itself is correct: user writes excluded from project install.json/prune, dry-run writes nothing, marker written via writeJson, rows tagged layer:'user' consumed only by diff.js. Sole blocker is the missing RED_OUTPUT evidence.
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:FixT003
+SUMMARY: Addressed reviewer findings: (1) reconstructed real RED evidence by checking out the 4 impl files at 8c81f19c^ (pre-TASK-003) and re-running the new test file — 4/4 fail as expected; (2) moved buildUserPaths({homeDir}) inside the try block in runUserLayerPass so a bad homeDir can never fail the project install (userLayer.userRoot now set inside try).
+FINDINGS_FIXED:
+  - important: missing RED_OUTPUT — reconstructed below (impl files reverted to 8c81f19c^, test file kept at HEAD)
+  - minor: buildUserPaths outside try at runInstallPipeline.js:273 — moved inside try
+RED_OUTPUT:
+  command: git checkout 8c81f19c^ -- src/core/paths.js src/core/runInstallPipeline.js src/cli/commands/install.js src/cli/commands/diff.js && ../../node_modules/.bin/vitest run tests/core/userLayerInstall.test.js
+  result: 4 failed / 4 total (pre-implementation state)
+  output_excerpt: |
+    ❯ tests/core/userLayerInstall.test.js (4 tests | 4 failed) 429ms
+    × user-layer install seeding (TASK-003) > seeds missing user files under ~/.ukit 153ms
+    × user-layer install seeding (TASK-003) > reinstall keeps user-edited files byte-identical 129ms
+    × user-layer install seeding (TASK-003) > user-pass failure warns but never fails the project install 113ms
+    × user-layer install seeding (TASK-003) > dryRun lists user rows without writing to ~/.ukit 34ms
+    FAIL  ... > seeds missing user files under ~/.ukit
+    AssertionError: expected false to be true // Object.is equality
+     ❯ tests/core/userLayerInstall.test.js:49:77
+    FAIL  ... > reinstall keeps user-edited files byte-identical
+    Error: ENOENT: no such file or directory, open '.../ukit-user-layer-XXX/home/.ukit/storage/config.json'
+     ❯ tests/core/userLayerInstall.test.js:84:5
+    FAIL  ... > user-pass failure warns but never fails the project install
+    TypeError: Cannot read properties of undefined (reading 'error')
+     ❯ tests/core/userLayerInstall.test.js:112:31
+    FAIL  ... > dryRun lists user rows without writing to ~/.ukit
+    AssertionError: expected 0 to be greater than or equal to 4
+     ❯ tests/core/userLayerInstall.test.js:134:29
+FILES_CHANGED:
+  - src/core/runInstallPipeline.js: buildUserPaths({homeDir}) moved inside try; userLayer.userRoot assigned inside try (null on early failure)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/userLayerInstall.test.js tests/integration/installPipeline.test.js tests/cli/installCommand.test.js
+  result: 149 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/cli/installCommand.test.js (5 tests)
+    ✓ tests/core/userLayerInstall.test.js (4 tests)
+    ✓ tests/integration/installPipeline.test.js (140 tests)
+    Test Files  3 passed (3) — Tests 149 passed (149) — 27.14s
+ISSUES: none — double-warning finding was marked no-action by reviewer (both sites spec-required)
+HANDOFF_TO_REVIEWER: yes — both actionable findings fixed, fresh green verification
+NEXT: ready for re-review
+
+---

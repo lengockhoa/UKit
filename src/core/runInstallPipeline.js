@@ -267,10 +267,13 @@ async function runUserLayerPass({
   packageVersion,
   dryRun,
 }) {
-  const userPaths = buildUserPaths({ homeDir });
-  const userLayer = { seeded: 0, kept: 0, skipped: 0, error: null, userRoot: userPaths.userRoot };
+  const userLayer = { seeded: 0, kept: 0, skipped: 0, error: null, userRoot: null };
   let userRows = [];
   try {
+    // buildUserPaths lives inside the try so a bad homeDir can never fail the
+    // project install — the whole pass is advisory.
+    const userPaths = buildUserPaths({ homeDir });
+    userLayer.userRoot = userPaths.userRoot;
     // pathConfig.userManifestPath is set by buildPathConfig; fall back to the
     // package layout (templatesRoot's sibling manifests/) for callers that build
     // pathConfig by hand (tests, embedded runners).

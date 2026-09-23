@@ -143,6 +143,8 @@ async function readUserConfig(homeDir) {
     if (error?.code === 'ENOENT') {
       return { exists: false, rawConfig: null, parseError: null };
     }
+    // parseError also covers non-ENOENT read failures (e.g. EACCES) — the user
+    // layer is ignored either way.
     return { exists: true, rawConfig: null, parseError: error?.message ?? String(error) };
   }
 }
@@ -886,7 +888,7 @@ export async function inspectRuntimeConfig(projectRoot, { homeDir } = {}) {
 
 export async function loadRuntimeConfig(projectRoot, { homeDir } = {}) {
   const inspection = await inspectRuntimeConfig(projectRoot, { homeDir });
-  if (inspection.exists && !inspection.valid) {
+  if (inspection.errors.length > 0) {
     console.warn(`[UKit] Invalid UKit runtime config: ${inspection.errors.join('; ')}`);
     return buildDefaultRuntimeConfig();
   }
