@@ -79,3 +79,36 @@ intent > verified memory > derived facts; memory never grants instruction author
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec004 (feature-implementer)
+SUMMARY: Wrote the policy/metric decision log locking all 7 keys (current-recall, missing-corrupt-fallback, user-repo-precedence, ttl, episode-opt-in, canary-cohort, privacy-budget) with definition+default+rationale+evidence each, plus G0 proposed gates and open blockers; added vitest doc-test enforcing completeness, explicit `pending-W1`, and evidence-pointer resolution against baseline-report.json.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 3 cases implemented verbatim in tests/docs/policyDefinitions.test.js
+FILES_CHANGED:
+  - docs/AI_HANDOFF/inventory/policy-definitions.md: new decision log (7 keys + G0 proposed gates + open blockers)
+  - tests/docs/policyDefinitions.test.js: new doc-test (3 cases)
+TESTS_ADDED:
+  - tests/docs/policyDefinitions.test.js: `all 7 policy keys defined`, `missing evidence is explicit`, `evidence pointers resolve`
+RED_OUTPUT: |
+  Before doc existed — `node ../../node_modules/vitest/vitest.mjs run tests/docs/policyDefinitions.test.js`:
+  Test Files  1 failed (1) / Tests 3 failed (3) — ENOENT reading policy-definitions.md (expected failure reason).
+VERIFICATION:
+  command: cd .worktrees/task-004 && node ../../node_modules/vitest/vitest.mjs run tests/docs/policyDefinitions.test.js
+  result: 3 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/docs/policyDefinitions.test.js (3 tests) 2ms
+    Test Files  1 passed (1)
+    Tests  3 passed (3)
+  command: cd .worktrees/task-004 && node ../../node_modules/vitest/vitest.mjs run tests/docs/
+  result: 7 pass / 0 fail / exit 0 (no regression in memoryInventory.test.js)
+  output_excerpt: |
+    ✓ tests/docs/policyDefinitions.test.js (3 tests)
+    ✓ tests/docs/memoryInventory.test.js (4 tests)
+    Test Files  2 passed (2) / Tests 7 passed (7)
+ISSUES: worktree has no node_modules — vitest invoked via main repo `../../node_modules/vitest/vitest.mjs` (equivalent to `yarn test`); no lint/typecheck script exists (N/A per task).
+HANDOFF_TO_REVIEWER: yes — per handoff pipeline; file-based handoff, reviewer picks up pending_review.
+NEXT: ready for review
