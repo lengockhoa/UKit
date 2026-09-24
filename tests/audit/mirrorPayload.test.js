@@ -5,8 +5,9 @@
 
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE = path.join(PACKAGE_ROOT, 'template_project');
@@ -82,5 +83,106 @@ describe('.mjs twin parity with src/', () => {
     ]);
     const unexplained = mirrorOnly.filter((rel) => !runtimeState.has(rel));
     expect(unexplained, `mirror-only files with no template source: ${unexplained.join(', ')}`).toEqual([]);
+  });
+});
+
+// Test Plan case 1: the shipped .mjs twins embed their deps (not byte-identical to
+// src/), so equivalence is proven behaviorally — same fixture in, JSON-equal
+// decision out. Both implementations read the same .cache/index artifacts
+// (INDEX_SCHEMA_VERSION 8 on both sides), so one build serves both queries.
+describe('.mjs twin output equivalence with src/ (test-plan case 1)', () => {
+  async function makeFixture() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-mirror-fixture-'));
+    fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({
+      name: 'fixture', version: '0.0.0', scripts: { test: 'vitest run' },
+    }));
+    fs.writeFileSync(path.join(root, 'src', 'login.js'),
+      'export function login(user) {\n  return user.name.toLowerCase();\n}\n');
+    fs.writeFileSync(path.join(root, 'src', 'session.js'),
+      'import { login } from "./login.js";\nexport function start(user) {\n  return login(user);\n}\n');
+    // Every catalog skill "installed" so skill selection exercises the full
+    // ROUTE_CATALOG instead of degrading to an empty match set.
+    const { ROUTE_CATALOG } = await import(pathToFileURL(
+      path.join(TEMPLATE, '.claude/ukit/index/route-catalog.mjs')).href);
+    for (const entry of ROUTE_CATALOG) {
+      const skillPath = path.join(root, entry.path);
+      fs.mkdirSync(path.dirname(skillPath), { recursive: true });
+      fs.writeFileSync(skillPath, `# ${entry.id}\n`);
+    }
+    return root;
+  }
+
+  it('query-index.mjs queryCodeIndex returns JSON-equal results to src/index/queryIndex.js', async () => {
+    const root = await makeFixture();
+    const srcIndex = await import(pathToFileURL(
+      path.join(PACKAGE_ROOT, 'src/index/queryIndex.js')).href);
+    const srcBuild = await import(pathToFileURL(
+      path.join(PACKAGE_ROOT, 'src/index/buildIndex.js')).href);
+    const mirrorCore = await import(pathToFileURL(
+      path.join(TEMPLATE, '.claude/ukit/index/lib/index-core.mjs')).href);
+
+    await srcBuild.buildCodeIndex({ rootDir: root });
+    for (const query of ['login', 'session start', 'nonexistent-symbol-zzz']) {
+      const srcResults = await srcIndex.queryCodeIndex({ rootDir: root, query, limit: 5 });
+      const mirrorResults = await mirrorCore.queryCodeIndex({ rootDir: root, query, limit: 5 });
+      expect(mirrorResults, `query "${query}" diverged`).toEqual(srcResults);
+    }
+  });
+
+  it('route-task.mjs routeTask returns the same routing decision as src deriveTaskRoute', async () => {
+    const root = await makeFixture();
+    // routeTask reads user-level config/playbooks via os.homedir() with no
+    // override seam; point HOME at an empty dir so both sides resolve the same
+    // (empty) user layer deterministically.
+    const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-mirror-home-'));
+    const previousHome = process.env.HOME;
+    process.env.HOME = emptyHome;
+    try {
+      const { routeTask, compactRouteSummary } = await import(pathToFileURL(
+        path.join(TEMPLATE, '.claude/ukit/index/route-task.mjs')).href);
+      const { deriveTaskRoute } = await import(pathToFileURL(
+        path.join(PACKAGE_ROOT, 'src/index/taskRouting.js')).href);
+
+      const input = {
+        rootDir: root,
+        promptText: 'fix the null crash in src/login.js when user.name is missing',
+        targetFile: 'src/login.js',
+        commandNamespace: '.claude',
+      };
+      const mirrorState = await routeTask(input);
+      const srcRoute = await deriveTaskRoute({ ...input, homeDir: emptyHome });
+
+      expect(mirrorState.activeSkills)
+        .toEqual(srcRoute.activeSkills.map((item) => ({ id: item.id })));
+      const mirrorContext = mirrorState.routingContext ?? {};
+      for (const key of ['taskType', 'intentMode', 'executionMode', 'lastExplicitUserPromptText']) {
+        expect(mirrorContext[key], `routingContext.${key} diverged`)
+          .toEqual(srcRoute.routingContext[key]);
+      }
+
+      // The .mjs wrapper mutates the summary after buildRouteSummary (tierLane,
+      // expectedSourceFiles, executionContract.modelTier, continuation-state
+      // advancement) — strip exactly those wrapper-owned fields from whichever
+      // side carries them, then the compacted summaries must be JSON-equal.
+      const mirrorSummary = JSON.parse(JSON.stringify(mirrorState.routeSummary ?? null));
+      const srcSummary = JSON.parse(JSON.stringify(compactRouteSummary(srcRoute.routeSummary) ?? null));
+      for (const summary of [mirrorSummary, srcSummary]) {
+        delete summary.tierLane;
+        delete summary.expectedSourceFiles;
+        if (summary.executionContract && typeof summary.executionContract === 'object') {
+          delete summary.executionContract.modelTier;
+        }
+        if (summary.continuationState && typeof summary.continuationState === 'object') {
+          for (const key of ['repeatCount', 'stuckRisk', 'rescueMode', 'wideningBlocked', 'milestonePriority']) {
+            delete summary.continuationState[key];
+          }
+        }
+      }
+      expect(mirrorSummary).toEqual(srcSummary);
+    } finally {
+      if (previousHome === undefined) delete process.env.HOME;
+      else process.env.HOME = previousHome;
+    }
   });
 });

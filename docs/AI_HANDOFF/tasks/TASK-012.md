@@ -185,3 +185,65 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-012.md (Executor Report) — EXECUTOR_MODEL == REVIEWER_MODEL (devin/swe-2): host limitation, only devin/swe-2 available; executor model unverified — human confirm before merge.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Executor's claimed 19/19 PASS is not reproducible on the committed tree — the two stale-payload deletions are correct, but the shipped regression test fails on the mirror state the audit left behind, and the installed mirror is wholesale stale vs template.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Fix012)
+- RED_OUTPUT: |
+  Reviewer re-run (main checkout): 353 pass / 3 fail — tests/audit/mirrorPayload.test.js:84
+  ("installed mirror file list matches template" → mirror-only
+  .claude/ukit/index/detectProjectContext.js), tests/consistency/templateParity.test.js:60,74
+  (installed .claude/hooks + .claude/ukit/index stale vs template).
+- Status: PASS
+
+### Fixes applied
+
+1. **Stale mirror-only file deleted** — `.claude/ukit/index/detectProjectContext.js`
+   (installed mirror, gitignored runtime state; dead/broken in place — imports
+   `../core/fileOps.js` + `../core/packageManager.js` which are not installed).
+   Chose the verdict's delete option: the file is already covered by the
+   "installed mirror file list matches template" test, so no allowlist entry.
+2. **Installed mirror re-synced** — `node scripts/install/sync-installed-mirror.mjs`
+   in the main checkout: `UPDATED .claude/hooks/sensitive-data-guard.mjs`,
+   `UPDATED .claude/ukit/index/lib/index-core.mjs`; post-run `--check` →
+   `ukit mirror check: clean (257 scoped targets)`. (The reviewer's 8+5-file
+   count was pre-sync; only 2 files were still drifted at fix time.)
+   The worktree's own mirror was also materialized by the same script
+   (256 written, 0 mirror-only) so the parity tests exercise a real mirror.
+3. **Test-plan case 1 completed** — `tests/audit/mirrorPayload.test.js` gained
+   two output-equivalence tests: `queryCodeIndex` (.mjs index-core vs
+   src/index/queryIndex.js) JSON-equal on a shared built index across 3 queries,
+   and `routeTask` (.mjs) vs `deriveTaskRoute` (src) producing equal
+   activeSkills/routingContext/compact routeSummary after stripping the
+   wrapper-owned fields (tierLane, expectedSourceFiles,
+   executionContract.modelTier, continuation-state advancement keys) that the
+   .mjs wrapper adds post-buildRouteSummary.
+
+### Verification Output
+
+`yarn vitest run tests/audit/mirrorPayload.test.js tests/consistency/{installedMirrorSync,templateParity,ompAgentParity,ompCommandParity,ompContextLayer,ompDocsSync,projectImportantRuntimeParity,runtimeConfigParity,cliAndMirrorSafety}.test.js tests/hooks/{ompHookBridge,asyncLock,executionLedger,resumableRunWiring,hookTelemetry,outputCompressionHook,reinjectContextHook,transientFsRetry,withFileLock}.test.js`
+→ **Test Files 19 passed (19), Tests 358 passed (358)**, exit 0 (worktree).
+Main checkout re-check: `templateParity.test.js` + `installedMirrorSync.test.js`
+→ 7 passed; `sync-installed-mirror.mjs --check` → clean.
+
+### Environment note
+
+`tests/consistency/ompContextLayer.test.js` requires installed
+`.ukit/storage/config.json` (gitignored, outside sync scope `.claude/`+`.omp/`).
+Rendered `template_project/ukit/storage/config.json` into the worktree
+(byte-identical to main's installed copy) — pre-existing worktree-gap, not a
+code defect.
+
+### FILES_CHANGED
+
+- `tests/audit/mirrorPayload.test.js`: +2 output-equivalence tests (query-index,
+  route-task) implementing test-plan case 1.
+- Installed mirror (gitignored, main checkout): 2 files re-synced, 1 stale
+  mirror-only file deleted — no tracked-file changes.
+
+ISSUES: none beyond the EXECUTOR_MODEL == REVIEWER_MODEL host limitation already
+noted by the reviewer (only devin/swe-2 available).
+HANDOFF_TO_REVIEWER: yes — critical findings resolved, fresh PASS output above.
+NEXT: ready for review
