@@ -1,6 +1,6 @@
 # TASK-003 — Baseline harness + report (tests, pack, latency, race, corruption)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -25,6 +25,8 @@ burst, corrupt-store probe) against temp copies of the TASK-002 fixtures, and em
 Generated artifacts (harness output, not edited targets): `docs/AI_HANDOFF/inventory/baseline-report.json` + `baseline-report.md`.
 
 ## Progress
+
+- 2026-09-24T21:24:00+07:00 · milestone: harness-green · last-green: `yarn test tests/bench/memoryBaseline.test.js` 5/5 pass + full harness run exit 0 · files: scripts/bench/memory-baseline.mjs, tests/bench/memoryBaseline.test.js, docs/AI_HANDOFF/inventory/baseline-report.json, docs/AI_HANDOFF/inventory/baseline-report.md · drift: baseline-report.{json,md} are declared generated artifacts in Target Files
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -84,9 +86,83 @@ outcome (it proves the race exists — that IS the baseline finding). Harness ex
 30s default → verdict `error`. Keep probe text out of the report: reference fixture
 ids only (SPEC §7 privacy rule).
 
+### 2026-09-24 · executor · @default (devin/swe-2)
+Spec-vs-code deviation: SPEC §5 FR-003 checklist item 5 says `node bin/ukit memory
+add`, but the CLI has no project-level `add` subcommand (only `memory --user add`
+and `memory v2 list|show|promote|stale|migrate`). The write burst therefore uses
+`node bin/ukit memory --user add` with `HOME` redirected to a temp dir seeded
+with the fixture's `.ukit` state — same v2 `records.json` document, same
+`mutateRecordStore`/`withFileLock` write path, still a temp copy of a fixture
+store. Recorded here per spec-is-contract rule; flag for reviewer.
+
+Environment note: the fresh worktree lacks the live `.claude/` mirror
+(gitignored install artifact). `tests/hooks/sessionEpisode.test.js` requires
+`.claude/settings.json` + `.claude/hooks/session-episode.sh`; I copied them from
+the main checkout (SessionEnd block verified identical to template). Also
+symlinked `node_modules -> ../../node_modules` so `yarn test`/`vitest` resolve.
+Both are untracked/gitignored — the working-tree diff is unaffected.
+
 ---
 
 <!--
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec003 (feature-implementer)
+SUMMARY: Built scripts/bench/memory-baseline.mjs — Node ESM harness running the
+  full SPEC §5 FR-003 checklist (memory-scoped vitest set, npm pack --dry-run
+  --json, cli-search/cli-recall latency probes, route-task + reinject-context
+  mirror probes, 4×10 write burst, corrupt-store probe) against temp copies of
+  the TASK-002 fixtures, emitting baseline-report.json + baseline-report.md.
+  Added tests/bench/memoryBaseline.test.js covering all 4 task test cases.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented as written
+  (smoke uses --runs 1 --skip pack,write-burst; write-burst uses --only).
+FILES_CHANGED:
+  - scripts/bench/memory-baseline.mjs: new harness (probes, redaction, report writers)
+  - tests/bench/memoryBaseline.test.js: new — 5 tests covering the 4 required cases
+  - docs/AI_HANDOFF/inventory/baseline-report.json: generated artifact (full run)
+  - docs/AI_HANDOFF/inventory/baseline-report.md: generated artifact (full run)
+  - docs/AI_HANDOFF/tasks/TASK-003.md: status/progress/discussion/this report
+TESTS_ADDED:
+  - tests/bench/memoryBaseline.test.js: --help exits 0; smoke run writes
+    schema-valid report; corrupt-store probe leaves bytes unchanged; report
+    contains no prompt/body text; write-burst verdict is measured and recorded
+RED_OUTPUT: |
+  FAIL tests/bench/memoryBaseline.test.js — beforeAll: expect(result.status).toBe(0)
+  received 1 (harness file did not exist). 5 skipped / 1 failed.
+VERIFICATION:
+  command: yarn test tests/bench/memoryBaseline.test.js
+  result: 5 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/bench/memoryBaseline.test.js (5 tests) 3768ms
+    Test Files  1 passed (1)
+    Tests  5 passed (5)
+  command: node scripts/bench/memory-baseline.mjs --fixture-root tests/fixtures/memory-baseline --out docs/AI_HANDOFF/inventory/baseline-report.json
+  result: exit 0 — both report files written
+  output_excerpt: |
+    commands=40 skipped=[] writeBurst=not-reproduced corruptStore=read-degrades-safely
+    vitest-memory-set:pass:0 | pack:pass:0 | all 36 latency runs measured:0
+    latency p50: cli-search 55ms, cli-recall 57ms, route-task 58ms, reinject-context 29ms
+    writeBurst: 40/40 persisted, lostUpdates=0, verdict not-reproduced
+    corruptStore: readOk=true fileBytesUnchanged=true wroteEmpty=false
+    pack: fileCount=595 totalBytes=8016879
+  command: yarn test tests/fixtures/memory-baseline.test.js tests/docs/memoryInventory.test.js
+  result: 8 pass / 0 fail — no regression in related suites
+ISSUES: |
+  - Deviation (see Discussion): write burst uses `memory --user add` + redirected
+    HOME because no project-level `memory add` subcommand exists. Same v2 store
+    shape + same locked write path; spec text should be corrected in W1.
+  - Baseline finding: write-burst verdict `not-reproduced` on local APFS —
+    withFileLock fail-closed held at 4×10; SMB deferred per SPEC §14.
+  - Worktree env fixes (gitignored, not in diff): copied live .claude mirror
+    files + node_modules symlink so vitest/yarn resolve.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, all verification fresh this turn
+NEXT: ready for review
+```

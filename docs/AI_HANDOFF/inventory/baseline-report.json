@@ -1,0 +1,342 @@
+{
+  "schemaVersion": 1,
+  "meta": {
+    "sha": "37472e94464cd1d6f1c8354c2ce7a8ae28421c66",
+    "version": "3.0.8",
+    "node": "v22.22.1",
+    "os": "darwin",
+    "arch": "arm64",
+    "date": "2026-09-24T14:23:55.336Z",
+    "fs": "local",
+    "fsNote": "local filesystem only; SMB/network-FS write burst deferred (SPEC §14)"
+  },
+  "commands": [
+    {
+      "id": "vitest-memory-set",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/vitest/vitest.mjs run tests/core/memoryV2.test.js tests/core/memoryRetrieval.test.js tests/core/memoryMigration.test.js tests/core/migrateLegacy.test.js tests/core/userMemory.test.js tests/core/deltaOverlays.test.js tests/core/learningCandidates.test.js tests/cli/memoryCommand.test.js tests/audit/memory.test.js tests/hooks/sessionEpisode.test.js tests/hooks/sessionEpisodeHook.test.js tests/index/routeTaskUserLayer.test.js",
+      "exitCode": 0,
+      "durationMs": 2583,
+      "verdict": "pass"
+    },
+    {
+      "id": "pack",
+      "cmd": "npm pack --dry-run --json",
+      "exitCode": 0,
+      "durationMs": 739,
+      "verdict": "pass"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 56,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 54,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-search",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 55,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 56,
+      "verdict": "measured"
+    },
+    {
+      "id": "cli-recall",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory recall <probe>",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 63,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 57,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "route-task",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/index/route-task.mjs <probe> --root /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-baseline-bt8MU8/probe-repo",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 30,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 30,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 29,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 30,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 28,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 29,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 28,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 29,
+      "verdict": "measured"
+    },
+    {
+      "id": "reinject-context",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/template_project/.claude/ukit/runtime/reinject-context.mjs",
+      "exitCode": 0,
+      "durationMs": 29,
+      "verdict": "measured"
+    },
+    {
+      "id": "write-burst",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node bin/ukit memory --user add <probe> ×40 (4×10)",
+      "exitCode": 0,
+      "durationMs": 690,
+      "verdict": "measured"
+    },
+    {
+      "id": "corrupt-store",
+      "cmd": "/Users/lenk/.nvm/versions/node/v22.22.1/bin/node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/bin/ukit memory search <probe>",
+      "exitCode": 0,
+      "durationMs": 58,
+      "verdict": "measured"
+    }
+  ],
+  "latency": {
+    "cli-search": {
+      "runs": 9,
+      "p50": 55,
+      "p95": 56,
+      "p99": 56
+    },
+    "cli-recall": {
+      "runs": 9,
+      "p50": 57,
+      "p95": 58,
+      "p99": 58
+    },
+    "route-task": {
+      "runs": 9,
+      "p50": 58,
+      "p95": 63,
+      "p99": 63
+    },
+    "reinject-context": {
+      "runs": 9,
+      "p50": 29,
+      "p95": 30,
+      "p99": 30
+    }
+  },
+  "writeBurst": {
+    "processes": 4,
+    "writesPerProcess": 10,
+    "expectedWrites": 40,
+    "persistedWrites": 40,
+    "lostUpdates": 0,
+    "spawnFailures": 0,
+    "verdict": "not-reproduced"
+  },
+  "corruptStore": {
+    "readOk": true,
+    "fileBytesUnchanged": true,
+    "wroteEmpty": false,
+    "verdict": "read-degrades-safely"
+  },
+  "pack": {
+    "fileCount": 595,
+    "totalBytes": 8016879,
+    "verdict": "measured"
+  },
+  "skipped": []
+}
