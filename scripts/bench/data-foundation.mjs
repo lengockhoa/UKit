@@ -10,6 +10,7 @@
 // TASK-003 owns validation. Unknown host measurements are marked UNKNOWN, never 0.
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -336,12 +337,89 @@ function writeFixture() {
   return 0;
 }
 
+function percentile(sorted, p) {
+  if (sorted.length === 0) return 0;
+  const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1);
+  return sorted[Math.max(0, idx)];
+}
+
+// --recorder: emit the whole corpus through createRecorder into a temp
+// segment root, measure per-emit latency distribution + flush outcome, then
+// read the store back to prove the round-trip. Exit 0 on success, 1 when the
+// pipeline loses or corrupts records.
+async function runRecorderBench() {
+  const { createRecorder } = await import('../../src/core/observability/emit/recorder.js');
+  const { readSegments } = await import('../../src/core/observability/segments/readSegments.js');
+
+  const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+  const inputs = corpus.traces.flatMap((t) => t.records);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bench-rec-'));
+  try {
+    const recorder = createRecorder({
+      root,
+      config: { observability: { stage: 'default' } },
+    });
+
+    const latenciesMs = [];
+    let accepted = 0;
+    let dropped = 0;
+    for (const record of inputs) {
+      const t0 = process.hrtime.bigint();
+      const r = recorder.emit(record);
+      latenciesMs.push(Number(process.hrtime.bigint() - t0) / 1e6);
+      if (r.status === 'accepted') accepted += 1;
+      else dropped += 1;
+    }
+
+    const flushStart = process.hrtime.bigint();
+    const flush = await recorder.flush({ deadlineMs: 60_000 });
+    const flushMs = Number(process.hrtime.bigint() - flushStart) / 1e6;
+
+    let readBack = 0;
+    const it = readSegments(root);
+    for await (const _record of it) readBack += 1;
+
+    latenciesMs.sort((a, b) => a - b);
+    const summary = {
+      metric_version: METRIC_VERSION,
+      bench: 'recorder',
+      records: inputs.length,
+      accepted,
+      dropped,
+      written: flush.written,
+      read_back: readBack,
+      flush_status: flush.status,
+      flush_ms: Number(flushMs.toFixed(3)),
+      emit_latency_ms: {
+        p50: Number(percentile(latenciesMs, 50).toFixed(4)),
+        p95: Number(percentile(latenciesMs, 95).toFixed(4)),
+        p99: Number(percentile(latenciesMs, 99).toFixed(4)),
+        max: Number((latenciesMs[latenciesMs.length - 1] || 0).toFixed(4)),
+      },
+      health: recorder.health(),
+    };
+    process.stdout.write(`${JSON.stringify(summary, null, 2)}\n`);
+    const okRun = flush.status === 'ok' && readBack === accepted && dropped === 0;
+    return okRun ? 0 : 1;
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 function main(argv) {
   const flag = argv[2];
   switch (flag) {
     case '--fixture':
       return writeFixture();
     case '--recorder':
+      return runRecorderBench().then(
+        (code) => code,
+        (err) => {
+          process.stderr.write(`--recorder failed: ${err && err.message}\n`);
+          return 1;
+        },
+      );
     case '--analytics':
       process.stderr.write(`${flag}: not implemented until W2\n`);
       return 2;
@@ -353,4 +431,5 @@ function main(argv) {
   }
 }
 
-process.exit(main(process.argv));
+Promise.resolve(main(process.argv)).then((code) => process.exit(code));
+
