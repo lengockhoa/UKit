@@ -18,9 +18,8 @@ import {
 import {
   addUserRecord,
   getUserRecord,
-  loadUserRecords,
   queryUserRecords,
-  saveUserRecords,
+  removeUserRecord,
   updateUserRecord,
   userMemoryStats,
 } from '../../core/memory/userMemory.js';
@@ -297,12 +296,10 @@ async function runUserMemory(homeDir, args) {
     if (!id) {
       throw new Error('Missing record id. Usage: ukit memory --user forget <id>');
     }
-    const records = await loadUserRecords({ homeDir });
-    const remaining = records.filter((r) => r.id !== id);
-    if (remaining.length === records.length) {
+    const removed = await removeUserRecord(id, { homeDir });
+    if (!removed) {
       throw new Error(`User memory record not found: ${id}`);
     }
-    await saveUserRecords(remaining, { homeDir });
     console.log(`[UKit] Forgot user record ${id}.`);
     return;
   }

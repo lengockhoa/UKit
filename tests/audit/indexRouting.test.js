@@ -318,3 +318,34 @@ describe('defect: installed index-core mirror drifted from src caller exclusion'
     expect(impact.callers.some((caller) => caller.filePath === 'src/a.js')).toBe(false);
   });
 });
+
+describe('defect: installed mirror incremental path crashes on no-op hints', () => {
+  it('buildCodeIndex with unchanged changedFiles hints resolves instead of throwing ReferenceError', async () => {
+    const mirror = await import('../../template_project/.claude/ukit/index/lib/index-core.mjs');
+    await writeFile(
+      tmpDir,
+      'src/a.js',
+      'export function f() {\n  return 1;\n}\n',
+    );
+    await mirror.buildCodeIndex({ rootDir: tmpDir });
+
+    // Routine git-hook refresh: hint parses zero files and every record is
+    // unchanged, so the incremental path reaches the archetypes reuse gate.
+    const result = await mirror.buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/a.js'] });
+
+    expect(result).toBeTruthy();
+    const files = await readArtifact(tmpDir, INDEX_ARTIFACTS.files);
+    expect(files.items.some((item) => item.filePath === 'src/a.js')).toBe(true);
+  });
+});
+
+describe('defect: classifyTask drops inflected risky signals', () => {
+  it('still flags plural and derived forms of risky signals', () => {
+    expect(classifyTask('fix the timeouts')).toBe('non-trivial');
+    expect(classifyTask('run the database migrations')).toBe('non-trivial');
+    expect(classifyTask('check the authentication flow')).toBe('non-trivial');
+    expect(classifyTask('it deadlocked under load')).toBe('non-trivial');
+    expect(classifyTask('the suite has flakiness')).toBe('non-trivial');
+    expect(classifyTask('review the permissions')).toBe('non-trivial');
+  });
+});

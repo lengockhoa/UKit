@@ -26,6 +26,11 @@ import {
   maybeCreateCandidate,
 } from '../../src/core/memory/learningCandidates.js';
 import { resolvePatternCandidate } from '../../src/core/memory/store.js';
+import {
+  addUserRecord,
+  loadUserRecords,
+  removeUserRecord,
+} from '../../src/core/memory/userMemory.js';
 import { buildRuntimePaths } from '../../src/core/runtimePaths.js';
 
 let tmpDir;
@@ -385,5 +390,46 @@ describe('D8: runMigration merges into an existing v2 store', () => {
     const records = await loadRecords(tmpDir);
     expect(records.some((r) => r.text === 'post-migration sentinel')).toBe(true);
     expect(records.some((r) => r.text === 'quality first')).toBe(true);
+  });
+});
+
+// D10 (R4.5 fix round 1): `memory --user forget` used to do an unlocked
+// loadUserRecords → filter → saveUserRecords RMW — a concurrent addUserRecord
+// was silently clobbered (the same lost-update class as D1). removeUserRecord
+// must serialize the removal under the store lock.
+describe('D10: removeUserRecord serializes forget under the store lock', () => {
+  const homeDir = () => path.join(tmpDir, 'home');
+
+  it('concurrent forget + add does not lose the add', async () => {
+    const doomed = await addUserRecord(
+      { type: 'procedure', scope: 'user', text: 'doomed record', createdBy: 'audit' },
+      { homeDir: homeDir() },
+    );
+
+    const N = 8;
+    const [removed, ...added] = await Promise.all([
+      removeUserRecord(doomed.id, { homeDir: homeDir() }),
+      ...Array.from({ length: N }, (_, i) => addUserRecord(
+        { type: 'procedure', scope: 'user', text: `concurrent add ${i}`, createdBy: 'audit' },
+        { homeDir: homeDir() },
+      )),
+    ]);
+
+    expect(removed).toMatchObject({ id: doomed.id });
+    const records = await loadUserRecords({ homeDir: homeDir() });
+    expect(records).toHaveLength(N);
+    expect(records.some((r) => r.id === doomed.id)).toBe(false);
+    for (const record of added) {
+      expect(records.some((r) => r.id === record.id)).toBe(true);
+    }
+  });
+
+  it('returns null when the id is absent and leaves the store untouched', async () => {
+    const kept = await addUserRecord(
+      { type: 'procedure', scope: 'user', text: 'kept record', createdBy: 'audit' },
+      { homeDir: homeDir() },
+    );
+    expect(await removeUserRecord('mem_000000000000', { homeDir: homeDir() })).toBeNull();
+    expect(await loadUserRecords({ homeDir: homeDir() })).toEqual([kept]);
   });
 });

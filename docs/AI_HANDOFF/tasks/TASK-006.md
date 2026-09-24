@@ -243,3 +243,56 @@ FINDINGS:
     - process: executor model unverified — reviewer == executor (devin/swe-2) due to host limitation; human, please confirm before merge.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Core fixes are correct and well-tested (file-lock RMW, marker-gated migration with in-flight promise cache, corrupt-file reporting, fingerprint-deduped merge, bounded signal fields, starvation fix, array-aware path ops, provenance-restricted resolution). One residual instance of the audited defect class remains in the direct CLI consumer — small fix, then re-review.
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Fix006 (feature-implementer)
+
+RED_OUTPUT: not applicable — fix round for a reviewer finding, not a new TDD
+cycle. The new D10 regression test exercises the fixed path; on the pre-fix
+code `removeUserRecord` did not exist (import fails) and the CLI forget path
+was the unlocked RMW the reviewer flagged.
+
+### Findings addressed
+
+- important: `src/cli/commands/memory.js` `--user forget` unlocked RMW —
+  added `removeUserRecord(id, {homeDir})` to `src/core/memory/userMemory.js`
+  (serialized via `mutateRecordStore`; returns the removed record, null when
+  id absent) and migrated the caller. `loadUserRecords`/`saveUserRecords`
+  imports dropped from memory.js (no remaining callers there).
+- minor findings (migrate.js counts, storeV2 stale comment/blank line) left
+  untouched per fix-round scope.
+
+### Regression tests added (tests/audit/memory.test.js — D10)
+
+- `concurrent forget + add does not lose the add` — Promise.all of
+  removeUserRecord + 8 addUserRecord → all 8 adds survive, doomed id gone.
+- `returns null when the id is absent and leaves the store untouched`.
+
+### Verification Output (fresh run this turn)
+
+```
+command: node_modules/.bin/vitest run --root .worktrees/task-006
+  tests/audit/memory.test.js tests/core/memoryRetrieval.test.js
+  tests/core/memoryMigration.test.js tests/core/memoryV2.test.js
+  tests/core/userMemory.test.js tests/core/learningCandidates.test.js
+  tests/core/deltaOverlays.test.js tests/core/migrateLegacy.test.js
+  (worktree has no node_modules; main-repo vitest 2.1.9 with worktree root)
+
+ ✓ tests/audit/memory.test.js (15 tests)
+ ✓ tests/core/deltaOverlays.test.js (20 tests)
+ ✓ tests/core/memoryRetrieval.test.js (17 tests)
+ ✓ tests/core/learningCandidates.test.js (10 tests)
+ ✓ tests/core/memoryMigration.test.js (7 tests)
+ ✓ tests/core/migrateLegacy.test.js (14 tests)
+ ✓ tests/core/memoryV2.test.js (10 tests)
+ ✓ tests/core/userMemory.test.js (7 tests)
+ Test Files  8 passed (8)   Tests  100 passed (100)
+```
+
+Adjacent consumer suite also green: tests/cli/memoryCommand.test.js (44 tests).
+
+STATUS: PASS
+NEXT: ready for re-review

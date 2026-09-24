@@ -64,6 +64,21 @@ export async function updateUserRecord(id, patch = {}, { homeDir } = {}) {
 }
 
 /**
+ * removeUserRecord(id, {homeDir}={}) → record | null
+ * Deletes the record with `id` under the shared store lock — a concurrent
+ * add/update cannot be clobbered by the removal. Returns the removed record,
+ * or null when the id is absent.
+ */
+export async function removeUserRecord(id, { homeDir } = {}) {
+  return mutateRecordStore(userRecordsPath(homeDir), (records) => {
+    const index = records.findIndex((r) => r.id === id);
+    if (index === -1) return null;
+    const removed = records[index];
+    return { result: removed, records: records.filter((r) => r.id !== id) };
+  });
+}
+
+/**
  * getUserRecord(id, {homeDir}={}) → record | null
  */
 export async function getUserRecord(id, { homeDir } = {}) {

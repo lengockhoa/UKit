@@ -10,9 +10,9 @@ const TASK_TYPE_BUDGETS = {
 
 const TRIVIAL_SIGNALS = ['typo', 'label', 'text', 'rename', 'color', 'spacing', 'toggle', 'config', 'comment'];
 const RISKY_SIGNALS = [
-  'auth', 'security', 'migration', 'uninstall', 'password', 'token', 'permission',
-  'delete all', 'drop table', 'race', 'flaky', 'intermittent', 'timeout', 'deadlock',
-  'core', 'shared', 'runtime',
+  'auth', 'authentication', 'authorization', 'security', 'migration', 'uninstall',
+  'password', 'token', 'permission', 'delete all', 'drop table', 'race', 'flaky',
+  'flakiness', 'intermittent', 'timeout', 'deadlock', 'core', 'shared', 'runtime',
 ];
 const EXPANSION_SIGNALS = [
   'similar',
@@ -39,12 +39,15 @@ const EXPANSION_SIGNALS = [
 
 // Signals must match whole words: bare `includes` let 'score' fire 'core',
 // 'author' fire 'auth', 'context' fire 'text', and 'install ' fire 'all '.
+// Common inflections (plural/past/-ing) still count — 'timeouts', 'migrations',
+// 'deadlocked' — but 'authentication'/'authorization'/'flakiness' need explicit
+// entries since their stems diverge from the base signal.
 function escapeSignalRegExp(signal) {
   return signal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 function containsSignalWord(lower, signals) {
-  return signals.some((signal) => new RegExp(`\\b${escapeSignalRegExp(signal)}\\b`).test(lower));
+  return signals.some((signal) => new RegExp(`\\b${escapeSignalRegExp(signal)}(?:s|es|ed|d|ing)?\\b`).test(lower));
 }
 
 export async function resolveContext({

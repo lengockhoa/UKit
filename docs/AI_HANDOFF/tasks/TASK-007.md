@@ -200,3 +200,41 @@ FINDINGS:
     - file: executor report — EXECUTOR_MODEL unverified: host only provides devin/swe-2, so reviewer == executor model; human confirm before merge.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Src-side fixes are solid and well-tested; the block is a mirror-only regression introduced by the re-sync itself. Restore the one deleted declaration and re-run the mirror incremental parity test plus a no-op-hint case.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Fix007 (feature-implementer)
+- RED_OUTPUT: |
+    ReferenceError: currentCodePaths is not defined
+        at tryIncrementalIndexUpdate (template_project/.claude/ukit/index/lib/index-core.mjs:976)
+    FAIL  classifyTask('fix the timeouts') → 'simple' (expected 'non-trivial')
+
+### Fixes applied
+
+| Finding | Fix |
+|---------|-----|
+| critical — mirror `tryIncrementalIndexUpdate` lost `const currentCodePaths` during re-sync → ReferenceError on no-op hints | Restored `const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));` before the `canReuseArchetypes` gate (index-core.mjs:970), matching src/index/buildIndex.js:973 |
+| important — word-boundary matching dropped inflected risky signals ('timeouts', 'migrations', 'authentication', 'deadlocked', 'flakiness', 'permissions' → `simple`) | `containsSignalWord` now allows common inflections `(?:s|es|ed|d|ing)?` after the word stem; 'authentication', 'authorization', 'flakiness' added explicitly to RISKY_SIGNALS (stems diverge). Synced to index-core.mjs. False-positive guards ('score', 'author', 'context', 'install ') still hold — existing tests green |
+| minor — verificationPlan comment vs `test:release-core` preference | left as-is (comment-only, behavior matches RULES.md §3) |
+| minor — EXECUTOR_MODEL unverified | host provides only devin/swe-2; noted for human confirm |
+
+### Files changed (fix round 1)
+
+- `template_project/.claude/ukit/index/lib/index-core.mjs` — restored `currentCodePaths` decl; synced signal inflection + new RISKY_SIGNALS entries
+- `src/index/resolveContext.js` — inflection-aware `containsSignalWord`; expanded RISKY_SIGNALS
+- `tests/audit/indexRouting.test.js` — +2 regression describes (mirror no-op-hint crash; inflected risky signals)
+
+### Verification Output (fresh run)
+
+```
+$ vitest run tests/audit/indexRouting.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactContext.test.js tests/index/impactCatalog.test.js tests/index/verificationPlan.test.js tests/index/gitHooks.test.js tests/index/indexing.test.js tests/cli/index.test.js tests/consistency/templatePathStaleness.test.js
+ Test Files 10 passed (10) — Tests 258 passed (258)
+$ vitest run tests/index/indexCoreParity.test.js tests/index/indexIncrementalRefresh.test.js tests/consistency/installedMirrorSync.test.js
+ Test Files 3 passed (3) — Tests 35 passed (35)
+```
+
+Note: `yarn vitest` unavailable in worktree (no node_modules); ran main checkout's vitest binary against the worktree cwd — same suite, same result.
+
+### Status: PASS
