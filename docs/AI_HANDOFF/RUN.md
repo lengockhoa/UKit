@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute all pending queued work — activate data-foundation blueprint (DF-00..13) as cycle C54; ukit-memory backlog queued for next cycle; decision-first-runtime excluded per user; + user scope-add: unic-decision docs/config first-class
+Goal: Execute all pending queued work — activate data-foundation blueprint (DF-00..13) as cycle C54 + unic-decision docs/code emphasis; ukit-memory queued for later; decision-first-runtime excluded per user
 Base: main
-Phase: P2
-Cursor: P2 done — SPEC/PLAN written, 15 tasks TASK-001..015 created (all ready, validator ok), INDEX/ACTIVE updated, ExitPredicate written
-Next: P2.5 — independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan, reads PLAN.md + SPEC.md)
+Phase: I3
+Cursor: wave 1 batch 1 done — TASK-001 PASS (UNIC_DECISION_GUIDE + GATEWAY pointer + 18 tests), TASK-002 PASS (bench CLI + corpus + baseline tests); copied back, worktrees removed
+Next: wave 1 batch 2 — TASK-003 + TASK-004
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2

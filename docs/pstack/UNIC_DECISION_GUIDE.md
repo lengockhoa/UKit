@@ -1,0 +1,284 @@
+# UNIC Decision Guide — how to discover, bind, and call `unic-decision`
+
+> Audience: any AI session or maintainer that needs a bounded typed decision
+> (classify / select / rank / score) without reading implementation history.
+> Normative contract: [docs/pstack/UNIC_DECISION_SPEC.md](UNIC_DECISION_SPEC.md).
+> Implementation: [src/decision/client.js](../../src/decision/client.js) +
+> `src/decision/protocol.js` + `src/decision/preflight.js`; installed-side
+> adapter `.claude/ukit/index/unic-decision.mjs`.
+
+## 1. What the model is — and is not
+
+`unic-decision` is the UKit owner's **local model created in UNIC Provider using
+Lava/JEV technology. It is not an LLM.** The owner reports extremely fast
+inference, near-zero cost, and better results than generic LLMs for its intended
+structured decision workload; those are owner-provided assessments, not
+UKit-measured benchmarks — do not quote latency or cost figures as guarantees.
+
+Its OpenAI-compatible `/v1/chat/completions` endpoint is a **transport
+compatibility layer for ease of integration**, not evidence that the model is
+an external or generative LLM or that it is billed like one. `laya` inside
+checkpoint IDs is an API model identifier; it is not the spelling of the
+Lava/JEV technology.
+
+The split the whole decision plane is built on:
+
+```text
+generative model = understand, propose, implement, explain
+typed decision model = select/rank/score bounded policy outcomes
+deterministic code = validate, authorize, enforce invariants, complete
+```
+
+Use `unic-decision` for **bounded semantic decisions after deterministic
+candidate derivation** — the model picks among candidates code already proved
+eligible; it cannot invent a route, capability, permission, or completion
+state. Do **not** send it generative work, and never let an answer override
+hard safety, permission, verification, or completion rules — those stay
+deterministic code.
+
+Whether a call actually runs depends on the configured `decisionPlane.stage`
+(`off | shadow | canary | default`), which ships as `off`. An available model
+is not evidence the rollout is active.
+
+## 2. Checkpoints and language routing
+
+| Checkpoint | Role | When it is used |
+|---|---|---|
+| `unic-decision/laya-multilingual` | default | Vietnamese, mixed-language, or ordinary default input |
+| `unic-decision/laya` | english | only when `classifyLanguage` proves the entire state and all question text are English — never a guess |
+| `unic-decision/auto` | unknownLanguage | fallback when language cannot be classified safely |
+
+The English checkpoint MUST NOT receive Vietnamese or mixed-language state.
+Routing is deterministic: `classifyLanguage` scans the serialized state packet
+plus all question text; any non-ASCII letter or non-letter forces
+`'multilingual'`, text with no letters is `'unknown'`, and only proven
+all-English input returns `'english'`. `resolveCheckpoint` maps that class to
+the configured checkpoint (overridable via `decisionPlane.checkpoints`).
+
+## 3. API surface (real signatures)
+
+Package side (`src/decision/`):
+
+```js
+export function createDecisionClient({
+  config,
+  transport = globalThis.fetch?.bind(globalThis),
+  now = () => Date.now(),
+  projectRoot,
+  homeDir,
+  env = process.env,
+} = {})
+```
+
+Returns `{ requestBatch, healthProbe, circuitState }`. `transport` is a
+fetch-compatible `async (url, init) => response` — inject a fake for offline
+tests; the client performs no I/O beyond it. `requestBatch(batch)` takes
+`{batchId?, boundary?, statePacket, questions, deadlineMs?}` and returns a
+typed `DecisionBatchResult`; it never throws for transport-level failures.
+
+```js
+export function resolveCheckpoint(languageClass, config)
+```
+
+`languageClass` is `'english' | 'multilingual' | 'unknown'`; `config` is the
+runtime config or the `decisionPlane` block itself. Returns the checkpoint
+model id.
+
+```js
+export function encodeBatch({ model, statePacket, questions })
+```
+
+Builds the `/v1/chat/completions` request body `{model, messages, tools}`.
+`temperature`, `stream`, and `tool_choice` are intentionally omitted — the
+endpoint ignores them.
+
+```js
+export function parseBatchResponse(response, questions)
+```
+
+Parses `choices[0].message.tool_calls` into a normalized `DecisionBatchResult`.
+Batch status: `'accepted'` (all valid) | `'partial'` (mixed) | `'abstained'`
+(no tool calls) | `'invalid'` (malformed envelope or every answer invalid).
+
+```js
+export function classifyLanguage(text)
+```
+
+Returns `'english' | 'multilingual' | 'unknown'` — see §2.
+
+```js
+export function buildPreflightBatch({
+  route = {},
+  hostCapabilities = {},
+  config = {},
+  languageClass = 'unknown',
+  taskBoundary = 'task',
+} = {})
+```
+
+Builds the atomic preflight batch (lane, model role, reasoning effort, rigor,
+capabilities, verification depth, lease) with candidates derived
+deterministically from host capabilities, the route, and config. Returns
+`{batch, candidateMap}`.
+
+## 4. The typed `tool_calls` contract — data only
+
+Each question is encoded as one OpenAI `tools[]` item — a function **schema**,
+never a callable:
+
+- `choice` → a `value` string property with `enum` over the candidate labels
+- `noul` → a `value` boolean property, interpreted as `P(true)`
+- `score` → a `value` integer property; the description defines the ordered
+  legend
+
+Exactly one decision-bearing property per question. Batch **all** independent
+questions into one request; dependent questions wait for the next boundary.
+
+In the response, `choices[0].message.tool_calls` is the answer collection and
+`finish_reason: "tool_calls"` indicates completion. **Every returned call is
+data only**: `parseBatchResponse` parses `function.arguments` exactly once as
+JSON. The adapter MUST NOT invoke any named function, append a tool result, or
+continue an agent tool loop. A request with no tools belongs only to an
+explicit health probe; its plain `message.content` is never a policy decision.
+
+Typed outcomes from `requestBatch`: `accepted | abstained | invalid |
+unavailable | timeout | blocked-sensitive | unsupported`. A circuit breaker
+(default: 3 consecutive failures, 30 s cooldown) short-circuits to
+`unavailable`/`circuit-open`; fallback is the deterministic pre-decision-plane
+policy, never an unregistered generative judge.
+
+## 5. Configuration
+
+```js
+{
+  decisionPlane: {
+    enabled: true,
+    stage: 'off',                    // off | shadow | canary | default
+    logicalModel: 'unic-decision',
+    checkpoints: {
+      default: 'unic-decision/laya-multilingual',
+      english: 'unic-decision/laya',
+      unknownLanguage: 'unic-decision/auto',
+    },
+    timeoutMs: 5000,
+    maxStateTokens: { multilingual: 1024, english: 512 },
+    maxEnumLabels: 11,
+    preflightRequired: true,
+    portableReasoningEfforts: ['low', 'medium', 'high', 'max'],
+    leaseChoices: [1, 2, 5, 10],
+    circuitBreaker: { failureThreshold: 3, cooldownMs: 30000 },
+    families: {},
+  }
+}
+```
+
+`stage` supports a global emergency disable plus per-family stages under
+`families`. State packets are compact, redacted, deterministic serializations —
+never raw prompts, diffs, secrets, or tool output — and oversize state fails
+`state-too-large` instead of being silently truncated.
+
+## 6. Endpoint and auth — env indirection only
+
+Endpoint and credentials resolve through the existing UNIC gateway chain —
+`env → project .claude/settings.json → home ~/.claude/settings.json`
+(`resolveGatewayBaseUrl` / `resolveGatewayApiKey` in
+`src/core/gatewayProbe.js`, mirrored by the installed adapter). The request
+goes to `<ANTHROPIC_BASE_URL>/v1/chat/completions`.
+
+Auth mirrors how Claude Code itself forwards each variable:
+
+| Env var | Header sent |
+|---|---|
+| `ANTHROPIC_AUTH_TOKEN` | `Authorization: Bearer $ANTHROPIC_AUTH_TOKEN` |
+| `ANTHROPIC_API_KEY` | `x-api-key: $ANTHROPIC_API_KEY` |
+
+**No literal API key ever appears in the repository** — env indirection only.
+The sensitive-value gate also scans the serialized state packet before
+transport and returns `blocked-sensitive` on a positive detection.
+
+## 7. Usage examples
+
+### curl (raw protocol)
+
+```bash
+curl -sS "$ANTHROPIC_BASE_URL/v1/chat/completions" \
+  -H "content-type: application/json" \
+  -H "Authorization: Bearer $ANTHROPIC_AUTH_TOKEN" \
+  -d '{
+    "model": "unic-decision/laya-multilingual",
+    "messages": [{"role": "user", "content": "{\"stateVersion\":1,\"taskClass\":\"bugfix\"}"}],
+    "tools": [{
+      "type": "function",
+      "function": {
+        "name": "route.rigor.v1",
+        "description": "Pick the rigor level for the next work. Legend: r0 trivial, r1 simple, r2 standard, r3 risky, r4 critical.",
+        "parameters": {
+          "type": "object",
+          "properties": {"value": {"type": "string", "enum": ["r0", "r1", "r2", "r3", "r4"]}}
+        }
+      }
+    }]
+  }'
+```
+
+Read `choices[0].message.tool_calls` as data — parse `function.arguments` once,
+never dispatch it.
+
+### Node (package side)
+
+```js
+import { createDecisionClient } from './src/decision/client.js';
+import { buildPreflightBatch } from './src/decision/preflight.js';
+
+const client = createDecisionClient({ config });
+const { batch } = buildPreflightBatch({ route, hostCapabilities, config });
+const result = await client.requestBatch(batch);
+// result.status: 'accepted' | 'partial' | 'abstained' | 'invalid' |
+//                'unavailable' | 'timeout' | 'blocked-sensitive' | 'unsupported'
+// result.answers: normalized typed answers — evidence for the owner to apply
+```
+
+### Installed adapter (any engine, no src/ dependency)
+
+```bash
+node .claude/ukit/index/unic-decision.mjs --health-probe   # no-tools probe (only allowed no-tools request)
+node .claude/ukit/index/unic-decision.mjs --fixture f.json # offline replay, zero transport
+echo '{"statePacket":{...},"questions":[...]}' \
+  | node .claude/ukit/index/unic-decision.mjs --root .     # live batch on stdin
+```
+
+Exit code is `0` for every typed outcome — the JSON `status` field carries the
+truth; `1` only for usage errors or malformed input.
+
+## 8. Cross-engine binding notes
+
+`unic-decision` is a **logical capability**, orthogonal to the generation tiers
+— like `vision`, it is not a lite/code/smart lane and returns typed decisions
+only.
+
+- **omp**: `.omp/config.yml` `modelRoles` binds generation tiers
+  (`smol/default/slow`, plus `vision`). Do NOT put `unic-decision` into a
+  generation role — it cannot produce prose. omp-side calls go through the
+  installed adapter `.claude/ukit/index/unic-decision.mjs` (CLI above) or a
+  task-agent that invokes it.
+- **Claude Code**: programmatic via `createDecisionClient` in
+  `src/decision/client.js` (package side) or the same installed adapter via
+  Bash/CLI. Endpoint and auth resolve through the same `ANTHROPIC_BASE_URL` /
+  `ANTHROPIC_API_KEY` / `ANTHROPIC_AUTH_TOKEN` chain the session already uses.
+- **Codex**: same installed adapter — the protocol mirror is parity-locked to
+  `src/decision/protocol.js` by `tests/index/unicDecision.test.js`, so all
+  three engines share logical keys, candidates, and normalized answers.
+
+No adapter may reinterpret probabilities or silently execute `tool_calls`.
+Host syntax, supported effort values, and transport setup may differ; the
+decision semantics do not.
+
+## 9. See also
+
+- [UNIC_DECISION_SPEC.md](UNIC_DECISION_SPEC.md) — normative contract (families,
+  state packet, probability policy, leases, fallback)
+- [src/decision/client.js](../../src/decision/client.js) — transport, circuit
+  breaker, checkpoint resolution
+- `src/decision/protocol.js` — offline-testable encoders/decoders
+- `src/decision/preflight.js` — atomic preflight bundle + deterministic fallback
+- [../GATEWAY.md](../GATEWAY.md) — gateway contract the endpoint rides on

@@ -20,7 +20,7 @@ Write `docs/pstack/UNIC_DECISION_GUIDE.md` so any future AI session (or maintain
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T16:43:30 · milestone: green — guide + gateway pointer + consistency test · last-green: unicDecisionGuide 18/18, docRegistry 14/14, docs:render:check exit 0 · files: docs/pstack/UNIC_DECISION_GUIDE.md, docs/GATEWAY.md, tests/consistency/unicDecisionGuide.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -71,3 +71,34 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec001-2
+SUMMARY: Wrote docs/pstack/UNIC_DECISION_GUIDE.md — a first-class guide covering the local Lava/JEV (not-an-LLM) identity, checkpoint table + deterministic language routing, the data-only typed tool_calls contract, the decisionPlane config block, env-only auth indirection, curl/Node/installed-adapter usage, and cross-engine binding notes — plus a "Decision plane" pointer section in docs/GATEWAY.md and a new consistency test locking signatures, checkpoints, and secret-free content.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented in tests/consistency/unicDecisionGuide.test.js (case 4 verified by re-running docRegistry.test.js)
+FILES_CHANGED:
+  - docs/pstack/UNIC_DECISION_GUIDE.md: new guide (284 lines)
+  - docs/GATEWAY.md: new §8 "Decision plane (unic-decision)" pointer section
+  - tests/consistency/unicDecisionGuide.test.js: new — 18 tests across existence/identity, verbatim exported signatures (balanced-paren extraction vs src/decision/*), all three checkpoints, no-literal-secret regexes, curl+Node examples, cross-engine binding
+TESTS_ADDED:
+  - tests/consistency/unicDecisionGuide.test.js: guide exists; NOT-an-LLM/JEV/Lava/typed-decision identity; spec+client links; 6 signature-parity tests; 3 checkpoint tests; 3 secret-scan tests; curl/Node/cross-engine example tests
+RED_OUTPUT: |
+  FAIL tests/consistency/unicDecisionGuide.test.js (18 failed)
+  Error: ENOENT: no such file or directory, open '.../docs/pstack/UNIC_DECISION_GUIDE.md'
+  Test Files 1 failed (1) — Tests 18 failed (18)
+VERIFICATION:
+  command: vitest run tests/consistency/unicDecisionGuide.test.js tests/consistency/docRegistry.test.js && node scripts/docs/render-instructions.mjs --check
+  result: 32 pass / 0 fail / render-check exit 0
+  output_excerpt: |
+    ✓ tests/consistency/unicDecisionGuide.test.js (18 tests) 3ms
+    ✓ tests/consistency/docRegistry.test.js (14 tests) 112ms
+    Test Files  2 passed (2)
+    Tests  32 passed (32)
+    RENDER_EXIT=0
+ISSUES: Worktree lacked gitignored install-time artifacts (CLAUDE.md, AGENTS.md, .omp/, .ukit/, .codex/, docs/WORKLOG_ARCHIVE.md) so docRegistry + render:check initially failed environmentally; resolved by running render-instructions.mjs and copying install artifacts from main — all gitignored, zero diff impact. Note: worktree has no node_modules; vitest ran via main repo binary (../../node_modules/.bin/vitest).
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review

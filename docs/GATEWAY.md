@@ -234,3 +234,18 @@ HTTP 404 — {"error":{"message":"No active credentials for provider: anthropic"
   `verdict: 'fail'` truthfully reports "this gateway cannot serve requests right now". The
   verdict stays advisory (§5 — no exit-code change, so scripted doctor runs keep their
   contract), but it is a real outage signal, not a false alarm.
+
+## 8. Decision plane (`unic-decision`)
+
+The same gateway also serves the owner's local Lava/JEV typed-decision model
+`unic-decision` (NOT an LLM) through the OpenAI-compatible
+`/v1/chat/completions` transport. UKit resolves its endpoint and credentials
+through the same chain documented above — `ANTHROPIC_BASE_URL` plus
+`ANTHROPIC_API_KEY` (`x-api-key`) or `ANTHROPIC_AUTH_TOKEN`
+(`Authorization: Bearer`) — so a gateway that satisfies §1–§3 for Claude Code
+also carries decision batches. The differences that matter here: decision
+requests are non-streaming single POSTs, each `tools[]` item is a question
+schema (never a callable), and `choices[0].message.tool_calls` in the response
+is data only — parsed once, never dispatched. See
+[pstack/UNIC_DECISION_GUIDE.md](pstack/UNIC_DECISION_GUIDE.md) for checkpoints,
+language routing, the typed contract, and usage examples.

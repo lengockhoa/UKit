@@ -21,7 +21,7 @@ Create the deterministic synthetic trace corpus (success/retry/failure/dropped/s
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T16:42:09+0700 · milestone: baseline-corpus-green · last-green: yarn vitest run tests/core/observability/baseline.test.js (5/5 pass) + node scripts/bench/data-foundation.mjs --fixture · files: scripts/bench/data-foundation.mjs, tests/core/observability/baseline.test.js, tests/fixtures/observability/corpus.json, tests/fixtures/observability/golden/README.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -72,3 +72,41 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec002-2
+SUMMARY: Built the deterministic seeded (seed=42) synthetic corpus with all five scenario classes (success/retry/failure/dropped/secret), the bench CLI (`--fixture` regenerates byte-identical; `--recorder`/`--analytics`/unknown exit 2 with "not implemented until W2"), and the 5-case baseline test. All records are DF-FR01 envelope-shaped; missing host usage is `source: 'UNKNOWN'` (never PROVIDER=0); retry trace sums both attempts into `tokens_to_success` with `correction_observed: true`; `metric_version: 'df-m1'` on corpus + metric definitions.
+TEST_PLAN_FOLLOWED: task §Test Cases (all 5 cases implemented in baseline.test.js)
+FILES_CHANGED:
+  - scripts/bench/data-foundation.mjs: new CLI — deterministic corpus generator (mulberry32 seed=42, counter IDs, fixed wall-clock epoch) + stub subcommands
+  - tests/core/observability/baseline.test.js: new — 5 tests per task Test Cases
+  - tests/fixtures/observability/corpus.json: new — generated fixture (5 traces, 24 records)
+  - tests/fixtures/observability/golden/README.md: new — rubric placeholder for TASK-012
+TESTS_ADDED:
+  - tests/core/observability/baseline.test.js: corpus regenerates byte-identical; corpus covers all five scenario classes; missing host usage reports UNKNOWN not zero; repeated response with user correction counts whole episode; stub subcommands exit 2
+RED_OUTPUT: |
+  Test Files  1 failed (1)
+       Tests  5 failed (5)
+  (all 5 failed: CLI file absent → spawn exit 1 / corpus.json missing)
+VERIFICATION:
+  command: yarn vitest run tests/core/observability/baseline.test.js
+  result: 5 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/baseline.test.js (5 tests) 80ms
+    Test Files  1 passed (1)
+         Tests  5 passed (5)
+  command: node scripts/bench/data-foundation.mjs --fixture
+  result: exit 0
+  output_excerpt: |
+    wrote tests/fixtures/observability/corpus.json (seed=42, traces=5)
+  command: node scripts/bench/data-foundation.mjs --analytics
+  result: exit 2 — "--analytics: not implemented until W2"
+ISSUES: none — note: worktree needed `yarn install --frozen-lockfile` (node_modules not shared); stub message "not implemented until W2" kept verbatim per task Test Case 5 even though recorder/analytics land in later DF waves.
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
+```

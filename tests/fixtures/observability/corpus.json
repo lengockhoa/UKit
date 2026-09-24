@@ -1,0 +1,660 @@
+{
+  "metric_version": "df-m1",
+  "seed": 42,
+  "generated_by": "scripts/bench/data-foundation.mjs --fixture",
+  "metric_definitions": {
+    "tokens_to_success": {
+      "metric_version": "df-m1",
+      "unit": "tokens",
+      "definition": "Sum of numeric resource.value across all model attempts in the episode; null when no attempt reported a numeric value or the episode did not succeed."
+    },
+    "correction_observed": {
+      "metric_version": "df-m1",
+      "unit": "boolean",
+      "definition": "True when a user correction was injected mid-episode and the episode required ≥2 model attempts."
+    }
+  },
+  "traces": [
+    {
+      "trace_id": "trace-0001",
+      "scenario": "success",
+      "privacy_class": "public",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0001",
+          "trace_id": "trace-0001",
+          "span_id": "span-0001",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0001",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 1,
+          "wall_time_utc": "2026-01-01T00:00:00.010Z",
+          "monotonic_ns": 10000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0002",
+          "trace_id": "trace-0001",
+          "span_id": "span-0002",
+          "parent_span_id": "span-0001",
+          "execution_id": "exec-trace-0001",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 2,
+          "wall_time_utc": "2026-01-01T00:00:00.015Z",
+          "monotonic_ns": 15000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.completed",
+          "schema_version": 1,
+          "record_id": "rec-0003",
+          "trace_id": "trace-0001",
+          "span_id": "span-0002",
+          "parent_span_id": "span-0001",
+          "execution_id": "exec-trace-0001",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 3,
+          "wall_time_utc": "2026-01-01T00:00:00.165Z",
+          "monotonic_ns": 165000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": 1041,
+              "source": "PROVIDER"
+            }
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.completed",
+          "schema_version": 1,
+          "record_id": "rec-0004",
+          "trace_id": "trace-0001",
+          "span_id": "span-0001",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0001",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 4,
+          "wall_time_utc": "2026-01-01T00:00:00.175Z",
+          "monotonic_ns": 175000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "success"
+          }
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": 1041,
+        "correction_observed": false
+      }
+    },
+    {
+      "trace_id": "trace-0002",
+      "scenario": "retry",
+      "privacy_class": "public",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0005",
+          "trace_id": "trace-0002",
+          "span_id": "span-0003",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 5,
+          "wall_time_utc": "2026-01-01T00:00:00.185Z",
+          "monotonic_ns": 185000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0006",
+          "trace_id": "trace-0002",
+          "span_id": "span-0004",
+          "parent_span_id": "span-0003",
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 6,
+          "wall_time_utc": "2026-01-01T00:00:00.190Z",
+          "monotonic_ns": 190000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.completed",
+          "schema_version": 1,
+          "record_id": "rec-0007",
+          "trace_id": "trace-0002",
+          "span_id": "span-0004",
+          "parent_span_id": "span-0003",
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 7,
+          "wall_time_utc": "2026-01-01T00:00:00.340Z",
+          "monotonic_ns": 340000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": 534,
+              "source": "PROVIDER"
+            }
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "context.item.injected",
+          "schema_version": 1,
+          "record_id": "rec-0008",
+          "trace_id": "trace-0002",
+          "span_id": "span-0005",
+          "parent_span_id": "span-0003",
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 8,
+          "wall_time_utc": "2026-01-01T00:00:00.355Z",
+          "monotonic_ns": 355000000,
+          "importance": "high",
+          "privacy_class": "public",
+          "payload": {
+            "kind": "user_correction",
+            "correction_observed": true
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0009",
+          "trace_id": "trace-0002",
+          "span_id": "span-0006",
+          "parent_span_id": "span-0003",
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 9,
+          "wall_time_utc": "2026-01-01T00:00:00.360Z",
+          "monotonic_ns": 360000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 2
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.completed",
+          "schema_version": 1,
+          "record_id": "rec-0010",
+          "trace_id": "trace-0002",
+          "span_id": "span-0006",
+          "parent_span_id": "span-0003",
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 10,
+          "wall_time_utc": "2026-01-01T00:00:00.540Z",
+          "monotonic_ns": 540000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 2,
+            "duration_ms": 180,
+            "resource": {
+              "value": 841,
+              "source": "PROVIDER"
+            }
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.completed",
+          "schema_version": 1,
+          "record_id": "rec-0011",
+          "trace_id": "trace-0002",
+          "span_id": "span-0003",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0002",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 11,
+          "wall_time_utc": "2026-01-01T00:00:00.550Z",
+          "monotonic_ns": 550000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "success",
+            "attempts": 2
+          }
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": 1375,
+        "correction_observed": true
+      }
+    },
+    {
+      "trace_id": "trace-0003",
+      "scenario": "failure",
+      "privacy_class": "public",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0012",
+          "trace_id": "trace-0003",
+          "span_id": "span-0007",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0003",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 12,
+          "wall_time_utc": "2026-01-01T00:00:00.560Z",
+          "monotonic_ns": 560000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0013",
+          "trace_id": "trace-0003",
+          "span_id": "span-0008",
+          "parent_span_id": "span-0007",
+          "execution_id": "exec-trace-0003",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 13,
+          "wall_time_utc": "2026-01-01T00:00:00.565Z",
+          "monotonic_ns": 565000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1,
+            "error_code": "TOOL_TIMEOUT"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.failed",
+          "schema_version": 1,
+          "record_id": "rec-0014",
+          "trace_id": "trace-0003",
+          "span_id": "span-0008",
+          "parent_span_id": "span-0007",
+          "execution_id": "exec-trace-0003",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 14,
+          "wall_time_utc": "2026-01-01T00:00:00.715Z",
+          "monotonic_ns": 715000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": null,
+              "source": "UNKNOWN"
+            },
+            "error_code": "TOOL_TIMEOUT"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.failed",
+          "schema_version": 1,
+          "record_id": "rec-0015",
+          "trace_id": "trace-0003",
+          "span_id": "span-0007",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0003",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 15,
+          "wall_time_utc": "2026-01-01T00:00:00.725Z",
+          "monotonic_ns": 725000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "failure",
+            "error_code": "TOOL_TIMEOUT"
+          }
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": null,
+        "correction_observed": false
+      }
+    },
+    {
+      "trace_id": "trace-0004",
+      "scenario": "dropped",
+      "privacy_class": "public",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0016",
+          "trace_id": "trace-0004",
+          "span_id": "span-0009",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0004",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 16,
+          "wall_time_utc": "2026-01-01T00:00:00.735Z",
+          "monotonic_ns": 735000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0017",
+          "trace_id": "trace-0004",
+          "span_id": "span-0010",
+          "parent_span_id": "span-0009",
+          "execution_id": "exec-trace-0004",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 17,
+          "wall_time_utc": "2026-01-01T00:00:00.740Z",
+          "monotonic_ns": 740000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.completed",
+          "schema_version": 1,
+          "record_id": "rec-0018",
+          "trace_id": "trace-0004",
+          "span_id": "span-0010",
+          "parent_span_id": "span-0009",
+          "execution_id": "exec-trace-0004",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 18,
+          "wall_time_utc": "2026-01-01T00:00:00.890Z",
+          "monotonic_ns": 890000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": 501,
+              "source": "PROVIDER"
+            }
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "telemetry.dropped",
+          "schema_version": 1,
+          "record_id": "rec-0019",
+          "trace_id": "trace-0004",
+          "span_id": "span-0011",
+          "parent_span_id": "span-0009",
+          "execution_id": "exec-trace-0004",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 19,
+          "wall_time_utc": "2026-01-01T00:00:00.895Z",
+          "monotonic_ns": 895000000,
+          "importance": "high",
+          "privacy_class": "public",
+          "payload": {
+            "reason_code": "QUEUE_OVERFLOW",
+            "dropped_count": 3,
+            "telemetry_complete": false
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.completed",
+          "schema_version": 1,
+          "record_id": "rec-0020",
+          "trace_id": "trace-0004",
+          "span_id": "span-0009",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0004",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 20,
+          "wall_time_utc": "2026-01-01T00:00:00.905Z",
+          "monotonic_ns": 905000000,
+          "importance": "normal",
+          "privacy_class": "public",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "success",
+            "telemetry_complete": false
+          }
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": 501,
+        "correction_observed": false
+      }
+    },
+    {
+      "trace_id": "trace-0005",
+      "scenario": "secret",
+      "privacy_class": "sensitive",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0021",
+          "trace_id": "trace-0005",
+          "span_id": "span-0012",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0005",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 21,
+          "wall_time_utc": "2026-01-01T00:00:00.915Z",
+          "monotonic_ns": 915000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0022",
+          "trace_id": "trace-0005",
+          "span_id": "span-0013",
+          "parent_span_id": "span-0012",
+          "execution_id": "exec-trace-0005",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 22,
+          "wall_time_utc": "2026-01-01T00:00:00.920Z",
+          "monotonic_ns": 920000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "attempt_index": 1,
+            "error_code": "AUTH_FAILED",
+            "error_detail": "credential rejected: FIXTURE_SECRET_DO_NOT_LEAK_7f3a9c"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.failed",
+          "schema_version": 1,
+          "record_id": "rec-0023",
+          "trace_id": "trace-0005",
+          "span_id": "span-0013",
+          "parent_span_id": "span-0012",
+          "execution_id": "exec-trace-0005",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 23,
+          "wall_time_utc": "2026-01-01T00:00:01.070Z",
+          "monotonic_ns": 1070000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": null,
+              "source": "UNKNOWN"
+            },
+            "error_code": "AUTH_FAILED",
+            "error_detail": "credential rejected: FIXTURE_SECRET_DO_NOT_LEAK_7f3a9c"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.failed",
+          "schema_version": 1,
+          "record_id": "rec-0024",
+          "trace_id": "trace-0005",
+          "span_id": "span-0012",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0005",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 24,
+          "wall_time_utc": "2026-01-01T00:00:01.080Z",
+          "monotonic_ns": 1080000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "failure",
+            "error_code": "AUTH_FAILED"
+          }
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": null,
+        "correction_observed": false
+      }
+    }
+  ]
+}
