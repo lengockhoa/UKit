@@ -166,3 +166,35 @@ ISSUES: |
 HANDOFF_TO_REVIEWER: yes — STATUS DONE, all verification fresh this turn
 NEXT: ready for review
 ```
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/bench/memoryBaseline.test.js
+  result: 5 pass / 0 fail / exit 0 (fresh, this review)
+  command: node scripts/bench/memory-baseline.mjs --fixture-root tests/fixtures/memory-baseline --out docs/AI_HANDOFF/inventory/baseline-report.json
+  result: exit 0 — 40 commands, skipped=[], writeBurst=not-reproduced, corruptStore=read-degrades-safely; both .json + .md rewritten
+TEST_PLAN_COVERAGE: all-followed — 4 required cases implemented (5 tests); RED_OUTPUT shows real failing beforeAll output (status 1, harness absent)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: scripts/bench/memory-baseline.mjs:387 — `entry.timedOut` is a dead read: runCommand's resolved entry (line 160) never sets `timedOut` (only the spawn-failure path at line 141 does). Harmless because timed-out probes get exitCode -1, but misleading — either include `timedOut` in the entry or drop the check.
+    - file: scripts/bench/memory-baseline.mjs:247-276 — probePack runs `npm pack --dry-run --json` twice (once via runCommand, once capturing stdout). Correct but wasteful; a single captured spawn could serve both the commands[] entry and the stats.
+    - file: scripts/bench/memory-baseline.mjs:336-337 — `lostUpdates = expectedWrites - persistedWrites` counts spawn-failed writes as lost updates, so `reproduced` can be triggered by CLI failures rather than a lock race. Spec-conformant (SPEC defines lostUpdates as expected-vs-persisted) and `spawnFailures` is reported for disambiguation — noted for W1+ gate interpretation, not a defect.
+    - file: scripts/bench/memory-baseline.mjs:76-97 — `--timeout` value and `--only`/`--skip` ids are unvalidated (NaN timeout → immediate SIGKILL on every probe; unknown probe ids silently ignored). Robustness nit only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor model == reviewer model (devin/swe-2) — same-model refusal waived under the standing human-approved Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override); review proceeded with independent re-verification. Spec deviation (`memory --user add` + redirected HOME vs spec's nonexistent `memory add`) is justified: same v2 records.json document through mutateRecordStore/withFileLock (verified src/core/memory/recordStore.js:92-101, src/core/userPaths.js:4-5 honors HOME env); SPEC text should be corrected in W1. Harness never touches repo .ukit/ — all probes run on mkdtemp copies; privacy redaction verified (probe args recorded as `<probe>`, payload test asserts no fixture strings in report).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host (devin/swe-2) — reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C55 precedent). Reviewer independently re-ran Verification Commands.

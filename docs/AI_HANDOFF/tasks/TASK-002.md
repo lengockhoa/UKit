@@ -126,3 +126,31 @@ Note:
   -----BEGIN FAKE PRIVATE KEY-----); zero real-pattern hits elsewhere.
 - Fixture repos use .git marker FILES (gitdir: pointer) per planner Discussion.
 - Milestone commit 300a036c on branch handoff/task-002; nothing pushed.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model host — standing human-approved Model-Tier Guard Override in PLAN.md recorded; review proceeded with independent re-verification)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/fixtures/memory-baseline.test.js
+  result: 4 pass / 0 fail (fresh run, this review)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases implemented with real assertions; ≥2 edge cases (malformed, security, integrity); RED_OUTPUT contains real ENOENT failure output.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-002.md (Executor Report) — report claims "14 .git markers" but zero `.git` files exist on disk or in commit 37472e94 (git refuses to track `.git` paths). Harmless today: scripts/bench/memory-baseline.mjs has zero `.git` references and no memory code detects `.git`. If W1+ needs repo detection, use a committable marker name (e.g. `.gitdir`).
+    - file: tests/fixtures/memory-baseline.test.js:39-44 — REAL_SECRET_PATTERNS omits Slack `xox[baprs]-` and GCP `AIza` keys; current corpus is clean (independent scan: 0 hits outside secret-synthetic), but a future fixture could smuggle those patterns undetected.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Independently re-verified beyond the test: all 18 manifest sha256 match, 14/14 categories, 25/25 v2 records pass real validateRecord(), legacy-v1 files match migrate.js collectLegacySources shapes, corrupt=truncated / invalid=trailing-comma both fail JSON.parse, secret-synthetic uses only FAKE/EXAMPLE markers, diff touches no src/template_project/bin/manifests paths.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host (devin/swe-2) — reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C55 precedent). Reviewer independently re-ran Verification Commands.

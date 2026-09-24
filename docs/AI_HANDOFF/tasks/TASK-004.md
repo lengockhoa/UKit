@@ -112,3 +112,31 @@ VERIFICATION:
 ISSUES: worktree has no node_modules — vitest invoked via main repo `../../node_modules/vitest/vitest.mjs` (equivalent to `yarn test`); no lint/typecheck script exists (N/A per task).
 HANDOFF_TO_REVIEWER: yes — per handoff pipeline; file-based handoff, reviewer picks up pending_review.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same as reviewer — standing Model-Tier Guard Override in PLAN.md applies; independent re-run performed)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/docs/policyDefinitions.test.js
+  result: 3 pass / 0 fail (also re-ran tests/docs/ — 7 pass / 0 fail, no regression)
+TEST_PLAN_COVERAGE: all-followed — 3/3 cases implemented verbatim; RED_OUTPUT shows real failing output (3 failed, ENOENT pre-doc)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: tests/docs/policyDefinitions.test.js:100-108 — placeholder check is case-sensitive and literal-only (`TBD`/`?`); a lowercase `tbd` or `N/A` evidence token would pass. Acceptable now; tighten if the doc format drifts.
+    - file: docs/AI_HANDOFF/inventory/policy-definitions.md — `user-repo-precedence` evidence cites only `cli-search`; `cli-recall`/`route-task` also exercise scope resolution and could be cited. Non-blocking completeness nit.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Verified evidence pointers resolve against baseline-report.json (commands[].id ∪ latency keys ∪ {writeBurst,corruptStore,pack}); doc's sha 37472e94/version 3.0.8/fs local match report meta. G0 gates correctly framed as proposed, blockers (SMB FS, project_id=null) explicit.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host (devin/swe-2) — reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C55 precedent). Reviewer independently re-ran Verification Commands.
