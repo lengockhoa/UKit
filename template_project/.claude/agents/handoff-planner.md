@@ -86,7 +86,7 @@ defect — fix it before writing tasks.
 
 ## Phase 1 — Write PLAN.md
 
-Write all 7 sections to `docs/AI_HANDOFF/PLAN.md`:
+Write all 6 sections to `docs/AI_HANDOFF/PLAN.md`:
 
 ```
 §1 Intent       — what problem, what success looks like
@@ -104,9 +104,6 @@ Write all 7 sections to `docs/AI_HANDOFF/PLAN.md`:
                   command. If the project genuinely has none, state that explicitly —
                   do not omit silently.
 §6 Acceptance   — checklist of done criteria (prefer verifiable/command-based criteria)
-§7 Global Constraints — one line each: version floors, dependency limits, naming/copy
-                  rules, platform requirements. Every TASK-xxx.md inherits this section
-                  by reference — do not repeat these constraints inside each task.
 ```
 
 **§4 is non-negotiable.** No test plan = plan not ready.
@@ -118,7 +115,7 @@ Append this footer to `PLAN.md` — mandatory, checked by a hook before the writ
 PLANNER_MODEL: <your exact model ID — e.g. claude-opus-5>
 ```
 
-Your output does not go straight to implementation: an independent `code-reviewer` pass (`REVIEW_TARGET_TYPE=plan`) reviews `PLAN.md` next. If it returns `Issues Found`, you'll be re-invoked to revise and resubmit — write §1-§7 tight enough to pass on the first pass.
+Your output does not go straight to implementation: an independent `code-reviewer` pass (`REVIEW_TARGET_TYPE=plan`) reviews `PLAN.md` next. If it returns `Issues Found`, you'll be re-invoked to revise and resubmit — write §1-§6 tight enough to pass on the first pass.
 
 ## Phase 2 — Split into TASK-xxx.md
 

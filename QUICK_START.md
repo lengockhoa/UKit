@@ -29,7 +29,7 @@ git --version
 ### Option A — Global install from npm
 
 ```bash
-npm install -g @ukit/cli
+npm install -g @ngockhoale/ukit
 ```
 
 ### Option B — From source (repo/development only)
@@ -116,7 +116,7 @@ How the CLI binary itself is installed or refreshed can be handled centrally by 
 Reinstall the CLI globally:
 
 ```bash
-npm install -g @ukit/cli
+npm install -g @ngockhoale/ukit
 ```
 
 ### Workspace feels out of date

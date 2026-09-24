@@ -36,8 +36,14 @@ const TEMPLATE_RUNTIME = path.join(
   'runtime',
   'task-watchdog.mjs',
 );
-// TASK-024: the runtime serializes state mutations through the shared async-lock
+// TASK-025: the runtime serializes state mutations through the shared async-lock
 // runtime (TASK-028); sandboxes must stage that sibling dependency alongside it.
+// TASK-025 also moved Stop ownership to stop-coordinator.mjs (registered once via
+// completion-gate.sh) — the coordinator evaluates the watchdog policy in-process
+// through task-watchdog.mjs and merges it with the completion gate's verdict, so
+// Stop-path cases must stage the coordinator AND the completion evaluator
+// (execution-ledger.mjs) or the coordinator blocks fail-closed for the wrong
+// reason.
 const TEMPLATE_RUNTIME_ASYNC_LOCK = path.join(
   worktreeRoot,
   'template_project',
@@ -45,6 +51,22 @@ const TEMPLATE_RUNTIME_ASYNC_LOCK = path.join(
   'ukit',
   'runtime',
   'async-lock.mjs',
+);
+const TEMPLATE_RUNTIME_COORDINATOR = path.join(
+  worktreeRoot,
+  'template_project',
+  '.claude',
+  'ukit',
+  'runtime',
+  'stop-coordinator.mjs',
+);
+const TEMPLATE_RUNTIME_LEDGER = path.join(
+  worktreeRoot,
+  'template_project',
+  '.claude',
+  'ukit',
+  'runtime',
+  'execution-ledger.mjs',
 );
 const TEMPLATE_SETTINGS = path.join(
   worktreeRoot,
@@ -144,6 +166,12 @@ function copyRuntimeTo(sandbox) {
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.copyFileSync(TEMPLATE_RUNTIME, dest);
   fs.copyFileSync(TEMPLATE_RUNTIME_ASYNC_LOCK, path.join(path.dirname(dest), 'async-lock.mjs'));
+  // Stop path delegates to the coordinator, which evaluates the watchdog policy
+  // in-process and spawns execution-ledger.mjs for the completion lane — stage
+  // both or the merged decision is a fail-closed infrastructure block, not the
+  // watchdog's split instruction.
+  fs.copyFileSync(TEMPLATE_RUNTIME_COORDINATOR, path.join(path.dirname(dest), 'stop-coordinator.mjs'));
+  fs.copyFileSync(TEMPLATE_RUNTIME_LEDGER, path.join(path.dirname(dest), 'execution-ledger.mjs'));
   return dest;
 }
 
@@ -190,13 +218,21 @@ async function main() {
     assert.equal(fs.existsSync(TEMPLATE_CONFIG), true, `missing ${TEMPLATE_CONFIG}`);
   });
 
-  await check('preflight — settings.json wires task-watchdog.sh into Stop + PostToolUse Edit|Write', () => {
+  await check('preflight — settings.json wires the watchdog: PostToolUse Edit|Write direct, Stop via completion-gate → stop-coordinator', () => {
     const settings = JSON.parse(fs.readFileSync(TEMPLATE_SETTINGS, 'utf8'));
+    // TASK-025: task-watchdog.sh is NOT registered on Stop directly — the stop
+    // coordinator owns every Stop decision (completion + watchdog merged). The
+    // Stop entry must be the completion-gate delegate, and the coordinator
+    // source must reference the watchdog runtime.
     const stopHooks = settings?.hooks?.Stop?.[0]?.hooks ?? [];
     const stopRefs = stopHooks.map((h) => String(h?.command || ''));
     assert.ok(
-      stopRefs.some((cmd) => cmd.includes('task-watchdog.sh')),
-      `Stop hooks array must reference task-watchdog.sh; got ${JSON.stringify(stopRefs)}`,
+      stopRefs.some((cmd) => cmd.includes('completion-gate.sh')),
+      `Stop hooks array must reference completion-gate.sh (the stop-coordinator delegate); got ${JSON.stringify(stopRefs)}`,
+    );
+    assert.ok(
+      !stopRefs.some((cmd) => cmd.includes('task-watchdog.sh')),
+      `Stop must not double-register task-watchdog.sh — the coordinator owns it; got ${JSON.stringify(stopRefs)}`,
     );
 
     const postGroups = settings?.hooks?.PostToolUse ?? [];
@@ -206,6 +242,12 @@ async function main() {
     assert.ok(
       editRefs.some((cmd) => cmd.includes('task-watchdog.sh')),
       `PostToolUse Edit|Write must reference task-watchdog.sh; got ${JSON.stringify(editRefs)}`,
+    );
+
+    const coordinatorSrc = fs.readFileSync(TEMPLATE_RUNTIME_COORDINATOR, 'utf8');
+    assert.ok(
+      coordinatorSrc.includes('task-watchdog.mjs'),
+      'stop-coordinator.mjs must evaluate the watchdog policy through task-watchdog.mjs',
     );
   });
 

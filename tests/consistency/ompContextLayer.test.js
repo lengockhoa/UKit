@@ -131,28 +131,24 @@ describe('omp context layer', () => {
   });
 
   describe('6. cross-file alias contract', () => {
-    if (!fs.existsSync(agentsDir)) {
-      it.skip('template_project/.omp/agents/ does not exist yet (TASK-002 not landed) — skipping cross-file alias check', () => {});
-    } else {
-      it('config roles cover every role referenced by the ported agents', () => {
-        const config = parseConfig();
-        const roleKeys = Object.keys(config.modelRoles);
-        const files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'));
-        expect(files.length).toBeGreaterThan(0);
-        const referencedRoles = new Set();
-        for (const file of files) {
-          const text = readText(path.join(agentsDir, file));
-          const matches = text.match(/@(smol|default|slow|vision|lite|code|smart)/g) || [];
-          for (const m of matches) referencedRoles.add(m.slice(1));
-        }
-        // Non-vacuous: the renamed frontmatter must actually reference at least one role,
-        // or this check would silently pass on an empty set.
-        expect(referencedRoles.size).toBeGreaterThan(0);
-        for (const role of referencedRoles) {
-          expect(roleKeys).toContain(role);
-        }
-      });
-    }
+    it('config roles cover every role referenced by the ported agents', () => {
+      const config = parseConfig();
+      const roleKeys = Object.keys(config.modelRoles);
+      const files = fs.readdirSync(agentsDir).filter((f) => f.endsWith('.md'));
+      expect(files.length).toBeGreaterThan(0);
+      const referencedRoles = new Set();
+      for (const file of files) {
+        const text = readText(path.join(agentsDir, file));
+        const matches = text.match(/@(smol|default|slow|vision|lite|code|smart)/g) || [];
+        for (const m of matches) referencedRoles.add(m.slice(1));
+      }
+      // Non-vacuous: the renamed frontmatter must actually reference at least one role,
+      // or this check would silently pass on an empty set.
+      expect(referencedRoles.size).toBeGreaterThan(0);
+      for (const role of referencedRoles) {
+        expect(roleKeys).toContain(role);
+      }
+    });
   });
 
   it('7. vision role is not inserted into the tier order', () => {

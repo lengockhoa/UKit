@@ -196,10 +196,9 @@ describe('edge: vendor-name substitution — no ported agent hardcodes a vendor 
   });
 
   const configPath = abs('template_project/.omp/config.yml');
-  const configExists = fs.existsSync(configPath);
 
-  (configExists ? it : it.skip)(
-    'resolving each model through modelRoles in template_project/.omp/config.yml yields a unic-* name for all six (skipped: template_project/.omp/config.yml does not exist yet — TASK-003 not run in this worktree)',
+  it(
+    'resolving each model through modelRoles in template_project/.omp/config.yml yields a unic-* name for all six',
     () => {
       // Neutralize the {{compact.autoCompactWindow}} placeholder before parsing: raw, it parses
       // as a nested flow mapping whose inner map becomes a KEY, and the yaml lib warns

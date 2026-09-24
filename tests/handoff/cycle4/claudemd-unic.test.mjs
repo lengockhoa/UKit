@@ -47,13 +47,17 @@ for (const [label, text] of COPIES) {
   }
 
   // --- Test 14: documents the gateway rule -----------------------------------------------
-  assert.ok(text.includes('unicjsc.com'), `${label} CLAUDE.md must mention "unicjsc.com"`);
+  // DOC-104 (2026-09-19) shrank the root doc: the gateway detection rule moved to
+  // docs/UKIT_INTERNALS.md. CLAUDE.md keeps the provider-detection line; the
+  // unicjsc.com rule itself is asserted against the internals doc below.
+  assert.ok(/Provider:\s*\{\{?providers\.unic\}?\}|Provider: (true|false)/.test(text),
+    `${label} CLAUDE.md must keep the provider-detection line`);
 
   // --- Test 15 (CRITICAL): vision is a lane, not a tier; tier table lists exactly lite/code/smart
   const lowered = text.toLowerCase();
   assert.ok(
-    lowered.includes('capability lane') && lowered.includes('not a fourth') && lowered.includes('tier'),
-    `${label} CLAUDE.md must explicitly state vision is a capability lane, not a fourth tier`
+    lowered.includes('capability lane') && /not (a fourth|cost)/.test(lowered) && lowered.includes('tier'),
+    `${label} CLAUDE.md must explicitly state vision is a capability lane, not a cost tier`
   );
   const tierTableMatch = text.match(/\|\s*Tier\s*\|[\s\S]*?\n\n/);
   assert.ok(tierTableMatch, `${label} CLAUDE.md must still contain the tier table`);
@@ -93,6 +97,20 @@ for (const [label, text] of COPIES) {
   assert.ok(
     lowered.includes('no new commands') || lowered.includes('no new end-user command'),
     `${label} CLAUDE.md must keep the "no new commands" framing`
+  );
+}
+
+// --- Test 14b: the gateway detection rule lives in docs/UKIT_INTERNALS.md ------
+// (moved there by the DOC-104 root shrink; both the template payload and the
+// repo's own docs copy must carry it).
+for (const internalsPath of [
+  resolve(worktreeRoot, 'template_project/docs/UKIT_INTERNALS.md'),
+  resolve(worktreeRoot, 'docs/UKIT_INTERNALS.md'),
+]) {
+  const internals = readFileSync(internalsPath, 'utf8');
+  assert.ok(
+    internals.includes('unicjsc.com'),
+    `${internalsPath} must document the unicjsc.com gateway-detection rule`,
   );
 }
 

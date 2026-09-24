@@ -91,3 +91,83 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec014)
+- RED_OUTPUT: |
+  `yarn vitest run tests/audit/testHealth.test.js` (fresh meta-tests, pre-fix):
+    × runner wiring > test:handoff glob covers every tests/handoff file (meta-test glob bug — fixed in test)
+    × stale skips > no static skip/todo without dated reason — offenders:
+        tests/consistency/ompContextLayer.test.js:135 it.skip('...TASK-002 not landed...')
+    × regression pins > ompContextLayer live test (it.skip present)
+    × regression pins > taskWatchdog asserts stop-coordinator wiring (expected 'stop-coordinator', absent)
+    × regression pins > claudemd-unic asserts UKIT_INTERNALS (expected 'UKIT_INTERNALS', absent)
+  `node --test 'tests/handoff/**'` on the bare worktree (pre-fix): 31 pass / 19 fail —
+    every cycle4 test ENOENT on .claude/ukit/index/*, .ukit/storage/config.json, CLAUDE.md;
+    taskWatchdog 5/16 FAIL (stale Stop-wiring preflight + missing coordinator in sandbox);
+    provision-worktree 2 FAIL (no node_modules); worktree-hook-bypass 2 FAIL (stale exit-code/spawn-count).
+- Status: PASS
+- Verification Output: |
+  `yarn vitest run tests/audit/testHealth.test.js` — 10/10 PASS (fresh run, post-fix).
+  `yarn test:handoff` — 50 tests, 50 pass, 0 fail (43.3s), incl. self-provisioning `ukit install` step.
+  `yarn vitest run tests/consistency/ompContextLayer.test.js tests/consistency/ompAgentParity.test.js` — 47/47 PASS.
+  `node tests/handoff/cycle12/taskWatchdog.test.mjs` — all 16 checks passed.
+  `node tests/handoff/cycle7/worktree-hook-bypass.test.mjs` — worktree-hook-bypass OK (19 checks).
+  `node tests/handoff/cycle4/claudemd-unic.test.mjs` — claudemd-unic OK.
+
+### Findings per area (FR-001)
+
+- `tests/handoff/**` (50 files): suite was NOT self-contained — required installed
+  state (`.claude/ukit/**`, `.ukit/storage/config.json`, `CLAUDE.md`, `node_modules`)
+  that a fresh worktree/clone lacks → 19/50 fail. Fixed by wiring `node ./bin/ukit
+  install` into `test:handoff` (writes only gitignored paths; `git status` stays clean).
+- `tests/handoff/cycle12/taskWatchdog.test.mjs`: stale pre-TASK-025 wiring assertion
+  (expected task-watchdog.sh directly on Stop; it now delegates via completion-gate →
+  stop-coordinator.mjs) + sandbox missing stop-coordinator.mjs/execution-ledger.mjs →
+  5/16 checks failed. Repaired: preflight asserts the real wiring; copyRuntimeTo stages
+  coordinator + ledger.
+- `tests/handoff/cycle4/claudemd-unic.test.mjs`: stale doc assertions — `unicjsc.com`
+  and "not a fourth tier" moved to docs/UKIT_INTERNALS.md by the DOC-104 root shrink.
+  Repaired: test 14 asserts provider-detection line in CLAUDE.md + unicjsc.com rule in
+  UKIT_INTERNALS.md (template + repo copies); test 15 accepts "not cost" wording.
+- `tests/handoff/cycle7/worktree-hook-bypass.test.mjs`: stale assertions — case 9
+  expected unconditional exit 2 (TASK-223 matrix: exit 0 + `deny` on direct host,
+  exit 2 + `ask` under UKIT_HOOK_CHAIN_RUNNER); case 13 expected 1 node spawn
+  (TASK-019 telemetry finish adds a legitimate second). Repaired both lanes.
+- `tests/consistency/ompContextLayer.test.js` + `ompAgentParity.test.js`: dead
+  `it.skip`/`(cond ? it : it.skip)` branches — `template_project/.omp/agents/` and
+  `config.yml` are committed (TASK-002/003 landed). Removed dead conditionals.
+- `tests/fixtures/**`: clean — all 4 solution-discipline manifests' references and
+  acceptance runners exist; doc-benchmark corpus lists only existing files;
+  expected_first_files all resolve (no `templates/` → `template_project/` staleness).
+- `tests/audit/**`: vitest-collected (not excluded) — no orphans.
+- Orphans: zero — every `tests/**/*.test.{js,mjs}` is vitest-collected, covered by
+  the `test:handoff` globs, or spawned by the benchmark scorer tests (fixture
+  acceptance suites, excluded in vitest.config.js with a documented reason).
+- tests-map.json: regenerated via `yarn index:build` (242 items). 103 entries with
+  empty `tests[]` are heuristic name-matching gaps, not real coverage gaps — all but
+  3 have direct test references; the 3 (recordStore.js, importResolution.js,
+  languageTools.js) are internal modules exercised transitively — documented in the
+  meta-test's NO_TEST_JUSTIFIED map.
+- `vitest.config.js` excludes: all justified (handoff → test:handoff; fixtures
+  acceptance → scorer spawn; standard dirs).
+- `package.json` scripts: `test:handoff` now self-provisions (scripts field only;
+  version untouched per task scope).
+
+### Files changed
+
+- `tests/audit/testHealth.test.js` (new): 10 meta-tests covering §Test Cases 1–5.
+- `package.json`: `test:handoff` prefixed with `node ./bin/ukit install >/dev/null`.
+- `tests/consistency/ompContextLayer.test.js`, `tests/consistency/ompAgentParity.test.js`: dead skip branches removed.
+- `tests/handoff/cycle12/taskWatchdog.test.mjs`: TASK-025 wiring + sandbox staging.
+- `tests/handoff/cycle4/claudemd-unic.test.mjs`: doc-drift assertions repaired.
+- `tests/handoff/cycle7/worktree-hook-bypass.test.mjs`: TASK-223 exit matrix + TASK-019 spawn count.
+
+### Note
+
+`yarn test` (full vitest) not run end-to-end in this worktree — ~290 suites, spawn-heavy;
+the task's Verification Commands both pass fresh. No defects found in fixtures,
+tests-map wiring, or vitest excludes beyond those listed.

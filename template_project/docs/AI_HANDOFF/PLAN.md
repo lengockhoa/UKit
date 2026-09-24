@@ -12,21 +12,21 @@ QUALITY GATE: mỗi task split ra phải kèm Test Plan (xem mục bên dưới)
 Không có Test Plan → task không được phép chuyển sang status `ready`.
 -->
 
-## 1. Intent / Goal
+## §1 Intent / Goal
 
 <!-- 1-2 câu mô tả thứ user muốn đạt. Không paste lại nguyên prompt. -->
 
-## 2. Scope
+## §2 Scope
 
 - In scope:
 - Out of scope:
 - Risk surface (file/module rủi ro share):
 
-## 3. Approach
+## §3 Approach
 
 <!-- Cách làm ngắn gọn. Reuse code có sẵn trước khi tạo mới. -->
 
-## 4. Test Plan (REQUIRED — TDD-style)
+## §4 Test Plan (REQUIRED — TDD-style)
 
 Liệt kê test sẽ viết TRƯỚC khi code. Mỗi test phải có:
 
@@ -42,7 +42,7 @@ Bắt buộc tối thiểu:
 
 Nếu task không thể test (config-only, doc-only, prototype throw-away): ghi `Test plan: N/A — lý do: <…>` và đính kèm phương án verify thủ công.
 
-## 5. Verification Commands
+## §5 Verification Commands
 
 Lệnh chính xác executor sẽ chạy:
 
@@ -53,14 +53,14 @@ Lệnh chính xác executor sẽ chạy:
 # node scripts/smoke.mjs
 ```
 
-## 6. Acceptance Criteria
+## §6 Acceptance Criteria
 
 - [ ] Tất cả test ở Test Plan PASS (kèm output trong report).
 - [ ] Không có regression ở suite liên quan.
 - [ ] Reviewer (model riêng) báo `APPROVED` hoặc `APPROVED-WITH-MINOR`.
 - [ ] Docs/CHANGELOG cập nhật nếu user-facing.
 
-## 7. Task Split (Phase 2 — TDD-embedded, MANDATORY)
+## Task Split (Phase 2 — TDD-embedded, MANDATORY)
 
 Khi human approve plan, AI tạo từng `tasks/TASK-xxx.md` theo cấu trúc ở `tasks/_TEMPLATE.md`.
 

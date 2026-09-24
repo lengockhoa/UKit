@@ -37,7 +37,8 @@ only** (links/paths pointing at renamed/deleted files), not prose review.
 
 ## Progress
 
-(planner note: append milestone entries per template contract)
+- 2026-09-24T12:16+07:00 · milestone: audit+fixes green · last-green: tests/audit/payloadDocs.test.js 16/16 + full §Verification suite 295/295 · files: docs/AI_HANDOFF/RULES.md, template_project/docs/AI_HANDOFF/RULES.md, QUICK_START.md, template_project/.claude/skills/pdf-processing-pro/SKILL.md, docs/archive/status/STATUS-2026-09-19.md, template_project/docs/AI_HANDOFF/PLAN.md, template_project/.claude/agents/handoff-planner.md, tests/audit/payloadDocs.test.js · drift: none
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -103,6 +104,27 @@ Plan-review R2 expansion: `template_user/**` (shipped via package.json `files`) 
 `LICENSE` added; `docs/` subdirs (95 files) scoped to reference-drift audit only —
 full prose review of archive/pstack material is out of scope by design.
 
+
+### 2026-09-24 · executor · omp/devin-swe-2 (Exec013)
+→ @planner — out-of-scope observations (not fixed, per FR-003 boundary rule):
+1. `template_project/.claude/skills/pdf-processing-pro/` docs reference 8 helper
+   scripts (`scripts/fill_form.py`, `extract_text.py`, `merge_pdfs.py`, `split_pdf.py`,
+   `validate_pdf.py`, `flatten_form.py`, `validate_form.py`, `extract_tables.py`) that
+   were never shipped — only `analyze_form.py` exists (verified: absent since the
+   original skill commit 909e4bdb). Already allowlisted in
+   tests/integration/artifactReferenceIntegrity.test.js:82-87 as "pre-existing gap".
+   Writing the scripts = new feature; removing the doc references = gutting the skill.
+   Needs a planner decision (ship scripts vs. trim docs).
+2. `template_project/.claude/config/providers.md` lists `unic-fast` and `unic-ask`
+   models that appear nowhere else in the repo (canonical set is
+   unic-lite/code/smart/vision). Possibly stale names for what became unic-lite, or
+   real gateway models UKit doesn't use — unverifiable repo-side; needs a gateway
+   `/models` check or maintainer confirmation.
+3. `docs/plans/` + `docs/research/` carry ~20 references to files that were planned
+   but never created (e.g. `src/index/routePolicy.js`, `docs/guide/`,
+   `docs/plans/ponytail-pilot-results.md`, `tests/benchmarks/solutionDisciplineScorers.test.js`)
+   — forward references in historical plan docs, not rename drift; left verbatim per
+   the reference-drift-only scope (no prose rewrites).
 ---
 
 <!--
@@ -114,3 +136,79 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (Exec013)
+RED_OUTPUT: |
+  FAIL  tests/audit/payloadDocs.test.js > RULES.md §7 defect (FR-004) > neither RULES.md copy references PLAN.md §7
+  FAIL  tests/audit/payloadDocs.test.js > stale-prose sweep > no shipped doc points users at the non-existent @ukit/cli package
+  FAIL  tests/audit/payloadDocs.test.js > stale-prose sweep > every SKILL.md frontmatter name matches its directory name
+  FAIL  tests/audit/payloadDocs.test.js > stale-prose sweep > markdown links in docs/archive/status resolve
+  FAIL  tests/audit/payloadDocs.test.js > handoff plan-format drift > template PLAN.md seed uses the enforced ## §1..## §6 headings
+  FAIL  tests/audit/payloadDocs.test.js > handoff plan-format drift > handoff-planner agent does not instruct a §7 section
+  Tests  6 failed | 10 passed (16)
+
+SUMMARY: Audited the full non-hook template payload, manifests, and docs surface. Found and fixed 6 real defects (below); all other in-scope files verified clean (manifest reference-walk, SKILL.md link/frontmatter walk, settings/hook path resolution, JSON/YAML parse, host-path sweep, docs link walk over 95 subdir files).
+
+TEST_PLAN_FOLLOWED: task §Test Cases — cases 1-5 implemented as standing checks in tests/audit/payloadDocs.test.js; case 6 = one regression test per fixed defect (6 defects → 6 RED→GREEN tests).
+
+DEFECTS_FIXED:
+  1. docs/AI_HANDOFF/RULES.md + template_project/docs/AI_HANDOFF/RULES.md line 161: "AI split `PLAN.md §7`" — §7 does not exist in the enforced 6-section plan format (src/core/handoffDocValidator.js PLAN_SECTIONS = §1..§6). Fixed to `PLAN.md` per FR-004. Both copies kept byte-identical (required by tests/handoff/cycle7/test-selection-policy.test.mjs case 8).
+  2. QUICK_START.md lines 32 + 119: `npm install -g @ukit/cli` — package 404s on npm (verified: `npm view @ukit/cli` → E404). Fixed to `@ngockhoale/ukit`. Same drift already flagged in docs/PROJECT_DESCRIPTION.md:431.
+  3. template_project/.claude/skills/pdf-processing-pro/SKILL.md frontmatter `name: PDF Processing Pro` — violates the name==dir lowercase-hyphen convention every other skill follows. Fixed to `pdf-processing-pro`.
+  4. docs/archive/status/STATUS-2026-09-19.md lines 904/908/997: markdown links to `.omp/hooks/pre/ukit-bridge.js` and `.omp/config.yml` resolved nowhere from docs/archive/status/. Retargeted to `../../../template_project/.omp/...` (the tracked sources the prose describes).
+  5. template_project/docs/AI_HANDOFF/PLAN.md seed used `## 1.`–`## 7.` headings while the enforced format is `## §1`–`## §6` (handoff-create.md and handoff-fullstack.md both say "all 6 sections mandatory"; validator requires `## §<n>` + `## Planner Report`). Seed headings renamed to `## §1`–`## §6`; `## 7. Task Split` renamed to `## Task Split (Phase 2 — TDD-embedded, MANDATORY)` (extra trailing sections are allowed by the validator). No `## Planner Report` added — a seed carrying PLANNER_MODEL would satisfy the hook check for an unwritten plan.
+  6. template_project/.claude/agents/handoff-planner.md instructed "Write all 7 sections" including a `§7 Global Constraints` that no other contract names (commands say 6 sections; validator enforces §1-§6; RULES.md §7 reference was the same drift). Removed the §7 row; "all 7" → "all 6"; "§1-§7" → "§1-§6".
+
+FILES_CHANGED:
+  - docs/AI_HANDOFF/RULES.md: §7 reference → PLAN.md (defect 1)
+  - template_project/docs/AI_HANDOFF/RULES.md: same fix, byte-identical (defect 1)
+  - QUICK_START.md: @ukit/cli → @ngockhoale/ukit ×2 (defect 2)
+  - template_project/.claude/skills/pdf-processing-pro/SKILL.md: name → pdf-processing-pro (defect 3)
+  - docs/archive/status/STATUS-2026-09-19.md: 3 links retargeted to template_project/.omp/ (defect 4)
+  - template_project/docs/AI_HANDOFF/PLAN.md: headings → ## §1..## §6 + unnumbered Task Split (defect 5)
+  - template_project/.claude/agents/handoff-planner.md: §7 Global Constraints removed (defect 6)
+  - tests/audit/payloadDocs.test.js: new — 16 tests covering Test Cases 1-6
+
+TESTS_ADDED:
+  - tests/audit/payloadDocs.test.js: manifest parse + sourceTemplate/requires/entry-path/marker_in/evidence resolution; RULES.md §7 absence + twin parity; @ukit/cli install-instruction sweep; SKILL.md name==dir + link resolution; archive/status link resolution; PLAN seed § headings; planner §7 absence; shipped JSON/YAML parse + host-path sweep
+
+VERIFICATION:
+  command: yarn vitest run tests/audit/payloadDocs.test.js tests/consistency/configDocsSync.test.js tests/consistency/contextDocsParity.test.js tests/consistency/docArchiveLinks.test.js tests/consistency/docRegistry.test.js tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/consistency/instructionRender.test.js tests/consistency/instructionRules.test.js tests/consistency/liveStateDocs.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/rootReadme.test.js tests/consistency/staleVersionProse.test.js tests/consistency/templatePathStaleness.test.js tests/consistency/bugDocs.test.js tests/manifest/validateManifest.test.js tests/manifest/adapterSync.test.js tests/manifest/userManifest.test.js
+  result: 18 files / 295 tests, all pass
+  output_excerpt: |
+    ✓ tests/audit/payloadDocs.test.js (16 tests) 202ms
+    ✓ tests/consistency/configDocsSync.test.js (93 tests) 26ms
+    ✓ tests/consistency/instructionRender.test.js (19 tests) 179ms
+    ✓ tests/consistency/docRegistry.test.js (14 tests) 183ms
+    ✓ tests/manifest/validateManifest.test.js (38 tests) 107ms
+    Test Files 18 passed (18)
+    Tests 295 passed (295)
+  note: fresh worktree lacked gitignored install artifacts (CLAUDE.md, .ukit/, .codex/, .omp/, docs/WORKLOG_ARCHIVE.md); materialized via `yarn docs:render` + `node bin/ukit install` + re-render + WORKLOG_ARCHIVE copy from main tree before the green run. All artifacts are gitignored — no tracked-file impact.
+
+PER-FILE FINDINGS (audit coverage, FR-001):
+  - manifests/*.yaml (6 files): all parse; every sourceTemplate resolves under its template root; every requires id exists; documentation.yaml entry paths resolve except generated/install surfaces (CLAUDE.md, AGENTS.md, docs/WORKLOG_ARCHIVE.md, .claude/, .codex/README.md, .omp/, .ukit/README.md — all gitignored install artifacts, correct by design); instructionRules marker_in files exist modulo the two generated root contracts; hostCapabilities + engineConformance evidence paths all exist. CLEAN.
+  - template_project/.claude/skills/ (52 SKILL.md + 207 support files): all frontmatter name==dir except pdf-processing-pro (fixed); all relative markdown links in SKILL.md resolve; no dangling skill:// refs. 1 defect fixed.
+  - template_project/.claude/agents/ (6): frontmatter name==file, model tiers consistent; handoff-planner §7 drift fixed. 1 defect fixed.
+  - template_project/.claude/commands/ukit/ (6): all referenced agents/scripts/paths exist (review-panel-aggregate.mjs verified). CLEAN.
+  - template_project/.claude/config/providers.md: parses; lists unic-fast/unic-ask which appear nowhere else in repo — unverifiable whether stale or real gateway models; recorded in Discussion → @planner.
+  - template_project/.claude/settings.json: parses; every hook path in the chain resolves to a shipped file; no host-specific paths. CLEAN.
+  - template_project/{docs,instructions,adapter-presets,ukit}/** (37 files): PLAN.md seed format drift fixed; instructions/layout.yaml + repo-vars.yaml consistent (repo-vars project.root is the maintainer machine path by design — resolve_vars only targets gitignored root contracts); all JSON/YAML parse; no host paths in shipped configs. 1 defect fixed.
+  - template_project/{AGENTS,CLAUDE,PROJECT_IMPORTANT}.md + .gitignore/.npmignore: render-verified (yarn docs:render byte-stable); gitignore entries mirror ensureGitignore.js UKIT_ENTRIES. CLEAN.
+  - template_user/** (4 files): parse clean, no host paths, playbook frontmatter valid. CLEAN.
+  - Root .gitignore/.npmignore, LICENSE: consistent with ensureGitignore.js + package.json files list. CLEAN.
+  - Root .omp/**: does not exist in repo (gitignored install artifact) — nothing to audit; template twin covered above.
+  - Root docs (README.md, QUICK_START.md, PROJECT_IMPORTANT.md, docs/*.md ×22): QUICK_START @ukit/cli fixed; all other links/repo-path refs resolve (remaining hits are illustrative consumer-project examples, matching artifactReferenceIntegrity allowlist semantics). AGENTS.md/CLAUDE.md absent (gitignored generated). 1 defect fixed.
+  - docs/AI_HANDOFF/RULES.md: §7 defect fixed (both copies).
+  - docs/{pstack,plans,research,archive,_baseline,AI_REPORT}/** (95 files, reference-drift only): 3 broken markdown links in docs/archive/status/STATUS-2026-09-19.md fixed; all other flagged paths are forward references to planned-but-never-created files or illustrative examples in historical plan/research docs — not rename drift, left verbatim per scope (no prose rewrites).
+
+ISSUES: none blocking. Out-of-scope observations recorded in ## Discussion for @planner.
+
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true in template config; task status → pending_review
+
+NEXT: ready for review
+
+Status: PASS

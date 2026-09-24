@@ -250,8 +250,25 @@ check('8c: absent tool_input and a Grep pattern mentioning .worktrees both reach
 check('9: protect-files.sh still blocks node_modules inside a worktree', () => {
   const cwd = makeSandbox();
   const res = runHookJson(PROTECT_HOOK, { tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/node_modules/x.js' } }, cwd);
-  assert.equal(res.status, 2, `expected exit 2, got ${res.status}, stderr=${res.stderr}`);
+  // TASK-223 exit matrix: direct host exits 0 with a `deny` permissionDecision
+  // on stdout (non-zero would discard it); the omp chain-runner lane exits 2
+  // with `ask`. Both lanes must still print BLOCKED on stderr.
+  assert.equal(res.status, 0, `expected exit 0 on the direct host, got ${res.status}, stderr=${res.stderr}`);
   assert.match(res.stderr, /BLOCKED/);
+  const decision = JSON.parse(res.stdout.trim().split('\n').find((l) => l.includes('permissionDecision')) || '{}');
+  assert.equal(decision?.hookSpecificOutput?.permissionDecision, 'deny',
+    `direct host must emit deny (ask auto-approves under bypassPermissions); got ${res.stdout}`);
+
+  // Chain lane: UKIT_HOOK_CHAIN_RUNNER set → exit 2 with `ask`.
+  const chained = spawnSync('bash', [PROTECT_HOOK], {
+    cwd,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_CHAIN_RUNNER: '1' },
+    input: JSON.stringify({ tool_name: 'Write', tool_input: { file_path: '.worktrees/task-001/node_modules/x.js' } }),
+    encoding: 'utf8',
+    timeout: 30000,
+  });
+  assert.equal(chained.status, 2, `chain-runner lane must exit 2, got ${chained.status}, stderr=${chained.stderr}`);
+  assert.match(chained.stderr, /BLOCKED/);
 });
 
 // ---------------------------------------------------------------------------
@@ -263,10 +280,11 @@ check('12: skill-router guard spawns no extra node process for a non-worktree pa
   const cwd = makeSandbox();
   const res = countNodeInvocations(ROUTER_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  // Normal (non-worktree) path spawns node twice regardless of this guard: the main
-  // router heredoc, then the unconditional compact-threshold check. A guard that
-  // spawns node unconditionally (the fix-round-1 finding) adds a THIRD call here.
-  assert.equal(res.count, 2, `expected exactly 2 node invocations (router + compact-threshold, no guard spawn), got ${res.count} — guard is spawning node unconditionally again`);
+  // Normal (non-worktree) path spawns node twice regardless of this guard: the
+  // main router heredoc, then the advisory telemetry finish marker (TASK-019).
+  // The compact-threshold spawn is skipped for tool payloads (they carry
+  // tool_name). A guard that spawns node unconditionally adds a THIRD call.
+  assert.equal(res.count, 2, `expected exactly 2 node invocations (router + telemetry finish, no guard spawn), got ${res.count} — guard is spawning node unconditionally again`);
 });
 
 // ---------------------------------------------------------------------------
@@ -293,7 +311,10 @@ check('13: stale-spec-guard spawns no extra node process for a non-worktree payl
   installStaleSpecStub(cwd);
   const res = countNodeInvocations(STALE_HOOK, { tool_name: 'Edit', tool_input: { file_path: 'src/foo.js' } }, cwd);
   assert.equal(res.status, 0, `stderr=${res.stderr}`);
-  assert.equal(res.count, 1, `expected exactly 1 node invocation (stale-spec-check.mjs only), got ${res.count} — guard is spawning node unconditionally again`);
+  // Two spawns are the floor since TASK-019: stale-spec-check.mjs plus the
+  // advisory telemetry finish marker (hook-telemetry.mjs --finish). A guard
+  // that spawns node unconditionally (the fix-round-1 finding) adds a THIRD.
+  assert.equal(res.count, 2, `expected exactly 2 node invocations (stale-spec-check + telemetry finish, no guard spawn), got ${res.count} — guard is spawning node unconditionally again`);
 });
 
 // ---------------------------------------------------------------------------
