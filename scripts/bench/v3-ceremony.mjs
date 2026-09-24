@@ -191,7 +191,13 @@ function renderTsv(report) {
 }
 
 async function main() {
-  const tsv = process.argv.slice(2).includes('--tsv');
+  const args = process.argv.slice(2);
+  const unknown = args.filter((arg) => arg !== '--tsv');
+  if (unknown.length > 0) {
+    console.error(`usage: v3-ceremony.mjs [--tsv]\nunknown argument: ${unknown[0]}`);
+    process.exit(2);
+  }
+  const tsv = args.includes('--tsv');
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-v3-ceremony-'));
   try {
     await seedFixtureProject(tmpDir);

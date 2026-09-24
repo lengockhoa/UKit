@@ -4,9 +4,9 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { listLedgerFiles } from './ledgerFiles.js';
 
 const UNCLASSIFIED = '(unclassified)';
-const LEDGER_EXCLUDE = new Set(['gate-crash-counter.json']);
 
 function zeroedResult(extra = {}) {
   return {
@@ -35,34 +35,6 @@ function emptyBucket() {
     rescue: 0,
     stalled: 0,
   };
-}
-
-async function listLedgerFiles(ledgerDir, limitLedgers) {
-  let dirents;
-  try {
-    dirents = await fs.readdir(ledgerDir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-  const candidates = [];
-  for (const dirent of dirents) {
-    if (!dirent.isFile()) continue;
-    const name = dirent.name;
-    if (!name.endsWith('.json')) continue;
-    if (LEDGER_EXCLUDE.has(name)) continue;
-    if (name.includes('.journal') || name.includes('.quarantine')) continue;
-    candidates.push(name);
-  }
-  const withMtime = await Promise.all(candidates.map(async (name) => {
-    try {
-      const stat = await fs.stat(path.join(ledgerDir, name));
-      return { name, mtimeMs: stat.mtimeMs };
-    } catch {
-      return { name, mtimeMs: 0 };
-    }
-  }));
-  withMtime.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return withMtime.slice(0, Math.max(0, limitLedgers)).map((entry) => entry.name);
 }
 
 async function readJson(filePath) {

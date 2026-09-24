@@ -59,6 +59,12 @@ async function knownSignaturesAndTexts(projectRoot, projectId) {
     const pending = await listPendingPatternCandidates(projectRoot, projectId);
     for (const entry of pending) {
       texts.add(normalizeText(entry.text));
+      // Legacy pending candidates carry `signature` at top level (v2 records
+      // carry it under meta, collected below). Missing this let a same-signature
+      // pattern with a changed count/text slip past dedupe as 'proposed'.
+      if (typeof entry.signature === 'string' && entry.signature) {
+        signatures.add(entry.signature);
+      }
     }
   } catch {
     // listing failed → degrade, store dedupe is last line of defense

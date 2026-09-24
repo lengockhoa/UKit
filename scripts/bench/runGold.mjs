@@ -12,20 +12,31 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEFAULT_CORPUS = path.join(REPO_ROOT, 'scripts', 'bench', 'goldTasks.json');
 
+const USAGE = 'usage: runGold.mjs [--corpus <path>] [--project <dir>] [--json <path>]';
+
 function parseArgs(argv) {
   let corpusPath = DEFAULT_CORPUS;
   let projectRoot = REPO_ROOT;
   let jsonPath = null;
+  const valueFor = (flag, i) => {
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      throw new Error(`missing value for ${flag}`);
+    }
+    return next;
+  };
   for (let i = 0; i < argv.length; i += 1) {
     if (argv[i] === '--corpus') {
-      corpusPath = path.resolve(argv[i + 1] ?? corpusPath);
+      corpusPath = path.resolve(valueFor('--corpus', i));
       i += 1;
     } else if (argv[i] === '--project') {
-      projectRoot = path.resolve(argv[i + 1] ?? projectRoot);
+      projectRoot = path.resolve(valueFor('--project', i));
       i += 1;
     } else if (argv[i] === '--json') {
-      jsonPath = argv[i + 1] ? path.resolve(argv[i + 1]) : null;
+      jsonPath = path.resolve(valueFor('--json', i));
       i += 1;
+    } else {
+      throw new Error(`unknown argument: ${argv[i]}`);
     }
   }
   return { corpusPath, projectRoot, jsonPath };
@@ -202,7 +213,14 @@ export function printScorecard(results) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
-  const { corpusPath, projectRoot, jsonPath } = parseArgs(process.argv.slice(2));
+  let parsed;
+  try {
+    parsed = parseArgs(process.argv.slice(2));
+  } catch (error) {
+    console.error(`${USAGE}\n${error?.message ?? error}`);
+    process.exit(2);
+  }
+  const { corpusPath, projectRoot, jsonPath } = parsed;
   try {
     const { results, pass } = await runGold({ projectRoot, corpusPath });
     printScorecard(results);

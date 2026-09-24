@@ -169,10 +169,18 @@ function discoverInSource(source, basename) {
 
 function parseArgs(argv) {
   const args = { root: DEFAULT_ROOT, allowlist: null, extraScan: [] };
+  const valueFor = (flag, i) => {
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      console.error(`missing value for ${flag}`);
+      process.exit(2);
+    }
+    return next;
+  };
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--root') args.root = path.resolve(argv[++i]);
-    else if (argv[i] === '--allowlist') args.allowlist = path.resolve(argv[++i]);
-    else if (argv[i] === '--extra-scan') args.extraScan.push(path.resolve(argv[++i]));
+    if (argv[i] === '--root') { args.root = path.resolve(valueFor('--root', i)); i += 1; }
+    else if (argv[i] === '--allowlist') { args.allowlist = path.resolve(valueFor('--allowlist', i)); i += 1; }
+    else if (argv[i] === '--extra-scan') { args.extraScan.push(path.resolve(valueFor('--extra-scan', i))); i += 1; }
     else {
       console.error(`unknown argument: ${argv[i]}`);
       process.exit(2);

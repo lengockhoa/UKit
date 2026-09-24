@@ -43,5 +43,7 @@ export async function listLedgerFiles(dir, limit) {
     }
   }));
   withMtime.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return withMtime.slice(0, Math.max(0, limit)).map((f) => f.name);
+  // `Math.max(0, undefined)` is NaN and slice(0, NaN) is [] — an omitted limit
+  // silently returned nothing. Omitted limit means "all files".
+  return withMtime.slice(0, Math.max(0, limit ?? Infinity)).map((f) => f.name);
 }

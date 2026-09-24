@@ -2,6 +2,7 @@ import { queryCodeIndex } from '../index/queryIndex.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { detectPackageManager } from '../core/packageManager.js';
+import { readJsonIfExists } from '../core/fileOps.js';
 import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from '../index/relatedTests.js';
 
 const DEEP_KEYWORDS = ['race', 'flaky', 'intermittent', 'timeout', 'deadlock'];
@@ -28,10 +29,9 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
   const directRecommendedTestFile = prioritizedResults
     .flatMap((item) => item.tests ?? [])
     .find(Boolean);
-  const shouldLoadRelatedArtifacts = Boolean(topResult) || !directRecommendedTestFile;
-  const relatedArtifacts = shouldLoadRelatedArtifacts
-    ? await loadRelatedTestArtifacts({ rootDir })
-    : null;
+  // `Boolean(topResult) || !directRecommendedTestFile` is always true (no
+  // topResult ⇒ no tests ⇒ no direct file), so artifacts load unconditionally.
+  const relatedArtifacts = await loadRelatedTestArtifacts({ rootDir });
   const inferredRecommendedTests = directRecommendedTestFile
     ? []
     : inferRelatedTestsFromArtifacts({
@@ -70,9 +70,12 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
     ],
   };
 }
-
 async function buildTestCommand(rootDir, testFile) {
-  const packageManager = await detectPackageManager(rootDir);
+  // Pass the parsed package.json so a declared `packageManager` field wins over
+  // lockfile/npm defaults — detectPackageManager(rootDir) alone ignored it.
+  const packageJson = await readJsonIfExists(path.join(rootDir, 'package.json')).catch(() => null);
+  const packageManager = await detectPackageManager(rootDir, packageJson);
+
 
   if (packageManager === 'pnpm') {
     return `pnpm test ${testFile}`;

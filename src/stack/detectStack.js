@@ -131,7 +131,9 @@ async function detectDuraOne(projectRoot) {
 
 export async function detectStack(projectRoot) {
   const packageJsonPath = path.join(projectRoot, 'package.json');
-  const packageJson = await readJsonIfExists(packageJsonPath);
+  // A corrupt package.json must degrade to the core pack — the same precedent
+  // detectProjectContext follows — not crash install/routing with a SyntaxError.
+  const packageJson = await readJsonIfExists(packageJsonPath).catch(() => null);
   const dependencySet = collectDependencySet(packageJson);
 
   const frontendSignals = collectDependencySignals(dependencySet, FRONTEND_DEPENDENCIES);

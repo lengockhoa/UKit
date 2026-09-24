@@ -1,6 +1,6 @@
 const TOKEN_PATTERN = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 
-function flattenObject(input, prefix = '', output = {}) {
+function flattenObject(input, prefix = '', output = Object.create(null)) {
   if (input === null || input === undefined) {
     return output;
   }

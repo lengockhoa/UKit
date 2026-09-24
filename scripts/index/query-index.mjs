@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -7,28 +8,40 @@ import {
 import {
   buildCodeIndex,
   buildDerivedIndexArtifacts,
+  inspectIndexStaleness,
   isIndexStale,
+  mapLimit,
+  INDEX_IO_CONCURRENCY,
   DEFAULT_INDEX_CACHE_MAX_AGE_MS,
 } from '../../src/index/buildIndex.js';
 import { parseIndexArgs, QUERY_FLAG_DEFINITIONS } from '../../src/cli/commands/indexArgs.js';
 
-const args = process.argv.slice(2);
-const { value: rootArg, args: afterRootArgs } = extractFlagValue(args, '--root');
-const { value: changedArg, args: remainingArgs } = extractFlagValue(afterRootArgs, '--changed');
-const changedFiles = changedArg
-  ? changedArg.split(',').map((item) => item.trim()).filter(Boolean)
-  : [];
-const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
+async function main() {
+  const args = process.argv.slice(2);
+  const { value: rootArg, args: afterRootArgs } = extractFlagValue(args, '--root');
+  const { value: changedArg, args: remainingArgs } = extractFlagValue(afterRootArgs, '--changed');
+  const changedFiles = changedArg
+    ? changedArg.split(',').map((item) => item.trim()).filter(Boolean)
+    : [];
+  const rootDir = rootArg ? path.resolve(rootArg) : process.cwd();
 
-const { tokens, flags } = parseIndexArgs(remainingArgs, QUERY_FLAG_DEFINITIONS);
-const query = tokens.join(' ').trim();
-if (!query) {
-  console.error('Usage: yarn index:query -- "<error|symbol|path>" [--limit N] [--changed fileA,fileB]');
-  process.exitCode = 1;
-} else {
+  const { tokens, flags } = parseIndexArgs(remainingArgs, QUERY_FLAG_DEFINITIONS);
+  const query = tokens.join(' ').trim();
+  if (!query) {
+    console.error('Usage: yarn index:query -- "<error|symbol|path>" [--limit N] [--changed fileA,fileB]');
+    process.exitCode = 1;
+    return;
+  }
+
   const stale = await isIndexStale({ rootDir, maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS });
   if (stale) {
-    await buildCodeIndex({ rootDir });
+    // One enumeration serves the readability check and the rebuild.
+    const { snapshot } = await inspectIndexStaleness({ rootDir, maxAgeMs: 0 });
+    const unreadable = await collectUnreadableFiles(rootDir, snapshot?.files ?? []);
+    for (const filePath of unreadable) {
+      console.error(`[index:query] skipped unreadable file: ${filePath}`);
+    }
+    await buildCodeIndex({ rootDir, discoverySnapshot: snapshot });
     await buildDerivedIndexArtifacts(rootDir);
   }
 
@@ -57,6 +70,20 @@ if (!query) {
       }
     }
   }
+}
+
+// The parse worker inside buildCodeIndex skips files it cannot read; the CLI
+// surfaces them so a partial index is never silent.
+async function collectUnreadableFiles(rootDir, entries) {
+  const unreadable = await mapLimit(entries, INDEX_IO_CONCURRENCY, async (entry) => {
+    try {
+      await fs.access(entry.absolutePath, fs.constants.R_OK);
+      return null;
+    } catch {
+      return path.relative(rootDir, entry.absolutePath).split(path.sep).join('/');
+    }
+  });
+  return unreadable.filter(Boolean).sort();
 }
 
 function extractFlagValue(argv, flag) {
@@ -91,4 +118,11 @@ function extractFlagValue(argv, flag) {
   }
 
   return { value, args: nextArgs };
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(error && error.message ? error.message : error);
+  process.exit(1);
 }

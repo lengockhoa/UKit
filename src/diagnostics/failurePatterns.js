@@ -50,7 +50,8 @@ function normalizeSignature(command) {
 
 // Extract failure events from one parsed ledger. A failure event is a receipt with
 // `success === false` on a verification-ish kind carrying a `command`, OR (when the
-// ledger declares `verificationFailed === true`) any receipt carrying a `command`.
+// ledger declares `verificationFailed === true`) any FAILED receipt carrying a
+// `command` — a succeeded receipt is never a failure event.
 function failureCommands(ledger) {
   if (!isObject(ledger) || !Array.isArray(ledger.receipts)) return [];
   const out = [];

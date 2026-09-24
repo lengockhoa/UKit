@@ -53,6 +53,12 @@ const CLUSTER_GAP_MS = 1500;
 // is a finding in its own right, not merely a term inside a chain total.
 const HOTSPOT_P50_MS = 50;
 
+// TASK-010: every spawned child carries an explicit timeout + killSignal — a
+// wedged hook script or git child must fail the benchmark sample, not hang the
+// audit forever (same class as BUG-C22-20/21). UKIT_PERF_SPAWN_TIMEOUT_MS
+// overrides the budget for tests.
+const SPAWN_TIMEOUT_MS = Number(process.env.UKIT_PERF_SPAWN_TIMEOUT_MS) || 60 * 1000; // 1 min
+
 // A hook row costs the wrapper `bash`, its `node` runtime, and the advisory
 // telemetry `node --finish` child armed by hook-telemetry.sh.
 const PROCESSES_PER_HOOK_ROW = 3;
@@ -420,7 +426,7 @@ function benchSpawn(file, args, iterations, env) {
   const samples = [];
   for (let i = 0; i < iterations; i += 1) {
     const start = process.hrtime.bigint();
-    spawnSync(file, args, { env, input: '{}', stdio: ['pipe', 'ignore', 'ignore'] });
+    spawnSync(file, args, { env, input: '{}', stdio: ['pipe', 'ignore', 'ignore'], timeout: SPAWN_TIMEOUT_MS, killSignal: 'SIGKILL' });
     samples.push(Number(process.hrtime.bigint() - start) / 1e6);
   }
   return summarise(samples);
@@ -560,7 +566,7 @@ function recentHotPathAdditions(root, sinceDays) {
         '.claude/hooks',
         '.claude/ukit/runtime',
       ],
-      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: SPAWN_TIMEOUT_MS, killSignal: 'SIGKILL' },
     );
     const commits = [];
     let current = null;

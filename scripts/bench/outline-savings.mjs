@@ -19,8 +19,12 @@ const DEFAULT_QUERY = 'resolveContext';
 
 async function main() {
   const args = process.argv.slice(2);
-  const rootDir = readFlagValue(args, '--root') ?? process.cwd();
-  const limit = Number.parseInt(readFlagValue(args, '--limit') ?? '3', 10);
+  const rootDir = path.resolve(readFlagValue(args, '--root') ?? process.cwd());
+  const limitRaw = readFlagValue(args, '--limit');
+  const limit = limitRaw === null ? 3 : Number.parseInt(limitRaw, 10);
+  if (limitRaw !== null && (Number.isNaN(limit) || limit < 1)) {
+    throw new Error(`invalid --limit value: "${limitRaw}" (expected a positive integer)`);
+  }
   const query = collectPositionalArgs(args, ['--root', '--limit']) || DEFAULT_QUERY;
 
   await buildCodeIndex({ rootDir });
@@ -68,7 +72,13 @@ function renderOutline(outline) {
 
 function readFlagValue(argv, flag) {
   const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
+  if (exact >= 0) {
+    const maybeValue = argv[exact + 1];
+    if (!maybeValue || maybeValue.startsWith('--')) {
+      throw new Error(`Missing value for ${flag}.`);
+    }
+    return maybeValue;
+  }
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }
@@ -89,4 +99,9 @@ function isFlagOrValue(argv, index, flagsWithValues = []) {
   return true;
 }
 
-await main();
+try {
+  await main();
+} catch (error) {
+  console.error(error && error.message ? error.message : error);
+  process.exit(1);
+}

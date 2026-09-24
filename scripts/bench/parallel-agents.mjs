@@ -28,12 +28,17 @@ const LEVEL_TIMEOUT_MS = Number(process.env.UKIT_BENCH_LEVEL_TIMEOUT_MS) || 30 *
 
 function parseArgs(argv) {
   const opts = { levels: '1,3,5,10', cmd: 'yarn test:release-core', out: '.cache/bench/parallel-agents.json' };
-  for (let i = 0; i < argv.length; i += 2) {
+  for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
-    const val = argv[i + 1];
-    if ((key === '--levels' || key === '--cmd' || key === '--out') && val !== undefined) {
-      opts[key.slice(2)] = val;
+    if (key !== '--levels' && key !== '--cmd' && key !== '--out') {
+      throw new Error(`unknown argument: ${key}`);
     }
+    const val = argv[i + 1];
+    if (val === undefined || val.startsWith('--')) {
+      throw new Error(`missing value for ${key}`);
+    }
+    opts[key.slice(2)] = val;
+    i += 1;
   }
   return opts;
 }
@@ -117,7 +122,13 @@ function fail(msg) {
 }
 
 async function main() {
-  const opts = parseArgs(process.argv.slice(2));
+  const opts = (() => {
+    try {
+      return parseArgs(process.argv.slice(2));
+    } catch (err) {
+      fail(err.message);
+    }
+  })();
   let levels;
   try {
     levels = parseLevels(opts.levels);

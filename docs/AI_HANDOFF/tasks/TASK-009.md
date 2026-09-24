@@ -27,7 +27,7 @@ regression tests.
 
 ## Progress
 
-(planner note: append milestone entries per template contract)
+- 2026-09-24T10:36:30+07:00 · milestone: audit-fixes · last-green: tests/audit/diagnosticsRender.test.js 20/20 + verification suite 129/129 + adjacent suites 151/151 · files: src/stack/detectStack.js, src/render/renderTemplate.js, src/learning/patternProposals.js, src/skill/auditSkill.js, src/bug/triageBug.js, src/diagnostics/ledgerFiles.js, src/diagnostics/routeOutcomes.js, src/diagnostics/failurePatterns.js, tests/audit/diagnosticsRender.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -92,3 +92,109 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec009)
+- STATUS: PASS
+
+### Per-file findings (all 20 files read)
+
+| File | Finding |
+|------|---------|
+| src/diagnostics/classifyHang.js | Clean. Evidence-only, never guesses; `hookActive: false` treated as "hook present" — documented-shape callers unaffected (noted, not fixed). |
+| src/diagnostics/failurePatterns.js | Misleading comment on `ledgerFlagged` (said "any receipt"; code requires `success === false` — code correct). Comment fixed. |
+| src/diagnostics/feedbackEvents.js | Clean. re-route detection is adjacent-entry only — conservative reading of "consecutive" (noted, not fixed). |
+| src/diagnostics/laneStats.js | Clean. |
+| src/diagnostics/ledgerFiles.js | **DEFECT**: omitted `limit` → `Math.max(0, undefined)` = NaN → `slice(0, NaN)` = `[]`. Fixed (`limit ?? Infinity`). |
+| src/diagnostics/routeOutcomes.js | **DEFECT (dead code)**: private `listLedgerFiles` duplicated `ledgerFiles.js` verbatim — drift risk. Fixed: imports shared helper (identical semantics). |
+| src/diagnostics/skillAccuracy.js | Clean per documented formula (accuracy = writeOk/jointed; noted nuance, not fixed). |
+| src/render/buildVariables.js | Clean for all current callers (crashes only on missing projectContext — contract requires it). |
+| src/render/instructionRenderer.js | Clean. Latent: `## ` inside fenced code blocks would split sections — no current source triggers it; FR-006 + drift gate fail loudly (noted, not fixed). |
+| src/render/renderTemplate.js | **DEFECT**: `token in flattened` resolved inherited `Object.prototype` keys — `{{constructor}}`/`{{hasOwnProperty}}`/`{{toString}}` rendered `[native code]` instead of staying literal. Fixed via `Object.create(null)` flatten map. |
+| src/skill/auditSkill.js | **DEFECT**: `statusSkillAudit` crashed `TypeError: item.closed` on `null` entries inside `rationalizationsFound` (`typeof null === 'object'`). Fixed: `item?.closed !== true`. |
+| src/learning/patternProposals.js | **DEFECT**: `knownSignaturesAndTexts` never collected `signature` from legacy pending candidates → same-signature pattern with changed count/text reported `proposed` instead of `duplicate` (dry-run) on the legacy store path (`memoryV2.autoMigrate: false`). Fixed. |
+| src/learning/tuning.js | Clean. `applyMode` values other than 'off' treated as enabled — advisory-only so harmless (noted). |
+| src/stack/detectStack.js | **DEFECT**: corrupt `package.json` → raw `SyntaxError` escaped (`readJsonIfExists` rethrows non-ENOENT). Violated the degrade precedent already applied in `detectProjectContext`. Fixed: `.catch(() => null)`. |
+| src/context/detectProjectContext.js | Clean (already had the corrupt-json catch). |
+| src/context/detectProviders.js | Clean (static provider map). |
+| src/bug/triageBug.js | **DEFECT**: `buildTestCommand` called `detectPackageManager(rootDir)` without the parsed package.json → declared `packageManager` field ignored (pnpm@9 project got `npm test --`). Fixed. Also removed dead `shouldLoadRelatedArtifacts` condition (always true). |
+| src/manifest/loadManifest.js | Clean. |
+| src/manifest/selectItems.js | Clean — `requires`-missing throw is tested/intentional; no live cross-pack requires conflict in shipped manifests. |
+| src/manifest/validateManifest.js | Clean. |
+
+### Orphan exports (case 5 — recorded, not defects)
+
+`classifyHang.js` exports (`classifyHang`, `HANG_CLASSES`, `EVIDENCE_KINDS`, `UNKNOWN_CLASS`, `C19_LANE_MAP`) and `ledgerFiles.js:isLedgerFilename` are consumed only by test suites — no `ukit doctor`/`metrics`/script caller yet. Pinned by the reachability test so any NEW orphan fails.
+
+### RED_OUTPUT (pre-fix run, 7 failed | 13 passed)
+
+```
+ FAIL  case 2 > detectStack degrades to core pack, no throw
+   SyntaxError: Expected property name or '}' in JSON at position 1
+     ❯ Module.readJsonIfExists src/core/fileOps.js:21:17
+     ❯ Module.detectStack src/stack/detectStack.js:134
+ FAIL  regression — renderTemplateString prototype-chain tokens > {{constructor}} stays literal
+   AssertionError: expected 'x=function Object() { [native code] }' to be 'x={{constructor}}'
+ FAIL  regression — renderTemplateString prototype-chain tokens > {{hasOwnProperty}} and {{toString}} stay literal
+   AssertionError: expected 'function hasOwnProperty() { [native c…' to be '{{hasOwnProperty}}|{{toString}}'
+ FAIL  regression — patternProposals signature dedupe > same signature different text → duplicate
+   (status was 'proposed', expected 'duplicate')
+ FAIL  regression — statusSkillAudit malformed history entries > null entries do not crash status
+   TypeError: Cannot read properties of null (reading 'closed')
+     ❯ src/skill/auditSkill.js:83:58
+ FAIL  regression — triageBug honours packageManager field > pnpm@… yields pnpm test command
+   AssertionError: expected 'npm test -- <target-test-file>' to match /^pnpm test /
+ FAIL  regression — listLedgerFiles omitted limit > returns all ledger files
+   AssertionError: expected [] to deeply equal [ 'a.json', 'b.json' ]
+```
+
+### Verification Output
+
+§Verification Commands (run via `../../node_modules/.bin/vitest` — worktree has no node_modules; binary resolves from repo root):
+
+```
+ ✓ tests/stack/detectStack.test.js (27 tests)
+ ✓ tests/manifest/validateManifest.test.js (38 tests)
+ ✓ tests/audit/diagnosticsRender.test.js (20 tests)
+ ✓ tests/context/detectProjectContext.test.js (18 tests)
+ ✓ tests/manifest/userManifest.test.js (4 tests)
+ ✓ tests/render/renderTemplate.test.js (13 tests)
+ ✓ tests/manifest/adapterSync.test.js (3 tests)
+ ✓ tests/scripts/decisionCoverage.test.js (5 tests)
+ ✓ tests/context/detectProviders.test.js (1 test)
+ Test Files  9 passed (9)   Tests  129 passed (129)
+```
+
+Adjacent suites for touched modules (regression sweep):
+
+```
+ ✓ tests/core/routeOutcomes.test.js (6)  ✓ tests/core/failurePatterns.test.js (8)
+ ✓ tests/core/feedbackEvents.test.js (7) ✓ tests/core/laneStats.test.js (3)
+ ✓ tests/core/learningTuning.test.js (7) ✓ tests/core/patternCandidates.test.js (11)
+ ✓ tests/core/patternProposals.test.js (4) ✓ tests/core/skillAccuracy.test.js (6)
+ ✓ tests/liveness/classifyHang.test.js   ✓ tests/liveness/hangScenarios.test.js (20)
+ ✓ tests/manifest/selectItems.test.js    ✓ tests/scripts/skill/auditSkill.test.js (4)
+ ✓ tests/cli/indexTools.test.js (15)
+ Test Files  13 passed (13)  Tests  151 passed (151)
+```
+
+### FILES_CHANGED
+
+- `src/stack/detectStack.js` — corrupt package.json degrades to core pack
+- `src/render/renderTemplate.js` — null-prototype flatten map; prototype-chain tokens stay literal
+- `src/learning/patternProposals.js` — collect `signature` from legacy pending candidates
+- `src/skill/auditSkill.js` — null-safe open-rationalization filter
+- `src/bug/triageBug.js` — pass parsed package.json to detectPackageManager; drop dead condition
+- `src/diagnostics/ledgerFiles.js` — omitted limit returns all files
+- `src/diagnostics/routeOutcomes.js` — dedupe: import shared `listLedgerFiles`
+- `src/diagnostics/failurePatterns.js` — comment corrected to match code
+- `tests/audit/diagnosticsRender.test.js` — new, 20 tests (cases 1–6 + per-defect regressions)
+
+### TESTS_ADDED
+
+- `tests/audit/diagnosticsRender.test.js`: 20 tests — render substitution, corrupt-json degrade, classifyHang boundaries, manifest named errors, orphan-export pinning, and 7 defect regressions.
+
+ISSUES: none. NEXT: ready for review.

@@ -80,7 +80,9 @@ export async function statusSkillAudit({ rootDir = process.cwd(), skillName } = 
 
   const openRationalizations = history
     .flatMap((record) => record.rationalizationsFound ?? [])
-    .filter((item) => !(typeof item === 'object' && item.closed === true));
+    // `typeof null === 'object'` — a null entry in a hand-edited history file
+    // crashed status on `item.closed`. Optional chaining keeps nulls open.
+    .filter((item) => item?.closed !== true);
 
   return { latest, openRationalizations, entryCount: history.length };
 }
