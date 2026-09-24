@@ -46,13 +46,15 @@ describe('omp context layer', () => {
     const config = parseConfig();
     expect(config.modelRoles).toBeTruthy();
     expect(Object.keys(config.modelRoles).sort()).toEqual(
-      ['code', 'default', 'lite', 'slow', 'smart', 'smol', 'vision'].sort(),
+      ['code', 'decision', 'default', 'lite', 'slow', 'smart', 'smol', 'vision'].sort(),
     );
     // omp native roles — what agent frontmatter actually binds.
     expect(config.modelRoles.smol).toBe('unic-lite');
     expect(config.modelRoles.default).toBe('unic-code');
     expect(config.modelRoles.slow).toBe('unic-smart');
     expect(config.modelRoles.vision).toBe('unic-vision');
+    // `decision` is a capability lane like `vision`, not a cost tier (UD-FR02).
+    expect(config.modelRoles.decision).toBe('unic-decision');
     // Back-compat aliases resolve to the same unic-* labels.
     expect(config.modelRoles.lite).toBe('unic-lite');
     expect(config.modelRoles.code).toBe('unic-code');
@@ -216,7 +218,7 @@ describe('omp context layer', () => {
     const config = parseConfig();
     const values = Object.values(config.modelRoles);
     for (const v of values) {
-      expect(v).toMatch(/^unic-(lite|code|smart|vision)$/);
+      expect(v).toMatch(/^unic-(lite|code|smart|vision|decision)$/);
     }
     const vendorNames = ['sonnet', 'opus', 'haiku', 'claude-sonnet-5', 'claude-opus-5', 'claude-haiku-4-5'];
     for (const vendor of vendorNames) {

@@ -148,8 +148,11 @@ describe('test suite health — tests-map coverage (case 3)', () => {
       'internal module; exercised transitively via buildIndex/queryIndex (indexing, taskRouting tests)',
     'src/index/languageTools.js':
       'internal module; exercised transitively via taskRouting/queryIndex (taskRouting, indexTools tests)',
+    'src/core/observability/adapters/common.js':
+      'internal module; exercised transitively via route/decision/context adapters (adapters.test.js)',
+    'src/core/observability/privacy/redaction.js':
+      'internal module; exercised transitively via sanitizeObserved/sanitizeForSupport (privacy.test.js)',
   }));
-
   it('every src/**/*.js file has a tests-map entry, a direct test reference, or a documented justification', () => {
     const mapPath = path.join(ROOT, '.cache', 'index', 'tests-map.json');
     const mapped = new Set();
