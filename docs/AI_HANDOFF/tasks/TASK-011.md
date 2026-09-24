@@ -199,3 +199,38 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-011.md (Executor Report) — executor model unverified (host limitation: only devin/swe-2 available; reviewer == executor model). Human confirm before merge per gate rules.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Verification commands pass clean (518/518). The two findings are confirmed bypasses of the secret-file gate inside the D10 fix's own claimed scope — `docker exec`/`kubectl exec` are the most common production file-read wrappers. Fix is small: reorder the pending-operand check and basename the effective head.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Fix011)
+- RED_OUTPUT: reviewer-verified bypasses reproduced on pre-fix code — `docker exec img cat .env`, `kubectl exec pod cat .env`, `docker compose exec svc cat .env`, `sudo docker exec img cat .env`, `ssh host docker exec img cat .env`, `/bin/cat .env`, `sudo /bin/cat .env`, `/usr/bin/head .env` all returned code 0 (PASS) uninspected.
+
+### Fixes applied
+
+- **Critical 1 — pending-operand clobber (`sensitive-data-guard.mjs` wrapper loop):** the pending-operand consumption (`wrapperPositionalPending > 0 && !isVerbToken(t)`) moved ABOVE the wrapper-classification branch, so a 0-positional wrapper token (`exec` after `docker`/`kubectl`) sitting in an operand slot is consumed as the operand instead of resetting the pending count. Flag tokens are excluded from operand consumption (`!isFlagToken(t)`) so `ssh -v host cat .env` / `docker exec -it img cat .env` do not regress — the flag still falls through to the flag branch. Additionally `docker compose`/`podman compose`/`nerdctl compose`/`ctr compose` now carry one extra pending operand (the service name) via a `compose` lookahead, covering `docker compose exec svc cat .env`.
+- **Critical 2 — effective head never basenamed:** `headBase` is now computed before the dump-verb check and `DUMP_VERBS.has(headBase)` replaces `DUMP_VERBS.has(effectiveHead)` — `/bin/cat .env`, `sudo /bin/cat .env`, `/usr/bin/head .env` now block. The BLOCKED label still reports the full `effectiveHead` for clarity.
+
+### Regression tests added (tests/audit/templateHooks.test.js, D10 it.each)
+
+- `docker exec img cat .env`, `docker exec -it img cat .env`, `kubectl exec pod cat .env`, `kubectl exec -it pod -- cat .env`, `docker compose exec svc cat .env`, `sudo docker exec img cat .env`, `ssh host docker exec img cat .env` (critical 1)
+- `/bin/cat .env`, `sudo /bin/cat .env`, `/usr/bin/head .env` (critical 2)
+
+### Verification Output
+
+```
+$ ../../node_modules/.bin/vitest run tests/audit/templateHooks.test.js tests/hooks/blockDangerous.test.js tests/hooks/blockDangerousModule.test.js tests/hooks/sensitiveDataGuard.test.js tests/hooks/sensitiveDataGuardModule.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/contextWindowGuard.test.js tests/hooks/completionGateWrapper.test.js tests/hooks/handoffResumeHook.test.js tests/hooks/skillRouterHook.test.js tests/hooks/taskWatchdog.test.js tests/hooks/protectFiles.test.js tests/hooks/projectImportantHook.test.js tests/hooks/sessionEpisode.test.js tests/hooks/stopCoordinator.test.js tests/hooks/hookInputBounds.test.js
+ Test Files 16 passed (16)
+      Tests 528 passed (528)
+  Duration 38.06s
+```
+
+`node --check` clean on `sensitive-data-guard.mjs`; live `.claude/` mirror re-synced via `node bin/ukit install` (byte-identity verified with `cmp`). No `.sh` twin divergence — the `.sh` delegates to the `.mjs`.
+
+### Notes
+
+- Minor finding (executor model unverified) unchanged — host limitation, not fixable in code.
+- Known limitation kept (pre-existing, conservative): a flag's operand is consumed only when it cannot be a command, so exotic shapes like `sudo --prompt=x cat .env` still resolve correctly while `ssh -v host cat` relies on the flag-operand heuristic.
+
+STATUS: PASS

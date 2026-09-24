@@ -271,9 +271,25 @@ async function evaluate({ rawInput, projectRoot, env }) {
         if (t === undefined) break;
         if (t === '--') { headIdx += 1; break; }
         if (isAssignToken(t)) { headIdx += 1; continue; }
+        if (wrapperPositionalPending > 0 && !isVerbToken(t) && !isFlagToken(t)) {
+          // The wrapper's own operand (user/host/duration/image/service), then
+          // the next token is the real command. Consumed BEFORE the wrapper
+          // branch so a 0-positional wrapper token sitting in an operand slot
+          // (`exec` after `docker`/`kubectl`) cannot clobber the pending count.
+          // Flags are never operands — they fall through to the flag branch.
+          wrapperPositionalPending -= 1;
+          headIdx += 1;
+          continue;
+        }
         const positionalCount = wrapperPositionals(t);
         if (positionalCount !== undefined) {
           wrapperPositionalPending = positionalCount;
+          // `docker compose <sub> <svc> <cmd>` carries one extra operand (the
+          // service) beyond the flat two — `compose` is a sub-CLI, not a
+          // subcommand like `exec`.
+          if (positionalCount === 2 && unquote(tokens[headIdx + 1]) === 'compose') {
+            wrapperPositionalPending += 1;
+          }
           headIdx += 1;
           continue;
         }
@@ -291,18 +307,12 @@ async function evaluate({ rawInput, projectRoot, env }) {
           }
           continue;
         }
-        if (wrapperPositionalPending > 0 && !isVerbToken(t)) {
-          // The wrapper's own operand (user/host/duration/image), then the
-          // next token is the real command.
-          wrapperPositionalPending -= 1;
-          headIdx += 1;
-          continue;
-        }
         break;
       }
       const effectiveHead = unquote(tokens[headIdx] ?? '');
+      const headBase = effectiveHead.replace(/^.*\//, '');
 
-      if (DUMP_VERBS.has(effectiveHead)) {
+      if (DUMP_VERBS.has(headBase)) {
         for (const token of tokens.slice(headIdx + 1)) {
           const cleaned = token.replace(/^["']+|["',:]+$/g, '');
           const kind = classifySecretFile(cleaned);
@@ -312,7 +322,6 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
       }
 
-      const headBase = effectiveHead.replace(/^.*\//, '');
       const CRED_USER_TOOLS = new Set(['curl', 'wget', 'ftp', 'lftp', 'aria2c', 'http', 'https']);
       // `-uuser:pass`, `-u user:pass`, `--user=user:pass`, `--user user:pass` —
       // the old `\s+` separator missed the joined and `=` forms entirely.

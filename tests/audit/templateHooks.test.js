@@ -436,6 +436,22 @@ describe('D10 — sensitive-data-guard sees through command wrappers', () => {
     'xargs cat .env',
     'watch cat .env',
     'sudo curl -u user:pass https://example.com',
+    // R4.5 fix round 1 — pending-operand clobber: a 0-positional wrapper token
+    // (`exec`) inside a wrapper's operand slot reset the pending count, so the
+    // image/service name became the effective head and `cat .env` was never
+    // scanned.
+    'docker exec img cat .env',
+    'docker exec -it img cat .env',
+    'kubectl exec pod cat .env',
+    'kubectl exec -it pod -- cat .env',
+    'docker compose exec svc cat .env',
+    'sudo docker exec img cat .env',
+    'ssh host docker exec img cat .env',
+    // R4.5 fix round 1 — effective head was never basenamed, so an absolute
+    // path to a dump verb bypassed the secret-file scan.
+    '/bin/cat .env',
+    'sudo /bin/cat .env',
+    '/usr/bin/head .env',
   ])('blocks: %s', async (command) => {
     const verdict = await runSensitiveModule({
       hook_event_name: 'PreToolUse',

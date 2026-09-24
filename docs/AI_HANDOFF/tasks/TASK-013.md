@@ -232,3 +232,42 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-013.md — executor model unverified: reviewer runs the same devin/swe-2 (host limitation, only this model available); human please confirm before merge.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: All 6 doc fixes verified correct on disk (§7 gone from both RULES copies + planner agent, byte-identical twins, PLAN seed matches handoffDocValidator §1-§6 contract, @ukit/cli gone from QUICK_START, archive links resolve, skill name==dir). The block is solely the new test's scope bug — one-line-scope fix, then re-verify.
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (Fix013)
+RED_OUTPUT: |
+  FAIL  tests/audit/payloadDocs.test.js > stale-prose sweep > no shipped doc instructs installing the non-existent @ukit/cli package
+  AssertionError: expected [ 'docs/AI_HANDOFF/tasks/TASK-013.md', 'docs/AI_HANDOFF/tasks/TASK-015.md' ] toEqual []
+  (reviewer rerun: 330 pass / 1 fail — false positive on task files quoting the dead package name)
+
+SUMMARY: Fixed the critical finding — the stale-prose sweep walked the entire repo, including out-of-scope docs/AI_HANDOFF/** (orchestrator/Phase-F owned) and gitignored install mirrors, so it failed on task files that legitimately quote `npm install -g @ukit/cli` while describing the defect fix. The sweep is now restricted to shipped surfaces (bin/, src/, scripts/, template_project/, template_user/, manifests/, package.json, README/QUICK_START/CHANGELOG/PROJECT_IMPORTANT) plus in-scope top-level docs/*.md, excluding docs/{STATUS,WORKLOG}.md (orchestrator-owned). docs/AI_HANDOFF/** and docs/{archive,plans,research,pstack,_baseline,AI_REPORT}/** are no longer walked (the former is out of scope; the latter is reference-drift-only scope). QUICK_START.md remains in the sweep, so the original defect is still guarded.
+
+TEST_PLAN_FOLLOWED: reviewer verdict — critical finding only; no new test needed (the fix IS the test's scope correction; the swept surface still covers the original defect site).
+
+FILES_CHANGED:
+  - tests/audit/payloadDocs.test.js: stale-prose sweep file enumeration restricted to shipped surfaces + in-scope docs (was: whole-repo walk minus node_modules/.git/.worktrees/self)
+
+TESTS_ADDED: none — scope fix to existing test; the defect-guarding assertion is unchanged.
+
+VERIFICATION:
+  command: yarn vitest run tests/audit/payloadDocs.test.js tests/consistency/configDocsSync.test.js tests/consistency/contextDocsParity.test.js tests/consistency/docArchiveLinks.test.js tests/consistency/docRegistry.test.js tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/consistency/instructionRender.test.js tests/consistency/instructionRules.test.js tests/consistency/liveStateDocs.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/rootReadme.test.js tests/consistency/staleVersionProse.test.js tests/consistency/templatePathStaleness.test.js tests/consistency/bugDocs.test.js tests/manifest/validateManifest.test.js tests/manifest/adapterSync.test.js tests/manifest/userManifest.test.js
+  result: 18 files / 295 tests, all pass
+  output_excerpt: |
+    ✓ tests/audit/payloadDocs.test.js (16 tests) 89ms
+    ✓ tests/consistency/configDocsSync.test.js (93 tests) 42ms
+    ✓ tests/consistency/docRegistry.test.js (14 tests) 944ms
+    ✓ tests/manifest/validateManifest.test.js (38 tests) 132ms
+    Test Files 18 passed (18)
+    Tests 295 passed (295)
+  note: worktree again lacked gitignored install artifacts; re-materialized via `yarn docs:render` + `node bin/ukit install` + re-render + WORKLOG_ARCHIVE.md copy from main tree (all gitignored — no tracked-file impact). node_modules symlinked to main tree for vitest.
+
+ISSUES: none. Minor finding (executor model unverified — same devin/swe-2 host limitation) left for human confirmation per reviewer note.
+
+HANDOFF_TO_REVIEWER: yes — critical finding fixed, verification green; task ready for re-review.
+
+NEXT: ready for re-review
+
+Status: PASS

@@ -156,8 +156,25 @@ describe('stale-prose sweep', () => {
     // notes, research docs recording the rename) are allowed — only install
     // instructions are the defect.
     const offenders = [];
-    for (const f of walk(abs('.')).map((p) => path.relative(ROOT, p))) {
-      if (f.includes('node_modules') || f.includes('.git/') || f.includes('.worktrees') || f === 'tests/audit/payloadDocs.test.js') continue;
+    // Sweep only shipped surfaces + in-scope docs. Out of scope per task:
+    // docs/AI_HANDOFF/** (orchestrator/Phase-F owned — task files legitimately
+    // quote the dead name when describing this fix), docs/{archive,plans,
+    // research,pstack,_baseline,AI_REPORT}/** (reference-drift-only scope),
+    // docs/{STATUS,WORKLOG}.md (orchestrator-owned), tests/, and gitignored
+    // install artifacts (.claude/, .codex/, .omp/, .ukit/, generated
+    // AGENTS.md/CLAUDE.md — their template_project sources are swept instead).
+    const files = ['bin', 'src', 'scripts', 'template_project', 'template_user', 'manifests']
+      .flatMap((d) => walk(abs(d)));
+    for (const f of [
+      'README.md', 'QUICK_START.md', 'CHANGELOG.md', 'PROJECT_IMPORTANT.md', 'package.json',
+      ...fs.readdirSync(abs('docs'), { withFileTypes: true })
+        .filter((e) => e.isFile() && e.name.endsWith('.md'))
+        .map((e) => `docs/${e.name}`),
+    ]) {
+      if (f === 'docs/STATUS.md' || f === 'docs/WORKLOG.md') continue;
+      if (exists(f)) files.push(abs(f));
+    }
+    for (const f of files.map((p) => path.relative(ROOT, p))) {
       if (!/\.(md|mjs|js|sh|json|ya?ml)$/.test(f)) continue;
       if (/npm (install|i)( -g| --global)? @ukit\/cli/.test(read(f))) offenders.push(f);
     }
