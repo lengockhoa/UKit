@@ -1,0 +1,302 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import crypto from 'node:crypto';
+
+import { readSegments } from '../../../src/core/observability/segments/readSegments.js';
+import { recoverTail } from '../../../src/core/observability/segments/recovery.js';
+import {
+  appendRecord,
+  rotateIfNeeded,
+  enforceRetention,
+} from '../../../src/core/observability/segments/retention.js';
+import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
+
+const tmpRoots = [];
+
+function tmp() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-seg-'));
+  tmpRoots.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tmpRoots.length) {
+    fs.rmSync(tmpRoots.pop(), { recursive: true, force: true });
+  }
+});
+
+function rec(sequence, overrides = {}) {
+  return {
+    record_type: 'fact',
+    semantic_name: 'execution.started',
+    schema_version: SCHEMA_VERSION,
+    record_id: `rec-${sequence}-${crypto.randomBytes(4).toString('hex')}`,
+    trace_id: 'trace-seg',
+    span_id: `span-${sequence}`,
+    parent_span_id: null,
+    execution_id: 'exec-seg',
+    session_id: 'session-seg',
+    project_ref: 'project-seg',
+    boot_id: 'boot-A',
+    writer_id: 'writer-A',
+    sequence,
+    wall_time_utc: '2026-01-01T00:00:00.010Z',
+    monotonic_ns: sequence * 1_000_000,
+    importance: 'normal',
+    privacy_class: 'private',
+    payload: { operation: 'task' },
+    ...overrides,
+  };
+}
+
+const BIG = { maxSegmentBytes: 1024 * 1024, maxSegmentAgeMs: 86_400_000, maxTotalBytes: 64 * 1024 * 1024 };
+
+function recordBytes(r) {
+  return Buffer.byteLength(JSON.stringify(r), 'utf8') + 1;
+}
+
+function liveSegmentBytes(root) {
+  let total = 0;
+  for (const name of fs.readdirSync(root)) {
+    if (name.endsWith('.jsonl')) {
+      total += fs.statSync(path.join(root, name)).size;
+    }
+  }
+  return total;
+}
+
+function sealedNames(root) {
+  return fs.readdirSync(root).filter((n) => /^seg-.*\.jsonl$/.test(n)).sort();
+}
+
+async function collect(root, opts) {
+  const records = [];
+  const it = readSegments(root, opts);
+  for await (const r of it) records.push(r);
+  return { records, coverage: it.coverage, ok: it.ok };
+}
+
+describe('segment store — integrity, recovery, rotation, hard caps', () => {
+  it('rotates at threshold and continues into a fresh sealed segment', async () => {
+    const root = tmp();
+    const r1 = rec(1);
+    const policy = { ...BIG, maxSegmentBytes: recordBytes(r1) };
+
+    expect((await appendRecord(root, r1, policy)).ok).toBe(true);
+    // First record already fills the segment: next append must seal it first.
+    expect((await appendRecord(root, rec(2), policy)).ok).toBe(true);
+    expect((await appendRecord(root, rec(3), policy)).ok).toBe(true);
+
+    const sealed = sealedNames(root);
+    expect(sealed.length).toBeGreaterThanOrEqual(2);
+
+    for (const name of sealed) {
+      const meta = JSON.parse(fs.readFileSync(path.join(root, name.replace(/\.jsonl$/, '.meta.json')), 'utf8'));
+      expect(meta.checksum).toMatch(/^sha256:[0-9a-f]{64}$/);
+      const actual = 'sha256:' + crypto.createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex');
+      expect(meta.checksum).toBe(actual);
+      expect(meta.record_count).toBeGreaterThanOrEqual(1);
+      expect(meta.boot_id).toBe('boot-A');
+      expect(meta.writer_id).toBe('writer-A');
+      expect(Number.isInteger(meta.sealed_seq)).toBe(true);
+    }
+
+    const { records, ok } = await collect(root);
+    expect(ok).toBe(true);
+    expect(records.map((r) => r.sequence)).toEqual([1, 2, 3]);
+  });
+
+  it('recovery preserves the complete prefix and quarantines corrupt sealed segments', async () => {
+    const root = tmp();
+    for (let i = 1; i <= 3; i++) {
+      expect((await appendRecord(root, rec(i), BIG)).ok).toBe(true);
+    }
+    const activePath = path.join(root, 'active.jsonl');
+    // Simulated hard kill: partial JSONL row appended without newline.
+    fs.appendFileSync(activePath, '{"record_type":"fact","semantic_name":"exec');
+
+    const res = await recoverTail(activePath);
+    expect(res.ok).toBe(true);
+    expect(res.recovered).toBe(true);
+    expect(res.droppedBytes).toBeGreaterThan(0);
+
+    const lines = fs.readFileSync(activePath, 'utf8').split('\n').filter(Boolean);
+    expect(lines.length).toBe(3);
+    for (const line of lines) expect(() => JSON.parse(line)).not.toThrow();
+
+    const meta = JSON.parse(fs.readFileSync(path.join(root, 'active.meta.json'), 'utf8'));
+    expect(meta.recovered).toBe(true);
+
+    // Corrupt sealed segment → quarantined, never falsified.
+    const root2 = tmp();
+    const small = { ...BIG, maxSegmentBytes: recordBytes(rec(1)) };
+    await appendRecord(root2, rec(1), small);
+    await appendRecord(root2, rec(2), small); // seals segment holding rec(1)
+    const sealed = sealedNames(root2);
+    expect(sealed.length).toBe(1);
+    const segPath = path.join(root2, sealed[0]);
+    const buf = fs.readFileSync(segPath);
+    buf[10] = buf[10] === 65 ? 66 : 65; // flip a byte → checksum mismatch
+    fs.writeFileSync(segPath, buf);
+
+    const { records, coverage } = await collect(root2);
+    expect(records.find((r) => r.sequence === 1)).toBeUndefined();
+    expect(coverage.quarantined_segments).toBe(1);
+    expect(fs.existsSync(segPath)).toBe(false);
+    expect(fs.existsSync(path.join(root2, 'quarantine', sealed[0]))).toBe(true);
+    // The surviving record is still served.
+    expect(records.map((r) => r.sequence)).toEqual([2]);
+  });
+
+  it('hard cap holds under pressure: low-importance evicted first, then disabled', async () => {
+    const root = tmp();
+    const probe = rec(8, { importance: 'high' });
+    const cap = recordBytes(probe) * 3 + 8;
+    const policy = { ...BIG, maxSegmentBytes: recordBytes(probe), maxTotalBytes: cap };
+
+    for (let i = 1; i <= 8; i++) {
+      const importance = i <= 4 ? 'low' : 'high';
+      const res = await appendRecord(root, rec(i, { importance }), policy);
+      expect(res.ok).toBe(true);
+    }
+
+    expect(liveSegmentBytes(root)).toBeLessThanOrEqual(cap);
+    const { records, coverage } = await collect(root);
+    // Oldest low-importance segments evicted first; newest high-importance kept.
+    expect(records.map((r) => r.sequence)).toEqual([6, 7, 8]);
+    expect(records.every((r) => r.importance === 'high')).toBe(true);
+    expect(coverage.expired_segments).toBeGreaterThanOrEqual(5);
+
+    // Unhittable cap → typed disabled state, never unbounded growth.
+    const root2 = tmp();
+    const tiny = { ...BIG, maxSegmentBytes: recordBytes(probe), maxTotalBytes: 8 };
+    const res = await appendRecord(root2, rec(1), tiny);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('disabled');
+    const again = await appendRecord(root2, rec(2), tiny);
+    expect(again.ok).toBe(false);
+    expect(again.reason).toBe('disabled');
+    // Growth stays bounded: at most one segment's worth of bytes on disk.
+    expect(liveSegmentBytes(root2)).toBeLessThanOrEqual(recordBytes(probe) * 2);
+  });
+
+  it('typed degraded results on unwritable root, io timeout, clock jump, parallel writers', async () => {
+    // Unwritable root: parent component is a file → typed error, no throw.
+    const base = tmp();
+    const blocker = path.join(base, 'blocker');
+    fs.writeFileSync(blocker, 'x');
+    const badRoot = path.join(blocker, 'observability');
+    const wres = await appendRecord(badRoot, rec(1), BIG);
+    expect(wres.ok).toBe(false);
+    expect(typeof wres.reason).toBe('string');
+    const bad = await collect(badRoot);
+    expect(bad.ok).toBe(false);
+    expect(bad.coverage.degraded.length).toBeGreaterThan(0);
+
+    // No unbounded wait: zero io budget → typed timeout, operation returns.
+    const t = await appendRecord(tmp(), rec(1), { ...BIG, ioTimeoutMs: 0 });
+    expect(t).toEqual({ ok: false, reason: 'io_timeout' });
+
+    // Clock jump: wall clock runs backwards — read order follows (boot,writer,sequence), not wall time.
+    const root2 = tmp();
+    await appendRecord(root2, rec(1, { wall_time_utc: '2026-01-03T00:00:00.000Z' }), BIG);
+    await appendRecord(root2, rec(2, { wall_time_utc: '2026-01-01T00:00:00.000Z' }), BIG);
+    const jumped = await collect(root2);
+    expect(jumped.records.map((r) => r.sequence)).toEqual([1, 2]);
+
+    // Parallel writers: interleaved appends → every row intact, per-writer
+    // sequence order preserved, gaps visible where the other writer's rows sit.
+    const root3 = tmp();
+    for (let i = 0; i < 10; i++) {
+      await Promise.all([
+        appendRecord(root3, rec(i, { writer_id: 'wA', boot_id: 'bA', record_id: `A-${i}` }), BIG),
+        appendRecord(root3, rec(i, { writer_id: 'wB', boot_id: 'bB', record_id: `B-${i}` }), BIG),
+      ]);
+    }
+    const raw = fs.readFileSync(path.join(root3, 'active.jsonl'), 'utf8').split('\n').filter(Boolean);
+    expect(raw.length).toBe(20);
+    const parsed = raw.map((l) => JSON.parse(l)); // throws if any row interleaved/corrupt
+    const seqA = parsed.filter((r) => r.writer_id === 'wA').map((r) => r.sequence);
+    const seqB = parsed.filter((r) => r.writer_id === 'wB').map((r) => r.sequence);
+    expect(seqA).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(seqB).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    // Visible gaps: wA rows are separated by wB rows in file order.
+    const writers = parsed.map((r) => r.writer_id);
+    const firstA = writers.indexOf('wA');
+    const lastA = writers.lastIndexOf('wA');
+    expect(writers.slice(firstA, lastA + 1).includes('wB')).toBe(true);
+  });
+
+  it('rejects path traversal and never follows symlinks outside the root', async () => {
+    const base = tmp();
+    const storage = path.join(base, 'storage');
+    const outside = path.join(base, 'outside');
+    fs.mkdirSync(storage);
+    fs.mkdirSync(outside);
+
+    // '..' inside the root path → rejected before any fs touch.
+    const trav = await appendRecord(`${storage}/../escape`, rec(1), BIG);
+    expect(trav.ok).toBe(false);
+    expect(trav.reason).toBe('unsafe_root');
+    expect(fs.existsSync(path.join(base, 'escape'))).toBe(false);
+
+    // Symlinked root resolving outside its parent → rejected.
+    fs.symlinkSync(outside, path.join(storage, 'observability'));
+    const sym = await appendRecord(path.join(storage, 'observability'), rec(1), BIG);
+    expect(sym.ok).toBe(false);
+    expect(sym.reason).toBe('unsafe_root');
+
+    // recoverTail refuses traversal too.
+    const rt = await recoverTail(`${storage}/../outside/x.jsonl`);
+    expect(rt.ok).toBe(false);
+    expect(rt.reason).toBe('unsafe_path');
+
+    // A symlinked segment file inside a real root is never followed.
+    const root = path.join(base, 'root');
+    fs.mkdirSync(root);
+    const secret = path.join(outside, 'secret.jsonl');
+    fs.writeFileSync(secret, JSON.stringify(rec(99, { record_id: 'outside-rec' })) + '\n');
+    fs.symlinkSync(secret, path.join(root, 'seg-000001-b-w.jsonl'));
+    const { records, coverage } = await collect(root);
+    expect(records.find((r) => r.record_id === 'outside-rec')).toBeUndefined();
+    expect(coverage.degraded.length).toBeGreaterThan(0);
+  });
+
+  it('reads retained facts only and reports expired segment coverage', async () => {
+    const root = tmp();
+    const t0 = 1_000_000;
+    const policy = {
+      maxSegmentBytes: recordBytes(rec(1)),
+      maxSegmentAgeMs: 1000,
+      maxTotalBytes: 64 * 1024 * 1024,
+      now: t0,
+    };
+    for (let i = 1; i <= 4; i++) {
+      expect((await appendRecord(root, rec(i), policy)).ok).toBe(true);
+    }
+    // Advance the clock past maxSegmentAgeMs → all sealed segments expire
+    // (rec4 is still active — active segments are never evicted).
+    const res = await enforceRetention(root, { ...policy, now: t0 + 5000 });
+    expect(res.ok).toBe(true);
+    expect(res.expired).toBe(3);
+
+    for (let i = 5; i <= 6; i++) {
+      expect((await appendRecord(root, rec(i), { ...policy, now: t0 + 5000 })).ok).toBe(true);
+    }
+
+    const { records, coverage } = await collect(root);
+    expect(records.map((r) => r.sequence)).toEqual([4, 5, 6]);
+    expect(coverage.expired_segments).toBe(3);
+
+    // Cursor + limit semantics over retained facts.
+    const idOf4 = records[0].record_id;
+    const from4 = await collect(root, { fromInclusive: idOf4 });
+    expect(from4.records.map((r) => r.sequence)).toEqual([4, 5, 6]);
+    const lim = await collect(root, { limit: 1 });
+    expect(lim.records.map((r) => r.sequence)).toEqual([4]);
+    const miss = await collect(root, { fromInclusive: 'rec-does-not-exist' });
+    expect(miss.coverage.cursor_missed).toBe(true);
+  });
+});

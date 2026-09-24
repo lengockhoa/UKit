@@ -20,7 +20,7 @@ Implement the append-only JSONL segment layer — sealed-segment checksums, part
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T17:20+07:00 · milestone: segments-store-green · last-green: 6/6 segments tests + 138/138 observability suite · files: src/core/observability/segments/internal.js, src/core/observability/segments/recovery.js, src/core/observability/segments/retention.js, src/core/observability/segments/readSegments.js, tests/core/observability/segments.test.js · drift: internal.js added inside the declared segments/ dir for shared helpers (timeout, path safety, state file) — same module target
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -72,3 +72,38 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec006-2 (feature-implementer)
+SUMMARY: Implemented the append-only JSONL segment store under `src/core/observability/segments/`: `readSegments.js` (typed AsyncIterable reader with checksum-verified sealed segments, quarantine on mismatch, partial-tail skip, cursor/limit, coverage reporting), `recovery.js` (`recoverTail` partial-row truncation + `recovered:true` meta, `quarantineSegment`), `retention.js` (`appendRecord` with pre-write rotation + post-write retention, `rotateIfNeeded`, `enforceRetention` = age + size + importance + hard total cap + `disabled` typed state), plus `internal.js` shared helpers (bounded IO timeouts, traversal/symlink-safe root resolution, state file, segment enumeration).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 cases implemented as 6 `it` blocks in tests/core/observability/segments.test.js
+FILES_CHANGED:
+  - src/core/observability/segments/internal.js: shared helpers — DEFAULT_POLICY, withTimeout bounded IO, resolveRoot/resolveFileInDir (rejects `..`, symlink-escape containment vs real parent), readState/writeState, listSegments (symlinks never followed, foreign names skipped), sha256Buffer, totalSegmentBytes
+  - src/core/observability/segments/recovery.js: recoverTail (drops partial tail row, preserves complete prefix, marks recovered:true + recomputes checksum in meta sidecar), quarantineSegment (moves corrupt sealed segment + meta to quarantine/, never falsifies)
+  - src/core/observability/segments/retention.js: appendRecord (validateSemanticRecord gate, O_APPEND shared active.jsonl, pre-write rotation at maxSegmentBytes, post-write enforceRetention, disabled latch), rotateIfNeeded (size+age seal via atomic link+unlink, EEXIST seq bump, ENOENT race-tolerant), enforceRetention (age expiry + importance-then-seq cap eviction + hard-cap disabled state)
+  - src/core/observability/segments/readSegments.js: readSegments(root, {fromInclusive?, limit?, ioTimeoutMs?}) → AsyncIterable with .coverage {expired_segments, quarantined_segments, corrupt_lines, partial_tail_bytes, cursor_missed, degraded[]} and .ok; sealed-first seq ordering (never wall clock), checksum verify before serving, quarantine on mismatch
+  - tests/core/observability/segments.test.js: 6 tests covering rotation+checksum meta, partial-tail recovery + quarantine, hard cap + disabled, unwritable root/io timeout/clock jump/parallel writers, traversal+symlink rejection, retained-only reads + coverage
+TESTS_ADDED:
+  - tests/core/observability/segments.test.js: rotates at threshold and continues into a fresh sealed segment; recovery preserves the complete prefix and quarantines corrupt sealed segments; hard cap holds under pressure: low-importance evicted first, then disabled; typed degraded results on unwritable root, io timeout, clock jump, parallel writers; rejects path traversal and never follows symlinks outside the root; reads retained facts only and reports expired segment coverage
+RED_OUTPUT: |
+  FAIL  tests/core/observability/segments.test.js [ tests/core/observability/segments.test.js ]
+  Error: Failed to load url ../../../src/core/observability/segments/readSegments.js (resolved id: ../../../src/core/observability/segments/readSegments.js) in .../tests/core/observability/segments.test.js. Does the file exist?
+   ❯ loadAndTransform ../../node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js:51969:17
+   Test Files  1 failed (1)
+        Tests  no tests
+VERIFICATION:
+  command: ./node_modules/.bin/vitest run tests/core/observability/segments.test.js
+  result: 6 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/segments.test.js (6 tests) 40ms
+    Test Files  1 passed (1)
+         Tests  6 passed (6)
+  command: ./node_modules/.bin/vitest run tests/core/observability/
+  result: 138 pass / 0 fail / exit 0 (schema 9 + privacy 118 + baseline 5 + segments 6 — no sibling regressions)
+ISSUES: none — note: `yarn vitest` unavailable in worktree (no local node_modules); ran `./node_modules/.bin/vitest` via a `../../node_modules` symlink to the main repo install. `internal.js` is a fourth file inside the declared `segments/` dir (shared helpers), not a new module target. `appendRecord` added to retention.js beyond the listed Produces — TASK-007 needs a write seam and the task pins only that rotateIfNeeded/enforceRetention keep their signatures (they do).
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
