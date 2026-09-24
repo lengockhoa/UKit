@@ -12,7 +12,9 @@ function inferProjectName(projectRoot, packageJson) {
 
 export async function detectProjectContext(projectRoot) {
   const packageJsonPath = path.join(projectRoot, 'package.json');
-  const packageJson = await readJsonIfExists(packageJsonPath);
+  // A corrupt package.json must degrade to basename naming, not crash the
+  // status/memory CLIs with a raw SyntaxError.
+  const packageJson = await readJsonIfExists(packageJsonPath).catch(() => null);
 
   return {
     project: {

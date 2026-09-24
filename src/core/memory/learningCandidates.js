@@ -52,6 +52,16 @@ const CANDIDATE_TO_RECORD_SCOPE = {
 const DEFAULT_MIN_OCCURRENCES = 3;
 const DEFAULT_MIN_SESSIONS = 2;
 const MAX_EVIDENCE_REFS = 24;
+// Records live in the single records.json document — bound every field that
+// carries caller-controlled text so a signal can never grow it unboundedly.
+const MAX_SIGNAL_TEXT = 512;
+const MAX_META_FIELD = 512;
+
+function boundText(value, max = MAX_META_FIELD) {
+  if (value == null) return null;
+  const text = typeof value === 'string' ? value : JSON.stringify(value);
+  return typeof text === 'string' ? text.slice(0, max) : null;
+}
 
 function normalizeText(text) {
   return String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();

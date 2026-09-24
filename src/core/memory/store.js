@@ -365,9 +365,11 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
 
   if (memoryId === 'user:user' || memoryId === 'user') {
     const userRecords = await v2.queryRecords(projectRoot, { scope: 'user' });
-    const archived = await archiveAll(userRecords);
+    await archiveAll(userRecords);
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
-    return { removed: archived > 0 || true, type: 'user', path: runtimePaths.userMemoryPath };
+    // The reset above always removes user memory — `removed` reports that the
+    // forget happened, not how many v2 records were archived.
+    return { removed: true, type: 'user', path: runtimePaths.userMemoryPath };
   }
 
   const id = String(memoryId);

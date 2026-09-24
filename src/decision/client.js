@@ -158,7 +158,7 @@ export function createDecisionClient({
   async function resolveEndpoint() {
     const base = await resolveGatewayBaseUrl({ projectRoot, homeDir, env });
     if (!base?.baseUrl) return null;
-    const key = resolveGatewayApiKey({ projectRoot, homeDir, env });
+    const key = await resolveGatewayApiKey({ projectRoot, homeDir, env });
     return {
       url: `${String(base.baseUrl).replace(/\/+$/, '')}/v1/chat/completions`,
       headers: buildAuthHeaders(key),
@@ -301,7 +301,11 @@ export function createDecisionClient({
       };
     }
 
-    recordFailure();
+    // Only transport-class failures (timeout/unavailable) count toward the
+    // breaker — deterministic outcomes (unsupported endpoint, malformed body,
+    // auth rejection) would otherwise open the circuit on a misconfigured
+    // endpoint and mask the precise typed outcome behind circuit-open.
+    if (lastError === 'timeout' || lastError === 'unavailable') recordFailure();
     return outcome(lastError ?? 'unavailable', {
       batchId: batch?.batchId ?? null,
       checkpoint,

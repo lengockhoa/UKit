@@ -171,9 +171,13 @@ export async function runShadowDecisions({
     hostCapabilities: hosts,
     config,
   });
-  // Reclassify over the actual packet so the batch record's checkpoint matches
-  // the one the client resolves from state + question text.
-  const languageClass = classifyLanguage(serializeStatePacket(batch.statePacket));
+  // Reclassify over the same input the client uses (state + question text) so
+  // the batch record's checkpoint matches the one the client resolves —
+  // classifying state-only can mislabel a multilingual batch as english.
+  const questionText = (batch.questions ?? [])
+    .map((q) => `${q.decisionKey} ${q.instruction} ${(q.candidates ?? []).join(' ')}`)
+    .join(' ');
+  const languageClass = classifyLanguage(`${serializeStatePacket(batch.statePacket)} ${questionText}`);
   batch.languageClass = languageClass;
   batch.checkpoint = resolveCheckpoint(languageClass, config);
   if (Number.isFinite(deadlineMs)) batch.deadlineMs = deadlineMs;
@@ -201,11 +205,14 @@ export async function runShadowDecisions({
     // still escapes is an internal fault — same bounded fallback shape.
     result = { status: 'unavailable', fallbackCode: 'shadow-error', answers: [] };
   }
-
   const answers = Array.isArray(result?.answers) ? result.answers : [];
+
   const probabilityBands = {};
   for (const answer of answers) {
-    if (typeof answer?.decisionKey === 'string') {
+    // Only canonical keys land in the receipt — model-authored unknown
+    // tool-call names must never become receipt keys (they ride
+    // routeSummary.decisionPlane into printed diagnostics).
+    if (typeof answer?.decisionKey === 'string' && PREFLIGHT_DECISION_KEYS.includes(answer.decisionKey)) {
       probabilityBands[answer.decisionKey] = probabilityBand(answer.confidence);
     }
   }

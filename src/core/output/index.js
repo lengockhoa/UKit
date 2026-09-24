@@ -1,6 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock, escapeRegExp } from '../fileOps.js';
 import { recordCompaction } from '../compact/index.js';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import {
@@ -202,9 +202,6 @@ function detectOutputProfile(command) {
   return OUTPUT_PROFILES.find((profile) => matchesAnyPattern(commandText, profile.commandPatterns)) ?? null;
 }
 
-function escapeRegExp(value) {
-  return String(value ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function buildProjectRootVariants(projectRoot) {
   const trimmed = String(projectRoot ?? '').trim();

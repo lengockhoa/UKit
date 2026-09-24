@@ -262,8 +262,18 @@ export function validatePreflightAnswers(
   const dp = decisionPlane(config);
   const leaseChoices =
     Array.isArray(dp.leaseChoices) && dp.leaseChoices.length > 0
+      && dp.leaseChoices.every((v) => Number.isInteger(v) && v > 0)
       ? dp.leaseChoices
       : [...DEFAULT_LEASE_CHOICES];
+  // Only keys actually asked in the batch are required — buildPreflightBatch
+  // drops undecidable questions (0 derivable candidates), and requiring their
+  // answers would block every such bundle at canary.
+  const askedKeys = new Set(
+    (Array.isArray(batch?.questions) ? batch.questions : [])
+      .map((q) => q?.decisionKey)
+      .filter((k) => typeof k === 'string'),
+  );
+  const isRequired = (key) => askedKeys.size === 0 || askedKeys.has(key);
   const floor = floorName(riskFloor);
   const highRisk = floor === 'high-risk';
   const errors = [];
@@ -276,7 +286,7 @@ export function validatePreflightAnswers(
   const valueOf = (key) => {
     const answer = byKey.get(key);
     if (!answer) {
-      errors.push(`${key}: missing answer.`);
+      if (isRequired(key)) errors.push(`${key}: missing answer.`);
       return undefined;
     }
     if (answer.validationStatus !== 'valid') {

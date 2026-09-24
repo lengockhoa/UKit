@@ -160,7 +160,9 @@ function normalizeProbabilities(raw) {
   }
   const out = {};
   for (const [k, v] of Object.entries(raw)) {
-    if (!isFiniteNumber(v)) return { error: 'non-finite-probabilities' };
+    // Probabilities must be finite AND in [0,1] — an out-of-range value marked
+    // calibration 'eligible' is data-quality noise for shadow-agreement analysis.
+    if (!isFiniteNumber(v) || v < 0 || v > 1) return { error: 'non-finite-probabilities' };
     out[k] = v;
   }
   return { probabilities: out, calibration: 'eligible' };
@@ -267,10 +269,12 @@ export function parseBatchResponse(response, questions) {
         kind: q.kind,
         value: checked.value,
         probabilities: probs.probabilities,
-        confidence: isFiniteNumber(args.confidence) ? args.confidence : null,
-        actProbability: isFiniteNumber(args.actProbability)
+        confidence: isFiniteNumber(args.confidence) && args.confidence >= 0 && args.confidence <= 1
+          ? args.confidence
+          : null,
+        actProbability: isFiniteNumber(args.actProbability) && args.actProbability >= 0 && args.actProbability <= 1
           ? args.actProbability
-          : isFiniteNumber(args?.action?.act_probability)
+          : isFiniteNumber(args?.action?.act_probability) && args.action.act_probability >= 0 && args.action.act_probability <= 1
             ? args.action.act_probability
             : null,
         calibration: probs.calibration,
