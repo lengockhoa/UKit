@@ -13,6 +13,12 @@ modelRoles:
   default: unic-code
   slow: unic-smart
   vision: unic-vision
+  # `decision` is a capability lane like `vision`, not a cost tier: it binds to
+  # the LOCAL JEV/Lava typed-decision model `unic-decision` (bounded classify/
+  # select/rank/score calls — see docs/pstack/UNIC_DECISION_GUIDE.md). It is NOT
+  # a handoff tier, so tier maps (handoff-model-guard.sh tierOf) never see it.
+  # On a non-UNIC provider leave it unset — there is no cost-tier alias for it.
+  decision: unic-decision
   # Back-compat aliases — INDEPENDENT keys, not references. A maintainer overriding a
   # cost tier above must edit the matching alias too (smol↔lite, default↔code,
   # slow↔smart), or the alias keeps resolving to the old unic-* value.

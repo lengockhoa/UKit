@@ -74,5 +74,8 @@ a status — the user cannot distinguish it from a crash.
 
 > Maintainer note, not a per-turn rule: `modelRoles` in `.omp/config.yml` ships UNIC gateway names.
 > On a non-UNIC provider, edit only the three cost tiers — `smol`, `default`, `slow` — never `vision`,
-> which stays `unic-vision` (capability lane, not a cost tier). Old keys `lite`/`code`/`smart` remain
-> as compat aliases — edit each alias alongside its tier (smol↔lite, default↔code, slow↔smart).
+> which stays `unic-vision`, and never `decision`, which stays `unic-decision`: both are capability
+> lanes, not cost tiers. `decision` maps to the LOCAL JEV/Lava typed-decision model for bounded
+> classify/select/rank/score calls — see `docs/pstack/UNIC_DECISION_GUIDE.md`. Old keys
+> `lite`/`code`/`smart` remain as compat aliases — edit each alias alongside its tier
+> (smol↔lite, default↔code, slow↔smart).
