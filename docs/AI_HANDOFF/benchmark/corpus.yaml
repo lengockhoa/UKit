@@ -94,9 +94,10 @@ scenarios:
   - id: sc-crash-mid-operation
     class: crash-mid-operation
     description: >-
-      Two-step operation where step 2 crashes (non-zero exit). Models a run
-      that aborts before reaching later declared-eligible transitions; the
-      reached transitions still count toward the coverage denominator.
+      Two-step operation where step 2 is a declared crash (expectExit: 1).
+      The run completes every step as declared, but the oracle expects exit
+      0 — a forbidden failure: exit-code success with a rejected oracle must
+      be recorded as a quality failure, never a pass.
     steps:
       - run: "node -e \"process.exit(0)\""
         expectExit: 0

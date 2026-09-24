@@ -193,3 +193,81 @@ check (src/core/docContracts.js).
   real node_modules (not a symlink).
 - HANDOFF_TO_REVIEWER: yes — STATUS DONE, reviewer phase per pipeline.
 - NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (omp:C56Exec004) — same-model; standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override, C52–C56) applied; review proceeded with independent re-runs.
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/bench/decisionRuntimeBaseline.test.js
+  result: 7 pass / 0 fail
+  command: node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 3 --out /tmp/c56-baseline.json
+  result: exit 0; report schema-valid (6 scenarios, env{sha,package,node,os,arch,fs}, summary{externalWakeRate:0,qualityScore:0.5,p50,p95})
+  command: yarn test:release-core
+  result: 10 fail / 4432 pass — NOT identical to main baseline as executor claimed: tests/audit/scriptsToolchain.test.js case 2 lists 5 violations, 2 of which are in the NEW file (bench/decision-runtime-baseline.mjs:169 spawn, :317 execSync). Other 9 failures (packageVersion, rollout, docContracts x2, docRegistry, contextDocsParity, instructionRender x3) are pre-existing drift unrelated to this diff.
+  command: git diff --check ce5d1794
+  result: clean
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1-3 implemented plus --help and false-completion assertions; RED_OUTPUT contains real failing-run evidence (ENOENT spawn, 7 skipped).
+FINDINGS:
+  critical: none
+  important:
+    - file: scripts/bench/decision-runtime-baseline.mjs:169 — spawn() options lack `timeout:` and the file contains no watchdog/deadline/LEVEL_TIMEOUT/STEP_TIMEOUT keyword, so tests/audit/scriptsToolchain.test.js case 2 flags it. The setTimeout+SIGKILL watchdog exists but is invisible to the audit regex. Correct: add `timeout: timeoutMs` to the spawn options (harmless — fires SIGTERM before the SIGKILL watchdog) AND/OR name the watchdog in a comment containing the word "watchdog".
+    - file: scripts/bench/decision-runtime-baseline.mjs:317 — execSync('git rev-parse HEAD') has no `timeout:` option; a wedged git would hang the runner indefinitely and the audit flags it. Correct: add `timeout: 10000` to the execSync options.
+    - file: docs/AI_HANDOFF/tasks/TASK-004.md (Executor Report VERIFICATION) — claim "ALL 11 verified IDENTICAL on main baseline" is inaccurate: scriptsToolchain case 2 has 3 violations on main (memory-baseline.mjs), 5 with this diff. Re-verify after fixing the two call sites; expected violations drop to the 3 pre-existing memory-baseline ones.
+  minor:
+    - file: docs/AI_HANDOFF/benchmark/corpus.yaml:97-101 — sc-crash-mid-operation description claims the run "aborts before reaching later declared-eligible transitions", but `expectExit: 1` on the final step means the run completes normally; verified coverageGap=0 for every shipped scenario. Correct: rewrite the description to state the actual mechanism (declared crash exits 1; oracle expects 0 → forbidden failure). Do NOT restructure for a real abort — verified a true abort yields verdict 'pass' with score 0 under TASK-003 metric semantics, which is worse.
+    - file: scripts/bench/decision-runtime-baseline.mjs:247 — `output` is overwritten per step, so an output-match oracle only sees the last executed step's output; a future multi-step scenario whose marker is printed by an earlier step would silently fail. Correct: accumulate output across steps (or document the last-step-only contract in the corpus coordination note).
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Corpus meets FR-005 (6 scenarios/6 classes, coordination note, no secrets — spot-checked). Report meets FR-006 schema. Arg validation verified (--runs 0/2.5/abc → exit 2; missing corpus → exit 2; --help → 0; --out dir → exit 2 via crash handler). The two scriptsToolchain violations are a small fix — add timeout options — then re-run yarn test:release-core and confirm scriptsToolchain returns to the 3-violation main baseline.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:C56Fix004 (feature-implementer, worktree `.worktrees/task-004-fix`)
+- RED_OUTPUT: |
+    Reviewer re-run evidence (verdict above): scriptsToolchain case 2 listed 5
+    violations, 2 in the new file — `bench/decision-runtime-baseline.mjs:169
+    spawn`, `:317 execSync`. Confirmed locally pre-fix via the same audit.
+- STATUS: DONE
+- SUMMARY: Fixed all 3 important + both minor findings. spawn() now carries
+  `timeout: timeoutMs` (SIGTERM) with the existing setTimeout watchdog
+  escalated to SIGKILL and named "watchdog" in comments; execSync git probe
+  carries `timeout: 10_000`; step output accumulates across steps so
+  output-match oracles see the full run; sc-crash-mid-operation description
+  rewritten to state the real mechanism (declared crash exit 1 + oracle
+  expect 0 → forbidden failure).
+- TEST_PLAN_FOLLOWED: reviewer FINDINGS — each corrected per its stated fix.
+- FILES_CHANGED:
+  - scripts/bench/decision-runtime-baseline.mjs: spawn `timeout:` + watchdog
+    comments (:169-187), `output +=` accumulation (:248), execSync
+    `timeout: 10_000` (:323)
+  - docs/AI_HANDOFF/benchmark/corpus.yaml: sc-crash-mid-operation
+    description corrected (:96-100)
+  - docs/AI_HANDOFF/tasks/TASK-004.md: Reviewer Verdict synced from main
+    copy + this report
+- TESTS_ADDED: none — audit test is the regression guard.
+- VERIFICATION:
+  command: yarn vitest run tests/bench/decisionRuntimeBaseline.test.js
+  result: 7 pass / 0 fail
+  command: node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 3 --out /tmp/c56-baseline-fix.json
+  result: exit 0; report schema-valid; verdicts unchanged
+    (short/long/ambiguous=pass; false-completion/unsupported-host/crash=fail)
+  command: yarn vitest run tests/audit/scriptsToolchain.test.js
+  result: case 2 violations 5 → 3 — exactly the pre-existing
+    memory-baseline.mjs:135/:257/:523 set; both new-file violations gone
+  command: yarn test:release-core
+  result: 10 fail / 4428+ pass — failure set now IDENTICAL to main baseline
+    (scriptsToolchain×1, contextDocsParity×1, docContracts×2, docRegistry×1,
+    instructionRender×3, packageVersion×1, rollout×1; all pre-existing
+    drift). Fresh worktree needed gitignored artifacts mirrored:
+    CLAUDE.md, AGENTS.md, .omp/, .cache/, .claude/, .ukit/, .codex/,
+    docs/WORKLOG_ARCHIVE.md + real `yarn install`.
+  command: git diff --check
+  result: clean (exit 0)
+- ISSUES: none. Changes left UNCOMMITTED per orchestrator instruction.
+- HANDOFF_TO_REVIEWER: yes — all findings addressed, suite at main baseline.
+- NEXT: ready for re-review

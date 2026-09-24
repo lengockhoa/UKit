@@ -154,3 +154,27 @@ check (src/core/docContracts.js).
 - ISSUES: Worktree initially lacked untracked env state (node_modules, .claude mirror, .ukit/storage, .cache/index, root CLAUDE.md/AGENTS.md, docs/WORKLOG_ARCHIVE.md) causing ~40 phantom suite failures; repaired by copying main's state + `docs:render` (byte-identical render, zero tracked drift). Remaining 6 failures are pre-existing on main — `git status` shows no modifications under src/, template_project/, bin/, manifests/, package.json.
 - HANDOFF_TO_REVIEWER: yes — STATUS DONE, all task Test Cases pass, release-core failures are baseline-identical.
 - NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+MODEL_TIER_GUARD: same-model as executor — standing human-approved override on record (PLAN.md §Model-Tier Guard Override, C52–C56); proceeded with independent re-verification.
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/bench/decisionRuntimeMetrics.test.js
+  result: 11 pass / 0 fail
+  command: yarn test:release-core
+  result: 10 fail / 4432 pass (297 files) — all failures are baseline/sibling drift, none attributable to this diff: docContracts+docRegistry (docs/STATUS.md 155>150 budget, pre-existing), contextDocsParity+instructionRender (CLAUDE.md/AGENTS.md render drift), scriptsToolchain (spawn-site audit: memory-baseline.mjs pre-existing + decision-runtime-baseline.mjs from TASK-004), packageVersion, rollout. TASK-003 adds 3 new files, modifies zero existing files.
+  command: git diff --check ce5d1794
+  result: clean (exit 0)
+TEST_PLAN_COVERAGE: all-followed — 4 required cases present (happy 0.4; eligible=0→UNKNOWN; malformed/absent→UNKNOWN incl. summarizeRuns([]); forbidden-failure fail at 0.9) plus 7 robustness extras. RED_OUTPUT is real (module-absent import failure).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: scripts/bench/decision-runtime-metrics.mjs:44 — absent/invalid `forbiddenFailures` defaults to 0, so `{satisfied:10, eligible:10}` (field omitted) yields verdict 'pass'. Module elsewhere fails closed; consider UNKNOWN→fail for consistency. SPEC §8 does not mandate this, so non-blocking.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Exports match SPEC §8 signatures exactly; zero imports, pure math; nearest-rank percentile convention verified identical to memory-baseline.mjs:106-108. Executor's "6 failures identical to main" is stale — suite now shows 10 as sibling tasks landed; TASK-004's decision-runtime-baseline.mjs adds a new spawn-site violation its reviewer should check.

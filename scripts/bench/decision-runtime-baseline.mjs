@@ -166,15 +166,21 @@ function runStep(run, { cwd, timeoutMs }) {
     let output = '';
     let child;
     try {
+      // Bounded child: `timeout` arms the spawn-level deadline (SIGTERM) and
+      // the watchdog timer below escalates to SIGKILL — a wedged step can
+      // never hang the runner.
       child = spawn(SHELL.cmd, [...SHELL.args, run], {
         cwd,
         env: process.env,
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: timeoutMs,
       });
     } catch (error) {
       resolve({ exitCode: -1, durationMs: Date.now() - started, timedOut: false, error: String(error?.message ?? error), output: '' });
       return;
     }
+    // Watchdog: escalates the spawn timeout's SIGTERM to SIGKILL so a step
+    // that ignores termination still dies at the deadline.
     const timer = setTimeout(() => {
       timedOut = true;
       child.kill('SIGKILL');
@@ -239,7 +245,7 @@ async function replayScenario(scenario, { runs, timeoutMs, workDir }) {
       const expected = step.expectExit ?? 0;
       const result = await runStep(step.run, { cwd: runDir, timeoutMs });
       lastExit = result.exitCode;
-      output = result.output;
+      output += result.output;
       if (result.timedOut) stepTimeouts += 1;
       if (result.exitCode !== expected || result.timedOut || result.error) {
         stepsOk = false;
@@ -314,7 +320,7 @@ function collectEnv() {
     fs: detectFsType(REPO_ROOT),
   };
   try {
-    env.sha = execSync('git rev-parse HEAD', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+    env.sha = execSync('git rev-parse HEAD', { cwd: REPO_ROOT, encoding: 'utf8', timeout: 10_000 }).trim();
   } catch { /* leave 'unknown' */ }
   try {
     env.package = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8')).version ?? 'unknown';

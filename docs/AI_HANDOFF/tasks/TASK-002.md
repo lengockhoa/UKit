@@ -159,3 +159,26 @@ check (src/core/docContracts.js).
   package.json modifications.
 - HANDOFF_TO_REVIEWER: yes — STATUS DONE, evidence-bound states need independent check
 - NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/consistency/operationCapabilityMatrix.test.js && git diff --check
+  result: 6 pass / 0 fail; diff --check clean
+TEST_PLAN_COVERAGE: all-followed — 3 required cases implemented + 3 extra edges (unresolvable ref, unknown host, extra capability); RED_OUTPUT contains real ENOENT failure output
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - docs/AI_HANDOFF/inventory/operation-capabilities.yaml:23,44 — claude-code `spawn-owned-process`/`cancel-operation` graded `observed` on host-owned surfaces (hook processes, hook timeouts), not the agent-owned axis the capability names; notes disclose the nuance and FR-007's bar is met by omp alone, so non-blocking — a stricter reading would be `unknown`.
+    - docs/AI_HANDOFF/inventory/operation-capabilities.yaml:97 — `omp.completion-event` cites `probe-omp-cancel` (a cancellation notice, not a natural completion); detail text is accurate, but a natural-completion probe would be stronger evidence.
+    - docs/AI_HANDOFF/inventory/operation-capability-matrix.md:33-49 — Evidence log duplicates the manifest `evidence:` map but is not parity-checked (only state cells are); future edits can drift the two undetected.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Same-model review — standing Model-Tier Guard Override (PLAN.md, human-approved 2026-09-24) recorded and applied; verification re-run independently. All 10 file/doc evidence refs exist and claimed content verified (settings.json hooks/timeouts/autoCompact, codex settings compact config, ENGINE_CONFORMANCE no-hook-surface + resumable-run rows, omp compaction.thresholdTokens). No `unknown` rendered as support; probe claims are plausible host-tool records, not independently re-executable.
