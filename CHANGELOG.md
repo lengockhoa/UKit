@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.0.8 - 2026-09-24
+
+- Re-release of the 3.0.7 content: npm staged-publish left 3.0.7 in limbo (E409 "previously staged version"); re-published as 3.0.8. Tag v3.0.7 exists on the same tree.
+
 ## 3.0.7 - 2026-09-24
 
 - **Data foundation & flight recorder (cycle C54)** — new `src/core/observability/` pipeline, all behind `observability.stage` (default `off`, staged `off→shadow→canary→default` per seam with kill switch):
