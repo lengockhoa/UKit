@@ -21,7 +21,7 @@ Compute versioned deterministic structural/failure fingerprints and cohort anoma
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T18:02:40+07:00 · milestone: fingerprints+opportunities GREEN · last-green: vitest opportunities.test.js + analytics.test.js 11/11 pass · files: src/core/observability/analytics/fingerprints.js, src/core/observability/analytics/opportunities.js, tests/core/observability/opportunities.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -71,3 +71,41 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec012-2
+SUMMARY: Implemented computeFingerprint (deterministic structural fingerprint, sha256 over span descriptors + signal counts, model-operation normalized as cohort axis) and detectOpportunities (fingerprint clustering, cohort stratification, critical-path-attributed savings, confounded/inconclusive guards, evidence-ref contract).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented as written
+FILES_CHANGED:
+  - src/core/observability/analytics/fingerprints.js: new — computeFingerprint(summary) → { hash, kind, count, metric_version }; kinds dropped>failure>retry>cache-miss>clean; hash excludes IDs/durations/timestamps
+  - src/core/observability/analytics/opportunities.js: new — detectOpportunities(summaries) → Opportunity[]; MIN_COHORT_TRACES=3; savings = critical-path ms of pattern spans (dominant non-root span for clean/cache-miss/dropped); confounded on mixed cohorts; inconclusive on small-n or sampled; TypeError on dangling evidence refs
+  - tests/core/observability/opportunities.test.js: new — 5 tests covering all task test cases
+TESTS_ADDED:
+  - tests/core/observability/opportunities.test.js: stable fingerprint on repeated pattern; ranks by critical-path impact; small cohort/sampled → inconclusive; mixed model versions → confounded; evidence refs resolvable / dangling → TypeError
+RED_OUTPUT: |
+  FAIL tests/core/observability/opportunities.test.js
+  Error: Failed to load url ../../../src/core/observability/analytics/fingerprints.js
+  (resolved id: ../../../src/core/observability/analytics/fingerprints.js) ... Does the file exist?
+  Test Files  1 failed (1) — module did not exist (expected RED)
+VERIFICATION:
+  command: vitest run tests/core/observability/opportunities.test.js tests/core/observability/analytics.test.js (inside worktree, node_modules symlinked to repo root — worktrees carry no install)
+  result: 11 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/opportunities.test.js (5 tests) 12ms
+    ✓ tests/core/observability/analytics.test.js (6 tests) 27ms
+    Test Files  2 passed (2)
+    Tests  11 passed (11)
+ISSUES: none — src/diagnostics/failurePatterns.js untouched (different input domain: exec-ledger receipts vs TraceSummary; semantics reused only where identical: deterministic normalization, evidence-only output)
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
+```
+
+Design decisions recorded (spec ambiguity resolved):
+- Cohort axis = model-span `operation` + `metric_version` (TraceSummary carries no dedicated model field; adapters emit model identity via operation). Model-span operation is normalized to `<model>` inside the fingerprint so mixed-version traces cluster together and surface `confounded: true` rather than splitting silently.
+- Savings attribution: only pattern spans ON the causal critical path count; for non-span-attributable kinds the candidate is the dominant non-root span (root duration is the trace denominator, never claimed as waste).
+- Inconclusive clusters populate no improvement claim (`estimated_savings.value: null`, method `none — insufficient coverage`) at both top level and per-cohort, and always sort below conclusive items.

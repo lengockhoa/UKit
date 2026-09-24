@@ -1,0 +1,483 @@
+/**
+ * projector.js (TASK-009, SPEC §5 DF-FR06/DF-FR10, §8) — sanitized,
+ * atomic `UKit Support` materialized view.
+ *
+ *   projectSupport(snapshot, options?)
+ *     → { status: 'written'|'skipped'|'degraded', reason?, bytes }
+ *
+ * snapshot: { records?: record[], root?: string, coverage?: object,
+ *             project_ref?: string }
+ *   - `records` — already-collected canonical records, or
+ *   - `root`    — canonical segment root; records are pulled through
+ *                 readSegments (TASK-006) and its coverage is surfaced.
+ * options: { homeDir?, env?, platform?, config?, caps?, now? }
+ *   - `config.observability.stage` — 'off' is the kill switch
+ *     (skipped/stage_off, nothing written).
+ *   - `caps` — { maxBytes, maxAgeMs, maxDigests, maxRecords }.
+ *
+ * Pipeline: stage gate → Documents resolution → collect → double-gate
+ * (validateSemanticRecord + sanitizeForSupport — default-deny, unknown
+ * fields rejected) → age cap → bundle-local pseudonymization → per-trace
+ * summarize + digest (failure-promoted ordering) → byte cap → atomic
+ * per-file temp-rename write (manifest.json last = commit point) →
+ * stale owned-file cleanup → support-view prune.
+ *
+ * Safety invariants:
+ *   - No raw fallback: unresolved Documents degrades; nothing is ever
+ *     written to a leakier location.
+ *   - Symlinks and foreign files are never overwritten, deleted, or
+ *     traversed; a blocked required file degrades the projection with a
+ *     typed reason instead of forcing a write.
+ *   - Every identifier in written bytes is a bundle-local pseudonym
+ *     (salted sha256, per projection) — raw record/trace/project/session
+ *     IDs never appear, so support material cannot be cross-joined
+ *     (SPEC §14 memory-W1 default).
+ *   - redaction_version is stamped in the manifest; material produced
+ *     under an older version is invalidated and replaced.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+
+import { writeFileAtomic } from '../../fileOps.js';
+import { ioReason } from '../segments/internal.js';
+import { readSegments } from '../segments/readSegments.js';
+import { sanitizeForSupport } from '../privacy/sanitizeForSupport.js';
+import { REDACTION_VERSION } from '../privacy/allowlist.js';
+import { validateSemanticRecord } from '../schema/validate.js';
+import { summarizeTrace, METRIC_VERSION } from '../analytics/summary.js';
+import { renderTraceDigest } from '../analytics/digest.js';
+import { resolveStage } from '../emit/config.js';
+import { resolveSupportDir } from './paths.js';
+import { pruneSupportView, isOwnedName } from './retention.js';
+
+export const SUPPORT_FORMAT = 'ukit-support/1';
+
+export const DEFAULT_CAPS = Object.freeze({
+  maxBytes: 8 * 1024 * 1024,
+  maxAgeMs: 30 * 24 * 60 * 60 * 1000,
+  maxDigests: 8,
+  maxRecords: 2000,
+});
+
+const REQUIRED_FILES = ['README.md', 'SUMMARY.md', 'manifest.json'];
+const ID_FIELDS = [
+  'record_id',
+  'trace_id',
+  'span_id',
+  'parent_span_id',
+  'execution_id',
+  'session_id',
+  'project_ref',
+  'boot_id',
+  'writer_id',
+];
+const IMPORTANCE_RANK = { low: 0, normal: 1, high: 2, critical: 3 };
+
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sha256Hex(input) {
+  return crypto.createHash('sha256').update(input).digest('hex');
+}
+
+/** Bundle-local pseudonym: deterministic within one projection, salted per projection. */
+function pseudonymizer(salt) {
+  const cache = new Map();
+  return (value) => {
+    if (typeof value !== 'string' || value.length === 0) return value;
+    let pseudo = cache.get(value);
+    if (!pseudo) {
+      pseudo = `ref-${sha256Hex(`${salt}:${value}`).slice(0, 16)}`;
+      cache.set(value, pseudo);
+    }
+    return pseudo;
+  };
+}
+
+function pseudonymizeRecord(record, pseudo) {
+  const out = { ...record };
+  for (const field of ID_FIELDS) {
+    if (typeof out[field] === 'string') out[field] = pseudo(out[field]);
+  }
+  return out;
+}
+
+function recordRank(record) {
+  const imp = IMPORTANCE_RANK[record.importance] ?? 1;
+  const name = typeof record.semantic_name === 'string' ? record.semantic_name : '';
+  const failure = name.endsWith('.failed') || name.endsWith('.blocked') ? 1 : 0;
+  const t = Date.parse(record.wall_time_utc);
+  return { failure, imp, t: Number.isNaN(t) ? 0 : t };
+}
+
+function compareRecords(a, b) {
+  const ra = recordRank(a);
+  const rb = recordRank(b);
+  return rb.failure - ra.failure || rb.imp - ra.imp || rb.t - ra.t;
+}
+
+function renderReadme() {
+  return [
+    '# UKit Support',
+    '',
+    'This folder is a sanitized, local-only materialized view of UKit execution',
+    'telemetry. It exists so you can inspect what UKit recorded and, if you',
+    'choose, zip it and share it with a maintainer for debugging.',
+    '',
+    '## What is inside',
+    '',
+    '- `manifest.json` — generation time, redaction version, coverage, caps,',
+    '  and sha256 checksums for every file in this folder.',
+    '- `SUMMARY.md` — projection summary: record/trace counts, freshness lag,',
+    '  and declared coverage gaps.',
+    '- `records.jsonl` — sanitized telemetry records: codes, counts, timings,',
+    '  statuses only. No prompts, commands, output, feedback, paths, or raw IDs.',
+    '- `digest-*.md` — per-trace digests, failures promoted first.',
+    '',
+    '## Limitations',
+    '',
+    '- All identifiers are bundle-local pseudonyms; they cannot be joined to',
+    '  your project, session, or other exports.',
+    '- Telemetry may be incomplete — gaps are declared in SUMMARY.md and the',
+    '  manifest coverage section, never hidden.',
+    '- Content is bounded by hard caps; oldest/lowest-priority material is',
+    '  evicted first.',
+    '',
+    '## Inspect or delete',
+    '',
+    'Everything here is plain Markdown/JSON — read it before sharing. You may',
+    'delete this folder at any time; UKit recreates it on the next projection.',
+    'To disable projection entirely, set `observability.stage` to `off` in the',
+    'project runtime config.',
+    '',
+  ].join('\n');
+}
+
+function renderSummary({ generatedAt, lagMs, coverage, caps, traces }) {
+  const lines = [
+    '# UKit Support — projection summary',
+    '',
+    `generated_at: ${generatedAt}`,
+    `lag_ms: ${lagMs === null ? 'unknown' : lagMs}`,
+    `redaction_version: ${REDACTION_VERSION}`,
+    `metric_version: ${METRIC_VERSION}`,
+    '',
+    '## coverage',
+    `records_in: ${coverage.records_in}`,
+    `records_projected: ${coverage.records_projected}`,
+    `rejected_records: ${coverage.rejected_records}`,
+    `expired_records: ${coverage.expired_records}`,
+    `truncated_records: ${coverage.truncated_records}`,
+    `traces: ${traces.length}`,
+    `digests_written: ${coverage.digests_written}`,
+    `digests_dropped_by_cap: ${coverage.digests_dropped_by_cap}`,
+  ];
+  if (coverage.store) {
+    lines.push(
+      `store: corrupt_lines=${coverage.store.corrupt_lines} quarantined=${coverage.store.quarantined_segments} partial_tail_bytes=${coverage.store.partial_tail_bytes}`,
+    );
+  }
+  if (coverage.skipped_files.length > 0) {
+    lines.push(`skipped_files: ${coverage.skipped_files.join(', ')}`);
+  }
+  lines.push('', '## caps', `max_bytes: ${caps.maxBytes}`, `max_age_ms: ${caps.maxAgeMs}`, `max_digests: ${caps.maxDigests}`, `max_records: ${caps.maxRecords}`, '');
+  lines.push('## traces');
+  for (const t of traces) {
+    lines.push(`- ${t.digestName} failed=${t.failed} spans=${t.summary.coverage.spans} telemetry_complete=${t.summary.telemetry_complete}`);
+  }
+  lines.push('');
+  return lines.join('\n');
+}
+
+function buildManifest({ generatedAt, pseudonym, coverage, caps, files }) {
+  const fileEntries = {};
+  for (const [name, content] of Object.entries(files)) {
+    if (name === 'manifest.json') continue;
+    const buf = Buffer.from(content, 'utf8');
+    fileEntries[name] = { sha256: `sha256:${sha256Hex(buf)}`, bytes: buf.length };
+  }
+  return {
+    format: SUPPORT_FORMAT,
+    generated_at: generatedAt,
+    redaction_version: REDACTION_VERSION,
+    metric_version: METRIC_VERSION,
+    project_ref_pseudonym: pseudonym,
+    coverage,
+    caps,
+    files: fileEntries,
+  };
+}
+
+async function collectRecords(snapshot, coverage) {
+  if (Array.isArray(snapshot.records)) return snapshot.records;
+  if (typeof snapshot.root === 'string' && snapshot.root.length > 0) {
+    const out = [];
+    const stream = readSegments(snapshot.root, snapshot.read || {});
+    for await (const record of stream) out.push(record);
+    coverage.store = stream.coverage;
+    return out;
+  }
+  return [];
+}
+
+/**
+ * @param {object} snapshot
+ * @param {object} [options]
+ * @returns {Promise<{ status: string, reason?: string, bytes: number }>}
+ */
+export async function projectSupport(snapshot = {}, options = {}) {
+  const none = { status: 'skipped', bytes: 0 };
+  if (resolveStage(options.config) === 'off') {
+    return { ...none, reason: 'stage_off' };
+  }
+
+  const resolved = await resolveSupportDir({
+    homeDir: options.homeDir,
+    env: options.env,
+    platform: options.platform,
+  });
+  if (!resolved.ok) {
+    return { status: 'degraded', reason: resolved.reason, bytes: 0 };
+  }
+  const dir = resolved.dir;
+
+  // The support path itself must be a real directory — never a symlink,
+  // never a foreign file. Missing is fine; we create it.
+  try {
+    const st = await fs.promises.lstat(dir);
+    if (st.isSymbolicLink()) {
+      return { ...none, reason: 'support_path_symlink' };
+    }
+    if (!st.isDirectory()) {
+      return { ...none, reason: 'support_path_not_directory' };
+    }
+  } catch (err) {
+    if (!err || err.code !== 'ENOENT') {
+      return { status: 'degraded', reason: ioReason(err), bytes: 0 };
+    }
+  }
+
+  const caps = { ...DEFAULT_CAPS, ...(isPlainObject(options.caps) ? options.caps : {}) };
+  const now = Number.isFinite(options.now) ? options.now : Date.now();
+  const generatedAt = new Date(now).toISOString();
+
+  const coverage = {
+    records_in: 0,
+    records_projected: 0,
+    rejected_records: 0,
+    expired_records: 0,
+    truncated_records: 0,
+    digests_written: 0,
+    digests_dropped_by_cap: 0,
+    skipped_files: [],
+    store: null,
+  };
+
+  // --- collect + double-gate ---
+  const raw = await collectRecords(isPlainObject(snapshot) ? snapshot : {}, coverage);
+  coverage.records_in = raw.length;
+
+  const kept = [];
+  for (const record of raw) {
+    const valid = validateSemanticRecord(record);
+    if (!valid.ok) {
+      coverage.rejected_records += 1;
+      continue;
+    }
+    const gate = sanitizeForSupport(record);
+    if (!gate.ok) {
+      coverage.rejected_records += 1;
+      continue;
+    }
+    const t = Date.parse(gate.record.wall_time_utc);
+    if (Number.isFinite(t) && now - t > caps.maxAgeMs) {
+      coverage.expired_records += 1;
+      continue;
+    }
+    kept.push(gate.record);
+  }
+
+  // Important errors ahead of noisy traces; record cap drops the tail.
+  kept.sort(compareRecords);
+  if (kept.length > caps.maxRecords) {
+    coverage.truncated_records += kept.length - caps.maxRecords;
+    kept.length = caps.maxRecords;
+  }
+
+  // --- bundle-local pseudonyms (raw IDs never reach written bytes) ---
+  const salt = crypto.randomBytes(16).toString('hex');
+  const pseudo = pseudonymizer(salt);
+  const projected = kept.map((r) => pseudonymizeRecord(r, pseudo));
+  coverage.records_projected = projected.length;
+
+  const projectRef =
+    typeof snapshot.project_ref === 'string' && snapshot.project_ref.length > 0
+      ? snapshot.project_ref
+      : (kept.find((r) => typeof r.project_ref === 'string') || {}).project_ref;
+  const projectPseudonym = projectRef
+    ? `proj-${sha256Hex(`${salt}:project:${projectRef}`).slice(0, 16)}`
+    : 'proj-unknown';
+
+  // --- per-trace summaries, failure-promoted ---
+  const byTrace = new Map();
+  for (const record of projected) {
+    const key = typeof record.trace_id === 'string' ? record.trace_id : null;
+    if (!byTrace.has(key)) byTrace.set(key, []);
+    byTrace.get(key).push(record);
+  }
+  const traces = [];
+  for (const [traceId, records] of byTrace) {
+    const summary = summarizeTrace(records);
+    const failed =
+      (summary.retries && summary.retries.failed_spans > 0) ||
+      records.some((r) => typeof r.semantic_name === 'string' && (r.semantic_name.endsWith('.failed') || r.semantic_name.endsWith('.blocked')));
+    const maxImp = records.reduce((m, r) => Math.max(m, IMPORTANCE_RANK[r.importance] ?? 1), 0);
+    const latest = records.reduce((m, r) => {
+      const t = Date.parse(r.wall_time_utc);
+      return Number.isNaN(t) ? m : Math.max(m, t);
+    }, 0);
+    const digestName = `digest-${traceId ? traceId.slice(4) : 'untraced'}.md`;
+    traces.push({ traceId, records, summary, failed, maxImp, latest, digestName });
+  }
+  traces.sort((a, b) => (b.failed - a.failed) || (b.maxImp - a.maxImp) || (b.latest - a.latest));
+  const shown = traces.slice(0, Math.max(0, caps.maxDigests));
+  coverage.digests_dropped_by_cap += traces.length - shown.length;
+
+  const latestRecordMs = kept.reduce((m, r) => {
+    const t = Date.parse(r.wall_time_utc);
+    return Number.isNaN(t) ? m : Math.max(m, t);
+  }, 0);
+  const lagMs = latestRecordMs > 0 ? Math.max(0, now - latestRecordMs) : null;
+
+  // --- assemble file set under the byte cap ---
+  const files = {};
+  files['README.md'] = renderReadme();
+  files['SUMMARY.md'] = renderSummary({ generatedAt, lagMs, coverage, caps, traces: shown });
+  const recordLines = projected.map((r) => JSON.stringify(r));
+  files['records.jsonl'] = recordLines.length ? `${recordLines.join('\n')}\n` : '';
+  for (const t of shown) {
+    files[t.digestName] = renderTraceDigest(t.summary, { records: t.records, coverage: coverage.store });
+  }
+
+  // Drop lowest-ranked digests until the fixed set fits under the cap.
+  const manifestReserve = 4096;
+  const fixedBytes = () =>
+    Buffer.byteLength(files['README.md'], 'utf8') +
+    Buffer.byteLength(files['SUMMARY.md'], 'utf8') +
+    manifestReserve;
+  while (shown.length > 0 && fixedBytes() + shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0) > caps.maxBytes) {
+    const dropped = shown.pop();
+    delete files[dropped.digestName];
+    coverage.digests_dropped_by_cap += 1;
+  }
+  coverage.digests_written = shown.length;
+
+  // records.jsonl takes the remaining budget; tail (lowest-ranked) lines
+  // drop first. Prefix accumulation — O(n), no repeated joins.
+  const digestBytes = shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0);
+  const recordsBudget = Math.max(0, caps.maxBytes - fixedBytes() - digestBytes);
+  let used = 0;
+  let keptLines = 0;
+  for (const line of recordLines) {
+    const lineBytes = Buffer.byteLength(line, 'utf8') + 1;
+    if (used + lineBytes > recordsBudget) break;
+    used += lineBytes;
+    keptLines += 1;
+  }
+  coverage.truncated_records += recordLines.length - keptLines;
+  files['records.jsonl'] = keptLines > 0 ? `${recordLines.slice(0, keptLines).join('\n')}\n` : '';
+
+  const manifest = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files });
+  files['manifest.json'] = `${JSON.stringify(manifest, null, 2)}\n`;
+
+  // --- write phase: per-file atomic temp-rename, manifest last ---
+  await fs.promises.mkdir(dir, { recursive: true });
+
+  // Ownership: files listed in the previous manifest are ours to replace or
+  // remove. Without a manifest, convention-named digests are ours; anything
+  // else pre-existing is foreign and skipped.
+  let prevFiles = null;
+  let prevRedaction = null;
+  try {
+    const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
+    // Only a manifest carrying our format marker confers ownership — a
+    // foreign manifest.json must not make foreign files overwritable.
+    if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
+      prevFiles = new Set(Object.keys(prev.files));
+      prevRedaction = prev.redaction_version;
+    }
+  } catch {
+    prevFiles = null;
+  }
+
+  let bytes = 0;
+  let requiredBlocked = false;
+  const writeOrder = [...Object.keys(files).filter((n) => n !== 'manifest.json'), 'manifest.json'];
+  for (const name of writeOrder) {
+    const target = path.join(dir, name);
+    let existing = null;
+    try {
+      existing = await fs.promises.lstat(target);
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') {
+        return { status: 'degraded', reason: ioReason(err), bytes };
+      }
+    }
+    if (existing) {
+      if (existing.isSymbolicLink() || !existing.isFile()) {
+        coverage.skipped_files.push(name);
+        if (REQUIRED_FILES.includes(name)) requiredBlocked = true;
+        continue;
+      }
+      // regular file at our name: overwrite only if owned
+      const owned =
+        name === 'manifest.json'
+          ? prevFiles !== null // a parseable manifest marks the folder as ours
+          : (prevFiles !== null ? prevFiles.has(name) : false);
+      if (!owned) {
+        coverage.skipped_files.push(name);
+        if (REQUIRED_FILES.includes(name)) requiredBlocked = true;
+        continue;
+      }
+    }
+    try {
+      await writeFileAtomic(target, files[name]);
+      bytes += Buffer.byteLength(files[name], 'utf8');
+    } catch (err) {
+      return { status: 'degraded', reason: ioReason(err), bytes };
+    }
+  }
+
+  // Stale owned files: listed in the previous manifest but not re-written.
+  // Redaction-version bump invalidates all prior owned material.
+  if (prevFiles !== null) {
+    const invalidated = prevRedaction !== REDACTION_VERSION;
+    for (const name of prevFiles) {
+      if (files[name] && !invalidated) continue;
+      if (!isOwnedName(name) && !/^digest-/.test(name)) continue;
+      const target = path.join(dir, name);
+      try {
+        const st = await fs.promises.lstat(target);
+        if (!st.isFile() || st.isSymbolicLink()) continue;
+        await fs.promises.rm(target, { force: true });
+      } catch {
+        // already gone or foreign — leave it
+      }
+    }
+  }
+
+  // Best-effort support-view retention (separate from canonical retention).
+  try {
+    await pruneSupportView(dir, { maxBytes: caps.maxBytes, maxAgeMs: caps.maxAgeMs, now });
+  } catch {
+    // pruning failure never fails the projection
+  }
+
+  if (requiredBlocked) {
+    return { status: 'degraded', reason: 'required_file_blocked', bytes };
+  }
+  return { status: 'written', bytes };
+}

@@ -71,3 +71,44 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: Exec009-2
+- Status: PASS
+
+### RED_OUTPUT
+
+```
+FAIL  tests/core/observability/support.test.js [ tests/core/observability/support.test.js ]
+Error: Failed to load url ../../../src/core/observability/support/paths.js ... Does the file exist?
+ Test Files  1 failed (1)
+      Tests  no tests
+```
+
+### Implementation notes
+
+- `support/paths.js` — `resolveSupportDir({ homeDir, env, platform })` async; XDG on linux, `~/Documents` on darwin, `%USERPROFILE%\Documents` on win32; explicit typed unresolved reasons (`no_home`, `documents_not_found`, `documents_not_directory`, `documents_not_writable`, `io_*`); never assumes `~/Documents`, never falls back to a leakier path. Documents itself may be a symlink (redirected folders); the `UKit Support` component may not.
+- `support/projector.js` — `projectSupport(snapshot, options)`; stage gate (`off` → `skipped/stage_off`), double-gate `validateSemanticRecord` + `sanitizeForSupport`, age cap, bundle-local pseudonyms (per-projection salted sha256 → `ref-*`/`proj-*`, raw IDs never written), per-trace `summarizeTrace` + `renderTraceDigest` with failure-promoted ordering, hard byte cap (digests dropped lowest-rank first, records.jsonl tail-truncated O(n)), per-file atomic temp-rename writes with `manifest.json` last as commit point, stale owned-file cleanup, `REDACTION_VERSION` invalidation, best-effort `pruneSupportView`. Foreign/symlinked files never overwritten/deleted/traversed; blocked required file → `degraded/required_file_blocked`. Ownership requires a prior manifest carrying `format: 'ukit-support/1'`.
+- `support/retention.js` — `pruneSupportView(dir, policy)`; owned = manifest-listed or `digest-<16hex>.md` regular files only; age pass then byte-cap eviction (digests → records → SUMMARY → README → manifest); foreign files/symlinks/dirs untouched. Separate from canonical `segments/retention.js`.
+- Manifest shape: `{ format, generated_at, redaction_version, metric_version, project_ref_pseudonym, coverage, caps, files: {name: {sha256, bytes}} }` (TASK-011 validator input).
+- Note: `node_modules` symlinked from repo root inside the worktree for vitest (gitignored, not committed).
+
+### Verification Output
+
+```
+$ node_modules/.bin/vitest run tests/core/observability/support.test.js tests/core/observability/privacy.test.js
+ ✓ tests/core/observability/support.test.js (21 tests) 48ms
+ ✓ tests/core/observability/privacy.test.js (118 tests) 76ms
+ Test Files  2 passed (2)
+      Tests  139 passed (139)
+```
+
+### FILES_CHANGED
+
+- `src/core/observability/support/paths.js` (new)
+- `src/core/observability/support/projector.js` (new)
+- `src/core/observability/support/retention.js` (new)
+- `tests/core/observability/support.test.js` (new, 21 tests)
