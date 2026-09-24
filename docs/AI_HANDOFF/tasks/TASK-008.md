@@ -141,3 +141,5 @@ FINDINGS:
   notes: causal critical path verified (max branch + wall-clock extent, never additive); min-sample percentiles (p50 n≥2, p95 n≥20, p99 n≥100) return null below threshold; cache.hit_rate null when unobserved; ADR is one page with measured reversal trigger; src/diagnostics/* untouched; baseline/recorder test drift is the sanctioned stub-contract replacement.
 NEXT_STATUS_FOR_INDEX: approved_minor
 ```
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

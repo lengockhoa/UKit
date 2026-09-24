@@ -133,3 +133,5 @@ NEXT: ready for review
   - important: none
   - minor: (1) `emit` returns `{status:'dropped', reason:'queue-full'}` while the incoming record IS queued (drop-oldest policy) — documented executor decision, but callers counting `dropped` will overcount intake loss by one per eviction; acceptable for telemetry. (2) Deadline-raced writes can duplicate a line on retry after timeout — documented in code comment; bounded-telemetry trade-off. (3) `resolveStage` duplicates `resolveConfigStage` semantics (deliberate, documented header) — drift risk if stage vocabulary changes. (4) Test asserts `--analytics` exit 0 (TASK-008 landed concurrently) vs task table's exit-2 expectation — correct at HEAD.
 - NEXT_STATUS_FOR_INDEX: done
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

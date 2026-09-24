@@ -172,3 +172,24 @@ VERIFICATION:
 ISSUES: none new — the 1 remaining failure is the pre-existing docs-drift parity test the reviewer already attributed to TASK-015. Note: worktree lacked node_modules; added local symlink node_modules → ../../node_modules so spawned `yarn vitest` subprocesses resolve (untracked, not committed).
 HANDOFF_TO_REVIEWER: yes — fix round 1 complete, all critical/important findings addressed
 NEXT: ready for re-review
+
+## Reviewer Verdict (round 2)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; single-model host — PLAN §Model-Tier Guard Override, OVERRIDE_APPROVED_BY: human 2026-09-24; executor model unverified — human confirm before merge)
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/observability/schema.test.js
+  result: 11 pass / 0 fail / exit 0 (re-run by reviewer 2026-09-24)
+FINDINGS:
+  critical:
+    - (none)
+  important:
+    - RESOLVED — validate.js:178-186 now enforces the registry privacy floor: `PRIVACY_CLASSES.indexOf(record.privacy_class) < indexOf(entry.privacy_class)` → error "below the registry floor". Raise/at-floor accepted, lower rejected, unknown semantic names skip the floor (vocab check still applies). Paired test at schema.test.js:229 covers all four cases.
+    - RESOLVED (minor from round 1) — validate.js:31,161-165 strict ISO-8601 regex + Date.parse NaN guard gives exact parity with the JSON mirror's `format: date-time`; 'Jan 1, 2026' now rejected (test at schema.test.js:259).
+  minor:
+    - sanitizeObserved.js:113-118 stamps the registry floor only when `privacy_class` is missing/invalid; a VALID-but-below-floor class passes sanitize ok then fails validateSemanticRecord downstream. Defensible (reject > silently alter) and consistent with "records may restrict, never loosen", but producers other than the clamped generator can still emit sanitize-ok/validate-fail records. Acceptable for this cycle; note for TASK-004/015 if a clamp-up policy is preferred.
+    - schemas/ still not in package.json `files` — TASK-015 artifact-parity scope, unchanged.
+    - tests/fixtures/observability/corpus.json regenerated (seed=42, 24/24 at-or-above floor) — planner freeze overridden by reviewer-mandated semantics; regeneration is deterministic and the corpus test round-trips green. Flagged for human awareness.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Directory-wide run per executor: 238/239 — sole failure is the pre-existing rollout.test.js docs-drift parity test (TASK-015 scope), confirmed failing with fixes stashed. Fix also repaired a real latent bug the floor exposed: sanitizeObserved's stale 'restricted' vocab was downgrading sensitive/private→internal.

@@ -138,3 +138,5 @@ $ node_modules/.bin/vitest run tests/core/observability/support.test.js tests/co
 - Acceptance criteria all satisfied; SPEC §8 signatures match (`resolveSupportDir`, `projectSupport`, manifest shape for TASK-011).
 
 - NEXT_STATUS_FOR_INDEX: approved
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

@@ -118,3 +118,5 @@ HANDOFF_TO_REVIEWER: yes — handoff mode, DONE
     - Invariants verified in code: unsupported findings forced to `decision:'unsupported'` + `applied:false`; `promoted`/`applied` without `controlled_rollout.evidence_refs` throws TypeError; append-only, rollback via `supersedes`; writes confined to `root`.
 - NEXT_STATUS_FOR_INDEX: done
 NEXT: ready for review
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

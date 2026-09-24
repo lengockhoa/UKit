@@ -147,3 +147,18 @@ TESTS_ADDED:
 ISSUES: pre-existing, unrelated — `tests/core/observability/rollout.test.js` docs parity test fails on `yarn docs:render:check` (DRIFT CLAUDE.md / AGENTS.md); reproduced on clean HEAD with my changes stashed, so it predates this fix round (sibling-wave doc drift, not segments code). Segments suite itself: 7/7 green.
 HANDOFF_TO_REVIEWER: yes — fix round complete, all critical/important findings addressed
 NEXT: ready for re-review
+
+## Reviewer Verdict (round 2)
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2 (single-model host — executor model identical; PLAN.md human-approved override applies, flagged per contract)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: `./node_modules/.bin/vitest run tests/core/observability/segments.test.js` → 7 pass / 0 fail / exit 0 (re-run by reviewer, 2026-09-24)
+- FINDINGS:
+  - P2 cursor-missed: FIXED — `readSegments.js:88-98,195-202` buffers records while `cursorPending`, discards on hit, flushes all retained records (limit-respecting) with `coverage.cursor_missed = true` on miss; matches documented contract. Regression assertion `miss.records == [4,5,6]` added to test 6.
+  - P2 symlinked active.jsonl: FIXED — `retention.js:218-219` rejects `st.isSymbolicLink()` with `unsafe_path` (parity with `rotateIfNeeded`); append now uses `O_WRONLY|O_CREAT|O_APPEND|O_NOFOLLOW` closing the lstat→append TOCTOU. New regression test `refuses to append through a symlinked active.jsonl` verifies unsafe_path + outside file untouched + rotateIfNeeded parity.
+  - P3 seal_conflict guard: FIXED — `retention.js:135,153` `linked` flag + post-loop `seal_conflict` return; no meta written for unsealed name.
+  - P3 quarantined/expired asymmetry: noted-only finding, unchanged, acceptable.
+- NEXT_STATUS_FOR_INDEX: approved
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

@@ -130,3 +130,5 @@ NEXT_STATUS_FOR_INDEX: approved_minor
 ```
 
 Notes: fingerprint hash correctly excludes IDs/durations/timestamps (shape-only, versioned via metric_version); savings claim only critical-path-attributed pattern-span ms with explicit method field; inconclusive items populate no claim and sort last; dangling evidence refs → TypeError contract verified by test; src/diagnostics untouched (confirmed via diff).
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

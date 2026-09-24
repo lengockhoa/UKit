@@ -11,10 +11,10 @@ Cycle: C54 — Data Foundation & Flight Recorder + unic-decision first-class (pl
 |---|---|---|---|---|---|---|---|
 |TASK-001|unic-decision first-class documentation guide|P0|M| approved_minor |-|unic/unic-smart|tasks/TASK-001.md|
 |TASK-002|Synthetic corpus, bench harness, measurement baseline|P0|M| approved_minor | unic/unic-smart |-|tasks/TASK-002.md|
-|TASK-003|Semantic schema, registry and validation|P0|M| changes_requested |-|-|tasks/TASK-003.md|
+|TASK-003|Semantic schema, registry and validation|P0|M| approved_minor |-|devin/swe-2|tasks/TASK-003.md|
 |TASK-004|Privacy gate: redaction before persistence|P0|M| approved_minor | unic/unic-smart |-|tasks/TASK-004.md|
 |TASK-005|unic-decision config binding: modelRoles.decision|P0|M| approved_minor | devin/swe-2 |-|tasks/TASK-005.md|
-|TASK-006|Segment store: integrity, recovery, rotation, hard caps|P0|M| changes_requested | devin/swe-2 |-|tasks/TASK-006.md|
+|TASK-006|Segment store: integrity, recovery, rotation, hard caps|P0|M| approved | devin/swe-2 |-|tasks/TASK-006.md|
 |TASK-007|Bounded recorder: emit, spans, stage config, flush|P0|M| approved_minor | devin/swe-2 |-|tasks/TASK-007.md|
 |TASK-008|Deterministic analytics: summary, rebuild, digest|P1|M| approved_minor |-|devin/swe-2|tasks/TASK-008.md|
 |TASK-009|UKit Support projector: OS paths, atomic sanitized snapshot|P0|M| approved |-|-|tasks/TASK-009.md|

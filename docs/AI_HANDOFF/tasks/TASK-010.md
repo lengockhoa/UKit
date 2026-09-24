@@ -129,3 +129,5 @@ NEXT: ready for review
     2. `decisionAdapter.js` — `applied` is true when `acknowledged === true` even if `status` is a non-applied value (e.g. 'rejected'); edge case unlikely in real receipts but the two signals can disagree.
     3. `emitRecord` silently drops records failing validation/sanitize — by design per spec, but a dropped-record counter would aid debugging; non-blocking.
 - NEXT_STATUS_FOR_INDEX: done
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

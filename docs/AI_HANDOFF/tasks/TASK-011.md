@@ -131,3 +131,5 @@ NEXT: ready for review
     - buildManifest `...rest` spread lets callers override `format`/`files` post-hoc; verifyManifest catches it, so defense holds — cosmetic.
   - confirmed: packageArtifact ceiling bump matches measured sizes (packed 2,466,398 → ceiling 2,492,000; unpacked 7,944,229 → 8,024,000) and follows the file's own bump convention with comments; zip reader is built-ins only (STORED+DEFLATE, CRC32, maxOutputLength, ratio+floor, traversal/method/parity gates); injection prose imported verbatim with `untrusted_prose_present` + `injection_signals`; format-version gate explicit (`unsupported_format_version`); import writes nothing, research-store ownership documented in header.
 - NEXT_STATUS_FOR_INDEX: done
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

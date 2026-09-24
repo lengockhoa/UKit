@@ -133,3 +133,5 @@ NEXT: ready for review
   - important: none
   - minor: overlay edit also reflowed an unrelated sentence ("Doing everything inline…") in omp-rules.md — harmless wording polish, no behavior change; ideally kept out of a config-binding task.
 - NEXT_STATUS_FOR_INDEX: approved
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override

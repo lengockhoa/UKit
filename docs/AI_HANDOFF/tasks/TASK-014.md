@@ -126,3 +126,5 @@ HANDOFF_TO_REVIEWER: yes — handoff.reviewer flow; Scorecard field names kept e
     - `compareScorecards` verdict `improvement` can rest on proxy metrics alone; mitigated by explicit `basis`/`notes` fields stating proxies never claim user-visible improvement — acceptable as designed.
     - `evaluateCase` `succeeded` fallback (no outcome record + zero open/failed spans) can mark a span-less run as success; conservative enough given `verification: 'unknown'` then caps quality at `unknown`.
 - NEXT_STATUS_FOR_INDEX: done
+
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override
