@@ -234,3 +234,24 @@ $ ../../node_modules/.bin/vitest run tests/audit/templateHooks.test.js tests/hoo
 - Known limitation kept (pre-existing, conservative): a flag's operand is consumed only when it cannot be a command, so exotic shapes like `sudo --prompt=x cat .env` still resolve correctly while `ssh -v host cat` relies on the flag-operand heuristic.
 
 STATUS: PASS
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; host only offers devin/swe-2 — equality unavoidable, review proceeded under unverified-model path)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/audit/templateHooks.test.js tests/hooks/{blockDangerous,blockDangerousModule,sensitiveDataGuard,sensitiveDataGuardModule,contextHardcapGate,contextWindowGuard,completionGateWrapper,handoffResumeHook,skillRouterHook,taskWatchdog,protectFiles,projectImportantHook,sessionEpisode,stopCoordinator,hookInputBounds}.test.js
+  result: 528 pass / 0 fail (16 files)
+TEST_PLAN_COVERAGE: all-followed — 10 new regression rows added to the D10 it.each covering both criticals
+FINDINGS:
+  critical:
+    - none — both prior criticals verified fixed in code and by live bypass attempts
+  important:
+    - none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-011.md — executor model unverified (host limitation: only devin/swe-2; reviewer == executor model). Human confirm before merge per gate rules.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Critical 1 verified: pending-operand consumption now runs before wrapper classification (sensitive-data-guard.mjs:269-277); `docker exec img cat .env`, `docker exec -it img cat .env`, `kubectl exec pod cat .env`, `kubectl exec -it pod -- cat .env`, `docker compose exec svc cat .env`, `sudo docker exec img cat .env`, `ssh host docker exec img cat .env` all return rc=2 live. Critical 2 verified: `DUMP_VERBS.has(headBase)` (:310); `/bin/cat .env`, `sudo /bin/cat .env`, `/usr/bin/head .env` all rc=2. No over-blocking: `ls .env`, `sudo ls .env`, `docker exec img ls .env` still rc=0. Live `.claude/` mirror byte-identical; `node --check` clean.

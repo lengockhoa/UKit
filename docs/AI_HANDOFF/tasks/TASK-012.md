@@ -247,3 +247,27 @@ ISSUES: none beyond the EXECUTOR_MODEL == REVIEWER_MODEL host limitation already
 noted by the reviewer (only devin/swe-2 available).
 HANDOFF_TO_REVIEWER: yes — critical findings resolved, fresh PASS output above.
 NEXT: ready for review
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same as reviewer — host limitation, only devin/swe-2 available)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/mirrorPayload.test.js tests/consistency/{installedMirrorSync,templateParity,ompAgentParity,ompCommandParity,ompContextLayer,ompDocsSync,projectImportantRuntimeParity,runtimeConfigParity,cliAndMirrorSafety}.test.js tests/hooks/{ompHookBridge,asyncLock,executionLedger,resumableRunWiring,hookTelemetry,outputCompressionHook,reinjectContextHook,transientFsRetry,withFileLock}.test.js
+  result: 357 pass / 1 fail (tests/audit/mirrorPayload.test.js:85) — exit 1; deterministic, reproduces on isolated re-run
+TEST_PLAN_COVERAGE: all-followed — case 1 now implemented as real output-equivalence tests (queryCodeIndex JSON-equal across 3 queries; routeTask vs deriveTaskRoute with wrapper-owned fields stripped); both new tests PASS
+FINDINGS:
+  critical:
+    - file: tests/audit/mirrorPayload.test.js:74-85 — the "installed mirror file list matches template" test still FAILS on re-run in the main checkout: `query-index-cache.json`, `resolve-context-cache.json`, and `query-index-cache.json.lock*` artifacts are mirror-only but absent from the runtimeState allowlist. These are legitimate runtime state written by the installed helpers (query-index.mjs:35, resolve-context.mjs:39, route-task.mjs:2571 write them under `<root>/.claude/ukit/`; the lock dirs are async-lock reclaim artifacts) — same category as already-allowlisted `route-cache.json`/`verify-context-cache.json`. The fix was verified in a clean worktree where no caches existed, so the gap was invisible there; it fails deterministically in any checkout where the installed helpers have run. Fix: add `query-index-cache.json` + `resolve-context-cache.json` to the runtimeState set and filter lock artifacts (e.g. `!rel.includes('.lock')`) alongside the existing `.bak` filter.
+  important: none — all prior findings verified fixed (see below)
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-012.md — EXECUTOR_MODEL == REVIEWER_MODEL (devin/swe-2): host limitation; executor model unverified — human confirm before merge.
+PRIOR_FINDINGS_VERIFIED:
+  - detectProjectContext.js: FIXED — stale mirror-only file deleted; no longer present in installed mirror.
+  - templateParity.test.js:60,74: FIXED — sync-installed-mirror.mjs re-run; `--check` reports "clean (257 scoped targets)"; templateParity (3) + installedMirrorSync (4) pass.
+  - test-plan case 1: FIXED — two substantive behavioral equivalence tests added and passing.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Fix round resolved all three prior findings correctly; the remaining failure is the same test's incomplete runtime-state allowlist — a one-line test fix, but the verification command does not pass as committed, which is CRITICAL per the severity ladder.

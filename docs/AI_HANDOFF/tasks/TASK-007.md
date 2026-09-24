@@ -238,3 +238,23 @@ $ vitest run tests/index/indexCoreParity.test.js tests/index/indexIncrementalRef
 Note: `yarn vitest` unavailable in worktree (no node_modules); ran main checkout's vitest binary against the worktree cwd — same suite, same result.
 
 ### Status: PASS
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/indexRouting.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactContext.test.js tests/index/impactCatalog.test.js tests/index/verificationPlan.test.js tests/index/gitHooks.test.js tests/index/indexing.test.js tests/cli/index.test.js tests/consistency/templatePathStaleness.test.js
+  result: 258 pass / 0 fail (10 files); mirror parity suites (indexCoreParity, indexIncrementalRefresh, installedMirrorSync): 35 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — +2 regression describes cover both prior findings; RED_OUTPUT contains real ReferenceError + classification failures
+FINDINGS:
+  critical: none — index-core.mjs:970 restores `const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));` before the `canReuseArchetypes` gate, matching src/index/buildIndex.js:973; new test drives `buildCodeIndex({changedFiles})` through the no-op-hint path and passes
+  important: none — src/index/resolveContext.js:52 `containsSignalWord` now matches `\\b<signal>(?:s|es|ed|d|ing)?\\b`; 'authentication'/'authorization'/'flakiness' added explicitly to RISKY_SIGNALS; 'timeouts'/'migrations'/'deadlocked'/'permissions' classify `non-trivial` again while 'score'/'author'/'context'/'install ' guards hold (existing tests green); identical code synced at index-core.mjs:1395-1401,1537-1566
+  minor:
+    - file: src/index/verificationPlan.js:147 — stale comment vs `test:release-core` preference intentionally left as-is (comment-only)
+    - file: executor report — EXECUTOR_MODEL unverified: host only provides devin/swe-2, reviewer == executor model; human confirm before merge
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Both prior findings verified fixed in code, not just reported. Inflection suffix is a deliberate trade-off — 'cores'/'raced' now flag non-trivial, acceptable vs the prior substring false-positives.

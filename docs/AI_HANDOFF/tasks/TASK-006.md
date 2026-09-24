@@ -296,3 +296,22 @@ Adjacent consumer suite also green: tests/cli/memoryCommand.test.js (44 tests).
 
 STATUS: PASS
 NEXT: ready for re-review
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (host only offers this model — same-model refusal waived per orchestrator constraint; treated as unverified)
+EXECUTOR_MODEL: devin/swe-2
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/memory.test.js tests/core/memoryRetrieval.test.js tests/core/memoryMigration.test.js tests/core/memoryV2.test.js tests/core/userMemory.test.js tests/core/learningCandidates.test.js tests/core/deltaOverlays.test.js tests/core/migrateLegacy.test.js
+  result: 100 pass / 0 fail (8 files, fresh run this re-review)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none — round-1 important finding verified fixed: src/core/memory/userMemory.js:60-70 `removeUserRecord` runs the find+filter RMW inside `mutateRecordStore` (withFileLock, same serialization as add/update); src/cli/commands/memory.js:299-302 migrated to it and `loadUserRecords`/`saveUserRecords` imports dropped; no other unlocked RMW caller remains in src/. D10 regression tests (tests/audit/memory.test.js:400-435) assert concurrent forget+8 adds lose nothing and absent-id returns null without touching the store — real assertions, GREEN on fresh run.
+  minor:
+    - carried over, still open per fix-round scope: src/core/memory/migrate.js:336-341 counts.total/migrated reports built-not-added on marker-less re-run; src/core/memory/storeV2.js:6 stale import-cycle comment; storeV2.js:24-25 stray double blank line.
+    - process: executor model unverified — reviewer == executor (devin/swe-2) due to host limitation; human, please confirm before merge.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Unlocked-RMW defect class is now closed at the CLI consumer; residual minors are cosmetic and logged for a future cleanup pass.

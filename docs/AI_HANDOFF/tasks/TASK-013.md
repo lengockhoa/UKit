@@ -271,3 +271,22 @@ HANDOFF_TO_REVIEWER: yes — critical finding fixed, verification green; task re
 NEXT: ready for re-review
 
 Status: PASS
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/payloadDocs.test.js tests/consistency/configDocsSync.test.js tests/consistency/contextDocsParity.test.js tests/consistency/docArchiveLinks.test.js tests/consistency/docRegistry.test.js tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/consistency/instructionRender.test.js tests/consistency/instructionRules.test.js tests/consistency/liveStateDocs.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/rootReadme.test.js tests/consistency/staleVersionProse.test.js tests/consistency/templatePathStaleness.test.js tests/consistency/bugDocs.test.js tests/manifest/validateManifest.test.js tests/manifest/adapterSync.test.js tests/manifest/userManifest.test.js
+  result: 331 pass / 0 fail (18 files; first rerun hit the same stale gitignored CLAUDE.md/AGENTS.md render drift as round 0 — re-rendered via `yarn docs:render`, then green; not caused by this diff)
+TEST_PLAN_COVERAGE: all-followed — prior critical finding fixed; sweep scope corrected, defect-guarding assertion unchanged
+FINDINGS:
+  critical: []
+  important: []
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-013.md — executor model unverified: reviewer runs the same devin/swe-2 (host limitation, only this model available); human please confirm before merge.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Verified the fix directly: sweep now enumerates bin/src/scripts/template_project/template_user/manifests + root docs + top-level docs/*.md only (583 files); repo docs/AI_HANDOFF/** and docs/{archive,plans,research,pstack,_baseline,AI_REPORT}/** contribute 0 files; docs/{STATUS,WORKLOG}.md skipped; tests/ and gitignored install mirrors not walked. The only AI_HANDOFF paths swept are template_project/docs/AI_HANDOFF/ seeds — shipped surfaces, correctly in scope. Not a no-op: QUICK_START.md remains swept and the regex still fires on `npm install -g @ukit/cli` while ignoring prose mentions.

@@ -220,3 +220,29 @@ ISSUES:
 
 HANDOFF_TO_REVIEWER: yes — verification gate now green end-to-end; reviewer should confirm the 3.0.5 CHANGELOG entry covers the fix-round scope.
 NEXT: orchestrator — copy back to main, `git tag v3.0.4 v3.0.5 && git push origin main --tags`, `gh release create` for both, then close cycle C53.
+
+## Reviewer Verdict (fix round 1 re-review)
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; unverified — host limitation, only this model available)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn release:verify
+  result: FAIL — 2 test files failed (tests/audit/mirrorPayload.test.js, tests/core/packageVersion.test.js); 4127/4129 passed; exit 1 at "Core test suite" step
+  command: yarn vitest run tests/consistency/staleVersionProse.test.js tests/consistency/releaseTruthfulness.test.js tests/consistency/docContracts.test.js
+  result: PASS — 35/35
+  command: node scripts/release/verify-release.mjs --post-publish
+  result: PASS — package.json = npm registry = 3.0.5
+TEST_PLAN_COVERAGE: all-followed (release verified via release:verify + parity script; no new logic → no new test files, justified)
+FINDINGS:
+  critical:
+    - file: tests/audit/mirrorPayload.test.js:66-86 — prior critical NOT fixed at root cause. The fix deleted stale mirror files once, but `query-index-cache.json`, `resolve-context-cache.json`, and `*.lock*`/`*.reclaim-*` files are runtime caches written by the shipped scripts themselves (template_project/.claude/ukit/index/query-index.mjs:35, resolve-context.mjs:39, route-task.mjs:2571). They regenerate on every index query, and sync-installed-mirror.mjs:238 explicitly leaves mirror-only files in place — `ukit install` never prunes them. The test fails on ANY workspace that has run an index query (reproduced: `yarn vitest run tests/audit/mirrorPayload.test.js` → 1 failed, unexplained = [query-index-cache.json, resolve-context-cache.json, ...]). Correct fix per original review: extend `runtimeState` allowlist to cover runtime-generated caches/locks (or skip non-template files under the gitignored installed mirror), not one-time deletion.
+    - file: tests/core/packageVersion.test.js:31 — fails on main checkout: `.ukit/storage/config.json` version = 3.0.4 vs package.json 3.0.5. Runtime config only refreshes via `ukit install`; after any version bump the test is red until re-hydration. Executor's worktree passed only because hydration ran post-bump. Either the release flow must re-run `ukit install` after bumping (and the requirement documented), or the test must tolerate a stale-but-older runtime version.
+  important: []
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-015.md — executor model unverified: reviewer runs the same devin/swe-2 (host limitation); human please confirm before merge.
+    - file: package.json — git tags v3.0.4 + v3.0.5 and GitHub Releases still pending on main (orchestrator-owned post-merge); npm registry already at 3.0.5.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Diff itself remains correct — 3.0.5 bump, accurate fix-round CHANGELOG, npm parity confirmed. Block is the same verification-gate defect as round 0: the mirror-parity test asserts on a gitignored runtime dir that shipped scripts legitimately write to; deleting the files once is not a fix. payloadDocs stale-prose scoping (the other round-0 critical) IS correctly fixed — sweep now restricted to shipped surfaces.
