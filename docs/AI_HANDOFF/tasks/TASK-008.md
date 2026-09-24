@@ -174,3 +174,9 @@ FINDINGS:
     - file: src/decision/shadow.js:222 — `probabilityBands` still emits 'unknown' for dropped questions while `agreement` now excludes them; two receipt fields use different key sets. Defensible for schema stability, noted for awareness.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: All six fixes verified against source — probe claim is synchronous before first await (client.js:233-234), failed probe re-opens via openedAt refresh (client.js:316), leaseChoices unified at all 3 sites, registry deep-freeze safe (registerDecision only appends), agreement scored over asked keys, __proto__ skip correct. Single-flight gate is sound.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

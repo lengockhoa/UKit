@@ -181,3 +181,9 @@ FINDINGS:
     - file: src/core/uninstall.js:458 — `didRemove || recursive` skip means a *failed* recursive removal is no longer surfaced; pre-existing silent-false behavior, unchanged by this diff.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Round-2 verdict under the unverified-model ruling (replaces the Round-1 model-equality refusal). Substantive review clean: the data-loss fix (tracked file entries → removeFileOrLinkOnly + refused-dir warning) is sound, symmetric with link handling, and the regression test reproduces the pre-fix loss; legacy fallback keeps recursive semantics deliberately (no per-file ownership metadata).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

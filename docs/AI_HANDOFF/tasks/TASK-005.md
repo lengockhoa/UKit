@@ -190,3 +190,9 @@ FINDINGS:
     - executor model unverified — host limitation: only devin/swe-2 available, reviewer == executor model; human please confirm before merge
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: All 11 defects verified against source: files.json {items} shape confirmed at producer (buildIndex.js:421), drainDirty has no non-test callers, sweepTeeCache now verbatim-matches runtime twin output-compression.mjs:442-509 (BUG-C22-10), JsonGraphStore._load honors never-throws contract, addFileNode is idempotent so callee-node fix is safe. No codeintel mirror twins exist; drift check clean.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

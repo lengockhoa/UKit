@@ -219,3 +219,9 @@ FINDINGS:
     - file: tests/audit/diagnosticsRender.test.js:186 — case-5 pins classifyHang exports + isLedgerFilename as test-only consumers; recorded finding, intentional
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: All 7 claimed defects verified real in the diff (NaN slice, prototype-chain `in`, null crash, ignored packageManager field, verbatim duplicate helper, missing legacy signature, uncaught SyntaxError). routeOutcomes dedupe is semantics-identical to the deleted private copy; detectStack fix matches the detectProjectContext precedent.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

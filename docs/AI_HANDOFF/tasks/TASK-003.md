@@ -193,3 +193,9 @@ FINDINGS:
     - src/core/gatewayProbe.js:521-533 — the invalid-baseUrl `failure()` object merges streaming fields (eventsReceived/firstEventMs/chunks/buffered) and non-streaming fields (httpOk/isAnthropicMessage/requestIdPresent/bodyBytes) into one shape used for both `streaming` and `nonStreaming`; harmless superset (all consumers only read ok/error/verdict here) but the two result shapes are normally distinct — acceptable, noted for future shape drift
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: All 7 fixes verified against source: D1 lowercase normalization covers both allowlist entry points; D2 validates exactly the 4 iterated surface keys and fails closed via UKIT_EPOLICY; D3a/D3b honor the never-throws contracts; D5 aligns 'ask' counting with permissionDoctor (fail-open gap closed); D6 is genuinely async (fs = node:fs/promises, test makes sync reads fatal); D7 matches the file's never-fatal posture. No regression risk: changed behavior only affects previously-crashing or silently-wrong inputs.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

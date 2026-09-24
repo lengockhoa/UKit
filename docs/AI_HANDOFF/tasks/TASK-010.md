@@ -173,3 +173,9 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-010.md — executor model unverified: host limitation left only devin/swe-2 available, so reviewer == executor model; human please confirm before merge.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Substantive review done — arg-parse fixes are uniform and correct (missing-value → exit 2/non-zero, unknown flag → error, `--` separator handling in triage is right); unreadable-file surfacing reuses the discovery snapshot (no extra enumeration); audit-perf spawnSync/execFileSync now carry timeout+SIGKILL and the wedged-hook test proves it. execFileSync timeout degrades to [] via existing catch — acceptable.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

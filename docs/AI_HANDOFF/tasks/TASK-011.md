@@ -255,3 +255,9 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-011.md — executor model unverified (host limitation: only devin/swe-2; reviewer == executor model). Human confirm before merge per gate rules.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Critical 1 verified: pending-operand consumption now runs before wrapper classification (sensitive-data-guard.mjs:269-277); `docker exec img cat .env`, `docker exec -it img cat .env`, `kubectl exec pod cat .env`, `kubectl exec -it pod -- cat .env`, `docker compose exec svc cat .env`, `sudo docker exec img cat .env`, `ssh host docker exec img cat .env` all return rc=2 live. Critical 2 verified: `DUMP_VERBS.has(headBase)` (:310); `/bin/cat .env`, `sudo /bin/cat .env`, `/usr/bin/head .env` all rc=2. No over-blocking: `ls .env`, `sudo ls .env`, `docker exec img ls .env` still rc=0. Live `.claude/` mirror byte-identical; `node --check` clean.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

@@ -192,3 +192,9 @@ FINDINGS:
     - file: tests/audit/testHealth.test.js:160 — tests-map gap fallback accepts any test file merely containing the module basename string; coincidental mentions (comments, similar names) can mask a real coverage gap. Acceptable as a floor, but the 3 justified entries should be re-checked if those modules grow public surface.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Six defects fixed and verified: handoff suite self-provisioning (19/50 → 50/50), taskWatchdog stop-coordinator wiring, claudemd-unic doc-drift, worktree-hook-bypass TASK-223/TASK-019 matrices, dead it.skip branches in ompContextLayer/ompAgentParity. Repaired assertions spot-checked against real files (stop-coordinator.mjs references task-watchdog.mjs; unicjsc.com lives in both UKIT_INTERNALS.md copies). package.json version bump in range belongs to TASK-015 commit bf22b6a4, not this task — no scope violation.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

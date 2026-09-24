@@ -315,3 +315,9 @@ FINDINGS:
     - process: executor model unverified — reviewer == executor (devin/swe-2) due to host limitation; human, please confirm before merge.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Unlocked-RMW defect class is now closed at the CLI consumer; residual minors are cosmetic and logged for a future cleanup pass.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

@@ -258,3 +258,9 @@ FINDINGS:
     - file: executor report — EXECUTOR_MODEL unverified: host only provides devin/swe-2, reviewer == executor model; human confirm before merge
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Both prior findings verified fixed in code, not just reported. Inflection suffix is a deliberate trade-off — 'cores'/'raced' now flag non-trivial, acceptable vs the prior substring false-positives.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

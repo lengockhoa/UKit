@@ -290,3 +290,9 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-013.md — executor model unverified: reviewer runs the same devin/swe-2 (host limitation, only this model available); human please confirm before merge.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Verified the fix directly: sweep now enumerates bin/src/scripts/template_project/template_user/manifests + root docs + top-level docs/*.md only (583 files); repo docs/AI_HANDOFF/** and docs/{archive,plans,research,pstack,_baseline,AI_REPORT}/** contribute 0 files; docs/{STATUS,WORKLOG}.md skipped; tests/ and gitignored install mirrors not walked. The only AI_HANDOFF paths swept are template_project/docs/AI_HANDOFF/ seeds — shipped surfaces, correctly in scope. Not a no-op: QUICK_START.md remains swept and the regex still fires on `npm install -g @ukit/cli` while ignoring prose mentions.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

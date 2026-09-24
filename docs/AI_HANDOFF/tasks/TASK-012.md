@@ -328,3 +328,30 @@ already noted (only devin/swe-2 available).
 HANDOFF_TO_REVIEWER: yes — critical finding resolved, fresh PASS output above
 with the failing state reproduced.
 NEXT: ready for review
+
+## Reviewer Verdict (fix round 2 re-review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same as reviewer — host limitation, only devin/swe-2 available)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/mirrorPayload.test.js tests/consistency/{installedMirrorSync,templateParity,ompAgentParity,ompCommandParity,ompContextLayer,ompDocsSync,projectImportantRuntimeParity,runtimeConfigParity,cliAndMirrorSafety}.test.js tests/hooks/{ompHookBridge,asyncLock,executionLedger,resumableRunWiring,hookTelemetry,outputCompressionHook,reinjectContextHook,transientFsRetry,withFileLock}.test.js
+  result: 358 pass / 0 fail (19 files) — exit 0, re-run in the main checkout WITH the previously-failing artifacts present (query-index-cache.json, resolve-context-cache.json, .lock/, .lock.reclaim-2-*/-6-*)
+TEST_PLAN_COVERAGE: all-followed
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-012.md — EXECUTOR_MODEL == REVIEWER_MODEL (devin/swe-2): host limitation; executor model unverified — human confirm before merge.
+PRIOR_FINDINGS_VERIFIED:
+  - tests/audit/mirrorPayload.test.js:74-85 runtime-state allowlist: FIXED — fixed Set replaced by isRuntimeState predicate (tests/audit/mirrorPayload.test.js:78-85): explicit hook-state names (skill-router-state.json, verification-progress.json, permission-usage.json, permission-audit.log) + `*-cache.json` + `.lock/` + `.lock.reclaim-` classes. Verified against the live artifacts in this checkout — the exact state that failed round 1 now passes; the predicate matches the artifact class rather than enumerating filenames, so future cache/lock names are covered.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: One-line-class fix verified against the real failing state; no residual issues beyond the standing model-equality host limitation.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

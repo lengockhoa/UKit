@@ -256,3 +256,9 @@ Loop cap reached (2 rounds); planner applied every Round 2 finding directly:
     TASK-012 Target Files as audit-only surfaces — fix surface stays in owning
     template tasks (011/013) + `template_project/.codex/**`, preserving wave-1
     disjointness.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.

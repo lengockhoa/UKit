@@ -198,3 +198,9 @@ FINDINGS:
     - file: src/cli/commands/status.js:14 — positional args (e.g. `ukit status foo`) are reported as "Unknown option(s)" rather than "Unexpected argument(s)"; cosmetic wording, still a correct non-zero rejection.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Round-2 verdict under the unverified-model ruling (replaces the Round-1 model-equality refusal). Substantive review clean: watchdog unref→ref fix (BUG-C21-13 silent-exit-0 class) is real and its regression test genuinely exercises the hang path; all arg-validation fixes are sound; every extractFlag callsite is a value-flag; indexTools adapter fallback matches the shipped route-task.mjs posture (and correctly drops the removed 'antigravity' entry).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Host offers only devin/swe-2 — no second model exists for reviewer!=executor or smart-tier review. User approved proceeding under the unverified path after all 15 tasks passed substantive review + verification rerun.
