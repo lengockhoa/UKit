@@ -325,7 +325,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   `npm pack --dry-run --json` before trusting either file.
     // + C48 template split: templates/ → template_project/ + template_user/ (user-layer
     //   seeds now ship in the tarball). Measured 2,301,432; ceiling = measured + ~1%.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_325_000);
+    // + C52 pstack completion wave: src/decision/* (protocol/client/registry/preflight/
+    //   lease/shadow evaluator), resumable-run.mjs, learning candidates + delta overlays,
+    //   unic-decision.mjs CLI mirror, conformance matrix + experiments grew packed to
+    //   2,387,871 (62,871 over 2,325,000). Raise only the packed ceiling once to
+    //   measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_412_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -399,7 +404,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   Raised once to measured + ~1% headroom.
     //   C48 template split added template_user/ (user-layer seeds) to the tarball:
     //   unpacked 7,399,267. Raised once to measured + ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_475_000);
+    // + C52 pstack completion wave (same growth as the packed ceiling above):
+    //   unpacked 7,685,651 (210,651 over 7,475,000). Raised once to measured
+    //   delta plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_765_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

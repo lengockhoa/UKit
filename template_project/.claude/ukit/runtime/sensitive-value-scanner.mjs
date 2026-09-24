@@ -19,13 +19,10 @@
 
 import { createHash } from 'node:crypto';
 
-// Hook-context self-deadline (2.4.1 orphan-leak class): a hook wrapper passes
-// UKIT_HOOK_DEADLINE_MS so a wedged scan can never orphan this process past
-// the hook budget. CLI usage never sets it and is never self-killed.
-const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
-if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
-  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-}
+// No import-time deadline: this is a pure library (no CLI entry). Deadline
+// policy belongs to the hook entry point that imports it — an import-time
+// process.exit timer races the importer's §8 announce and exits silently
+// (BUG-C23-04 class regression).
 
 function sha256(value) {
   return createHash('sha256').update(value).digest('hex');

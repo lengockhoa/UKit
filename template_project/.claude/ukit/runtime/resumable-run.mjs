@@ -27,13 +27,10 @@ import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { scanText } from './sensitive-value-scanner.mjs';
 import { buildRuntimePaths, readJson } from './token-utils.mjs';
 
-// Hook-context self-deadline (2.4.1 orphan-leak class): wrapper hooks pass
-// UKIT_HOOK_DEADLINE_MS so a wedged read/write can never orphan this process
-// past the hook budget. CLI usage never sets it and is never self-killed.
-const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
-if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
-  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-}
+// Deadline policy lives at the hook entry point (reinject-context.mjs arms
+// UKIT_HOOK_DEADLINE_MS and announces via §8 systemMessage). A library module
+// must never arm its own process.exit timer at import time — it raced the
+// importer's announcing deadline and produced silent exit-0 (BUG-C23-04 class).
 
 export const RESUMABLE_RUN_SCHEMA_VERSION = 1;
 

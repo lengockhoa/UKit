@@ -8,13 +8,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 
-// Hook-context self-deadline (2.4.1 orphan-leak class): wrapper hooks pass
-// UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the
-// hook budget. CLI usage never sets it and is never self-killed.
-const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
-if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
-  setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-}
+// Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
+// CLI invocation (see isDirectRun below) — never at import time. An import-time
+// process.exit timer races the importer's own §8-announcing deadline and exits
+// the host hook silently (BUG-C23-04 class regression).
 
 const LEDGER_VERSION = 1;
 const RESUME_INTENT_VERSION = 1;
@@ -2299,6 +2296,11 @@ function isDirectRun() {
 }
 
 if (isDirectRun()) {
+  // Self-deadline for direct hook/CLI invocation only (see note at top).
+  const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10);
+  if (Number.isFinite(HOOK_DEADLINE_MS) && HOOK_DEADLINE_MS > 0) {
+    setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+  }
   main().catch((error) => {
     process.stderr.write(`[ukit-execution-ledger] ${error?.message || error}\n`);
     process.exitCode = 1;
