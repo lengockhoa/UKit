@@ -76,3 +76,41 @@ and add any additional memory reader/writer found (e.g. `src/core/runtimePaths.j
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec001 (feature-implementer, worktree .worktrees/task-001)
+
+RED_OUTPUT: |
+  $ ../../node_modules/.bin/vitest run tests/docs/memoryInventory.test.js
+  (yarn test initially failed: worktree has no node_modules; fixed by symlinking
+  node_modules/.bin → main repo, then `yarn test` works verbatim)
+  Test Files  1 failed (1)
+       Tests  4 failed (4)   — ENOENT docs/AI_HANDOFF/inventory/memory-io-inventory.md
+
+Verification Output: |
+  $ yarn test tests/docs/memoryInventory.test.js
+  $ vitest run tests/docs/memoryInventory.test.js
+   ✓ tests/docs/memoryInventory.test.js (4 tests) 6ms
+   Test Files  1 passed (1)
+        Tests  4 passed (4)
+  Done in 0.41s.
+  Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+  git status: only the two new files; no modifications under src/, template_project/, bin/, manifests/.
+
+Status: PASS
+
+Note: |
+  Table has 26 rows: the 15 required paths + 11 discovered consumers
+  (doctor.js, metrics.js, status.js, codeintel/analogy.js, learning/patternProposals.js,
+  fileOps.js, runtimePaths.js, userPaths.js, token-utils.mjs, skill-router.sh,
+  .omp/hooks/pre/ukit-bridge.js). Audited-but-not-consumers recorded below the table:
+  runtimeConfig.js (flags only), src/decision/* (grep-verified zero memory refs),
+  cli/index.js (dispatch only), .codex/.omp docs (prose only). test-path values taken
+  from .cache/index/tests-map.json where present, else nearest covering suite;
+  recordStore.js has no direct test file → mapped to tests/core/memoryV2.test.js
+  (exercises it via storeV2/userMemory). kind for pure helpers: hygiene.js = writer
+  (transform feeding persist), path/schema helpers = both — convention documented in
+  the doc preamble.

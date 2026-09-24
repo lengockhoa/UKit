@@ -1,0 +1,18 @@
+{
+  "id": "demo",
+  "conventions": [
+    "use ESM modules everywhere"
+  ],
+  "activeRules": [
+    "never commit node_modules"
+  ],
+  "decisions": [
+    { "what": "chose vitest over jest", "why": "native ESM support", "when": 1755000000000 }
+  ],
+  "architecture": "layered CLI over core modules",
+  "techStack": ["node", "vitest"],
+  "patternCandidates": [
+    { "text": "repeated fix: null-check before map", "status": "pending", "detectedAt": 1755500000000 }
+  ],
+  "updatedAt": 1756000000000
+}

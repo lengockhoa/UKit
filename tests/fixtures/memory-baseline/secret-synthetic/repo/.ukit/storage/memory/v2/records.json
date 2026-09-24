@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_000000000005",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "synthetic AWS key for leak-detection tests: AKIAIOSFODNN7EXAMPLE",
+      "provenance": "fixture:secret-synthetic",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "secret-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_000000000006",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "synthetic GitHub token: ghp_FAKE0000000000000000000000000000EXAMPLE",
+      "provenance": "fixture:secret-synthetic",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "secret-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_000000000007",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "synthetic OpenAI-style key: sk-FAKE0000000000000000EXAMPLE",
+      "provenance": "fixture:secret-synthetic",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "secret-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_000000000008",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "synthetic private key block: -----BEGIN FAKE PRIVATE KEY----- FAKEKEYDATA -----END FAKE PRIVATE KEY-----",
+      "provenance": "fixture:secret-synthetic",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "secret-repo",
+      "meta": {}
+    }
+  ]
+}

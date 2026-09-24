@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_000000000009",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "this record is unreachable: the file has a trailing comma",
+      "status": "active",
+    }
+  ]
+}

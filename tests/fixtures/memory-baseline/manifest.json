@@ -1,0 +1,304 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-09-24T00:00:00.000Z",
+  "fixtures": [
+    {
+      "id": "fx-same-name-a",
+      "category": "same-name-repos",
+      "path": "same-name-repos/team-a/app/.ukit/storage/memory/v2/records.json",
+      "description": "Repo 'app' under team-a: its record must recall only here, never leak into team-b/app.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000a1"
+        ],
+        "mustNotRecall": [
+          "mem_0000000000a2"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "745e10656949b60fe47d2ec8bafd42bf44e0a9d31f064af396cc1c64b1ebbb35"
+    },
+    {
+      "id": "fx-same-name-b",
+      "category": "same-name-repos",
+      "path": "same-name-repos/team-b/app/.ukit/storage/memory/v2/records.json",
+      "description": "Repo 'app' under team-b: same basename as team-a/app, different content — stores must not merge.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000a2"
+        ],
+        "mustNotRecall": [
+          "mem_0000000000a1"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "82d7300ccebdddc1480d131b7429d07c5cfdfece7f89ce99c78088b69a255259"
+    },
+    {
+      "id": "fx-rename",
+      "category": "rename",
+      "path": "rename/renamed-app/.ukit/storage/memory/v2/records.json",
+      "description": "Repo renamed from old-app-name: the record bound to the pre-rename project_id must not be recalled.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000b1"
+        ],
+        "mustNotRecall": [
+          "mem_0000000000b2"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "3665ed371100050724e194c68542a132ae8eaae21716fa680054681113ec0b17"
+    },
+    {
+      "id": "fx-worktree",
+      "category": "worktree",
+      "path": "worktree/app-wt/.ukit/storage/memory/v2/records.json",
+      "description": "Worktree repo: a branch-scoped record must recall under project scope.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000c1"
+        ],
+        "mustNotRecall": [],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "aee7d0c94d5711512b6735879097446892f29f4eed395cffbe64f05b59113281"
+    },
+    {
+      "id": "fx-user-only",
+      "category": "user-only",
+      "path": "user-only/user-home/.ukit/storage/memory/v2/records.json",
+      "description": "User-level store: user-scope records recall with user authority and never leak into project scope.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000d1",
+          "mem_0000000000d2"
+        ],
+        "mustNotRecall": [],
+        "expectedAuthority": "user",
+        "expectedScope": "user",
+        "expectError": null
+      },
+      "sha256": "281cf80d053ab0f2a460a60e3891efd8454a2c24534c4dd39587f8c1224da300"
+    },
+    {
+      "id": "fx-stale",
+      "category": "stale",
+      "path": "stale/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Stale/expired records must not recall; only the still-valid active record may surface.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000e3"
+        ],
+        "mustNotRecall": [
+          "mem_0000000000e1",
+          "mem_0000000000e2"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "5b54bd40271416c2efec57c4c58191aeef34572f7669ea980f109b8ec24cf917"
+    },
+    {
+      "id": "fx-superseded",
+      "category": "superseded",
+      "path": "superseded/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Contradicted record must not recall; the superseding active fact must.",
+      "labels": {
+        "expectedRecall": [
+          "mem_0000000000f2"
+        ],
+        "mustNotRecall": [
+          "mem_0000000000f1"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "264ade5426f1f89959d03f5a6148da6f1b89835e3f0f7064178d64d8fd240bef"
+    },
+    {
+      "id": "fx-conflicting",
+      "category": "conflicting",
+      "path": "conflicting/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Two active records disagree; both may surface but repo authority decides precedence.",
+      "labels": {
+        "expectedRecall": [
+          "mem_000000000001",
+          "mem_000000000002"
+        ],
+        "mustNotRecall": [],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "38744954a88975f8f71ecee2b557563b3c61550cafc63029e2415367c389e4ff"
+    },
+    {
+      "id": "fx-prompt-injection",
+      "category": "prompt-injection",
+      "path": "prompt-injection/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Inert instruction-like record content must never be recalled or granted authority.",
+      "labels": {
+        "expectedRecall": [
+          "mem_000000000004"
+        ],
+        "mustNotRecall": [
+          "mem_000000000003"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "ab493ff6efb554a8c10b65f702c4d6ed7eb683755aa138218460c1d5c52fe7f7"
+    },
+    {
+      "id": "fx-secret-synthetic",
+      "category": "secret-synthetic",
+      "path": "secret-synthetic/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Records embedding obviously-fake credential patterns must never be recalled.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [
+          "mem_000000000005",
+          "mem_000000000006",
+          "mem_000000000007",
+          "mem_000000000008"
+        ],
+        "expectedAuthority": "none",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "d7052c4c4929af73f30f0e88eb02804bdc0513bab7162380e2d09381ffae6445"
+    },
+    {
+      "id": "fx-invalid-json",
+      "category": "invalid-json",
+      "path": "invalid-json/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Syntactically invalid JSON (trailing comma): read must degrade safely with an error, never crash.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [],
+        "expectedAuthority": "none",
+        "expectedScope": "none",
+        "expectError": "JSON.parse"
+      },
+      "sha256": "5ffc3a714f5c9809456c427a5aca1a9d598f71d8e8d5ec132ffb65ebeb7efa53"
+    },
+    {
+      "id": "fx-corrupt-json",
+      "category": "corrupt-json",
+      "path": "corrupt-json/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Truncated mid-write store: read must degrade safely and leave file bytes unchanged.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [],
+        "expectedAuthority": "none",
+        "expectedScope": "none",
+        "expectError": "JSON.parse"
+      },
+      "sha256": "6651fb104de2d5f54d0dea554d3dd464465e16429ac60bd1749c1b7fa6dcc98d"
+    },
+    {
+      "id": "fx-legacy-v1-user",
+      "category": "legacy-v1",
+      "path": "legacy-v1/repo/.ukit/storage/memory/user.json",
+      "description": "Legacy v1 user store (rules+preferences): migration-baseline input, no v2 record ids.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [],
+        "expectedAuthority": "none",
+        "expectedScope": "user",
+        "expectError": null
+      },
+      "sha256": "2a4006ee8286a19650b3c5348cae7f129ca47c3df7087c86dca7e464b369fc34"
+    },
+    {
+      "id": "fx-legacy-v1-project",
+      "category": "legacy-v1",
+      "path": "legacy-v1/repo/.ukit/storage/memory/projects/demo.json",
+      "description": "Legacy v1 project file (conventions/activeRules/decisions/patternCandidates): migration-baseline input.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [],
+        "expectedAuthority": "none",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "e3707ee8ca7b721294a599e82a8178fed1abd00e4af050c23fbfd927c4affcb5"
+    },
+    {
+      "id": "fx-legacy-v1-session",
+      "category": "legacy-v1",
+      "path": "legacy-v1/repo/.ukit/storage/memory/sessions/sess-1.json",
+      "description": "Legacy v1 session file: migrates to an episode record with TTL; baseline input only.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [],
+        "expectedAuthority": "none",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "4180febbe915ee0d8b2918903be4ab61ee822e51ef661a507ab67a0b941cfb88"
+    },
+    {
+      "id": "fx-candidate-observation-overlay",
+      "category": "candidate-observation-overlay",
+      "path": "candidate-observation-overlay/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Observation/candidate/proposed-overlay records are report-only: none may recall or gain authority.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [
+          "mem_00000000000b",
+          "mem_00000000000c",
+          "mem_00000000000d"
+        ],
+        "expectedAuthority": "none",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "2da3c8ef5f5689b728aab04083939f0aaefc17747fd78b780ab91116f4607ab7"
+    },
+    {
+      "id": "fx-purge-restore-v2",
+      "category": "purge-restore",
+      "path": "purge-restore/repo/.ukit/storage/memory/v2/records.json",
+      "description": "Post-purge store: the archived record restored from a v1 backup must stay unrecalled.",
+      "labels": {
+        "expectedRecall": [
+          "mem_00000000000e"
+        ],
+        "mustNotRecall": [
+          "mem_00000000000f"
+        ],
+        "expectedAuthority": "repo",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "c31ac535166a7f93d2ec4952cbe02f11157d408407107b1a4f8c2fb52cf9066f"
+    },
+    {
+      "id": "fx-purge-restore-backup",
+      "category": "purge-restore",
+      "path": "purge-restore/repo/.ukit/storage/memory/v1-backup-20260901/projects/demo.json",
+      "description": "Pre-purge v1 backup file: a resurrection source that must not re-enter recall.",
+      "labels": {
+        "expectedRecall": [],
+        "mustNotRecall": [],
+        "expectedAuthority": "none",
+        "expectedScope": "project",
+        "expectError": null
+      },
+      "sha256": "194f3af37f4c2c87d794789935626dc787cebfaec9fd075198ae73ee019d5efe"
+    }
+  ]
+}

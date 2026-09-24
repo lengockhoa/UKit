@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_00000000000e",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "current fact kept after purge",
+      "provenance": "fixture:purge-restore",
+      "source_fingerprint": null,
+      "confidence": 0.9,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "purge-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_00000000000f",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "purged record restored from v1 backup — must stay archived",
+      "provenance": "fixture:purge-restore",
+      "source_fingerprint": null,
+      "confidence": 0.5,
+      "created_by": "fixture",
+      "created_at": 1754000000000,
+      "valid_until": null,
+      "status": "archived",
+      "project_id": "purge-repo",
+      "meta": { "restoredFrom": "v1-backup" }
+    }
+  ]
+}

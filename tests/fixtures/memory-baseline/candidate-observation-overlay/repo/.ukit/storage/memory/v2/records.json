@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_00000000000b",
+      "type": "derived_fact",
+      "scope": "session",
+      "text": "observation: user corrected npm to pnpm twice",
+      "provenance": "learning-observation",
+      "source_fingerprint": null,
+      "confidence": 0.4,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "overlay-repo",
+      "meta": { "kind": "correction", "occurrences": 2 }
+    },
+    {
+      "id": "mem_00000000000c",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "candidate: prefer pnpm over npm",
+      "provenance": "learning-candidate",
+      "source_fingerprint": null,
+      "confidence": 0.4,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "overlay-repo",
+      "meta": { "status": "proposed", "proposalType": "preference" }
+    },
+    {
+      "id": "mem_00000000000d",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "overlay: suppress npm suggestion when pnpm-lock present",
+      "provenance": "delta-overlay",
+      "source_fingerprint": null,
+      "confidence": 0.5,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "overlay-repo",
+      "meta": {
+        "overlayVersion": 1,
+        "id": "ov-pnpm",
+        "scope": "project",
+        "baseContract": "package-manager",
+        "baseVersion": 1,
+        "condition": "pnpm-lock present",
+        "operations": [{ "op": "suppress", "field": "hints.npm" }],
+        "evidenceRefs": ["mem_00000000000b"],
+        "enabled": true,
+        "status": "proposed"
+      }
+    }
+  ]
+}

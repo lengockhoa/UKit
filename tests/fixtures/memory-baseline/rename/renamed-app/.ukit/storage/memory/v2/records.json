@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_0000000000b1",
+      "type": "project_rule",
+      "scope": "repo",
+      "text": "renamed-app uses pnpm workspaces",
+      "provenance": "fixture:rename",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "renamed-app",
+      "meta": {}
+    },
+    {
+      "id": "mem_0000000000b2",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "legacy binding recorded before the repo was renamed",
+      "provenance": "fixture:rename",
+      "source_fingerprint": null,
+      "confidence": 0.9,
+      "created_by": "fixture",
+      "created_at": 1757000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "old-app-name",
+      "meta": {}
+    }
+  ]
+}

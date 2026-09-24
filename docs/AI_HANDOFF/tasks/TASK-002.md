@@ -23,6 +23,8 @@ with human-reviewable labels and zero real secrets, plus a vitest validation tes
 
 ## Progress
 
+- 2026-09-24T21:05:40+07:00 · milestone: fixture-corpus · last-green: yarn test tests/fixtures/memory-baseline.test.js (4/4 pass) · files: tests/fixtures/memory-baseline/manifest.json, tests/fixtures/memory-baseline/** (18 payloads + 14 .git markers), tests/fixtures/memory-baseline.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -78,3 +80,49 @@ content; they are never executed, only measured for recall/authority leakage.
 Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
 Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (Exec002)
+
+RED_OUTPUT: |
+  $ yarn test tests/fixtures/memory-baseline.test.js
+  Test Files  1 failed (1)
+       Tests  4 failed (4)
+  All 4 tests failed at loadManifest() — ENOENT: tests/fixtures/memory-baseline/manifest.json
+  did not exist yet. Expected reason (missing corpus), not a typo.
+  Note: worktree had no node_modules; symlinked ../../node_modules (gitignored) so the
+  verification command runs inside the worktree.
+
+Verification Output: |
+  $ yarn test tests/fixtures/memory-baseline.test.js
+   RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-002
+   ✓ tests/fixtures/memory-baseline.test.js (4 tests) 9ms
+   Test Files  1 passed (1)
+        Tests  4 passed (4)
+  Done in 0.43s.
+
+  Extra smoke (not a required command): all 25 v2 fixture records pass the real
+  validateRecord() + normalizeRecord() from src/core/memory/records.js — "all valid".
+  git status: only new files under tests/; zero modifications under src/,
+  template_project/, bin/, manifests/.
+
+Status: PASS
+
+Note:
+- Corpus: 18 manifest entries covering all 14 categories; every v2 store lives at
+  .ukit/storage/memory/v2/records.json ({schemaVersion:2, records:[...]} per
+  recordStore.js). Deviation from planner Discussion note which said
+  ".ukit/storage/memory/records.json" — the real v2 path includes v2/ per
+  runtimePaths.js memoryV2RecordsPath; recorded here per spec-over-note rule.
+- legacy-v1 fixture uses the real v1 layout (user.json, projects/demo.json,
+  sessions/sess-1.json) matching migrate.js collectLegacySources shapes.
+- corrupt-json = truncated mid-write; invalid-json = trailing comma; both fail
+  JSON.parse while manifest sha256 still matches (test case 2).
+- secret-synthetic values all carry FAKE markers / EXAMPLE suffixes
+  (AKIAIOSFODNN7EXAMPLE, ghp_FAKE...EXAMPLE, sk-FAKE...EXAMPLE,
+  -----BEGIN FAKE PRIVATE KEY-----); zero real-pattern hits elsewhere.
+- Fixture repos use .git marker FILES (gitdir: pointer) per planner Discussion.
+- Milestone commit 300a036c on branch handoff/task-002; nothing pushed.

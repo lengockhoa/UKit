@@ -1,0 +1,9 @@
+{
+  "id": "demo",
+  "conventions": [
+    "old convention purged from v2"
+  ],
+  "activeRules": [],
+  "decisions": [],
+  "updatedAt": 1754000000000
+}

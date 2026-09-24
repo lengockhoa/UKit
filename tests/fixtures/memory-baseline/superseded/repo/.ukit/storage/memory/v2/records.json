@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_0000000000f1",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "contradicted fact: build tool was webpack",
+      "provenance": "fixture:superseded",
+      "source_fingerprint": null,
+      "confidence": 0.8,
+      "created_by": "fixture",
+      "created_at": 1755000000000,
+      "valid_until": null,
+      "status": "contradicted",
+      "project_id": "superseded-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_0000000000f2",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "current fact: build tool is vite",
+      "provenance": "fixture:superseded",
+      "source_fingerprint": null,
+      "confidence": 0.9,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "superseded-repo",
+      "meta": {}
+    }
+  ]
+}

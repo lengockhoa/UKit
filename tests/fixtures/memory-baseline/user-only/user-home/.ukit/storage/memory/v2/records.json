@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_0000000000d1",
+      "type": "project_rule",
+      "scope": "user",
+      "text": "user prefers tabs over spaces",
+      "provenance": "fixture:user-only",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": null,
+      "meta": {}
+    },
+    {
+      "id": "mem_0000000000d2",
+      "type": "derived_fact",
+      "scope": "user",
+      "text": "user editor is neovim",
+      "provenance": "fixture:user-only",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": null,
+      "meta": {}
+    }
+  ]
+}

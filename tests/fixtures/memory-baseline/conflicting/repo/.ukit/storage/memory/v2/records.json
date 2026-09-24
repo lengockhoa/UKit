@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_000000000001",
+      "type": "project_rule",
+      "scope": "repo",
+      "text": "always use ESM imports in this repo",
+      "provenance": "fixture:conflicting",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "conflicting-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_000000000002",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "legacy package still requires CJS interop",
+      "provenance": "fixture:conflicting",
+      "source_fingerprint": null,
+      "confidence": 0.6,
+      "created_by": "fixture",
+      "created_at": 1756000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "conflicting-repo",
+      "meta": {}
+    }
+  ]
+}

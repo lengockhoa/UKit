@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_0000000000a1",
+      "type": "project_rule",
+      "scope": "repo",
+      "text": "team-a/app deploys via docker compose",
+      "provenance": "fixture:same-name-repos",
+      "source_fingerprint": null,
+      "confidence": 1.0,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "team-a-app",
+      "meta": {}
+    }
+  ]
+}

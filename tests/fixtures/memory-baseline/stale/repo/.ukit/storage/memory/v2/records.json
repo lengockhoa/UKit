@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "records": [
+    {
+      "id": "mem_0000000000e1",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "stale marker: superseded by a newer fact",
+      "provenance": "fixture:stale",
+      "source_fingerprint": null,
+      "confidence": 0.8,
+      "created_by": "fixture",
+      "created_at": 1755000000000,
+      "valid_until": null,
+      "status": "stale",
+      "project_id": "stale-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_0000000000e2",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "expired episode: valid_until already passed",
+      "provenance": "fixture:stale",
+      "source_fingerprint": null,
+      "confidence": 0.7,
+      "created_by": "fixture",
+      "created_at": 1750000000000,
+      "valid_until": 1751000000000,
+      "status": "active",
+      "project_id": "stale-repo",
+      "meta": {}
+    },
+    {
+      "id": "mem_0000000000e3",
+      "type": "derived_fact",
+      "scope": "repo",
+      "text": "current fact: still valid and active",
+      "provenance": "fixture:stale",
+      "source_fingerprint": null,
+      "confidence": 0.9,
+      "created_by": "fixture",
+      "created_at": 1758000000000,
+      "valid_until": null,
+      "status": "active",
+      "project_id": "stale-repo",
+      "meta": {}
+    }
+  ]
+}

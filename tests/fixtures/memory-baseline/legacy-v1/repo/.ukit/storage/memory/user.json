@@ -1,0 +1,11 @@
+{
+  "rules": [
+    "always run lint before commit",
+    "prefer small commits"
+  ],
+  "preferences": {
+    "editor": "vim",
+    "shell": "zsh"
+  },
+  "updatedAt": 1756000000000
+}
