@@ -118,13 +118,54 @@ export function detectCustomGateway({ rootDir, homeDir, env } = {}) {
   return { customGateway: false, baseUrl: null, source: null };
 }
 
+// Async twin of readBaseUrlFromSettingsFileSync — same swallow-everything
+// contract, but through fs.promises so the probe never blocks the event loop.
+async function readBaseUrlFromSettingsFileAsync(settingsPath) {
+  let raw;
+  try {
+    raw = await fs.readFile(settingsPath, 'utf8');
+  } catch {
+    return null;
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  return readBaseUrlFromEnvBlock(parsed?.env);
+}
+
 /**
  * Async variant used by `applyGatewayResilienceEnv` so the settings-file probes can run
  * without blocking the event loop. Mirrors `detectCustomGateway` exactly; the only
  * difference is the Promise wrapper for callers that already sit in an async pipeline.
  */
-export function detectCustomGatewayAsync({ rootDir, homeDir, env } = {}) {
-  return Promise.resolve(detectCustomGateway({ rootDir, homeDir, env }));
+export async function detectCustomGatewayAsync({ rootDir, homeDir, env } = {}) {
+  const envValue = env ? readBaseUrlFromEnvValue(env[BASE_URL_ENV_VAR]) : null;
+  if (envValue) {
+    return { customGateway: true, baseUrl: envValue, source: 'env' };
+  }
+
+  if (rootDir) {
+    const projectValue = await readBaseUrlFromSettingsFileAsync(
+      path.join(rootDir, SETTINGS_RELATIVE_PATH),
+    );
+    if (projectValue) {
+      return { customGateway: true, baseUrl: projectValue, source: 'claude-settings' };
+    }
+  }
+
+  if (homeDir) {
+    const homeValue = await readBaseUrlFromSettingsFileAsync(
+      path.join(homeDir, SETTINGS_RELATIVE_PATH),
+    );
+    if (homeValue) {
+      return { customGateway: true, baseUrl: homeValue, source: 'claude-settings' };
+    }
+  }
+
+  return { customGateway: false, baseUrl: null, source: null };
 }
 
 function backupPathFor(settingsPath) {
@@ -154,7 +195,7 @@ export async function applyGatewayResilienceEnv({
   homeDir = os.homedir(),
   env = process.env,
 } = {}) {
-  const detection = detectCustomGateway({ rootDir: projectRoot, homeDir, env });
+  const detection = await detectCustomGatewayAsync({ rootDir: projectRoot, homeDir, env });
 
   if (!detection.customGateway) {
     return {

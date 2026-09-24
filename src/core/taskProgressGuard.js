@@ -66,24 +66,74 @@ function sliceSection(markdown, headingRe) {
   return markdown.slice(start, end);
 }
 
+// Target-file entries may carry brace alternation (`src/core/{a,b}.js`) or glob
+// stars (`src/core/compact/*.js`) — planners write both. Expand them so a
+// progress entry naming a covered file is not a false undeclared-drift.
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function targetPatternToRegExp(pattern) {
+  // `{a,b}` → alternation; `**` → any path; `*` → any non-separator run.
+  let source = '';
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === '*') {
+      if (pattern[i + 1] === '*') {
+        source += '.*';
+        i += 1;
+      } else {
+        source += '[^/]*';
+      }
+    } else if (ch === '{') {
+      const close = pattern.indexOf('}', i + 1);
+      if (close === -1) {
+        source += '\\{';
+      } else {
+        source += `(?:${pattern.slice(i + 1, close).split(',').map(escapeRegExp).join('|')})`;
+        i = close;
+      }
+    } else {
+      source += escapeRegExp(ch);
+    }
+  }
+  return new RegExp(`^${source}$`);
+}
+
 function collectTargetFiles(markdown) {
   const section = sliceSection(markdown, TARGET_HEADING);
-  if (!section) return new Set();
   const files = new Set();
-  for (const line of section.split('\n')) {
-    // Lines look like "- `path/to/file.js` — what changes"
-    const m = /^\s*-\s+`?([^`\s]+(?:\.[^`\s]+)?)`?/.exec(line);
-    if (m) files.add(m[1]);
+  const patterns = [];
+  if (section) {
+    for (const line of section.split('\n')) {
+      // Lines look like "- `path/to/file.js` — what changes"
+      const m = /^\s*-\s+`?([^`\s]+(?:\.[^`\s]+)?)`?/.exec(line);
+      if (!m) continue;
+      const target = m[1];
+      if (/[{*]/.test(target)) patterns.push(targetPatternToRegExp(target));
+      else files.add(target);
+    }
   }
-  return files;
+  return {
+    has(file) {
+      return files.has(file) || patterns.some((re) => re.test(file));
+    },
+  };
 }
 
 function collectProgressEntries(progressSection) {
   const entries = [];
   for (const line of progressSection.split('\n')) {
-    if (!line.trim().startsWith('- ')) continue;
-    const parsed = parseEntry(line.trim());
-    if (parsed) entries.push(parsed);
+    const trimmed = line.trim();
+    if (!trimmed.startsWith('- ')) continue;
+    const parsed = parseEntry(trimmed);
+    if (parsed) {
+      entries.push(parsed);
+    } else if (trimmed.includes('milestone:')) {
+      // A bullet that looks like a progress entry but fails the entry grammar is
+      // malformed — report it rather than silently dropping it.
+      entries.push({ ok: false, raw: trimmed });
+    }
   }
   return entries;
 }

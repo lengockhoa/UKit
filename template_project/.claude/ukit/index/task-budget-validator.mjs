@@ -95,23 +95,19 @@ function countTargetFiles(body) {
 
 function countTestCases(body) {
   if (body == null) return 0;
-  let count = 0;
-  let sawHeader = false;
-  let sawSeparator = false;
-  for (const line of body.split('\n')) {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith('|')) continue;
-    if (!sawHeader) {
-      sawHeader = true;
-      continue;
-    }
-    if (!sawSeparator && /^\|[-\s|]+\|\s*$/.test(trimmed)) {
-      sawSeparator = true;
-      continue;
-    }
-    count += 1;
+  const rows = body
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith('|'));
+  const separatorIdx = rows.findIndex((r) => /^\|[-\s|]+\|\s*$/.test(r));
+  if (separatorIdx >= 0) {
+    // Header row + separator row precede the data rows.
+    return rows.length - (separatorIdx + 1);
   }
-  return count;
+  // No separator row: a leading canonical header (first cell '#') is still a
+  // header; every other pipe row is a test case — a headerless table counts
+  // every row, never silently dropping the first.
+  return rows[0] && /^\|\s*#\s*\|/.test(rows[0]) ? rows.length - 1 : rows.length;
 }
 
 function extractVerificationCommands(body) {

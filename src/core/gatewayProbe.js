@@ -131,7 +131,9 @@ export function resolveGatewayApiKey({
   }
   const settingsPaths = [
     ...(projectRoot ? [path.join(projectRoot, SETTINGS_RELATIVE_PROBE_PATH)] : []),
-    path.join(homeDir, SETTINGS_RELATIVE_PROBE_PATH),
+    // homeDir may be explicitly null — never let path.join throw (contract:
+    // this resolver never throws).
+    ...(homeDir ? [path.join(homeDir, SETTINGS_RELATIVE_PROBE_PATH)] : []),
   ];
   for (const settingsPath of settingsPaths) {
     const envBlock = readSettingsEnvBlock(settingsPath);
@@ -513,6 +515,32 @@ export async function probeGateway({
     ? (apiKeySource ?? 'api-key')
     : (envKey?.source ?? null);
   const effectiveModel = pickString(model, pickModel(env)) ?? 'claude-sonnet-4-5';
+
+  // Contract: never propagates exceptions — a missing/non-string baseUrl is a
+  // structured failure, not a TypeError on `.replace`.
+  if (typeof baseUrl !== 'string' || baseUrl.trim().length === 0) {
+    const failure = (error) => ({
+      ok: false,
+      eventsReceived: 0,
+      firstEventMs: null,
+      chunks: 0,
+      buffered: false,
+      httpOk: false,
+      isAnthropicMessage: false,
+      requestIdPresent: false,
+      bodyBytes: null,
+      error,
+    });
+    const reason = 'invalid baseUrl (non-empty string required)';
+    return {
+      streaming: failure(reason),
+      nonStreaming: failure(reason),
+      verdict: 'fail',
+      hints: [`Gateway probe could not run: ${reason} — see ${GATEWAY_DOC}.`],
+      model: effectiveModel,
+    };
+  }
+
   const url = `${baseUrl.replace(/\/+$/, '')}/v1/messages`;
   const headers = {
     'content-type': 'application/json',

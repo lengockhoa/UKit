@@ -27,6 +27,31 @@ export function deriveAutoCompactWindow(hardCapTokens, ratio) {
   return Math.round(hardCapTokens * safeRatio);
 }
 
+// A malformed hard cap must fall back to a safe ceiling, never collapse to a
+// non-positive or fractional cap that would brick every Edit/Write/Bash call or
+// invert the autoCompactWindow < hardCapTokens invariant — same operator
+// contract as positiveInteger() in compact/threshold.js.
+function positiveInteger(value, fallback) {
+  return typeof value === 'number' && Number.isFinite(value) && Number.isInteger(value) && value > 0
+    ? value
+    : fallback;
+}
+
+// Pure normalization of a raw `compact` config object into the budget triple.
+// Exported so the fallback rules are testable without touching the shipped file.
+export function deriveCompactBudget(compact = {}) {
+  const source = compact && typeof compact === 'object' ? compact : {};
+  const tokenThreshold = Number.isFinite(source.tokenThreshold)
+    ? source.tokenThreshold
+    : EMERGENCY_BUDGET.tokenThreshold;
+  const hardCapTokens = positiveInteger(source.hardCapTokens, EMERGENCY_BUDGET.hardCapTokens);
+  return {
+    tokenThreshold,
+    hardCapTokens,
+    autoCompactWindow: deriveAutoCompactWindow(hardCapTokens, source.autoCompactWindowRatio),
+  };
+}
+
 let cachedBudget = null;
 
 export function loadShippedCompactBudget() {
@@ -41,17 +66,6 @@ export function loadShippedCompactBudget() {
     compact = EMERGENCY_BUDGET;
   }
 
-  const tokenThreshold = Number.isFinite(compact.tokenThreshold)
-    ? compact.tokenThreshold
-    : EMERGENCY_BUDGET.tokenThreshold;
-  const hardCapTokens = Number.isFinite(compact.hardCapTokens)
-    ? compact.hardCapTokens
-    : EMERGENCY_BUDGET.hardCapTokens;
-
-  cachedBudget = {
-    tokenThreshold,
-    hardCapTokens,
-    autoCompactWindow: deriveAutoCompactWindow(hardCapTokens, compact.autoCompactWindowRatio),
-  };
+  cachedBudget = deriveCompactBudget(compact);
   return cachedBudget;
 }

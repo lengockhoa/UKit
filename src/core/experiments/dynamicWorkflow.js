@@ -414,7 +414,6 @@ export function runProgram({
       const strategy = strategies.length > 0 ? strategies[attempt - 1] : undefined;
       const result = runner({ task, attempt, strategy, state }) ?? {};
       state.budget.consumed += 1;
-      state.budget.remaining = Math.max(0, state.budget.remaining - 1);
       if (completion(result)) {
         done = true;
         break;
@@ -460,6 +459,10 @@ export function runProgram({
     );
     state.nextAction = `blocked:${id}:${blockedReason}`;
   }
+
+  // `remaining` counts unfinished tasks (blocked/skipped stay unfinished) —
+  // decrementing per attempt would corrupt it on retries.
+  state.budget.remaining = Math.max(0, ids.size - completedSet.size);
 
   const result = {
     order,

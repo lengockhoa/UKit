@@ -221,6 +221,23 @@ function verdictViolations(verdict, candidates, rubric) {
   return reasons;
 }
 
+// Deep-frozen structural copy: plain objects and arrays are cloned and frozen
+// recursively so a judge cannot mutate nested state (violations, evidence)
+// to defeat the verdict post-check. Non-plain values pass through frozen-safe.
+function deepFreezeCopy(value) {
+  if (Array.isArray(value)) {
+    return Object.freeze(value.map(deepFreezeCopy));
+  }
+  if (isPlainObject(value)) {
+    const copy = {};
+    for (const [key, item] of Object.entries(value)) {
+      copy[key] = deepFreezeCopy(item);
+    }
+    return Object.freeze(copy);
+  }
+  return value;
+}
+
 /**
  * Run a read-only arena over 2–3 frozen candidates with an evidence-rubric
  * judge. The judge receives frozen copies — mutation attempts throw. The
@@ -246,8 +263,10 @@ export function runArena({ candidates = [], rubric = {}, judge = smartJudge, con
   if (typeof judge !== 'function') {
     throw new TypeError('arena judge must be a function.');
   }
-  // Read-only: the judge sees frozen findings; mutation throws in strict mode.
-  const findings = list.map((candidate) => Object.freeze({ ...candidate }));
+  // Read-only: the judge sees deep-frozen copies — mutation of any nested field
+  // (e.g. hiding a hard-constraint violation) throws in strict mode. A shallow
+  // freeze would leave nested arrays/objects mutable and defeat the post-check.
+  const findings = list.map((candidate) => deepFreezeCopy(candidate));
   const verdict = judge({ findings, rubric }) ?? {};
   const reasons = verdictViolations(verdict, findings, rubric);
   if (reasons.length > 0) {

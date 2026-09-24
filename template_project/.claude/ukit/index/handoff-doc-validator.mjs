@@ -63,7 +63,9 @@ function planSectionPositions(sections) {
   const positions = new Map();
   for (const s of sections) {
     for (const token of PLAN_SECTIONS) {
-      if (!positions.has(token) && s.name.startsWith(token)) positions.set(token, s.pos);
+      // `## §10`/`## §12` must not satisfy `§1` — the token only matches when it
+      // is the whole heading or is followed by a non-digit boundary (space, colon…).
+      if (!positions.has(token) && new RegExp(`^${token}(?!\\d)`).test(s.name)) positions.set(token, s.pos);
     }
   }
   return positions;

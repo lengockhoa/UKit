@@ -103,7 +103,10 @@ export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
   for (const entry of bashPatterns) {
     if (entry && typeof entry === 'object' && 'approval' in entry) promptValues.push(entry.approval);
   }
-  const promptPolicyCount = promptValues.filter((v) => v === 'prompt').length;
+  // 'ask' dead-ends under unattended exactly like 'prompt' (omp has no native
+  // ask — the bridge converts it to a block). permissionDoctor already counts
+  // both; counting only 'prompt' here was a fail-open gap.
+  const promptPolicyCount = promptValues.filter((v) => v === 'prompt' || v === 'ask').length;
 
   const bridgePath = path.join(projectRoot, '.omp', 'hooks', 'pre', 'ukit-bridge.js');
   const bridgeExists = await pathExists(bridgePath);
@@ -192,7 +195,7 @@ export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
       'Run ukit install to strip `prompt` approvals (unattended mode cannot surface prompts).',
       {
         ...(omp.exists ? {} : { applicable: false, detail: '.omp/config.yml absent' }),
-        detail: `${promptPolicyCount} prompt policy(ies)`,
+        detail: `${promptPolicyCount} prompt/ask policy(ies)`,
       },
     ),
     // 5 — project override active

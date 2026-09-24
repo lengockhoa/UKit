@@ -367,6 +367,14 @@ async function checkCommands(rootDir, registry) {
   return makeCheck(id, label, 'error', { passed: true });
 }
 
+// Logical line count: a trailing newline terminates the last line, it does not
+// start a phantom extra one — 'a\n' is 1 line, not 2.
+function countLines(content) {
+  if (!content) return 0;
+  const n = content.split('\n').length;
+  return content.endsWith('\n') ? n - 1 : n;
+}
+
 async function checkBudgets(rootDir, registry) {
   const id = 'budgets';
   const label = 'registry line budgets obeyed (error enforcement blocks)';
@@ -377,7 +385,7 @@ async function checkBudgets(rootDir, registry) {
     if (!Number.isInteger(e.budget.max_lines)) continue;
     const content = await readText(path.join(rootDir, e.path));
     if (content === null) continue;
-    const lines = content.split('\n').length;
+    const lines = countLines(content);
     if (lines <= e.budget.max_lines) continue;
     const msg = `${e.path}: ${lines} lines > max_lines ${e.budget.max_lines}`;
     if (e.budget.enforcement === 'error') errorViolations.push(msg);
@@ -531,7 +539,7 @@ async function checkArchiveSuggestions(rootDir, registry, nowMs) {
     const signals = [];
     if ((inbound.get(e.path)?.size ?? 0) === 0) signals.push('unreferenced');
     if (e.budget && Number.isInteger(e.budget.max_lines)) {
-      const lines = content.split('\n').length;
+      const lines = countLines(content);
       if (lines > e.budget.max_lines) signals.push('over-budget');
     }
     let st = null;

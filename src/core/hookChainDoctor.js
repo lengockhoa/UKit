@@ -79,6 +79,22 @@ async function tailLines(filePath, size) {
 }
 
 export async function inspectHookChainHealth({ projectRoot, now = Date.now() } = {}) {
+  const label = 'hook-chain health';
+
+  // Never-fatal posture extends to malformed input: a missing projectRoot is
+  // "unknown", not a TypeError (same contract as inspectProjectImportant).
+  if (typeof projectRoot !== 'string' || projectRoot.length === 0) {
+    return {
+      label,
+      passed: true,
+      failed: false,
+      severity: 'info',
+      remediationClass: 'advisory',
+      detail: 'no telemetry — invalid projectRoot (unknown, not failure)',
+      counts: { rowsScanned: 0, filesScanned: 0, ok: 0 },
+    };
+  }
+
   const dir = telemetryDirFor(projectRoot);
   const files = await recentTelemetryFiles(dir, now);
 
@@ -144,7 +160,6 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
     }
   }
 
-  const label = 'hook-chain health';
 
   if (counts.rowsScanned === 0) {
     return {

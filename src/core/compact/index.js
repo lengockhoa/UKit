@@ -1,4 +1,4 @@
-import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { compressLine, compressMarkdownLines, estimateTokenCount, normalizeLineForDedupe, uniqueLines } from '../token/index.js';
 
@@ -183,7 +183,10 @@ function buildCompactedContextLines(
     const forceLine = nonEmptyCount < forceFirstCount;
     const wouldExceedLines = nonEmptyCount >= maxLines;
 
-    if (wouldExceedLines || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
+    // Forced lines (header + anchors) are guaranteed placement: they bypass the
+    // line cap — dropping a forced anchor would silently break the anchor
+    // contract this function exists to enforce.
+    if ((!forceLine && wouldExceedLines) || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
       break;
     }
 
@@ -247,12 +250,16 @@ export async function appendCompactHistory(
   }
 
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const history = await readCompactHistory(projectRoot, { maxEntries });
-  const nextDocument = normalizeCompactHistoryDocument({
-    entries: [normalizedEntry, ...history.entries],
-  }, { maxEntries });
-  await writeJson(runtimePaths.compactHistoryPath, nextDocument);
-  return nextDocument;
+  // Same read-modify-write race as compact-pressure.json: concurrent hook
+  // processes appending history must not drop each other's entries.
+  return withFileLock(runtimePaths.compactHistoryPath, async () => {
+    const history = await readCompactHistory(projectRoot, { maxEntries });
+    const nextDocument = normalizeCompactHistoryDocument({
+      entries: [normalizedEntry, ...history.entries],
+    }, { maxEntries });
+    await writeJson(runtimePaths.compactHistoryPath, nextDocument);
+    return nextDocument;
+  });
 }
 
 export async function recordCompaction(

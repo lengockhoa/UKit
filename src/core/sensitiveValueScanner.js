@@ -58,8 +58,12 @@ export function scanText(text, options = {}) {
   if (gateEnabled === false) return clean;
   if (typeof text !== 'string' || text.length === 0) return clean;
 
+  // sha256() emits lowercase hex; normalize caller/config digests so an
+  // uppercase-but-valid allowlist entry cannot silently fail to match.
   const allowed = new Set(
-    Array.isArray(allowlistHashes) ? allowlistHashes.filter((h) => typeof h === 'string') : [],
+    Array.isArray(allowlistHashes)
+      ? allowlistHashes.filter((h) => typeof h === 'string').map((h) => h.toLowerCase())
+      : [],
   );
 
   const labels = new Set();
@@ -114,5 +118,9 @@ export function loadSensitiveAllowlist(config) {
   if (Array.isArray(security.sensitiveDataAllowlist)) {
     candidates.push(...security.sensitiveDataAllowlist);
   }
-  return candidates.filter((v) => typeof v === 'string' && SHA256_HEX_RE.test(v));
+  // Normalize to lowercase: sha256() emits lowercase hex, and an
+  // uppercase-but-valid config digest must still match (audit D1).
+  return candidates
+    .filter((v) => typeof v === 'string' && SHA256_HEX_RE.test(v))
+    .map((v) => v.toLowerCase());
 }

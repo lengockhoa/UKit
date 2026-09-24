@@ -102,6 +102,14 @@ export function compilePermissionPolicy(input = {}) {
   if (surfaces === null || typeof surfaces !== 'object' || Array.isArray(surfaces)) {
     throw policyError('surfaces must be an object when provided');
   }
+  // Fail closed on malformed surface lists: a string iterates into per-char
+  // rules and a number throws a bare TypeError — both bypass the policy
+  // contract. Only arrays (or absent keys) are legal.
+  for (const key of ['protect', 'deny', 'allow', 'ask']) {
+    if (surfaces[key] !== undefined && !Array.isArray(surfaces[key])) {
+      throw policyError(`surfaces.${key} must be an array when provided, got: ${JSON.stringify(surfaces[key])}`);
+    }
+  }
 
   const mode = permissionMode;
   const effectiveMode = mode;
