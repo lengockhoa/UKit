@@ -19,3 +19,7 @@ Chạy test RED→GREEN theo task; `yarn test` tại mỗi wave/cycle boundary; 
 
 ### 2026-09-24 · planner · Claude
 → @future-planner: ưu tiên đo được *outcome* cùng chi phí, không dùng proxy `writeOk` như correctness; host có thể không cung cấp token/model/tool đầy đủ, đánh `unknown`, không suy ra 0. Support folder phải qua privacy gate hai lần, không cam kết tuyệt đối “safe” nếu redactor chưa chứng minh; chưa tạo tự động vào Documents ở giai đoạn viết plan. Đọc `PLAN.md` phần phụ thuộc và gate trước khi chia wave.
+
+## Consumed
+
+2026-09-24: This blueprint was activated and fully executed as cycle C54 (DF-00..13, 15/15 tasks done, archived to archive/cycle-54/, npm 3.0.8 published). Queue item closed.

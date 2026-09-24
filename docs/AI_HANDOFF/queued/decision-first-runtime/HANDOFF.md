@@ -18,3 +18,7 @@ Reconcile C53 cursor and final diff; freeze an evidence-backed baseline and host
 ## Delivery guard
 
 Code changes in a later cycle require source+shipped mirror and manifest parity, targeted tests, full `yarn test` at wave boundaries, package artifact smoke, security/permission review and off→shadow→canary rollout. Every version bump must include `npm publish --dry-run`, real `npm publish`, then `npm view @ngockhoale/ukit version` parity in the same release cycle per root CLAUDE.md. This planning-only queue does not bump or publish.
+
+## Consumed
+
+2026-09-24: Activated as cycle C56 (G0 feasibility/baseline — done; verdict: supported_path_found scoped to omp only). Remaining gates G1-G7 stay queued here for future cycles.
