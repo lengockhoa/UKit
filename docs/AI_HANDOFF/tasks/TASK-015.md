@@ -170,3 +170,53 @@ FINDINGS:
     - file: package.json — git tag v3.0.4 + GitHub Release not yet created (orchestrator-owned post-merge per executor ISSUES); npm registry already at 3.0.4 — ensure tag/release land on main before closing cycle.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: The diff itself is correct — version bump, comprehensive CHANGELOG covering all 14 audit areas, justified KEEPER_ALLOWLIST addition (opencode is only an unknown-adapter fixture at tests/audit/cli.test.js:227), npm parity confirmed. Block is on the verification gate: release:verify fails on test-scope defects (over-broad sweeps), not on shipped code — same root cause TASK-013's reviewer already flagged.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Fix015)
+- RED_OUTPUT: N/A — fix-round re-verification + patch re-release; no new logic. Reviewer's blocking failures (payloadDocs stale-prose sweep, mirrorPayload parity) confirmed fixed by TASK-012/013 fix-round commits already on this branch.
+
+### Verification Output
+
+```
+$ yarn release:verify
+[release:verify] Artifact smoke — yarn test:artifact → passed
+[release:verify] Doc contracts — docContracts.test.js → passed
+[release:verify] Core test suite — yarn test:release-core → 272 files, all passed
+[release:verify] Local package dry-run — npm pack --dry-run --json → 560 files
+[release:verify] All release checks passed. (135.74s)
+
+$ yarn vitest run tests/consistency/staleVersionProse.test.js tests/consistency/releaseTruthfulness.test.js tests/consistency/docContracts.test.js
+ Test Files  3 passed (3) — Tests 35 passed (35)
+
+$ npm publish --dry-run
+ name: @ngockhoale/ukit · version: 3.0.5 · total files: 560 · package size: 2.4 MB
+ (file list reviewed — no stray files; identical tarball to release:verify pack)
+
+$ npm publish
+ + @ngockhoale/ukit@3.0.5
+
+$ npm view @ngockhoale/ukit version
+3.0.5
+
+$ node scripts/release/verify-release.mjs --post-publish
+[release:verify] package.json   = 3.0.5
+[release:verify] npm registry   = 3.0.5
+[release:verify] All release checks passed.
+```
+
+STATUS: PASS
+
+FILES_CHANGED:
+  - package.json: version 3.0.4 → 3.0.5 (patch re-release — 3.0.4 shipped before fix-round changes landed)
+  - CHANGELOG.md: prepended `## 3.0.5 - 2026-09-24` — review-fix hardening (memory RMW lock, mirror index-core decl restore, sensitive-data-guard wrapper/basename bypasses, stale-prose test scoping, installed-mirror resync)
+
+ISSUES:
+  - Fresh-worktree hydration repeated: `yarn install`, `node bin/ukit install`, `docs/WORKLOG_ARCHIVE.md` copied from main checkout. Ordering matters: `ukit install` must run BEFORE `yarn docs:render` — self-install overwrites root CLAUDE.md/AGENTS.md from template copies, wiping the repo-local Release Policy overlay (known self-install behavior guarded by configDocsSync). After bump, `docs:render` regenerated all 5 outputs at 3.0.5 and a second `ukit install` refreshed `.ukit/storage/config.json` version → all 4 previously-failing files green (134/134).
+  - npm registry propagation lag again (~minutes after PUT 202); `npm view` confirmed 3.0.5 on retry.
+  - Git tag v3.0.5 + GitHub Release still orchestrator-owned post-merge (worktree constraint forbids pushing); note 3.0.4 tag/release also still pending on main — orchestrator should create both tags/releases.
+
+HANDOFF_TO_REVIEWER: yes — verification gate now green end-to-end; reviewer should confirm the 3.0.5 CHANGELOG entry covers the fix-round scope.
+NEXT: orchestrator — copy back to main, `git tag v3.0.4 v3.0.5 && git push origin main --tags`, `gh release create` for both, then close cycle C53.
