@@ -54,6 +54,7 @@ reports `undeclared-drift`. The newest entry (max parsed timestamp) must be with
 `2 × handoff.milestoneIntervalMin` of `now`; one minute beyond → `stale-milestone`.
 A respawned executor reads this section and resumes from the last green milestone.
 -->
+- 2026-09-24T22:36+07:00 · milestone: green-verify · last-green: tests/bench/decisionRuntimeBaseline.test.js 7/7 + --runs 3 report schema-valid · files: docs/AI_HANDOFF/benchmark/corpus.yaml, scripts/bench/decision-runtime-baseline.mjs, tests/bench/decisionRuntimeBaseline.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -125,3 +126,70 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:C56Exec004 (feature-implementer, worktree `.worktrees/task-004`)
+- RED_OUTPUT: |
+    Runner hidden → `vitest run tests/bench/decisionRuntimeBaseline.test.js`:
+    `Test Files 1 failed (1) / Tests 7 skipped (7)` — beforeAll spawn exits
+    non-zero (ENOENT on scripts/bench/decision-runtime-baseline.mjs), all 7
+    tests unreachable. Restored runner → GREEN.
+- STATUS: DONE
+- SUMMARY: Versioned synthetic corpus (6 scenarios, all 6 classes, single
+  fixture/metric owner coordination note for data-foundation) + baseline
+  runner replaying it through `decision-runtime-metrics.mjs` into the FR-006
+  report schema; malformed corpus → exit 2 naming the defect; tokens always
+  'UNKNOWN' (no provider source).
+- TEST_PLAN_FOLLOWED: task §Test Cases — all 3 covered (happy --runs 1 schema;
+  malformed missing-version + duplicate-id + missing-field; absent-data
+  tokens UNKNOWN) plus --help and false-completion verdict assertions.
+- FILES_CHANGED:
+  - docs/AI_HANDOFF/benchmark/corpus.yaml: new — version 1, owner +
+    coordination note, 6 scenarios covering short-known, long-known,
+    ambiguous-branch, false-completion, unsupported-host, crash-mid-operation
+  - scripts/bench/decision-runtime-baseline.mjs: new — CLI
+    `--corpus/--runs(9)/--out/--timeout(30s)/--help`; corpus validation
+    (version, required fields, oracle vocabulary, duplicate ids) → exit 2;
+    per-step 30s timeout; coverage-gap tracking; report
+    `{version,env{sha,package,node,os,arch,fs},runs,scenarios[],summary}`
+  - tests/bench/decisionRuntimeBaseline.test.js: new — 7 tests
+- TESTS_ADDED:
+  - tests/bench/decisionRuntimeBaseline.test.js: --help exits 0; smoke
+    --runs 1 schema-valid report; false-completion recorded as quality
+    failure; missing version → exit 2; duplicate id → exit 2; missing
+    required field → exit 2; tokens UNKNOWN
+- VERIFICATION:
+  command: yarn vitest run tests/bench/decisionRuntimeBaseline.test.js
+  result: 7 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/bench/decisionRuntimeBaseline.test.js (7 tests) 338ms
+    Test Files  1 passed (1)
+         Tests  7 passed (7)
+  command: node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 3 --out /tmp/c56-baseline.json
+  result: exit 0; report schema-valid
+  output_excerpt: |
+    [decision-runtime-baseline] report written: /tmp/c56-baseline.json
+    [decision-runtime-baseline] scenarios=6 runs=3 externalWakeRate=0 quality=0.5
+    env={sha:d22abd34,package:3.0.8,node:v22.22.1,os:darwin,arch:arm64,fs:0x1a}
+    summary={externalWakeRate:0,qualityScore:0.5,qualityVerdict:fail,p50:19,p95:52}
+    verdicts: short-known/long-known/ambiguous-branch=pass;
+    false-completion/unsupported-host/crash-mid-operation=fail (data, not errors)
+  command: yarn test:release-core
+  result: 11 fail / 4427 pass (296 files) — ALL 11 verified IDENTICAL on main
+    baseline (pre-existing repo drift, none caused by this change):
+    scriptsToolchain×1, contextDocsParity×1, docContracts×2, docRegistry×1,
+    instructionRender×3, rollout×1, packageVersion×1 (config.json 3.0.7 vs
+    package.json 3.0.8 — fails on main too). Worktree needed gitignored
+    install state mirrored (.claude/, .omp/, .ukit/, WORKLOG_ARCHIVE.md) +
+    real `yarn install` (node_modules symlink broke realpath-scoped
+    block-dangerous tests); after that, failure set == main failure set.
+  command: git diff --check
+  result: clean (exit 0, no output)
+- ISSUES: none in changed code. Note for orchestrator: fresh worktrees lack
+  gitignored installed artifacts — suite parity requires mirroring them and a
+  real node_modules (not a symlink).
+- HANDOFF_TO_REVIEWER: yes — STATUS DONE, reviewer phase per pipeline.
+- NEXT: ready for review

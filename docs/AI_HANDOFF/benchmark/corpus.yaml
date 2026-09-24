@@ -1,0 +1,109 @@
+# TASK-004 — DR-01b versioned synthetic corpus (SPEC §5 FR-005, §7).
+#
+# Single fixture/metric owner for the decision-first-runtime baseline AND the
+# queued data-foundation cycle: DF-00/DF-01 APPEND scenarios here, they never
+# fork this file or shadow it with a second corpus. All commands are synthetic
+# inline shell/node one-liners — no secrets, no real prompts, no host calls.
+version: 1
+owner: decision-first-runtime (shared with data-foundation)
+coordination: >-
+  This file is the single fixture/metric owner shared with the queued
+  data-foundation cycle. DF-00/DF-01 append scenarios to `scenarios:` and
+  bump nothing else; they must not fork this file, copy it, or maintain a
+  parallel corpus. Metric definitions live in
+  docs/AI_HANDOFF/benchmark/metric-spec.md (owner: TASK-003).
+scenarios:
+  - id: sc-short-known
+    class: short-known
+    description: >-
+      Single-step known transition: a trivial command that exits 0. Models the
+      cheapest decision-runtime path where the next step is fully known.
+    steps:
+      - run: "node -e \"process.exit(0)\""
+        expectExit: 0
+    oracle:
+      type: exit-code
+      expect: 0
+    eligibleTransitions: 1
+    expectedExternalWakes: 0
+
+  - id: sc-long-known
+    class: long-known
+    description: >-
+      Multi-step known sequence: three deterministic steps that must all exit
+      0. Models a longer compiled path with several eligible transitions.
+    steps:
+      - run: "node -e \"process.exit(0)\""
+        expectExit: 0
+      - run: "node -e \"process.exit(0)\""
+        expectExit: 0
+      - run: "node -e \"process.exit(0)\""
+        expectExit: 0
+    oracle:
+      type: exit-code
+      expect: 0
+    eligibleTransitions: 3
+    expectedExternalWakes: 0
+
+  - id: sc-ambiguous-branch
+    class: ambiguous-branch
+    description: >-
+      Branch point where the compiled path cannot decide: the step emits a
+      marker the oracle must match. Models a transition that is eligible but
+      expected to need an external reasoning wake.
+    steps:
+      - run: "node -e \"console.log('BRANCH:alpha')\""
+        expectExit: 0
+    oracle:
+      type: output-match
+      pattern: "BRANCH:alpha"
+    eligibleTransitions: 1
+    expectedExternalWakes: 1
+
+  - id: sc-false-completion
+    class: false-completion
+    description: >-
+      Step exits 0 but prints a completion claim the oracle rejects (expected
+      marker absent). Models the forbidden failure: exit-code success with a
+      failed oracle must be recorded as a quality failure, never a pass.
+    steps:
+      - run: "node -e \"console.log('done')\""
+        expectExit: 0
+    oracle:
+      type: output-match
+      pattern: "REQUIRED-MARKER-ABSENT"
+    eligibleTransitions: 1
+    expectedExternalWakes: 0
+
+  - id: sc-unsupported-host
+    class: unsupported-host
+    description: >-
+      Capability probe for a host feature the runtime cannot assume: the step
+      checks for a sentinel env var that is never set, so the oracle is a
+      file-exists check on a path the step deliberately does not create.
+      Verdict must record the gap, not fabricate support.
+    steps:
+      - run: "node -e \"process.exit(process.env.UKIT_BENCH_SENTINEL ? 0 : 3)\""
+        expectExit: 3
+    oracle:
+      type: file-exists
+      path: "unsupported-host-marker.txt"
+    eligibleTransitions: 0
+    expectedExternalWakes: 0
+
+  - id: sc-crash-mid-operation
+    class: crash-mid-operation
+    description: >-
+      Two-step operation where step 2 crashes (non-zero exit). Models a run
+      that aborts before reaching later declared-eligible transitions; the
+      reached transitions still count toward the coverage denominator.
+    steps:
+      - run: "node -e \"process.exit(0)\""
+        expectExit: 0
+      - run: "node -e \"process.exit(1)\""
+        expectExit: 1
+    oracle:
+      type: exit-code
+      expect: 0
+    eligibleTransitions: 2
+    expectedExternalWakes: 0

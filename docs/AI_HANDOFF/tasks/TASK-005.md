@@ -6,7 +6,7 @@ File này BẮT BUỘC giữ structure: Goal + Test Cases + Test Files + Verific
 Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không trao đổi ngoài file.
 -->
 
-- Status: `ready`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `pending_review`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
 - Size: `S`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
 - Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
@@ -48,6 +48,8 @@ reports `undeclared-drift`. The newest entry (max parsed timestamp) must be with
 `2 × handoff.milestoneIntervalMin` of `now`; one minute beyond → `stale-milestone`.
 A respawned executor reads this section and resumes from the last green milestone.
 -->
+
+- 2026-09-24T22:34+07:00 · milestone: green-verify · last-green: tests/consistency/g0Verdict.test.js 4/4 + git diff --check clean · files: docs/AI_HANDOFF/inventory/g0-verdict.md, tests/consistency/g0Verdict.test.js, docs/AI_HANDOFF/tasks/TASK-005.md · drift: task-file self-report (status/progress/report)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -114,3 +116,35 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:C56Exec005 (feature-implementer, worktree `.worktrees/task-005`)
+- RED_OUTPUT: |
+    FAIL tests/consistency/g0Verdict.test.js — 4/4 failed, all ENOENT on
+    docs/AI_HANDOFF/inventory/g0-verdict.md (verdict doc did not exist yet —
+    expected RED).
+
+STATUS: DONE
+SUMMARY: Wrote the G0 exit verdict doc adjudicating DR-03/DR-04/DR-06/DR-09 — all four `supported_path_found` scoped to the omp host surface (the only host meeting the FR-007 handle+event+resume bar: tested/tested/observed), with cycle-produced evidence refs, explicit unknowns, and a GO-for-G1 closing paragraph per blueprint §7. Added a consistency test with inline `validateVerdict` that checks the 4 DR rows, verdict vocabulary, per-row evidence+rationale, that every evidence ref resolves to a file produced this cycle (added-since-baseline or untracked via git), and that `supported_path_found` is refused when no host covers handle+event+resume.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 3 cases implemented (real-doc happy, missing-evidence edge naming DR id + bad ref, missing-DR-row edge) plus 1 supplementary edge (verdict outside vocabulary).
+FILES_CHANGED:
+  - docs/AI_HANDOFF/inventory/g0-verdict.md: new — C56 header (date, baseline sha ce5d1794), 4 DR verdict rows, explicit unknowns, G0 go/no-go paragraph
+  - tests/consistency/g0Verdict.test.js: new — inline validateVerdict + hostCoversHandleEventResume + cycleProducedFiles, 4 tests
+  - docs/AI_HANDOFF/tasks/TASK-005.md: status → pending_review, Progress entry, this report
+TESTS_ADDED:
+  - tests/consistency/g0Verdict.test.js: real verdict doc validates; supported_path_found with unresolving evidence ref rejected (names DR-03 + ref); missing DR-09 row rejected; invalid verdict vocabulary rejected (names DR-04)
+VERIFICATION:
+  command: node ../../node_modules/vitest/vitest.mjs run tests/consistency/g0Verdict.test.js (worktree has no node_modules; ran main-repo vitest binary with cwd=worktree — equivalent to `yarn vitest run`, same convention as TASK-001)
+  result: 4 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/consistency/g0Verdict.test.js (4 tests) 137ms
+    Test Files  1 passed (1)
+         Tests  4 passed (4)
+  command: git diff --check
+  result: clean (exit 0); git status = 2 untracked target files + task file
+ISSUES: none. Notes: (1) "produced this cycle" is enforced as added-since-baseline-sha (`git diff --diff-filter=A`) ∪ untracked — modified pre-existing files do not qualify as evidence. (2) DR-09's `supported_path_found` cites metric-spec.md + baseline-reconciliation.md; corpus.yaml + baseline runner land via TASK-004 (sibling worktree) and are not cited. (3) Verdict scope is omp-only; claude-code/codex recorded as not meeting the FR-007 bar (handle unknown / completion-event unsupported) — GO is scoped accordingly.
+HANDOFF_TO_REVIEWER: yes — Status set to pending_review; reviewer re-runs the two Verification Commands.
+NEXT: ready for review
