@@ -493,3 +493,11 @@ so no non-header line of a moved entry exists in both files.
 - **Rename sweep**: 17 live docs swept of stale `templates/` refs; `tests/consistency/templatePathStaleness.test.js` guards against regression (LIVE_DIRS/LIVE_FILES allowlist, historical trees excluded).
 - 5/5 tasks approved after 1 fix round (T005 dead-code LIVE_DIRS). Model-tier guard overridden (single-model gateway).
 - Release: 3.0.1 published to npm (template split shipped as patch per owner decision — breaking-scale changes stay on 3.0.x until the wave completes).
+
+## 2026-09-24 — Cycle C55: ukit-memory W0 baseline (queued roadmap activation)
+
+- **Inventory** (`docs/AI_HANDOFF/inventory/memory-io-inventory.md`): 26-row reader/writer call graph — 15 required + 11 discovered consumers across src/core/memory/*, CLI, route-task.mjs, reinject-context.mjs, session-episode.sh.
+- **Fixtures** (`tests/fixtures/memory-baseline/`): 14-category synthetic corpus (same-name repos, rename, worktree, user-only, stale, superseded, conflicting, prompt-injection, secret-synthetic, corrupt/invalid JSON, legacy-v1, candidate/overlay, purge+restore) + manifest; no real secrets.
+- **Baseline harness** (`scripts/bench/memory-baseline.mjs` + `inventory/baseline-report.{json,md}`): 40 commands — tests, npm pack dry-run, CLI/route/PreCompact latency, multi-process write burst (lost-update NOT reproduced 40/40), corrupt-store byte-preservation verified.
+- **Policy lock** (`inventory/policy-definitions.md`): current-recall, missing/corrupt fallback, user/repo precedence, TTL, episode opt-in, privacy budget — G0 proposed gates recorded.
+- 4/4 tasks approved_minor, 0 fix rounds; pushed b848d459. W1–W6 remain queued for next cycles; queue remainder: decision-first-runtime, data-foundation.
