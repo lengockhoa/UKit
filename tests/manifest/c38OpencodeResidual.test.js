@@ -61,6 +61,9 @@ const KEEPER_ALLOWLIST = new Set([
   'tests/integration/packageArtifact.test.js',
   'tests/consistency/contextDocsParity.test.js',
   'tests/consistency/c33FreezeAudit.test.js',
+  // C53 audit suite — 'opencode' appears only as an unknown-adapter fixture
+  // string in the --adapter fallback test (tests/audit/cli.test.js)
+  'tests/audit/cli.test.js',
 ]);
 
 // dated docs/history are keeper-class by directory, not by filename — a
