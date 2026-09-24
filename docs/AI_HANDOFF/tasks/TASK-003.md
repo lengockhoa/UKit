@@ -171,3 +171,25 @@ command: vitest run tests/audit/hooksPolicy.test.js tests/core/permissionDoctor.
 - Spec cases 1–4 implemented and passing (deny-wins precedence, secret flag+no-leak, probe timeout budget via abort-respecting fetch, malformed PROJECT_IMPORTANT.md → `invalid-utf8` no-throw).
 - Engine compatibility (FR-006): no hook/mirror/agent/settings files touched; all fixes are internal to `src/core` library functions. Consumed shapes (`scanForSensitiveValues`-adjacent `scanText` result, doctor report shapes) unchanged.
 - `node_modules` symlinked into the worktree for the test run only; removed before handoff.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (host limitation — only model available; equals EXECUTOR_MODEL, run proceeds under 'unverified' path per orchestrator ruling)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/hooksPolicy.test.js tests/core/permissionDoctor.test.js tests/core/permissionPolicy.test.js tests/core/unattendedDoctor.test.js tests/core/repairBrokenHooks.test.js tests/core/sensitiveValueScanner.test.js tests/core/projectImportant.test.js tests/core/gatewayProbe.test.js tests/core/gatewayResilienceEnv.test.js tests/core/opencodeSteer.test.js tests/core/skillProfile.test.js tests/cli/hookChainDoctor.test.js
+  result: 184 pass / 0 fail (12 files, fresh reviewer run)
+TEST_PLAN_COVERAGE: all-followed — spec cases 1–4 implemented with real assertions; D1–D7 regression tests each assert the fixed contract; RED_OUTPUT contains real failure output (TypeErrors + AssertionErrors), not a bare claim
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - executor model unverified — EXECUTOR_MODEL (devin/swe-2) equals REVIEWER_MODEL because the host only offers devin/swe-2; human confirm before merge per orchestrator ruling
+    - src/core/gatewayProbe.js:521-533 — the invalid-baseUrl `failure()` object merges streaming fields (eventsReceived/firstEventMs/chunks/buffered) and non-streaming fields (httpOk/isAnthropicMessage/requestIdPresent/bodyBytes) into one shape used for both `streaming` and `nonStreaming`; harmless superset (all consumers only read ok/error/verdict here) but the two result shapes are normally distinct — acceptable, noted for future shape drift
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: All 7 fixes verified against source: D1 lowercase normalization covers both allowlist entry points; D2 validates exactly the 4 iterated surface keys and fails closed via UKIT_EPOLICY; D3a/D3b honor the never-throws contracts; D5 aligns 'ask' counting with permissionDoctor (fail-open gap closed); D6 is genuinely async (fs = node:fs/promises, test makes sync reads fatal); D7 matches the file's never-fatal posture. No regression risk: changed behavior only affects previously-crashing or silently-wrong inputs.

@@ -153,3 +153,24 @@ FILES_CHANGED:
 
 ISSUES: none. Milestone commit `43907684` on `handoff/task-008`.
 NEXT: ready for review.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (host limitation — only devin/swe-2 available; reviewer == executor model, unverified path per run constraints)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/decisionPlane.test.js tests/decision/{client,lease,preflight,protocol,registry,shadow,statePacket}.test.js tests/consistency/releaseTruthfulness.test.js tests/core/releaseDocs.test.js
+  result: 94 pass / 0 fail (10 files, fresh run this review)
+TEST_PLAN_COVERAGE: all-followed — cases 1–5 implemented; ≥2 edge cases (bounds, concurrency, malformed); RED_OUTPUT contains real failure output (timeout + 4 assertion failures)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-008.md — executor model unverified: reviewer and executor both devin/swe-2 (host constraint); human confirm before merge.
+    - file: src/decision/protocol.js:166 — `out[k] = v` is a sibling of the fixed `__proto__` pattern; safe only because `v` is number-constrained (the `__proto__` setter no-ops on non-objects). A `__proto__` key is silently dropped rather than rejected — consistency nit, not a live defect.
+    - file: src/decision/shadow.js:222 — `probabilityBands` still emits 'unknown' for dropped questions while `agreement` now excludes them; two receipt fields use different key sets. Defensible for schema stability, noted for awareness.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: All six fixes verified against source — probe claim is synchronous before first await (client.js:233-234), failed probe re-opens via openedAt refresh (client.js:316), leaseChoices unified at all 3 sites, registry deep-freeze safe (registerDecision only appends), agreement scored over asked keys, __proto__ skip correct. Single-flight gate is sound.

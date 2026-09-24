@@ -177,3 +177,25 @@ $ ../../node_modules/.bin/vitest run tests/audit/templateHooks.test.js tests/hoo
 - Deferred observation (not fixed): `process.exit()` cannot terminate a node process while a libuv threadpool syscall (e.g. FIFO `open`) is pending — `uv_library_shutdown` drains the pool. The deadline paths fixed in D1/D2 cover event-loop-pending work; a truly blocked syscall still needs the host's outer timeout (documented backstop, same as every other hook).
 
 STATUS: PASS
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; host only offers devin/swe-2 — equality unavoidable, review proceeded under unverified-model path)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/audit/templateHooks.test.js tests/hooks/{blockDangerous,blockDangerousModule,sensitiveDataGuard,sensitiveDataGuardModule,contextHardcapGate,contextWindowGuard,completionGateWrapper,handoffResumeHook,skillRouterHook,taskWatchdog,protectFiles,projectImportantHook,sessionEpisode,stopCoordinator,hookInputBounds}.test.js
+  result: 518 pass / 0 fail (16 files) — after `node bin/ukit install` re-synced the gitignored live `.claude/` mirror; pre-sync 4 byte-identity tests failed on the stale mirror
+TEST_PLAN_COVERAGE: all-followed — spec cases 1–5 + D1–D10 regressions, real assertions, RED_OUTPUT documented
+FINDINGS:
+  critical:
+    - file: template_project/.claude/hooks/sensitive-data-guard.mjs:269-277 — the wrapper branch (`wrapperPositionals(t) !== undefined` → `wrapperPositionalPending = positionalCount`) runs BEFORE the pending-operand consumption at :291, so a 0-positional wrapper token sitting in a pending operand slot CLOBBERS the pending count. Verified: `docker exec img cat .env`, `kubectl exec pod cat .env`, `docker compose exec svc cat .env`, `sudo docker exec img cat .env`, `ssh host docker exec img cat .env` all return code 0 (PASS) — the `.env` read is never scanned. Executor report claims `docker exec` is unwrapped; it is not. Correct: consume the pending positional operand before re-classifying the token as a wrapper (move the `wrapperPositionalPending > 0 && !isVerbToken(t)` check above the wrapper branch), and add `docker exec img cat .env` / `kubectl exec pod cat .env` / `sudo docker exec img cat .env` to the D10 it.each block.
+    - file: template_project/.claude/hooks/sensitive-data-guard.mjs:305 — `DUMP_VERBS.has(effectiveHead)` never basenames the effective head, while `headBase` (:310) is computed only for CRED_USER_TOOLS. Verified: `/bin/cat .env`, `sudo /bin/cat .env`, `/usr/bin/head .env` all PASS uninspected. Correct: `DUMP_VERBS.has(effectiveHead.replace(/^.*\//, ''))` (or use `headBase`), plus regression rows.
+  important:
+    - none beyond the two critical items
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-011.md (Executor Report) — executor model unverified (host limitation: only devin/swe-2 available; reviewer == executor model). Human confirm before merge per gate rules.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Verification commands pass clean (518/518). The two findings are confirmed bypasses of the secret-file gate inside the D10 fix's own claimed scope — `docker exec`/`kubectl exec` are the most common production file-read wrappers. Fix is small: reorder the pending-operand check and basename the effective head.

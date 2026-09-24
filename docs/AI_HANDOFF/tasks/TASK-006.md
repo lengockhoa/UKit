@@ -219,3 +219,27 @@ file exists.
 STATUS: PASS
 HANDOFF_TO_REVIEWER: yes — 8 real defects fixed with regression coverage.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (host only offers this model — same-model refusal waived per orchestrator constraint; treated as unverified)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/memory.test.js tests/core/memoryRetrieval.test.js tests/core/memoryMigration.test.js tests/core/memoryV2.test.js tests/core/userMemory.test.js tests/core/learningCandidates.test.js tests/core/deltaOverlays.test.js tests/core/migrateLegacy.test.js
+  result: 98 pass / 0 fail (8 files, fresh run this review)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 implemented; ≥2 edge cases (concurrency, malformed input, boundary); RED_OUTPUT contains real failing output (11 failed pre-fix)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - file: src/cli/commands/memory.js:300-305 — `memory --user forget` still performs an unlocked read-modify-write (loadUserRecords → filter → saveUserRecords) on the same records.json document D1 fixed; a concurrent addUserRecord/updateUserRecord is silently clobbered — the exact lost-update class this task fixed. Correct: add `removeUserRecord(id, {homeDir})` to userMemory.js using mutateRecordStore (returns null when id absent) and migrate this caller to it.
+  minor:
+    - file: src/core/memory/migrate.js:336-341 — `counts.total`/`migrated` counts all built records, not actual additions; on a marker-less re-run deduped records are reported as migrated (cosmetic marker/report inaccuracy only).
+    - file: src/core/memory/storeV2.js:6 — header comment still claims a "storeV2↔migrate import cycle" though migrate.js no longer imports storeV2 (cycle eliminated by switching to recordStore); stale comment.
+    - file: src/core/memory/storeV2.js:24-25 — stray double blank line after `migrationPromises` declaration.
+    - process: executor model unverified — reviewer == executor (devin/swe-2) due to host limitation; human, please confirm before merge.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Core fixes are correct and well-tested (file-lock RMW, marker-gated migration with in-flight promise cache, corrupt-file reporting, fingerprint-deduped merge, bounded signal fields, starvation fix, array-aware path ops, provenance-restricted resolution). One residual instance of the audited defect class remains in the direct CLI consumer — small fix, then re-review.

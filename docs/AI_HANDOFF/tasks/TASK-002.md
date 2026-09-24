@@ -157,3 +157,27 @@ Note: the worktree has no `node_modules`; vitest was invoked from the main check
 - Observation for @planner (out of scope, not fixed): `inspectRuntimeConfig().valid` is `false` when `config.json` is absent even though `loadRuntimeConfig` treats absent config as valid defaults — `src/cli/commands/memory.js` gates on `valid`, so `ukit memory` errors on projects without a config file. Owned by TASK-001's file.
 - HANDOFF_TO_REVIEWER: yes — per pipeline.
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (bound model; configured reviewer model is `unic-smart` per .ukit/storage/config.json → handoff.reviewer.model — host did not bind it)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: @default
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/audit/lifecycle.test.js tests/core/applyPlan.test.js tests/core/buildPlan.test.js tests/core/diffPlan.test.js tests/core/update.test.js tests/core/uninstall.test.js tests/core/migrateLegacy.test.js tests/core/ensureGitignore.test.js tests/core/userPaths.test.js tests/core/fileOpsLockSpin.test.js tests/core/fileOpsTransientRetry.test.js tests/core/ompConfigMerge.test.js tests/core/userPlaybooks.test.js tests/core/installSummaryAccounting.test.js tests/core/userLayerInstall.test.js tests/integration/installPipeline.test.js
+  result: 375 pass / 0 fail (16 files, 35.0s)
+TEST_PLAN_COVERAGE: all-followed — 5 tests cover §Test Cases 1–5; RED_OUTPUT contains a real assertion failure (tests/audit/lifecycle.test.js:187). cleanupEmptyParents race fix has no dedicated regression test — the readdir→rmdir window is not deterministically reproducible; acceptable, covered indirectly by the uninstall suite.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - executor model unverified — human confirm: reviewer model == executor model (devin/swe-2); host limitation forced the 'unverified' path, so this approval is substantive but model-diversity is unproven.
+  minor:
+    - file: src/core/uninstall.js:448 — duplicated comment: "Remove all paths in parallel" appears twice back-to-back (stale line left above the new comment block); delete the first line.
+    - file: src/core/uninstall.js:388 — stray extra blank line after the fallback branch; cosmetic.
+    - file: src/core/fileOps.js:65-72 — rmdir-failure `break` also stops the walk when the dir vanished (ENOENT) even though the parent may now be empty and prunable; harmless under-cleanup, not a correctness bug.
+    - file: src/core/uninstall.js:458 — `didRemove || recursive` skip means a *failed* recursive removal is no longer surfaced; pre-existing silent-false behavior, unchanged by this diff.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Round-2 verdict under the unverified-model ruling (replaces the Round-1 model-equality refusal). Substantive review clean: the data-loss fix (tracked file entries → removeFileOrLinkOnly + refused-dir warning) is sound, symmetric with link handling, and the regression test reproduces the pre-fix loss; legacy fallback keeps recursive semantics deliberately (no per-file ownership metadata).

@@ -163,3 +163,25 @@ byte-identical; unic-decision protocol section matches src/decision/protocol.js;
 detectProjectContext drift above). No additional logic defects found in audited files —
 the heavy modules carry extensive prior-cycle fix annotations (BUG-C21/C22/C23, TASK-008/
 016/018/019/028) consistent with their tests all passing.
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; same as reviewer — host limitation, see minor finding)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/mirrorPayload.test.js tests/consistency/{installedMirrorSync,templateParity,ompAgentParity,ompCommandParity,ompContextLayer,ompDocsSync,projectImportantRuntimeParity,runtimeConfigParity,cliAndMirrorSafety}.test.js tests/hooks/{ompHookBridge,asyncLock,executionLedger,resumableRunWiring,hookTelemetry,outputCompressionHook,reinjectContextHook,transientFsRetry,withFileLock}.test.js
+  result: 353 pass / 3 fail (2 files) — exit 1
+TEST_PLAN_COVERAGE: partial — case 1 implemented only as route-catalog byte-parity (route-task.mjs/query-index.mjs output-equivalence test not written); cases 3–4 covered by pre-existing tests/hooks/{hookInputBounds,asyncLock}.test.js rather than new cases in mirrorPayload.test.js
+FINDINGS:
+  critical:
+    - file: tests/audit/mirrorPayload.test.js:84 — new test "installed mirror file list matches template" FAILS on re-run: `.claude/ukit/index/detectProjectContext.js` is mirror-only with no template source and is not in the test's runtimeState allowlist. Executor documented this file as a finding and recommended deletion but left it in place, shipping a test that fails on the exact state it left behind. Fix: delete the stale installed file (it is dead/broken — imports `../core/fileOps.js` + `../core/packageManager.js` which are not installed) or add it to the allowlist with justification.
+    - file: tests/consistency/templateParity.test.js:60,74 — FAILS on re-run: installed `.claude/hooks/` (8 files) and `.claude/ukit/index/` (5 files) diverge from template; template edits from TASK-007/008/011 were never propagated by `scripts/install/sync-installed-mirror.mjs`. TASK-012's own contract names this script as the drift-resolution mechanism and claims "0 written, 0 mirror-only" on a fresh mirror — the committed installed mirror contradicts that. Fix: re-run sync-installed-mirror.mjs and commit the updated mirror.
+  important:
+    - file: tests/audit/mirrorPayload.test.js:47-52 — Test Plan case 1 required route-task.mjs/query-index.mjs output-equivalence vs src/ counterparts; only route-catalog byte-identity was implemented. The .mjs twins of route-task/query-index are NOT byte-identical to src/ (they contain embedded deps), so no parity guard exists for the two files the plan named.
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-012.md (Executor Report) — EXECUTOR_MODEL == REVIEWER_MODEL (devin/swe-2): host limitation, only devin/swe-2 available; executor model unverified — human confirm before merge.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Executor's claimed 19/19 PASS is not reproducible on the committed tree — the two stale-payload deletions are correct, but the shipped regression test fails on the mirror state the audit left behind, and the installed mirror is wholesale stale vs template.

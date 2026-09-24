@@ -178,3 +178,25 @@ checkout — environmental, unrelated to this change).
   would be a feature, not a fix.
 - `gitHooks.removeIndexRefreshHooks` leaves dangling BEGIN/END fragments (only removes
   complete blocks). Arguably intended; noted, not changed.
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/indexRouting.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactContext.test.js tests/index/impactCatalog.test.js tests/index/verificationPlan.test.js tests/index/gitHooks.test.js tests/index/indexing.test.js tests/cli/index.test.js tests/consistency/templatePathStaleness.test.js
+  result: 256 pass / 0 fail (10 files)
+TEST_PLAN_COVERAGE: all-followed — 19 tests incl. per-defect regressions; RED_OUTPUT contains real failing-test output
+FINDINGS:
+  critical:
+    - file: template_project/.claude/ukit/index/lib/index-core.mjs:976 — `archetypesArtifact.items.every((item) => currentCodePaths.has(item?.filePath))` references `currentCodePaths`, but this diff deleted its declaration from `tryIncrementalIndexUpdate` (src keeps it at src/index/buildIndex.js:973). Reproduced: `buildCodeIndex({ changedFiles: ['src/a.js'] })` on an unchanged file → `ReferenceError: currentCodePaths is not defined`. Caller at index-core.mjs:226 has no try/catch, so the installed mirror's incremental path crashes outright whenever hints parse zero files with unchanged records (routine git-hook refresh case). Fix: restore `const currentCodePaths = new Set(codeFiles.map((file) => file.filePath));` before the `canReuseArchetypes` gate, matching src.
+  important:
+    - file: src/index/resolveContext.js:196-201 — word-boundary matching overshot the defect: plural/derived forms of risky signals no longer match ('timeouts'→'timeout', 'authentication'→'auth', 'migrations', 'permissions', 'deadlocked', 'flakiness'), so 'fix the timeouts' now classifies `simple` instead of `non-trivial` — a downgrade of the risky gate beyond the reported substring false-positives. Either stem/pluralize the signal lists or pin the new boundary semantics with a regression test.
+  minor:
+    - file: src/index/verificationPlan.js:147 — comment says "broadest test script the project declares" but code prefers `test:release-core` (a UKit-specific script name) over `test`; behavior matches RULES.md §3, comment misleads for generic projects.
+    - file: executor report — EXECUTOR_MODEL unverified: host only provides devin/swe-2, so reviewer == executor model; human confirm before merge.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Src-side fixes are solid and well-tested; the block is a mirror-only regression introduced by the re-sync itself. Restore the one deleted declaration and re-run the mirror incremental parity test plus a no-op-hint case.

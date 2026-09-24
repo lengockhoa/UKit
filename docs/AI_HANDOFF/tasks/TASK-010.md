@@ -151,3 +151,25 @@ $ yarn vitest run tests/audit/scriptsToolchain.test.js tests/scripts/benchSkelet
 - Out-of-scope observation for @planner (not fixed — `src/` is read-only here): `src/index/buildIndex.js` parse workers `catch { return null; }` silently skip unreadable files and `parsedCodeFileCount` counts *attempted* parses, so the summary cannot reveal a partial index. The scripts now pre-check readability over the discovery snapshot (one enumeration, reused by `buildCodeIndex`) and log each skipped file — satisfying "never silent partial index" at the CLI layer. A `skippedFiles` field in the build summary would be the cleaner src-level fix.
 - `node_modules` in the worktree is a symlink to the main repo's (gitignored); needed to run vitest.
 - Milestone commit: `milestone: TASK-010 scripts toolchain audit fixes + regression tests` on `handoff/task-010`.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/scriptsToolchain.test.js tests/scripts/benchSkeleton.test.js tests/scripts/decisionCoverage.test.js tests/scripts/parallelAgentsTimeout.test.js tests/scripts/verifyReleaseTimeout.test.js tests/cli/index.test.js tests/consistency/installedMirrorSync.test.js
+  result: 61 pass / 0 fail (7 files, fresh run)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 implemented; RED_OUTPUT contains real assertion failures (12 failed/5 passed pre-fix)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: scripts/index/build-index.mjs:14-17 — `unexpected` filter only rejects `--*` args; a stray positional (e.g. `build-index.mjs typo`) is silently ignored. refresh-index rejects all leftovers; build-index could match for consistency.
+    - file: scripts/index/build-index.mjs:88-90 (same helper in query-index.mjs, refresh-index.mjs, triage.mjs) — `--root=` (empty `=` value) is accepted and falls back to cwd; a missing-value error would be more consistent with the bare-flag path.
+    - file: scripts/bench/parallel-agents.mjs:125-131 — IIFE-wrapped try/catch around parseArgs is awkward but correct (fail() exits); cosmetic only.
+    - file: docs/AI_HANDOFF/tasks/TASK-010.md — executor model unverified: host limitation left only devin/swe-2 available, so reviewer == executor model; human please confirm before merge.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Substantive review done — arg-parse fixes are uniform and correct (missing-value → exit 2/non-zero, unknown flag → error, `--` separator handling in triage is right); unreadable-file surfacing reuses the discovery snapshot (no extra enumeration); audit-perf spawnSync/execFileSync now carry timeout+SIGKILL and the wedged-hook test proves it. execFileSync timeout degrades to [] via existing catch — acceptable.

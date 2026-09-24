@@ -176,3 +176,25 @@ output_excerpt: |
 
 HANDOFF_TO_REVIEWER: yes — fixes + regression tests landed; INDEX.md status left to orchestrator per SPEC §3.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (bound model; configured reviewer model is `unic-smart` per .ukit/storage/config.json → handoff.reviewer.model — host did not bind it)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: @default
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/audit/cli.test.js tests/cli/index.test.js tests/cli/adapters.test.js tests/cli/cliDeadline.test.js tests/cli/installCommand.test.js tests/cli/updateCommand.test.js tests/cli/uninstall.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/cli/statusCommand.test.js tests/cli/metricsCommand.test.js tests/cli/playbookCommand.test.js tests/cli/codeCommand.test.js tests/cli/feedbackCommand.test.js tests/cli/indexTools.test.js tests/cli/install-prune.test.js
+  result: 228 pass / 0 fail (16 files, 4.2s)
+TEST_PLAN_COVERAGE: all-followed — 4 task cases + 10 defect regressions; RED_OUTPUT contains real failing-test output (11 failed / 3 passed pre-fix). Cases 1 & 4 deviations documented and justified against the shipped contract.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - executor model unverified — human confirm: reviewer model == executor model (devin/swe-2); host limitation forced the 'unverified' path, so this approval is substantive but model-diversity is unproven.
+  minor:
+    - file: src/cli/commands/status.js:14 — KNOWN_STATUS_FLAGS filter is dead code: --help/-h return early at line 8, so the Set only documents intent. Harmless.
+    - file: src/cli/commands/status.js:14 — positional args (e.g. `ukit status foo`) are reported as "Unknown option(s)" rather than "Unexpected argument(s)"; cosmetic wording, still a correct non-zero rejection.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Round-2 verdict under the unverified-model ruling (replaces the Round-1 model-equality refusal). Substantive review clean: watchdog unref→ref fix (BUG-C21-13 silent-exit-0 class) is real and its regression test genuinely exercises the hang path; all arg-validation fixes are sound; every extractFlag callsite is a value-flag; indexTools adapter fallback matches the shipped route-task.mjs posture (and correctly drops the removed 'antigravity' entry).

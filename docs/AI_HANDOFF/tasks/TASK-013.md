@@ -212,3 +212,23 @@ HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true in template config; t
 NEXT: ready for review
 
 Status: PASS
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/payloadDocs.test.js tests/consistency/configDocsSync.test.js tests/consistency/contextDocsParity.test.js tests/consistency/docArchiveLinks.test.js tests/consistency/docRegistry.test.js tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/consistency/instructionRender.test.js tests/consistency/instructionRules.test.js tests/consistency/liveStateDocs.test.js tests/consistency/mappingFingerprint.test.js tests/consistency/rootReadme.test.js tests/consistency/staleVersionProse.test.js tests/consistency/templatePathStaleness.test.js tests/consistency/bugDocs.test.js tests/manifest/validateManifest.test.js tests/manifest/adapterSync.test.js tests/manifest/userManifest.test.js
+  result: 330 pass / 1 fail — payloadDocs.test.js "no shipped doc instructs installing the non-existent @ukit/cli package" fails on docs/AI_HANDOFF/tasks/TASK-015.md (render-drift failures in instructionRender/contextDocsParity/configDocsSync were stale gitignored CLAUDE.md/AGENTS.md; re-rendered via `yarn docs:render`, now green — not caused by this diff)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 standing checks + 6 per-defect RED→GREEN tests; RED_OUTPUT contains real failing-test output
+FINDINGS:
+  critical:
+    - file: tests/audit/payloadDocs.test.js:150-165 — the stale-prose sweep walks the entire repo including `docs/AI_HANDOFF/**`, which this task's own scope declares out-of-bounds (orchestrator/Phase-F owned). It now fails on `docs/AI_HANDOFF/tasks/TASK-015.md:137`, a report line quoting the literal `npm install -g @ukit/cli` to describe the fix — a false positive that will recur every time a report quotes the dead package name. Fix: restrict the walk to shipped surfaces (root docs, template_project/**, template_user/**, manifests/**, docs top-level) or exclude `docs/AI_HANDOFF/**` + `docs/{archive,plans,research,pstack,_baseline,AI_REPORT}/**` (reference-drift-only scope), then re-run the task's Verification Commands to green.
+  important: []
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-013.md — executor model unverified: reviewer runs the same devin/swe-2 (host limitation, only this model available); human please confirm before merge.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: All 6 doc fixes verified correct on disk (§7 gone from both RULES copies + planner agent, byte-identical twins, PLAN seed matches handoffDocValidator §1-§6 contract, @ukit/cli gone from QUICK_START, archive links resolve, skill name==dir). The block is solely the new test's scope bug — one-line-scope fix, then re-verify.
