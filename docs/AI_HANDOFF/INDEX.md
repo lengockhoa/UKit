@@ -2,17 +2,13 @@
 
 <!--
 Status values (xem RULES.md §Status state machine):
-ready | in_progress | done | changes_requested | critical_block | approved | done | blocked | done | cancelled_superseded
+ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C55 — ukit-memory W0 (baseline & measurement; queued/ukit-memory activated)
+Cycle: none — C55 archived to archive/cycle-55/ (all tasks done). Queued remainder: ukit-memory W1–W6, decision-first-runtime, data-foundation.
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001 | Memory I/O inventory (readers/writers call graph) | P0 | M | done | - | devin/swe-2 | tasks/TASK-001.md |
-|TASK-002 | Synthetic fixture corpus (14 categories, labeled) | P0 | M | done | - | devin/swe-2 | tasks/TASK-002.md |
-|TASK-003 | Baseline harness + report (tests, pack, latency, race, corruption) | P0 | L | done | - | devin/swe-2 | tasks/TASK-003.md |
-|TASK-004 | Policy & metric definitions lock (decision log) | P0 | S | done | devin/swe-2 | - | tasks/TASK-004.md |
-|TASK-C54 | C54 data-foundation + unic-decision — 15/15 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-54/ |
+|TASK-C55 | C55 ukit-memory W0 — 4/4 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-55/ |
 
-Updated: 2026-09-24 (C55 complete — TASK-001..004 done, pushed 1d52d432)
+Updated: 2026-09-24 (C55 finalized + archived)
