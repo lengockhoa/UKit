@@ -79,11 +79,20 @@ export function readSegments(root, opts = {}) {
 
     let yielded = 0;
     let cursorPending = fromInclusive !== null;
+    // Records scanned while the cursor is still pending. If the cursor is
+    // found the buffer is discarded (records before it are not yielded); if
+    // the scan ends with the cursor unfound, the buffer IS the retained set
+    // and is flushed so consumers still get every retained record.
+    let pending = cursorPending ? [] : null;
 
     const emit = (record) => {
       if (cursorPending) {
-        if (record.record_id !== fromInclusive) return null;
+        if (record.record_id !== fromInclusive) {
+          pending.push(record);
+          return null;
+        }
         cursorPending = false;
+        pending = null;
       }
       return record;
     };
@@ -183,8 +192,14 @@ export function readSegments(root, opts = {}) {
         }
       }
     }
-
-    if (cursorPending) coverage.cursor_missed = true;
+    if (cursorPending) {
+      coverage.cursor_missed = true;
+      for (const record of pending) {
+        if (limit !== null && yielded >= limit) break;
+        yielded += 1;
+        yield record;
+      }
+    }
   }
 
   const iterable = {

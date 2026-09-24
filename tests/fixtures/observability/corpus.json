@@ -37,7 +37,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.010Z",
           "monotonic_ns": 10000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "operation": "task",
             "duration_ms": null
@@ -60,7 +60,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.015Z",
           "monotonic_ns": 15000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1
           }
@@ -82,7 +82,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.165Z",
           "monotonic_ns": 165000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1,
             "duration_ms": 150,
@@ -109,7 +109,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.175Z",
           "monotonic_ns": 175000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "duration_ms": 0,
             "outcome": "success"
@@ -144,7 +144,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.185Z",
           "monotonic_ns": 185000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "operation": "task",
             "duration_ms": null
@@ -167,7 +167,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.190Z",
           "monotonic_ns": 190000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1
           }
@@ -189,7 +189,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.340Z",
           "monotonic_ns": 340000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1,
             "duration_ms": 150,
@@ -216,7 +216,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.355Z",
           "monotonic_ns": 355000000,
           "importance": "high",
-          "privacy_class": "public",
+          "privacy_class": "sensitive",
           "payload": {
             "kind": "user_correction",
             "correction_observed": true
@@ -239,7 +239,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.360Z",
           "monotonic_ns": 360000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 2
           }
@@ -261,7 +261,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.540Z",
           "monotonic_ns": 540000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 2,
             "duration_ms": 180,
@@ -288,7 +288,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.550Z",
           "monotonic_ns": 550000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "duration_ms": 0,
             "outcome": "success",
@@ -324,7 +324,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.560Z",
           "monotonic_ns": 560000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "operation": "task",
             "duration_ms": null
@@ -347,7 +347,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.565Z",
           "monotonic_ns": 565000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1,
             "error_code": "TOOL_TIMEOUT"
@@ -370,7 +370,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.715Z",
           "monotonic_ns": 715000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1,
             "duration_ms": 150,
@@ -398,7 +398,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.725Z",
           "monotonic_ns": 725000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "duration_ms": 0,
             "outcome": "failure",
@@ -434,7 +434,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.735Z",
           "monotonic_ns": 735000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "operation": "task",
             "duration_ms": null
@@ -457,7 +457,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.740Z",
           "monotonic_ns": 740000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1
           }
@@ -479,7 +479,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.890Z",
           "monotonic_ns": 890000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "attempt_index": 1,
             "duration_ms": 150,
@@ -506,7 +506,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.895Z",
           "monotonic_ns": 895000000,
           "importance": "high",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "reason_code": "QUEUE_OVERFLOW",
             "dropped_count": 3,
@@ -530,7 +530,7 @@
           "wall_time_utc": "2026-01-01T00:00:00.905Z",
           "monotonic_ns": 905000000,
           "importance": "normal",
-          "privacy_class": "public",
+          "privacy_class": "internal",
           "payload": {
             "duration_ms": 0,
             "outcome": "success",

@@ -28,6 +28,7 @@ import { SEMANTIC_REGISTRY, REASON_CODES } from './registry.js';
 
 const OPTIONAL_ID_FIELDS = ['trace_id', 'span_id', 'parent_span_id', 'execution_id', 'session_id', 'project_ref'];
 const REASON_CODE_FIELDS = ['error_code', 'reason_code', 'wait_code'];
+const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -154,7 +155,12 @@ export function validateSemanticRecord(record, context) {
     errors.push('sequence must be a non-negative integer');
   }
 
-  if (typeof record.wall_time_utc !== 'string' || Number.isNaN(Date.parse(record.wall_time_utc))) {
+  // Strict ISO-8601 (RFC 3339 profile) — Date.parse alone accepts non-ISO
+  // strings like 'Jan 1, 2026', which would diverge from the JSON-schema
+  // mirror's `format: date-time`.
+  if (typeof record.wall_time_utc !== 'string'
+    || !ISO_8601_RE.test(record.wall_time_utc)
+    || Number.isNaN(Date.parse(record.wall_time_utc))) {
     errors.push('wall_time_utc must be an ISO-8601 timestamp string');
   }
 
@@ -169,6 +175,14 @@ export function validateSemanticRecord(record, context) {
   }
   if (!PRIVACY_CLASSES.includes(record.privacy_class)) {
     errors.push(`privacy_class must be one of ${PRIVACY_CLASSES.join('|')} (got ${JSON.stringify(record.privacy_class)})`);
+  } else {
+    // Registry privacy floor: a record may raise (restrict) its class above
+    // the registry entry's rank but never lower it — sanitizers treat the
+    // registry value as the floor of scrutiny.
+    const entry = SEMANTIC_REGISTRY[record.semantic_name];
+    if (entry && PRIVACY_CLASSES.indexOf(record.privacy_class) < PRIVACY_CLASSES.indexOf(entry.privacy_class)) {
+      errors.push(`privacy_class ${JSON.stringify(record.privacy_class)} is below the registry floor ${entry.privacy_class} for ${record.semantic_name}`);
+    }
   }
 
   for (const field of OPTIONAL_ID_FIELDS) {

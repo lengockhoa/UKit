@@ -132,12 +132,14 @@ async function sealActive(root, state, policy) {
   // writer won the seq) — rename would silently overwrite it.
   let seq = state.next_segment_seq;
   let name = null;
+  let linked = false;
   for (let attempt = 0; attempt < 64; attempt++) {
     name = `seg-${String(seq).padStart(6, '0')}-${sanitizeNameComponent(bootId)}-${sanitizeNameComponent(writerId)}.jsonl`;
     const target = path.join(root, name);
     try {
       await withTimeout(fs.promises.link(activePath, target), timeoutMs);
       await withTimeout(fs.promises.unlink(activePath), timeoutMs);
+      linked = true;
       break;
     } catch (err) {
       if (err && err.code === 'ENOENT') return { ok: true, sealed: false }; // lost the race
@@ -148,6 +150,8 @@ async function sealActive(root, state, policy) {
       return { ok: false, reason: ioReason(err) };
     }
   }
+  // Every attempt collided — never write meta for a name that was not sealed.
+  if (!linked) return { ok: false, reason: 'seal_conflict' };
 
   const meta = {
     sealed_seq: seq,
@@ -211,9 +215,12 @@ export async function appendRecord(root, record, policy) {
   if (state.disabled) return { ok: false, reason: 'disabled' };
 
   // Rotate before writing when this line would overflow the active segment.
+  // A symlinked active.jsonl is rejected outright — appending through it
+  // would write outside the storage root (same rule as rotateIfNeeded).
   try {
     const st = await withTimeout(fs.promises.lstat(path.join(realRoot, ACTIVE_FILE)), timeoutMs);
-    if (st.isFile() && !st.isSymbolicLink() && st.size > 0 && st.size + lineBytes > p.maxSegmentBytes) {
+    if (st.isSymbolicLink()) return { ok: false, reason: 'unsafe_path' };
+    if (st.isFile() && st.size > 0 && st.size + lineBytes > p.maxSegmentBytes) {
       const sealed = await sealActive(realRoot, state, p);
       if (!sealed.ok) return { ok: false, reason: sealed.reason };
       state = await readState(realRoot, timeoutMs);
@@ -222,8 +229,16 @@ export async function appendRecord(root, record, policy) {
     if (!(err && err.code === 'ENOENT')) return { ok: false, reason: ioReason(err) };
   }
 
+  // O_NOFOLLOW closes the lstat→append race: if active.jsonl was swapped to
+  // a symlink in between, open fails with ELOOP instead of writing through.
+  const appendFlags =
+    fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_APPEND |
+    (fs.constants.O_NOFOLLOW || 0);
   try {
-    await withTimeout(fs.promises.appendFile(path.join(realRoot, ACTIVE_FILE), line), timeoutMs);
+    await withTimeout(
+      fs.promises.appendFile(path.join(realRoot, ACTIVE_FILE), line, { flag: appendFlags }),
+      timeoutMs,
+    );
   } catch (err) {
     return { ok: false, reason: ioReason(err) };
   }

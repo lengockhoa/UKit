@@ -27,8 +27,11 @@ import {
   MAX_DEPTH,
 } from './allowlist.js';
 import { redactString } from './redaction.js';
+import { PRIVACY_CLASSES } from '../schema/constants.js';
+import { SEMANTIC_REGISTRY } from '../schema/registry.js';
 
-const VALID_PRIVACY_CLASSES = new Set(['public', 'internal', 'restricted']);
+const VALID_PRIVACY_CLASSES = new Set(PRIVACY_CLASSES);
+
 
 function isPlainObject(value) {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -108,7 +111,10 @@ export function sanitizeObserved(record, options = {}) {
     out.payload = sanitizeValue(record.payload, ctx, 0);
 
     if (!VALID_PRIVACY_CLASSES.has(out.privacy_class)) {
-      out.privacy_class = 'internal';
+      // Missing/invalid class: stamp the registry floor for this semantic name
+      // (never lower a valid class — records may restrict, never loosen).
+      const entry = SEMANTIC_REGISTRY[out.semantic_name];
+      out.privacy_class = entry ? entry.privacy_class : 'internal';
     }
     out.redaction_version = REDACTION_VERSION;
 

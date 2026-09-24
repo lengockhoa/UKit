@@ -21,6 +21,7 @@ Implement the append-only JSONL segment layer — sealed-segment checksums, part
 ## Progress
 
 - 2026-09-24T17:20+07:00 · milestone: segments-store-green · last-green: 6/6 segments tests + 138/138 observability suite · files: src/core/observability/segments/internal.js, src/core/observability/segments/recovery.js, src/core/observability/segments/retention.js, src/core/observability/segments/readSegments.js, tests/core/observability/segments.test.js · drift: internal.js added inside the declared segments/ dir for shared helpers (timeout, path safety, state file) — same module target
+- 2026-09-24T20:01+07:00 · milestone: fix-round-1-green · last-green: 7/7 segments tests (2 new regression assertions RED→GREEN) · files: src/core/observability/segments/readSegments.js, src/core/observability/segments/retention.js, tests/core/observability/segments.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -120,3 +121,29 @@ NEXT: ready for review
   - minor (P3) — `retention.js:135-150` if all 64 link attempts hit EEXIST the loop falls through and writes a meta sidecar for a name that was never sealed; add a post-loop guard.
   - minor (P3) — `coverage.quarantined_segments` is counted per-read only while `expired_segments` is persisted in `_state.json`; asymmetric but acceptable — note only.
 - NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Fix006-2
+SUMMARY: Fixed both important findings and the trivially-safe minor. (1) `readSegments.js` cursor-missed now matches the documented contract: records scanned while the cursor is pending are buffered; if the cursor is found the buffer is discarded, if the scan ends unfound the buffer is flushed (respecting `limit`) with `coverage.cursor_missed = true` — consumers get all retained records. (2) `retention.js` `appendRecord` now rejects a symlinked `active.jsonl` with `unsafe_path` (parity with `rotateIfNeeded`) and appends with `O_WRONLY|O_CREAT|O_APPEND|O_NOFOLLOW` to close the lstat→append TOCTOU window. (3) minor: `sealActive` gained a `linked` post-loop guard — 64 EEXIST collisions now return `{ ok: false, reason: 'seal_conflict' }` instead of writing meta for an unsealed name.
+RED_OUTPUT: |
+  FAIL  tests/core/observability/segments.test.js > reads retained facts only and reports expired segment coverage
+  AssertionError: expected [] to deeply equal [ 4, 5, 6 ]   (miss.records — cursor-missed yielded zero)
+  FAIL  tests/core/observability/segments.test.js > refuses to append through a symlinked active.jsonl
+  (appendRecord returned ok:true and wrote through the symlink — pre-fix)
+  Tests  2 failed | 5 passed (7)
+VERIFICATION:
+  command: ./node_modules/.bin/vitest run tests/core/observability/segments.test.js
+  result: 7 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/segments.test.js (7 tests) 39ms
+    Test Files  1 passed (1)
+         Tests  7 passed (7)
+TESTS_ADDED:
+  - tests/core/observability/segments.test.js: extended test 6 — `miss.records` must equal all retained records [4,5,6] when cursor_missed; new test `refuses to append through a symlinked active.jsonl` (unsafe_path + outside file untouched + rotateIfNeeded parity)
+ISSUES: pre-existing, unrelated — `tests/core/observability/rollout.test.js` docs parity test fails on `yarn docs:render:check` (DRIFT CLAUDE.md / AGENTS.md); reproduced on clean HEAD with my changes stashed, so it predates this fix round (sibling-wave doc drift, not segments code). Segments suite itself: 7/7 green.
+HANDOFF_TO_REVIEWER: yes — fix round complete, all critical/important findings addressed
+NEXT: ready for re-review

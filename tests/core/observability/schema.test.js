@@ -43,7 +43,7 @@ function baseRecord(overrides = {}) {
     wall_time_utc: '2026-01-01T00:00:00.010Z',
     monotonic_ns: 10000000,
     importance: 'normal',
-    privacy_class: 'public',
+    privacy_class: 'internal',
     payload: { operation: 'task' },
     ...overrides,
   };
@@ -224,6 +224,42 @@ describe('semantic schema validation', () => {
     const badCode = validateSemanticRecord(baseRecord({ payload: { error_code: 'NOT_A_CODE' } }));
     expect(badCode.ok).toBe(false);
     expect(badCode.errors.join(' ')).toMatch(/error_code/);
+  });
+
+  it('enforces the registry privacy floor — raise ok, lower rejected', () => {
+    // tool.started registry floor is 'sensitive': raising to 'private' is fine.
+    const raised = validateSemanticRecord(
+      baseRecord({ semantic_name: 'tool.started', privacy_class: 'private' }),
+    );
+    expect(raised.ok).toBe(true);
+
+    // At-floor is fine.
+    const atFloor = validateSemanticRecord(
+      baseRecord({ semantic_name: 'tool.started', privacy_class: 'sensitive' }),
+    );
+    expect(atFloor.ok).toBe(true);
+
+    // Below-floor is rejected — a record may restrict, never loosen scrutiny.
+    for (const lowered of ['public', 'internal']) {
+      const result = validateSemanticRecord(
+        baseRecord({ semantic_name: 'tool.started', privacy_class: lowered }),
+      );
+      expect(result.ok).toBe(false);
+      expect(result.errors.join(' ')).toMatch(/below the registry floor/);
+    }
+
+    // Unknown semantic names have no floor — class vocab check still applies.
+    const unknown = validateSemanticRecord(
+      baseRecord({ semantic_name: 'not.registered', privacy_class: 'public' }),
+    );
+    expect(unknown.ok).toBe(false);
+    expect(unknown.errors.join(' ')).toMatch(/unknown semantic name/);
+  });
+
+  it('rejects non-ISO wall_time_utc strings that Date.parse would accept', () => {
+    const result = validateSemanticRecord(baseRecord({ wall_time_utc: 'Jan 1, 2026' }));
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(' ')).toMatch(/wall_time_utc/);
   });
 });
 

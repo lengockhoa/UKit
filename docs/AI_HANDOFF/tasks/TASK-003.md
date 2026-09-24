@@ -107,6 +107,8 @@ NEXT: ready for review
 
 - 2026-09-24T16:52:30+07:00 · milestone: schema-validator-green · last-green: yarn vitest run tests/core/observability/ — 14/14 pass · files: src/core/observability/schema/constants.js, src/core/observability/schema/registry.js, src/core/observability/schema/validate.js, schemas/observability/v1/envelope.schema.json, schemas/observability/v1/reason-codes.json, tests/core/observability/schema.test.js · drift: none
 
+- 2026-09-24T20:10:00+07:00 · milestone: fix-round-1-privacy-floor · last-green: yarn vitest run tests/core/observability/ — 238/239 (1 pre-existing TASK-015 docs-drift failure) · files: src/core/observability/schema/validate.js, src/core/observability/privacy/sanitizeObserved.js, scripts/bench/data-foundation.mjs, tests/fixtures/observability/corpus.json, tests/core/observability/schema.test.js · drift: sanitizeObserved.js (TASK-004 file) — stale VALID_PRIVACY_CLASSES rewrote sensitive/private→internal, a privacy downgrade the new floor check exposed; data-foundation.mjs + corpus.json (TASK-002 file) — fixture emitted below-floor classes, clamped to registry floor and regenerated (planner freeze overridden by reviewer-mandated semantics; regeneration is deterministic seed=42)
+
 ## Reviewer Verdict
 
 VERDICT: CHANGES-REQUESTED
@@ -128,3 +130,45 @@ FINDINGS:
     - schemas/ not in package.json `files` — already flagged by executor and owned by TASK-015 artifact parity; no action here.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Verified beyond re-run: sequence-0 acceptance, writer/boot-scoped duplicate detection, unknown-optional tolerance, unknown≠0 rule, no-throw on null/undefined/{}/[]/scalar, registry = exact SPEC §7 18-name set, mirror parity test. Directory-wide run 236/237 — the 1 failure is tests/core/observability/rollout.test.js (TASK-015 scope, `npm pack`/release:verify timeout), unrelated to TASK-003.
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (Fix003)
+SUMMARY: Enforced the registry privacy floor in `validateSemanticRecord` — records may raise (restrict) `privacy_class` above the registry entry's rank but never lower it. Fixed the latent downgrade the floor exposed: `sanitizeObserved`'s stale `VALID_PRIVACY_CLASSES` (`public|internal|restricted`) rewrote `sensitive`/`private` to `internal`; it now uses the schema `PRIVACY_CLASSES` vocab and stamps the registry floor only when the class is missing/invalid. Corpus generator clamps declared classes up to the registry floor; corpus.json regenerated deterministically (seed=42). Also fixed the minor finding: strict ISO-8601 regex on `wall_time_utc` for exact parity with the JSON-schema `format: date-time` mirror.
+RED_OUTPUT: |
+  Post-fix probe before sanitizer/generator fixes: POST-SANITIZE INVALID rec-0008
+  context.item.injected -> privacy_class "internal" is below the registry floor
+  sensitive for context.item.injected — sanitizeObserved was downgrading the class.
+  adapters.test.js "injected-not-referenced context item" failed with the same error;
+  recorder/analytics/rollout corpus flows dropped records as invalid (20/24 corpus
+  records were below-floor 'public' before regeneration).
+FILES_CHANGED:
+  - src/core/observability/schema/validate.js: registry privacy-floor check (raise ok / lower rejected, error "below the registry floor"); strict ISO-8601 wall_time_utc (minor finding)
+  - src/core/observability/privacy/sanitizeObserved.js: VALID_PRIVACY_CLASSES now derived from schema PRIVACY_CLASSES (was stale 'restricted' vocab); missing/invalid class stamps registry floor instead of unconditional 'internal'
+  - scripts/bench/data-foundation.mjs: clampToRegistryFloor() applied to every generated record's privacy_class
+  - tests/fixtures/observability/corpus.json: regenerated seed=42 — 24/24 records at-or-above floor (was 20/24 below)
+  - tests/core/observability/schema.test.js: baseRecord default privacy_class 'public'→'internal' (execution.started floor); +2 tests (floor raise-ok/lower-rejected pair incl. at-floor and unknown-name cases; non-ISO wall_time_utc rejection)
+TESTS_ADDED:
+  - tests/core/observability/schema.test.js: 'enforces the registry privacy floor — raise ok, lower rejected'; 'rejects non-ISO wall_time_utc strings that Date.parse would accept'
+VERIFICATION:
+  command: yarn vitest run tests/core/observability/schema.test.js
+  result: 11 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/schema.test.js (11 tests) 6ms
+    Test Files  1 passed (1)
+    Tests  11 passed (11)
+  command: yarn vitest run tests/core/observability/
+  result: 238 pass / 1 fail / exit 1
+  output_excerpt: |
+    Test Files  1 failed | 13 passed (14)
+    Tests  1 failed | 238 passed (239)
+    — sole failure: rollout.test.js 'npm pack version === package.json version;
+      release:verify and docs:render:check green' → docs:render:check reports
+      DRIFT CLAUDE.md / DRIFT AGENTS.md. Confirmed pre-existing: fails identically
+      with all fix-round changes stashed. TASK-015 scope per reviewer NOTES.
+ISSUES: none new — the 1 remaining failure is the pre-existing docs-drift parity test the reviewer already attributed to TASK-015. Note: worktree lacked node_modules; added local symlink node_modules → ../../node_modules so spawned `yarn vitest` subprocesses resolve (untracked, not committed).
+HANDOFF_TO_REVIEWER: yes — fix round 1 complete, all critical/important findings addressed
+NEXT: ready for re-review

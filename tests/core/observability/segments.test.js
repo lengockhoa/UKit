@@ -264,6 +264,24 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
     expect(coverage.degraded.length).toBeGreaterThan(0);
   });
 
+  it('refuses to append through a symlinked active.jsonl', async () => {
+    const base = tmp();
+    const root = path.join(base, 'root');
+    const outside = path.join(base, 'outside');
+    fs.mkdirSync(root);
+    fs.mkdirSync(outside);
+    const target = path.join(outside, 'escaped.jsonl');
+    fs.writeFileSync(target, '');
+    fs.symlinkSync(target, path.join(root, 'active.jsonl'));
+
+    const res = await appendRecord(root, rec(1), BIG);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('unsafe_path');
+    // Nothing escaped the storage root.
+    expect(fs.readFileSync(target, 'utf8')).toBe('');
+    expect((await rotateIfNeeded(root, BIG)).reason).toBe('unsafe_path');
+  });
+
   it('reads retained facts only and reports expired segment coverage', async () => {
     const root = tmp();
     const t0 = 1_000_000;
@@ -298,5 +316,7 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
     expect(lim.records.map((r) => r.sequence)).toEqual([4]);
     const miss = await collect(root, { fromInclusive: 'rec-does-not-exist' });
     expect(miss.coverage.cursor_missed).toBe(true);
+    // Contract: a missed cursor still yields ALL retained records.
+    expect(miss.records.map((r) => r.sequence)).toEqual([4, 5, 6]);
   });
 });

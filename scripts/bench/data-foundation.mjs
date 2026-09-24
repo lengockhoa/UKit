@@ -16,6 +16,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SEMANTIC_REGISTRY } from '../../src/core/observability/schema/registry.js';
+import { PRIVACY_CLASSES } from '../../src/core/observability/schema/constants.js';
 
 const SEED = 42;
 const METRIC_VERSION = 'df-m1';
@@ -28,6 +30,15 @@ const WALL_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0); // fixed epoch → determin
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const corpusPath = path.join(repoRoot, 'tests/fixtures/observability/corpus.json');
+
+// Records may raise privacy above the registry floor but never lower it —
+// validateSemanticRecord (TASK-003) rejects below-floor classes, so the
+// fixture clamps each record's declared class up to the registry floor.
+function clampToRegistryFloor(semanticName, privacyClass) {
+  const floor = SEMANTIC_REGISTRY[semanticName]?.privacy_class;
+  if (!floor) return privacyClass;
+  return PRIVACY_CLASSES.indexOf(privacyClass) < PRIVACY_CLASSES.indexOf(floor) ? floor : privacyClass;
+}
 
 // Deterministic PRNG (mulberry32) — used only for token counts; IDs are counters.
 function mulberry32(seed) {
@@ -84,7 +95,7 @@ function record(ctx, { semanticName, traceId, spanId, parentSpanId, executionId,
     wall_time_utc: t.wall_time_utc,
     monotonic_ns: t.monotonic_ns,
     importance,
-    privacy_class: privacyClass,
+    privacy_class: clampToRegistryFloor(semanticName, privacyClass),
     payload,
   };
 }
