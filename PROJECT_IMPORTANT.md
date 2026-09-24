@@ -47,6 +47,13 @@ quality > token savings
 - Spend tokens when they materially protect quality or safety.
 - “Cheap but wrong” is worse than “slightly more expensive but correct.”
 
+### 2.4 `unic-decision` is a local UNIC model, not an LLM
+
+- The project owner created `unic-decision` in UNIC Provider using Lava/JEV technology. It runs locally, is extremely fast, has near-zero cost, and the owner considers it more effective than generic LLMs for its intended structured decision workload. Do not turn that assessment into an invented benchmark.
+- Its OpenAI-compatible API is a **transport compatibility layer for ease of use**, not evidence that the model is an LLM, hosted externally, or billed like a generative LLM. Do not infer deployment or cost from the `/v1/chat/completions` path.
+- Prefer it for bounded semantic decisions (classify, select, rank, score) when the relevant decision-plane stage is enabled. Generative planning/code work and deterministic authorization, safety, and completion gates retain their own owners. Check the configured stage and actual provider availability before claiming a decision ran.
+- Lava/JEV describes the owner's model technology; `laya` in checkpoint IDs is an API model identifier. Do not silently equate the two spellings or invent benchmark numbers.
+
 ---
 
 ## 3. Multi-Engine Compatibility (mandatory)

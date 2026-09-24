@@ -2,8 +2,12 @@
 /**
  * unic-decision.mjs (TASK-005 / M07, SPEC §5 FR-011)
  *
- * Standalone installed-side adapter for the UNIC Decision Agent
- * (docs/pstack/UNIC_DECISION_SPEC.md §8/§9, CONTRACTS.md C13/C14).
+ * Standalone installed-side adapter for the owner's local, non-LLM
+ * Lava/JEV `unic-decision` model in UNIC Provider. OpenAI-compatible
+ * /v1/chat/completions is a transport for easy integration, not evidence of
+ * an external generative LLM or LLM pricing. Prefer bounded typed semantic
+ * decisions when the caller's decisionPlane stage is enabled; this adapter
+ * does not change the rollout stage or override deterministic safety gates.
  *
  * Modes:
  *   node unic-decision.mjs --health-probe        one no-tools request; the ONLY

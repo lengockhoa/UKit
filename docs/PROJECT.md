@@ -31,8 +31,18 @@ installed `project-important.sh` hook + `project-important.mjs` runtime render i
 (up to 6,000 Unicode code points) into advisory session context; the inspector lives in
 `src/core/projectImportant.js` with a byte-parity mirror for the installed runtime.
 
+The owner-created `unic-decision` model in UNIC Provider is local, fast, and near-zero-cost
+for structured decisions; its Lava/JEV technology is **not an LLM**. The OpenAI-compatible
+`/v1/chat/completions` endpoint is a convenient transport interface, not proof of an
+external generative-model backend or LLM pricing. UKit currently gates use behind
+`decisionPlane.stage` (shipped default `off`); when enabled, bounded typed decisions
+come from `src/decision/client.js` and `src/decision/protocol.js`, with deterministic
+safety/verification/completion policy remaining authoritative. `laya` checkpoint IDs
+are identifiers, not an alternate name for Lava/JEV technology.
+
 ## Key Modules
 
+- `src/decision/client.js` + `src/decision/protocol.js` — typed `unic-decision` client; UNIC Provider's OpenAI-compatible API is transport for the local non-LLM decision model
 - `src/core/projectImportant.js` — PROJECT_IMPORTANT.md inspector + deterministic envelope renderer (6,000-code-point limit, strict UTF-8, no symlink follow)
 - `src/core/sensitiveValueScanner.js` — fail-closed secret scan gating mandate injection (labels only, never values)
 - `src/core/uninstall.js` — managed-file deletion + owner-file backup (`*.ukit-backup[.n]` siblings at root)

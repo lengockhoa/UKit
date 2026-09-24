@@ -293,9 +293,12 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       fastPath: { stage: 'off' },
       escalation: { stage: 'off' },
     },
-    // C52 M07 UNIC Decision Agent (docs/pstack/UNIC_DECISION_SPEC §17). All
-    // stages ship 'off' — zero outbound calls, deterministic policy stays
-    // authoritative. `enabled:false` is the global emergency disable.
+    // C52 M07: `unic-decision` is the owner's local non-LLM Lava/JEV model in
+    // UNIC Provider. Its OpenAI-compatible API is transport only, not proof of
+    // remote hosting or generative-LLM billing. Prefer bounded typed decisions
+    // when staged on; all stages currently ship 'off' (no decision request),
+    // deterministic safety/completion policy stays authoritative.
+    // `enabled:false` is the global emergency disable.
     decisionPlane: {
       enabled: true,
       stage: 'off',

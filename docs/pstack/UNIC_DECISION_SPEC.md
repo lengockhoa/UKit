@@ -5,9 +5,34 @@
 > Delivery stream: [`roadmaps/M07-unic-decision-plane.md`](roadmaps/M07-unic-decision-plane.md)
 > Rule: typed inference resolves registered probabilistic choices; deterministic safety and completion invariants remain code.
 
+## Owner-confirmed model identity and usage
+
+`unic-decision` is a **local model created by the UKit owner in UNIC Provider using
+Lava/JEV technology; it is not an LLM**. The owner reports extremely fast inference,
+near-zero cost, and better results than generic LLMs for its intended structured
+decision workload; these are owner-provided assessments, not UKit-measured
+performance figures. Do not classify it as an
+external/generative LLM or assume LLM billing merely because it implements an
+OpenAI-compatible API. That API (`/v1/chat/completions`) is the compatibility
+transport selected for easier integration. `laya` checkpoint IDs identify API
+models; do not treat their spelling as a technology definition for Lava/JEV.
+
+Use the model for bounded semantic choices, rankings and scores after
+deterministic candidate derivation; validate typed responses before applying
+them. Use `src/decision/client.js` (`createDecisionClient().requestBatch(...)`)
+on the package side, or the installed `.claude/ukit/index/unic-decision.mjs`
+adapter for shipped projects. Do not send ordinary generative work to this
+decision capability, dispatch returned `tool_calls`, or let an answer override
+hard safety, permission, verification or completion rules. The model's low cost
+supports prioritizing useful decision calls, not polling every heartbeat.
+Actual UKit use still depends on the configured `decisionPlane.stage`, which
+ships as `off`; an available model is not evidence that the rollout is active.
+Latency/cost measurements should be recorded from the real deployment rather
+than invented as universal guarantees.
+
 ## 1. Purpose
 
-This specification defines a project-wide **Decision Agent** backed by the UNIC-hosted Laya typed-decision model after the core pstack-derived M01-M05 control plane is installed and evaluated. Before UKit opens an execution lane, the Decision Agent receives compact state and resolves the initial decision bundle: lane, execution model, reasoning effort, rigor, capability set, verification posture, and decision lease. During execution, every other consequential nondeterministic choice returns to the same agent at a registered boundary. The backing model does not generate prose; it returns typed decision evidence.
+This specification defines a project-wide **Decision Agent** backed by the owner's local Lava/JEV `unic-decision` model, exposed through UNIC Provider's OpenAI-compatible endpoint, after the core pstack-derived M01-M05 control plane is installed and evaluated. Before UKit opens an execution lane, the Decision Agent receives compact state and resolves the initial decision bundle: lane, execution model, reasoning effort, rigor, capability set, verification posture, and decision lease. During execution, every other consequential nondeterministic choice returns to the same agent at a registered boundary. The backing model does not generate prose; it returns typed decision evidence.
 
 The intended split is:
 

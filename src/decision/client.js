@@ -1,9 +1,17 @@
 /**
  * client.js (TASK-002 / M07)
  *
- * Typed client for the UNIC Decision Agent: OpenAI-compatible
- * `POST <baseUrl>/v1/chat/completions` against the configured UNIC gateway
- * (docs/pstack/UNIC_DECISION_SPEC.md §3/§15/§16).
+ * Typed client for the owner's LOCAL `unic-decision` model in UNIC Provider.
+ * It uses Lava/JEV technology and is NOT an LLM. OpenAI-compatible
+ * `POST <baseUrl>/v1/chat/completions` is only its interoperability transport,
+ * not evidence of remote hosting, generative semantics, or LLM pricing.
+ * See docs/pstack/UNIC_DECISION_SPEC.md (identity, §3/§15/§16).
+ *
+ * Prefer bounded classify/select/rank/score questions when decisionPlane.stage
+ * enables the caller; derive candidates in code, pass compact state and typed
+ * questions to createDecisionClient(...).requestBatch({ statePacket, questions }),
+ * then validate the outcome and retain deterministic safety/permission gates.
+ * The client does not itself switch a disabled rollout stage on.
  *
  * - Endpoint + credentials resolve via gatewayProbe env indirection only —
  *   no literal keys, no new credential store.

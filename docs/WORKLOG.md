@@ -1,4 +1,10 @@
 # Worklog
+## 2026-09-24 — `unic-decision` owner identity and usage documentation
+
+- Recorded owner confirmation that `unic-decision` is a local, near-zero-cost Lava/JEV model in UNIC Provider, not an LLM; `/v1/chat/completions` is its OpenAI-compatible transport only. Added the distinction to `PROJECT_IMPORTANT.md`, PROJECT/MEMORY, the technical spec, and both UKIT_INTERNALS copies.
+- Clarified package-side client/config and installed adapter comments: prefer bounded typed decisions when staged on; do not infer a running decision from an available model or let model output bypass deterministic gates. No runtime behavior changed.
+- Verification: decision/runtime-config/release-truthfulness targets 30/30, first decision/consistency batch 220/225 with 5 doc-contract 5s timeouts, doc-contract rerun 23/24 plus isolated final case 1/1 with a longer timeout; package artifact 18/18 and `npm publish --dry-run --json` succeeded. `yarn release:verify` stopped on the same five default-timeout doc cases; a broader run found three unrelated skill-router hook failures (two `spawnSync ... ETIMEDOUT`, one `ENOENT` on route state) on the slow mount and was stopped without claiming full-suite green. GitHub/npm publication is tracked separately by release verification.
+
 ## 2026-09-24 — handoff C53: full source audit + release 3.0.4/3.0.5
 
 - Cycle C53 (15 tasks, 2 waves in 8 batches, 2 fix rounds) audited the whole repo: bin/cli, src/** (core, codeintel, memory, decision, index, manifest, diagnostics, render, learning, skill, bug, stack), scripts/**, template hooks, shipped payload/mirrors, docs, and test health.

@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 3.0.6 - 2026-09-24
+
+- Clarified the project owner's `unic-decision` contract in owner instructions, project memory, the technical spec, and shipped internals: a local Lava/JEV model in UNIC Provider, not an LLM; the OpenAI-compatible API is transport for convenient integration, not evidence of remote hosting or generative-model pricing.
+- Documented the preferred bounded typed-decision usage and the existing stage-off rollout/fallback in package-side client/config comments and the installed adapter, without changing runtime behavior or enabling decision calls.
+
 
 ## 3.0.5 - 2026-09-24
 

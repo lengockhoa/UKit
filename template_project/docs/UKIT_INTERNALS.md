@@ -140,6 +140,15 @@ the root contract is the only carrier — keep both in sync with
 
 ## 3-Tier Model Routing — full detail
 
+`unic-decision` is **not** another LLM tier. The owner built this local,
+near-zero-cost Lava/JEV model in UNIC Provider for fast typed semantic
+decisions; the OpenAI-compatible API is a convenience transport, not a
+generative-LLM or external-hosting claim. When `decisionPlane.stage` enables
+it, use bounded candidate choices/rankings/scores through
+`.claude/ukit/index/unic-decision.mjs`; keep safety, authorization and
+completion gates deterministic. The shipped stage is `off` until explicitly
+promoted. See `docs/pstack/UNIC_DECISION_SPEC.md` in the UKit development repo.
+
 UKit routes tasks to one of three model tiers based on task complexity. The main session
 model never changes mid-turn: a tier only takes effect when work is handed to an agent
 whose own definition binds that model.
