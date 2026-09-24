@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Drain the entire docs/AI_HANDOFF/queued/ backlog — sequential cycles: ukit-memory (C55 W0) → decision-first-runtime (C56 G0) → data-foundation (already executed as C54). "Done" = whole queue processed.
+Goal: Execute ukit-memory W1 slice (M01-01..M01-05): host-owned project identity resolver, resolveEffectiveScope + eligible() deny-by-default policy, typed loader result states, single policy source-of-truth, callsite fixes (search/recall/expand/getContextInjection/route-task/reinject). Shadow + legacy compatibility; no write-path changes (W2 scope).
 Base: main
-Phase: done
-Cursor: queue drained — C54 data-foundation DF-00..13 (15/15), C55 ukit-memory W0 (4/4), C56 decision-first-runtime G0 (5/5, verdict: omp-only supported path); all archived, pushed 0867e335; queued folders marked consumed (remaining waves W1-W6/G1-G7 stay queued by design)
-Next: none — run complete
+Phase: P2.5
+Cursor: P2 planning done — SPEC.md, PLAN.md, tasks/TASK-001..005, INDEX.md (5 ready), ACTIVE.md written; waves {001,002}→{003}→{004,005}
+Next: P2.5 code-reviewer plan review → P3 commit → I3 waves → R2-R5 → F
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0

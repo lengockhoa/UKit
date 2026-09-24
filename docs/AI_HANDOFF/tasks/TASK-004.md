@@ -1,0 +1,124 @@
+# TASK-004 — Policy wiring: retrieval.js + shipped mirror (M01-04)
+
+- Status: `ready`
+- Size: `L`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-004, FR-006, FR-008; §8
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Make `src/core/memory/policy.js` the single eligibility source of truth:
+`retrieval.js` consumes it (replacing `recordWithinScope`/`withinScope`
+internals) plus the typed loader, and a self-contained mirror
+`memory-policy.mjs` ships under `template_project/.claude/ukit/runtime/` so
+route-task/reinject (TASK-005) use the same policy version.
+
+## Target Files
+
+- `src/core/codeintel/analogy.js` — adapt `loadV2Records` consumer to typed result (non-`ok` → memory-unavailable).
+- `src/core/memory/retrieval.js` — replace `recordWithinScope`/`withinScope`
+  filtering with `eligible(record, ctx, policy)`; `queryV2Records` consumes
+  `{state, records}` from `loadV2Records`: legacy fallback ONLY on
+  `state ∈ 'missing'|'empty'` — `'corrupt'|'disabled'|'migrating'` return no
+  records AND no legacy fallback (FR-008); `search`/`expand`/
+  `getContextInjection` apply `eligible` to the v2 lane; `expand` related
+  items filtered by `eligible`; cache key (`buildContextRequestKey`) gains
+  `policyVersion: POLICY_VERSION`. `expand`/`search` accept resolved
+  `projectId` and deny when scope is repo-bound but id is null/ambiguous.
+- `template_project/.claude/ukit/runtime/memory-policy.mjs` (new) —
+  self-contained (no `src/` imports) mirror exporting `POLICY_VERSION`
+  (identical string), `resolveEffectiveScope`, `eligible` (same semantics),
+  and `resolveProjectIdentityMirror(rootDir)` — read-only: reads
+  `~/.ukit/storage/projects/registry.json` (via `os.homedir()`), matches
+  canonical realpath + git `commondir` + alias with ambiguity; NEVER mints,
+  NEVER writes; corrupt/missing registry → `{projectId:null,
+  source:'unverified'}`. Ships via the `ukit-runtime-scripts` directory
+  manifest item — no manifest edit.
+- `tests/consistency/memoryPolicyParity.test.js` (new) — imports both modules,
+  asserts `POLICY_VERSION` equality and identical `eligible`/
+  `resolveEffectiveScope` verdicts over a shared fixture matrix (≥10 cases
+  covering every deny reason).
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | `search` repo query, resolved projectId | only matching-project records returned | tmp store: 2 records, different `project_id` |
+| 2 | edge (null-id) | `project_id:null` record in repo query | excluded (default deny); included under explicit compat policy | null-id record + matching record |
+| 3 | edge (corrupt fallback) | corrupt v2 store + legacy items present | `search` returns `[]` — NO legacy injection; file bytes unchanged | corrupt records.json + legacy projects/*.json |
+| 4 | edge (missing→legacy) | missing v2 store + legacy items | legacy lane serves (compat preserved) | legacy-only tmp repo |
+| 5 | unit | `expand` related items via `eligible` | foreign-project related ids excluded | target + foreign record same type |
+| 6 | happy (parity) | src vs mirror verdicts | identical `POLICY_VERSION`; identical `{ok,reason}` on fixture matrix | shared inline matrix |
+| 7 | edge (mirror readonly) | mirror resolver on missing registry | `{projectId:null, source:'unverified'}`, no file created | tmp HOME without registry |
+
+## Test Files
+
+- `tests/core/memoryRetrieval.test.js` (extend) — cases 1–5.
+- `tests/consistency/memoryPolicyParity.test.js` (new) — cases 6–7.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/memoryRetrieval.test.js tests/consistency/memoryPolicyParity.test.js tests/core/memoryLoaderStates.test.js tests/core/analogy.test.js
+git diff --check
+```
+
+Lint/typecheck: N/A — no lint/typecheck script in package.json.
+Test selection: `retrieval.js` → tests-map `tests/core/memoryRetrieval.test.js`;
+mirror `.mjs` under `template_project/.claude/**` → path convention
+`tests/core/*Parity*` + `tests/index/`; `analogy.test.js` added because
+`analogy.js` consumes `loadV2Records` (signature changed in TASK-003).
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED first).
+- [ ] `retrieval.js` contains no private scope/status/TTL logic — all via
+      `policy.js`; `POLICY_VERSION` identical in both modules.
+- [ ] Corrupt/disabled/migrating → no legacy fallback; missing/empty →
+      legacy compat preserved.
+- [ ] `analogy.js` adapted to typed loader (non-`ok` → memory-unavailable).
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-002 (`policy.js` exports), TASK-003 (`{state, records}` loader).
+
+## Interfaces
+
+- Consumes: `POLICY_VERSION`, `resolveEffectiveScope`, `eligible` (TASK-002);
+  `loadV2Records` → `{state, records}` (TASK-003);
+  `resolveProjectIdentity` via `detectProjectContext` (TASK-001, for
+  `projectId` plumbing).
+- Produces: `template_project/.claude/ukit/runtime/memory-policy.mjs`
+  exports `{POLICY_VERSION, resolveEffectiveScope, eligible,
+  resolveProjectIdentityMirror}` — imported by TASK-005's route-task/reinject
+  edits; `retrieval.js` `search(query, scope, limit, {projectRoot,
+  projectId})` signature unchanged (projectId now enforced).
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+Mirror placed under `runtime/` (not `index/`) because the manifest ships the
+whole runtime dir via `ukit-runtime-scripts` — verified platform.full.yaml
+~line 1471. `index/` files need per-file manifest items; avoid the extra
+surface. Mirror is read-only by contract: minting stays src-side.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->
