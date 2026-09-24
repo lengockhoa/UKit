@@ -1,4 +1,13 @@
 # Worklog
+## 2026-09-24 — handoff C54: data-foundation activation + unic-decision emphasis (release 3.0.8)
+
+- Activated queued `data-foundation` blueprint as C54: 15 tasks, 8 waves, all approved (13 approved_minor + TASK-003/006 fixed in 1 fix round). Shipped `src/core/observability/` pipeline behind `observability.stage` (default off): schema registry + privacy redaction (df-redact-3), segment store, bounded recorder, analytics/digest, provenance adapters, support bundle, fingerprints/opportunities, optimization KB, golden-corpus evaluation, rollout gates.
+- unic-decision first-class: `docs/pstack/UNIC_DECISION_GUIDE.md` + `modelRoles.decision` binding in `.omp/config.yml` (capability lane, not a cost tier).
+- Review findings fixed: privacy-floor enforcement (records may raise, never lower `privacy_class`), ISO-8601 parity, cursor-missed segment reads, symlinked `active.jsonl` append rejection (O_NOFOLLOW).
+- Release: 3.0.7 hit npm staged-publish limbo (E409) — re-published as **3.0.8**; tags v3.0.7/v3.0.8 + GitHub Releases created; parity verified via `verify-release.mjs --post-publish`.
+- Note: `unic-smart` upstream began returning 400 mid-review (Codex account rejects `gpt-6-terra`); remaining reviews ran on default tier under the human-approved Model-Tier Guard Override.
+
+
 ## 2026-09-24 — `unic-decision` owner identity and usage documentation
 
 - Recorded owner confirmation that `unic-decision` is a local, near-zero-cost Lava/JEV model in UNIC Provider, not an LLM; `/v1/chat/completions` is its OpenAI-compatible transport only. Added the distinction to `PROJECT_IMPORTANT.md`, PROJECT/MEMORY, the technical spec, and both UKIT_INTERNALS copies.
