@@ -6,7 +6,7 @@ File này BẮT BUỘC giữ structure: Goal + Test Cases + Test Files + Verific
 Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không trao đổi ngoài file.
 -->
 
-- Status: `ready`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `pending_review`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
 - Size: `M`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
 - Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
@@ -55,6 +55,8 @@ reports `undeclared-drift`. The newest entry (max parsed timestamp) must be with
 `2 × handoff.milestoneIntervalMin` of `now`; one minute beyond → `stale-milestone`.
 A respawned executor reads this section and resumes from the last green milestone.
 -->
+
+- 2026-09-24T22:06+07:00 · milestone: red-green-verify · last-green: tests/consistency/ownersInventory.test.js 6/6 + git diff --check clean · files: docs/AI_HANDOFF/inventory/owners-inventory.md, docs/AI_HANDOFF/inventory/baseline-reconciliation.md, tests/consistency/ownersInventory.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -119,3 +121,35 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:C56Exec001 (feature-implementer, worktree `.worktrees/task-001`)
+- RED_OUTPUT: |
+    FAIL tests/consistency/ownersInventory.test.js — 6/6 failed, all ENOENT on
+    docs/AI_HANDOFF/inventory/owners-inventory.md and baseline-reconciliation.md
+    (docs did not exist yet — expected RED).
+
+STATUS: DONE
+SUMMARY: Wrote the 8-area owners inventory with re-verified `path:line` evidence and the baseline reconciliation doc (sha/version/node/os/arch/fs + C55 close-out + explicit unknowns), plus a consistency test with inline `validateInventory`/`validateBaseline` that re-checks both docs and rejects missing areas, dead evidence refs, fabricated SHAs, and version drift.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 3 cases implemented (happy real-doc validation ×2 docs, missing-area edge, SHA-drift edge) plus 3 supplementary edges (dead evidence path, version drift) from the same validators.
+FILES_CHANGED:
+  - docs/AI_HANDOFF/inventory/owners-inventory.md: new — 8 owner areas, each with owner path + `path:line` evidence + one-line role
+  - docs/AI_HANDOFF/inventory/baseline-reconciliation.md: new — sha `ce5d1794` (worktree HEAD = main at write time), version 3.0.8, node v22.22.1, darwin/arm64, apfs local, C55 close-out (archive/cycle-55/, 4/4 done, pushed 4c664222), explicit unknowns (SMB/network-FS, claude-code/codex live probes, other OSes, gateway availability)
+  - tests/consistency/ownersInventory.test.js: new — inline validateInventory/validateBaseline, 6 tests
+TESTS_ADDED:
+  - tests/consistency/ownersInventory.test.js: real inventory validates; real baseline validates; missing owner area rejected; dead evidence path rejected; fabricated sha rejected; version drift rejected
+VERIFICATION:
+  command: node node_modules/vitest/vitest.mjs run tests/consistency/ownersInventory.test.js (worktree has no node_modules; ran main-repo vitest binary with cwd=worktree — equivalent to `yarn vitest run`)
+  result: 6 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/consistency/ownersInventory.test.js (6 tests) 49ms
+    Test Files  1 passed (1)
+         Tests  6 passed (6)
+  command: git diff --check
+  result: clean (exit 0); git status = 3 untracked files, all under Target Files
+ISSUES: none. Note: `sha` is validated as a real commit that is an ancestor of HEAD (not literal equality) — a static record cannot equal a moving HEAD after milestone/merge commits; precedent tests/consistency/ponytailEvidence.test.js:78-94. The synthetic `0000000…` drift case still fails as required.
+HANDOFF_TO_REVIEWER: yes — Status set to pending_review; reviewer re-runs the two Verification Commands.
+NEXT: ready for review

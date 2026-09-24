@@ -53,6 +53,7 @@ reports `undeclared-drift`. The newest entry (max parsed timestamp) must be with
 `2 × handoff.milestoneIntervalMin` of `now`; one minute beyond → `stale-milestone`.
 A respawned executor reads this section and resumes from the last green milestone.
 -->
+- 2026-09-24T22:09:00+07:00 · milestone: green · last-green: tests/consistency/operationCapabilityMatrix.test.js 6/6 · files: docs/AI_HANDOFF/inventory/operation-capabilities.yaml, docs/AI_HANDOFF/inventory/operation-capability-matrix.md, tests/consistency/operationCapabilityMatrix.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -116,3 +117,45 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:C56Exec002
+- RED_OUTPUT: |
+    ✗ tests/consistency/operationCapabilityMatrix.test.js (6 tests) — 6 failed
+    ENOENT: no such file or directory, open 'docs/AI_HANDOFF/inventory/operation-capabilities.yaml'
+    (all 6 tests failed at loadManifest before artifacts existed)
+- STATUS: DONE
+- SUMMARY: Wrote the G0 operation-capability manifest (version 1, 3 hosts x 6
+  capabilities, SPEC §7 schema with nested `capabilities:` map and top-level
+  `evidence:` map), the human-readable matrix doc mirroring it cell-for-cell,
+  and the parity test (validateManifest + parseDocTable + synthetic broken
+  inputs). omp cells live-probed on this host: spawn (async bash → bg_20),
+  handle (proc://bg_20 status), cancel (proc://bg_20/kill), completion event
+  (injected '## Completed' notice) → `tested`; resume + session-state →
+  `observed` (registry/config evidence, not forced). claude-code capped at
+  `observed`/`unknown` from settings.json + ENGINE_CONFORMANCE evidence; codex
+  `completion-event` is `unsupported` (documented no-hook-surface), handle and
+  cancel `unknown`. No cell simulated as support.
+- TEST_PLAN_FOLLOWED: task §Test Cases — all 3 rows implemented plus 3 extra
+  edge tests (unresolvable evidence ref, unknown host, extra capability)
+- FILES_CHANGED:
+  - docs/AI_HANDOFF/inventory/operation-capabilities.yaml: new — manifest per SPEC §7
+  - docs/AI_HANDOFF/inventory/operation-capability-matrix.md: new — table mirror + evidence log + explicit unknowns + scope note
+  - tests/consistency/operationCapabilityMatrix.test.js: new — 6 tests
+- TESTS_ADDED:
+  - tests/consistency/operationCapabilityMatrix.test.js: manifest parses; doc↔manifest parity; tested/observed-without-evidence rejected; bad-state vocabulary rejected; unresolvable evidence ref rejected; unknown host/capability rejected
+- VERIFICATION:
+  command: yarn vitest run tests/consistency/operationCapabilityMatrix.test.js && git diff --check
+  result: 6 pass / 0 fail (exit 0); diff --check clean
+  output_excerpt: |
+    ✓ tests/consistency/operationCapabilityMatrix.test.js (6 tests) 18ms
+     Test Files  1 passed (1)
+          Tests  6 passed (6)
+- ISSUES: worktree had no node_modules; symlinked ../../node_modules (gitignored,
+  not part of the diff) to run vitest. No src/template_project/bin/manifests/
+  package.json modifications.
+- HANDOFF_TO_REVIEWER: yes — STATUS DONE, evidence-bound states need independent check
+- NEXT: ready for review

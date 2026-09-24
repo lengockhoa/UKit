@@ -51,6 +51,8 @@ reports `undeclared-drift`. The newest entry (max parsed timestamp) must be with
 `2 × handoff.milestoneIntervalMin` of `now`; one minute beyond → `stale-milestone`.
 A respawned executor reads this section and resumes from the last green milestone.
 -->
+- 2026-09-24T22:13+07:00 · milestone: green-metrics-module · last-green: tests/bench/decisionRuntimeMetrics.test.js 11/11 · files: docs/AI_HANDOFF/benchmark/metric-spec.md, scripts/bench/decision-runtime-metrics.mjs, tests/bench/decisionRuntimeMetrics.test.js · drift: none
+- 2026-09-24T22:27+07:00 · milestone: env-parity-verify · last-green: tests/bench/decisionRuntimeMetrics.test.js 11/11; worktree env repaired (node_modules/.claude/.ukit/.cache mirrors) so release-core failures match main baseline · files: docs/AI_HANDOFF/benchmark/metric-spec.md, scripts/bench/decision-runtime-metrics.mjs, tests/bench/decisionRuntimeMetrics.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -117,5 +119,38 @@ Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
 Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
   - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
 All four fields are mandatory; missing fields fail the `templates` doc-contract
+
 check (src/core/docContracts.js).
 -->
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: C56Exec003 (feature-implementer)
+- RED_OUTPUT: `FAIL tests/bench/decisionRuntimeMetrics.test.js — Error: Failed to load url ../../scripts/bench/decision-runtime-metrics.mjs ... Does the file exist?` (module absent → import fails, as required)
+- Status: DONE
+- SUMMARY: Pre-registered DR-01a metric definitions in `docs/AI_HANDOFF/benchmark/metric-spec.md` (formula + coverage denominator rules, quality rubric + forbidden-failure list, 9-run/1-smoke sample size, env fields, UNKNOWN semantics, non-inferiority floor chosen before variants) and implemented them as the pure ESM module `scripts/bench/decision-runtime-metrics.mjs` (zero imports, `node:` builtins only) exporting exactly the SPEC §8 signatures.
+- TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases covered plus boundary/robustness extras (11 tests total).
+- FILES_CHANGED:
+  - `docs/AI_HANDOFF/benchmark/metric-spec.md`: new — pre-registered metric definitions.
+  - `scripts/bench/decision-runtime-metrics.mjs`: new — pure metric module (`computeExternalWakeRate`, `computeQualityScore`, `summarizeRuns`, `UNKNOWN` const).
+  - `tests/bench/decisionRuntimeMetrics.test.js`: new — 11 unit tests importing the real module.
+- TESTS_ADDED:
+  - `tests/bench/decisionRuntimeMetrics.test.js`: computeExternalWakeRate (4), computeQualityScore (4), summarizeRuns (3).
+- VERIFICATION:
+  command: yarn vitest run tests/bench/decisionRuntimeMetrics.test.js
+  result: 11 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/bench/decisionRuntimeMetrics.test.js (11 tests) 2ms
+    Test Files  1 passed (1)
+    Tests  11 passed (11)
+  command: yarn test:release-core
+  result: 6 fail / 4413 pass (293 files) — all 6 failures verified IDENTICAL on main baseline (pre-existing repo drift, none caused by this change): docContracts×2 (docs/STATUS.md 155>150 budget), docRegistry×1 (same budget), scriptsToolchain×1 (memory-baseline.mjs spawn sites), packageVersion×1, rollout×1.
+  output_excerpt: |
+    Test Files  5 failed | 288 passed (293)
+    Tests  6 failed | 4413 passed (4419)
+  command: git diff --check
+  result: clean (exit 0, no output)
+- ISSUES: Worktree initially lacked untracked env state (node_modules, .claude mirror, .ukit/storage, .cache/index, root CLAUDE.md/AGENTS.md, docs/WORKLOG_ARCHIVE.md) causing ~40 phantom suite failures; repaired by copying main's state + `docs:render` (byte-identical render, zero tracked drift). Remaining 6 failures are pre-existing on main — `git status` shows no modifications under src/, template_project/, bin/, manifests/, package.json.
+- HANDOFF_TO_REVIEWER: yes — STATUS DONE, all task Test Cases pass, release-core failures are baseline-identical.
+- NEXT: ready for review
