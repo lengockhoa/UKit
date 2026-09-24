@@ -501,3 +501,11 @@ so no non-header line of a moved entry exists in both files.
 - **Baseline harness** (`scripts/bench/memory-baseline.mjs` + `inventory/baseline-report.{json,md}`): 40 commands — tests, npm pack dry-run, CLI/route/PreCompact latency, multi-process write burst (lost-update NOT reproduced 40/40), corrupt-store byte-preservation verified.
 - **Policy lock** (`inventory/policy-definitions.md`): current-recall, missing/corrupt fallback, user/repo precedence, TTL, episode opt-in, privacy budget — G0 proposed gates recorded.
 - 4/4 tasks approved_minor, 0 fix rounds; pushed b848d459. W1–W6 remain queued for next cycles; queue remainder: decision-first-runtime, data-foundation.
+
+## 2026-09-24 — Cycle C56: decision-first-runtime G0 feasibility/baseline
+
+- **Owners inventory + reconciliation** (`inventory/owners-inventory.md`, `baseline-reconciliation.md`): existing routing/contracts/decision-client/ledger/resumable-run/memory-v2/diagnostics mapped; baseline 3.0.8.
+- **Host capability matrix** (`inventory/operation-capabilities.yaml` + `operation-capability-matrix.md`): omp cells live-probed (spawn/handle/cancel/event via proc://); claude-code capped `observed`; codex completion-event unsupported per ENGINE_CONFORMANCE.
+- **Metrics + corpus + runner** (`benchmark/metric-spec.md`, `benchmark/corpus.yaml`, `scripts/bench/decision-runtime-{metrics,baseline}.mjs`): external_wake_rate, quality rubric, forbidden failures, 9-run default, schema-valid reports.
+- **G0 verdict** (`inventory/g0-verdict.md`): supported_path_found scoped to **omp only** — GO for G1 on omp; claude-code/codex lack proven handle+event+resume.
+- 5/5 tasks approved_minor, 1 fix round (spawn/execSync timeouts → scriptsToolchain baseline parity); pushed 563b0d36. G1–G7 remain queued; queue remainder: data-foundation, ukit-memory W1–W6.
