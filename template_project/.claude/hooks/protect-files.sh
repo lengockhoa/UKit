@@ -138,7 +138,6 @@ if [ -n "$PROTECTED_MATCH" ]; then
   # under bypassPermissions an exit-0 `ask` auto-approves — dead for a protected-file
   # refusal — so the direct host emits `deny`; the chain keeps `ask` for the human.
   __ukit_protect_reason='UKit protected-file guard blocked this edit. Ask the user to modify the protected file manually.'
-  echo "BLOCKED: Cannot modify '$FILE_PATH' — matches protected pattern '$PROTECTED_MATCH'. Ask the user to modify this file manually." >&2
   if command -v ukit_emit_permission_decision >/dev/null 2>&1; then
     if [ -n "${UKIT_HOOK_CHAIN_RUNNER:-}" ]; then
       ukit_emit_permission_decision ask "$__ukit_protect_reason"

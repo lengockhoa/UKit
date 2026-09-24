@@ -523,7 +523,7 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     expect(fs.readFileSync(LIVE_HOOK, 'utf8')).toBe(HOOK_SRC);
   });
 
-  it('arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the wrapped module carries SCRIPT_ARM + EXIT_ARM', () => {
+  it('arms the scanner lane: node spawn passes UKIT_HOOK_DEADLINE_MS and the entry module carries the deadline arm', () => {
     // TASK-002 (C40): the .sh is now a thin wrapper — staging + salvage env +
     // `node sensitive-data-guard.mjs` (the scan lives in the dual-mode module).
     expect(HOOK_SRC).toMatch(/UKIT_HOOK_DEADLINE_MS=\S+(\s+\w+=\S+)*\s+node\s+"\$HOOK_DIR\/sensitive-data-guard\.mjs"/);
@@ -532,9 +532,12 @@ describe('sensitive-data-guard.sh — shared scanner consumption (TASK-039)', ()
     const resolved = path.join(REPO_ROOT, 'template_project', '.claude', decl[1]);
     expect(resolved).toBe(SCANNER_MODULE);
     expect(fs.existsSync(resolved)).toBe(true);
-    const src = fs.readFileSync(resolved, 'utf8');
-    expect(src).toMatch(/const HOOK_DEADLINE_MS = Number\.parseInt\(process\.env\.UKIT_HOOK_DEADLINE_MS \|\| '', 10\);/);
-    expect(src).toMatch(/setTimeout\(\(\) => process\.exit\(0\), HOOK_DEADLINE_MS\)\.unref\(\)/);
+    // The deadline arm lives in the ENTRY module (sensitive-data-guard.mjs),
+    // not the scanner library — an import-time process.exit timer in a library
+    // races the importer's §8 announce (BUG-C23-04 class).
+    const entrySrc = fs.readFileSync(path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'sensitive-data-guard.mjs'), 'utf8');
+    expect(entrySrc).toMatch(/HOOK_DEADLINE_MS = Number\.parseInt\(env\.UKIT_HOOK_DEADLINE_MS \|\| '', 10\)/);
+    expect(entrySrc).toMatch(/setTimeout\(\(\) => \{[\s\S]*?process\.exit\(\d+\)[\s\S]*?\}, HOOK_DEADLINE_MS\)\.unref\(\)/);
   });
 
   it('declares hook-sensitive-data-guard requires ukit-runtime-scripts (module installed before the hook)', () => {

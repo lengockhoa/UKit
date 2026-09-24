@@ -49,21 +49,28 @@ function assertMirror(templateDir, liveDir) {
 }
 
 describe('template ↔ live mirror byte parity', () => {
-  it('.claude/hooks mirrors template_project/.claude/hooks byte-for-byte', () => {
+  // The live /.claude mirror is gitignored (installed by `ukit install`), so it
+  // is absent on fresh clones/worktrees — skip there instead of hard-failing,
+  // matching projectImportantRuntimeParity's livePresent posture.
+  const liveRoot = path.join(ROOT, '.claude');
+  const livePresent = fs.existsSync(liveRoot);
+  const liveIt = livePresent ? it : it.skip;
+
+  liveIt('.claude/hooks mirrors template_project/.claude/hooks byte-for-byte', () => {
     assertMirror(
       path.join(ROOT, 'template_project', '.claude', 'hooks'),
       path.join(ROOT, '.claude', 'hooks'),
     );
   });
 
-  it('.claude/ukit/runtime mirrors template_project/.claude/ukit/runtime byte-for-byte', () => {
+  liveIt('.claude/ukit/runtime mirrors template_project/.claude/ukit/runtime byte-for-byte', () => {
     assertMirror(
       path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime'),
       path.join(ROOT, '.claude', 'ukit', 'runtime'),
     );
   });
 
-  it('.claude/ukit/index mirrors template_project/.claude/ukit/index byte-for-byte', () => {
+  liveIt('.claude/ukit/index mirrors template_project/.claude/ukit/index byte-for-byte', () => {
     assertMirror(
       path.join(ROOT, 'template_project', '.claude', 'ukit', 'index'),
       path.join(ROOT, '.claude', 'ukit', 'index'),

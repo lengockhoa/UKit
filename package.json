@@ -63,6 +63,7 @@
     "release:verify": "node ./scripts/release/verify-release.mjs",
     "test": "vitest run",
     "test:liveness": "vitest run tests/liveness/",
+    "test:handoff": "node --test --test-concurrency=1 'tests/handoff/**/*.test.mjs' 'tests/handoff/**/*.test.js'",
     "test:watch": "vitest"
   },
   "engines": {
