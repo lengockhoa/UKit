@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-23
-- Updated by: C46 finalize — user-level .ukit layer shipped to main; v3 pstack specs landed
+- Last meaningful update: 2026-09-24
+- Updated by: C54 finalize — data-foundation blueprint + unic-decision shipped; npm 3.0.8 published
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,12 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+**2026-09-24 — cycle-54 handoff run CLOSED: data-foundation blueprint (DF-00..13)
+ unic-decision docs/code emphasis shipped.** 15/15 tasks approved after 1 fix
+round; npm 3.0.8 published (3.0.7 staged-limbo re-released), tags + GitHub
+releases created, pushed d152a38a to main; archived `archive/cycle-54/`.
+Queued next: ukit-memory pack; decision-first-runtime excluded per user.
 
 **2026-09-23 — cycle-49 handoff run CLOSED: v3 reshape leftovers shipped.**
 Scope audit found C47/C48 had already shipped the four named milestones
