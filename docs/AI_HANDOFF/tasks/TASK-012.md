@@ -271,3 +271,60 @@ PRIOR_FINDINGS_VERIFIED:
   - test-plan case 1: FIXED — two substantive behavioral equivalence tests added and passing.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: Fix round resolved all three prior findings correctly; the remaining failure is the same test's incomplete runtime-state allowlist — a one-line test fix, but the verification command does not pass as committed, which is CRITICAL per the severity ladder.
+
+## Executor Report (fix round 2)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Fix012b)
+- RED_OUTPUT: |
+  Reproduced in worktree after `sync-installed-mirror.mjs` + planted runtime
+  artifacts (query-index-cache.json, resolve-context-cache.json,
+  query-index-cache.json.lock/owner, .lock.reclaim-*/reclaim):
+  tests/audit/mirrorPayload.test.js — 1 failed | 5 passed:
+  "installed mirror file list matches template" → unexplained =
+  [query-index-cache.json, query-index-cache.json.lock/owner,
+   query-index-cache.json.lock.reclaim-6-2d7bba3f45fe92b9/reclaim,
+   resolve-context-cache.json]
+- Status: PASS
+
+### Fix applied
+
+**`tests/audit/mirrorPayload.test.js` runtimeState allowlist → pattern-based
+predicate.** The fixed filename Set missed legitimate runtime state written by
+the installed helpers: `query-index-cache.json` (query-index.mjs:35),
+`resolve-context-cache.json` (resolve-context.mjs:39, route-task.mjs:2571/2634),
+and async-lock artifacts — live `<file>.lock/owner` dirs plus
+`<file>.lock.reclaim-<token>/reclaim` quarantine dirs (async-lock.mjs:299).
+Replaced the Set with `isRuntimeState(rel)`: explicit Set for non-patterned
+hook state (skill-router-state.json, verification-progress.json,
+permission-usage.json, permission-audit.log) + patterns `*-cache.json`
+(covers route/triage/verify-context caches too), `.lock/`, `.lock.reclaim-`.
+Root cause: regenerated caches and lock dirs are a *class* of runtime state,
+not enumerable filenames — the allowlist now matches the class.
+
+### Verification Output
+
+`vitest run tests/audit/mirrorPayload.test.js tests/consistency/{installedMirrorSync,templateParity,ompAgentParity,ompCommandParity,ompContextLayer,ompDocsSync,projectImportantRuntimeParity,runtimeConfigParity,cliAndMirrorSafety}.test.js tests/hooks/{ompHookBridge,asyncLock,executionLedger,resumableRunWiring,hookTelemetry,outputCompressionHook,reinjectContextHook,transientFsRetry,withFileLock}.test.js`
+→ **Test Files 19 passed (19), Tests 358 passed (358)**, exit 0 — run in the
+worktree WITH the cache/lock artifacts present (the exact state that failed
+in the main checkout).
+
+### Environment note
+
+Worktree had no `node_modules` (ran via main checkout's vitest binary) and no
+installed `.ukit/storage/config.json` — rendered from
+`template_project/ukit/storage/config.json` per fix-round-1 note (differs from
+main's installed copy only in rendered tokens; tests pass). Mirror was
+materialized by `sync-installed-mirror.mjs` (256 written, 0 mirror-only).
+
+### FILES_CHANGED
+
+- `tests/audit/mirrorPayload.test.js`: runtimeState Set → pattern-based
+  `isRuntimeState` predicate (cache/lock classes + explicit hook-state names).
+
+ISSUES: none beyond the EXECUTOR_MODEL == REVIEWER_MODEL host limitation
+already noted (only devin/swe-2 available).
+HANDOFF_TO_REVIEWER: yes — critical finding resolved, fresh PASS output above
+with the failing state reproduced.
+NEXT: ready for review

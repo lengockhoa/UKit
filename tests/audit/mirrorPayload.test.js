@@ -71,17 +71,24 @@ describe('.mjs twin parity with src/', () => {
       walk(path.join(TEMPLATE, '.claude', 'ukit')).map((f) =>
         path.relative(path.join(TEMPLATE, '.claude', 'ukit'), f)));
     const mirrorOnly = installed.filter((rel) => !templateSet.has(rel));
-    // Runtime state files written by hooks at runtime are expected mirror-only.
-    const runtimeState = new Set([
+    // Runtime state written by hooks/helpers at runtime is expected mirror-only:
+    //   - `*-cache.json` regenerated caches (query-index.mjs:35,
+    //     resolve-context.mjs:39, route-task.mjs:1484/2571, triage/verify-context)
+    //   - `<file>.lock/` live async-lock dirs and `<file>.lock.reclaim-*/`
+    //     quarantine dirs left behind by async-lock.mjs reclaim
+    //   - hook-written state/log files with no cache/lock pattern
+    const runtimeStateFiles = new Set([
       'skill-router-state.json',
-      'route-cache.json',
       'verification-progress.json',
-      'verify-context-cache.json',
-      'triage-cache.json',
       'permission-usage.json',
       'permission-audit.log',
     ]);
-    const unexplained = mirrorOnly.filter((rel) => !runtimeState.has(rel));
+    const isRuntimeState = (rel) =>
+      runtimeStateFiles.has(rel) ||
+      rel.endsWith('-cache.json') ||
+      rel.includes('.lock/') ||
+      rel.includes('.lock.reclaim-');
+    const unexplained = mirrorOnly.filter((rel) => !isRuntimeState(rel));
     expect(unexplained, `mirror-only files with no template source: ${unexplained.join(', ')}`).toEqual([]);
   });
 });
