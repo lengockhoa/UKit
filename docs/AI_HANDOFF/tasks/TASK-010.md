@@ -20,7 +20,7 @@ Build read-only adapters that join safe metadata from existing owners — route 
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T17:45:40 · milestone: adapters-green · last-green: adapters.test.js 9/9 + privacy 118/118 + decision 71/71 + routeOutcomes 6/6 · files: src/core/observability/adapters/common.js, src/core/observability/adapters/routeAdapter.js, src/core/observability/adapters/decisionAdapter.js, src/core/observability/adapters/contextAdapter.js, src/core/observability/privacy/allowlist.js, tests/core/observability/adapters.test.js · drift: allowlist.js — added missing envelope field `origin` (required for record_type 'decision' per DF-FR01/DF-FR02); REDACTION_VERSION bumped to df-redact-2
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -72,3 +72,45 @@ yarn vitest run tests/core/routeOutcomes.test.js
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec010-2
+SUMMARY: Built read-only provenance adapters (route/decision/context) under src/core/observability/adapters/ that join safe metadata from route-audit+exec-ledger rows, decision receipts, and context items into sanitized semantic records. Every emitted record passes validateSemanticRecord + sanitizeObserved; decision.made records carry origin.experiment and applied=true only on host acknowledgement; missing host usage stays {value:null, source:'UNKNOWN'}; injected-not-referenced context items are marked potentially_unused with an evaluator caveat, never wasted.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (join safety, receipt provenance, leak-corpus scan, UNKNOWN resource/potentially_unused, read-only regression)
+FILES_CHANGED:
+  - src/core/observability/adapters/common.js: shared envelope fill + validate + sanitize emit helper
+  - src/core/observability/adapters/routeAdapter.js: adaptRouteOutcomes(rows) → execution.* + model.* records
+  - src/core/observability/adapters/decisionAdapter.js: adaptDecisionReceipts(receipts) → decision.made records
+  - src/core/observability/adapters/contextAdapter.js: adaptContextItems(items) → context.item.injected records
+  - src/core/observability/privacy/allowlist.js: added `origin` to ALLOWED_FIELDS (envelope field required by decision records); REDACTION_VERSION → df-redact-2
+  - tests/core/observability/adapters.test.js: new, 9 tests
+TESTS_ADDED:
+  - tests/core/observability/adapters.test.js: routed task joins safely (x2), decision receipt provenance (x2), raw content never crosses (leak corpus), missing host model data (x3), read-only contract
+RED_OUTPUT: |
+  FAIL tests/core/observability/adapters.test.js
+  Error: Failed to load url ../../../src/core/observability/adapters/routeAdapter.js ... Does the file exist?
+  Test Files 1 failed (1) — module absent before implementation
+VERIFICATION:
+  command: yarn vitest run tests/core/observability/adapters.test.js tests/core/observability/privacy.test.js
+  result: 127 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/observability/adapters.test.js (9 tests) 14ms
+    ✓ tests/core/observability/privacy.test.js (118 tests) 87ms
+    Test Files  2 passed (2) — Tests 127 passed (127)
+  command: yarn vitest run tests/decision
+  result: 71 pass / 0 fail
+  output_excerpt: |
+    ✓ client/registry/statePacket/shadow/lease + 2 more — Test Files 7 passed (7), Tests 71 passed (71)
+  command: yarn vitest run tests/core/routeOutcomes.test.js
+  result: 6 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/routeOutcomes.test.js (6 tests) 48ms — Test Files 1 passed (1)
+ISSUES: none — note: allowlist.js was missing the `origin` envelope field (decision records could never survive sanitizeObserved); fixed in place per module's own bump rule, no owner files touched.
+HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
+NEXT: ready for review
+```

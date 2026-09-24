@@ -2,8 +2,8 @@
 // data-foundation bench harness (C54 / DF-00)
 //
 //   --fixture    Regenerate tests/fixtures/observability/corpus.json deterministically (seed=42).
-//   --recorder   Stub — exits 2 until the recorder wave lands.
-//   --analytics  Stub — exits 2 until the analytics wave lands.
+//   --recorder   Emit the corpus through createRecorder into a temp segment store.
+//   --analytics  Rebuild the derived index from retained segments and print summaries.
 //
 // The corpus is a synthetic, seeded fixture: no real user content. Records are
 // envelope-shaped per SPEC §7 (DF-FR01) but intentionally NOT schema-validated —
@@ -407,6 +407,58 @@ async function runRecorderBench() {
   }
 }
 
+// --analytics: emit the corpus through createRecorder into a temp segment
+// root, rebuild the derived index from retained facts, and print the
+// per-trace summaries + coverage denominators. Exit 0 when the rebuild is
+// complete and equivalent to direct summarization of the corpus records.
+async function runAnalyticsBench() {
+  const { createRecorder } = await import('../../src/core/observability/emit/recorder.js');
+  const { rebuildIndex } = await import('../../src/core/observability/analytics/rebuild.js');
+  const { summarizeTrace } = await import('../../src/core/observability/analytics/summary.js');
+
+  const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+  const inputs = corpus.traces.flatMap((t) => t.records);
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bench-analytics-'));
+  try {
+    const recorder = createRecorder({
+      root,
+      config: { observability: { stage: 'default' } },
+    });
+    for (const record of inputs) recorder.emit(record);
+    const flush = await recorder.flush({ deadlineMs: 60_000 });
+
+    const started = process.hrtime.bigint();
+    const index = await rebuildIndex(root);
+    const rebuildMs = Number(process.hrtime.bigint() - started) / 1e6;
+
+    // Equivalence: rebuild-from-retained-facts must reproduce the same
+    // summaries as direct analysis of the corpus records (sanitization only
+    // rewrites sensitive free-text, never metric fields).
+    const direct = corpus.traces
+      .map((t) => summarizeTrace(t.records))
+      .sort((a, b) => a.trace_id.localeCompare(b.trace_id));
+    const equivalent = JSON.stringify(index.summaries) === JSON.stringify(direct);
+
+    const report = {
+      metric_version: METRIC_VERSION,
+      bench: 'analytics',
+      records: inputs.length,
+      flush_status: flush.status,
+      rebuild_ms: Number(rebuildMs.toFixed(3)),
+      equivalent_to_direct: equivalent,
+      coverage: index.coverage,
+      summaries: index.summaries,
+    };
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    const okRun = flush.status === 'ok' && index.ok && equivalent
+      && index.summaries.length === corpus.traces.length;
+    return okRun ? 0 : 1;
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
 function main(argv) {
   const flag = argv[2];
   switch (flag) {
@@ -421,8 +473,13 @@ function main(argv) {
         },
       );
     case '--analytics':
-      process.stderr.write(`${flag}: not implemented until W2\n`);
-      return 2;
+      return runAnalyticsBench().then(
+        (code) => code,
+        (err) => {
+          process.stderr.write(`--analytics failed: ${err && err.message}\n`);
+          return 1;
+        },
+      );
     default:
       process.stderr.write(
         `usage: node scripts/bench/data-foundation.mjs --fixture|--recorder|--analytics\n`,

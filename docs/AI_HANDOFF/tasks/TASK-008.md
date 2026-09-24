@@ -21,7 +21,8 @@ Implement the deterministic analyzer — trace summaries with percentiles, causa
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T17:50:30+07:00 · milestone: analytics-green · last-green: 10/10 new tests + 156/156 observability suite + `--analytics` exit 0 · files: src/core/observability/analytics/summary.js, src/core/observability/analytics/rebuild.js, src/core/observability/analytics/digest.js, tests/core/observability/analytics.test.js, tests/core/observability/digest.test.js, scripts/bench/data-foundation.mjs, docs/AI_HANDOFF/inventory/adr-storage-analytics.md, tests/core/observability/baseline.test.js, tests/core/observability/recorder.test.js · drift: baseline.test.js + recorder.test.js updated — they pinned the exit-2 stub contract this task replaces
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -73,3 +74,50 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec008-2
+SUMMARY: Implemented the deterministic analyzer (summarizeTrace/rebuildIndex/renderTraceDigest) under src/core/observability/analytics/, the stream-vs-SQLite storage ADR, and the --analytics bench subcommand replacing the exit-2 stub.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (deterministic rebuild, causal critical path, missing/sampled flags, truncated tail + mixed versions, bounded deterministic digest)
+FILES_CHANGED:
+  - src/core/observability/analytics/summary.js: summarizeTrace — span pairing, causal critical path (max branch + wall-clock extent, never additive), min-sample percentiles (p50 n≥2, p95 n≥20, p99 n≥100 → null below), retry/drop/cache/resource metrics, telemetry_complete flag, coverage denominators, metric_version df-m1
+  - src/core/observability/analytics/rebuild.js: rebuildIndex — streams readSegments, groups by trace_id, sorted summaries + coverage (records_read, untraced, traces + reader gap counters), ok flag
+  - src/core/observability/analytics/digest.js: renderTraceDigest — markdown sections in evaluator reading order (summary→anomalies→digest→evidence), 8KB hard cap with explicit truncation marker, unknown rendered as `unknown` never 0, drill-down record refs
+  - scripts/bench/data-foundation.mjs: --analytics subcommand — corpus → recorder → temp store → rebuildIndex; prints summaries+coverage, asserts equivalence to direct summarizeTrace; exit 0/1
+  - docs/AI_HANDOFF/inventory/adr-storage-analytics.md: stream-aggregates decision, SQLite rejected until measured, reversal trigger = measured rebuild bottleneck
+  - tests/core/observability/analytics.test.js: 6 tests (new)
+  - tests/core/observability/digest.test.js: 4 tests (new)
+  - tests/core/observability/baseline.test.js: stub-exit-2 test replaced with --analytics contract test (stub contract superseded by this task)
+  - tests/core/observability/recorder.test.js: same — --analytics assertion updated to exit 0 + equivalence
+TESTS_ADDED:
+  - tests/core/observability/analytics.test.js: critical path causal/sequential/parent-dominates, missing/sampled flags + null percentiles + unknown resource, cache+retries, deterministic byte-identical rebuild, truncated tail + mixed schema + quarantine coverage
+  - tests/core/observability/digest.test.js: 8KB cap + byte-stable on 500-span trace, section order, drill-down refs + explicit unknowns, incomplete telemetry marked
+RED_OUTPUT: |
+  FAIL tests/core/observability/analytics.test.js
+  FAIL tests/core/observability/digest.test.js
+  Error: Failed to load url ../../../src/core/observability/analytics/summary.js ... Does the file exist?
+  Test Files 2 failed (2) — module did not exist (RED confirmed)
+VERIFICATION:
+  command: yarn vitest run tests/core/observability/analytics.test.js tests/core/observability/digest.test.js
+  result: 10 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/digest.test.js (4 tests) 12ms
+    ✓ tests/core/observability/analytics.test.js (6 tests) 26ms
+    Test Files  2 passed (2)
+    Tests  10 passed (10)
+  command: node scripts/bench/data-foundation.mjs --analytics
+  result: exit 0
+  output_excerpt: |
+    "bench": "analytics", "records": 24, "flush_status": "ok",
+    "equivalent_to_direct": true, coverage.traces=5, corrupt_lines=0
+  command: ./node_modules/.bin/vitest run tests/core/observability/ (regression sweep)
+  result: 156 pass / 0 fail / exit 0 — all 7 observability suites green
+ISSUES: none — note: node_modules symlinked into worktree for vitest resolution (untracked, removed before commit)
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer gate per run config
+NEXT: ready for review
+```

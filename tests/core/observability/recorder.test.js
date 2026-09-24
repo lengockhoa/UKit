@@ -251,7 +251,7 @@ describe('recorder — bounded emit, spans, stage gate, deadline flush', () => {
     expect(records[1].payload.duration_ms).toBeGreaterThanOrEqual(0);
   });
 
-  it('bench --recorder exits 0 with accepted/dropped/p95 summary; --analytics stays stubbed', () => {
+  it('bench --recorder exits 0 with accepted/dropped/p95 summary; --analytics rebuilds', () => {
     const run = spawnSync(process.execPath, [benchPath, '--recorder'], { encoding: 'utf8' });
     expect(run.status).toBe(0);
     expect(run.stdout).toMatch(/"accepted": 24/);
@@ -259,7 +259,11 @@ describe('recorder — bounded emit, spans, stage gate, deadline flush', () => {
     expect(run.stdout).toMatch(/"p95"/);
     expect(run.stdout).toMatch(/"flush_status": "ok"/);
 
-    const stub = spawnSync(process.execPath, [benchPath, '--analytics'], { encoding: 'utf8' });
-    expect(stub.status).toBe(2);
+    const analytics = spawnSync(process.execPath, [benchPath, '--analytics'], { encoding: 'utf8' });
+    expect(analytics.status).toBe(0);
+    const report = JSON.parse(analytics.stdout);
+    expect(report.bench).toBe('analytics');
+    expect(report.equivalent_to_direct).toBe(true);
+    expect(report.coverage.traces).toBe(5);
   });
 });

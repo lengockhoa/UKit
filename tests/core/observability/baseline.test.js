@@ -121,11 +121,16 @@ describe('observability baseline corpus', () => {
     }
   });
 
-  it('stub subcommands exit 2 with explicit message', () => {
-    for (const flag of ['--analytics', '--recorder']) {
-      const res = runCli([flag]);
-      expect(res.status, `${flag} must exit 2`).toBe(2);
-      expect(res.stderr + res.stdout).toContain('not implemented until W2');
-    }
+  it('--analytics exits 0 with rebuild summaries equivalent to direct analysis', () => {
+    const corpus = loadCorpus();
+    const res = runCli(['--analytics']);
+    expect(res.status, `--analytics must exit 0: ${res.stderr}`).toBe(0);
+    const report = JSON.parse(res.stdout);
+    expect(report.bench).toBe('analytics');
+    expect(report.metric_version).toBe(corpus.metric_version);
+    expect(report.records).toBe(corpus.traces.flatMap((t) => t.records).length);
+    expect(report.equivalent_to_direct).toBe(true);
+    expect(report.coverage.traces).toBe(corpus.traces.length);
+    expect(report.summaries).toHaveLength(corpus.traces.length);
   });
 });
