@@ -180,3 +180,9 @@ INDEPENDENT_SPOT_CHECKS:
   - Inline validators follow the hostCapabilityMatrix.test.js precedent; no duplicated helper introduced.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Docs-only task, zero regression surface. SHA-as-ancestor (not literal equality) is the honest pin for a moving HEAD and matches the ponytailEvidence precedent.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C56 precedent). Reviewer independently re-ran Verification Commands.

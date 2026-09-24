@@ -271,3 +271,36 @@ NOTES: Corpus meets FR-005 (6 scenarios/6 classes, coordination note, no secrets
 - ISSUES: none. Changes left UNCOMMITTED per orchestrator instruction.
 - HANDOFF_TO_REVIEWER: yes — all findings addressed, suite at main baseline.
 - NEXT: ready for re-review
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (omp:C56Fix004) — same-model; standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override, C52–C56) applied; all findings re-verified by independent re-runs, no rubber-stamp.
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/bench/decisionRuntimeBaseline.test.js
+  result: 7 pass / 0 fail
+  command: node scripts/bench/decision-runtime-baseline.mjs --corpus docs/AI_HANDOFF/benchmark/corpus.yaml --runs 3 --out /tmp/c56-baseline-rereview.json
+  result: exit 0; report schema-valid (6 scenarios, env{sha:f786ada3,package,node,os,arch,fs}, tokens=UNKNOWN everywhere, 3 pass / 3 designed-fail verdicts)
+  command: yarn vitest run tests/audit/scriptsToolchain.test.js
+  result: case 2 violations = exactly the 3 pre-existing memory-baseline.mjs:135/:257/:523 — both new-file violations gone (≤3 = main baseline)
+  command: yarn test:release-core
+  result: 10 fail / 4432 pass — failure set IDENTICAL to main baseline (scriptsToolchain×1, contextDocsParity×1, docContracts×2, docRegistry×1, instructionRender×3, rollout×1, packageVersion×1; all pre-existing drift, none in changed files)
+  command: git diff --check ce5d1794
+  result: clean
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1-3 plus --help and false-completion assertions; 28 real expect() calls; RED evidence carried from prior round.
+FINDINGS:
+  critical: none
+  important: none — all 3 prior important findings verified fixed: spawn carries `timeout: timeoutMs` + named watchdog comments (:169-187), execSync git probe carries `timeout: 10_000` (:323), step output accumulates via `output +=` (:248); corpus description rewritten to the real forbidden-failure mechanism (:96-100).
+  minor:
+    - file: scripts/bench/decision-runtime-baseline.mjs:176,187 — spawn `timeout:` (SIGTERM) and the watchdog setTimeout share the same deadline, so a cooperative-but-slow step is usually killed by the spawn-level SIGTERM first and records `timedOut=false` → counted as stepMismatch, not stepTimeout. Outcome identical (step failure); only the metric bucket differs. Optional: offset the watchdog by a small grace (e.g. timeoutMs + 1000) if the distinction matters.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fix commit f786ada3 verified on HEAD; report env.sha correctly records it. Executor report's "left UNCOMMITTED" note is stale — changes are committed; harmless. Corpus still meets FR-005 (6 scenarios/6 classes, coordination note, no secrets); report meets FR-006.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C56 precedent). Reviewer independently re-ran Verification Commands.

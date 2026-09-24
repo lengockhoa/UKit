@@ -169,3 +169,9 @@ FINDINGS:
     - file: tests/consistency/g0Verdict.test.js:158 — edge test relies on non-global replace hitting DR-03's matrix.md ref first; correct today, fragile if row order changes.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Standing override recorded — reviewer model == executor model (devin/swe-2); proceeded per orchestrator R2-R4 contract. Verdict doc is evidence-bound: all 5 cited refs verified added-since-baseline ce5d1794 (TASK-001/002/003 artifacts); manifest confirms omp-only handle+event+resume coverage, matching the doc's omp-scoped GO.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C56 precedent). Reviewer independently re-ran Verification Commands.

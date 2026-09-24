@@ -178,3 +178,9 @@ FINDINGS:
     - file: scripts/bench/decision-runtime-metrics.mjs:44 — absent/invalid `forbiddenFailures` defaults to 0, so `{satisfied:10, eligible:10}` (field omitted) yields verdict 'pass'. Module elsewhere fails closed; consider UNKNOWN→fail for consistency. SPEC §8 does not mandate this, so non-blocking.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Exports match SPEC §8 signatures exactly; zero imports, pure math; nearest-rank percentile convention verified identical to memory-baseline.mjs:106-108. Executor's "6 failures identical to main" is stale — suite now shows 10 as sibling tasks landed; TASK-004's decision-runtime-baseline.mjs adds a new spawn-site violation its reviewer should check.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C56 precedent). Reviewer independently re-ran Verification Commands.

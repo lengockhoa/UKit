@@ -182,3 +182,9 @@ FINDINGS:
     - docs/AI_HANDOFF/inventory/operation-capability-matrix.md:33-49 — Evidence log duplicates the manifest `evidence:` map but is not parity-checked (only state cells are); future edits can drift the two undetected.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Same-model review — standing Model-Tier Guard Override (PLAN.md, human-approved 2026-09-24) recorded and applied; verification re-run independently. All 10 file/doc evidence refs exist and claimed content verified (settings.json hooks/timeouts/autoCompact, codex settings compact config, ENGINE_CONFORMANCE no-hook-surface + resumable-run rows, omp compaction.thresholdTokens). No `unknown` rendered as support; probe claims are plausible host-tool records, not independently re-executable.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C56 precedent). Reviewer independently re-ran Verification Commands.
