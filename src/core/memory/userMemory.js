@@ -28,6 +28,16 @@ export async function loadUserRecords({ homeDir } = {}) {
 }
 
 /**
+ * loadUserRecordsDetailed({homeDir}={}) → { state, records }
+ * Typed loader states (M01-03) via readRecordStore: 'ok'|'empty'|'missing'|
+ * 'corrupt'. No 'disabled'/'migrating' — the user layer has no v1 migration.
+ */
+export async function loadUserRecordsDetailed({ homeDir } = {}) {
+  const { records, state } = await readRecordStore(userRecordsPath(homeDir));
+  return { state, records };
+}
+
+/**
  * saveUserRecords(records, {homeDir}={}) → void — atomic write.
  */
 export async function saveUserRecords(records, { homeDir } = {}) {

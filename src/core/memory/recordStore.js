@@ -18,18 +18,20 @@ export function isRawRecord(input) {
 }
 
 /**
- * readRecordStore(recordsPath) → { records, invalidSkipped }
- * Tolerant: missing file → {records:[]}; unparseable → {records:[], invalidSkipped:1};
- * per-record normalizeRecord skip.
+ * readRecordStore(recordsPath) → { records, invalidSkipped, state }
+ * Typed states (M01-03): 'missing' (ENOENT/null doc), 'corrupt' (parse
+ * failure), 'empty' (parsed, zero usable records), 'ok' (≥1 record).
+ * Tolerant: per-record normalizeRecord skip. Read path never writes —
+ * corrupt bytes stay byte-identical.
  */
 export async function readRecordStore(recordsPath) {
   let doc;
   try {
     doc = await readJsonIfExists(recordsPath);
   } catch {
-    return { records: [], invalidSkipped: 1 };
+    return { records: [], invalidSkipped: 1, state: 'corrupt' };
   }
-  if (!doc) return { records: [], invalidSkipped: 0 };
+  if (!doc) return { records: [], invalidSkipped: 0, state: 'missing' };
 
   const rawRecords = Array.isArray(doc.records) ? doc.records : [];
   const records = [];
@@ -39,7 +41,7 @@ export async function readRecordStore(recordsPath) {
     if (normalized) records.push(normalized);
     else invalidSkipped += 1;
   }
-  return { records, invalidSkipped };
+  return { records, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty' };
 }
 
 /**

@@ -31,9 +31,13 @@ const migrationPromises = new Map();
 async function ensureMigrated(projectRoot) {
   const key = String(projectRoot);
   const existing = migrationPromises.get(key);
-  if (existing) return existing;
+  if (existing) {
+    await existing.promise;
+    return { inFlight: true, failed: existing.failed };
+  }
 
-  const promise = (async () => {
+  const entry = { promise: null, failed: false };
+  entry.promise = (async () => {
     try {
       const config = await loadRuntimeConfig(projectRoot);
       if (config?.memoryV2?.autoMigrate === false) return;
@@ -47,22 +51,46 @@ async function ensureMigrated(projectRoot) {
       }
     } catch {
       // Lazy migration is best-effort: a failed auto-run must not break reads.
+      entry.failed = true;
     }
   })();
-  migrationPromises.set(key, promise);
+  migrationPromises.set(key, entry);
   try {
-    await promise;
+    await entry.promise;
   } finally {
     migrationPromises.delete(key);
   }
+  return { inFlight: false, failed: entry.failed };
+}
+
+/**
+ * loadRecordsDetailed(projectRoot) → { state, records }
+ * Typed loader states (M01-03): 'disabled' (memoryV2.enabled===false),
+ * 'migrating' (auto-migration in-flight or failed), otherwise the
+ * readRecordStore state ('ok'|'empty'|'missing'|'corrupt').
+ */
+export async function loadRecordsDetailed(projectRoot) {
+  try {
+    const config = await loadRuntimeConfig(projectRoot);
+    if (config?.memoryV2?.enabled === false) {
+      return { state: 'disabled', records: [] };
+    }
+  } catch {
+    // unreadable config → default enabled, keep going
+  }
+  const migration = await ensureMigrated(projectRoot);
+  if (migration.inFlight || migration.failed) {
+    return { state: 'migrating', records: [] };
+  }
+  const { records, state } = await readStore(projectRoot);
+  return { state, records };
 }
 
 /**
  * loadRecords(projectRoot) → record[] — tolerant: invalid entries skipped.
  */
 export async function loadRecords(projectRoot) {
-  await ensureMigrated(projectRoot);
-  const { records } = await readStore(projectRoot);
+  const { records } = await loadRecordsDetailed(projectRoot);
   return records;
 }
 

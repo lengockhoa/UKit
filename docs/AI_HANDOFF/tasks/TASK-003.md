@@ -114,3 +114,26 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (DrunkPartridge)
+- RED_OUTPUT: `Tests 6 failed (6)` — `loadRecordsDetailed is not a function`, `loadUserRecordsDetailed is not a function`, `state` undefined on `readRecordStore`/`loadV2Records` results.
+- Status: `pending_review`
+
+### Changes
+- `recordStore.js`: `readRecordStore` returns additive `state` — `missing` (ENOENT/null), `corrupt` (parse throw), `empty` (0 usable), `ok` (≥1). No write on read path.
+- `storeV2.js`: `ensureMigrated` now returns `{inFlight, failed}` (map stores `{promise, failed}` entries); new `loadRecordsDetailed(projectRoot)` → `{state, records}` with `disabled`/`migrating`/delegated states; `loadRecords` delegates to it (unchanged `record[]` signature).
+- `storeV2Loader.js`: `loadV2Records` → `{state, records}`; import failure or missing `queryRecords`/`loadRecordsDetailed` → `missing`; filter applied over detailed records.
+- `userMemory.js`: new `loadUserRecordsDetailed({homeDir})` → `{state, records}` (no disabled/migrating).
+- `codeintel/analogy.js`: adapted to new return type — non-`ok` treated as memory-unavailable.
+- New `tests/core/memoryLoaderStates.test.js` (6 cases).
+
+### Verification
+- `vitest run tests/core/memoryLoaderStates.test.js tests/core/memoryV2.test.js tests/core/userMemory.test.js tests/core/migrateLegacy.test.js` → 37/37 PASS.
+- `vitest run tests/core/analogy.test.js` → 9/9 PASS.
+- `git diff --check` → clean.
+
+### Notes / drift flags
+- `retrieval.js:186` (`queryV2Records`) still treats `loadV2Records` as `record[]` — owned by TASK-004 per plan; flagged here per acceptance criteria. Its mock in `tests/core/memoryRetrieval.test.js` also returns a bare array.
+- `loadRecords` behavior change: now returns `[]` when `memoryV2.enabled===false` (previously ran migration+read regardless) — matches `cli/commands/memory.js` intent and spec.

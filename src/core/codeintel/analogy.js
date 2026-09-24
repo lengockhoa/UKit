@@ -99,10 +99,11 @@ async function loadProcedureCandidates(projectRoot, config) {
       return { records: null, why: 'memory-unavailable' };
     }
     const loaded = await loader.loadV2Records(projectRoot, { type: 'procedure' });
-    if (!Array.isArray(loaded) || loaded.length === 0) {
+    const loadedRecords = Array.isArray(loaded?.records) ? loaded.records : [];
+    if (loaded?.state !== 'ok' || loadedRecords.length === 0) {
       return { records: [], why: 'memory-unavailable' };
     }
-    return { records: loaded.filter((r) => records.isRecordUsable(r)), why: null };
+    return { records: loadedRecords.filter((r) => records.isRecordUsable(r)), why: null };
   } catch {
     return { records: null, why: 'memory-unavailable' };
   }
