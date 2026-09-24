@@ -46,7 +46,7 @@ describe('notifyEdit / readDirty', () => {
     await notifyEdit(tmpDir, ['src/b.js']);
 
     const drained = await drainDirty(tmpDir);
-    expect(drained).toEqual(['src/a.js', 'src/b.js']);
+    expect(drained).toEqual({ paths: ['src/a.js', 'src/b.js'], saturated: false });
     expect(await readDirty(tmpDir)).toEqual([]);
 
     const file = await readDirtyFile();
@@ -74,9 +74,9 @@ describe('notifyEdit / readDirty', () => {
 });
 
 describe('missing/corrupt file tolerance', () => {
-  it('missing file → [] for readDirty and drainDirty', async () => {
+  it('missing file → empty result for readDirty and drainDirty', async () => {
     expect(await readDirty(tmpDir)).toEqual([]);
-    expect(await drainDirty(tmpDir)).toEqual([]);
+    expect(await drainDirty(tmpDir)).toEqual({ paths: [], saturated: false });
   });
 
   it('garbage JSON → [] and never throws', async () => {
@@ -85,7 +85,7 @@ describe('missing/corrupt file tolerance', () => {
     await fs.writeFile(dirtyPath, '{{{not json');
 
     expect(await readDirty(tmpDir)).toEqual([]);
-    expect(await drainDirty(tmpDir)).toEqual([]);
+    expect(await drainDirty(tmpDir)).toEqual({ paths: [], saturated: false });
   });
 });
 

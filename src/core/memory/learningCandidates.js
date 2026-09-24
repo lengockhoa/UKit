@@ -63,6 +63,26 @@ function boundText(value, max = MAX_META_FIELD) {
   return typeof text === 'string' ? text.slice(0, max) : null;
 }
 
+// Like boundText but preserves non-string scalars (numbers/booleans) so a
+// proposedDelta value keeps its type for downstream overlay conversion.
+function boundField(value, max = MAX_META_FIELD) {
+  if (value == null) return null;
+  if (typeof value !== 'string') return value;
+  return value.slice(0, max);
+}
+
+// Bounds a proposedDelta in place-shape: {field, value} stay typed fields —
+// stringifying the whole object would break detectCandidateConflicts and
+// overlayFromCandidate, which read delta.field/delta.value.
+function boundDelta(delta) {
+  if (delta == null || typeof delta !== 'object') return boundText(delta);
+  return {
+    ...delta,
+    field: boundField(delta.field),
+    value: boundField(delta.value),
+  };
+}
+
 function normalizeText(text) {
   return String(text ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
@@ -72,10 +92,6 @@ function normalizeValue(value) {
   return normalizeText(typeof value === 'string' ? value : JSON.stringify(value));
 }
 
-// Signals sharing a signature are occurrences of the same observation.
-function signalSignature(signal) {
-  return `${signal.kind}:${normalizeText(signal.target ?? signal.text)}`;
-}
 
 function signalScopeHint(signal) {
   const hint = signal?.scopeHint ?? signal?.scope;
@@ -154,23 +170,29 @@ export async function observeLearningSignal(projectRoot, signal = {}) {
   if (stage === 'off') return null;
   if (!SIGNAL_KINDS.has(signal?.kind) || !normalizeText(signal?.text)) return null;
 
+  // Every caller-controlled string is bounded — records.json is a single
+  // document, so an unbounded signal would grow it without limit.
+  const text = boundText(signal.text, MAX_SIGNAL_TEXT);
+  const target = boundText(signal.target);
+  const signature = `${signal.kind}:${normalizeText(target ?? text)}`.slice(0, MAX_META_FIELD);
+
   return addRecord(projectRoot, {
     type: 'derived_fact',
     scope: CANDIDATE_TO_RECORD_SCOPE[signalScopeHint(signal)],
-    text: `learning-signal ${signal.kind}: ${String(signal.text).trim()}`,
+    text: `learning-signal ${signal.kind}: ${String(text).trim()}`,
     provenance: OBSERVATION_PROVENANCE,
     confidence: 0.3,
     createdBy: 'learning-observe',
-    projectId: signal.projectId ?? null,
+    projectId: boundText(signal.projectId),
     meta: {
       kind: signal.kind,
-      signature: signalSignature(signal),
-      sessionId: signal.sessionId ?? null,
+      signature,
+      sessionId: boundText(signal.sessionId),
       scopeHint: signalScopeHint(signal),
-      target: signal.target ?? null,
-      condition: signal.condition ?? null,
-      proposedDelta: signal.proposedDelta ?? null,
-      evidenceRef: signal.evidenceRef ?? null,
+      target,
+      condition: boundText(signal.condition),
+      proposedDelta: boundDelta(signal.proposedDelta),
+      evidenceRef: boundText(signal.evidenceRef),
       observedAt: Date.now(),
     },
   });
@@ -205,6 +227,7 @@ export async function maybeCreateCandidate(projectRoot) {
     groups.get(key).push(obs);
   }
 
+  let firstExisting = null;
   for (const group of groups.values()) {
     const signature = group[0]?.meta?.signature;
     const projectId = group[0]?.project_id ?? null;
@@ -214,7 +237,13 @@ export async function maybeCreateCandidate(projectRoot) {
         && (r.project_id ?? null) === projectId
         && (r.meta?.status === 'proposed' || r.meta?.status === 'approved'),
     );
-    if (existing) return existing;
+    // Remember the first existing candidate but KEEP SCANNING — returning it
+    // here starved every later eligible group: group A's candidate blocked
+    // group B's from ever being created.
+    if (existing) {
+      firstExisting ??= existing;
+      continue;
+    }
 
     const sessions = new Set(group.map((o) => o.meta?.sessionId ?? null));
     if (group.length < minOccurrences || sessions.size < minSessions) continue;
@@ -269,5 +298,5 @@ export async function maybeCreateCandidate(projectRoot) {
     });
   }
 
-  return null;
+  return firstExisting;
 }

@@ -140,15 +140,17 @@ export async function readDirty(projectRoot) {
 
 /**
  * Return the accumulated dirty set and clear the file (index-refresh lane).
- * @returns {Promise<string[]>} sorted paths, `[]` on missing/corrupt.
+ * `saturated` is surfaced so callers can treat a saturated set as full
+ * invalidation — a saturated drain with few/no paths is NOT a clean state.
+ * @returns {Promise<{ paths: string[], saturated: boolean }>}
  */
 export async function drainDirty(projectRoot) {
   const { paths, saturated } = await readDirtyData(projectRoot);
-  if (paths.length === 0 && !saturated) return [];
+  if (paths.length === 0 && !saturated) return { paths: [], saturated: false };
   try {
     await writeDirtyData(projectRoot, [], false);
   } catch {
     // never throw — drained set is still returned
   }
-  return [...paths].sort();
+  return { paths: [...paths].sort(), saturated };
 }

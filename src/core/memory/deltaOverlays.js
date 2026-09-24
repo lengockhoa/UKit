@@ -184,11 +184,22 @@ function cloneBase(base) {
   }
 }
 
+// Numeric segments index into arrays — a path like `rules.0` must patch the
+// element, not clobber the array into a plain object (the old isPlainObject
+// check destroyed every array it traversed).
+function isIndexSegment(segment) {
+  return /^\d+$/.test(segment);
+}
+
 function setPath(root, segments, value) {
   let node = root;
   for (let i = 0; i < segments.length - 1; i += 1) {
     const key = segments[i];
-    if (!isPlainObject(node[key])) node[key] = {};
+    const wantArray = isIndexSegment(segments[i + 1]);
+    const child = node[key];
+    if (wantArray ? !Array.isArray(child) : !isPlainObject(child)) {
+      node[key] = wantArray ? [] : {};
+    }
     node = node[key];
   }
   node[segments[segments.length - 1]] = value;
@@ -198,9 +209,14 @@ function deletePath(root, segments) {
   let node = root;
   for (let i = 0; i < segments.length - 1; i += 1) {
     node = node?.[segments[i]];
-    if (!isPlainObject(node)) return;
+    if (!isPlainObject(node) && !Array.isArray(node)) return;
   }
-  delete node[segments[segments.length - 1]];
+  const last = segments[segments.length - 1];
+  if (Array.isArray(node) && isIndexSegment(last)) {
+    node.splice(Number(last), 1);
+  } else {
+    delete node[last];
+  }
 }
 
 function applyOperation(patched, op) {

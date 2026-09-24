@@ -4,7 +4,7 @@
 // (storeV2.js) and the user store (userMemory.js) share one implementation.
 // Writes go through fileOps.writeJson (tmp+rename).
 
-import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { normalizeRecord } from './records.js';
 
 const SCHEMA_VERSION = 2;
@@ -78,4 +78,27 @@ export function applyRecordPatch(records, id, patch = {}) {
   const updated = [...records];
   updated[index] = normalized;
   return { record: normalized, records: updated };
+}
+
+/**
+ * mutateRecordStore(recordsPath, mutate) → mutate's result | null
+ * Serializes a read-modify-write cycle on the records document under the
+ * shared file lock (fileOps.withFileLock) so concurrent add/update flows —
+ * in-process or across hook processes — never lose each other's writes.
+ * `mutate(records)` returns { result, records } to persist, or null to skip
+ * the write (e.g. id not found). Throws when the lock wait expires: a
+ * silently dropped mutation would corrupt caller state worse than an error.
+ */
+export async function mutateRecordStore(recordsPath, mutate) {
+  const outcome = await withFileLock(recordsPath, async () => {
+    const { records } = await readRecordStore(recordsPath);
+    const mutation = await mutate(records);
+    if (!mutation) return null;
+    await writeRecordStore(recordsPath, mutation.records);
+    return mutation.result ?? null;
+  });
+  if (outcome === undefined) {
+    throw new Error(`mutateRecordStore: lock wait expired for ${recordsPath} — mutation skipped`);
+  }
+  return outcome;
 }

@@ -622,7 +622,13 @@ async function listPendingPatternCandidatesV2(projectRoot, projectId) {
 async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision) {
   const v2 = await storeV2();
   const records = await v2.queryRecords(projectRoot, { projectId });
-  const target = records.find((record) => record.meta?.id === candidateId || record.id === candidateId);
+  // Only candidate records are resolvable — matching every record by meta.id
+  // let a delta-overlay (meta.id 'ov_*') be "approved" into a project_rule or
+  // archived, corrupting the overlay store.
+  const target = records.find((record) => (
+    String(record.provenance ?? '').includes('pattern-candidate')
+      || record.provenance === 'learning-candidate'
+  ) && (record.meta?.id === candidateId || record.id === candidateId));
   if (!target) {
     throw new Error(`Pattern candidate not found: ${candidateId}`);
   }

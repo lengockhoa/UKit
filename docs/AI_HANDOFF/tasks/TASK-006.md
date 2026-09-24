@@ -23,7 +23,7 @@ defects with regression tests.
 
 ## Progress
 
-(planner note: append milestone entries per template contract)
+- 2026-09-24T09:46:00+07:00 · milestone: audit-complete-8-defects · last-green: 98/98 verification tests pass (8 files) · files: src/core/memory/recordStore.js, src/core/memory/storeV2.js, src/core/memory/userMemory.js, src/core/memory/migrate.js, src/core/memory/learningCandidates.js, src/core/memory/deltaOverlays.js, src/core/memory/store.js, tests/audit/memory.test.js, tests/cli/memoryCommand.test.js · drift: tests/cli/memoryCommand.test.js fixture updated (seedEmptyV2 now writes migration marker — required by corrected marker-based migration contract; tests/** is TASK-014 scope but this fixture pinned the pre-fix defect)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -86,3 +86,136 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec006 (feature-implementer)
+
+RED_OUTPUT (fresh run, pre-fix — 11 failed / 2 passed; case 1 round-trip and
+case 4 rollback pass pre-fix as they verify already-correct behavior):
+
+```
+ × case 2 / D1: concurrent addRecord appends > N parallel appends → all N records present, file stays valid JSON
+ × case 3 / D3: migration over corrupt legacy files > corrupt project file is skipped+reported; valid files still migrate
+ × case 3 / D3: migration over corrupt legacy files > a store whose only legacy file is corrupt still reports the skip
+ × D2: addRecord triggers lazy migration before writing > first v2 write on a v1 store migrates legacy data, then appends
+ × D2b: concurrent loadRecords during migration see migrated data > parallel loadRecords calls both return migrated records
+ × D4: observeLearningSignal bounds caller-controlled fields > oversized text/meta fields are truncated, proposedDelta stays an object
+ × D5: maybeCreateCandidate does not starve later eligible groups > returns the existing candidate for A but still creates one for B
+ × D6: overlay operations preserve arrays > replace-field on rules.0 patches the element, not the array shape
+ × D6: overlay operations preserve arrays > suppress on items.1 removes the element
+ × D7: resolvePatternCandidate ignores non-candidate records > an overlay record id is not resolvable as a pattern candidate
+ × D8: runMigration merges into an existing v2 store > records added after a marker-less re-run survive
+ Tests  11 failed | 2 passed (13)
+```
+
+### Per-file findings (FR-001 — all 11 files read)
+
+- `store.js` — **D7 fixed**: `resolvePatternCandidateV2` matched ANY record by
+  `meta.id`/`id`, so a delta-overlay record (`meta.id` `ov_*`) or observation
+  could be "approved" into a `project_rule` or archived — cross-store
+  corruption. Now restricted to pattern-candidate/learning-candidate
+  provenances. Rest of facade (forget path-traversal guards, archive cap,
+  v2/legacy mirroring) audited clean.
+- `storeV2.js` — **D2+D9 fixed**: `addRecord` never ran `ensureMigrated`, so a
+  first v2 write created `records.json` and stranded all v1 data forever
+  (records.json gated migration). `ensureMigrated` also (a) gated on
+  records.json instead of the marker — same stranding for any marker-less
+  records.json — and (b) memoized a done-flag set before the async work, so
+  concurrent readers saw an empty store mid-migration and a concurrent writer
+  could be clobbered by the in-flight migration. Now: marker-based check via
+  `needsMigration`, in-flight PROMISE cached per root, `addRecord` migrates
+  first. `addRecord`/`updateRecord` now serialize via `mutateRecordStore`.
+- `storeV2Loader.js` — clean (defensive lazy bridge; no defects).
+- `records.js` — clean (schema/validate/normalize correct; noted quirk:
+  normalizeRecord regenerates ids for malformed `mem_*` ids — unstable
+  identity for corrupt records, acceptable since such records are already
+  unrecoverable).
+- `recordStore.js` — **D1 fixed**: read-modify-write in addRecord/
+  updateRecord/addUserRecord/updateUserRecord had no serialization —
+  concurrent appends lost updates (test: 24 parallel appends → ~1 record
+  survived). Added `mutateRecordStore` wrapping the cycle in the existing
+  `fileOps.withFileLock` (cross-process + in-process, fail-closed with a
+  thrown error on lock-timeout rather than a silent drop).
+- `retrieval.js` — clean (scope mapping, scoring, pressure plan, cache key,
+  fallback paths all verified; no defects found).
+- `migrate.js` — **D3+D8 fixed**: (a) corrupt legacy JSON files were silently
+  dropped — not counted in `skipped`, and a store whose only file was corrupt
+  reported `needsMigration=false`, hiding the loss permanently. Now
+  `corruptFiles` counted into `skipped` and into `hasLegacyContent`.
+  (b) `runMigration` overwrote `records.json` wholesale — a marker-less
+  re-run (crash between save and marker write, or manual re-run) destroyed
+  post-migration records. Now merges under the store lock, deduped by
+  source_fingerprint. (c) module-level `skippedCounter` shared across
+  concurrent runs → replaced with a per-run counter threaded through helpers.
+- `hygiene.js` — clean (conflict resolution, archive bound, redaction all
+  verified; regex patterns are global-flag so no lastIndex statefulness bug).
+- `learningCandidates.js` — **D4+D5 fixed**: (a) `boundText`/`MAX_SIGNAL_TEXT`
+  existed but were never called — `observeLearningSignal` wrote unbounded
+  caller text into the single records.json document (unbounded growth; the
+  dead helper masked the missing wiring). All caller-controlled fields now
+  bounded; `proposedDelta` stays an object (field/value bounded separately so
+  overlayFromCandidate still works). (b) `maybeCreateCandidate` returned an
+  existing candidate for group A immediately, starving every later eligible
+  group — group B could never get a candidate. Now scans all groups, returns
+  first existing only when nothing new is created.
+- `deltaOverlays.js` — **D6 fixed**: `setPath` clobbered arrays into plain
+  objects when a numeric segment traversed them (`rules.0` → `{0:…}`),
+  destroying base data in the patched view; `deletePath` couldn't traverse
+  arrays at all. Both are now array-aware (numeric segments index/splice).
+  validate/apply/conflict/rollback chain verified end-to-end — conflict
+  persistence, stage gating, rollback expiry all correct.
+- `userMemory.js` — **D1 fixed** (same race as recordStore via
+  `mutateRecordStore`). Noted: `loadMergedRecords` is exported but has no
+  in-repo consumer — left in place (documented public API per FR-008).
+
+### Fixes (RED→GREEN, one regression test each in tests/audit/memory.test.js)
+
+- D1 recordStore/storeV2/userMemory: concurrent-append lost update → file lock.
+- D2 storeV2: addRecord bypassed migration → ensureMigrated first + marker gate.
+- D3 migrate: corrupt legacy files silently dropped → counted + reported.
+- D4 learningCandidates: unbounded signal fields → bounded (dead helper wired).
+- D5 learningCandidates: candidate starvation → scan-all-groups.
+- D6 deltaOverlays: array clobbering in path ops → array-aware set/delete.
+- D7 store: non-candidate records resolvable → provenance-restricted match.
+- D8 migrate: marker-less re-run clobbered v2 store → locked merge by fingerprint.
+- D9 (folded into D2): ensureMigrated done-flag race → in-flight promise cache.
+
+### Verification Output (fresh run this turn)
+
+```
+command: vitest run tests/audit/memory.test.js tests/core/memoryRetrieval.test.js
+  tests/core/memoryMigration.test.js tests/core/memoryV2.test.js
+  tests/core/userMemory.test.js tests/core/learningCandidates.test.js
+  tests/core/deltaOverlays.test.js tests/core/migrateLegacy.test.js
+  (run as: node_modules/.bin/vitest run --root .worktrees/task-006 <files> —
+   worktree has no node_modules; main-repo vitest 2.1.9 used with worktree root)
+
+ ✓ tests/core/deltaOverlays.test.js (20 tests)
+ ✓ tests/core/memoryRetrieval.test.js (17 tests)
+ ✓ tests/audit/memory.test.js (13 tests)
+ ✓ tests/core/learningCandidates.test.js (10 tests)
+ ✓ tests/core/memoryMigration.test.js (7 tests)
+ ✓ tests/core/migrateLegacy.test.js (14 tests)
+ ✓ tests/core/memoryV2.test.js (10 tests)
+ ✓ tests/core/userMemory.test.js (7 tests)
+ Test Files  8 passed (8)   Tests  98 passed (98)
+```
+
+Adjacent consumer suites also green (118 tests): tests/cli/memoryCommand,
+tests/cli/doctorCommand, tests/core/patternCandidates, patternProposals,
+sessionArchiveBound, userPlaybooks.
+
+ISSUES: tests/cli/memoryCommand.test.js `seedEmptyV2` fixture updated — it
+seeded records.json without the marker, which under the corrected contract
+means "migration pending"; the fixture now writes the marker (the real
+post-migration state). Pre-existing environment quirk (NOT a regression):
+tests/core/runtimeConfig.test.js fails in a fresh worktree because it reads
+gitignored `.ukit/storage/config.json` — passes in the main repo where the
+file exists.
+
+STATUS: PASS
+HANDOFF_TO_REVIEWER: yes — 8 real defects fixed with regression coverage.
+NEXT: ready for review

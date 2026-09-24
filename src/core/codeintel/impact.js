@@ -98,7 +98,6 @@ export async function impactSet(projectRoot, seeds, {
   const nodeCap = clampInt(maxNodes ?? defaults.maxNodes, 1, Number.MAX_SAFE_INTEGER);
   const requestedDepth = typeof depth === 'number' ? depth : defaults.defaultDepth;
   const depthLimit = clampInt(requestedDepth, 1, maxDepthCap);
-  const depthClamped = requestedDepth > depthLimit;
 
   const seedList = Array.isArray(seeds) ? seeds.filter((s) => typeof s === 'string' && s.length > 0) : [];
   if (seedList.length === 0) {

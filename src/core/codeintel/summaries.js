@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getSyntaxProvider } from './providers.js';
+import { getSyntaxProvider, IndexFileSyntaxProvider } from './providers.js';
 import { resolveProjectRelativePath } from '../fileOps.js';
 
 // Deterministic extractive summaries (SPEC §7/§8, CI-304) — the L3 detail tier.
@@ -118,12 +118,16 @@ function scanDeclarations(lines, maxSymbols) {
 
 async function symbolNames(rootDir, relPath, lines, maxSymbols) {
   try {
-    const provider = getSyntaxProvider(relPath);
-    if (provider) {
-      const syms = await provider.symbols(relPath);
-      if (Array.isArray(syms) && syms.length > 0) {
-        return syms.slice(0, maxSymbols).map((s) => s.name).filter(Boolean);
-      }
+    let provider = getSyntaxProvider(relPath);
+    // The registry's built-in 'index-file' provider is bound to process.cwd()
+    // at ensureBuiltins() time — rebind it to this call's rootDir so summaries
+    // read the project index even when cwd differs (or supports() failed).
+    if (!provider || provider.name === 'index-file') {
+      provider = new IndexFileSyntaxProvider({ rootDir });
+    }
+    const syms = await provider.symbols(relPath);
+    if (Array.isArray(syms) && syms.length > 0) {
+      return syms.slice(0, maxSymbols).map((s) => s.name).filter(Boolean);
     }
   } catch {
     // provider failure falls through to the regex lane — never throws

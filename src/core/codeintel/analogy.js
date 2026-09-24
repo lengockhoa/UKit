@@ -190,7 +190,7 @@ export async function findAnalogies(projectRoot, query, { limit = DEFAULT_LIMIT 
   }
 
   analogies.sort((a, b) => b.score - a.score || a.ref.localeCompare(b.ref));
-  if (analogies.length === 0 && !memory.why && filesArtifact && symbolsArtifact) {
+  if (analogies.length === 0 && (memory.records !== null || filesArtifact || symbolsArtifact)) {
     omitted.push({ what: 'analogy-lane', why: 'no-match' });
   }
   return { analogies: analogies.slice(0, effectiveLimit), omitted };

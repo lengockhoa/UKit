@@ -126,6 +126,17 @@ export function packetToText(packet) {
   if ((packet.tests ?? []).length === 0) lines.push('(none)');
 
   lines.push('');
+  lines.push('## Memory');
+  for (const m of packet.memory ?? []) {
+    if (m && typeof m === 'object') {
+      lines.push(`- ${m.id ?? m.ref ?? ''}${typeof m.score === 'number' ? ` (score ${m.score})` : ''}`);
+    } else {
+      lines.push(`- ${m}`);
+    }
+  }
+  if ((packet.memory ?? []).length === 0) lines.push('(none)');
+
+  lines.push('');
   lines.push('## Omitted');
   for (const o of packet.omitted ?? []) lines.push(`- ${o.what ?? ''} — ${o.why ?? ''}`);
   if ((packet.omitted ?? []).length === 0) lines.push('(none)');

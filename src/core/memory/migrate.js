@@ -10,7 +10,7 @@ import { buildRuntimePaths } from '../runtimePaths.js';
 import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createRecord } from './records.js';
-import { saveRecords } from './storeV2.js';
+import { mutateRecordStore } from './recordStore.js';
 
 const MARKER_NAME = 'migrated-from-v1.json';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -24,11 +24,14 @@ async function pathExists(targetPath) {
   }
 }
 
+// Returns { value, corrupt } — a parse failure is reported, never silently
+// dropped: corrupt legacy files count toward runMigration's `skipped` total
+// and keep needsMigration true so the loss is surfaced, not hidden.
 async function readJsonTolerant(filePath) {
   try {
-    return await readJsonIfExists(filePath);
+    return { value: await readJsonIfExists(filePath), corrupt: false };
   } catch {
-    return null;
+    return { value: null, corrupt: true };
   }
 }
 
@@ -64,9 +67,10 @@ function fingerprint(type, text) {
   return crypto.createHash('sha1').update(`v1:${type}:${normalized}`).digest('hex');
 }
 
-const skippedCounter = { count: 0 };
+// Per-run skip counter — threaded explicitly so concurrent runMigration calls
+// can never cross-report each other's skips (a module-level counter did).
 
-function makeRecord({ type, scope, text, confidence, provenance, projectId = null, validUntil = null, createdAt = null, meta = {}, status = null }) {
+function makeRecord({ type, scope, text, confidence, provenance, projectId = null, validUntil = null, createdAt = null, meta = {}, status = null }, skip) {
   try {
     const record = createRecord({
       type,
@@ -84,12 +88,12 @@ function makeRecord({ type, scope, text, confidence, provenance, projectId = nul
     if (status) record.status = status;
     return record;
   } catch {
-    skippedCounter.count += 1;
+    skip.count += 1;
     return null;
   }
 }
 
-function migrateUserMemory(user, records) {
+function migrateUserMemory(user, records, skip) {
   if (!user || typeof user !== 'object') return;
   for (const rule of Array.isArray(user.rules) ? user.rules : []) {
     if (typeof rule !== 'string' || !rule) continue;
@@ -97,7 +101,7 @@ function migrateUserMemory(user, records) {
       type: 'project_rule', scope: 'user', text: rule,
       confidence: 1.0, provenance: 'legacy:user-rules',
       createdAt: user.updatedAt,
-    });
+    }, skip);
     if (rec) records.push(rec);
   }
   const prefs = user.preferences && typeof user.preferences === 'object' ? user.preferences : {};
@@ -107,12 +111,12 @@ function migrateUserMemory(user, records) {
       type: 'derived_fact', scope: 'user', text,
       confidence: 1.0, provenance: 'legacy:user-preferences',
       createdAt: user.updatedAt,
-    });
+    }, skip);
     if (rec) records.push(rec);
   }
 }
 
-function migrateProjectMemory(project, projectId, records) {
+function migrateProjectMemory(project, projectId, records, skip) {
   if (!project || typeof project !== 'object') return;
   const createdAt = project.updatedAt;
 
@@ -122,7 +126,7 @@ function migrateProjectMemory(project, projectId, records) {
       type: 'project_rule', scope: 'repo', text,
       confidence: 0.9, provenance: 'legacy:conventions',
       projectId, createdAt,
-    });
+    }, skip);
     if (rec) records.push(rec);
   }
 
@@ -132,7 +136,7 @@ function migrateProjectMemory(project, projectId, records) {
       type: 'project_rule', scope: 'repo', text,
       confidence: 1.0, provenance: 'legacy:activeRules',
       projectId, createdAt,
-    });
+    }, skip);
     if (rec) records.push(rec);
   }
 
@@ -144,7 +148,7 @@ function migrateProjectMemory(project, projectId, records) {
       type: 'derived_fact', scope: 'repo', text,
       confidence: 0.9, provenance: 'legacy:decisions',
       projectId, createdAt: decision.when ?? createdAt,
-    });
+    }, skip);
     if (rec) records.push(rec);
   }
 
@@ -157,7 +161,7 @@ function migrateProjectMemory(project, projectId, records) {
       type: 'derived_fact', scope: 'repo', text,
       confidence: 0.8, provenance: 'legacy:project-profile',
       projectId, createdAt,
-    });
+    }, skip);
     if (rec) records.push(rec);
   }
 
@@ -172,11 +176,11 @@ function migrateProjectMemory(project, projectId, records) {
     };
     let rec = null;
     if (legacyStatus === 'approved') {
-      rec = makeRecord({ ...base, type: 'project_rule', scope: 'repo', confidence: 0.9 });
+      rec = makeRecord({ ...base, type: 'project_rule', scope: 'repo', confidence: 0.9 }, skip);
     } else if (legacyStatus === 'rejected') {
-      rec = makeRecord({ ...base, type: 'derived_fact', status: 'archived' });
+      rec = makeRecord({ ...base, type: 'derived_fact', status: 'archived' }, skip);
     } else {
-      rec = makeRecord({ ...base, type: 'derived_fact' });
+      rec = makeRecord({ ...base, type: 'derived_fact' }, skip);
     }
     if (rec) records.push(rec);
   }
@@ -190,7 +194,7 @@ function sessionText(session) {
   ].filter(Boolean).join(' — ');
 }
 
-function migrateSession(session, episodeTtlMs, records) {
+function migrateSession(session, episodeTtlMs, records, skip) {
   if (!session || typeof session !== 'object') return;
   const text = sessionText(session);
   if (!text) return;
@@ -202,19 +206,24 @@ function migrateSession(session, episodeTtlMs, records) {
     projectId: typeof session.projectId === 'string' ? session.projectId : null,
     createdAt, validUntil,
     meta: { legacyId: session.id ?? null },
-  });
+  }, skip);
   if (rec) records.push(rec);
 }
 
 async function collectLegacySources(paths) {
-  const sources = { user: null, projects: [], sessions: [] };
+  const sources = { user: null, projects: [], sessions: [], corruptFiles: 0 };
 
   const user = await readJsonTolerant(paths.userMemoryPath);
-  if (user) sources.user = user;
+  if (user.corrupt) sources.corruptFiles += 1;
+  if (user.value) sources.user = user.value;
 
   for (const name of await listJsonFiles(paths.projectsDir)) {
     const filePath = path.join(paths.projectsDir, name);
-    const content = await readJsonTolerant(filePath);
+    const { value: content, corrupt } = await readJsonTolerant(filePath);
+    if (corrupt) {
+      sources.corruptFiles += 1;
+      continue;
+    }
     if (!content) continue;
     if (name.endsWith('.archive.json')) {
       for (const s of Array.isArray(content.sessions) ? content.sessions : []) {
@@ -227,7 +236,11 @@ async function collectLegacySources(paths) {
 
   for (const name of await listJsonFiles(paths.sessionsDir)) {
     const filePath = path.join(paths.sessionsDir, name);
-    const content = await readJsonTolerant(filePath);
+    const { value: content, corrupt } = await readJsonTolerant(filePath);
+    if (corrupt) {
+      sources.corruptFiles += 1;
+      continue;
+    }
     if (!content) continue;
     if (name.endsWith('.archive.json') && Array.isArray(content.sessions)) {
       sources.sessions.push(...content.sessions);
@@ -240,10 +253,11 @@ async function collectLegacySources(paths) {
 }
 
 function hasLegacyContent(sources) {
-  return Boolean(sources.user) || sources.projects.length > 0 || sources.sessions.length > 0;
+  return Boolean(sources.user) || sources.projects.length > 0
+    || sources.sessions.length > 0 || sources.corruptFiles > 0;
 }
 
-async function buildRecords(projectRoot, paths, sources) {
+async function buildRecords(projectRoot, paths, sources, skip) {
   const config = await loadRuntimeConfig(projectRoot);
   const ttlDays = Number.isFinite(config?.memoryV2?.episodeTtlDays) && config.memoryV2.episodeTtlDays > 0
     ? config.memoryV2.episodeTtlDays
@@ -251,9 +265,9 @@ async function buildRecords(projectRoot, paths, sources) {
   const episodeTtlMs = ttlDays * DAY_MS;
 
   const records = [];
-  if (sources.user) migrateUserMemory(sources.user, records);
-  for (const { id, content } of sources.projects) migrateProjectMemory(content, id, records);
-  for (const session of sources.sessions) migrateSession(session, episodeTtlMs, records);
+  if (sources.user) migrateUserMemory(sources.user, records, skip);
+  for (const { id, content } of sources.projects) migrateProjectMemory(content, id, records, skip);
+  for (const session of sources.sessions) migrateSession(session, episodeTtlMs, records, skip);
   return records;
 }
 
@@ -285,9 +299,9 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
   const sources = await collectLegacySources(paths);
   if (!hasLegacyContent(sources)) return empty;
 
-  skippedCounter.count = 0;
-  const records = await buildRecords(projectRoot, paths, sources);
-  const skipped = skippedCounter.count;
+  const skip = { count: 0 };
+  const records = await buildRecords(projectRoot, paths, sources, skip);
+  const skipped = skip.count + sources.corruptFiles;
   if (dryRun) {
     return { migrated: records.length, skipped, markerPath, backupDir: null };
   }
@@ -307,7 +321,20 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
     }
   }
 
-  await saveRecords(projectRoot, records);
+  // Merge into the existing store under the shared lock — never clobber.
+  // records.json can already hold records when the marker is absent (a crash
+  // between saveRecords and the marker write, or a manual re-run); overwriting
+  // it would silently destroy post-migration data. source_fingerprint dedupes
+  // re-migrated records so the merge stays idempotent.
+  await mutateRecordStore(paths.memoryV2RecordsPath, (existing) => {
+    const fingerprints = new Set(
+      existing.map((r) => r.source_fingerprint).filter(Boolean),
+    );
+    const additions = records.filter(
+      (r) => !r.source_fingerprint || !fingerprints.has(r.source_fingerprint),
+    );
+    return { result: additions.length, records: [...existing, ...additions] };
+  });
 
   const counts = {
     total: records.length,

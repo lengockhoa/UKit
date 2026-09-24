@@ -864,6 +864,14 @@ describe('memory episode', () => {
       schemaVersion: 2,
       records: [],
     }, null, 2));
+    // Marker present = migration already ran. Without it the store is
+    // "migration pending" (records.json alone no longer gates migration —
+    // TASK-006 D2) and the legacy corpus above would be migrated on write.
+    await fs.writeFile(path.join(v2Dir, 'migrated-from-v1.json'), JSON.stringify({
+      migratedAt: Date.now(),
+      counts: { total: 0, skipped: 0, byType: {} },
+      backupDir: null,
+    }, null, 2));
   }
 
   async function writeLedger(name, ledger, mtime = null) {

@@ -87,7 +87,7 @@ export class TypeScriptSemanticProvider {
     try {
       const filesPath = getArtifactPath(this.projectRoot, INDEX_ARTIFACTS.files);
       const raw = JSON.parse(fs.readFileSync(filesPath, 'utf8'));
-      const list = Array.isArray(raw) ? raw : (raw.files ?? []);
+      const list = Array.isArray(raw) ? raw : (raw.items ?? raw.files ?? []);
       return list
         .map((entry) => (typeof entry === 'string' ? entry : entry?.filePath ?? entry?.path))
         .filter(isSemanticFile)

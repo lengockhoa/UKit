@@ -3,11 +3,11 @@
 // ({ schemaVersion: 2, records: [...] }); writes via fileOps.writeJson (tmp+rename).
 // Read ops call ensureMigrated() first so every consumer triggers the lazy
 // v1→v2 migration (SPEC §4); migrate.js is lazy-imported to break the
-// storeV2↔migrate import cycle (runMigration writes via saveRecords).
-// The record-document read/write core lives in recordStore.js (FR-007) so the
-// user-level store (userMemory.js) shares it without the migration flow.
+// storeV2↔migrate import cycle. The record-document read/write core lives in
+// recordStore.js (FR-007) so the user-level store (userMemory.js) shares it
+// without the migration flow; mutations go through mutateRecordStore, which
+// serializes read-modify-write under the shared file lock.
 
-import fs from 'node:fs/promises';
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createRecord, normalizeRecord } from './records.js';
@@ -16,35 +16,44 @@ import {
   writeRecordStore,
   applyRecordPatch,
   isRawRecord,
+  mutateRecordStore,
 } from './recordStore.js';
 
-// Per-process memoization for ensureMigrated — one-shot check per projectRoot.
-const migratedRoots = new Set();
+// Per-process memoization for ensureMigrated — one in-flight migration per
+// projectRoot. The PROMISE is cached (not a done-flag): concurrent callers
+// during a migration must await the same run — a done-flag set up front let
+// a second reader see an empty store mid-migration, and a writer could create
+// records.json which the in-flight migration then clobbered.
+const migrationPromises = new Map();
+
+
 
 async function ensureMigrated(projectRoot) {
   const key = String(projectRoot);
-  if (migratedRoots.has(key)) return;
-  migratedRoots.add(key); // mark first: a failed/again migration must not loop
-  try {
-    const paths = buildRuntimePaths(projectRoot);
-    let recordsExists = false;
+  const existing = migrationPromises.get(key);
+  if (existing) return existing;
+
+  const promise = (async () => {
     try {
-      await fs.access(paths.memoryV2RecordsPath);
-      recordsExists = true;
+      const config = await loadRuntimeConfig(projectRoot);
+      if (config?.memoryV2?.autoMigrate === false) return;
+
+      const migrate = await import('./migrate.js');
+      // needsMigration checks the marker — NOT records.json. Gating on
+      // records.json stranded v1 data forever whenever the file existed
+      // without the marker (a pre-migration write, a crashed first run).
+      if (await migrate.needsMigration(projectRoot)) {
+        await migrate.runMigration(projectRoot);
+      }
     } catch {
-      recordsExists = false;
+      // Lazy migration is best-effort: a failed auto-run must not break reads.
     }
-    if (recordsExists) return;
-
-    const config = await loadRuntimeConfig(projectRoot);
-    if (config?.memoryV2?.autoMigrate === false) return;
-
-    const migrate = await import('./migrate.js');
-    if (await migrate.needsMigration(projectRoot)) {
-      await migrate.runMigration(projectRoot);
-    }
-  } catch {
-    // Lazy migration is best-effort: a failed auto-run must not break reads.
+  })();
+  migrationPromises.set(key, promise);
+  try {
+    await promise;
+  } finally {
+    migrationPromises.delete(key);
   }
 }
 
@@ -73,6 +82,8 @@ export async function saveRecords(projectRoot, records) {
 /**
  * addRecord(projectRoot, recordInput) → record
  * Accepts either createRecord-style input or a full raw record (normalized).
+ * Runs ensureMigrated first — a first v2 write must not create records.json
+ * ahead of the v1→v2 migration and strand legacy data.
  */
 export async function addRecord(projectRoot, recordInput) {
   const record = isRawRecord(recordInput)
@@ -81,9 +92,13 @@ export async function addRecord(projectRoot, recordInput) {
   if (!record) {
     throw new Error('addRecord: input could not be normalized into a valid record');
   }
-  const { records } = await readStore(projectRoot);
-  await saveRecords(projectRoot, [...records, record]);
-  return record;
+  await ensureMigrated(projectRoot);
+  const paths = buildRuntimePaths(projectRoot);
+  const stored = await mutateRecordStore(paths.memoryV2RecordsPath, (records) => ({
+    result: record,
+    records: [...records, record],
+  }));
+  return stored ?? record;
 }
 
 /**
@@ -92,11 +107,11 @@ export async function addRecord(projectRoot, recordInput) {
 export async function updateRecord(projectRoot, id, patch = {}) {
   await ensureMigrated(projectRoot);
   const paths = buildRuntimePaths(projectRoot);
-  const { records } = await readRecordStore(paths.memoryV2RecordsPath);
-  const result = applyRecordPatch(records, id, patch);
-  if (!result) return null;
-  await writeRecordStore(paths.memoryV2RecordsPath, result.records);
-  return result.record;
+  return mutateRecordStore(paths.memoryV2RecordsPath, (records) => {
+    const result = applyRecordPatch(records, id, patch);
+    if (!result) return null;
+    return { result: result.record, records: result.records };
+  });
 }
 
 /**

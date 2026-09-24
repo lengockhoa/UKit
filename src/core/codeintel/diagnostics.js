@@ -12,15 +12,18 @@ const SYNTAX_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
 const MAX_DIAGNOSTICS = 50;
 
 function parseCheckLine(stderr) {
-  const line = String(stderr ?? '')
+  const lines = String(stderr ?? '')
     .split('\n')
     .map((l) => l.trim())
-    .find((l) => l.length > 0);
-  if (!line) return { message: 'syntax check failed', line: null };
-  const match = line.match(/:(\d+)\s*$/);
+    .filter((l) => l.length > 0);
+  if (lines.length === 0) return { message: 'syntax check failed', line: null };
+  // `node --check` stderr opens with `<file>:<line>` then the offending source
+  // line and a caret; the real error is the first *Error line below that.
+  const errorLine = lines.find((l) => /\b\w*Error\b/.test(l));
+  const lineMatch = lines[0].match(/:(\d+)\s*$/);
   return {
-    message: line,
-    line: match ? Number.parseInt(match[1], 10) : null,
+    message: errorLine ?? lines[0],
+    line: lineMatch ? Number.parseInt(lineMatch[1], 10) : null,
   };
 }
 

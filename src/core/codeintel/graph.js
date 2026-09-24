@@ -96,8 +96,8 @@ export async function buildGraphArtifact(projectRoot) {
     }
     return id;
   };
-  const addEdge = (edge, dedupeExtra = '') => {
-    const key = `${edge.from}»${edge.to}»${edge.kind}»${dedupeExtra}`;
+  const addEdge = (edge) => {
+    const key = `${edge.from}»${edge.to}»${edge.kind}`;
     if (!edges.has(key)) edges.set(key, edge);
   };
 
@@ -132,16 +132,18 @@ export async function buildGraphArtifact(projectRoot) {
     for (const name of call.calls ?? []) {
       const target = symbolToFile.get(name);
       if (!target || target === call.filePath) continue;
+      // The callee file is a graph node even when it has no calls.json row of
+      // its own — an edge must never point at a non-existent node.
+      addFileNode(target);
       addEdge(createEdge({
         from: call.filePath,
         to: target,
         kind: 'call',
         provider: 'json-graph',
         evidence: INDEX_ARTIFACTS.calls,
-      }), name);
+      }));
     }
   }
-
   // co-change edges: pair endpoints become file nodes; count feeds confidence.
   for (const pair of cochangeArtifact?.pairs ?? []) {
     if (!pair?.a || !pair?.b) continue;
@@ -155,7 +157,7 @@ export async function buildGraphArtifact(projectRoot) {
       confidence,
       provider: 'json-graph',
       evidence: INDEX_ARTIFACTS.cochange,
-    }), String(pair.count ?? ''));
+    }));
     addEdge(createEdge({
       from: pair.b,
       to: pair.a,
@@ -163,7 +165,7 @@ export async function buildGraphArtifact(projectRoot) {
       confidence,
       provider: 'json-graph',
       evidence: INDEX_ARTIFACTS.cochange,
-    }), String(pair.count ?? ''));
+    }));
   }
 
   const artifact = {
@@ -205,11 +207,15 @@ export class JsonGraphStore {
   capabilities() {
     return { nodes: true, edges: true, queries: true };
   }
-
   async _load() {
     if (!this._artifactPromise) {
       this._artifactPromise = (async () => {
-        const artifact = await readJsonIfExists(getArtifactPath(this.rootDir, INDEX_ARTIFACTS.codegraph));
+        let artifact = null;
+        try {
+          artifact = await readJsonIfExists(getArtifactPath(this.rootDir, INDEX_ARTIFACTS.codegraph));
+        } catch {
+          return null; // corrupt JSON → empty results, never throws
+        }
         if (!artifact || typeof artifact !== 'object') return null;
         if (artifact.schemaVersion !== GRAPH_SCHEMA_VERSION) return null;
         if (!Array.isArray(artifact.nodes) || !Array.isArray(artifact.edges)) return null;

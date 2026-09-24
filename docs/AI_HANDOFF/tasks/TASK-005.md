@@ -24,7 +24,7 @@ paths; fix real defects with regression tests.
 
 ## Progress
 
-(planner note: append milestone entries per template contract)
+- 2026-09-24T09:45:00+07:00 · milestone: audit-fixes-green · last-green: 154/154 verification suite pass · files: src/core/codeintel/{analogy,diagnostics,graph,impact,invalidation,packet,router,semanticProvider,summaries}.js, src/core/output/index.js, tests/core/invalidation.test.js, tests/audit/codeintel.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -88,3 +88,81 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec005)
+- Status: PASS
+
+### Per-file findings (all 18 scope files read)
+
+| File | Finding |
+|------|---------|
+| retriever.js | clean — RRF/concat merge, lane omission, telemetry all correct; dead `provider.symbols()` enrichment loop noted (result discarded, harmless cache warm — left in place) |
+| graph.js | **2 defects**: call-edge dedupe key included callee name not stored on edge → duplicate identical edges; callee file node never added → edges pointing at non-existent nodes. **+1**: `JsonGraphStore._load` threw on corrupt codegraph.json despite never-throws contract |
+| freshness.js | clean — git/manifest overlay, branch-keyed snapshots, repair levels all correct (2000-entry non-git cap is documented) |
+| providers.js | clean — registry, dispatch, fallback ordering correct; all exports reachable |
+| semanticProvider.js | **1 defect**: `#boundedFiles` read `raw.files` but files.json shape is `{items}` → index-wide resolve always returned `[]` |
+| vectorProvider.js | clean — hashed embeddings, cosine rank, degrade paths correct |
+| router.js | **1 defect**: `PATH_RE` matched english slash-words ("and/or", "n/a") → misrouted explore prompts to targeted |
+| packet.js | **1 defect**: `packetToText` never rendered `packet.memory` — analogy-lane output invisible in text mode |
+| impact.js | clean logic; removed dead `depthClamped` var |
+| invalidation.js | **1 defect**: `drainDirty` dropped `saturated` flag — callers could not detect full-invalidation state (contract violation) |
+| diagnostics.js | **1 defect**: `parseCheckLine` returned first stderr line (`<file>:<line>`) as message instead of the SyntaxError line |
+| compiler.js | clean — budget fitting, lanes, diagnostics wiring correct |
+| analogy.js | **1 defect**: `no-match` omitted whenever memory lane reported a `why` (incl. empty records) even though lanes searched |
+| cochange.js | clean — bounded git log, pair mining, threshold edges correct |
+| manifest.js | clean — gitignore subset documented, cache validation correct |
+| summaries.js | **1 defect**: registry `index-file` provider bound to `process.cwd()` → wrong/absent index when projectRoot ≠ cwd |
+| output/index.js | **2 defects**: `sweepTeeCache` overflow computed from scan-capped `entries.length` → maxFiles cap unenforcable (mirror twin already fixed as BUG-C22-10 — ported verbatim); `appendOutputHistory` silently dropped entries with empty command |
+| token/index.js | clean — O(n) counting, dedupe, cache normalization correct |
+
+### RED_OUTPUT (pre-fix, 11 failures)
+
+```
+ FAIL  tests/audit/codeintel.test.js > corrupt index artifacts (case 2) > truncated codegraph.json → JsonGraphStore yields empty results, no throw
+   AssertionError: promise rejected "SyntaxError: Expected ',' or '}' after pr…" instead of resolving
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D1: TypeScriptSemanticProvider reads files.json items
+   AssertionError: expected 0 to be greater than 0
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D2: buildGraphArtifact dedupes same-file call edges and adds callee file nodes
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D3: runDiagnostics surfaces the SyntaxError message, not the file-path line
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D4: router ignores english slash-words — "and/or" does not force targeted mode
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D5: summarizeFile uses the project index, not process.cwd(), for symbol names
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D6: findAnalogies reports no-match when lanes searched but nothing matched
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D7: drainDirty returns { paths, saturated } so callers see full-invalidation state
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D8: packetToText renders packet.memory entries (analogy lane output)
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D9: sweepTeeCache enforces maxFiles even when the dir exceeds the scan bound
+   AssertionError: expected 28 to be 50
+ FAIL  tests/audit/codeintel.test.js > defect regressions (case 5) > D10: appendOutputHistory keeps entries with an empty command string
+ Test Files  1 failed (1)   Tests  11 failed | 4 passed (15)
+```
+
+### Verification Output (post-fix, fresh run)
+
+```
+$ ./node_modules/.bin/vitest run tests/audit/codeintel.test.js tests/core/taskRouter.test.js tests/core/retrieverRrf.test.js tests/core/graphStore.test.js tests/core/impact.test.js tests/core/freshness.test.js tests/core/freshnessIncremental.test.js tests/core/invalidation.test.js tests/core/contextPacket.test.js tests/core/semanticProvider.test.js tests/core/summaries.test.js tests/core/vectorProvider.test.js tests/core/analogy.test.js tests/core/cochange.test.js tests/core/codeintel.test.js tests/index/impactCatalog.test.js tests/index/impactContext.test.js tests/index/retrieverTelemetry.test.js tests/context/detectProviders.test.js
+ Test Files  19 passed (19)
+      Tests  154 passed (154)
+   Duration  3.07s
+```
+
+### Files changed
+
+- `src/core/codeintel/semanticProvider.js` — read `raw.items` (files.json shape)
+- `src/core/codeintel/graph.js` — call-edge dedupe on (from,to,kind); addFileNode(callee); `_load` catches corrupt JSON
+- `src/core/codeintel/diagnostics.js` — parseCheckLine prefers the `*Error` stderr line
+- `src/core/codeintel/router.js` — `hasPathMention` with english slash-word stoplist
+- `src/core/codeintel/summaries.js` — rebind index-file provider to call rootDir
+- `src/core/codeintel/analogy.js` — emit `no-match` when any lane searched
+- `src/core/codeintel/invalidation.js` — `drainDirty` returns `{paths, saturated}`
+- `src/core/codeintel/packet.js` — `packetToText` renders `## Memory`
+- `src/core/codeintel/impact.js` — removed dead `depthClamped`
+- `src/core/output/index.js` — ported mirror `sweepTeeCache` (eligible-file overflow); `appendOutputHistory` keeps empty-command entries
+- `tests/core/invalidation.test.js` — updated for drainDirty shape
+- `tests/audit/codeintel.test.js` — new, 15 tests (cases 1–5 + 11 regressions)
+
+### Note
+
+`drainDirty` return shape changed `string[]` → `{paths, saturated}`; only in-repo callers were tests (updated). Mirror-twin check: `sweepTeeCache` now matches `template_project/.claude/ukit/runtime/output-compression.mjs` verbatim semantics. No other mirror twins exist for codeintel files.

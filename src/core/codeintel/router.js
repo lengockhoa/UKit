@@ -36,7 +36,21 @@ const ERROR_RE = /\b(error|exception|stack ?trace|bug|crash|failing|fails|failur
 const EXPLORE_RE = /\b(where|how does|how do|find|explore|understand|what does|which file|locate|handled)\b/i;
 const DEEP_FLOW_RE = /\b(refactor|migrate|migration|flow|end[- ]?to[- ]?end|trace|across|pipeline|lifecycle)\b/i;
 const ANALOGY_RE = /\b(similar to|analogy|like\b|same as|pattern|equivalent)\b/i;
-const PATH_RE = /(?:[\w.-]+\/)+[\w.-]+|[\w.-]+\.(?:js|ts|mjs|cjs|jsx|tsx|py|rb|go|rs|java|md|json|yml|yaml|css|html|sh)\b/i;
+const PATH_RE = /(?:[\w.-]+\/)+[\w.-]+|[\w.-]+\.(?:js|ts|mjs|cjs|jsx|tsx|py|rb|go|rs|java|md|json|yml|yaml|css|html|sh)\b/gi;
+
+// English slash-words that look like paths to PATH_RE but never are —
+// "and/or", "n/a" etc. must not trigger the explicit-target rule.
+const SLASH_WORD_STOPLIST = new Set([
+  'and/or', 'n/a', 'yes/no', 'true/false', 'on/off', 'either/or', 'w/o', 'w/', 'b/c',
+]);
+
+function hasPathMention(prompt) {
+  const text = String(prompt ?? '');
+  for (const match of text.matchAll(PATH_RE)) {
+    if (!SLASH_WORD_STOPLIST.has(match[0].toLowerCase())) return true;
+  }
+  return false;
+}
 
 function resolveBudgets(options) {
   const configured = options?.config?.codeIntel?.budgets ?? options?.budgets;
@@ -63,7 +77,7 @@ function decide(prompt, { hasError = false, filesHinted } = {}) {
   }
 
   // Rule 3 — explicit path/symbol mention, clear scope, no error.
-  const hasExplicitTarget = hintedFiles.length > 0 || PATH_RE.test(prompt);
+  const hasExplicitTarget = hintedFiles.length > 0 || hasPathMention(prompt);
   const errorSignalled = hasError || ERROR_RE.test(prompt);
   if (!errorSignalled && hasExplicitTarget) {
     reasons.push('explicit path or symbol mention with clear scope');
@@ -95,7 +109,7 @@ function decide(prompt, { hasError = false, filesHinted } = {}) {
   }
 
   // Rule 8 — fallback: single-file verb (single hinted file or lone path mention).
-  if (hintedFiles.length === 1 || PATH_RE.test(prompt)) {
+  if (hintedFiles.length === 1 || hasPathMention(prompt)) {
     reasons.push('fallback: single-file hint');
     return { mode: 'peek', reasons };
   }

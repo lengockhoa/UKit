@@ -11,6 +11,7 @@ import {
   writeRecordStore,
   applyRecordPatch,
   isRawRecord,
+  mutateRecordStore,
 } from './recordStore.js';
 import { loadRecords } from './storeV2.js';
 
@@ -44,22 +45,22 @@ export async function addUserRecord(recordInput, { homeDir } = {}) {
   if (!record) {
     throw new Error('addUserRecord: input could not be normalized into a valid record');
   }
-  const recordsPath = userRecordsPath(homeDir);
-  const { records } = await readRecordStore(recordsPath);
-  await writeRecordStore(recordsPath, [...records, record]);
-  return record;
+  const stored = await mutateRecordStore(userRecordsPath(homeDir), (records) => ({
+    result: record,
+    records: [...records, record],
+  }));
+  return stored ?? record;
 }
 
 /**
  * updateUserRecord(id, patch, {homeDir}={}) → record | null
  */
 export async function updateUserRecord(id, patch = {}, { homeDir } = {}) {
-  const recordsPath = userRecordsPath(homeDir);
-  const { records } = await readRecordStore(recordsPath);
-  const result = applyRecordPatch(records, id, patch);
-  if (!result) return null;
-  await writeRecordStore(recordsPath, result.records);
-  return result.record;
+  return mutateRecordStore(userRecordsPath(homeDir), (records) => {
+    const result = applyRecordPatch(records, id, patch);
+    if (!result) return null;
+    return { result: result.record, records: result.records };
+  });
 }
 
 /**
