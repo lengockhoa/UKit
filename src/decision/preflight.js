@@ -56,6 +56,16 @@ function unique(values) {
   return [...new Set(values.filter((v) => typeof v === 'string' && v.length > 0))];
 }
 
+// Owner-bounded lease choices must be positive integers — malformed config
+// entries fall back to the spec defaults everywhere, not just in validation;
+// otherwise Math.min(...) yields NaN and createLease throws on the fallback path.
+function resolveLeaseChoices(dp) {
+  return Array.isArray(dp.leaseChoices) && dp.leaseChoices.length > 0
+    && dp.leaseChoices.every((v) => Number.isInteger(v) && v > 0)
+    ? dp.leaseChoices
+    : [...DEFAULT_LEASE_CHOICES];
+}
+
 /**
  * Build the atomic preflight batch (C13): one boundary, one atomic question
  * group covering lane, model role, reasoning effort, rigor, capabilities,
@@ -80,10 +90,7 @@ export function buildPreflightBatch({
   const floor = floorName(execution.riskFloor);
   const highRisk = floor === 'high-risk';
 
-  const leaseChoices =
-    Array.isArray(dp.leaseChoices) && dp.leaseChoices.length > 0
-      ? dp.leaseChoices
-      : [...DEFAULT_LEASE_CHOICES];
+  const leaseChoices = resolveLeaseChoices(dp);
   const portableEfforts =
     Array.isArray(dp.portableReasoningEfforts) && dp.portableReasoningEfforts.length > 0
       ? dp.portableReasoningEfforts
@@ -260,11 +267,7 @@ export function validatePreflightAnswers(
   { hostCapabilities = {}, riskFloor = null, candidateMap = null, config = {}, batch = null, taskBoundary = 'task' } = {},
 ) {
   const dp = decisionPlane(config);
-  const leaseChoices =
-    Array.isArray(dp.leaseChoices) && dp.leaseChoices.length > 0
-      && dp.leaseChoices.every((v) => Number.isInteger(v) && v > 0)
-      ? dp.leaseChoices
-      : [...DEFAULT_LEASE_CHOICES];
+  const leaseChoices = resolveLeaseChoices(dp);
   // Only keys actually asked in the batch are required — buildPreflightBatch
   // drops undecidable questions (0 derivable candidates), and requiring their
   // answers would block every such bundle at canary.
@@ -454,10 +457,7 @@ export function buildFallbackPreflight({
   const execution = route?.execution ?? {};
   const floor = floorName(execution.riskFloor);
   const highRisk = floor === 'high-risk';
-  const leaseChoices =
-    Array.isArray(dp.leaseChoices) && dp.leaseChoices.length > 0
-      ? dp.leaseChoices
-      : [...DEFAULT_LEASE_CHOICES];
+  const leaseChoices = resolveLeaseChoices(dp);
 
   const tierDecision = resolveModelTier({
     executionMode: execution.mode ?? null,

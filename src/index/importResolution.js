@@ -291,19 +291,22 @@ function buildBaseUrlDirs({ rootDir, compilerOptions }) {
 }
 
 async function resolveExtendedConfigPath(configDir, extendsValue) {
-  const withExtension = extendsValue.endsWith('.json')
-    ? extendsValue
-    : `${extendsValue}.json`;
-  if (withExtension.startsWith('.') || withExtension.startsWith('/')) {
+  if (extendsValue.startsWith('.') || extendsValue.startsWith('/')) {
+    const withExtension = extendsValue.endsWith('.json')
+      ? extendsValue
+      : `${extendsValue}.json`;
     return path.resolve(configDir, withExtension);
   }
 
-  const parts = withExtension.split('/').filter(Boolean);
+  // Package specifiers split on the RAW value: appending `.json` first would
+  // turn a bare `extends: "acme-base"` into the package name `acme-base.json`,
+  // which never exists under node_modules.
+  const parts = extendsValue.split('/').filter(Boolean);
   if (parts.length === 0) {
     return null;
   }
 
-  const packageName = withExtension.startsWith('@')
+  const packageName = extendsValue.startsWith('@')
     ? parts.slice(0, 2).join('/')
     : parts[0];
   const packageRest = parts.slice(packageName.startsWith('@') ? 2 : 1).join('/');
@@ -312,7 +315,10 @@ async function resolveExtendedConfigPath(configDir, extendsValue) {
     return null;
   }
 
-  return path.join(packageRoot, packageRest || 'tsconfig.json');
+  const rest = packageRest && !packageRest.endsWith('.json')
+    ? `${packageRest}.json`
+    : packageRest;
+  return path.join(packageRoot, rest || 'tsconfig.json');
 }
 
 async function findNodeModulePackageRoot(startDir, packageName) {

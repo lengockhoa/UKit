@@ -269,6 +269,13 @@ export const DECISION_REGISTRY = Object.freeze([
   },
 ]);
 
+// Deep-freeze the shipped catalog — entries are shared metadata consumed by
+// every registry instance, not scratch space a caller may mutate.
+for (const entry of DECISION_REGISTRY) {
+  if (Array.isArray(entry.hardConstraints)) Object.freeze(entry.hardConstraints);
+  Object.freeze(entry);
+}
+
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }

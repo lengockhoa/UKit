@@ -91,14 +91,17 @@ function valuesEqual(a, b) {
 
 // Per-key agreement of the agent answers with the deterministic baseline.
 // Invalid/missing answers count as 'no-answer', never as disagreement.
-function computeAgreement(answers, baseline, candidateMap) {
+// Only keys actually asked in the batch are scored — buildPreflightBatch drops
+// undecidable questions, and counting them as no-answer would skew the
+// agreement signal with questions the agent never saw.
+function computeAgreement(answers, baseline, candidateMap, askedKeys = PREFLIGHT_DECISION_KEYS) {
   const agreement = { agree: 0, differ: 0, noAnswer: 0, differingKeys: [] };
   const byKey = new Map(
     (Array.isArray(answers) ? answers : [])
       .filter((a) => a && typeof a.decisionKey === 'string')
       .map((a) => [a.decisionKey, a]),
   );
-  for (const key of PREFLIGHT_DECISION_KEYS) {
+  for (const key of askedKeys) {
     const answer = byKey.get(key);
     if (!answer || answer.validationStatus !== 'valid') {
       agreement.noAnswer += 1;
@@ -232,7 +235,14 @@ export async function runShadowDecisions({
     checkpoint: result?.checkpoint ?? batch.checkpoint ?? null,
     latencyClass: result?.latencyClass ?? 'unknown',
     fallbackCode: result?.fallbackCode ?? (okOutcomes.has(outcomeClass) ? null : outcomeClass),
-    agreement: computeAgreement(answers, baseline, candidateMap),
+    agreement: computeAgreement(
+      answers,
+      baseline,
+      candidateMap,
+      (batch.questions ?? [])
+        .map((q) => q?.decisionKey)
+        .filter((k) => typeof k === 'string'),
+    ),
   };
 
   // canary/default: validate the answer set cross-field and apply the bundle

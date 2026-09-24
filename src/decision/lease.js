@@ -85,7 +85,7 @@ export function invalidateLease(lease, code) {
       `unknown lease invalidation code: ${String(code)}. Expected one of: ${LEASE_INVALIDATION_CODES.join(', ')}.`,
     );
   }
-  if (lease == null || typeof lease !== 'object') {
+  if (lease == null || typeof lease !== 'object' || !Array.isArray(lease.invalidationCodes)) {
     throw new TypeError('invalidateLease requires a lease record.');
   }
   const codes = lease.invalidationCodes.includes(code)

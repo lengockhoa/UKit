@@ -7,7 +7,7 @@ import { resolveContext } from './resolveContext.js';
 const RISKY_SKILL_IDS = new Set(['discover-security', 'repo-maintenance']);
 // SPEC-typed-verdicts §2.5: commands matching a test runner can mint a
 // `test-verified` verdict; everything else a plan routes is `check-only`.
-const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
+const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?::[^\s]+)?(?:\s|$)/i;
 const TRACKED_VERIFICATION_FILES = [
   'package.json',
   'package-lock.json',
@@ -139,6 +139,17 @@ export async function deriveVerificationPlan({
         mode = 'broader-verification';
         reasons.push('highRiskFallback');
         commands.push(buildScriptCommand(packageManager, 'test'));
+      }
+
+      // Non-empty floor (RULES.md test-selection §3): when nothing targeted and
+      // no fallback resolved, the plan must still route the broadest test
+      // script the project declares — an empty selection is never permitted.
+      if (commands.length === 0 && fallbackCommands.length === 0) {
+        const floorScript = scripts['test:release-core'] ? 'test:release-core' : (scripts.test ? 'test' : null);
+        if (floorScript) {
+          reasons.push('nonEmptyFloor');
+          fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
+        }
       }
     }
 

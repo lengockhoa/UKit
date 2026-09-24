@@ -127,6 +127,9 @@ export function createDecisionClient({
   // circuit; after cooldownMs a single half-open probe is allowed through.
   let consecutiveFailures = 0;
   let openedAt = null;
+  // Half-open admits exactly one in-flight probe; concurrent callers get a
+  // defined contention result instead of piling onto a possibly-dead gateway.
+  let probeInFlight = false;
 
   function circuitState() {
     if (openedAt === null) return 'closed';
@@ -189,7 +192,7 @@ export function createDecisionClient({
     if (dp.enabled === false) {
       return outcome('unavailable', { fallbackCode: 'decision-plane-disabled' });
     }
-    if (circuitState() === 'open') {
+    if (circuitState() === 'open' || probeInFlight) {
       return outcome('unavailable', { fallbackCode: 'circuit-open' });
     }
     if (!transport) {
@@ -225,94 +228,109 @@ export function createDecisionClient({
       return outcome('blocked-sensitive', { checkpoint });
     }
 
-    const endpoint = await resolveEndpoint();
-    if (!endpoint) {
-      return outcome('unsupported', {
-        fallbackCode: 'endpoint-unconfigured',
-        checkpoint,
-      });
-    }
-
-    const body = JSON.stringify(
-      encodeBatch({ model: checkpoint, statePacket: serialized, questions }),
-    );
-    const fingerprint = requestFingerprint(body);
-    const deadlineMs = Number.isFinite(batch?.deadlineMs)
-      ? batch.deadlineMs
-      : timeoutMs;
-
-    // A half-open probe is a single trial — no retry against a possibly-dead
-    // gateway; a closed circuit gets the bounded transient retry.
-    const maxAttempts = circuitState() === 'half-open' ? 1 : 1 + DEFAULT_MAX_RETRIES;
-    let lastError = null;
-    let lastStatus = null;
-    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
-      const startedAt = now();
-      let res;
-      try {
-        res = await postWithDeadline(endpoint.url, endpoint.headers, body, deadlineMs);
-      } catch (err) {
-        const isTimeout =
-          err?.name === 'AbortError' || err?.code === 'ABORT_ERR';
-        lastError = isTimeout ? 'timeout' : 'unavailable';
-        lastStatus = null;
-        // Timeouts never retry; transient transport errors retry once inside
-        // the deadline.
-        if (isTimeout || attempt + 1 >= maxAttempts) break;
-        continue;
+    // Claim the half-open probe slot synchronously — before the first await —
+    // so concurrent callers see probeInFlight and get 'circuit-open' instead
+    // of a second probe. finally clears it on every exit path.
+    const probing = circuitState() === 'half-open';
+    if (probing) probeInFlight = true;
+    try {
+      const endpoint = await resolveEndpoint();
+      if (!endpoint) {
+        return outcome('unsupported', {
+          fallbackCode: 'endpoint-unconfigured',
+          checkpoint,
+        });
       }
 
-      const status = res?.status ?? (res?.ok === false ? 500 : 200);
-      if (res?.ok === false || status < 200 || status >= 300) {
-        if (isTransientStatus(status) && attempt + 1 < maxAttempts) continue;
-        if (status === 401 || status === 403) {
-          lastError = 'unavailable';
-          lastStatus = 'auth-rejected';
-        } else if (status === 400 || status === 404 || status === 422) {
-          lastError = 'unsupported';
-          lastStatus = 'endpoint-rejected';
-        } else {
-          lastError = 'unavailable';
-          lastStatus = 'gateway-error';
+      const body = JSON.stringify(
+        encodeBatch({ model: checkpoint, statePacket: serialized, questions }),
+      );
+      const fingerprint = requestFingerprint(body);
+      const deadlineMs = Number.isFinite(batch?.deadlineMs)
+        ? batch.deadlineMs
+        : timeoutMs;
+
+      // A half-open probe is a single trial — no retry against a possibly-dead
+      // gateway; a closed circuit gets the bounded transient retry.
+      const maxAttempts = probing ? 1 : 1 + DEFAULT_MAX_RETRIES;
+      let lastError = null;
+      let lastStatus = null;
+      for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+        const startedAt = now();
+        let res;
+        try {
+          res = await postWithDeadline(endpoint.url, endpoint.headers, body, deadlineMs);
+        } catch (err) {
+          const isTimeout =
+            err?.name === 'AbortError' || err?.code === 'ABORT_ERR';
+          lastError = isTimeout ? 'timeout' : 'unavailable';
+          lastStatus = null;
+          // Timeouts never retry; transient transport errors retry once inside
+          // the deadline.
+          if (isTimeout || attempt + 1 >= maxAttempts) break;
+          continue;
         }
-        break;
+
+        const status = res?.status ?? (res?.ok === false ? 500 : 200);
+        if (res?.ok === false || status < 200 || status >= 300) {
+          if (isTransientStatus(status) && attempt + 1 < maxAttempts) continue;
+          if (status === 401 || status === 403) {
+            lastError = 'unavailable';
+            lastStatus = 'auth-rejected';
+          } else if (status === 400 || status === 404 || status === 422) {
+            lastError = 'unsupported';
+            lastStatus = 'endpoint-rejected';
+          } else {
+            lastError = 'unavailable';
+            lastStatus = 'gateway-error';
+          }
+          break;
+        }
+
+        let parsed;
+        try {
+          parsed = await readResponseBody(res);
+        } catch {
+          lastError = 'invalid';
+          lastStatus = 'malformed-response';
+          break;
+        }
+
+        const result = parseBatchResponse(parsed, questions);
+        recordSuccess();
+        return {
+          batchId: batch?.batchId ?? null,
+          checkpoint,
+          finishReason: result.finishReason,
+          status: result.status,
+          answers: result.answers,
+          requestFingerprint: fingerprint,
+          latencyClass: latencyClass(now() - startedAt),
+          circuitState: circuitState(),
+        };
       }
 
-      let parsed;
-      try {
-        parsed = await readResponseBody(res);
-      } catch {
-        lastError = 'invalid';
-        lastStatus = 'malformed-response';
-        break;
+      // Only transport-class failures (timeout/unavailable) count toward the
+      // breaker — deterministic outcomes (unsupported endpoint, malformed body,
+      // auth rejection) would otherwise open the circuit on a misconfigured
+      // endpoint and mask the precise typed outcome behind circuit-open.
+      if (lastError === 'timeout' || lastError === 'unavailable') {
+        recordFailure();
+        // A failed half-open probe re-opens the circuit with a fresh cooldown —
+        // otherwise openedAt stays stale and the circuit is half-open forever,
+        // probing a dead gateway on every request.
+        if (probing) openedAt = now();
       }
-
-      const result = parseBatchResponse(parsed, questions);
-      recordSuccess();
-      return {
+      return outcome(lastError ?? 'unavailable', {
         batchId: batch?.batchId ?? null,
         checkpoint,
-        finishReason: result.finishReason,
-        status: result.status,
-        answers: result.answers,
+        fallbackCode:
+          lastStatus ?? (lastError === 'timeout' ? 'deadline-exceeded' : 'transport-error'),
         requestFingerprint: fingerprint,
-        latencyClass: latencyClass(now() - startedAt),
-        circuitState: circuitState(),
-      };
+      });
+    } finally {
+      if (probing) probeInFlight = false;
     }
-
-    // Only transport-class failures (timeout/unavailable) count toward the
-    // breaker — deterministic outcomes (unsupported endpoint, malformed body,
-    // auth rejection) would otherwise open the circuit on a misconfigured
-    // endpoint and mask the precise typed outcome behind circuit-open.
-    if (lastError === 'timeout' || lastError === 'unavailable') recordFailure();
-    return outcome(lastError ?? 'unavailable', {
-      batchId: batch?.batchId ?? null,
-      checkpoint,
-      fallbackCode:
-        lastStatus ?? (lastError === 'timeout' ? 'deadline-exceeded' : 'transport-error'),
-      requestFingerprint: fingerprint,
-    });
   }
 
   /**

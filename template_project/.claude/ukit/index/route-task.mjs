@@ -3066,6 +3066,17 @@ async function deriveVerificationPlan({
       reasons.push('highRiskFallback');
       commands.push(buildScriptCommand(packageManager, 'test'));
     }
+
+    // Non-empty floor (RULES.md test-selection §3): when nothing targeted and
+    // no fallback resolved, the plan must still route the broadest test
+    // script the project declares — an empty selection is never permitted.
+    if (commands.length === 0 && fallbackCommands.length === 0) {
+      const floorScript = scripts['test:release-core'] ? 'test:release-core' : (scripts.test ? 'test' : null);
+      if (floorScript) {
+        reasons.push('nonEmptyFloor');
+        fallbackCommands.push(buildScriptCommand(packageManager, floorScript));
+      }
+    }
   }
 
   if (commands.length === 0 && fallbackCommands.length === 0) {

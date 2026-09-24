@@ -2163,7 +2163,10 @@ function inferTaskType({ promptText, commandText, selectedIds, targetFile = null
 
 function shellEscape(str) {
   if (typeof str !== 'string') return '';
-  return "'" + str.replace(/'/g, "'\''") + "'";
+  // POSIX single-quote escape: close, escaped quote, reopen. The JS literal
+  // needs a double backslash — "'\''" collapses to ''' and silently drops
+  // the apostrophe from the routed intent text.
+  return "'" + str.replace(/'/g, "'\\''") + "'";
 }
 
 function buildHelperCommand({

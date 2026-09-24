@@ -87,3 +87,94 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Exec007 (feature-implementer)
+- RED_OUTPUT: |
+    FAIL  tests/audit/indexRouting.test.js > verificationPlan non-empty floor > falls back to the broad test script for a source file with no mapped tests
+    FAIL  tests/audit/indexRouting.test.js > defect: queryCodeIndex/queryAnalog crash on non-string input
+    FAIL  tests/audit/indexRouting.test.js > defect: corrupt artifact items crash the query/build path (2 tests)
+    FAIL  tests/audit/indexRouting.test.js > defect: classifyTask substring matching misclassifies (3 tests)
+    FAIL  tests/audit/indexRouting.test.js > defect: expansion signal "all " matches inside "install "
+    FAIL  tests/audit/indexRouting.test.js > defect: impact importers ignore aliased specifiers
+    FAIL  tests/audit/indexRouting.test.js > defect: extractImports misses `from'x'` without a space
+    FAIL  tests/audit/indexRouting.test.js > defect: tsconfig extends bare package name resolves package.json not tsconfig.json
+    FAIL  tests/audit/indexRouting.test.js > defect: helper commands drop apostrophes from intent text
+    FAIL  tests/audit/indexRouting.test.js > defect: installed index-core mirror drifted from src caller exclusion
+    Test Files 1 failed (1) — Tests 13 failed | 6 passed (19)
+
+### Per-file findings (FR-001)
+
+| File | Findings |
+|------|----------|
+| `paths.js` | clean — artifact names, schema version, test-path heuristic all correct |
+| `gitHooks.js` | clean — managed-block install/remove idempotent; fragment cleanup acceptable |
+| `impactCatalog.js` | clean — risk labels and mirror pairs consistent |
+| `languageTools.js` | clean — regex lastIndex reset correctly; alias folding correct |
+| `impactContext.js` | DEFECT: importers ignored non-relative (aliased) specifiers — fixed via `resolveImportSpecifier` + files.json + alias context |
+| `importResolution.js` | DEFECT: `extends: "pkg"` resolved `node_modules/pkg.json` instead of `pkg/tsconfig.json` — fixed raw-value split; mirror lacked node_modules resolution entirely — re-synced |
+| `queryIndex.js` | DEFECT×2: `queryCodeIndex`/`queryAnalog` threw TypeError on non-string input; `ensureArtifact` let non-array `items` crash `groupBy` — both fixed |
+| `relatedTests.js` | clean — bounded caches, rejection eviction, scoring correct |
+| `resolveContext.js` | DEFECT: substring signal matching misclassified ('score'→'core', 'author'→'auth', 'context'→'text', 'install '→'all ') — fixed with word-boundary matching |
+| `routeCatalog.js` | clean — catalog↔skills parity holds (checked against skills list) |
+| `taskRouting.js` | DEFECT: `shellEscape` used `"'\''"` which collapses to `'''`, silently dropping apostrophes from routed intent — fixed to `"'\\''"` (mirror was already correct) |
+| `verificationPlan.js` | DEFECT×2: plan could resolve to an empty command selection (violates RULES.md non-empty floor); `TEST_RUNNER_COMMAND` missed `test:*` scripts so `yarn test:release-core` minted `check-only` not `test-verified` — both fixed |
+| `buildIndex.js` | DEFECT: reuse gates trusted schema version without `Array.isArray(items)` — corrupt artifacts crashed `groupBy`/`.map`/`.length` or published malformed items — guarded all gates (full + incremental paths); DEFECT: `extractImports` missed `from'x'`/`import{x}from'y'` (required `\s+`) — relaxed to `\s*` |
+
+### Mirror re-sync (Interfaces contract)
+
+- `template_project/.claude/ukit/index/lib/index-core.mjs` — synced all of the above
+  plus pre-existing drift: caller exclusion `changedFileSet.has(...) && changedSymbolSet.has(record.symbol)`
+  (stale pre-f5419770 logic) → src's `changedFileSet.has(...)`; missing node_modules
+  `extends` resolution; missing `(?:^|[;\n])` anchor on import regexes.
+- `template_project/.claude/ukit/index/{verify-context,route-task}.mjs` — added the
+  non-empty floor to their `deriveVerificationPlan` copies.
+- `route-task.mjs` `shellEscape` was already correct (src had drifted — now aligned).
+
+### Files changed
+
+- `src/index/{buildIndex,impactContext,importResolution,queryIndex,resolveContext,taskRouting,verificationPlan}.js`
+- `template_project/.claude/ukit/index/lib/index-core.mjs`, `route-task.mjs`, `verify-context.mjs`
+- `tests/audit/indexRouting.test.js` (new, 19 tests)
+
+### Verification Output (fresh run)
+
+```
+$ yarn vitest run tests/audit/indexRouting.test.js tests/index/taskRouting.test.js tests/index/routeCatalog.test.js tests/index/impactContext.test.js tests/index/impactCatalog.test.js tests/index/verificationPlan.test.js tests/index/gitHooks.test.js tests/index/indexing.test.js tests/cli/index.test.js tests/consistency/templatePathStaleness.test.js
+ ✓ tests/audit/indexRouting.test.js (19 tests)
+ ✓ tests/index/taskRouting.test.js (97 tests)
+ ✓ tests/index/routeCatalog.test.js (6 tests)
+ ✓ tests/index/impactContext.test.js (4 tests)
+ ✓ tests/index/impactCatalog.test.js (5 tests)
+ ✓ tests/index/verificationPlan.test.js (…)
+ ✓ tests/index/gitHooks.test.js (5 tests)
+ ✓ tests/index/indexing.test.js (76 tests)
+ ✓ tests/cli/index.test.js (21 tests)
+ ✓ tests/consistency/templatePathStaleness.test.js (4 tests)
+ Test Files 10 passed (10) — Tests 256 passed (256)
+```
+
+Additional scoped proof (mirror edits): `indexCoreParity` 18, `indexIncrementalRefresh` 13,
+`indexDiscoveryLiveness`, `resolvedRouteContract`, `routeTask{AtomicWrites,Limits,RiskEscalation,UserLayer}`,
+`v3RouteCorpus`, `scanScope`, `symbolOutline`, `skillRouterLiveness`, `retrieverTelemetry`,
+`unicDecision`, `executionContractSync`, `installedMirrorSync` — 171 tests, all pass.
+`tests/integration/packageArtifact.test.js` — pass. `tests/hooks/skillRouterHook.test.js`
+fails in the worktree only (`.claude/` is gitignored → live hook absent; passes in main
+checkout — environmental, unrelated to this change).
+
+### Status: PASS
+
+### Notes for @planner
+
+- `verify-context.mjs`/`route-task.mjs` `deriveVerificationPlan` copies are simplified
+  vs src (no `verdictKind`, no `impactContext`, no `shared-simple`, no plan cache).
+  Deliberate simplification or drift — TASK-012 owns those files; flagged, not fixed.
+- `tests-map.json` maps no `src/index/*` sources (planner note): name-stem heuristic
+  can't relate `src/index/buildIndex.js` ↔ `tests/index/indexing.test.js`. Judged
+  expected heuristic behavior, not a defect — a `src/<dir>/` → `tests/<dir>/` fallback
+  would be a feature, not a fix.
+- `gitHooks.removeIndexRefreshHooks` leaves dangling BEGIN/END fragments (only removes
+  complete blocks). Arguably intended; noted, not changed.

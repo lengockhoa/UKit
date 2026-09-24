@@ -85,3 +85,71 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Exec008 (feature-implementer)
+- STATUS: PASS
+
+### Per-file findings (all 7 files read in full)
+
+| File | Findings |
+|------|----------|
+| `src/decision/protocol.js` | Clean. Bounds on probabilities/confidence/actProbability verified; name-based reconciliation, duplicate/unknown/malformed handling all correct. No defect. |
+| `src/decision/statePacket.js` | **DEFECT**: `sanitizeValue` assigned a nested `__proto__` key via `out[k]`, mutating the result object's prototype and silently dropping the value (serialized as `{}`). Fixed by skipping `__proto__` keys. |
+| `src/decision/client.js` | **DEFECT**: half-open circuit breaker had no single-probe gate — concurrent requests all passed through to a possibly-dead gateway; and a failed probe never refreshed `openedAt`, leaving the circuit half-open forever (unbounded probes). Fixed: `probeInFlight` claimed synchronously before first await, cleared in `finally`; failed probe re-opens with fresh cooldown. |
+| `src/decision/lease.js` | **DEFECT**: `invalidateLease` on a malformed record (missing `invalidationCodes`) crashed with raw `TypeError: undefined.includes` instead of the descriptive guard. Fixed by requiring `Array.isArray(lease.invalidationCodes)`. |
+| `src/decision/preflight.js` | **DEFECT**: `leaseChoices` positive-integer validation existed only in `validatePreflightAnswers`; `buildPreflightBatch`/`buildFallbackPreflight` accepted malformed entries → `Math.min(...)` = NaN → `createLease(NaN)` threw on the deterministic *fallback* path. Fixed via shared `resolveLeaseChoices(dp)` used at all 3 sites. |
+| `src/decision/registry.js` | **DEFECT**: `DECISION_REGISTRY` shallow-frozen — entries and `hardConstraints` arrays mutable by any consumer (also flagged by TASK-003 reviewer). Fixed: deep-freeze entries + `hardConstraints`. |
+| `src/decision/shadow.js` | **DEFECT**: `computeAgreement` iterated all 7 `PREFLIGHT_DECISION_KEYS`; questions dropped by `buildPreflightBatch` as undecidable were counted `noAnswer`, skewing the agreement signal. Fixed: agreement scored over `batch.questions` keys only. |
+
+### RED_OUTPUT (pre-fix run, 5 failed | 9 passed)
+
+```text
+ FAIL  tests/audit/decisionPlane.test.js > case 3: half-open probe is single-flight and re-opens on failure
+Error: Test timed out in 5000ms.   (all concurrent callers reached transport — probe gate absent)
+ FAIL  ... > lease: invalidateLease on a malformed record throws the descriptive guard, not a raw TypeError
+AssertionError: expected [Function] to throw error matching /lease record/ but got 'Cannot read properties of undefined (…'
+ FAIL  ... > preflight: malformed leaseChoices fall back to defaults instead of crashing the fallback bundle
+AssertionError: expected [ 'a', null ] to deeply equal [ 1, 2, 5, 10 ]
+ FAIL  ... > shadow: agreement counts only questions actually asked — dropped questions are not noAnswer
+AssertionError: expected 7 to be 6 // Object.is equality
+ FAIL  ... > registry: shipped catalog entries are immutable
+AssertionError: expected false to be true // Object.is equality
+```
+
+(The `__proto__` defect was confirmed separately: `buildStatePacket({constraints: {"__proto__":{polluted:true}}})` produced `proto of constraints: { polluted: true }` and serialized `{"constraints":{}}` — silent data loss.)
+
+### Verification Output (fresh run, this turn)
+
+```text
+command: ../../node_modules/.bin/vitest run tests/audit/decisionPlane.test.js tests/decision/client.test.js tests/decision/lease.test.js tests/decision/preflight.test.js tests/decision/protocol.test.js tests/decision/registry.test.js tests/decision/shadow.test.js tests/decision/statePacket.test.js tests/consistency/releaseTruthfulness.test.js tests/core/releaseDocs.test.js
+ ✓ tests/decision/preflight.test.js (7 tests)
+ ✓ tests/decision/client.test.js (14 tests)
+ ✓ tests/audit/decisionPlane.test.js (14 tests)
+ ✓ tests/decision/protocol.test.js (14 tests)
+ ✓ tests/decision/registry.test.js (8 tests)
+ ✓ tests/decision/shadow.test.js (8 tests)
+ ✓ tests/decision/statePacket.test.js (11 tests)
+ ✓ tests/decision/lease.test.js (9 tests)
+ ✓ tests/consistency/releaseTruthfulness.test.js (2 tests)
+ ✓ tests/core/releaseDocs.test.js (7 tests)
+ Test Files  10 passed (10)
+      Tests  94 passed (94)
+```
+
+Note: `yarn vitest` is unavailable inside the worktree (no node_modules); the suite was run with the main checkout's vitest 2.1.9 binary against the worktree sources — identical semantics to `yarn vitest run`.
+
+FILES_CHANGED:
+- `src/decision/client.js` — half-open probe single-flight + re-open on failure
+- `src/decision/lease.js` — malformed-record guard in invalidateLease
+- `src/decision/preflight.js` — shared resolveLeaseChoices at 3 sites
+- `src/decision/statePacket.js` — `__proto__` skip in sanitizeValue
+- `src/decision/shadow.js` — agreement scored over asked keys
+- `src/decision/registry.js` — deep-freeze shipped entries
+- `tests/audit/decisionPlane.test.js` — new; cases 1–5, 14 tests
+
+ISSUES: none. Milestone commit `43907684` on `handoff/task-008`.
+NEXT: ready for review.

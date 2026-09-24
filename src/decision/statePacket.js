@@ -52,6 +52,9 @@ function sanitizeValue(value, key) {
   if (value && typeof value === 'object') {
     const out = {};
     for (const [k, v] of Object.entries(value)) {
+      // '__proto__' assignment would mutate out's prototype instead of storing
+      // the key — silently dropping the value and polluting the packet shape.
+      if (k === '__proto__') continue;
       const clean = sanitizeValue(v, k);
       if (clean !== undefined) out[k] = clean;
     }

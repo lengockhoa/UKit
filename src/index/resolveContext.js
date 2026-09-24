@@ -33,9 +33,19 @@ const EXPANSION_SIGNALS = [
   'project',
   'repo',
   'workspace',
-  'all ',
-  'every ',
+  'all',
+  'every',
 ];
+
+// Signals must match whole words: bare `includes` let 'score' fire 'core',
+// 'author' fire 'auth', 'context' fire 'text', and 'install ' fire 'all '.
+function escapeSignalRegExp(signal) {
+  return signal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function containsSignalWord(lower, signals) {
+  return signals.some((signal) => new RegExp(`\\b${escapeSignalRegExp(signal)}\\b`).test(lower));
+}
 
 export async function resolveContext({
   rootDir = process.cwd(),
@@ -183,14 +193,14 @@ export function classifyTask(intent) {
   const lower = intent.toLowerCase();
 
   // Check risky first (highest priority)
-  if (RISKY_SIGNALS.some((signal) => lower.includes(signal))) {
+  if (containsSignalWord(lower, RISKY_SIGNALS)) {
     return 'non-trivial';
   }
 
   // Check trivial
-  if (TRIVIAL_SIGNALS.some((signal) => lower.includes(signal))) {
+  if (containsSignalWord(lower, TRIVIAL_SIGNALS)) {
     // But if intent also mentions multiple files or broad scope, upgrade
-    if (lower.includes('all ') || lower.includes('every ') || lower.includes('multiple')) {
+    if (/\ball\b/.test(lower) || /\bevery\b/.test(lower) || /\bmultiple\b/.test(lower)) {
       return 'simple';
     }
     return 'trivial';
@@ -218,7 +228,7 @@ function shouldQueryIndex({
     return true;
   }
 
-  return EXPANSION_SIGNALS.some((signal) => normalizedIntent.includes(signal));
+  return containsSignalWord(normalizedIntent, EXPANSION_SIGNALS);
 }
 function enforceContextBudget(result, maxFiles) {
   const prioritizedGroups = [
