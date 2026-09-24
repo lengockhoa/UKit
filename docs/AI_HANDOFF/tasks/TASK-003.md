@@ -193,3 +193,6 @@ FINDINGS:
     - tests/fixtures/observability/corpus.json regenerated (seed=42, 24/24 at-or-above floor) — planner freeze overridden by reviewer-mandated semantics; regeneration is deterministic and the corpus test round-trips green. Flagged for human awareness.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Directory-wide run per executor: 238/239 — sole failure is the pre-existing rollout.test.js docs-drift parity test (TASK-015 scope), confirmed failing with fixes stashed. Fix also repaired a real latent bug the floor exposed: sanitizeObserved's stale 'restricted' vocab was downgrading sensitive/private→internal.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human (2026-09-24) — single-model host; reviewer==executor unavoidable; see PLAN.md ## Model-Tier Guard Override
