@@ -330,7 +330,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   unic-decision.mjs CLI mirror, conformance matrix + experiments grew packed to
     //   2,387,871 (62,871 over 2,325,000). Raise only the packed ceiling once to
     //   measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_412_000);
+    // + C54 TASK-011: support-bundle import lane (src/core/observability/support/
+    //   {manifest,renderer,import}.js) grew packed to 2,466,398 (54,398 over
+    //   2,412,000). Raise only the packed ceiling once to measured delta plus
+    //   ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_492_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -407,7 +411,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C52 pstack completion wave (same growth as the packed ceiling above):
     //   unpacked 7,685,651 (210,651 over 7,475,000). Raised once to measured
     //   delta plus ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(7_765_000);
+    // + C54 data-foundation wave (lands on TASK-011, the first task gating
+    //   test:artifact): src/core/observability/* (schema/privacy/emit/segments/
+    //   analytics/adapters/support incl. the new bundle-import lane) plus
+    //   scripts/bench/data-foundation.mjs took unpacked to 7,944,229
+    //   (179,229 over 7,765,000). Raise only the unpacked ceiling once to
+    //   measured delta plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_024_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
