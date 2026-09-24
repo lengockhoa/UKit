@@ -1,6 +1,6 @@
 # TASK-008 — Deterministic analytics: summary, rebuild, digest
 
-- Status: `ready`
+- Status: `approved_minor`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -120,4 +120,24 @@ VERIFICATION:
 ISSUES: none — note: node_modules symlinked into worktree for vitest resolution (untracked, removed before commit)
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer gate per run config
 NEXT: ready for review
+```
+
+## Reviewer Verdict
+
+```
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (executor model unverified — human confirm; single-model host, PLAN.md Model-Tier Guard Override applies)
+VERIFICATION_RERUN:
+  - yarn vitest run tests/core/observability/analytics.test.js tests/core/observability/digest.test.js → 10/10 PASS, exit 0
+  - node scripts/bench/data-foundation.mjs --analytics → exit 0, equivalent_to_direct=true, traces=5, corrupt_lines=0
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - digest.js truncation binary-searches UTF-16 code-unit boundary; a surrogate pair at the cut point could emit a lone surrogate (renders as U+FFFD). Cosmetic only.
+    - summarizeTrace counts records lacking trace_id in coverage.records but not in records_with_trace; the gap is visible in coverage but does not flip telemetry_complete. Acceptable — rebuildIndex pre-filters untraced records.
+    - criticalPath recursion is cycle-safe only because single-parent spans make cycles unreachable from roots; a defensive visited-set would harden against future multi-parent shapes. Non-blocking.
+  notes: causal critical path verified (max branch + wall-clock extent, never additive); min-sample percentiles (p50 n≥2, p95 n≥20, p99 n≥100) return null below threshold; cache.hit_rate null when unobserved; ADR is one page with measured reversal trigger; src/diagnostics/* untouched; baseline/recorder test drift is the sanctioned stub-contract replacement.
+NEXT_STATUS_FOR_INDEX: approved_minor
 ```

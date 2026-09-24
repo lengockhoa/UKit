@@ -115,3 +115,19 @@ VERIFICATION:
 ISSUES: packageArtifact ceilings raised per the file's own documented bump convention — the C54 wave's cumulative growth lands on this task (first to gate test:artifact); reviewer should confirm the measured numbers (packed 2,466,398; unpacked 7,944,229).
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled per run config; reviewer model must differ (see PLAN Model-Tier Guard Override: single-model host, human-approved reviewer==executor precedent).
 NEXT: ready for review
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (executor model unverified — human confirm; PLAN Model-Tier Guard Override applies, single-model host)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: `yarn vitest run tests/core/observability/import.test.js tests/core/observability/support.test.js` → 46/46 pass; `yarn test:artifact` → 18/18 pass (reviewer rerun, exit 0 both)
+- FINDINGS:
+  - critical: none
+  - important: none
+  - minor:
+    - import.js file-type allowlist runs over ALL dir-input entries, not just manifest-listed ones — a foreign `.txt`/`.sh` in a support dir is rejected as `unsupported_file_type` even though dir mode documents foreign files as ignored (verifyManifest strict:false). Inconsistent with the stated ownership rule; safe direction (reject > silently include), but worth aligning or documenting.
+    - Foreign `.md`/`.json` files in a dir input pass the allowlist and land in `bundle.contents` unverified by checksum — inert data, but they bypass manifest integrity. Same root cause as above.
+    - buildManifest `...rest` spread lets callers override `format`/`files` post-hoc; verifyManifest catches it, so defense holds — cosmetic.
+  - confirmed: packageArtifact ceiling bump matches measured sizes (packed 2,466,398 → ceiling 2,492,000; unpacked 7,944,229 → 8,024,000) and follows the file's own bump convention with comments; zip reader is built-ins only (STORED+DEFLATE, CRC32, maxOutputLength, ratio+floor, traversal/method/parity gates); injection prose imported verbatim with `untrusted_prose_present` + `injection_signals`; format-version gate explicit (`unsupported_format_version`); import writes nothing, research-store ownership documented in header.
+- NEXT_STATUS_FOR_INDEX: done

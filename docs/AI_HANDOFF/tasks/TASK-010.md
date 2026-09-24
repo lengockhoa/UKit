@@ -114,3 +114,18 @@ ISSUES: none — note: allowlist.js was missing the `origin` envelope field (dec
 HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
 NEXT: ready for review
 ```
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (same as executor — host has one model; PLAN.md `## Model-Tier Guard Override` OVERRIDDEN_APPROVED_BY: human → executor model unverified — human confirm)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: PASS — adapters.test.js 9/9 + privacy 118/118, tests/decision 71/71, routeOutcomes 6/6 (re-run by reviewer)
+- FINDINGS:
+  - critical: none
+  - important: none
+  - minor:
+    1. `routeAdapter.js` — `telemetry_complete: isPlainObject(row.ledger)` is false for flat owner rows (ledger fields carried at top level) even though ledger data is present; normalized `ledger` is always a plain object so the check should key off whether the row actually carried ledger evidence, not `row.ledger` shape.
+    2. `decisionAdapter.js` — `applied` is true when `acknowledged === true` even if `status` is a non-applied value (e.g. 'rejected'); edge case unlikely in real receipts but the two signals can disagree.
+    3. `emitRecord` silently drops records failing validation/sanitize — by design per spec, but a dropped-record counter would aid debugging; non-blocking.
+- NEXT_STATUS_FOR_INDEX: done

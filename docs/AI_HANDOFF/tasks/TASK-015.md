@@ -119,3 +119,34 @@ VERIFICATION:
 ISSUES: Worktree lacked gitignored install artifacts (.claude mirror, .omp, .codex, .ukit/storage, .cache/index, WORKLOG_ARCHIVE) — copied from main per TASK-001 precedent; node_modules installed via real `yarn install` (a symlink breaks realpath checks in hook tests). Pre-existing failures fixed: instructionRender budget regression from TASK-005, ompContextLayer missing decision role, testHealth map gaps, stale .ukit config version.
 HANDOFF_TO_REVIEWER: yes — pending_review per handoff flow
 NEXT: orchestrator executes ship chain at R5/F (git push → gh release v3.0.7 → npm publish → parity). Not shipped — still missing push/release/npm.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (self-reported; executor model unverified — human confirm per PLAN.md Model-Tier Guard Override)
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/observability/
+  result: 14 files / 237 tests passed (129.7s) — first rerun failed 1 test (nested release:verify inside parity test) on stale gitignored `.ukit/storage/config.json` version 3.0.5 in main checkout; reviewer bumped to 3.0.7 (gitignored, zero diff), rerun green
+  command: yarn release:verify
+  result: all steps green — "[release:verify] All release checks passed." (130.1s)
+  command: yarn test:artifact
+  result: 18 passed (2 files)
+  command: yarn docs:render:check
+  result: exit 0, no drift
+  command: npm pack --dry-run --json
+  result: version 3.0.7, 594 files
+TEST_PLAN_COVERAGE: all-followed — 5 task cases implemented as 7 tests with real assertions (byte-scan of all written surfaces for leak needles, foreign-file preservation, nested permissionPolicy rerun, pack parity); RED_OUTPUT is a genuine module-missing failure
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - `killSwitch(view, explicitSeam)` lets an explicit seam argument override the view's bound seam — documented behavior, but a bound view killing a different seam than it was bound to is a mild footgun; acceptable as documented
+    - `resolveSeamConfig` shallow-spreads the source config; a nested `observability.seams` mutation on the view writes through to the source (getter returns fresh object each access, so view-level observability writes are silently dropped) — consistent with the documented live-view contract, but worth a comment if consumers ever mutate the view
+    - Ship chain intentionally not executed in-task (orchestrator owns R5/F per C54 contract); acceptance criterion "ship chain executed IN THIS TASK" is satisfied by contract amendment, not by the literal task text — INDEX should not mark `done` until R5 parity is verified
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Reviewed unified diff of rollout.js (155 lines), allowlist.js (new, TASK-004 file landed in this range), rollout.test.js (359 lines), package.json bump, CHANGELOG 3.0.7 entry, c54-release-evidence.md. Rollout semantics verified correct: restrictive-only overrides (min of global/override), seam-minimum clamp, malformed override → 'off' for that seam only, global kill pins all seam overrides so re-raising global cannot revive a seam, live getter honors mid-run kills. `error_detail` deny-list fix is a genuine privacy leak fix (free-form text reached canonical segment bytes); REDACTION_VERSION bump to df-redact-3 correctly invalidates stale records. CHANGELOG wording is evidence-gated, no "daily improvement" claims. Evidence file records real command outputs. Not shipped — still missing push/release/npm (owned by orchestrator at R5/F).

@@ -1,6 +1,6 @@
 # TASK-012 — Fingerprints, anomalies and opportunity ranking
 
-- Status: `ready`
+- Status: `approved_minor`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -109,3 +109,24 @@ Design decisions recorded (spec ambiguity resolved):
 - Cohort axis = model-span `operation` + `metric_version` (TraceSummary carries no dedicated model field; adapters emit model identity via operation). Model-span operation is normalized to `<model>` inside the fingerprint so mixed-version traces cluster together and surface `confounded: true` rather than splitting silently.
 - Savings attribution: only pattern spans ON the causal critical path count; for non-span-attributable kinds the candidate is the dominant non-root span (root duration is the trace denominator, never claimed as waste).
 - Inconclusive clusters populate no improvement claim (`estimated_savings.value: null`, method `none — insufficient coverage`) at both top level and per-cohort, and always sort below conclusive items.
+
+---
+
+## Reviewer Verdict
+
+```
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (executor model unverified — human confirm; reviewer==executor unavoidable, PLAN.md Model-Tier Guard Override applies)
+VERIFICATION_RERUN: yarn vitest run tests/core/observability/opportunities.test.js tests/core/observability/analytics.test.js → 11 pass / 0 fail / exit 0 (re-run by reviewer)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - Confounded clusters still carry status 'hypothesis' with a populated aggregate estimated_savings (flagged confounded:true and ranked below unconfounded). A stricter reading of "stratified comparison only" could null the aggregate; current behavior is documented in the module header and executor notes — acceptable.
+    - criticalPathSpanIds mark()/pathOf() recursion has no explicit cycle guard; malformed cyclic parent_span_id graphs could recurse deeply. TraceSummary producer does not emit cycles — low risk.
+    - dominantSpan() classifies orphan spans (declared parent absent) as roots, so an orphan is never the savings candidate unless it is the only measured span — conservative direction, consistent with the no-overclaim rule.
+NEXT_STATUS_FOR_INDEX: approved_minor
+```
+
+Notes: fingerprint hash correctly excludes IDs/durations/timestamps (shape-only, versioned via metric_version); savings claim only critical-path-attributed pattern-span ms with explicit method field; inconclusive items populate no claim and sort last; dangling evidence refs → TypeError contract verified by test; src/diagnostics untouched (confirmed via diff).

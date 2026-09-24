@@ -107,3 +107,16 @@ VERIFICATION:
 ISSUES: none — note: `yarn vitest` unavailable in worktree (no local node_modules); ran `./node_modules/.bin/vitest` via a `../../node_modules` symlink to the main repo install. `internal.js` is a fourth file inside the declared `segments/` dir (shared helpers), not a new module target. `appendRecord` added to retention.js beyond the listed Produces — TASK-007 needs a write seam and the task pins only that rotateIfNeeded/enforceRetention keep their signatures (they do).
 HANDOFF_TO_REVIEWER: yes — handoff mode, STATUS DONE
 NEXT: ready for review
+
+## Reviewer Verdict
+
+- VERDICT: CHANGES-REQUESTED
+- REVIEWER_MODEL: devin/swe-2 (executor model unverified — human confirm per Model-Tier Guard Override)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: `./node_modules/.bin/vitest run tests/core/observability/segments.test.js` → 6 pass / 0 fail / exit 0 (re-run by reviewer, 2026-09-24)
+- FINDINGS:
+  - important (P2) — `readSegments.js:81-89,187` cursor-missed behavior contradicts the module's own contract: header states "when the cursor is not found in retained data, all retained records are yielded and coverage.cursor_missed = true", but `emit` drops every record while `cursorPending`, so a missed cursor yields **zero** records. Test 6 asserts only the flag, not the records. Consumers (TASK-008/009/012) cannot tell which semantic is real — fix code or doc, and assert `miss.records` in the test.
+  - important (P2) — `retention.js:214-229` `appendRecord` follows a symlinked `active.jsonl`: the pre-write lstat skips rotation when `st.isSymbolicLink()` but `appendFile` then writes through the link, appending outside the storage root. `rotateIfNeeded` rejects the same condition with `unsafe_path` (line 263) — appendRecord must do the same before appending.
+  - minor (P3) — `retention.js:135-150` if all 64 link attempts hit EEXIST the loop falls through and writes a meta sidecar for a name that was never sealed; add a post-loop guard.
+  - minor (P3) — `coverage.quarantined_segments` is counted per-read only while `expired_segments` is persisted in `_state.json`; asymmetric but acceptable — note only.
+- NEXT_STATUS_FOR_INDEX: changes_requested

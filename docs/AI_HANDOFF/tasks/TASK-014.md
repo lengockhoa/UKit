@@ -111,4 +111,18 @@ VERIFICATION:
   result: both exit 0
 ISSUES: none. Note: `yarn vitest` unavailable inside the worktree (no local node_modules); used the repo-root vitest binary — same version, same config resolution.
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer flow; Scorecard field names kept exact for TASK-013/TASK-015 consumers.
-NEXT: ready for review
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 (executor model unverified — human confirm per PLAN.md Model-Tier Guard Override; single-model host makes reviewer==executor unavoidable)
+- VERIFICATION_RERUN: `yarn vitest run tests/core/observability/evaluation.test.js` → 7/7 pass; `node scripts/bench/data-foundation.mjs --evaluate` → exit 0 (baseline=pass, variant-b=pass, comparison verdict=improvement); `--fixture` → exit 0, corpus.json byte-identical; `--recorder`/`--analytics` exit 0 (per executor, regression test row 6 also covers).
+- FINDINGS:
+  - critical: none
+  - important: none
+  - minor:
+    - `replay.js` `asTag()` silently defaults an unrecognized `fidelity.tag` to `POLICY` (full causal claim, zero limitations). A typo'd tag upgrades fidelity instead of failing closed; defaulting to `SIMULATED` or returning `invalid_tag` would be safer. Fixture data is author-controlled so impact is low.
+    - `compareScorecards` verdict `improvement` can rest on proxy metrics alone; mitigated by explicit `basis`/`notes` fields stating proxies never claim user-visible improvement — acceptable as designed.
+    - `evaluateCase` `succeeded` fallback (no outcome record + zero open/failed spans) can mark a span-less run as success; conservative enough given `verification: 'unknown'` then caps quality at `unknown`.
+- NEXT_STATUS_FOR_INDEX: done

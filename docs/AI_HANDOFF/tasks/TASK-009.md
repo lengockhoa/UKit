@@ -112,3 +112,29 @@ $ node_modules/.bin/vitest run tests/core/observability/support.test.js tests/co
 - `src/core/observability/support/projector.js` (new)
 - `src/core/observability/support/retention.js` (new)
 - `tests/core/observability/support.test.js` (new, 21 tests)
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (executor model unverified — human confirm; PLAN.md Model-Tier Guard Override applied)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: `node_modules/.bin/vitest run tests/core/observability/support.test.js tests/core/observability/privacy.test.js` → 139/139 PASS (21 support + 118 privacy), re-run by reviewer 2026-09-24.
+
+### FINDINGS
+
+- critical: none.
+- important: none.
+- minor:
+  1. `digest-untraced.md` (records with no `trace_id`) does not match `DIGEST_NAME_RE` (`digest-<16hex>.md`), so it is owned only via manifest listing — if manifest.json is lost/corrupt, a stale `digest-untraced.md` survives pruning forever. Cosmetic; bounded by one file.
+  2. Ownership of `manifest.json` itself is conferred by any parseable manifest carrying `format: 'ukit-support/1'` — a user hand-writing that marker grants overwrite rights to listed names. Acceptable trust boundary, documented in code.
+  3. `resolveSupportDir` iterates candidates but only returns the last failure reason; on multi-candidate platforms (linux XDG+home) the reported reason may describe the second candidate while the first failed differently. Diagnostic nuance only.
+
+### Review notes
+
+- Double-gate (`validateSemanticRecord` + `sanitizeForSupport`) verified in `projector.js:284-301`; byte-level leak scan test covers forbidden corpus, raw paths, prompt/feedback.
+- Atomicity: per-file `writeFileAtomic` temp-rename, `manifest.json` written last as commit point; no `.tmp-` leftovers asserted.
+- Symlink/foreign safety: `lstat` everywhere, no traversal, foreign files skipped with typed reasons; `required_file_blocked` degrade path tested.
+- REDACTION_VERSION invalidation, stage-off opt-out, user-delete/recreate, cap/age eviction with failure promotion — all covered by tests and re-verified.
+- Acceptance criteria all satisfied; SPEC §8 signatures match (`resolveSupportDir`, `projectSupport`, manifest shape for TASK-011).
+
+- NEXT_STATUS_FOR_INDEX: approved

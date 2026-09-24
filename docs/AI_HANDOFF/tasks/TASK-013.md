@@ -101,4 +101,20 @@ VERIFICATION:
     Tests  125 passed (125)
 ISSUES: none — note: `recordOptimization` is exposed via `createOptimizationStore({root})` factory (createRecorder precedent) since the store needs a root; SPEC §8 signature `recordOptimization(entry): { id }` preserved on the returned method.
 HANDOFF_TO_REVIEWER: yes — handoff mode, DONE
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (executor model unverified — human confirm; host has single model, PLAN.md Model-Tier Guard Override applies)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: `./node_modules/.bin/vitest run tests/core/observability/optimization.test.js tests/core/observability/privacy.test.js` → 125 pass / 0 fail / exit 0 (matches executor report)
+- FINDINGS:
+  - critical: none
+  - important: none
+  - minor:
+    - `recordOptimization` re-reads the whole JSONL file per write (`countExistingLines`) — O(n) per record; fine at KB scale, note if volume grows.
+    - `buildEvaluatorPacket` sanitizes each trace entry twice (`traceEntryOf` already sanitizes durations; outer `sanitizeValue` re-redacts all strings) — harmless, slightly wasteful.
+    - SPEC §8 signature `recordOptimization(entry)` is delivered via `createOptimizationStore({root})` factory — documented deviation, consistent with createRecorder precedent.
+    - Invariants verified in code: unsupported findings forced to `decision:'unsupported'` + `applied:false`; `promoted`/`applied` without `controlled_rollout.evidence_refs` throws TypeError; append-only, rollback via `supersedes`; writes confined to `root`.
+- NEXT_STATUS_FOR_INDEX: done
 NEXT: ready for review

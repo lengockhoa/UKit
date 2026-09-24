@@ -106,3 +106,25 @@ NEXT: ready for review
 ## Progress
 
 - 2026-09-24T16:52:30+07:00 · milestone: schema-validator-green · last-green: yarn vitest run tests/core/observability/ — 14/14 pass · files: src/core/observability/schema/constants.js, src/core/observability/schema/registry.js, src/core/observability/schema/validate.js, schemas/observability/v1/envelope.schema.json, schemas/observability/v1/reason-codes.json, tests/core/observability/schema.test.js · drift: none
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: unic/unic-smart
+EXECUTOR_MODEL: devin/swe-2 (self-reported; single-model host — PLAN §Model-Tier Guard Override, OVERRIDE_APPROVED_BY: human 2026-09-24; executor model unverified — human confirm before merge)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/observability/schema.test.js
+  result: 9 pass / 0 fail / exit 0
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1-5 implemented with real assertions; RED_OUTPUT is genuine vitest module-not-found failure; corpus (5 traces / 24 records) round-trips green
+FINDINGS:
+  critical:
+    - (none)
+  important:
+    - src/core/observability/schema/validate.js:137 — registry privacy floor documented in registry.js:6-8 ("sanitizers treat the registry value as the floor of scrutiny") is unenforced: probe `tool.started` with `privacy_class: 'public'` returns ok:true (registry ceiling = sensitive). No downstream consumer enforces it either — sanitizeObserved.js:110-111, adapters.js:68-69 and recorder.js:104-106 only FILL a missing class, never clamp a below-registry one. Correct behavior: validateSemanticRecord rejects records whose privacy_class rank is below the registry entry's rank (public<internal<sensitive<private); records may raise (restrict) it, never lower. Add a test for the raise-ok/lower-rejected pair.
+  minor:
+    - src/core/observability/schema/validate.js:73 — `Date.parse` accepts non-ISO strings (e.g. 'Jan 1, 2026' passes), while the JSON mirror declares `format: date-time`; a strict ISO-8601 check would keep JS validator and envelope.schema.json parity exact (acceptance criterion 3).
+    - schemas/ not in package.json `files` — already flagged by executor and owned by TASK-015 artifact parity; no action here.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Verified beyond re-run: sequence-0 acceptance, writer/boot-scoped duplicate detection, unknown-optional tolerance, unknown≠0 rule, no-throw on null/undefined/{}/[]/scalar, registry = exact SPEC §7 18-name set, mirror parity test. Directory-wide run 236/237 — the 1 failure is tests/core/observability/rollout.test.js (TASK-015 scope, `npm pack`/release:verify timeout), unrelated to TASK-003.
