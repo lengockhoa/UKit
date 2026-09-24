@@ -21,7 +21,7 @@ Implement the two-layer redaction boundary — `sanitizeObserved` (runtime canon
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T16:58:06+0700 · milestone: red→green privacy gates · last-green: 118/118 privacy.test.js + 22/22 sensitiveValueScanner.test.js · files: src/core/observability/privacy/allowlist.js, src/core/observability/privacy/redaction.js, src/core/observability/privacy/sanitizeObserved.js, src/core/observability/privacy/sanitizeForSupport.js, tests/fixtures/observability/leak-corpus.json, tests/core/observability/privacy.test.js · drift: redaction.js added inside declared privacy/ dir as shared string-hygiene helper so the two gates stay independent at the decision layer
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -73,3 +73,46 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec004-2
+SUMMARY: Implemented the two-layer redaction boundary under src/core/observability/privacy/: allowlist.js (ALLOWED_FIELDS, DENIED_PAYLOAD_FIELDS, ALLOWED_SUPPORT_PAYLOAD_FIELDS, REDACTION_VERSION, size/depth caps), redaction.js (shared string hygiene — vendor secrets, URIs-with-credentials, KEY= secret assignments, absolute POSIX/Windows paths, emails, control/format/zero-width chars, multiline=log-injection collapse), sanitizeObserved.js (canonical write gate: envelope allowlist, deny-list drop, recursive value redaction, caps, stamps privacy_class + redaction_version), sanitizeForSupport.js (independent fail-closed second gate: requires redaction_version stamp, rejects unknown envelope fields, default-denies non-allowlisted payload keys recursively, rejects residual forbidden content, tighter support caps). Leak corpus: 20 entries (fake tokens, .env content, absolute paths, emails, JSONL log-injection, unicode format bomb) byte-scanned against every sanitized output.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (allowlist pass, corpus neutralization ×5 injection fields, stricter support gate, 5MB+injection caps, scanner-signal scoping)
+FILES_CHANGED:
+  - src/core/observability/privacy/allowlist.js: new — REDACTION_VERSION, ALLOWED_FIELDS, DENIED_PAYLOAD_FIELDS, ALLOWED_SUPPORT_PAYLOAD_FIELDS, caps
+  - src/core/observability/privacy/redaction.js: new — REDACTION_RULES, containsForbiddenContent, redactString (drift note: extra file inside declared privacy/ dir)
+  - src/core/observability/privacy/sanitizeObserved.js: new — sanitizeObserved(record, options?)
+  - src/core/observability/privacy/sanitizeForSupport.js: new — sanitizeForSupport(record, options?)
+  - tests/fixtures/observability/leak-corpus.json: new — 20 forbidden-string entries
+  - tests/core/observability/privacy.test.js: new — 118 tests
+TESTS_ADDED:
+  - tests/core/observability/privacy.test.js: allowlisted metadata passes; input not mutated; privacy_class stamped; 20 corpus entries × 5 injection fields byte-scan; reason never echoes secret; deny-list drop; support gate stricter (4 cases); 5MB truncation; multiline neutralization; circular payload; record cap rejection; scanner hit/empty/throwing (3 cases); ALLOWED_FIELDS export coverage
+RED_OUTPUT: |
+  FAIL tests/core/observability/privacy.test.js
+  Error: Failed to load url ../../../src/core/observability/privacy/allowlist.js ... Does the file exist?
+  Test Files 1 failed (1) — module did not exist (confirmed RED before implementation)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/observability/privacy.test.js  (worktree has no node_modules; main repo vitest 2.1.9 used — same binary `yarn vitest` resolves)
+  result: 118 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/privacy.test.js (118 tests) 78ms
+    Test Files  1 passed (1)
+         Tests  118 passed (118)
+  command: ../../node_modules/.bin/vitest run tests/core/sensitiveValueScanner.test.js
+  result: 22 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/sensitiveValueScanner.test.js (22 tests) 4ms
+    Test Files  1 passed (1)
+         Tests  22 passed (22)
+ISSUES: |
+  - src/core/observability/privacy/redaction.js is a 4th file inside the declared privacy/ dir (shared detection primitives only; keep/drop/reject decisions stay in each gate). Flagged as drift in Progress.
+  - sanitizeObserved keeps non-allowlisted payload fields after value sanitization (per test case 3's contract); the support gate is where default-deny rejects them.
+  - Multiline strings collapse to [REDACTED:multiline] rather than newline-stripping — safest reading of "no forged JSONL-lookalike content survives".
+HANDOFF_TO_REVIEWER: yes — handoff pipeline; orchestrator flips INDEX.md status
+NEXT: ready for review
+```

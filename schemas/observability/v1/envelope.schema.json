@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ukit.dev/schemas/observability/v1/envelope.schema.json",
+  "title": "UKit Semantic Envelope v1",
+  "description": "Mirror of src/core/observability/schema/constants.js + registry.js (SCHEMA_VERSION=1). Unknown optional fields are tolerated (additionalProperties: true); required-field vocabularies are closed.",
+  "type": "object",
+  "required": [
+    "record_type",
+    "semantic_name",
+    "schema_version",
+    "record_id",
+    "boot_id",
+    "writer_id",
+    "sequence",
+    "wall_time_utc",
+    "importance",
+    "privacy_class",
+    "payload"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "record_type": {
+      "type": "string",
+      "enum": ["fact", "derived", "evaluation", "decision"],
+      "description": "DF-FR02 provenance layer: observed fact / derived metric / evaluated judgment / optimization decision."
+    },
+    "semantic_name": {
+      "type": "string",
+      "enum": [
+        "execution.started",
+        "execution.completed",
+        "execution.failed",
+        "execution.blocked",
+        "tool.started",
+        "tool.completed",
+        "tool.failed",
+        "model.started",
+        "model.completed",
+        "model.failed",
+        "cache.hit",
+        "cache.miss",
+        "verification.completed",
+        "context.item.injected",
+        "decision.made",
+        "telemetry.dropped",
+        "telemetry.recovered",
+        "telemetry.redacted"
+      ]
+    },
+    "schema_version": { "type": "integer", "const": 1 },
+    "record_id": { "type": "string", "minLength": 1 },
+    "trace_id": { "type": ["string", "null"] },
+    "span_id": { "type": ["string", "null"] },
+    "parent_span_id": { "type": ["string", "null"] },
+    "execution_id": { "type": ["string", "null"] },
+    "session_id": { "type": ["string", "null"] },
+    "project_ref": { "type": ["string", "null"] },
+    "boot_id": { "type": "string", "minLength": 1 },
+    "writer_id": { "type": "string", "minLength": 1 },
+    "sequence": { "type": "integer", "minimum": 0 },
+    "wall_time_utc": { "type": "string", "format": "date-time" },
+    "monotonic_ns": { "type": ["number", "null"], "minimum": 0 },
+    "importance": { "type": "string", "enum": ["low", "normal", "high", "critical"] },
+    "privacy_class": { "type": "string", "enum": ["public", "internal", "sensitive", "private"] },
+    "origin": {
+      "type": ["object", "null"],
+      "description": "Provenance for non-fact layers: derived→{derived_from[]}, evaluation→{evaluator,confidence}, decision→{experiment}.",
+      "properties": {
+        "derived_from": { "type": "array", "items": { "type": "string" } },
+        "producer": { "type": "string" },
+        "evaluator": { "type": "string" },
+        "confidence": {
+          "type": "string",
+          "enum": ["HEURISTIC", "STATISTICAL", "EVALUATOR", "CALIBRATED_MODEL", "MODEL_SELF_REPORT"]
+        },
+        "experiment": { "type": "string" },
+        "decision": { "type": "string" }
+      },
+      "additionalProperties": true
+    },
+    "payload": {
+      "type": "object",
+      "description": "Open payload; known fields below are typed when present.",
+      "properties": {
+        "resource": {
+          "type": ["object", "null"],
+          "properties": {
+            "value": { "type": ["number", "null"] },
+            "source": { "type": "string", "enum": ["PROVIDER", "LOCAL_TOKENIZER", "ESTIMATED", "UNKNOWN"] }
+          },
+          "additionalProperties": true
+        },
+        "error_code": { "type": ["string", "null"] },
+        "reason_code": { "type": ["string", "null"] },
+        "wait_code": { "type": ["string", "null"] },
+        "confidence": {
+          "type": "string",
+          "enum": ["HEURISTIC", "STATISTICAL", "EVALUATOR", "CALIBRATED_MODEL", "MODEL_SELF_REPORT"]
+        },
+        "telemetry_complete": { "type": "boolean" }
+      },
+      "additionalProperties": true
+    }
+  }
+}

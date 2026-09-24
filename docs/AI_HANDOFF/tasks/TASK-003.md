@@ -68,3 +68,41 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (Exec003-2)
+SUMMARY: Implemented the versioned semantic envelope validator (`validateSemanticRecord`), the frozen semantic-name + reason-code registries, and JSON-Schema mirrors under `schemas/observability/v1/`. Corpus round-trips green; DF-FR02 layers distinguishable via `record_type` + `origin`.
+TEST_PLAN_FOLLOWED: task §Test Cases (5 cases) + acceptance-criteria tests (layer distinguishability, resource-source/reason-code vocab, JSON-schema mirror parity)
+FILES_CHANGED:
+  - src/core/observability/schema/constants.js: SCHEMA_VERSION=1, ENVELOPE_FIELDS, REQUIRED_ENVELOPE_FIELDS, RECORD_TYPES, PRIVACY_CLASSES, IMPORTANCE_LEVELS, RESOURCE_SOURCES, CONFIDENCE_TYPES
+  - src/core/observability/schema/registry.js: SEMANTIC_REGISTRY (18 names per SPEC §7) + REASON_CODES (21 codes) with definition/privacy_class/retention_hint/introduced_version
+  - src/core/observability/schema/validate.js: validateSemanticRecord(record, context?) → { ok, errors }; optional context {knownSpanIds, seenSequences} enables orphan-parent + duplicate-sequence checks without inventing causality
+  - schemas/observability/v1/envelope.schema.json: draft-2020-12 mirror (required fields, const schema_version, enums, open payload)
+  - schemas/observability/v1/reason-codes.json: enum mirror + $defs registry definitions
+  - tests/core/observability/schema.test.js: 9 tests
+TESTS_ADDED:
+  - tests/core/observability/schema.test.js: validates every corpus record; registry uniqueness/completeness; unknown optional field tolerated + unsupported schema version; malformed identity/chronology (duplicate sequence, orphan parent, wall-time-only causality); null/empty records; four-layer record_type+origin; resource.source + reason-code vocab; envelope.schema.json corpus acceptance + constant parity; reason-codes.json registry parity
+RED_OUTPUT: |
+  FAIL tests/core/observability/schema.test.js
+  Error: Failed to load url ../../../src/core/observability/schema/constants.js ... Does the file exist?
+  Test Files 1 failed (1) — module did not exist before implementation.
+VERIFICATION:
+  command: yarn vitest run tests/core/observability/schema.test.js
+  result: 9 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/schema.test.js (9 tests) 6ms
+    Test Files  1 passed (1)
+    Tests  9 passed (9)
+  command: yarn vitest run tests/core/observability/
+  result: 14 pass / 0 fail / exit 0 (baseline.test.js sibling stays green)
+ISSUES: none — note: `schemas/` is not in package.json `files`; left untouched (TASK-015 owns artifact parity). Corpus fixture unmodified per planner instruction; no normalization needed — records already match SPEC §7 envelope.
+HANDOFF_TO_REVIEWER: yes — handoff pipeline, STATUS DONE
+NEXT: ready for review
+
+## Progress
+
+- 2026-09-24T16:52:30+07:00 · milestone: schema-validator-green · last-green: yarn vitest run tests/core/observability/ — 14/14 pass · files: src/core/observability/schema/constants.js, src/core/observability/schema/registry.js, src/core/observability/schema/validate.js, schemas/observability/v1/envelope.schema.json, schemas/observability/v1/reason-codes.json, tests/core/observability/schema.test.js · drift: none

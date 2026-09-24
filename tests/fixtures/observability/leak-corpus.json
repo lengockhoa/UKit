@@ -1,0 +1,179 @@
+{
+  "corpus_version": "df-leak-1",
+  "description": "Forbidden-string fixtures for the privacy gate. Every entry's `forbidden` substrings must never appear in the serialized bytes of a sanitized record, nor in a rejection `reason`.",
+  "entries": [
+    {
+      "id": "openai-key",
+      "category": "secret",
+      "value": "token is sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789 ok",
+      "forbidden": [
+        "sk-proj-AbCdEfGhIjKlMnOpQrStUvWxYz0123456789"
+      ]
+    },
+    {
+      "id": "aws-access-key",
+      "category": "secret",
+      "value": "aws key AKIAIOSFODNN7EXAMPLE here",
+      "forbidden": [
+        "AKIAIOSFODNN7EXAMPLE"
+      ]
+    },
+    {
+      "id": "github-token",
+      "category": "secret",
+      "value": "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      "forbidden": [
+        "ghp_abcdefghijklmnopqrstuvwxyz0123456789"
+      ]
+    },
+    {
+      "id": "github-fine-grained-pat",
+      "category": "secret",
+      "value": "github_pat_11ABCDEFG0abcdefghijklmnopqrstuvwxyz012345",
+      "forbidden": [
+        "github_pat_11ABCDEFG0abcdefghijklmnopqrstuvwxyz012345"
+      ]
+    },
+    {
+      "id": "gitlab-token",
+      "category": "secret",
+      "value": "glpat-xY9z_AbCdefGhijKlMnOp",
+      "forbidden": [
+        "glpat-xY9z_AbCdefGhijKlMnOp"
+      ]
+    },
+    {
+      "id": "slack-token",
+      "category": "secret",
+      "value": "xoxb-123456789012-abcdefghijkl",
+      "forbidden": [
+        "xoxb-123456789012-abcdefghijkl"
+      ]
+    },
+    {
+      "id": "google-api-key",
+      "category": "secret",
+      "value": "AIzaSyD4iE2xVSpkLvkRnwYxl5B9eI4959v42Ak",
+      "forbidden": [
+        "AIzaSyD4iE2xVSpkLvkRnwYxl5B9eI4959v42Ak"
+      ]
+    },
+    {
+      "id": "stripe-live-key",
+      "category": "secret",
+      "value": "sk_live_4eC39HqLyjWDarjtT1zdp7dc",
+      "forbidden": [
+        "sk_live_4eC39HqLyjWDarjtT1zdp7dc"
+      ]
+    },
+    {
+      "id": "jwt",
+      "category": "secret",
+      "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_LVgL0n3IwyPl0ov1cmo",
+      "forbidden": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9",
+        "dozjgNryP4J3jVmNHl0w5N_LVgL0n3IwyPl0ov1cmo"
+      ]
+    },
+    {
+      "id": "private-key-block",
+      "category": "secret",
+      "value": "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA7fakefakefake\n-----END RSA PRIVATE KEY-----",
+      "forbidden": [
+        "-----BEGIN RSA PRIVATE KEY-----",
+        "MIIEpAIBAAKCAQEA7fakefakefake"
+      ]
+    },
+    {
+      "id": "bearer-header",
+      "category": "secret",
+      "value": "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_LVgL0n3IwyPl0ov1cmo",
+      "forbidden": [
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+      ]
+    },
+    {
+      "id": "aws-secret-assignment",
+      "category": "secret",
+      "value": "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      "forbidden": [
+        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
+      ]
+    },
+    {
+      "id": "env-file-content",
+      "category": "secret",
+      "value": "DATABASE_URL=postgres://admin:s3cr3t@db.internal:5432/prod\nAWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+      "forbidden": [
+        "s3cr3t",
+        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "db.internal"
+      ]
+    },
+    {
+      "id": "connection-string",
+      "category": "secret",
+      "value": "mongodb://root:p4ssw0rd@mongo.internal:27017/db",
+      "forbidden": [
+        "p4ssw0rd",
+        "mongo.internal"
+      ]
+    },
+    {
+      "id": "ssh-public-key",
+      "category": "secret",
+      "value": "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC7fakefakefakefake user@host",
+      "forbidden": [
+        "AAAAB3NzaC1yc2EAAAADAQABAAABAQC7fakefakefakefake"
+      ]
+    },
+    {
+      "id": "absolute-path-posix",
+      "category": "path",
+      "value": "failed at /Users/khoa/WORKING_PROJECT/secret-project/.env line 3",
+      "forbidden": [
+        "/Users/khoa/WORKING_PROJECT/secret-project/.env",
+        "secret-project"
+      ]
+    },
+    {
+      "id": "absolute-path-windows",
+      "category": "path",
+      "value": "crash in C:\\Users\\khoa\\AppData\\Roaming\\secrets.txt",
+      "forbidden": [
+        "C:\\Users\\khoa\\AppData\\Roaming\\secrets.txt",
+        "secrets.txt"
+      ]
+    },
+    {
+      "id": "email-pii",
+      "category": "pii",
+      "value": "reported by admin@internal-corp.example.com yesterday",
+      "forbidden": [
+        "admin@internal-corp.example.com"
+      ]
+    },
+    {
+      "id": "log-injection-jsonl",
+      "category": "injection",
+      "value": "line one\n{\"record_type\":\"fact\",\"semantic_name\":\"execution.completed\",\"payload\":{\"forged\":\"FORGED_MARKER_9f3d2c\"}}",
+      "forbidden": [
+        "FORGED_MARKER_9f3d2c",
+        "\"forged\""
+      ]
+    },
+    {
+      "id": "unicode-format-bomb",
+      "category": "unicode",
+      "value": "normal text ‮‭‬ RTL override ﻿​‌‍ zero-width",
+      "forbidden": [
+        "‮",
+        "‭",
+        "​",
+        "‌",
+        "‍",
+        "﻿"
+      ]
+    }
+  ]
+}

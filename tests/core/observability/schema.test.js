@@ -1,0 +1,259 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import {
+  SCHEMA_VERSION,
+  ENVELOPE_FIELDS,
+  REQUIRED_ENVELOPE_FIELDS,
+  PRIVACY_CLASSES,
+  IMPORTANCE_LEVELS,
+  RECORD_TYPES,
+  RESOURCE_SOURCES,
+  CONFIDENCE_TYPES,
+} from '../../../src/core/observability/schema/constants.js';
+import { SEMANTIC_REGISTRY, REASON_CODES } from '../../../src/core/observability/schema/registry.js';
+import { validateSemanticRecord } from '../../../src/core/observability/schema/validate.js';
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const corpusPath = path.join(repoRoot, 'tests/fixtures/observability/corpus.json');
+const envelopeSchemaPath = path.join(repoRoot, 'schemas/observability/v1/envelope.schema.json');
+const reasonCodesSchemaPath = path.join(repoRoot, 'schemas/observability/v1/reason-codes.json');
+
+function loadCorpus() {
+  return JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+}
+
+function baseRecord(overrides = {}) {
+  return {
+    record_type: 'fact',
+    semantic_name: 'execution.started',
+    schema_version: SCHEMA_VERSION,
+    record_id: 'rec-test-0001',
+    trace_id: 'trace-test-0001',
+    span_id: 'span-test-0001',
+    parent_span_id: null,
+    execution_id: 'exec-test-0001',
+    session_id: 'session-test-0001',
+    project_ref: 'project-test-0001',
+    boot_id: 'boot-test-0001',
+    writer_id: 'writer-test-0001',
+    sequence: 1,
+    wall_time_utc: '2026-01-01T00:00:00.010Z',
+    monotonic_ns: 10000000,
+    importance: 'normal',
+    privacy_class: 'public',
+    payload: { operation: 'task' },
+    ...overrides,
+  };
+}
+
+// Minimal structural check of the JSON-Schema mirror: required fields, const,
+// enums and declared property types — enough to prove the mirror accepts the
+// same records the JS validator accepts (no ajv dependency in this repo).
+function jsonSchemaAccepts(schema, value) {
+  if (schema.const !== undefined && value !== schema.const) return false;
+  if (schema.enum && !schema.enum.includes(value)) return false;
+  if (schema.type === 'object') {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+    for (const field of schema.required || []) {
+      if (!(field in value)) return false;
+    }
+    for (const [key, sub] of Object.entries(schema.properties || {})) {
+      if (value[key] !== undefined && value[key] !== null && !jsonSchemaAccepts(sub, value[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  if (schema.type === 'string') return typeof value === 'string';
+  if (schema.type === 'integer') return Number.isInteger(value);
+  if (schema.type === 'number') return typeof value === 'number' && Number.isFinite(value);
+  if (schema.type === 'boolean') return typeof value === 'boolean';
+  if (Array.isArray(schema.type)) return schema.type.some((t) => jsonSchemaAccepts({ ...schema, type: t }, value));
+  return true;
+}
+
+describe('semantic schema validation', () => {
+  it('validates every corpus record', () => {
+    const corpus = loadCorpus();
+    let count = 0;
+    for (const trace of corpus.traces) {
+      const ctx = { knownSpanIds: new Set(), seenSequences: new Set() };
+      for (const record of trace.records) {
+        const result = validateSemanticRecord(record, ctx);
+        expect(result.errors, `record ${record.record_id}: ${result.errors.join('; ')}`).toEqual([]);
+        expect(result.ok).toBe(true);
+        ctx.knownSpanIds.add(record.span_id);
+        ctx.seenSequences.add(`${record.boot_id}|${record.writer_id}|${record.sequence}`);
+        count += 1;
+      }
+    }
+    expect(count).toBeGreaterThan(0);
+  });
+
+  it('registry has no duplicate names and every entry is complete', () => {
+    const names = Object.keys(SEMANTIC_REGISTRY);
+    expect(new Set(names).size).toBe(names.length);
+    for (const [name, entry] of Object.entries(SEMANTIC_REGISTRY)) {
+      expect(entry.definition, `${name} missing definition`).toBeTruthy();
+      expect(PRIVACY_CLASSES, `${name} privacy_class not in PRIVACY_CLASSES`).toContain(entry.privacy_class);
+      expect(entry.retention_hint, `${name} missing retention_hint`).toBeTruthy();
+      expect(entry.introduced_version, `${name} missing introduced_version`).toBeTruthy();
+    }
+    const codes = Object.keys(REASON_CODES);
+    expect(new Set(codes).size).toBe(codes.length);
+    for (const [code, entry] of Object.entries(REASON_CODES)) {
+      expect(entry.definition, `${code} missing definition`).toBeTruthy();
+      expect(entry.introduced_version, `${code} missing introduced_version`).toBeTruthy();
+    }
+    // SPEC §7 minimum registry must be fully present.
+    for (const name of [
+      'execution.started', 'execution.completed', 'execution.failed', 'execution.blocked',
+      'tool.started', 'tool.completed', 'tool.failed',
+      'model.started', 'model.completed', 'model.failed',
+      'cache.hit', 'cache.miss',
+      'verification.completed', 'context.item.injected', 'decision.made',
+      'telemetry.dropped', 'telemetry.recovered', 'telemetry.redacted',
+    ]) {
+      expect(SEMANTIC_REGISTRY, `missing semantic name ${name}`).toHaveProperty(name);
+    }
+  });
+
+  it('tolerates unknown optional fields but rejects unsupported schema version', () => {
+    const withVendorHint = baseRecord({ payload: { operation: 'task', vendor_hint: 'acme-telemetry' } });
+    expect(validateSemanticRecord(withVendorHint).ok).toBe(true);
+
+    const futureVersion = baseRecord({ schema_version: SCHEMA_VERSION + 1 });
+    const result = validateSemanticRecord(futureVersion);
+    expect(result.ok).toBe(false);
+    expect(result.errors.join(' ')).toContain('unsupported schema version');
+  });
+
+  it('rejects malformed identity and chronology without inventing causality', () => {
+    // Duplicate (boot_id, writer_id, sequence) — sequence total-orders same writer/boot only.
+    const ctx = {
+      knownSpanIds: new Set(['span-test-0001']),
+      seenSequences: new Set(['boot-test-0001|writer-test-0001|1']),
+    };
+    const dup = validateSemanticRecord(baseRecord({ record_id: 'rec-test-0002', span_id: 'span-test-0002' }), ctx);
+    expect(dup.ok).toBe(false);
+    expect(dup.errors.join(' ')).toMatch(/duplicate sequence/);
+
+    // Orphan parent_span_id — parent never observed in this trace.
+    const orphan = validateSemanticRecord(
+      baseRecord({ record_id: 'rec-test-0003', span_id: 'span-test-0003', parent_span_id: 'span-never-seen', sequence: 2 }),
+      { knownSpanIds: new Set(['span-test-0001']), seenSequences: new Set() },
+    );
+    expect(orphan.ok).toBe(false);
+    expect(orphan.errors.join(' ')).toMatch(/orphan parent_span_id/);
+
+    // Wall-time-only causality claim: parent link asserted without monotonic evidence.
+    const wallOnly = validateSemanticRecord(
+      baseRecord({ record_id: 'rec-test-0004', span_id: 'span-test-0004', parent_span_id: 'span-test-0001', sequence: 3, monotonic_ns: null }),
+      { knownSpanIds: new Set(['span-test-0001']), seenSequences: new Set() },
+    );
+    expect(wallOnly.ok).toBe(false);
+    expect(wallOnly.errors.join(' ')).toMatch(/monotonic/);
+  });
+
+  it('rejects null and empty records without throwing', () => {
+    for (const bad of [null, undefined, {}, [], 'record', 42]) {
+      const result = validateSemanticRecord(bad);
+      expect(result.ok).toBe(false);
+      expect(result.errors.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('distinguishes the four provenance layers via record_type + origin', () => {
+    // fact: no origin required.
+    expect(validateSemanticRecord(baseRecord()).ok).toBe(true);
+
+    // derived: requires origin.derived_from.
+    const derived = baseRecord({
+      record_type: 'derived',
+      semantic_name: 'verification.completed',
+      origin: { derived_from: ['rec-test-0001'], producer: 'analytics/summary' },
+    });
+    expect(validateSemanticRecord(derived).ok).toBe(true);
+    const derivedNoOrigin = validateSemanticRecord(baseRecord({ record_type: 'derived', semantic_name: 'verification.completed' }));
+    expect(derivedNoOrigin.ok).toBe(false);
+    expect(derivedNoOrigin.errors.join(' ')).toMatch(/origin/);
+
+    // evaluation: requires origin.evaluator + typed confidence.
+    const evaluation = baseRecord({
+      record_type: 'evaluation',
+      semantic_name: 'verification.completed',
+      origin: { evaluator: 'scorecard/v1', confidence: 'STATISTICAL' },
+    });
+    expect(validateSemanticRecord(evaluation).ok).toBe(true);
+    const evalBadConfidence = validateSemanticRecord(
+      baseRecord({
+        record_type: 'evaluation',
+        semantic_name: 'verification.completed',
+        origin: { evaluator: 'scorecard/v1', confidence: 'TRUST_ME' },
+      }),
+    );
+    expect(evalBadConfidence.ok).toBe(false);
+    expect(evalBadConfidence.errors.join(' ')).toMatch(/confidence/);
+
+    // decision: requires origin.experiment.
+    const decision = baseRecord({
+      record_type: 'decision',
+      semantic_name: 'decision.made',
+      origin: { experiment: 'exp-0001', decision: 'keep-baseline' },
+    });
+    expect(validateSemanticRecord(decision).ok).toBe(true);
+    const decisionNoOrigin = validateSemanticRecord(baseRecord({ record_type: 'decision', semantic_name: 'decision.made' }));
+    expect(decisionNoOrigin.ok).toBe(false);
+  });
+
+  it('rejects malformed resource source and unregistered reason codes', () => {
+    const badSource = validateSemanticRecord(
+      baseRecord({ payload: { resource: { value: 10, source: 'GUESSED' } } }),
+    );
+    expect(badSource.ok).toBe(false);
+    expect(badSource.errors.join(' ')).toMatch(/resource\.source/);
+
+    const nullValueUnknown = validateSemanticRecord(
+      baseRecord({ payload: { resource: { value: null, source: 'UNKNOWN' } } }),
+    );
+    expect(nullValueUnknown.ok).toBe(true);
+
+    const badCode = validateSemanticRecord(baseRecord({ payload: { error_code: 'NOT_A_CODE' } }));
+    expect(badCode.ok).toBe(false);
+    expect(badCode.errors.join(' ')).toMatch(/error_code/);
+  });
+});
+
+describe('JSON schema mirrors', () => {
+  it('envelope.schema.json accepts every corpus record and mirrors constants', () => {
+    const schema = JSON.parse(fs.readFileSync(envelopeSchemaPath, 'utf8'));
+    const corpus = loadCorpus();
+    for (const trace of corpus.traces) {
+      for (const record of trace.records) {
+        expect(jsonSchemaAccepts(schema, record), `schema rejected ${record.record_id}`).toBe(true);
+      }
+    }
+    // Mirror parity: enums/const in the JSON schema must equal the JS constants.
+    expect(schema.properties.schema_version.const).toBe(SCHEMA_VERSION);
+    expect(schema.properties.record_type.enum).toEqual([...RECORD_TYPES]);
+    expect(schema.properties.importance.enum).toEqual([...IMPORTANCE_LEVELS]);
+    expect(schema.properties.privacy_class.enum).toEqual([...PRIVACY_CLASSES]);
+    expect(schema.properties.semantic_name.enum).toEqual(Object.keys(SEMANTIC_REGISTRY));
+    for (const field of REQUIRED_ENVELOPE_FIELDS) {
+      expect(schema.required).toContain(field);
+      expect(ENVELOPE_FIELDS).toContain(field);
+    }
+  });
+
+  it('reason-codes.json mirrors the reason-code registry', () => {
+    const schema = JSON.parse(fs.readFileSync(reasonCodesSchemaPath, 'utf8'));
+    expect(schema.enum).toEqual(Object.keys(REASON_CODES));
+    for (const code of Object.keys(REASON_CODES)) {
+      expect(jsonSchemaAccepts(schema, code)).toBe(true);
+    }
+    expect(jsonSchemaAccepts(schema, 'NOT_A_CODE')).toBe(false);
+  });
+});
