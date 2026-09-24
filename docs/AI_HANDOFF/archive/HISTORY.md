@@ -4,6 +4,7 @@ Older cycles folded per RULES.md "Clear Handoff" (>3 entries → delete oldest, 
 
 - C29 (2026-09-19): P3 docs/tooling group DOC-301..305; resolved core.md line-budget overage.
 - C30 (2026-09-19): Code Intelligence Plane scale slice CI-301..305.
+- C49 (2026-09-23): v3 reshape close-out — limits= route-text segment behind rigor.stage (src+mirror+parity, 10-case suite), M05.1' program-gate verdict recorded (suppressed 0→12, eligible 3, keep-deferred), pstack doc banners; 2 tasks done (recoverable from git history).
 - C31 (2026-09-20): Self-Improvement phase-1 (SI-101..103 + hook fix HK-401); `ukit metrics` roll-up, verification-failure mining.
 - C32 (2026-09-20): Self-Improvement phases 2–4 — feedback capture, promotion lanes, tuning loop.
 - C33 (2026-09-20): omp/opencode approval-prompt surface reduction under YOLO + hook freeze/stall fixes (lane-A TASK-001..005; lane-B perf review TASK-233..236).

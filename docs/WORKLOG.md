@@ -1,4 +1,11 @@
 # Worklog
+## 2026-09-24 — handoff C53: full source audit + release 3.0.4/3.0.5
+
+- Cycle C53 (15 tasks, 2 waves in 8 batches, 2 fix rounds) audited the whole repo: bin/cli, src/** (core, codeintel, memory, decision, index, manifest, diagnostics, render, learning, skill, bug, stack), scripts/**, template hooks, shipped payload/mirrors, docs, and test health.
+- ~95 real defects fixed incl.: uninstall data-loss (rm -rf of user dirs), memory store lost-update race + unlocked `--user forget` RMW, circuit-breaker single-flight + `__proto__` pollution, sensitive-data-guard wrapper/basename bypasses (`docker exec`, `/bin/cat`), hook fail-open deadlines, audit-perf unbounded spawnSync hang, mirror index-core missing `currentCodePaths` decl, stale shipped runtime state, stale-prose/doc drift.
+- Review: 15/15 approved_minor after 2 fix rounds; model-tier guard override human-approved (single-model host devin/swe-2 — reviewer==executor flagged unverified).
+- Release: npm @ngockhoale/ukit 3.0.4 then 3.0.5 (fix-round hardening); pushed to main (05f70bbb). Git tags v3.0.4/v3.0.5 + GitHub Releases still pending.
+
 ## 2026-09-24 — handoff C52: remaining pstack backlog shipped (M04/M05.2/M06 + M07 Laya)
 
 - Cycle C52 (12 tasks, 6 waves, 1 fix round) shipped every deferred pstack item per user decision overriding the keep-deferred program-gate verdict, plus M07 reinstated as a real implementation against the UNIC Laya typed-decision API (`unic-decision/laya-multilingual` via OpenAI-compatible `/v1/chat/completions` on the configured UNIC gateway; env-indirection credentials, no literal keys).
