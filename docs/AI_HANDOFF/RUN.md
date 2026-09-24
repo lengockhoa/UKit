@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Drain the entire docs/AI_HANDOFF/queued/ backlog — run ALL queued items as sequential cycles: ukit-memory (C55, W0 slice first) → decision-first-runtime → data-foundation. "Done" = whole queue processed, not one cycle.
+Goal: Drain the entire docs/AI_HANDOFF/queued/ backlog — sequential cycles: ukit-memory (C55 done+archived) → decision-first-runtime (C56, G0 feasibility/baseline slice) → data-foundation. "Done" = whole queue processed.
 Base: main
-Phase: I3
-Cursor: wave 1 done — TASK-001 PASS (inventory), TASK-002 PASS (fixtures); committed 37472e94; worktrees cleaned
-Next: wave 2 — TASK-003 baseline harness+report (worktree + feature-implementer)
+Phase: P3
+Cursor: C56 planning complete — SPEC.md + PLAN.md + tasks/TASK-001..005 written, INDEX 5×ready, ACTIVE planning_done. Wave 1: TASK-001+002+003 (parallel); wave 2: TASK-004 (dep 003) + TASK-005 (dep 001+002).
+Next: independent plan review (REVIEW_TARGET_TYPE=plan) of PLAN.md, then executor picks wave-1 ready tasks
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2
