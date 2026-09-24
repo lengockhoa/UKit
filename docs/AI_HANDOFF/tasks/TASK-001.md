@@ -112,3 +112,12 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (NeutralWeasel) / RED_OUTPUT: `FAIL tests/core/projectIdentity.test.js — Failed to load url ../../src/core/memory/projectIdentity.js ... Does the file exist?` (0 tests collected, suite failed)
+- STATUS: done
+- FILES: `src/core/memory/projectIdentity.js` (new), `src/context/detectProjectContext.js` (+`project.id`, opts `{homeDir}`), `src/core/runtimePaths.js` (+`projectIdentityPath` hint slot), `tests/core/projectIdentity.test.js` (new, cases 1–5)
+- RED: suite failed on missing module before implementation (above).
+- VERIFY: `vitest run tests/core/projectIdentity.test.js tests/context/detectProjectContext.test.js` → 23/23 PASS; `git diff --check` clean.
+- NOTE: Alias hits deny-by-default (`ambiguous:true, projectId:null`) — a same-basename repo never inherits another project's id (SPEC §10). Corrupt registry → `unverified`, bytes untouched, never throws. Mint is serialized under `withFileLock` with re-check inside the critical section. Changes left UNCOMMITTED in `.worktrees/task-001`.

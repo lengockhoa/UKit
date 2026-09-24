@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readJsonIfExists } from '../core/fileOps.js';
 import { detectPackageManager } from '../core/packageManager.js';
+import { resolveProjectIdentity } from '../core/memory/projectIdentity.js';
 
 function inferProjectName(projectRoot, packageJson) {
   if (typeof packageJson?.name === 'string' && packageJson.name.trim() !== '') {
@@ -10,16 +11,22 @@ function inferProjectName(projectRoot, packageJson) {
   return path.basename(projectRoot);
 }
 
-export async function detectProjectContext(projectRoot) {
+export async function detectProjectContext(projectRoot, { homeDir } = {}) {
   const packageJsonPath = path.join(projectRoot, 'package.json');
   // A corrupt package.json must degrade to basename naming, not crash the
   // status/memory CLIs with a raw SyntaxError.
   const packageJson = await readJsonIfExists(packageJsonPath).catch(() => null);
 
+  // Identity resolution must never break context detection: any resolver
+  // failure degrades to `id: null` (SPEC §10 — deny-by-default downstream).
+  const identity = await resolveProjectIdentity(projectRoot, { homeDir })
+    .catch(() => null);
+
   return {
     project: {
       root: projectRoot,
       name: inferProjectName(projectRoot, packageJson),
+      id: identity?.projectId ?? null,
     },
     runtime: {
       packageManager: await detectPackageManager(projectRoot, packageJson),

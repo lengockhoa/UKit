@@ -1,0 +1,228 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import { buildUserPaths } from '../userPaths.js';
+
+/**
+ * Host-owned stable project identity resolver (M01-01, SPEC §5 FR-001..003).
+ *
+ * Identity authority is a USER-LEVEL registry at
+ * `~/.ukit/storage/projects/registry.json` — user-level because uninstall
+ * removes the project `.ukit/` tree. `package.json.name` is never an identity
+ * authority; it only feeds the alias index (display-name collisions degrade
+ * to `ambiguous`, never a guess).
+ *
+ * Registry shape (SPEC §7):
+ *   {schemaVersion:1,
+ *    projects:{<projectId>:{roots:[realpath], gitCommonDirs:[abs],
+ *              aliases:[name], createdAt, updatedAt}},
+ *    aliasIndex:{<name>:[<projectId>|'ambiguous']}}
+ */
+
+const REGISTRY_SCHEMA_VERSION = 1;
+
+function registryPathFor(homeDir) {
+  const { storageRoot } = buildUserPaths(homeDir === undefined ? {} : { homeDir });
+  return path.join(storageRoot, 'projects', 'registry.json');
+}
+
+function emptyRegistry() {
+  return { schemaVersion: REGISTRY_SCHEMA_VERSION, projects: {}, aliasIndex: {} };
+}
+
+/**
+ * Tolerant registry read. Missing → empty registry. Corrupt → null sentinel
+ * (caller degrades to `unverified`; the file is NEVER overwritten on read).
+ */
+async function readRegistry(regPath) {
+  let data;
+  try {
+    data = await readJsonIfExists(regPath);
+  } catch {
+    return null; // corrupt JSON — degrade, never throw, never rewrite
+  }
+  if (data === null) return emptyRegistry();
+  if (typeof data !== 'object' || typeof data.projects !== 'object' || data.projects === null) {
+    return null;
+  }
+  if (typeof data.aliasIndex !== 'object' || data.aliasIndex === null) {
+    data.aliasIndex = {};
+  }
+  return data;
+}
+
+async function realpathOrNull(target) {
+  try {
+    return await fs.realpath(target);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the git common dir for a root: `.git` dir → itself; `.git` file
+ * (`gitdir: <p>`) → `<p>/commondir` (linked worktrees share the main common
+ * dir). Returns null when there is no git binding.
+ */
+async function resolveGitCommonDir(projectRoot) {
+  const gitPath = path.join(projectRoot, '.git');
+  let stat;
+  try {
+    stat = await fs.stat(gitPath);
+  } catch {
+    return null;
+  }
+
+  if (stat.isDirectory()) {
+    return await realpathOrNull(gitPath);
+  }
+  if (!stat.isFile()) return null;
+
+  let content;
+  try {
+    content = await fs.readFile(gitPath, 'utf8');
+  } catch {
+    return null;
+  }
+  const match = content.match(/^gitdir:\s*(.+)$/m);
+  if (!match) return null;
+  const gitDir = path.resolve(projectRoot, match[1].trim());
+
+  let commonDirRel;
+  try {
+    commonDirRel = (await fs.readFile(path.join(gitDir, 'commondir'), 'utf8')).trim();
+  } catch {
+    commonDirRel = '';
+  }
+  const commonDir = commonDirRel ? path.resolve(gitDir, commonDirRel) : gitDir;
+  return await realpathOrNull(commonDir);
+}
+
+async function aliasesFor(projectRoot, realRoot) {
+  const names = new Set();
+  const base = path.basename(realRoot ?? projectRoot);
+  if (base) names.add(base);
+  const pkg = await readJsonIfExists(path.join(projectRoot, 'package.json')).catch(() => null);
+  if (typeof pkg?.name === 'string' && pkg.name.trim() !== '') {
+    names.add(pkg.name.trim());
+  }
+  return [...names];
+}
+
+function findByRoot(registry, realRoot) {
+  for (const [projectId, entry] of Object.entries(registry.projects)) {
+    if (Array.isArray(entry?.roots) && entry.roots.includes(realRoot)) {
+      return projectId;
+    }
+  }
+  return null;
+}
+
+function findByGitCommonDir(registry, commonDir) {
+  if (!commonDir) return null;
+  for (const [projectId, entry] of Object.entries(registry.projects)) {
+    if (Array.isArray(entry?.gitCommonDirs) && entry.gitCommonDirs.includes(commonDir)) {
+      return projectId;
+    }
+  }
+  return null;
+}
+
+function findByAlias(registry, aliases) {
+  const hits = new Set();
+  for (const name of aliases) {
+    const entry = registry.aliasIndex?.[name];
+    if (entry === 'ambiguous') {
+      hits.add('ambiguous');
+      continue;
+    }
+    if (Array.isArray(entry)) {
+      for (const id of entry) hits.add(id);
+    } else if (typeof entry === 'string' && entry) {
+      hits.add(entry);
+    }
+  }
+  return hits;
+}
+
+function mintProjectId(realRoot) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${realRoot}|${crypto.randomBytes(16).toString('hex')}`)
+    .digest('hex');
+  return `prj_${digest.slice(0, 16)}`;
+}
+
+function indexAliases(registry, projectId, aliases) {
+  for (const name of aliases) {
+    const current = registry.aliasIndex[name];
+    if (current === 'ambiguous') continue;
+    const list = Array.isArray(current) ? current : (typeof current === 'string' && current ? [current] : []);
+    if (!list.includes(projectId)) list.push(projectId);
+    registry.aliasIndex[name] = list.length > 1 ? 'ambiguous' : list;
+  }
+}
+
+/**
+ * Resolve the stable project identity for `projectRoot`.
+ *
+ * Order: (1) canonical realpath in registry roots; (2) git common-dir binding
+ * (linked worktree → same project); (3) alias index — multiple distinct
+ * projectIds → ambiguous deny; (4) mint (default) under file lock, or
+ * `unverified` when `mint:false`.
+ *
+ * @returns {Promise<{projectId: string|null, source: 'registry'|'git-common-dir'|'alias'|'unverified', ambiguous: boolean}>}
+ */
+export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true } = {}) {
+  const unverified = { projectId: null, source: 'unverified', ambiguous: false };
+  const regPath = registryPathFor(homeDir);
+
+  const registry = await readRegistry(regPath);
+  if (registry === null) return unverified; // corrupt — never overwrite on read
+
+  const realRoot = (await realpathOrNull(projectRoot)) ?? path.resolve(projectRoot);
+
+  const byRoot = findByRoot(registry, realRoot);
+  if (byRoot) return { projectId: byRoot, source: 'registry', ambiguous: false };
+
+  const commonDir = await resolveGitCommonDir(projectRoot);
+  const byGit = findByGitCommonDir(registry, commonDir);
+  if (byGit) return { projectId: byGit, source: 'git-common-dir', ambiguous: false };
+
+  const aliases = await aliasesFor(projectRoot, realRoot);
+  // Alias is a weak display-name signal only: any hit for a different root
+  // denies (ambiguous) rather than letting a same-named repo inherit an id.
+  const aliasHits = findByAlias(registry, aliases);
+  if (aliasHits.size > 0) {
+    return { projectId: null, source: 'alias', ambiguous: true };
+  }
+
+  if (!mint) return unverified;
+
+  // Mint under the registry file lock; re-check inside the critical section so
+  // a concurrent minter cannot produce two ids for the same root.
+  const minted = await withFileLock(regPath, async () => {
+    const fresh = await readRegistry(regPath);
+    if (fresh === null) return null; // became corrupt between read and lock
+    const existing = findByRoot(fresh, realRoot)
+      ?? (commonDir ? findByGitCommonDir(fresh, commonDir) : null);
+    if (existing) return existing;
+
+    const now = new Date().toISOString();
+    const projectId = mintProjectId(realRoot);
+    fresh.projects[projectId] = {
+      roots: [realRoot],
+      gitCommonDirs: commonDir ? [commonDir] : [],
+      aliases,
+      createdAt: now,
+      updatedAt: now,
+    };
+    indexAliases(fresh, projectId, aliases);
+    await writeJson(regPath, fresh);
+    return projectId;
+  });
+
+  if (minted === undefined || minted === null) return unverified;
+  return { projectId: minted, source: 'registry', ambiguous: false };
+}

@@ -113,3 +113,12 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (LengthyHornet) / RED_OUTPUT: `Failed to load url ../../src/core/memory/policy.js ... Does the file exist?` — 1 test file failed, 0 tests collected (module absent).
+- STATUS: DONE
+- FILES: `src/core/memory/policy.js` (new), `tests/core/memoryPolicy.test.js` (new)
+- RED: vitest run failed to collect — `src/core/memory/policy.js` did not exist.
+- VERIFY: `vitest run tests/core/memoryPolicy.test.js` → 21/21 pass; `git diff --check` clean.
+- NOTE: Pure module, zero imports. Deny-by-default ordering: status → expired → unverified-provenance → user-scope → repo-bound checks (no-project-binding → project-mismatch → null-project-id). `legacyNullProjectId:'compat'` is the only escape hatch. `resolveEffectiveScope` treats unknown requestedScope as `'all'`; repo/task/session deny on null or ambiguous projectId.
