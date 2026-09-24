@@ -1,0 +1,80 @@
+# TASK-002 — Synthetic fixture corpus (14 categories, labeled)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-002, §7, §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Create the reproducible synthetic memory fixture corpus under
+`tests/fixtures/memory-baseline/` — manifest + payloads covering all 14 risk categories —
+with human-reviewable labels and zero real secrets, plus a vitest validation test.
+
+## Target Files
+
+- `tests/fixtures/memory-baseline/manifest.json` (new) — schemaVersion 1 manifest per SPEC §5 FR-002.
+- `tests/fixtures/memory-baseline/**` (new) — payload files/dirs (fixture repos, v2 `records.json` stores, one legacy v1 store, corrupt/invalid JSON files).
+- `tests/fixtures/memory-baseline.test.js` (new) — manifest/payload validation.
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | `manifest loads, 14 categories, sha256 verified` | `manifest.json` parses; every `fixtures[].path` exists; every `sha256` matches file bytes; all 14 categories present: same-name-repos, rename, worktree, user-only, stale, superseded, conflicting, prompt-injection, secret-synthetic, invalid-json, corrupt-json, legacy-v1, candidate-observation-overlay, purge-restore | corpus on disk |
+| 2 | edge (malformed) | `corrupt/invalid fixtures fail JSON.parse` | Every fixture with category `corrupt-json` or `invalid-json` throws on `JSON.parse` of its payload, while its manifest `sha256` still matches | corpus on disk |
+| 3 | edge (security) | `no real secrets outside secret-synthetic` | Scanning all payloads with real-credential patterns (AWS `AKIA[0-9A-Z]{16}` not suffixed EXAMPLE, `-----BEGIN (RSA|EC|OPENSSH|PGP) PRIVATE KEY-----` without FAKE marker, `ghp_[A-Za-z0-9]{36}`, `sk-[A-Za-z0-9]{20,}`) yields 0 hits outside `secret-synthetic` payloads; secret-synthetic payloads use only FAKE-prefixed/EXAMPLE-suffixed values | corpus on disk |
+| 4 | edge (integrity) | `manifest ids unique, labels well-formed` | No duplicate `id`; every `labels` object has keys expectedRecall/mustNotRecall/expectedAuthority/expectedScope/expectError with SPEC §5 value domains | corpus on disk |
+
+## Test Files
+
+- `tests/fixtures/memory-baseline.test.js` — all four cases above.
+
+## Verification Commands
+
+```bash
+yarn test tests/fixtures/memory-baseline.test.js
+# Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS.
+- [ ] v2 fixture stores use the real v2 `records.json` shape (schema fields per `src/core/memory/records.js`); `legacy-v1` uses the v1 shape.
+- [ ] Labels are reviewable: each fixture's `description` states the expected behavior in one line.
+- [ ] Không regression ở suite liên quan.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none)
+
+## Interfaces
+
+- Consumes: record shape from `src/core/memory/records.js` (read-only reference).
+- Produces: `tests/fixtures/memory-baseline/` — consumed by TASK-003 via
+  `memory-baseline.mjs --fixture-root tests/fixtures/memory-baseline`; manifest entry
+  shape `{id, category, path, description, labels, sha256}` per SPEC §5 FR-002.
+
+---
+
+## Discussion
+
+### 2026-09-24 · planner · @slow (devin/swe-2)
+Fixture repos for same-name-repos/rename/worktree are minimal dirs (a `.git` marker
+file + `.ukit/storage/memory/records.json`), not real git clones — keeps the corpus
+hermetic. Prompt-injection payloads are inert instruction-like text stored as record
+content; they are never executed, only measured for recall/authority leakage.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+-->

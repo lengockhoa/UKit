@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute all pending queued work — activate data-foundation blueprint (DF-00..13) as cycle C54 + unic-decision docs/code emphasis; ukit-memory queued for later; decision-first-runtime excluded per user
+Goal: Drain the entire docs/AI_HANDOFF/queued/ backlog — run ALL queued items as sequential cycles: ukit-memory (C55, W0 slice first) → decision-first-runtime → data-foundation. "Done" = whole queue processed, not one cycle.
 Base: main
-Phase: done
-Cursor: cycle C54 complete — 15/15 approved (1 fix round), npm 3.0.8 published, pushed d152a38a, archived cycle-54/; STATUS.md recorded + committed 1b88d834
-Next: none — run complete
+Phase: P2
+Cursor: cycle C55 planned — SPEC.md + PLAN.md + TASK-001..004 written, all validator-ok, INDEX/ACTIVE updated; remaining queue: decision-first-runtime, data-foundation
+Next: plan review (code-reviewer, REVIEW_TARGET_TYPE=plan) then Phase 3 executor on wave 1: TASK-001 + TASK-002
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2
