@@ -36,8 +36,10 @@ export function parseIndexArgs(argv, flagDefinitions) {
       continue;
     }
 
-    const hasEquals = arg.includes('=');
-    const [flag, valueFromEquals = null] = hasEquals ? arg.split('=', 2) : [arg, null];
+    const equalsIndex = arg.indexOf('=');
+    const [flag, valueFromEquals = null] = equalsIndex >= 0
+      ? [arg.slice(0, equalsIndex), arg.slice(equalsIndex + 1)]
+      : [arg, null];
     const definition = flagDefinitions.get(flag);
     if (!definition) {
       throw new Error(`Unknown option: ${flag}`);

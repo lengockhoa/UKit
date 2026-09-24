@@ -6,9 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { runCli } from '../src/cli/index.js';
 
 async function readPackageVersion(packageRoot) {
-  const raw = await fs.readFile(path.join(packageRoot, 'package.json'), 'utf8');
-  const packageJson = JSON.parse(raw);
-  return packageJson.version;
+  const packageJsonPath = path.join(packageRoot, 'package.json');
+  const raw = await fs.readFile(packageJsonPath, 'utf8');
+  try {
+    return JSON.parse(raw).version;
+  } catch (error) {
+    throw new Error(`Failed to parse ${packageJsonPath}: ${error?.message ?? error}`);
+  }
 }
 
 const DEFAULT_CLI_DEADLINE_MS = 120_000;
@@ -26,7 +30,11 @@ async function main() {
     console.error(`[UKit] timed out after ${deadlineMs}ms — likely wedged filesystem; retry`);
     process.exit(1);
   }, deadlineMs);
-  watchdog.unref();
+  // NOT unref'd: a hung runCli that holds no event-loop handles (e.g. a promise
+  // that never settles after its input stream closed — the BUG-C21-13 class)
+  // would otherwise let the process exit 0 silently with the work unfinished.
+  // The ref'd timer is the only handle that guarantees the deadline still fires;
+  // it is always cleared in the finally below, so it cannot outlive main().
 
   try {
     const currentFile = fileURLToPath(import.meta.url);

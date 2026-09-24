@@ -10,6 +10,7 @@ import { removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import {
   ADAPTER_BY_KEY,
   DEFAULT_OPTIONAL_TOOL_KEYS,
+  TOOLS_FLAG_HELP,
   parseToolsArg,
   resolveOptionalToolKeys,
   toSelectedAdapterItemIds,
@@ -245,6 +246,18 @@ export async function pruneDeselectedAdapters({
 }
 
 export async function runInstall({ packageRoot, projectRoot, packageVersion, argv = [] }) {
+  if (argv.includes('--help') || argv.includes('-h')) {
+    console.log('Usage: ukit install [options]');
+    console.log('');
+    console.log('Install/update UKit assets into the current project (default command).');
+    console.log('');
+    console.log('Options:');
+    console.log(`  --tools=<list>     Adapters to enable (default: all). Values: ${TOOLS_FLAG_HELP}`);
+    console.log('  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md');
+    console.log('  --help, -h         Show this help message');
+    return;
+  }
+
   // parseToolsArg owns only --tools and throws on anything else, so hand it the argv with
   // the flags consumed here (--with-codegraph) already removed — order-dependent parsing
   // used to make the documented `ukit install --with-codegraph` fail 100% of the time.

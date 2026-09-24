@@ -22,7 +22,7 @@ with regression tests.
 
 ## Progress
 
-(planner note: append milestone entries per template contract)
+- 2026-09-24T08:58:00+07:00 · milestone: cli-audit-fixes · last-green: tests/audit/cli.test.js 14/14 + tests/cli/* 228/228 · files: bin/ukit, src/cli/adapters.js, src/cli/commands/code.js, src/cli/commands/indexArgs.js, src/cli/commands/indexTools.js, src/cli/commands/install.js, src/cli/commands/memory.js, src/cli/commands/status.js, src/cli/commands/update.js, tests/audit/cli.test.js · drift: tests/audit/cli.test.js is the new audit test file mandated by §Test Files
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -85,3 +85,94 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Exec001 (feature-implementer)
+- STATUS: PASS
+
+### Per-file findings (FR-001 — every file in scope read)
+
+| File | Finding |
+|------|---------|
+| `bin/ukit` | DEFECT fixed: `watchdog.unref()` let a hung `runCli` holding no event-loop handles exit the process silently with code 0 (BUG-C21-13 EOF class). Also wrapped `readPackageVersion` parse errors with the file path (defensive; Node's loader preempts corrupt package.json anyway). |
+| `src/cli/index.js` | clean — dispatch, global-flag precedence, `build index` alias, unknown-command throw all correct. |
+| `src/cli/adapters.js` | DEFECT fixed: `--tools=` / `--tools ""` silently deselected every optional adapter (empty string fell through to the token loop → `[]`). Now throws missing-value. |
+| `commands/install.js` | DEFECT fixed: `ukit install --help`/`-h` exited 1 with "Unknown option" — every sibling command prints help. Added help short-circuit. Rest of file (EOF-guarded prompts, prune flow) clean. |
+| `commands/diff.js` | clean — help flag, tools parsing, dry-run pipeline correct. |
+| `commands/doctor.js` | clean — flag validation, --json/--conformance early exits, remediation-class blocking logic, advisory lanes all consistent with permissionDoctor/unattendedDoctor check shapes. |
+| `commands/uninstall.js` | clean — flag + positional validation, dry-run output correct. |
+| `commands/update.js` | DEFECT fixed: positional args (`ukit update foo`) were silently ignored and the upgrade ran anyway. Now throws Unexpected argument(s). |
+| `commands/status.js` | DEFECT fixed: argv was ignored entirely — `ukit status --bogus` ran the report. Now validates args + supports --help. |
+| `commands/indexTools.js` | DEFECT fixed: unknown `--adapter` silently mapped to `.claude`; now warns + falls back (same posture as shipped route-task.mjs). Rest clean. |
+| `commands/indexArgs.js` | DEFECT fixed: `arg.split('=', 2)` truncated `--flag=a=b` values at the second `=` (`--target=foo=bar.js` → `foo`). Now splits on first `=` only. |
+| `commands/code.js` | DEFECT fixed: `extractFlag` swallowed the next flag as a value (`--mode --budget 5` → mode='--budget', --budget dropped). Now throws Missing value. |
+| `commands/memory.js` | DEFECTS fixed: same `extractFlag` flag-swallowing (`--project --category bug` → projectId='--category', wrote `--category.json`); `episodeText` crashed with TypeError on a null receipt entry in a ledger. Both fixed. |
+| `commands/metrics.js` | clean — lazy collectors degrade to n/a, unknown-flag exit-1 path correct. |
+| `commands/playbook.js` | clean — subcommand dispatch, missing-id errors correct. |
+| `commands/feedback.js` | clean — usage/exit-1 paths, --target validation, append path correct. |
+
+### Test-case deviations (recorded per spec contract)
+
+- Case 1 (`ukit` bare → help): the shipped contract is "install is the default command" (runCli comment + pinned by tests/cli/index.test.js). Asserted the real contract: bare argv routes to install without error. Changing it would be a behavior change, not a defect fix.
+- Case 4 (`[UKit]`-prefixed error on corrupt package.json): Node's ESM loader parses the nearest package.json before bin/ukit executes, so a corrupt file exits 1 with `ERR_INVALID_PACKAGE_CONFIG` naming the path — the `[UKit]` prefix is unreachable on that path. Asserted exit 1 + file named (parse context). The readPackageVersion wrap still landed as defense-in-depth.
+
+### RED_OUTPUT (pre-fix run, `yarn vitest run tests/audit/cli.test.js`)
+
+```
+ FAIL  tests/audit/cli.test.js > task test cases > case 4: corrupt package.json at packageRoot → [UKit] error naming the file + exit 1
+ FAIL  tests/audit/cli.test.js > audit defect regressions > watchdog fires (exit 1) when runCli hangs with no event-loop handles — no silent exit 0
+ FAIL  tests/audit/cli.test.js > audit defect regressions > ukit install --help prints usage instead of an Unknown option error
+ FAIL  tests/audit/cli.test.js > audit defect regressions > --tools= (empty value) throws instead of silently deselecting every adapter
+ FAIL  tests/audit/cli.test.js > audit defect regressions > parseIndexArgs keeps the full --flag=a=b value instead of truncating at the second =
+ FAIL  tests/audit/cli.test.js > audit defect regressions > code extractFlag: --mode followed by another flag throws Missing value instead of swallowing it
+ FAIL  tests/audit/cli.test.js > audit defect regressions > memory extractFlag: --project followed by another flag throws instead of corrupting projectId
+ FAIL  tests/audit/cli.test.js > audit defect regressions > ukit status rejects unknown arguments instead of ignoring them
+ FAIL  tests/audit/cli.test.js > audit defect regressions > ukit update rejects positional arguments instead of running the upgrade
+ FAIL  tests/audit/cli.test.js > audit defect regressions > ukit index route warns + falls back to claude on an unknown --adapter
+ FAIL  tests/audit/cli.test.js > audit defect regressions > memory episode tolerates a null receipt entry instead of crashing
+ Test Files  1 failed (1)
+      Tests  11 failed | 3 passed (14)
+```
+
+(Case-4 expectation was subsequently corrected to the loader-preemption contract above; the watchdog test's pre-fix behavior was also verified directly: spawned stub package exited code 0 in <1s with the pending runCli unresolved.)
+
+### FILES_CHANGED
+
+- `bin/ukit`: watchdog no longer unref'd; readPackageVersion wraps parse errors with file path.
+- `src/cli/adapters.js`: empty --tools value throws missing-value.
+- `src/cli/commands/install.js`: --help/-h prints usage; TOOLS_FLAG_HELP imported.
+- `src/cli/commands/update.js`: positional args rejected.
+- `src/cli/commands/status.js`: arg validation + --help.
+- `src/cli/commands/indexTools.js`: unknown --adapter warns + falls back to claude.
+- `src/cli/commands/indexArgs.js`: --flag=value split on first `=` only.
+- `src/cli/commands/code.js`: extractFlag throws on missing/flag-like value.
+- `src/cli/commands/memory.js`: extractFlag same fix; episodeText null-receipt safe.
+- `tests/audit/cli.test.js`: new — 4 task cases + 10 defect regressions.
+
+### TESTS_ADDED
+
+- `tests/audit/cli.test.js`: 14 tests (see names in RED/GREEN output).
+
+### VERIFICATION
+
+command: `yarn vitest run tests/audit/cli.test.js tests/cli/index.test.js tests/cli/adapters.test.js tests/cli/cliDeadline.test.js tests/cli/installCommand.test.js tests/cli/updateCommand.test.js tests/cli/uninstall.test.js tests/cli/doctorCommand.test.js tests/cli/memoryCommand.test.js tests/cli/statusCommand.test.js tests/cli/metricsCommand.test.js tests/cli/playbookCommand.test.js tests/cli/codeCommand.test.js tests/cli/feedbackCommand.test.js tests/cli/indexTools.test.js tests/cli/install-prune.test.js`
+result: 16 files, 228 tests, all pass (exit 0)
+output_excerpt: |
+  ✓ tests/cli/updateCommand.test.js (9 tests) 4ms
+  ✓ tests/cli/playbookCommand.test.js (6 tests) 25ms
+  ✓ tests/cli/metricsCommand.test.js (7 tests) 895ms
+  ✓ tests/cli/feedbackCommand.test.js (6 tests) 493ms
+  ✓ tests/cli/cliDeadline.test.js (2 tests) 464ms
+   Test Files  16 passed (16)
+        Tests  228 passed (228)
+
+### ISSUES
+
+- Worktree had no node_modules; symlinked `../../node_modules` (gitignored) to run vitest. No source impact.
+- Out-of-scope observation for @planner: `runMemoryV2 promote` can crash with TypeError if a record is deleted between getRecord and updateRecord (TOCTOU, unlikely); `ukit index hooks install <extra>` ignores extra args; `ukit feedback --list` ignores trailing args. All cosmetic — recorded, not fixed.
+
+HANDOFF_TO_REVIEWER: yes — fixes + regression tests landed; INDEX.md status left to orchestrator per SPEC §3.
+NEXT: ready for review

@@ -62,7 +62,14 @@ export async function cleanupEmptyParents(targetPath, projectRoot) {
       break;
     }
 
-    await fs.rmdir(currentDir);
+    try {
+      await fs.rmdir(currentDir);
+    } catch {
+      // Raced: the dir filled up or vanished between readdir and rmdir
+      // (concurrent install/uninstall). Either way the walk stops here —
+      // a non-empty or missing parent can never be pruned.
+      break;
+    }
     currentDir = path.dirname(currentDir);
   }
 }

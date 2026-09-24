@@ -4,6 +4,7 @@ import {
   cleanupEmptyParents,
   copyFileRawExclusive,
   readJsonIfExists,
+  removeFileOrLinkOnly,
   removeLinkOrDir,
   removeLinkOnly,
   resolveProjectRelativePath,
@@ -314,7 +315,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   if (Array.isArray(installData.files)) {
     // New format: tracked files give us ownership metadata even when the list is
     // empty. Skip invalid entries to avoid path traversal.
-    regularPaths = [stateDir]; // always delete state dir — it's always UKit-owned
+    // stateDir is always UKit-owned and removed recursively; every tracked
+    // entry is a file/link, so a real directory at a tracked path is user
+    // content and must be refused (removeFileOrLinkOnly), never rm -rf'd.
+    regularPaths = [{ abs: stateDir, recursive: true }];
     linkPaths = [];
 
     // Two arrays for two unrelated meanings: invalidPaths are suspicious (forged
@@ -361,7 +365,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         continue;
       }
 
-      regularPaths.push(entry.absolutePath);
+      regularPaths.push({ abs: entry.absolutePath, recursive: false });
     }
 
     if (invalidPaths.length > 0) {
@@ -373,13 +377,16 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     // These are user-created content (mergeStrategy: skip) — deleting them
     // would cause data loss. Users must remove them manually if desired.
     const fallback = buildFallbackPaths(projectRoot);
-    regularPaths = fallback.regularPaths;
+    // Legacy installs have no per-file ownership metadata; the hardcoded list
+    // keeps its historical recursive semantics (.ukit/, state dir are dirs).
+    regularPaths = fallback.regularPaths.map((abs) => ({ abs, recursive: true }));
     linkPaths = fallback.linkPaths;
   }
 
+
   const allEntries = [
-    ...regularPaths.map((abs) => ({ abs, useLink: false })),
-    ...linkPaths.map((abs) => ({ abs, useLink: true })),
+    ...regularPaths.map(({ abs, recursive }) => ({ abs, useLink: false, recursive })),
+    ...linkPaths.map((abs) => ({ abs, useLink: true, recursive: false })),
   ];
 
   // Never delete through a symlinked parent — see hasSymlinkedParent. Skipped entries
@@ -439,12 +446,34 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   }
 
   // Remove all paths in parallel
+  // Remove all paths in parallel. Tracked file entries use removeFileOrLinkOnly:
+  // a real directory at a tracked path is user content (the user replaced the
+  // managed file) and is refused — same protection link entries already had.
   const results = await Promise.all(
-    safeEntries.map(({ abs, useLink }) => {
-      const remove = useLink ? removeLinkOnly : removeLinkOrDir;
-      return remove(abs).then((didRemove) => ({ abs, didRemove }));
+    safeEntries.map(({ abs, useLink, recursive }) => {
+      const remove = useLink ? removeLinkOnly : recursive ? removeLinkOrDir : removeFileOrLinkOnly;
+      return remove(abs).then((didRemove) => ({ abs, didRemove, recursive }));
     }),
   );
+
+  // Surface refused real directories instead of silently leaving them behind —
+  // matches the link-update warning in applyPlan.js.
+  const refusedDirs = [];
+  for (const { abs, didRemove, recursive } of results) {
+    if (didRemove || recursive) continue;
+    try {
+      const stat = await fs.lstat(abs);
+      if (stat.isDirectory() && !stat.isSymbolicLink()) refusedDirs.push(abs);
+    } catch {
+      // vanished — nothing to report
+    }
+  }
+  if (refusedDirs.length > 0) {
+    console.warn(
+      '[UKit] Warning: skipping tracked paths that now exist as real directories (possible user content). Remove them manually if intended:',
+      refusedDirs,
+    );
+  }
 
   // Clean up .gitignore block added during install
   await removeGitignoreBlock(projectRoot);

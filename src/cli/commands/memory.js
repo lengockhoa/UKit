@@ -40,8 +40,14 @@ const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 function extractFlag(args, flag) {
   const index = args.indexOf(flag);
   if (index < 0) return { value: null, rest: args };
+  const value = args[index + 1];
+  // A missing value — or the next flag swallowed as the value — used to pass
+  // silently (e.g. `--project --category bug` set projectId='--category').
+  if (typeof value !== 'string' || value.startsWith('--')) {
+    throw new Error(`Missing value for ${flag}.`);
+  }
   return {
-    value: args[index + 1] ?? null,
+    value,
     rest: [...args.slice(0, index), ...args.slice(index + 2)],
   };
 }
@@ -437,8 +443,9 @@ function episodeText(ledger, sessionId) {
     ? 'not-run'
     : ledger.verificationSucceeded === true ? 'ok' : 'fail';
   const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
-  const lastCommand = receipts.length > 0
-    ? String(receipts[receipts.length - 1].command ?? '').split('\n')[0].trim() || 'n/a'
+  const lastReceipt = receipts.length > 0 ? receipts[receipts.length - 1] : null;
+  const lastCommand = lastReceipt
+    ? String(lastReceipt?.command ?? '').split('\n')[0].trim() || 'n/a'
     : 'n/a';
   const text = `Session ${sessionId}: ${write}, verify=${verify}, `
     + `${receipts.length} receipts, last command ${lastCommand}`;

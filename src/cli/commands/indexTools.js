@@ -192,7 +192,14 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     const taskType = flags.get('--type') ?? null;
     const commandText = flags.get('--tool-command') ?? '';
     const lastExplicitUserPromptText = flags.get('--last-prompt') ?? '';
-    const adapter = flags.get('--adapter') ?? 'claude';
+    const rawAdapter = flags.get('--adapter') ?? 'claude';
+    // Same posture as the shipped route-task.mjs helper: unknown adapters warn
+    // and fall back to claude instead of silently picking a namespace.
+    const KNOWN_ROUTE_ADAPTERS = new Set(['claude', 'codex']);
+    const adapter = KNOWN_ROUTE_ADAPTERS.has(rawAdapter) ? rawAdapter : 'claude';
+    if (adapter !== rawAdapter) {
+      console.error(`[UKit] unknown --adapter "${rawAdapter}" — falling back to claude`);
+    }
     const commandNamespace = adapter === 'codex' ? '.codex' : '.claude';
 
     if (!promptText && !commandText && !targetFile) {

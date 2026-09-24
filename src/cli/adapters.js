@@ -105,6 +105,12 @@ export function resolveOptionalToolKeys(toolsArg) {
 
   const normalized = toolsArg.trim().toLowerCase();
 
+  if (!normalized) {
+    // `--tools=` / `--tools ""` used to fall through to an empty selection —
+    // silently deselecting every optional adapter. Treat it as a missing value.
+    throw new Error(`Missing value for --tools. Use --tools=${TOOLS_FLAG_HELP}`);
+  }
+
   if (normalized === 'all') {
     return [...DEFAULT_OPTIONAL_TOOL_KEYS];
   }
