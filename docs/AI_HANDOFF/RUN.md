@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Full source audit — debug and fix all defects found, then ship a new version so work can continue
+Goal: Execute all pending queued work — activate data-foundation blueprint (DF-00..13) as cycle C54; ukit-memory backlog queued for next cycle; decision-first-runtime excluded per user; + user scope-add: unic-decision docs/config first-class
 Base: main
-Phase: done
-Cursor: cycle C53 complete — 15/15 approved_minor; npm 3.0.5 published; tags v3.0.4/v3.0.5 + GitHub Releases created; tarball content-matched to tag 7f2d12a1; pushed 6618e8df; archived to archive/cycle-53/
-Next: none — run complete
+Phase: P2
+Cursor: P2 done — SPEC/PLAN written, 15 tasks TASK-001..015 created (all ready, validator ok), INDEX/ACTIVE updated, ExitPredicate written
+Next: P2.5 — independent plan review (code-reviewer, REVIEW_TARGET_TYPE=plan, reads PLAN.md + SPEC.md)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2
