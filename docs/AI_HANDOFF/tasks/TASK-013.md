@@ -21,7 +21,7 @@ Persist evidence-linked optimization history (hypothesis→experiment→guardrai
 
 ## Progress
 
-<!-- milestone entries per template format -->
+- 2026-09-24T18:26:00+07:00 · milestone: green · last-green: optimization.test.js 7/7 + privacy.test.js 118/118 · files: src/core/observability/evaluation/optimizationKnowledge.js, src/core/observability/evaluation/aiPacket.js, tests/core/observability/optimization.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -72,3 +72,33 @@ Lint/typecheck: N/A (no such script in package.json).
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this separator. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (Exec013-2)
+SUMMARY: Implemented append-only optimization KB (`recordOptimization`/`listOptimizations` via `createOptimizationStore({root})`) and bounded sanitized `buildEvaluatorPacket` (≤16KB, deterministic, redaction+scanner pipeline). Unsupported findings (missing evidence refs / unknown provenance) are stored as `decision:'unsupported'` and can never carry `applied`/`promoted`; `promoted`/`applied` require `controlled_rollout.evidence_refs` (TypeError otherwise). Rollback = new linked record via `supersedes`; originals immutable.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases covered (lineage round-trip, bounded+safe packet w/ leak corpus, unsupported rejection + promotion invariant, rollback immutability, advisory boundary fs-scan + source scan)
+FILES_CHANGED:
+  - src/core/observability/evaluation/optimizationKnowledge.js: new — append-only JSONL KB, provenance/decision invariants
+  - src/core/observability/evaluation/aiPacket.js: new — buildEvaluatorPacket, PACKET_MAX_BYTES=16KB, sanitized+bounded+deterministic
+  - tests/core/observability/optimization.test.js: new — 7 tests
+TESTS_ADDED:
+  - tests/core/observability/optimization.test.js: full lineage persists; unsupported finding rejected; rollback preserved; packet bounded+safe+deterministic; large-input truncation; writes-only-in-root; no-config-write source scan
+RED_OUTPUT: |
+  FAIL tests/core/observability/optimization.test.js
+  Error: Failed to load url ../../../src/core/observability/evaluation/optimizationKnowledge.js ... Does the file exist?
+  Test Files 1 failed (1) — module did not exist (expected RED)
+VERIFICATION:
+  command: yarn vitest run tests/core/observability/optimization.test.js tests/core/observability/privacy.test.js  (run as ./node_modules/.bin/vitest — worktree has no install; node_modules symlinked to repo root)
+  result: 125 pass / 0 fail / exit 0
+  output_excerpt: |
+    ✓ tests/core/observability/optimization.test.js (7 tests) 34ms
+    ✓ tests/core/observability/privacy.test.js (118 tests) 78ms
+    Test Files  2 passed (2)
+    Tests  125 passed (125)
+ISSUES: none — note: `recordOptimization` is exposed via `createOptimizationStore({root})` factory (createRecorder precedent) since the store needs a root; SPEC §8 signature `recordOptimization(entry): { id }` preserved on the returned method.
+HANDOFF_TO_REVIEWER: yes — handoff mode, DONE
+NEXT: ready for review

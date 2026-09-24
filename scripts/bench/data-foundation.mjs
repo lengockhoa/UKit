@@ -4,6 +4,9 @@
 //   --fixture    Regenerate tests/fixtures/observability/corpus.json deterministically (seed=42).
 //   --recorder   Emit the corpus through createRecorder into a temp segment store.
 //   --analytics  Rebuild the derived index from retained segments and print summaries.
+//   --evaluate   Replay the golden corpus (tests/fixtures/observability/golden/cases.json)
+//                under both pre-registered policies and print paired scorecards +
+//                a fixed-seed variance report (TASK-014).
 //
 // The corpus is a synthetic, seeded fixture: no real user content. Records are
 // envelope-shaped per SPEC §7 (DF-FR01) but intentionally NOT schema-validated —
@@ -459,6 +462,54 @@ async function runAnalyticsBench() {
   }
 }
 
+// --evaluate: replay the golden case set under every pre-registered policy,
+// print each Scorecard plus the paired comparison (fixed-seed bootstrap
+// variance). Exit 0 when no cohort verdict is 'fail'; 1 on fail verdict or
+// an unloadable corpus. Evaluation is offline — no model calls, no writes.
+async function runEvaluateBench() {
+  const { evaluateVariant, compareScorecards } = await import(
+    '../../src/core/observability/evaluation/scorecard.js'
+  );
+
+  const goldenPath = path.join(repoRoot, 'tests/fixtures/observability/golden/cases.json');
+  let corpus;
+  try {
+    corpus = JSON.parse(fs.readFileSync(goldenPath, 'utf8'));
+  } catch (err) {
+    process.stderr.write(`--evaluate: cannot load ${goldenPath}: ${err && err.message}\n`);
+    return 1;
+  }
+
+  const policies = Object.keys(
+    (corpus.pre_registered && corpus.pre_registered.policies) || {},
+  ).sort();
+  if (policies.length === 0) {
+    process.stderr.write('--evaluate: corpus declares no pre_registered.policies\n');
+    return 1;
+  }
+
+  const scorecards = {};
+  for (const policyId of policies) {
+    scorecards[policyId] = evaluateVariant(corpus, policyId);
+  }
+  const comparison = policies.length >= 2
+    ? compareScorecards(scorecards[policies[0]], scorecards[policies[1]], { seed: SEED })
+    : null;
+
+  const report = {
+    metric_version: METRIC_VERSION,
+    bench: 'evaluate',
+    seed: SEED,
+    corpus: path.relative(repoRoot, goldenPath),
+    policies,
+    scorecards,
+    comparison,
+  };
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  const failed = Object.values(scorecards).some((sc) => sc.verdict === 'fail');
+  return failed ? 1 : 0;
+}
+
 function main(argv) {
   const flag = argv[2];
   switch (flag) {
@@ -480,9 +531,17 @@ function main(argv) {
           return 1;
         },
       );
+    case '--evaluate':
+      return runEvaluateBench().then(
+        (code) => code,
+        (err) => {
+          process.stderr.write(`--evaluate failed: ${err && err.message}\n`);
+          return 1;
+        },
+      );
     default:
       process.stderr.write(
-        `usage: node scripts/bench/data-foundation.mjs --fixture|--recorder|--analytics\n`,
+        `usage: node scripts/bench/data-foundation.mjs --fixture|--recorder|--analytics|--evaluate\n`,
       );
       return 2;
   }
