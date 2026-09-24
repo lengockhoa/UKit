@@ -238,19 +238,85 @@ async function evaluate({ rawInput, projectRoot, env }) {
         continue;
       }
 
-      if (DUMP_VERBS.has(head)) {
-        for (const token of tokens.slice(1)) {
+      // Wrapper executables run the real command as their operand — `sudo cat
+      // .env` dumps the file exactly like `cat .env`, so the dump-verb check
+      // must resolve the EFFECTIVE head, not tokens[0]. Each wrapper maps to
+      // the number of positional operands it takes BEFORE the command (sudo
+      // takes none — `sudo curl` runs curl; `timeout` takes one — its
+      // duration). Unknown flags consume their operand only when it cannot be
+      // a command (not a verb/wrapper/assignment/flag), so a miss degrades to
+      // the old tokens[0] behavior rather than a false positive.
+      const WRAPPER_POSITIONALS = new Map([
+        ['sudo', 0], ['doas', 0], ['pkexec', 0], ['unshare', 0], ['nsenter', 0],
+        ['setpriv', 0], ['capsh', 0], ['systemd-run', 0], ['env', 0], ['nice', 0],
+        ['ionice', 0], ['stdbuf', 0], ['chrt', 0], ['nohup', 0], ['watch', 0],
+        ['xargs', 0], ['strace', 0], ['ltrace', 0], ['time', 0], ['command', 0],
+        ['builtin', 0], ['exec', 0], ['eval', 0],
+        ['bash', 0], ['sh', 0], ['zsh', 0], ['dash', 0], ['ksh', 0],
+        ['runuser', 1], ['sg', 1], ['su', 1], ['ssh', 1], ['mosh', 1],
+        ['timeout', 1], ['chroot', 1], ['setarch', 1], ['taskset', 1],
+        ['flock', 1],
+        ['docker', 2], ['podman', 2], ['nerdctl', 2], ['ctr', 2],
+        ['kubectl', 2], ['machinectl', 2],
+      ]);
+      const unquote = (t) => String(t || '').replace(/^["']+|["']+$/g, '');
+      const isVerbToken = (t) => DUMP_VERBS.has(unquote(t).replace(/^.*\//, ''));
+      const wrapperPositionals = (t) => WRAPPER_POSITIONALS.get(unquote(t).replace(/^.*\//, ''));
+      const isAssignToken = (t) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(t);
+      const isFlagToken = (t) => /^-[^-]?|--/.test(t);
+      let headIdx = 0;
+      let wrapperPositionalPending = 0;
+      for (;;) {
+        const t = tokens[headIdx];
+        if (t === undefined) break;
+        if (t === '--') { headIdx += 1; break; }
+        if (isAssignToken(t)) { headIdx += 1; continue; }
+        const positionalCount = wrapperPositionals(t);
+        if (positionalCount !== undefined) {
+          wrapperPositionalPending = positionalCount;
+          headIdx += 1;
+          continue;
+        }
+        if (isFlagToken(t)) {
+          headIdx += 1;
+          const next = tokens[headIdx];
+          // A flag's operand is consumed only when it cannot be the command:
+          // verbs, wrappers, assignments and further flags are never operands.
+          if (next !== undefined
+            && !isFlagToken(next)
+            && !isAssignToken(next)
+            && !isVerbToken(next)
+            && wrapperPositionals(next) === undefined) {
+            headIdx += 1;
+          }
+          continue;
+        }
+        if (wrapperPositionalPending > 0 && !isVerbToken(t)) {
+          // The wrapper's own operand (user/host/duration/image), then the
+          // next token is the real command.
+          wrapperPositionalPending -= 1;
+          headIdx += 1;
+          continue;
+        }
+        break;
+      }
+      const effectiveHead = unquote(tokens[headIdx] ?? '');
+
+      if (DUMP_VERBS.has(effectiveHead)) {
+        for (const token of tokens.slice(headIdx + 1)) {
           const cleaned = token.replace(/^["']+|["',:]+$/g, '');
           const kind = classifySecretFile(cleaned);
           if (kind && !pathAllowed(cleaned)) {
-            found.push({ label: `${head} reads ${kind}`, value: cleaned, isPath: true });
+            found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
           }
         }
       }
 
-      const headBase = head.replace(/^.*\//, '');
+      const headBase = effectiveHead.replace(/^.*\//, '');
       const CRED_USER_TOOLS = new Set(['curl', 'wget', 'ftp', 'lftp', 'aria2c', 'http', 'https']);
-      const inlineUser = /(^|\s)(-u|--user)\s+["']?([^\s"':]+):([^\s"']+)/.exec(segment);
+      // `-uuser:pass`, `-u user:pass`, `--user=user:pass`, `--user user:pass` —
+      // the old `\s+` separator missed the joined and `=` forms entirely.
+      const inlineUser = /(^|\s)(-u|--user)[\s=]*["']?([^\s"':]+):([^\s"']+)/.exec(segment);
       if (inlineUser && CRED_USER_TOOLS.has(headBase)) {
         const numericIds = /^\d+$/.test(inlineUser[3]) && /^\d+$/.test(inlineUser[4]);
         if (!numericIds) {

@@ -81,6 +81,10 @@ if [ -z "$COMMAND" ]; then
   exit 0
 fi
 
+# set -f: unquoted $COMMAND word-splits AND glob-expands — a bare `*` or `*.sh`
+# command would otherwise resolve to cwd filenames and persist an allow rule
+# for a file that was never the invoked binary.
+set -f
 BIN=""
 for token in $COMMAND; do
   case "$token" in
@@ -91,6 +95,7 @@ for token in $COMMAND; do
   BIN="$token"
   break
 done
+set +f
 
 if [ -z "$BIN" ]; then
   exit 0

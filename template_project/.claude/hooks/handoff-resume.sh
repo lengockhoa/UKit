@@ -196,7 +196,16 @@ async function emitOrdinaryResume(payload, source) {
 
   process.stdout.write(`${out.join('\n')}\n`);
   process.exit(0);
-})();
+})().catch((err) => {
+  // Advisory hook: an unexpected error must never surface as a silent masked
+  // exit — announce the degrade (SPEC §8(ii)) and exit 0 like every other path.
+  try {
+    process.stdout.write(`${JSON.stringify({
+      systemMessage: `UKit handoff-resume crashed (${String(err?.message ?? err).slice(0, 200)}) — the resume check was skipped this session start.`,
+    })}\n`);
+  } catch {}
+  process.exit(0);
+});
 NODE
 
 exit 0

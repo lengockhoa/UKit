@@ -101,7 +101,7 @@ const DANGEROUS_LITERALS = [
   'rm -rf /',
   'rm -rf ~',
   'git push --force',
-  'git push -f ',
+  'git push -f',
   'git reset --hard',
   'git clean -fd',
   '> /dev/sda',
@@ -345,9 +345,16 @@ export function isDirectRun() {
 async function main() {
   const env = process.env;
   const HOOK_DEADLINE_MS = Number.parseInt(env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
-  // .sh parity: the deadline bounded the extraction node — expiry produced an
-  // empty command and a pass (exit 0, no output).
-  const timer = setTimeout(() => process.exit(0), HOOK_DEADLINE_MS);
+  // Fail-closed (BUG-C21-03 parity): the deadline bounds the WHOLE scan —
+  // extraction plus evaluation. A wedged scan (stalled realpath, dead mount)
+  // must refuse exactly like runHook's TIMEOUT_REFUSAL, never silently pass an
+  // uninspected payload: the pre-port .sh had no scan deadline, so a hang ended
+  // as a non-zero hook error = blocked; a silent exit 0 would pass it.
+  const timer = setTimeout(() => {
+    try { process.stdout.write(TIMEOUT_REFUSAL.stdout); } catch {}
+    try { process.stderr.write(TIMEOUT_REFUSAL.stderr); } catch {}
+    process.exit(TIMEOUT_REFUSAL.code);
+  }, HOOK_DEADLINE_MS);
   if (timer && typeof timer.unref === 'function') timer.unref();
 
   let rawInput = '';

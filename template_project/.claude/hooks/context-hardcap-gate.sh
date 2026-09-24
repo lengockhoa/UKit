@@ -438,4 +438,13 @@ async function readRunCursor() {
 });
 NODE
 
-exit $?
+NODE_RC=$?
+# Fail-open parity with the in-block catch and the deadline path: a node crash
+# (missing runtime, OOM, preload failure) means the cap was never evaluated —
+# announce the degrade (SPEC §8) and release, never a silent non-blocking hook
+# error. Exit 2 (a real hard-cap block) passes through untouched.
+if [ "$NODE_RC" -ne 0 ] && [ "$NODE_RC" -ne 2 ]; then
+  printf '%s\n' '{"systemMessage":"UKit context hard-cap gate: evaluation crashed before finishing; this tool call proceeded without the hard-cap check. Run `ukit install` if this repeats."}'
+  exit 0
+fi
+exit "$NODE_RC"

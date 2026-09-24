@@ -106,3 +106,60 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec012)
+- RED_OUTPUT: |
+  tests/audit/mirrorPayload.test.js — 2 failed | 2 passed (4):
+  - "template .ukit/storage/cache ships no telemetry rows" → received ["…/hook-latency/unknown.jsonl"]
+  - "template .claude/ukit ships no hook-written state files" → received ["skill-router-state.json"]
+- Verification Output: `yarn vitest run tests/audit/mirrorPayload.test.js tests/consistency/{installedMirrorSync,templateParity,ompAgentParity,ompCommandParity,ompContextLayer,ompDocsSync,projectImportantRuntimeParity,runtimeConfigParity,cliAndMirrorSafety}.test.js tests/hooks/{ompHookBridge,asyncLock,executionLedger,resumableRunWiring,hookTelemetry,outputCompressionHook,reinjectContextHook,transientFsRetry,withFileLock}.test.js` → **Test Files 19 passed (19), Tests 356 passed (356)**, exit 0.
+- Status: PASS
+
+### Defects found + fixed (2)
+
+1. **`template_project/.ukit/storage/cache/hook-latency/unknown.jsonl`** — stale dev-session
+   telemetry rows shipped via manifest item `runtime-cache` (directory item) into every
+   installed project's `.ukit/storage/cache/hook-latency/`. Dead payload + leaked session
+   metadata. Deleted file + empty `hook-latency/` dir (runtime `mkdirSync`s it on demand;
+   `buildPlan` walks dirs file-by-file so an empty source dir installs nothing).
+2. **`template_project/.claude/ukit/skill-router-state.json`** — stale hook-runtime state
+   committed to the template. Never installed (manifest ships only `index/*.mjs` +
+   `runtime/` items; confirmed: fresh `sync-installed-mirror.mjs` run produces a mirror
+   without it) — dead payload that also falsifies template↔mirror diffs. Deleted.
+
+### Drift findings (documented, no fix surface here)
+
+- **`.claude/ukit/index/detectProjectContext.js`** (installed, main checkout): stale copy
+  of `src/context/detectProjectContext.js` missing the corrupt-`package.json` `.catch`
+  guard, and imports `../core/fileOps.js` + `../core/packageManager.js` which are NOT
+  installed under `.claude/ukit/` — the file is dead/broken in-place. It is mirror-only
+  (no template source, no manifest item): the current template already resolved the
+  direction correctly (not shipped). Recommendation: delete the stale installed file in
+  the main checkout; left untouched per audit-only rule.
+- **`.codex/settings.json`** installed-vs-template: differences are rendered tokens
+  (`{{runtime.packageManager}}`, `{{verification.requiredBeforeCompletion}}`) plus one
+  installed-only dead key `advisorField`/`orchestration.advisorEnabled` with zero
+  consumers anywhere in `src/`, `scripts/`, `template_project/`, `tests/` — stale
+  installed copy, template already correct. Documented runtime/render state.
+- **`.claude/ukit/`** mirror-only extras in the main checkout (`*.bak` backups,
+  `.ukit/backups/`, `triage-cache.json`, `verification-progress.json`,
+  `verify-context-cache.json`, `.smbdeleteAAA5431018`) — all documented runtime state
+  per Test Case 2; `sync-installed-mirror.mjs` reports `0 written, 0 mirror-only left
+  in place` on a fresh worktree mirror.
+
+### Audit coverage notes
+
+Read/audited: all 49 `template_project/.claude/ukit/**` files (index/*.mjs incl.
+route-task.mjs, unic-decision.mjs, unic-gateway.mjs, extract-image.mjs, index-core.mjs
+structure; runtime/*.mjs incl. compact-threshold, output-compression, reinject-context,
+hook-telemetry.mjs/.sh, async-lock, hook-input, hook-payload-store), `skill-router-state.json`,
+`template_project/.omp/**` (11 files), `template_project/.codex/**` (2),
+`template_project/.ukit/**` (1). `.mjs`↔`src/` twins spot-diffed (route-catalog
+byte-identical; unic-decision protocol section matches src/decision/protocol.js;
+detectProjectContext drift above). No additional logic defects found in audited files —
+the heavy modules carry extensive prior-cycle fix annotations (BUG-C21/C22/C23, TASK-008/
+016/018/019/028) consistent with their tests all passing.

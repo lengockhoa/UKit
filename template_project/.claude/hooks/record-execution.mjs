@@ -118,6 +118,18 @@ export function isDirectRun() {
 
 async function main() {
   const env = process.env;
+  // The .sh wrapper exports UKIT_HOOK_DEADLINE_MS but this entry point never
+  // armed it: a wedged ledger import or stalled read hung the hook until the
+  // host killed it — a silent pass for a receipt that was never recorded.
+  // Deadline expiry is a failed runtime: emit the same loud line the .sh
+  // prints for a non-zero node exit (advisory posture kept: exit 0).
+  const HOOK_DEADLINE_MS = Number.parseInt(env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
+  const timer = setTimeout(() => {
+    try { process.stdout.write(RUNTIME_FAILED); } catch {}
+    process.exit(0);
+  }, HOOK_DEADLINE_MS);
+  if (timer && typeof timer.unref === 'function') timer.unref();
+
   let rawInput = '';
   try {
     rawInput = await fsp.readFile(env.INPUT_FILE || '', 'utf8');
@@ -125,7 +137,7 @@ async function main() {
     // No staged payload — silent advisory pass, same as an unreadable INPUT.
   }
   const projectRoot = env.PROJECT_ROOT || process.cwd();
-  const verdict = await record({ rawInput, projectRoot, env });
+  const verdict = await record({ rawInput, projectRoot, env, deadlineMs: HOOK_DEADLINE_MS });
   if (verdict.stdout) process.stdout.write(verdict.stdout);
   process.exit(0);
 }

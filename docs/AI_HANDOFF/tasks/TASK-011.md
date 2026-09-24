@@ -26,7 +26,7 @@ Special attention: `skill-router.sh` (3.3k lines), `verification-guard.sh`,
 
 ## Progress
 
-(planner note: append milestone entries per template contract)
+- 2026-09-24T11:29:00+07:00 · milestone: audit+fixes green · last-green: 518/518 tests pass (16 files, incl. new templateHooks suite 36/36) · files: template_project/.claude/hooks/{block-dangerous.mjs,record-execution.mjs,sensitive-data-guard.mjs,session-episode.sh,handoff-model-guard.sh,context-hardcap-gate.sh,handoff-resume.sh,auto-allow-bash.sh}, tests/audit/templateHooks.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -96,3 +96,84 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec011)
+- RED_OUTPUT: 22 failing assertions across 10 defect regressions on pre-fix code (spec cases 1–5 all passed pre-fix):
+  - D1 `block-dangerous.mjs` deadline → `expected null to be 2` (silent exit-0 pass on wedged scan)
+  - D2 `record-execution.mjs` deadline → `expected 20003 to be less than 15000` (no deadline arm; wedged read hung to kill)
+  - D3 `session-episode.sh` stage watchdog → held stdin cut at hardcoded 2s, not `UKIT_HOOK_STAGE_MS=300`
+  - D4 `handoff-model-guard.sh` node crash → silent exit 1, no systemMessage
+  - D5 `context-hardcap-gate.sh` node crash → silent exit 1, no systemMessage
+  - D6 `handoff-resume.sh` in-block throw → unhandled rejection, masked silent exit
+  - D7 `auto-allow-bash.sh` `*` command → glob-expanded to cwd file `aaa-tool`, rule `Bash(aaa-tool:*)` persisted
+  - D8 `git push -f` (no remote args) → passed both twins (literal required trailing space)
+  - D9 `curl -uuser:pass`, `curl --user=user:pass` → passed (regex required `\s+` separator)
+  - D10 `sudo cat .env`, `sudo -u root cat .env`, `timeout 10 cat .env`, `env cat .env`, `env FOO=1 cat .env`, `nice -n 10 cat .env`, `bash -c 'cat .env'`, `eval 'cat .env'`, `xargs cat .env`, `watch cat .env`, `sudo curl -u user:pass …` → all passed (dump-verb check read tokens[0] only)
+
+### Per-file findings (all 27 files read)
+
+| File | Finding |
+|---|---|
+| block-dangerous.sh | clean — thin wrapper, salvage + deny fail-closed paths verified |
+| block-dangerous.mjs | **D1** deadline `exit 0` silent pass (fail-open on fail-closed gate); **D8** `'git push -f '` literal missed bare `git push -f` |
+| record-execution.sh | clean — staging + loud failure path verified |
+| record-execution.mjs | **D2** `main()` never armed `UKIT_HOOK_DEADLINE_MS` nor forwarded `deadlineMs` — wedged ledger/read hung the hook |
+| sensitive-data-guard.sh | clean — salvage + fail-closed exits verified |
+| sensitive-data-guard.mjs | **D9** `-u` regex missed joined/`=` credential forms; **D10** dump-verb check read `tokens[0]` only — `sudo`/`env`/`timeout`/`bash -c`/`xargs`/`watch` wrappers bypassed the secret-file scan |
+| session-episode.sh | **D3** stdin watchdog hardcoded `sleep 2`, ignoring `UKIT_HOOK_STAGE_MS` |
+| handoff-model-guard.sh | **D4** node crash → silent exit 1 (deadline path announces + exits 0; crash did not) |
+| context-hardcap-gate.sh | **D5** node crash → silent exit 1 (in-block catch announces + exits 0; crash did not) |
+| handoff-resume.sh | **D6** node IIFE had no `.catch` — unhandled rejection exited 1, masked by `|| true` |
+| auto-allow-bash.sh | **D7** unquoted `for token in $COMMAND` glob-expanded `*`/`*.sh` into cwd filenames → wrong allow rules persisted |
+| completion-gate.sh | clean — bounded coordinator spawn + crash-streak breaker verified |
+| compress-output.sh | clean — bounded staging + delegated deadline |
+| auto-prune-bash.sh | clean — no stdin, locked atomic mutation, audit-log bound |
+| context-window-guard.sh | clean — abort controller + tail-bounded scan + advisory exits |
+| vision-router.sh | clean — async spawn with SIGKILL abort, bounded capture, fail-open |
+| verification-guard.sh | clean — async lock budget, advisory-only verdicts, catch announces |
+| skill-router.sh | clean — provisional state write before slow paths, sidecar+exit-fold audit, all-async fs |
+| stale-spec-guard.sh | clean — delegated script self-arms deadline + announces crashes |
+| task-watchdog.sh | clean — Stop delegate bounded by kill timer, PostToolUse advisory |
+| protect-files.sh | clean — salvage + deny/ask matrix verified |
+| project-important.sh | clean — cache fast path skips stdin, fingerprint+checksum key |
+| reset-compact-pressure.sh | clean — session-scoped reset, bounded lock, deadline announces |
+| reinject-context.sh | clean — delegates to deadline-armed runtime |
+| pre-edit-backup.sh | clean — delegated script self-arms deadline |
+| post-edit-verify.sh | clean — delegated script self-arms deadline |
+| session-start.md | clean — all referenced docs exist in template |
+
+### Fixes applied
+
+- **D1** `block-dangerous.mjs`: deadline now emits `TIMEOUT_REFUSAL` (stdout+stderr) and exits 2 — parity with `runHook` and `sensitive-data-guard.mjs`; a wedged scan can never silently pass.
+- **D2** `record-execution.mjs`: `main()` arms `UKIT_HOOK_DEADLINE_MS` (default 3000) → emits `RUNTIME_FAILED` + exit 0 (advisory posture kept), and forwards `deadlineMs` into `record()` → ledger lock budget.
+- **D3** `session-episode.sh`: watchdog sleep derives from `UKIT_HOOK_STAGE_MS` (default 2000) like every sibling hook.
+- **D4** `handoff-model-guard.sh`: `NODE_RC ∉ {0,2}` → systemMessage + exit 0 (fail-open parity with its deadline path).
+- **D5** `context-hardcap-gate.sh`: `NODE_RC ∉ {0,2}` → systemMessage + exit 0 (fail-open parity with its in-block catch).
+- **D6** `handoff-resume.sh`: node IIFE `.catch` → systemMessage + exit 0.
+- **D7** `auto-allow-bash.sh`: `set -f` around the token loop — command text can never glob-expand into a rule.
+- **D8** `block-dangerous.mjs`: literal `'git push -f '` → `'git push -f'` (bare `git push -f` now blocked; `git push -f origin` still matches).
+- **D9** `sensitive-data-guard.mjs`: inline-credential regex `(-u|--user)\s+` → `(-u|--user)[\s=]*` — catches `-uuser:pass` and `--user=user:pass`.
+- **D10** `sensitive-data-guard.mjs`: effective-head resolution — unwraps 40+ wrapper executables (sudo/env/timeout/bash -c/xargs/watch/docker exec/ssh/…) with per-wrapper positional-operand counts; conservative flag-operand rule (operand consumed only when it cannot be a command). `sudo cat .env` etc. now blocked; `sudo ls .env`, `sudo echo hi` still pass.
+
+### Verification Output
+
+```
+$ ../../node_modules/.bin/vitest run tests/audit/templateHooks.test.js tests/hooks/blockDangerous.test.js tests/hooks/blockDangerousModule.test.js tests/hooks/sensitiveDataGuard.test.js tests/hooks/sensitiveDataGuardModule.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/contextWindowGuard.test.js tests/hooks/completionGateWrapper.test.js tests/hooks/handoffResumeHook.test.js tests/hooks/skillRouterHook.test.js tests/hooks/taskWatchdog.test.js tests/hooks/protectFiles.test.js tests/hooks/projectImportantHook.test.js tests/hooks/sessionEpisode.test.js tests/hooks/stopCoordinator.test.js tests/hooks/hookInputBounds.test.js
+ Test Files 16 passed (16)
+      Tests 518 passed (518)
+  Duration 37.71s
+```
+
+(`yarn vitest` unavailable in the worktree — no local node_modules; ran the repo's vitest binary directly, same suite.) `bash -n` clean on all 5 edited `.sh` files; `node --check` clean on all 3 edited `.mjs` files. Live `.claude/` mirror re-synced via `node bin/ukit install` inside the worktree (byte-identity tests green).
+
+### Notes
+
+- `.sh`↔`.mjs` twin parity (FR-006): the `.sh` twins are thin wrappers delegating to the `.mjs` modules — verdict parity suite (`blockDangerousModule.test.js`, corpus parity direct+chain) green after fixes.
+- Deferred observation (not fixed — policy choice, not a defect): `protect-files.sh` blocks writes to `.env|.env.local|.env.production` only, while `sensitive-data-guard` classifies all `.env.*` as secret. Asymmetric but consistent with each file's documented intent; flagged for @planner if a unified policy is wanted.
+- Deferred observation (not fixed): `process.exit()` cannot terminate a node process while a libuv threadpool syscall (e.g. FIFO `open`) is pending — `uv_library_shutdown` drains the pool. The deadline paths fixed in D1/D2 cover event-loop-pending work; a truly blocked syscall still needs the host's outer timeout (documented backstop, same as every other hook).
+
+STATUS: PASS

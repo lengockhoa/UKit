@@ -64,11 +64,18 @@ if [ -e /dev/fd/0 ]; then
   exec 8<&0
   head -c 65537 <&8 > "$UKIT_INPUT_FILE" 2>/dev/null &
   UKIT_HEAD_PID=$!
-  # UKIT_HOOK_STAGE_MS:-2000 — bounded wait for the staged payload.
+  # UKIT_HOOK_STAGE_MS:-2000 — bounded wait for the staged payload (same derived
+  # budget every other hook uses; a hardcoded sleep ignored the operator knob).
+  __ukit_ep_stage_ms="${UKIT_HOOK_STAGE_MS:-2000}"
+  case "$__ukit_ep_stage_ms" in
+    ''|*[!0-9]*) __ukit_ep_stage_ms=2000 ;;
+  esac
+  [ "$__ukit_ep_stage_ms" -gt 0 ] 2>/dev/null || __ukit_ep_stage_ms=2000
+  printf -v __ukit_ep_stage_s '%d.%03d' $((__ukit_ep_stage_ms / 1000)) $((__ukit_ep_stage_ms % 1000))
   # TASK-002: detach the watchdog's inherited stdout/stderr — otherwise a
   # captured-stdio caller (hook-chain-runner) sees the pipe held open ~2s
   # after the script exits, inflating the SessionEnd residual to ~2000ms.
-  ( sleep 2; kill "$UKIT_HEAD_PID" 2>/dev/null ) >/dev/null 2>&1 &
+  ( sleep "$__ukit_ep_stage_s"; kill "$UKIT_HEAD_PID" 2>/dev/null ) >/dev/null 2>&1 &
   UKIT_WATCH_PID=$!
   wait "$UKIT_HEAD_PID" 2>/dev/null
   kill "$UKIT_WATCH_PID" 2>/dev/null

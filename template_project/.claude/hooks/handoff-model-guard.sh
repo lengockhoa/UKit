@@ -386,4 +386,12 @@ process.exit(0);
 })();
 NODE
 
-exit $?
+NODE_RC=$?
+# Fail-open parity with the deadline path above: a node crash (missing runtime,
+# OOM, preload failure) means the tier check never ran — announce the degrade
+# (SPEC §8) and release, never a silent non-blocking hook error.
+if [ "$NODE_RC" -ne 0 ] && [ "$NODE_RC" -ne 2 ]; then
+  printf '%s\n' '{"systemMessage":"UKit handoff-model-guard: evaluation crashed before finishing; this tool call proceeded without the model check. Run `ukit install` if this repeats."}'
+  exit 0
+fi
+exit "$NODE_RC"
