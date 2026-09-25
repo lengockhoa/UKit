@@ -1,5 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { compactContextBlock, readCompactHistory, recordCompaction } from '../../src/core/compact/index.js';
@@ -9,6 +10,25 @@ import {
   readPromptCacheEntry,
   writePromptCacheEntry,
 } from '../../src/core/token/index.js';
+
+const PROMPT_CACHE_REL = path.join('.ukit', 'storage', 'cache', 'prompt-cache.json');
+
+// TASK-003 (SPEC §5 FR-019) — stall the FIRST `<file>.tmp-*` writeFile so a
+// concurrent writer completes its full read→write cycle inside the stall
+// window. Pre-fix both writers read the same empty cache then last-write-wins;
+// post-fix the second writer's locked re-read merges over the first commit.
+function stallNextTmpWrite(delayMs = 150) {
+  const realWriteFile = fsSync.promises.writeFile.bind(fsSync.promises);
+  let stalled = false;
+  const spy = vi.spyOn(fsSync.promises, 'writeFile').mockImplementation(async (target, ...rest) => {
+    if (!stalled && typeof target === 'string' && target.includes('.tmp-')) {
+      stalled = true;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+    return realWriteFile(target, ...rest);
+  });
+  return () => spy.mockRestore();
+}
 
 let tmpDir;
 
@@ -134,6 +154,25 @@ describe('token pipeline', () => {
       readPromptCacheEntry(tmpDir, 'memory-recall:absent', { touch: true }),
     ).resolves.toBeNull();
   });
+  // TASK-003 case #3 (SPEC §5 FR-019): the prompt-cache read-merge-write used to
+  // run with no lock — a slower writer overwrote a concurrent writer's commit
+  // because both merged over the same empty snapshot.
+  it('two concurrent writePromptCacheEntry calls converge — both entries survive', async () => {
+    const restore = stallNextTmpWrite();
+    try {
+      await Promise.all([
+        writePromptCacheEntry(tmpDir, { requestKey: 'rmw:writer-a', content: 'a' }),
+        writePromptCacheEntry(tmpDir, { requestKey: 'rmw:writer-b', content: 'b' }),
+      ]);
+    } finally {
+      restore();
+    }
+
+    const doc = JSON.parse(await fs.readFile(path.join(tmpDir, PROMPT_CACHE_REL), 'utf8'));
+    const keys = doc.entries.map((entry) => entry.requestKey).sort();
+    expect(keys).toEqual(['rmw:writer-a', 'rmw:writer-b']);
+  });
+
 });
 
 describe('compact runtime history', () => {

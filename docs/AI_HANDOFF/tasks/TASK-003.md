@@ -20,6 +20,8 @@ Two prompt-cache fixes across all three copies: (a) the shipped `token-utils.mjs
 
 ## Progress
 
+- 2026-09-25T22:31+07:00 · milestone: green — locked-RMW + touch guard land on src + twins · last-green: vitest run tests/liveness/tokenUtilsLockSpin.test.js tests/core/tokenPipeline.test.js → 14/14 pass (4 new tests RED first: twin+src lost-update, twin EACCES touch, stale-lock assert) · files: src/core/token/index.js, template_project/.claude/ukit/runtime/token-utils.mjs, .claude/ukit/runtime/token-utils.mjs, tests/core/tokenPipeline.test.js, tests/liveness/tokenUtilsLockSpin.test.js · drift: .claude/ukit/runtime/token-utils.mjs is a declared target file; it is gitignored so it lives untracked in main repo — copied byte-identical from worktree twin (cmp verified)
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -64,3 +66,56 @@ yarn vitest run tests/liveness/tokenUtilsLockSpin.test.js tests/core/tokenPipeli
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec003-3)
+- STATUS: DONE
+
+### What changed
+
+- `src/core/token/index.js`: touch path (`readPromptCacheEntry`), `writePromptCacheEntry`, and `deletePromptCacheEntries` now run their read-merge-write inside `withFileLock(promptCachePath)` from `fileOps.js`. The locked section RE-READS the document so merges apply to freshest state (lost entries/hitCounts closed). Touch: lock-busy or entry-gone-under-lock degrades to the in-memory `touchedEntry` (never rejects, never writes unlocked). Write: lock-busy returns freshest doc; the write is skipped+journaled, never unlocked. Delete: lock-busy → `{removed:0}`, consistent with the never-throw contract.
+- `template_project/.claude/ukit/runtime/token-utils.mjs` AND `.claude/ukit/runtime/token-utils.mjs` (byte-identical, `cmp` verified): (a) touch-path write wrapped in try/catch → returns `touchedEntry` on writeJson failure — the FR-009 guard the twins never received (the twin imported `withFileLock` but never used it); (b) same locked-RMW via the module's own `withFileLock`. Write busy→`null` (same as invalid-entry path). Root `.claude` twin is gitignored/untracked — copied from the worktree twin after edit; drift noted in Progress.
+
+### RED output (before fix)
+
+```
+FAIL tests/core/tokenPipeline.test.js > two concurrent writePromptCacheEntry calls converge — both entries survive
+AssertionError: expected [ 'rmw:writer-a' ] to deeply equal [ 'rmw:writer-a', 'rmw:writer-b' ]
+FAIL tests/liveness/tokenUtilsLockSpin.test.js > two concurrent writePromptCacheEntry calls converge — both entries survive
+AssertionError: expected [ 'rmw:writer-a' ] to deeply equal [ 'rmw:writer-a', 'rmw:writer-b' ]
+FAIL tests/liveness/tokenUtilsLockSpin.test.js > reclaims a .lock dir owned by a dead process past staleMs, then writes
+AssertionError: expected true to be false  (pre-seeded lock dir never touched — no lock use)
+FAIL tests/liveness/tokenUtilsLockSpin.test.js > touch:true still resolves the bumped entry when the cache dir is unwritable
+Error: EACCES: permission denied, open '.../prompt-cache.json.tmp-...'  (twin touch path threw — missing FR-009 guard)
+Test Files  2 failed (2) — 4 failed | 10 passed (14)
+```
+
+### Verification Output
+
+```
+command: ../../node_modules/.bin/vitest run tests/liveness/tokenUtilsLockSpin.test.js tests/core/tokenPipeline.test.js   (worktree cwd; == §Verification Commands)
+ ✓ tests/core/tokenPipeline.test.js (8 tests) 189ms
+ ✓ tests/liveness/tokenUtilsLockSpin.test.js (6 tests) 713ms
+ Test Files  2 passed (2) | Tests  14 passed (14) | Duration 885ms
+command: cmp ../../.claude/ukit/runtime/token-utils.mjs template_project/.claude/ukit/runtime/token-utils.mjs → no output; twins byte-identical
+related-suites: fileOpsLockSpin, stateFileLocks, withFileLock → pass. contextHardcapGate + recordExecutionModule "live mirror missing" failures are environmental: .claude/ mirrors are gitignored and don't exist inside worktrees — pre-existing, unrelated to this diff.
+```
+
+### Test placement note
+
+§Test Cases table mapped cases 1/2/5 to `tests/core/tokenPipeline.test.js` and 3/4 to `tests/liveness/tokenUtilsLockSpin.test.js`. Implemented: cases 1/2/5 already existed for src in tokenPipeline (extended with case 3 there); the TWIN copies of cases 2/3/4/5 went into `tokenUtilsLockSpin.test.js` — the file the task says already exercises the twin's lock machinery — so both copies of every case are covered.
+
+### Files changed
+
+- `src/core/token/index.js` — locked RMW on all three cache mutators
+- `template_project/.claude/ukit/runtime/token-utils.mjs` — touch guard + locked RMW
+- `.claude/ukit/runtime/token-utils.mjs` — byte-identical copy of the twin (untracked/gitignored)
+- `tests/core/tokenPipeline.test.js` — src concurrency test (case 3)
+- `tests/liveness/tokenUtilsLockSpin.test.js` — twin cases 2/3/4/5
+
+### Milestone commit
+
+- `9b10064b` on `handoff/task-003` (inside worktree only; nothing pushed)

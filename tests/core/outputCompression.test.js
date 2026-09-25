@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -666,5 +667,135 @@ describe('output compression — budget options (TASK-001)', () => {
     const loose = compressToolOutput({ command: 'run', stdout, maxTokens: 600 });
 
     expect(tight.keptLineCount).toBeLessThan(loose.keptLineCount);
+  });
+});
+
+describe('output compression — runtime mirror unwritable tee (TASK-004)', () => {
+  // The shipped mirror (template_project/.claude/ukit/runtime/output-compression.mjs)
+  // exports no library API — persistRawOutput is private to its CLI main(). The
+  // execution path can therefore only be exercised by running the script the way
+  // the PostToolUse hook does: `node output-compression.mjs` with hook JSON on
+  // stdin and CLAUDE_PROJECT_DIR pointing at the project root.
+  const PROJECT_ROOT = path.resolve(process.cwd());
+  const MIRROR_SCRIPT = path.join(
+    PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'output-compression.mjs');
+  // Outputs must clear the 600-token skip-small fast path; ~800 tokens of filler
+  // keeps every payload over budget so persistRawOutput is always reached.
+  const OVER_BUDGET_PAD = '\n' + Array.from({ length: 200 }, () => 'total 9999').join('\n');
+
+  function buildPayload(overrides = {}) {
+    return JSON.stringify({
+      tool_input: { command: 'npx vitest run tests/auth/login.test.js' },
+      tool_output: {
+        stdout: [
+          ' RUN  v2.1.9 /repo',
+          'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+          'Error: invalid token',
+          ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+          'AssertionError: expected 401 to be 403',
+          '      Tests  1 failed | 42 passed (43)',
+        ].join('\n') + OVER_BUDGET_PAD,
+        stderr: '',
+        exitCode: 1,
+        ...overrides,
+      },
+    });
+  }
+
+  function runMirror(cwd) {
+    return execFileSync(process.execPath, [MIRROR_SCRIPT], {
+      cwd,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
+      input: buildPayload(),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  }
+
+  async function writeMirrorConfig(projectRoot) {
+    await fs.mkdir(path.join(projectRoot, '.ukit', 'storage', 'cache'), { recursive: true });
+    await fs.writeFile(
+      path.join(projectRoot, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ tokenPipeline: { outputCompression: true, promptCache: false } }, null, 2) + '\n',
+      'utf8',
+    );
+  }
+
+  async function readHistoryEntries(projectRoot) {
+    return JSON.parse(
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    ).entries;
+  }
+
+  // case 1 — happy: a writable tee dir persists the raw log and the compressed
+  // summary reaches stdout with the recovery hint.
+  it('persists raw failure output to the tee dir and prints the compact summary', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-happy');
+    await writeMirrorConfig(projectRoot);
+
+    const output = runMirror(projectRoot);
+
+    expect(output).toContain('AssertionError: expected 401 to be 403');
+    expect(output).toContain('Full output: .ukit/storage/cache/tee/');
+
+    const entries = await readHistoryEntries(projectRoot);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.rawSaved).toBe(true);
+    expect(entries[0]?.rawBytes).toBeGreaterThan(0);
+    expect(entries[0]?.rawPath).toMatch(/^\.ukit\/storage\/cache\/tee\/.+\.log$/);
+    expect(entries[0]?.recoveryReason).toBe('failure');
+  });
+
+  // case 2 — regression (mkdir fails): a non-directory entry sits where the tee
+  // dir should be. Pre-fix persistRawOutput rethrows, main().catch exits 1 and
+  // the compressed output is LOST — execFileSync throws on the non-zero exit.
+  it('exits 0 with the compressed summary when the tee dir is blocked by a file', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-blocked-tee');
+    await writeMirrorConfig(projectRoot);
+    await fs.writeFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee'), 'not a directory', 'utf8');
+
+    const output = runMirror(projectRoot);
+
+    expect(output).toContain('AssertionError: expected 401 to be 403');
+    expect(output).not.toMatch(/Full output:/i);
+
+    const entries = await readHistoryEntries(projectRoot);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.rawSaved).toBe(false);
+    expect(entries[0]?.rawPath).toBe('');
+    expect(entries[0]?.rawBytes).toBe(0);
+    expect(entries[0]?.recoveryReason).toBe('failure');
+  });
+
+  // case 3 — edge (writeFile fails): tee dir exists but is chmod-0, so mkdir
+  // succeeds and the raw writeFile itself hits EACCES.
+  it('exits 0 with the compressed summary when the tee dir is not writable', async (t) => {
+    if (process.platform === 'win32') {
+      return t.skip('chmod-based EACCES fixture is POSIX-only');
+    }
+    if (process.geteuid && process.geteuid() === 0) {
+      return t.skip('running as root — chmod 0 does not produce EACCES');
+    }
+    const projectRoot = path.join(tmpDir, 'mirror-chmod-tee');
+    await writeMirrorConfig(projectRoot);
+    const teeDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
+    await fs.mkdir(teeDir, { recursive: true });
+    await fs.chmod(teeDir, 0o000);
+
+    let output;
+    try {
+      output = runMirror(projectRoot);
+    } finally {
+      await fs.chmod(teeDir, 0o700).catch(() => {});
+    }
+
+    expect(output).toContain('AssertionError: expected 401 to be 403');
+    expect(output).not.toMatch(/Full output:/i);
+
+    const entries = await readHistoryEntries(projectRoot);
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.rawSaved).toBe(false);
+    expect(entries[0]?.rawPath).toBe('');
+    expect(entries[0]?.rawBytes).toBe(0);
   });
 });

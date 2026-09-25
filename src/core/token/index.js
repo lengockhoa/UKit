@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { buildRuntimePaths } from '../runtimePaths.js';
 
 export const DEFAULT_PROMPT_CACHE_MAX_ENTRIES = 20;
@@ -265,15 +265,39 @@ export async function readPromptCacheEntry(
     lastHitAt: Date.now(),
     hitCount: (entry.hitCount ?? 0) + 1,
   };
-  const entries = [
-    touchedEntry,
-    ...cache.entries.slice(0, entryIndex),
-    ...cache.entries.slice(entryIndex + 1),
-  ].slice(0, maxEntries);
   try {
-    const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
-    await writePromptCacheDocument(projectRoot, nextDocument);
-    return nextDocument.entries[0] ?? touchedEntry;
+    const runtimePaths = buildRuntimePaths(projectRoot);
+    // SPEC §5 FR-019: the touch's read-merge-write runs under the cache-file
+    // lock — concurrent hook processes used to merge over the same snapshot
+    // and drop hitCounts/entries. The lock RE-READS the document so the merge
+    // applies to the freshest state, and an entry a concurrent delete already
+    // dropped is never resurrected.
+    const locked = await withFileLock(runtimePaths.promptCachePath, async () => {
+      const lockedCache = await readPromptCacheDocument(projectRoot, { maxEntries });
+      const lockedIndex = lockedCache.entries.findIndex(
+        (lockedEntry) => lockedEntry.requestKey === requestKey,
+      );
+      if (lockedIndex < 0) {
+        return null;
+      }
+      const mergedEntry = {
+        ...lockedCache.entries[lockedIndex],
+        updatedAt: Date.now(),
+        lastHitAt: Date.now(),
+        hitCount: (lockedCache.entries[lockedIndex].hitCount ?? 0) + 1,
+      };
+      const entries = [
+        mergedEntry,
+        ...lockedCache.entries.slice(0, lockedIndex),
+        ...lockedCache.entries.slice(lockedIndex + 1),
+      ].slice(0, maxEntries);
+      const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
+      await writePromptCacheDocument(projectRoot, nextDocument);
+      return nextDocument.entries[0] ?? mergedEntry;
+    });
+    // Lock-busy (fail-closed skip, journaled) or entry-gone-under-lock →
+    // degrade to the in-memory touched entry, same as the failure path below.
+    return locked ?? touchedEntry;
   } catch {
     // TASK-006 (SPEC §5 FR-009): the touch-write is a side effect of a READ —
     // a full/unwritable cache (EACCES, ENOSPC, ...) must never reject the
@@ -295,14 +319,23 @@ export async function writePromptCacheEntry(
     return readPromptCacheDocument(projectRoot, { maxEntries });
   }
 
-  const cache = await readPromptCacheDocument(projectRoot, { maxEntries });
-  const entries = [
-    normalizedEntry,
-    ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
-  ].slice(0, maxEntries);
-  const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
-  await writePromptCacheDocument(projectRoot, nextDocument);
-  return nextDocument;
+  const runtimePaths = buildRuntimePaths(projectRoot);
+  // SPEC §5 FR-019: the merge must re-read under the lock — merging over a
+  // pre-lock snapshot is the lost-update race this lock exists to close, and
+  // no code path may write the cache unlocked.
+  const lockedDocument = await withFileLock(runtimePaths.promptCachePath, async () => {
+    const cache = await readPromptCacheDocument(projectRoot, { maxEntries });
+    const entries = [
+      normalizedEntry,
+      ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
+    ].slice(0, maxEntries);
+    const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
+    await writePromptCacheDocument(projectRoot, nextDocument);
+    return nextDocument;
+  });
+  // Lock-busy → the write was skipped (journaled); return the freshest doc so
+  // callers keep a consistent shape without an unlocked write.
+  return lockedDocument ?? readPromptCacheDocument(projectRoot, { maxEntries });
 }
 
 /**
@@ -317,18 +350,26 @@ export async function deletePromptCacheEntries(projectRoot, { selectedIds } = {}
   try {
     const ids = new Set(Array.isArray(selectedIds) ? selectedIds : []);
     if (ids.size === 0) return { removed: 0 };
-    const cache = await readPromptCacheDocument(projectRoot);
-    if (cache.entries.length === 0) return { removed: 0 };
-    const kept = cache.entries.filter((entry) => {
-      const entryIds = Array.isArray(entry?.metadata?.selectedIds)
-        ? entry.metadata.selectedIds
-        : [];
-      return !entryIds.some((id) => ids.has(id));
+    const runtimePaths = buildRuntimePaths(projectRoot);
+    // SPEC §5 FR-019: the filter+rewrite is a read-merge-write and runs under
+    // the cache-file lock — a purge racing a cache writer must not resurrect
+    // (or lose) entries. Lock-busy → the purge is skipped (journaled) and the
+    // function reports its usual no-op shape.
+    const locked = await withFileLock(runtimePaths.promptCachePath, async () => {
+      const cache = await readPromptCacheDocument(projectRoot);
+      if (cache.entries.length === 0) return { removed: 0 };
+      const kept = cache.entries.filter((entry) => {
+        const entryIds = Array.isArray(entry?.metadata?.selectedIds)
+          ? entry.metadata.selectedIds
+          : [];
+        return !entryIds.some((id) => ids.has(id));
+      });
+      const removed = cache.entries.length - kept.length;
+      if (removed === 0) return { removed: 0 };
+      await writePromptCacheDocument(projectRoot, { entries: kept });
+      return { removed };
     });
-    const removed = cache.entries.length - kept.length;
-    if (removed === 0) return { removed: 0 };
-    await writePromptCacheDocument(projectRoot, { entries: kept });
-    return { removed };
+    return locked ?? { removed: 0 };
   } catch {
     return { removed: 0 };
   }

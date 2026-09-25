@@ -159,6 +159,45 @@ describe('compress-output hook', () => {
     expect(rawFailureOutput).toContain('AssertionError: expected 401 to be 403');
   });
 
+  // TASK-004: when the tee dir is unwritable the shipped mirror used to rethrow
+  // from persistRawOutput → hook exits 1 → execFileSync throws and the model
+  // loses the compressed output entirely. The hook must still resolve with the
+  // summary; only the raw-file metadata degrades.
+  it('still returns the compressed summary when the tee dir is unwritable', async () => {
+    const payload = JSON.stringify({
+      tool_input: { command: 'npx vitest run tests/auth/login.test.js' },
+      tool_output: {
+        stdout: [
+          ' RUN  v2.1.9 /repo',
+          'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+          'Error: invalid token',
+          ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+          'AssertionError: expected 401 to be 403',
+          '      Tests  1 failed | 42 passed (43)',
+        ].join('\n') + OVER_BUDGET_PAD,
+        stderr: '',
+        exitCode: 1,
+      },
+    });
+
+    // A non-directory entry where the tee dir belongs → mkdir fails (EEXIST-class).
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'tee'), 'not a directory', 'utf8');
+
+    const output = runHook({ cwd: tmpDir, input: payload });
+
+    expect(output).toContain('AssertionError: expected 401 to be 403');
+    expect(output).not.toMatch(/Full output:/i);
+
+    const outputHistory = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+    expect(outputHistory.entries).toHaveLength(1);
+    expect(outputHistory.entries[0]?.rawSaved).toBe(false);
+    expect(outputHistory.entries[0]?.rawPath).toBe('');
+    expect(outputHistory.entries[0]?.rawBytes).toBe(0);
+    expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
+  });
+
   it('shortens project-root absolute paths and dedupes repeated compressed history entries when prompt cache is off', async () => {
     await fs.writeFile(
       path.join(tmpDir, '.ukit', 'storage', 'config.json'),

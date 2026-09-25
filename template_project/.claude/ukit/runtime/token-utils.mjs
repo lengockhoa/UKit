@@ -482,15 +482,49 @@ export async function readPromptCacheEntry(projectRoot, requestKey, { maxEntries
     lastHitAt: Date.now(),
     hitCount: (entry.hitCount ?? 0) + 1,
   };
-  const nextDocument = normalizePromptCacheDocument({
-    entries: [
-      touchedEntry,
-      ...cache.entries.slice(0, entryIndex),
-      ...cache.entries.slice(entryIndex + 1),
-    ],
-  }, { maxEntries });
-  await writeJson(runtimePaths.promptCachePath, nextDocument);
-  return nextDocument.entries[0] ?? touchedEntry;
+  try {
+    // SPEC §5 FR-019: the touch's read-merge-write runs under the cache-file
+    // lock — concurrent hook processes used to merge over the same snapshot
+    // and drop hitCounts/entries. The lock RE-READS the document so the merge
+    // applies to the freshest state, and an entry a concurrent purge already
+    // dropped is never resurrected.
+    const locked = await withFileLock(runtimePaths.promptCachePath, async () => {
+      const lockedCache = normalizePromptCacheDocument(
+        await readJson(runtimePaths.promptCachePath, null),
+        { maxEntries },
+      );
+      const lockedIndex = lockedCache.entries.findIndex(
+        (lockedEntry) => lockedEntry.requestKey === requestKey,
+      );
+      if (lockedIndex < 0) {
+        return null;
+      }
+      const mergedEntry = {
+        ...lockedCache.entries[lockedIndex],
+        updatedAt: Date.now(),
+        lastHitAt: Date.now(),
+        hitCount: (lockedCache.entries[lockedIndex].hitCount ?? 0) + 1,
+      };
+      const nextDocument = normalizePromptCacheDocument({
+        entries: [
+          mergedEntry,
+          ...lockedCache.entries.slice(0, lockedIndex),
+          ...lockedCache.entries.slice(lockedIndex + 1),
+        ],
+      }, { maxEntries });
+      await writeJson(runtimePaths.promptCachePath, nextDocument);
+      return nextDocument.entries[0] ?? mergedEntry;
+    });
+    // Lock-busy (fail-closed skip, journaled) or entry-gone-under-lock →
+    // degrade to the in-memory touched entry, same as the failure path below.
+    return locked ?? touchedEntry;
+  } catch {
+    // SPEC §5 FR-009 (mirrors src/core/token/index.js): the touch-write is a
+    // side effect of a READ — a full/unwritable cache (EACCES, ENOSPC, ...)
+    // must never reject the read. Degrade to the in-memory touched entry; the
+    // persisted hitCount simply lags until a later write succeeds.
+    return touchedEntry;
+  }
 }
 
 export async function writePromptCacheEntry(projectRoot, entry, { maxEntries = DEFAULT_PROMPT_CACHE_MAX_ENTRIES } = {}) {
@@ -500,15 +534,23 @@ export async function writePromptCacheEntry(projectRoot, entry, { maxEntries = D
   }
 
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const cache = normalizePromptCacheDocument(await readJson(runtimePaths.promptCachePath, null), { maxEntries });
-  const nextDocument = normalizePromptCacheDocument({
-    entries: [
-      normalizedEntry,
-      ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
-    ],
-  }, { maxEntries });
-  await writeJson(runtimePaths.promptCachePath, nextDocument);
-  return nextDocument;
+  // SPEC §5 FR-019: the merge must re-read under the lock — merging over a
+  // pre-lock snapshot is the lost-update race this lock exists to close, and
+  // no code path may write the cache unlocked.
+  const lockedDocument = await withFileLock(runtimePaths.promptCachePath, async () => {
+    const cache = normalizePromptCacheDocument(await readJson(runtimePaths.promptCachePath, null), { maxEntries });
+    const nextDocument = normalizePromptCacheDocument({
+      entries: [
+        normalizedEntry,
+        ...cache.entries.filter((existingEntry) => existingEntry.requestKey !== normalizedEntry.requestKey),
+      ],
+    }, { maxEntries });
+    await writeJson(runtimePaths.promptCachePath, nextDocument);
+    return nextDocument;
+  });
+  // Lock-busy → the write was skipped (journaled); callers already tolerate a
+  // skipped cache update, so report null like the invalid-entry path.
+  return lockedDocument ?? null;
 }
 
 function normalizeCompactHistoryEntry(entry) {
