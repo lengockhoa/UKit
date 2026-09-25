@@ -76,3 +76,13 @@ yarn vitest run tests/core/agentRuntime/   # regression
   artifactStore? }) → Promise<{ events, artifactRefs, parseStatus:
   'parsed'|'generic'|'parse_fallback' }>`; `TOOL_PROFILES` frozen list.
   Signature frozen in SPEC §4.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done
+- Files: `src/core/agentRuntime/adapters.js` (new), `tests/core/agentRuntime/adapters.test.js` (new, 8 tests covering all 6 required cases + 4b + profile list).
+- RED: initial run failed on missing module (`Failed to load url ../../../src/core/agentRuntime/adapters.js`).
+- GREEN: `vitest run tests/core/agentRuntime/adapters.test.js` → 8/8 passed; `vitest run tests/core/agentRuntime/` → 13 files, 138 tests passed.
+- Design: `adaptOutput` collects stream/chunks → Buffer, redacts secret-shaped lines (`SECRET|PASSWORD|TOKEN|API_KEY|PRIVATE_KEY|ACCESS_KEY|AUTH|CREDENTIAL` `=`/`:`), stores full raw bytes once via injected `artifactStore.put` (refs only, never in payload), emits one `tool.output.summary` event (seq 0) validated against `validateSemanticEvent` defensively. Vitest parser requires `Test Files`+`Tests` lines else `parse_fallback` → generic event, `status:'indeterminate'` (no exit code) — never fabricated `passed`. Generic payload: status/exitCode/byteCount/sha256/1KiB tail digest. Unknown profile → `generic`.
+- Note: one test assertion threshold relaxed (`x`.repeat(1024)→2048) because a 1 KiB tail digest legitimately holds ~1024 repeated chars; still proves no wholesale raw output.
