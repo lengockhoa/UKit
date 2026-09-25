@@ -39,6 +39,9 @@ const ELIGIBLE_MATRIX = [
   { name: 'null-project-id deny', record: baseRecord({ project_id: null }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
   { name: 'null-project-id compat', record: baseRecord({ project_id: null }), ctx: { projectId: 'prj_a', now: NOW }, policy: { legacyNullProjectId: 'compat' } },
   { name: 'session scope bound', record: baseRecord({ type: 'episode', scope: 'session' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
+  { name: 'non-authority-trust-tier candidate', record: baseRecord({ trust_tier: 'candidate' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
+  { name: 'non-authority-trust-tier observation', record: baseRecord({ trust_tier: 'observation' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
+  { name: 'legacy-unverified admitted', record: baseRecord({ trust_tier: 'legacy-unverified' }), ctx: { projectId: 'prj_a', now: NOW }, policy: {} },
 ];
 
 const SCOPE_MATRIX = [

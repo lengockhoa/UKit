@@ -19,12 +19,14 @@ import {
   userMemoryStats,
 } from '../../core/memory/userMemory.js';
 import { runMigration } from '../../core/memory/migrate.js';
+import { createBackup, restoreBackup, diagnoseStore } from '../../core/memory/storeBackup.js';
 import { mutateMemory } from '../../core/memory/mutateMemory.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
 import { getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
+import { buildUserPaths } from '../../core/userPaths.js';
 import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
 import { listLedgerFiles, LEDGER_DIR_REL } from '../../diagnostics/ledgerFiles.js';
@@ -228,9 +230,19 @@ async function runMemoryV2(projectRoot, args) {
     const dryRun = rest.includes('--dry-run');
     const result = await runMigration(projectRoot, { dryRun });
     if (dryRun) {
-      console.log(`[UKit] Dry-run: would migrate ${result.migrated} record(s), skip ${result.skipped}.`);
+      // Per-record plan: counts per action + ids only — never record bodies.
+      const counts = {};
+      for (const entry of result.plan) {
+        counts[entry.action] = (counts[entry.action] ?? 0) + 1;
+      }
+      const countText = Object.entries(counts).map(([a, n]) => `${a}=${n}`).join(' ') || 'none';
+      console.log(`[UKit] migrate dry-run: ${countText} (migrated=${result.migrated} skipped=${result.skipped})`);
+      for (const entry of result.plan) {
+        console.log(`[UKit]   ${entry.action} ${entry.id} (${entry.source}) — ${entry.reason}`);
+      }
       return;
     }
+
     if (result.migrated === 0) {
       console.log('[UKit] Nothing to migrate (marker present or no legacy memory).');
       return;
@@ -613,14 +625,81 @@ async function runMemoryEpisode(projectRoot, args) {
   console.log(`[UKit] episode: recorded ${res.record.id} for session ${sessionId}`);
 }
 
+// ---- `ukit memory backup|restore|doctor` — operator lane (SPEC §9, FR-011) ----
+// Output is counts/ids/paths only — never record bodies. `doctor` is strictly
+// read-only; `--dry-run` flags write nothing. `--user` targets the user store
+// at ~/.ukit instead of the project store (dispatch happens before the generic
+// --user lane so these subcommands keep their own flag semantics).
+
+async function runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, rest }) {
+  if (subcommand === 'backup') {
+    const outFlag = extractFlag(rest, '--out');
+    const { backupDir, manifest } = await createBackup({
+      projectRoot: isUser ? null : projectRoot,
+      homeDir: isUser ? homeDir : undefined,
+      outDir: outFlag.value ?? undefined,
+      includeUser: isUser,
+    });
+    console.log(`[UKit] Backup written: ${backupDir}`);
+    for (const store of manifest.stores) {
+      console.log(
+        `[UKit]   ${store.kind}: state=${store.state} records=${store.recordCount} tombstones=${store.tombstoneCount} file=${store.file ?? 'none'}`,
+      );
+    }
+    return;
+  }
+
+  if (subcommand === 'restore') {
+    const dryRun = rest.includes('--dry-run');
+    const positional = rest.filter((a) => a !== '--dry-run');
+    const backupDir = positional.join(' ').trim();
+    if (!backupDir) {
+      throw new Error('Missing backup dir. Usage: ukit memory restore <backupDir> [--dry-run] [--user]');
+    }
+    const result = await restoreBackup(backupDir, {
+      projectRoot: isUser ? null : projectRoot,
+      homeDir,
+      dryRun,
+    });
+    for (const entry of result.plan) {
+      const detail = entry.reason ?? (entry.records != null ? `records=${entry.records}` : `added=${entry.added ?? 0}`);
+      console.log(`[UKit]   ${entry.kind}: ${entry.action} ${detail}`);
+    }
+    console.log(
+      dryRun
+        ? `[UKit] restore dry-run: ${result.plan.length} plan entr(ies), restored=0 skipped=${result.skipped} — nothing written.`
+        : `[UKit] Restored ${result.restored} record(s), skipped ${result.skipped}.`,
+    );
+    return;
+  }
+
+  if (subcommand === 'doctor') {
+    const { stores } = await diagnoseStore({
+      projectRoot: isUser ? null : projectRoot,
+      homeDir: isUser ? homeDir : undefined,
+    });
+    for (const store of stores) {
+      console.log(
+        `[UKit] ${store.kind}: state=${store.state} generation=${store.generation} records=${store.recordCount} tombstones=${store.tombstoneCount} quarantine=${store.quarantine.length}`,
+      );
+      if (store.state !== 'ok') {
+        const paths = isUser ? buildUserPaths({ homeDir }) : buildRuntimePaths(projectRoot);
+        const quarantineDir = path.join(path.dirname(paths.memoryV2RecordsPath), 'quarantine');
+        console.log(`[UKit]   quarantine-dir: ${quarantineDir}`);
+        for (const q of store.quarantine) {
+          console.log(`[UKit]   quarantined: ${q}`);
+        }
+        if (store.hint) console.log(`[UKit]   hint: ${store.hint}`);
+      }
+    }
+    return;
+  }
+}
+
 export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = [] }) {
   const userFlagIndex = argv.indexOf('--user');
   const isUser = userFlagIndex >= 0;
   const runtimePaths = buildRuntimePaths(projectRoot);
-  // --user operates on ~/.ukit and does not require the project runtime.
-  if (!isUser && !(await pathExists(runtimePaths.runtimeRoot))) {
-    throw new Error('Shared UKit runtime not found. Run `ukit install` first.');
-  }
 
   const argvRest = isUser
     ? [...argv.slice(0, userFlagIndex), ...argv.slice(userFlagIndex + 1)]
@@ -632,6 +711,23 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     printMemoryHelp();
     return;
   }
+
+  // Operator lane runs without the runtime gate: doctor must report
+  // state=missing on a project with no store yet, and backup/restore are
+  // exactly the tools used before/without a full install.
+  if (subcommand === 'backup' || subcommand === 'restore' || subcommand === 'doctor') {
+    await runMemoryStoreOps(subcommand, { projectRoot, homeDir, isUser, rest });
+    return;
+  }
+
+  // --user operates on ~/.ukit and does not require the project runtime.
+  if (!isUser && !(await pathExists(runtimePaths.runtimeRoot))) {
+    throw new Error('Shared UKit runtime not found. Run `ukit install` first.');
+  }
+
+
+
+
 
   if (isUser) {
     await runUserMemory(homeDir, argvRest);
@@ -886,12 +982,13 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
   }
 
 
+
   throw new Error(`Unknown memory subcommand: ${subcommand}. Run "ukit memory help".`);
 }
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|hygiene> [args]');
+  console.log('Usage: ukit memory <list|search|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|hygiene|backup|restore|doctor> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
@@ -908,6 +1005,9 @@ export function printMemoryHelp() {
   console.log('  promote [--dry-run]   Render approved rules/procedures into the ## ukit-learned block in docs/MEMORY.md');
   console.log('  episode [--dry-run] [--session <id>]  Write a session episode record from the exec-ledger');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
-  console.log('  v2 <list|show|promote|stale|migrate>  Operate on the project v2 record store');
+  console.log('  backup [--out <dir>] [--user]  Snapshot v2 store(s) + sha256 manifest into a backup dir');
+  console.log('  restore <dir> [--dry-run] [--user]  Restore store(s) from a backup dir (plan only with --dry-run)');
+  console.log('  doctor [--user]        Diagnose v2 store state + counts + quarantine (read-only)');
+  console.log('  v2 <list|show|promote|stale|migrate>  Operate on the project v2 record store (migrate supports --dry-run plan output)');
   console.log('  --user [v2] <list|add|get|update|forget|purge|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json (purge requires --confirm)');
 }

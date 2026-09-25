@@ -1063,3 +1063,169 @@ describe('memory --user', () => {
     expect(doc.records[0].status).toBe('archived');
   });
 });
+
+// ---- `ukit memory backup|restore|doctor` + `v2 migrate --dry-run` plan (TASK-006, SPEC §9 FR-011) ----
+
+describe('memory backup/restore/doctor', () => {
+  const v2Dir = () => path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+  const v2RecordsPath = () => path.join(v2Dir(), 'records.json');
+
+  async function capture(fn) {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => output.push(args.join(' ')));
+    try {
+      await fn();
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output.join('\n');
+  }
+
+  async function seedStore(text = 'SECRET-BODY-TEXT') {
+    await fs.mkdir(v2Dir(), { recursive: true });
+    await fs.writeFile(v2RecordsPath(), JSON.stringify({
+      schemaVersion: 2,
+      records: [{
+        id: 'mem_abcdef012345',
+        type: 'project_rule',
+        scope: 'repo',
+        text,
+        provenance: 'test',
+        source_fingerprint: null,
+        confidence: 0.9,
+        created_by: 'test',
+        created_at: 1713650000000,
+        valid_until: null,
+        status: 'active',
+        project_id: 'demo-project',
+        meta: {},
+      }],
+      tombstones: [],
+    }, null, 2));
+  }
+
+  async function dirHash(dir) {
+    const { createHash } = await import('node:crypto');
+    const hash = createHash('sha256');
+    async function walk(d) {
+      let entries = [];
+      try {
+        entries = await fs.readdir(d, { withFileTypes: true });
+      } catch {
+        return;
+      }
+      for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory()) await walk(p);
+        else if (e.isFile()) hash.update(e.name).update(await fs.readFile(p));
+      }
+    }
+    await walk(dir);
+    return hash.digest('hex');
+  }
+
+  it('backup --out <dir> creates backup dir + manifest and prints dir + counts', async () => {
+    await seedStore();
+    const outDir = path.join(tmpDir, 'bk-out');
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['backup', '--out', outDir] }),
+    );
+    expect(combined).toContain(outDir);
+    expect(combined).toMatch(/records=1/);
+    const manifest = JSON.parse(await fs.readFile(path.join(outDir, 'manifest.json'), 'utf8'));
+    expect(manifest.stores[0].kind).toBe('project');
+    expect(manifest.stores[0].recordCount).toBe(1);
+    await fs.access(path.join(outDir, 'project-records.json'));
+  });
+
+  it('doctor prints state=ok line + counts on a healthy store', async () => {
+    await seedStore();
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['doctor'] }),
+    );
+    expect(combined).toMatch(/project:.*state=ok/);
+    expect(combined).toMatch(/records=1/);
+    expect(combined).toMatch(/tombstones=0/);
+  });
+
+  it('doctor on corrupt records.json reports state=corrupt + quarantine path + hint, no mutation', async () => {
+    await seedStore();
+    const before = await fs.readFile(v2RecordsPath(), 'utf8');
+    await fs.writeFile(v2RecordsPath(), '{ not json');
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['doctor'] }),
+    );
+    expect(combined).toMatch(/state=corrupt/);
+    expect(combined).toMatch(/quarantine/);
+    expect(combined).toMatch(/hint:/);
+    const after = await fs.readFile(v2RecordsPath(), 'utf8');
+    expect(after).toBe('{ not json');
+    expect(before).not.toBe(after);
+  });
+
+  it('restore --dry-run prints plan summary and writes nothing', async () => {
+    await seedStore();
+    const outDir = path.join(tmpDir, 'bk-dry');
+    await capture(() => runMemory({ projectRoot: tmpDir, homeDir, argv: ['backup', '--out', outDir] }));
+
+    const memoryRoot = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    const before = await dirHash(memoryRoot);
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['restore', outDir, '--dry-run'] }),
+    );
+    expect(combined).toMatch(/dry-?run/i);
+    expect(combined).toMatch(/project/);
+    const after = await dirHash(memoryRoot);
+    expect(after).toBe(before);
+  });
+
+  it('v2 migrate --dry-run prints per-action counts + ids and writes nothing', async () => {
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+
+    const memoryRoot = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    const before = await dirHash(memoryRoot);
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['v2', 'migrate', '--dry-run'] }),
+    );
+    expect(combined).toMatch(/add=\d+/);
+    expect(combined).toMatch(/v1-/);
+    const after = await dirHash(memoryRoot);
+    expect(after).toBe(before);
+  });
+
+  it('new subcommand outputs never contain record body text', async () => {
+    await seedStore('SECRET-BODY-TEXT-XYZ');
+    const outDir = path.join(tmpDir, 'bk-redact');
+    for (const argv of [
+      ['backup', '--out', outDir],
+      ['doctor'],
+      ['restore', outDir, '--dry-run'],
+    ]) {
+      const combined = await capture(() => runMemory({ projectRoot: tmpDir, homeDir, argv }));
+      expect(combined).not.toContain('SECRET-BODY-TEXT-XYZ');
+    }
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+    const mig = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['v2', 'migrate', '--dry-run'] }),
+    );
+    expect(mig).not.toContain('Use PostgreSQL');
+    expect(mig).not.toContain('small diffs');
+  });
+
+  it('restore without dir and backup --out without value are usage errors with no writes', async () => {
+    await seedStore();
+    await expect(runMemory({ projectRoot: tmpDir, homeDir, argv: ['restore'] }))
+      .rejects.toThrow(/usage/i);
+    await expect(runMemory({ projectRoot: tmpDir, homeDir, argv: ['backup', '--out'] }))
+      .rejects.toThrow(/missing value/i);
+    const memoryRoot = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    const entries = await fs.readdir(memoryRoot);
+    expect(entries.filter((n) => n.startsWith('backups'))).toHaveLength(0);
+  });
+});

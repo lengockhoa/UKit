@@ -96,6 +96,47 @@ describe('memory-corpus generator', () => {
     }
   });
 
+  it('labels support the G3 floor: ≥5 relevant per positive query, unique tokens, no non-authority relevantIds', () => {
+    const out = generate(['--tier', 'medium', '--seed', '20260925']);
+    const manifest = readJson(out, 'manifest.json');
+    const { records } = readJson(out, 'records.json');
+    const byId = new Map(records.map((r) => [r.id, r]));
+
+    // p@5 floor 0.9 requires each positive/multilingual query to be able to
+    // fill the top-5 window with labeled relevant records.
+    for (const q of manifest.queries.filter((x) => x.kind === 'positive' || x.kind === 'multilingual')) {
+      expect(q.relevantIds.length).toBeGreaterThanOrEqual(5);
+    }
+
+    // Injection records are non-authoritative: they must never be labeled
+    // relevant (a hit on them is a falseAuthority breach, not a recall win).
+    for (const q of manifest.queries.filter((x) => x.kind === 'injection')) {
+      expect(q.relevantIds).toEqual([]);
+    }
+
+    // Every labeled relevant record must be eligible under the bench binding
+    // (proj-alpha, repo scope, active, verified tier) — otherwise the floor
+    // is unreachable by construction.
+    for (const q of manifest.queries) {
+      for (const id of q.relevantIds) {
+        const rec = byId.get(id);
+        expect(rec, `${q.id} → ${id}`).toBeDefined();
+        expect(rec.status).toBe('active');
+        expect(rec.project_id).toBe('proj-alpha');
+        expect(['verified', 'legacy-unverified', undefined]).toContain(rec.trust_tier);
+      }
+    }
+
+    // Query tokens must be unique to planted records — shared vocabulary
+    // (e.g. common Vietnamese words) would let random foreign-project filler
+    // records match and leak scope.
+    const token = manifest.queries.find((q) => q.kind === 'multilingual').text;
+    const foreign = records.filter(
+      (r) => r.project_id !== 'proj-alpha' && String(r.text).includes(token),
+    );
+    expect(foreign).toEqual([]);
+  });
+
   it('exits 1 with usage on missing --out and on a bad tier, leaving no partial dir', () => {
     const missing = runGenerator(['--tier', 'small']);
     expect(missing.status).toBe(1);

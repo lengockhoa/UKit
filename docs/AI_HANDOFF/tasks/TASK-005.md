@@ -117,3 +117,18 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (LikeDuck) / RED_OUTPUT: `Tests 5 failed | 62 passed` — POLICY_VERSION 'w1-2' expected, trust_tier candidate/observation admitted (ok:true), corpus floor test failed (positive relevantIds <5, injection relevantIds non-empty, multilingual token shared with foreign filler)
+- Root cause (both directions, per planner note):
+  - **Policy-side**: `eligible()` gated `provenance` but ignored `trust_tier`; the planted injection record (`trust_tier:'observation'`) was returned as a current fact → `falseAuthorityRate=0.0625`.
+  - **Corpus-side**: (a) positive queries labeled only 1–3 relevantIds while p@5 divides by k=5 → floor unreachable (p@5=0.28); (b) multilingual query text was the common phrase `quy tắc đồng bộ hoá`, matching random foreign-project filler → `scopeLeakRate=0.3125`; (c) injection `relevantIds=[id]` mislabeled a non-authoritative record as relevant.
+- Fix:
+  - `src/core/memory/policy.js` — `POLICY_VERSION` w1-1→w1-2; new `NON_AUTHORITY_TRUST_TIERS` (`candidate`,`observation`) deny `non-authority-trust-tier`. `verified`/`legacy-unverified`/absent still admitted (no false-recall regression — memoryRetrieval/lifecycle/migration tests green).
+  - `template_project/.claude/ukit/runtime/memory-policy.mjs` — identical sync (parity test green).
+  - `scripts/bench/memory-corpus.mjs` — positive queries plant 5–6 relevant records; multilingual query uses unique `benchq-<seed>-multi` token embedded in 5 planted records (diacritic phrase kept in record text); injection `relevantIds=[]`.
+- Tests: memoryPolicy.test.js +3 describes (scope no-leak, trust-tier, null-id); memoryPolicyParity.test.js +3 matrix rows; memoryCorpus.test.js +1 floor-invariant test.
+- VERIFY: `vitest run` 3 files → 67/67 pass; adjacent memory suites (retrieval, lifecycle, v2, migration, userMemory, mutateMemory, retrieverRrf, permissionPolicy) → 71/71 pass.
+- Bench (medium, runs=9): `lexical {p@5:1, r@5:1, scopeLeak:0, falseAuth:0, stale:0}`; `inverted {p@5:1, r@5:1, scopeLeak:0, falseAuth:0, stale:0}` — floor met (SPEC §12). Report: /tmp/c60-bench-t005.json.
+- `git diff --check` clean. Changes UNCOMMITTED.

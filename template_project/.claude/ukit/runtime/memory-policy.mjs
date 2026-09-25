@@ -12,7 +12,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-export const POLICY_VERSION = 'w1-1';
+export const POLICY_VERSION = 'w1-2';
 
 const REPO_BOUND_SCOPES = Object.freeze(['repo', 'project', 'task', 'session']);
 const UNVERIFIED_PROVENANCE = Object.freeze([
@@ -20,6 +20,11 @@ const UNVERIFIED_PROVENANCE = Object.freeze([
   'learning-candidate',
   'delta-overlay',
 ]);
+// Trust tiers that must never surface as a current authoritative fact
+// (TASK-005 / FR-010): candidates and observations are unreviewed input —
+// returning them as eligible is a false-authority breach. 'verified' and
+// 'legacy-unverified' (migrated records) remain admissible.
+const NON_AUTHORITY_TRUST_TIERS = Object.freeze(['candidate', 'observation']);
 const REQUESTED_SCOPES = Object.freeze(['repo', 'user', 'session', 'task', 'all']);
 
 function deny(reason) {
@@ -71,6 +76,9 @@ export function eligible(record, context = {}, policy = {}) {
   }
   if (UNVERIFIED_PROVENANCE.includes(record.provenance)) {
     return deny('unverified-provenance');
+  }
+  if (NON_AUTHORITY_TRUST_TIERS.includes(record.trust_tier)) {
+    return deny('non-authority-trust-tier');
   }
 
   if (record.scope === 'user') {

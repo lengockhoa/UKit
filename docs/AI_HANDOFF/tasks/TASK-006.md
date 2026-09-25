@@ -103,3 +103,21 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (ManagingAntelope) / RED_OUTPUT: `Tests 12 failed | 39 passed` — all 7 new cases failed with `Unknown memory subcommand: backup|restore|doctor` (5 baseline failures unrelated, verified via `git stash` rerun: 5 failed | 39 passed pre-change).
+
+### Changes
+- `src/cli/commands/memory.js`: added `runMemoryStoreOps` lane — `backup [--out <dir>] [--user]`, `restore <dir> [--dry-run] [--user]`, `doctor [--user]` — consuming `createBackup`/`restoreBackup`/`diagnoseStore` from `storeBackup.js`. Dispatch moved before the runtime gate so `doctor` reports `state=missing` on projects without a store; help check also precedes the gate. `v2 migrate --dry-run` now prints per-action counts (`add=N skip=N …`) + per-record `action id (source) — reason` lines. Help text updated. All output is counts/ids/paths only.
+- `tests/cli/memoryCommand.test.js`: new `memory backup/restore/doctor` describe — 7 tests covering cases 1–6 (backup manifest+counts, doctor ok/corrupt+quarantine-path+hint+no-mutation, restore/migrate dry-run zero-writes via dir-hash snapshot, redaction of record bodies, misuse errors).
+
+### Verification
+- `vitest run tests/cli/memoryCommand.test.js`: 46 passed / 5 failed — the 5 failures are identical to the pre-change baseline (`git stash` verified: search/recall/compact/convention-count/v2-list, unrelated retrieval lanes).
+- `vitest run tests/cli/memoryScopeBinding.test.js tests/cli/memoryWriteGuard.test.js`: 10 passed / 1 failed — same failure exists on baseline (scope-binding search), unrelated.
+- `node bin/ukit memory help`: prints new subcommand lines; `git diff --check`: clean.
+- Perf gate (G3 budget): `memory-corpus.mjs --tier medium` (2000 records) + `memory-bench.mjs --variants lexical,inverted --runs 9` → CLI surface p95: cold=82ms, warm=80ms — **≤150ms PASS**. (inproc: lexical p95=2.70ms, inverted p95=0.53ms.)
+
+### Notes
+- `restore` passes `homeDir` through so user-store entries in a manifest restore to the configured home; `--user` restricts backup/doctor to the user store.
+- Changes left UNCOMMITTED per contract.

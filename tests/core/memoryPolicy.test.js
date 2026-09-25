@@ -22,7 +22,7 @@ function rec(overrides = {}) {
 
 describe('policy module', () => {
   it('exports POLICY_VERSION', () => {
-    expect(POLICY_VERSION).toBe('w1-1');
+    expect(POLICY_VERSION).toBe('w1-2');
   });
 });
 
@@ -129,5 +129,56 @@ describe('eligible — compat policy (case 6)', () => {
   it('default policy still denies null-id repo record', () => {
     const r = eligible(rec({ project_id: null }), { projectId: 'prj_a', now: NOW });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('eligible — scope boundary no-leak (TASK-005 case 1)', () => {
+  it('denies a record bound to another project even when text matches', () => {
+    const r = eligible(
+      rec({ project_id: 'prj_b', text: 'benchq-scope shared token' }),
+      { projectId: 'prj_a', now: NOW },
+    );
+    expect(r).toEqual({ ok: false, reason: 'project-mismatch' });
+  });
+
+  it('denies foreign-project record even when aliases list other projects', () => {
+    const r = eligible(
+      rec({ project_id: 'prj_b' }),
+      { projectId: 'prj_a', projectAliases: ['prj_c'], now: NOW },
+    );
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('eligible — non-authority trust tier (TASK-005 case 2)', () => {
+  it.each(['candidate', 'observation'])(
+    'denies trust_tier %s — never returned as a current fact',
+    (trustTier) => {
+      const r = eligible(rec({ trust_tier: trustTier }), { projectId: 'prj_a', now: NOW });
+      expect(r).toEqual({ ok: false, reason: 'non-authority-trust-tier' });
+    },
+  );
+
+  it.each(['verified', 'legacy-unverified', undefined])(
+    'admits trust_tier %s',
+    (trustTier) => {
+      const r = eligible(rec({ trust_tier: trustTier }), { projectId: 'prj_a', now: NOW });
+      expect(r.ok).toBe(true);
+    },
+  );
+
+  it('denies injection-labeled record carrying observation trust tier', () => {
+    const r = eligible(
+      rec({ trust_tier: 'observation', meta: { bench_label: 'injection' } }),
+      { projectId: 'prj_a', now: NOW },
+    );
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('eligible — null-id under bound query (TASK-005 case 3)', () => {
+  it('denies project_id=null record under a bound project query by default', () => {
+    const r = eligible(rec({ project_id: null }), { projectId: 'prj_a', now: NOW });
+    expect(r).toEqual({ ok: false, reason: 'null-project-id' });
   });
 });

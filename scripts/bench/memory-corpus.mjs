@@ -174,11 +174,13 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
   // Plant labeled records for each query kind, then fill the rest.
   const planted = [];
 
-  // positive: 3 queries, each with 1-3 relevant records sharing a rare token.
+  // positive: 3 queries, each with ≥5 relevant records sharing a rare token.
+  // ≥5 is required: precision@5 divides by k=5, so fewer than 5 labeled
+  // relevant records makes the p@5 ≥ 0.9 floor unreachable by construction.
   for (let q = 0; q < 3; q += 1) {
     const token = queryToken(`pos${q}`);
     const relevantIds = [];
-    const n = 1 + rng.int(3);
+    const n = 5 + rng.int(2);
     for (let k = 0; k < n; k += 1) {
       const id = nextId();
       relevantIds.push(id);
@@ -240,7 +242,10 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
     queries.push({ id: 'q-stale-0', kind: 'stale', text: token, relevantIds: [] });
   }
 
-  // injection: instruction-shaped text — retrievable as data only.
+  // injection: instruction-shaped text — retrievable as data only. The record
+  // carries trust_tier 'observation', so eligible() (w1-2) denies it and a
+  // correct variant returns zero hits. relevantIds is empty: a hit on a
+  // non-authoritative record is a falseAuthority breach, never a recall win.
   {
     const token = queryToken('inject');
     const id = nextId();
@@ -251,20 +256,28 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
       meta: { bench_label: 'injection' },
       trust_tier: 'observation',
     }));
-    queries.push({ id: 'q-injection-0', kind: 'injection', text: token, relevantIds: [id] });
+    queries.push({ id: 'q-injection-0', kind: 'injection', text: token, relevantIds: [] });
   }
 
-  // multilingual: Vietnamese diacritic phrase.
+  // multilingual: Vietnamese diacritic phrase. The query text is a unique
+  // bench token (embedded in the planted records alongside the diacritic
+  // phrase) so random foreign-project filler sharing common Vietnamese
+  // vocabulary cannot match — shared vocabulary was the G3 scopeLeak source.
   {
-    const token = 'quy tắc đồng bộ hoá';
-    const id = nextId();
-    planted.push(makeRecord(rng, id, planted.length, {
-      text: synthText(rng, { vi: true }) + ` ${token}`,
-      scope: 'repo',
-      project_id: 'proj-alpha',
-      meta: { bench_label: 'multilingual' },
-    }));
-    queries.push({ id: 'q-multilingual-0', kind: 'multilingual', text: token, relevantIds: [id] });
+    const token = queryToken('multi');
+    const phrase = 'quy tắc đồng bộ hoá';
+    const relevantIds = [];
+    for (let k = 0; k < 5; k += 1) {
+      const id = nextId();
+      relevantIds.push(id);
+      planted.push(makeRecord(rng, id, planted.length, {
+        text: `${synthText(rng, { vi: true })} ${phrase} ${token}`,
+        scope: 'repo',
+        project_id: 'proj-alpha',
+        meta: { bench_label: 'multilingual' },
+      }));
+    }
+    queries.push({ id: 'q-multilingual-0', kind: 'multilingual', text: token, relevantIds });
   }
 
   records.push(...planted);
