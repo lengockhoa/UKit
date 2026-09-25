@@ -1,0 +1,120 @@
+# TASK-006 — Decision gate G3: ADR + verdict (M03-04)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-011, FR-012; §7; §8; §14
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Create `scripts/bench/memory-gate.mjs`: consumes the bench report (TASK-003
+/004) and spike report (TASK-005), applies the signed G3 decision rule, and
+writes the ADR + machine-readable verdict to `docs/AI_HANDOFF/inventory/`.
+Default is `json`; `sqlite` only when every condition of the rule is met;
+inconclusive evidence resolves to `json` with the gap recorded.
+
+## Target Files
+
+- `scripts/bench/memory-gate.mjs` (new) — CLI `--bench <report.json>`
+  (required), `--spike <spike.json>` (required), `--out <g3-verdict.md>`
+  (default `docs/AI_HANDOFF/inventory/g3-verdict.md`; sibling `.json`
+  always written). Decision rule per SPEC FR-011: `sqlite` iff (a) JSON
+  variant demonstrably fails a signed threshold (correctness floor breach
+  OR medium-tier CLI p95 > 150ms OR lost updates in write burst), AND (b)
+  spike has no `failed` cell on availability/WAL/backup/migration, AND (c)
+  FTS5 variant shows a meaningful quality or latency gain over lexical;
+  else `json`. `inconclusive` (missing/`UNKNOWN` metrics, `complete:false`
+  report, missing spike cells) → `json` + `inconclusiveGap` recorded.
+  Thresholds per SPEC FR-012 are emitted verbatim into the ADR (signed
+  before/with the verdict). ADR format follows
+  `inventory/adr-storage-analytics.md` (Context / Options / Decision /
+  Reversal trigger). Verdict JSON: `{decision:'json'|'sqlite',
+  ruleVersion:1, evidence:{benchRef, spikeRef}, thresholds, rationale[],
+  inconclusiveGap?}`.
+- `tests/bench/memoryGate.test.js` (new) — cases below.
+- `docs/AI_HANDOFF/inventory/g3-verdict.md` + `g3-verdict.json` (new,
+  generated artifacts committed as the cycle's decision record).
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | JSON passes all thresholds | decision `json`; rationale cites thresholds | synthetic passing bench+spike reports |
+| 2 | edge (sqlite path) | JSON p95 > budget + spike clean + FTS gain | decision `sqlite` with all three conditions cited | synthetic failing-JSON reports |
+| 3 | edge (speed alone) | JSON passes correctness but FTS is faster | decision `json` — speed alone never forces SQLite | synthetic reports |
+| 4 | edge (inconclusive) | `UNKNOWN` metrics / `complete:false` / missing spike cells | decision `json` + `inconclusiveGap` lists gaps | degraded reports |
+| 5 | edge (spike failed) | JSON fails threshold but spike has `failed` WAL cell | decision `json` — condition (b) unmet | synthetic reports |
+| 6 | unit (artifacts) | ADR + verdict JSON emitted | ADR has Context/Options/Decision/Reversal-trigger; JSON has ruleVersion+evidence refs | any run |
+
+## Test Files
+
+- `tests/bench/memoryGate.test.js` (new) — cases 1–6.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/bench/memoryGate.test.js
+node scripts/bench/memory-gate.mjs --bench /tmp/c59-bench-t003.json --spike /tmp/c59-spike-t005.json --out /tmp/c59-g3-verdict.md
+git diff --check
+```
+
+Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+Test selection: new bench script has no tests-map entry → new test file +
+smoke command are the selection (≥1 file floor satisfied).
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED first).
+- [ ] Decision rule implemented exactly per SPEC FR-011 — `sqlite` requires
+      all three conditions; inconclusive → `json`.
+- [ ] ADR + verdict JSON written to `docs/AI_HANDOFF/inventory/` from the
+      real bench + spike reports produced this cycle.
+- [ ] Gate input is a real multi-variant medium-tier bench run (lexical +
+      inverted-index + sqlite-fts5 where supported) executed this cycle —
+      a lexical-only smoke run does not satisfy gate condition (c).
+- [ ] Thresholds (SPEC FR-012) recorded verbatim in the ADR.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-003 (bench report), TASK-004 (ablation compare — FTS gain evidence),
+  TASK-005 (spike report). Wave 4 — runs last.
+
+## Interfaces
+
+- Consumes: bench report schema (TASK-003, SPEC FR-005); compare report
+  (TASK-004); spike report `{env, cells, summary}` (TASK-005, SPEC §7).
+- Produces: `docs/AI_HANDOFF/inventory/g3-verdict.{md,json}` — the G3 gate
+  record consumed by the W4 planning cycle (queued blueprint §W4).
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+The gate is a separate task (not folded into the spike) because it consumes
+two upstream artifacts and owns the ADR — the reviewable decision record.
+The 150ms medium-tier p95 budget is the first signed budget (SPEC §14,
+provisional, ~3× the W0 small-corpus p95 of 56ms); if reviewers dispute it,
+the ADR records the dispute rather than silently re-deriving. Real-run
+invocation: after TASK-003/004/005 land, the executor runs the full chain
+(corpus → bench → ablation → spike → gate) on the medium tier and commits
+the generated verdict artifacts.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->
