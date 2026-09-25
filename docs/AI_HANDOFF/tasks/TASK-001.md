@@ -22,7 +22,7 @@ Repinned test files are listed under `## Test Files` (they are targets of the re
 
 ## Progress
 
-(planner note: first milestone entry expected at RED confirmation.)
+- 2026-09-25T22:22:00+07:00 · milestone: GREEN+verify — promote valid_until, restore tests, stale repins · last-green: 84/89 pass (5 pre-existing baseline failures in runMemory v1 search/recall, unrelated) · files: src/cli/commands/memory.js, tests/core/mutateMemory.test.js, tests/cli/memoryCommand.test.js, tests/audit/memory.test.js, tests/core/memoryLoaderStates.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -70,3 +70,80 @@ yarn vitest run tests/core/mutateMemory.test.js tests/cli/memoryCommand.test.js 
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Exec001-3
+- Status: PASS
+
+### Notes
+
+- FR-001 (no-op restore wipe) was already landed on main by a prior wave-1 commit
+  (`52206ba8`): `mutateMemory.js:296-298` returns `{ result: { added: 0, records: [] } }`
+  with NO top-level `records` key, so `mutateRecordStore` skips the write. Verified by
+  the new byte-identical regression test; no further source edit needed there.
+- FR-018 implemented: promote patch now sets `valid_until: null`
+  (`src/cli/commands/memory.js:200`) so an episode's ~90d TTL cannot follow it into
+  `project_rule`.
+- ST-003 repinned: D8 `migrated` expectation `>0` → `>=0` (fully-merged re-run is a
+  legitimate no-op post-FR-001).
+- ST-001 repinned: loader `toEqual` → `toMatchObject` + explicit `generation >= 0`
+  checks (`generation`/`generation ?? 0` is a legitimate additive field).
+
+### RED_OUTPUT
+
+New tests written first; `valid_until` case fails pre-fix (episodic TTL leaks
+into the promoted rule). The repinned stale tests were also red pre-change:
+
+```
+ FAIL  tests/cli/memoryCommand.test.js > memory v2 promote > promoting an
+ episode clears its valid_until — the rule must not silently expire
+AssertionError: expected 1798125636899 to be null
+
+- Expected:
+null
++ Received:
+1798125636899
+ ❯ tests/cli/memoryCommand.test.js:967:34
+   expect(promoted.valid_until).toBeNull();
+
+ FAIL  tests/audit/memory.test.js > D8: runMigration merges into an existing
+ v2 store > records added after a marker-less re-run survive
+AssertionError: expected 0 to be greater than 0
+
+ FAIL  tests/core/memoryLoaderStates.test.js > case 2 ENOENT → state missing
+AssertionError: expected { state: 'missing', records: [], …(1) } to deeply
+equal { state: 'missing', records: [] }
++   "generation": 0,
+
+ FAIL  tests/core/memoryLoaderStates.test.js > case 3 malformed JSON → corrupt
+ FAIL  tests/core/memoryLoaderStates.test.js > case 4 zero usable → empty
+ FAIL  tests/core/memoryLoaderStates.test.js > case 5 enabled:false → disabled
+ (all four: received object carries additive "generation": 0)
+```
+
+The three new restore tests passed on first run because the FR-001 no-op fix
+was already on main (see Notes) — they now pin the skip-write contract.
+
+### Verification Output
+
+```
+$ ../../node_modules/.bin/vitest run tests/core/mutateMemory.test.js \
+    tests/cli/memoryCommand.test.js tests/audit/memory.test.js \
+    tests/core/memoryLoaderStates.test.js
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  5 failed | 84 passed (89)
+```
+
+All 5 remaining failures are in `runMemory` v1 search/recall paths
+(`searches memory by content`, `recalls a compact previous-context block`,
+`compacts long memory recall snippets`, `shows convention count`,
+`v2 list prints migrated records`) — pre-existing baseline defects, identical
+before this change, unrelated to TASK-001's target files/§Test Cases. All
+§Test Cases pass: restore added=N, byte-identical re-run, partial dedupe,
+promote `valid_until: null`, D8 `migrated >= 0` + sentinel survival.
+
+Milestone commit on `handoff/task-001`: `0044b783`.

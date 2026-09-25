@@ -29,6 +29,8 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
+import { withFileLock } from '../fileOps.js';
+
 import {
   CONTRACT_VERSION,
   validateSemanticEvent,
@@ -156,27 +158,53 @@ async function loadCursor(dir, operationId) {
 
 /**
  * Append a validated SemanticEvent to the operation journal. Envelope and
- * ordering are validated against contract.js; duplicate eventId/seq is an
- * idempotent no-op; a future seq rejects out_of_order. The line is fsync'd
+ * ordering are validated against contract.js; duplicate eventId is an
+ * idempotent no-op; a seq collision with a DIFFERENT eventId rejects
+ * out_of_order; a future seq rejects out_of_order. The line is fsync'd
  * before returning — once this resolves, the event survives a crash.
+ *
+ * The loadCursor→appendLine pair runs under a per-journal `withFileLock`:
+ * without it two writers can both validate against the same cursor and
+ * commit two records at one seq, permanently corrupting the journal.
+ * Lock-wait expiry fails closed with `journal_lock_timeout` — the append is
+ * never run unlocked.
  *
  * @param {string} dir store root
  * @param {object} event SemanticEvent (contract v1)
- * @param {object} [opts] `{ hooks: { afterAppend } }` — test fault injection
+ * @param {object} [opts] `{ hooks: { afterAppend }, lockStaleMs, lockMaxWaitMs }`
+ *   — hooks for test fault injection; lock knobs default to fileOps policy
  * @returns {Promise<{seq:number, duplicate?:boolean}>}
  */
 export async function appendEvent(dir, event, opts = {}) {
   const shape = validateSemanticEvent(event);
   if (!shape.ok) throw new EventStoreError(shape.code, shape.code);
 
-  const cursor = await loadCursor(dir, event.operationId);
-  const order = validateEventOrder(event, cursor);
-  if (!order.ok) throw new EventStoreError(order.code, order.code);
-  if (order.duplicate) return { seq: event.seq, duplicate: true };
+  const jPath = journalPath(dir, event.operationId);
+  const result = await withFileLock(jPath, async () => {
+    const cursor = await loadCursor(dir, event.operationId);
+    const order = validateEventOrder(event, cursor);
+    if (!order.ok) throw new EventStoreError(order.code, order.code);
+    if (order.duplicate) {
+      // contract.js pins `seq <= lastSeq` → duplicate for journal replay, but
+      // for appends a seq collision with an UNSEEN eventId is a conflicting
+      // write, not an idempotent re-delivery — reject it instead of letting
+      // a second writer believe its (uncommitted) event landed
+      if (!cursor.seenEventIds.has(event.eventId)) {
+        throw new EventStoreError('out_of_order', `seq ${event.seq} already committed`);
+      }
+      return { seq: event.seq, duplicate: true };
+    }
 
-  await appendLine(journalPath(dir, event.operationId), event);
-  await opts.hooks?.afterAppend?.(event);
-  return { seq: event.seq };
+    await appendLine(jPath, event);
+    return { seq: event.seq };
+  }, { staleMs: opts.lockStaleMs, maxWaitMs: opts.lockMaxWaitMs });
+  if (result === undefined) {
+    // withFileLock fail-closed: the wait expired and the append was skipped —
+    // surface it typed so callers never mistake a dropped write for success
+    throw new EventStoreError('journal_lock_timeout', event.operationId);
+  }
+  if (!result.duplicate) await opts.hooks?.afterAppend?.(event);
+  return result;
 }
 
 /**

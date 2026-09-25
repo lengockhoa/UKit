@@ -195,6 +195,9 @@ async function runMemoryV2(projectRoot, args) {
             type: 'project_rule',
             scope: 'repo',
             provenance: `${record.provenance ?? 'manual'};promoted-from:${record.id}`,
+            // FR-018: episodes carry a ~90d valid_until — a promoted rule must
+            // not inherit it or it silently expires from recall.
+            valid_until: null,
           },
         },
         expectedRevision: record.revision,

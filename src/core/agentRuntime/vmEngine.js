@@ -116,7 +116,13 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
   }
 
   async function appendTransition(inst, nodeId, to, payload) {
-    const seq = ++inst.cursors[nodeId].lastSeq;
+    // seq allocation follows the JOURNAL cursor (journalSeq), not the
+    // deliver-check cursor: a rehydrated instance's deliver cursor is
+    // deliberately un-replayed, but transitions must number after the last
+    // committed journal record
+    const seq = (inst.journalSeq[nodeId] ?? inst.cursors[nodeId].lastSeq) + 1;
+    inst.journalSeq[nodeId] = seq;
+    inst.cursors[nodeId].lastSeq = Math.max(inst.cursors[nodeId].lastSeq, seq);
     const event = transitionRecord(nodeId, to, seq, { pi: inst.planInstanceId, payload });
     await appendEvent(dir, event, { hooks: { afterAppend: hooks?.afterEventAppend } });
     return event;
@@ -373,6 +379,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
       entryNodes: plan.entryNodes,
       nodes: {},
       cursors: {},
+      journalSeq: {},
       continuations: {},
       recoveryReason: null,
       forcedStatus: null,
@@ -380,6 +387,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     for (const [id] of nodes) {
       inst.nodes[id] = { state: 'queued', attempt: 0, lastEventSeq: 0 };
       inst.cursors[id] = { lastSeq: 0, seenEventIds: new Set() };
+      inst.journalSeq[id] = 0;
     }
     instances.set(planInstanceId, inst);
 
@@ -435,6 +443,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
       entryNodes: raw.plan?.entryNodes ?? [],
       nodes: {},
       cursors: {},
+      journalSeq: {},
       continuations: {},
       recoveryReason: raw.recoveryReason ?? null,
       forcedStatus: null,
@@ -447,6 +456,17 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
         lastEventSeq: seed.lastEventSeq ?? 0,
       };
       inst.cursors[id] = { lastSeq: 0, seenEventIds: new Set() };
+      inst.journalSeq[id] = 0;
+    }
+    // Seed transition seq allocation from the journal tail (journal is truth):
+    // the deliver-check cursor stays memory-only — replaying it would break
+    // journaled-but-unconsumed redelivery — but appendTransition MUST continue
+    // numbering where the journal ended or every post-crash transition lands
+    // on an already-committed seq
+    for (const [id] of nodeMap) {
+      for await (const ev of readJournal(dir, opId(planInstanceId, id))) {
+        inst.journalSeq[id] = ev.seq;
+      }
     }
     // continuation registration survived the crash on disk — recover the ids
     try {
@@ -460,7 +480,13 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
           ? c.operationId.slice(planInstanceId.length + 1) : null;
         if (nid && inst.nodeMap.has(nid)) inst.continuations[nid] = c.continuationId;
       }
-    } catch { /* no continuations file — nothing registered yet */ }
+    } catch (err) {
+      // ENOENT == never registered — hydrate with zero continuations. Any
+      // other fs fault (EACCES/EMFILE/corrupt read) must surface: swallowing
+      // it would silently drop every durable registration and chain into the
+      // journal/consume divergence below
+      if (err?.code !== 'ENOENT') throw err;
+    }
     instances.set(planInstanceId, inst);
     return inst;
   }
@@ -503,6 +529,10 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
       }
     }
     if (!targetMatched) return escalateUnclassified(inst, event);
+    // routed-but-unregistered node: escalating BEFORE appendEvent keeps the
+    // journal honest — a journaled event whose continuation lookup then throws
+    // leaves disk claiming a delivery memory rejected (divergence on resume)
+    if (inst.continuations[nodeId] == null) return escalateUnclassified(inst, event);
 
     // journal the delivered event BEFORE consumption record: a crash between
     // the two leaves a journal event replay will re-apply idempotently;
@@ -515,6 +545,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     }
     cursor.lastSeq = event.seq;
     cursor.seenEventIds.add(event.eventId);
+    inst.journalSeq[nodeId] = event.seq; // committed delivered event is also the journal tail
 
     const cont = await consumeContinuation(dir, inst.continuations[nodeId], event);
     if (!cont.consumed && cont.duplicate) {

@@ -907,6 +907,67 @@ describe('memory promote', () => {
   });
 });
 
+// ---- `ukit memory v2 promote <id>` (TASK-001, FR-018/C79-18) ----
+
+describe('memory v2 promote', () => {
+  async function capture(fn) {
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    try {
+      await fn();
+    } finally {
+      logSpy.mockRestore();
+    }
+    return output.join('\n');
+  }
+
+  async function seedV2(records) {
+    const v2Dir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2Dir, { recursive: true });
+    await fs.writeFile(path.join(v2Dir, 'records.json'), JSON.stringify({
+      schemaVersion: 2,
+      records,
+    }, null, 2));
+  }
+
+  it('promoting an episode clears its valid_until — the rule must not silently expire', async () => {
+    // Disable auto-migration so the seeded v2 store is the only input.
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, autoMigrate: false };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+
+    const futureTtl = Date.now() + 90 * 24 * 60 * 60 * 1000;
+    await seedV2([{
+      id: 'mem_aabbccddee01',
+      type: 'episode',
+      scope: 'repo',
+      text: 'Deploy via the release script',
+      provenance: 'session-summary',
+      source_fingerprint: 'ep-fp-1',
+      confidence: 0.7,
+      created_by: 'episode',
+      created_at: Date.now(),
+      valid_until: futureTtl,
+      status: 'active',
+      project_id: 'demo-project',
+      meta: {},
+    }]);
+
+    const combined = await capture(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['v2', 'promote', 'mem_aabbccddee01'] }),
+    );
+    expect(combined).toContain('Promoted mem_aabbccddee01');
+
+    const promoted = await getRecord(tmpDir, 'mem_aabbccddee01');
+    expect(promoted.type).toBe('project_rule');
+    // Episode TTL (~90d) must not follow the record into durable-rule land.
+    expect(promoted.valid_until).toBeNull();
+  });
+});
+
 describe('memory episode', () => {
   const ledgerDir = () => path.join(tmpDir, '.ukit', 'storage', 'cache', 'exec-ledger');
 

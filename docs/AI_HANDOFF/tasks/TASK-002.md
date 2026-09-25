@@ -63,3 +63,63 @@ yarn vitest run tests/core/agentRuntime/vmEngine.test.js tests/core/agentRuntime
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:Exec002-3 (feature-implementer)
+- STATUS: PASS
+
+### RED_OUTPUT (before implementation — vitest run tests/core/agentRuntime/vmEngine.test.js tests/core/agentRuntime/eventStore.test.js)
+
+```
+ FAIL  eventStore > journal append locking > rejects a concurrent same-seq append as out_of_order; journal stays readable
+   AssertionError: expected [] to have a length of 1 but got +0   (both racers committed -> 0 rejections)
+ FAIL  eventStore > journal append locking > fails journal_lock_timeout when the journal lock stays held past maxWaitMs
+   AssertionError: promise resolved "{ seq: 1 }" instead of rejecting   (lock dir ignored, append ran unlocked)
+ FAIL  vmEngine > classifyFn routes to a node WITHOUT continuation: escalates pre-journal, no divergence
+   EventStoreError: unknown_continuation   (event journaled at appendEvent, then consumeContinuation threw — divergence)
+ FAIL  vmEngine > unreadable continuations.jsonl (EACCES) rethrows instead of dropping every registration
+   AssertionError: promise resolved { replayedEvents: 2, ... } instead of rejecting   (bare catch swallowed EACCES)
+ FAIL  vmEngine > missing continuations.jsonl (ENOENT) hydrates with no continuations and deliver escalates pre-journal
+   EventStoreError: unknown_continuation   (same divergence path)
+ Test Files 2 failed (2) | Tests 5 failed | 25 passed (30)
+```
+
+### Implementation notes
+
+- `vmEngine.js:511-515` — after classify routing, `inst.continuations[nodeId] == null` → `return escalateUnclassified(inst, event)` BEFORE `appendEvent`; the event is never journaled (FR-002).
+- `vmEngine.js:474-480` — continuations replay catch rethrows everything except `err?.code === 'ENOENT'` (FR-008).
+- `eventStore.js:178-208` — `loadCursor`→validate→`appendLine` wrapped in `withFileLock(journalPath)`; `undefined` result (wait expiry) → `EventStoreError('journal_lock_timeout', operationId)` (FR-003). New `opts.lockStaleMs/lockMaxWaitMs` thread the lock knobs for tests.
+- `eventStore.js:187-196` — `order.duplicate` is split inside the lock: seen eventId → `{duplicate:true}` (idempotent, contract pinned); UNSEEN eventId at a committed seq → `out_of_order`. Without this distinction the loser of a same-seq race resolved `{duplicate:true}` while never having committed.
+- `vmEngine.js` `journalSeq` — latent divergence surfaced by the new guard: `appendTransition` allocated seq from the deliver-check cursor, which `ensureInst` deliberately leaves at 0; post-crash transitions re-committed seq 1 and were silently dropped as "duplicate". `ensureInst` now replays each node's journal into `inst.journalSeq[id]` (journal is truth); `appendTransition` numbers from it; `deliver` advances it after `appendEvent`. The deliver-check cursor stays un-replayed so journaled-but-unconsumed redelivery still re-drives `consumeContinuation`.
+
+### Verification Output
+
+```
+$ ../../node_modules/.bin/vitest run tests/core/agentRuntime/vmEngine.test.js tests/core/agentRuntime/eventStore.test.js
+ ✓ tests/core/agentRuntime/eventStore.test.js (15 tests) 302ms
+ ✓ tests/core/agentRuntime/vmEngine.test.js (15 tests) 1156ms
+ Test Files  2 passed (2) | Tests 30 passed (30)
+
+$ ../../node_modules/.bin/vitest run tests/core/agentRuntime tests/core/fileOps.test.js   (regression sweep)
+ Test Files 25 passed (25) | Tests 253 passed (253)   — incl. contract (33), vmFaultInjection, recovery, diagnostics, planCompiler
+```
+
+### FILES_CHANGED
+
+- src/core/agentRuntime/vmEngine.js — pre-journal continuation check; ENOENT-scoped replay catch; journalSeq hydration + transition seq allocation
+- src/core/agentRuntime/eventStore.js — per-journal `withFileLock` around loadCursor→appendLine; `journal_lock_timeout`; unseen-eventId seq collision → `out_of_order`
+- tests/core/agentRuntime/vmEngine.test.js — cases 1/2/4/5 + `readJournal` import, `pathExists2` helper
+- tests/core/agentRuntime/eventStore.test.js — cases 3/6
+
+### TEST_PLAN_FOLLOWED
+
+Task §Test Cases — all 6 cases implemented as specified (case 2/5 stub classifyFn returns `{action:'route', outcome:'x'}`; case 4 uses `vi.spyOn(fs,'readFile')` EACCES injection; case 6 uses held `.lock` dir + `lockMaxWaitMs:50`).
+
+### ISSUES
+
+- RED→GREEN detour: the new out_of_order guard exposed the stale post-crash transition-seq bug (previously masked by contract's `seq<=lastSeq → duplicate`); fixed via journalSeq hydration described above. Required for correctness of the escalation journal write itself.
+- Milestone commit: `a51eb7fd` on branch `handoff/task-002` (inside worktree `.worktrees/task-002`).
+- Case 6's `.lock` dir also leaves a `.lock-drops.jsonl` journal entry — expected fail-closed bookkeeping from `withFileLock`.

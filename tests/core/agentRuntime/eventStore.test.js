@@ -106,6 +106,44 @@ describe('journal append/read', () => {
     ).rejects.toMatchObject({ code: 'out_of_order' });
   });
 });
+describe('journal append locking', () => {
+  it('rejects a concurrent same-seq append as out_of_order; journal stays readable', async () => {
+    // pre-created empty journal: both racers load an identical cursor, so only
+    // the per-journal lock + post-lock revalidation can stop the loser from
+    // committing a second seq-1 line (unlocked: two lines -> journal_corrupt
+    // on every later read/append)
+    await fs.mkdir(path.dirname(journalPath('op-1')), { recursive: true });
+    await fs.writeFile(journalPath('op-1'), '');
+    const evA = validEvent({ eventId: 'ev-A', seq: 1 });
+    const evB = validEvent({ eventId: 'ev-B', seq: 1 });
+
+    const results = await Promise.allSettled([
+      appendEvent(dir, evA),
+      appendEvent(dir, evB),
+    ]);
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(rejected).toHaveLength(1);
+    expect(rejected[0].reason).toMatchObject({
+      name: 'EventStoreError',
+      code: 'out_of_order',
+    });
+
+    // journal remains readable and holds exactly one committed event
+    const events = await readAll(readJournal(dir, 'op-1'));
+    expect(events).toHaveLength(1);
+    expect([evA.eventId, evB.eventId]).toContain(events[0].eventId);
+  });
+
+  it('fails journal_lock_timeout when the journal lock stays held past maxWaitMs', async () => {
+    // unstamped `.lock` dir: ownerless and fresh, so it is never reclaimable
+    // inside a short wait budget — appendEvent must time out typed, never
+    // run the append unlocked
+    await fs.mkdir(`${journalPath('op-1')}.lock`, { recursive: true });
+    await expect(
+      appendEvent(dir, validEvent({ seq: 1 }), { lockMaxWaitMs: 50 }),
+    ).rejects.toMatchObject({ name: 'EventStoreError', code: 'journal_lock_timeout' });
+  });
+});
 
 describe('guarded state — journal is truth', () => {
   it('replay derives state from journal when state file write never happened', async () => {

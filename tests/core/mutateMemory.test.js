@@ -238,3 +238,96 @@ describe('mutateMemory — single guarded write entry (M02-01)', () => {
     expect(await loadUserRecords({ homeDir })).toHaveLength(0);
   });
 });
+
+// FR-001 (C79-01): a fully-deduped restore must be a true no-op — the store
+// doc stays byte-identical (no write, no generation bump, zero record loss).
+describe('mutateMemory restore — no-op + dedupe semantics (FR-001)', () => {
+  const storeBytes = () => fs.readFile(recordsPath());
+
+  it('restore with new unique records appends them and reports added=N', async () => {
+    const res = await mutateMemory(projectTarget(), {
+      op: 'restore',
+      payload: {
+        records: [
+          { ...addPayload('r-one'), source_fingerprint: 'fp-r1' },
+          { ...addPayload('r-two'), source_fingerprint: 'fp-r2' },
+        ],
+      },
+    });
+    expect(res.status).toBe('ok');
+    expect(res.added).toBe(2);
+    const texts = (await loadRecords(projectRoot)).map((r) => r.text);
+    expect(texts).toContain('r-one');
+    expect(texts).toContain('r-two');
+  });
+
+  it('fully-deduped restore re-run leaves records.json byte-identical', async () => {
+    const first = await mutateMemory(projectTarget(), {
+      op: 'restore',
+      payload: {
+        records: [
+          { ...addPayload('r-one'), source_fingerprint: 'fp-r1' },
+          { ...addPayload('r-two'), source_fingerprint: 'fp-r2' },
+          { ...addPayload('r-three'), source_fingerprint: 'fp-r3' },
+        ],
+      },
+    });
+    expect(first.added).toBe(3);
+
+    const beforeBytes = await storeBytes();
+    const beforeGen = (await readRecordStore(recordsPath())).generation;
+
+    const second = await mutateMemory(projectTarget(), {
+      op: 'restore',
+      payload: {
+        records: [
+          { ...addPayload('r-one'), source_fingerprint: 'fp-r1' },
+          { ...addPayload('r-two'), source_fingerprint: 'fp-r2' },
+          { ...addPayload('r-three'), source_fingerprint: 'fp-r3' },
+        ],
+      },
+    });
+    expect(second.status).toBe('ok');
+    expect(second.added).toBe(0);
+
+    // The no-op branch must skip writeRecordStore entirely: identical bytes,
+    // unbumped generation, all three original records still present.
+    expect(await storeBytes()).toEqual(beforeBytes);
+    expect((await readRecordStore(recordsPath())).generation).toBe(beforeGen);
+    expect(await loadRecords(projectRoot)).toHaveLength(3);
+  });
+
+  it('partially-deduped restore appends only the new records', async () => {
+    await mutateMemory(projectTarget(), {
+      op: 'restore',
+      payload: {
+        records: [
+          { ...addPayload('r-one'), source_fingerprint: 'fp-r1' },
+          { ...addPayload('r-two'), source_fingerprint: 'fp-r2' },
+        ],
+      },
+    });
+    const before = await loadRecords(projectRoot);
+
+    const res = await mutateMemory(projectTarget(), {
+      op: 'restore',
+      payload: {
+        records: [
+          { ...addPayload('r-one-dup'), source_fingerprint: 'fp-r1' },
+          { ...addPayload('r-two-dup'), source_fingerprint: 'fp-r2' },
+          { ...addPayload('r-new'), source_fingerprint: 'fp-r4' },
+        ],
+      },
+    });
+    expect(res.status).toBe('ok');
+    expect(res.added).toBe(1);
+
+    const after = await loadRecords(projectRoot);
+    expect(after).toHaveLength(3);
+    // Existing records untouched — same ids, same text.
+    expect(after.slice(0, 2)).toEqual(before);
+    expect(after.map((r) => r.text)).toContain('r-new');
+    expect(after.map((r) => r.text)).not.toContain('r-one-dup');
+    expect(after.map((r) => r.text)).not.toContain('r-two-dup');
+  });
+});

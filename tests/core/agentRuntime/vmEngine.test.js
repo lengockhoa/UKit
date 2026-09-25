@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import { CONTRACT_VERSION } from '../../../src/core/agentRuntime/contract.js';
 import { createVmEngine } from '../../../src/core/agentRuntime/vmEngine.js';
+import { readJournal } from '../../../src/core/agentRuntime/eventStore.js';
 
 let dir;
 beforeEach(async () => {
@@ -368,3 +369,127 @@ describe('vmEngine — plan-file + continuation corruption guards', () => {
     await engineB.close();
   });
 });
+describe('vmEngine — journal integrity guards (C79-02/03/08)', () => {
+  const journalFile = (operationId) => path.join(dir, 'events', `${operationId}.jsonl`);
+  const readAll = async (iter) => {
+    const out = [];
+    for await (const e of iter) out.push(e);
+    return out;
+  };
+  // selector-less RUN: findWaiting can never match a selector, so only the
+  // classifyFn route-verdict path can deliver to it — and it has no
+  // registered continuation (start() registers only for selector nodes)
+  function noSelectorPlan() {
+    const nodes = new Map([
+      ['n1', {
+        id: 'n1', op: 'RUN', deps: [],
+        retry: { sideEffectClass: 'write', maxAttempts: 1, backoffMs: 0 },
+        spec: { cmd: 'one' },
+      }],
+    ]);
+    return Object.freeze({
+      planVersion: 'pv-nosel',
+      nodes,
+      entryNodes: ['n1'],
+      order: ['n1'],
+    });
+  }
+
+  it('deliver to a running node WITH continuation journals then transitions', async () => {
+    const startFn = vi.fn(async () => {});
+    const engine = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engine.start(linearPlan());
+
+    const r = await engine.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-ok' }));
+    expect(r).toMatchObject({ consumed: true });
+    expect(r.transitions).toEqual(
+      expect.arrayContaining([expect.objectContaining({ node: 'n1', to: 'completed' })]),
+    );
+
+    // the delivered event itself is durable in the node's journal
+    const journal = await readAll(readJournal(dir, opId(pi, 'n1')));
+    expect(journal.map((e) => e.eventId)).toContain('e-ok');
+    const st = await engine.state(pi);
+    expect(st.nodes.n1.state).toBe('completed');
+    expect(st.nodes.n2.state).toBe('running');
+    await engine.close();
+  });
+
+  it('classifyFn routes to a node WITHOUT continuation: escalates pre-journal, no divergence', async () => {
+    const startFn = vi.fn(async () => {});
+    const classifyFn = vi.fn(async () => ({ action: 'route', outcome: 'x' }));
+    const engine = createVmEngine({ dir, startFn, classifyFn });
+    const { planInstanceId: pi } = await engine.start(noSelectorPlan());
+
+    const r = await engine.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-nocont' }));
+    expect(r).toEqual({ consumed: false, code: 'escalated' });
+
+    // the event was never journaled — disk cannot claim delivery that memory
+    // rejected (pre-fix: appendEvent committed, then consumeContinuation
+    // threw unknown_continuation)
+    const journal = await readAll(readJournal(dir, opId(pi, 'n1')));
+    expect(journal.map((e) => e.eventId)).not.toContain('e-nocont');
+    const st = await engine.state(pi);
+    expect(st.status).toBe('recovery_required');
+    await engine.close();
+  });
+
+  it('unreadable continuations.jsonl (EACCES) rethrows instead of dropping every registration', async () => {
+    const startFn = vi.fn(async () => {});
+    const engineA = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engineA.start(linearPlan());
+    await engineA.close();
+
+    const contFile = path.join(dir, 'continuations.jsonl');
+    const realRead = fs.readFile;
+    const spy = vi.spyOn(fs, 'readFile').mockImplementation(async (p, ...rest) => {
+      if (String(p) === contFile) {
+        const err = new Error('EACCES: permission denied');
+        err.code = 'EACCES';
+        throw err;
+      }
+      return realRead(p, ...rest);
+    });
+    try {
+      const engineB = createVmEngine({ dir, startFn });
+      // EACCES is a transient fs fault, not "no file": it must surface, never
+      // silently hydrate inst.continuations = {} (which chains into the
+      // C79-02 divergence above)
+      await expect(engineB.resume(pi)).rejects.toMatchObject({ code: 'EACCES' });
+      await engineB.close();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('missing continuations.jsonl (ENOENT) hydrates with no continuations and deliver escalates pre-journal', async () => {
+    const startFn = vi.fn(async () => {});
+    const engineA = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engineA.start(noSelectorPlan());
+    await engineA.close();
+    // ENOENT boundary: no continuations file on disk at all
+    expect(await pathExists2(path.join(dir, 'continuations.jsonl'))).toBe(false);
+
+    const classifyFn = vi.fn(async () => ({ action: 'route', outcome: 'x' }));
+    const engineB = createVmEngine({ dir, startFn, classifyFn });
+    // ENOENT is tolerated: ensureInst hydrates with zero continuations, so the
+    // routed node hits the pre-journal escalation instead of journaling then
+    // throwing unknown_continuation (pre-fix behavior)
+    const r = await engineB.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-enoent' }));
+    expect(r).toEqual({ consumed: false, code: 'escalated' });
+    const journal = await readAll(readJournal(dir, opId(pi, 'n1')));
+    expect(journal.map((e) => e.eventId)).not.toContain('e-enoent');
+    const st = await engineB.state(pi);
+    expect(st.status).toBe('recovery_required');
+    await engineB.close();
+  });
+});
+
+async function pathExists2(p) {
+  try {
+    await fs.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}

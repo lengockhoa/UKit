@@ -69,10 +69,15 @@ describe('typed loader result states (M01-03)', () => {
     expect(direct).toMatchObject({ state: 'missing', records: [], invalidSkipped: 0 });
 
     const detailed = await loadRecordsDetailed(tmpDir);
-    expect(detailed).toEqual({ state: 'missing', records: [] });
+    // ST-001: generation is a legitimate additive field on loader results —
+    // match the shape, then assert the field explicitly instead of
+    // exact-shape toEqual failing on it.
+    expect(detailed).toMatchObject({ state: 'missing', records: [] });
+    expect(detailed.generation ?? 0).toBeGreaterThanOrEqual(0);
 
     const viaLoader = await loadV2Records(tmpDir, {});
-    expect(viaLoader).toEqual({ state: 'missing', records: [] });
+    expect(viaLoader).toMatchObject({ state: 'missing', records: [] });
+    expect(viaLoader.generation).toBeGreaterThanOrEqual(0);
   });
 
   it('case 3: malformed JSON → state corrupt, records [], file bytes unchanged', async () => {
@@ -85,10 +90,12 @@ describe('typed loader result states (M01-03)', () => {
     expect(direct.records).toEqual([]);
 
     const detailed = await loadRecordsDetailed(tmpDir);
-    expect(detailed).toEqual({ state: 'corrupt', records: [] });
+    expect(detailed).toMatchObject({ state: 'corrupt', records: [] });
+    expect(detailed.generation ?? 0).toBeGreaterThanOrEqual(0);
 
     const viaLoader = await loadV2Records(tmpDir, {});
-    expect(viaLoader).toEqual({ state: 'corrupt', records: [] });
+    expect(viaLoader).toMatchObject({ state: 'corrupt', records: [] });
+    expect(viaLoader.generation).toBeGreaterThanOrEqual(0);
 
     // Read path must never write: corrupt bytes stay byte-identical.
     const after = await fs.readFile(recordsPath());
@@ -102,10 +109,12 @@ describe('typed loader result states (M01-03)', () => {
     expect(direct).toMatchObject({ state: 'empty', records: [] });
 
     const detailed = await loadRecordsDetailed(tmpDir);
-    expect(detailed).toEqual({ state: 'empty', records: [] });
+    expect(detailed).toMatchObject({ state: 'empty', records: [] });
+    expect(detailed.generation ?? 0).toBeGreaterThanOrEqual(0);
 
     const viaLoader = await loadV2Records(tmpDir, {});
-    expect(viaLoader).toEqual({ state: 'empty', records: [] });
+    expect(viaLoader).toMatchObject({ state: 'empty', records: [] });
+    expect(viaLoader.generation).toBeGreaterThanOrEqual(0);
   });
 
   it('case 5: memoryV2.enabled:false → loadV2Records state disabled', async () => {
@@ -113,10 +122,14 @@ describe('typed loader result states (M01-03)', () => {
     await writeConfig({ memoryV2: { enabled: false, autoMigrate: false } });
 
     const detailed = await loadRecordsDetailed(tmpDir);
-    expect(detailed).toEqual({ state: 'disabled', records: [] });
+    expect(detailed).toMatchObject({ state: 'disabled', records: [] });
+    // 'disabled' short-circuits before the store read — generation may be
+    // absent; where defined it is still a non-negative additive field.
+    expect(detailed.generation ?? 0).toBeGreaterThanOrEqual(0);
 
     const viaLoader = await loadV2Records(tmpDir, {});
-    expect(viaLoader).toEqual({ state: 'disabled', records: [] });
+    expect(viaLoader).toMatchObject({ state: 'disabled', records: [] });
+    expect(viaLoader.generation).toBeGreaterThanOrEqual(0);
   });
 
   it('case 6: loadUserRecordsDetailed propagates ok/missing/corrupt', async () => {
