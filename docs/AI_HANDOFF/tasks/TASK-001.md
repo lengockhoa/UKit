@@ -126,3 +126,9 @@ record the command + output verbatim into `w2-overhead-benchmark.md`.
 - Seam review: `adaptHookTelemetryEvent` is pure/read-only — no fs, no sync I/O, no LLM, no owner mutation (frozen-copy assertion passes); version gate + allowlist drop unallowlisted input as null; `resource: {value: null, source: 'UNKNOWN'}` never 0; `elapsedMs: null` → `duration_ms: null` + `telemetry_complete: false` (no fabrication). Deadline flush verified non-blocking via slow-writer test (partial/ok, <5 s).
 - Diff scope clean: only Target Files touched; no changes in `template_project/`, `segments/`, `support/`.
 - Noted (non-blocking): executor-flagged faults.test.js case-4 ~30 s flake under parallel load belongs to TASK-002 scope, not this task; TASK-001's own bench-spawn test (case 4) is bounded and passed here.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C72 precedent). Reviewer independently re-ran Verification Commands.

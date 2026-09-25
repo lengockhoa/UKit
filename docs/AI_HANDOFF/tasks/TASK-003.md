@@ -140,3 +140,9 @@ target files; `w0-df-capabilities.yaml` untouched (read-only respected).
 Minor (non-blocking): doc §5 says "codex has no hook surface" while also
 citing `filesystem-guarantees.codex = observed` — internally consistent,
 but W3 readers should note the codex evidence channel is file-only.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C72 precedent). Reviewer independently re-ran Verification Commands.
