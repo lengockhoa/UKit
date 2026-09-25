@@ -184,11 +184,29 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   const realRoot = (await realpathOrNull(projectRoot)) ?? path.resolve(projectRoot);
 
   const byRoot = findByRoot(registry, realRoot);
-  if (byRoot) return { projectId: byRoot, source: 'registry', ambiguous: false };
+  if (byRoot) {
+    return {
+      projectId: byRoot,
+      source: 'registry',
+      ambiguous: false,
+      aliases: Array.isArray(registry.projects[byRoot]?.aliases)
+        ? registry.projects[byRoot].aliases.filter((a) => typeof a === 'string')
+        : [],
+    };
+  }
 
   const commonDir = await resolveGitCommonDir(projectRoot);
   const byGit = findByGitCommonDir(registry, commonDir);
-  if (byGit) return { projectId: byGit, source: 'git-common-dir', ambiguous: false };
+  if (byGit) {
+    return {
+      projectId: byGit,
+      source: 'git-common-dir',
+      ambiguous: false,
+      aliases: Array.isArray(registry.projects[byGit]?.aliases)
+        ? registry.projects[byGit].aliases.filter((a) => typeof a === 'string')
+        : [],
+    };
+  }
 
   const aliases = await aliasesFor(projectRoot, realRoot);
   // Alias is a weak display-name signal only: any hit for a different root
@@ -224,5 +242,5 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   });
 
   if (minted === undefined || minted === null) return unverified;
-  return { projectId: minted, source: 'registry', ambiguous: false };
+  return { projectId: minted, source: 'registry', ambiguous: false, aliases };
 }

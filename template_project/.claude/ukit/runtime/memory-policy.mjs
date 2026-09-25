@@ -53,7 +53,7 @@ export function resolveEffectiveScope(hostContext = {}, requestedScope = 'all') 
 
 // record per src/core/memory/records.js
 //   (scope, status, project_id, valid_until, provenance, type).
-// context = {projectId, includeUser, now?}
+// context = {projectId, projectAliases?: string[], includeUser, now?}
 // policy  = {legacyNullProjectId: 'deny'|'compat'} — default 'deny'.
 // → {ok: boolean, reason: string}
 export function eligible(record, context = {}, policy = {}) {
@@ -84,7 +84,9 @@ export function eligible(record, context = {}, policy = {}) {
     if (context.projectId == null) {
       return deny('no-project-binding');
     }
-    if (record.project_id != null && record.project_id !== context.projectId) {
+    if (record.project_id != null && record.project_id !== context.projectId
+        && !(Array.isArray(context.projectAliases)
+          && context.projectAliases.includes(record.project_id))) {
       return deny('project-mismatch');
     }
     if (record.project_id == null && legacyNull !== 'compat') {
@@ -239,13 +241,30 @@ export async function resolveProjectIdentityMirror(projectRoot, { homeDir } = {}
   if (registry === null) return unverified; // corrupt — never overwrite on read
 
   const realRoot = (await realpathOrNull(projectRoot)) ?? path.resolve(projectRoot);
-
   const byRoot = findByRoot(registry, realRoot);
-  if (byRoot) return { projectId: byRoot, source: 'registry', ambiguous: false };
+  if (byRoot) {
+    return {
+      projectId: byRoot,
+      source: 'registry',
+      ambiguous: false,
+      aliases: Array.isArray(registry.projects[byRoot]?.aliases)
+        ? registry.projects[byRoot].aliases.filter((a) => typeof a === 'string')
+        : [],
+    };
+  }
 
   const commonDir = await resolveGitCommonDir(projectRoot);
   const byGit = findByGitCommonDir(registry, commonDir);
-  if (byGit) return { projectId: byGit, source: 'git-common-dir', ambiguous: false };
+  if (byGit) {
+    return {
+      projectId: byGit,
+      source: 'git-common-dir',
+      ambiguous: false,
+      aliases: Array.isArray(registry.projects[byGit]?.aliases)
+        ? registry.projects[byGit].aliases.filter((a) => typeof a === 'string')
+        : [],
+    };
+  }
 
   const aliases = await aliasesFor(projectRoot, realRoot);
   // Alias is a weak display-name signal only: any hit for a different root

@@ -659,7 +659,15 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       throw new Error('Missing query. Usage: ukit memory search <query>');
     }
 
-    const results = await search(query, 'all', 10, { projectRoot });
+    const projectContext = await detectProjectContext(projectRoot, { homeDir });
+    const results = await search(query, 'all', 10, {
+      projectRoot,
+      // Stable registry id (M01-05) — never the display name. Null/ambiguous
+      // is still passed through: policy denies repo-bound records rather than
+      // silently widening to cross-repo results.
+      projectId: projectContext.project.id ?? null,
+      projectAliases: projectContext.project.aliases ?? [],
+    });
     if (results.length === 0) {
       console.log('[UKit] No memory matches found.');
       return;
@@ -687,8 +695,9 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
       throw new Error('Memory recall is disabled in .ukit/storage/config.json.');
     }
 
-    const projectContext = await detectProjectContext(projectRoot);
-    const injection = await getContextInjection(query, projectContext.project.name, {
+    const projectContext = await detectProjectContext(projectRoot, { homeDir });
+    const injection = await getContextInjection(query, projectContext.project.id ?? null, {
+      projectAliases: projectContext.project.aliases ?? [],
       projectRoot,
       maxTokens: runtimeConfig.memory.maxInjectionTokens,
       promptCache: Boolean(runtimeConfig.tokenPipeline?.promptCache),

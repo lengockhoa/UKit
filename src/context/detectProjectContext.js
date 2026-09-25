@@ -27,6 +27,9 @@ export async function detectProjectContext(projectRoot, { homeDir } = {}) {
       root: projectRoot,
       name: inferProjectName(projectRoot, packageJson),
       id: identity?.projectId ?? null,
+      // Registry-attested display names — lets the read path match migrated
+      // v1 records whose project_id is still the legacy name (M01-05).
+      aliases: Array.isArray(identity?.aliases) ? identity.aliases : [],
     },
     runtime: {
       packageManager: await detectPackageManager(projectRoot, packageJson),

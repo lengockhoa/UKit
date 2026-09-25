@@ -120,7 +120,7 @@ describe('runMemory', () => {
     });
 
     try {
-      await runMemory({ projectRoot: tmpDir, argv: ['search', 'postgresql'] });
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['search', 'postgresql'] });
     } finally {
       logSpy.mockRestore();
     }
@@ -159,7 +159,7 @@ describe('runMemory', () => {
     });
 
     try {
-      await runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] });
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql status flow'] });
     } finally {
       logSpy.mockRestore();
     }
@@ -207,7 +207,7 @@ describe('runMemory', () => {
     });
 
     try {
-      await runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] });
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql status flow'] });
     } finally {
       logSpy.mockRestore();
     }
@@ -231,7 +231,7 @@ describe('runMemory', () => {
     }, null, 2));
 
     await expect(
-      runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] }),
+      runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql status flow'] }),
     ).rejects.toThrow('Memory recall is disabled');
   });
 
@@ -265,7 +265,7 @@ describe('runMemory', () => {
     });
 
     try {
-      await runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql infra task'] });
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql infra task'] });
     } finally {
       logSpy.mockRestore();
     }
@@ -280,7 +280,7 @@ describe('runMemory', () => {
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), '{ bad json');
 
     await expect(
-      runMemory({ projectRoot: tmpDir, argv: ['recall', 'postgresql status flow'] }),
+      runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql status flow'] }),
     ).rejects.toThrow('Runtime config is invalid');
   });
 

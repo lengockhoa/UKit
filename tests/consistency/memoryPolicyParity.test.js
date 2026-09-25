@@ -116,7 +116,7 @@ describe('memory policy parity: src vs shipped mirror', () => {
         aliasIndex: {},
       }));
       const result = await mirrorPolicy.resolveProjectIdentityMirror(root, { homeDir: home });
-      expect(result).toEqual({ projectId: 'prj_known', source: 'registry', ambiguous: false });
+      expect(result).toEqual({ projectId: 'prj_known', source: 'registry', ambiguous: false, aliases: [] });
     } finally {
       await fs.rm(home, { recursive: true, force: true });
       await fs.rm(root, { recursive: true, force: true });

@@ -79,9 +79,11 @@ export async function loadRecordsDetailed(projectRoot) {
     // unreadable config → default enabled, keep going
   }
   const migration = await ensureMigrated(projectRoot);
-  if (migration.inFlight || migration.failed) {
+  if (migration.failed) {
     return { state: 'migrating', records: [] };
   }
+  // inFlight callers awaited the same migration promise — it has completed,
+  // so fall through and read the store like a normal caller.
   const { records, state } = await readStore(projectRoot);
   return { state, records };
 }

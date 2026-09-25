@@ -20,11 +20,12 @@ const REINJECT_CONTEXT_HOOK = path.join(
 
 let tmpDir;
 
-function runHookSync(cwd) {
+function runHookSync(cwd, extraEnv = {}) {
   return execFileSync(REINJECT_CONTEXT_HOOK, [], {
     cwd,
     env: {
       ...process.env,
+      ...extraEnv,
       CLAUDE_PROJECT_DIR: cwd,
     },
     encoding: 'utf8',
@@ -1182,5 +1183,140 @@ describe('reinject-context hook', () => {
 
     expect(output).not.toContain('Resumed run phase');
     expect(output).not.toContain('Resumed next action');
+  });
+
+  // TASK-005 (M01-05): reinject consumes memory-policy.mjs — expired/stale
+  // records are excluded via eligible(), and the progressiveRetrieval gate
+  // stays authoritative.
+  it('excludes expired v2 records from reinjected previous context', async () => {
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-reinject-home-'));
+    try {
+      const realRoot = await fs.realpath(tmpDir);
+      await fs.mkdir(path.join(homeDir, '.ukit', 'storage', 'projects'), { recursive: true });
+      await fs.writeFile(
+        path.join(homeDir, '.ukit', 'storage', 'projects', 'registry.json'),
+        JSON.stringify({
+          schemaVersion: 1,
+          projects: {
+            prj_aaaaaaaaaaaaaaaa: {
+              roots: [realRoot],
+              gitCommonDirs: [],
+              aliases: [],
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+            },
+          },
+          aliasIndex: {},
+        }, null, 2),
+        'utf8',
+      );
+      await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2'), { recursive: true });
+      const record = (id, text, validUntil) => ({
+        id,
+        type: 'episode',
+        scope: 'session',
+        text,
+        provenance: 'manual',
+        source_fingerprint: null,
+        confidence: 1,
+        created_by: 'test',
+        created_at: Date.now() - 1000,
+        valid_until: validUntil,
+        status: 'active',
+        project_id: 'prj_aaaaaaaaaaaaaaaa',
+        meta: {},
+      });
+      await fs.writeFile(
+        path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'),
+        JSON.stringify({
+          schemaVersion: 2,
+          records: [
+            record('mem_111111111111', 'fresh postgresql note', Date.now() + 60_000),
+            record('mem_222222222222', 'expired postgresql note', Date.now() - 60_000),
+          ],
+        }, null, 2),
+        'utf8',
+      );
+      await fs.writeFile(
+        path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+        JSON.stringify({
+          memory: { enabled: true, progressiveRetrieval: true, maxInjectionTokens: 240 },
+        }, null, 2) + '\n',
+        'utf8',
+      );
+      await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+        JSON.stringify({
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'non-trivial',
+            promptText: 'postgresql note',
+            lastExplicitUserPromptText: 'postgresql note',
+          },
+          routeSummary: { line: 'task=non-trivial' },
+        }, null, 2) + '\n',
+        'utf8',
+      );
+
+      const output = runHookSync(tmpDir, { HOME: homeDir, USERPROFILE: homeDir });
+
+      expect(output).toContain('fresh postgresql note');
+      expect(output).not.toContain('expired postgresql note');
+    } finally {
+      await fs.rm(homeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns no previous context when memory.progressiveRetrieval is disabled', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'),
+      JSON.stringify({
+        schemaVersion: 2,
+        records: [{
+          id: 'mem_111111111111',
+          type: 'episode',
+          scope: 'session',
+          text: 'postgresql note',
+          provenance: 'manual',
+          source_fingerprint: null,
+          confidence: 1,
+          created_by: 'test',
+          created_at: Date.now(),
+          valid_until: null,
+          status: 'active',
+          project_id: null,
+          meta: {},
+        }],
+      }, null, 2),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        memory: { enabled: true, progressiveRetrieval: false, maxInjectionTokens: 240 },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({
+        ts: Date.now(),
+        routingContext: {
+          taskType: 'non-trivial',
+          promptText: 'postgresql note',
+          lastExplicitUserPromptText: 'postgresql note',
+        },
+        routeSummary: { line: 'task=non-trivial' },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    expect(output).not.toContain('postgresql note');
+    expect(output).not.toContain('Previous context');
   });
 });

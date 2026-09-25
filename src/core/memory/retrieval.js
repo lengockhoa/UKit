@@ -131,21 +131,33 @@ function scoreItem(item, queryTokens) {
   return score + recencyBonus;
 }
 
-function withinScope(item, scope, projectId) {
+// projectId + registry-attested aliases (legacy display names recorded at
+// mint time) — migrated v1 records keep the name as project_id (M01-05).
+function boundProjectIds(projectId, projectAliases) {
+  const ids = new Set();
+  if (typeof projectId === 'string' && projectId) ids.add(projectId);
+  for (const alias of projectAliases ?? []) {
+    if (typeof alias === 'string' && alias) ids.add(alias);
+  }
+  return ids;
+}
+
+function withinScope(item, scope, projectId, projectAliases) {
   if (scope !== 'all' && item.type !== scope) {
     return false;
   }
 
-  if (!projectId) {
+  const boundIds = boundProjectIds(projectId, projectAliases);
+  if (boundIds.size === 0) {
     return true;
   }
 
   if (item.type === 'project') {
-    return item.content?.id === projectId;
+    return boundIds.has(item.content?.id);
   }
 
   if (item.type === 'session') {
-    return item.content?.projectId === projectId;
+    return boundIds.has(item.content?.projectId);
   }
 
   return true;
@@ -268,7 +280,7 @@ function searchRecords(records, query, scope, limit, eligibleCtx, policy) {
 // Legacy requested scopes map onto policy scopes: 'project' is repo-bound.
 const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId } = {}) {
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases } = {}) {
   const { state, records, policy } = await queryV2Records(projectRoot);
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
@@ -277,7 +289,11 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   if (effective.denied) {
     return [];
   }
-  const eligibleCtx = { projectId: effective.projectId, includeUser: effective.includeUser };
+  const eligibleCtx = {
+    projectId: effective.projectId,
+    projectAliases: projectAliases ?? [],
+    includeUser: effective.includeUser,
+  };
 
   if (!v2AllowsLegacyFallback(state)) {
     return searchRecords(records, query, scope, limit, eligibleCtx, policy);
@@ -287,7 +303,7 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   const queryTokens = tokenize(query);
 
   return items
-    .filter((item) => withinScope(item, scope, projectId))
+    .filter((item) => withinScope(item, scope, projectId, projectAliases))
     .map((item) => ({
       item,
       score: scoreItem(item, queryTokens),
@@ -330,11 +346,15 @@ function findRelatedItemIds(targetItem, allItems) {
     .slice(0, 5);
 }
 
-export async function expand(id, { projectRoot, projectId } = {}) {
+export async function expand(id, { projectRoot, projectId, projectAliases } = {}) {
   const { state, records, policy } = await queryV2Records(projectRoot);
   if (!v2AllowsLegacyFallback(state)) {
     const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
-    const eligibleCtx = { projectId: effective.projectId, includeUser: effective.includeUser };
+    const eligibleCtx = {
+      projectId: effective.projectId,
+      projectAliases: projectAliases ?? [],
+      includeUser: effective.includeUser,
+    };
     // Resolve legacy item ids too: 'session:<legacyId>' → episode with
     // meta.legacyId, 'project:<projectId>' → records of that project.
     const colonIdx = String(id).indexOf(':');
@@ -439,14 +459,6 @@ function resolveRecallPressurePlan({
     };
   }
 
-  if (phase === 'soft') {
-    return {
-      phase,
-      maxTokens: Math.min(maxTokens, Math.max(112, Math.round(maxTokens * 0.88))),
-      limit: Math.max(1, Math.min(limit, 4)),
-      includeUserMemory: true,
-    };
-  }
 
   return {
     phase,
@@ -456,13 +468,16 @@ function resolveRecallPressurePlan({
   };
 }
 
-function isProjectAnchor(item, projectId) {
-  return Boolean(item && item.type === 'project' && (!projectId || item.content?.id === projectId));
+function isProjectAnchor(item, boundIds) {
+  return Boolean(item && item.type === 'project'
+    && (boundIds.size === 0 || boundIds.has(item.content?.id)));
 }
 
-function isSessionAnchor(item, projectId) {
-  return Boolean(item && item.type === 'session' && (!projectId || item.content?.projectId === projectId));
+function isSessionAnchor(item, boundIds) {
+  return Boolean(item && item.type === 'session'
+    && (boundIds.size === 0 || boundIds.has(item.content?.projectId)));
 }
+
 
 function dedupeItemsById(items) {
   const seen = new Set();
@@ -481,10 +496,12 @@ function selectContextItems({
   items = [],
   rankedItems = [],
   projectId,
+  projectAliases = [],
   limit = 5,
   includeUserMemory = true,
   allowProjectFallback = false,
 } = {}) {
+  const boundIds = boundProjectIds(projectId, projectAliases);
   const itemById = new Map(items.map((item) => [item.id, item]));
   const rankedSelection = rankedItems
     .map((entry) => itemById.get(entry.id))
@@ -493,13 +510,13 @@ function selectContextItems({
   if (rankedSelection.length === 0 && !allowProjectFallback) {
     return [];
   }
-  const projectAnchor = projectId
-    ? items.find((item) => item.type === 'project' && item.content?.id === projectId)
+  const projectAnchor = boundIds.size > 0
+    ? items.find((item) => item.type === 'project' && boundIds.has(item.content?.id))
     : rankedSelection.find((item) => item.type === 'project');
   const prioritized = dedupeItemsById([
     rankedSelection.length > 0 || allowProjectFallback ? projectAnchor : null,
-    ...rankedSelection.filter((item) => isSessionAnchor(item, projectId)),
-    ...rankedSelection.filter((item) => isProjectAnchor(item, projectId) && item.id !== projectAnchor?.id),
+    ...rankedSelection.filter((item) => isSessionAnchor(item, boundIds)),
+    ...rankedSelection.filter((item) => isProjectAnchor(item, boundIds) && item.id !== projectAnchor?.id),
     ...rankedSelection.filter((item) => item.type !== 'session' && item.type !== 'project'),
   ]);
 
@@ -539,6 +556,7 @@ export async function getContextInjection(
     limit = 5,
     promptCache = false,
     inputCompression = true,
+    projectAliases = [],
   } = {},
 ) {
   const { state, records, policy } = await queryV2Records(projectRoot);
@@ -550,8 +568,8 @@ export async function getContextInjection(
     limit,
     pressureState,
   });
-  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId });
-  const eligibleCtx = { projectId: projectId ?? null, includeUser: recallPlan.includeUserMemory };
+  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases });
+  const eligibleCtx = { projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory };
   const selectedItems = v2Active
     ? dedupeItemsById(rankedItems
         .map((entry) => records.find((record) => record.id === entry.id))
@@ -562,6 +580,7 @@ export async function getContextInjection(
         items,
         rankedItems,
         projectId,
+        projectAliases,
         limit: recallPlan.limit,
         includeUserMemory: recallPlan.includeUserMemory,
         allowProjectFallback: !String(currentTask ?? '').trim(),

@@ -24,6 +24,10 @@ import {
   readResumableRun,
   resumableRunSourceFingerprint,
 } from './resumable-run.mjs';
+import {
+  eligible as memoryRecordEligible,
+  resolveProjectIdentityMirror,
+} from './memory-policy.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -913,6 +917,13 @@ function getMemoryTimestamp(item) {
 
 function buildMemorySegments(item) {
   const content = item.content ?? {};
+  if (item.type === 'record') {
+    return [
+      { text: content.recordType, weight: 1 },
+      { text: content.text, weight: 3 },
+    ];
+  }
+
   if (item.type === 'project') {
     return [
       { text: content.name, weight: 2 },
@@ -991,13 +1002,77 @@ async function readDirectoryJsonItems(dirPath) {
   return items.sort((left, right) => left.fileName.localeCompare(right.fileName));
 }
 
-async function detectProjectId(projectRoot) {
+// M01-05: project identity is owned by memory-policy.mjs (read-only mirror —
+// never mints, never writes). Legacy project/session items are keyed by the
+// display name, so binding also accepts the alias names (pkg name, basename).
+async function resolveProjectBinding(projectRoot) {
+  const identity = await resolveProjectIdentityMirror(projectRoot).catch(() => null);
+  const names = new Set();
+  const base = path.basename(projectRoot);
+  if (base) names.add(base);
   const pkg = await readJson(path.join(projectRoot, 'package.json'), null);
   if (typeof pkg?.name === 'string' && pkg.name.trim()) {
-    return pkg.name.trim();
+    names.add(pkg.name.trim());
   }
+  return {
+    projectId: identity?.projectId ?? null,
+    ambiguous: identity?.ambiguous === true,
+    // Registry-attested aliases only (never raw pkg name) — migrated v1
+    // records carry the legacy name as project_id.
+    aliases: Array.isArray(identity?.aliases) ? identity.aliases : [],
+    names,
+  };
+}
 
-  return path.basename(projectRoot);
+function matchesProjectBinding(item, binding) {
+  const boundId = item.type === 'project' ? item.content?.id : item.content?.projectId;
+  if (boundId == null) return false;
+  if (binding.projectId != null && boundId === binding.projectId) return true;
+  return binding.names.has(boundId);
+}
+
+// v2/legacy dedup (M01-05): meta.legacyId → session:<id>; project_id →
+// project:<id>. The legacy item wins — richer structured summary.
+function recordLegacyKey(item) {
+  const record = item.record;
+  if (!record) return null;
+  const legacyId = record.meta?.legacyId;
+  if (typeof legacyId === 'string' && legacyId) {
+    return `session:${legacyId}`;
+  }
+  if (typeof record.project_id === 'string' && record.project_id) {
+    return `project:${record.project_id}`;
+  }
+  return null;
+}
+
+const MEMORY_V2_RECORD_POOL_LIMIT = 20;
+
+// v2 lane (M01-05): approved records live in a single records.json document.
+// Missing/malformed store → [] (never-throw, same as readDirectoryJsonItems).
+// Stale snapshots excluded here AND re-checked by eligible() downstream.
+async function listMemoryV2RecordItems(runtimePaths) {
+  const doc = await readJson(path.join(runtimePaths.memoryRoot, 'v2', 'records.json'), null);
+  const records = Array.isArray(doc?.records) ? doc.records : [];
+  const now = Date.now();
+
+  return records
+    .filter((record) => record && typeof record === 'object')
+    .filter((record) => record.status === 'active')
+    .filter((record) => record.valid_until == null || record.valid_until > now)
+    .sort((left, right) => (right.created_at ?? 0) - (left.created_at ?? 0))
+    .slice(0, MEMORY_V2_RECORD_POOL_LIMIT)
+    .map((record) => ({
+      id: `record:${record.id}`,
+      type: 'record',
+      record,
+      content: {
+        recordType: record.type,
+        text: record.text,
+        projectId: record.project_id,
+        updatedAt: record.created_at,
+      },
+    }));
 }
 
 async function listMemoryItems(projectRoot) {
@@ -1005,6 +1080,7 @@ async function listMemoryItems(projectRoot) {
   const userMemory = (await readJson(runtimePaths.userMemoryPath, null)) ?? { preferences: {}, rules: [] };
   const projectMemories = await readDirectoryJsonItems(runtimePaths.projectsDir);
   const sessionMemories = await readDirectoryJsonItems(runtimePaths.sessionsDir);
+  const recordMemories = await listMemoryV2RecordItems(runtimePaths);
 
   return [
     {
@@ -1022,11 +1098,18 @@ async function listMemoryItems(projectRoot) {
       type: 'session',
       content: item.content,
     })),
+    ...recordMemories,
   ];
 }
 
 function buildPreviousContextSnippet(item) {
   const content = item.content ?? {};
+  if (item.type === 'record') {
+    const text = String(content.text ?? '').trim();
+    const truncated = text.length > 120 ? `${text.slice(0, 117)}...` : text;
+    return `[${content.recordType ?? 'record'}] ${truncated}`;
+  }
+
   if (item.type === 'project') {
     const decisions = compactPhraseList((content.decisions ?? []).map((decision) => decision.what), { limit: 1 });
     const rules = compactPhraseList(content.activeRules ?? [], { limit: 1 });
@@ -1089,16 +1172,28 @@ async function buildPreviousContextLines(projectRoot, state, config) {
     return [`- Previous context: ${sharedPreviousContextLine}`];
   }
 
-  const projectId = await detectProjectId(projectRoot);
+  const binding = await resolveProjectBinding(projectRoot);
   const items = await listMemoryItems(projectRoot);
   const queryTokens = tokenize(taskQuery);
+  // v2/legacy dedup (M01-05): drop a record whose logical twin
+  // (meta.legacyId → session:<id>, project_id → project:<id>) exists.
+  const legacyIds = new Set(
+    items.filter((item) => item.type !== 'record').map((item) => item.id),
+  );
+  const eligibleCtx = { projectId: binding.projectId, projectAliases: binding.aliases, includeUser: false };
   const rankedItems = items
     .filter((item) => item.type !== 'user')
-    .filter((item) => (
-      item.type === 'project'
-        ? (item.content?.id === projectId)
-        : (item.type === 'session' ? item.content?.projectId === projectId : true)
-    ))
+    .filter((item) => {
+      if (item.type === 'record') {
+        if (!memoryRecordEligible(item.record, eligibleCtx).ok) return false;
+        const legacyKey = recordLegacyKey(item);
+        return !(legacyKey && legacyIds.has(legacyKey));
+      }
+      if (item.type === 'project' || item.type === 'session') {
+        return matchesProjectBinding(item, binding);
+      }
+      return true;
+    })
     .map((item) => ({ item, score: scoreMemoryItem(item, queryTokens) }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => (

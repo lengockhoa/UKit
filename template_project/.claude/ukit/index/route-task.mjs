@@ -26,6 +26,11 @@ import {
   safeTaskId,
   writeResumableRun,
 } from '../runtime/resumable-run.mjs';
+import {
+  POLICY_VERSION as MEMORY_POLICY_VERSION,
+  eligible as memoryRecordEligible,
+  resolveProjectIdentityMirror,
+} from '../runtime/memory-policy.mjs';
 
 const {
   resolveContext,
@@ -5635,13 +5640,50 @@ async function readDirectoryJsonItems(dirPath) {
   return items.sort((left, right) => left.fileName.localeCompare(right.fileName));
 }
 
-async function detectProjectId(rootDir) {
+// M01-05: project identity is owned by memory-policy.mjs (read-only mirror —
+// never mints, never writes). Legacy project/session items are keyed by the
+// display name, so binding also accepts the alias names (pkg name, basename).
+async function resolveRouteProjectBinding(rootDir) {
+  const identity = await resolveProjectIdentityMirror(rootDir).catch(() => null);
+  const names = new Set();
+  const base = path.basename(rootDir);
+  if (base) names.add(base);
   const pkg = await readJson(path.join(rootDir, 'package.json'), null);
   if (typeof pkg?.name === 'string' && pkg.name.trim()) {
-    return pkg.name.trim();
+    names.add(pkg.name.trim());
   }
+  return {
+    projectId: identity?.projectId ?? null,
+    ambiguous: identity?.ambiguous === true,
+    // Registry-attested aliases only (never raw pkg name) — migrated v1
+    // records carry the legacy name as project_id.
+    aliases: Array.isArray(identity?.aliases) ? identity.aliases : [],
+    names,
+  };
+}
 
-  return path.basename(rootDir);
+function matchesProjectBinding(item, binding) {
+  const boundId = item.type === 'project' ? item.content?.id : item.content?.projectId;
+  if (boundId == null) return false;
+  if (binding.projectId != null && boundId === binding.projectId) return true;
+  return binding.names.has(boundId);
+}
+
+// v2/legacy dedup (M01-05): a record carrying meta.legacyId is the same
+// logical item as `session:<legacyId>`/`project:<legacyId>`; a record whose
+// project_id equals a legacy project item's id is that project's twin. The
+// legacy item wins — it carries the richer structured summary.
+function recordLegacyKey(item) {
+  const record = item.record;
+  if (!record) return null;
+  const legacyId = record.meta?.legacyId;
+  if (typeof legacyId === 'string' && legacyId) {
+    return `session:${legacyId}`;
+  }
+  if (typeof record.project_id === 'string' && record.project_id) {
+    return `project:${record.project_id}`;
+  }
+  return null;
 }
 
 async function listMemoryItems(rootDir) {
@@ -5691,6 +5733,8 @@ async function listMemoryV2RecordItems(runtimeRoot) {
     .map((record) => ({
       id: `record:${record.id}`,
       type: 'record',
+      // Raw record retained for memory-policy eligible() (M01-05).
+      record,
       content: {
         recordType: record.type,
         text: record.text,
@@ -5753,20 +5797,28 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     return null;
   }
 
-  const projectId = await detectProjectId(rootDir);
+  const binding = await resolveRouteProjectBinding(rootDir);
   const items = await listMemoryItems(rootDir);
   const queryTokens = tokenize(taskQuery);
+  // v2/legacy dedup: collect the legacy-lane ids first, then drop any record
+  // whose logical twin (meta.legacyId → session:<id>, project_id →
+  // project:<id>) is present — the legacy item carries the richer summary.
+  const legacyIds = new Set(
+    items.filter((item) => item.type !== 'record').map((item) => item.id),
+  );
+  const eligibleCtx = { projectId: binding.projectId, projectAliases: binding.aliases, includeUser: false };
   const rankedItems = items
     .filter((item) => item.type !== 'user')
     .filter((item) => {
-      if (item.type === 'project') {
-        return item.content?.id === projectId;
-      }
-      if (item.type === 'session') {
-        return item.content?.projectId === projectId;
-      }
       if (item.type === 'record') {
-        return item.content?.projectId == null || item.content?.projectId === projectId;
+        // Policy-owned eligibility (M01-05): repo-bound records require
+        // project_id === resolved id; null project_id denied by default.
+        if (!memoryRecordEligible(item.record, eligibleCtx).ok) return false;
+        const legacyKey = recordLegacyKey(item);
+        return !(legacyKey && legacyIds.has(legacyKey));
+      }
+      if (item.type === 'project' || item.type === 'session') {
+        return matchesProjectBinding(item, binding);
       }
       return true;
     })
@@ -5791,7 +5843,8 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     selectedIds: rankedItems.map((item) => item.id),
     fingerprint: buildCompactMachineKey('route-memory-v2', {
       taskQuery: normalize(taskQuery),
-      projectId,
+      projectId: binding.projectId,
+      policyVersion: MEMORY_POLICY_VERSION,
       items: rankedItems.map((item) => ({
         id: item.id,
         timestamp: getMemoryTimestamp(item),

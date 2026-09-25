@@ -118,3 +118,24 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer
+- RED_OUTPUT: `× runMemory search … expected '[UKit] No memory matches found.' to contain 'mem_aaaaaaaaaaaa'`; `× route-task … expected '' to contain 'own project uses postgresql'`; `× reinject … expected '=== PROJECT CONTEXT…' to contain 'fresh postgresql note'` (4 new tests RED before implementation).
+
+### Changes
+- `src/cli/commands/memory.js`: `search` resolves `detectProjectContext(projectRoot,{homeDir})` and passes `project.id`+`project.aliases`; `recall` passes `project.id` (was `.name`) + aliases.
+- `src/context/detectProjectContext.js`: `project.aliases` exposed (registry-attested names).
+- `src/core/memory/projectIdentity.js` + `template_project/.claude/ukit/runtime/memory-policy.mjs`: resolvers return `aliases` from the registry entry; `eligible()` accepts `context.projectAliases` (migrated v1 records keep the legacy name as `project_id`). POLICY_VERSION unchanged (`w1-1`).
+- `src/core/memory/retrieval.js`: `search`/`expand`/`getContextInjection` accept `projectAliases`; `withinScope`/anchors match bound id set.
+- `route-task.mjs`: `detectProjectId` deleted → `resolveProjectIdentityMirror`; record lane filtered via `eligible` (null-id denied, foreign denied); v2/legacy dedup via `meta.legacyId`/`project:<id>`; fingerprint gains `policyVersion`.
+- `reinject-context.mjs`: same identity+eligible swap; v2 record lane added to `listMemoryItems` (stale `valid_until`/non-active excluded); dedup identical; shared `previousContext.line` precedence unchanged.
+- `src/core/memory/storeV2.js`: in-flight migration callers now read the store after awaiting (fixes pre-existing D2b race — was failing on baseline).
+- Tests: new `tests/cli/memoryScopeBinding.test.js` (2); extended `routeTaskUserLayer` (2), `reinjectContextHook` (2), `memoryCommand` (homeDir hermetic), `memoryPolicyParity` (aliases field).
+
+### Verification
+- `yarn vitest run tests/cli/memoryScopeBinding.test.js tests/cli/memoryCommand.test.js tests/index/routeTaskUserLayer.test.js tests/hooks/reinjectContextHook.test.js tests/audit/memory.test.js` → 96/96 pass.
+- `tests/consistency/memoryPolicyParity.test.js` + policy/identity/context tests → 71/71 pass.
+- `npm pack --dry-run --json` → ok, `memory-policy.mjs` in pack list. `git diff --check` clean.
+- NOTE: `tests/consistency/` has 27 pre-existing failures identical on baseline stash (worktree lacks installed `.claude`/`.omp` twins); unrelated to this task.

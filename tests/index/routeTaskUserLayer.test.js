@@ -147,3 +147,123 @@ describe('route-task.mjs — merged user+project runtime config', () => {
     expect(result.routeSummary.routeVersion).toBe(1);
   });
 });
+
+// TASK-005 (M01-05, SPEC §5 FR-007/FR-008): the previous-context snapshot must
+// consume memory-policy.mjs — repo-bound records require project_id === the
+// resolved registry id, null-id records are denied by default, and a v2 record
+// plus its legacy-lane twin collapse to a single entry.
+describe('route-task.mjs — memory policy on previousContext snapshot', () => {
+  function makeRecord({ id, projectId, text, meta = {} }) {
+    return {
+      id,
+      type: 'episode',
+      scope: 'session',
+      text,
+      provenance: 'manual',
+      source_fingerprint: null,
+      confidence: 1,
+      created_by: 'test',
+      created_at: Date.now(),
+      valid_until: null,
+      status: 'active',
+      project_id: projectId,
+      meta,
+    };
+  }
+
+  // No targetFile: shouldIncludePreviousContext() gates the snapshot out for
+  // simple/trivial typed tasks that carry an explicit target.
+  async function routeForMemory(promptText) {
+    const { routeTask } = await loadRouteTaskModule();
+    return routeTask(
+      {
+        rootDir: workRoot,
+        promptText,
+        adapter: 'claude',
+        commandNamespace: '.claude',
+      },
+      { deadlineMs: 20_000 },
+    );
+  }
+
+  async function writeRecords(records) {
+    await writeProjectFile(
+      '.ukit/storage/memory/v2/records.json',
+      JSON.stringify({ schemaVersion: 2, records }, null, 2),
+    );
+  }
+
+  async function writeRegistry(projectId) {
+    const realRoot = await fs.realpath(workRoot);
+    await writeUserFile(
+      '.ukit/storage/projects/registry.json',
+      JSON.stringify({
+        schemaVersion: 1,
+        projects: {
+          [projectId]: {
+            roots: [realRoot],
+            gitCommonDirs: [],
+            aliases: [],
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        },
+        aliasIndex: {},
+      }, null, 2),
+    );
+  }
+
+  it('excludes a record whose project_id belongs to a foreign project', async () => {
+    await writeRegistry('prj_aaaaaaaaaaaaaaaa');
+    await writeRecords([
+      makeRecord({ id: 'mem_111111111111', projectId: 'prj_aaaaaaaaaaaaaaaa', text: 'own project uses postgresql' }),
+      makeRecord({ id: 'mem_222222222222', projectId: 'prj_9999999999999999', text: 'foreign project uses postgresql' }),
+    ]);
+
+    const result = await routeForMemory('postgresql');
+
+    const line = result.previousContext?.line ?? '';
+    expect(line).toContain('own project uses postgresql');
+    expect(line).not.toContain('foreign project uses postgresql');
+    expect(result.previousContext?.selectedIds ?? []).not.toContain('record:mem_222222222222');
+  });
+
+  it('collapses a v2 record and its legacy session twin into a single entry', async () => {
+    await writeRegistry('prj_aaaaaaaaaaaaaaaa');
+    // package.json supplies the legacy display-name binding for session:s1.
+    await writeProjectFile('package.json', JSON.stringify({ name: 'demo-project' }));
+    await writeRecords([
+      makeRecord({
+        id: 'mem_333333333333',
+        projectId: 'prj_aaaaaaaaaaaaaaaa',
+        text: 'Implement postgresql auth flow — done',
+        meta: { legacyId: 's1' },
+      }),
+    ]);
+    await writeProjectFile(
+      '.ukit/storage/memory/sessions/s1.json',
+      JSON.stringify({
+        id: 's1',
+        projectId: 'demo-project',
+        startedAt: Date.now() - 1000,
+        endedAt: Date.now(),
+        taskDescription: 'Implement postgresql auth flow',
+        outcome: 'done',
+        keyActions: ['added login endpoint'],
+        decisionsMade: [],
+        filesChanged: [],
+        nextSteps: [],
+      }, null, 2),
+    );
+
+    const result = await routeForMemory('postgresql auth');
+
+    const ids = result.previousContext?.selectedIds ?? [];
+    const line = result.previousContext?.line ?? '';
+    expect(line).toContain('postgresql');
+    // The logical item appears once: either lane, never both.
+    const occurrences = ids.filter((id) => id === 'session:s1' || id === 'record:mem_333333333333');
+    expect(occurrences).toHaveLength(1);
+    expect(line.match(/postgresql/g)?.length ?? 0).toBeLessThanOrEqual(2);
+  });
+});
