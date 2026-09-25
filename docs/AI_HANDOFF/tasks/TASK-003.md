@@ -72,3 +72,35 @@ model/token/cache fields → `model-token-usage-events`/`prompt-cache-signal`
 (unknown); span/event fields → `tool-span-events`; completion/outcome →
 `completion-event`; hook-provenance fields → `hook-surface`; persistence
 fields → `filesystem-guarantees`.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: done
+DATE: 2026-09-25
+
+### RED (before implementation)
+
+```
+✗ w1-field-taxonomy.md contract (G1-FR05) — 8/8 tests failed
+  ENOENT: no such file or directory ... docs/AI_HANDOFF/inventory/w1-field-taxonomy.md
+  Test Files  1 failed (1) | Tests 8 failed (8)
+```
+
+### GREEN
+
+```
+yarn vitest run tests/consistency/w1Taxonomy.test.js tests/consistency/w0Inventory.test.js
+✓ w0Inventory.test.js (7)  ✓ w1Taxonomy.test.js (8) — 15 passed
+```
+
+### Notes
+
+- `w1-field-taxonomy.md` maps all 11 REQUIRED_ENVELOPE_FIELDS + all 18
+  SEMANTIC_REGISTRY producers + 20 payload/origin field rows; every cell
+  copied verbatim from `w0-df-capabilities.yaml`, asserted by parsing the
+  yaml (no hardcoded expectations).
+- `model-token-usage-events`/`prompt-cache-signal` rows stay `unknown` on
+  all 3 engines; codex `unsupported` preserved; zero fabricated `tested`
+  for claude-code/codex; no `0`/`N/A`/empty cells.
+- Worktree had no node_modules/.ukit — symlinked from main repo.
