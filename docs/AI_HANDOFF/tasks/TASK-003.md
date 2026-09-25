@@ -121,3 +121,37 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (BitterQuokka) / RED_OUTPUT: `4 failed | 26 passed — case 1 (MemoryHit fields), case 3 ([stale] tag), case 5 (cache bust), case 6 (expand.hit) FAIL pre-implementation`
+- Status: `pending_review`
+- Date: 2026-09-25
+
+### Changes
+
+- `src/core/memory/retrieval.js`:
+  - `searchRecords` + `searchRecordsIndexed` both delegate ranking to
+    `rankHits` (index narrows candidates via `index.query`, scan pre-filters
+    to the identical `scoreRecordTokens > 0` pool → structural parity).
+  - `search()` v2 lane returns `MemoryHit[]`; freshness resolved post-limit
+    via `attachFreshness` (≤ limit × MAX_EVIDENCE stats; `command` watermark
+    lazily filled by `getHeadSha` once per call only when a hit carries
+    non-file evidence; caller `watermarks` option honored; ledger omitted —
+    no cheap accessor). Legacy lane untouched.
+  - `expand()` v2 lane returns `{id, hit, fullContent, relatedItems}`.
+  - `getContextInjection()` v2 lane resolves freshness on selected records
+    before the request key; `buildContextRequestKey` gains a `freshness`
+    signature (`id → state`) so stale transitions bust the prompt cache;
+    ` [stale]` appended to record lines only when state is `stale`.
+  - Removed dead `scoreRecord`, `recordMatchesRequestedScope`,
+    `buildRecordSearchResult` helpers.
+- `tests/core/memoryRetrieval.test.js`: new describe
+  `memory retrieval v2 MemoryHit + freshness (TASK-003)` — cases 1–7.
+
+### Verification
+
+- `yarn vitest run tests/core/memoryRetrieval.test.js tests/core/memoryHit.test.js tests/core/memoryFreshness.test.js` → 53/53 PASS (was 4 failed RED).
+- `node scripts/bench/memory-corpus.mjs --tier medium --out /tmp/c61-corpus` → 2000 records.
+- `node scripts/bench/memory-bench.mjs --fixture-root /tmp/c61-corpus --variants lexical,inverted --runs 9 --out /tmp/c61-bench.json` → lexical p@5=1.000 p95=2.68ms; inverted p@5=1.000 p95=0.04ms; scopeLeak=0, falseAuthority=0, staleHit=0; CLI surface 72/72 measured (warm p95=77ms). Floor holds.
+- `git diff --check` → clean. Changes left UNCOMMITTED.

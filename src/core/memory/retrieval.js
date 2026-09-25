@@ -10,6 +10,9 @@ import { loadV2Records } from './storeV2Loader.js';
 import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createIndex, normalize, scoreRecordTokens, tokenize } from './recordIndex.js';
+import { buildMemoryHit, rankHits } from './memoryHit.js';
+import { resolveRecordFreshness } from './memoryFreshness.js';
+import { getHeadSha } from '../codeintel/freshness.js';
 
 function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
   const normalized = [...new Set(
@@ -192,9 +195,6 @@ function v2AllowsLegacyFallback(state) {
   return state === 'missing' || state === 'empty';
 }
 
-function scoreRecord(record, queryTokens) {
-  return scoreRecordTokens(record, queryTokens);
-}
 // Legacy scope names ('user'|'project'|'session') map onto v2 scope/type:
 // 'project' ↔ scope 'repo'/'task', 'session' ↔ type 'episode'.
 export const LEGACY_SCOPE_MATCH = {
@@ -203,39 +203,43 @@ export const LEGACY_SCOPE_MATCH = {
   session: (record) => record.type === 'episode' || record.scope === 'session',
 };
 
-// Requested-scope narrowing only — eligibility (status/TTL/provenance/project
-// binding) is owned by policy.js, never duplicated here.
-function recordMatchesRequestedScope(record, scope) {
-  if (scope === 'all') return true;
-  const matcher = LEGACY_SCOPE_MATCH[scope];
-  return matcher ? matcher(record) : (record.scope === scope || record.type === scope);
-}
-
-function buildRecordSearchResult(record, relevanceScore) {
-  return {
-    id: record.id,
-    summary: record.text,
-    relevanceScore,
-    source: record.type,
-    timestamp: record.created_at ?? 0,
-    sourcePath: null,
-  };
-}
-
+// TASK-003 (FR-005): both v2 search paths delegate ranking to rankHits.
+// rankHits includes bonus-only (lexical=0) records; the index path can only
+// surface token-matching candidates, so the scan path pre-filters to the
+// same candidate pool (scoreRecordTokens > 0) — identical hits either way.
 function searchRecords(records, query, scope, limit, eligibleCtx, policy) {
   const queryTokens = tokenize(query);
-  return records
-    .filter((record) => eligible(record, eligibleCtx, policy).ok)
-    .filter((record) => recordMatchesRequestedScope(record, scope))
-    .map((record) => ({ record, score: scoreRecord(record, queryTokens) }))
-    .filter((entry) => entry.score > 0)
-    .sort((left, right) => (
-      right.score - left.score
-      || (right.record.created_at ?? 0) - (left.record.created_at ?? 0)
-      || String(right.record.text ?? '').localeCompare(String(left.record.text ?? ''))
-    ))
-    .slice(0, limit)
-    .map((entry) => buildRecordSearchResult(entry.record, entry.score));
+  const candidates = records.filter((record) => scoreRecordTokens(record, queryTokens) > 0);
+  return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit });
+}
+
+// Freshness is resolved post-limit only (≤ limit × MAX_EVIDENCE stats per
+// call). Watermarks are caller-supplied; when omitted and a hit carries
+// non-file evidence, `command` is filled lazily via getHeadSha (one bounded
+// git spawn per call, never per record). Resolver errors degrade to
+// 'unknown' and never break search.
+async function attachFreshness(hits, records, { projectRoot, watermarks } = {}) {
+  if (!Array.isArray(hits) || hits.length === 0) return hits;
+  const recordById = new Map((records ?? []).map((record) => [record.id, record]));
+  const needsCommand = watermarks?.command == null && hits.some((hit) => {
+    const record = recordById.get(hit.id);
+    return Array.isArray(record?.evidence)
+      && record.evidence.some((entry) => entry != null && entry.kind !== 'file');
+  });
+  const resolvedWatermarks = { ...(watermarks ?? {}) };
+  if (needsCommand) {
+    try {
+      resolvedWatermarks.command = getHeadSha(projectRoot);
+    } catch { /* absent → unknown */ }
+  }
+  await Promise.all(hits.map(async (hit) => {
+    const record = recordById.get(hit.id);
+    hit.freshness = await resolveRecordFreshness(record, {
+      projectRoot,
+      watermarks: resolvedWatermarks,
+    });
+  }));
+  return hits;
 }
 
 // Legacy requested scopes map onto policy scopes: 'project' is repo-bound.
@@ -245,7 +249,8 @@ const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 // never persisted. Cache key = projectRoot + project identity + POLICY_VERSION;
 // validity additionally requires index.generation === store generation. Any
 // mismatch, absence, or error falls back to the lexical scan — the index
-// narrows candidates, eligible() still gates.
+// narrows candidates, rankHits re-gates + scores (identical output either
+// path: the index candidate pool is exactly the score>0 set the scan uses).
 const recordIndexes = new Map();
 
 export function resetRecordIndexForTests() {
@@ -255,7 +260,6 @@ export function resetRecordIndexForTests() {
 function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation) {
   const queryTokens = tokenize(query);
   if (queryTokens.length === 0) {
-    // Empty-token queries score every record — the index adds nothing; scan.
     return searchRecords(records, query, scope, limit, eligibleCtx, policy);
   }
   try {
@@ -267,26 +271,15 @@ function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy,
     if (index.stats().generation !== generation) {
       index.build(records, { generation });
     }
-    const hits = index.query(queryTokens, { limit: records.length });
-    return hits
-      .map((hit) => hit.record)
-      .filter((record) => eligible(record, eligibleCtx, policy).ok)
-      .filter((record) => recordMatchesRequestedScope(record, scope))
-      .map((record) => ({ record, score: scoreRecord(record, queryTokens) }))
-      .filter((entry) => entry.score > 0)
-      .sort((left, right) => (
-        right.score - left.score
-        || (right.record.created_at ?? 0) - (left.record.created_at ?? 0)
-        || String(right.record.text ?? '').localeCompare(String(left.record.text ?? ''))
-      ))
-      .slice(0, limit)
-      .map((entry) => buildRecordSearchResult(entry.record, entry.score));
+    const candidates = index.query(queryTokens, { limit: records.length })
+      .map((hit) => hit.record);
+    return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit });
   } catch {
     return searchRecords(records, query, scope, limit, eligibleCtx, policy);
   }
 }
 
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true } = {}) {
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks } = {}) {
   const { state, records, policy, generation } = await queryV2Records(projectRoot);
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
@@ -302,15 +295,19 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   };
 
   if (!v2AllowsLegacyFallback(state)) {
-    if (index === false) {
-      return searchRecords(records, query, scope, limit, eligibleCtx, policy);
-    }
-    const indexKey = `${projectRoot ?? ''}::${effective.projectId ?? ''}::${POLICY_VERSION}`;
-    return searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation);
+    const hits = index === false
+      ? searchRecords(records, query, scope, limit, eligibleCtx, policy)
+      : searchRecordsIndexed(
+          records, query, scope, limit, eligibleCtx, policy,
+          `${projectRoot ?? ''}::${effective.projectId ?? ''}::${POLICY_VERSION}`,
+          generation,
+        );
+    return attachFreshness(hits, records, { projectRoot, watermarks });
   }
 
   const items = await listMemoryItems(projectRoot);
   const queryTokens = tokenize(query);
+
 
   return items
     .filter((item) => withinScope(item, scope, projectId, projectAliases))
@@ -379,8 +376,10 @@ export async function expand(id, { projectRoot, projectId, projectAliases } = {}
     if (!target) {
       return { id, fullContent: '', relatedItems: [] };
     }
+    const [hit] = await attachFreshness([buildMemoryHit(target)], [target], { projectRoot });
     return {
       id: target.id,
+      hit,
       fullContent: JSON.stringify(target, null, 2),
       relatedItems: records
         .filter((record) => record.id !== target.id)
@@ -541,6 +540,7 @@ function buildContextRequestKey({
   inputCompression,
   selectedItems,
   pressurePhase,
+  freshnessById,
 }) {
   return buildCompactMachineKey('memory-recall-v1', {
     currentTask: normalize(currentTask),
@@ -553,6 +553,12 @@ function buildContextRequestKey({
     items: selectedItems.map((item) => ({
       id: item.id,
       timestamp: getTimestamp(item),
+    })),
+    // FR-006: freshness signature — a stale transition changes the key so a
+    // cached "fresh" block is never served after evidence changed.
+    freshness: selectedItems.map((item) => ({
+      id: item.id,
+      state: freshnessById?.get(item.id)?.state ?? null,
     })),
   });
 }
@@ -600,6 +606,28 @@ export async function getContextInjection(
     return '';
   }
 
+  // FR-005/FR-006: freshness resolved post-selection only (≤ limit records),
+  // before the request key so a stale transition busts the prompt cache.
+  // Watermarks: command → getHeadSha once per call (bounded, never-throw);
+  // no cheap ledger-generation accessor exists → ledger omitted → unknown.
+  const freshnessById = new Map();
+  if (v2Active) {
+    const needsCommand = selectedItems.some((record) => Array.isArray(record?.evidence)
+      && record.evidence.some((entry) => entry != null && entry.kind !== 'file'));
+    const watermarks = {};
+    if (needsCommand) {
+      try {
+        watermarks.command = getHeadSha(projectRoot);
+      } catch { /* absent → unknown */ }
+    }
+    await Promise.all(selectedItems.map(async (record) => {
+      freshnessById.set(record.id, await resolveRecordFreshness(record, {
+        projectRoot,
+        watermarks,
+      }));
+    }));
+  }
+
   const requestKey = buildContextRequestKey({
     currentTask,
     projectId,
@@ -608,6 +636,7 @@ export async function getContextInjection(
     inputCompression,
     selectedItems,
     pressurePhase: recallPlan.phase,
+    freshnessById,
   });
 
   if (promptCache) {
@@ -617,11 +646,14 @@ export async function getContextInjection(
     }
   }
 
+  // FR-005: ' [stale]' appended only when freshness resolves stale; unknown
+  // adds no token.
+  const staleTag = (record) => (freshnessById.get(record.id)?.state === 'stale' ? ' [stale]' : '');
   const rawBodyLines = v2Active
-    ? selectedItems.map((record) => `- [${record.type}] ${buildRecordSnippet(record)}`)
+    ? selectedItems.map((record) => `- [${record.type}] ${buildRecordSnippet(record)}${staleTag(record)}`)
     : selectedItems.map((item) => `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`);
   const bodyLines = v2Active
-    ? selectedItems.map((record) => `- ${buildRecordSnippet(record)}`)
+    ? selectedItems.map((record) => `- ${buildRecordSnippet(record)}${staleTag(record)}`)
     : selectedItems.map((item) => `- ${buildInjectionSnippet(item)}`);
   const rawLines = ['## Previous Context', ...rawBodyLines];
   const rawText = rawLines.join('\n');

@@ -660,3 +660,214 @@ describe('memory retrieval v2 inverted index', () => {
     expect(freshQuery.map((item) => item.id)).toContain(after.id);
   });
 });
+
+describe('memory retrieval v2 MemoryHit + freshness (TASK-003)', () => {
+  async function writeEvidenceFile(root, relPath, content = 'evidence body') {
+    const abs = path.join(root, relPath);
+    await fs.mkdir(path.dirname(abs), { recursive: true });
+    await fs.writeFile(abs, content);
+    return abs;
+  }
+
+  async function fsFingerprint(abs) {
+    const st = await fs.stat(abs);
+    return `fs:${st.mtimeMs}:${st.size}`;
+  }
+
+  it('case 1: search() returns MemoryHit[] with citation, freshness, reasons, compat fields', async () => {
+    const abs = await writeEvidenceFile(tmpDir, 'src/rules.js');
+    const rule = createRecord({
+      type: 'project_rule', scope: 'repo',
+      text: 'Always run lintfix before committing',
+      createdBy: 'test', projectId: 'demo-project',
+      evidence: [{
+        kind: 'file', locator: 'src/rules.js',
+        observed_at: Date.now(), fingerprint: await fsFingerprint(abs),
+          trust_tier: 'verified',
+      }],
+    });
+    await writeV2Records(tmpDir, [rule]);
+
+    const results = await search('lintfix', 'all', 5, {
+      projectRoot: tmpDir, projectId: 'demo-project',
+    });
+
+    expect(results).toHaveLength(1);
+    const hit = results[0];
+    expect(hit.id).toBe(rule.id);
+    expect(hit.type).toBe('project_rule');
+    expect(hit.scope).toBe('repo');
+    expect(hit.projectId).toBe('demo-project');
+    expect(hit.snippet).toContain('lintfix');
+    expect(hit.citation).toEqual({
+      kind: 'file', locator: 'src/rules.js', observedAt: expect.any(Number),
+    });
+    expect(hit.freshness).toEqual({ state: 'fresh', detail: expect.any(String) });
+    expect(hit.reasons).toContain('lexical');
+    expect(hit.reasons).toContain('evidence');
+    expect(hit.relevanceScore).toBeGreaterThan(0);
+    // backward-compat fields
+    expect(hit.summary).toBe(hit.snippet);
+    expect(hit.source).toBe('project_rule');
+    expect(hit.timestamp).toBe(rule.created_at);
+  });
+
+  it('case 2: index path and scan path produce identical hits (ids, scores, freshness)', async () => {
+    const abs = await writeEvidenceFile(tmpDir, 'src/rules.js');
+    const records = [
+      createRecord({
+        type: 'project_rule', scope: 'repo',
+        text: 'Always run lintfix before committing',
+        createdBy: 'test', projectId: 'demo-project',
+        evidence: [{
+          kind: 'file', locator: 'src/rules.js',
+          observed_at: Date.now(), fingerprint: await fsFingerprint(abs),
+          trust_tier: 'verified',
+        }],
+      }),
+      createRecord({
+        type: 'procedure', scope: 'repo',
+        text: 'lintfix config lives in tools directory',
+        createdBy: 'test', projectId: 'demo-project',
+      }),
+      createRecord({
+        type: 'episode', scope: 'session',
+        text: 'unrelated database migration notes',
+        createdBy: 'test', projectId: 'demo-project',
+      }),
+    ];
+    await writeV2Records(tmpDir, records, { generation: 3 });
+
+    const indexed = await search('lintfix', 'all', 10, {
+      projectRoot: tmpDir, projectId: 'demo-project',
+    });
+    const scanned = await search('lintfix', 'all', 10, {
+      projectRoot: tmpDir, projectId: 'demo-project', index: false,
+    });
+
+    expect(indexed.length).toBeGreaterThan(0);
+    expect(indexed.map((h) => h.id)).toEqual(scanned.map((h) => h.id));
+    expect(indexed.map((h) => h.relevanceScore)).toEqual(scanned.map((h) => h.relevanceScore));
+    expect(indexed.map((h) => h.freshness?.state)).toEqual(scanned.map((h) => h.freshness?.state));
+  });
+
+  it('case 3: getContextInjection tags a record line [stale] when file evidence is deleted', async () => {
+    const abs = await writeEvidenceFile(tmpDir, 'src/deleted.js');
+    const rule = createRecord({
+      type: 'project_rule', scope: 'repo',
+      text: 'Prefer atomic writes for state files',
+      createdBy: 'test', projectId: 'demo-project',
+      evidence: [{
+        kind: 'file', locator: 'src/deleted.js',
+        observed_at: Date.now(), fingerprint: await fsFingerprint(abs),
+          trust_tier: 'verified',
+      }],
+    });
+    await writeV2Records(tmpDir, [rule]);
+    await fs.unlink(abs);
+
+    const injection = await getContextInjection('atomic state writes', 'demo-project', {
+      projectRoot: tmpDir, maxTokens: 300, limit: 4,
+    });
+
+    expect(injection).toContain('## Previous Context');
+    expect(injection).toContain('[stale]');
+  });
+
+  it('case 4: record with no evidence adds no freshness token to the injection line', async () => {
+    const rule = createRecord({
+      type: 'project_rule', scope: 'repo',
+      text: 'Prefer atomic writes for state files',
+      createdBy: 'test', projectId: 'demo-project',
+    });
+    await writeV2Records(tmpDir, [rule]);
+
+    const injection = await getContextInjection('atomic state writes', 'demo-project', {
+      projectRoot: tmpDir, maxTokens: 300, limit: 4,
+    });
+
+    expect(injection).toContain('## Previous Context');
+    expect(injection).not.toContain('[stale]');
+    expect(injection).not.toContain('[unknown]');
+  });
+
+  it('case 5: prompt cache busts when file evidence changes between calls', async () => {
+    const abs = await writeEvidenceFile(tmpDir, 'src/watched.js', 'v1 body');
+    const rule = createRecord({
+      type: 'project_rule', scope: 'repo',
+      text: 'Prefer atomic writes for state files',
+      createdBy: 'test', projectId: 'demo-project',
+      evidence: [{
+        kind: 'file', locator: 'src/watched.js',
+        observed_at: Date.now(), fingerprint: await fsFingerprint(abs),
+          trust_tier: 'verified',
+      }],
+    });
+    await writeV2Records(tmpDir, [rule]);
+
+    const opts = {
+      projectRoot: tmpDir, maxTokens: 300, limit: 4,
+      promptCache: true, inputCompression: false,
+    };
+    const first = await getContextInjection('atomic state writes', 'demo-project', opts);
+    expect(first).toContain('## Previous Context');
+    expect(first).not.toContain('[stale]');
+
+    // Mutate the evidence file → freshness flips to stale → request key must
+    // change so the cached fresh block is never served.
+    await fs.writeFile(abs, 'v2 body — changed');
+    const second = await getContextInjection('atomic state writes', 'demo-project', opts);
+    expect(second).toContain('[stale]');
+  });
+
+  it('case 6: expand() returns a hit MemoryHit alongside fullContent/relatedItems', async () => {
+    const abs = await writeEvidenceFile(tmpDir, 'src/proc.js');
+    const target = createRecord({
+      type: 'procedure', scope: 'repo',
+      text: 'Run the migration checklist before deploy',
+      createdBy: 'test', projectId: 'demo-project',
+      evidence: [{
+        kind: 'file', locator: 'src/proc.js',
+        observed_at: Date.now(), fingerprint: await fsFingerprint(abs),
+          trust_tier: 'verified',
+      }],
+    });
+    const related = createRecord({
+      type: 'procedure', scope: 'repo',
+      text: 'Rollback steps for the migration checklist',
+      createdBy: 'test', projectId: 'demo-project',
+    });
+    await writeV2Records(tmpDir, [target, related]);
+
+    const expanded = await expand(target.id, {
+      projectRoot: tmpDir, projectId: 'demo-project',
+    });
+
+    expect(expanded.id).toBe(target.id);
+    expect(expanded.hit).toBeDefined();
+    expect(expanded.hit.id).toBe(target.id);
+    expect(expanded.hit.citation?.locator).toBe('src/proc.js');
+    expect(expanded.hit.freshness?.state).toBe('fresh');
+    expect(expanded.fullContent).toContain('migration checklist');
+    expect(expanded.relatedItems).toContain(related.id);
+  });
+
+  it('case 7: legacy lane keeps its result shape — no MemoryHit fields', async () => {
+    // No v2 records.json → state 'missing' → legacy lane.
+    const results = await search('postgresql auth', 'all', 5, { projectRoot: tmpDir });
+
+    expect(results.length).toBeGreaterThan(0);
+    for (const item of results) {
+      expect(item.id).toBeTruthy();
+      expect(item.summary).toBeTruthy();
+      expect(item.citation).toBeUndefined();
+      expect(item.freshness).toBeUndefined();
+      expect(item.reasons).toBeUndefined();
+    }
+
+    const expanded = await expand('project:demo-project', { projectRoot: tmpDir });
+    expect(expanded.id).toBe('project:demo-project');
+    expect(expanded.hit).toBeUndefined();
+    expect(expanded.fullContent).toBeTruthy();
+  });
+});
