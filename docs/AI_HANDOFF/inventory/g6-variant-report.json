@@ -1,7 +1,7 @@
 {
   "version": 1,
   "env": {
-    "sha": "e013f8e76798a1714e5781586ecdfa24dde69f2b",
+    "sha": "99ab700ae73c672b0c4646bdc833e3919262bcce",
     "package": "3.0.8",
     "node": "v22.22.1",
     "os": "darwin",
@@ -9,7 +9,7 @@
     "fs": "0x1a"
   },
   "corpus": {
-    "path": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-004/docs/AI_HANDOFF/benchmark/corpus.yaml",
+    "path": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/docs/AI_HANDOFF/benchmark/corpus.yaml",
     "version": 1,
     "scenarios": 6
   },
@@ -21,13 +21,13 @@
       "verdict": "pass",
       "wallMs": {
         "n": 9,
-        "p50": 33,
-        "p95": 37
+        "p50": 50,
+        "p95": 59
       },
       "processWallMs": {
         "n": 9,
-        "p50": 37,
-        "p95": 38
+        "p50": 65,
+        "p95": 70
       },
       "promotedRuns": 0,
       "wakes": 0,
@@ -58,8 +58,8 @@
       },
       "processWallMs": {
         "n": 9,
-        "p50": 110,
-        "p95": 113
+        "p50": 187,
+        "p95": 196
       },
       "promotedRuns": 9,
       "wakes": 0,
@@ -85,13 +85,13 @@
       "verdict": "pass",
       "wallMs": {
         "n": 9,
-        "p50": 34,
-        "p95": 39
+        "p50": 56,
+        "p95": 68
       },
       "processWallMs": {
         "n": 9,
-        "p50": 40,
-        "p95": 41
+        "p50": 72,
+        "p95": 77
       },
       "promotedRuns": 0,
       "wakes": 0,
@@ -117,13 +117,13 @@
       "verdict": "fail",
       "wallMs": {
         "n": 9,
-        "p50": 34,
-        "p95": 39
+        "p50": 58,
+        "p95": 70
       },
       "processWallMs": {
         "n": 9,
-        "p50": 39,
-        "p95": 40
+        "p50": 76,
+        "p95": 81
       },
       "promotedRuns": 0,
       "wakes": 0,
@@ -149,13 +149,13 @@
       "verdict": "fail",
       "wallMs": {
         "n": 9,
-        "p50": 32,
-        "p95": 34
+        "p50": 56,
+        "p95": 61
       },
       "processWallMs": {
         "n": 9,
-        "p50": 37,
-        "p95": 39
+        "p50": 69,
+        "p95": 76
       },
       "promotedRuns": 0,
       "wakes": 0,
@@ -181,13 +181,13 @@
       "verdict": "fail",
       "wallMs": {
         "n": 9,
-        "p50": 70,
-        "p95": 84
+        "p50": 76,
+        "p95": 116
       },
       "processWallMs": {
         "n": 9,
-        "p50": 75,
-        "p95": 87
+        "p50": 77,
+        "p95": 125
       },
       "promotedRuns": 0,
       "wakes": 0,
@@ -213,8 +213,8 @@
     "qualityScore": 0.5,
     "qualityVerdict": "fail",
     "forbiddenFailures": 27,
-    "p50": 34,
-    "p95": 87
+    "p50": 56,
+    "p95": 116
   },
   "arm": "variant",
   "variantId": "g6-promotion-resource",
@@ -255,8 +255,8 @@
   "comparison": {
     "forbiddenFailures": 27,
     "qualityDelta": 0,
-    "wallP50Delta": 0,
-    "wallP95Delta": -23,
+    "wallP50Delta": 22,
+    "wallP95Delta": -16,
     "verdict": "non-inferior",
     "comparable": true,
     "envMismatch": [],

@@ -67,3 +67,17 @@ yarn vitest run tests/core/agentRuntime/   # regression
 - RED: `Failed to load url ../../../src/core/agentRuntime/promotion.js` (module absent).
 - VERIFY: `vitest run tests/core/agentRuntime/promotion.test.js` 10/10 PASS; `vitest run tests/core/agentRuntime/` 178/178 PASS.
 - Notes: `handle` only for profile-declared `promoteAfterMs:number` class at non-critical pressure; typed foreground reasons (`profile:absent|profile:version|class:unknown|class:<name>|pressure:critical`); result frozen; no I/O/config/resourcePolicy/evaluation imports. node_modules symlinked to main repo for vitest (gitignored).
+
+## Reviewer Verdict
+
+- Verdict: `approved`
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL guard: same as reviewer — standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override) recorded; proceeded.
+- VERIFICATION_RERUN: `vitest run tests/core/agentRuntime/promotion.test.js` 10/10 PASS; `vitest run tests/core/agentRuntime/` 215/215 PASS.
+- Notes: pure module (no I/O/config/cross-module imports); `handle` only for numeric `promoteAfterMs` class at non-critical pressure; typed foreground reasons; frozen results; all 6 TDD cases covered. No blocking issues.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C68 precedent). Reviewer independently re-ran Verification Commands.

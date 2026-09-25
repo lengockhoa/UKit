@@ -114,3 +114,36 @@ EXECUTOR_MODEL: devin/swe-2
     passed.
 - Changes left UNCOMMITTED. No corpus or metric-module edits; no stage
   promotion; no chars/4 estimates.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 (same as executor — standing Model-Tier Guard
+  Override per PLAN.md applies).
+- VERDICT: **APPROVED**
+- VERIFICATION_RERUN: `vitest run tests/core/agentRuntime/evaluation.test.js`
+  → 13/13 pass; `decision-runtime-variant.mjs --runs 1` → exit 0,
+  `comparable:false` + `sample:smoke`; `--runs 9` →
+  `inventory/g6-variant-report.json` re-derived: `verdict=non-inferior`,
+  `comparable:true`, `forbiddenFailures:27`, `qualityDelta:0`,
+  `wallP95Delta:-16`; `vitest run tests/core/agentRuntime/` → 22 files /
+  215 tests pass.
+- Preregistration honesty: `g6-preregistration.md` mtimes before the
+  variant report; thresholds traceable to `baseline-report.json`
+  (`long-known.promoteAfterMs=29` ← `reinject-context.p50`) and metric-spec
+  §3/§6, not advisor numbers.
+- Verdict derivation: honest per spec. `forbiddenFailures==0` hard gate
+  fires on variant `summary.forbiddenFailures=27`, all from the corpus's
+  deliberately-fail scenarios (sc-false-completion/unsupported-host/
+  crash-mid-operation); identical on the baseline arm (`qualityDelta:0`).
+  `non-inferior` = rollback-standing; `decisionRuntime.promotion`/
+  `resourcePolicy` remain `stage:'off'` (runtimeConfig.js:471-472).
+- Gate logic correct: hard gate → UNKNOWN/non-comparable → 0.05 score
+  floor → p95 wall target → pass; `unknown` never waived; malformed inputs
+  throw typed `EvaluationError`; deltas rounded 1e-6; result frozen.
+- BLOCKING: none.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C68 precedent). Reviewer independently re-ran Verification Commands.

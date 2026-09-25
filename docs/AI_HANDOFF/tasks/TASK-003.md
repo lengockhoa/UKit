@@ -77,3 +77,22 @@ yarn vitest run tests/core/agentRuntime/ tests/decision/   # regression
 - VERIFY: `yarn vitest run tests/core/agentRuntime/ tests/decision/` → 33 files, 332/332 PASS.
 - DESIGN: shadow consults evaluate + record receipts only; served wait/enqueue path is always the prior code. Policy throw or malformed decision ({mode∉foreground|handle} / {action∉emit|coalesce|defer}) → receipt with `policy:null`/`error`, prior path served — deterministic fallback, zero unhandled rejections. `decision`-priority items consult as `progress` eventClass (fail-open, only coalescible class); critical submits consult as `terminal` before the critical push so receipts capture every submit. Receipts are in-memory bounded (cap 128, FIFO), never fs — off/absent/malformed still yields zero `.ukit/storage/agent-runtime/` writes. Rollback toggles stage at read time (`resolveConfigStage` per call) — flipping config mid-suite restores prior behavior with pending queue truth preserved.
 - ACCEPTANCE: all §Test Cases PASS; no key promoted beyond off/shadow wiring; no edits to TASK-001/002 modules beyond import; off parity spy-proven (`selectWaitPolicy`/`selectResourcePolicy` never invoked, receipts empty).
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 · DATE: 2026-09-25 · VERDICT: **APPROVED**
+- Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override) recorded — same model as executor; single-model host.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/flagOffG6.test.js tests/core/agentRuntime/promotionWire.test.js` → 15/15 PASS; regression `tests/core/agentRuntime/ tests/decision/` → 34 files, 345/345 PASS.
+- Reviewed `git diff 90ecd9df` for runtimeConfig.js, supervisor.js, runtimeScheduler.js:
+  - Both keys pinned `{stage:'off'}` in defaults and added to existing validation loop; malformed → error + `resolveConfigStage` fallback `off`. Off path byte-identical — consult gated by `stage() !== 'off'`, zero fs writes (in-memory receipts only).
+  - Shadow consults record bounded (128, FIFO) frozen receipts; policy throw / malformed decision → receipt with `policy:null`/`error`, prior path always served — deterministic fallback, no unhandled rejections.
+  - `waitPolicyFn` called with extra `policy` arg vs 3-param `selectWaitPolicy` — harmless (ignored), useful for injected spies.
+  - Scheduler consult runs before critical push so receipts capture every submit; unknown priority → `progress` fail-open; critical events never dropped (enqueue path untouched).
+  - Rollback: `resolveConfigStage` read per call — mid-suite toggle restores prior behavior.
+- BLOCKING: none.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C68 precedent). Reviewer independently re-ran Verification Commands.
