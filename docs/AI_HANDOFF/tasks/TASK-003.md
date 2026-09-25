@@ -1,6 +1,6 @@
 # TASK-003 — Durability contract doc + capability-honesty consistency test
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -76,3 +76,36 @@ name the fault case that proves it. If TASK-002 finds a fault case that
 cannot be made to pass within the cycle, the doc must record it as an
 explicit gap — an honest gap is a valid gate outcome; a papered-over one is
 not.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE
+
+Files: NEW `docs/AI_HANDOFF/inventory/w2-durability-contract.md`,
+NEW `tests/consistency/w2Durability.test.js`. No diff outside Target Files
+(`.ukit`/`node_modules` are untracked worktree symlinks, ignored).
+
+RED (doc absent — 5/5 fail, ENOENT on contract):
+
+```
+ Test Files  1 failed (1)
+      Tests  5 failed (5)
+ ❯ tests/consistency/w2Durability.test.js:135:34  loadDoc ENOENT
+```
+
+GREEN: `yarn vitest run tests/consistency/w2Durability.test.js` → 5/5 pass.
+`yarn vitest run tests/consistency/w0Inventory.test.js w1Taxonomy.test.js`
+→ 15/15 pass. `tests/core/observability/` — two pre-existing/unrelated
+failures, neither caused by this task: `rollout.test.js › npm pack/docs
+parity` fails identically on clean main (`render-instructions --check`
+reports DRIFT CLAUDE.md/AGENTS.md on main); `faults.test.js › case 4`
+timed out under parallel suite load but passes standalone (328ms) and
+passed on main's suite run — TASK-002 flake, not a TASK-003 regression.
+
+Honesty mechanics: doc cites cells as `cell: <cap>.<engine> = <state>`
+(verified verbatim vs yaml incl. codex `unsupported`); fault evidence as
+`fault: <exact it() title>` (all 5 TASK-002 case names cited and exist);
+explicit unknowns (network-FS, installed-hook deadline, usage/cache cells)
+carried as `unknown`; overclaim vocabulary scan clean (zero-loss,
+lossless, guaranteed-durable, crash-proof, cannot-lose banned).
