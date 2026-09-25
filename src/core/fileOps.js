@@ -103,7 +103,7 @@ export async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }
 
-export async function writeFileAtomic(filePath, content) {
+export async function writeFileAtomic(filePath, content, { fsync = false } = {}) {
   const dir = path.dirname(filePath);
   await ensureDir(dir);
 
@@ -118,6 +118,20 @@ export async function writeFileAtomic(filePath, content) {
       await withTransientFsRetry(() => fs.writeFile(tempPath, content));
     } else {
       await withTransientFsRetry(() => fs.writeFile(tempPath, content, 'utf8'));
+    }
+    if (fsync) {
+      // Best-effort durability: flush the tmp file to stable storage before
+      // the rename publishes it. Filesystems without fsync support report
+      // ENOTSUP/EINVAL/EBADF — those are ignored so writes still land.
+      let handle;
+      try {
+        handle = await fs.open(tempPath, 'r');
+        await handle.sync();
+      } catch (syncError) {
+        if (!['ENOTSUP', 'EINVAL', 'EBADF'].includes(syncError?.code)) throw syncError;
+      } finally {
+        if (handle) await handle.close().catch(() => {});
+      }
     }
     try {
       await withTransientFsRetry(() => fs.rename(tempPath, filePath));
@@ -179,8 +193,8 @@ export async function copyFileRawExclusive(fromPath, toPath) {
   await fs.copyFile(fromPath, toPath, fs.constants.COPYFILE_EXCL);
 }
 
-export async function writeJson(filePath, data) {
-  await writeFileAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`);
+export async function writeJson(filePath, data, opts) {
+  await writeFileAtomic(filePath, `${JSON.stringify(data, null, 2)}\n`, opts);
 }
 
 const LOCK_STALE_MS = 10_000;

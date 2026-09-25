@@ -1,13 +1,31 @@
 // Record-document store core — SPEC §3 / FR-007.
 // Path-agnostic read/write of the v2 records document
-// ({ schemaVersion: 2, records: [...] }) so both the project store
-// (storeV2.js) and the user store (userMemory.js) share one implementation.
-// Writes go through fileOps.writeJson (tmp+rename).
+// ({ schemaVersion: 2, generation: int, tombstones: [...], records: [...] })
+// so both the project store (storeV2.js) and the user store (userMemory.js)
+// share one implementation. Writes go through fileOps.writeJson (tmp+rename,
+// fsync before rename).
 
-import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { normalizeRecord } from './records.js';
 
 const SCHEMA_VERSION = 2;
+const TOMBSTONE_MAX = 512;
+
+/**
+ * Thrown by mutateRecordStore when the on-disk doc is corrupt or carries an
+ * unsupported schema. `code` is 'store-corrupt' or 'unsupported-schema';
+ * the message carries the quarantine path, never file content.
+ */
+export class StoreCorruptError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'StoreCorruptError';
+    this.code = code;
+  }
+}
 
 export const PATCHABLE_FIELDS = ['type', 'scope', 'text', 'provenance', 'confidence',
   'valid_until', 'status', 'project_id', 'meta', 'source_fingerprint'];
@@ -29,9 +47,15 @@ export async function readRecordStore(recordsPath) {
   try {
     doc = await readJsonIfExists(recordsPath);
   } catch {
-    return { records: [], invalidSkipped: 1, state: 'corrupt' };
+    return { records: [], invalidSkipped: 1, state: 'corrupt', generation: 0, tombstones: [] };
   }
-  if (!doc) return { records: [], invalidSkipped: 0, state: 'missing' };
+  if (!doc) return { records: [], invalidSkipped: 0, state: 'missing', generation: 0, tombstones: [] };
+
+  // Newer/foreign schema: never yield records — a newer build may have written
+  // fields this build cannot roundtrip (SPEC §14).
+  if (typeof doc.schemaVersion !== 'number' || doc.schemaVersion > SCHEMA_VERSION) {
+    return { records: [], invalidSkipped: 0, state: 'unsupported-schema', generation: 0, tombstones: [] };
+  }
 
   const rawRecords = Array.isArray(doc.records) ? doc.records : [];
   const records = [];
@@ -41,21 +65,44 @@ export async function readRecordStore(recordsPath) {
     if (normalized) records.push(normalized);
     else invalidSkipped += 1;
   }
-  return { records, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty' };
+  const generation = Number.isInteger(doc.generation) && doc.generation >= 0 ? doc.generation : 0;
+  const tombstones = Array.isArray(doc.tombstones) ? doc.tombstones : [];
+  return { records, invalidSkipped, state: records.length > 0 ? 'ok' : 'empty', generation, tombstones };
 }
 
 /**
  * writeRecordStore(recordsPath, records) → void
  * Atomic write; drops unrecoverable entries.
  */
-export async function writeRecordStore(recordsPath, records) {
+export async function writeRecordStore(recordsPath, records, { generation, tombstones } = {}) {
   const normalized = (Array.isArray(records) ? records : [])
     .map((raw) => normalizeRecord(raw))
     .filter(Boolean);
+  let baseGeneration = generation;
+  let baseTombstones = tombstones;
+  if (baseGeneration === undefined || baseTombstones === undefined) {
+    const prior = await readRecordStore(recordsPath);
+    if (baseGeneration === undefined) baseGeneration = prior.generation;
+    if (baseTombstones === undefined) baseTombstones = prior.tombstones;
+  }
+  const nextTombstones = (Array.isArray(baseTombstones) ? baseTombstones : []).slice(-TOMBSTONE_MAX);
   await writeJson(recordsPath, {
     schemaVersion: SCHEMA_VERSION,
+    generation: (Number.isInteger(baseGeneration) && baseGeneration >= 0 ? baseGeneration : 0) + 1,
+    tombstones: nextTombstones,
     records: normalized,
-  });
+  }, { fsync: true });
+}
+
+/**
+ * isTombstoned(doc, {id, fingerprint}) → boolean
+ * `doc` is a readRecordStore result or any `{ tombstones }` shape. A record
+ * matches when its id OR fingerprint equals a tombstone entry.
+ */
+export function isTombstoned(doc, { id, fingerprint } = {}) {
+  const tombstones = Array.isArray(doc?.tombstones) ? doc.tombstones : [];
+  return tombstones.some((t) => (id !== undefined && t.id === id)
+    || (fingerprint !== undefined && t.fingerprint === fingerprint));
 }
 
 /**
@@ -91,16 +138,61 @@ export function applyRecordPatch(records, id, patch = {}) {
  * the write (e.g. id not found). Throws when the lock wait expires: a
  * silently dropped mutation would corrupt caller state worse than an error.
  */
-export async function mutateRecordStore(recordsPath, mutate) {
+export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
   const outcome = await withFileLock(recordsPath, async () => {
-    const { records } = await readRecordStore(recordsPath);
+    const prior = await readRecordStore(recordsPath);
+    let { records } = prior;
+    if (prior.state === 'corrupt' || prior.state === 'unsupported-schema') {
+      const quarantinePath = await quarantineStoreFile(recordsPath);
+      if (prior.state === 'unsupported-schema') {
+        // Never proceed empty on a newer-schema doc — that would destroy data
+        // written by a newer build. No onCorrupt escape hatch.
+        throw new StoreCorruptError(
+          'unsupported-schema',
+          `mutateRecordStore: unsupported schema in ${recordsPath} — quarantined to ${quarantinePath}`,
+        );
+      }
+      if (opts.onCorrupt !== 'quarantine-empty') {
+        throw new StoreCorruptError(
+          'store-corrupt',
+          `mutateRecordStore: corrupt records doc ${recordsPath} — quarantined to ${quarantinePath}`,
+        );
+      }
+      // Explicit restore path: quarantine preserved the bytes; proceed empty.
+      records = [];
+    }
     const mutation = await mutate(records);
     if (!mutation) return null;
-    await writeRecordStore(recordsPath, mutation.records);
+    await writeRecordStore(recordsPath, mutation.records, {
+      generation: prior.generation,
+      tombstones: prior.tombstones,
+    });
     return mutation.result ?? null;
   });
   if (outcome === undefined) {
     throw new Error(`mutateRecordStore: lock wait expired for ${recordsPath} — mutation skipped`);
   }
   return outcome;
+}
+
+/**
+ * Copy the corrupt doc aside for manual review — never overwrite, never
+ * delete the original. Exclusive-create destination + 0600 mode (the copy
+ * may contain secrets — same boundary as the canonical store, SPEC §14).
+ * Best-effort: a failed copy still yields the error path, with the attempted
+ * path in the message.
+ */
+async function quarantineStoreFile(recordsPath) {
+  const quarantinePath = path.join(
+    path.dirname(recordsPath),
+    'quarantine',
+    `${path.basename(recordsPath)}-${Date.now()}.json`,
+  );
+  try {
+    await copyFileRawExclusive(recordsPath, quarantinePath);
+    await fs.chmod(quarantinePath, 0o600).catch(() => {});
+  } catch {
+    // Quarantine copy failed — still fail closed; the original stays untouched.
+  }
+  return quarantinePath;
 }

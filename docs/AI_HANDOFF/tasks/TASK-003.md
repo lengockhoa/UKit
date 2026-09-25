@@ -125,3 +125,17 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (RegionalSwift) / RED_OUTPUT: `Test Files 1 failed (1) — Tests 7 failed (7)` (recordStoreDurability.test.js, all 7 cases failing pre-implementation)
+
+### Changes
+- `src/core/fileOps.js`: `writeFileAtomic(filePath, content, {fsync})` — when `fsync:true`, opens tmp file and `handle.sync()` before rename; ignores `ENOTSUP`/`EINVAL`/`EBADF`, propagates other errors. `writeJson(filePath, data, opts)` forwards opts.
+- `src/core/memory/recordStore.js`: doc shape `{schemaVersion:2, generation, tombstones≤512, records}`; `readRecordStore` returns `{records, invalidSkipped, state, generation, tombstones}` with new `unsupported-schema` state (non-numeric or `>2` schemaVersion → `records:[]`); `writeRecordStore` writes `generation+1` (arg or re-read default 0), preserves + FIFO-trims tombstones at 512, passes `fsync:true`; new `isTombstoned(doc, {id, fingerprint})` (id OR fingerprint match); new `StoreCorruptError` export; `mutateRecordStore(path, mutate, {onCorrupt})` — `corrupt` → quarantine-copy to `<dir>/quarantine/<basename>-<epochMs>.json` via `copyFileRawExclusive` + best-effort `chmod 0600`, then throws `code:'store-corrupt'` (message carries quarantine path, never content); `onCorrupt:'quarantine-empty'` quarantines then proceeds on empty doc; `unsupported-schema` → quarantine + `code:'unsupported-schema'`, no empty-proceed; `missing`/`empty`/`ok` unchanged.
+
+### Verification
+- RED: 7/7 failed before implementation.
+- `vitest run tests/core/recordStoreDurability.test.js tests/core/memoryV2.test.js tests/core/memoryLoaderStates.test.js tests/core/userMemory.test.js tests/core/fileOpsTransientRetry.test.js tests/core/fileOpsLockSpin.test.js tests/core/migrateLegacy.test.js` → **48/48 PASS**.
+- `git diff --check` → clean.
+- Changes left UNCOMMITTED. `node_modules` symlinked to main repo (worktree lacks install).
