@@ -15,10 +15,12 @@ import {
 } from '../../../src/core/observability/schema/constants.js';
 import { SEMANTIC_REGISTRY, REASON_CODES } from '../../../src/core/observability/schema/registry.js';
 import { validateSemanticRecord } from '../../../src/core/observability/schema/validate.js';
+import { replayCase } from '../../../src/core/observability/evaluation/replay.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const corpusPath = path.join(repoRoot, 'tests/fixtures/observability/corpus.json');
 const envelopeSchemaPath = path.join(repoRoot, 'schemas/observability/v1/envelope.schema.json');
+const goldenCasesPath = path.join(repoRoot, 'tests/fixtures/observability/golden/cases.json');
 const reasonCodesSchemaPath = path.join(repoRoot, 'schemas/observability/v1/reason-codes.json');
 
 function loadCorpus() {
@@ -260,6 +262,77 @@ describe('semantic schema validation', () => {
     const result = validateSemanticRecord(baseRecord({ wall_time_utc: 'Jan 1, 2026' }));
     expect(result.ok).toBe(false);
     expect(result.errors.join(' ')).toMatch(/wall_time_utc/);
+  });
+});
+
+describe('golden fixture round-trip', () => {
+  const golden = JSON.parse(fs.readFileSync(goldenCasesPath, 'utf8'));
+
+  it('every golden-* case round-trips validateSemanticRecord and honors declared expect', () => {
+    for (const goldenCase of golden.cases) {
+      for (const policyId of Object.keys(goldenCase.runs)) {
+        const replay = replayCase(goldenCase, { policyId });
+        expect(replay.ok, `${goldenCase.case_id}/${policyId}: ${replay.reason}`).toBe(true);
+
+        const ctx = { knownSpanIds: new Set(), seenSequences: new Set() };
+        const seenNames = new Set();
+        const recordResults = replay.records.map((record) => {
+          const result = validateSemanticRecord(record, ctx);
+          ctx.knownSpanIds.add(record.span_id);
+          ctx.seenSequences.add(`${record.boot_id}|${record.writer_id}|${record.sequence}`);
+          seenNames.add(record.semantic_name);
+          return { record, result };
+        });
+
+        if (goldenCase.expect.records_valid === false) {
+          // Negative case: at least one record must fail semantic validation
+          // (e.g. orphan parent span) and no check may throw.
+          expect(
+            recordResults.some(({ result }) => !result.ok),
+            `${goldenCase.case_id}/${policyId} declared records_valid=false but every record passed`,
+          ).toBe(true);
+        } else {
+          for (const { record, result } of recordResults) {
+            expect(
+              result.errors,
+              `${goldenCase.case_id}/${policyId} record ${record.record_id}: ${result.errors.join('; ')}`,
+            ).toEqual([]);
+            expect(result.ok).toBe(true);
+          }
+        }
+
+        // Declared expect.evidence names must appear among materialized records;
+        // forbidden_mistakes must never appear.
+        for (const name of goldenCase.expect.evidence || []) {
+          expect(seenNames, `${goldenCase.case_id}/${policyId} missing evidence ${name}`).toContain(name);
+        }
+        for (const name of goldenCase.expect.forbidden_mistakes || []) {
+          expect(seenNames, `${goldenCase.case_id}/${policyId} hit forbidden ${name}`).not.toContain(name);
+        }
+      }
+    }
+  });
+
+  it('unknown host resource usage stays UNKNOWN with null value — never rendered as 0', () => {
+    const unknownCase = golden.cases.find((c) => c.case_id === 'golden-gap-unknown-01');
+    expect(unknownCase, 'golden-gap-unknown-01 fixture missing').toBeTruthy();
+    const replay = replayCase(unknownCase, { policyId: 'baseline' });
+    const resource = replay.records.find((r) => r.payload && r.payload.resource)?.payload.resource;
+    expect(resource).toBeTruthy();
+    expect(resource.source).toBe('UNKNOWN');
+    expect(resource.value).toBeNull();
+  });
+
+  it('registry entries carry definition + unit + lifecycle metadata (G1-FR02)', () => {
+    for (const [name, entry] of Object.entries(SEMANTIC_REGISTRY)) {
+      expect(entry.unit, `${name} missing unit`).toBeTruthy();
+      expect(entry, `${name} missing deprecated key`).toHaveProperty('deprecated');
+      expect(entry.privacy_class, `${name} missing privacy_class`).toBeTruthy();
+    }
+    for (const [code, entry] of Object.entries(REASON_CODES)) {
+      expect(entry, `${code} missing unit key`).toHaveProperty('unit');
+      expect(entry, `${code} missing deprecated key`).toHaveProperty('deprecated');
+    }
   });
 });
 

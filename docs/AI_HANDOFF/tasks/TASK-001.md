@@ -84,3 +84,74 @@ new code is limited to `compatibility.js` + tests unless the audit finds a
 real gap. Do not rename/reorder existing registry keys — additive only.
 `golden/cases.json` already has 9 cases; only add crash-gap/orphan/
 wrong-unit negatives if not already present.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done (uncommitted)
+
+### Audit findings (C54 → W1 G1)
+
+- `SEMANTIC_REGISTRY`/`REASON_CODES` lacked `unit` + `deprecated` lifecycle keys
+  required by SPEC §4/G1-FR02 → added additively (`unit: 'event'|'ms'|'records'|'fields'`
+  for semantic entries; `unit: null` + `privacy_class: 'internal'` for reason codes).
+  No existing value, key name, or meaning changed.
+- `golden-gap-unknown-01` violated DF-FR08 (`resource.value: 0` with `source: UNKNOWN`)
+  → corrected to `value: null` ("unknown never rendered as 0").
+- `golden-gap-failure-01` used unregistered `MODEL_TIMEOUT` → corrected to `TOOL_TIMEOUT`
+  (registered code whose definition already covers model calls).
+- `evaluation/replay.js` defaulted `privacy_class: 'public'`, which can never pass the
+  registry privacy floor (`internal`/`sensitive`) → materialized records could not
+  round-trip `validateSemanticRecord`. Minimal gap fix (planner-sanctioned): default
+  now resolves the entry's registry `privacy_class`, falling back to `'public'` for
+  unregistered names. This is the only diff outside the task's Target Files.
+- `envelope.schema.json`/`reason-codes.json`/`constants.js`/`validate.js` already
+  satisfied G1-FR01 (`schema_version`, UNKNOWN source, closed vocabularies,
+  additive-tolerant). `validate.js` extended only for a real gap: `payload.duration_ms`
+  non-number/non-finite/negative is now flagged (wrong-unit case). `reason-codes.json`
+  `$defs` extended additively with `unit`/`deprecated`/`privacy_class` to mirror registry.
+
+### Golden fixtures
+
+- Added `golden-gap-orphan-01` (declares `expect.records_valid: false`; orphan
+  `parent_span_id` never observed → validator flags `orphan parent_span_id`, no throw).
+  Coverage now: success ×3, retry ×3, crash-gap (failure/dropped/unknown/orphan).
+
+### New artifacts
+
+- `src/core/observability/schema/compatibility.js`:
+  `checkRegistryCompatibility(prev, next, { schemaVersion? })` → `{ ok, violations }`
+  with static codes `meaning_changed | removed | deprecated_resurrected | major_required`;
+  `validateEnvelopeSchemaVersion(record)` → `{ ok: true } | { ok: false, reason }`.
+  Options `schemaVersion > SCHEMA_VERSION` opens a new lineage (ok); regressed ≠ 1 →
+  `major_required`.
+- `tests/core/observability/compatibility.test.js` — cases 1–4 (7 tests).
+- `tests/core/observability/schema.test.js` — case 5 golden round-trip + UNKNOWN
+  resource assertion + registry lifecycle metadata test.
+
+### RED output (recorded before implementation)
+
+```
+FAIL  tests/core/observability/compatibility.test.js [ tests/core/observability/compatibility.test.js ]
+Error: Failed to load url ../../../src/core/observability/schema/compatibility.js ... Does the file exist?
+FAIL  tests/core/observability/schema.test.js > golden fixture round-trip > every golden-* case round-trips validateSemanticRecord and honors declared expect
+AssertionError: golden-success-01/baseline record rec-golden-success-01-baseline-0001:
+  privacy_class "public" is below the registry floor internal for execution.started
+FAIL  ... > registry entries carry definition + unit + lifecycle metadata (G1-FR02)
+AssertionError: execution.started missing unit: expected undefined to be truthy
+Test Files  2 failed (2) | Tests  2 failed | 12 passed (14)
+```
+
+### Verification Commands (final, GREEN)
+
+```
+yarn vitest run tests/core/observability/compatibility.test.js tests/core/observability/schema.test.js
+  ✓ compatibility.test.js (7 tests)  ✓ schema.test.js (14 tests) — 21 passed
+yarn vitest run tests/core/observability/baseline.test.js
+  ✓ baseline.test.js (5 tests) — 5 passed
+```
+
+Scoped regression: `yarn vitest run tests/core/observability/` → 249/250 pass;
+single failure `rollout.test.js > npm pack version parity` is PRE-EXISTING on
+main (verified: same failure on unmodified main checkout) and unrelated to
+this task (release-tooling env, not semantic layer).

@@ -1,5 +1,5 @@
 {
-  "corpus_version": "df-leak-1",
+  "corpus_version": "df-leak-2",
   "description": "Forbidden-string fixtures for the privacy gate. Every entry's `forbidden` substrings must never appear in the serialized bytes of a sanitized record, nor in a rejection `reason`.",
   "entries": [
     {
@@ -173,6 +173,44 @@
         "‌",
         "‍",
         "﻿"
+      ]
+    }
+    ,
+    {
+      "id": "memory-record-shape",
+      "category": "memory-shape",
+      "value": "{\"kind\":\"fact\",\"text\":\"remember sk-proj-MmRyShApEkEy0000111122223333\",\"evidence\":{\"locator\":\"/Users/khoa/WORKING_PROJECT/private-repo/docs/notes.md\"},\"provenance\":{\"session\":\"sess-9\",\"actor\":\"admin@internal-corp.example.com\"}}",
+      "forbidden": [
+        "sk-proj-MmRyShApEkEy0000111122223333",
+        "/Users/khoa/WORKING_PROJECT/private-repo/docs/notes.md",
+        "admin@internal-corp.example.com"
+      ]
+    },
+    {
+      "id": "journal-line-shape",
+      "category": "journal-shape",
+      "value": "{\"seq\":41,\"safePayload\":\"github_pat_JrNaLxYzAbCdEfGhIjKlMnOpQrStUvW\",\"artifactRefs\":[\"/var/lib/ukit/secret-artifacts/a.bin\"]}",
+      "forbidden": [
+        "github_pat_JrNaLxYzAbCdEfGhIjKlMnOpQrStUvW",
+        "/var/lib/ukit/secret-artifacts/a.bin"
+      ]
+    },
+    {
+      "id": "ledger-receipt-shape",
+      "category": "ledger-shape",
+      "value": "{\"cmd\":\"curl -H 'Authorization: Bearer ledbearerLEAKtoken99887766' https://api.internal.example/x\",\"exit\":0,\"dest\":\"/Volumes/KHOA_EXTENAL/secret-volume/SYMLINK_DEST_MARKER_77\"}",
+      "forbidden": [
+        "ledbearerLEAKtoken99887766",
+        "/Volumes/KHOA_EXTENAL/secret-volume/SYMLINK_DEST_MARKER_77",
+        "SYMLINK_DEST_MARKER_77"
+      ]
+    },
+    {
+      "id": "provider-usage-shape",
+      "category": "provider-shape",
+      "value": "{\"provider\":\"anthropic\",\"model\":\"laya-7\",\"key\":\"sk-ant-PrOvIdErKeY00112233445566778899\",\"input_tokens\":1200,\"output_tokens\":300}",
+      "forbidden": [
+        "sk-ant-PrOvIdErKeY00112233445566778899"
       ]
     }
   ]

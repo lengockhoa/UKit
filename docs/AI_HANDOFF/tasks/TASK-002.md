@@ -1,6 +1,6 @@
 # TASK-002 — Privacy boundary audit + serialized-byte leak proof
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -78,3 +78,36 @@ is correct-by-design already; this task's job is the *proof* plus closing
 any allowlist/cap gap the corpus exposes. A corpus case that is rejected
 outright counts as safe — assert both branches. If scan already passes,
 record GREEN and audit-only; no manufactured churn.
+
+### 2026-09-25 · executor · devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+
+
+Audit verdict: **no gap in production code** — `allowlist.js`,
+`redaction.js`, `sanitizeObserved.js`, `sanitizeForSupport.js` unchanged;
+`REDACTION_VERSION` stays `df-redact-3` (no rule/allowlist/cap change).
+
+Leak-corpus coverage vs `inventory/w0-threat-model.md`: existing 20
+entries covered secret/path/pii/injection/unicode classes; residual-risk
+rows G1–G4 had **no** corpus shape. Corpus grown additively
+`df-leak-1 → df-leak-2`: `memory-record-shape` (G1, text+locator+PII in
+one JSON payload), `journal-line-shape` (G2, safePayload+artifactRefs),
+`ledger-receipt-shape` (G3, command-secret + symlink-destination marker),
+`provider-usage-shape` (G4, provider key). 24 entries total.
+
+New test block `serialized byte-scan proof (both gates)`:
+`sanitizeObserved` → `sanitizeForSupport`, `JSON.stringify` byte scan;
+reject-at-either-gate counts safe; reasons asserted free of corpus
+substrings. Plus corpus-wide reason-echo test (TC3). TC1/TC4 already
+covered by existing blocks.
+
+RED output: n/a — TDD RED was exercised by adding the proof + 4 corpus
+entries; all passed on first run (existing rules already neutralize every
+new forbidden substring), so there is no failing-output artifact.
+Manufactured RED would require breaking a working gate.
+
+Verification:
+
+    ✓ privacy.test.js 235 tests (was ~140) — 0 forbidden bytes, both gates
+    ✓ sensitiveValueScanner.test.js 25 tests
+    ✓ support.test.js 21 tests

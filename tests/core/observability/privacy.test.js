@@ -265,6 +265,52 @@ describe('privacy gate — scanner signal reuse stays scoped', () => {
   });
 });
 
+describe('privacy gate — serialized byte-scan proof (both gates)', () => {
+  const INJECTION_FIELDS = ['error', 'command', 'operation', 'note'];
+
+  for (const entry of leakCorpus.entries) {
+    for (const field of INJECTION_FIELDS) {
+      it(`${entry.id} in payload.${field}: both gates emit zero forbidden bytes`, () => {
+        const observed = sanitizeObserved(baseRecord({ [field]: entry.value }));
+        if (observed.ok === false) {
+          // rejected outright counts as safe — but the reason must not echo
+          for (const needle of entry.forbidden) {
+            expect(String(observed.reason).includes(needle)).toBe(false);
+          }
+          return;
+        }
+        expectNoForbidden(observed.record, entry.forbidden);
+
+        const support = sanitizeForSupport(observed.record);
+        if (support.ok === false) {
+          for (const needle of entry.forbidden) {
+            expect(String(support.reason).includes(needle)).toBe(false);
+          }
+          return;
+        }
+        expectNoForbidden(support.record, entry.forbidden);
+      });
+    }
+  }
+
+  it('no rejection reason echoes any corpus forbidden substring', () => {
+    for (const entry of leakCorpus.entries) {
+      const observed = sanitizeObserved(baseRecord({ note: entry.value }));
+      const support = sanitizeForSupport(baseRecord({ note: entry.value }));
+      for (const result of [observed, support]) {
+        if (result.ok !== false) continue;
+        const reasonBytes = Buffer.from(JSON.stringify(result.reason), 'utf8');
+        for (const needle of entry.forbidden) {
+          expect(
+            reasonBytes.includes(needle),
+            `rejection reason echoed ${JSON.stringify(needle)}`,
+          ).toBe(false);
+        }
+      }
+    }
+  });
+});
+
 describe('privacy gate — exports', () => {
   it('ALLOWED_FIELDS covers the DF-FR01 envelope plus redaction_version', () => {
     for (const field of [

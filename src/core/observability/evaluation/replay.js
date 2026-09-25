@@ -25,6 +25,8 @@
  * deterministically; explicit canonical values always win.
  */
 
+import { SEMANTIC_REGISTRY } from '../schema/registry.js';
+
 export const REPLAY_TAGS = Object.freeze(['POLICY', 'CONTEXT', 'SIMULATED']);
 
 export const REPLAY_LIMITATIONS = Object.freeze({
@@ -92,7 +94,11 @@ function materializeRecord(raw, ctx, index) {
   }
   if (typeof record.monotonic_ns !== 'number') record.monotonic_ns = dtMs * 1e6;
   if (typeof record.importance !== 'string') record.importance = 'normal';
-  if (typeof record.privacy_class !== 'string') record.privacy_class = 'public';
+  if (typeof record.privacy_class !== 'string') {
+    // Default to the semantic registry's privacy floor so materialized
+    // records satisfy the contract; unregistered names fall back to public.
+    record.privacy_class = SEMANTIC_REGISTRY[record.semantic_name]?.privacy_class ?? 'public';
+  }
   if (!isPlainObject(record.payload)) record.payload = {};
   return record;
 }

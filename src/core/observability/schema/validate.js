@@ -112,6 +112,13 @@ function validatePayload(payload, errors) {
   if (payload.telemetry_complete !== undefined && typeof payload.telemetry_complete !== 'boolean') {
     errors.push('payload.telemetry_complete must be a boolean');
   }
+  // Duration is always milliseconds — a unit-suffixed string or non-finite
+  // number is malformed, never a unit conversion request.
+  if (payload.duration_ms !== undefined && payload.duration_ms !== null) {
+    if (typeof payload.duration_ms !== 'number' || !Number.isFinite(payload.duration_ms) || payload.duration_ms < 0) {
+      errors.push('payload.duration_ms must be a non-negative finite number (unit is always milliseconds)');
+    }
+  }
 }
 
 export function validateSemanticRecord(record, context) {
