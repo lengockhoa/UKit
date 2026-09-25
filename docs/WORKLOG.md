@@ -518,3 +518,14 @@ so no non-header line of a moved entry exists in both files.
 - **Policy wiring** (`retrieval.js` + `runtime/memory-policy.mjs` mirror): `eligible()` replaces recordWithinScope; `policyVersion` in cache key; mirror is read-only resolver (no minting); parity tests pin identical verdicts.
 - **Callsites** (memory.js CLI, route-task.mjs, reinject-context.mjs): effective project ID bound to search/recall/expand/getContextInjection; no v2/legacy dup; null-ID no cross-repo; stale PreCompact snapshot filtered. Bonus fix: pre-existing D2b in-flight migration race in storeV2.js.
 - 5/5 tasks approved (0 fix rounds); pushed a432eab0. W2–W6 remain queued.
+
+## 2026-09-24 — Cycle C58: ukit-memory W2 (safe writes, schema, governance)
+
+- **Schema** (`records.js`): versioned extension — evidence refs bounded, valid_from, revision, supersedes lineage, trust_tier (incl. legacy-unverified), reason codes; unknown status/schema_version>2 → archived + reason, never auto-active.
+- **Write guard** (`writeGuard.js` + scanner ext): redact/reject engine; private-key-block, multiline, generic-credential patterns; matched values never in errors/telemetry. Twin .mjs intentionally unchanged (hook PASS pins).
+- **Durability** (`recordStore.js`/`fileOps.js`): generation counter, tombstones in-doc, quarantine-copy mode 0600 on corrupt (never auto-overwrite), fsync option, StoreCorruptError.
+- **mutateMemory** (`mutateMemory.js`): single guarded write entry — ops add/update/forget/promote/episode/migration/learningCandidates/deltaOverlays/restore; optimistic expectedRevision + idempotency journal; storeV2/userMemory rewired; saveRecords→op:'restore' only.
+- **Lifecycle** (`store.js`/`migrate.js`/`token/index.js`): forget→archive, purge→tombstone + deletePromptCacheEntries sweep; migrate merge via op:'restore' skips tombstoned fingerprints, trust_tier legacy-unverified; purge non-resurrection across v1 re-migration/restore/import/cache/mirror.
+- **Classification** (`writeClassification.js`): deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW; REVIEW=archived+meta.review_status, bounded queue 64; user-edit-conflict guards.
+- **CLI** (`memory.js`): all writes via mutateMemory; export redacted at store level (both lanes) + CLI layer; purge cmd; --user lanes guarded.
+- 8/8 approved (1 fix round: TASK-007 store-level export redaction); pushed 3dfa2c66. W3–W6 remain queued.
