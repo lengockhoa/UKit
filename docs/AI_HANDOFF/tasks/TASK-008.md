@@ -20,6 +20,7 @@
 ## Progress
 
 - 2026-09-25T18:50:05 · milestone: guard-classifyArchetypes · last-green: tests/index/buildIndexArchetypes.test.js 4/4 pass; verification 25/25; indexing+incremental 89/89 · files: src/index/buildIndex.js, tests/index/buildIndexArchetypes.test.js · drift: groupBy key fns at :258-260 and :894-896 also `?.`-guarded — corrupt `null` rows in reused artifacts crashed item.filePath/item.from derefs one frame before classifyArchetypes (same bug class, required by §Test Cases #3)
+- 2026-09-25T19:26:00 · milestone: mirror-parity-guards · last-green: indexCoreParity 19/19 + buildIndexArchetypes 4/4 + cli 21/21 = 44/44 · files: template_project/.claude/ukit/index/lib/index-core.mjs, tests/index/indexCoreParity.test.js · drift: tests/index/indexCoreParity.test.js not in ## Target Files — added per reviewer verdict suggestion for corrupt-symbols parity regression
 
 
 ## Test Cases (REQUIRED — TDD)
@@ -144,3 +145,50 @@ FINDINGS:
     - (none)
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: src-side diff is clean and correct — guards preserve semantics (null-keyed groupBy buckets are never looked up; null/name:null rows are non-matching). Only blocker is mirror drift; mechanical port resolves it.
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:task (Fix008)
+- Status: PASS
+
+### Findings addressed
+
+- important — `template_project/.claude/ukit/index/lib/index-core.mjs` mirror drift: ported the identical guards from `src/index/buildIndex.js`.
+  - `:317-319` full-build reuse site — `item?.filePath` / `item?.from` groupBy key fns.
+  - `:891-893` incremental-merge site — `item?.filePath` / `item?.from` groupBy key fns.
+  - `:1963` — `groupBy(symbols, (s) => s?.filePath)` in `classifyArchetypes`.
+  - `:1983` — `s?.name === 'default'` for `hasDefaultExport`.
+  - `:1986-1988` — `s?.type === 'component-name'` + `typeof s?.name === 'string' &&` before `.toLowerCase()` in `hasComponentSignal` (same shape as src :2412-2418).
+- Regression coverage per verdict suggestion: new `describe('index-core mirror parity: corrupt reused symbols.json')` in `tests/index/indexCoreParity.test.js` — seeds a repo, builds, poisons prior `symbols.json` with `null` + `{name:null}` rows, deletes `archetypes.json`, rebuilds via `runtimeBuildCodeIndex`, asserts completion + archetype output.
+
+### RED_OUTPUT (mirror reverted to HEAD, test file kept)
+
+```text
+FAIL  index-core mirror parity: corrupt reused symbols.json > runtime build completes when prior symbols.json carries null and name:null rows
+TypeError: Cannot read properties of null (reading 'filePath')
+ ❯ groupBy template_project/.claude/ukit/index/lib/index-core.mjs:3014:17
+ ❯ Module.buildCodeIndex template_project/.claude/ukit/index/lib/index-core.mjs:317:37
+
+Test Files  1 failed (1)
+     Tests  1 failed | 18 skipped (19)
+```
+
+### Verification Output (after fix — ../../node_modules/.bin/vitest run tests/index/indexCoreParity.test.js tests/index/buildIndexArchetypes.test.js tests/cli/index.test.js)
+
+```text
+✓ tests/cli/index.test.js (21 tests) 5ms
+✓ tests/index/indexCoreParity.test.js (19 tests) 423ms
+✓ tests/index/buildIndexArchetypes.test.js (4 tests)
+
+Test Files  3 passed (3)
+     Tests  44 passed (44)
+```
+
+### Note
+
+- Verdict's single important finding resolved; no critical/minor findings existed.
+- Mirror `classifyArchetypes` stays module-private (its installed sibling also is); parity is proven through `buildCodeIndex` rather than a new export.
+- Milestone commit `48eb03db` on `handoff/fix-008` covers the mirror + test file.
+- Worktree has no `node_modules`; verification ran via `../../node_modules/.bin/vitest`.

@@ -123,8 +123,12 @@ export function buildRelatedTestLookups({
   relationsArtifact = { items: [] },
 } = {}) {
   return {
-    analogsMap: new Map(safeItems(analogsArtifact).map((item) => [item.filePath, item.analogs ?? []])),
-    relationsMap: new Map(safeItems(relationsArtifact).map((item) => [item.filePath, item.relations ?? {}])),
+    analogsMap: new Map(
+      safeItems(analogsArtifact).map((item) => [item.filePath, safeArray(item.analogs)]),
+    ),
+    relationsMap: new Map(
+      safeItems(relationsArtifact).map((item) => [item.filePath, normalizeRelations(item.relations)]),
+    ),
   };
 }
 
@@ -148,7 +152,7 @@ export function inferRelatedTestsFromArtifacts({
 
   for (const [candidateRank, candidateFile] of normalizedCandidates.entries()) {
     const rankPenalty = candidateRank * 5;
-    const relations = relationsMap.get(candidateFile) ?? {};
+    const relations = normalizeRelations(relationsMap.get(candidateFile));
 
     addTestsFromSource({
       sourceFilePath: candidateFile,
@@ -158,7 +162,7 @@ export function inferRelatedTestsFromArtifacts({
       reason: `direct test for ${candidateFile}`,
     });
 
-    for (const siblingFile of (relations.siblings ?? []).slice(0, 3)) {
+    for (const siblingFile of safeArray(relations.siblings).slice(0, 3)) {
       addTestsFromSource({
         sourceFilePath: siblingFile,
         relationsMap,
@@ -168,7 +172,7 @@ export function inferRelatedTestsFromArtifacts({
       });
     }
 
-    for (const analog of (analogsMap.get(candidateFile) ?? [])
+    for (const analog of safeArray(analogsMap.get(candidateFile))
       .filter((analogRow) => analogRow && typeof analogRow.filePath === 'string')
       .slice(0, 3)) {
       addTestsFromSource({
@@ -181,7 +185,7 @@ export function inferRelatedTestsFromArtifacts({
     }
 
     for (const { key, label } of RELATED_TEST_RELATION_TYPES) {
-      for (const relatedFile of (relations[key] ?? []).slice(0, 2)) {
+      for (const relatedFile of safeArray(relations[key]).slice(0, 2)) {
         addTestsFromSource({
           sourceFilePath: relatedFile,
           relationsMap,
@@ -239,6 +243,25 @@ function safeItems(artifact) {
   return artifact.items.filter((entry) => entry && typeof entry === 'object');
 }
 
+// Item-row fields (`analogs`, `relations.*`) can be hand-edited into non-array
+// shapes (e.g. analogs: "corrupted"). `?? []` does not fire on truthy
+// non-arrays, so coerce when building the lookup maps and again at consumers —
+// inferRelatedTestsFromArtifacts also accepts foreign maps.
+function safeArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeRelations(relations) {
+  if (!relations || typeof relations !== 'object') {
+    return {};
+  }
+  const normalized = { ...relations };
+  for (const key of ['tests', 'siblings', ...RELATED_TEST_RELATION_TYPES.map(({ key }) => key)]) {
+    normalized[key] = safeArray(normalized[key]);
+  }
+  return normalized;
+}
+
 function addTestsFromSource({
   sourceFilePath,
   relationsMap,
@@ -250,7 +273,7 @@ function addTestsFromSource({
     return;
   }
 
-  const tests = relationsMap.get(sourceFilePath)?.tests ?? [];
+  const tests = safeArray(relationsMap.get(sourceFilePath)?.tests);
   for (const testFilePath of tests) {
     if (!suggestions.has(testFilePath)) {
       suggestions.set(testFilePath, {

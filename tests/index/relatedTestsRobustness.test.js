@@ -106,4 +106,65 @@ describe('relatedTests artifact robustness', () => {
     expect(analogsMap.has(undefined)).toBe(false);
     expect(relationsMap.size).toBe(0);
   });
+  it('coerces a non-array analogs field on a valid item row instead of throwing', async () => {
+    await writeArtifact('analogs.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/corrupt.js', analogs: 'corrupted' },
+        { filePath: 'src/core/ok.js', analogs: [{ filePath: 'src/core/twinGuard.js', score: 0.5 }] },
+      ],
+    });
+    await writeArtifact('relations.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/twinGuard.js', relations: { tests: ['tests/core/twinGuard.test.js'] } },
+      ],
+    });
+
+    const { analogsMap, relationsMap } = await loadRelatedTestArtifacts({ rootDir: tmpDir });
+
+    expect(analogsMap.get('src/core/corrupt.js')).toEqual([]);
+
+    const suggestions = inferRelatedTestsFromArtifacts({
+      candidateFiles: ['src/core/corrupt.js', 'src/core/ok.js'],
+      analogsMap,
+      relationsMap,
+      limit: 5,
+    });
+
+    expect(suggestions.map((s) => s.filePath)).toContain('tests/core/twinGuard.test.js');
+  });
+
+  it('normalizes non-array relations fields so consumers never throw', async () => {
+    await writeArtifact('analogs.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [] });
+    await writeArtifact('relations.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/corrupt.js', relations: { tests: 42, siblings: 'corrupted' } },
+        { filePath: 'src/core/ok.js', relations: { tests: ['tests/core/ok.test.js'] } },
+      ],
+    });
+
+    const { analogsMap, relationsMap } = await loadRelatedTestArtifacts({ rootDir: tmpDir });
+
+    const suggestions = inferRelatedTestsFromArtifacts({
+      candidateFiles: ['src/core/corrupt.js', 'src/core/ok.js'],
+      analogsMap,
+      relationsMap,
+      limit: 5,
+    });
+
+    expect(suggestions.map((s) => s.filePath)).toEqual(['tests/core/ok.test.js']);
+  });
+
+  it('inferRelatedTestsFromArtifacts tolerates a foreign analogsMap with non-array values', () => {
+    const suggestions = inferRelatedTestsFromArtifacts({
+      candidateFiles: ['src/a.js'],
+      analogsMap: new Map([['src/a.js', 'corrupted']]),
+      relationsMap: new Map([['src/a.js', { tests: ['tests/a.test.js'] }]]),
+      limit: 5,
+    });
+
+    expect(suggestions.map((s) => s.filePath)).toEqual(['tests/a.test.js']);
+  });
 });

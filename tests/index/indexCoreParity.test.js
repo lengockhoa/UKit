@@ -18,6 +18,7 @@ import {
   buildCodeIndex as runtimeBuildCodeIndex,
   getFileOutline as runtimeGetFileOutline,
   INDEX_SCHEMA_VERSION as runtimeIndexSchemaVersion,
+  INDEX_ARTIFACTS as runtimeIndexArtifacts,
 } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
 
 let tmpDir;
@@ -456,5 +457,40 @@ describe('index-core mirror parity: discovery snapshot reuse', () => {
       await fs.rm(fakeBin, { recursive: true, force: true });
       await fs.rm(repoDir, { recursive: true, force: true });
     }
+  });
+});
+
+// Corrupt reused-artifact parity (TASK-008 fix round 1) — the installed mirror
+// must tolerate the same poisoned symbols.json rows as src/index/buildIndex.js:
+// a null entry crashes the reuse-site groupBy key fns, and a {name:null} row
+// crashes classifyArchetypes' s.name.toLowerCase() deref.
+describe('index-core mirror parity: corrupt reused symbols.json', () => {
+  it('runtime build completes when prior symbols.json carries null and name:null rows', async () => {
+    const fileA = 'src/misc/PageA.js';
+    const fileB = 'src/misc/toolB.js';
+    await fs.mkdir(path.join(tmpDir, 'src/misc'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, fileA), `export default { name: 'UserPage' };\n`);
+    await fs.writeFile(path.join(tmpDir, fileB), `export function toolB() { return 1; }\n`);
+
+    const first = await runtimeBuildCodeIndex({ rootDir: tmpDir });
+    expect(first.fileCount).toBeGreaterThan(0);
+
+    // Deleting archetypes.json forces the rebuild to run classifyArchetypes on
+    // the poisoned symbols instead of reusing the cached classification.
+    const symbolsPath = path.join(tmpDir, '.cache', 'index', runtimeIndexArtifacts.symbols);
+    const symbolsArtifact = JSON.parse(await fs.readFile(symbolsPath, 'utf8'));
+    symbolsArtifact.items.push(null);
+    symbolsArtifact.items.push({ filePath: fileA, type: 'named-export', name: null });
+    await fs.writeFile(symbolsPath, JSON.stringify(symbolsArtifact));
+    await fs.rm(path.join(tmpDir, '.cache', 'index', runtimeIndexArtifacts.archetypes), { force: true });
+
+    const second = await runtimeBuildCodeIndex({ rootDir: tmpDir });
+    expect(second.fileCount).toBeGreaterThan(0);
+
+    const archetypes = JSON.parse(
+      await fs.readFile(path.join(tmpDir, '.cache', 'index', runtimeIndexArtifacts.archetypes), 'utf8'),
+    );
+    expect(archetypes.items.find((item) => item.filePath === fileA)?.archetype).toBe('component');
+    expect(archetypes.items.find((item) => item.filePath === fileB)?.archetype).toBe('other');
   });
 });

@@ -22,6 +22,7 @@ One crash surface, one task: `.cache/index/*.json` artifacts containing null row
 
 ## Progress
 - 2026-09-25T18:50:45+07:00 · milestone: null-row + non-array-items guards in index query lane · last-green: 29/29 verification suite + 241 related regression tests pass · files: src/index/queryIndex.js, src/index/relatedTests.js, src/bug/triageBug.js, tests/index/queryIndexRobustness.test.js, tests/index/relatedTestsRobustness.test.js, src/index/resolveContext.js · drift: src/index/resolveContext.js guarded — same `analog.filePath` null-row crash on the `ukit index context` surface; unclaimed by any sibling task
+- 2026-09-25T19:24:47+07:00 · milestone: fix-round-1 non-array analogs/relations field coercion · last-green: 32/32 verification suite + 428 index/bug regression tests pass · files: src/index/relatedTests.js, src/index/resolveContext.js, src/bug/triageBug.js, tests/index/relatedTestsRobustness.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -131,3 +132,32 @@ FINDINGS:
     - file: src/bug/triageBug.js:54-56 — filter accepts `typeof analog === 'object'` then maps `a.filePath`; an object row lacking filePath emits `undefined` into report.analogFiles, unlike the `typeof analogRow.filePath === 'string'` guards at relatedTests.js:171 / resolveContext.js:164. Align the predicate.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Verification and tests are solid; the single blocker is the non-array `analogs` field shape that slips past `?? []` and turns a previously non-crashing corruption into a TypeError on all three consumer paths.
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Fix007 (feature-implementer)
+SUMMARY: Addressed the important + minor findings — `buildRelatedTestLookups` now coerces `item.analogs` via `safeArray` (Array.isArray) and normalizes `item.relations` array fields via `normalizeRelations`, so all three consumer sites (relatedTests.js analog loop, resolveContext.js, triageBug.js) receive arrays and can never hit `.filter is not a function`. Consumers additionally guard with `safeArray`/`Array.isArray` for foreign maps; triageBug predicate aligned to `typeof analog.filePath === 'string'`.
+RED_OUTPUT: |
+  FAIL relatedTestsRobustness > coerces a non-array analogs field — TypeError (analogs loop slice/filter) at src/index/relatedTests.js:153
+  FAIL relatedTestsRobustness > normalizes non-array relations fields — TypeError: (relations[key] ?? []).slice is not a function / for..of non-iterable
+  FAIL relatedTestsRobustness > foreign analogsMap with non-array values — TypeError: (analogsMap.get(...) ?? []).filter is not a function at src/index/relatedTests.js:172
+  (3 failed / 4 passed before fix)
+FILES_CHANGED:
+  - src/index/relatedTests.js: added safeArray + normalizeRelations helpers; buildRelatedTestLookups coerces analogs→array and normalizes relations.tests/siblings/relation-type fields to arrays; inferRelatedTestsFromArtifacts wraps relations lookup in normalizeRelations and siblings/analogs/relation loops in safeArray; addTestsFromSource wraps tests in safeArray
+  - src/index/resolveContext.js: :163-164 analogsMap.get(primary) coerced via Array.isArray before filter/slice
+  - src/bug/triageBug.js: :52-55 analogsMap value coerced via Array.isArray; predicate aligned to `typeof analog.filePath === 'string'`
+  - tests/index/relatedTestsRobustness.test.js: +3 regression tests (non-array analogs field via artifacts, non-array relations fields via artifacts, foreign analogsMap non-array value)
+TESTS_ADDED:
+  - tests/index/relatedTestsRobustness.test.js: coerces a non-array analogs field on a valid item row instead of throwing; normalizes non-array relations fields so consumers never throw; inferRelatedTestsFromArtifacts tolerates a foreign analogsMap with non-array values
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/relatedTestsRobustness.test.js tests/index/queryIndexRobustness.test.js tests/cli/index.test.js
+  result: 32 pass / 0 fail
+  output_excerpt: |
+    Test Files  3 passed (3)
+         Tests  32 passed (32)
+  regression: ../../node_modules/.bin/vitest run tests/index tests/cli/indexTools.test.js tests/context tests/bug — 27 files, 428 pass / 0 fail
+ISSUES: none
+NEXT: ready for re-review (changes_requested → pending_review)

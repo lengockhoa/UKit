@@ -49,11 +49,10 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
 
   const recommendedTest = await buildTestCommand(rootDir, recommendedTestFile);
 
-  const analogFiles = topResult
-    ? (relatedArtifacts?.analogsMap.get(topResult.filePath) ?? [])
-      .filter((analog) => analog && typeof analog === 'object')
-      .slice(0, 2)
-    : [];
+  const topAnalogs = topResult ? relatedArtifacts?.analogsMap.get(topResult.filePath) : null;
+  const analogFiles = (Array.isArray(topAnalogs) ? topAnalogs : [])
+    .filter((analog) => analog && typeof analog.filePath === 'string')
+    .slice(0, 2);
 
   return {
     signature,
