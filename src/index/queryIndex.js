@@ -23,6 +23,17 @@ function setBoundedCacheEntry(map, key, value, maxEntries = MAX_CACHE_ENTRIES) {
   }
 }
 
+// Returns the artifact's item rows as plain objects, dropping poisoned rows
+// (null, undefined, primitives). Hand-corrupted or truncated `.cache/index/*.json`
+// files can carry `items: [null]` or `items: "corrupted"` — every consumer that
+// dereferences `item.filePath` must see only object rows.
+function safeItems(artifact) {
+  if (!artifact || typeof artifact !== 'object' || !Array.isArray(artifact.items)) {
+    return [];
+  }
+  return artifact.items.filter((entry) => entry && typeof entry === 'object');
+}
+
 export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5 } = {}) {
   const normalizedQuery = String(query ?? '').trim();
   if (!normalizedQuery) {
@@ -54,7 +65,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
     const directScores = new Map();
 
-    for (const file of files.items ?? []) {
+    for (const file of safeItems(files)) {
       const filePath = file.filePath;
       if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) {
         continue;
@@ -161,7 +172,7 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
     return Object.freeze([]);
   }
 
-  const rows = (safeSymbolsArtifact.items ?? [])
+  const rows = safeItems(safeSymbolsArtifact)
     .filter((item) => item?.filePath === filePath && item?.line !== null && item?.line !== undefined)
     .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
     .sort((a, b) => a.line - b.line);
@@ -226,10 +237,10 @@ async function loadQuerySearchBundle(rootDir) {
         .then(([files, symbols]) => {
           const safeFiles = ensureArtifact(files);
           const safeSymbols = ensureArtifact(symbols);
-          const symbolMap = groupBy(safeSymbols.items ?? [], (item) => item.filePath);
+          const symbolMap = groupBy(safeItems(safeSymbols), (item) => item.filePath);
           return {
             files: safeFiles,
-            searchDescriptorsByFile: buildFileSearchDescriptors(safeFiles.items ?? [], symbolMap),
+            searchDescriptorsByFile: buildFileSearchDescriptors(safeItems(safeFiles), symbolMap),
           };
         })
         .catch((error) => {
@@ -263,24 +274,24 @@ async function loadQuerySupportBundle(rootDir) {
           const safeTestsMap = ensureArtifact(testsMap);
           const safeHotspots = ensureArtifact(hotspots);
           const safeArchetypes = ensureArtifact(archetypes);
-          const indexedFileSet = new Set((safeFiles.items ?? []).map((item) => item.filePath));
-          const aliasContextPromise = importsNeedAliasContext(safeImports.items ?? [])
+          const indexedFileSet = new Set(safeItems(safeFiles).map((item) => item.filePath));
+          const aliasContextPromise = importsNeedAliasContext(safeItems(safeImports))
             ? loadImportAliasContext({ rootDir: absoluteRoot })
             : Promise.resolve(null);
           return aliasContextPromise.then((importAliasContext) => {
             const { resolvedImportsBySource, importersByTarget } = buildResolvedImportGraphs(
               absoluteRoot,
-              safeImports.items ?? [],
+              safeItems(safeImports),
               indexedFileSet,
               importAliasContext,
             );
 
             return {
-              hotspotScores: new Map((safeHotspots.items ?? []).map((item) => [item.filePath, item.count])),
-              testsMapBySource: new Map((safeTestsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []])),
+              hotspotScores: new Map(safeItems(safeHotspots).map((item) => [item.filePath, item.count])),
+              testsMapBySource: new Map(safeItems(safeTestsMap).map((item) => [item.sourceFile, item.tests ?? []])),
               resolvedImportsBySource,
               importersByTarget,
-              archetypeByFile: new Map((safeArchetypes.items ?? []).map((item) => [item.filePath, item.archetype])),
+              archetypeByFile: new Map(safeItems(safeArchetypes).map((item) => [item.filePath, item.archetype])),
             };
           });
         })
@@ -607,7 +618,7 @@ export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5
   const analogPromise = readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs)
     .then((analogs) => {
       const safeAnalogs = ensureArtifact(analogs);
-      const entry = (safeAnalogs.items ?? []).find((item) => item.filePath === normalizedFilePath);
+      const entry = safeItems(safeAnalogs).find((item) => item.filePath === normalizedFilePath);
       if (!entry) {
         return Object.freeze([]);
       }
@@ -675,8 +686,14 @@ function ensureArtifact(artifact) {
   }
   // A schema-current artifact whose `items` is not an array (truncated or
   // hand-corrupted JSON) must degrade to an empty item list — callers iterate
-  // `items` unconditionally and a non-array value crashes the query path.
-  return Array.isArray(artifact.items) ? artifact : { ...artifact, items: [] };
+  // `items` unconditionally and a non-array value crashes the query path. Rows
+  // that are not objects (null entries from partial writes) are dropped too.
+  return {
+    ...artifact,
+    items: Array.isArray(artifact.items)
+      ? artifact.items.filter((entry) => entry && typeof entry === 'object')
+      : [],
+  };
 }
 
 function escapeJsonString(value) {

@@ -1,6 +1,6 @@
 # TASK-008 — buildIndex: guard classifyArchetypes symbol-name deref
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -18,6 +18,9 @@
 - `src/index/buildIndex.js` — `classifyArchetypes` (:2411-2417): `typeof s?.name === 'string' &&` before `.toLowerCase()` (also guard `s?.type` read).
 
 ## Progress
+
+- 2026-09-25T18:50:05 · milestone: guard-classifyArchetypes · last-green: tests/index/buildIndexArchetypes.test.js 4/4 pass; verification 25/25; indexing+incremental 89/89 · files: src/index/buildIndex.js, tests/index/buildIndexArchetypes.test.js · drift: groupBy key fns at :258-260 and :894-896 also `?.`-guarded — corrupt `null` rows in reused artifacts crashed item.filePath/item.from derefs one frame before classifyArchetypes (same bug class, required by §Test Cases #3)
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -39,11 +42,10 @@ yarn vitest run tests/index/buildIndexArchetypes.test.js tests/cli/index.test.js
 ```
 
 ## Acceptance Criteria
-
-- [ ] Mọi test ở §Test Cases PASS.
-- [ ] Không regression ở suite liên quan.
+- [x] Mọi test ở §Test Cases PASS.
+- [x] Không regression ở suite liên quan.
 - [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
-- [ ] Docs/CHANGELOG cập nhật nếu user-facing.
+- [x] Docs/CHANGELOG cập nhật nếu user-facing. (N/A — internal crash guard; see Executor Report)
 
 ## Dependencies
 
@@ -61,3 +63,63 @@ yarn vitest run tests/index/buildIndexArchetypes.test.js tests/cli/index.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:task (Exec008)
+- Status: PASS
+
+### Change applied
+
+- `src/index/buildIndex.js` — `classifyArchetypes` exported and guarded:
+  - `groupBy(symbols, (s) => s?.filePath)` — `null` symbol rows no longer throw on `s.filePath`.
+  - `hasDefaultExport` uses `s?.name === 'default'`.
+  - `hasComponentSignal` uses `s?.type === 'component-name'` and `typeof s?.name === 'string' && (name.includes('component') || name.includes('page'))` — `{name:null}` rows are treated as non-matching instead of throwing `Cannot read properties of null (reading 'toLowerCase')`.
+- Same crash class one frame earlier: the reused-parsed-artifact `groupBy` key fns (`item.filePath` / `item.from`) at the full-build reuse site (:258-260) and the incremental-merge site (:894-896) now use `item?.` — a `null` row inside a schema-current symbols/imports/calls `items` array crashed there before `classifyArchetypes` was reached (§Test Cases #3/#4 prove it). Declared as drift in Progress.
+
+### RED_OUTPUT (before fix — ../../node_modules/.bin/vitest run tests/index/buildIndexArchetypes.test.js)
+
+```text
+FAIL  ... > classifies string-named symbol rows unchanged ...
+TypeError: classifyArchetypes is not a function   (fn was module-private)
+
+FAIL  ... > treats a reused {name:null} symbol row as non-matching ...
+TypeError: classifyArchetypes is not a function
+
+FAIL  ... > skips a null symbol row instead of throwing
+TypeError: classifyArchetypes is not a function
+
+FAIL  ... > index build with corrupt reused symbols.json > completes ...
+TypeError: Cannot read properties of null (reading 'filePath')
+ ❯ src/index/buildIndex.js:258:97
+ ❯ groupBy src/index/buildIndex.js:2268:17
+ ❯ Module.buildCodeIndex src/index/buildIndex.js:258:37
+
+Test Files  1 failed (1)
+     Tests  4 failed (4)
+```
+
+### Verification Output (after fix — ../../node_modules/.bin/vitest run tests/index/buildIndexArchetypes.test.js tests/cli/index.test.js)
+
+```text
+✓ tests/index/buildIndexArchetypes.test.js (4 tests) 37ms
+✓ tests/cli/index.test.js (21 tests) 5ms
+
+Test Files  2 passed (2)
+     Tests  25 passed (25)
+Duration  255ms
+```
+
+### Related-suite check
+
+- `tests/index/indexing.test.js` — 76/76 PASS.
+- `tests/index/indexIncrementalRefresh.test.js` — 13/13 PASS.
+
+### Note
+
+- Verification ran via `../../node_modules/.bin/vitest` because the worktree has no `node_modules` (same as TASK-005 note).
+- `classifyArchetypes` is exported to enable direct unit tests per §Test Files; behavior unchanged — it was already invoked from `buildCodeIndex` and the incremental merge; no signature change per §Interfaces.
+- No CHANGELOG: internal crash-resilience guard on cached-artifact parsing; no user-facing contract change.
+- Milestone commit `e2a6930d` on `handoff/task-008` covers src/test files; this task-file update follows as a second commit.

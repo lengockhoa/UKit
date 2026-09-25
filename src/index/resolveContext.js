@@ -161,7 +161,9 @@ export async function resolveContext({
     // Step 3: Find analog files for primary targets
     for (const primary of result.primaryTargets.slice(0, 2)) {
       const analogs = analogsMap.get(primary) ?? [];
-      for (const analog of analogs.slice(0, 3)) {
+      for (const analog of analogs
+        .filter((analogRow) => analogRow && typeof analogRow.filePath === 'string')
+        .slice(0, 3)) {
         if (result.primaryTargets.includes(analog.filePath)) {
           continue;
         }

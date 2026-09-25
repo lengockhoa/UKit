@@ -255,9 +255,9 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
       && Array.isArray(previousCallsArtifact.items);
 
     if (canReuseParsedArtifacts) {
-      const previousSymbolsByPath = groupBy(previousSymbolsArtifact.items ?? [], (item) => item.filePath);
-      const previousImportsByPath = groupBy(previousImportsArtifact.items ?? [], (item) => item.from);
-      const previousCallsByPath = groupBy(previousCallsArtifact.items ?? [], (item) => item.filePath);
+      const previousSymbolsByPath = groupBy(previousSymbolsArtifact.items ?? [], (item) => item?.filePath);
+      const previousImportsByPath = groupBy(previousImportsArtifact.items ?? [], (item) => item?.from);
+      const previousCallsByPath = groupBy(previousCallsArtifact.items ?? [], (item) => item?.filePath);
 
       for (const filePath of reusableCodeFiles) {
         symbols.push(...(previousSymbolsByPath.get(filePath) ?? []));
@@ -891,9 +891,9 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
   }
   const styleFilePaths = styleEntries.filter(Boolean).map((entry) => normalizeRelative(absoluteRoot, entry.absolutePath));
 
-  const previousSymbolsByPath = groupBy(symbolsArtifact.items ?? [], (item) => item.filePath);
-  const previousImportsByPath = groupBy(importsArtifact.items ?? [], (item) => item.from);
-  const previousCallsByPath = groupBy(callsArtifact.items ?? [], (item) => item.filePath);
+  const previousSymbolsByPath = groupBy(symbolsArtifact.items ?? [], (item) => item?.filePath);
+  const previousImportsByPath = groupBy(importsArtifact.items ?? [], (item) => item?.from);
+  const previousCallsByPath = groupBy(callsArtifact.items ?? [], (item) => item?.filePath);
 
   const parsedSet = new Set(parsedFiles);
   const codeFiles = mergedFileRecords.filter((record) => CODE_EXTENSIONS.has(record.ext));
@@ -2385,8 +2385,8 @@ const ARCHETYPE_RULES = [
   { pattern: /(?:^|\/)(?:models?|schemas?)\//, archetype: 'schema' },
 ];
 
-function classifyArchetypes(fileRecords, symbols) {
-  const symbolNamesByPath = groupBy(symbols, (s) => s.filePath);
+export function classifyArchetypes(fileRecords, symbols) {
+  const symbolNamesByPath = groupBy(symbols, (s) => s?.filePath);
 
   return fileRecords
     .filter((f) => CODE_EXTENSIONS.has(f.ext))
@@ -2409,12 +2409,13 @@ function classifyArchetypes(fileRecords, symbols) {
 
       if (!archetype) {
         const fileSymbols = symbolNamesByPath.get(file.filePath) ?? [];
-        const hasDefaultExport = fileSymbols.some((s) => s.name === 'default');
+        const hasDefaultExport = fileSymbols.some((s) => s?.name === 'default');
         const hasComponentSignal = file.ext === '.vue'
           || fileSymbols.some((s) =>
-            s.type === 'component-name'
-            || s.name.toLowerCase().includes('component')
-            || s.name.toLowerCase().includes('page'),
+            s?.type === 'component-name'
+            || (typeof s?.name === 'string'
+              && (s.name.toLowerCase().includes('component')
+                || s.name.toLowerCase().includes('page'))),
           );
 
         if ((hasDefaultExport || file.ext === '.vue') && hasComponentSignal) {

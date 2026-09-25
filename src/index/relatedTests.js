@@ -123,8 +123,8 @@ export function buildRelatedTestLookups({
   relationsArtifact = { items: [] },
 } = {}) {
   return {
-    analogsMap: new Map((analogsArtifact.items ?? []).map((item) => [item.filePath, item.analogs ?? []])),
-    relationsMap: new Map((relationsArtifact.items ?? []).map((item) => [item.filePath, item.relations ?? {}])),
+    analogsMap: new Map(safeItems(analogsArtifact).map((item) => [item.filePath, item.analogs ?? []])),
+    relationsMap: new Map(safeItems(relationsArtifact).map((item) => [item.filePath, item.relations ?? {}])),
   };
 }
 
@@ -168,7 +168,9 @@ export function inferRelatedTestsFromArtifacts({
       });
     }
 
-    for (const analog of (analogsMap.get(candidateFile) ?? []).slice(0, 3)) {
+    for (const analog of (analogsMap.get(candidateFile) ?? [])
+      .filter((analogRow) => analogRow && typeof analogRow.filePath === 'string')
+      .slice(0, 3)) {
       addTestsFromSource({
         sourceFilePath: analog.filePath,
         relationsMap,
@@ -209,7 +211,7 @@ async function readArtifact(rootDir, artifactName) {
       RELATED_TEST_ARTIFACT_CACHE,
       artifactPath,
       fs.readFile(artifactPath, 'utf8')
-        .then((content) => JSON.parse(content))
+        .then((content) => ensureArtifact(JSON.parse(content)))
         .catch(() => {
           RELATED_TEST_ARTIFACT_CACHE.delete(artifactPath);
           return { items: [] };
@@ -218,6 +220,23 @@ async function readArtifact(rootDir, artifactName) {
   }
 
   return RELATED_TEST_ARTIFACT_CACHE.get(artifactPath);
+}
+
+// Mirrors ensureArtifact in queryIndex.js: a shape-corrupt artifact (non-object
+// root, non-array `items`, or null item rows) degrades to an empty item list so
+// triage/context survive hand-edited or truncated `.cache/index/*.json` files.
+function ensureArtifact(artifact) {
+  if (!artifact || typeof artifact !== 'object') {
+    return { items: [] };
+  }
+  return { ...artifact, items: safeItems(artifact) };
+}
+
+function safeItems(artifact) {
+  if (!artifact || typeof artifact !== 'object' || !Array.isArray(artifact.items)) {
+    return [];
+  }
+  return artifact.items.filter((entry) => entry && typeof entry === 'object');
 }
 
 function addTestsFromSource({
