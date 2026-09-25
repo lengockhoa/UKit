@@ -1,7 +1,6 @@
 # TASK-004 — Restart reconciliation, fencing, flag wiring, crash-window tests
 
-- Status: `ready`
-- Size: `L`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 W2
@@ -86,5 +85,30 @@ yarn vitest run tests/core/agentRuntime/   # full module sweep
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: DONE
+- DATE: 2026-09-25
+
+### Files
+- `src/core/agentRuntime/recovery.js` — new `reconcileOwnedOperations({runtimeDir, processTable, fencingEpoch, ownerEpoch?, launchDisabled, now?})` → `{ results: [{operationId, resolution, code}] }`. Codes: `start_unconfirmed` / `orphan_possible` / `live_mismatch` / `exited_unconfirmed` / `launch_disabled` / `stale_owner`; resolutions `resumed` / `terminal_appended` / `recovery_required` / `already_terminal` / `already_recovery_required` / `stale_owner`.
+- `src/core/agentRuntime/supervisor.js` — minimal `createSupervisor` call surface (start/reconcile/kill-switch/close) so TASK-004's flag-on parity test can exercise the contract; `reconcile()` thin-delegates to `recovery.js`. TASK-003 sibling replaces spawn/lifecycle/observe/cancel bodies in the same wave — coordinate on merge.
+- `src/core/runtimeConfig.js` — `decisionRuntime.supervisor: { stage: 'off' }` default beside `contract`; validation arm generalized to a per-key loop (`contract`, `supervisor`) reporting `decisionRuntime.<key> must be an object.` / stage-enum errors; resolver falls back to `off`.
+- `tests/core/agentRuntime/recovery.test.js` — 13 tests covering every SPEC §5 crash-window row + zero-spawn/zero-unproven-kill matrix.
+- `tests/core/agentRuntime/flagOffSupervisor.test.js` — 6 parity tests mirroring `flagOff.test.js`.
+
+### Design notes
+- Journal is truth: `deriveOperationState` wins over the state cache; a state-file-only op with no journal events resolves `start_unconfirmed` (or `orphan_possible` when a `spawned`/`pid` record proves a spawn committed).
+- PID-reuse fence: live PID matches only when `processStartTime` also matches — mismatch → `live_mismatch`, never a signal. Kill switch at restart → `launch_disabled` before liveness checks. Stale `fencingEpoch` < recorded owner epoch → `stale_owner` before any durable write.
+- Terminal backfill: provably exited (`exitStatus` recorded) → exactly one `operation.transition` append via `appendEvent` (idempotent on seq — second reconcile is a no-op, verified by double-reconcile test). No `exitStatus` → `recovery_required`, never a guessed terminal.
+- Reconcile never calls spawn/kill: no such deps are consumed; tests inject spies to prove zero invocations across the matrix.
+
+### Verification
+- `vitest run tests/core/agentRuntime/recovery.test.js tests/core/agentRuntime/flagOffSupervisor.test.js` → 19/19 pass.
+- `vitest run tests/core/agentRuntime/` → 85/85 pass (no regression).
+- `vitest run tests/core/runtimeConfig.test.js` → 71/72 pass; sole failure is pre-existing env gap (`ENOENT .ukit/storage/config.json`, TASK-008 fixture absent in worktree) — unrelated to this diff.
+- RED observed first: both suites failed module-missing before implementation.
 
 ---

@@ -1,7 +1,6 @@
 # TASK-003 — Owned-process supervisor: spawn, lifecycle, cancel, kill switch
 
-- Status: `ready`
-- Size: `L`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 W2
@@ -27,7 +26,29 @@ do not implement recovery logic here).
 
 ## Progress
 
-(none yet)
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Status: `pending_review`
+- Implemented `src/core/agentRuntime/supervisor.js`: `createSupervisor` with
+  owned-only detached process-group spawn, serialized per-op transition chain
+  (journal seq safety under exit/cancel races), `appendEvent`-bound writes only
+  on transitions/observation tiers, SIGTERM→grace→SIGKILL group cancel via
+  injectable `killImpl` (memory-only liveness — no signals on foreign PIDs),
+  `disableLaunches()/enableLaunches()` kill switch preserving evidence,
+  `reconcile()` thin-delegating to `recovery.js` (safe no-op `{results:[]}`
+  while TASK-004 is absent), `close()` reaps in-flight owned children.
+- New `tests/core/agentRuntime/supervisor.test.js` (9 tests): fast/slow
+  lifecycle + seq chain, silent-live never killed (≤1 observation), wall
+  timeout → cancel_pending→cancelled with `-pgid` group reap, kill switch
+  typed refuse + zero writes + resume, invalid_spec, per-tick write counter,
+  injected ENOSPC → typed `failed`, kill-switch-mid-reconcile evidence.
+- RED: suite failed at import (module absent) before implementation.
+- VERIFY: `node_modules/.bin/vitest run tests/core/agentRuntime/supervisor.test.js`
+  → 9/9 passed; `node --check` clean. Changes UNCOMMITTED.
+- Note: real `FileHandle` exposes `.sync()` (not `.fsync()`); supervisor
+  supplies a tolerant default `fsyncImpl` — TASK-001's injected-deps path
+  unchanged. `decisionRuntime.supervisor` config key belongs to TASK-004.
 
 ## Test Cases (REQUIRED — TDD)
 

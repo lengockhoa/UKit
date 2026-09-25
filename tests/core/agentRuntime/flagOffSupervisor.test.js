@@ -1,0 +1,82 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import {
+  buildDefaultRuntimeConfig,
+  loadRuntimeConfig,
+  resolveConfigStage,
+  validateRuntimeConfig,
+} from '../../../src/core/runtimeConfig.js';
+import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
+
+const FLAG_PATH = 'decisionRuntime.supervisor.stage';
+const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
+
+describe('decisionRuntime.supervisor flag (G2-FR07/08, off default)', () => {
+  it('ships off by default and stays valid', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('resolves an enabled stage so createSupervisor is usable', async () => {
+    const config = buildDefaultRuntimeConfig({
+      decisionRuntime: { supervisor: { stage: 'default' } },
+    });
+
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('default');
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+
+    const supervisor = createSupervisor({ runtimeDir: '/nonexistent-ukit-test', config });
+    expect(supervisor).toBeTruthy();
+    expect(typeof supervisor.start).toBe('function');
+    expect(typeof supervisor.reconcile).toBe('function');
+    await supervisor.close?.();
+  });
+
+  it('treats an absent flag as off and writes no agent-runtime files', async () => {
+    const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-supflagoff-'));
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-supflagoff-home-'));
+    try {
+      const config = await loadRuntimeConfig(projectRoot, { homeDir });
+
+      expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+      await expect(fs.stat(path.join(projectRoot, AGENT_RUNTIME_DIR))).rejects.toMatchObject({ code: 'ENOENT' });
+    } finally {
+      await fs.rm(projectRoot, { recursive: true, force: true });
+      await fs.rm(homeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('treats a malformed stage value as off (never promotes) and reports it', () => {
+    const config = buildDefaultRuntimeConfig({ decisionRuntime: { supervisor: { stage: 'bogus' } } });
+
+    const validation = validateRuntimeConfig(config);
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain(
+      `${FLAG_PATH} must be one of: off, shadow, canary, default.`,
+    );
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+  });
+
+  it('rejects a non-object supervisor node naming the key itself', () => {
+    const config = buildDefaultRuntimeConfig({ decisionRuntime: { supervisor: 'on' } });
+
+    const validation = validateRuntimeConfig(config);
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('decisionRuntime.supervisor must be an object.');
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+  });
+
+  it('does not disturb the sibling contract flag', () => {
+    const config = buildDefaultRuntimeConfig({
+      decisionRuntime: { supervisor: { stage: 'default' } },
+    });
+
+    expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('off');
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('default');
+  });
+});
