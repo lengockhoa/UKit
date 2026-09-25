@@ -20,6 +20,8 @@
 
 ## Progress
 
+- 2026-09-25T23:30:05+0700 · milestone: green-case2+hang-regression · last-green: vitest tests/audit/scriptsToolchain.test.js + tests/audit/memory.test.js → 33/33 pass · files: scripts/bench/memory-canary.mjs, scripts/bench/memory-baseline.mjs, scripts/bench/memory-bench.mjs, scripts/bench/recorder-overhead.mjs, scripts/bench/sqlite-spike.mjs, scripts/measure-decision-gateway.mjs, tests/audit/scriptsToolchain.test.js · drift: 5 extra scripts got explicit timeout: on their `execSync git rev-parse` call sites — honest bound vs re-pinning the audit to whitelist them; all are unowned by other tasks (drift declared per task §Target Files, bounded same defect class)
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -60,3 +62,33 @@ yarn vitest run tests/audit/scriptsToolchain.test.js tests/audit/memory.test.js
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec016
+SUMMARY: memory-canary.mjs corpus spawnSync now carries `timeout` (120_000 default, `UKIT_CANARY_CORPUS_TIMEOUT_MS` env override — same seam as UKIT_PERF_SPAWN_TIMEOUT_MS in audit-perf.mjs) + `killSignal:'SIGKILL'` per src/core/update.js:18-24 rationale; failure message now surfaces `res.error.message` so ETIMEDOUT is legible. Case-2 audit re-pinned: `setTimeout` added to watchdog keywords (memory-baseline/memory-bench/sqlite-spike arm setTimeout→kill('SIGKILL') watchdogs) and the five `execSync git rev-parse` sites in unowned scripts got explicit `timeout: 10_000` rather than a whitelist.
+TEST_PLAN_FOLLOWED: task §Test Cases — case 1 covered by existing tests/bench/memoryCanary.test.js (fixture-root path unchanged; spawn site only). Cases 2+3 landed as new `memory-canary bounded corpus spawn` regression in scriptsToolchain case 5 plus the existing case-2 window scan.
+FILES_CHANGED:
+  - scripts/bench/memory-canary.mjs:94-105 — timeout (env-overridable, 120s default) + killSignal SIGKILL on corpus spawnSync; ETIMEDOUT surfaced via res.error.message.
+  - scripts/bench/memory-baseline.mjs:523, memory-bench.mjs:256, recorder-overhead.mjs:80, sqlite-spike.mjs:394, measure-decision-gateway.mjs:168 — `timeout: 10_000` on `execSync git rev-parse` call sites (case-2 false positives bounded explicitly).
+  - tests/audit/scriptsToolchain.test.js — MEMORY_CANARY const; case-2 watchdog keywords + setTimeout; new case-5 describe `memory-canary bounded corpus spawn` (wedge sibling memory-corpus.mjs next to a copied canary; asserts exit 2 + failure surfaced, no hang).
+TESTS_ADDED:
+  - tests/audit/scriptsToolchain.test.js: `a hung corpus generator is killed by the spawn timeout instead of parking the canary`
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/audit/scriptsToolchain.test.js tests/audit/memory.test.js
+  result: 33 pass / 0 fail (2 files)
+  output_excerpt: |
+    ✓ tests/audit/memory.test.js (15 tests) 677ms
+    ✓ tests/audit/scriptsToolchain.test.js (18 tests) 2557ms
+    ✓ memory-canary bounded corpus spawn (case 5) > a hung corpus generator is killed... 537ms
+    Test Files  2 passed (2) — Tests 33 passed (33)
+  RED evidence (pre-fix): case-2 audit listed `bench/memory-canary.mjs:94 spawnSync` among 11 violations; hang test parked 15s on the wedge child (test-harness ETIMEDOUT, result.error set). Post-fix same test finishes in ~540ms, child SIGKILLed at 500ms env bound, canary exits 2.
+ISSUES: none — watchdog re-pin also needed `setTimeout` keyword beyond the spec's expected no-change path; declared in Summary. Not touched: INDEX.md.
+HANDOFF_TO_REVIEWER: yes — pending_review per pipeline.
+NEXT: ready for review
+

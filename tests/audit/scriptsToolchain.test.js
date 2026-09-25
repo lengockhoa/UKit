@@ -27,7 +27,7 @@ const V3_CEREMONY = path.join(SCRIPTS_DIR, 'bench', 'v3-ceremony.mjs');
 const OUTLINE_SAVINGS = path.join(SCRIPTS_DIR, 'bench', 'outline-savings.mjs');
 const DECISION_COVERAGE = path.join(SCRIPTS_DIR, 'audit', 'decision-coverage.mjs');
 const AUDIT_PERF = path.join(SCRIPTS_DIR, 'perf', 'audit-perf.mjs');
-
+const MEMORY_CANARY = path.join(SCRIPTS_DIR, 'bench', 'memory-canary.mjs');
 const tmpDirs = [];
 function mkTmp(prefix) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -132,8 +132,10 @@ describe('bounded child processes (case 2)', () => {
         // or the file arms its own watchdog deadline around the child
         // (verify-release spawnBounded, parallel-agents runLevel deadline).
         const window = source.slice(match.index, match.index + 600);
+        // setTimeout counts too: memory-baseline/memory-bench/sqlite-spike arm
+        // setTimeout(...kill('SIGKILL')) watchdogs around their children.
         const bounded = /timeout\s*:/.test(window)
-          || (/spawn\s*\(/.test(match[0]) && /watchdog|deadline|LEVEL_TIMEOUT|STEP_TIMEOUT/.test(source));
+          || (/spawn\s*\(/.test(match[0]) && /watchdog|deadline|setTimeout|LEVEL_TIMEOUT|STEP_TIMEOUT/.test(source));
         if (!bounded) {
           const line = source.slice(0, match.index).split('\n').length;
           violations.push(`${path.relative(SCRIPTS_DIR, file)}:${line} ${match[1]}`);
@@ -342,5 +344,43 @@ describe('audit-perf bounded spawns (case 5)', () => {
     expect(elapsed).toBeLessThan(45_000);
     expect(result.status).toBe(0);
     expect(fs.existsSync(path.join(root, 'out.json'))).toBe(true);
+  });
+});
+
+describe('memory-canary bounded corpus spawn (case 5)', () => {
+  it('a hung corpus generator is killed by the spawn timeout instead of parking the canary', () => {
+    // The canary resolves its corpus generator as <repo>/scripts/bench/
+    // memory-corpus.mjs where <repo> is two dirs up from the script, so a
+    // canary copied to <root>/scripts/bench picks up the wedge sibling — the
+    // real memory-corpus.mjs stays untouched.
+    const root = mkTmp('ukit-t016-canary-');
+    const benchDir = path.join(root, 'scripts', 'bench');
+    fs.mkdirSync(benchDir, { recursive: true });
+    const canaryCopy = path.join(benchDir, 'memory-canary.mjs');
+    fs.copyFileSync(MEMORY_CANARY, canaryCopy);
+    fs.writeFileSync(
+      path.join(benchDir, 'memory-corpus.mjs'),
+      'setInterval(() => {}, 60_000);\n',
+    );
+    const started = Date.now();
+    const result = spawnSync(process.execPath, [
+      canaryCopy,
+      '--tier', 'small',
+      '--out', path.join(root, 'out.json'),
+    ], {
+      encoding: 'utf8',
+      env: { ...process.env, UKIT_CANARY_CORPUS_TIMEOUT_MS: '500' },
+      timeout: 15_000,
+    });
+    const elapsed = Date.now() - started;
+
+    // RED posture: with no bound the child parks the canary and the 15s test
+    // harness timeout fires (result.error). Post-fix the child is SIGKILLed at
+    // the corpus timeout and the canary surfaces a crash failure (exit 2).
+    expect(result.error).toBeUndefined();
+    expect(elapsed).toBeLessThan(15_000);
+    expect(result.status).toBe(2);
+    expect(`${result.stdout}${result.stderr}`).toMatch(/corpus generation failed/);
+    expect(fs.existsSync(path.join(root, 'out.json'))).toBe(false);
   });
 });

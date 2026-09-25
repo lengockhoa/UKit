@@ -517,3 +517,70 @@ describe('async-lock transient fs retry (TASK-001)', () => {
     await expect(fs.access(lockPath)).rejects.toThrow();
   });
 });
+
+describe('async-lock orphaned reclaim sweep (TASK-015)', () => {
+  // C79-21: a process dying between quarantineReclaim's rename and rm strands a
+  // `<lock>.reclaim-<token>` sibling dir forever (leaked dirs were observed in a
+  // live repo). Every acquire lazily sweeps this lock's stale orphans so the
+  // quarantine dirs are transient again.
+  it('acquires cleanly when the parent directory has no reclaim orphans of its own', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'clean.json');
+    // A stale orphan of a DIFFERENT lock is outside this sweep's bound — the
+    // sweep must stay scoped to `<thisLock>.reclaim-*`.
+    const foreignOrphan = path.join(tmpDir, 'other.lock.reclaim-deadbeef');
+    await fs.mkdir(foreignOrphan);
+    const old = new Date(Date.now() - 60_000);
+    await fs.utimes(foreignOrphan, old, old);
+
+    const outcome = await withAsyncLock(target, { deadlineMs: 1000, staleMs: 10_000 }, async () => 'ran');
+
+    expect(outcome).toEqual({ ok: true, value: 'ran' });
+    expect((await fs.stat(foreignOrphan)).isDirectory()).toBe(true);
+  });
+
+  it('reaps a stale <lock>.reclaim-* orphan left by a dead reaper', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'state.json');
+    const orphan = `${target}.lock.reclaim-deadbeef`;
+    await fs.mkdir(orphan);
+    await fs.writeFile(path.join(orphan, 'owner'), '{"pid":1,"token":"dead"}');
+    const old = new Date(Date.now() - 60_000);
+    await fs.utimes(orphan, old, old);
+
+    const outcome = await withAsyncLock(target, { deadlineMs: 1000, staleMs: 10_000 }, async () => 'ran');
+
+    expect(outcome).toEqual({ ok: true, value: 'ran' });
+    await expect(fs.access(orphan)).rejects.toThrow();
+  });
+
+  it('leaves a reclaim dir newer than staleMs untouched — it may belong to a live reaper', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'state.json');
+    // Fresh mtime: a reaper in another process may be between rename and rm on
+    // this exact dir. Sweeping it would delete a lock generation mid-cleanup.
+    const orphan = `${target}.lock.reclaim-livereper`;
+    await fs.mkdir(orphan);
+
+    const outcome = await withAsyncLock(target, { deadlineMs: 1000, staleMs: 10_000 }, async () => 'ran');
+
+    expect(outcome).toEqual({ ok: true, value: 'ran' });
+    expect((await fs.stat(orphan)).isDirectory()).toBe(true);
+  });
+
+  it('swallows a sweep failure so lock acquisition is unaffected', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'state.json');
+
+    const realReaddir = fs.readdir;
+    vi.spyOn(fs, 'readdir').mockImplementation(async (dir, options) => {
+      if (String(dir) === path.dirname(`${target}.lock`)) {
+        throw Object.assign(new Error('EACCES: parent unreadable'), { code: 'EACCES' });
+      }
+      return realReaddir(dir, options);
+    });
+
+    const outcome = await withAsyncLock(target, { deadlineMs: 1000 }, async () => 'ran');
+    expect(outcome).toEqual({ ok: true, value: 'ran' });
+  });
+});

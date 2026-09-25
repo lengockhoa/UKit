@@ -165,7 +165,7 @@ export function writeMeasurementArtifacts(artifact, outDir) {
 
 function gitSha() {
   try {
-    return execSync('git rev-parse HEAD', { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+    return execSync('git rev-parse HEAD', { cwd: REPO_ROOT, encoding: 'utf8', timeout: 10_000 }).trim();
   } catch {
     return null;
   }

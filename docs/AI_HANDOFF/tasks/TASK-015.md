@@ -63,3 +63,33 @@ yarn vitest run tests/hooks/asyncLock.test.js tests/hooks/withFileLock.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Progress
+
+- 2026-09-25T23:28:14 · milestone: orphan-reclaim-sweep GREEN · last-green: vitest asyncLock+withFileLock 30/30 · files: template_project/.claude/ukit/runtime/async-lock.mjs, tests/hooks/asyncLock.test.js · drift: none
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec015-2
+SUMMARY: withAsyncLock's acquire loop now sweeps stale `<lock>.reclaim-*` quarantine dirs before each mkdir attempt via a new `sweepStaleReclaims` helper — one bounded readdir on the lock's parent, rm dirs older than staleMs, every failure swallowed — so dirs stranded by a reaper dying between rename and rm are transient again.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented (clean-parent no-op, stale orphan reaped, fresh orphan untouched, readdir failure swallowed)
+FILES_CHANGED:
+  - template_project/.claude/ukit/runtime/async-lock.mjs: added sweepStaleReclaims(lockPath, staleMs) after quarantineReclaim; invoked at top of the acquire `while` loop
+  - tests/hooks/asyncLock.test.js: new describe 'async-lock orphaned reclaim sweep (TASK-015)' — cases 1-4
+  - .claude/ukit/runtime/async-lock.mjs: gitignored installed twin synced for byte-identity (diff -q clean; not committed)
+TESTS_ADDED:
+  - tests/hooks/asyncLock.test.js: acquires cleanly when the parent directory has no reclaim orphans of its own; reaps a stale <lock>.reclaim-* orphan left by a dead reaper; leaves a reclaim dir newer than staleMs untouched — it may belong to a live reaper; swallows a sweep failure so lock acquisition is unaffected
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/hooks/asyncLock.test.js tests/hooks/withFileLock.test.js
+  result: 30 pass / 0 fail (2 test files)
+  output_excerpt: |
+    ✓ tests/hooks/asyncLock.test.js (21 tests) 2408ms
+    ✓ tests/hooks/withFileLock.test.js (9 tests) 2801ms
+    Test Files  2 passed (2)
+    Tests  30 passed (30)
+ISSUES: RED confirmed before fix — 'reaps a stale <lock>.reclaim-* orphan' failed on old code (orphan survived acquire; fs.access resolved instead of rejecting). The other 3 cases are negative/guard assertions that hold trivially without the sweep. `.claude/ukit/runtime/async-lock.mjs` is gitignored (installed copy); synced for byte-identity, not committed.
+HANDOFF_TO_REVIEWER: yes — file-based handoff per handoff-fullstack I3; INDEX.md update is orchestrator-owned
+NEXT: ready for review

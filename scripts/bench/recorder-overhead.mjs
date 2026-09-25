@@ -77,7 +77,7 @@ function dirBytes(dir) {
 
 function gitRevision() {
   try {
-    return execSync('git rev-parse --short HEAD', { cwd: repoRoot, encoding: 'utf8' }).trim();
+    return execSync('git rev-parse --short HEAD', { cwd: repoRoot, encoding: 'utf8', timeout: 10_000 }).trim();
   } catch {
     return 'unknown';
   }

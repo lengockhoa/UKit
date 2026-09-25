@@ -323,6 +323,36 @@ async function quarantineReclaim(lockPath, owner, ownerToken, retry = withTransi
   }
 }
 
+// C79-21: a process dying between quarantineReclaim's rename and rm strands a
+// `<lock>.reclaim-<token>` sibling dir forever — the quarantine path carries no
+// staleness record of its own, so nothing reclaims it later. Every acquire
+// therefore sweeps THIS lock's orphaned quarantine dirs: one bounded readdir on
+// the lock's parent dir removes `<basename>.reclaim-*` dirs older than staleMs.
+// Fresh dirs are left alone — a live reaper may be between rename and rm on them.
+// Best-effort: every failure is swallowed; the next acquire retries the sweep.
+async function sweepStaleReclaims(lockPath, staleMs) {
+  const parentDir = path.dirname(lockPath);
+  const prefix = `${path.basename(lockPath)}.reclaim-`;
+  let entries;
+  try {
+    entries = await fs.readdir(parentDir, { withFileTypes: true });
+  } catch {
+    return; // missing or unreadable parent — nothing to sweep
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(prefix)) continue;
+    const orphanPath = path.join(parentDir, entry.name);
+    try {
+      const stat = await fs.stat(orphanPath);
+      if (Date.now() - stat.mtimeMs <= staleMs) continue;
+      await fs.rm(orphanPath, { recursive: true, force: true });
+    } catch {
+      // entry raced away or is unreapable — leave it for the next acquire
+    }
+  }
+}
+
+
 // In-process holder registry: same-pid holders are parallel async flows whose liveness
 // a pid probe cannot prove, so the module tracks them itself (same as withFileLock).
 const inProcessLockHolders = new Map();
@@ -422,6 +452,9 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   const releaseRetry = (op) => withTransientFsRetry(op, { deadlineMs: LOCK_RESERVE_MS });
 
   while (true) {
+    // Reap stale `*.reclaim-*` quarantine dirs stranded by dead reapers. Cheap:
+    // one readdir per attempt, all failures swallowed (C79-21).
+    await sweepStaleReclaims(lockPath, stale);
     try {
       // The lock parent must exist before the atomic acquire — a first-ever run in a
       // fresh project would otherwise fail mkdir with ENOENT.

@@ -91,8 +91,18 @@ function ensureCorpus(opts, workRoot) {
   const dir = path.join(workRoot, 'corpus');
   const args = [CORPUS_GEN, '--tier', opts.tier, '--out', dir];
   if (opts.seed != null) args.push('--seed', String(opts.seed));
-  const res = spawnSync(process.execPath, args, { encoding: 'utf8' });
-  if (res.status !== 0) throw new Error(`corpus generation failed: ${res.stderr || res.stdout}`);
+  // The corpus child gets an explicit lifetime bound (FR-022): a hung
+  // generator must never park the canary forever. killSignal SIGKILL, not the
+  // default SIGTERM — see src/core/update.js:18-24: a signal-ignoring child
+  // keeps spawnSync waiting past the timeout under SIGTERM; SIGKILL returns
+  // ~immediately. UKIT_CANARY_CORPUS_TIMEOUT_MS lets tests shrink the bound.
+  const corpusTimeoutMs = Number(process.env.UKIT_CANARY_CORPUS_TIMEOUT_MS) || 120_000;
+  const res = spawnSync(process.execPath, args, {
+    encoding: 'utf8', timeout: corpusTimeoutMs, killSignal: 'SIGKILL',
+  });
+  if (res.status !== 0 || res.error) {
+    throw new Error(`corpus generation failed: ${res.error?.message ?? res.stderr ?? res.stdout ?? 'unknown error'}`);
+  }
   return {
     recordsPath: path.join(dir, 'records.json'),
     manifest: JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')),
