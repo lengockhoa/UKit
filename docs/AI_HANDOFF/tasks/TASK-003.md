@@ -1,6 +1,6 @@
 # TASK-003 — security/privacy review: injection, symlink, raw logs, negative retrieval, export boundary, purge proof
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -70,3 +70,12 @@ yarn vitest run tests/core/memoryPolicy.test.js tests/core/memoryRetrieval.test.
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- Executor: devin/swe-2 (worktree `.worktrees/task-003`)
+- RED: `tests/security/memorySecurity.test.js` — 11 tests written; initial run failed all 11 on missing `recordIndexes` declaration, then 2 real vulnerabilities: (a) symlink inside projectRoot pointing outside was followed → `fresh`; (b) crafted manifest `file` entry (`../../planted.json`) was read by `restoreBackup` and merged.
+- Fixes: `memoryFreshness.js` lstat+realpath containment → `locator-unverifiable`; `storeBackup.js` manifest file boundary check → `backup-file-out-of-boundary` skip; `retrieval.js` declared module-scope `recordIndexes` Map (wave-1 defect).
+- VERIFY: `yarn vitest run tests/security/memorySecurity.test.js` → 11/11 PASS. `yarn vitest run tests/core/memoryPolicy.test.js tests/core/memoryRetrieval.test.js` → 60/60 PASS. Extra regression: memoryFreshness/memoryBackup/memoryFlags → 33/33 PASS.
+- Doc: `docs/AI_HANDOFF/inventory/w6-security-review.md` — threat model, data-flow, severity table (0 high open), known limitations, sign-off line.
+- Changes left UNCOMMITTED.

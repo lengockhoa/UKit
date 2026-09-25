@@ -280,6 +280,9 @@ const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 // mismatch, absence, or error falls back to the lexical scan — the index
 // narrows candidates, rankHits re-gates + scores (identical output either
 // path: the index candidate pool is exactly the score>0 set the scan uses).
+// Module-scoped index cache (in-process only, never persisted).
+const recordIndexes = new Map();
+
 export function resetRecordIndexForTests() {
   recordIndexes.clear();
 }

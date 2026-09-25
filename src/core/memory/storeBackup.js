@@ -139,7 +139,15 @@ export async function restoreBackup(backupDir, { projectRoot, homeDir, dryRun } 
       plan.push({ kind: entry.kind, action: 'skip', reason: `backup-state:${entry.state ?? 'missing'}` });
       continue;
     }
-    const filePath = path.join(backupDir, entry.file);
+    // Boundary (SPEC §14): a manifest file entry must resolve inside
+    // backupDir — a crafted '..' path is a skip, never a read outside.
+    const backupRoot = path.resolve(backupDir);
+    const filePath = path.resolve(backupRoot, String(entry.file));
+    if (filePath !== backupRoot && !filePath.startsWith(backupRoot + path.sep)) {
+      skipped += 1;
+      plan.push({ kind: entry.kind, action: 'skip', reason: 'backup-file-out-of-boundary' });
+      continue;
+    }
     let bytes;
     try {
       bytes = await fs.readFile(filePath);

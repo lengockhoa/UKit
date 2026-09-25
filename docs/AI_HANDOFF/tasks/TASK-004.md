@@ -70,3 +70,13 @@ node scripts/bench/memory-canary.mjs --tier medium --out docs/AI_HANDOFF/invento
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- STATUS: DONE — all 6 test cases PASS; verification commands green.
+- `scripts/bench/memory-canary.mjs` (new): `--tier/--out/--fixture-root/--candidate-stage/--canary-projects/--project-id` CLI. Baseline (all planes `'off'`) vs candidate (`'shadow'` default, or `'canary'` with opt-in list) over the manifest; report = `{baseline, candidate, delta, killSwitchDrill}` with counts/latencyBands/errorCodes/tokenBudget classes only — no content fields. Kill-switch drill flips `memoryV2.killSwitch` on a third seeded store and proves read (`missing` + 0 v2 hits) and write (`disabled`/`rollout-stage`) rollback with generation unchanged.
+- `tests/bench/memoryCanary.test.js` (new): 6 cases — happy delta on medium corpus, schema audit (forbidden key regex + raw-text scan), read/write kill-switch drills, per-plane `'off'`, canary-unlisted (`resolvedStage:'off'`, 0 receipts).
+- `docs/AI_HANDOFF/inventory/g6-verdict.md` (new): pre-declared sample size/confidence/traffic, measured table, drill record, storage downgrade = config revert (no reverse migration), GO verdict signed.
+- Evidence: `docs/AI_HANDOFF/inventory/c62-canary.json` — medium tier, 2000 records, 8 queries, candidate receipts 8/8 `ok`, delta hits 0, `hitIdsMatchBaseline:true`, drill `pass`.
+- Verify: `vitest run tests/bench/memoryCanary.test.js` → 6/6 pass; `node scripts/bench/memory-canary.mjs --tier medium --out docs/AI_HANDOFF/inventory/c62-canary.json` → exit 0, drill pass. Adjacent suites (memoryFlags 13, parity 22) green.
+- Note: corpus query text is a single hyphenated token — drill probes use `manifest.queries[0].text`, not a prefix.
