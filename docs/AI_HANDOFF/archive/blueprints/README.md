@@ -1,6 +1,6 @@
-# archive/queued/ — consumed roadmap blueprints
+# archive/blueprints/ — consumed roadmap blueprints
 
-Moved from `docs/AI_HANDOFF/queued/` on 2026-09-25 (C77 cleanup). These were
+Moved from `docs/AI_HANDOFF/queued/` (which stays live and empty for future blueprints) on 2026-09-25 (C77 cleanup). These were
 the pre-planned blueprint files the handoff cycles consumed:
 
 | Blueprint | Files | Executed in cycles | Task IDs |

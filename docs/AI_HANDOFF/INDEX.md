@@ -5,7 +5,7 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: none — C77 archived to archive/cycle-77/. All implementable pending work drained; queued blueprints folded to archive/queued/blueprints/ (consumed); gated items in inventory/c18-gated-items.md.
+Cycle: none — C77 archived to archive/cycle-77/. All implementable pending work drained; queued blueprints folded to archive/blueprints/ (consumed); gated items in inventory/c18-gated-items.md.
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|

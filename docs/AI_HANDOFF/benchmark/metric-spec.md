@@ -1,7 +1,7 @@
 # Metric Spec — DR-01a decision-runtime baseline (pre-registered)
 
 > C56 · TASK-003 · 2026-09-24. Pre-registered **before** any variant exists, per
-> blueprint `archive/queued/blueprints/decision-first-runtime` DR-01 ("freeze cohort and quality floor
+> blueprint `archive/blueprints/decision-first-runtime` DR-01 ("freeze cohort and quality floor
 > before optimizing wake count"). The single implementation of every formula here
 > is `scripts/bench/decision-runtime-metrics.mjs`; the baseline runner
 > (`scripts/bench/decision-runtime-baseline.mjs`, TASK-004) and all later gates

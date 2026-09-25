@@ -1,7 +1,7 @@
 # G0 exit verdict — C56 decision-first-runtime feasibility adjudication
 
 - Cycle: `C56` · Date: `2026-09-24` · Baseline sha: `ce5d17948f49b046f3cd541b75074a866a0c2c22`
-- Gate: blueprint `docs/AI_HANDOFF/archive/queued/blueprints/decision-first-runtime/PLAN.md` G0
+- Gate: blueprint `docs/AI_HANDOFF/archive/blueprints/decision-first-runtime/PLAN.md` G0
   (DR-00/DR-01) — adjudicates DR-03, DR-04, DR-06, DR-09 per blueprint §7.
 - Verdict vocabulary: `supported_path_found` | `deferred_capability`.
   `supported_path_found` requires ≥1 `tested`/`observed` cell in

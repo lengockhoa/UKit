@@ -9,4 +9,4 @@ Older cycles folded per RULES.md "Clear Handoff" (>3 entries → delete oldest, 
 - C32 (2026-09-20): Self-Improvement phases 2–4 — feedback capture, promotion lanes, tuning loop.
 - C33 (2026-09-20): omp/opencode approval-prompt surface reduction under YOLO + hook freeze/stall fixes (lane-A TASK-001..005; lane-B perf review TASK-233..236).
 - C41 (2026-09-21): omp permission posture parity with Claude Code (routine commands allow; destructive deny+recovery).
-- queued/blueprints/ moved into archive 2026-09-25 (C77 cleanup): ukit-memory W0-W6, decision-first-runtime DR-00..10, data-foundation DF-00..13 — all consumed by cycles C55-C76 under different TASK IDs. Retained as spec-of-record, no longer live queue.
+- blueprints moved into archive/blueprints/ (queued/ restored as live empty dir) 2026-09-25 (C77 cleanup): ukit-memory W0-W6, decision-first-runtime DR-00..10, data-foundation DF-00..13 — all consumed by cycles C55-C76 under different TASK IDs. Retained as spec-of-record, no longer live queue.

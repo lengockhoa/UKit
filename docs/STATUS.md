@@ -17,7 +17,7 @@ That archive is frozen history; the sections below are the only live state.
 
 **2026-09-25 — docs cleanup done; everything implementable drained.** Deleted
 7 `.smbdelete` SMB artifacts + 2 `.gitkeep`; moved `AI_REPORT/2026-09-21` →
-archive/; folded consumed `AI_HANDOFF/queued/` → `archive/queued/blueprints/`
+archive/; folded consumed `AI_HANDOFF/queued/` → `archive/blueprints/`
 (35 blueprint files: ukit-memory W0–W6, decision-first-runtime DR-00..10,
 data-foundation DF-00..13 — all executed C55–C77); rotated WORKLOG 686→599
 lines. AI_HANDOFF now: 5 cursor files + tasks/_TEMPLATE + benchmark/ +

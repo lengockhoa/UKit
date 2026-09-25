@@ -1,7 +1,7 @@
 # SPEC — C76 data-foundation W6 G6 (DF-12/13 closed-loop + rollout, FINAL)
 
 > Normative target for cycle C76 on main @ `8a57462e`. Source: queued
-> roadmap `docs/AI_HANDOFF/archive/queued/blueprints/data-foundation/PLAN.md` §3 W6 + §4–6 +
+> roadmap `docs/AI_HANDOFF/archive/blueprints/data-foundation/PLAN.md` §3 W6 + §4–6 +
 > `queued/data-foundation/tasks/DF-12.md`, `DF-13.md`. The W6 machinery
 > already exists on main: `src/core/observability/evaluation/
 > {optimizationKnowledge,aiPacket,replay,scorecard,perturbation}.js`,
