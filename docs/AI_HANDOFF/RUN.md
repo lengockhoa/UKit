@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute data-foundation W6 G6 slice (DF-12/13 closed-loop + rollout, FINAL): optimization KB + optional AI evaluator, staged controlled experiments, release gates; findings evidence-linked w/ alternative explanations, pre-registered quality floor + latency/token comparison, kill switch, cross-engine/package/security/perf review; npm parity only if version bump (default prepare-only).
+Goal: Complete the data-foundation roadmap (user directive: hoàn thành luôn cho tôi bộ data-foundation).
 Base: main
-Phase: P2.5
-Cursor: P2 planning done — SPEC.md + PLAN.md + tasks/TASK-001..004 + INDEX/ACTIVE written (gaps: alt-explanations, findings validator, experiment planner, W6 evidence doc); audit confirmed machinery exists (optimizationKnowledge/rollout/evaluation)
-Next: P3 — execute wave 1 (TASK-001 ∥ TASK-002/003 ≤2 parallel, disjoint files), then wave 2 TASK-004
+Phase: done
+Cursor: ALL COMPLETE — C70 (W0 inventory), C71 (W1 semantics+privacy), C72 (W2 recorder+durability), C73 (W3 analytics), C74 (W4 support), C75 (W5 evidence), C76 (W6 closed-loop); 19/19 tasks approved, 1 fix round; all archived; pushed c1905d64
+Next: none — all queued backlogs drained (ukit-memory, decision-first-runtime, data-foundation all complete)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 0/2
+QuietScans: 2/2
