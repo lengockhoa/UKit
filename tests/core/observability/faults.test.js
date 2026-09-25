@@ -95,9 +95,13 @@ function spawnChild(root, mode, env = {}) {
     check();
     child.once('exit', () => { clearTimeout(t); if (!stdout.includes(marker)) reject(new Error(`child exited early\nstdout:${stdout}\nstderr:${stderr}`)); });
   });
-  const exit = () => new Promise((resolve) => {
-    child.once('exit', (code, signal) => resolve({ code, signal, stdout, stderr }));
+  // Capture close eagerly at spawn: 'close' fires after stdio flush and is
+  // buffered by the promise even if the child exits before exit() is called —
+  // the old once('exit') attached lazily raced a fast child and missed the event.
+  const closed = new Promise((resolve) => {
+    child.once('close', (code, signal) => resolve({ code, signal, stdout, stderr }));
   });
+  const exit = () => closed;
   return { child, waitFor, exit, out: () => stdout, err: () => stderr };
 }
 

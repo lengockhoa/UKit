@@ -103,3 +103,12 @@ FAULT-EVIDENCE findings (for TASK-003 w2-durability-contract.md):
   - Slow writer at 30 emits/queue 8: dropped_oldest>0 queue-full reported; flush 'partial' within deadline; heap bounded.
   - Crash between link+unlink and meta write (case 5): orphan seg-*.jsonl without meta is quarantined on read — never served as sealed; crafted parent-side (deterministic post-crash state), sidestepping reviewer-noted child timing issue; state.next_segment_seq collision resolves via EEXIST retry.
   - No per-event fsync added; lost tail bounded by flush interval as specified.
+
+## Executor Report (fix round 1)
+
+EXECUTOR_MODEL: devin/swe-2
+
+- Fixed the BLOCKER: `exit()` in `spawnChild` attached `once('exit')` lazily after `waitFor` resolved — a fast child (~265ms in case 4) fired 'exit' before the listener existed, so the await never settled → the ~40% 30s timeouts.
+- Fix: capture `'close'` eagerly at spawn in a shared promise (close fires after stdio flush and the promise buffers the result regardless of when `exit()` is called). Plumbing-only change; no production code or assertions altered.
+- Verification: `vitest run tests/core/observability/faults.test.js` — 5/5 passing in 6 consecutive standalone runs, ~460ms each (previously ~30s on hangs).
+- Left uncommitted as required.

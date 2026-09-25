@@ -109,3 +109,34 @@ Honesty mechanics: doc cites cells as `cell: <cap>.<engine> = <state>`
 explicit unknowns (network-FS, installed-hook deadline, usage/cache cells)
 carried as `unknown`; overclaim vocabulary scan clean (zero-loss,
 lossless, guaranteed-durable, crash-proof, cannot-lose banned).
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: devin/swe-2 — Override: same model as executor (EXECUTOR_MODEL
+devin/swe-2); proceeding per R3 same-model override policy.
+
+VERDICT: APPROVED
+
+Verification re-run:
+- `yarn vitest run tests/consistency/w2Durability.test.js w0Inventory.test.js` → 12/12 pass.
+- `yarn vitest run tests/core/observability/` → 375/377 pass; 2 failures
+  match executor's report exactly and are not TASK-003 regressions:
+  `rollout.test.js › docs parity` (pre-existing render-instructions DRIFT on
+  main) and `faults.test.js › case 4` 30s timeout (TASK-002 flake —
+  tracked by TASK-002 fix round, passes standalone).
+
+Diff review (`git diff 71d4b45a`, TASK-003 portion): +254 lines, only the two
+target files; `w0-df-capabilities.yaml` untouched (read-only respected).
+- Doc cites all 5 `it()` titles verbatim from faults.test.js; each claim
+  section carries its evidence line.
+- 8 `cell:` citations verified verbatim vs yaml — incl. codex `unsupported`
+  and the `tested`/`observed` split correctly scoped to local APFS.
+- §6 carries network-FS, installed-hook deadline, usage/cache unknowns
+  without upgrading any cell.
+- Honesty test is machine-checked, not hardcoded: cell parse ∩ yaml,
+  fault-name parse ∩ faults.test.js, overclaim regex scan, unknowns
+  cross-check both directions (doc rows + yaml cells).
+
+Minor (non-blocking): doc §5 says "codex has no hook surface" while also
+citing `filesystem-guarantees.codex = observed` — internally consistent,
+but W3 readers should note the codex evidence channel is file-only.
