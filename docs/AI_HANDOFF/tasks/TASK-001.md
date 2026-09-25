@@ -1,6 +1,6 @@
 # TASK-001 — Deterministic runtime event pre-filter (runtimeFilter.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -73,3 +73,13 @@ yarn vitest run tests/decision/runtimeFilter.test.js
 (chưa có comment)
 
 ---
+
+---
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- FILES: `src/decision/runtimeFilter.js` (new), `tests/decision/runtimeFilter.test.js` (new, 26 tests)
+- RED: vitest failed on missing module before implementation.
+- VERIFY: `yarn vitest run tests/decision/runtimeFilter.test.js` → 26/26 pass; `yarn vitest run tests/decision` → 97/97 pass, no regression.
+- NOTES: permission/user-input/authorization signals detected via eventType or `safePayload.class` → `escalate`/critical. `exited` observation → `local_observation`/critical (terminal-adjacent, never dropped). `stalled`/`timeout`: explicit `policy.stallAction` → `local_action`/critical; absent → `model_decision` `runtime.stall_action.v1`. Other ambiguities → `runtime.wake_needed.v1`. Malformed event (non-object / missing or non-string eventType) → deterministic `ignore`, no throw. Pure module: only imports TERMINAL_STATES + LIVENESS_CLASSES vocabularies. Changes left uncommitted.

@@ -1,6 +1,6 @@
 # TASK-002 — Bounded priority scheduler with burst coalescing (runtimeScheduler.js)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -24,7 +24,9 @@ never dropped, never coalesced, never starved.
 
 ## Progress
 
-(none yet)
+- RED: `tests/decision/runtimeScheduler.test.js` (5 tests) failed on missing module.
+- GREEN: `src/decision/runtimeScheduler.js` implemented; all 5 tests pass.
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -75,3 +77,11 @@ yarn vitest run tests/decision/runtimeScheduler.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- RED: new `tests/decision/runtimeScheduler.test.js` failed (module not found) before implementation.
+- GREEN: `src/decision/runtimeScheduler.js` — 3-tier queue (critical/decision/progress), coalesce-by-key with `coalesceWindowMs` maturation (latest wins), `maxQueue` bound bypassed by critical, serial drain, decideFn throw→`invalid` fallback, timeout→`timeout` fallback, `close()` clears timers and records `closedWith`.
+- VERIFY: `yarn vitest run tests/decision/runtimeScheduler.test.js` → 5/5 passed (in-worktree, node_modules symlinked).
+- Notes: no I/O/config; all deps injected (`decideFn`, `emitFn`, `now`, `coalesceWindowMs`, `maxQueue`, `decisionTimeoutMs`); changes left UNCOMMITTED.
