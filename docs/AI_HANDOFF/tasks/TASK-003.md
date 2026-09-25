@@ -148,3 +148,9 @@ check (src/core/docContracts.js).
 - VERIFICATION_RERUN: `vitest run` 7 files → 48/48 PASS (recordStoreDurability 7/7); `git diff --check` clean. Re-run independently by reviewer.
 - FINDINGS: none blocking. Verified: (a) `unsupported-schema` quarantines then throws with no `onCorrupt` escape hatch — newer-build data protected; (b) quarantine uses `copyFileRawExclusive` (COPYFILE_EXCL + ensureDir) so corrupt bytes are never overwritten, chmod 0600 best-effort, error messages carry path not content; (c) fsync opens tmp `'r'` + `handle.sync()` before rename, ignores only ENOTSUP/EINVAL/EBADF, other errors propagate; (d) tombstone `.slice(-512)` drops oldest (FIFO) as spec'd; (e) `mutate` contract `{result}`-only skips write, `postWrite` runs inside lock — matches TASK-004/005 consumers. Minor note (P3, non-blocking): `writeRecordStore` re-reads the doc when generation/tombstones args are omitted — extra read per write, acceptable under lock.
 - NEXT_STATUS_FOR_INDEX: done
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C58 precedent). Reviewer independently re-ran Verification Commands.

@@ -137,3 +137,9 @@ check (src/core/docContracts.js).
   - `createRecord` kwargs additive with spec defaults; signature backward compatible.
   - Minor (non-blocking): non-integer `schema_version` (e.g. `2.5`, `'3'`) skips the fail-safe branch but is still caught by `validateRecord` → `null`; acceptable since it never becomes `active`.
 - NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C58 precedent). Reviewer independently re-ran Verification Commands.

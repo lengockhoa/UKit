@@ -154,3 +154,9 @@ check (src/core/docContracts.js).
   - MINOR (non-blocking): a confidence/provenance-only delta triggers ENRICH but the patch applies only merged evidence + revision bump — the new confidence/provenance value is not written to the target. Spec §Test Cases only requires evidence merge + revision bump; noted for a future refinement.
   - MINOR (non-blocking): SUPERSEDE accepts targets with any non-archived status (e.g. `forgotten`); spec only requires exist/not-self/not-already-superseded.
 - NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C58 precedent). Reviewer independently re-ran Verification Commands.

@@ -153,3 +153,9 @@ check (src/core/docContracts.js).
   - Twin `.mjs` deviation ACCEPTABLE: verified `tests/integration/sensitiveDataGuard.test.js` pins `api_key = "abcd1234efgh5678"` as PASS (want 0) — adding `generic-credential` to the shipped UserPromptSubmit hook scanner would flip shipped blocking behavior, out of scope for the memory write gate. Parity test compares render semantics, not pattern lists. Task text explicitly permitted recording the deviation; it is documented in the Executor Report (minor: spec said "in Discussion", report placement is equivalent).
   - Minor: both guard functions fail-open on unexpected exception (`catch → ok:true`/passthrough). Consistent with the never-throws contract, but a security gate failing open is worth a future note if a fail-closed option is ever desired.
 - NEXT_STATUS_FOR_INDEX: `approved`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C58 precedent). Reviewer independently re-ran Verification Commands.

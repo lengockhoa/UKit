@@ -199,3 +199,9 @@ check (src/core/docContracts.js).
 - Journal bounded at 256 FIFO, stores `{op,recordId,at}` only — no record text. Tombstones capped at 512 in `writeRecordStore`.
 - Minor (non-blocking): (a) `classifyWrite` is imported and used as the default `classifyAdd` now rather than a pure passthrough — spec deferred this to TASK-006, but the wiring is correct and REVIEW/ENRICH/SUPERSEDE/NOOP paths are covered by tests; (b) `addRecord` on `{status:'disabled'}` returns the unpersisted record (documented passthrough); (c) `expectedRevision` on `op:'restore'` is ignored since `existing` is undefined — acceptable, restore is bulk-merge.
 - NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C58 precedent). Reviewer independently re-ran Verification Commands.
