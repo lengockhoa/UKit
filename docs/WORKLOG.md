@@ -622,3 +622,11 @@ so no non-header line of a moved entry exists in both files.
 - **Flag + limits** (`decisionRuntime.diagnostics` 10th pinned key off default; docs/decision-runtime-replay.md): all 6 SPEC §7 cannot-reconstruct items verbatim + bundle exclusions.
 - **Release readiness** (`agentRuntimePackParity.test.js` + g7-install-verify.md + g7-release-readiness.md): pack dry-run 640 files, all 17 agentRuntime modules present; ceilings raised measured+~1%; npm/pkg/tag 3.0.8 parity; NOT shipped — missing push/release/npm; pre-existing failures recorded verbatim.
 - 4/4 approved (0 fix rounds); pushed 93ade749. **decision-first-runtime roadmap COMPLETE (G0-G7).** All queued backlogs drained.
+
+## 2026-09-25 — Cycle C70: data-foundation W0 G0 (inventory/baseline)
+
+- 6 inventory artifacts `inventory/w0-*`: capability map (3 engines, closed vocab tested|observed|unknown|unsupported — model-token-usage-events + prompt-cache-signal unknown on all 3), threat model (memory 22 + agentRuntime 17 modules, owner rows), ADRs, provenance/coverage glossary.
+- `benchmark/w0-metric-definitions.md` + `inventory/w0-baseline-report.{md,json}`: baseline pinned sha 4e5dcdef, coverage 96/4, all 4 bench flags exit 0 (variance recorded).
+- `golden/cases.json` refresh: additive failure/dropped/UNKNOWN gap cases.
+- `tests/consistency/w0Inventory.test.js` 7/7 green; evidence-only, zero source/config edits.
+- 2/2 approved (0 fix rounds); pushed 68eae685.
