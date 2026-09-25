@@ -116,3 +116,36 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (EasternClam) / RED_OUTPUT: `Test Files 1 failed (1) — no tests` (module `memoryFreshness.js` did not exist; import resolution failure)
+- Status: `pending_review`
+- Date: 2026-09-25
+
+### What was done
+
+- Created `src/core/memory/memoryFreshness.js` exporting
+  `resolveRecordFreshness(record, {projectRoot, watermarks = {}, now})` and
+  `fileFingerprint(absPath) → 'fs:<mtimeMs>:<size>'|null`.
+- File evidence: locator resolved against `projectRoot`; absolute or
+  `..`-escaping locators → `unknown`/`locator-unverifiable`, never stat'ed.
+  Missing → `stale`/`file-missing`; `fs:` or `sha1:` mismatch →
+  `stale`/`file-changed`; match → `fresh`; no/unknown fingerprint →
+  `unknown`/`file-unverified`. `sha1:` triggers a bounded single-file hash.
+- Non-file evidence: `watermarks[kind]` — string watermarks compare against
+  `entry.locator` (e.g. command→head sha), numeric against
+  `entry.observed_at` (fallback `record.revision`); absent →
+  `unknown`/`watermark-missing`; moved → `stale`/`watermark-stale`.
+- Aggregate precedence stale > unknown > fresh; `evidence: []` →
+  `unknown`/`no-evidence`. Never rejects; per-entry fs errors → `unknown`.
+  I/O bounded at `MAX_EVIDENCE` (8) stats, evidence locators only; no dir
+  walks, no git spawns.
+- Created `tests/core/memoryFreshness.test.js` — cases 1–10 (11 tests incl.
+  `fileFingerprint` unit).
+
+### Verification
+
+- `yarn vitest run tests/core/memoryFreshness.test.js` → 11/11 PASS
+  (run via `../../node_modules/.bin/vitest`; worktree node_modules symlinked).
+- `git diff --check` → clean. Changes left UNCOMMITTED.

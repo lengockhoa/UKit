@@ -115,3 +115,11 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (DisappointedFrog) / RED_OUTPUT: `Test Files 1 failed (1) — Failed to resolve import "../../src/core/memory/memoryHit.js"`
+- Status: `done` — all 12 tests pass (cases 1–10 + snippet-truncate + parity).
+- Files: `src/core/memory/memoryHit.js` (new, pure — no fs/I/O, no `confidence` token), `tests/core/memoryHit.test.js` (new), `src/core/memory/retrieval.js` (added `export` to existing `RECORD_TYPE_WEIGHTS` + `LEGACY_SCOPE_MATCH`; no logic change).
+- Design: composite = `scoreRecordTokens` + `typeWeight/10` (≤0.7) + `+1` locator-evidence bonus + exp decay (30-day half-life) on `created_at`; sort score desc → created_at desc → text asc; first-occurrence id dedup; `reasons` always non-empty (`type:<type>` unconditional). Empty `queryTokens` → `[]` (test 9). Freshness stays a slot — TASK-003 injects post-rank.
+- Verify: `vitest run tests/core/memoryHit.test.js` → 12/12 pass; `git diff --check` clean; `recordIndex`+`retrieverRrf` suites still pass after export edit. Changes left UNCOMMITTED.

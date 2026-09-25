@@ -157,7 +157,7 @@ function buildSearchResult(item, relevanceScore) {
 
 // ---- Memory v2 records path (SPEC §2–§3) ----
 
-const RECORD_TYPE_WEIGHTS = Object.freeze({
+export const RECORD_TYPE_WEIGHTS = Object.freeze({
   project_rule: 7,
   derived_fact: 5,
   procedure: 5,
@@ -197,7 +197,7 @@ function scoreRecord(record, queryTokens) {
 }
 // Legacy scope names ('user'|'project'|'session') map onto v2 scope/type:
 // 'project' ↔ scope 'repo'/'task', 'session' ↔ type 'episode'.
-const LEGACY_SCOPE_MATCH = {
+export const LEGACY_SCOPE_MATCH = {
   user: (record) => record.scope === 'user',
   project: (record) => record.scope === 'repo' || record.scope === 'task',
   session: (record) => record.type === 'episode' || record.scope === 'session',
