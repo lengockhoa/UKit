@@ -151,3 +151,26 @@ $ vitest run tests/consistency/w0Inventory.test.js
 ### Notes
 
 - No source/config files modified; `git status` shows only docs/fixtures/test changes; changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: devin/swe-2
+VERDICT: APPROVED
+DATE: 2026-09-25
+MODEL-TIER-GUARD: standing override in effect (same model as executor — single-model host, human-approved per PLAN.md §Model-Tier Guard Override)
+VERIFICATION_RERUN (independent, this session):
+- `vitest run tests/consistency/w0Inventory.test.js` → 7/7 PASS (was 3/7 pre-TASK-001; wave gate now green)
+- `vitest run tests/core/observability/baseline.test.js` → 5/5 PASS
+- `data-foundation.mjs --fixture|--recorder|--analytics|--evaluate` → exit 0 each
+FINDINGS:
+- Consistency test is non-vacuous: real assertions on artifact existence, md-link resolution, SHA pinning, closed cell vocabulary (rejects values outside tested|observed|unknown|unsupported), unknown-never-zero honesty for claude-code+codex, baseline §4 shape, metric vocab terms. RED output honestly recorded pre-artifacts.
+- Baseline honesty verified: `git diff 4e5dcdef 07af637a` shows zero DF-source changes, so 4e5dcdef pinning is legitimate. Coverage 96.0/4.0 independently confirmed: analytics sources = PROVIDER×23, UNKNOWN×1 over 24 model.completed records. ≥2-run variance recorded; no thresholds/improvement claims in report.
+- Golden diff is strictly additive per task spec: only `-` line is the cohorts array extension; golden-gap adds failure / telemetry.dropped / UNKNOWN-source cases; no real user content.
+- writeOk_rate explicitly labeled "named proxy, never correctness"; token source vocabulary verbatim RESOURCE_SOURCES.
+- Minor (non-blocking): `--evaluate` top-level emits `verdict: improvement` for the self-comparison delta section; baseline JSON correctly describes only the scorecard `pass` verdict, and its notes disclaim improvement claims.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C70 precedent). Reviewer independently re-ran Verification Commands.

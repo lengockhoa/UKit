@@ -163,3 +163,23 @@ DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation
 structurally unavailable; standing human-approved override per PLAN.md
 (C52–C69 precedent). Reviewer independently re-ran Verification Commands.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: devin/swe-2 (standing Model-Tier Guard Override per PLAN.md; human-approved, C52–C69 precedent)
+DATE: 2026-09-25
+DIFF_RANGE: git diff 07af637a
+
+- Verification re-run: `yarn vitest run tests/consistency/w0Inventory.test.js` → 7/7 pass; `git diff --check` → clean.
+- Honest cells confirmed: `model-token-usage-events` and `prompt-cache-signal` are `unknown` verbatim on all 3 engines; codex `unsupported` cells grounded in ENGINE_CONFORMANCE "no hook surface"/"no Stop hook" rows (docs/ENGINE_CONFORMANCE.md:11,44,50,56). No fabricated `supported`/`0`.
+- Evidence refs spot-verified against working tree: `token/index.js:24,239`, `supervisor.js:173`, `projector.js:290`, `runtimeSupport.js:158,169`, `hook-telemetry.mjs:39`, `constants.js:51`, `execution-ledger.mjs:143`, `routeOutcomes.js:61`, `classifyHang.js:43`, `sanitizeForSupport.js:89`, `allowlist.js:14` — all resolve.
+- Completeness vs DF-00/01: all 6 target artifacts present; owner rows cover hook-telemetry, ledger, resumable-run, diagnostics/*, learning/*, memory (4 rows), agentRuntime (5 rows covering 17 modules), observability/*, token, decision; threat model F1–F10 + gaps G1–G4; ADRs 1–4 with alternatives + reversal triggers; glossary defines provenance layers + UNKNOWN≠0. No source/config files modified — inventory-only contract held.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C70 precedent). Reviewer independently re-ran Verification Commands.
