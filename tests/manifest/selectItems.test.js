@@ -219,6 +219,69 @@ describe('selectManifestItems', () => {
       expect(() => selectManifestItems({ items })).toThrow(/cycle/i);
     });
   });
+  describe('filtered-out required deps — auto-include (TASK-009)', () => {
+    it('auto-includes a dependency filtered out by pack selection', () => {
+      const items = [
+        makeItem('app', { requires: ['dep'], packs: ['frontend'] }),
+        makeItem('dep', { packs: ['backend'] }),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: ['frontend'] });
+      expect(result.map((i) => i.id)).toEqual(['dep', 'app']);
+    });
+
+    it('auto-includes the whole transitive dep chain', () => {
+      const items = [
+        makeItem('a', { requires: ['b'], packs: ['frontend'] }),
+        makeItem('b', { requires: ['c'], packs: ['backend'] }),
+        makeItem('c', { packs: ['backend'] }),
+      ];
+      const result = selectManifestItems({ items, detectedPacks: ['frontend'] });
+      expect(result.map((i) => i.id)).toEqual(['c', 'b', 'a']);
+    });
+
+    it('still throws when a required dep is absent from the manifest entirely', () => {
+      const items = [
+        makeItem('a', { requires: ['nonexistent'], packs: ['frontend'] }),
+      ];
+      expect(() => selectManifestItems({ items, detectedPacks: ['frontend'] })).toThrow(
+        /missing/i,
+      );
+    });
+
+    it('still detects cycles through auto-included items', () => {
+      const items = [
+        makeItem('a', { requires: ['b'], packs: ['frontend'] }),
+        makeItem('b', { requires: ['a'], packs: ['backend'] }),
+      ];
+      expect(() => selectManifestItems({ items, detectedPacks: ['frontend'] })).toThrow(
+        /cycle/i,
+      );
+    });
+  });
+
+  describe('real manifest — duraone-only pack selection (TASK-009 regression)', () => {
+    // duraone-skill requires core-skill-delivery (pack 'core'); selecting only the
+    // 'duraone' pack previously crashed with "requires missing item" and aborted
+    // `ukit install`. The dep must be auto-included transitively.
+    it('completes the install plan with required deps auto-included', async () => {
+      const manifest = await loadManifest(platformManifestPath);
+      const selected = selectManifestItems({
+        items: manifest.items,
+        detectedPacks: ['duraone'],
+      });
+      const ids = selected.map((item) => item.id);
+      expect(ids).toContain('duraone-skill');
+      expect(ids).toContain('duraone-ref-frontend');
+      expect(ids).toContain('duraone-ref-backend');
+      expect(ids).toContain('duraone-ref-sql');
+      expect(ids).toContain('duraone-ref-workflow');
+      expect(ids).toContain('core-skill-delivery');
+      // requires still governs order: dep before dependent.
+      expect(ids.indexOf('core-skill-delivery')).toBeLessThan(
+        ids.indexOf('duraone-skill'),
+      );
+    });
+  });
 
   describe('project-important seed item (TASK-040)', () => {
     it('is selected for core-only packs', async () => {

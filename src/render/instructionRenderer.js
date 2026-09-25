@@ -183,19 +183,30 @@ const SOURCE_FILES = {
 /**
  * Read layout + sources + repo-vars + package.json version from disk, render
  * all outputs, and (write=true) write each target. Returns Map<target, content>.
+ * FR-015: every input read/parse failure is rethrown as a typed
+ * `Failed to read render input <rel>: <code|message>` naming the rel path.
+ * FR-016: target parent dirs are created before each write.
  */
 export async function renderInstructionsFromDisk({ repoRoot, write = true } = {}) {
   const abs = (p) => path.join(repoRoot, p);
-  const layout = YAML.parse(
-    fs.readFileSync(abs('template_project/instructions/layout.yaml'), 'utf8'),
+  const readInput = (rel, parse) => {
+    try {
+      return parse(fs.readFileSync(abs(rel), 'utf8'));
+    } catch (err) {
+      const reason = err && err.code ? err.code : err && err.message ? err.message : String(err);
+      throw new Error(`Failed to read render input ${rel}: ${reason}`);
+    }
+  };
+  const layout = readInput('template_project/instructions/layout.yaml', (text) =>
+    YAML.parse(text),
   );
   const repoVars =
-    YAML.parse(fs.readFileSync(abs('template_project/instructions/repo-vars.yaml'), 'utf8')) || {};
-  const pkg = JSON.parse(fs.readFileSync(abs('package.json'), 'utf8'));
+    readInput('template_project/instructions/repo-vars.yaml', (text) => YAML.parse(text)) || {};
+  const pkg = readInput('package.json', (text) => JSON.parse(text));
 
   const sourceTexts = {};
   for (const [name, rel] of Object.entries(SOURCE_FILES)) {
-    sourceTexts[name] = fs.readFileSync(abs(rel), 'utf8');
+    sourceTexts[name] = readInput(rel, (text) => text);
   }
 
   const vars = { ...repoVars, ukit: { ...(repoVars.ukit || {}), version: pkg.version } };
@@ -203,6 +214,7 @@ export async function renderInstructionsFromDisk({ repoRoot, write = true } = {}
 
   if (write) {
     for (const [target, content] of rendered) {
+      fs.mkdirSync(path.dirname(abs(target)), { recursive: true });
       fs.writeFileSync(abs(target), content);
     }
   }

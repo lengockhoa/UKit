@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
@@ -323,5 +324,113 @@ describe('DOC-104 shrink — budgets, anchors, extraction', () => {
     const entry = registry.entries.find((e) => e.id === 'tpl-docs-ukit-internals');
     expect(entry, 'documentation.yaml missing tpl-docs-ukit-internals').toBeTruthy();
     expect(entry.path).toBe('template_project/docs/UKIT_INTERNALS.md');
+  });
+});
+
+// FR-015/FR-016 (SPEC §5): renderInstructionsFromDisk must name the failing
+// input in every read error and must create a target's parent directories
+// before writing. Fixtures build a minimal partial checkout under os.tmpdir —
+// the 5-source layout is what renderInstructionsFromDisk actually requires.
+describe('instructionRenderer — typed read errors + mkdir before write (TASK-010)', () => {
+  const tmpRoots = [];
+
+  function makeFixture() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-render-io-'));
+    tmpRoots.push(root);
+    const instDir = path.join(root, 'template_project/instructions');
+    fs.mkdirSync(path.join(instDir, 'overlays'), { recursive: true });
+    fs.writeFileSync(
+      path.join(instDir, 'layout.yaml'),
+      [
+        'version: 1',
+        'outputs:',
+        '  - target: docs/generated/OUT.md',
+        "    h1: '# out'",
+        "    banner: 'b'",
+        '    resolve_vars: false',
+        '    sections:',
+        "      - { from: 'overlay:claude', heading: '*' }",
+        '',
+      ].join('\n'),
+    );
+    fs.writeFileSync(path.join(instDir, 'repo-vars.yaml'), 'version: 1\nproject:\n  name: t\n');
+    fs.writeFileSync(path.join(root, 'package.json'), '{"name":"t","version":"0.0.1"}\n');
+    for (const name of ['core', 'agents', 'omp-rules', 'repo']) {
+      const target =
+        name === 'core'
+          ? path.join(instDir, 'core.md')
+          : path.join(instDir, 'overlays', `${name}.md`);
+      fs.writeFileSync(target, `${name} source\n`);
+    }
+    fs.writeFileSync(path.join(instDir, 'overlays/claude.md'), '## Only\n\nbody\n');
+    return root;
+  }
+
+  function readText(root, rel) {
+    return fs.readFileSync(path.join(root, rel), 'utf8');
+  }
+
+  async function readError(root) {
+    try {
+      await renderInstructionsFromDisk({ repoRoot: root, write: false });
+    } catch (err) {
+      return err;
+    }
+    throw new Error('renderInstructionsFromDisk unexpectedly succeeded');
+  }
+
+  it('renders all inputs present and writes targets (happy path)', async () => {
+    const root = makeFixture();
+    const rendered = await renderInstructionsFromDisk({ repoRoot: root, write: true });
+    expect(rendered.has('docs/generated/OUT.md')).toBe(true);
+    expect(readText(root, 'docs/generated/OUT.md')).toBe(rendered.get('docs/generated/OUT.md'));
+  });
+
+  it('creates missing parent directories for a target before writing', async () => {
+    const root = makeFixture();
+    expect(fs.existsSync(path.join(root, 'docs'))).toBe(false);
+    await renderInstructionsFromDisk({ repoRoot: root, write: true });
+    expect(fs.existsSync(path.join(root, 'docs/generated/OUT.md'))).toBe(true);
+  });
+
+  it('missing overlay throws a typed error naming the input rel path', async () => {
+    const root = makeFixture();
+    fs.rmSync(path.join(root, 'template_project/instructions/overlays/agents.md'));
+    const err = await readError(root);
+    expect(err.message).toMatch(
+      /^Failed to read render input template_project\/instructions\/overlays\/agents\.md: ENOENT/,
+    );
+  });
+
+  it('missing layout.yaml throws a typed error naming the input rel path', async () => {
+    const root = makeFixture();
+    fs.rmSync(path.join(root, 'template_project/instructions/layout.yaml'));
+    const err = await readError(root);
+    expect(err.message).toMatch(
+      /^Failed to read render input template_project\/instructions\/layout\.yaml: ENOENT/,
+    );
+  });
+
+  it('malformed package.json throws a typed error naming the input rel path', async () => {
+    const root = makeFixture();
+    fs.writeFileSync(path.join(root, 'package.json'), '{not json');
+    const err = await readError(root);
+    expect(err.message).toMatch(/^Failed to read render input package\.json: /);
+  });
+
+  it('partial checkout error is diagnosable — typed message, not a bare fs stack', async () => {
+    const root = makeFixture();
+    fs.rmSync(path.join(root, 'template_project/instructions/repo-vars.yaml'));
+    const err = await readError(root);
+    expect(err.message).toMatch(
+      /^Failed to read render input template_project\/instructions\/repo-vars\.yaml: ENOENT/,
+    );
+    expect(err.message).not.toMatch(/^ENOENT:/);
+  });
+
+  it('cleans up tmp fixture roots', () => {
+    for (const root of tmpRoots.splice(0)) {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

@@ -18,8 +18,12 @@ export const OPTIONAL_ADAPTER_ITEM_IDS = new Set([
   'multi-omp-agent-ukit-vision-analyst',
 ]);
 
-function resolveItemOrder(items) {
-  const itemById = new Map(items.map((item) => [item.id, item]));
+// Resolve installation order over the selected items, auto-including required
+// dependencies that were filtered out of the selection (e.g. by pack or adapter
+// filtering). `requires` is a hard dependency, so a dep that exists in the
+// manifest is pulled in transitively; only deps absent from `allItems` throw.
+function resolveItemOrder(items, allItems) {
+  const itemById = new Map((allItems ?? items).map((item) => [item.id, item]));
   const visiting = new Set();
   const visited = new Set();
   const ordered = [];
@@ -81,5 +85,5 @@ export function selectManifestItems({ items, detectedPacks, selectedAdapterItemI
     return true;
   });
 
-  return resolveItemOrder(selected);
+  return resolveItemOrder(selected, items);
 }

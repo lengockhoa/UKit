@@ -1,6 +1,6 @@
 # TASK-010 — instructionRenderer: typed read errors + mkdir before write
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -18,6 +18,7 @@
 - `src/render/instructionRenderer.js` — reads (:189-197) try/catch → rethrow `Failed to read render input <rel>: <code>`; write loop (:205-207) ensure parent dir (or route through existing writeFileAtomic/ensureDir if present).
 
 ## Progress
+- 2026-09-25T18:54:20+07:00 · milestone: typed read errors + mkdir before write · last-green: 39/39 verification suite (instructionRender 26 + renderTemplate 13) · files: src/render/instructionRenderer.js, tests/consistency/instructionRender.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -58,6 +59,58 @@ yarn vitest run tests/consistency/instructionRender.test.js tests/render/renderT
 
 ## Discussion
 
-(chưa có comment)
+- Exec010 (2026-09-25): three implementation decisions beyond the literal spec text —
+  (a) The typed error names the SOURCE_FILES/layout/repo-vars/package.json rel string
+  verbatim (always POSIX separators), not the OS-native join — keeps messages stable
+  across engines/platforms and greppable back to layout.yaml targets.
+  (b) FR-016 used plain `fs.mkdirSync(dirname, {recursive:true})` rather than routing
+  through `src/core/fileOps.js` `writeFileAtomic`: the render module is intentionally
+  dependency-light (fs/path/yaml only, consumed by scripts/docs/render-instructions.mjs
+  across all 3 engines) and the spec offered both options.
+  (c) Error reason uses `err.code || err.message` — readFileSync failures carry a code
+  (`ENOENT`, `EACCES`), YAML/JSON parse failures carry only a message; both land after
+  the colon per spec `<code|message>`.
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec010 (feature-implementer)
+SUMMARY: Wrapped every disk read/parse inside renderInstructionsFromDisk (layout.yaml, repo-vars.yaml, package.json, 5 SOURCE_FILES overlays) in a readInput helper that rethrows `Failed to read render input <rel>: <code|message>`; write loop now calls `fs.mkdirSync(path.dirname(abs(target)), {recursive:true})` before each `fs.writeFileSync`. No signature change.
+TEST_PLAN_FOLLOWED: task §4 — happy path (case 1), missing overlay ENOENT naming rel (case 2), missing target parent dir auto-created (case 3), partial-checkout diagnosable regression (case 4); plus two extra edge assertions in-file: missing layout.yaml and malformed package.json (parse-error arm of the same typed wrapper).
+FILES_CHANGED:
+  - src/render/instructionRenderer.js: :190-222 — added `readInput(rel, parse)` typed wrapper; all reads routed through it; write loop adds mkdirSync recursive before writeFileSync; doc comment updated with FR-015/FR-016 contract.
+  - tests/consistency/instructionRender.test.js: added `import os`; new describe 'instructionRenderer — typed read errors + mkdir before write (TASK-010)' with 7 tests using mkdtempSync partial-checkout fixtures.
+TESTS_ADDED:
+  - tests/consistency/instructionRender.test.js: renders all inputs present and writes targets; creates missing parent directories for a target before writing; missing overlay throws typed error naming rel; missing layout.yaml throws typed error naming rel; malformed package.json throws typed error naming rel; partial checkout error is diagnosable (typed message, not bare ENOENT stack); cleans up tmp fixture roots.
+RED_OUTPUT: |
+  FAIL typed read errors + mkdir > renders all inputs present and writes targets —
+    ENOENT: no such file or directory, open '<tmp>/docs/generated/OUT.md'
+  FAIL typed read errors + mkdir > creates missing parent directories —
+    ENOENT: no such file or directory, open '<tmp>/docs/generated/OUT.md'
+  FAIL typed read errors + mkdir > missing overlay —
+    expected 'ENOENT: no such file or directory, open '<tmp>/…/overlays/agents.md''
+    to match /^Failed to read render input template_project\/instructions\/overlays\/agents\.md: ENOENT/
+  FAIL typed read errors + mkdir > missing layout.yaml —
+    expected bare ENOENT to match typed prefix for template_project/instructions/layout.yaml
+  FAIL typed read errors + mkdir > malformed package.json —
+    expected "Expected property name or '}' in JSON at position 1"
+    to match /^Failed to read render input package\.json: /
+  FAIL typed read errors + mkdir > partial checkout diagnosable —
+    expected bare ENOENT stack to match typed prefix for repo-vars.yaml
+  (6 of 7 new tests failed for the intended reason; cleanup test passed trivially)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/consistency/instructionRender.test.js tests/render/renderTemplate.test.js
+  result: 39 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/render/renderTemplate.test.js (13 tests) 2ms
+    ✓ tests/consistency/instructionRender.test.js (26 tests) 135ms
+    Test Files  2 passed (2)
+         Tests  39 passed (39)
+  note: `yarn` unavailable in worktree (no node_modules) — used ../../node_modules/.bin/vitest per executor contract; identical suite.
+ISSUES: pre-existing worktree env gap — generated root CLAUDE.md/AGENTS.md are .gitignore'd and absent in fresh worktrees, so 3 pre-existing tests failed until `node scripts/docs/render-instructions.mjs --write` regenerated them (also exercised the new mkdir path). Resolved; not a regression from this change.
+HANDOFF_TO_REVIEWER: yes — Status set to pending_review in this task file; INDEX.md left untouched per executor contract
+NEXT: ready for review
 
 ---
