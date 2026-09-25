@@ -131,3 +131,22 @@ unrelated to this slice). `node scripts/bench/data-foundation.mjs
 Frozen signatures (TASK-002/TASK-003 depend): `renderStoreDigest
 (rebuildResult, opts?) → string`; `digestStoreHash(rebuildResult) → hex`;
 `cohortize(summaries) → Map`.
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: devin/swe-2 — EXECUTOR_MODEL match (Override: same-model review recorded; reviewed with fresh-eyes pass anyway).
+
+Verdict: APPROVED-WITH-MINOR
+
+Findings:
+- Determinism is honest: `digestStoreHash` canonicalizes via stable key-sorted stringify + trace_id sort; test 1 proves byte-identity by sha256 hex equality over a recorder-written corpus plus JSON.stringify equality of summaries — not shape equality. Verified: rebuild.test.js 6/6 GREEN re-run.
+- UNKNOWN never rendered as 0: `token_source=UNKNOWN` cohort carries real denominators (records>0, traces≥1); `resource_total`/`critical_path_max` stay `null` and render `unknown` via `fmtNum`, never coerced. Coverage gaps (corrupt_lines, partial_tail_bytes, quarantined, untraced_records) surface in digest head + cohort coverage.
+- Pure/read-only: only `node:crypto` import, zero fs. rebuild.js untouched — audit found no nondeterminism gap, consistent with "no edit without failing test".
+- Minor: cohort/trace sort uses `localeCompare` — deterministic within a runtime but ICU-locale dependent across environments; consider `String` comparison if cross-runtime byte-identity is ever required. Minor: byte-cap truncation may split a surrogate pair (cosmetic only, output stays bounded + marked).
+- Non-blocking note: `tests/core/observability/` shows 1 failure (`rollout.test.js` docs:render:check parity) — owned by TASK-002's rollout.js seam, outside this diff's acceptance surface; TASK-001 target files all pass.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C72 precedent). Reviewer independently re-ran Verification Commands.

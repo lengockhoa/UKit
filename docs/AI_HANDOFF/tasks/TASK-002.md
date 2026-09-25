@@ -112,3 +112,34 @@ Verification:
   (same pre-existing docs parity test).
 
 Uncommitted, as required.
+
+## Reviewer Verdict
+
+Verdict: `APPROVED-WITH-MINOR`
+REVIEWER_MODEL: devin/swe-2 (agent GracefulHerring) — Override: EXECUTOR_MODEL equals
+reviewer model; review proceeded per batch contract.
+
+- Verification: `yarn vitest run chain.test.js rollout.test.js` → 11/12
+  pass; sole failure is the pre-existing `docs:render:check` parity test —
+  confirmed via `yarn docs:render:check` failing identically with no
+  CLAUDE.md/AGENTS.md changes in `git diff 16b70fc3`. Unrelated.
+- Seam binding: `analytics` added to `SEAM_NAMES` + `SEAM_MIN_STAGE` at
+  `shadow`; resolves through shared `effectiveStage`/`resolveSeamStages`/
+  `resolveSeamConfig`/`killSwitch` machinery — restrictive-only override,
+  malformed→`off`, never above global, per-seam gating proven (canary
+  recorder + analytics pinned off).
+- Rollback: sha256 walk of segment root before/after rebuild+digest+drop —
+  same file set, byte-identical; derived output written outside root;
+  rebuild reproducible post-rollback. Facts untouched.
+- Chain: receipt `selected≠applied`, `potentially_unused` context item +
+  caveat, UNKNOWN resource → dedicated UNKNOWN cohort with own denominators
+  (never 0), causal path = max branch 40ms not sum 60ms; writer failure →
+  typed degradation, digest renders gaps.
+- Minor (non-blocking): `@returns` JSDoc on `resolveSeamStages` still lists
+  three seams; file-header doc block is correct.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C72 precedent). Reviewer independently re-ran Verification Commands.
