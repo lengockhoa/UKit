@@ -103,11 +103,13 @@ export async function resolveContext({
     const rels = relationsMap.get(primary) ?? {};
 
     // Related tests
-    for (const testPath of rels.tests ?? []) {
+    for (const testPath of Array.isArray(rels.tests) ? rels.tests : []) {
       addExplainedFile(result, 'relatedTests', testPath, `test linked to ${primary}`);
     }
 
-    for (const stylePath of rels.styles ?? []) {
+    // `styles` is a relations field that can carry a truthy non-array after
+    // hand-corruption (relations.styles: 42) — `?? []` does not fire on it.
+    for (const stylePath of Array.isArray(rels.styles) ? rels.styles : []) {
       addExplainedFile(result, 'styleFiles', stylePath, `style imported by ${primary}`);
     }
   }

@@ -3,9 +3,10 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
-import { clearIndexArtifactCache, queryCodeIndex } from '../../src/index/queryIndex.js';
+import { clearIndexArtifactCache, queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
 import { clearRelatedTestArtifactCache, loadRelatedTestArtifacts } from '../../src/index/relatedTests.js';
 import { triageBug } from '../../src/bug/triageBug.js';
+import { resolveContext } from '../../src/index/resolveContext.js';
 import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 
 let tmpDir;
@@ -104,5 +105,38 @@ describe('queryCodeIndex artifact robustness', () => {
     const results = await queryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 });
     expect(results.length).toBeGreaterThan(0);
     expect(results[0].filePath).toBe('src/core/nullGuard.js');
+  });
+
+  it('coerces a non-array analogs field in queryAnalog instead of throwing', async () => {
+    await writeArtifact('analogs.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/corrupt.js', analogs: 42 },
+        { filePath: 'src/core/strCorrupt.js', analogs: 'corrupted' },
+        { filePath: 'src/core/ok.js', analogs: [{ filePath: 'src/core/twinGuard.js', score: 0.9 }] },
+      ],
+    });
+
+    expect(await queryAnalog({ rootDir: tmpDir, filePath: 'src/core/corrupt.js' })).toEqual([]);
+    expect(await queryAnalog({ rootDir: tmpDir, filePath: 'src/core/strCorrupt.js' })).toEqual([]);
+    expect((await queryAnalog({ rootDir: tmpDir, filePath: 'src/core/ok.js' })).map((a) => a.filePath))
+      .toEqual(['src/core/twinGuard.js']);
+  });
+
+  it('coerces a non-array relations.styles field in resolveContext', async () => {
+    await writeArtifact('relations.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/corrupt.js', relations: { styles: 42, tests: ['tests/core/corrupt.test.js'] } },
+        { filePath: 'src/core/strCorrupt.js', relations: { styles: 'corrupted' } },
+      ],
+    });
+
+    const corrupt = await resolveContext({ rootDir: tmpDir, targetFile: 'src/core/corrupt.js', intent: 'fix typo' });
+    expect(corrupt.styleFiles).toEqual([]);
+    expect(corrupt.relatedTests).toEqual(['tests/core/corrupt.test.js']);
+
+    const strCorrupt = await resolveContext({ rootDir: tmpDir, targetFile: 'src/core/strCorrupt.js', intent: 'fix typo' });
+    expect(strCorrupt.styleFiles).toEqual([]);
   });
 });

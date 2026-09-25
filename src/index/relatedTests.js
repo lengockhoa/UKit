@@ -256,7 +256,7 @@ function normalizeRelations(relations) {
     return {};
   }
   const normalized = { ...relations };
-  for (const key of ['tests', 'siblings', ...RELATED_TEST_RELATION_TYPES.map(({ key }) => key)]) {
+  for (const key of ['tests', 'siblings', 'styles', ...RELATED_TEST_RELATION_TYPES.map(({ key }) => key)]) {
     normalized[key] = safeArray(normalized[key]);
   }
   return normalized;

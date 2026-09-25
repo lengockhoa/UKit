@@ -17,6 +17,10 @@ import {
   extractScriptContent as runtimeExtractScriptContent,
   buildCodeIndex as runtimeBuildCodeIndex,
   getFileOutline as runtimeGetFileOutline,
+  queryAnalog as runtimeQueryAnalog,
+  resolveContext as runtimeResolveContext,
+  triageBug as runtimeTriageBug,
+  clearIndexArtifactCache as runtimeClearIndexArtifactCache,
   INDEX_SCHEMA_VERSION as runtimeIndexSchemaVersion,
   INDEX_ARTIFACTS as runtimeIndexArtifacts,
 } from '../../template_project/.claude/ukit/index/lib/index-core.mjs';
@@ -492,5 +496,61 @@ describe('index-core mirror parity: corrupt reused symbols.json', () => {
     );
     expect(archetypes.items.find((item) => item.filePath === fileA)?.archetype).toBe('component');
     expect(archetypes.items.find((item) => item.filePath === fileB)?.archetype).toBe('other');
+  });
+});
+
+// Shape-corrupt artifact parity (TASK-007 fix round 2) — the installed mirror
+// executes `ukit index query|context|triage`, so it must tolerate the same
+// poisoned item-row fields as src: analogs: 42 on a valid analogs.json row and
+// relations.styles: 42 on a valid relations.json row. `?? []` never fires on
+// truthy non-arrays, so an unguarded .slice/for..of throws a TypeError.
+describe('index-core mirror parity: shape-corrupt item-row fields', () => {
+  let indexDir;
+
+  beforeEach(async () => {
+    indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.mkdir(indexDir, { recursive: true });
+    await fs.writeFile(path.join(indexDir, runtimeIndexArtifacts.analogs), JSON.stringify({
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [
+        { filePath: 'src/core/corrupt.js', analogs: 42 },
+        { filePath: 'src/core/ok.js', analogs: [{ filePath: 'src/core/twinGuard.js', score: 0.9 }] },
+      ],
+    }));
+    await fs.writeFile(path.join(indexDir, runtimeIndexArtifacts.relations), JSON.stringify({
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [
+        { filePath: 'src/core/corrupt.js', relations: { styles: 42, tests: ['tests/core/corrupt.test.js'] } },
+      ],
+    }));
+  });
+
+  afterEach(() => {
+    runtimeClearIndexArtifactCache();
+  });
+
+  it('runtime queryAnalog coerces a non-array analogs field', async () => {
+    expect(await runtimeQueryAnalog({ rootDir: tmpDir, filePath: 'src/core/corrupt.js' })).toEqual([]);
+    expect((await runtimeQueryAnalog({ rootDir: tmpDir, filePath: 'src/core/ok.js' })).map((a) => a.filePath))
+      .toEqual(['src/core/twinGuard.js']);
+  });
+
+  it('runtime resolveContext coerces a non-array relations.styles field', async () => {
+    const result = await runtimeResolveContext({
+      rootDir: tmpDir,
+      targetFile: 'src/core/corrupt.js',
+      intent: 'fix typo',
+    });
+
+    expect(result.styleFiles).toEqual([]);
+    expect(result.relatedTests).toEqual(['tests/core/corrupt.test.js']);
+  });
+
+  it('runtime triageBug and inferRelatedTests survive non-array analogs values', async () => {
+    const report = await runtimeTriageBug({ rootDir: tmpDir, signature: 'corrupt returns undefined' });
+
+    expect(report).toBeTruthy();
+    expect(Array.isArray(report.analogFiles)).toBe(true);
+    expect(Array.isArray(report.suspectFiles)).toBe(true);
   });
 });

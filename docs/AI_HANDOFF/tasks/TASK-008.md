@@ -192,3 +192,24 @@ Test Files  3 passed (3)
 - Mirror `classifyArchetypes` stays module-private (its installed sibling also is); parity is proven through `buildCodeIndex` rather than a new export.
 - Milestone commit `48eb03db` on `handoff/fix-008` covers the mirror + test file.
 - Worktree has no `node_modules`; verification ran via `../../node_modules/.bin/vitest`.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (config handoff.reviewer.model=unic-smart; single-model host — PLAN.md Model-Tier Guard Override applies, same-model is expected)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/index/buildIndexArchetypes.test.js tests/cli/index.test.js tests/index/indexCoreParity.test.js
+  result: 44 pass / 0 fail (fresh run on main, 2026-09-25)
+TEST_PLAN_COVERAGE: all-followed — 4/4 original cases still pass; new parity test (indexCoreParity.test.js:467-491) has real assertions (build completes, correct archetype output), real RED_OUTPUT pasted, and exercises the poisoned-symbols.json path through buildCodeIndex.
+FINDINGS:
+  critical:
+    - (none)
+  important:
+    - (none — prior finding FIXED: all six cited mirror locations now carry the identical guards as src; index-core.mjs:317-319 item?.filePath/item?.from, :891-893 same, :1963 s?.filePath groupBy, :1983 s?.name==='default', :1986-1989 s?.type==='component-name' + typeof s?.name==='string'; parity verified line-by-line against src :258-260/:894-896/:2411-2419)
+  minor:
+    - file: src/index/buildIndex.js:339 + template_project/.claude/ukit/index/lib/index-core.mjs:396 — pre-existing latent crash, IDENTICAL in both files (parity intact, not drift): previousArchetypesArtifact.items.every((item) => currentCodePaths.has(item.filePath)) derefs bare item; a null item in a schema-current archetypes.json crashes the archetype-reuse check one frame before classifyArchetypes (src :980/mirror :977 incremental counterpart was already `item?.`-guarded). Same bug class as this task but different artifact — out of scope here; recommend a follow-up sweep task patching BOTH files to keep the mirror in sync. Sibling derefs at index-core.mjs:968 (filesArtifact null item) and :2648 (dedup key item.filePath) are also unguarded but equally pre-date this change.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Mirror fix is a clean 1:1 port; isValidCoveredItems (mirror :649-652) internally null-checks items so :805-808 needs no guard. The remaining unguarded derefs exist identically in src — fixing only the mirror would CREATE drift.

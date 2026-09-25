@@ -1149,7 +1149,7 @@ export async function getFileOutline({ rootDir = process.cwd(), filePath, limit 
     return Object.freeze([]);
   }
 
-  const rows = (safeSymbolsArtifact.items ?? [])
+  const rows = safeItems(safeSymbolsArtifact)
     .filter((item) => item?.filePath === filePath && item?.line !== null && item?.line !== undefined)
     .filter((item) => item?.type !== 'callable' || isFunctionLikeSignature(item?.signature))
     .sort((a, b) => a.line - b.line);
@@ -1196,7 +1196,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     const includeLikelyTestFiles = shouldIncludeLikelyTestFiles(queryDescriptor);
 
     const directScores = new Map();
-    for (const file of files.items ?? []) {
+    for (const file of safeItems(files)) {
       const filePath = file.filePath;
       if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) continue;
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });
@@ -1275,9 +1275,13 @@ export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5
   const analogPromise = readArtifact(absoluteRoot, INDEX_ARTIFACTS.analogs)
     .then((analogs) => {
       const safeAnalogs = ensureArtifact(analogs);
-      const entry = (safeAnalogs.items ?? []).find((item) => item.filePath === normalizedFilePath);
+      const entry = safeItems(safeAnalogs).find((item) => item.filePath === normalizedFilePath);
       if (!entry) return Object.freeze([]);
-      return freezeAnalogResults(entry.analogs?.slice(0, limit) ?? []);
+      // `entry.analogs` is an item-row field that can be hand-corrupted into a
+      // truthy non-array (e.g. analogs: 42) — `?.slice` and `?? []` do not fire
+      // on those, so coerce before freezeAnalogResults' .map.
+      const entryAnalogs = Array.isArray(entry.analogs) ? entry.analogs : [];
+      return freezeAnalogResults(entryAnalogs.slice(0, limit));
     })
     .catch((error) => {
       ANALOG_RESULT_CACHE.delete(analogCacheKey);
@@ -1336,14 +1340,31 @@ function freezeQueryResults(results) {
 function freezeAnalogResults(results) {
   return Object.freeze(results.map((item) => Object.freeze({ ...item })));
 }
+// Returns the artifact's item rows as plain objects, dropping poisoned rows
+// (null, undefined, primitives). Hand-corrupted or truncated `.cache/index/*.json`
+// files can carry `items: [null]` or `items: "corrupted"` — every consumer that
+// dereferences `item.filePath` must see only object rows.
+function safeItems(artifact) {
+  if (!artifact || typeof artifact !== 'object' || !Array.isArray(artifact.items)) {
+    return [];
+  }
+  return artifact.items.filter((entry) => entry && typeof entry === 'object');
+}
+
 function ensureArtifact(artifact) {
   if (!artifact || typeof artifact !== 'object') {
     return { items: [] };
   }
   // A schema-current artifact whose `items` is not an array (truncated or
   // hand-corrupted JSON) must degrade to an empty item list — callers iterate
-  // `items` unconditionally and a non-array value crashes the query path.
-  return Array.isArray(artifact.items) ? artifact : { ...artifact, items: [] };
+  // `items` unconditionally and a non-array value crashes the query path. Rows
+  // that are not objects (null entries from partial writes) are dropped too.
+  return {
+    ...artifact,
+    items: Array.isArray(artifact.items)
+      ? artifact.items.filter((entry) => entry && typeof entry === 'object')
+      : [],
+  };
 }
 
 function escapeJsonString(value) {
@@ -1358,6 +1379,8 @@ const TASK_TYPE_BUDGETS = {
   'shared-simple': { minFiles: 3, maxFiles: 8 },
   'non-trivial': { minFiles: 4, maxFiles: 8 },
 };
+
+const TRIVIAL_SIGNALS = ['typo', 'label', 'text', 'rename', 'color', 'spacing', 'toggle', 'config', 'comment'];
 
 const RISKY_SIGNALS = [
   'auth', 'authentication', 'authorization', 'security', 'migration', 'uninstall',
@@ -1449,10 +1472,12 @@ export async function resolveContext({
 
   for (const primary of result.primaryTargets) {
     const rels = relationsMap.get(primary) ?? {};
-    for (const testPath of rels.tests ?? []) {
+    for (const testPath of Array.isArray(rels.tests) ? rels.tests : []) {
       addExplainedFile(result, 'relatedTests', testPath, `test linked to ${primary}`);
     }
-    for (const stylePath of rels.styles ?? []) {
+    // `styles` is a relations field that can carry a truthy non-array after
+    // hand-corruption (relations.styles: 42) — `?? []` does not fire on it.
+    for (const stylePath of Array.isArray(rels.styles) ? rels.styles : []) {
       addExplainedFile(result, 'styleFiles', stylePath, `style imported by ${primary}`);
     }
   }
@@ -1501,8 +1526,11 @@ export async function resolveContext({
     });
 
     for (const primary of result.primaryTargets.slice(0, 2)) {
-      const analogs = analogsMap.get(primary) ?? [];
-      for (const analog of analogs.slice(0, 3)) {
+      const rawAnalogs = analogsMap.get(primary);
+      const analogs = Array.isArray(rawAnalogs) ? rawAnalogs : [];
+      for (const analog of analogs
+        .filter((analogRow) => analogRow && typeof analogRow.filePath === 'string')
+        .slice(0, 3)) {
         if (result.primaryTargets.includes(analog.filePath)) continue;
         addExplainedFile(
           result,
@@ -1696,8 +1724,12 @@ function buildRelatedTestLookups({
   relationsArtifact = { items: [] },
 } = {}) {
   return {
-    analogsMap: new Map((analogsArtifact.items ?? []).map((item) => [item.filePath, item.analogs ?? []])),
-    relationsMap: new Map((relationsArtifact.items ?? []).map((item) => [item.filePath, item.relations ?? {}])),
+    analogsMap: new Map(
+      safeItems(analogsArtifact).map((item) => [item.filePath, safeArray(item.analogs)]),
+    ),
+    relationsMap: new Map(
+      safeItems(relationsArtifact).map((item) => [item.filePath, normalizeRelations(item.relations)]),
+    ),
   };
 }
 
@@ -1721,7 +1753,7 @@ function inferRelatedTestsFromArtifacts({
 
   for (const [candidateRank, candidateFile] of normalizedCandidates.entries()) {
     const rankPenalty = candidateRank * 5;
-    const relations = relationsMap.get(candidateFile) ?? {};
+    const relations = normalizeRelations(relationsMap.get(candidateFile));
 
     addTestsFromSource({
       sourceFilePath: candidateFile,
@@ -1731,7 +1763,7 @@ function inferRelatedTestsFromArtifacts({
       reason: `direct test for ${candidateFile}`,
     });
 
-    for (const siblingFile of (relations.siblings ?? []).slice(0, 3)) {
+    for (const siblingFile of safeArray(relations.siblings).slice(0, 3)) {
       addTestsFromSource({
         sourceFilePath: siblingFile,
         relationsMap,
@@ -1741,7 +1773,9 @@ function inferRelatedTestsFromArtifacts({
       });
     }
 
-    for (const analog of (analogsMap.get(candidateFile) ?? []).slice(0, 3)) {
+    for (const analog of safeArray(analogsMap.get(candidateFile))
+      .filter((analogRow) => analogRow && typeof analogRow.filePath === 'string')
+      .slice(0, 3)) {
       addTestsFromSource({
         sourceFilePath: analog.filePath,
         relationsMap,
@@ -1752,7 +1786,7 @@ function inferRelatedTestsFromArtifacts({
     }
 
     for (const { key, label } of RELATED_TEST_RELATION_TYPES) {
-      for (const relatedFile of (relations[key] ?? []).slice(0, 2)) {
+      for (const relatedFile of safeArray(relations[key]).slice(0, 2)) {
         addTestsFromSource({
           sourceFilePath: relatedFile,
           relationsMap,
@@ -1785,7 +1819,7 @@ function addTestsFromSource({
     return;
   }
 
-  const tests = relationsMap.get(sourceFilePath)?.tests ?? [];
+  const tests = safeArray(relationsMap.get(sourceFilePath)?.tests);
   for (const testFilePath of tests) {
     if (!suggestions.has(testFilePath)) {
       suggestions.set(testFilePath, {
@@ -1801,6 +1835,25 @@ function addTestsFromSource({
       suggestion.reasons.push(reason);
     }
   }
+}
+
+// Item-row fields (`analogs`, `relations.*`) can be hand-edited into non-array
+// shapes (e.g. analogs: "corrupted"). `?? []` does not fire on truthy
+// non-arrays, so coerce when building the lookup maps and again at consumers —
+// inferRelatedTestsFromArtifacts also accepts foreign maps.
+function safeArray(value) {
+  return Array.isArray(value) ? value : [];
+}
+
+function normalizeRelations(relations) {
+  if (!relations || typeof relations !== 'object') {
+    return {};
+  }
+  const normalized = { ...relations };
+  for (const key of ['tests', 'siblings', 'styles', ...RELATED_TEST_RELATION_TYPES.map(({ key }) => key)]) {
+    normalized[key] = safeArray(normalized[key]);
+  }
+  return normalized;
 }
 
 // ── Bug Triage ──
@@ -1837,9 +1890,10 @@ export async function triageBug({ rootDir = process.cwd(), signature } = {}) {
       limit: 3,
     });
 
-  const analogFiles = top
-    ? (relatedArtifacts?.analogsMap.get(top.filePath) ?? []).slice(0, 2)
-    : [];
+  const topAnalogs = top ? relatedArtifacts?.analogsMap.get(top.filePath) : null;
+  const analogFiles = (Array.isArray(topAnalogs) ? topAnalogs : [])
+    .filter((analog) => analog && typeof analog.filePath === 'string')
+    .slice(0, 2);
 
   return {
     signature,
@@ -2876,10 +2930,10 @@ async function loadQuerySearchBundle(rootDir) {
         .then(([files, symbols]) => {
           const safeFiles = ensureArtifact(files);
           const safeSymbols = ensureArtifact(symbols);
-          const symbolMap = groupBy(safeSymbols.items ?? [], (item) => item.filePath);
+          const symbolMap = groupBy(safeItems(safeSymbols), (item) => item.filePath);
           return {
             files: safeFiles,
-            searchDescriptorsByFile: buildFileSearchDescriptors(safeFiles.items ?? [], symbolMap),
+            searchDescriptorsByFile: buildFileSearchDescriptors(safeItems(safeFiles), symbolMap),
           };
         })
         .catch((error) => {
@@ -2912,23 +2966,23 @@ async function loadQuerySupportBundle(rootDir) {
           const safeTestsMap = ensureArtifact(testsMap);
           const safeHotspots = ensureArtifact(hotspots);
           const safeArchetypes = ensureArtifact(archetypes);
-          const indexedFileSet = new Set((safeFiles.items ?? []).map((item) => item.filePath));
-          const importAliasContext = importsNeedAliasContext(safeImports.items ?? [])
+          const indexedFileSet = new Set(safeItems(safeFiles).map((item) => item.filePath));
+          const importAliasContext = importsNeedAliasContext(safeItems(safeImports))
             ? await loadImportAliasContext({ rootDir: absoluteRoot })
             : null;
           const { resolvedImportsBySource, importersByTarget } = buildResolvedImportGraphs(
             absoluteRoot,
-            safeImports.items ?? [],
+            safeItems(safeImports),
             indexedFileSet,
             importAliasContext,
           );
 
           return {
-            hotspotScores: new Map((safeHotspots.items ?? []).map((item) => [item.filePath, item.count])),
-            testsMapBySource: new Map((safeTestsMap.items ?? []).map((item) => [item.sourceFile, item.tests ?? []])),
+            hotspotScores: new Map(safeItems(safeHotspots).map((item) => [item.filePath, item.count])),
+            testsMapBySource: new Map(safeItems(safeTestsMap).map((item) => [item.sourceFile, item.tests ?? []])),
             resolvedImportsBySource,
             importersByTarget,
-            archetypeByFile: new Map((safeArchetypes.items ?? []).map((item) => [item.filePath, item.archetype])),
+            archetypeByFile: new Map(safeItems(safeArchetypes).map((item) => [item.filePath, item.archetype])),
           };
         })
         .catch((error) => {

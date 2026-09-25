@@ -131,3 +131,27 @@ Note: internal error-contract fix, no user-facing surface → no docs/CHANGELOG 
 ### Progress (fix round 1)
 
 - 2026-09-25T19:21:00+0700 · milestone: green · last-green: diagnostics.test.js 14/14 + diagnostics.test.js 8/8 + diagnosticsRender.test.js 20/20 (41/41) · files: src/core/agentRuntime/diagnostics.js, tests/core/agentRuntime/diagnostics.test.js · drift: none
+
+---
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (actual runtime; single-model host — same-model separation covered by PLAN.md §Model-Tier Guard Override, human-approved, plus independent verification rerun)
+EXECUTOR_MODEL: devin/swe-2 (self-reported)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/agentRuntime/diagnostics.test.js tests/core/diagnostics.test.js tests/audit/diagnosticsRender.test.js
+  result: 41 pass / 0 fail (fresh run on main HEAD 95f1554: diagnostics.test.js 14/14 incl. 2 fix-round cases, diagnosticsRender.test.js 20/20 — prior pre-existing snapshot failure no longer reproduces)
+TEST_PLAN_COVERAGE: all-followed — §4 cases 1-4 implemented (happy/TOCTOU/EACCES/contract) + 2 fix-round edge cases driving faults at readJournal's inner readFile; real RED_OUTPUT with AssertionError lines. No lint/typecheck script in package.json — vitest is the only verification surface.
+FINDINGS:
+  critical:
+    - none — prior finding FIXED in code: diagnostics.js:114-121 now maps non-EventStoreError coded fs errors escaping readJournal (second TOCTOU window at eventStore.js:131 parseJournalFile: pathExists re-check then readFile): ENOENT → DiagnosticsError('journal_missing'), other coded → 'journal_unreadable'; code-less errors still re-throw; EventStoreError → malformed_event mapping intact.
+  important:
+    - none
+  minor:
+    - file: src/core/agentRuntime/diagnostics.js:103 — pre-read catch maps code-less errors to 'journal_unreadable'/'read_failed' while the readJournal catch (:120) re-throws them; harmonize on re-throw so non-fs bugs are not masked (cosmetic — real fs failures always carry .code).
+    - file: docs/AI_HANDOFF/tasks/TASK-004.md — round-1 verdict (changes_requested) was never appended to this file; INDEX carried the status but no verdict block existed on disk.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fix verified in code, not just claimed: mock-fault tests prove ENOENT/EIO at readJournal's inner readFile now surface as DiagnosticsError; 'journal_missing' for a raced-away file matches the pre-read guard's contract.

@@ -167,3 +167,23 @@ $ ../../node_modules/.bin/vitest run tests/decision/     # regression sweep
 
 - Status: DONE
 - FILES_CHANGED: `template_project/.claude/ukit/index/unic-decision.mjs` (try/catch around serialize→budget), `src/decision/client.js` (checkpoint ?? null, minor), `tests/index/unicDecision.test.js` (cyclic statePacket requestBatch parity test).
+
+---
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (single-model host — PLAN.md §Model-Tier Guard Override applies; separation via independent subagent + fresh rerun)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/decision/client.test.js tests/decision/protocol.test.js tests/index/unicDecision.test.js
+  result: 44 pass / 0 fail (plus tests/decision/ sweep: 134 pass / 0 fail) — re-run on main this round
+TEST_PLAN_COVERAGE: all-followed — fix-round parity test (cyclic statePacket requestBatch, never throws → 'malformed-question') verified RED in executor's stash-capture and present in tests/index/unicDecision.test.js:259-279 with real assertions
+FINDINGS:
+  critical: (none)
+  important: (none — prior important finding verified fixed: twin serialize→questionText→classify→checkpoint→budget block is inside try at unic-decision.mjs:550-572; stateBudgetExceeded 'state-too-large' early return preserved inside the try; catch resolves outcome('invalid','malformed-question') with checkpoint ?? null; cyclic packet now resolves without throwing on both sides)
+  minor: (none — prior minor finding verified fixed: checkpoint ?? null applied on both catch-branch outcomes in src/decision/client.js:236-243 and in twin catch :570-573)
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Both round-1 findings verified in code and by test rerun; requestBatch never-throws contract is now symmetric across src/ and the twin.

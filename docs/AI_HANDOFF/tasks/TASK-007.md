@@ -23,6 +23,7 @@ One crash surface, one task: `.cache/index/*.json` artifacts containing null row
 ## Progress
 - 2026-09-25T18:50:45+07:00 · milestone: null-row + non-array-items guards in index query lane · last-green: 29/29 verification suite + 241 related regression tests pass · files: src/index/queryIndex.js, src/index/relatedTests.js, src/bug/triageBug.js, tests/index/queryIndexRobustness.test.js, tests/index/relatedTestsRobustness.test.js, src/index/resolveContext.js · drift: src/index/resolveContext.js guarded — same `analog.filePath` null-row crash on the `ukit index context` surface; unclaimed by any sibling task
 - 2026-09-25T19:24:47+07:00 · milestone: fix-round-1 non-array analogs/relations field coercion · last-green: 32/32 verification suite + 428 index/bug regression tests pass · files: src/index/relatedTests.js, src/index/resolveContext.js, src/bug/triageBug.js, tests/index/relatedTestsRobustness.test.js · drift: none
+- 2026-09-25T19:56:02+07:00 · milestone: fix-round-2 queryAnalog/styles guards + shipped-mirror parity · last-green: 56/56 verification suite + 435 index/bug/context regression tests pass · files: src/index/queryIndex.js, src/index/relatedTests.js, src/index/resolveContext.js, template_project/.claude/ukit/index/lib/index-core.mjs, tests/index/queryIndexRobustness.test.js, tests/index/indexCoreParity.test.js, docs/AI_HANDOFF/tasks/TASK-007.md · drift: mirror index-core.mjs + indexCoreParity.test.js — reviewer flagged shipped mirror retained every unguarded site (TASK-008 precedent); mirror also restored TRIVIAL_SIGNALS, a pre-existing missing const that crashed `ukit index context` at HEAD
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -160,4 +161,65 @@ VERIFICATION:
          Tests  32 passed (32)
   regression: ../../node_modules/.bin/vitest run tests/index tests/cli/indexTools.test.js tests/context tests/bug — 27 files, 428 pass / 0 fail
 ISSUES: none
+NEXT: ready for re-review (changes_requested → pending_review)
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (single-model host — PLAN.md Model-Tier Guard Override applied; same-model expected, not a refusal ground)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/index/relatedTestsRobustness.test.js tests/index/queryIndexRobustness.test.js tests/cli/index.test.js
+  result: 32 pass / 0 fail — fresh PASS on main; wider regression tests/index + tests/cli/index + tests/bug + tests/context = 436 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — +3 new regression tests have real expect() assertions; RED_OUTPUT shows real TypeError stacks
+PRIOR_FINDINGS:
+  important (non-array analogs field regression): FIXED — safeArray coercion at relatedTests.js:127 + Array.isArray guards at relatedTests.js:175, resolveContext.js:164, triageBug.js:53
+  minor (triageBug predicate): FIXED — typeof analog.filePath === 'string' at triageBug.js:54
+FINDINGS:
+  critical: (none)
+  important:
+    - file: src/index/queryIndex.js:625 — `entry.analogs?.slice(0, limit)` still throws `TypeError: entry.analogs?.slice is not a function` when a valid item row carries truthy non-array `analogs` (reproduced on main: analogs.json `{items:[{filePath:'src/a.js',analogs:42}]}` → queryAnalog crashes). Same defect class as the round-1 finding; this consumer was never coerced. Fix: `Array.isArray(entry.analogs) ? entry.analogs.slice(0, limit) : []` before freezeAnalogResults (freezeAnalogResults at :679 would also throw on a string — `.map` missing).
+    - file: src/index/resolveContext.js:110 — `for (const stylePath of rels.styles ?? [])` iterates unnormalized `styles`; `styles` is a real emitted relations key (buildIndex.js:2496) but is NOT in normalizeRelations' key list (relatedTests.js:259 covers tests/siblings/components/composables/services/stores/utils only). `relations.styles: 42` → `TypeError: 42 is not iterable` on `ukit index context` (reproduced on main). Fix: add 'styles' to normalizeRelations' key list and/or wrap `rels.styles` in safeArray at the consumer.
+    - file: template_project/.claude/ukit/index/lib/index-core.mjs:1504,1699,1744,1841 — the shipped mirror (the code `ukit index query|context|triage` actually executes in installed repos; .claude/ukit/index/*.mjs wrappers import ./lib/index-core.mjs) retains every old unguarded site: `(analogsArtifact.items ?? []).map` at :1699, `analogsMap.get(primary) ?? []` at :1504, `(analogsMap.get(candidateFile) ?? []).slice(0,3)` at :1744, `(relatedArtifacts?.analogsMap.get(top.filePath) ?? []).slice(0,2)` at :1841, plus `rels.styles ?? []` at :1455. TASK-008's approved verdict already established "same bug class in the shipped artifact = fix is half-landed" precedent and fixed its own mirror sites; this task's crash surfaces stay live in production. Fix: port the same safeItems/safeArray/normalizeRelations guards to index-core.mjs (or record an explicit out-of-scope drift note that schedules a mirror-parity task).
+  minor: (none)
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Round-1 fixes are correct for what they cover, but the same non-array-field defect survives on three additional paths — two in src (queryAnalog, styles) and the entire shipped mirror lane. Repro scripts are one-liners above; all three fixes are small Array.isArray/safeArray coercions.
+
+## Executor Report (fix round 2)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Fix007r2 (fix round 2)
+SUMMARY: Addressed all three important findings. src: `entry.analogs` coerced via Array.isArray in queryAnalog (queryIndex.js:625-629); `rels.tests`/`rels.styles` guarded via Array.isArray in resolveContext (:106,:112) and 'styles' added to normalizeRelations' key list (relatedTests.js:259). Shipped mirror index-core.mjs ported end-to-end: safeItems + null-row filtering ensureArtifact, safeArray + normalizeRelations (incl. 'styles'), guarded analogsMap/relationsMap build + all consumer sites (resolveContext styles/tests/analog loops, inferRelatedTestsFromArtifacts, triageBug analogFiles, bundle loaders, queryAnalog). Also restored mirror's missing TRIVIAL_SIGNALS const — a pre-existing crash on every `ukit index context` call at HEAD, blocking verification of the styles fix.
+RED_OUTPUT: |
+  FAIL (repro on pre-fix src via stash): queryAnalog({filePath:'src/a.js'}) on analogs.json {items:[{filePath:'src/a.js',analogs:42}]}
+    → TypeError: entry.analogs?.slice is not a function
+  FAIL (repro on pre-fix src via stash): resolveContext({targetFile:'src/b.js'}) on relations.json {items:[{filePath:'src/b.js',relations:{styles:42,tests:[]}}]}
+    → TypeError: number 42 is not iterable (cannot read property Symbol(Symbol.iterator))
+  (both confirmed throwing on the pre-fix tree, then passing after the fix; mirror repro blocked by pre-existing TRIVIAL_SIGNALS ReferenceError until that const was restored)
+FILES_CHANGED:
+  - src/index/queryIndex.js: queryAnalog coerces entry.analogs via Array.isArray before slice/freezeAnalogResults
+  - src/index/resolveContext.js: rels.tests + rels.styles iterated via Array.isArray coercion
+  - src/index/relatedTests.js: 'styles' added to normalizeRelations' coerced key list (reviewer-suggested; parity with mirror)
+  - template_project/.claude/ukit/index/lib/index-core.mjs: ported full round-0/1/2 guard set — safeItems, safeArray, normalizeRelations (incl. styles), null-row-filtering ensureArtifact, safeItems at all .items consumers, Array.isArray at analogsMap/rels consumer sites, triageBug analogFiles predicate; restored missing TRIVIAL_SIGNALS const
+  - tests/index/queryIndexRobustness.test.js: +2 regression tests (queryAnalog non-array analogs field; resolveContext non-array relations.styles incl. string case)
+  - tests/index/indexCoreParity.test.js: +3 parity tests (runtime queryAnalog non-array analogs; runtime resolveContext styles:42; runtime triageBug survival on corrupt analogs)
+TESTS_ADDED:
+  - tests/index/queryIndexRobustness.test.js: coerces a non-array analogs field in queryAnalog instead of throwing; coerces a non-array relations.styles field in resolveContext
+  - tests/index/indexCoreParity.test.js: runtime queryAnalog coerces a non-array analogs field; runtime resolveContext coerces a non-array relations.styles field; runtime triageBug and inferRelatedTests survive non-array analogs values
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/queryIndexRobustness.test.js tests/index/relatedTestsRobustness.test.js tests/cli/index.test.js tests/index/indexCoreParity.test.js
+  result: 56 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/cli/index.test.js (21 tests) 6ms
+    ✓ tests/index/indexCoreParity.test.js (22 tests) 783ms
+    ✓ tests/index/queryIndexRobustness.test.js (6 tests) 19ms
+    Test Files  4 passed (4)
+         Tests  56 passed (56)
+  regression: ../../node_modules/.bin/vitest run tests/index tests/cli/indexTools.test.js tests/context tests/bug — 27 files, 435 pass / 0 fail
+  mirror_runtime_smoke: node --input-type=module seeding corrupt analogs.json/relations.json (+null file rows) → runtime queryAnalog [], resolveContext styleFiles [] relatedTests intact, triageBug analogFiles [], all against template_project/.claude/ukit/index/lib/index-core.mjs
+ISSUES: mirror's TRIVIAL_SIGNALS was undefined at HEAD (classifyTask → ReferenceError on every resolveContext call in installed repos) — restored as part of the mirror port and recorded as drift in Progress.
 NEXT: ready for re-review (changes_requested → pending_review)

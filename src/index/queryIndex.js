@@ -622,7 +622,11 @@ export async function queryAnalog({ rootDir = process.cwd(), filePath, limit = 5
       if (!entry) {
         return Object.freeze([]);
       }
-      return freezeAnalogResults(entry.analogs?.slice(0, limit) ?? []);
+      // `entry.analogs` is an item-row field that can be hand-corrupted into a
+      // truthy non-array (e.g. analogs: 42) — `?.slice` and `?? []` do not fire
+      // on those, so coerce before freezeAnalogResults' .map.
+      const entryAnalogs = Array.isArray(entry.analogs) ? entry.analogs : [];
+      return freezeAnalogResults(entryAnalogs.slice(0, limit));
     })
     .catch((error) => {
       ANALOG_RESULT_CACHE.delete(analogCacheKey);
