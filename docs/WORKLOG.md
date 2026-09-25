@@ -668,3 +668,11 @@ so no non-header line of a moved entry exists in both files.
 - **Perturbation harness** (`evaluation/perturbation.js` + `--perturb` flag): labeled manifest, eligibility-filtered mutations, seeded (seed=42); measured injected:5 detected:5 missed:[] — sabotage surfaces in missed[], not hidden.
 - **Evidence contract** (`w5-evaluation-evidence.md` + w5Evidence.test.js): REPLAY_LIMITATIONS + MUTATION_KINDS mapped verbatim; exit-1-by-design documented; evidence-only pinned.
 - 3/3 approved (0 fix rounds); pushed 799e490f.
+
+## 2026-09-25 — Cycle C76: data-foundation W6 G6 (closed-loop + rollout, FINAL)
+
+- **KB guard** (`optimizationKnowledge.js`): promoted/applied requires controlled_rollout.evidence_refs AND non-empty alternative_explanations (distinct TypeError); append-only + root-only intact.
+- **Advisory validator** (`findings.js`): decision 'unsupported', applied:false, frozen — promotion impossible by construction; indexed rejection reasons.
+- **Experiment planner** (`experimentPlan.js`): pure emission-only planControlledRollout({optimization, gate, abort}) — promote ordered by SEAM_MIN_STAGE rank across 4 seams, kill prepended on forbiddenFailures>0/abort, hold otherwise; no fs/config/killSwitch.
+- **Evidence doc** (`w6-closed-loop-evidence.md` + w6Evidence.test.js): verbatim citations, purity pins, prepare-only version pin vs HEAD; npm pack --dry-run OK.
+- 4/4 approved (0 fix rounds); pushed e52d156a. **data-foundation roadmap COMPLETE (DF-00..13, W0–W6).** All queued backlogs drained.
