@@ -116,3 +116,20 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (VerbalBedbug)
+- RED_OUTPUT: `Tests 6 failed | 2 passed (8)` — purge subcommand missing, --user purge missing, export unredacted, promote/stale unguarded, --user add threw `addUserRecord: rejected — secret-detected` instead of printing labels.
+- STATUS: DONE (all 8 new tests green; suite 83/85 — the 2 failures in tests/audit/memory.test.js D5/D8 reproduce on the clean wave-4 tree via `git stash`, pre-existing, not caused by this task)
+
+### Changes
+- `src/cli/commands/memory.js`: `v2 promote`/`v2 stale` → `mutateMemory` `op:'update'` with `expectedRevision` (conflict → thrown error, no silent write); `episode` → `mutateMemory` `op:'add'` with `idempotencyKey: ledgerKey` (meta.ledgerKey fast-path kept); new `memory purge <id>` → `op:'purge'` + `deletePromptCacheEntries`, prints `[UKit] Purged <id> (tombstone recorded).`; `--user add/update/forget/purge` all route through `mutateMemory` (forget = archive per SPEC G5); `--user purge` requires `--confirm` else `re-run with --confirm`; `export` output wrapped `{meta:data}` through `redactWritePayload`; rejections print `[UKit] rejected: secret-detected (<labels>)` via `printGuardRejection`; help updated; unused imports pruned.
+- `src/core/memory/store.js`: `exportMemory` redacts via `redactWritePayload` (`{meta: exported}` wrapper — deep-scans all string leaves) on BOTH v2 and legacy lanes (FR-024).
+- `tests/cli/memoryWriteGuard.test.js`: new, 8 tests covering cases 1–6 (+2b confirm-purge, +3b v2-lane export).
+- `tests/cli/memoryCommand.test.js`: `--user forget` assertion updated to archive semantics (SPEC G5); episode fixture clears `mutation-journal.json` when resetting records (journal dedupe is intended belt-and-suspenders).
+
+### Verification
+- `vitest run tests/cli/memoryWriteGuard.test.js tests/cli/memoryCommand.test.js tests/cli/memoryScopeBinding.test.js tests/audit/memory.test.js tests/core/memoryLifecycle.test.js tests/core/mutateMemory.test.js` → 83 passed, 2 failed (pre-existing D5/D8, confirmed failing on clean tree).
+- `git diff --check` → clean.
+- NOTE: `--user forget` semantics changed from hard-delete to archive (SPEC G5 `forget` = `status:'archived'`); `removeUserRecord` (purge+confirmScope) remains in userMemory.js for API callers.

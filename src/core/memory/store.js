@@ -645,6 +645,8 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
       scope: 'repo',
       confidence: 0.9,
       provenance: `${target.provenance ?? 'pattern-candidate'};promoted-from:${target.id}`,
+      // Approval is a trust transition — the promoted record is authoritative.
+      trust_tier: 'verified',
       meta: {
         ...target.meta,
         legacyStatus: 'approved',

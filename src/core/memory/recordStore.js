@@ -29,7 +29,7 @@ export class StoreCorruptError extends Error {
 
 export const PATCHABLE_FIELDS = ['type', 'scope', 'text', 'provenance', 'confidence',
   'valid_until', 'status', 'project_id', 'meta', 'source_fingerprint', 'revision',
-  'supersedes', 'superseded_by', 'reason', 'evidence'];
+  'supersedes', 'superseded_by', 'reason', 'evidence', 'trust_tier'];
 
 export function isRawRecord(input) {
   return input && typeof input === 'object' && typeof input.id === 'string'

@@ -22,7 +22,8 @@
 
 import crypto from 'node:crypto';
 import { loadRuntimeConfig, resolveConfigStage } from '../runtimeConfig.js';
-import { addRecord, queryRecords } from './storeV2.js';
+import { queryRecords } from './storeV2.js';
+import { mutateMemory } from './mutateMemory.js';
 
 export const OBSERVATION_PROVENANCE = 'learning-observation';
 export const CANDIDATE_PROVENANCE = 'learning-candidate';
@@ -175,27 +176,52 @@ export async function observeLearningSignal(projectRoot, signal = {}) {
   const text = boundText(signal.text, MAX_SIGNAL_TEXT);
   const target = boundText(signal.target);
   const signature = `${signal.kind}:${normalizeText(target ?? text)}`.slice(0, MAX_META_FIELD);
+  // Idempotency is per (signature, session): the same signal re-observed in
+  // the same session is one record, while distinct sessions still count as
+  // separate occurrences for the minSessions promotion gate.
+  const signalHash = crypto.createHash('sha1')
+    .update(`${signature}|${boundText(signal.sessionId) ?? ''}`)
+    .digest('hex');
 
-  return addRecord(projectRoot, {
-    type: 'derived_fact',
-    scope: CANDIDATE_TO_RECORD_SCOPE[signalScopeHint(signal)],
-    text: `learning-signal ${signal.kind}: ${String(text).trim()}`,
-    provenance: OBSERVATION_PROVENANCE,
-    confidence: 0.3,
-    createdBy: 'learning-observe',
-    projectId: boundText(signal.projectId),
-    meta: {
-      kind: signal.kind,
-      signature,
-      sessionId: boundText(signal.sessionId),
-      scopeHint: signalScopeHint(signal),
-      target,
-      condition: boundText(signal.condition),
-      proposedDelta: boundDelta(signal.proposedDelta),
-      evidenceRef: boundText(signal.evidenceRef),
-      observedAt: Date.now(),
-    },
-  });
+  try {
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      {
+        op: 'add',
+        payload: {
+          type: 'derived_fact',
+          scope: CANDIDATE_TO_RECORD_SCOPE[signalScopeHint(signal)],
+          text: `learning-signal ${signal.kind}: ${String(text).trim()}`,
+          provenance: OBSERVATION_PROVENANCE,
+          confidence: 0.3,
+          createdBy: 'learning-observe',
+          projectId: boundText(signal.projectId),
+          trustTier: 'observation',
+          meta: {
+            kind: signal.kind,
+            signature,
+            sessionId: boundText(signal.sessionId),
+            scopeHint: signalScopeHint(signal),
+            target,
+            condition: boundText(signal.condition),
+            proposedDelta: boundDelta(signal.proposedDelta),
+            evidenceRef: boundText(signal.evidenceRef),
+            observedAt: Date.now(),
+          },
+        },
+        idempotencyKey: `obs:${signalHash}`,
+        actor: 'learning',
+      },
+      // Recurring signals share meta.signature with different text — generic
+      // classification would REVIEW-archive them as 'contradiction'. Dedupe
+      // here is the idempotency journal, not text classification.
+      { classifyAdd: () => ({ action: 'ADD' }) },
+    );
+    if (res.status === 'ok' || res.status === 'duplicate') return res.record ?? null;
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 function candidateText(kind, signalText, occurrences, sessions) {
@@ -270,32 +296,51 @@ export async function maybeCreateCandidate(projectRoot) {
     const conflicts = detectCandidateConflicts(draft, records);
 
     const candidateId = `lc_${crypto.randomBytes(6).toString('hex')}`;
-    return addRecord(projectRoot, {
-      type: 'derived_fact',
-      scope: CANDIDATE_TO_RECORD_SCOPE[scope],
-      text: candidateText(first.meta?.kind, first.text, group.length, sessions.size),
-      provenance: CANDIDATE_PROVENANCE,
-      confidence: Math.min(0.9, 0.4 + group.length * 0.1),
-      createdBy: 'learning-candidate',
-      projectId,
-      meta: {
-        id: candidateId,
-        candidateId,
-        schemaVersion: 1,
-        status: 'proposed',
-        signature,
-        kind: first.meta?.kind ?? null,
-        scope,
-        proposalType: PROPOSAL_TYPE_BY_KIND[first.meta?.kind] ?? 'knowledge',
-        condition: first.meta?.condition ?? `when ${first.meta?.kind ?? 'signal'} recurs`,
-        proposedDelta: draft.proposedDelta,
-        target: draft.target,
-        evidenceRefs,
-        occurrences: group.length,
-        sessions: sessions.size,
-        conflicts,
-      },
-    });
+    try {
+      const res = await mutateMemory(
+        { kind: 'project', projectRoot },
+        {
+          op: 'add',
+          payload: {
+            type: 'derived_fact',
+            scope: CANDIDATE_TO_RECORD_SCOPE[scope],
+            text: candidateText(first.meta?.kind, first.text, group.length, sessions.size),
+            provenance: CANDIDATE_PROVENANCE,
+            confidence: Math.min(0.9, 0.4 + group.length * 0.1),
+            createdBy: 'learning-candidate',
+            projectId,
+            trustTier: 'candidate',
+            meta: {
+              id: candidateId,
+              candidateId,
+              schemaVersion: 1,
+              status: 'proposed',
+              signature,
+              kind: first.meta?.kind ?? null,
+              scope,
+              proposalType: PROPOSAL_TYPE_BY_KIND[first.meta?.kind] ?? 'knowledge',
+              condition: first.meta?.condition ?? `when ${first.meta?.kind ?? 'signal'} recurs`,
+              proposedDelta: draft.proposedDelta,
+              target: draft.target,
+              evidenceRefs,
+              occurrences: group.length,
+              sessions: sessions.size,
+              conflicts,
+            },
+          },
+          idempotencyKey: `cand:${projectId ?? ''}|${signature}`,
+          actor: 'learning',
+        },
+        // Candidate text differs from its source observations under the same
+        // meta.signature — generic classification would REVIEW-archive it as
+        // 'contradiction'. Dedupe is the signature scan above + journal.
+        { classifyAdd: () => ({ action: 'ADD' }) },
+      );
+      if (res.status === 'ok' || res.status === 'duplicate') return res.record ?? null;
+      return null;
+    } catch {
+      return null;
+    }
   }
 
   return firstExisting;

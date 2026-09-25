@@ -123,3 +123,39 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (ProtectiveFalcon) / RED_OUTPUT: `Tests 5 failed | 2 passed (7)` — trust_tier assertions, idempotent re-observe/re-register, persistOverlayStatus export all failed pre-implementation.
+
+### Changes
+
+- `src/core/memory/learningCandidates.js` — `observeLearningSignal` and
+  `maybeCreateCandidate` now write via `mutateMemory` op:'add' with
+  `actor:'learning'`, `trustTier:'observation'`/`'candidate'`, and
+  idempotency keys `obs:sha1(signature|sessionId)` / `cand:projectId|signature`.
+  `classifyAdd` overridden to ADD: recurring signals share meta.signature
+  with different text, which generic classification REVIEW-archives as
+  'contradiction' — dedupe is the journal + signature scan instead.
+  rejected/conflict/corrupt/throws → null (NEVER-THROWS preserved).
+- `src/core/memory/deltaOverlays.js` — `registerOverlay` via mutateMemory
+  op:'add' with `ov:<overlay.id>` key (re-register returns the existing
+  record — single record per spec); `persistOverlayStatus` (now exported)
+  and `rollbackOverlay` via op:'update' with `expectedRevision` from the
+  fetched record — conflict → null, no write. `persistOverlayStatus`
+  accepts `{expectedRevision}` override; status 'approved' sets
+  `trust_tier:'verified'`; registerOverlay stamps 'verified' for
+  pre-approved overlays, 'candidate' otherwise.
+- `src/core/memory/recordStore.js` — added `'trust_tier'` to
+  PATCHABLE_FIELDS so approval transitions can promote the tier.
+- `src/core/memory/store.js` — `resolvePatternCandidateV2` approve path
+  sets `trust_tier:'verified'` on the promoted record (test case 6).
+- `tests/core/memoryWritersGuard.test.js` — new, cases 1–7.
+
+### Verification
+
+- `vitest run tests/core/learningCandidates.test.js tests/core/deltaOverlays.test.js tests/core/patternProposals.test.js tests/core/mutateMemory.test.js` → 44 passed.
+- `tests/core/memoryWritersGuard.test.js` → 7 passed.
+- Adjacent: memoryRecordsSchema/memoryLifecycle/memoryRetrieval/memoryPolicy/memoryMigration → 68 passed.
+- `git diff --check` → clean.
+- Stage gating unchanged ('off' → null/[] before any write); rollbackOverlay live at every stage; unapproved records keep non-authoritative tiers + provenance.

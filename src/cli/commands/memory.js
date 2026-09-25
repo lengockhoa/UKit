@@ -8,22 +8,20 @@ import {
   runProjectHygiene,
 } from '../../core/memory/store.js';
 import {
-  addRecord,
   getRecord,
   loadRecords,
   queryRecords,
   stats as v2Stats,
-  updateRecord,
 } from '../../core/memory/storeV2.js';
 import {
-  addUserRecord,
   getUserRecord,
   queryUserRecords,
-  removeUserRecord,
-  updateUserRecord,
   userMemoryStats,
 } from '../../core/memory/userMemory.js';
 import { runMigration } from '../../core/memory/migrate.js';
+import { mutateMemory } from '../../core/memory/mutateMemory.js';
+import { redactWritePayload } from '../../core/memory/writeGuard.js';
+import { deletePromptCacheEntries } from '../../core/token/index.js';
 import { getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
@@ -94,6 +92,30 @@ async function listAllPendingPatternCandidates(projectRoot, runtimePaths) {
   }
   return results;
 }
+// FR-025: guard rejections surface labels only — never the matched value or
+// record body. Returns true when the result was a handled rejection.
+function printGuardRejection(res) {
+  const labels = Array.isArray(res.labels) && res.labels.length > 0
+    ? res.labels.join(', ')
+    : 'unknown';
+  console.log(`[UKit] rejected: ${res.reason ?? 'secret-detected'} (${labels})`);
+}
+
+// Shared mutateMemory error mapping for CLI write ops: conflict/not-found/
+// corrupt become thrown errors; rejected prints labels and returns quietly.
+function handleMutationResult(res, { notFoundMessage }) {
+  if (res.status === 'ok') return res;
+  if (res.status === 'not-found') throw new Error(notFoundMessage);
+  if (res.status === 'conflict') {
+    throw new Error(`Write conflict (${res.reason ?? 'revision-mismatch'}) — a concurrent writer won; re-run the command.`);
+  }
+  if (res.status === 'rejected') {
+    printGuardRejection(res);
+    return res;
+  }
+  throw new Error(`Memory write failed: ${res.status}${res.reason ? ` — ${res.reason}` : ''}`);
+}
+
 
 // ---- `ukit memory v2` ops (SPEC §11) ----
 
@@ -151,13 +173,29 @@ async function runMemoryV2(projectRoot, args) {
       throw new Error(`Cannot promote ${record.type} records (only derived_fact or episode).`);
     }
     // Explicit approval only — no auto-promotion (SPEC §11,
-    // memoryV2.promotion.episodeToRuleRequiresApproval).
-    const updated = await updateRecord(projectRoot, id, {
-      type: 'project_rule',
-      scope: 'repo',
-      provenance: `${record.provenance ?? 'manual'};promoted-from:${record.id}`,
+    // memoryV2.promotion.episodeToRuleRequiresApproval). The write goes
+    // through mutateMemory with expectedRevision so a concurrent writer
+    // surfaces as a conflict instead of a silent clobber (FR-023).
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      {
+        op: 'update',
+        payload: {
+          id,
+          patch: {
+            type: 'project_rule',
+            scope: 'repo',
+            provenance: `${record.provenance ?? 'manual'};promoted-from:${record.id}`,
+          },
+        },
+        expectedRevision: record.revision,
+      },
+    );
+    const handled = handleMutationResult(res, {
+      notFoundMessage: `Memory v2 record not found: ${id}`,
     });
-    console.log(`[UKit] Promoted ${updated.id} → project_rule.`);
+    if (handled.status !== 'ok') return;
+    console.log(`[UKit] Promoted ${handled.record.id} → project_rule.`);
     return;
   }
 
@@ -166,10 +204,22 @@ async function runMemoryV2(projectRoot, args) {
     if (!id) {
       throw new Error('Missing record id. Usage: ukit memory v2 stale <id>');
     }
-    const updated = await updateRecord(projectRoot, id, { status: 'stale' });
-    if (!updated) {
+    const record = await getRecord(projectRoot, id);
+    if (!record) {
       throw new Error(`Memory v2 record not found: ${id}`);
     }
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      {
+        op: 'update',
+        payload: { id, patch: { status: 'stale' } },
+        expectedRevision: record.revision,
+      },
+    );
+    const handled = handleMutationResult(res, {
+      notFoundMessage: `Memory v2 record not found: ${id}`,
+    });
+    if (handled.status !== 'ok') return;
     console.log(`[UKit] Marked ${id} as stale.`);
     return;
   }
@@ -191,17 +241,16 @@ async function runMemoryV2(projectRoot, args) {
     console.log(`[UKit] v2 store: ${stats.total} record(s) — ${JSON.stringify(stats.byType)}`);
     return;
   }
-
   throw new Error(`Unknown memory v2 op: ${op}. Expected list|show|promote|stale|migrate.`);
 }
 
 // ---- `ukit memory --user` — user-level store at ~/.ukit (FR-011) ----
 // Same v2 record document, no v1→v2 migration (the user layer starts at v2).
-// Ops: list|add|get|update|forget|stats; an optional `v2` token is accepted so
+// Ops: list|add|get|update|forget|purge|stats; an optional `v2` token is accepted so
 // `memory --user v2 add` and `memory --user add` are equivalent. Any other
 // subcommand under --user is a misuse error — v1 lanes stay project-level.
 
-const USER_MEMORY_OPS = new Set(['list', 'add', 'get', 'update', 'forget', 'stats']);
+const USER_MEMORY_OPS = new Set(['list', 'add', 'get', 'update', 'forget', 'purge', 'stats']);
 
 async function runUserMemory(homeDir, args) {
   const rest = (args[0] ?? '').toLowerCase() === 'v2' ? args.slice(1) : args;
@@ -210,7 +259,7 @@ async function runUserMemory(homeDir, args) {
 
   if (!USER_MEMORY_OPS.has(op)) {
     throw new Error(
-      `--user only supports v2 ops (list|add|get|update|forget|stats); got "${op}".`,
+      `--user only supports v2 ops (list|add|get|update|forget|purge|stats); got "${op}".`,
     );
   }
 
@@ -242,15 +291,32 @@ async function runUserMemory(homeDir, args) {
     if (!text) {
       throw new Error('Missing record text. Usage: ukit memory --user add [--type <type>] [--scope <scope>] <text>');
     }
-    const record = await addUserRecord({
-      type: typeFlag.value ?? 'derived_fact',
-      scope: scopeFlag.value ?? 'user',
-      text,
-      provenance: provenanceFlag.value ?? 'cli',
-      createdBy: 'cli',
-    }, { homeDir });
-    console.log(`[UKit] Added user record ${record.id}.`);
-    return;
+    const res = await mutateMemory(
+      { kind: 'user', homeDir },
+      {
+        op: 'add',
+        payload: {
+          type: typeFlag.value ?? 'derived_fact',
+          scope: scopeFlag.value ?? 'user',
+          text,
+          provenance: provenanceFlag.value ?? 'cli',
+          createdBy: 'cli',
+        },
+      },
+    );
+    if (res.status === 'ok') {
+      console.log(`[UKit] Added user record ${res.record.id}.`);
+      return;
+    }
+    if (res.status === 'duplicate') {
+      console.log(`[UKit] User record already exists${res.record ? ` (${res.record.id})` : ''}.`);
+      return;
+    }
+    if (res.status === 'rejected') {
+      printGuardRejection(res);
+      return;
+    }
+    throw new Error(`User memory add failed: ${res.status}${res.reason ? ` — ${res.reason}` : ''}`);
   }
 
   if (op === 'get') {
@@ -283,11 +349,15 @@ async function runUserMemory(homeDir, args) {
     if (Object.keys(patch).length === 0) {
       throw new Error('Nothing to update. Pass --status/--type/--scope or new text.');
     }
-    const updated = await updateUserRecord(id, patch, { homeDir });
-    if (!updated) {
-      throw new Error(`User memory record not found: ${id}`);
-    }
-    console.log(`[UKit] Updated user record ${updated.id}.`);
+    const res = await mutateMemory(
+      { kind: 'user', homeDir },
+      { op: 'update', payload: { id, patch } },
+    );
+    const handled = handleMutationResult(res, {
+      notFoundMessage: `User memory record not found: ${id}`,
+    });
+    if (handled.status !== 'ok') return;
+    console.log(`[UKit] Updated user record ${handled.record.id}.`);
     return;
   }
 
@@ -296,14 +366,40 @@ async function runUserMemory(homeDir, args) {
     if (!id) {
       throw new Error('Missing record id. Usage: ukit memory --user forget <id>');
     }
-    const removed = await removeUserRecord(id, { homeDir });
-    if (!removed) {
-      throw new Error(`User memory record not found: ${id}`);
-    }
+    // forget = archive semantics (SPEC G5) — the record stays in the store
+    // with status:'archived' so tombstone/review invariants hold.
+    const res = await mutateMemory(
+      { kind: 'user', homeDir },
+      { op: 'forget', payload: { id } },
+    );
+    const handled = handleMutationResult(res, {
+      notFoundMessage: `User memory record not found: ${id}`,
+    });
+    if (handled.status !== 'ok') return;
     console.log(`[UKit] Forgot user record ${id}.`);
     return;
   }
 
+  if (op === 'purge') {
+    const confirm = opArgs.includes('--confirm');
+    const id = opArgs.filter((a) => a !== '--confirm').join(' ').trim();
+    if (!id) {
+      throw new Error('Missing record id. Usage: ukit memory --user purge <id> --confirm');
+    }
+    if (!confirm) {
+      throw new Error(`Refusing to purge user record ${id} — re-run with --confirm.`);
+    }
+    const res = await mutateMemory(
+      { kind: 'user', homeDir },
+      { op: 'purge', payload: { id }, confirmScope: 'user' },
+    );
+    const handled = handleMutationResult(res, {
+      notFoundMessage: `User memory record not found: ${id}`,
+    });
+    if (handled.status !== 'ok') return;
+    console.log(`[UKit] Purged ${id} (tombstone recorded).`);
+    return;
+  }
   // op === 'stats'
   const stats = await userMemoryStats({ homeDir });
   console.log(`[UKit] User memory: total=${stats.total} byType=${JSON.stringify(stats.byType)} byStatus=${JSON.stringify(stats.byStatus)} invalidSkipped=${stats.invalidSkipped}`);
@@ -482,18 +578,39 @@ async function runMemoryEpisode(projectRoot, args) {
 
   const ttlDays = Number(config?.memoryV2?.episodeTtlDays) || 90;
   const projectId = (await detectProjectContext(projectRoot)).project.name;
-  const record = await addRecord(projectRoot, {
-    type: 'episode',
-    scope: 'session',
-    text,
-    provenance: 'exec-ledger',
-    confidence: 0.6,
-    createdBy: 'episode-hook',
-    projectId,
-    validUntil: Date.now() + ttlDays * 24 * 60 * 60 * 1000,
-    meta: { sessionId, ledgerKey },
-  });
-  console.log(`[UKit] episode: recorded ${record.id} for session ${sessionId}`);
+  // FR-023: the add goes through mutateMemory with the ledger key as the
+  // idempotency key — a hook-invoked rerun is a journal 'duplicate' even if
+  // the meta.ledgerKey fast-path above is bypassed.
+  const res = await mutateMemory(
+    { kind: 'project', projectRoot },
+    {
+      op: 'add',
+      idempotencyKey: ledgerKey,
+      payload: {
+        type: 'episode',
+        scope: 'session',
+        text,
+        provenance: 'exec-ledger',
+        confidence: 0.6,
+        createdBy: 'episode-hook',
+        projectId,
+        validUntil: Date.now() + ttlDays * 24 * 60 * 60 * 1000,
+        meta: { sessionId, ledgerKey },
+      },
+    },
+  );
+  if (res.status === 'duplicate') {
+    console.log('[UKit] episode: already recorded');
+    return;
+  }
+  if (res.status === 'rejected') {
+    printGuardRejection(res);
+    return;
+  }
+  if (res.status !== 'ok') {
+    throw new Error(`episode write failed: ${res.status}${res.reason ? ` — ${res.reason}` : ''}`);
+  }
+  console.log(`[UKit] episode: recorded ${res.record.id} for session ${sessionId}`);
 }
 
 export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = [] }) {
@@ -738,25 +855,51 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     return;
   }
 
-  if (subcommand === 'export') {
-    const data = await exportMemory(projectRoot);
-    console.log(JSON.stringify(data, null, 2));
+  if (subcommand === 'purge') {
+    const memoryId = rest.join(' ').trim();
+    if (!memoryId) {
+      throw new Error('Missing memory id. Usage: ukit memory purge <id>');
+    }
+    // FR-023/§9: purge removes the record, writes a tombstone, then sweeps
+    // prompt-cache entries that embedded the purged record's text.
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      { op: 'purge', payload: { id: memoryId } },
+    );
+    const handled = handleMutationResult(res, {
+      notFoundMessage: `Memory record not found: ${memoryId}`,
+    });
+    if (handled.status !== 'ok') return;
+    await deletePromptCacheEntries(projectRoot, { selectedIds: [memoryId] });
+    console.log(`[UKit] Purged ${memoryId} (tombstone recorded).`);
     return;
   }
+
+  if (subcommand === 'export') {
+    const data = await exportMemory(projectRoot);
+    // FR-023/025: defense-in-depth redaction at the CLI boundary too —
+    // store.js exportMemory already redacts, this catches any future lane.
+    const { config } = await inspectRuntimeConfig(projectRoot);
+    const { payload: safe } = redactWritePayload({ meta: data }, { config });
+    console.log(JSON.stringify(safe.meta, null, 2));
+    return;
+  }
+
 
   throw new Error(`Unknown memory subcommand: ${subcommand}. Run "ukit memory help".`);
 }
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|export|propose|approve|reject|learn|promote|episode|hygiene> [args]');
+  console.log('Usage: ukit memory <list|search|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|hygiene> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
   console.log('  list --pending     List pending pattern candidates awaiting approval');
   console.log('  search <query>     Search memory summaries and content');
   console.log('  recall <task>      Print a compact previous-context block for the current task');
-  console.log('  forget <id>        Remove one memory item by id');
+  console.log('  forget <id>        Archive one memory item by id');
+  console.log('  purge <id>         Remove a v2 record + tombstone it, and sweep prompt-cache entries');
   console.log('  export             Print all memory as JSON');
   console.log('  propose "<text>" [--category <name>] [--project <id>]  Propose a project convention for human approval');
   console.log('  approve <id> [--project <id>]  Approve a pending pattern candidate into project conventions');
@@ -766,5 +909,5 @@ export function printMemoryHelp() {
   console.log('  episode [--dry-run] [--session <id>]  Write a session episode record from the exec-ledger');
   console.log('  hygiene [--project <id>]  Run decision-conflict resolution + session archiving now');
   console.log('  v2 <list|show|promote|stale|migrate>  Operate on the project v2 record store');
-  console.log('  --user [v2] <list|add|get|update|forget|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json');
+  console.log('  --user [v2] <list|add|get|update|forget|purge|stats>  Operate on the user-level store at ~/.ukit/storage/memory/v2/records.json (purge requires --confirm)');
 }

@@ -30,7 +30,8 @@
 
 import crypto from 'node:crypto';
 import { loadRuntimeConfig, resolveConfigStage } from '../runtimeConfig.js';
-import { addRecord, queryRecords, updateRecord } from './storeV2.js';
+import { queryRecords } from './storeV2.js';
+import { mutateMemory } from './mutateMemory.js';
 
 export const OVERLAY_PROVENANCE = 'delta-overlay';
 export const OVERLAY_OPS = Object.freeze(['insert', 'suppress', 'replace-field']);
@@ -261,13 +262,29 @@ async function findOverlayRecord(projectRoot, overlayId) {
   ) ?? null;
 }
 
-async function persistOverlayStatus(projectRoot, overlayId, status, extraMeta = {}) {
+export async function persistOverlayStatus(projectRoot, overlayId, status, extraMeta = {}, { expectedRevision } = {}) {
   try {
     const record = await findOverlayRecord(projectRoot, overlayId);
     if (!record) return null;
-    return await updateRecord(projectRoot, record.id, {
-      meta: { ...record.meta, status, ...extraMeta },
-    });
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      {
+        op: 'update',
+        payload: {
+          id: record.id,
+          patch: {
+            meta: { ...record.meta, status, ...extraMeta },
+            // Approval is a trust transition — the overlay becomes
+            // authoritative (FR-018); other statuses keep the tier.
+            ...(status === 'approved' ? { trust_tier: 'verified' } : {}),
+          },
+        },
+        expectedRevision: expectedRevision ?? record.revision ?? 1,
+        actor: 'learning',
+      },
+    );
+    if (res.status === 'ok') return res.record;
+    return null;
   } catch {
     return null;
   }
@@ -357,22 +374,33 @@ export async function registerOverlay(projectRoot, overlay) {
   };
 
   const existing = await findOverlayRecord(projectRoot, overlay.id);
-  if (existing) {
-    return updateRecord(projectRoot, existing.id, {
-      meta: { ...existing.meta, ...meta, registeredAt: existing.meta?.registeredAt ?? meta.registeredAt },
-    });
-  }
+  if (existing) return existing;
 
-  return addRecord(projectRoot, {
-    type: 'derived_fact',
-    scope: OVERLAY_TO_RECORD_SCOPE[overlay.scope] ?? 'session',
-    text: `Delta overlay ${overlay.id} on ${overlay.baseContract}@${overlay.baseVersion} (${overlay.operations.length} op${overlay.operations.length === 1 ? '' : 's'})`,
-    provenance: OVERLAY_PROVENANCE,
-    confidence: 0.8,
-    createdBy: 'delta-overlay',
-    projectId: overlay.projectId ?? null,
-    meta,
-  });
+  try {
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      {
+        op: 'add',
+        payload: {
+          type: 'derived_fact',
+          scope: OVERLAY_TO_RECORD_SCOPE[overlay.scope] ?? 'session',
+          text: `Delta overlay ${overlay.id} on ${overlay.baseContract}@${overlay.baseVersion} (${overlay.operations.length} op${overlay.operations.length === 1 ? '' : 's'})`,
+          provenance: OVERLAY_PROVENANCE,
+          confidence: 0.8,
+          createdBy: 'delta-overlay',
+          projectId: overlay.projectId ?? null,
+          trustTier: meta.status === 'approved' ? 'verified' : 'candidate',
+          meta,
+        },
+        idempotencyKey: `ov:${overlay.id}`,
+        actor: 'learning',
+      },
+    );
+    if (res.status === 'ok' || res.status === 'duplicate') return res.record ?? null;
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -382,16 +410,33 @@ export async function registerOverlay(projectRoot, overlay) {
  */
 export async function rollbackOverlay(projectRoot, overlayId) {
   if (!isNonEmptyString(overlayId)) return null;
-  const record = await findOverlayRecord(projectRoot, overlayId);
-  if (!record) return null;
-  return updateRecord(projectRoot, record.id, {
-    meta: {
-      ...record.meta,
-      status: 'expired',
-      enabled: false,
-      rolledBackAt: Date.now(),
-    },
-  });
+  try {
+    const record = await findOverlayRecord(projectRoot, overlayId);
+    if (!record) return null;
+    const res = await mutateMemory(
+      { kind: 'project', projectRoot },
+      {
+        op: 'update',
+        payload: {
+          id: record.id,
+          patch: {
+            meta: {
+              ...record.meta,
+              status: 'expired',
+              enabled: false,
+              rolledBackAt: Date.now(),
+            },
+          },
+        },
+        expectedRevision: record.revision ?? 1,
+        actor: 'learning',
+      },
+    );
+    if (res.status === 'ok') return res.record;
+    return null;
+  } catch {
+    return null;
+  }
 }
 
 /**

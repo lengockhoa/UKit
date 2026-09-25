@@ -989,6 +989,9 @@ describe('memory episode', () => {
     const doc = JSON.parse(readFileSync(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), 'utf8'));
     doc.records = doc.records.filter((r) => r.type !== 'episode');
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), JSON.stringify(doc, null, 2));
+    // TASK-007: episode writes are journaled by ledgerKey — reset the journal
+    // too so the fixture's "fresh state" really is fresh.
+    await fs.rm(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'mutation-journal.json'), { force: true });
 
     await capture(() => runMemory({ projectRoot: tmpDir, argv: ['episode'] }));
     episodes = await queryRecords(tmpDir, { type: 'episode' });
@@ -1054,7 +1057,9 @@ describe('memory --user', () => {
     expect(statsOut).toContain('stale');
 
     await capture(['--user', 'v2', 'forget', id]);
+    // forget = archive semantics (SPEC G5) — the record stays, status archived.
     const doc = JSON.parse(await fs.readFile(userRecordsPath(), 'utf8'));
-    expect(doc.records).toHaveLength(0);
+    expect(doc.records).toHaveLength(1);
+    expect(doc.records[0].status).toBe('archived');
   });
 });
