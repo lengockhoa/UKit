@@ -117,3 +117,36 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (TensePython) / RED_OUTPUT: `FAIL tests/bench/memoryAblation.test.js — Failed to load url ../../scripts/bench/memory-ablation.mjs … Does the file exist?` (0 tests collected)
+
+### 2026-09-25 · executor · devin/swe-2
+
+Implemented `scripts/bench/memory-ablation.mjs`: `createVariant(name,
+{recordsPath, projectRoot, importSqlite?})` with `lexical` (full scan),
+`inverted` (token→postings, `invalidate(generation)` rebuilds only on
+generation change), `sqlite-fts5` (`node:sqlite` dynamic import →
+`{supported:false, reason}` when absent; `records_mirror` + contentless
+`records_fts` over context-independently-eligible text; phrase-MATCH per
+token so FTS tokenizer differences cannot drop candidates). All variants
+share the imported `eligible()`/`resolveEffectiveScope()` policy and the
+same scoring/sort pipeline — parity is measured by test 2. `--compare`
+runs every variant and writes per-variant verdict (`measured|unsupported`)
++ correctness + latency report; `runCompare` exported for injection tests.
+
+Fixes landed while implementing:
+- `memory-corpus.mjs`: planted positive/stale/injection/multilingual
+  records now bound to `scope:'repo', project_id:'proj-alpha'` — previously
+  random scope/project made `eligible()` deny them, so positive queries
+  could never return their relevantIds (TASK-001 generator bug).
+- FTS5 `MATCH` must reference the table name (`records_fts MATCH`), not a
+  join alias — first draft silently measured an error path.
+
+Verification (all PASS):
+- `vitest run tests/bench/memoryAblation.test.js` — 6/6 (RED → GREEN)
+- `vitest run tests/bench/` — 57/57 (corpus change regression-safe)
+- `node scripts/bench/memory-corpus.mjs --tier small --out /tmp/c59-corpus-t004-b` — ok
+- `node scripts/bench/memory-ablation.mjs --fixture-root … --compare --out …` — lexical/inverted/sqlite-fts5 all `measured`, p@5=0.2 each
+- `git diff --check` — clean; changes left UNCOMMITTED.

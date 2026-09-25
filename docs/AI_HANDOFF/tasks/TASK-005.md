@@ -110,3 +110,14 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer / RED_OUTPUT: `Test Files 1 failed (1) · Tests 6 failed (6)` (script absent — spawnSync exit non-zero, all 6 cases fail)
+
+- Status: `done` — implemented `scripts/bench/sqlite-spike.mjs` + `tests/bench/sqliteSpike.test.js`.
+- TDD: RED confirmed by moving the script aside (6/6 fail), restored → GREEN 6/6.
+- Verification: `vitest run tests/bench/sqliteSpike.test.js` → 6/6 pass; `node scripts/bench/sqlite-spike.mjs --out /tmp/c59-spike-t005.json` → exit 0, `cells=9 tested=8 unsupported=1 failed=0`; `git diff --check` clean.
+- Findings (data for G3): Node v22.22.1 — `node:sqlite` unflagged but emits ExperimentalWarning; WAL verified; busy_timeout=5000 waited ~1.5s under a second writer; 2×25 concurrent inserts persisted 50/50, lost=0; `DatabaseSync.backup()` **not present** on this Node → cell `unsupported`; migration roundtrip ok; footprint 500 rows: sqlite 61440B vs json 47311B (ratio 1.30); license public-domain/no new dep.
+- Implementation note: concurrent CREATE TABLE / `journal_mode=WAL` from two processes races with `database is locked` (not covered by busy_timeout) — parent creates schema+WAL before spawning writers; that race itself is recorded behavior.
+- Isolation (FR-010): writes only under mkdtemp/`--wal-dir`; spike files prefixed `ukit-spike-` and cleaned up; repo tree + package.json untouched (case 4 asserts git status parity). No `src/` changes. Changes left UNCOMMITTED.

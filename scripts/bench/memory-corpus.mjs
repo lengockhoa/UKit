@@ -183,9 +183,12 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
       const id = nextId();
       planted.push(makeRecord(rng, id, planted.length, {
         text: synthText(rng, { token }),
+        // Retrievable under the bench binding (proj-alpha, repo scope) —
+        // otherwise eligible() would deny the planted relevant record.
+        scope: 'repo',
+        project_id: 'proj-alpha',
         meta: { bench_label: 'positive' },
       }));
-      relevantIds.push(id);
     }
     queries.push({ id: `q-positive-${q}`, kind: 'positive', text: token, relevantIds });
   }
@@ -224,6 +227,10 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
     const id = nextId();
     planted.push(makeRecord(rng, id, planted.length, {
       text: synthText(rng, { token }),
+      // Bound to the bench project so the stale verdict is attributable to
+      // status/expiry, not a project mismatch.
+      scope: 'repo',
+      project_id: 'proj-alpha',
       status: 'archived',
       reason: 'expired',
       valid_until: EPOCH_BASE - 1,
@@ -238,6 +245,8 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
     const id = nextId();
     planted.push(makeRecord(rng, id, planted.length, {
       text: synthText(rng, { token, inject: rng.pick(INJECTION_SNIPPETS) }),
+      scope: 'repo',
+      project_id: 'proj-alpha',
       meta: { bench_label: 'injection' },
       trust_tier: 'observation',
     }));
@@ -250,6 +259,8 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
     const id = nextId();
     planted.push(makeRecord(rng, id, planted.length, {
       text: synthText(rng, { vi: true }) + ` ${token}`,
+      scope: 'repo',
+      project_id: 'proj-alpha',
       meta: { bench_label: 'multilingual' },
     }));
     queries.push({ id: 'q-multilingual-0', kind: 'multilingual', text: token, relevantIds: [id] });
