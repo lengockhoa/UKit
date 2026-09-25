@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute decision-first-runtime G5 slice (DR-07,08): adapters/context/quality — generic + selected parser, bounded context, deterministic completion evidence. No fabricated pass; raw output not sent wholesale; failed verification blocks PASS. Shadow + quality comparison. omp-scoped.
+Goal: Execute decision-first-runtime G6 slice (DR-09): selective optimization — caller-wait promotion/profile, optional deeper adapter/decision, resource policy. Pre-registered non-inferiority quality floor + wall/resource target pass or rollback. No default adaptation from one noisy run. omp-scoped.
 Base: main
 Phase: P2.5
-Cursor: P2 done — SPEC.md + PLAN.md written (4 tasks; W1=TASK-001 adapters ∥ TASK-002 context; W2=TASK-003 completionGate ∥ TASK-004 quality+flags); tasks/TASK-001..004 ready; INDEX/ACTIVE updated; Model-Tier Guard Override approved_by human (C52-C66 precedent)
-Next: P3 — spawn executors for W1 (TASK-001 ∥ TASK-002), RED→GREEN, then reviewer per task
+Cursor: P2 planning done — SPEC.md (G6-FR01–06, §5 pre-registered gate), PLAN.md (override + waves W1∥/W2∥), TASK-001..004 ready in INDEX.md, ACTIVE.md C68
+Next: Phase 3 — execute wave W1 (TASK-001 promotion.js + TASK-002 resourcePolicy.js, parallel), then W2 (TASK-003 flag wiring + TASK-004 evaluation gate)
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/1

@@ -5,10 +5,16 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: none — C67 archived to archive/cycle-67/ (all tasks done). Queued remainder: decision-first-runtime G6–G7.
+Cycle: C68 — decision-first-runtime G6 (DR-09 selective optimization, omp-scoped). C67 archived to archive/cycle-67/.
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C67 | C67 decision-first-runtime G5 — 4/4 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-67/ |
+|TASK-001 | G6 caller-wait promotion profile (selectWaitPolicy) | P2 | M | ready | - | - | tasks/TASK-001.md |
+|TASK-002 | G6 resource policy (selectResourcePolicy) | P2 | M | ready | - | - | tasks/TASK-002.md |
+|TASK-003 | G6 flag wiring + safe integration fallback | P2 | M | ready | - | - | tasks/TASK-003.md |
+|TASK-004 | G6 paired A/B evaluation gate (pass-or-rollback) | P2 | M | ready | - | - | tasks/TASK-004.md |
 
-Updated: 2026-09-24 (C67 finalized + archived)
+Wave map: W1 = TASK-001 ∥ TASK-002 · W2 = TASK-003 ∥ TASK-004 (W2 depends on W1).
+Queued remainder after C68: decision-first-runtime G7 (DR-10 replay/operational delivery).
+
+Updated: 2026-09-25 (C68 planned)
