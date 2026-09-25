@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { formatImpactConfidenceSummary, resolveImpactContext } from '../../src/index/impactContext.js';
+import { INDEX_ARTIFACTS } from '../../src/index/paths.js';
 
 describe('resolveImpactContext', () => {
   test('returns callees and callers for a changed symbol', async () => {
@@ -140,5 +141,73 @@ describe('resolveImpactContext', () => {
     expect(summary).toContain('Symbols: buildCodeIndex');
     expect(summary).toContain('Risk: shared-index-runtime');
     expect(summary).toContain('Mirrors: template_project/.claude/ukit/index/lib/index-core.mjs');
+  });
+
+  test('skips poisoned item rows in calls.json instead of throwing', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-impact-context-corrupt-calls-'));
+
+    try {
+      await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, 'src/math.js'),
+        `export function addOne(value) { return value + 1; }`,
+      );
+      await fs.writeFile(
+        path.join(tmpDir, 'src/useMath.js'),
+        `import { addOne } from './math.js';
+         export function double(v) { return addOne(addOne(v)); }`,
+      );
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const callsPath = path.join(tmpDir, '.cache', 'index', INDEX_ARTIFACTS.calls);
+      const calls = JSON.parse(await fs.readFile(callsPath, 'utf8'));
+      calls.items = [null, 'corrupted', 42, ...calls.items];
+      await fs.writeFile(callsPath, JSON.stringify(calls));
+
+      const impact = await resolveImpactContext({
+        rootDir: tmpDir,
+        changedFiles: ['src/math.js'],
+        changedSymbols: ['addOne'],
+      });
+
+      expect(impact.callers).toContainEqual(expect.objectContaining({ filePath: 'src/useMath.js' }));
+      expect(impact.importers).toContain('src/useMath.js');
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('treats a non-array files.json items as empty instead of throwing', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-impact-context-corrupt-files-'));
+
+    try {
+      await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, 'src/math.js'),
+        `export function addOne(value) { return value + 1; }`,
+      );
+      await fs.writeFile(
+        path.join(tmpDir, 'src/useMath.js'),
+        `import { addOne } from './math.js';
+         export function double(v) { return addOne(addOne(v)); }`,
+      );
+      await buildCodeIndex({ rootDir: tmpDir });
+
+      const filesPath = path.join(tmpDir, '.cache', 'index', INDEX_ARTIFACTS.files);
+      const files = JSON.parse(await fs.readFile(filesPath, 'utf8'));
+      files.items = 'corrupted';
+      await fs.writeFile(filesPath, JSON.stringify(files));
+
+      const impact = await resolveImpactContext({
+        rootDir: tmpDir,
+        changedFiles: ['src/math.js'],
+        changedSymbols: ['addOne'],
+      });
+
+      expect(impact.callers).toContainEqual(expect.objectContaining({ filePath: 'src/useMath.js' }));
+      expect(impact.importers).toContain('src/useMath.js');
+    } finally {
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

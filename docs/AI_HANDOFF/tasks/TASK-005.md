@@ -21,6 +21,8 @@ Two index-consumer bugs: (a) `resolveImpactContext` derefs raw artifact `items` 
 
 ## Progress
 
+- 2026-09-25T22:40:06+0700 · milestone: safeItems-impact-lane+excluded-dir-hints · last-green: 43/43 vitest (impactContext 6, indexIncrementalRefresh 15, indexCoreParity 22) + 109 adjacent index tests · files: src/index/impactContext.js, src/index/buildIndex.js, template_project/.claude/ukit/index/lib/index-core.mjs, tests/index/impactContext.test.js, tests/index/indexIncrementalRefresh.test.js · drift: .claude/ukit/index/lib/index-core.mjs absent from worktree (gitignored) — synced byte-identical copy into worktree .claude/ and main-repo .claude/ to satisfy the twin-identity criterion
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -66,3 +68,35 @@ yarn vitest run tests/index/impactContext.test.js tests/index/indexIncrementalRe
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (Exec005-2)
+SUMMARY: Routed calls/imports/files artifact item lists through a `safeItems` object-row filter in `resolveImpactContext` (src + mirror), and added an `EXCLUDED_DIR_NAMES` segment skip in `resolveChangedHintUpdates` so hinted paths under excluded directories are no-ops instead of index upserts/removals.
+TEST_PLAN_FOLLOWED: task §Test Cases — cases 1–5 covered (case 1 via existing happy-path tests; 2+5 new tests in impactContext.test.js; 3+4 new tests in indexIncrementalRefresh.test.js)
+FILES_CHANGED:
+  - src/index/impactContext.js: added `safeItems` helper (same contract as queryIndex.js); `callItems`/`importItems`/`indexedFileSet` now consume object rows only
+  - src/index/buildIndex.js: `resolveChangedHintUpdates` skips hints whose path contains an `EXCLUDED_DIR_NAMES` segment (predicate identical to `collectGitTrackedFiles`)
+  - template_project/.claude/ukit/index/lib/index-core.mjs: identical edits at the bundled mirror (`safeItems` already existed there — reused)
+  - tests/index/impactContext.test.js: +2 regression tests (poisoned calls.json rows, non-array files.json items)
+  - tests/index/indexIncrementalRefresh.test.js: +2 tests (node_modules hint no-op; mixed .cache+legit hint still incremental)
+TESTS_ADDED:
+  - tests/index/impactContext.test.js: 'skips poisoned item rows in calls.json instead of throwing', 'treats a non-array files.json items as empty instead of throwing'
+  - tests/index/indexIncrementalRefresh.test.js: 'does not index a hinted file under node_modules', 'still upserts the legitimate file when hints mix excluded and valid paths'
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/index/impactContext.test.js tests/index/indexIncrementalRefresh.test.js tests/index/indexCoreParity.test.js (inside .worktrees/task-005)
+  result: 43 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/index/impactContext.test.js (6 tests) 130ms
+    ✓ tests/index/indexIncrementalRefresh.test.js (15 tests) 656ms
+    ✓ tests/index/indexCoreParity.test.js (22 tests) 875ms
+    Test Files  3 passed (3)
+    Tests  43 passed (43)
+  regression: queryIndexRobustness + relatedTestsRobustness + indexing + indexDiscoveryLiveness → 109 pass / 0 fail
+  red_evidence: pre-fix run — 4 new tests failed: TypeError on null row (item.filePath), TypeError "corrupted".map, parsedFiles contained 'node_modules/pkg/index.js', parsedFiles contained '.cache/hinted.ts'
+ISSUES: `.claude/ukit/index/lib/index-core.mjs` is gitignored and absent from the worktree; synced the edited template twin into worktree `.claude/` and the main-repo `.claude/` copy — all three byte-identical (verified via cmp)
+HANDOFF_TO_REVIEWER: yes — per handoff-fullstack Quality Gate
+NEXT: ready for review

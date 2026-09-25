@@ -697,6 +697,13 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
     if (!isSafeContainedRelative(rootDir, relativePath)) {
       return null;
     }
+    // Hints under directories discovery never indexes are no-ops, not trust
+    // failures: `node_modules/`, `.cache/` and friends bypassed this lane and
+    // entered the index as phantom rows that kept the index perpetually stale.
+    // Same predicate as collectGitTrackedFiles.
+    if (relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment))) {
+      continue;
+    }
 
     const absolutePath = path.join(rootDir, relativePath);
     let stat = null;

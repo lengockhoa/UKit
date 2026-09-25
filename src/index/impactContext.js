@@ -31,6 +31,17 @@ async function readArtifact(rootDir, artifactName) {
   }
 }
 
+// Returns the artifact's item rows as plain objects, dropping poisoned rows
+// (null, undefined, primitives). Hand-corrupted or truncated `.cache/index/*.json`
+// files can carry `items: [null]` or `items: "corrupted"` — every consumer that
+// dereferences `item.filePath` must see only object rows.
+function safeItems(artifact) {
+  if (!artifact || typeof artifact !== 'object' || !Array.isArray(artifact.items)) {
+    return [];
+  }
+  return artifact.items.filter((entry) => entry && typeof entry === 'object');
+}
+
 function normalizePath(filePath) {
   return String(filePath ?? '').trim().replace(/\\/g, '/').replace(/^\.\//, '');
 }
@@ -93,9 +104,8 @@ export async function resolveImpactContext({
     readArtifact(absoluteRoot, INDEX_ARTIFACTS.files),
     loadRelatedTestArtifacts({ rootDir: absoluteRoot }),
   ]);
-
-  const callItems = callsArtifact.items ?? [];
-  const importItems = importsArtifact.items ?? [];
+  const callItems = safeItems(callsArtifact);
+  const importItems = safeItems(importsArtifact);
   const risk = classifyImpactRisk(normalizedChangedFiles);
   const mirrorCounterparts = findMirrorCounterparts(normalizedChangedFiles).slice(0, budget.maxMirrors);
 
@@ -145,8 +155,7 @@ export async function resolveImpactContext({
   // Non-relative specifiers (aliases like `@/x`, `~/x`, tsconfig paths) resolve
   // through the same machinery the index builder uses; relative specifiers keep
   // the candidate-list match so a changed file absent from files.json (e.g. a
-  // brand-new file) still counts.
-  const indexedFileSet = new Set((filesArtifact.items ?? []).map((item) => item.filePath));
+  const indexedFileSet = new Set(safeItems(filesArtifact).map((item) => item.filePath));
   const importAliasContext = importsNeedAliasContext(importItems)
     ? await loadImportAliasContext({ rootDir: absoluteRoot }).catch(() => null)
     : null;

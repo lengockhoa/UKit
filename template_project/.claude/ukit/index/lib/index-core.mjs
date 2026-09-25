@@ -694,6 +694,13 @@ async function resolveChangedHintUpdates(rootDir, changedPaths, previousRecordsB
     if (!isSafeContainedRelative(rootDir, relativePath)) {
       return null;
     }
+    // Hints under directories discovery never indexes are no-ops, not trust
+    // failures: `node_modules/`, `.cache/` and friends bypassed this lane and
+    // entered the index as phantom rows that kept the index perpetually stale.
+    // Same predicate as collectGitTrackedFiles.
+    if (relativePath.split('/').some((segment) => EXCLUDED_DIR_NAMES.has(segment))) {
+      continue;
+    }
 
     const absolutePath = path.join(rootDir, relativePath);
     let stat = null;
@@ -4319,8 +4326,8 @@ export async function resolveImpactContext({
     loadRelatedTestArtifacts({ rootDir: absoluteRoot }),
   ]);
 
-  const callItems = callsArtifact.items ?? [];
-  const importItems = importsArtifact.items ?? [];
+  const callItems = safeItems(callsArtifact);
+  const importItems = safeItems(importsArtifact);
   const risk = classifyImpactRisk(normalizedChangedFiles);
   const mirrorCounterparts = findMirrorCounterparts(normalizedChangedFiles).slice(0, budget.maxMirrors);
   const changedFileSet = new Set(normalizedChangedFiles);
@@ -4358,7 +4365,7 @@ export async function resolveImpactContext({
   // through the same machinery the index builder uses; relative specifiers keep
   // the candidate-list match so a changed file absent from files.json (e.g. a
   // brand-new file) still counts.
-  const indexedFileSet = new Set((filesArtifact.items ?? []).map((item) => item.filePath));
+  const indexedFileSet = new Set(safeItems(filesArtifact).map((item) => item.filePath));
   const importAliasContext = importsNeedAliasContext(importItems)
     ? await loadImportAliasContext({ rootDir: absoluteRoot }).catch(() => null)
     : null;

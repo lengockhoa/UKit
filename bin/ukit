@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runCli } from '../src/cli/index.js';
+import { resolveCliDeadlineMs } from '../src/cli/deadline.js';
 
 async function readPackageVersion(packageRoot) {
   const packageJsonPath = path.join(packageRoot, 'package.json');
@@ -15,19 +16,14 @@ async function readPackageVersion(packageRoot) {
   }
 }
 
-const DEFAULT_CLI_DEADLINE_MS = 120_000;
-
-function resolveCliDeadlineMs() {
-  const raw = Number(process.env.UKIT_CLI_DEADLINE_MS);
-  return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_CLI_DEADLINE_MS;
-}
-
 async function main() {
   // Overall wall-clock watchdog: individual fs/readline awaits inside runCli are
   // unbounded, so a wedged .ukit/external mount would park the CLI forever.
-  const deadlineMs = resolveCliDeadlineMs();
+  const argv = process.argv.slice(2);
+  const deadlineMs = resolveCliDeadlineMs(argv);
+  const commandLabel = argv.length > 0 ? argv.join(' ') : 'install';
   const watchdog = setTimeout(() => {
-    console.error(`[UKit] timed out after ${deadlineMs}ms — likely wedged filesystem; retry`);
+    console.error(`[UKit] 'ukit ${commandLabel}' timed out after ${deadlineMs}ms — likely wedged filesystem or slow network; retry`);
     process.exit(1);
   }, deadlineMs);
   // NOT unref'd: a hung runCli that holds no event-loop handles (e.g. a promise

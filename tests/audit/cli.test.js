@@ -50,6 +50,7 @@ vi.mock('../../src/core/codeintel/compiler.js', () => ({
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const binPath = path.join(repoRoot, 'bin', 'ukit');
 const cliIndexPath = path.join(repoRoot, 'src', 'cli', 'index.js');
+const cliDeadlinePath = path.join(repoRoot, 'src', 'cli', 'deadline.js');
 
 const { runCli } = await import('../../src/cli/index.js');
 const { runInstall } = await import('../../src/cli/commands/install.js');
@@ -93,6 +94,7 @@ async function makeStubPackage({ packageJson, cliSource }) {
   await fsp.mkdir(path.join(dir, 'bin'), { recursive: true });
   await fsp.mkdir(path.join(dir, 'src', 'cli'), { recursive: true });
   await fsp.copyFile(binPath, path.join(dir, 'bin', 'ukit'));
+  await fsp.copyFile(cliDeadlinePath, path.join(dir, 'src', 'cli', 'deadline.js'));
   await fsp.writeFile(path.join(dir, 'src', 'cli', 'index.js'), cliSource);
   if (packageJson !== null) {
     await fsp.writeFile(path.join(dir, 'package.json'), packageJson);

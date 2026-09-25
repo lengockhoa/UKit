@@ -420,3 +420,62 @@ describe('runtime mirror incremental parity', () => {
     }
   });
 });
+
+describe('incremental refresh ignores excluded-directory hints', () => {
+  // A hinted path under an excluded directory must be a no-op, never an
+  // upsert: discovery never indexes it, so letting the hint in would publish a
+  // phantom row a clean rebuild could never produce.
+  it('does not index a hinted file under node_modules', async () => {
+    await fs.mkdir(path.join(tmpDir, 'node_modules/pkg'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'node_modules/pkg/index.js'),
+      'export function hintedDep() {\n  return 1;\n}\n',
+    );
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    const summary = await buildCodeIndex({
+      rootDir: tmpDir,
+      changedFiles: ['node_modules/pkg/index.js'],
+    });
+
+    expect(summary.mode).toBe('incremental');
+    expect(summary.parsedFiles).not.toContain('node_modules/pkg/index.js');
+
+    const files = await readArtifact(tmpDir, INDEX_ARTIFACTS.files);
+    expect(files.items.map((item) => item.filePath)).not.toContain('node_modules/pkg/index.js');
+    const symbols = await readArtifact(tmpDir, INDEX_ARTIFACTS.symbols);
+    expect(symbols.items.some((item) => item.filePath === 'node_modules/pkg/index.js')).toBe(false);
+  });
+
+  // A mixed hint list must still process the legitimate file: the excluded
+  // hint is skipped (no-op), not a trust failure that forces full discovery.
+  it('still upserts the legitimate file when hints mix excluded and valid paths', async () => {
+    await fs.mkdir(path.join(tmpDir, '.cache'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.cache', 'hinted.ts'), 'export const hinted = 1;\n');
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    await fs.writeFile(
+      path.join(tmpDir, 'src/core/alpha.js'),
+      'export function alphaOne() {\n  return 111;\n}\n',
+    );
+
+    const summary = await buildCodeIndex({
+      rootDir: tmpDir,
+      changedFiles: ['.cache/hinted.ts', 'src/core/alpha.js'],
+    });
+
+    expect(summary.mode).toBe('incremental');
+    expect(summary.parsedFiles).toEqual(['src/core/alpha.js']);
+
+    const files = await readArtifact(tmpDir, INDEX_ARTIFACTS.files);
+    expect(files.items.map((item) => item.filePath)).not.toContain('.cache/hinted.ts');
+    const symbols = await readArtifact(tmpDir, INDEX_ARTIFACTS.symbols);
+    expect(symbols.items.some((item) => item.filePath === '.cache/hinted.ts')).toBe(false);
+    expect(symbols.items.some(
+      (item) => item.filePath === 'src/core/alpha.js' && item.name === 'alphaOne',
+    )).toBe(true);
+
+    const incrementalArtifacts = await readAllIncrementalArtifacts(tmpDir);
+    await expectEquivalentToCleanFullRebuild(tmpDir, incrementalArtifacts);
+  });
+});
