@@ -71,3 +71,23 @@ yarn vitest run tests/core/agentRuntime/artifacts.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: DONE
+- DATE: 2026-09-25
+
+### Files
+- `src/core/agentRuntime/artifacts.js` — `createArtifactWriter(dir, limits, deps?)` + `ArtifactError` (.code: `artifact_write_failed`|`enospc`). Synchronous `open(operationId)` → `{ stdout, stderr, close() }`; `close()` resolves `ArtifactRef[]` `{ path, sha256, bytes, truncated, stream, error? }`.
+- `tests/core/agentRuntime/artifacts.test.js` — 6 tests (4 required matrix + total-cap + never-written close).
+
+### Design notes
+- Per-stream caps (`maxOutputBytes`/`maxStderrBytes`) + shared `maxTotalBytes` budget enforced in the Writable `write` hook; over-cap bytes dropped, `truncated:true`, SHA-256 covers written bytes only.
+- `deps` injectable (`openImpl`/`writeImpl`/`fsyncImpl`/`closeImpl`/`mkdirImpl`) for fault injection — ENOSPC path verified via injected `writeImpl`.
+- Write errors surface as typed `ArtifactError` on the stream and are recorded on `ref.error`; `close()` still fsyncs/closes the partial file and resolves — no unhandled rejection (`handleReady` pre-handled; awaiters still reject).
+
+### Verification
+- `yarn vitest run tests/core/agentRuntime/artifacts.test.js` → 6/6 pass.
+- `vitest run tests/core/agentRuntime/` → 54/54 pass (no regression in contract/eventStore/flagOff/liveness).
+- RED observed first: suite failed with module-missing before implementation.

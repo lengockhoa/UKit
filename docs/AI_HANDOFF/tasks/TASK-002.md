@@ -1,6 +1,6 @@
 # TASK-002 — Liveness/progress observation classifier
 
-- Status: `ready`
+- Status: `in_progress`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -23,7 +23,9 @@ an operation terminal state; silence alone never implies death.
 
 ## Progress
 
-(none yet)
+- RED → GREEN: `tests/core/agentRuntime/liveness.test.js` (12 tests) written
+  first, failed on missing module, then `src/core/agentRuntime/liveness.js`
+  implemented; full file green.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -46,9 +48,9 @@ yarn vitest run tests/core/agentRuntime/liveness.test.js
 
 ## Acceptance Criteria
 
-- [ ] `classifyObservation(sample, prev, policy)` frozen per SPEC §4.
-- [ ] Pure function — no I/O, no clock; all times passed in.
-- [ ] `stalled`/`silent_live` are non-terminal observations; policy carries
+- [x] `classifyObservation(sample, prev, policy)` frozen per SPEC §4.
+- [x] Pure function — no I/O, no clock; all times passed in.
+- [x] `stalled`/`silent_live` are non-terminal observations; policy carries
   `silentAfterMs`, `stallTimeoutMs`, `wallTimeoutMs`, `stallAction`.
 - [ ] No regression; reviewer APPROVED/APPROVED-WITH-MINOR.
 
@@ -63,6 +65,25 @@ yarn vitest run tests/core/agentRuntime/liveness.test.js
   `sample = { processAlive, bytesWritten, lastOutputAt, startedAt, now }` →
   one of `'live_progressing'|'silent_live'|'stalled'|'exited'|'timeout'` —
   consumed by TASK-003 supervisor tick loop.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done
+- FILES: `src/core/agentRuntime/liveness.js` (new),
+  `tests/core/agentRuntime/liveness.test.js` (new, 12 tests)
+- API: `classifyObservation(sample, prev, policy)` →
+  `'live_progressing'|'silent_live'|'stalled'|'exited'|'timeout'`; pure, no
+  I/O/clock; also exports frozen `LIVENESS_CLASSES` array.
+- Semantics: wall-clock ≥ `wallTimeoutMs` → `timeout` (dominates exit at same
+  tick); `processAlive:false` → `exited`; `bytesWritten` delta > 0 →
+  `live_progressing`; silence ≥ `stallTimeoutMs` → `stalled`; ≥ `silentAfterMs`
+  → `silent_live`; malformed/missing fields → conservative non-terminal
+  (`silent_live` / `live_progressing`), never throws, never a terminal
+  operation state.
+- VERIFY: `./node_modules/.bin/vitest run tests/core/agentRuntime/liveness.test.js`
+  → 12/12 pass (worktree node_modules symlinked to main repo).
+- Changes left UNCOMMITTED.
 
 ---
 
