@@ -172,7 +172,7 @@ function validateValue(question, args) {
   const value = args?.value;
   if (question.kind === 'choice') {
     if (typeof value !== 'string') return 'missing-value';
-    if (!question.candidates.includes(value)) return 'out-of-enum';
+    if (!Array.isArray(question.candidates) || !question.candidates.includes(value)) return 'out-of-enum';
     return { value };
   }
   if (question.kind === 'noul') {

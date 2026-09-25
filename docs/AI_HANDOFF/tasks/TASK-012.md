@@ -19,6 +19,8 @@
 
 ## Progress
 
+- 2026-09-25T18:58:20 · milestone: TASK-012 done · last-green: vitest auditPerf.test.js 4/4 + node --test cycle42 7/7 + c33 3/3 · files: scripts/perf/audit-perf.mjs, tests/scripts/auditPerf.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -60,4 +62,43 @@ yarn vitest run tests/scripts/auditPerf.test.js
 
 (chưa có comment)
 
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:task (Exec012)
+
+### RED_OUTPUT
+
+```
+FAIL tests/scripts/auditPerf.test.js > a value flag as the last argv entry exits 1 with a usage message, not a TypeError
+  AssertionError — stderr held a raw TypeError (ERR_INVALID_ARG_TYPE) instead of "--root"
+FAIL tests/scripts/auditPerf.test.js > a corrupt settings.json exits 0 and reports the parse failure
+  AssertionError: expected 1 to be +0 — JSON.parse escaped loadSettings, process exited 1
+Test Files  1 failed (1) / Tests 2 failed | 2 passed (4)
+```
+
+### Verification Output
+
+```
+yarn vitest run tests/scripts/auditPerf.test.js  →  ../../node_modules/.bin/vitest run tests/scripts/auditPerf.test.js
+ ✓ tests/scripts/auditPerf.test.js (4 tests) 180ms
+ Test Files  1 passed (1) / Tests 4 passed (4)
+```
+
+Related-suite spot checks (no regression):
+
+```
+node --test tests/handoff/cycle42/perfFindings.test.js tests/handoff/cycle42/diffPerfFindings.test.js
+ # tests 7  # pass 7  # fail 0
+node --test tests/handoff/c33/perfFindings.test.js
+ # tests 3  # pass 3  # fail 0
+```
+
+- Status: DONE
+- Files changed:
+  - `scripts/perf/audit-perf.mjs` — `valueFor` guard in parseArgs (missing/`--`-prefixed value → `[audit-perf] missing value for <flag>` + exit 1); `loadSettings` try/catch → `{file, settings:null, error}`; `settingsError` plumbed into measure doc (`settings.json ... — **PARSE FAILED**`), `report.sources.settings` (now `{file, error} \| null`), and stdout status (`settings unparseable`); `await main()` → `main().catch(...)` → `[audit-perf] <msg>` + exit 1.
+  - `tests/scripts/auditPerf.test.js` — new vitest suite, 4 cases from §Test Cases (fixture root + spawnSync).
+- Note: happy path and corrupt-settings cases run against a tmp fixture root (same convention as tests/handoff/cycle42/perfFindings.test.js) so the test stays fast and writes no files into the repo. `report.sources.settings` changed from path-string to `{file, error}` — verified no consumer reads that field (diff-perf-findings.mjs untouched).
 ---

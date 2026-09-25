@@ -243,6 +243,18 @@ describe('protocol parity — mirror vs src/decision/protocol.js', () => {
     expect(mirror.classifyLanguage('fix the bug')).toBe(src.classifyLanguage('fix the bug'));
     expect(mirror.classifyLanguage('sửa lỗi này')).toBe(src.classifyLanguage('sửa lỗi này'));
   });
+
+  it('non-array candidates resolve to out-of-enum on both sides — no TypeError', async () => {
+    const mirror = await loadCliModule();
+    const src = await loadSrcProtocol();
+    const questions = [
+      { decisionKey: 'route.intent-kind.v1', kind: 'choice', instruction: 'Pick.' },
+    ];
+    const response = okResponse([toolCall('route.intent-kind.v1', { value: 'mutation' })]);
+    const mirrorResult = mirror.parseBatchResponse(response, questions);
+    expect(mirrorResult).toEqual(src.parseBatchResponse(response, questions));
+    expect(mirrorResult.answers[0].fallbackCode).toBe('out-of-enum');
+  });
 });
 
 describe('route-task decision-plane shadow hook', () => {

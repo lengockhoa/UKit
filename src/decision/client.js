@@ -213,21 +213,36 @@ export function createDecisionClient({
 
     // Language classification covers state + question text; the English
     // checkpoint is reachable only when the whole request proves English.
-    const serialized = serializeStatePacket(batch.statePacket ?? {});
-    const questionText = questions
-      .map((q) => `${q.decisionKey} ${q.instruction} ${(q.candidates ?? []).join(' ')}`)
-      .join(' ');
-    const languageClass = classifyLanguage(`${serialized} ${questionText}`);
-    const checkpoint = resolveCheckpoint(languageClass, config);
-
-    // Budget gate — oversize state is never silently truncated.
+    // Malformed batch input (cyclic state, non-serializable values, internal
+    // budget-gate faults) resolves to a typed 'invalid' outcome instead of
+    // throwing — requestBatch never throws (unic-decision.mjs:575-586 parity).
+    let serialized;
+    let checkpoint;
     try {
+      serialized = serializeStatePacket(batch.statePacket ?? {});
+      const questionText = questions
+        .map(
+          (q) =>
+            `${q.decisionKey} ${q.instruction} ${(q.candidates ?? []).join(' ')}`,
+        )
+        .join(' ');
+      const languageClass = classifyLanguage(`${serialized} ${questionText}`);
+      checkpoint = resolveCheckpoint(languageClass, config);
+
+      // Budget gate — oversize state is never silently truncated.
       assertStateBudget(serialized, languageClass, maxStateTokens);
     } catch (err) {
       if (err?.code === 'state-too-large') {
-        return outcome('invalid', { fallbackCode: 'state-too-large', checkpoint });
+        return outcome('invalid', {
+          fallbackCode: 'state-too-large',
+          checkpoint,
+        });
       }
-      throw err;
+      return outcome('invalid', {
+        fallbackCode: 'malformed-question',
+        checkpoint,
+        detail: err?.message ?? String(err),
+      });
     }
 
     // Sensitive-value gate before serialization leaves the process.
@@ -250,9 +265,18 @@ export function createDecisionClient({
         });
       }
 
-      const body = JSON.stringify(
-        encodeBatch({ model: checkpoint, statePacket: serialized, questions }),
-      );
+      let body;
+      try {
+        body = JSON.stringify(
+          encodeBatch({ model: checkpoint, statePacket: serialized, questions }),
+        );
+      } catch (error) {
+        return outcome('invalid', {
+          fallbackCode: 'malformed-question',
+          checkpoint,
+          detail: error?.message ?? String(error),
+        });
+      }
       const fingerprint = requestFingerprint(body);
       const deadlineMs = Number.isFinite(batch?.deadlineMs)
         ? batch.deadlineMs

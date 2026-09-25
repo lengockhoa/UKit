@@ -203,6 +203,21 @@ describe('parseBatchResponse', () => {
     expect(hostile.fallbackCode).toBe('unknown-answer');
     expect(result.status).toBe('partial');
   });
+
+  it('reports out-of-enum — never TypeErrors — when a choice question lacks candidates', () => {
+    const questions = [
+      { decisionKey: 'route.intent-kind.v1', kind: 'choice', instruction: 'Pick.' },
+    ];
+    const result = parseBatchResponse(
+      fixtureResponse([toolCall('route.intent-kind.v1', { value: 'fix' })]),
+      questions,
+    );
+    expect(result.status).toBe('invalid');
+    expect(result.answers[0]).toMatchObject({
+      validationStatus: 'invalid',
+      fallbackCode: 'out-of-enum',
+    });
+  });
 });
 
 describe('classifyLanguage', () => {

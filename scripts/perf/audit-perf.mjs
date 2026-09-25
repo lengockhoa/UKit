@@ -85,16 +85,26 @@ function parseArgs(argv) {
     sinceDays: 14,
     benchIterations: 10,
   };
+  // A value-taking flag as the last argv entry (or followed by another flag)
+  // would reach path.resolve(undefined) → TypeError; fail with usage instead
+  // (same convention as scripts/audit/decision-coverage.mjs).
+  const valueFor = (flag, i) => {
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) {
+      console.error(`[audit-perf] missing value for ${flag} — expected: node scripts/perf/audit-perf.mjs ${flag} <value>`);
+      process.exit(1);
+    }
+    return next;
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    const next = argv[i + 1];
     switch (arg) {
-      case '--root': options.root = path.resolve(next); i += 1; break;
-      case '--telemetry-dir': options.telemetryDir = path.resolve(next); i += 1; break;
-      case '--settings': options.settings = path.resolve(next); i += 1; break;
-      case '--out': options.out = path.resolve(next); i += 1; break;
-      case '--since': options.sinceDays = Number.parseInt(next, 10); i += 1; break;
-      case '--bench-iterations': options.benchIterations = Number.parseInt(next, 10); i += 1; break;
+      case '--root': options.root = path.resolve(valueFor(arg, i)); i += 1; break;
+      case '--telemetry-dir': options.telemetryDir = path.resolve(valueFor(arg, i)); i += 1; break;
+      case '--settings': options.settings = path.resolve(valueFor(arg, i)); i += 1; break;
+      case '--out': options.out = path.resolve(valueFor(arg, i)); i += 1; break;
+      case '--since': options.sinceDays = Number.parseInt(valueFor(arg, i), 10); i += 1; break;
+      case '--bench-iterations': options.benchIterations = Number.parseInt(valueFor(arg, i), 10); i += 1; break;
       default: break;
     }
   }
@@ -393,11 +403,16 @@ function loadSettings(root, override) {
       path.join(root, '.claude', 'settings.json'),
     ];
   for (const candidate of candidates) {
-    if (fs.existsSync(candidate)) {
-      return { file: candidate, settings: JSON.parse(fs.readFileSync(candidate, 'utf8')) };
+    if (!fs.existsSync(candidate)) continue;
+    try {
+      return { file: candidate, settings: JSON.parse(fs.readFileSync(candidate, 'utf8')), error: null };
+    } catch (error) {
+      // Corrupt settings.json (e.g. unresolved merge markers) must not crash
+      // the audit — report the failure and continue with no hook groups.
+      return { file: candidate, settings: null, error: `settings.json parse failed: ${error.message}` };
     }
   }
-  return { file: null, settings: null };
+  return { file: null, settings: null, error: null };
 }
 
 function describeGroups(settings) {
@@ -935,7 +950,7 @@ function renderMeasureDoc(context) {
   const {
     generatedAt, root, telemetry, telemetryDetail, perHook, records, events,
     multiplicity, nested, groups, floor, telemetryFinish, hookBench, routerBench,
-    additions, findings, settingsFile, iterations, hooksResolvedFrom,
+    additions, findings, settingsFile, settingsError, iterations, hooksResolvedFrom,
     telemetryRows, telemetryFiles, appendBench, split,
   } = context;
   const lines = [];
@@ -958,7 +973,7 @@ function renderMeasureDoc(context) {
   lines.push('node --test tests/handoff/c33/perfFindings.test.js');
   lines.push('');
   lines.push(`- root: \`${root}\``);
-  lines.push(`- settings.json: \`${settingsFile || 'NOT FOUND'}\``);
+  lines.push(`- settings.json: \`${settingsFile || 'NOT FOUND'}\`${settingsError ? ` — **PARSE FAILED** (${settingsError}); hook-group findings degrade to 'settings.json not readable'` : ''}`);
   lines.push(`- hooks resolved from: \`${hooksResolvedFrom || 'NOT FOUND'}\``);
   lines.push(`- telemetry: ${telemetry.available ? `\`${telemetry.dir}\` — ${telemetry.rows.length} rows in ${telemetry.files} files${telemetry.malformed ? ` (${telemetry.malformed} malformed lines skipped)` : ''}` : 'NOT PRESENT — every telemetry-sourced finding is `evidence: "unavailable"`'}`);
   lines.push(`- snapshot provenance: generatedAt \`${generatedAt}\`, telemetryRows: ${telemetryRows}, telemetryFiles: ${telemetryFiles} — hooks append continuously, so a report is a point-in-time view, not a stable dataset`);
@@ -1100,7 +1115,7 @@ async function main() {
   const measureFile = path.join(path.dirname(outFile), 'perf-measure.md');
 
   const telemetry = loadTelemetry(telemetryDir);
-  const { file: settingsFile, settings } = loadSettings(root, options.settings);
+  const { file: settingsFile, settings, error: settingsError } = loadSettings(root, options.settings);
   const groups = describeGroups(settings);
 
   const perHook = perHookStats(telemetry.rows);
@@ -1137,7 +1152,7 @@ async function main() {
   const context = {
     telemetry, telemetryDetail, groups, floor, telemetryFinish, hookBench, routerBench,
     root,
-    perHook, records, events, multiplicity, nested, additions, settingsFile, split,
+    perHook, records, events, multiplicity, nested, additions, settingsFile, settingsError, split,
     iterations: options.benchIterations,
     sinceDays: options.sinceDays,
     telemetryRows, telemetryFiles, appendBench,
@@ -1154,7 +1169,7 @@ async function main() {
       telemetry: telemetry.available
         ? { dir: telemetryDir, rows: telemetryRows, files: telemetryFiles }
         : { dir: telemetryDir, available: false },
-      settings: settingsFile,
+      settings: settingsFile ? { file: settingsFile, error: settingsError } : null,
       hooksDir: hooksResolvedFrom,
       benchmarkIterations: options.benchIterations,
       gitLogWindowDays: options.sinceDays,
@@ -1169,9 +1184,12 @@ async function main() {
   process.stdout.write(
     `${findings.length} findings → ${path.relative(root, outFile)}`
     + ` (generatedAt ${generatedAt}, telemetry ${telemetry.available ? `${telemetryRows} rows / ${telemetryFiles} files` : 'absent'},`
-    + ` settings ${settingsFile ? 'found' : 'missing'},`
+    + ` settings ${settingsError ? 'unparseable' : settingsFile ? 'found' : 'missing'},`
     + ` ${groups.length} groups, ${hookBench.size} hooks benchmarked)\n`,
   );
 }
 
-await main();
+main().catch((error) => {
+  console.error(`[audit-perf] ${error && error.message ? error.message : error}`);
+  process.exit(1);
+});

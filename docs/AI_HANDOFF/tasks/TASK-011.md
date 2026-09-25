@@ -1,6 +1,6 @@
 # TASK-011 — decision client+protocol: never-throws requestBatch + candidates guard
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -19,6 +19,8 @@ Two drift/guard bugs in the decision plane: `client.requestBatch` rethrows `enco
 - `src/decision/protocol.js` — choice branch (:171-174): `if (!Array.isArray(question.candidates) || !question.candidates.includes(value)) return 'out-of-enum';`
 
 ## Progress
+
+- 2026-09-25T18:58:32+07:00 · milestone: never-throws requestBatch + validateValue candidates guard · last-green: 3 verification files (43 tests) + tests/decision/ dir (134 tests) all pass · files: src/decision/client.js, src/decision/protocol.js, template_project/.claude/ukit/index/unic-decision.mjs, tests/decision/client.test.js, tests/decision/protocol.test.js, tests/index/unicDecision.test.js · drift: twin + its parity test updated per task §Interfaces "twin drift check" — twin had the same DEC-2 `.includes` deref at :187
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -61,5 +63,47 @@ yarn vitest run tests/decision/client.test.js tests/decision/protocol.test.js
 ## Discussion
 
 (chưa có comment)
+
+---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: Exec011
+
+### RED_OUTPUT (before fix — new tests only)
+
+```
+× requestBatch > returns malformed-question (never throws) for a choice question without candidates
+    TypeError: choice question requires a non-empty candidates array. (protocol.js:45, uncaught → requestBatch rejected)
+× requestBatch > resolves malformed input instead of rejecting — requestBatch never throws
+    AssertionError: promise rejected "TypeError: choice question requires a non…" instead of resolving
+× requestBatch > returns malformed-question for a cyclic statePacket — serialization never throws
+    RangeError: Maximum call stack size exceeded (statePacket.js:89 stableStringify)
+× parseBatchResponse > reports out-of-enum — never TypeErrors — when a choice question lacks candidates
+    TypeError: Cannot read properties of undefined (reading 'includes') (protocol.js:175)
+× protocol parity > non-array candidates resolve to out-of-enum on both sides — no TypeError
+    TypeError: Cannot read properties of undefined (reading 'includes') (unic-decision.mjs:187)
+Test Files 3 failed (3) | Tests 5 failed | 38 passed (43)
+```
+
+### Verification Output
+
+```
+$ ../../node_modules/.bin/vitest run tests/decision/client.test.js tests/decision/protocol.test.js tests/index/unicDecision.test.js
+ ✓ tests/decision/protocol.test.js (15 tests) 4ms
+ ✓ tests/decision/client.test.js (17 tests) 48ms
+ ✓ tests/index/unicDecision.test.js (11 tests) 357ms
+ Test Files  3 passed (3)
+      Tests  43 passed (43)
+
+$ ../../node_modules/.bin/vitest run tests/decision/     # regression sweep
+ Test Files  12 passed (12)
+      Tests  134 passed (134)
+```
+
+- Status: DONE
+- Note: DEC-1 — wrapped `JSON.stringify(encodeBatch(...))` mirroring shipped twin :575-586 (`outcome('invalid', {fallbackCode:'malformed-question', checkpoint, detail})`), and generalized the assertStateBudget rethrow: `state-too-large` code keeps its own typed outcome, every other throw inside serialize/classify/budget (e.g. cyclic packet → RangeError) resolves to 'malformed-question' instead of rejecting — `requestBatch` never throws. DEC-2 — `Array.isArray(question.candidates)` guard applied in both `src/decision/protocol.js:175` and its drifted twin `unic-decision.mjs:187` (twin had the same deref); twin parity test added.
 
 ---

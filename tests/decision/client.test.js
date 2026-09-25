@@ -251,6 +251,44 @@ describe('requestBatch', () => {
     expect(result.status).toBe('unavailable');
     expect(transportCalls).toBe(0);
   });
+
+  it('returns malformed-question (never throws) for a choice question without candidates', async () => {
+    let transportCalls = 0;
+    const transport = async () => {
+      transportCalls += 1;
+      return okResponse([]);
+    };
+    const client = makeClient({ transport });
+    const batch = makeBatch();
+    batch.questions = [
+      { decisionKey: 'route.intent-kind.v1', kind: 'choice', instruction: 'Pick.' },
+    ];
+    const result = await client.requestBatch(batch);
+    expect(result.status).toBe('invalid');
+    expect(result.fallbackCode).toBe('malformed-question');
+    expect(transportCalls).toBe(0);
+  });
+
+  it('resolves malformed input instead of rejecting — requestBatch never throws', async () => {
+    const client = makeClient({ transport: async () => okResponse([]) });
+    const batch = makeBatch();
+    batch.questions = [
+      { decisionKey: 'route.intent-kind.v1', kind: 'choice', instruction: 'Pick.' },
+    ];
+    await expect(client.requestBatch(batch)).resolves.toMatchObject({
+      status: 'invalid',
+      fallbackCode: 'malformed-question',
+    });
+  });
+
+  it('returns malformed-question for a cyclic statePacket — serialization never throws', async () => {
+    const client = makeClient({ transport: async () => okResponse([]) });
+    const batch = makeBatch();
+    batch.statePacket.self = batch.statePacket;
+    const result = await client.requestBatch(batch);
+    expect(result.status).toBe('invalid');
+    expect(result.fallbackCode).toBe('malformed-question');
+  });
 });
 
 describe('auth header by key source', () => {
