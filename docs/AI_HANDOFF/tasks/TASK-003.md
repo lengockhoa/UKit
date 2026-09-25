@@ -103,4 +103,20 @@ yarn vitest run tests/consistency/w1Taxonomy.test.js tests/consistency/w0Invento
 - `model-token-usage-events`/`prompt-cache-signal` rows stay `unknown` on
   all 3 engines; codex `unsupported` preserved; zero fabricated `tested`
   for claude-code/codex; no `0`/`N/A`/empty cells.
+
+## Reviewer Verdict
+
+- Verdict: `APPROVED`
+- Date: 2026-09-25
+- REVIEWER_MODEL: devin/swe-2
+- Override: EXECUTOR_MODEL == REVIEWER_MODEL (devin/swe-2) — standing Override recorded per PLAN.md Model-Tier Guard Override.
+- Verification: `yarn vitest run tests/consistency/w1Taxonomy.test.js tests/consistency/w0Inventory.test.js` → 15/15 passed.
+- Honesty check: test parses `w0-df-capabilities.yaml` at runtime and compares cells verbatim — no hardcoded expectations; claude-code/codex have zero `tested` cells; `model-token-usage-events`/`prompt-cache-signal` rows stay `unknown` on all 3 engines; codex `unsupported` preserved; no `0`/`N/A`/empty cells.
+- Notes: `filesystem-guarantees` cell (observed|observed|tested) used for envelope fields is a defensible reading — UKit-side file writes, not host events; evidence-refs resolve to yaml evidence keys.
 - Worktree had no node_modules/.ukit — symlinked from main repo.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C70 precedent). Reviewer independently re-ran Verification Commands.
