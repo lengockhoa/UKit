@@ -606,3 +606,11 @@ so no non-header line of a moved entry exists in both files.
 - **Completion gate** (`completionGate.js`): precedence FAILED>FIX_REQUIRED>MORE_EVIDENCE>PASS; modelJudgment 'pass' never overrides failed checks, non-pass downgrades; vmStatus failed→FAILED, recovery_required→FIX_REQUIRED; frozen verdict.
 - **Quality shadow** (`qualityComparison.js`): pure replay vs recorded ledger — agree/stricter/looser/unverifiable kinds; stricter counted in falsePassBlocks; 4 pinned flags decisionRuntime.{adapters,context,completion,quality} off default.
 - 4/4 approved (0 fix rounds); pushed 00da5f04. G6–G7 remain queued.
+
+## 2026-09-24 — Cycle C68: decision-first-runtime G6 (selective optimization, omp-scoped)
+
+- **Promotion** (`promotion.js`): caller-wait policy — frozen typed foreground reasons; handle only for long-class non-critical ops; pure deterministic.
+- **Resource policy** (`resourcePolicy.js`): critical always emit; progress coalesce/defer with bounded maxDeferMs; unknown/malformed→emit (no drop); frozen result.
+- **Flag wiring** (runtimeConfig `decisionRuntime.promotion|resourcePolicy` + supervisor/scheduler consults): shadow = evaluate + bounded in-memory receipts (128 FIFO, never fs); throw/malformed → deterministic fallback; stage resolved per call; off-path byte-identical.
+- **Evaluation gate** (`evaluation.js` + `decision-runtime-variant.mjs` + g6-preregistration.md + g6-variant-report.json): paired A/B, pre-registered non-inferiority floor (forbiddenFailures=0 hard gate, score≥baseline−0.05, p95≤baseline) signed before variant run; --runs 9 verdict=non-inferior = rollback-standing (flags stay off); no chars/4 estimates, tokens UNKNOWN.
+- 4/4 approved (0 fix rounds); pushed a9a96ce5. G7 remains queued (final).
