@@ -92,3 +92,23 @@ ISSUES: none — watchdog re-pin also needed `setTimeout` keyword beyond the spe
 HANDOFF_TO_REVIEWER: yes — pending_review per pipeline.
 NEXT: ready for review
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (solo review; single-model host — executor==reviewer expected per human-approved PLAN.md override)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/audit/scriptsToolchain.test.js tests/audit/memory.test.js
+  result: 33 pass / 0 fail (2 files; new case-5 hang regression green at ~540ms)
+TEST_PLAN_COVERAGE: all-followed — case1 via existing tests/bench/memoryCanary.test.js (fixture path), cases2+3 via new scriptsToolchain case-5 + case-2 window scan; edge coverage adequate.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: tests/audit/scriptsToolchain.test.js:139 — `setTimeout` added to source-wide watchdog keywords; verified all spawn() sites passing via it (memory-baseline:135/257, memory-bench:125, sqlite-spike:77/194) arm real setTimeout→kill('SIGKILL') watchdogs, so nothing is masked today; future spawn() sites in files with incidental setTimeout would silently pass — acceptable, noted.
+    - file: scripts/bench/memory-canary.mjs:98 — `UKIT_CANARY_CORPUS_TIMEOUT_MS` unset/non-numeric → 120s; explicit `0`/negative → 120s (cannot be disabled) — deliberate, fine.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Core fix matches update.js:18-24 SIGKILL rationale; failure surfaces res.error.message so ETIMEDOUT is legible. Five `execSync git rev-parse` sites bounded at 10s — all try/catch-guarded, converts unbounded hang into caught error; in-scope drift per task Target Files. Declared RED evidence verified consistent with pre-fix code path.

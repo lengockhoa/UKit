@@ -101,3 +101,22 @@ ISSUES: none — layout.yaml untouched (no shipped source trips the lenient path
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer flow per orchestrator
 NEXT: ready for review
 MILESTONE_COMMIT: 7863c6df (handoff/task-013, worktree-only)
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same-model host — human-approved override per PLAN.md)
+EXECUTOR_MODEL: devin/swe-2 (omp:Exec013-2 feature-implementer)
+PANEL_MEMBER: solo (panel degenerated — single-model host, override in effect)
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/consistency/instructionRender.test.js && yarn docs:render:check
+  result: 32/32 pass; docs:render:check clean (byte-identical). Related suites re-run: contextDocsParity + diagnosticsRender + renderTemplate 52/52 pass.
+TEST_PLAN_COVERAGE: all-followed — 6/6 cases implemented (happy byte-parity via DOC-102; fenced ``` + ~~~; duplicate; leftover var; unreferenced overlay) plus 2 extra fence edge tests (closed-fence splits, tilde≠backtick closer). RED_OUTPUT contains real pre-implementation assertion/throw output.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - src/render/instructionRenderer.js:204 — zero-reference leniency keys on `overlay:` prefix, so shipped overlays (overlay:claude/agents/omp-rules) now warn instead of throw on unreferenced sections; byte-parity check still catches real drift, acceptable per task-file wording ("in an overlay source"), but the shipped-source guardrail is weakened — harden later if FR-017(c) intended user overlays only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Model isolation check overridden per PLAN.md (single-model host). Duplicate keep-first preserves bytes verbatim inside the first section — no user content dropped; fence scan is byte-offset accurate incl. unclosed fences.

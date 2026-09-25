@@ -65,6 +65,16 @@ describe('resolveCliDeadlineMs (C79-07)', () => {
     const { resolveCliDeadlineMs } = await import('../../src/cli/deadline.js');
     expect(resolveCliDeadlineMs(['update'])).toBe(5000);
   });
+
+  it('parity: `update` deadline never under-budgets the npm install timeout', async () => {
+    delete process.env.UKIT_CLI_DEADLINE_MS;
+    const { resolveCliDeadlineMs } = await import('../../src/cli/deadline.js');
+    const { NPM_INSTALL_TIMEOUT_MS } = await import('../../src/core/update.js');
+    // Guard against drift: deadline.js duplicates NPM_INSTALL_TIMEOUT_MS inline
+    // (dependency-free for audit stub packages). Shrinking one without the other
+    // re-introduces the killed-mid-`npm install` bug this task fixes.
+    expect(resolveCliDeadlineMs(['update'])).toBe(NPM_INSTALL_TIMEOUT_MS);
+  });
 });
 
 describe('runCli deadline (BUG-C23-14)', () => {
@@ -102,7 +112,7 @@ describe('runCli deadline (BUG-C23-14)', () => {
 const origReadFile = fs.promises.readFile;
 fs.promises.readFile = (target, ...rest) => {
   if (process.argv.includes('update') && String(target).endsWith('package.json')) {
-    setInterval(() => {}, 60_000);
+    setInterval(() => {}, 60_000); // keep the event loop alive like a wedged mount (pending syscall holds a handle); the bin/ukit watchdog is ref'd, but this mirrors the real-world stall shape
     return new Promise(() => {});
   }
   return origReadFile(target, ...rest);

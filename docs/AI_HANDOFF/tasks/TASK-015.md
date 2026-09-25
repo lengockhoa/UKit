@@ -93,3 +93,26 @@ VERIFICATION:
 ISSUES: RED confirmed before fix — 'reaps a stale <lock>.reclaim-* orphan' failed on old code (orphan survived acquire; fs.access resolved instead of rejecting). The other 3 cases are negative/guard assertions that hold trivially without the sweep. `.claude/ukit/runtime/async-lock.mjs` is gitignored (installed copy); synced for byte-identity, not committed.
 HANDOFF_TO_REVIEWER: yes — file-based handoff per handoff-fullstack I3; INDEX.md update is orchestrator-owned
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (single-model host — model-match refusal overridden per PLAN.md)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/hooks/asyncLock.test.js tests/hooks/withFileLock.test.js
+  result: 30 pass / 0 fail (2 files; re-run 4x total, one transient flake noted below)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases implemented; case 1 strengthened to also assert a foreign lock's stale orphan stays out of scope. RED: sweep absent at base commit (grep 0 hits), so the reap case's `fs.access(orphan)` rejects-assertion mechanically fails on old code — executor's RED claim verified.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - tests/hooks/asyncLock.test.js:196 — 'aborts immediately while sleeping in backoff' flaked once on first re-run (passed all subsequent runs); pre-existing timing-sensitive live-process test, not attributable to this diff but worth watching.
+    - docs/AI_HANDOFF/tasks/TASK-015.md — RED evidence logged under ISSUES rather than a RED_OUTPUT field; content sufficient, format niggle only.
+  correctness_notes: sweep prefix `<basename>.reclaim-` matches quarantineReclaim's `${lockPath}.reclaim-${token}` exactly; mtime>staleMs guard protects live reapers; isDirectory() skips symlink-follow rm; all failures swallowed per spec. Twins verified byte-identical (diff -q).
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Bounded one readdir per acquire attempt; no contract change; residual race (sweep rm vs live-reaper rm on a borderline-stale orphan) is benign — rm is force/recursive on an already-detached generation.

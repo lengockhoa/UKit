@@ -1,9 +1,9 @@
 # TASK-010 — metadata: serialize install.json read-modify-write (C79-12)
 
-- Status: `ready`
+- Status: `approved_minor`
 - Size: `M`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `devin/swe-2`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-012
 - Supersedes: `(none)`
@@ -89,3 +89,23 @@ RED evidence (pre-fix): concurrent-union, concurrent write+remove, and lock-expi
 ISSUES: Case 5 documents existing contract — corrupt install.json throws SyntaxError (readJsonIfExists only swallows ENOENT); lock is still released on throw. yarn-vitest alias unavailable in worktree; equivalent binary used.
 HANDOFF_TO_REVIEWER: yes — file-based handoff per handoff-fullstack pipeline
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/core/installMetadata.test.js tests/cli/uninstall.test.js tests/cli/installCommand.test.js
+  result: 24 pass / 0 fail (3 files)
+TEST_PLAN_COVERAGE: all-followed — 5/5 cases implemented with real assertions (union, write+remove serialization, expiry warn+skip, corrupt-prior contract)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-010.md (Executor Report) — RED evidence is described narratively (files=[] lost update; warn 0x; write ran unlocked) rather than pasted in a RED_OUTPUT field; contract-strict paste preferred next round
+    - file: tests/core/installMetadata.test.js:89,113 — tests release the held lock via a fixed 150ms setTimeout; deterministic here because maxWaitMs=5000 >> 150ms, but a queued-poll release would be timing-free
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Correct root-cause fix — reuses withFileLock (no duplicate lock impl), expiry is fail-closed (warn+skip, journaled). User-layer ~/.ukit/install.json marker write (runInstallPipeline.js:306) is a different file/fixed shape, correctly out of scope. Single-model host override applied; model match not a refusal per cycle contract.
