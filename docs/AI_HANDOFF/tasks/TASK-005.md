@@ -1,6 +1,6 @@
 # TASK-005 — release prep: changelog draft, version-bump readiness, verify/pack evidence (NO publish)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -67,3 +67,11 @@ yarn vitest run tests/core/packageVersion.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer / RED_OUTPUT: `verify-release.mjs` FAILED at step "Doc contracts" — `docs/STATUS.md: 155 lines > max_lines 150` (pre-existing, reproduced on base tree)
+- CHANGELOG: drafted `## 3.0.9` entry covering the W1–W6 memory stack (store v2, retrieval/policy, freshness, write guard, backup/purge, rollout flags, security fixes, G6 GO, installed mirrors).
+- Evidence: `docs/AI_HANDOFF/inventory/c62-release-readiness.md` — proposed version 3.0.9, verify-release output (artifact smoke PASS; doc-contracts FAIL pre-existing), `docs:render:check` DRIFT on CLAUDE.md/AGENTS.md (pre-existing), `npm pack --dry-run --json` summary (618 files, memory modules + mirrors confirmed), parity checklist, ship checklist, literal "not shipped — still missing push/release/npm".
+- VERIFY: `yarn vitest run tests/core/packageVersion.test.js` → 2 passed / 1 skipped. No tag, no release, no publish, no version commit.
+- Changes left UNCOMMITTED.
