@@ -223,3 +223,25 @@ VERIFICATION:
   mirror_runtime_smoke: node --input-type=module seeding corrupt analogs.json/relations.json (+null file rows) → runtime queryAnalog [], resolveContext styleFiles [] relatedTests intact, triageBug analogFiles [], all against template_project/.claude/ukit/index/lib/index-core.mjs
 ISSUES: mirror's TRIVIAL_SIGNALS was undefined at HEAD (classifyTask → ReferenceError on every resolveContext call in installed repos) — restored as part of the mirror port and recorded as drift in Progress.
 NEXT: ready for re-review (changes_requested → pending_review)
+
+## Reviewer Verdict (fix round 2)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (single-model host — PLAN.md Model-Tier Guard Override applied; same-model expected, not a refusal ground)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/index/queryIndexRobustness.test.js tests/index/relatedTestsRobustness.test.js tests/cli/index.test.js tests/index/indexCoreParity.test.js
+  result: 56 pass / 0 fail — fresh PASS on main (a6067296)
+TEST_PLAN_COVERAGE: all-followed — +2 src regression tests (queryAnalog non-array analogs, resolveContext non-array styles incl. string case) and +3 mirror parity tests, all with real expect() assertions; RED_OUTPUT contains real TypeError stacks reproduced on the pre-fix tree
+PRIOR_FINDINGS:
+  important (queryAnalog non-array analogs): FIXED — `entryAnalogs = Array.isArray(entry.analogs) ? entry.analogs : []` at queryIndex.js:629 before slice/freezeAnalogResults; mirror identical at index-core.mjs:1283
+  important (resolveContext non-array styles): FIXED — `Array.isArray(rels.styles)` + `Array.isArray(rels.tests)` at resolveContext.js:107,:113; 'styles' added to normalizeRelations key list at relatedTests.js:259; mirror identical at index-core.mjs:1476,:1480
+  important (shipped mirror unguarded sites): FIXED — safeItems/ensureArtifact at index-core.mjs:1347,:1354; safeArray + normalizeRelations incl. 'styles' at :1848-:1861; safeArray consumers at :1776,:1894; Array.isArray at :1530 (analogsMap), :1480 (styles); safeArray+filePath-string filter at :1776; triageBug analogFiles coerced+aligned predicate at :1894-1895; missing TRIVIAL_SIGNALS restored at :1383
+FINDINGS:
+  critical: (none)
+  important: (none)
+  minor: (none)
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: All three round-2 findings verified fixed in code on main; mirror parity tests exercise the shipped index-core.mjs at runtime, so the TRIVIAL_SIGNALS restore is covered too. Clean approval.
