@@ -133,23 +133,45 @@ const basename = (token) => token.split('/').pop();
 // caller fails closed, never silently allows). UKIT_REALPATH_MISSING=1 (set by
 // the wrapper when no system realpath exists) forces the same fail-closed —
 // the pre-port gate could not prove containment without realpath.
-function canonicalPath(p, env) {
+//
+// TASK-007 (C79-09): every fs probe below is ASYNC (libuv) and raced against
+// the remaining scan budget — never realpathSync/lstatSync. A sync probe on a
+// stalled mount pins the event loop, so runHook's Promise.race deadline timer
+// can never fire and the gate freezes instead of refusing. A timed-out or
+// erroring probe degrades to the lexical ancestor walk; a timed-out final
+// realpath returns '' => downstream fail-closed.
+const FS_OP_BUDGET_MS = 3000;
+
+function timedFs(op, deadlineMs, signal) {
+  if (signal && signal.aborted) return Promise.reject(new Error('aborted'));
+  const budget = Number.isFinite(deadlineMs) ? deadlineMs : FS_OP_BUDGET_MS;
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('fs probe timed out')), Math.max(0, budget));
+    if (timer && typeof timer.unref === 'function') timer.unref();
+  });
+  return Promise.race([op(), timeout]).finally(() => clearTimeout(timer));
+}
+
+async function canonicalPath(p, env, deadlineMs, signal) {
   if (env && env.UKIT_REALPATH_MISSING === '1') return '';
+  const deadlineAt = Date.now() + (Number.isFinite(deadlineMs) ? deadlineMs : FS_OP_BUDGET_MS);
+  const remaining = () => deadlineAt - Date.now();
   try {
-    const out = fs.realpathSync.native(p);
+    const out = await timedFs(() => fsp.realpath(p), remaining(), signal);
     if (out) return out;
   } catch {}
   let rest = '';
   let cur = p;
-  const existsOrLink = (q) => {
+  const existsOrLink = async (q) => {
     try {
-      fs.lstatSync(q);
+      await timedFs(() => fsp.lstat(q), remaining(), signal);
       return true;
     } catch {
       return false;
     }
   };
-  while (cur && cur !== '/' && !existsOrLink(cur)) {
+  while (cur && cur !== '/' && !(await existsOrLink(cur))) {
     rest = `/${path.basename(cur)}${rest}`;
     const parent = cur.slice(0, cur.lastIndexOf('/')) || (cur.startsWith('/') ? '/' : cur);
     if (parent === cur) break;
@@ -157,15 +179,18 @@ function canonicalPath(p, env) {
   }
   if (!cur) cur = '/';
   try {
-    const out = fs.realpathSync.native(cur);
+    const out = await timedFs(() => fsp.realpath(cur), remaining(), signal);
     return `${out}${rest}`;
   } catch {
     return '';
   }
 }
 
-function evaluate({ command, projectRoot, env }) {
+async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   if (!command) return { code: 0, stdout: '', stderr: '' };
+  if (signal && signal.aborted) return TIMEOUT_REFUSAL;
+  const deadlineAt = Date.now() + (Number.isFinite(deadlineMs) ? deadlineMs : FS_OP_BUDGET_MS);
+  const remaining = () => deadlineAt - Date.now();
 
   // Quoted-span scrub: only when the invoked command is a pure text tool AND
   // its output cannot reach a shell — `echo "rm -rf /" | bash` executes the
@@ -185,7 +210,7 @@ function evaluate({ command, projectRoot, env }) {
   }
 
   // rm handling: allow safe cleanup targets only; everything else defers.
-  const projectRootCanon = canonicalPath(projectRoot, env);
+  const projectRootCanon = await canonicalPath(projectRoot, env, remaining(), signal);
 
   let verdictUnsafe = false;
   let verdictGeneric = false;
@@ -251,7 +276,7 @@ function evaluate({ command, projectRoot, env }) {
           allSafe = false;
         } else {
           const abs = target.startsWith('/') ? target : `${projectRootCanon}/${target}`;
-          const canon = canonicalPath(abs, env);
+          const canon = await canonicalPath(abs, env, remaining(), signal);
           if (!projectRootCanon || !canon || !canon.startsWith(`${projectRootCanon}/`)) {
             allSafe = false;
           }
@@ -321,7 +346,13 @@ export async function runHook(ctx) {
   try {
     const run = (async () => {
       if (ctx && ctx.signal && ctx.signal.aborted) return TIMEOUT_REFUSAL;
-      return evaluate({ command: extracted.command, projectRoot, env });
+      return evaluate({
+        command: extracted.command,
+        projectRoot,
+        env,
+        deadlineMs,
+        signal: ctx && ctx.signal,
+      });
     })();
     return await Promise.race([run, timeout]);
   } catch {
@@ -366,7 +397,7 @@ async function main() {
   try {
     const extracted = extractCommand({ rawInput, env });
     const command = extracted.unparseable ? '' : extracted.command;
-    const verdict = evaluate({ command, projectRoot, env });
+    const verdict = await evaluate({ command, projectRoot, env, deadlineMs: HOOK_DEADLINE_MS });
     if (verdict.stdout) process.stdout.write(verdict.stdout);
     if (verdict.stderr) process.stderr.write(verdict.stderr);
     process.exit(verdict.code);

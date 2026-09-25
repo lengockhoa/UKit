@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +12,25 @@ const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOK_SH = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.sh');
 const HOOK_MJS = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'block-dangerous.mjs');
 
-async function runModule(command, { env = {}, projectRoot = PROJECT_ROOT, payloadText } = {}) {
+
+// TASK-007 (C79-09): canonicalization must never pin the event loop on a
+// stalled fs (dead mount) — fsp.realpath/fsp.lstat are raced against the
+// remaining ctx deadline so the gate degrades to the lexical fallback /
+// fail-closed verdict instead of freezing. These gate flags arm the stall.
+const fsStallGate = { realpath: false, lstat: false };
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal();
+  const pending = () => new Promise(() => {});
+  const wrapped = {
+    ...actual,
+    realpath: (p, ...rest) => (fsStallGate.realpath ? pending() : actual.realpath(p, ...rest)),
+    lstat: (p, ...rest) => (fsStallGate.lstat ? pending() : actual.lstat(p, ...rest)),
+  };
+  return { ...wrapped, default: wrapped };
+});
+
+async function runModule(command, { env = {}, projectRoot = PROJECT_ROOT, payloadText, deadlineMs = 3000 } = {}) {
   const mod = await import(pathToFileURL(HOOK_MJS).href);
   const payload = payloadText === undefined ? { tool_name: 'Bash', tool_input: { command } } : null;
   return mod.runHook({
@@ -20,7 +38,7 @@ async function runModule(command, { env = {}, projectRoot = PROJECT_ROOT, payloa
     payloadText: payloadText ?? JSON.stringify(payload),
     projectRoot,
     env,
-    deadlineMs: 3000,
+    deadlineMs,
     signal: new AbortController().signal,
   });
 }
@@ -212,5 +230,100 @@ describe('block-dangerous.mjs — contract surface', () => {
     expect(mod.hookFailClosed).toBe(true);
     expect(typeof mod.runHook).toBe('function');
     expect(typeof mod.isDirectRun).toBe('function');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// TASK-007 (C79-09): canonicalization raced against the hook deadline.
+// realpathSync.native/lstatSync used to run inside the "deadline-bounded" scan —
+// a stalled mount pinned the event loop so the Promise.race deadline timer
+// could never fire and the gate froze instead of refusing. fs probes are now
+// async and deadline-raced; a stall degrades to the lexical ancestor fallback
+// (or '' => fail-closed) and the verdict is always emitted.
+// ---------------------------------------------------------------------------
+describe('block-dangerous.mjs — deadline-bounded canonicalization (TASK-007)', () => {
+  let project;
+
+  it('setup', () => {
+    project = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bd-deadline-'));
+    fs.mkdirSync(path.join(project, 'dist'));
+    fs.mkdirSync(path.join(project, 'node_modules'));
+  });
+
+  it('safe cleanup target on a live fs keeps its allow verdict', async () => {
+    const v = await runModule('rm -rf ./dist', {
+      env: { CLAUDE_PROJECT_DIR: project },
+      projectRoot: project,
+    });
+    expect(v.code).toBe(0);
+    expect(v.stdout).toBe('');
+    expect(v.stderr).toBe('');
+  });
+
+  it('stalled realpath (dead mount) -> fail-closed verdict before the deadline, never a freeze', async () => {
+    fsStallGate.realpath = true;
+    try {
+      const started = Date.now();
+      const v = await runModule('rm -rf ./dist', {
+        env: { CLAUDE_PROJECT_DIR: project },
+        projectRoot: project,
+        deadlineMs: 500,
+      });
+      // The verdict must arrive bounded by the deadline — either the lexical
+      // fallback's generic-rm BLOCKED or TIMEOUT_REFUSAL; both are fail-closed.
+      expect(Date.now() - started).toBeLessThan(3000);
+      expect(v.code).not.toBe(0);
+      expect(v.stderr).toMatch(/^BLOCKED: /);
+      expect(v.stdout).not.toBe('');
+    } finally {
+      fsStallGate.realpath = false;
+    }
+  });
+
+  it('nonexistent target keeps the lexical ancestor-walk fallback (realpath -m parity)', async () => {
+    const allow = await runModule('rm -rf node_modules/pkg-that-does-not-exist', {
+      env: { CLAUDE_PROJECT_DIR: project },
+      projectRoot: project,
+    });
+    expect(allow.code).toBe(0);
+    expect(allow.stdout).toBe('');
+
+    const escape = await runModule('rm -rf dist/../../outside', {
+      env: { CLAUDE_PROJECT_DIR: project },
+      projectRoot: project,
+    });
+    expect(escape.stderr).toMatch(/^BLOCKED: /);
+
+    // Nonexistent targets must produce the SAME verdict bytes through both
+    // modes — the .sh resolves them with realpath -m, the module via fsp.
+    const sh = runShell('rm -rf node_modules/pkg-that-does-not-exist', {
+      env: { ...process.env, CLAUDE_PROJECT_DIR: project },
+      cwd: project,
+    });
+    expect({ code: allow.code, stdout: allow.stdout, stderr: allow.stderr }).toEqual({
+      code: sh.code,
+      stdout: sh.stdout,
+      stderr: sh.stderr,
+    });
+  });
+
+  it('exhausted deadline with every fs probe stalled -> prompt fail-closed, no pass, no hang', async () => {
+    fsStallGate.realpath = true;
+    fsStallGate.lstat = true;
+    try {
+      const started = Date.now();
+      const v = await runModule('rm -rf ./dist', {
+        env: { CLAUDE_PROJECT_DIR: project },
+        projectRoot: project,
+        deadlineMs: 1,
+      });
+      expect(Date.now() - started).toBeLessThan(3000);
+      expect(v.code).not.toBe(0);
+      expect(v.stderr).toMatch(/^BLOCKED: /);
+      expect(v.stdout).not.toBe('');
+    } finally {
+      fsStallGate.realpath = false;
+      fsStallGate.lstat = false;
+    }
   });
 });

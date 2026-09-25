@@ -19,6 +19,8 @@
 
 ## Progress
 
+- 2026-09-25T15:54:16.605Z · milestone: async deadline-raced canonicalization GREEN · last-green: vitest tests/hooks/blockDangerousModule.test.js + blockDangerous.test.js — 147/147 pass · files: template_project/.claude/hooks/block-dangerous.mjs, tests/hooks/blockDangerousModule.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -62,3 +64,28 @@ yarn vitest run tests/hooks/blockDangerousModule.test.js tests/hooks/blockDanger
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec007-2
+SUMMARY: canonicalPath converted to async libuv probes (fsp.realpath/fsp.lstat) each raced via Promise.race against the remaining ctx deadline; a stalled fs degrades to the lexical ancestor walk / "" (fail-closed) instead of pinning the event loop so the gate can never freeze. evaluate is now async, takes deadlineMs+signal (signal checked -> TIMEOUT_REFUSAL), and shares one deadlineAt budget across all canonicalPath calls; runHook threads ctx.deadlineMs/ctx.signal, main() awaits evaluate with HOOK_DEADLINE_MS.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented in describe deadline-bounded canonicalization (TASK-007): happy live-fs allow; stalled realpath -> bounded fail-closed, not a freeze; ENOENT lexical-fallback parity incl. .sh byte-parity; deadlineMs=1 + all probes stalled -> prompt fail-closed.
+FILES_CHANGED:
+  - template_project/.claude/hooks/block-dangerous.mjs: realpathSync.native/lstatSync -> timedFs(fsp.realpath/fsp.lstat) raced on remaining deadline; canonicalPath/evaluate async; signal+deadline threading; isDirectRun realpathSync kept (CLI detection, outside verdict scan)
+  - .claude/hooks/block-dangerous.mjs: byte-mirrored (gitignored installed twin — verified diff-identical)
+  - tests/hooks/blockDangerousModule.test.js: fsStallGate vi.mock on node:fs/promises + 4 new tests; runModule deadlineMs param
+TESTS_ADDED:
+  - tests/hooks/blockDangerousModule.test.js: safe cleanup target on a live fs keeps its allow verdict; stalled realpath (dead mount) -> fail-closed verdict before the deadline, never a freeze; nonexistent target keeps the lexical ancestor-walk fallback (realpath -m parity); exhausted deadline with every fs probe stalled -> prompt fail-closed, no pass, no hang
+VERIFICATION:
+  red: ../../node_modules/.bin/vitest run tests/hooks/blockDangerousModule.test.js — 2 failed | 115 passed (pre-implementation: stall tests failed expected +0 not to be +0 — sync realpathSync ignored the fsp stall and allowed the safe-target command with code 0)
+  green: ../../node_modules/.bin/vitest run tests/hooks/blockDangerousModule.test.js tests/hooks/blockDangerous.test.js — 147 passed (0 failed); stalled-realpath test resolved in ~501ms vs 500ms deadline (raced, no freeze)
+  output_excerpt: |
+    blockDangerousModule.test.js (117 tests) 5975ms — all pass incl. stalled-realpath 502ms
+    blockDangerous.test.js (30 tests) 8825ms — all pass
+    Test Files  2 passed (2); Tests 147 passed (147)
+ISSUES: yarn vitest unusable in worktree (no local node_modules) — used sanctioned ../../node_modules/.bin/vitest; verdict-parity corpus unchanged, .sh thin wrapper untouched.
+HANDOFF_TO_REVIEWER: yes — STATUS DONE with fresh PASS output; INDEX.md status left for orchestrator per worktree constraints.
+NEXT: ready for review

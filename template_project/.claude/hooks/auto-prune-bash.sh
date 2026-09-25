@@ -32,10 +32,24 @@ fi
 
 NOW_UTC=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
-node -e '
-// Deadline must exceed the bounded lock wait in this block (maxWaitMs = 5000) so the
-// watchdog can never fire while the mutation is still legally waiting for the lock.
+# Single locked read-modify-write for settings.local.json + permission-usage.json —
+# the same serialization point auto-allow-bash.sh uses (<usage>.lock). See the
+# auto-allow header for the full rationale: a stale-snapshot rewrite can silently
+# drop allow rules, and Claude Code re-reads settings.local.json so a torn write
+# would drop the ENTIRE allow list.
+#
+# TASK-008 fail-closed policy (same as auto-allow-bash, TASK-028): the acquisition
+# budget derives from the remaining hook deadline minus a cleanup reserve, capped
+# at a short slice. On busy/abort — or a missing runtime module on a degraded
+# install — the mutation is SKIPPED (fail closed): sensitive permission state is
+# never written unlocked. The old inline lock ran fn() UNLOCKED on non-EEXIST
+# errors and after maxWaitMs (C79-10).
+UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" node -e '
+// Deadline must exceed the derived lock budget in this block (remaining deadline
+// minus reserve, capped at a short slice) so the watchdog can never fire while
+// the mutation is still legally waiting for the lock.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
+const LOCK_STARTED_AT = Date.now();
 
 // SPEC §8: a failed prune abandons configured work — announce it (success stays silent).
 // Unpruned rules are harmless (stale entries simply never match again), so degrade is
@@ -52,9 +66,9 @@ setTimeout(() => {
   emitDegrade("prune exceeded its deadline; stale Bash auto-allow rules were not pruned this session — the next session retries.");
   process.exit(0);
 }, HOOK_DEADLINE_MS).unref();
-const crypto = require("crypto");
 const fsp = require("fs").promises;
 const path = require("path");
+const { pathToFileURL } = require("url");
 
 const settingsPath = process.argv[1];
 const usagePath = process.argv[2];
@@ -62,6 +76,15 @@ const auditPath = process.argv[3];
 const ttlDays = Math.max(1, Number(process.argv[4]) || 30);
 const nowUtc = process.argv[5];
 const cutoff = Date.now() - ttlDays * 24 * 60 * 60 * 1000;
+
+async function pathExists(filePath) {
+  try {
+    await fsp.access(filePath);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 async function readJson(filePath) {
   try {
@@ -118,84 +141,7 @@ async function pruneAuditLog() {
   await fsp.rename(tempPath, auditPath);
 }
 
-// Same lock point as auto-allow-bash.sh (<usage>.lock): the two hooks serialize their
-// settings/usage rewrites against each other and against parallel invocations. Atomic
-// writes because Claude Code re-reads settings.local.json — a torn write would drop the
-// ENTIRE allow list and every command would prompt again. Fail-open after 5s: a hook
-// must never hang the chain.
-function isPidAlive(pid) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error?.code === "EPERM";
-  }
-}
-
-async function readLockOwner(lockPath) {
-  const owner = await readJson(path.join(lockPath, "owner"));
-  return owner && Number.isInteger(owner.pid) && typeof owner.token === "string"
-    ? owner
-    : null;
-}
-
-async function withLock(lockPath, fn) {
-  const staleMs = 10000;
-  const maxWaitMs = 5000;
-  const startedAt = Date.now();
-  const ownerToken = `${process.pid}-${crypto.randomBytes(8).toString("hex")}`;
-  let held = false;
-  while (!held) {
-    try {
-      await fsp.mkdir(path.dirname(lockPath), { recursive: true });
-      await fsp.mkdir(lockPath);
-      try {
-        await fsp.writeFile(path.join(lockPath, "owner"), JSON.stringify({
-          pid: process.pid,
-          token: ownerToken,
-          ts: Date.now(),
-        }));
-      } catch (error) {
-        try {
-          await fsp.rm(lockPath, { recursive: true, force: true });
-        } catch {}
-        throw error;
-      }
-      held = true;
-    } catch (error) {
-      if (!error || error.code !== "EEXIST") return fn();
-      try {
-        const stat = await fsp.stat(lockPath);
-        if (Date.now() - stat.mtimeMs > staleMs) {
-          const owner = await readLockOwner(lockPath);
-          if (!owner || !isPidAlive(owner.pid)) {
-            try {
-              await fsp.rm(lockPath, { recursive: true, force: true });
-              continue;
-            } catch {}
-          }
-        }
-      } catch {}
-      if (Date.now() - startedAt > maxWaitMs) break;
-      await new Promise((resolve) => setTimeout(resolve, 3 + Math.floor(Math.random() * 9)));
-    }
-  }
-  try {
-    return await fn();
-  } finally {
-    if (held) {
-      const owner = await readLockOwner(lockPath);
-      if (owner?.token === ownerToken) {
-        try {
-          await fsp.rm(lockPath, { recursive: true, force: true });
-        } catch {}
-      }
-    }
-  }
-}
-
-withLock(`${usagePath}.lock`, async () => {
+async function pruneMutation() {
   // Rotate the audit log inside the same lock as the rule prune: both are
   // read-modify-write passes on files these two hooks share.
   await pruneAuditLog();
@@ -235,7 +181,38 @@ withLock(`${usagePath}.lock`, async () => {
   if (prunedCount > 0) {
     await appendAudit("auto_prune_summary", { prunedCount, ttlDays });
   }
-}).catch((error) => {
+}
+
+(async () => {
+  // Fail-closed shared lock (TASK-008, same contract as auto-allow-bash.sh):
+  // the lock lives beside the usage file, and a degraded install without the
+  // runtime module must SKIP the prune rather than write permission state
+  // unlocked — unpruned rules are harmless, torn/lost writes are not.
+  const runtimeDir = process.env.UKIT_RUNTIME_DIR || "";
+  const lockModulePath = runtimeDir ? path.join(runtimeDir, "async-lock.mjs") : "";
+  let lockModule = null;
+  if (lockModulePath && (await pathExists(lockModulePath))) {
+    try {
+      lockModule = await import(pathToFileURL(lockModulePath).href);
+    } catch {
+      lockModule = null;
+    }
+  }
+  if (!lockModule || typeof lockModule.withAsyncLock !== "function") {
+    // Degraded install (runtime module missing): fail closed — skip the write,
+    // exit 0, retry next session.
+    return;
+  }
+  const deadlineMs = lockModule.lockBudgetMs({
+    hookDeadlineMs: HOOK_DEADLINE_MS,
+    startedAt: LOCK_STARTED_AT,
+  });
+  const outcome = await lockModule.withAsyncLock(usagePath, { deadlineMs }, pruneMutation);
+  if (!outcome.ok) {
+    // busy or aborted: fail closed — write nothing unlocked, exit 0.
+    return;
+  }
+})().catch((error) => {
   emitDegrade(`prune failed (${error?.message ?? error}); stale Bash auto-allow rules were not pruned this session — the next session retries.`);
   process.exit(0);
 });
