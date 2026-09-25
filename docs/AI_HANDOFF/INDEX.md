@@ -5,10 +5,13 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: none — C75 archived to archive/cycle-75/. Queued remainder: data-foundation W6 (DF-12..13, FINAL).
+Cycle: C76 — data-foundation W6 G6 (DF-12/13 closed-loop + rollout, FINAL). SPEC.md + PLAN.md normative.
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C75 | C75 data-foundation W5 G5 — 3/3 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-75/ |
+|TASK-001|KB findings contract: alternative_explanations on promotion|high|S|ready|-|devin/swe-2|tasks/TASK-001.md|
+|TASK-002|Optional AI-evaluator findings validator (advisory only)|high|S|ready|-|devin/swe-2|tasks/TASK-002.md|
+|TASK-003|Staged controlled-experiment planner (emits, never executes)|high|M|ready|-|devin/swe-2|tasks/TASK-003.md|
+|TASK-004|W6 evidence doc + consistency pins|high|S|ready|-|devin/swe-2|tasks/TASK-004.md|
 
-Updated: 2026-09-25 (C75 finalized + archived)
+Updated: 2026-09-25 (C76 planned — wave 1: TASK-001/002/003 ready (≤2 parallel), wave 2: TASK-004)
