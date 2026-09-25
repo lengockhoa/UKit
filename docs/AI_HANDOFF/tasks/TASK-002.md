@@ -1,6 +1,6 @@
 # TASK-002 — Correctness metrics module (M03-01b)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -101,3 +101,12 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (FuzzyGorilla) / RED_OUTPUT: `Test Files 1 failed (1) — no tests` (import of missing `scripts/bench/memory-metrics.mjs`)
+- Date: 2026-09-25
+- Files: `scripts/bench/memory-metrics.mjs` (new), `tests/bench/memoryMetrics.test.js` (new)
+- TDD: RED (module absent → suite fails to collect) → GREEN (16/16 pass).
+- Verify: `vitest run tests/bench/memoryMetrics.test.js` → 16 passed; `git diff --check` → clean.
+- Notes: `summarizeRuns` adds p99 per FR-003 (spec §7 shape extended); `staleHitRate` accepts `manifest.staleIds` or derives from stale/superseded/expired-kind queries; `footprintBytes` is the only async/fs export and returns `'UNKNOWN'` on unreadable dir. Changes left UNCOMMITTED.

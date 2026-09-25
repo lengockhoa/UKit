@@ -101,3 +101,41 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (LiteraryCatfish) / RED_OUTPUT: `Tests 6 failed (6)` — spawnSync exit non-zero, script absent
+- Date: 2026-09-25 · Branch: worktree `.worktrees/task-001` · Changes UNCOMMITTED.
+
+### What was built
+
+- `scripts/bench/memory-corpus.mjs` — seeded mulberry32 PRNG (inline, no deps);
+  `--tier small|medium|large` (200/2000/20000, cap 50000), `--seed` (default
+  20260925), `--out` (required; refuses non-empty dir), `--id-bits` test hook.
+  Emits `records.json` (v2 doc: schemaVersion 2, generation 1, tombstones [])
+  and `manifest.json` (version 1, seed, tier, recordCount, generatedAt =
+  EPOCH_BASE+seed, deduped, queries). All 6 query kinds planted: positive
+  (rare-token relevantIds), negative (absent token, empty relevantIds),
+  scope-boundary (foreign-project records + boundProjectId, empty
+  relevantIds), stale (archived/expired record), injection (instruction-shaped
+  text, trust_tier observation, bench_label meta), multilingual (Vietnamese
+  diacritics). Id collisions deduped with bounded retry (100k → error).
+- `tests/bench/memoryCorpus.test.js` — 6 cases per §Test Cases.
+
+### Verification
+
+- `yarn vitest run tests/bench/memoryCorpus.test.js` → 6/6 PASS (482ms).
+- `node scripts/bench/memory-corpus.mjs --tier small --out /tmp/c59-corpus-t001-c`
+  → records=200, all kinds present.
+- `git diff --check` → clean.
+- Determinism: seed 42 small twice → byte-identical records.json+manifest.json.
+- Dedupe: `--id-bits 8` → deduped>0, all ids unique.
+- Large tier: 20000 records in 0.11s (< 60s bound).
+- `readRecordStore` on generated records.json → state 'ok' (test 1).
+
+### Notes
+
+- Dedupe test initially used `--id-bits 4` (16-id space < 200 records →
+  unbounded collision loop); widened to 8 bits and added a retry cap in the
+  generator so an exhausted id space errors instead of hanging.
+- No `src/` changes; no package.json changes; synthetic text only.
