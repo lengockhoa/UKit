@@ -129,3 +129,24 @@ check (src/core/docContracts.js).
 
 - Tombstone precedence, fingerprint dedupe, and guard redaction are enforced inside `mutateMemory` op `restore` — not duplicated in storeBackup.
 - `diagnoseStore` reads via `readRecordStore` only; verified zero-mutation via file-hash snapshot on a corrupt store.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md, OVERRIDE_APPROVED_BY: human) recorded and applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/memoryBackup.test.js` → 9/9 PASS; `git diff --check` clean.
+- FINDINGS:
+  - Restore commits only via `mutateMemory` op `restore`; tombstone precedence verified by case 2 (purged record stays purged).
+  - Corrupt target: `onCorrupt:'quarantine-empty'` scoped to op `restore` only — all other ops still fail closed; single bounded retry, no loop.
+  - sha256 + JSON-shape verification before any write; tampered/malformed backup → plan `skip`, never partial merge (case 6).
+  - dry-run zero-write proven by hashTree snapshot (case 5); idempotent re-restore byte-identical via no-op early return (case 4).
+  - Copies + manifest mode 0600 (case 8); `diagnoseStore` read-only — hashTree unchanged on corrupt store (case 7).
+  - Minor (non-blocking): manifest entries with `sha256:null` skip hash verification — acceptable, v1 writer always sets it when `file` is set.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

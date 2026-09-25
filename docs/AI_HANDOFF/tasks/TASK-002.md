@@ -117,3 +117,35 @@ check (src/core/docContracts.js).
 - TESTS: `recordStoreDurability.test.js` +3 (static guard scan, sequential generation, backwards-generation clamp); `memoryRmwStress.test.js` new (cases 3–6: 2×10 multi-process burst → 20 records/gen 20; pre-rename kill → never torn; post-doc-write kill → idem retry dedupes via meta.idem; concurrent add+update+forget → consistent, no resurrection).
 - VERIFY: `vitest run` 3 files → 24/24 PASS; adjacent suites (memoryV2, userMemory, memoryWritersGuard, memoryMigration) 31/31 PASS; `git diff --check` clean.
 - NEXT_STATUS_FOR_INDEX: pending_review
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; proceeding under standing
+  Model-Tier Guard Override (PLAN.md, OVERRIDE_APPROVED_BY: human).
+- VERIFICATION_RERUN: PASS — `yarn vitest run tests/core/memoryRmwStress.test.js
+  tests/core/recordStoreDurability.test.js tests/core/mutateMemory.test.js`
+  → 24/24 PASS (3.11s); `git diff --check` clean.
+- FINDINGS:
+  - Generation clamp `max(supplied, on-disk prior) + 1` in `writeRecordStore`
+    is correct and stale-caller safe; `mutateRecordStore` passes the
+    lock-read `prior.generation`, so the common path stays `prior+1`.
+  - Crash hooks (`UKIT_TEST_CRASH_AT=pre-rename` in `writeFileAtomic`,
+    `post-doc-write` in `mutateRecordStore`) are env-gated test-only exits —
+    no production behavior change; matches planner's sanctioned approach.
+  - `mutateMemory` no-op restore early-return correctly skips `postWrite`
+    (no journal append for a no-op) and `onCorrupt: 'quarantine-empty'` is
+    scoped to `op === 'restore'` only — deliberate restore contract.
+  - Static guard test (case 1) is line-regex based: it will not catch a
+    bypass where the records path is passed via an aliased variable on a
+    separate line. Acceptable as a tripwire; noted as minor, non-blocking.
+  - Case 6 asserts `generation == 1 + persisted` — sound because all ops
+    serialize under one lock; no lost-update window observed.
+- NEXT_STATUS_FOR_INDEX: done
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

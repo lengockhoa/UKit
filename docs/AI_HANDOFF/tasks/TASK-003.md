@@ -137,3 +137,24 @@ check (src/core/docContracts.js).
 
 - Empty-token queries bypass the index by design (index `query([])` → `[]` per spec; scan scores all records) — parity preserved.
 - `index: false` search option added as the deterministic forced-scan lane used by case 6.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (code-reviewer, NationalHawk) — EXECUTOR_MODEL equals reviewer model; standing Model-Tier Guard Override (PLAN.md, OVERRIDE_APPROVED_BY: human) applied.
+- EXECUTOR_MODEL: devin/swe-2 (feature-implementer LengthyGazelle)
+- VERIFICATION_RERUN: `yarn vitest run tests/core/recordIndex.test.js tests/core/memoryRetrieval.test.js` → 28/28 PASS. `memory-corpus --tier medium` corpus already present at /tmp/c60-corpus-t003 (reused); `memory-bench --variants lexical,inverted --runs 9 --surfaces inproc` → lexical p@5=0.24 p95=2.71ms, inverted p@5=0.24 p95=0.55ms, both `measured`, complete=true — parity held. `git diff --check` clean.
+- FINDINGS:
+  - Correctness confirmed: index narrows candidates only; `eligible()` + `recordMatchesRequestedScope` still gate every hit, and results are re-scored/sorted through the same comparator as the scan path — identical eligible-id sets (FR-007). Empty-token queries bypass to scan; generation mismatch triggers rebuild; any index error falls back to `searchRecords` — never serves stale hits.
+  - `tokenize`/`STOPWORDS`/`scoreRecordTokens` single-sourced in `recordIndex.js` and imported by `retrieval.js` — no second copy to drift (spec requirement met).
+  - Cache key `projectRoot::projectId::POLICY_VERSION` + generation check satisfies the cache-key acceptance criterion; index is module-scoped, never persisted.
+  - Minor (non-blocking): `enforceBounds` calls `records.filter(Boolean).length` inside the eviction loop → O(n²) worst case; bounded by maxRecords=10000 so acceptable, but a live-count variable would be cheaper.
+  - Minor (non-blocking): `invalidate()` is part of the spec'd API but is never invoked by `retrieval.js` (generation mismatch rebuilds instead); kept for the SPEC §8 contract — fine.
+  - Minor (non-blocking): indexKey includes `effective.projectId`, so distinct projectIds under one root build duplicate indexes over the same record set — memory overhead only, no correctness impact.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

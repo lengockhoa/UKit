@@ -161,3 +161,18 @@ check (src/core/docContracts.js).
   memoryLoaderStates, memoryRetrieval, memoryWritersGuard, memoryPolicy,
   projectIdentity, memoryScopeBinding → all pass.
 - `git diff --check` → clean. Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md, OVERRIDE_APPROVED_BY: human) recorded and applied.
+- VERIFICATION_RERUN: `vitest run tests/core/migrationMapping.test.js tests/core/migrateLegacy.test.js` → 24/24 pass; `git diff --check` → clean.
+- FINDINGS: `mapLegacySources` is pure/deterministic (`v1-<sha1>` ids, injected `now`, no I/O); tombstone precedence enforced in mapper (plan visibility) and again in `mutateMemory` restore (enforcement); alias collision → `conflict` with file skipped, never rebound; pending candidates → `trust_tier:'candidate'` + `status:'stale'` (never active); `legacy-unverified` backfill is the default; corrupt files counted in `skipped` + plan `skip` entries, never treated as empty. `runMigration` dry-run returns full `plan` before any backup/write; no-op restore early-returns without `records` so `mutateRecordStore` skips the write (byte-identical re-runs, no generation bump); `onCorrupt:'quarantine-empty'` correctly scoped to `op==='restore'` only. `RECORD_ID_RE` extension is consistent across validate/normalize/supersedes. `lookupRegisteredProjectId` is read-only, fail-closed on corrupt registry. No blocking findings.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.
