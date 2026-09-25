@@ -5,10 +5,14 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: none — C74 archived to archive/cycle-74/. Queued remainder: data-foundation W5–W6 (DF-10..13).
+Cycle: C75 — data-foundation W5 G5 (DF-10/11 improvement evidence).
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C74 | C74 data-foundation W4 G4 — 3/3 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-74/ |
+|TASK-001|Negative golden cases + task_type stratification|P0|L|ready|-|-|tasks/TASK-001.md|
+|TASK-002|Synthetic perturbation detection + replay fidelity pins|P0|L|ready|-|-|tasks/TASK-002.md|
+|TASK-003|W5 evidence contract doc + consistency proof|P1|M|ready|-|-|tasks/TASK-003.md|
 
-Updated: 2026-09-25 (C74 finalized + archived)
+Waves: W1 = TASK-001 ∥ TASK-002 (disjoint); W2 = TASK-003 (deps: 001+002).
+
+Updated: 2026-09-25 (C75 planned)

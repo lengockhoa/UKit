@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute data-foundation W4 G4 slice (DF-08/09 support): cross-platform path/ownership + sanitized atomic projection with UX/readme/import safety; zip 1-folder nontechnical test, secret/path scan, size/age/lag coverage, multi-project ID and hostile zip tests; disable projector + invalidate unsafe snapshots; no auto-upload.
+Goal: Execute data-foundation W5 G5 slice (DF-10/11 improvement evidence): fingerprints/opportunity detection, outcome/correction evaluation, benchmarks/replay; golden corpus + negative cases, task/cohort stratification, synthetic perturbation detection, replay fidelity stated; no automatic policy change.
 Base: main
 Phase: P2.5
-Cursor: P2 done — SPEC (G4-FR01–12, gaps a–f audited real), PLAN (waves ≤2, override approved), tasks/TASK-001..003, INDEX, ACTIVE written; existing support stack audit+gap-close (paths/proj layout/invalidation + zip-unwrap/hostile coverage + contract doc)
-Next: spawn executors wave W1 — TASK-001 ∥ TASK-002 in parallel
+Cursor: P2 planning written (SPEC.md G5-FR01..10, PLAN.md + override, tasks/TASK-001..003, INDEX.md, ACTIVE.md C75). Gaps: GAP-a no negative/SIMULATED golden cases; GAP-b no task_type stratum; GAP-c no perturbation harness; GAP-d fidelity limits unpinned/unstated; GAP-e no w5 contract doc.
+Next: plan review (P2.5), then execute wave 1 (TASK-001 ∥ TASK-002)
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2
