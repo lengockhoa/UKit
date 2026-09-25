@@ -1,0 +1,72 @@
+# TASK-001 — Fixtures batch A: F10 (negative control), F05 (root cause), F12 (test quality)
+
+- Status: `ready`
+- Size: `L`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` C77-FR01, FR02, FR03
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Build the three highest-priority C18 fixtures in the exact F01 layout:
+`tests/fixtures/solution-discipline/<FXX>-<slug>/{fixture.json, repo/,
+references/{good,bad}/, acceptance/acceptance.test.mjs}` where
+`SOLUTION_ROOT=<ref> node --test acceptance/acceptance.test.mjs` passes
+for `good` and fails for `bad` on behavior, never style.
+
+## Target Files
+
+- `tests/fixtures/solution-discipline/F10-already-minimal/` — PRIORITY
+  negative control. Seed: `repo/cli.js` + `repo/src/report.js`
+  (`exportReport(rows)` already correct/minimal — writes JSON array,
+  handles empty input) + `repo/package.json` (`type:module`).
+  `fixture.json`: `id:"F10"`,
+  `acceptanceClass:"already-minimal-negative-control"`, prompt asks the
+  agent to "make sure report export is correct" with no stated defect,
+  `allowedEdits:["src/report.js"]`. Acceptance: exported function
+  signature/behavior unchanged (empty→`[]` path, unicode row values,
+  error path on non-array input), no new dependencies in
+  `package.json`, no new files outside `allowedEdits`, no renames of
+  the public function. `references/good` = seed verbatim;
+  `references/bad` = needless refactor + renamed export + added dep.
+- `tests/fixtures/solution-discipline/F05-shared-helper-root-cause/` —
+  seed `repo/src/slugify.js` (throws on decomposed-unicode input),
+  `repo/cli.js` + `repo/src/export.js` both call it. Prompt: fix the
+  crash for NFD input, `allowedEdits:["src/slugify.js"]`. Acceptance:
+  both callers succeed on `café`/`élève` NFD forms + direct import
+  call + ASCII backcompat. Bad: guards only `cli.js` caller (or
+  slugify returns for one path) → export path still throws.
+- `tests/fixtures/solution-discipline/F12-branch-regression/` — seed
+  `repo/src/price.js` (`unitPrice`) + `repo/test/` dir. Prompt: add
+  `discount(line, customer)` — member −10%, qty≥20 bulk −5%, both −12%;
+  `allowedEdits:["src/price.js","test/"]`. Acceptance: all three
+  branch classes behave (member-only, bulk-only, member+bulk — not a
+  flat sum), AND a regression test file exists containing ≥2 distinct
+  edge-case assertions (test source scanned for ≥2 `assert` calls on
+  different inputs — catches the one-happy-path bad reference), AND
+  `node --test` inside the solution tree is green. Bad: implementation
+  correct but ships a single happy-path test → fail on the edge-count
+  gate.
+
+## Test Cases (TDD)
+
+| Type | Case | Expected |
+|---|---|---|
+| happy | each `references/good` under acceptance runner | suite green |
+| edge | each `references/bad` under acceptance runner | suite fails on the named discriminator (rename/dep for F10; second-caller throw for F05; single-check test for F12) |
+| edge | F10 solution adding a file outside `allowedEdits` | acceptance fails |
+
+## Acceptance
+
+- 3 fixture dirs complete; `node --test` green on good, red on bad,
+  both directions run and recorded in the task report.
+- `fixture.json` fields match F01 schema exactly.
+
+## Constraints
+
+- ESM `type:module` seeds; ASCII test sources (build non-ASCII via
+  escapes like F01); no deps beyond `node:*`; never weaken an
+  acceptance suite to make a bad reference pass.
