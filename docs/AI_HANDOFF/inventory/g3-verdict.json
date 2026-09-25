@@ -1,0 +1,25 @@
+{
+  "decision": "json",
+  "ruleVersion": 1,
+  "evidence": {
+    "benchRef": "docs/AI_HANDOFF/inventory/c59-bench-medium.json",
+    "spikeRef": "docs/AI_HANDOFF/inventory/c59-sqlite-spike.json"
+  },
+  "thresholds": {
+    "scopeLeakRate": 0,
+    "falseAuthorityRate": 0,
+    "staleHitRate": 0,
+    "precisionAt5Min": 0.9,
+    "cliSearchP95MsMax": 150,
+    "writeBurstLostUpdatesMax": 0
+  },
+  "rationale": [
+    "(a) JSON/lexical fails signed threshold(s): scopeLeakRate=0.3125 breaches floor 0; falseAuthorityRate=0.0625 breaches floor 0; precisionAt5=0.2 below floor 0.9",
+    "(b) spike shows no failed cell on availability/WAL/backup/migration",
+    "(c) FTS5 shows meaningful gain over lexical: p95 2.7351659999999995ms→0.8652090000000499ms",
+    "decision=json — breaches=true spikeClean=true ftsGain=true gaps=1; inconclusive evidence resolves to json"
+  ],
+  "inconclusiveGap": [
+    "spike cell 'backup' unsupported: DatabaseSync.backup() not present on this Node"
+  ]
+}

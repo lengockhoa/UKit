@@ -118,3 +118,12 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (BlankLouse)
+- RED_OUTPUT: `tests/bench/memoryGate.test.js` — 6/6 failed (spawnSync status≠0, script absent) before implementation.
+- Implemented `scripts/bench/memory-gate.mjs` (evaluateGate + ADR renderer + CLI) and `tests/bench/memoryGate.test.js` (cases 1–6, all PASS).
+- Real chain run this cycle on medium tier (2000 records, seed 20260925): corpus → `memory-bench.mjs --variants lexical,inverted,sqlite-fts5 --surfaces cli` → `memory-ablation.mjs --compare` → `sqlite-spike.mjs` → `memory-gate.mjs`. Reports committed to `docs/AI_HANDOFF/inventory/c59-{bench,ablation,sqlite-spike}-medium.*` + `g3-verdict.{md,json}`.
+- Verdict: `json`. Measured: lexical p@5=0.2 scopeLeak=0.3125 falseAuth=0.0625 (breaches, identical across all 3 variants → shared eligible()/corpus issue, noted in ADR); CLI warm p95=70ms ≤150ms; write burst 0 lost; FTS5 p95 gain 2.74→0.87ms; spike 8 tested / 1 unsupported (`backup` — no DatabaseSync.backup() on Node 22.22) / 0 failed → inconclusive gap resolves to `json` per FR-011.
+- VERIFY: `vitest run tests/bench/memoryGate.test.js` 6/6 PASS; gate CLI smoke on real reports exit 0; `git diff --check` clean. Changes left UNCOMMITTED.

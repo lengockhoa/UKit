@@ -1,0 +1,56 @@
+{
+  "env": {
+    "sha": "e8fd5d610b7a87564944bfa07f50b2d83c5fe4c1",
+    "package": "3.0.8",
+    "node": "v22.22.1",
+    "os": "darwin",
+    "arch": "arm64",
+    "date": "2026-09-25T02:16:23.365Z",
+    "fs": "local (mkdtemp)",
+    "walDir": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-sqlite-spike-LTPBa9"
+  },
+  "cells": {
+    "node-sqlite-availability": {
+      "verdict": "tested",
+      "detail": "node v22.22.1: DatabaseSync present; unflagged on this Node; experimental-warning emitted on stderr (still experimental)"
+    },
+    "open-create": {
+      "verdict": "tested",
+      "detail": "open+create+insert ok; rows=1; fileBytes=8192"
+    },
+    "wal-mode": {
+      "verdict": "tested",
+      "detail": "journal_mode=wal verified; walFileObserved=true"
+    },
+    "busy-timeout": {
+      "verdict": "tested",
+      "detail": "busy_timeout=5000 waited 1571ms for second writer; rows=1"
+    },
+    "concurrent-writers": {
+      "verdict": "tested",
+      "detail": "2 processes x 25 inserts; persisted=50/50; lost=0"
+    },
+    "backup": {
+      "verdict": "unsupported",
+      "detail": "DatabaseSync.backup() not present on this Node"
+    },
+    "migration-roundtrip": {
+      "verdict": "tested",
+      "detail": "create→alter→read roundtrip ok; added column readable"
+    },
+    "footprint": {
+      "verdict": "tested",
+      "detail": "500 rows: sqlite=61440B json=47311B ratio=1.30"
+    },
+    "license": {
+      "verdict": "tested",
+      "detail": "SQLite is public domain; node:sqlite ships with Node — no new runtime dependency, no license obligation"
+    }
+  },
+  "summary": {
+    "tested": 8,
+    "unsupported": 1,
+    "failed": 0,
+    "total": 9
+  }
+}
