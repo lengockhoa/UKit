@@ -94,3 +94,40 @@ Tests  1 failed | 38 passed (39)
 - `tests/audit/diagnosticsRender.test.js`: 1 failure — orphan-export snapshot lost `classifyHang.js:EVIDENCE_KINDS`. PRE-EXISTING, verified by `git stash` + rerun on unmodified base (still fails 19/20). Root cause: `src/core/memory/records.js:48` now exports `EVIDENCE_KINDS` (sibling commit addc2f15 wave-1), whose name textually matches the audit's orphan-scan regex, so classifyHang's export no longer counts as orphaned. Not caused by TASK-004; belongs to whichever task added that export to records.js.
 
 Note: internal error-contract fix, no user-facing surface → no docs/CHANGELOG change needed.
+
+---
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: Fix004
+- Status: PASS
+
+Reviewer finding addressed: `loadJournal` (:113-117) re-threw non-`EventStoreError` failures unchanged, so a raw fs error from `readJournal`'s inner `fs.readFile` (eventStore.js:131 — `parseJournalFile` re-checks `pathExists` then reads, a second TOCTOU window) escaped the `DiagnosticsError` contract.
+
+Change: `diagnostics.js` catch (:110-123) now maps coded fs errors — `ENOENT` → `DiagnosticsError('journal_missing')` (file raced away == absent, same contract as the pre-read guard), any other coded fs error → `DiagnosticsError('journal_unreadable', <err.code>)`. Errors without a `.code` still re-throw so real bugs are not masked. `EventStoreError` → `malformed_event` mapping unchanged.
+
+RED_OUTPUT (pre-fix, `../../node_modules/.bin/vitest run tests/core/agentRuntime/diagnostics.test.js`):
+```text
+FAIL > file deleted after guarded pre-read, before readJournal's inner readFile → DiagnosticsError, not raw ENOENT
+AssertionError: expected Error: ENOENT { code: 'ENOENT' } to be an instance of DiagnosticsError
+FAIL > fs failure inside readJournal's inner readFile → DiagnosticsError, not raw code
+AssertionError: expected Error: EIO { code: 'EIO' } to be an instance of DiagnosticsError
+Tests 2 failed | 11 passed (13)
+```
+
+Verification Output (`../../node_modules/.bin/vitest run tests/core/agentRuntime/diagnostics.test.js tests/core/diagnostics.test.js tests/audit/diagnosticsRender.test.js`):
+```text
+Test Files  3 passed (3)
+Tests  41 passed (41)
+```
+- `tests/core/agentRuntime/diagnostics.test.js`: 14/14 PASS — incl. 2 new regression cases driving the fault at readJournal's inner readFile (first call real content, second `ENOENT`/`EIO`), both now typed `DiagnosticsError`.
+- `tests/core/diagnostics.test.js`: PASS.
+- `tests/audit/diagnosticsRender.test.js`: 20/20 PASS — the previously-reported orphan-export snapshot failure no longer reproduces on this branch.
+
+Note: internal error-contract fix, no user-facing surface → no docs/CHANGELOG change needed.
+
+### Progress (fix round 1)
+
+- 2026-09-25T19:21:00+0700 · milestone: green · last-green: diagnostics.test.js 14/14 + diagnostics.test.js 8/8 + diagnosticsRender.test.js 20/20 (41/41) · files: src/core/agentRuntime/diagnostics.js, tests/core/agentRuntime/diagnostics.test.js · drift: none

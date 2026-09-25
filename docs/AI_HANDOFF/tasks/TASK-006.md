@@ -118,3 +118,24 @@ Command: `../../node_modules/.bin/vitest run tests/core/tokenPipeline.test.js te
 
 - chmod-deny tests guard-skip on win32/root, matching `tests/core/installSummaryAccounting.test.js` convention.
 - Not user-facing — no CHANGELOG/docs change needed.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/tokenPipeline.test.js tests/liveness/tokenUtilsLockSpin.test.js tests/manifest/c38RenderedTokens.test.js
+  result: 11 pass / 0 fail (3 files)
+TEST_PLAN_COVERAGE: all-followed — #1 covered by existing `stores prompt-cache entries and tracks hits` (touch:true, hitCount+1, writable); #2 chmod-deny resolves touchedEntry; #3 missing-key resolves null; #4 `.resolves` regression test.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Executor model == reviewer model is expected here — PLAN.md Model-Tier Guard Override (single-model host devin/swe-2) is a standing human-approved override; separation was independent subagent review + fresh verification rerun on main. Fix matches SPEC §5 FR-009 exactly; callers (retrieval.js:692, output/index.js:1266) awaited the previously-rejectable call unguarded, so this closes a real crash path.

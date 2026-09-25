@@ -213,4 +213,29 @@ describe('loadJournal TOCTOU guard', () => {
       vi.restoreAllMocks();
     }
   });
+
+  it('file deleted after guarded pre-read, before readJournal\'s inner readFile → DiagnosticsError, not raw ENOENT', async () => {
+    await seedCompleted();
+    const origReadFile = fs.readFile;
+    vi.spyOn(fs, 'readFile')
+      .mockImplementationOnce((p, enc) => origReadFile(p, enc))
+      .mockRejectedValueOnce(rawFsErr('ENOENT'));
+    const err = await renderOperationTimeline(dir, 'op-1').catch((e) => e);
+    expect(err).toBeInstanceOf(DiagnosticsError);
+    expect(err.name).toBe('DiagnosticsError');
+    expect(err.code).toBe('journal_missing');
+    expect(err.code).not.toBe('ENOENT');
+  });
+
+  it('fs failure inside readJournal\'s inner readFile → DiagnosticsError, not raw code', async () => {
+    await seedCompleted();
+    const origReadFile = fs.readFile;
+    vi.spyOn(fs, 'readFile')
+      .mockImplementationOnce((p, enc) => origReadFile(p, enc))
+      .mockRejectedValueOnce(rawFsErr('EIO'));
+    const err = await replayOperation(dir, 'op-1').catch((e) => e);
+    expect(err).toBeInstanceOf(DiagnosticsError);
+    expect(err.name).toBe('DiagnosticsError');
+    expect(err.code).toBe('journal_unreadable');
+  });
 });

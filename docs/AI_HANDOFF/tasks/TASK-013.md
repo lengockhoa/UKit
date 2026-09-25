@@ -74,3 +74,26 @@ yarn vitest run tests/scripts/parallelAgentsTimeout.test.js
 - Status: DONE
 - Note: script-level behavior only; `unmeasurable` added to JSON levels rows; fail() exits 1 before --out write on empty eligible (explicit skip, per test case 4).
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (single-model host; PLAN.md Model-Tier Guard Override applies)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/scripts/parallelAgentsTimeout.test.js
+  result: 7 pass / 0 fail (fresh run on main); smoke `node scripts/bench/parallel-agents.mjs --levels 1,2 --cmd "sleep 0.05"` exits 0 with table + recommended: 2 + JSON
+TEST_PLAN_COVERAGE: all-followed — 5 new tests cover happy spawn, base=0 NaN path, mid-run zero level, reduce TypeError regression, best-perRunCost pick; real assertions throughout; RED_OUTPUT shows genuine failing run (TypeError before export existed)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: tests/scripts/parallelAgentsTimeout.test.js:76 — `UKIT_BENCH_LEVEL_TIMEOUT_MS: '10_000'` parses via `Number()` → NaN → falls back to 30-min default; the intended 10s bound is silently inert (harmless here, cmd is fast). Use `'10000'`.
+    - file: scripts/bench/parallel-agents.mjs:143 — stray double blank line after `computeRecommendation`.
+    - file: scripts/bench/parallel-agents.mjs:57 — pre-existing test `--cmd true` can now exit 1 if a level ever measures 0ms (spec-mandated); spawn floor ~3ms makes it latent-flake only, noted for awareness.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Extraction to exported `computeRecommendation` preserves exact prior semantics; reduce seed `rows[0]` is always a member of `eligible` when reduce runs (base===0 returns null first, otherwise rows[0] has factor 1.0 ≤ limit). `isMain` guard matches runGold.mjs convention; symlink invocation edge identical to existing convention.

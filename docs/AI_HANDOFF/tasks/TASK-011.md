@@ -107,3 +107,23 @@ $ ../../node_modules/.bin/vitest run tests/decision/     # regression sweep
 - Note: DEC-1 — wrapped `JSON.stringify(encodeBatch(...))` mirroring shipped twin :575-586 (`outcome('invalid', {fallbackCode:'malformed-question', checkpoint, detail})`), and generalized the assertStateBudget rethrow: `state-too-large` code keeps its own typed outcome, every other throw inside serialize/classify/budget (e.g. cyclic packet → RangeError) resolves to 'malformed-question' instead of rejecting — `requestBatch` never throws. DEC-2 — `Array.isArray(question.candidates)` guard applied in both `src/decision/protocol.js:175` and its drifted twin `unic-decision.mjs:187` (twin had the same deref); twin parity test added.
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (single-model host — PLAN.md §Model-Tier Guard Override applies; separation via independent subagent + fresh rerun)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/decision/client.test.js tests/decision/protocol.test.js tests/index/unicDecision.test.js
+  result: 43 pass / 0 fail (plus tests/decision/ sweep: 134 pass / 0 fail)
+TEST_PLAN_COVERAGE: all-followed — cases 1,2,4 in client.test.js, case 3 in protocol.test.js, twin parity test added; ≥2 edge cases satisfied; RED_OUTPUT contains real assertion/stack failures
+FINDINGS:
+  critical: (none)
+  important:
+    - file: template_project/.claude/ukit/index/unic-decision.mjs:547-548 — twin `requestBatch` still calls `stableStringify(batch?.statePacket)` unguarded; cyclic statePacket → `RangeError: Maximum call stack size exceeded` (verified via direct module invocation). src/decision/client.js:224-242 now resolves the same input to `outcome('invalid','malformed-question')`, so the two sides diverge on the exact input class this task's tests exercise. Fix: wrap twin's serialize→questionText→budget section (~:546-556) in try/catch returning `outcome('invalid', {fallbackCode:'malformed-question', checkpoint, detail})`, keep `stateBudgetExceeded` → 'state-too-large' typed outcome, extend tests/index/unicDecision.test.js parity test to a cyclic packet.
+  minor:
+    - file: src/decision/client.js:238 — fallback outcome includes `checkpoint: undefined` when serialize throws before resolveCheckpoint; everywhere else checkpoint is a string. Cosmetic — consider `checkpoint ?? null` for result-shape consistency.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Lint/typecheck gate N/A (no such script in package.json). Executor-model override per PLAN.md honored — same-model is expected on this host.

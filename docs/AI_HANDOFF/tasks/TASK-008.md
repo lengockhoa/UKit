@@ -123,3 +123,24 @@ Duration  255ms
 - `classifyArchetypes` is exported to enable direct unit tests per §Test Files; behavior unchanged — it was already invoked from `buildCodeIndex` and the incremental merge; no signature change per §Interfaces.
 - No CHANGELOG: internal crash-resilience guard on cached-artifact parsing; no user-facing contract change.
 - Milestone commit `e2a6930d` on `handoff/task-008` covers src/test files; this task-file update follows as a second commit.
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (config handoff.reviewer.model=unic-smart; single-model host — PLAN.md Model-Tier Guard Override applies, same-model is expected)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/index/buildIndexArchetypes.test.js tests/cli/index.test.js
+  result: 25 pass / 0 fail (fresh run on main, 2026-09-25)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases implemented with real assertions; RED_OUTPUT shows genuine TypeError failures pre-fix; no lint/typecheck script exists in package.json so step-0 gate is satisfied.
+FINDINGS:
+  critical:
+    - (none)
+  important:
+    - file: template_project/.claude/ukit/index/lib/index-core.mjs:317-319,891-893,1963,1983,1986-1988 — declared mirror of src/index/buildIndex.js (src/index/impactCatalog.js:47 MIRROR_PAIRS) was NOT synced; `item.filePath`/`item.from` groupBy key fns and `s.name.toLowerCase()`/`s.name==='default'`/`s.type==='component-name'` derefs remain unguarded, so `ukit index build` in installed repos (build-index.mjs imports ./lib/index-core.mjs) still crashes on a corrupt reused symbols.json containing null or {name:null} rows — the exact bug this task fixes in src. Same bug class in the shipped artifact = fix is half-landed. Fix: port the identical `?.`/`typeof` guards to index-core.mjs; consider a corrupt-symbols case in tests/index/indexCoreParity.test.js (suite exists for src↔mirror lockstep). Sibling TASK-012 synced template_project/.claude/ukit/index/unic-decision.mjs — mirror sync is per-task convention.
+  minor:
+    - (none)
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: src-side diff is clean and correct — guards preserve semantics (null-keyed groupBy buckets are never looked up; null/name:null rows are non-matching). Only blocker is mirror drift; mechanical port resolves it.

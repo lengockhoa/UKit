@@ -111,6 +111,15 @@ async function loadJournal(dir, operationId) {
     if (err instanceof EventStoreError) {
       throw new DiagnosticsError('malformed_event', err.code);
     }
+    if (err && err.code === 'ENOENT') {
+      // file raced away after the guarded pre-read — same contract as :102
+      throw new DiagnosticsError('journal_missing', `no journal for ${operationId}`);
+    }
+    if (err && typeof err.code === 'string' && err.code !== '') {
+      // fs failure inside readJournal's own readFile (e.g. EACCES/EIO) —
+      // the DiagnosticsError contract covers the whole loadJournal surface
+      throw new DiagnosticsError('journal_unreadable', err.code);
+    }
     throw err;
   }
   for (const e of events) {

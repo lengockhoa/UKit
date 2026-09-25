@@ -112,3 +112,43 @@ $ ./node_modules/.bin/vitest run tests/core/agentRuntime/vmEngine.test.js tests/
 
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo (not spawned as a named panel member)
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/agentRuntime/vmEngine.test.js tests/core/agentRuntime/vmFaultInjection.test.js
+  result: 20 pass / 0 fail (2 files, fresh run on main @ HEAD)
+TEST_PLAN_COVERAGE: all-followed (4/4 cases: happy rehydration, corrupt plan, non-object plan, torn continuation line; RED_OUTPUT contains real failure output)
+FINDINGS:
+  critical:
+    - (none in code)
+  important:
+    - process: reviewer model devin/swe-2 equals executor model devin/swe-2 — violates handoff.reviewer.mustDifferFromExecutor (config: handoff.reviewer.model=unic-smart). Reviewer independence is nil; a self-review cannot constitute an approval.
+  minor:
+    - (none)
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: The diff itself is small and coherent (parse guards return null/'unknown_plan' as specified; per-line JSONL skip is correct), all §Test Cases implemented with real asserts, and my rerun of the verification commands passed 20/20 — but per the mandatory isolation rule a same-model reviewer must REFUSE. Correct resolution: re-review by a DIFFERENT model (unic-smart or any tier != devin/swe-2); no executor code change appears required.
+
+## Reviewer Verdict (round 2 — model-override review)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo (single-model host; PLAN.md §Model-Tier Guard Override — executor==reviewer is human-approved since C52; independence holds via separate subagent + fresh rerun)
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/agentRuntime/vmEngine.test.js tests/core/agentRuntime/vmFaultInjection.test.js
+  result: 20 pass / 0 fail (2 files, fresh run on main @ HEAD)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases implemented (happy rehydration, corrupt plan → unroutable/unknown_plan, non-object plan → unknown_plan, torn continuation line skip); RED_OUTPUT in Executor Report contains real failing output (SyntaxError stack + AssertionError), not a bare claim.
+FINDINGS:
+  critical: (none)
+  important: (none)
+  minor:
+    - file: src/core/agentRuntime/vmEngine.js:458 — a continuations.jsonl line that parses successfully to `null` (literal `null`, not a torn/truncated line) throws TypeError on `c.operationId`, which the outer catch swallows and abandons replay of all *subsequent* valid lines. Real writes can only produce torn (unparseable) lines, so likelihood is low and behavior pre-dates this diff; a `c?.operationId` or object-shape guard would close it. Logged, not blocking.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Prior round's CHANGES-REQUESTED was model-isolation only and is resolved by PLAN.md §Model-Tier Guard Override. Diff verified against SPEC FR-003/004/005: corrupt plan → null → unroutable/unknown_plan; state() plain-object guard consistent with missing-file branch (SPEC line 135 decision); per-line skip keeps valid continuations.

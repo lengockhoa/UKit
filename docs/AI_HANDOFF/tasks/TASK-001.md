@@ -97,3 +97,47 @@ VERIFICATION:
 Note: `journal_missing` chosen over `journal_corrupt` for raced unlink — matches readdir failure mapping (:348) and SPEC FR-002's "journal_missing|journal_corrupt" allowance.
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (actual runtime; `.ukit/storage/config.json` `handoff.reviewer.model` = unic-smart — host could not bind it)
+EXECUTOR_MODEL: devin/swe-2 (self-reported)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/agentRuntime/eventStore.test.js
+  result: 13 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — mechanically verified: 5 logical cases present (2+4 merged per executor note), ≥2 edge cases, real RED_OUTPUT with SyntaxError + ENOENT assertion failure. NOTE: not independently reviewed — see refusal reason.
+FINDINGS:
+  critical:
+    - none observed
+  important:
+    - file: docs/AI_HANDOFF/tasks/TASK-001.md (Executor Report) — reviewer model == executor model (devin/swe-2). Per isolation table this is a REFUSE: reviewer model must differ from executor. Refusal is process-level, not a code defect.
+  minor:
+    - file: src/core/agentRuntime/eventStore.js:358 — `migrateJournal` catch maps every per-file readFile failure (incl. EACCES/EISDIR) to `journal_missing`; semantically coarse but within SPEC FR-002 allowance. Acceptable; a real reviewer may want ENOENT-scoped typing.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Refusal on model-isolation grounds, not a code finding — executor and reviewer both ran devin/swe-2 while config requests unic-smart. Mechanical re-run is green (13/13) and an advisory diff scan found no obvious defect (parseJsonLines extraction preserves semantics; torn-tail/mid-file contract consistent; console.warn matches :145/:194 convention). A reviewer bound to a genuinely different model must re-run this gate.
+
+## Reviewer Verdict — Round 2 (model-isolation override applied)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (actual runtime; `.ukit/storage/config.json` `handoff.reviewer.model` = unic-smart — host offers only devin/swe-2; same-model separation covered by PLAN.md §Model-Tier Guard Override, OVERRIDDEN by human since C52 + independent verification rerun)
+EXECUTOR_MODEL: devin/swe-2 (self-reported)
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/agentRuntime/eventStore.test.js
+  result: 13 pass / 0 fail (fresh run on main HEAD)
+TEST_PLAN_COVERAGE: all-followed — 5 logical cases (2+4 merged exercising torn-tail + mid-file via recoverContinuations/consumeContinuation), ≥2 edge cases, RED_OUTPUT contains real SyntaxError + ENOENT assertion failure. No lint/typecheck script exists in package.json — vitest is the only verification surface; step-0 gate satisfied.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: src/core/agentRuntime/eventStore.js:117 — `parseJsonLines` error text says "corrupt journal line" for sidecar files too (continuations.jsonl); path arg disambiguates, so cosmetic only.
+    - file: src/core/agentRuntime/eventStore.js:358 — migrateJournal maps any per-file readFile failure (incl. EACCES) to `journal_missing`; semantically coarse but within SPEC FR-002 allowance and existing readdir mapping convention.
+    - file: docs/AI_HANDOFF/tasks/TASK-001.md — prior Round-1 verdict was CHANGES-REQUESTED purely on same-model refusal; superseded by PLAN.md §Model-Tier Guard Override, not by a code change.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Independent review: parseJsonLines extraction preserves journal semantics byte-for-byte (torn-tail discard only when isLast && !endsWithNewline; mid-file → journal_corrupt). readRecords warn matches :145/:194 console convention. Callers (recoverContinuations, consumeContinuation, vmEngine.deliver:519) propagate typed errors; none catch SyntaxError, so no regression. Behavior deltas are exactly the spec'd fix (torn tail now recoverable; untyped SyntaxError/ENOENT eliminated).

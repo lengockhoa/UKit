@@ -111,3 +111,23 @@ HANDOFF_TO_REVIEWER: yes — Status set to pending_review in this task file; IND
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (single-model host — PLAN.md Model-Tier Guard Override applied; same-model expected, not a refusal ground)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/index/queryIndexRobustness.test.js tests/index/relatedTestsRobustness.test.js tests/cli/index.test.js
+  result: 29 pass / 0 fail — fresh PASS on main (regression suite also re-run: 260/260)
+TEST_PLAN_COVERAGE: all-followed — cases 1-3,5 in queryIndexRobustness; case 4 + variants in relatedTestsRobustness; all have real expect() assertions; RED_OUTPUT contains real TypeError stacks
+FINDINGS:
+  critical: (none)
+  important:
+    - file: src/index/relatedTests.js:171, src/index/resolveContext.js:164, src/bug/triageBug.js:54 — all three guards call `.filter(...)` directly on a map value that is only guarded by `?? []`. When a valid item row carries a non-array `analogs` field (e.g. `analogs: "corrupted"` — a string is truthy, so `?? []` does not fire) the fixed code throws `TypeError: (…) .filter is not a function` — reproduced on main via buildRelatedTestLookups + inferRelatedTestsFromArtifacts. This is a *regression*: the pre-change `.slice(0,3)` survives strings (String.prototype.slice), so shape corruption that did NOT crash triage/context before now crashes it. Also `buildRelatedTestLookups` (relatedTests.js:126) stores `item.analogs ?? []` verbatim into analogsMap, pushing the corrupt value downstream. Correct shape: coerce with `Array.isArray(value) ? value : []` at the map-build site (fixes all three consumers at once) or add `Array.isArray` before `.filter` at each consumer; add a test with `analogs: "corrupted"` inside an item row.
+  minor:
+    - file: src/bug/triageBug.js:54-56 — filter accepts `typeof analog === 'object'` then maps `a.filePath`; an object row lacking filePath emits `undefined` into report.analogFiles, unlike the `typeof analogRow.filePath === 'string'` guards at relatedTests.js:171 / resolveContext.js:164. Align the predicate.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Verification and tests are solid; the single blocker is the non-array `analogs` field shape that slips past `?? []` and turns a previously non-crashing corruption into a TypeError on all three consumer paths.

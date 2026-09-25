@@ -116,3 +116,24 @@ Duration  131ms
 - Verification ran via `../../node_modules/.bin/vitest` because the worktree has no `node_modules`; Node resolves the parent tree's copy. The task's `yarn vitest` command fails in this worktree for the same reason (`Command "vitest" not found`) — documented, not a code issue.
 - No CHANGELOG update: internal degrade-contract fix inside an experiment-gated path; new enum values `'runner-threw'`/`'fallback-threw'` are internal per §Interfaces.
 - Milestone commit `6b45d0f8` on `handoff/task-005` covers the two source/test files; this task-file update follows as a second commit.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (omp:task Exec005) — same-model EXPECTED under PLAN.md §Model-Tier Guard Override (human-approved, single-model host); separation preserved via independent subagent + fresh verification rerun
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn vitest run tests/core/experimentsDynamicWorkflow.test.js
+  result: 10 pass / 0 fail (fresh rerun on main, vitest 2.1.9)
+TEST_PLAN_COVERAGE: all-followed — happy path, throwing runner (edge), throwing fallback (edge), non-escaping-throw regression case; RED_OUTPUT contains real failure traces
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: src/core/experiments/dynamicWorkflow.js:496 — fallback catch discards the thrown error; blocker keeps the spec-mandated 2-key shape {taskId:null, reason:'fallback-threw'} so no change required, but the throw detail is only recoverable via a debugger. Runner path records the message via failure signature — asymmetry noted, acceptable.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: runner try/catch correctly wraps only the invocation — typeof-runner TypeError (src:309) still throws early as designed; 'runner-threw' failure feeds failureSignature→'boom' so identical throws dedupe to 'repeated-identical-failure' before hitting noProgressCap; fallback-throw path returns the same {status:'blocked',...result,blockers} shape as the non-fallback tail. No shared-code touched beyond this file.

@@ -607,6 +607,38 @@ describe('output compression — unwritable tee storage (TASK-003)', () => {
     expect(outputHistory.entries[0]?.rawPath).toBe('');
     expect(outputHistory.entries[0]?.rawBytes).toBe(0);
   });
+
+  // fix-round-1 regression (reviewer verdict): when the tee persist fails,
+  // rawPath='' must NOT leave a dangling `- Full output: ` line in the summary.
+  it('does not append a dangling Full-output hint when the tee persist fails', async () => {
+    const projectRoot = path.join(tmpDir, 'blocked-tee-hint');
+    const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
+    await fs.mkdir(path.dirname(teeCacheDir), { recursive: true });
+    await fs.writeFile(teeCacheDir, 'not a directory', 'utf8');
+
+    const result = await captureCompressedToolOutput(projectRoot, {
+      command: 'npx vitest run tests/auth/login.test.js',
+      stdout: [
+        ' RUN  v2.1.9 /repo',
+        'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+        'Error: invalid token',
+        `    at ${path.join(projectRoot, 'src', 'auth', 'login.js')}:41:13`,
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+        '      Tests  1 failed | 42 passed (43)',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 120,
+    });
+
+    expect(result.rawSaved).toBe(false);
+    expect(result.rawPath).toBe('');
+    expect(result.summary).not.toMatch(/Full output:/i);
+    expect(result.summary).toContain('AssertionError: expected 401 to be 403');
+  });
+
 });
 
 describe('output compression — budget options (TASK-001)', () => {

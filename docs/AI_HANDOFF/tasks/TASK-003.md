@@ -20,6 +20,7 @@
 ## Progress
 
 - 2026-09-25T18:42:35+0700 · milestone: GREEN+verify · last-green: 34/34 tests pass (outputCompression 22 + hook 12) · files: src/core/output/index.js, tests/core/outputCompression.test.js · drift: none
+- 2026-09-25T19:22:00+0700 · milestone: fix-round-1 GREEN+verify · last-green: 35/35 tests pass (outputCompression 23 + hook 12) · files: src/core/output/index.js, template_project/.claude/ukit/runtime/output-compression.mjs, tests/core/outputCompression.test.js · drift: template mirror guarded to keep twin implementations identical (verdict's own fix sketch + mirror-invariant comments)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -108,3 +109,41 @@ NEXT: ready for review
 
 Status: PASS
 Note: none beyond the mirror-file follow-up flagged in Discussion.
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Fix003 (feature-implementer, worktree .worktrees/fix-003)
+SUMMARY: Reviewer important finding fixed — `buildRecoveryHintSummary` (src/core/output/index.js:312) now early-returns `null` when `rawPath` is falsy, so a failed tee persist no longer appends a dangling `- Full output: ` line to the user-facing summary. Same guard mirrored into `template_project/.claude/ukit/runtime/output-compression.mjs:374` to keep the twin implementations identical (currently defensive there — mirror's persistRawOutput still rejects; lands as precedent for its follow-up guard task).
+TEST_PLAN_FOLLOWED: reviewer verdict fix sketch — regression test asserts no `Full output:` line on tee failure.
+FILES_CHANGED:
+  - src/core/output/index.js: `if (!rawPath) return null;` at top of buildRecoveryHintSummary
+  - template_project/.claude/ukit/runtime/output-compression.mjs: identical guard mirrored (twin-implementation invariant)
+  - tests/core/outputCompression.test.js: +1 regression test `does not append a dangling Full-output hint when the tee persist fails`
+TESTS_ADDED:
+  - tests/core/outputCompression.test.js: does not append a dangling Full-output hint when the tee persist fails
+
+RED_OUTPUT (before fix — new test):
+```
+FAIL tests/core/outputCompression.test.js > output compression — unwritable tee storage (TASK-003) > does not append a dangling Full-output hint when the tee persist fails
+Received summary ends: "- Full output: "
+ Tests  1 failed | 22 passed (23)
+```
+
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/outputCompression.test.js tests/hooks/outputCompressionHook.test.js
+  result: 35 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/core/outputCompression.test.js (23 tests) 60ms
+    ✓ tests/hooks/outputCompressionHook.test.js (12 tests) 1694ms
+    Test Files  2 passed (2)
+         Tests  35 passed (35)
+
+ISSUES: none — verdict's two minor findings left per contract (mirror unguarded write = follow-up task; partial tee file on mid-write failure = benign, swept by age).
+HANDOFF_TO_REVIEWER: yes — fix round 1, verdict criterion needs re-review.
+NEXT: ready for re-review
+
+Status: PASS
+Note: none.

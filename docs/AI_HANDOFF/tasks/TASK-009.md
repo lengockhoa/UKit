@@ -116,3 +116,21 @@ Real-manifest reproduction confirmed at RED: `detectedPacks:['duraone']` selects
 - `requires` semantics preserved end-to-end: topological order still holds for auto-included deps (`core-skill-delivery` precedes `duraone-skill`), cycle detection still throws (proven through auto-included items), and `requires:['nonexistent']` still fails closed.
 - Milestone commit `4830421d` on `handoff/task-009` covers src/test files; this task-file update follows as a second commit.
 - Docs/CHANGELOG: not updated — bugfix restores documented `requires` contract; release notes are consolidated per cycle (prior waves did not touch CHANGELOG either).
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: ./node_modules/.bin/vitest run tests/manifest/selectItems.test.js
+  result: 28 pass / 0 fail (plus related suites: 127 pass / 0 fail across buildPlan, applyPlan, validateManifest, userManifest, ownerPreservation, uninstall)
+TEST_PLAN_COVERAGE: all-followed — happy path, filtered-dep auto-include, transitive chain, truly-missing fail-closed, real-manifest duraone regression; cycle-through-auto-included added beyond §4 minimum
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Single-model host — PLAN.md Model-Tier Guard Override applies (executor==reviewer expected). Diff is a 2-line surgical change: itemById built from full manifest set, `allItems ?? items` keeps the private signature backward compatible. Real-manifest check confirms the only edge case (docx-ooxml-link requires enabledByDefault:false docx-skill) resolves per spec §14 — hard requires wins over default-disable, consistent with "install completeness beats minimalism". RED_OUTPUT contains genuine failing-test output, not claims.
