@@ -1599,10 +1599,16 @@ async function main() {
   }
 
   if (cachedRouteState && canPersistCachedRouteState) {
-    await readRecentCacheEntry(routeCachePath, requestKey, {
-      maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
-      touch: true,
-    });
+    // Advisory hit-count touch — an EACCES/ENOSPC under the lock must never
+    // lose the cached route; skip the touch and keep going.
+    try {
+      await readRecentCacheEntry(routeCachePath, requestKey, {
+        maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+        touch: true,
+      });
+    } catch (error) {
+      console.error(`route-task: state persist degraded — ${error?.message ?? error}`);
+    }
   }
 
   if (cachedRouteState) {
@@ -1646,10 +1652,16 @@ async function main() {
     };
     sharedState.fingerprint = buildRouteStateFingerprint(sharedState);
     if (canPersistCachedRouteState) {
-      await persistSharedRouteState(sharedStatePath, sharedState);
-      await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
-        state: sharedState,
-      }));
+      // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
+      // the printed route; degrade to stderr and print anyway.
+      try {
+        await persistSharedRouteState(sharedStatePath, sharedState);
+        await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+          state: sharedState,
+        }));
+      } catch (error) {
+        console.error(`route-task: state persist degraded — ${error?.message ?? error}`);
+      }
     }
     printRouteState(sharedState);
     return;
@@ -1693,14 +1705,20 @@ async function main() {
     sessionId,
   });
   if (canPersistRouteState) {
-    await persistSharedRouteState(sharedStatePath, sharedState);
-    await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
-      route,
-      state: sharedState,
-    }));
-    await writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
-      maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
-    });
+    // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
+    // the printed route; degrade to stderr and print anyway.
+    try {
+      await persistSharedRouteState(sharedStatePath, sharedState);
+      await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+        route,
+        state: sharedState,
+      }));
+      await writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
+        maxEntries: DEFAULT_RECENT_CACHE_MAX_ENTRIES,
+      });
+    } catch (error) {
+      console.error(`route-task: state persist degraded — ${error?.message ?? error}`);
+    }
   }
 
   printRouteState(sharedState);
@@ -6009,5 +6027,8 @@ function isDirectCliInvocation() {
 }
 
 if (isDirectCliInvocation()) {
-  await main();
+  main().catch((error) => {
+    console.error(`route-task: ${error?.message ?? error}`);
+    process.exitCode = 1;
+  });
 }

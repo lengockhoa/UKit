@@ -5,11 +5,11 @@
 // torn reads parsed as `{}` (premature Stop release) and concurrent writers lost
 // audit entries.
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const routeTaskSourcePath = path.join(repoRoot, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
@@ -151,5 +151,124 @@ describe('CX-8: route-task shared-state writes are atomic and locked', () => {
     // (async-lock.mjs is protocol-compatible with token-utils withFileLock).
     expect(source).toContain('withAsyncLock');
     expect(source).toContain('../runtime/async-lock.mjs');
+  });
+});
+
+// C79-11 (TASK-009): the route CLI must never lose its printed route to an
+// advisory side-effect failure (hit-count touch, state/audit/recent-cache
+// persistence), and a real top-level crash must exit typed (stderr `route-task:
+// <msg>` + exitCode 1) instead of an unhandled rejection.
+describe('C79-11: advisory cache/state writes never lose the route', () => {
+  const routeTaskPath = path.join(
+    repoRoot,
+    'template_project',
+    '.claude',
+    'ukit',
+    'index',
+    'route-task.mjs',
+  );
+
+  function runRouteTask(args, { cwd = workRoot, env = {} } = {}) {
+    return spawnSync(process.execPath, [routeTaskPath, ...args], {
+      cwd,
+      encoding: 'utf8',
+      // A private HOME keeps a real user-level .ukit/storage/config.json from
+      // flipping stage defaults on and changing which code paths run.
+      env: { ...process.env, HOME: path.join(workRoot, '.home'), ...env },
+      timeout: 60_000,
+    });
+  }
+
+  function routeArgs(extra = []) {
+    return [
+      '--root', workRoot,
+      '--type', 'trivial',
+      'fix typo in header copy',
+      ...extra,
+    ];
+  }
+
+  it('happy path: writable caches persist state, audit, and recent-cache entries', async () => {
+    const result = runRouteTask(routeArgs());
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('[ukit:route]');
+    expect(result.stdout).toContain('summary:');
+
+    const statePath = path.join(workRoot, '.claude', 'ukit', 'skill-router-state.json');
+    const auditPath = path.join(workRoot, '.ukit', 'storage', 'cache', 'route-audit.json');
+    const cachePath = path.join(workRoot, '.claude', 'ukit', 'route-cache.json');
+
+    const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    expect(state.source).toBe('task-route');
+    const audit = JSON.parse(await fs.readFile(auditPath, 'utf8'));
+    expect((audit.entries ?? []).some((entry) => entry.requestKey === state.requestKey)).toBe(true);
+    const cache = JSON.parse(await fs.readFile(cachePath, 'utf8'));
+    expect((cache.entries ?? []).some((entry) => entry.requestKey === state.requestKey)).toBe(true);
+  });
+
+  it('EACCES on the state/audit/cache dirs still prints the route and exits 0', async () => {
+    const claudeUkitDir = path.join(workRoot, '.claude', 'ukit');
+    const auditDir = path.join(workRoot, '.ukit', 'storage', 'cache');
+    await fs.mkdir(claudeUkitDir, { recursive: true });
+    await fs.mkdir(auditDir, { recursive: true });
+    await fs.chmod(claudeUkitDir, 0o500);
+    await fs.chmod(auditDir, 0o500);
+    try {
+      const result = runRouteTask(routeArgs());
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('[ukit:route]');
+      expect(result.stdout).toContain('summary:');
+      expect(result.stderr).toMatch(/route-task: state persist degraded/);
+    } finally {
+      await fs.chmod(claudeUkitDir, 0o700);
+      await fs.chmod(auditDir, 0o700);
+    }
+  });
+
+  it('a rejected cache hit-count touch still reuses and prints the cached route', async () => {
+    // First run seeds route-cache.json with the requestKey for this exact route.
+    const first = runRouteTask(routeArgs());
+    expect(first.status).toBe(0);
+    const cachePath = path.join(workRoot, '.claude', 'ukit', 'route-cache.json');
+    const seeded = JSON.parse(await fs.readFile(cachePath, 'utf8'));
+    expect((seeded.entries ?? []).length).toBeGreaterThan(0);
+
+    // Drop skill-router-state.json so the second run must hit route-cache.json
+    // (same requestKey) and reach the advisory `touch: true` hit-count write —
+    // which then fails under 0o500.
+    await fs.rm(path.join(workRoot, '.claude', 'ukit', 'skill-router-state.json'), { force: true });
+    const claudeUkitDir = path.join(workRoot, '.claude', 'ukit');
+    const auditDir = path.join(workRoot, '.ukit', 'storage', 'cache');
+    await fs.chmod(claudeUkitDir, 0o500);
+    await fs.mkdir(auditDir, { recursive: true });
+    await fs.chmod(auditDir, 0o500);
+    try {
+      const second = runRouteTask(routeArgs());
+      expect(second.status).toBe(0);
+      expect(second.stdout).toContain('[ukit:route]');
+      expect(second.stdout).toContain('summary:');
+      expect(second.stderr).toMatch(/route-task: state persist degraded/);
+    } finally {
+      await fs.chmod(claudeUkitDir, 0o700);
+      await fs.chmod(auditDir, 0o700);
+    }
+  });
+
+  it('a thrown failure inside main() exits typed: stderr `route-task:` + exit 1', async () => {
+    // Inject a crash inside main(): --import runs this fixture before the route
+    // module loads and poisons crypto.createHash — the unconditional
+    // buildRouteRequestKey/stableMachineDigest call in main() then throws.
+    const fixturePath = path.join(workRoot, 'poison-crypto.mjs');
+    await fs.writeFile(
+      fixturePath,
+      "import crypto from 'node:crypto';\n"
+        + "crypto.createHash = () => { throw new Error('injected crypto failure'); };\n",
+      'utf8',
+    );
+    const result = runRouteTask(routeArgs(), {
+      env: { NODE_OPTIONS: `--import ${pathToFileURL(fixturePath).href}` },
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toMatch(/route-task: .*injected crypto failure/);
   });
 });

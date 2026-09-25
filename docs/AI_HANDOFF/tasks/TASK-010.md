@@ -62,3 +62,30 @@ yarn vitest run tests/core/installMetadata.test.js tests/cli/uninstall.test.js t
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec010-2
+SUMMARY: Moved the readJsonIfExists→merge→writeJson critical sections of writeInstallMetadata and removeTrackedPathsFromMetadata inside withFileLock(installMetaPath); lock-wait expiry now warns via console.warn and skips the write (explicit degrade, SPEC §14) instead of mutating install.json unlocked. Added additive lockStaleMs/lockMaxWaitMs test knobs mirroring eventStore.js convention.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented in tests/core/installMetadata.test.js
+FILES_CHANGED:
+  - src/core/metadata.js: both RMW flows serialized under withFileLock; sentinel return distinguishes "ran" from "lock expired"; warn+skip on expiry
+  - tests/core/installMetadata.test.js: new coverage for all 5 cases
+TESTS_ADDED:
+  - tests/core/installMetadata.test.js: happy single write; concurrent union; concurrent write+remove; lock-expiry warn+skip; corrupt prior JSON
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/installMetadata.test.js tests/cli/uninstall.test.js tests/cli/installCommand.test.js
+  result: 24 pass / 0 fail (3 files)
+  output_excerpt: |
+    ✓ tests/cli/installCommand.test.js (6 tests) 10ms
+    ✓ tests/cli/uninstall.test.js (13 tests) 43ms
+    ✓ tests/core/installMetadata.test.js (5 tests) 544ms
+    Test Files  3 passed (3)
+    Tests  24 passed (24)
+RED evidence (pre-fix): concurrent-union, concurrent write+remove, and lock-expiry tests all FAILED (files=[] lost update; warn called 0 times; write ran unlocked). Post-fix all pass.
+ISSUES: Case 5 documents existing contract — corrupt install.json throws SyntaxError (readJsonIfExists only swallows ENOENT); lock is still released on throw. yarn-vitest alias unavailable in worktree; equivalent binary used.
+HANDOFF_TO_REVIEWER: yes — file-based handoff per handoff-fullstack pipeline
+NEXT: ready for review
