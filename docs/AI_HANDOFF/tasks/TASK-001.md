@@ -1,0 +1,78 @@
+# TASK-001 — G5: semantic output adapters (generic + vitest)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3 W1
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §2 G5-FR01/02/03, §4, §5
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Pure `adaptOutput` module in `src/core/agentRuntime/adapters.js`: convert
+tool output (stream or chunk array) into contract-valid `SemanticEvent[]`
+via G1 `validateSemanticEvent`. Two profiles — `generic` (exit code, byte
+count, bounded tail digest) and `vitest` (files/tests passed/failed counts,
+bounded failed names, duration). Raw output never enters an event payload;
+oversize content goes through G1 `artifacts.js` refs only. No fabricated
+PASS: unparseable result → `indeterminate`, never `passed`.
+
+## Target Files
+
+- `src/core/agentRuntime/adapters.js` — new module.
+- `tests/core/agentRuntime/adapters.test.js` — new test file.
+
+## Progress
+
+(milestone entries appended by executor per template)
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | vitest success output (e.g. `12 passed, 0 failed`) → parsed events | `parseStatus:'parsed'`; `safePayload.status==='passed'`; counts exact; every event passes `validateSemanticEvent` | vitest reporter text fixture, `toolProfile:'vitest'` |
+| 2 | unit | vitest failure output → parsed | `status:'failed'`, failed test names bounded, artifact ref present for full output | vitest failure fixture |
+| 3 | edge | malformed/garbage output under `toolProfile:'vitest'` | `parseStatus:'parse_fallback'`, generic event emitted, `status:'indeterminate'` — never `passed` | truncated/mismatched fixture |
+| 4 | edge | unknown tool output under `toolProfile:'generic'` | generic event: exit code + byte count + bounded tail digest only | generic shell fixture |
+| 5 | edge | oversize stream (capped synthetic chunks > 32 KiB) | `safePayload` ≤ `MAX_SAFE_PAYLOAD_BYTES`; raw bytes reachable only via `artifactRefs`; no event contains raw tail | injected `artifactStore` spy; spy asserts it received full bytes |
+| 6 | edge | output containing a secret-shaped line (`SECRET=abc123...`) | secret text absent from every `safePayload` and digest | fixture with `SECRET=` line |
+
+## Test Files
+
+- `tests/core/agentRuntime/adapters.test.js` — all tests above.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/agentRuntime/adapters.test.js
+yarn vitest run tests/core/agentRuntime/   # regression
+```
+
+## Acceptance Criteria
+
+- [ ] All §Test Cases PASS (RED→GREEN with real RED_OUTPUT).
+- [ ] Every emitted event passes `validateSemanticEvent`; none carries raw
+  output > `MAX_SAFE_PAYLOAD_BYTES` (asserted on all fixtures).
+- [ ] `indeterminate` (never `passed`) whenever pass/fail cannot be
+  established — no fabricated PASS.
+- [ ] No imports of context/completionGate/qualityComparison; pure module,
+  injectable `now`/`artifactStore`.
+- [ ] No regression in `tests/core/agentRuntime/`; reviewer
+  APPROVED/APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none — lands in parallel with TASK-002)
+
+## Interfaces
+
+- Consumes: `validateSemanticEvent`, `CONTRACT_VERSION`,
+  `MAX_SAFE_PAYLOAD_BYTES`-conformant shape from
+  `src/core/agentRuntime/contract.js`; `artifacts.js` store API
+  (read-only import, file unchanged).
+- Produces: `adaptOutput({ stream|chunks, toolProfile, operationId, now?,
+  artifactStore? }) → Promise<{ events, artifactRefs, parseStatus:
+  'parsed'|'generic'|'parse_fallback' }>`; `TOOL_PROFILES` frozen list.
+  Signature frozen in SPEC §4.

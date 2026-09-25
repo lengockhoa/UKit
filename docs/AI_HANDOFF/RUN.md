@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute decision-first-runtime G4 slice (DR-06): VM vertical slice — compiler, 3-5-node DAG, durable cursor/continuation, idempotent logical consume. Dup/out-of-order + crash injection pass; routine transitions no external poll; ambiguous side-effects → recovery_required. off rollout. omp-scoped.
+Goal: Execute decision-first-runtime G5 slice (DR-07,08): adapters/context/quality — generic + selected parser, bounded context, deterministic completion evidence. No fabricated pass; raw output not sent wholesale; failed verification blocks PASS. Shadow + quality comparison. omp-scoped.
 Base: main
 Phase: P2.5
-Cursor: P2 planning done — SPEC.md (G4 FR01-07), PLAN.md (W1: 001∥002, W2: 003+004), tasks/TASK-001..004, INDEX.md, ACTIVE.md written
-Next: Phase 3 — execute W1 (TASK-001 planCompiler ∥ TASK-002 vmEngine)
+Cursor: P2 done — SPEC.md + PLAN.md written (4 tasks; W1=TASK-001 adapters ∥ TASK-002 context; W2=TASK-003 completionGate ∥ TASK-004 quality+flags); tasks/TASK-001..004 ready; INDEX/ACTIVE updated; Model-Tier Guard Override approved_by human (C52-C66 precedent)
+Next: P3 — spawn executors for W1 (TASK-001 ∥ TASK-002), RED→GREEN, then reviewer per task
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/1

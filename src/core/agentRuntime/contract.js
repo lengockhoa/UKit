@@ -56,7 +56,7 @@ export const SIDE_EFFECT_CLASSES = Object.freeze([
 const AUTO_RETRYABLE = new Set(['pure', 'read_only', 'idempotent_write']);
 
 const DEFAULT_MAX_ATTEMPTS = 1;
-const MAX_SAFE_PAYLOAD_BYTES = 32 * 1024;
+export const MAX_SAFE_PAYLOAD_BYTES = 32 * 1024;
 
 const ok = () => ({ ok: true });
 const reject = (code) => ({ ok: false, code });
