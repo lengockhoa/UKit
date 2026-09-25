@@ -676,3 +676,11 @@ so no non-header line of a moved entry exists in both files.
 - **Experiment planner** (`experimentPlan.js`): pure emission-only planControlledRollout({optimization, gate, abort}) — promote ordered by SEAM_MIN_STAGE rank across 4 seams, kill prepended on forbiddenFailures>0/abort, hold otherwise; no fs/config/killSwitch.
 - **Evidence doc** (`w6-closed-loop-evidence.md` + w6Evidence.test.js): verbatim citations, purity pins, prepare-only version pin vs HEAD; npm pack --dry-run OK.
 - 4/4 approved (0 fix rounds); pushed e52d156a. **data-foundation roadmap COMPLETE (DF-00..13, W0–W6).** All queued backlogs drained.
+
+## 2026-09-25 — Cycle C77: C18 proposal queue — offline slice (benchmark fixtures + host probing)
+
+- **8 fixtures** (F01 schema, bidirectional acceptance): F10-already-minimal (negative control, load-bearing — bad fails on rename/dep/scope not breakage), F05-shared-helper-root-cause, F12-branch-regression (edge-count gate), F07-config-migration (user keys preserved), F08-concurrent-writers (no torn JSON), F02-stdlib-url, F03-command-option, F04-installed-formatter. Corpus now 12 fixtures.
+- **Real-host adapters** (`drivers.mjs`): claude 2.1.261 + omp v18.3.0 --help probed verbatim, `realCliVerified:'help-probed'`; codex absent → honest-unprobed throw; contamination sentinel (fakeHome≠realHome asserted).
+- **Gated items** (`inventory/c18-gated-items.md`): L01–L04 lifecycle scenarios, live RED→GREEN pressure validation, PT-06/PT-09 pilot — recorded blocked-with-evidence (need spending cap / billable model / pilot GO), NOT dropped.
+- Packaging: pack --dry-run 648 files, zero test/doc entries; package.json untouched.
+- 4/4 approved (0 fix rounds); pushed 1b199066.
