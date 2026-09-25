@@ -1,6 +1,6 @@
 # TASK-001 — Observer adapter seam + measured overhead benchmark
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -25,9 +25,40 @@ baseline-vs-instrumented overhead measurement recorded to inventory. Audit
 - `scripts/bench/recorder-overhead.mjs` — NEW: paired baseline/instrumented runs, `--json` output
 - `docs/AI_HANDOFF/inventory/w2-overhead-benchmark.md` — NEW: recorded actual output
 - `tests/core/observability/observerAdapter.test.js` — NEW
+
 - `tests/core/observability/recorder.test.js` — extend only on confirmed gap
 
 ## Progress
+
+EXECUTOR_REPORT@2026-09-25 — see `## Executor Report` below.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Audit findings: `createRecorder` (emit/flush/health incl. `dropped_oldest`,
+  `write_failures`) and `adapters/common.js` (`createAdapterContext`,
+  `emitRecord`) already complete — no recorder gap fix needed. Confirmed
+  gaps: no hook-telemetry observer adapter (G-b) and no paired
+  baseline-vs-instrumented bench (G-a). Both implemented.
+- RED (before implementation):
+  `FAIL tests/core/observability/observerAdapter.test.js`
+  `Error: Failed to load url ../../../src/core/observability/adapters/hookTelemetryAdapter.js … Does the file exist?`
+- Files added: `src/core/observability/adapters/hookTelemetryAdapter.js`,
+  `scripts/bench/recorder-overhead.mjs`,
+  `tests/core/observability/observerAdapter.test.js`,
+  `docs/AI_HANDOFF/inventory/w2-overhead-benchmark.md`.
+  `recorder.test.js` untouched (case 5 covered by observerAdapter test).
+- Verify: `yarn vitest run observerAdapter.test.js recorder.test.js` →
+  13/13 PASS; `node scripts/bench/recorder-overhead.mjs --json` → exit 0,
+  real output recorded verbatim in `docs/AI_HANDOFF/inventory/w2-overhead-benchmark.md`
+  (emit p50 0.060 ms / p99 0.149 ms; flush p50 0.273 ms / p99 0.509 ms;
+  593 B/record; 720/720 written, 0 drops; host darwin/arm64 M4, rev 71d4b45a).
+- Seam proof: hook row → adapter → emit → flush → `readSegments` returns
+  sanitized record; owner event never mutated; `UNKNOWN` resource never 0;
+  unallowlisted/malformed input returns null and never persists; deadline
+  flush through the seam returns partial/ok without blocking.
+- Changes left UNCOMMITTED per contract.
+
 
 ## Test Cases (REQUIRED — TDD)
 

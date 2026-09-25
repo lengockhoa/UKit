@@ -80,3 +80,26 @@ skip-if-euid-0 note (running as root bypasses chmod 0). If a fault reveals a
 real segment-store bug, fix additively and cite the failing test. Durability
 claim stays honest: no per-event fsync → lost tail bounded by flush
 interval; never claim zero critical loss.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE — uncommitted
+
+FILES: tests/core/observability/faults.test.js (NEW, cases 1–5), tests/fixtures/observability/fault-child.mjs (NEW). src/ audit-only: no gaps found, zero production edits.
+
+RED (fixture absent, recorded before implementation):
+  Test Files  1 failed (1); Tests 3 failed | 2 passed (5)
+  → child spawn: MODULE_NOT_FOUND tests/fixtures/observability/fault-child.mjs (cases 1, 2, 4)
+
+VERIFY:
+  yarn vitest run faults.test.js segments.test.js → 12/12 PASS
+  yarn vitest run recorder.test.js → 8/8 PASS
+
+FAULT-EVIDENCE findings (for TASK-003 w2-durability-contract.md):
+  - Real SIGKILL mid-write: complete prefix served immediately; torn tail counted as coverage.partial_tail_bytes, never parsed; recoverTail truncates and marks meta.recovered. No falsification.
+  - Corrupt sealed segment: checksum_mismatch → quarantine/ (bytes preserved, never repaired/dropped); degraded[] entry visible; write path unaffected.
+  - chmod-0 root: appendRecord → {ok:false,reason:'io_*'}; recorder flush → typed 'error', write_failures counted, queue stays bounded; no hang (<10s observed <1s).
+  - Slow writer at 30 emits/queue 8: dropped_oldest>0 queue-full reported; flush 'partial' within deadline; heap bounded.
+  - Crash between link+unlink and meta write (case 5): orphan seg-*.jsonl without meta is quarantined on read — never served as sealed; crafted parent-side (deterministic post-crash state), sidestepping reviewer-noted child timing issue; state.next_segment_seq collision resolves via EEXIST retry.
+  - No per-event fsync added; lost tail bounded by flush interval as specified.
