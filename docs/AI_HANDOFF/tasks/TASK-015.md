@@ -116,3 +116,7 @@ FINDINGS:
   correctness_notes: sweep prefix `<basename>.reclaim-` matches quarantineReclaim's `${lockPath}.reclaim-${token}` exactly; mtime>staleMs guard protects live reapers; isDirectory() skips symlink-follow rm; all failures swallowed per spec. Twins verified byte-identical (diff -q).
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Bounded one readdir per acquire attempt; no contract change; residual race (sweep rm vs live-reaper rm on a borderline-stale orphan) is benign — rm is force/recursive on an already-detached generation.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

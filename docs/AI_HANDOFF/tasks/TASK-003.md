@@ -137,3 +137,7 @@ FINDINGS:
   minor: none
 NOTES: Re-read-under-lock + fail-closed busy semantics match withFileLock contract (verified vs async-lock.mjs:426). Locked re-read prevents resurrecting concurrently-deleted entries (lockedIndex<0 path). Twins cmp-verified byte-identical post-edit (untracked root twin included). EACCES is non-transient so the touch catch degrades immediately — no latency regression on read-only caches.
 NEXT_STATUS_FOR_INDEX: approved
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

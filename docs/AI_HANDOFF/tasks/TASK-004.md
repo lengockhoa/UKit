@@ -109,3 +109,7 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Port is verbatim-identical to src/core/output/index.js:467-471 (same try/catch, same {rawSaved:false,rawPath:'',rawBytes:0} degrade; sweep stays outside try with its own catch on both sides). Twins confirmed byte-identical via diff -q. Comment tag "TASK-003 / FR-006" intentionally preserved for verbatim parity with src.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

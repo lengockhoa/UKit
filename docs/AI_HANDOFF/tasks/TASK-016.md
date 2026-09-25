@@ -112,3 +112,7 @@ FINDINGS:
     - file: scripts/bench/memory-canary.mjs:98 — `UKIT_CANARY_CORPUS_TIMEOUT_MS` unset/non-numeric → 120s; explicit `0`/negative → 120s (cannot be disabled) — deliberate, fine.
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Core fix matches update.js:18-24 SIGKILL rationale; failure surfaces res.error.message so ETIMEDOUT is legible. Five `execSync git rev-parse` sites bounded at 10s — all try/catch-guarded, converts unbounded hang into caught error; in-scope drift per task Target Files. Declared RED evidence verified consistent with pre-fix code path.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

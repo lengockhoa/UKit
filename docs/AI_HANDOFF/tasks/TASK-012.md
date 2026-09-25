@@ -114,3 +114,7 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Parser matches git's -z rename record order (new\0orig) — verified by passing rename test; R/C consume-next-field is correct since v1 emits orig field only for staged R/C. Executor==reviewer model permitted by human-approved single-model override (PLAN.md). No lint/typecheck script exists in package.json — vitest is the full gate.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

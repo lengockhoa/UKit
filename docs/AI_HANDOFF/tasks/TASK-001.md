@@ -168,3 +168,7 @@ FINDINGS:
     - tests/core/memoryLoaderStates.test.js:77,93,113 — `detailed.generation ?? 0` tolerates absent generation even though `readRecordStore` guarantees `generation` for missing/corrupt/empty states (recordStore.js:51-71); inconsistent with the `viaLoader.generation` direct assertions and weaker than the stated "assert the field explicitly" intent. `?? 0` is only justified for the `disabled` short-circuit (storeV2.js:74 omits the field).
 NOTES: FR-001 no-op restore was already on main before the plan commit (mutateMemory.js:296-299 returns `{ result }` without `records`; mutateRecordStore skips the write when `mutation.records === undefined`, recordStore.js:175) — new tests pin that contract. FR-018 promote fix verified: `valid_until` ∈ PATCHABLE_FIELDS and `applyRecordPatch` uses hasOwnProperty, so null applies (recordStore.js:117-125). Model-match override applied per standing C52 guard.
 NEXT_STATUS_FOR_INDEX: approved_minor
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

@@ -121,3 +121,7 @@ FINDINGS:
     - none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: safeItems in src/index/impactContext.js:41 mirrors queryIndex.js contract; excluded-dir skip at buildIndex.js:704 uses identical predicate to collectGitTrackedFiles:2139 — excluded hints are no-ops, unsafe paths still return null (full rebuild). Mirror twins byte-identical (cmp-verified); mirror reuses existing safeItems, no duplicate helper. Single-model host override per PLAN.md — executor==reviewer accepted.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

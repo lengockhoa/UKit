@@ -117,3 +117,7 @@ FINDINGS:
     - file: src/core/fileOps.js:162 — `exdevPath` is excluded from the outer-catch `fs.rm(tempPath)` only cleanup; a failure before the try (impossible today — only a const assignment precedes it) or a future edit re-ordering could leak the sibling temp. Acceptable as-is; finally-block covers all reachable paths.
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Single-model host override applied (PLAN.md) — executor==reviewer accepted. `.claude/ukit/runtime/resumable-run.mjs` twin is gitignored (installed copy); verified byte-identical with template twin via diff. No lint/typecheck script exists in package.json — verification-command gate satisfied by targeted vitest run.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

@@ -105,3 +105,7 @@ FINDINGS:
     - tests/core/packageVersion.test.js:44 — edge test exercises compareSemver with literals rather than a staged config fixture; acceptable per task pre-authorization, noted only
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: package.json has no lint/typecheck script, so verification set is complete. Executor==reviewer model is the human-approved single-model-host override (PLAN.md) — no refusal. Diff is a clean repin to the install-stamp invariant; compareSemver is guarded by the semver regex assertion.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

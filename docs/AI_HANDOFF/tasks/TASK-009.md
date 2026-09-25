@@ -117,3 +117,7 @@ FINDINGS:
     - tests/index/routeTaskAtomicWrites.test.js — chmod-based EACCES cases are POSIX-only; acceptable (suite is POSIX-scoped, repo targets unix installs)
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Twins verified byte-identical (diff -q IDENTICAL). Cached-path persist pair (~:1654) guarded beyond spec'd sites — justified: identical EACCES hazard and required by "route output never lost" criterion. Injected-failure test poisons crypto via NODE_OPTIONS --import; hits unconditional digest call inside main(), valid crash injection.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

@@ -123,3 +123,7 @@ Task §Test Cases — all 6 cases implemented as specified (case 2/5 stub classi
 - RED→GREEN detour: the new out_of_order guard exposed the stale post-crash transition-seq bug (previously masked by contract's `seq<=lastSeq → duplicate`); fixed via journalSeq hydration described above. Required for correctness of the escalation journal write itself.
 - Milestone commit: `a51eb7fd` on branch `handoff/task-002` (inside worktree `.worktrees/task-002`).
 - Case 6's `.lock` dir also leaves a `.lock-drops.jsonl` journal entry — expected fail-closed bookkeeping from `withFileLock`.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

@@ -107,3 +107,7 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Twins verified byte-identical via cmp (.claude twin is gitignored, diff on template only). No realpathSync/lstatSync remains in the verdict scan — only in isDirectRun CLI detection (outside scan, spec-permitted). fsp probes raced via timedFs against shared deadlineAt; stall degrades to lexical walk then '' => BLOCKED fail-closed. Executor==reviewer on single-model host per PLAN.md human-approved override.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

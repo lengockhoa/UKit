@@ -122,3 +122,7 @@ FINDINGS:
     - file: tests/core/memoryFlags.test.js:216 — boundary test's `lines.length <= 200 + 1` cannot distinguish rotated vs not-rotated (65 seed lines fit under KEEP=200 either way); the appended-line assertion is the real check. Harmless — could use a seed > KEEP to sharpen.
 NOTES: Diff is minimal and correct: append→stat→rotate and stat→read→truncate→append each run as one mutation under the shared `withFileLock` helper; fail-closed expiry drops whole records (journaled to `.lock-drops.jsonl`) preserving the swallow contract. `emitRetrieverLaneTelemetry` correctly became async and its only call site (retriever.js:446) awaits it; `fsSync` removed cleanly. Comments updated to match new durability semantics.
 NEXT_STATUS_FOR_INDEX: approved_minor
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

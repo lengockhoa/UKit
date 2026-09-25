@@ -109,3 +109,7 @@ FINDINGS:
     - file: tests/core/installMetadata.test.js:89,113 — tests release the held lock via a fixed 150ms setTimeout; deterministic here because maxWaitMs=5000 >> 150ms, but a queued-poll release would be timing-free
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Correct root-cause fix — reuses withFileLock (no duplicate lock impl), expiry is fail-closed (warn+skip, journaled). User-layer ~/.ukit/install.json marker write (runInstallPipeline.js:306) is a different file/fixed shape, correctly out of scope. Single-model host override applied; model match not a refusal per cycle contract.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).

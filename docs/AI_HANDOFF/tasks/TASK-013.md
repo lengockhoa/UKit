@@ -120,3 +120,7 @@ FINDINGS:
     - src/render/instructionRenderer.js:204 — zero-reference leniency keys on `overlay:` prefix, so shipped overlays (overlay:claude/agents/omp-rules) now warn instead of throw on unreferenced sections; byte-parity check still catches real drift, acceptable per task-file wording ("in an overlay source"), but the shipped-source guardrail is weakened — harden later if FR-017(c) intended user overlays only.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Model isolation check overridden per PLAN.md (single-model host). Duplicate keep-first preserves bytes verbatim inside the first section — no user content dropped; fence scan is byte-offset accurate incl. unclosed fences.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
