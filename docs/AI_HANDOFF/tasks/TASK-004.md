@@ -130,3 +130,19 @@ Changes:
   probing records included.
 - `package.json`: NOT edited — `npm pack --dry-run --json` shows 648
   files, zero `tests/`/`docs/` entries (whitelist already excludes).
+
+## Reviewer Verdict
+
+- Verdict: APPROVED
+- REVIEWER_MODEL: devin/swe-2 (same as EXECUTOR_MODEL → Model-Tier Guard Override recorded; PLAN.md carries OVERRIDE_APPROVED_BY: human)
+- Re-verified: `vitest run` adapters(6)+contamination(4)+drivers(8) → 18/18 green.
+- Flag fidelity: `claude --help` 2.1.261 confirms `-p/--print`, `--output-format stream-json`, `--verbose`, `--permission-mode dontAsk`, `--permission-prompts none`, `--settings`; `omp --help` v18.3.0 confirms `-p`, `--mode json`, `--no-session`, `--auto-approve`, `--profile`. All argv verbatim.
+- Sentinel non-vacuous: spawned probe asserts observed HOME equals tmp fakeHome and explicitly `not.toBe(realHome)`; argv asserted free of `~/.claude`/`~/.omp` literals.
+- Codex honesty: `realCliVerified:false`, `argvForRun` throws; no fabricated flags; gated-items doc records absent-on-PATH honestly plus honesty boundary on unprobed stream schemas.
+- Packaging: gated-items doc records `npm pack --dry-run --json` = 648 files, zero tests/docs; `package.json` untouched as specified.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C76 precedent). Reviewer independently re-ran Verification Commands.

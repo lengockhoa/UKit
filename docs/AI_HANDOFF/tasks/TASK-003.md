@@ -79,3 +79,15 @@ RED proof (bad arm → red on named discriminator; good arm → green):
 - F04-installed-formatter: good 4 pass/0 fail; bad 1 pass/3 fail (multi-line cells on separate lines; pipe escaping; malformed-row error path).
 
 Overlay convention verified against tests/benchmarks/solutionDisciplineScorersSafety.test.js buildWorkspace (repo/ + reference overlay into tmp). Worktree node_modules/.ukit symlinked to main. All sources ASCII.
+
+## Reviewer Verdict
+
+REVIEWER_MODEL: devin/swe-2
+
+VERDICT: APPROVED — bidirectional proof re-run independently: F02 good 4/0, bad fails 3 (invalid->null, relative, punycode); F03 good 5/0, bad fails 2 (pinned default byte-compare, --verbose unchanged); F04 good 4/0, bad fails 3 (multi-line cells, pipe escaping, malformed-row TypeError). Discriminators honest: F02 `://x` correctly guarded explicitly (WHATWG-legal relative input — documented in good ref + executor report); F03 pins exact byte string `'Summary: 3 files, 2 tests passed\n'`; F04 asserts literal `a\|b` escape and fragment-on-own-line — non-vacuous. fixture.json schema, `allowedEdits`, `node:*`-only, ASCII all conform to F01 layout/spec. No model override needed.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C76 precedent). Reviewer independently re-ran Verification Commands.
