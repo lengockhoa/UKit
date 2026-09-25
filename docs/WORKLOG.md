@@ -654,3 +654,10 @@ so no non-header line of a moved entry exists in both files.
 - **Rollout seam** (`rollout.js`): analytics first-class seam @shadow, restrictive-only, malformed→off, killSwitch; chain tests prove receipt `selected≠applied`, causal path max-branch not sum.
 - **Measurement contract** (`w3-measurement-contract.md` + w3Measurement.test.js): digest caps, cohort keys+UNKNOWN rule, rollback = derived only, facts untouched (sha256 walk byte-identical).
 - Serialized waves (001→002→003) per mid-wave dep. 3/3 approved (0 fix rounds); pushed 2c6d8632.
+
+## 2026-09-25 — Cycle C74: data-foundation W4 G4 (support)
+
+- **Paths + ownership** (`support/paths.js`, `projector.js`): win32/posix joins; proj-<sha256(key).slice(0,12)> per-project dirs + project_id_source; invalidateSupportView (owned-names only, lstat no symlink follow, typed refusal); stage-off invalidates prior proj dir.
+- **Import hardening** (`import.js`): single-prefix unwrap for OS-zipped folders (root/leading-slash member disables → unsafe_entry_name); symlink_entry via CD external attrs S_IFLNK pre-extraction; nested zip → unsupported_file_type; leading junk → corrupt_central_directory; no symlink follow.
+- **Contract** (`w4-support-contract.md` + w4Support.test.js): 65 verbatim citations, 33 reason literals match source, no-network source scan (13 patterns × 6 files).
+- 3/3 approved (0 fix rounds); pushed 6ec83ad4.
