@@ -1,6 +1,6 @@
 # TASK-002 — Contract test matrix (RED→GREEN against TASK-001)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -71,3 +71,24 @@ yarn vitest run tests/core/agentRuntime/contract.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- Executor: feature-implementer (worktree `.worktrees/task-002`)
+- TASK-001 files imported uncommitted from main commit `8654f6ca` (worktree was at plan commit `8240f879`).
+- Matrix audit vs 27 existing tests: cases 1,3,6,7,8,9 covered; gaps filled —
+  - case 2: dedicated `running→queued` → `invalid_transition` test added
+  - cases 4+5: ordering semantics were untestable — `contract.js` had no seq/dup
+    surface (journal reader owns it, TASK-003). Added pure `validateEventOrder(event, cursor)`
+    export implementing SPEC §2 (duplicate eventId/seq → idempotent no-op
+    `{ok:true,duplicate:true}`; gap → `{ok:false,code:'out_of_order'}`; cursor
+    advances only on accept) + 4 tests.
+  - case 10: dedicated `recovery_required` resolution block (enter from running,
+    resolve to completed/failed, direct retry to running/retry_pending rejected,
+    `unknown` class auto-retry rejected).
+- Suite: 33 tests, all GREEN — `vitest run tests/core/agentRuntime/contract.test.js` → 33/33 pass.
+- RED evidence: TASK-001 executor captured module-absent import-fail RED before
+  contract.js landed (per task dependency note); new `validateEventOrder` cases
+  were RED until the export was added in this pass.
+- Files changed (uncommitted): `src/core/agentRuntime/contract.js` (+`validateEventOrder`),
+  `tests/core/agentRuntime/contract.test.js` (+6 tests), this task file.

@@ -7,6 +7,7 @@ import {
   validateTransition,
   validateSemanticEvent,
   validateRetry,
+  validateEventOrder,
   isTerminal,
 } from '../../../src/core/agentRuntime/contract.js';
 
@@ -104,9 +105,13 @@ describe('validateTransition', () => {
     expect(validateTransition('cancelled', 'starting', CTX)).toEqual({ ok: false, code: 'terminal_reentry' });
   });
 
+  it('rejects regression running→queued as invalid_transition', () => {
+    const r = validateTransition('running', 'queued', CTX);
+    expect(r).toEqual({ ok: false, code: 'invalid_transition' });
+  });
+
   it('rejects skips and backwards moves', () => {
     expect(validateTransition('queued', 'running', CTX).ok).toBe(false);
-    expect(validateTransition('running', 'queued', CTX).ok).toBe(false);
     expect(validateTransition('starting', 'completed', CTX).ok).toBe(false);
   });
 
@@ -169,6 +174,74 @@ describe('validateSemanticEvent', () => {
       const r = validateSemanticEvent(bad);
       expect(r.ok).toBe(false);
     }
+  });
+});
+
+describe('validateEventOrder', () => {
+  const cursor = () => ({ lastSeq: 0, seenEventIds: new Set() });
+
+  it('accepts ordered events seq 1..3 and reaches terminal once', () => {
+    const c = cursor();
+    const states = ['queued', 'starting', 'running', 'completed'];
+    for (let i = 1; i <= 3; i += 1) {
+      const e = validEvent({ eventId: `evt-${i}`, seq: i });
+      expect(validateSemanticEvent(e)).toEqual({ ok: true });
+      expect(validateEventOrder(e, c)).toEqual({ ok: true });
+      expect(validateTransition(states[i - 1], states[i], CTX)).toEqual({ ok: true });
+    }
+    expect(isTerminal('completed')).toBe(true);
+  });
+
+  it('treats duplicate eventId or duplicate seq as idempotent no-op', () => {
+    const c = cursor();
+    const first = validEvent({ eventId: 'evt-1', seq: 1 });
+    expect(validateEventOrder(first, c)).toEqual({ ok: true });
+
+    // same eventId replayed
+    expect(validateEventOrder(validEvent({ eventId: 'evt-1', seq: 1 }), c))
+      .toEqual({ ok: true, duplicate: true });
+    // different eventId but already-seen seq
+    expect(validateEventOrder(validEvent({ eventId: 'evt-1b', seq: 1 }), c))
+      .toEqual({ ok: true, duplicate: true });
+
+    // cursor did not advance; no second terminal reachable
+    expect(c.lastSeq).toBe(1);
+    expect(validateTransition('completed', 'running', CTX))
+      .toEqual({ ok: false, code: 'terminal_reentry' });
+  });
+
+  it('rejects out-of-order / future seq (gap)', () => {
+    const c = cursor();
+    expect(validateEventOrder(validEvent({ eventId: 'evt-1', seq: 1 }), c)).toEqual({ ok: true });
+    expect(validateEventOrder(validEvent({ eventId: 'evt-2', seq: 2 }), c)).toEqual({ ok: true });
+    // seq 5 after seq 2 — gap is never silently reordered
+    expect(validateEventOrder(validEvent({ eventId: 'evt-5', seq: 5 }), c))
+      .toEqual({ ok: false, code: 'out_of_order' });
+    expect(c.lastSeq).toBe(2);
+  });
+
+  it('rejects malformed cursor without throwing', () => {
+    for (const bad of [null, undefined, {}, { lastSeq: 'x' }, { lastSeq: -1 }]) {
+      const r = validateEventOrder(validEvent(), bad);
+      expect(r.ok).toBe(false);
+      expect(typeof r.code).toBe('string');
+    }
+  });
+});
+
+describe('recovery_required resolution (case 10)', () => {
+  it('enters recovery_required on ambiguous side-effect, resolves to exactly one terminal', () => {
+    // op with side_effect_class 'unknown' mid-flight: crash → recovery_required
+    expect(validateTransition('running', 'recovery_required', CTX)).toEqual({ ok: true });
+    // explicit resolution to a terminal state is accepted
+    expect(validateTransition('recovery_required', 'completed', CTX)).toEqual({ ok: true });
+    expect(validateTransition('recovery_required', 'failed', CTX)).toEqual({ ok: true });
+    // direct retry from recovery_required is rejected — no silent re-entry
+    expect(validateTransition('recovery_required', 'running', CTX).ok).toBe(false);
+    expect(validateTransition('recovery_required', 'retry_pending', CTX).ok).toBe(false);
+    // and unsafe class cannot auto-retry either
+    expect(validateRetry('unknown', 2, { maxAttempts: 3 }))
+      .toEqual({ ok: false, code: 'retry_unsafe' });
   });
 });
 

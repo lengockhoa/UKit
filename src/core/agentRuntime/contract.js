@@ -175,6 +175,40 @@ export function validateSemanticEvent(event) {
 }
 
 /**
+ * Validate a SemanticEvent against the per-operation ordering cursor
+ * (SPEC §2): `seq` is the causal cursor — strictly monotonic, gap-free.
+ * A duplicate `eventId` or already-seen `seq` is an idempotent no-op
+ * (`{ok:true, duplicate:true}`); a future `seq` is a typed reject
+ * `out_of_order` — never a silent reorder.
+ *
+ * `cursor` is the caller-owned per-operation state:
+ * `{ lastSeq: number, seenEventIds?: Set<string> }`. It is mutated only on a
+ * non-duplicate accept (`lastSeq` advances, `eventId` recorded).
+ *
+ * @param {object} event event already accepted by validateSemanticEvent
+ * @param {object} cursor
+ * @returns {{ok:true, duplicate?:boolean}|{ok:false, code:string}}
+ */
+export function validateEventOrder(event, cursor) {
+  if (cursor === null || typeof cursor !== 'object' || !Number.isInteger(cursor.lastSeq) || cursor.lastSeq < 0) {
+    return reject('malformed_cursor');
+  }
+
+  const seen = cursor.seenEventIds instanceof Set ? cursor.seenEventIds : null;
+  if (seen?.has(event.eventId) || event.seq <= cursor.lastSeq) {
+    return { ok: true, duplicate: true };
+  }
+
+  if (event.seq !== cursor.lastSeq + 1) {
+    return reject('out_of_order');
+  }
+
+  cursor.lastSeq = event.seq;
+  seen?.add(event.eventId);
+  return ok();
+}
+
+/**
  * Validate whether an attempt is permitted for a side-effect class.
  *
  * `attempt` is 1-based: attempt 1 is the initial execution and is always
