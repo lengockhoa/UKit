@@ -8,11 +8,9 @@ import { buildUserPaths } from '../userPaths.js';
 import { createRecord, normalizeRecord } from './records.js';
 import {
   readRecordStore,
-  writeRecordStore,
-  applyRecordPatch,
   isRawRecord,
-  mutateRecordStore,
 } from './recordStore.js';
+import { mutateMemory } from './mutateMemory.js';
 import { loadRecords } from './storeV2.js';
 
 function userRecordsPath(homeDir) {
@@ -41,7 +39,13 @@ export async function loadUserRecordsDetailed({ homeDir } = {}) {
  * saveUserRecords(records, {homeDir}={}) → void — atomic write.
  */
 export async function saveUserRecords(records, { homeDir } = {}) {
-  await writeRecordStore(userRecordsPath(homeDir), records);
+  const res = await mutateMemory(
+    { kind: 'user', homeDir },
+    { op: 'restore', payload: { records } },
+  );
+  if (res.status === 'rejected' || res.status === 'conflict' || res.status === 'corrupt') {
+    throw new Error(`saveUserRecords: restore ${res.status} — ${res.reason ?? 'no detail'}`);
+  }
 }
 
 /**
@@ -55,22 +59,25 @@ export async function addUserRecord(recordInput, { homeDir } = {}) {
   if (!record) {
     throw new Error('addUserRecord: input could not be normalized into a valid record');
   }
-  const stored = await mutateRecordStore(userRecordsPath(homeDir), (records) => ({
-    result: record,
-    records: [...records, record],
-  }));
-  return stored ?? record;
+  const res = await mutateMemory(
+    { kind: 'user', homeDir },
+    { op: 'add', payload: record },
+  );
+  if (res.status === 'ok' || res.status === 'duplicate') return res.record ?? record;
+  throw new Error(`addUserRecord: ${res.status} — ${res.reason ?? 'no detail'}`);
 }
 
 /**
  * updateUserRecord(id, patch, {homeDir}={}) → record | null
  */
 export async function updateUserRecord(id, patch = {}, { homeDir } = {}) {
-  return mutateRecordStore(userRecordsPath(homeDir), (records) => {
-    const result = applyRecordPatch(records, id, patch);
-    if (!result) return null;
-    return { result: result.record, records: result.records };
-  });
+  const res = await mutateMemory(
+    { kind: 'user', homeDir },
+    { op: 'update', payload: { id, patch } },
+  );
+  if (res.status === 'ok') return res.record;
+  if (res.status === 'not-found') return null;
+  throw new Error(`updateUserRecord: ${res.status} — ${res.reason ?? 'no detail'}`);
 }
 
 /**
@@ -80,12 +87,13 @@ export async function updateUserRecord(id, patch = {}, { homeDir } = {}) {
  * or null when the id is absent.
  */
 export async function removeUserRecord(id, { homeDir } = {}) {
-  return mutateRecordStore(userRecordsPath(homeDir), (records) => {
-    const index = records.findIndex((r) => r.id === id);
-    if (index === -1) return null;
-    const removed = records[index];
-    return { result: removed, records: records.filter((r) => r.id !== id) };
-  });
+  const res = await mutateMemory(
+    { kind: 'user', homeDir },
+    { op: 'purge', payload: { id }, confirmScope: 'user' },
+  );
+  if (res.status === 'ok') return res.record;
+  if (res.status === 'not-found') return null;
+  throw new Error(`removeUserRecord: ${res.status} — ${res.reason ?? 'no detail'}`);
 }
 
 /**

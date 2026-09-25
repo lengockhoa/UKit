@@ -166,3 +166,21 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (SubjectiveKoi) / RED_OUTPUT: `Test Files 1 failed (1) — Tests no tests` (module `src/core/memory/mutateMemory.js` did not exist)
+- Date: 2026-09-25 · worktree `.worktrees/task-004` · changes UNCOMMITTED.
+
+### What changed
+- `src/core/memory/mutateMemory.js` (new): `mutateMemory(target, envelope, {classifyAdd, guard})` — full FR-011/012/013/015 pipeline inside `mutateRecordStore` lock: disabled check (project target), journal + `meta.idem` idempotency (`<v2dir>/mutation-journal.json`, `{entries:{key:{op,recordId,at}}}`, 256 FIFO, no record text), tombstone rejection on add/restore, `expectedRevision`/`expectedGeneration` conflicts, `classifyAdd` hook (default passthrough; NOOP→duplicate, REVIEW→archived+`meta.review_status` with 64-pending cap→`review-queue-full`, ENRICH/SUPERSEDE patch target), `guardWritePayload` reject / `redactWritePayload` on restore, purge tombstones `{id, fingerprint: source_fingerprint ?? sha1(text), purged_at}`, user purge requires `confirmScope:'user'`. `StoreCorruptError` → `{status:'corrupt'}`; lock timeout still throws.
+- `src/core/memory/recordStore.js`: `mutateRecordStore` extended — `mutate(records, prior)`; mutation may return `{result}` (typed no-op, no write), `tombstones` override, and `postWrite()` run inside the lock after the doc write. `PATCHABLE_FIELDS` gains `revision`, `supersedes`, `superseded_by`, `reason` (needed for revision bump + SUPERSEDE).
+- `src/core/memory/storeV2.js`: `addRecord`/`updateRecord`/`saveRecords` delegate to `mutateMemory` (signatures preserved; rejected/conflict throw, not-found→null, disabled→passthrough). `saveRecords` = `op:'restore'` with `ensureMigrated` ordering kept.
+- `src/core/memory/userMemory.js`: `addUserRecord`/`updateUserRecord`/`saveUserRecords` delegate; `removeUserRecord` → `op:'purge'` + `confirmScope:'user'` (hard-delete semantic preserved, now tombstoned).
+- `tests/core/mutateMemory.test.js` (new): cases 1–9 + rewired-API roundtrip incl. tombstone non-resurrection via `saveUserRecords`.
+
+### Verification
+- `vitest run tests/core/mutateMemory.test.js tests/core/memoryV2.test.js tests/core/userMemory.test.js tests/core/memoryLoaderStates.test.js tests/core/memoryRetrieval.test.js tests/core/migrateLegacy.test.js` → **68 passed / 6 files**.
+- `git diff --check` → clean.
+- Grep: no `mutateRecordStore`/`writeRecordStore` callers outside `recordStore.js`/`mutateMemory.js`/`migrate.js` (TASK-005 owns migrate rewiring).
+- Note: mid-session the worktree's tracked files were externally reverted once (mtime rollback); all edits re-applied and verified on disk.

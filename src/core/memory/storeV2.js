@@ -5,19 +5,17 @@
 // v1→v2 migration (SPEC §4); migrate.js is lazy-imported to break the
 // storeV2↔migrate import cycle. The record-document read/write core lives in
 // recordStore.js (FR-007) so the user-level store (userMemory.js) shares it
-// without the migration flow; mutations go through mutateRecordStore, which
-// serializes read-modify-write under the shared file lock.
+// without the migration flow; all public mutations route through
+// mutateMemory (mutateMemory.js) — the single guarded write entry.
 
 import { buildRuntimePaths } from '../runtimePaths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createRecord, normalizeRecord } from './records.js';
 import {
   readRecordStore,
-  writeRecordStore,
-  applyRecordPatch,
   isRawRecord,
-  mutateRecordStore,
 } from './recordStore.js';
+import { mutateMemory } from './mutateMemory.js';
 
 // Per-process memoization for ensureMigrated — one in-flight migration per
 // projectRoot. The PROMISE is cached (not a done-flag): concurrent callers
@@ -102,11 +100,18 @@ async function readStore(projectRoot) {
 }
 
 /**
- * saveRecords(projectRoot, records) → void — atomic write; drops unrecoverable entries.
+ * saveRecords(projectRoot, records) → void — explicit restore path
+ * (mutateMemory op:'restore'); drops unrecoverable entries.
  */
 export async function saveRecords(projectRoot, records) {
-  const paths = buildRuntimePaths(projectRoot);
-  await writeRecordStore(paths.memoryV2RecordsPath, records);
+  await ensureMigrated(projectRoot);
+  const res = await mutateMemory(
+    { kind: 'project', projectRoot },
+    { op: 'restore', payload: { records } },
+  );
+  if (res.status === 'rejected' || res.status === 'conflict' || res.status === 'corrupt') {
+    throw new Error(`saveRecords: restore ${res.status} — ${res.reason ?? 'no detail'}`);
+  }
 }
 
 /**
@@ -123,12 +128,13 @@ export async function addRecord(projectRoot, recordInput) {
     throw new Error('addRecord: input could not be normalized into a valid record');
   }
   await ensureMigrated(projectRoot);
-  const paths = buildRuntimePaths(projectRoot);
-  const stored = await mutateRecordStore(paths.memoryV2RecordsPath, (records) => ({
-    result: record,
-    records: [...records, record],
-  }));
-  return stored ?? record;
+  const res = await mutateMemory(
+    { kind: 'project', projectRoot },
+    { op: 'add', payload: record },
+  );
+  if (res.status === 'ok' || res.status === 'duplicate') return res.record ?? record;
+  if (res.status === 'disabled') return record;
+  throw new Error(`addRecord: ${res.status} — ${res.reason ?? 'no detail'}`);
 }
 
 /**
@@ -136,12 +142,13 @@ export async function addRecord(projectRoot, recordInput) {
  */
 export async function updateRecord(projectRoot, id, patch = {}) {
   await ensureMigrated(projectRoot);
-  const paths = buildRuntimePaths(projectRoot);
-  return mutateRecordStore(paths.memoryV2RecordsPath, (records) => {
-    const result = applyRecordPatch(records, id, patch);
-    if (!result) return null;
-    return { result: result.record, records: result.records };
-  });
+  const res = await mutateMemory(
+    { kind: 'project', projectRoot },
+    { op: 'update', payload: { id, patch } },
+  );
+  if (res.status === 'ok') return res.record;
+  if (res.status === 'not-found' || res.status === 'disabled') return null;
+  throw new Error(`updateRecord: ${res.status} — ${res.reason ?? 'no detail'}`);
 }
 
 /**

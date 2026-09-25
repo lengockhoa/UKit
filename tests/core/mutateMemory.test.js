@@ -1,0 +1,240 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { mutateMemory } from '../../src/core/memory/mutateMemory.js';
+import {
+  getRecord,
+  loadRecords,
+  addRecord,
+  updateRecord,
+  saveRecords,
+} from '../../src/core/memory/storeV2.js';
+import {
+  addUserRecord,
+  getUserRecord,
+  loadUserRecords,
+  removeUserRecord,
+  saveUserRecords,
+} from '../../src/core/memory/userMemory.js';
+import { readRecordStore } from '../../src/core/memory/recordStore.js';
+import { buildRuntimePaths } from '../../src/core/runtimePaths.js';
+import { buildUserPaths } from '../../src/core/userPaths.js';
+
+let projectRoot;
+let homeDir;
+
+const projectTarget = () => ({ kind: 'project', projectRoot });
+const userTarget = () => ({ kind: 'user', homeDir });
+const recordsPath = () => buildRuntimePaths(projectRoot).memoryV2RecordsPath;
+const userRecordsPath = () => buildUserPaths({ homeDir }).memoryV2RecordsPath;
+const journalPath = () => path.join(buildRuntimePaths(projectRoot).memoryV2Dir, 'mutation-journal.json');
+
+async function writeConfig(config) {
+  const configPath = buildRuntimePaths(projectRoot).configPath;
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
+  await fs.writeFile(configPath, JSON.stringify(config));
+}
+
+const addPayload = (text = 'uses vitest') => ({
+  type: 'derived_fact', scope: 'repo', text, createdBy: 'tester',
+});
+
+beforeEach(async () => {
+  projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-mutate-proj-'));
+  homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-mutate-user-'));
+  await writeConfig({ memoryV2: { autoMigrate: false } });
+});
+
+afterEach(async () => {
+  await fs.rm(projectRoot, { recursive: true, force: true });
+  await fs.rm(homeDir, { recursive: true, force: true });
+});
+
+describe('mutateMemory — single guarded write entry (M02-01)', () => {
+  it('case 1: add → get roundtrip on project and user targets', async () => {
+    const res = await mutateMemory(projectTarget(), { op: 'add', payload: addPayload() });
+    expect(res.status).toBe('ok');
+    expect(res.record.id).toMatch(/^mem_[0-9a-f]{12}$/);
+    expect(await getRecord(projectRoot, res.record.id)).toEqual(res.record);
+
+    const ures = await mutateMemory(userTarget(), {
+      op: 'add',
+      payload: { type: 'procedure', scope: 'user', text: 'always rebase', createdBy: 'tester' },
+    });
+    expect(ures.status).toBe('ok');
+    expect(await getUserRecord(ures.record.id, { homeDir })).toEqual(ures.record);
+  });
+
+  it('case 2: stale expectedRevision / expectedGeneration → conflict, store unchanged', async () => {
+    const added = await mutateMemory(projectTarget(), { op: 'add', payload: addPayload() });
+    const conflict = await mutateMemory(projectTarget(), {
+      op: 'update',
+      payload: { id: added.record.id, patch: { text: 'changed' } },
+      expectedRevision: added.record.revision + 5,
+    });
+    expect(conflict.status).toBe('conflict');
+    expect((await getRecord(projectRoot, added.record.id)).text).toBe('uses vitest');
+
+    const genConflict = await mutateMemory(projectTarget(), {
+      op: 'add',
+      payload: addPayload('other'),
+      expectedGeneration: 99,
+    });
+    expect(genConflict.status).toBe('conflict');
+    expect(await loadRecords(projectRoot)).toHaveLength(1);
+  });
+
+  it('case 3: same idempotencyKey add twice → duplicate; exactly one record', async () => {
+    const first = await mutateMemory(projectTarget(), {
+      op: 'add', payload: addPayload(), idempotencyKey: 'k-1',
+    });
+    expect(first.status).toBe('ok');
+    // Simulated crash-retry: journal persisted, retry the same key.
+    const second = await mutateMemory(projectTarget(), {
+      op: 'add', payload: addPayload(), idempotencyKey: 'k-1',
+    });
+    expect(second.status).toBe('duplicate');
+    expect(second.record.id).toBe(first.record.id);
+    expect(await loadRecords(projectRoot)).toHaveLength(1);
+
+    const journal = JSON.parse(await fs.readFile(journalPath(), 'utf8'));
+    expect(journal.entries['k-1'].recordId).toBe(first.record.id);
+    expect(JSON.stringify(journal)).not.toContain('uses vitest');
+  });
+
+  it('case 4: purge then add with same source_fingerprint → rejected tombstoned', async () => {
+    const added = await mutateMemory(projectTarget(), {
+      op: 'add',
+      payload: { ...addPayload(), sourceFingerprint: 'fp-abc' },
+    });
+    const purged = await mutateMemory(projectTarget(), {
+      op: 'purge', payload: { id: added.record.id },
+    });
+    expect(purged.status).toBe('ok');
+
+    const readd = await mutateMemory(projectTarget(), {
+      op: 'add',
+      payload: { ...addPayload('resurrect'), sourceFingerprint: 'fp-abc' },
+    });
+    expect(readd.status).toBe('rejected');
+    expect(readd.reason).toBe('tombstoned');
+    expect(await loadRecords(projectRoot)).toHaveLength(0);
+  });
+
+  it('case 5: user-target purge without confirmScope → rejected; record intact', async () => {
+    const added = await mutateMemory(userTarget(), {
+      op: 'add',
+      payload: { type: 'procedure', scope: 'user', text: 'keep me', createdBy: 't' },
+    });
+    const res = await mutateMemory(userTarget(), {
+      op: 'purge', payload: { id: added.record.id },
+    });
+    expect(res.status).toBe('rejected');
+    expect(res.reason).toBe('scope-confirm-required');
+    expect(await getUserRecord(added.record.id, { homeDir })).not.toBeNull();
+
+    const ok = await mutateMemory(userTarget(), {
+      op: 'purge', payload: { id: added.record.id }, confirmScope: 'user',
+    });
+    expect(ok.status).toBe('ok');
+    expect(await getUserRecord(added.record.id, { homeDir })).toBeNull();
+  });
+
+  it('case 6: memoryV2.enabled:false → disabled, no write', async () => {
+    await writeConfig({ memoryV2: { enabled: false, autoMigrate: false } });
+    const res = await mutateMemory(projectTarget(), { op: 'add', payload: addPayload() });
+    expect(res.status).toBe('disabled');
+    expect((await readRecordStore(recordsPath())).state).toBe('missing');
+  });
+
+  it('case 7: corrupt records.json + add → corrupt; quarantine copy; bytes unchanged', async () => {
+    await fs.mkdir(path.dirname(recordsPath()), { recursive: true });
+    await fs.writeFile(recordsPath(), 'not-json{{{');
+    const res = await mutateMemory(projectTarget(), { op: 'add', payload: addPayload() });
+    expect(res.status).toBe('corrupt');
+    expect(await fs.readFile(recordsPath(), 'utf8')).toBe('not-json{{{');
+    const dir = await fs.readdir(path.dirname(recordsPath()));
+    expect(dir.some((f) => f.includes('corrupt') || f.includes('quarantine'))).toBe(true);
+  });
+
+  it('case 8: parallel adds + expectedGeneration retry → both records, no lost update', async () => {
+    const [a, b] = await Promise.all([
+      mutateMemory(projectTarget(), { op: 'add', payload: addPayload('alpha') }),
+      mutateMemory(projectTarget(), { op: 'add', payload: addPayload('beta') }),
+    ]);
+    expect(a.status).toBe('ok');
+    expect(b.status).toBe('ok');
+    const records = await loadRecords(projectRoot);
+    expect(records).toHaveLength(2);
+
+    // Counter-style update: read generation, retry on conflict.
+    let prior = await readRecordStore(recordsPath());
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      const res = await mutateMemory(projectTarget(), {
+        op: 'add', payload: addPayload('gamma'), expectedGeneration: prior.generation,
+      });
+      if (res.status === 'ok') break;
+      expect(res.status).toBe('conflict');
+      prior = await readRecordStore(recordsPath());
+    }
+    expect(await loadRecords(projectRoot)).toHaveLength(3);
+  });
+
+  it('case 9: restore merges with fingerprint dedupe + tombstone skip', async () => {
+    const kept = await mutateMemory(projectTarget(), {
+      op: 'add', payload: { ...addPayload('kept'), sourceFingerprint: 'fp-keep' },
+    });
+    const doomed = await mutateMemory(projectTarget(), {
+      op: 'add', payload: { ...addPayload('doomed'), sourceFingerprint: 'fp-dead' },
+    });
+    await mutateMemory(projectTarget(), { op: 'purge', payload: { id: doomed.record.id } });
+
+    const res = await mutateMemory(projectTarget(), {
+      op: 'restore',
+      payload: {
+        records: [
+          { ...addPayload('kept-dup'), source_fingerprint: 'fp-keep' },
+          { ...addPayload('dead-dup'), source_fingerprint: 'fp-dead' },
+          { ...addPayload('fresh'), source_fingerprint: 'fp-new' },
+        ],
+      },
+    });
+    expect(res.status).toBe('ok');
+    const texts = (await loadRecords(projectRoot)).map((r) => r.text);
+    expect(texts).toContain('kept');
+    expect(texts).toContain('fresh');
+    expect(texts).not.toContain('kept-dup');
+    expect(texts).not.toContain('dead-dup');
+    expect(kept.record.id).toBeTruthy();
+  });
+
+  it('rewired store APIs route through the guarded entry', async () => {
+    const rec = await addRecord(projectRoot, addPayload('via addRecord'));
+    expect(await getRecord(projectRoot, rec.id)).toEqual(rec);
+    const patched = await updateRecord(projectRoot, rec.id, { confidence: 0.5 });
+    expect(patched.confidence).toBe(0.5);
+    expect(patched.revision).toBe(rec.revision + 1);
+
+    await saveRecords(projectRoot, [rec]);
+    expect(await loadRecords(projectRoot)).toHaveLength(1);
+
+    const urec = await addUserRecord(
+      { type: 'procedure', scope: 'user', text: 'u', createdBy: 't' }, { homeDir });
+    const removed = await removeUserRecord(urec.id, { homeDir });
+    expect(removed.id).toBe(urec.id);
+    expect(await loadUserRecords({ homeDir })).toHaveLength(0);
+    // purge tombstones: re-adding the same fingerprint is rejected
+    const readd = await mutateMemory(userTarget(), {
+      op: 'add',
+      payload: { type: 'procedure', scope: 'user', text: 'u2', createdBy: 't',
+        sourceFingerprint: urec.source_fingerprint ?? undefined, id: urec.id },
+    });
+    expect(readd.status).toBe('rejected');
+
+    await saveUserRecords([urec], { homeDir });
+    // tombstoned id must not resurrect via restore
+    expect(await loadUserRecords({ homeDir })).toHaveLength(0);
+  });
+});

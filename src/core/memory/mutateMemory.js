@@ -1,0 +1,257 @@
+// mutateMemory — single guarded write entry for project + user stores
+// (SPEC §5 FR-011..FR-015). Every public write (add/update/archive/forget/
+// purge/restore) funnels through here so tombstone checks, optimistic
+// version checks, write-guard rejection, and the idempotency journal run
+// inside the same locked read-modify-write — no unguarded bypass remains.
+//
+// Domain failures are typed results, never throws. Lock-timeout and
+// unexpected I/O errors still propagate per the mutateRecordStore
+// fail-closed contract; StoreCorruptError is caught and mapped to
+// {status:'corrupt'} (quarantine already happened inside the lock).
+
+import crypto from 'node:crypto';
+import path from 'node:path';
+
+import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { buildRuntimePaths } from '../runtimePaths.js';
+import { buildUserPaths } from '../userPaths.js';
+import { loadRuntimeConfig } from '../runtimeConfig.js';
+import {
+  mutateRecordStore,
+  isTombstoned,
+  applyRecordPatch,
+  isRawRecord,
+  StoreCorruptError,
+} from './recordStore.js';
+import { createRecord, normalizeRecord } from './records.js';
+import { guardWritePayload, redactWritePayload } from './writeGuard.js';
+
+const JOURNAL_MAX = 256;
+const REVIEW_QUEUE_MAX = 64;
+const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore']);
+
+function sha1(text) {
+  return crypto.createHash('sha1').update(String(text)).digest('hex');
+}
+
+function resolveTarget(target) {
+  if (target?.kind === 'project') {
+    const paths = buildRuntimePaths(target.projectRoot);
+    return { paths, recordsPath: paths.memoryV2RecordsPath };
+  }
+  if (target?.kind === 'user') {
+    const paths = buildUserPaths({ homeDir: target.homeDir });
+    return { paths, recordsPath: paths.memoryV2RecordsPath };
+  }
+  throw new Error(`mutateMemory: unknown target kind ${target?.kind}`);
+}
+
+async function readJournal(journalPath) {
+  const doc = await readJsonIfExists(journalPath);
+  const entries = doc && typeof doc.entries === 'object' && doc.entries ? doc.entries : {};
+  return { entries };
+}
+
+async function appendJournal(journalPath, key, entry) {
+  const journal = await readJournal(journalPath);
+  // FIFO cap: delete-then-set reorders the key to newest before trimming.
+  delete journal.entries[key];
+  journal.entries[key] = entry;
+  const keys = Object.keys(journal.entries);
+  while (keys.length > JOURNAL_MAX) {
+    delete journal.entries[keys.shift()];
+  }
+  await writeJson(journalPath, journal, { fsync: true });
+}
+
+function payloadFingerprint(payload) {
+  if (!payload || typeof payload !== 'object') return undefined;
+  return payload.source_fingerprint ?? payload.sourceFingerprint
+    ?? (typeof payload.text === 'string' ? sha1(payload.text) : undefined);
+}
+
+function buildRecord(payload, idempotencyKey) {
+  const record = isRawRecord(payload) ? normalizeRecord(payload) : createRecord(payload);
+  if (!record) return null;
+  if (idempotencyKey) record.meta = { ...record.meta, idem: idempotencyKey };
+  return record;
+}
+
+function findRecord(records, payload) {
+  const id = payload?.id ?? payload?.recordId;
+  return id ? records.find((r) => r.id === id) : undefined;
+}
+
+/**
+ * mutateMemory(target, envelope, {classifyAdd, guard} = {}) → Promise<result>
+ * target = {kind:'project', projectRoot} | {kind:'user', homeDir}
+ * envelope = {op, payload?, idempotencyKey?, expectedRevision?,
+ *             expectedGeneration?, actor?, confirmScope?}
+ * result = {status:'ok'|'conflict'|'rejected'|'duplicate'|'not-found'|
+ *           'corrupt'|'disabled'|'review-queue-full', record?, reason?, labels?}
+ */
+export async function mutateMemory(target, envelope = {}, { classifyAdd, guard } = {}) {
+  const { recordsPath, paths } = resolveTarget(target);
+  const journalPath = path.join(paths.memoryV2Dir, 'mutation-journal.json');
+  const { op, payload, idempotencyKey, expectedRevision, expectedGeneration,
+    confirmScope } = envelope;
+  if (!OPS.has(op)) {
+    return { status: 'rejected', reason: `unknown-op:${String(op)}` };
+  }
+
+  let config = null;
+  if (target.kind === 'project') {
+    try {
+      config = await loadRuntimeConfig(target.projectRoot);
+      if (config?.memoryV2?.enabled === false) return { status: 'disabled' };
+    } catch {
+      // unreadable config → default enabled, keep going
+    }
+  }
+  const guardFn = guard ?? ((p) => guardWritePayload(p, { config }));
+
+  try {
+    return await mutateRecordStore(recordsPath, async (records, prior) => {
+      // 2. Idempotency — journal hit or a record already stamped meta.idem.
+      if (idempotencyKey) {
+        const journal = await readJournal(journalPath);
+        const hit = journal.entries[idempotencyKey];
+        if (hit) {
+          return { result: { status: 'duplicate', record: records.find((r) => r.id === hit.recordId) } };
+        }
+        const stamped = records.find((r) => r.meta?.idem === idempotencyKey);
+        if (stamped) return { result: { status: 'duplicate', record: stamped } };
+      }
+
+      // 3. Tombstone check — add/restore must never resurrect purged data.
+      if (op === 'add' && isTombstoned(prior, {
+        id: payload?.id, fingerprint: payloadFingerprint(payload),
+      })) {
+        return { result: { status: 'rejected', reason: 'tombstoned' } };
+      }
+
+      // 4. Optimistic checks.
+      if (expectedGeneration !== undefined && expectedGeneration !== prior.generation) {
+        return { result: { status: 'conflict', reason: 'generation-mismatch' } };
+      }
+      const existing = op === 'add' || op === 'restore' ? undefined : findRecord(records, payload);
+      if (op !== 'add' && op !== 'restore' && !existing) {
+        return { result: { status: 'not-found' } };
+      }
+      if (expectedRevision !== undefined) {
+        if (!existing || existing.revision !== expectedRevision) {
+          return { result: { status: 'conflict', reason: 'revision-mismatch' } };
+        }
+      }
+
+      const postWrite = idempotencyKey
+        ? async () => appendJournal(journalPath, idempotencyKey, {
+          op, recordId: appliedRecordId, at: Date.now(),
+        })
+        : null;
+      let appliedRecordId;
+
+      // 5-7. Per-op apply.
+      if (op === 'add') {
+        const decision = classifyAdd ? await classifyAdd(payload, records) : { action: 'ADD' };
+        if (decision?.action === 'NOOP') {
+          return { result: { status: 'duplicate', record: findRecord(records, payload) } };
+        }
+        if (decision?.action === 'REVIEW') {
+          const pending = records.filter((r) => r.meta?.review_status === 'pending').length;
+          if (pending >= REVIEW_QUEUE_MAX) {
+            return { result: { status: 'review-queue-full' } };
+          }
+        }
+        const guarded = guardFn(payload);
+        if (guarded && guarded.ok === false) {
+          return { result: { status: 'rejected', reason: guarded.reason ?? 'secret-detected', labels: guarded.labels } };
+        }
+        const record = buildRecord(payload, idempotencyKey);
+        if (!record) return { result: { status: 'rejected', reason: 'invalid-record' } };
+        if (decision?.action === 'REVIEW') {
+          record.status = 'archived';
+          record.meta = { ...record.meta, review_status: 'pending', review_reason: decision.reason };
+        }
+        if ((decision?.action === 'ENRICH' || decision?.action === 'SUPERSEDE') && decision.targetId) {
+          const targetRec = records.find((r) => r.id === decision.targetId);
+          if (targetRec) {
+            const patch = decision.action === 'SUPERSEDE'
+              ? { status: 'archived', superseded_by: record.id, reason: 'superseded' }
+              : { revision: (targetRec.revision ?? 1) + 1 };
+            const patched = applyRecordPatch(records, targetRec.id, patch);
+            const next = decision.action === 'SUPERSEDE'
+              ? [...patched.records, record] : patched.records;
+            appliedRecordId = record.id;
+            return { result: { status: 'ok', record }, records: next, postWrite };
+          }
+        }
+        appliedRecordId = record.id;
+        return { result: { status: 'ok', record }, records: [...records, record], postWrite };
+      }
+
+      if (op === 'update' || op === 'archive' || op === 'forget') {
+        const patch = op === 'update'
+          ? { ...(payload?.patch ?? payload) }
+          : { status: 'archived' };
+        delete patch.id;
+        const guarded = op === 'update' ? guardFn(patch) : { ok: true };
+        if (guarded && guarded.ok === false) {
+          return { result: { status: 'rejected', reason: guarded.reason ?? 'secret-detected', labels: guarded.labels } };
+        }
+        const patched = applyRecordPatch(records, existing.id, {
+          ...patch, revision: (existing.revision ?? 1) + 1,
+        });
+        appliedRecordId = patched.record.id;
+        return { result: { status: 'ok', record: patched.record }, records: patched.records, postWrite };
+      }
+
+      if (op === 'purge') {
+        if (target.kind === 'user' && confirmScope !== 'user') {
+          return { result: { status: 'rejected', reason: 'scope-confirm-required' } };
+        }
+        const tombstone = {
+          id: existing.id,
+          fingerprint: existing.source_fingerprint ?? sha1(existing.text),
+          purged_at: Date.now(),
+        };
+        appliedRecordId = existing.id;
+        return {
+          result: { status: 'ok', record: existing },
+          records: records.filter((r) => r.id !== existing.id),
+          tombstones: [...(prior.tombstones ?? []), tombstone],
+          postWrite,
+        };
+      }
+
+      // op === 'restore' — explicit migrate/restore path: fingerprint dedupe,
+      // tombstone precedence, guard in redact-mode.
+      const incoming = Array.isArray(payload?.records) ? payload.records : [];
+      const fingerprints = new Set(records.map((r) => r.source_fingerprint).filter(Boolean));
+      const ids = new Set(records.map((r) => r.id));
+      const additions = [];
+      for (const raw of incoming) {
+        const redacted = redactWritePayload(raw, { config }).payload;
+        const record = normalizeRecord(redacted);
+        if (!record) continue;
+        const fp = record.source_fingerprint ?? sha1(record.text);
+        if (ids.has(record.id) || fingerprints.has(fp)) continue;
+        if (isTombstoned(prior, { id: record.id, fingerprint: fp })) continue;
+        ids.add(record.id);
+        fingerprints.add(fp);
+        additions.push(record);
+      }
+      appliedRecordId = additions[0]?.id;
+      return {
+        result: { status: 'ok', added: additions.length, records: additions },
+        records: [...records, ...additions],
+        postWrite,
+      };
+    });
+  } catch (error) {
+    if (error instanceof StoreCorruptError || error?.name === 'StoreCorruptError') {
+      return { status: 'corrupt', reason: error.code };
+    }
+    throw error;
+  }
+}

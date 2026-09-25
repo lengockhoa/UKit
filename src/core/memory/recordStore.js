@@ -28,7 +28,8 @@ export class StoreCorruptError extends Error {
 }
 
 export const PATCHABLE_FIELDS = ['type', 'scope', 'text', 'provenance', 'confidence',
-  'valid_until', 'status', 'project_id', 'meta', 'source_fingerprint'];
+  'valid_until', 'status', 'project_id', 'meta', 'source_fingerprint', 'revision',
+  'supersedes', 'superseded_by', 'reason'];
 
 export function isRawRecord(input) {
   return input && typeof input === 'object' && typeof input.id === 'string'
@@ -134,9 +135,14 @@ export function applyRecordPatch(records, id, patch = {}) {
  * Serializes a read-modify-write cycle on the records document under the
  * shared file lock (fileOps.withFileLock) so concurrent add/update flows —
  * in-process or across hook processes — never lose each other's writes.
- * `mutate(records)` returns { result, records } to persist, or null to skip
- * the write (e.g. id not found). Throws when the lock wait expires: a
- * silently dropped mutation would corrupt caller state worse than an error.
+ * `mutate(records, prior)` returns:
+ *   - null → skip the write entirely (result null);
+ *   - { result } → skip the write but return `result` (typed no-op);
+ *   - { result, records, tombstones?, postWrite? } → persist records
+ *     (tombstones defaults to prior's), then run `postWrite()` inside the
+ *     same lock after the doc write (journal appends).
+ * Throws when the lock wait expires: a silently dropped mutation would
+ * corrupt caller state worse than an error.
  */
 export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
   const outcome = await withFileLock(recordsPath, async () => {
@@ -161,12 +167,15 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
       // Explicit restore path: quarantine preserved the bytes; proceed empty.
       records = [];
     }
-    const mutation = await mutate(records);
+    const mutation = await mutate(records, prior);
     if (!mutation) return null;
-    await writeRecordStore(recordsPath, mutation.records, {
-      generation: prior.generation,
-      tombstones: prior.tombstones,
-    });
+    if (mutation.records !== undefined) {
+      await writeRecordStore(recordsPath, mutation.records, {
+        generation: prior.generation,
+        tombstones: mutation.tombstones ?? prior.tombstones,
+      });
+      if (typeof mutation.postWrite === 'function') await mutation.postWrite();
+    }
     return mutation.result ?? null;
   });
   if (outcome === undefined) {
