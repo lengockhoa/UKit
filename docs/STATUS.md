@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-24
-- Updated by: C54 finalize — data-foundation blueprint + unic-decision shipped; npm 3.0.8 published
+- Last meaningful update: 2026-09-25
+- Updated by: docs cleanup — AI_HANDOFF deep-clean + all pending work drained (C77)
 - Status confidence: high
 - Stale after: 72h
 
@@ -15,20 +15,23 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
-**2026-09-25 — queue sweep: 12 handoff cycles (C57–C69) completed; all queued
-roadmaps drained except `data-foundation`.** ukit-memory W0–W6 done
-(C57–C62; G3 verdict `json`); decision-first-runtime G0–G7 done omp-scoped
-(C63–C69; 10 `decisionRuntime.*` flags all off, G6 verdict non-inferior =
-rollback-standing; G7 release-readiness evidence-only, not shipped). Archive
-keeps cycle-67/68/69. Remaining queue: `archive/queued/blueprints/data-foundation/` DF-00..13 (executed C70-C76)
-(W0 G0 inventory → W6 G6 closed-loop), prereqs satisfied. Awaiting go/no-go.
-Main @ e8bd304e clean; npm 3.0.8.
+**2026-09-25 — docs cleanup done; everything implementable drained.** Deleted
+7 `.smbdelete` SMB artifacts + 2 `.gitkeep`; moved `AI_REPORT/2026-09-21` →
+archive/; folded consumed `AI_HANDOFF/queued/` → `archive/queued/blueprints/`
+(35 blueprint files: ukit-memory W0–W6, decision-first-runtime DR-00..10,
+data-foundation DF-00..13 — all executed C55–C77); rotated WORKLOG 686→599
+lines. AI_HANDOFF now: 5 cursor files + tasks/_TEMPLATE + benchmark/ +
+inventory/ + archive/. Consistency tests 60/60 green; main @ 7d7d5b60 clean.
+
+**Externally-gated only** (recorded `AI_HANDOFF/inventory/c18-gated-items.md`):
+L01–L04 lifecycle fixtures, live RED→GREEN validation, PT-06/PT-09 pilot →
+blocked on funded pilot/spending cap (decision: human); C17 context-runtime →
+blocked on UNIC contract (decision: external). C54 full-audit history preserved.
 
 **2026-09-24 — cycle-54 handoff run CLOSED: data-foundation blueprint (DF-00..13)
  unic-decision docs/code emphasis shipped.** 15/15 tasks approved after 1 fix
-round; npm 3.0.8 published (3.0.7 staged-limbo re-released), tags + GitHub
-releases created, pushed d152a38a to main; archived `archive/cycle-54/`.
-Queued next: ukit-memory pack; decision-first-runtime excluded per user.
+round; npm 3.0.8 published, tags + GitHub releases created; archived
+`archive/cycle-54/`. All roadmaps since drained (C55–C77).
 ## Next candidates
 
 DOCUMENTATION_IMPROVEMENT_ROADMAP first slice (DOC-001..006) shipped as
