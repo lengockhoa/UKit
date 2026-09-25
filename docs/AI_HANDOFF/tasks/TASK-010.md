@@ -135,3 +135,7 @@ FINDINGS:
     - file: tests/consistency/instructionRender.test.js:430 — tmp cleanup implemented as a terminal `it()` rather than `afterAll`; works because it's the last test in the describe, but `afterAll` would be more idiomatic.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Diff is minimal and spec-exact: readInput wraps all 8 inputs (layout, repo-vars, package.json, 5 overlays) with `Failed to read render input <rel>: <code|message>`; mkdirSync recursive precedes every writeFileSync. Only caller `scripts/docs/render-instructions.mjs` doesn't parse old bare-ENOENT text — no regression. No lint/typecheck script exists in package.json, so verification package is complete.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

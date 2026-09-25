@@ -203,3 +203,7 @@ FINDINGS:
     - file: scripts/audit/decision-coverage.mjs:278 — `catch (error)` shadows the outer `const { files, error }` destructure (:262); carried over from round-1 review — renaming to `readError` would remove the shadow; no behavioral issue.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Prior block resolved — real Executor Report appended (EXECUTOR_TOOL=omp, EXECUTOR_SUBAGENT=Exec015, genuine RED_OUTPUT excerpt + verification output). Implementation verified on main: statSync/isFile validation in scanFiles (:204-215), TOCTOU-safe readFileSync try/catch (:272-278), top-level main() try/catch (:316-322) all present and behavior-confirmed by live smoke.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

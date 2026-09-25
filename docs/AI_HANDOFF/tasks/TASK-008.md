@@ -213,3 +213,7 @@ FINDINGS:
     - file: src/index/buildIndex.js:339 + template_project/.claude/ukit/index/lib/index-core.mjs:396 — pre-existing latent crash, IDENTICAL in both files (parity intact, not drift): previousArchetypesArtifact.items.every((item) => currentCodePaths.has(item.filePath)) derefs bare item; a null item in a schema-current archetypes.json crashes the archetype-reuse check one frame before classifyArchetypes (src :980/mirror :977 incremental counterpart was already `item?.`-guarded). Same bug class as this task but different artifact — out of scope here; recommend a follow-up sweep task patching BOTH files to keep the mirror in sync. Sibling derefs at index-core.mjs:968 (filesArtifact null item) and :2648 (dedup key item.filePath) are also unguarded but equally pre-date this change.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Mirror fix is a clean 1:1 port; isValidCoveredItems (mirror :649-652) internally null-checks items so :805-808 needs no guard. The remaining unguarded derefs exist identically in src — fixing only the mirror would CREATE drift.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

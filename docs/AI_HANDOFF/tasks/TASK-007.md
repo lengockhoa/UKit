@@ -245,3 +245,7 @@ FINDINGS:
   minor: (none)
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: All three round-2 findings verified fixed in code on main; mirror parity tests exercise the shipped index-core.mjs at runtime, so the TRIVIAL_SIGNALS restore is covered too. Clean approval.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

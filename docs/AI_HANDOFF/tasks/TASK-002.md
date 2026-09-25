@@ -152,3 +152,7 @@ FINDINGS:
     - file: src/core/agentRuntime/vmEngine.js:458 — a continuations.jsonl line that parses successfully to `null` (literal `null`, not a torn/truncated line) throws TypeError on `c.operationId`, which the outer catch swallows and abandons replay of all *subsequent* valid lines. Real writes can only produce torn (unparseable) lines, so likelihood is low and behavior pre-dates this diff; a `c?.operationId` or object-shape guard would close it. Logged, not blocking.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Prior round's CHANGES-REQUESTED was model-isolation only and is resolved by PLAN.md §Model-Tier Guard Override. Diff verified against SPEC FR-003/004/005: corrupt plan → null → unroutable/unknown_plan; state() plain-object guard consistent with missing-file branch (SPEC line 135 decision); per-line skip keeps valid continuations.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

@@ -137,3 +137,7 @@ FINDINGS:
     - file: src/core/experiments/dynamicWorkflow.js:496 — fallback catch discards the thrown error; blocker keeps the spec-mandated 2-key shape {taskId:null, reason:'fallback-threw'} so no change required, but the throw detail is only recoverable via a debugger. Runner path records the message via failure signature — asymmetry noted, acceptable.
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: runner try/catch correctly wraps only the invocation — typeof-runner TypeError (src:309) still throws early as designed; 'runner-threw' failure feeds failureSignature→'boom' so identical throws dedupe to 'repeated-identical-failure' before hitting noProgressCap; fallback-throw path returns the same {status:'blocked',...result,blockers} shape as the non-fallback tail. No shared-code touched beyond this file.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

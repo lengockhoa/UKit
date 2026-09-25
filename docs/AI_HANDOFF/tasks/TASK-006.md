@@ -139,3 +139,7 @@ FINDINGS:
     - none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Executor model == reviewer model is expected here — PLAN.md Model-Tier Guard Override (single-model host devin/swe-2) is a standing human-approved override; separation was independent subagent review + fresh verification rerun on main. Fix matches SPEC §5 FR-009 exactly; callers (retrieval.js:692, output/index.js:1266) awaited the previously-rejectable call unguarded, so this closes a real crash path.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

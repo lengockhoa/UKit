@@ -134,3 +134,7 @@ FINDINGS:
   minor: none
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Single-model host — PLAN.md Model-Tier Guard Override applies (executor==reviewer expected). Diff is a 2-line surgical change: itemById built from full manifest set, `allItems ?? items` keeps the private signature backward compatible. Real-manifest check confirms the only edge case (docx-ooxml-link requires enabledByDefault:false docx-skill) resolves per spec §14 — hard requires wins over default-disable, consistent with "install completeness beats minimalism". RED_OUTPUT contains genuine failing-test output, not claims.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

@@ -168,3 +168,7 @@ FINDINGS:
     - file: template_project/.claude/ukit/runtime/output-compression.mjs:539-540 — mirror persistRawOutput still rejects on unwritable tee dir (same crash surface in shipped hook runtime); deferred to a follow-up task per prior verdict — no task currently covers it, orchestrator should schedule one
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Fix is correct and minimal; regression test asserts no dangling hint line and fresh run passes. The mirrored rawPath guard is inert until the mirror's own persistRawOutput guard lands — intentional twin-parity, not a defect.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

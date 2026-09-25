@@ -155,3 +155,7 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-004.md — round-1 verdict (changes_requested) was never appended to this file; INDEX carried the status but no verdict block existed on disk.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Fix verified in code, not just claimed: mock-fault tests prove ENOENT/EIO at readJournal's inner readFile now surface as DiagnosticsError; 'journal_missing' for a raced-away file matches the pre-read guard's contract.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

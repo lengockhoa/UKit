@@ -141,3 +141,7 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-001.md — prior Round-1 verdict was CHANGES-REQUESTED purely on same-model refusal; superseded by PLAN.md §Model-Tier Guard Override, not by a code change.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Independent review: parseJsonLines extraction preserves journal semantics byte-for-byte (torn-tail discard only when isLast && !endsWithNewline; mid-file → journal_corrupt). readRecords warn matches :145/:194 console convention. Callers (recoverContinuations, consumeContinuation, vmEngine.deliver:519) propagate typed errors; none catch SyntaxError, so no regression. Behavior deltas are exactly the spec'd fix (torn tail now recoverable; untyped SyntaxError/ENOENT eliminated).
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

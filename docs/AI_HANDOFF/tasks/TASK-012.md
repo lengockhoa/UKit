@@ -121,3 +121,7 @@ FINDINGS:
     - file: scripts/perf/audit-perf.mjs:104-105 — `--since`/`--bench-iterations` still accept non-numeric values → NaN propagates (e.g. `git log --since=NaN`); now contained by the new top-level catch into a clean `[audit-perf]` exit 1, but `Number.isFinite` validation would give a better diagnostic. Pre-existing gap, outside FR-019 scope.
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Verified `sources.settings` shape change (string → {file,error}|null) has no consumers — diff-perf-findings.mjs never reads `sources`; perfFindings tests consume `findings[]` only. Smoke: `node audit-perf.mjs --root` → `[audit-perf] missing value for --root` exit 1, no TypeError. Corrupt settings degrades through the existing "settings.json not readable" findings path, consistent with the missing-file path.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

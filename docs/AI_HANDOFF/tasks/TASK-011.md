@@ -187,3 +187,7 @@ FINDINGS:
   minor: (none — prior minor finding verified fixed: checkpoint ?? null applied on both catch-branch outcomes in src/decision/client.js:236-243 and in twin catch :570-573)
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Both round-1 findings verified in code and by test rerun; requestBatch never-throws contract is now symmetric across src/ and the twin.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

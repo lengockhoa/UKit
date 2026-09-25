@@ -97,3 +97,7 @@ FINDINGS:
     - file: scripts/bench/parallel-agents.mjs:57 — pre-existing test `--cmd true` can now exit 1 if a level ever measures 0ms (spec-mandated); spawn floor ~3ms makes it latent-flake only, noted for awareness.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Extraction to exported `computeRecommendation` preserves exact prior semantics; reduce seed `rows[0]` is always a member of `eligible` when reduce runs (base===0 returns null first, otherwise rows[0] has factor 1.0 ≤ limit). `isMain` guard matches runGold.mjs convention; symlink invocation edge identical to existing convention.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).

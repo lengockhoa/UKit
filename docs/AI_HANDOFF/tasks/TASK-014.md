@@ -145,3 +145,7 @@ FINDINGS:
     - file: tests/scripts/recorderOverhead.test.js:34 — tmp-tree script copy has no staleness check (unchanged; works today).
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Round-1 blocker was incomplete handoff package only; Executor Report (with real RED_OUTPUT + verification excerpt) is now appended and code is unchanged-correct under fresh rerun. Remaining minors are logged, non-blocking.
+
+## Model-Tier Guard Override
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C78).
