@@ -1,0 +1,125 @@
+# TASK-008 — Module writers via mutateMemory: learningCandidates + deltaOverlays (M02-01/M02-04 callsites)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-026, FR-027; §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Route the two autonomous writer modules through `mutateMemory` with
+idempotency keys and correct trust tiers, so observation/candidate/overlay
+records get guard coverage, tombstone checks, and classification like every
+other write — stage gating and authority semantics unchanged.
+
+## Target Files
+
+- `src/core/memory/learningCandidates.js` — `observeLearningSignal` →
+  `mutateMemory({kind:'project'}, {op:'add', payload, idempotencyKey:
+  'obs:'+signalHash, actor:'learning'})` with `trust_tier:'observation'`;
+  `maybeCreateCandidate` → `op:'add'` with `idempotencyKey:
+  'cand:'+signature` and `trust_tier:'candidate'`. Stage gating
+  (`learning.candidates.stage`) unchanged — 'off' still means zero writes.
+  NEVER-THROWS contract preserved: `rejected`/`conflict`/`corrupt` results
+  map to `null` returns.
+- `src/core/memory/deltaOverlays.js` — `registerOverlay` → `mutateMemory`
+  `op:'add'` with `idempotencyKey:'ov:'+overlay.id`,
+  `trust_tier:'candidate'`; `persistOverlayStatus`/`rollbackOverlay` →
+  `op:'update'` with `expectedRevision` from the fetched record (conflict →
+  typed null/false per existing contract); approved overlays get
+  `trust_tier:'verified'` on the approval transition. Stage gating +
+  rollback-always-live semantics unchanged.
+- `tests/core/memoryWritersGuard.test.js` (new) — all cases below:
+  observation/candidate trust tiers; secret-bearing signal rejected (no
+  record); idempotent re-observe → single record; register via mutateMemory
+  (idempotent re-register → single record); approval sets
+  `trust_tier:'verified'`; conflict on stale expectedRevision → no write.
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | observeLearningSignal at stage 'shadow' | observation record with `trust_tier:'observation'`, provenance unchanged | tmp project, config stage shadow |
+| 2 | edge (secret signal) | signal text contains `ghp_…` | no record written; returns null (never-throws preserved) | stage shadow + synthetic token |
+| 3 | edge (idempotent) | same signal observed twice | one observation record (journal `obs:` key) | stage shadow |
+| 4 | unit (happy) | maybeCreateCandidate after threshold | candidate record `trust_tier:'candidate'`, `meta.status:'proposed'` | seeded observations |
+| 5 | edge (overlay register idempotent) | registerOverlay twice same overlay.id | one record (`ov:` journal key) | stage canary |
+| 6 | unit (happy) | approvePatternProposal on proposed candidate | record transitions to `trust_tier:'verified'` | seeded proposed candidate |
+| 7 | edge (conflict) | persistOverlayStatus with stale expectedRevision | conflict returned, no write performed | record mutated after fetch |
+## Test Files
+
+- `tests/core/memoryWritersGuard.test.js` (new) — cases 1–7.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/learningCandidates.test.js tests/core/deltaOverlays.test.js tests/core/patternProposals.test.js tests/core/mutateMemory.test.js
+git diff --check
+```
+
+Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+Test selection: `learningCandidates.js`/`deltaOverlays.js` → tests-map
+`tests/core/learningCandidates.test.js` + `tests/core/deltaOverlays.test.js`;
+`patternProposals.test.js` pins the shared candidate flow (≥1 file floor
+satisfied).
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED first).
+- [ ] Không regression ở suite liên quan.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+- [ ] Stage gating unchanged: 'off' → zero writes; rollbackOverlay live at
+      every stage.
+- [ ] Non-approved candidates/observations/overlays remain
+      non-authoritative (trust tier + provenance + eligible() deny).
+- [ ] NEVER-THROWS contracts preserved — guard/store failures map to
+      typed null/false, not exceptions.
+
+## Dependencies
+
+- TASK-004 (mutateMemory ops + trust_tier payload fields via TASK-001)
+
+## Interfaces
+
+- Consumes: `mutateMemory({kind:'project'}, {op:'add'|'update', payload,
+  idempotencyKey, expectedRevision, actor})` (TASK-004); `trust_tier`
+  record field (TASK-001).
+- Produces: `(none)` — terminal callsite rewiring; trust-tier conventions
+
+### 2026-09-25 · planner · devin/swe-2 (budget validator)
+Validator initially flagged 4 target files; resolved by consolidating new
+coverage into `tests/core/memoryWritersGuard.test.js` instead of editing
+both existing module test files — existing files remain in Verification
+Commands as regression, not targets.
+  (`observation`/`candidate`/`verified`) relied on by SPEC §12 acceptance.
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+These modules already call `storeV2.addRecord`/`updateRecord`, which
+TASK-004 re-routes through mutateMemory — this task adds the *semantic*
+upgrades the blueprint requires: idempotency keys (signal hash, candidate
+signature, overlay id), trust tiers, and conflict-safe status transitions.
+If TASK-004's delegation already covers a callsite mechanically, the delta
+here is keys+tiers+tests — do not duplicate the plumbing. `migrate.js` is
+deliberately NOT in this task (owned by TASK-005).
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->

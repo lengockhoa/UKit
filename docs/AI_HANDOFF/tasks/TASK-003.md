@@ -1,0 +1,127 @@
+# TASK-003 — Store durability: doc generation/tombstones, quarantine-on-corrupt, fsync (M02-02 + M02-03b)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-007, FR-008, FR-009, FR-010; §7; §10; §14
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Harden the records-document core: `generation` counter + doc-level
+`tombstones[]`, `unsupported-schema` state, quarantine-copy on corrupt
+writes (never overwrite), and best-effort fsync before rename.
+
+## Target Files
+
+- `src/core/memory/recordStore.js` — doc shape becomes `{schemaVersion:2,
+  generation:int, tombstones:[{id, fingerprint, purged_at}]≤512,
+  records:[]}`. `readRecordStore` returns `{records, invalidSkipped, state,
+  generation, tombstones}`; absent `generation`/`tombstones` → `0`/`[]`;
+  doc `schemaVersion` non-numeric or `>2` → `state:'unsupported-schema'`,
+  `records:[]`. `writeRecordStore(recordsPath, records, {generation,
+  tombstones} = {})` writes `generation+1` (from arg or re-read default 0)
+  and preserves tombstones. New export `isTombstoned(doc, {id, fingerprint})
+  → boolean` (doc = readRecordStore result or `{tombstones}`). Tombstone
+  array trimmed FIFO at 512 on write. `mutateRecordStore(recordsPath,
+  mutate, opts = {})`: when read state is `corrupt` → quarantine-copy the
+  file to `<dirname>/quarantine/<basename>-<epochMs>.json` via
+  `copyFileRawExclusive` + `fs.chmod(0o600)` (best-effort), then throw
+  `StoreCorruptError` (`error.code === 'store-corrupt'`, message carries
+  quarantine path, never file content); `opts.onCorrupt ===
+  'quarantine-empty'` quarantines then proceeds on an empty doc (explicit
+  restore path). `unsupported-schema` → quarantine + throw
+  `StoreCorruptError` with `code:'unsupported-schema'` — NO empty-proceed
+  option. `missing`/`empty`/`ok` proceed as today.
+- `src/core/fileOps.js` — `writeFileAtomic(filePath, content, {fsync} = {})`:
+  when `fsync:true`, open the tmp file and `filehandle.sync()` before
+  rename; ignore `ENOTSUP`/`EINVAL`/`EBADF` (filesystems without fsync),
+  propagate other errors. `writeJson(filePath, data, opts)` forwards opts.
+- `tests/core/recordStoreDurability.test.js` (new) — cases below.
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | writeRecordStore ×2 then read | `generation` 1→2; tombstones preserved; records roundtrip | tmp records path |
+| 2 | edge (corrupt write) | mutateRecordStore on malformed JSON | quarantine file exists in `quarantine/` (mode 0600), original bytes unchanged, throws `code:'store-corrupt'` | tmp dir, garbage records.json |
+| 3 | edge (unsupported schema) | doc `{schemaVersion:3, records:[…]}` | read → `state:'unsupported-schema'`; mutate → quarantine + `code:'unsupported-schema'`; no empty-proceed even with `onCorrupt:'quarantine-empty'` | tmp doc |
+| 4 | edge (missing vs corrupt) | ENOENT path vs parse-fail path | `missing` proceeds (mutate writes fresh doc); `corrupt` quarantines — distinct handling | tmp dir |
+| 5 | edge (quarantine-empty) | `onCorrupt:'quarantine-empty'` on corrupt file | quarantine copy created AND mutation proceeds on empty doc | tmp corrupt file |
+| 6 | unit | `isTombstoned` id + fingerprint match | true for matching id OR fingerprint; false otherwise | doc with tombstones |
+| 7 | edge (tombstone bound) | write doc with 513 tombstones | persisted array ≤512, oldest dropped (FIFO) | constructed doc |
+
+## Test Files
+
+- `tests/core/recordStoreDurability.test.js` (new) — cases 1–7.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/recordStoreDurability.test.js tests/core/memoryV2.test.js tests/core/memoryLoaderStates.test.js tests/core/userMemory.test.js tests/core/fileOpsTransientRetry.test.js tests/core/fileOpsLockSpin.test.js tests/core/migrateLegacy.test.js
+git diff --check
+```
+
+Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+Test selection: `recordStore.js`/`fileOps.js` → tests-map
+`tests/core/fileOpsLockSpin.test.js` + `tests/core/fileOpsTransientRetry.test.js`;
+consumers pinned via memoryV2/memoryLoaderStates/userMemory/migrateLegacy;
+new durability file added (≥1 file floor satisfied).
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED first).
+- [ ] Không regression ở suite liên quan.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+- [ ] Corrupt bytes never overwritten; quarantine copy is mode 0600 and
+      carries no content into logs/errors (SPEC §10).
+- [ ] `unsupported-schema` doc never written and never yields records.
+- [ ] fsync failures on unsupported FS do not break writes (EXDEV/overlay
+      path intact).
+
+## Dependencies
+
+- TASK-001 (normalizeRecord must preserve new record fields through the
+  doc roundtrip — landing TASK-003 first would silently drop them)
+
+## Interfaces
+
+- Consumes: `fileOps.{readJsonIfExists, writeJson, withFileLock,
+  copyFileRawExclusive}`, `records.normalizeRecord` (TASK-001 shape).
+- Produces: `readRecordStore → {records, invalidSkipped, state, generation,
+  tombstones}` (state += `'unsupported-schema'`); `writeRecordStore(path,
+  records, {generation, tombstones})`; `mutateRecordStore(path, mutate,
+  {onCorrupt})`; `isTombstoned(doc, {id, fingerprint})`; `StoreCorruptError`
+  — consumed by TASK-004 (mutateMemory), TASK-005 (migrate restore path).
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+Tombstones live inside the records doc (not a sidecar) so purge is one
+atomic write — SPEC §14. `unsupported-schema` gets quarantine+fail with no
+empty-proceed: proceeding empty on a newer-schema doc would destroy data
+written by a newer build. SMB lock/quarantine semantics unmeasured (W0
+unknown) — fail-closed lock + exclusive-create quarantine is the
+mitigation; do not claim SMB reliability in comments or report.
+`storeV2Loader`/`retrieval` treat any non-`missing`/`empty` state as
+authoritative — `unsupported-schema` automatically blocks legacy fallback
+(FR-008 W1), no read-path change needed.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->

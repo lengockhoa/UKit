@@ -1,0 +1,118 @@
+# TASK-007 — CLI write ops + export redaction (M02-01/M02-04/M02-05 callsites)
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-023, FR-024, FR-025; §9; §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Route every CLI write through `mutateMemory`, add the `purge` subcommand
+with scope confirmation, make `episode` idempotent by ledger key, and
+redact `export` output so pre-guard or legacy secret-shaped text never
+leaves the process.
+
+## Target Files
+
+- `src/cli/commands/memory.js` — `v2 promote`/`v2 stale` →
+  `mutateMemory({kind:'project'}, {op:'update', payload:{id, patch},
+  expectedRevision: record.revision})` (conflict → error message, no
+  silent write); `episode` → `mutateMemory` `op:'add'` with
+  `idempotencyKey: ledgerKey` (replaces the manual meta.ledgerKey scan —
+  keep the scan as a fast-path skip); new `memory purge <id>` →
+  `mutateMemory` `op:'purge'` then `deletePromptCacheEntries(projectRoot,
+  {selectedIds:[id]})`, prints `[UKit] Purged <id> (tombstone recorded).`;
+  `memory --user purge <id>` requires `--confirm` flag else error
+  `re-run with --confirm`; `export` → `exportMemory` output passed through
+  `redactWritePayload` before printing; guard rejections print
+  `[UKit] rejected: secret-detected (<labels>)` — labels only.
+  `printMemoryHelp` gains the `purge` line.
+- `src/core/memory/store.js` — `exportMemory` applies
+  `redactWritePayload` to the exported structure in BOTH v2 and legacy
+  lanes (defense in depth: callers that bypass the CLI still get redacted
+  output).
+- `tests/cli/memoryWriteGuard.test.js` (new) — cases below.
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (happy) | `memory purge <id>` on v2 record | record removed, tombstone recorded, prompt-cache swept, output line per SPEC §9 | tmp project + seeded record + cache entry |
+| 2 | edge (user purge confirm) | `memory --user purge <id>` without `--confirm` | error `re-run with --confirm`; record intact | tmp homeDir store |
+| 3 | edge (export redaction) | pre-guard record with `sk-…` text → `memory export` | output contains `[REDACTED:…]`, zero occurrences of the secret | tmp store with legacy-style record |
+| 4 | edge (episode idempotent) | `memory episode` twice on same ledger | second run `duplicate`/skip — one record total | tmp ledger fixture |
+| 5 | edge (promote conflict) | `v2 promote` with record mutated between get and update (stale expectedRevision) | conflict surfaced as error; record not promoted | seeded record + concurrent patch |
+| 6 | unit (reject output) | `memory --user add` with secret-shaped text | `[UKit] rejected: secret-detected (<label>)`; no secret in stdout | synthetic input |
+
+## Test Files
+
+- `tests/cli/memoryWriteGuard.test.js` (new) — cases 1–6.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/cli/memoryWriteGuard.test.js tests/cli/memoryCommand.test.js tests/cli/memoryScopeBinding.test.js tests/audit/memory.test.js tests/core/memoryLifecycle.test.js tests/core/mutateMemory.test.js
+git diff --check
+```
+
+Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+Test selection: `memory.js` → tests-map `tests/audit/memory.test.js`;
+`store.js` → `tests/core/graphStore.test.js` (in lifecycle run); CLI
+convention adds `tests/cli/`; new writeGuard CLI file added (≥1 file floor
+satisfied).
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED first).
+- [ ] Không regression ở suite liên quan.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+- [ ] Export output contains zero synthetic-secret values on both lanes.
+- [ ] `--user purge` without `--confirm` writes nothing.
+- [ ] CLI rejection/conflict output carries labels/codes only — never
+      record bodies or matched values.
+
+## Dependencies
+
+- TASK-004 (mutateMemory ops)
+- TASK-005 (deletePromptCacheEntries + forget/purge semantics)
+
+## Interfaces
+
+- Consumes: `mutateMemory(target, envelope)` (TASK-004);
+  `deletePromptCacheEntries(projectRoot, {selectedIds})` (TASK-005);
+  `writeGuard.redactWritePayload` (TASK-002).
+- Produces: `memory purge <id>` / `memory --user purge <id> --confirm` CLI
+  surface; redacted `exportMemory` output contract — relied on by SPEC §12
+  acceptance (0 secret egress).
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+`v2 promote`/`stale` keep their CLI contracts — the change is the guarded
+write underneath (expectedRevision from the just-fetched record; a
+conflict means a concurrent writer won and the op must be retried, not
+forced). `episode` keeps the meta.ledgerKey fast-path skip AND gets the
+journal key — belt and suspenders for the hook-invoked path. `export`
+redaction is applied in store.js too (not only the CLI) because
+`exportMemory` is a public API consumed by `countMemoryItems` and any
+future caller.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->

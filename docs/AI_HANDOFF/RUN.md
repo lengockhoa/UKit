@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute ukit-memory W1 slice (M01-01..M01-05): host-owned project identity, deny-by-default eligibility policy, typed loader states, single policy source-of-truth, callsite fixes.
+Goal: Execute ukit-memory W2 slice (M02-01..M02-06): safe writes (mutateMemory), corrupt/quarantine handling, versioned schema extension, redact/reject on all write entry points, lifecycle archive/forget/purge + tombstones, deterministic write-classification.
 Base: main
-Phase: done
-Cursor: C57 complete — 5/5 tasks approved (0 fix rounds), archived to archive/cycle-57/, pushed 5f701649; queued remainder: ukit-memory W2-W6, decision-first-runtime G1-G7
-Next: none — cycle closed; next queued wave is ukit-memory W2 (safe writes/schema/governance) or decision-first-runtime G1 (omp-scoped)
+Phase: P2.5
+Cursor: P2 planning done — SPEC.md + PLAN.md + tasks/TASK-001..008 written, INDEX/ACTIVE updated; budget validator: 5 ok, 3 dismissed-with-reason (TASK-002/004/005)
+Next: spawn code-reviewer for plan review (REVIEW_TARGET_TYPE=plan on PLAN.md + SPEC.md + tasks/)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 1/1
+QuietScans: 0/1
