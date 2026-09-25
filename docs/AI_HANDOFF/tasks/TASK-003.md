@@ -1,0 +1,78 @@
+# TASK-003 — Durability contract doc + capability-honesty consistency test
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §2 G2-FR05/FR06, §5–§7
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Freeze the W2 durability contract as a written artifact backed by TASK-002's
+real fault evidence, and enforce honesty mechanically: the doc may claim
+only what fault tests prove, every capability cell it cites must exist
+verbatim in `w0-df-capabilities.yaml`, and `unknown` cells stay `unknown`.
+
+## Target Files
+
+- `docs/AI_HANDOFF/inventory/w2-durability-contract.md` — NEW: lost-tail bound, cap/eviction semantics, quarantine semantics, gap visibility, explicit unknowns
+- `tests/consistency/w2Durability.test.js` — NEW
+- `docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml` — read-only citation source; edit only to fix a discovered inaccuracy, never to upgrade a cell
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | durability contract doc exists and is well-formed | file present, carries lost-tail bound + cap + quarantine + coverage sections | `w2-durability-contract.md` after TASK-002 evidence lands |
+| 2 | honesty | no zero-loss / overclaim language | doc contains no "zero loss", "no data loss", "durable" claims about sealed-integrity beyond what fault tests demonstrate; every claim line references a proven behavior | doc text scan |
+| 3 | honesty | capability cells cited verbatim | every `cell:` cited in the doc exists in `w0-df-capabilities.yaml` with identical value; `unknown`/`unsupported` never rendered as `tested`/`observed` | parse yaml + doc citations |
+| 4 | edge | unknowns carried | doc lists network-FS durability and installed-hook deadline as `unknown`; test fails if the doc upgrades them | doc + yaml cross-check |
+| 5 | edge | fault-evidence traceability | each durability claim cites a faults.test.js case name that exists in the file | doc citations ∩ `faults.test.js` describe/it names |
+
+## Test Files
+
+- `tests/consistency/w2Durability.test.js` — cases 1–5
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/consistency/w2Durability.test.js
+yarn vitest run tests/consistency/w0Inventory.test.js
+yarn vitest run tests/core/observability/
+```
+
+Lint/typecheck: N/A (no project scripts).
+
+## Acceptance Criteria
+
+- [ ] All §Test Cases PASS; RED output for new test recorded in Executor Report.
+- [ ] Contract doc states the lost-tail bound honestly (no per-event fsync → bounded tail loss), cap/eviction/quarantine semantics, and gap-visibility contract.
+- [ ] All cited capability cells verbatim from yaml; unknown/unsupported preserved; zero overclaim language.
+- [ ] No diff outside Target Files.
+- [ ] Reviewer verdict APPROVED / APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-002 — needs real fault evidence + case names before writing the contract (case 5 traceability)
+
+## Interfaces
+
+- Consumes: `tests/core/observability/faults.test.js` describe/it names (TASK-002); `w0-df-capabilities.yaml` cell vocabulary (`tested|observed|unsupported|unknown`); `w0-threat-model.md` residual-risk rows.
+- Produces: `w2-durability-contract.md` — cited by W3+ waves and the W2 gate; `w2Durability.test.js` convention mirrors `w1Taxonomy.test.js`.
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+Mirrors C71 TASK-003's pattern (taxonomy doc + honesty test). The doc is an
+evidence-linked contract, not marketing: every durability assertion must
+name the fault case that proves it. If TASK-002 finds a fault case that
+cannot be made to pass within the cycle, the doc must record it as an
+explicit gap — an honest gap is a valid gate outcome; a papered-over one is
+not.

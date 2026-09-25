@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute data-foundation W1 G1 slice (DF-02/03 semantics + privacy): versioned envelope/registries/trace fixtures + pre-persistence privacy classifier/redactor + compatibility test; flag off, no producer migration.
+Goal: Execute data-foundation W2 G2 slice (DF-04/05 recorder + durability): bounded emit/queue/writer and integrity/recovery/rotation/retention; minimal observer adapter; overhead benchmark, no hook hang/unsafe fsync, kill/disk-full/backpressure tests, hard cap + explicit gaps; rollback recorder=off.
 Base: main
 Phase: P2.5
-Cursor: handoff-planner wrote canonical SPEC.md (G1-FR01–05), PLAN.md (2 waves, Model-Tier Guard Override OVERRIDE_APPROVED_BY: human), tasks/TASK-001..003 (all ready, disjoint ownership), INDEX.md, ACTIVE.md
-Next: Phase 2 gate — independent plan review of docs/AI_HANDOFF/PLAN.md + SPEC.md (REVIEW_TARGET_TYPE=plan); on approval begin Phase 3 wave W1 (TASK-001 ∥ TASK-002)
+Cursor: C72 planned — SPEC (G2-FR01–06), PLAN (+override), tasks/TASK-001..003 ready (W1: 001∥002, W2: 003 dep 002); audit verified C54 recorder/segments/adapters on disk; gaps: overhead comparison, observer seam, real fault injection
+Next: plan review (REVIEW_TARGET_TYPE=plan) then Phase 3 execute wave 1
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2
