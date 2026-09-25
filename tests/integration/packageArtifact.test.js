@@ -334,7 +334,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   {manifest,renderer,import}.js) grew packed to 2,466,398 (54,398 over
     //   2,412,000). Raise only the packed ceiling once to measured delta plus
     //   ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_492_000);
+    // + C62 ukit-memory W6 (TASK-002): measured packed 2,557,701 on the merged
+    //   tree (65,701 over 2,492,000 — growth from the memory/decision waves
+    //   landed since the C54 raise, not this task's test-only change). Raise
+    //   only the packed ceiling once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_583_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -417,7 +421,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   scripts/bench/data-foundation.mjs took unpacked to 7,944,229
     //   (179,229 over 7,765,000). Raise only the unpacked ceiling once to
     //   measured delta plus ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_024_000);
+    // + C62 ukit-memory W6 (TASK-002): measured unpacked 8,263,714 on the
+    //   merged tree (239,714 over 8,024,000 — same memory/decision wave
+    //   growth as the packed raise above). Raised once to measured delta
+    //   plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_346_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -749,5 +757,38 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       filePath.includes('adapter-presets/opencode'),
     );
     expect(opencodeEntries).toEqual([]);
+  });
+
+  // TASK-002 (M06-02) — the memory stack must ship complete in the release
+  // tarball: src/core/memory modules, the decision client, and the shipped
+  // .mjs runtime mirrors the installed hooks shell out to. All live under
+  // packaged dirs, so only a real pack proves it.
+  it('ships the memory modules and .mjs mirrors in the npm tarball', async () => {
+    const [packMeta] = await getPackedFiles({ dryRun: true });
+    const packedPaths = new Set(packMeta.files.map((entry) => entry.path));
+
+    const required = [
+      'src/core/memory/storeV2.js',
+      'src/core/memory/storeV2Loader.js',
+      'src/core/memory/recordStore.js',
+      'src/core/memory/records.js',
+      'src/core/memory/mutateMemory.js',
+      'src/core/memory/storeBackup.js',
+      'src/core/memory/migrate.js',
+      'src/core/memory/userMemory.js',
+      'src/core/memory/writeGuard.js',
+      'src/core/memory/writeClassification.js',
+      'src/core/memory/memoryFreshness.js',
+      'src/core/memory/policy.js',
+      'src/decision/client.js',
+      'src/decision/protocol.js',
+      'src/cli/commands/memory.js',
+      'template_project/.claude/ukit/runtime/memory-freshness.mjs',
+      'template_project/.claude/ukit/runtime/memory-policy.mjs',
+      'template_project/.claude/hooks/session-episode.sh',
+      'template_project/ukit/storage/memory/user.json',
+    ];
+    const missing = required.filter((filePath) => !packedPaths.has(filePath));
+    expect(missing).toEqual([]);
   });
 });

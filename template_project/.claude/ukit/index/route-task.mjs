@@ -32,6 +32,7 @@ import {
   resolveProjectIdentityMirror,
 } from '../runtime/memory-policy.mjs';
 import { resolveRecordFreshness } from '../runtime/memory-freshness.mjs';
+import { resolveMemoryStage } from '../runtime/memory-flags.mjs';
 
 const {
   resolveContext,
@@ -5687,12 +5688,12 @@ function recordLegacyKey(item) {
   return null;
 }
 
-async function listMemoryItems(rootDir) {
+async function listMemoryItems(rootDir, { config, projectId } = {}) {
   const runtimeRoot = path.join(rootDir, '.ukit', 'storage', 'memory');
   const userMemory = (await readJson(path.join(runtimeRoot, 'user.json'), null)) ?? { preferences: {}, rules: [] };
   const projectMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'projects'));
   const sessionMemories = await readDirectoryJsonItems(path.join(runtimeRoot, 'sessions'));
-  const recordMemories = await listMemoryV2RecordItems(runtimeRoot);
+  const recordMemories = await listMemoryV2RecordItems(runtimeRoot, { config, projectId });
 
   return [
     {
@@ -5720,7 +5721,18 @@ const MEMORY_V2_RECORD_POOL_LIMIT = 20;
 // Missing/malformed store → [] (same never-throw discipline as
 // readDirectoryJsonItems). Candidates: status 'active' AND (valid_until == null
 // OR valid_until > now), capped at 20 newest by created_at.
-async function listMemoryV2RecordItems(runtimeRoot) {
+// M06 rollout flag (FR-005): eligibility stage 'off' (incl. killSwitch or an
+// unlisted canary project) suppresses v2 record items entirely — identical
+// verdict to src/core/memory/memoryFlags.js via memory-flags.mjs.
+// Accepts either a memory-runtime root or a projectRoot string (tests).
+export async function listMemoryV2RecordItems(runtimeRootOrProjectRoot, { config, projectId } = {}) {
+  const runtimeRoot = typeof runtimeRootOrProjectRoot === 'string'
+    && !runtimeRootOrProjectRoot.endsWith(path.join('.ukit', 'storage', 'memory'))
+    ? path.join(runtimeRootOrProjectRoot, '.ukit', 'storage', 'memory')
+    : runtimeRootOrProjectRoot;
+  if (resolveMemoryStage(config, 'eligibility', { projectId }) === 'off') {
+    return [];
+  }
   const doc = await readJson(path.join(runtimeRoot, 'v2', 'records.json'), null);
   const records = Array.isArray(doc?.records) ? doc.records : [];
   const now = Date.now();
@@ -5808,7 +5820,24 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
   }
 
   const binding = await resolveRouteProjectBinding(rootDir);
-  const items = await listMemoryItems(rootDir);
+  // M06 rollout flag (FR-005): the merged config gates the v2 record lane —
+  // 'off'/killSwitch suppresses v2 memory lines identically on all engines.
+  // Shipped defaults are applied first so an absent memoryV2 block keeps the
+  // lane live (mirrors loadRuntimeConfig's default merge in src/).
+  const rawConfig = await readMergedConfig(rootDir);
+  const memoryConfig = {
+    ...rawConfig,
+    memoryV2: {
+      eligibility: { stage: 'default' },
+      writer: { stage: 'default' },
+      index: { stage: 'default' },
+      decision: { stage: 'off' },
+      canaryProjects: [],
+      killSwitch: false,
+      ...(rawConfig?.memoryV2 && typeof rawConfig.memoryV2 === 'object' ? rawConfig.memoryV2 : {}),
+    },
+  };
+  const items = await listMemoryItems(rootDir, { config: memoryConfig, projectId: binding.projectId });
   const queryTokens = tokenize(taskQuery);
   // v2/legacy dedup: collect the legacy-lane ids first, then drop any record
   // whose logical twin (meta.legacyId → session:<id>, project_id →

@@ -29,6 +29,7 @@ import {
   resolveProjectIdentityMirror,
 } from './memory-policy.mjs';
 import { resolveRecordFreshness } from './memory-freshness.mjs';
+import { resolveMemoryStage } from './memory-flags.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -324,6 +325,13 @@ function defaultRuntimeConfig() {
       enabled: true,
       progressiveRetrieval: true,
       maxInjectionTokens: 320,
+    },
+    // M06 rollout defaults (FR-001): the shipped default keeps the v2 read
+    // lane live; absent user config must not resolve 'off'.
+    memoryV2: {
+      eligibility: { stage: 'default' },
+      killSwitch: false,
+      canaryProjects: [],
     },
   };
 }
@@ -1052,8 +1060,18 @@ const MEMORY_V2_RECORD_POOL_LIMIT = 20;
 // v2 lane (M01-05): approved records live in a single records.json document.
 // Missing/malformed store → [] (never-throw, same as readDirectoryJsonItems).
 // Stale snapshots excluded here AND re-checked by eligible() downstream.
-async function listMemoryV2RecordItems(runtimePaths) {
-  const doc = await readJson(path.join(runtimePaths.memoryRoot, 'v2', 'records.json'), null);
+// M06 rollout flag (FR-005): eligibility stage 'off' (incl. killSwitch or an
+// unlisted canary project) suppresses v2 record items entirely — identical
+// verdict to src/core/memory/memoryFlags.js via memory-flags.mjs.
+// Accepts either a runtimePaths object or a projectRoot string (tests).
+export async function listMemoryV2RecordItems(runtimePathsOrRoot, { config, projectId } = {}) {
+  const memoryRoot = typeof runtimePathsOrRoot === 'string'
+    ? path.join(runtimePathsOrRoot, '.ukit', 'storage', 'memory')
+    : runtimePathsOrRoot.memoryRoot;
+  if (resolveMemoryStage(config, 'eligibility', { projectId }) === 'off') {
+    return [];
+  }
+  const doc = await readJson(path.join(memoryRoot, 'v2', 'records.json'), null);
   const records = Array.isArray(doc?.records) ? doc.records : [];
   const now = Date.now();
 
@@ -1076,13 +1094,12 @@ async function listMemoryV2RecordItems(runtimePaths) {
     }));
 }
 
-async function listMemoryItems(projectRoot) {
+async function listMemoryItems(projectRoot, { config, projectId } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   const userMemory = (await readJson(runtimePaths.userMemoryPath, null)) ?? { preferences: {}, rules: [] };
   const projectMemories = await readDirectoryJsonItems(runtimePaths.projectsDir);
   const sessionMemories = await readDirectoryJsonItems(runtimePaths.sessionsDir);
-  const recordMemories = await listMemoryV2RecordItems(runtimePaths);
-
+  const recordMemories = await listMemoryV2RecordItems(runtimePaths, { config, projectId });
   return [
     {
       id: 'user:user',
@@ -1183,7 +1200,7 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   }
 
   const binding = await resolveProjectBinding(projectRoot);
-  const items = await listMemoryItems(projectRoot);
+  const items = await listMemoryItems(projectRoot, { config, projectId: binding.projectId });
   const queryTokens = tokenize(taskQuery);
   // v2/legacy dedup (M01-05): drop a record whose logical twin
   // (meta.legacyId → session:<id>, project_id → project:<id>) exists.

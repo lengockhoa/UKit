@@ -111,6 +111,13 @@ function handleMutationResult(res, { notFoundMessage }) {
   if (res.status === 'conflict') {
     throw new Error(`Write conflict (${res.reason ?? 'revision-mismatch'}) — a concurrent writer won; re-run the command.`);
   }
+  // M06 rollout flag (SPEC §9): writer stage 'off'/killSwitch surfaces as a
+  // typed disabled message, not a failure — the write lane is intentionally
+  // gated, exit-code class unchanged.
+  if (res.status === 'disabled' && res.reason === 'rollout-stage') {
+    console.log('[UKit] memory writer disabled by rollout stage');
+    return res;
+  }
   if (res.status === 'rejected') {
     printGuardRejection(res);
     return res;

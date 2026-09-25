@@ -151,3 +151,24 @@ describe('runInstall', () => {
   });
 
 });
+
+// TASK-002 (M06-02) — the packaged runtime config the installer ships must
+// leave the memory store functional on a fresh install: memoryV2.enabled is
+// not false and autoMigrate is not disabled, so the first `mutateMemory` call
+// can create + write the v2 store without operator intervention.
+describe('install leaves the memory store functional (TASK-002)', () => {
+  it('ships a runtime config that keeps memoryV2 enabled', async () => {
+    const fs = await import('node:fs/promises');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const packageRoot = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)), '..', '..',
+    );
+    const config = JSON.parse(await fs.readFile(
+      path.join(packageRoot, 'template_project', 'ukit', 'storage', 'config.json'),
+      'utf8',
+    ));
+    expect(config.memoryV2?.enabled).not.toBe(false);
+    expect(config.memoryV2?.autoMigrate).not.toBe(false);
+  });
+});

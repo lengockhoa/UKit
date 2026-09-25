@@ -400,6 +400,16 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       episodeTtlDays: 90,
       promotion: { episodeToRuleRequiresApproval: true },
       recall: { maxRecords: 8 },
+      // M06 rollout flags (SPEC §5 FR-001): per-plane stage on the shared
+      // off→shadow→canary→default ladder. eligibility/writer/index ship
+      // 'default' (the w1-2 path is the shipped behavior); decision ships
+      // 'off' — plumbing only, no consumer yet. killSwitch is absolute.
+      eligibility: { stage: 'default' },
+      writer: { stage: 'default' },
+      index: { stage: 'default' },
+      decision: { stage: 'off' },
+      canaryProjects: [],
+      killSwitch: false,
     },
     memory: {
       enabled: true,
@@ -921,6 +931,27 @@ export function validateRuntimeConfig(config) {
       errors.push('memoryV2.recall must be an object.');
     } else {
       pushPositiveNumberError(errors, memoryV2.recall.maxRecords, 'memoryV2.recall.maxRecords');
+    }
+    // M06 rollout flags (SPEC §5 FR-001): stage enum per plane, boolean
+    // killSwitch, string-array canaryProjects. All optional — absent means
+    // 'off'/false/[] at read time; malformed stage → validation error AND
+    // resolves 'off' (flags only reduce capability).
+    for (const plane of ['eligibility', 'writer', 'index', 'decision']) {
+      if (memoryV2[plane] === undefined) continue;
+      if (!isPlainObject(memoryV2[plane])) {
+        errors.push(`memoryV2.${plane} must be an object.`);
+      } else {
+        pushStageError(errors, memoryV2[plane], `memoryV2.${plane}`);
+      }
+    }
+    if (memoryV2.killSwitch !== undefined) {
+      pushBooleanError(errors, memoryV2.killSwitch, 'memoryV2.killSwitch');
+    }
+    if (memoryV2.canaryProjects !== undefined) {
+      if (!Array.isArray(memoryV2.canaryProjects)
+        || memoryV2.canaryProjects.some((entry) => typeof entry !== 'string')) {
+        errors.push('memoryV2.canaryProjects must be an array of strings.');
+      }
     }
   }
 

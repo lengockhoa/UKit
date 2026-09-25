@@ -26,6 +26,7 @@ import {
 import { createRecord, normalizeRecord } from './records.js';
 import { guardWritePayload, redactWritePayload } from './writeGuard.js';
 import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
+import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
 
 const JOURNAL_MAX = 256;
 const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore']);
@@ -98,8 +99,8 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
   if (!OPS.has(op)) {
     return { status: 'rejected', reason: `unknown-op:${String(op)}` };
   }
-
   let config = null;
+  let receiptStage = null;
   if (target.kind === 'project') {
     try {
       config = await loadRuntimeConfig(target.projectRoot);
@@ -107,11 +108,21 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
     } catch {
       // unreadable config → default enabled, keep going
     }
+    // M06 rollout flag (SPEC §5 FR-003): writer stage 'off' (incl. killSwitch
+    // or an unlisted canary project) disables the write lane entirely —
+    // flags only reduce capability. 'shadow' runs the same write and emits
+    // a bounded content-free receipt; 'canary'/'default' are live.
+    const writerStage = resolveMemoryStage(config, 'writer');
+    if (writerStage === 'off') {
+      return { status: 'disabled', reason: 'rollout-stage' };
+    }
+    receiptStage = writerStage === 'shadow' ? 'shadow' : null;
   }
   const guardFn = guard ?? ((p) => guardWritePayload(p, { config }));
 
   try {
-    return await mutateRecordStore(recordsPath, async (records, prior) => {
+    const startedAt = receiptStage ? Date.now() : 0;
+    const result = await mutateRecordStore(recordsPath, async (records, prior) => {
       // 2. Idempotency — journal hit or a record already stamped meta.idem.
       if (idempotencyKey) {
         const journal = await readJournal(journalPath);
@@ -285,6 +296,18 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
         postWrite,
       };
     }, { onCorrupt: op === 'restore' ? 'quarantine-empty' : undefined });
+    if (receiptStage) {
+      // Shadow receipt (FR-004): outcome/code/latency band only — never the
+      // record body. Swallowed internally; cannot break the write.
+      await appendRolloutReceipt(target.projectRoot, {
+        plane: 'writer',
+        stage: receiptStage,
+        outcome: result.status === 'ok' ? 'ok' : result.status === 'rejected' ? 'deny' : 'error',
+        code: result.status,
+        latencyBand: latencyBandForMs(Date.now() - startedAt),
+      });
+    }
+    return result;
   } catch (error) {
     if (error instanceof StoreCorruptError || error?.name === 'StoreCorruptError') {
       return { status: 'corrupt', reason: error.code };

@@ -1,6 +1,6 @@
 # TASK-002 — end-to-end matrix: install/update/uninstall, corrupt DB, concurrent write, invalidation, offline, hook budget
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -79,3 +79,11 @@ npm pack --dry-run --json
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- STATUS: DONE — all 9 §Test Cases covered and passing; changes UNCOMMITTED in `.worktrees/task-002`.
+- FILES: `tests/integration/memoryE2e.test.js` (new, 10 tests); extended `tests/cli/installCommand.test.js` (+1), `tests/cli/uninstall.test.js` (+1), `tests/integration/packageArtifact.test.js` (+1 test + ceiling notes), `tests/hooks/sessionEpisodeHook.test.js` (+3).
+- COVERAGE: case 1 fresh install→write/recall via real `runInstallPipeline`+`mutateMemory`; case 2 reinstall preserves store bytes; case 3 real `uninstallUkit` preserves `.ukit/storage/memory/` + `PROJECT_IMPORTANT.md`; case 4 corrupt doc → typed `corrupt`, bytes untouched, write fails `corrupt` (no trusted-empty); case 5 in-process + cross-process concurrent writers, zero lost updates; case 6 file-evidence fingerprint change → `stale`/`file-changed`; case 7 offline decision → `unavailable`/`transport-error` (real refused port) and `timeout`/`deadline-exceeded` (hanging transport), bounded; case 8 secret write → `rejected`/`secret-detected`, labels only; case 9 tarball ships memory src modules + `.mjs` mirrors + `session-episode.sh`.
+- VERIFY: `yarn vitest run tests/integration/memoryE2e.test.js` 10/10; `installCommand`+`uninstall` 19/19; `packageArtifact`+`sessionEpisodeHook` 20/20; `npm pack --dry-run --json` OK (615 files).
+- NOTE: pre-existing artifact ceilings breached on the merged tree (packed 2,557,701 > 2,492,000; unpacked 8,263,714 > 8,024,000) — raised once each to measured + ~1% headroom per repo convention, with C62 notes. Not caused by this task's test-only change.

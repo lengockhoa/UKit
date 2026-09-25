@@ -18,7 +18,7 @@ import {
   isSensitiveDataGateEnabled,
   loadSensitiveAllowlist,
 } from '../sensitiveValueScanner.js';
-
+import { resolveMemoryStage } from './memoryFlags.js';
 function* stringLeaves(value) {
   if (typeof value === 'string') {
     yield value;
@@ -58,8 +58,15 @@ function scanOptions(config) {
 export function guardWritePayload(payload, { config } = {}) {
   try {
     if (!payload || typeof payload !== 'object') return { ok: true };
+    // M06 rollout flag (SPEC §5 FR-003): writer stage 'off' denies the write
+    // at the guard too — defense-in-depth behind mutateMemory's own consult.
+    // Only consulted when a memoryV2 block exists; absent config (user lane,
+    // legacy callers) keeps the guard purely a secret gate.
+    if (config?.memoryV2 && typeof config.memoryV2 === 'object'
+      && resolveMemoryStage(config, 'writer') === 'off') {
+      return { ok: false, reason: 'writer-disabled' };
+    }
     const opts = scanOptions(config);
-    if (opts.gateEnabled === false) return { ok: true };
     const labels = new Set();
     for (const text of payloadStrings(payload)) {
       const res = scanText(text, opts);

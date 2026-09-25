@@ -137,3 +137,81 @@ describe('session-episode.sh gate-first ordering (TASK-001)', () => {
     expect(log).toContain('memory episode|sess-42');
   });
 });
+
+// TASK-002 (M06-02) — hook budget degrade: when the `ukit` binary is too slow
+// to answer the bounded --version probe, the hook must exit 0 inside its
+// budget without ever invoking `ukit memory episode` — and the owner gate
+// (learning.episodes.autoWrite) stays enforced on every degraded path.
+describe('session-episode.sh hook budget degrade (TASK-002)', () => {
+  it('exits 0 inside the probe budget when `ukit` hangs — episode never invoked', () => {
+    writeConfig(JSON.stringify({ learning: { episodes: { autoWrite: true } } }));
+    const binDir = path.join(tmpRoot, 'fakebin');
+    fs.mkdirSync(binDir, { recursive: true });
+    const marker = path.join(tmpRoot, 'episode-called.txt');
+    fs.writeFileSync(
+      path.join(binDir, 'ukit'),
+      [
+        '#!/bin/bash',
+        'if [ "$1" = "memory" ]; then echo called >> "' + marker + '"; fi',
+        'sleep 30',
+        'exit 0',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const started = Date.now();
+    const result = runHook('{"session_id":"s1"}', {
+      PATH: `${binDir}:${process.env.PATH}`,
+    });
+    const elapsed = Date.now() - started;
+    expect(result.status).toBe(0);
+    // Probe timeout (2s) + staging — far under the 30s hang and the 10s harness cap.
+    expect(elapsed).toBeLessThan(9_000);
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
+  it('gate stays enforced on the degrade path — autoWrite unset means `ukit` is never probed', () => {
+    writeConfig(JSON.stringify({ learning: { episodes: {} } }));
+    const binDir = path.join(tmpRoot, 'fakebin');
+    fs.mkdirSync(binDir, { recursive: true });
+    const marker = path.join(tmpRoot, 'ukit-called.txt');
+    fs.writeFileSync(
+      path.join(binDir, 'ukit'),
+      `#!/bin/bash\necho called >> "${marker}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const held = runHookWithHeldStdin(25_000, {
+      PATH: `${binDir}:${process.env.PATH}`,
+    });
+    expect(held.status).toBe(0);
+    expect(held.elapsedMs).toBeLessThan(500);
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
+  it('never forwards stdin payload content to `ukit memory episode` (secret-free env only)', () => {
+    writeConfig(JSON.stringify({ learning: { episodes: { autoWrite: true } } }));
+    const binDir = path.join(tmpRoot, 'fakebin');
+    fs.mkdirSync(binDir, { recursive: true });
+    const envDump = path.join(tmpRoot, 'ukit-env.log');
+    fs.writeFileSync(
+      path.join(binDir, 'ukit'),
+      [
+        '#!/bin/bash',
+        'if [ "$1" = "--version" ]; then exit 0; fi',
+        `env > "${envDump}"`,
+        'exit 0',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const secret = 'sk-proj-Zz9Yy8Xx7Ww6Vv5Uu4Tt3Ss2Rr1Qq0Pp';
+    const result = runHook(
+      `{"session_id":"s1","transcript":"${secret}"}`,
+      { PATH: `${binDir}:${process.env.PATH}` },
+    );
+    expect(result.status).toBe(0);
+    const env = fs.readFileSync(envDump, 'utf8');
+    expect(env).toContain('UKIT_SESSION_ID=s1');
+    expect(env).not.toContain(secret);
+  });
+});

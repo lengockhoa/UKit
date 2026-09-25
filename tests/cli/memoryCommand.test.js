@@ -1295,3 +1295,28 @@ describe('memory backup/restore/doctor', () => {
     expect(entries.filter((n) => n.startsWith('backups'))).toHaveLength(0);
   });
 });
+
+describe('memory writer rollout stage (TASK-001)', () => {
+  it('writer stage off prints a typed disabled message and mutates nothing', async () => {
+    const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+    const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+    config.memoryV2 = { enabled: true, writer: { stage: 'off' } };
+    await fs.writeFile(configPath, JSON.stringify(config, null, 2));
+
+    const output = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    try {
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['purge', 'mem_000000000000'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+
+    expect(output.join('\n')).toContain('memory writer disabled by rollout stage');
+    // No store mutation: no v2 records doc may appear.
+    await expect(
+      fs.access(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json')),
+    ).rejects.toThrow();
+  });
+});

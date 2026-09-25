@@ -152,3 +152,52 @@ describe('runUninstall — PROJECT_IMPORTANT.md reporting (TASK-045)', () => {
     expect(output.some((l) => l.includes('not a regular file'))).toBe(true);
   });
 });
+
+// TASK-002 (M06-02) — real uninstallUkit against a fixture install: user
+// memory data under .ukit/storage/memory/ is never a tracked managed path, so
+// it must survive uninstall byte-identical alongside owner files.
+describe('uninstall preserves user memory data (TASK-002)', () => {
+  it('keeps .ukit/storage/memory records and PROJECT_IMPORTANT.md', async () => {
+    const { uninstallUkit: realUninstall } = await vi.importActual(
+      '../../src/core/uninstall.js',
+    );
+    const fs = await import('node:fs/promises');
+    const os = await import('node:os');
+    const path = await import('node:path');
+
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-uninstall-mem-'));
+    try {
+      // Minimal new-format install metadata: one tracked managed file.
+      const metaDir = path.join(root, '.claude', 'ukit', '.ukit');
+      await fs.mkdir(metaDir, { recursive: true });
+      await fs.writeFile(
+        path.join(metaDir, 'install.json'),
+        JSON.stringify({ tool: 'ukit', files: ['.claude/commands/ukit.md'] }),
+      );
+      const managedFile = path.join(root, '.claude', 'commands', 'ukit.md');
+      await fs.mkdir(path.dirname(managedFile), { recursive: true });
+      await fs.writeFile(managedFile, '# ukit\n');
+
+      // User memory data — untracked, must be preserved.
+      const recordsPath = path.join(
+        root, '.ukit', 'storage', 'memory', 'v2', 'records.json',
+      );
+      await fs.mkdir(path.dirname(recordsPath), { recursive: true });
+      const doc = { schemaVersion: 2, generation: 3, tombstones: [], records: [{ keep: true }] };
+      await fs.writeFile(recordsPath, JSON.stringify(doc));
+
+      const ownerBytes = Buffer.from('# Owner rules — never delete.\n', 'utf8');
+      await fs.writeFile(path.join(root, 'PROJECT_IMPORTANT.md'), ownerBytes);
+
+      const result = await realUninstall({ projectRoot: root });
+      expect(result.wasInstalled).toBe(true);
+
+      // Managed file removed; user memory + owner file preserved.
+      await expect(fs.access(managedFile)).rejects.toThrow();
+      expect(JSON.parse(await fs.readFile(recordsPath, 'utf8'))).toEqual(doc);
+      expect((await fs.readFile(path.join(root, 'PROJECT_IMPORTANT.md'))).equals(ownerBytes)).toBe(true);
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+});

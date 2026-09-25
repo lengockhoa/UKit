@@ -1,0 +1,212 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+
+import {
+  resolveMemoryStage,
+  isMemoryPlaneLive,
+  appendRolloutReceipt,
+  MEMORY_PLANES,
+} from '../../src/core/memory/memoryFlags.js';
+import {
+  buildDefaultRuntimeConfig,
+  validateRuntimeConfig,
+} from '../../src/core/runtimeConfig.js';
+import { mutateMemory } from '../../src/core/memory/mutateMemory.js';
+import { queryRecords } from '../../src/core/memory/storeV2.js';
+
+let tmpDir;
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memflags-'));
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+async function writeConfig(patch) {
+  const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+  await fs.mkdir(path.dirname(configPath), { recursive: true });
+  await fs.writeFile(configPath, JSON.stringify(patch, null, 2));
+}
+
+describe('resolveMemoryStage', () => {
+  it('resolves every plane to default under the shipped defaults', () => {
+    const config = buildDefaultRuntimeConfig();
+    for (const plane of MEMORY_PLANES) {
+      const expected = plane === 'decision' ? 'off' : 'default';
+      expect(resolveMemoryStage(config, plane)).toBe(expected);
+    }
+  });
+
+  it('malformed stage resolves to off and the validator reports an error', () => {
+    const config = buildDefaultRuntimeConfig({
+      memoryV2: { writer: { stage: 'turbo' } },
+    });
+    expect(resolveMemoryStage(config, 'writer')).toBe('off');
+    const { valid, errors } = validateRuntimeConfig(config);
+    expect(valid).toBe(false);
+    expect(errors.some((e) => e.includes('memoryV2.writer.stage'))).toBe(true);
+  });
+
+  it('killSwitch forces every plane to off even at stage default', () => {
+    const config = buildDefaultRuntimeConfig({
+      memoryV2: { killSwitch: true },
+    });
+    for (const plane of MEMORY_PLANES) {
+      expect(resolveMemoryStage(config, plane)).toBe('off');
+    }
+  });
+
+  it('canary resolves off for unlisted projects and canary for listed ones', () => {
+    const config = buildDefaultRuntimeConfig({
+      memoryV2: {
+        eligibility: { stage: 'canary' },
+        canaryProjects: ['p1'],
+      },
+    });
+    expect(resolveMemoryStage(config, 'eligibility', { projectId: 'p2' })).toBe('off');
+    expect(resolveMemoryStage(config, 'eligibility', { projectId: 'p1' })).toBe('canary');
+    expect(resolveMemoryStage(config, 'eligibility')).toBe('off');
+  });
+
+  it('canary with an empty canaryProjects list is off for every project', () => {
+    const config = buildDefaultRuntimeConfig({
+      memoryV2: { index: { stage: 'canary' }, canaryProjects: [] },
+    });
+    expect(resolveMemoryStage(config, 'index', { projectId: 'p1' })).toBe('off');
+  });
+
+  it('missing config resolves off — flags only reduce capability', () => {
+    expect(resolveMemoryStage(null, 'writer')).toBe('off');
+    expect(resolveMemoryStage({}, 'writer')).toBe('off');
+    expect(resolveMemoryStage({ memoryV2: 'nope' }, 'writer')).toBe('off');
+  });
+});
+
+describe('isMemoryPlaneLive', () => {
+  it('canary and default are live; off and shadow are not', () => {
+    expect(isMemoryPlaneLive('default')).toBe(true);
+    expect(isMemoryPlaneLive('canary')).toBe(true);
+    expect(isMemoryPlaneLive('off')).toBe(false);
+    expect(isMemoryPlaneLive('shadow')).toBe(false);
+    expect(isMemoryPlaneLive('bogus')).toBe(false);
+  });
+});
+
+describe('appendRolloutReceipt', () => {
+  it('appends a content-free receipt line', async () => {
+    await appendRolloutReceipt(tmpDir, {
+      plane: 'writer',
+      stage: 'shadow',
+      outcome: 'ok',
+      code: 'add',
+      latencyBand: 'p50',
+      text: 'SECRET BODY THAT MUST NEVER BE PERSISTED',
+    });
+    const file = path.join(tmpDir, '.ukit', 'storage', 'memory', 'rollout-receipts.jsonl');
+    const lines = (await fs.readFile(file, 'utf8')).trim().split('\n');
+    expect(lines).toHaveLength(1);
+    const receipt = JSON.parse(lines[0]);
+    expect(receipt.plane).toBe('writer');
+    expect(receipt.stage).toBe('shadow');
+    expect(receipt.outcome).toBe('ok');
+    expect(receipt.code).toBe('add');
+    expect(receipt.latencyBand).toBe('p50');
+    expect(typeof receipt.ts).toBe('number');
+    expect(lines[0]).not.toContain('SECRET BODY');
+    expect(Object.keys(receipt).sort()).toEqual(['code', 'latencyBand', 'outcome', 'plane', 'stage', 'ts']);
+  });
+
+  it('swallows write failures instead of breaking the operation', async () => {
+    // root is a file, not a dir → mkdir/append must fail and be swallowed.
+    const fileRoot = path.join(tmpDir, 'not-a-dir');
+    await fs.writeFile(fileRoot, 'x');
+    await expect(appendRolloutReceipt(fileRoot, {
+      plane: 'writer', stage: 'shadow', outcome: 'ok', code: 'add', latencyBand: 'p50',
+    })).resolves.toBeUndefined();
+  });
+
+  it('rotates a >64KB receipt file down to the last 200 lines', async () => {
+    const dir = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'rollout-receipts.jsonl');
+    const fat = `${JSON.stringify({ pad: 'x'.repeat(300) })}\n`;
+    await fs.writeFile(file, fat.repeat(300)); // ~90KB
+    await appendRolloutReceipt(tmpDir, {
+      plane: 'index', stage: 'shadow', outcome: 'ok', code: 'search', latencyBand: 'p95',
+    });
+    const lines = (await fs.readFile(file, 'utf8')).trim().split('\n');
+    expect(lines.length).toBeLessThanOrEqual(200);
+    const last = JSON.parse(lines[lines.length - 1]);
+    expect(last.plane).toBe('index');
+    expect(last.latencyBand).toBe('p95');
+  });
+});
+
+describe('writer stage through mutateMemory', () => {
+  const addEnvelope = {
+    op: 'add',
+    payload: {
+      type: 'derived_fact',
+      scope: 'repo',
+      text: 'rollout flag probe record',
+      provenance: 'test',
+      createdBy: 'test',
+    },
+  };
+
+  it('writer stage off returns disabled and mutates nothing', async () => {
+    await writeConfig({ memoryV2: { writer: { stage: 'off' } } });
+    const res = await mutateMemory({ kind: 'project', projectRoot: tmpDir }, addEnvelope);
+    expect(res.status).toBe('disabled');
+    expect(res.reason).toBe('rollout-stage');
+    const records = await queryRecords(tmpDir, {});
+    expect(records).toHaveLength(0);
+  });
+
+  it('killSwitch disables the writer even at stage default', async () => {
+    await writeConfig({ memoryV2: { killSwitch: true } });
+    const res = await mutateMemory({ kind: 'project', projectRoot: tmpDir }, addEnvelope);
+    expect(res.status).toBe('disabled');
+    const records = await queryRecords(tmpDir, {});
+    expect(records).toHaveLength(0);
+  });
+
+  it('shadow writer keeps the legacy result byte-identical and emits a receipt', async () => {
+    // Baseline write at stage default.
+    const baseline = await mutateMemory({ kind: 'project', projectRoot: tmpDir }, addEnvelope);
+    expect(baseline.status).toBe('ok');
+    const baselineDoc = await fs.readFile(
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), 'utf8',
+    );
+
+    // Fresh project at shadow — same write must produce the same record shape.
+    const shadowDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memflags-shadow-'));
+    try {
+      const shadowConfig = path.join(shadowDir, '.ukit', 'storage', 'config.json');
+      await fs.mkdir(path.dirname(shadowConfig), { recursive: true });
+      await fs.writeFile(shadowConfig, JSON.stringify({ memoryV2: { writer: { stage: 'shadow' } } }));
+      const res = await mutateMemory({ kind: 'project', projectRoot: shadowDir }, addEnvelope);
+      expect(res.status).toBe('ok');
+      expect(res.record.text).toBe(baseline.record.text);
+      expect(res.record.type).toBe(baseline.record.type);
+      const shadowDoc = await fs.readFile(
+        path.join(shadowDir, '.ukit', 'storage', 'memory', 'v2', 'records.json'), 'utf8',
+      );
+      // Same logical content modulo generated id/timestamps.
+      expect(JSON.parse(shadowDoc).records[0].text).toBe(JSON.parse(baselineDoc).records[0].text);
+
+      const receiptFile = path.join(shadowDir, '.ukit', 'storage', 'memory', 'rollout-receipts.jsonl');
+      const receipt = JSON.parse((await fs.readFile(receiptFile, 'utf8')).trim().split('\n').at(-1));
+      expect(receipt.plane).toBe('writer');
+      expect(receipt.stage).toBe('shadow');
+      expect(receipt.outcome).toBe('ok');
+      expect(['p50', 'p95', 'p99', 'over']).toContain(receipt.latencyBand);
+    } finally {
+      await fs.rm(shadowDir, { recursive: true, force: true });
+    }
+  });
+});

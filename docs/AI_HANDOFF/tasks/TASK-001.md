@@ -84,3 +84,43 @@ yarn vitest run tests/cli/memoryCommand.test.js tests/consistency/installedMirro
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- Status: `pending_review`
+- Executor: feature-implementer (devin/swe-2)
+- Date: 2026-09-25
+
+### Implemented
+
+- `runtimeConfig.js`: `memoryV2.{eligibility,writer,index}.stage='default'`,
+  `decision.stage='off'`, `canaryProjects:[]`, `killSwitch:false` in defaults;
+  optional-but-validated keys (stage enum / boolean / string-array).
+- `src/core/memory/memoryFlags.js` (new): `resolveMemoryStage`,
+  `isMemoryPlaneLive`, `latencyBandForMs`, `appendRolloutReceipt` (64KB
+  rotate → last 200 lines, whitelisted fields only, errors swallowed).
+- Consumers: `queryV2Records` consults `eligibility` ('off'→legacy lane,
+  'shadow'→measure+receipt+legacy output); `search` consults `index`
+  ('off'→scan, 'shadow'→indexed probe discarded + receipt); `mutateMemory`
+  consults `writer` ('off'→`{status:'disabled',reason:'rollout-stage'}`,
+  'shadow'→same write + receipt); `writeGuard` denies on writer 'off' when a
+  memoryV2 block exists; CLI prints `memory writer disabled by rollout stage`.
+- Mirror `runtime/memory-flags.mjs` (self-contained, no src/ imports);
+  `reinject-context.mjs` + `route-task.mjs` gate `listMemoryV2RecordItems`
+  (exported) on the eligibility verdict — 'off'/killSwitch suppresses v2
+  lines; shipped defaults merged so absent config keeps the lane live.
+- Decision plane: stage key shipped 'off', no consumer (documented, SPEC §3).
+
+### Verification
+
+- `vitest run tests/core/memoryFlags.test.js` → 13/13 PASS
+- `vitest run tests/consistency/memoryFlagsParity.test.js` → 22/22 PASS
+- `vitest run tests/cli/memoryCommand.test.js` → new rollout test PASS;
+  5 failures identical to main (pre-existing, verified on main worktree)
+- `vitest run tests/consistency/installedMirrorSync.test.js` → PASS
+- Regression: memoryRetrieval/mutateMemory/writeGuard/memoryV2/
+  memoryLifecycle/memoryMigration/userMemory/memoryWritersGuard/
+  memoryPolicyParity/memoryFreshnessParity/memoryWriteGuard/
+  memoryScopeBinding → PASS; memoryLoaderStates 4 failures identical to
+  main (pre-existing); configDocsSync fails on missing worktree
+  `.ukit/storage/config.json` (environment, not code).

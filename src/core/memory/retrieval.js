@@ -9,6 +9,7 @@ import { listMemoryItems } from './store.js';
 import { loadV2Records } from './storeV2Loader.js';
 import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
+import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
 import { createIndex, normalize, scoreRecordTokens, tokenize } from './recordIndex.js';
 import { buildMemoryHit, rankHits } from './memoryHit.js';
 import { resolveRecordFreshness } from './memoryFreshness.js';
@@ -172,10 +173,11 @@ export const RECORD_TYPE_WEIGHTS = Object.freeze({
 // 'empty' — 'corrupt'|'disabled'|'migrating' mean the v2 lane is authoritative
 // and empty (FR-008). queryRecords itself triggers ensureMigrated on the real
 // store — no explicit migration here.
-async function queryV2Records(projectRoot) {
+async function queryV2Records(projectRoot, { projectId } = {}) {
   let policy = {};
+  let config = null;
   try {
-    const config = await loadRuntimeConfig(projectRoot);
+    config = await loadRuntimeConfig(projectRoot);
     if (config?.memoryV2?.enabled === false) {
       return { state: 'disabled', records: [], policy, generation: 0 };
     }
@@ -185,8 +187,35 @@ async function queryV2Records(projectRoot) {
   } catch {
     // unreadable config → default enabled, default policy, keep going
   }
-  const { state, records, generation } = await loadV2Records(projectRoot, {});
-  return { state, records, policy, generation: generation ?? 0 };
+  // M06 rollout flag (SPEC §5 FR-003): eligibility stage gates the v2 read
+  // lane. 'off' (incl. killSwitch / unlisted canary) → legacy lane output,
+  // byte-identical. 'shadow' runs the v2 load for measurement, discards it,
+  // emits a receipt, and still serves the legacy lane.
+  const eligibilityStage = config
+    ? resolveMemoryStage(config, 'eligibility', { projectId })
+    : 'default';
+  if (eligibilityStage === 'off') {
+    return { state: 'missing', records: [], policy, generation: 0 };
+  }
+  if (eligibilityStage === 'shadow') {
+    const startedAt = Date.now();
+    const probe = await loadV2Records(projectRoot, {});
+    await appendRolloutReceipt(projectRoot, {
+      plane: 'eligibility',
+      stage: 'shadow',
+      outcome: probe.state === 'ok' ? 'ok' : 'error',
+      code: probe.state,
+      latencyBand: latencyBandForMs(Date.now() - startedAt),
+    });
+    return { state: 'missing', records: [], policy, generation: 0 };
+  }
+  const { state, records, generation } = await loadV2Records(projectRoot, {}, { config, projectId });
+  // Index plane (FR-003): 'off' → linear scan; 'shadow' → indexed path runs
+  // for measurement only, linear result is served; live → indexed path.
+  const indexStage = config
+    ? resolveMemoryStage(config, 'index', { projectId })
+    : 'default';
+  return { state, records, policy, generation: generation ?? 0, indexStage };
 }
 
 // 'missing'|'empty' → legacy compat lane; every other state keeps the v2 lane
@@ -251,8 +280,6 @@ const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 // mismatch, absence, or error falls back to the lexical scan — the index
 // narrows candidates, rankHits re-gates + scores (identical output either
 // path: the index candidate pool is exactly the score>0 set the scan uses).
-const recordIndexes = new Map();
-
 export function resetRecordIndexForTests() {
   recordIndexes.clear();
 }
@@ -280,7 +307,7 @@ function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy,
 }
 
 export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks } = {}) {
-  const { state, records, policy, generation } = await queryV2Records(projectRoot);
+  const { state, records, policy, generation, indexStage } = await queryV2Records(projectRoot, { projectId });
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
     REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
@@ -295,11 +322,30 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   };
 
   if (!v2AllowsLegacyFallback(state)) {
-    const hits = index === false
+    const indexKey = `${projectRoot ?? ''}::${effective.projectId ?? ''}::${POLICY_VERSION}`;
+    // Index plane (FR-003): 'off' forces the linear scan; 'shadow' runs the
+    // indexed path for measurement, discards it, and serves the scan result
+    // (zero output change) plus a bounded receipt.
+    if (index !== false && indexStage === 'shadow') {
+      const startedAt = Date.now();
+      try {
+        searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation);
+        await appendRolloutReceipt(projectRoot, {
+          plane: 'index', stage: 'shadow', outcome: 'ok', code: 'search',
+          latencyBand: latencyBandForMs(Date.now() - startedAt),
+        });
+      } catch {
+        await appendRolloutReceipt(projectRoot, {
+          plane: 'index', stage: 'shadow', outcome: 'error', code: 'search',
+          latencyBand: latencyBandForMs(Date.now() - startedAt),
+        });
+      }
+    }
+    const hits = index === false || indexStage === 'off' || indexStage === 'shadow'
       ? searchRecords(records, query, scope, limit, eligibleCtx, policy)
       : searchRecordsIndexed(
           records, query, scope, limit, eligibleCtx, policy,
-          `${projectRoot ?? ''}::${effective.projectId ?? ''}::${POLICY_VERSION}`,
+          indexKey,
           generation,
         );
     return attachFreshness(hits, records, { projectRoot, watermarks });
@@ -354,7 +400,7 @@ function findRelatedItemIds(targetItem, allItems) {
 }
 
 export async function expand(id, { projectRoot, projectId, projectAliases } = {}) {
-  const { state, records, policy } = await queryV2Records(projectRoot);
+  const { state, records, policy } = await queryV2Records(projectRoot, { projectId });
   if (!v2AllowsLegacyFallback(state)) {
     const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
     const eligibleCtx = {
@@ -575,7 +621,7 @@ export async function getContextInjection(
     projectAliases = [],
   } = {},
 ) {
-  const { state, records, policy } = await queryV2Records(projectRoot);
+  const { state, records, policy } = await queryV2Records(projectRoot, { projectId });
   const v2Active = !v2AllowsLegacyFallback(state);
   const items = v2Active ? [] : await listMemoryItems(projectRoot);
   const pressureState = await readCompactPressureState(projectRoot);
