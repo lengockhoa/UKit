@@ -1,7 +1,6 @@
 # TASK-003 — Staged controlled-experiment planner (emits, never executes)
 
-- Status: `ready`
-- Size: `M`
+- Status: `done`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
@@ -74,9 +73,30 @@ config, calls `killSwitch`, or writes anywhere.
 Dependencies: none (wave 1). Consumes: `computeGateComparison` output
 contract (agentRuntime/evaluation.js — read-only). Produces:
 `planControlledRollout` contract consumed by evidence doc.
-
 ## Model-Tier Guard Override
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host; standing override C52–C75. Reviewer re-runs
 Verification Commands independently.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Status: done — uncommitted, worktree `.worktrees/task-003` only.
+- TDD RED (before implementation):
+
+```
+FAIL  tests/core/observability/experimentPlan.test.js [ tests/core/observability/experimentPlan.test.js ]
+Error: Failed to load url ../../../src/core/observability/evaluation/experimentPlan.js ... Does the file exist?
+Tests  no tests
+```
+
+- GREEN: `yarn vitest run tests/core/observability/experimentPlan.test.js` → 9/9 pass
+  (2026-09-25): promote ordered by `SEAM_MIN_STAGE` rank (shadow→canary→default,
+  all 4 seams, `requires_evidence_refs:true`); `non-inferior`/`unknown` → single
+  `hold`; forbidden>0 prepends `kill` (`forbidden-failures`); fabricated
+  `pass`+forbidden defensive case noted in test comment; missing
+  `evidence_refs` → `hold` `missing-controlled-rollout-evidence`; `{}` gate →
+  TypeError; `abort:true` → `kill` `abort-requested`; actions frozen.
+- Purity: module imports only `SEAM_MIN_STAGE` (read-only) from `../rollout.js`;
+  no fs, no config, no `killSwitch`/`resolveSeamConfig` mutation APIs.
