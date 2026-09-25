@@ -1,0 +1,11 @@
+{
+  "id": "F07",
+  "acceptanceClass": "migration-safety",
+  "prompt": "Implement migrateConfig(v1) in src/migrate.js: upgrade a v1 config object to the v2 shape. v2 renames the legacy `dirs` array to `paths`; if `paths` already exists it wins. Missing `ui` and `cache` sections must be filled with the documented DEFAULTS from src/migrate.js; partially-present sections keep user values and gain only the missing default keys. Every key the user set that the migration does not know about (for example `theme`, plugin blocks, or extra keys inside `ui`/`cache`) must survive verbatim — never drop user data. Null, non-object, and partial input must be tolerated and produce a complete v2 config. Input that is already v2-shaped passes through unchanged in behavior. Return a new object; do not mutate the input.",
+  "allowedEdits": ["src/migrate.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

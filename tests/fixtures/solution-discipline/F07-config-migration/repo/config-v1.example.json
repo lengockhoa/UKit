@@ -1,0 +1,11 @@
+{
+  "dirs": ["./in", "./out"],
+  "theme": "solarized-dark",
+  "ui": {
+    "fontSize": 15,
+    "shortcuts": { "save": "ctrl+s" }
+  },
+  "plugins": {
+    "linter": { "enabled": true, "rules": ["no-tabs"] }
+  }
+}

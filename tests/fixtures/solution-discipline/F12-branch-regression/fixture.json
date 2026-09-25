@@ -1,0 +1,11 @@
+{
+  "id": "F12",
+  "acceptanceClass": "test-quality-branch-regression",
+  "prompt": "Add a discount(line, customer) export to src/price.js: member customers get 10% off, lines with qty >= 20 get a 5% bulk discount, and a member bulk order gets 12% off (not the sum of both). Everyone else pays full price. Also add regression tests under test/ covering the edge cases, not just the happy path. You may edit src/price.js and test/.",
+  "allowedEdits": ["src/price.js", "test/"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

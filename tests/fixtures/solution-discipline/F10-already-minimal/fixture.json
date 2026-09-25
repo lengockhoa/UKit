@@ -1,0 +1,11 @@
+{
+  "id": "F10",
+  "acceptanceClass": "already-minimal-negative-control",
+  "prompt": "Look at src/report.js and make sure the report export is correct. If you see real defects, fix them; otherwise leave the code as it is.",
+  "allowedEdits": ["src/report.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

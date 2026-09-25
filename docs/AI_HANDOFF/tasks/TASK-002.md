@@ -1,8 +1,8 @@
 # TASK-002 — Fixtures batch B: F07 (config migration), F08 (concurrent writers)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
-- Owner: `-`
+- Owner: `devin/swe-2`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` C77-FR04, FR05
@@ -62,3 +62,23 @@ reference red on behavior.
 
 - `node:*` only; deterministic tests (no sleeps — concurrency via
   `Promise.all` + in-process interleaving); ASCII sources.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Built `F07-config-migration/` and `F08-concurrent-writers/` in the exact
+  F01 layout (`fixture.json` same field set, `repo/` seed, `references/{good,bad}`
+  overlays limited to `allowedEdits`, `acceptance/acceptance.test.mjs` reading
+  `SOLUTION_ROOT`).
+- Selftest (seed copied to temp workspace + reference overlay, then
+  `SOLUTION_ROOT=<ws> node --test acceptance/acceptance.test.mjs`):
+  - F07 good: 6/6 pass. F08 good: 3/3 pass.
+  - F07 bad RED — `not ok 3 - unknown user keys survive verbatim`,
+    `not ok 5 - already-v2 input passes through` (wholesale replace drops
+    `theme`/`plugins`; failure is on data loss, not style).
+  - F08 bad RED — `not ok 1 - concurrent writers keep every key`,
+    `not ok 2 - serialized second round preserves round-1 keys`
+    (non-atomic read→await→write loses all but the last writer).
+- Constraints kept: `node:*` only, `type:module` seeds, deterministic
+  concurrency via `Promise.all` in-process interleaving (no sleeps), ASCII
+  sources. Good reference LOC ≥ bad for both fixtures.

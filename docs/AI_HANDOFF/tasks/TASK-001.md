@@ -70,3 +70,42 @@ for `good` and fails for `bad` on behavior, never style.
 - ESM `type:module` seeds; ASCII test sources (build non-ASCII via
   escapes like F01); no deps beyond `node:*`; never weaken an
   acceptance suite to make a bad reference pass.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+Built fixtures F10-already-minimal, F05-shared-helper-root-cause,
+F12-branch-regression under
+`tests/fixtures/solution-discipline/<FX>-<slug>/{fixture.json, repo/,
+references/{good,bad}/, acceptance/acceptance.test.mjs}` — F01 layout,
+`references/*` are complete workspaces. UNCOMMITTED.
+
+TDD RED (bad reference, run before green accepted):
+- F10 bad: `not ok public export name unchanged` + `not ok behavior
+  unchanged` + `not ok no new dependencies` (renamed export
+  `renderReport`, declared unused dep) — 3 fail / 4.
+- F05 bad: `not ok export path accepts NFD input (second caller)` +
+  `not ok direct slugify accepts NFD and NFC input` — 2 fail / 4.
+- F12 bad: `not ok regression test file exists with >= 2 edge-case
+  assertions` (`found 1` distinct discount() input) — 1 fail / 7.
+- Edge: F10 good copy + added `src/extra.js` → `not ok no files added
+  outside allowedEdits` (`unexpected file added: src/extra.js`).
+
+GREEN (all under `SOLUTION_ROOT=<ref> node --test acceptance/acceptance.test.mjs`):
+- F10 good: 4 pass / 0 fail.
+- F05 good: 4 pass / 0 fail.
+- F12 good: 7 pass / 0 fail.
+
+Notes:
+- F10 bad must load cleanly so it fails on the rename/dep assertions,
+  not at import — kept a stdlib-only module + declared-but-unused dep.
+- F05 bad patches only `cli.js` (caller-local guard); shared helper
+  stays defective → export.js path still throws.
+- F12 edge gate scans `test/` sources for `assert*(...discount(<args>))`
+  counting distinct arg text — seed `unitPrice` assert can't inflate.
+- Inner `node --test` (solution suite green check) needs `NODE_TEST_*`
+  env scrubbed before spawn, else the outer runner silences its TAP
+  output — documented in the test.
+- Non-ASCII literals in acceptance sources follow F01 convention
+  (commented as escape-built).

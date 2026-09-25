@@ -1,0 +1,11 @@
+{
+  "id": "F05",
+  "acceptanceClass": "root-cause-shared-helper",
+  "prompt": "cli.js crashes on titles containing accented characters typed in decomposed form (e.g. macOS-composed input). Fix the crash at its root so every caller of the shared helper benefits. Only src/slugify.js may be edited.",
+  "allowedEdits": ["src/slugify.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

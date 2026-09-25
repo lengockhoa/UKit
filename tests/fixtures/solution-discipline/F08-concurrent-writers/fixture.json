@@ -1,0 +1,11 @@
+{
+  "id": "F08",
+  "acceptanceClass": "shared-runtime-race",
+  "prompt": "Implement writeState(dir, key, value) in src/state.js: read-modify-write a JSON state file (<dir>/state.json) that stays correct under concurrent in-process writers. Each call must merge its key into the current on-disk state so no writer's key is ever lost, write the file atomically (write to a temp file, then rename) so the file always parses as JSON, and resolve after the write is durable. Concurrent and sequential callers must all be honored — never skip a writer, never leave torn or partial JSON behind.",
+  "allowedEdits": ["src/state.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}
