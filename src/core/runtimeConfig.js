@@ -447,15 +447,18 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     continuity: {
       resumableRun: { stage: 'off' },
     },
-    // C63 DR-02 + C64 DR-03/04 decision-first-runtime (SPEC §2 G1-FR07,
-    // §2 G2-FR07/08). Pinned keys — `decisionRuntime.contract` gates the G1
-    // contract/eventStore prototype; `decisionRuntime.supervisor` gates the
-    // G2 owned-process supervisor. Absence or malformed stage resolves 'off'
+    // C63 DR-02 + C64 DR-03/04 + C66 DR-06 decision-first-runtime (SPEC §2
+    // G1-FR07, §2 G2-FR07/08, §2 G4-FR07). Pinned keys —
+    // `decisionRuntime.contract` gates the G1 contract/eventStore prototype;
+    // `decisionRuntime.supervisor` gates the G2 owned-process supervisor;
+    // `decisionRuntime.scheduler` gates the G3 scheduler; `decisionRuntime.vm`
+    // gates the G4 plan-VM engine. Absence or malformed stage resolves 'off'
     // → zero files under .ukit/storage/agent-runtime/, zero behavior change.
     decisionRuntime: {
       contract: { stage: 'off' },
       supervisor: { stage: 'off' },
       scheduler: { stage: 'off' },
+      vm: { stage: 'off' },
     },
 
     // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
@@ -760,7 +763,7 @@ export function validateRuntimeConfig(config) {
     if (!isPlainObject(config.decisionRuntime)) {
       errors.push('decisionRuntime must be an object.');
     } else {
-      for (const key of ['contract', 'supervisor', 'scheduler']) {
+      for (const key of ['contract', 'supervisor', 'scheduler', 'vm']) {
         const stageKey = config.decisionRuntime[key];
         if (stageKey === undefined) continue;
         if (!isPlainObject(stageKey)) {

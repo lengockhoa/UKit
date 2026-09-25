@@ -82,4 +82,14 @@ yarn vitest run tests/core/runtimeConfig.test.js tests/core/agentRuntime/   # re
 
 (chưa có comment)
 
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Status: `done`
+- FILES: `src/core/runtimeConfig.js` (decisionRuntime.vm default `off`, validation loop +`'vm'`), `tests/core/agentRuntime/flagOffVm.test.js` (new, 5 tests mirroring flagOffSupervisor).
+- RED: before edit, tests 3+4 failed — `vm` not validated (`validation.valid === true` for `stage:'bogus'` and `vm:'on'`); tests 1,2,5 already passed (absent key resolves `off`, ENOENT asserted).
+- GREEN: `yarn vitest run tests/core/agentRuntime/flagOffVm.test.js` → 5/5 PASS.
+- VERIFY: `yarn vitest run tests/core/runtimeConfig.test.js tests/core/agentRuntime/` → 193/193 PASS (initial single ENOENT on `.ukit/storage/config.json` was a missing gitignored runtime file in the fresh worktree; copied from main repo, then full pass).
+- NOTE: `vm` is config-only here (G4-FR07 host gate); no VM engine wired — engine lands in TASK-001/002/003. Changes left UNCOMMITTED.
 ---

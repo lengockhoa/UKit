@@ -118,7 +118,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
   async function appendTransition(inst, nodeId, to, payload) {
     const seq = ++inst.cursors[nodeId].lastSeq;
     const event = transitionRecord(nodeId, to, seq, { pi: inst.planInstanceId, payload });
-    await appendEvent(dir, event);
+    await appendEvent(dir, event, { hooks: { afterAppend: hooks?.afterEventAppend } });
     return event;
   }
 
@@ -155,15 +155,21 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     }
     const cursor = {};
     for (const [id, c] of Object.entries(inst.cursors)) cursor[id] = c.lastSeq;
-    await writeFileAtomic(planPath(inst.planInstanceId), `${JSON.stringify({
+    // compiled nodes are persisted so a fresh engine (post-crash process)
+    // can rehydrate the instance from disk and replay journals — the plan
+    // file is still a cache: journal replay remains authoritative.
+    const payload = {
       planInstanceId: inst.planInstanceId,
       planVersion: inst.planVersion,
       status: planStatus(inst),
       nodes,
       cursor,
       recoveryReason: inst.recoveryReason ?? null,
+      plan: { nodes: Object.fromEntries(inst.nodeMap), entryNodes: inst.entryNodes },
       contractVersion: CONTRACT_VERSION,
-    })}\n`);
+    };
+    await hooks?.beforePlanWrite?.(inst.planInstanceId);
+    await writeFileAtomic(planPath(inst.planInstanceId), `${JSON.stringify(payload)}\n`);
   }
 
   function nodeMap(plan) {
@@ -364,6 +370,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
       planInstanceId,
       planVersion: plan.planVersion,
       nodeMap: nodes,
+      entryNodes: plan.entryNodes,
       nodes: {},
       cursors: {},
       continuations: {},
@@ -401,6 +408,53 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     return { planInstanceId };
   }
 
+  /**
+   * Rehydrate an instance from the persisted plan file after the owning
+   * process dropped (real crash). The file seeds nodeMap/continuations/
+   * bookkeeping only — journal replay in `resume` stays authoritative.
+   */
+  async function ensureInst(planInstanceId) {
+    let inst = instances.get(planInstanceId);
+    if (inst) return inst;
+    const file = planPath(planInstanceId);
+    if (!(await pathExists(file))) return null;
+    const raw = JSON.parse(await fs.readFile(file, 'utf8'));
+    const nodeMap = new Map(Object.entries(raw.plan?.nodes ?? {}));
+    if (nodeMap.size === 0) return null;
+    inst = {
+      planInstanceId,
+      planVersion: raw.planVersion,
+      nodeMap,
+      entryNodes: raw.plan?.entryNodes ?? [],
+      nodes: {},
+      cursors: {},
+      continuations: {},
+      recoveryReason: raw.recoveryReason ?? null,
+      forcedStatus: null,
+    };
+    for (const [id] of nodeMap) {
+      const seed = raw.nodes?.[id] ?? {};
+      inst.nodes[id] = {
+        state: seed.state ?? 'queued',
+        attempt: seed.attempt ?? 0,
+        lastEventSeq: seed.lastEventSeq ?? 0,
+      };
+      inst.cursors[id] = { lastSeq: 0, seenEventIds: new Set() };
+    }
+    // continuation registration survived the crash on disk — recover the ids
+    try {
+      const lines = (await fs.readFile(path.join(dir, 'continuations.jsonl'), 'utf8'))
+        .split('\n').filter(Boolean).map((l) => JSON.parse(l));
+      for (const c of lines) {
+        const nid = c.operationId?.startsWith(`${planInstanceId}:`)
+          ? c.operationId.slice(planInstanceId.length + 1) : null;
+        if (nid && inst.nodeMap.has(nid)) inst.continuations[nid] = c.continuationId;
+      }
+    } catch { /* no continuations file — nothing registered yet */ }
+    instances.set(planInstanceId, inst);
+    return inst;
+  }
+
   async function deliver(event) {
     if (closed) throw new VmEngineError('engine_closed', 'close() called');
     const shape = validateSemanticEvent(event);
@@ -408,9 +462,8 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
 
     const sep = event.operationId.indexOf(':');
     const pi = sep > 0 ? event.operationId.slice(0, sep) : null;
-    const inst = pi ? instances.get(pi) : null;
+    const inst = pi ? await ensureInst(pi) : null;
     if (!inst) return { consumed: false, code: 'unroutable' };
-
     const { nodeId, node, matched } = findWaiting(inst, event);
     const cursor = inst.cursors[nodeId] ?? { lastSeq: 0, seenEventIds: new Set() };
 
@@ -445,7 +498,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     // the two leaves a journal event replay will re-apply idempotently;
     // a second delivery of the same eventId is still a consume no-op
     try {
-      await appendEvent(dir, event);
+      await appendEvent(dir, event, { hooks: { afterAppend: hooks?.afterEventAppend } });
     } catch (err) {
       if (err?.code === 'out_of_order') return { consumed: false, code: 'out_of_order' };
       throw err;
@@ -469,7 +522,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
    * crash window resolve to recovery_required — never auto-replayed.
    */
   async function resume(planInstanceId) {
-    const inst = instances.get(planInstanceId);
+    const inst = await ensureInst(planInstanceId);
     if (!inst) throw new VmEngineError('unknown_plan', planInstanceId);
     const report = { planInstanceId, replayedEvents: 0, recovered: [], recoveryRequired: [] };
 
