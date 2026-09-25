@@ -11,12 +11,16 @@
  *
  * Validation order (fail-fast, first reason wins):
  *   input shape → container parse (zip EOCD/CD/local headers, or dir
- *   listing) → per-entry name safety (flat namespace, no traversal,
- *   no absolute/drive/backslash) → compression method allowlist →
- *   entry/total size caps → zip-bomb ratio → CRC32 + declared-size
- *   integrity → manifest presence → manifest format/checksum/member
- *   verification → file-type allowlist (.md/.json/.jsonl) →
- *   records.jsonl line parsing.
+ *   listing) → one-folder unwrap (zip only: if every member shares
+ *   exactly one `Prefix/…` root — an OS "Compress folder" bundle — the
+ *   prefix is stripped; prefix-only dir entries are ignored; mixed-root
+ *   archives keep raw names and fail below) → symlink check (unix mode
+ *   in CD external attrs, `symlink_entry`) → per-entry name safety
+ *   (flat namespace, no traversal, no absolute/drive/backslash) →
+ *   compression method allowlist → entry/total size caps → zip-bomb
+ *   ratio → CRC32 + declared-size integrity → manifest presence →
+ *   manifest format/checksum/member verification → file-type allowlist
+ *   (.md/.json/.jsonl) → records.jsonl line parsing.
  *
  * Defense invariants:
  *   - Nothing is ever executed, sourced, or written outside the input
@@ -134,15 +138,55 @@ function unzip(buf) {
     const nameLen = buf.readUInt16LE(p + 28);
     const extraLen = buf.readUInt16LE(p + 30);
     const commentLen = buf.readUInt16LE(p + 32);
+    // upper 16 bits of external attrs carry the unix mode (zip spec §4.4.15)
+    const externalAttrs = buf.readUInt32LE(p + 38);
     const localOffset = buf.readUInt32LE(p + 42);
     const name = buf.subarray(p + 46, p + 46 + nameLen).toString('utf8');
-    central.push({ name, method, crc, compressedSize, uncompressedSize, localOffset });
+    central.push({ name, method, crc, compressedSize, uncompressedSize, externalAttrs, localOffset });
     p += 46 + nameLen + extraLen + commentLen;
   }
 
-  // Metadata-level bounds before touching payloads.
-  let totalUncompressed = 0;
+  // One-folder unwrap (G4-FR09): a real OS "Compress folder → .zip" prefixes
+  // every member with `FolderName/`. When every member shares exactly one
+  // top-level directory prefix, strip it so the flat-name safety rules and
+  // the manifest map apply to the unwrapped names. Prefix-only dir entries
+  // (`FolderName/`) carry no payload and are ignored. Mixed-root archives
+  // (no shared single prefix) keep their raw names and fail the flat-name
+  // checks below — we never guess which subtree is the bundle.
+  const prefixes = new Set();
+  let sharedPrefix = true;
   for (const e of central) {
+    const i = e.name.indexOf('/');
+    if (i <= 0) {
+      sharedPrefix = false; // root-level or leading-slash member → no unwrap
+      break;
+    }
+    prefixes.add(e.name.slice(0, i + 1));
+  }
+  const members = [];
+  if (sharedPrefix && prefixes.size === 1) {
+    const prefix = [...prefixes][0];
+    for (const e of central) {
+      if (e.name !== prefix) {
+        e.name = e.name.slice(prefix.length);
+        members.push(e);
+      }
+      // e.name === prefix → prefix-only dir entry, ignored
+    }
+  } else {
+    members.push(...central);
+  }
+
+  // Metadata-level bounds before touching payloads.
+  const UNIX_S_IFMT = 0o170000;
+  const UNIX_S_IFLNK = 0o120000;
+  let totalUncompressed = 0;
+  for (const e of members) {
+    // symlink members are rejected on central-directory metadata alone —
+    // the payload is never touched (G4-FR10).
+    if (((e.externalAttrs >>> 16) & UNIX_S_IFMT) === UNIX_S_IFLNK) {
+      return fail('symlink_entry', { name: e.name });
+    }
     if (!isSafeEntryName(e.name)) {
       return fail('unsafe_entry_name', { name: e.name });
     }
@@ -170,7 +214,7 @@ function unzip(buf) {
   }
 
   // Extraction: local header → data slice → inflate → CRC + size check.
-  for (const e of central) {
+  for (const e of members) {
     const off = e.localOffset;
     if (off + 30 > buf.length || buf.readUInt32LE(off) !== LOCAL_SIG) {
       return fail('corrupt_local_header', { name: e.name });

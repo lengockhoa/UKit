@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -51,6 +52,11 @@ function fakeHome({ documents = true } = {}) {
 
 function supportDirOf(homeDir) {
   return path.join(homeDir, 'Documents', 'UKit Support');
+}
+
+function projDirOf(homeDir, key = 'unknown') {
+  const hash = crypto.createHash('sha256').update(key).digest('hex').slice(0, 12);
+  return path.join(supportDirOf(homeDir), `proj-${hash}`);
 }
 
 function supportOpts(homeDir, config, extra = {}) {
@@ -302,7 +308,7 @@ describe('rollout — end-to-end evidence chain', () => {
       supportOpts(homeDir, resolveSeamConfig(config, 'projector')),
     );
     expect(proj.status).toBe('written');
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     const imported = await validateSupportBundle({ path: dir });
     expect(imported.ok).toBe(true);
 

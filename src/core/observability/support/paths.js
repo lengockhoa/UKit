@@ -30,12 +30,22 @@ import { ioReason } from '../segments/internal.js';
 
 export const SUPPORT_DIR_NAME = 'UKit Support';
 
+/**
+ * Path operations follow the INJECTED platform, never the host: an
+ * observability record replayed on a different OS must still produce the
+ * target platform's separators and join semantics.
+ */
+function pathFor(platform) {
+  return platform === 'win32' ? path.win32 : path.posix;
+}
+
 function candidates({ homeDir, env, platform }) {
   const list = [];
+  const p = pathFor(platform);
   if (platform === 'win32') {
     const profile = env.USERPROFILE || homeDir;
     if (typeof profile === 'string' && profile.length > 0) {
-      list.push(path.join(profile, 'Documents'));
+      list.push(p.join(profile, 'Documents'));
     }
     return list;
   }
@@ -44,7 +54,7 @@ function candidates({ homeDir, env, platform }) {
     if (typeof xdg === 'string' && xdg.length > 0) list.push(xdg);
   }
   if (typeof homeDir === 'string' && homeDir.length > 0) {
-    list.push(path.join(homeDir, 'Documents'));
+    list.push(p.join(homeDir, 'Documents'));
   }
   return list;
 }
@@ -88,7 +98,7 @@ export async function resolveSupportDir(opts = {}) {
       reason = err && err.code === 'EACCES' ? 'documents_not_writable' : ioReason(err);
       continue;
     }
-    return { ok: true, dir: path.join(documents, SUPPORT_DIR_NAME) };
+    return { ok: true, dir: pathFor(platform).join(documents, SUPPORT_DIR_NAME) };
   }
   return { ok: false, reason };
 }

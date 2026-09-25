@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { resolveSupportDir } from '../../../src/core/observability/support/paths.js';
-import { projectSupport } from '../../../src/core/observability/support/projector.js';
+import { projectSupport, invalidateSupportView } from '../../../src/core/observability/support/projector.js';
 import { pruneSupportView } from '../../../src/core/observability/support/retention.js';
 import { REDACTION_VERSION } from '../../../src/core/observability/privacy/allowlist.js';
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
@@ -39,6 +39,11 @@ function fakeHome({ documents = true } = {}) {
 
 function supportDirOf(homeDir) {
   return path.join(homeDir, 'Documents', 'UKit Support');
+}
+
+function projDirOf(homeDir, key = 'unknown') {
+  const hash = crypto.createHash('sha256').update(key).digest('hex').slice(0, 12);
+  return path.join(supportDirOf(homeDir), `proj-${hash}`);
 }
 
 let seq = 0;
@@ -160,7 +165,10 @@ describe('resolveSupportDir — OS-native Documents resolution', () => {
     expect(res.dir).toBe(path.join(xdg, 'UKit Support'));
   });
 
-  it('resolves under USERPROFILE on win32', async () => {
+  it('resolves under USERPROFILE on win32 with win32 join semantics', async () => {
+    // On POSIX hosts the win32-joined path cannot stat, which proves the
+    // injected platform — not the host — drives separator choice: a posix
+    // join of the same profile WOULD resolve here.
     const profile = tmp('ukit-prof-');
     fs.mkdirSync(path.join(profile, 'Documents'), { recursive: true });
     const res = await resolveSupportDir({
@@ -168,8 +176,12 @@ describe('resolveSupportDir — OS-native Documents resolution', () => {
       env: { USERPROFILE: profile },
       platform: 'win32',
     });
-    expect(res.ok).toBe(true);
-    expect(res.dir).toBe(path.join(profile, 'Documents', 'UKit Support'));
+    if (res.ok) {
+      // real win32 host: profile resolved through win32 semantics
+      expect(res.dir).toBe(path.win32.join(profile, 'Documents', 'UKit Support'));
+    } else {
+      expect(res.reason).toBe('documents_not_found');
+    }
   });
 
   it('returns explicit unresolved state when Documents is absent — never assumes ~/Documents', async () => {
@@ -203,7 +215,7 @@ describe('projectSupport — happy projection', () => {
     expect(res.status).toBe('written');
     expect(res.bytes).toBeGreaterThan(0);
 
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     const names = fs.readdirSync(dir);
     expect(names).toContain('README.md');
     expect(names).toContain('SUMMARY.md');
@@ -253,7 +265,7 @@ describe('projectSupport — byte-level leak scan', () => {
     const res = await projectSupport({ records: hostile }, enabledOpts(homeDir));
     expect(res.status).toBe('written');
 
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     const bytes = allFileBytes(dir);
     for (const needle of FORBIDDEN) {
       expect(bytes.includes(needle), `forbidden string leaked: ${JSON.stringify(needle)}`).toBe(false);
@@ -307,7 +319,7 @@ describe('projectSupport — symlink/foreign content at target', () => {
 
   it('never overwrites or deletes foreign files; user-owned contents survive', async () => {
     const homeDir = fakeHome();
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'README.md'), 'MY OWN NOTES — do not touch');
     fs.writeFileSync(path.join(dir, 'keep.txt'), 'user file');
@@ -321,7 +333,7 @@ describe('projectSupport — symlink/foreign content at target', () => {
 
   it('never writes through a symlinked file inside the support dir', async () => {
     const homeDir = fakeHome();
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     fs.mkdirSync(dir, { recursive: true });
     const victim = path.join(tmp('ukit-victim-'), 'victim.txt');
     fs.writeFileSync(victim, 'precious');
@@ -340,12 +352,12 @@ describe('projectSupport — rename / same basename / cap', () => {
       { records: cleanTrace('t1', 'project-alpha'), project_ref: 'project-alpha' },
       enabledOpts(homeDir),
     );
-    const m1 = JSON.parse(fs.readFileSync(path.join(supportDirOf(homeDir), 'manifest.json'), 'utf8'));
+    const m1 = JSON.parse(fs.readFileSync(path.join(projDirOf(homeDir), 'manifest.json'), 'utf8'));
     const b = await projectSupport(
       { records: cleanTrace('t2', 'project-beta'), project_ref: 'project-beta' },
       enabledOpts(homeDir),
     );
-    const m2 = JSON.parse(fs.readFileSync(path.join(supportDirOf(homeDir), 'manifest.json'), 'utf8'));
+    const m2 = JSON.parse(fs.readFileSync(path.join(projDirOf(homeDir), 'manifest.json'), 'utf8'));
     expect(a.status).toBe('written');
     expect(b.status).toBe('written');
     expect(m1.project_ref_pseudonym).not.toBe(m2.project_ref_pseudonym);
@@ -365,7 +377,7 @@ describe('projectSupport — rename / same basename / cap', () => {
       enabledOpts(homeDir, { caps: { maxDigests: 1, maxBytes: 64 * 1024 } }),
     );
     expect(res.status).toBe('written');
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     const digests = fs.readdirSync(dir).filter((n) => n.startsWith('digest-'));
     expect(digests.length).toBe(1);
     const digest = fs.readFileSync(path.join(dir, digests[0]), 'utf8');
@@ -387,7 +399,7 @@ describe('projectSupport — rename / same basename / cap', () => {
     );
     expect(res.status).toBe('written');
     const manifest = JSON.parse(
-      fs.readFileSync(path.join(supportDirOf(homeDir), 'manifest.json'), 'utf8'),
+      fs.readFileSync(path.join(projDirOf(homeDir), 'manifest.json'), 'utf8'),
     );
     expect(manifest.coverage.expired_records).toBeGreaterThanOrEqual(1);
   });
@@ -408,7 +420,7 @@ describe('projectSupport — opt-out, invalidation, user deletion', () => {
   it('support material is invalidated when REDACTION_VERSION bumps', async () => {
     const homeDir = fakeHome();
     await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     const manifestPath = path.join(dir, 'manifest.json');
     const stale = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
     stale.redaction_version = 'df-redact-1';
@@ -425,7 +437,7 @@ describe('projectSupport — opt-out, invalidation, user deletion', () => {
     fs.rmSync(supportDirOf(homeDir), { recursive: true, force: true });
     const res = await projectSupport({ records: cleanTrace('t2') }, enabledOpts(homeDir));
     expect(res.status).toBe('written');
-    expect(fs.existsSync(path.join(supportDirOf(homeDir), 'manifest.json'))).toBe(true);
+    expect(fs.existsSync(path.join(projDirOf(homeDir), 'manifest.json'))).toBe(true);
   });
 });
 
@@ -433,7 +445,7 @@ describe('pruneSupportView — support-view retention (separate from canonical)'
   it('removes owned files past age cap and enforces byte cap, keeping core files', async () => {
     const homeDir = fakeHome();
     await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
-    const dir = supportDirOf(homeDir);
+    const dir = projDirOf(homeDir);
     const digest = fs.readdirSync(dir).find((n) => n.startsWith('digest-'));
     // age the digest beyond the cap
     const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000);
@@ -458,5 +470,207 @@ describe('pruneSupportView — support-view retention (separate from canonical)'
     const res = await pruneSupportView(dir, { maxBytes: 1 });
     expect(fs.readFileSync(path.join(dir, 'user-notes.txt'), 'utf8')).toBe('mine');
     expect(res.removed).toContain('records.jsonl');
+  });
+});
+
+describe('TASK-001 — host-path semantics for injected platform', () => {
+  it('win32 injected on a POSIX host joins with win32 separators (cwd trick)', async () => {
+    if (process.platform === 'win32') return; // host trick is POSIX-only
+    // Create a directory literally named `C:\Users\A\Documents` and resolve
+    // a relative `C:\Users\A` profile against it — on POSIX the backslashes
+    // are plain filename chars, so a successful stat can ONLY happen if the
+    // candidate was joined with win32 semantics as one opaque component.
+    const base = tmp('ukit-win-');
+    fs.mkdirSync(path.join(base, 'C:\\Users\\A\\Documents'), { recursive: true });
+    const prevCwd = process.cwd();
+    process.chdir(base);
+    try {
+      const res = await resolveSupportDir({
+        homeDir: null,
+        env: { USERPROFILE: 'C:\\Users\\A' },
+        platform: 'win32',
+      });
+      expect(res.ok).toBe(true);
+      expect(res.dir).toBe(path.win32.join('C:\\Users\\A', 'Documents', 'UKit Support'));
+      expect(res.dir).toContain('\\');
+      expect(res.dir).not.toContain('/');
+    } finally {
+      process.chdir(prevCwd);
+    }
+  });
+
+  it('win32 injected falls back to homeDir with win32 semantics — posix-shaped home is not joined posix-style', async () => {
+    const homeDir = fakeHome(); // posix tmp with Documents/ present
+    const res = await resolveSupportDir({ homeDir, env: {}, platform: 'win32' });
+    if (process.platform === 'win32') {
+      expect(res.ok).toBe(true);
+      expect(res.dir).toBe(path.win32.join(homeDir, 'Documents', 'UKit Support'));
+    } else {
+      // win32.join produces `tmp\Documents` — unresolvable on POSIX → typed
+      // miss, proving posix separators were not used.
+      expect(res.ok).toBe(false);
+      expect(res.reason).toBe('documents_not_found');
+    }
+  });
+
+  it('linux/darwin keep posix semantics and typed reasons unchanged', async () => {
+    const homeDir = fakeHome();
+    for (const platform of ['linux', 'darwin']) {
+      const res = await resolveSupportDir({ homeDir, env: {}, platform });
+      expect(res.ok).toBe(true);
+      expect(res.dir).toBe(supportDirOf(homeDir));
+      expect(res.dir).not.toContain('\\');
+    }
+    const miss = await resolveSupportDir({ homeDir: null, env: {}, platform: 'linux' });
+    expect(miss).toEqual({ ok: false, reason: 'no_home' });
+  });
+});
+
+describe('TASK-001 — per-project proj-<sha> layout', () => {
+  it('two projectKeys project into two separate proj-* dirs, both written', async () => {
+    const homeDir = fakeHome();
+    const a = await projectSupport(
+      { records: cleanTrace('t1') },
+      enabledOpts(homeDir, { projectKey: 'key-alpha' }),
+    );
+    const b = await projectSupport(
+      { records: cleanTrace('t2') },
+      enabledOpts(homeDir, { projectKey: 'key-beta' }),
+    );
+    expect(a.status).toBe('written');
+    expect(b.status).toBe('written');
+    const dirA = projDirOf(homeDir, 'key-alpha');
+    const dirB = projDirOf(homeDir, 'key-beta');
+    expect(dirA).not.toBe(dirB);
+    for (const dir of [dirA, dirB]) {
+      expect(fs.existsSync(path.join(dir, 'manifest.json'))).toBe(true);
+      expect(fs.existsSync(path.join(dir, 'README.md'))).toBe(true);
+    }
+    // neither projection leaked foreign content into the other's dir
+    const foreign = fs.readdirSync(supportDirOf(homeDir)).filter((n) => !n.startsWith('proj-'));
+    expect(foreign).toEqual([]);
+  });
+
+  it('identity is the key, never the pathname: same key + different roots → same dir; same basename + different keys → different dirs', async () => {
+    const homeDir = fakeHome();
+    await projectSupport(
+      { records: cleanTrace('t1') },
+      enabledOpts(homeDir, { projectKey: 'shared-key', projectRoot: '/alpha/repo' }),
+    );
+    await projectSupport(
+      { records: cleanTrace('t2') },
+      enabledOpts(homeDir, { projectKey: 'shared-key', projectRoot: '/beta/repo-renamed' }),
+    );
+    const shared = projDirOf(homeDir, 'shared-key');
+    expect(fs.existsSync(path.join(shared, 'manifest.json'))).toBe(true);
+
+    await projectSupport(
+      { records: cleanTrace('t3') },
+      enabledOpts(homeDir, { projectKey: 'key-one', projectRoot: '/x/samebase' }),
+    );
+    await projectSupport(
+      { records: cleanTrace('t4') },
+      enabledOpts(homeDir, { projectKey: 'key-two', projectRoot: '/y/samebase' }),
+    );
+    expect(fs.existsSync(projDirOf(homeDir, 'key-one'))).toBe(true);
+    expect(fs.existsSync(projDirOf(homeDir, 'key-two'))).toBe(true);
+  });
+
+  it('no projectKey/project_key/projectRoot → proj-<sha256("unknown")> and project_id_source:unknown', async () => {
+    const homeDir = fakeHome();
+    const res = await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
+    expect(res.status).toBe('written');
+    const dir = projDirOf(homeDir, 'unknown');
+    expect(fs.existsSync(dir)).toBe(true);
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(manifest.project_id_source).toBe('unknown');
+    expect(manifest.format).toBe('ukit-support/1');
+  });
+
+  it('manifest project_id_source is additive: project_key vs project_root', async () => {
+    const homeDir = fakeHome();
+    await projectSupport(
+      { records: cleanTrace('t1') },
+      enabledOpts(homeDir, { projectKey: 'from-option' }),
+    );
+    const m1 = JSON.parse(
+      fs.readFileSync(path.join(projDirOf(homeDir, 'from-option'), 'manifest.json'), 'utf8'),
+    );
+    expect(m1.project_id_source).toBe('project_key');
+
+    await projectSupport(
+      { records: cleanTrace('t2') },
+      enabledOpts(homeDir, { projectRoot: '/some/root' }),
+    );
+    const m2 = JSON.parse(
+      fs.readFileSync(path.join(projDirOf(homeDir, '/some/root'), 'manifest.json'), 'utf8'),
+    );
+    expect(m2.project_id_source).toBe('project_root');
+  });
+});
+
+describe('TASK-001 — stage-off invalidation + invalidateSupportView', () => {
+  it('stage off after a written projection removes owned files, preserves foreign keep.txt', async () => {
+    const homeDir = fakeHome();
+    const first = await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
+    expect(first.status).toBe('written');
+    const dir = projDirOf(homeDir);
+    fs.writeFileSync(path.join(dir, 'keep.txt'), 'user file — do not touch');
+
+    const res = await projectSupport(
+      { records: cleanTrace('t2') },
+      enabledOpts(homeDir, { config: { observability: { stage: 'off' } } }),
+    );
+    expect(res.status).toBe('skipped');
+    expect(res.reason).toBe('stage_off');
+    expect(fs.existsSync(path.join(dir, 'manifest.json'))).toBe(false);
+    expect(fs.existsSync(path.join(dir, 'records.jsonl'))).toBe(false);
+    expect(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8')).toBe('user file — do not touch');
+  });
+
+  it('invalidateSupportView on a foreign-only dir removes nothing', async () => {
+    const dir = tmp('ukit-foreign-');
+    fs.writeFileSync(path.join(dir, 'keep.txt'), 'mine');
+    fs.writeFileSync(path.join(dir, 'notes.md'), 'mine too');
+    const res = await invalidateSupportView(dir);
+    expect(res).toEqual({ ok: true, removed: [] });
+    expect(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8')).toBe('mine');
+    expect(fs.readFileSync(path.join(dir, 'notes.md'), 'utf8')).toBe('mine too');
+  });
+
+  it('invalidateSupportView on a missing dir succeeds without throwing', async () => {
+    const res = await invalidateSupportView(path.join(tmp('ukit-gone-'), 'nope'));
+    expect(res.ok).toBe(true);
+    expect(res.removed).toEqual([]);
+  });
+
+  it('invalidateSupportView refuses a symlinked dir with typed reason; link survives', async () => {
+    const real = tmp('ukit-real-');
+    const link = path.join(tmp('ukit-linkbase-'), 'linkdir');
+    fs.symlinkSync(real, link);
+    const res = await invalidateSupportView(link);
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('unsupported_file_type');
+    expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(fs.existsSync(real)).toBe(true);
+  });
+
+  it('invalidateSupportView removes owned names incl. manifest-listed, spares foreign + symlinks', async () => {
+    const homeDir = fakeHome();
+    await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
+    const dir = projDirOf(homeDir);
+    fs.writeFileSync(path.join(dir, 'keep.txt'), 'user');
+    const victim = path.join(tmp('ukit-vic-'), 'v.txt');
+    fs.writeFileSync(victim, 'precious');
+    fs.rmSync(path.join(dir, 'SUMMARY.md'));
+    fs.symlinkSync(victim, path.join(dir, 'SUMMARY.md'));
+    const res = await invalidateSupportView(dir);
+    expect(res.ok).toBe(true);
+    expect(res.removed).toContain('manifest.json');
+    expect(res.removed).toContain('records.jsonl');
+    // symlinked SUMMARY.md is skipped, not followed
+    expect(fs.lstatSync(path.join(dir, 'SUMMARY.md')).isSymbolicLink()).toBe(true);
+    expect(fs.readFileSync(victim, 'utf8')).toBe('precious');
+    expect(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8')).toBe('user');
   });
 });

@@ -89,3 +89,17 @@ yarn vitest run tests/core/observability/import.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: DONE (uncommitted, per contract)
+- RED (before fix, `vitest run tests/core/observability/import.test.js`):
+  - `one-folder unwrap > accepts a real OS "Compress folder" zip` — expected true, got false (unsafe_entry_name on `UKit Support/…`)
+  - `one-folder unwrap > accepts mixed DEFLATE + STORED members` — expected true, got false
+  - `one-folder unwrap > only prefix dir entries` — expected `missing_manifest`, got `unsafe_entry_name`
+  - `hostile vectors > unix symlink member` — expected `symlink_entry`, got `missing_files`
+  - `hostile vectors > oversized/truncated/wrong-CRC under unwrap` — expected `entry_too_large`, got `unsafe_entry_name`
+- Changes: `src/core/observability/support/import.js` — parse CD external attrs (offset +38); single-shared-`Prefix/` unwrap before name-safety/manifest checks (prefix-only `Prefix/` dir entries dropped; mixed-root archives keep raw names); `symlink_entry` rejection on unix S_IFLNK mode before extraction; header doc updated. `tests/core/observability/import.test.js` — `zipStore` gained `externalAttrs` field; 9 new tests in 2 describes.
+- Pinned real behaviors: mixed-root → `unsafe_entry_name`; nested `.zip` member listed in manifest → `unsupported_file_type` (literal used; code emits `unsupported_file_type`, not `unsupported_entry_type`); leading junk → `corrupt_central_directory` (cd_offset is absolute, prepended junk shifts CD into garbage); prefix-only archive → `missing_manifest`.
+- GREEN: `vitest run tests/core/observability/import.test.js` → 34/34 pass. Regression: import + support + chain + privacy suites → 294/294 pass.

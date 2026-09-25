@@ -10,10 +10,21 @@
  *   - `records` — already-collected canonical records, or
  *   - `root`    — canonical segment root; records are pulled through
  *                 readSegments (TASK-006) and its coverage is surfaced.
- * options: { homeDir?, env?, platform?, config?, caps?, now? }
- *   - `config.observability.stage` — 'off' is the kill switch
- *     (skipped/stage_off, nothing written).
+ * options: { homeDir?, env?, platform?, config?, caps?, now?,
+ *            projectKey?, projectRoot? }
+ *   - `config.observability.stage` — 'off' is the kill switch: the call
+ *     returns skipped/stage_off AND best-effort invalidates this
+ *     project's previously-owned material (foreign files survive).
  *   - `caps` — { maxBytes, maxAgeMs, maxDigests, maxRecords }.
+ *   - `projectKey`/`projectRoot`/`snapshot.project_key` — project identity
+ *     for the per-project subdirectory
+ *     `proj-<sha256(key).slice(0,12)>`; precedence
+ *     projectKey > project_key > projectRoot > literal 'unknown'.
+ *
+ *   invalidateSupportView(dir) → { ok, removed } | { ok: false, reason }
+ *     Removes only projector-owned names (our-format manifest list,
+ *     isOwnedName allowlist, digest-* convention); never follows
+ *     symlinks, never touches foreign files.
  *
  * Pipeline: stage gate → Documents resolution → collect → double-gate
  * (validateSemanticRecord + sanitizeForSupport — default-deny, unknown
@@ -192,7 +203,7 @@ function renderSummary({ generatedAt, lagMs, coverage, caps, traces }) {
   return lines.join('\n');
 }
 
-function buildManifest({ generatedAt, pseudonym, coverage, caps, files }) {
+function buildManifest({ generatedAt, pseudonym, coverage, caps, files, projectIdSource }) {
   const fileEntries = {};
   for (const [name, content] of Object.entries(files)) {
     if (name === 'manifest.json') continue;
@@ -207,6 +218,7 @@ function buildManifest({ generatedAt, pseudonym, coverage, caps, files }) {
     project_ref_pseudonym: pseudonym,
     coverage,
     caps,
+    project_id_source: projectIdSource,
     files: fileEntries,
   };
 }
@@ -224,28 +236,152 @@ async function collectRecords(snapshot, coverage) {
 }
 
 /**
+ * Project-key precedence (TASK-001 / G4-FR05):
+ *   options.projectKey > snapshot.project_key > options.projectRoot > 'unknown'
+ * The literal 'unknown' key is never a repo basename — identity is the key,
+ * never the pathname.
+ */
+function projectKeyFor(snapshot, options) {
+  if (typeof options.projectKey === 'string' && options.projectKey.length > 0) {
+    return { key: options.projectKey, source: 'project_key' };
+  }
+  if (typeof snapshot.project_key === 'string' && snapshot.project_key.length > 0) {
+    return { key: snapshot.project_key, source: 'project_key' };
+  }
+  if (typeof options.projectRoot === 'string' && options.projectRoot.length > 0) {
+    return { key: options.projectRoot, source: 'project_root' };
+  }
+  return { key: 'unknown', source: 'unknown' };
+}
+
+function projectDirName(key) {
+  return `proj-${sha256Hex(key).slice(0, 12)}`;
+}
+
+/**
+ * invalidateSupportView(dir) → { ok: true, removed: string[] }
+ *                             | { ok: false, reason: string }
+ *
+ * Removes ONLY material this projector owns: names in a manifest that
+ * carries our `format`, plus the retention `isOwnedName` allowlist and the
+ * `digest-*` convention. Never follows symlinks, never touches foreign
+ * files, never removes the directory itself. A missing dir is a clean
+ * no-op; a symlinked or non-directory path is a typed refusal.
+ */
+export async function invalidateSupportView(dir) {
+  if (typeof dir !== 'string' || dir.length === 0) {
+    return { ok: false, reason: 'invalid_dir' };
+  }
+  let st;
+  try {
+    st = await fs.promises.lstat(dir);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { ok: true, removed: [] };
+    return { ok: false, reason: ioReason(err) };
+  }
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    return { ok: false, reason: 'unsupported_file_type' };
+  }
+
+  // Manifest-confirmed ownership set (our format only).
+  let manifestOwned = null;
+  try {
+    const prev = JSON.parse(await fs.promises.readFile(path.join(dir, 'manifest.json'), 'utf8'));
+    if (isPlainObject(prev) && prev.format === SUPPORT_FORMAT && isPlainObject(prev.files)) {
+      manifestOwned = new Set(Object.keys(prev.files));
+      manifestOwned.add('manifest.json');
+    }
+  } catch {
+    manifestOwned = null;
+  }
+
+  let entries;
+  try {
+    entries = await fs.promises.readdir(dir);
+  } catch (err) {
+    return { ok: false, reason: ioReason(err) };
+  }
+
+  const removed = [];
+  for (const name of entries) {
+    const owned =
+      (manifestOwned !== null && manifestOwned.has(name)) ||
+      isOwnedName(name) ||
+      name.startsWith('digest-');
+    if (!owned) continue;
+    let target;
+    try {
+      target = await fs.promises.lstat(path.join(dir, name));
+    } catch {
+      continue;
+    }
+    // regular files only — a symlink or directory at an owned name is not
+    // ours to unlink (never traverse, never rm -r).
+    if (!target.isFile()) continue;
+    try {
+      await fs.promises.rm(path.join(dir, name), { force: true });
+      removed.push(name);
+    } catch {
+      // already gone — best effort
+    }
+  }
+  return { ok: true, removed };
+}
+/**
  * @param {object} snapshot
  * @param {object} [options]
  * @returns {Promise<{ status: string, reason?: string, bytes: number }>}
  */
 export async function projectSupport(snapshot = {}, options = {}) {
   const none = { status: 'skipped', bytes: 0 };
-  if (resolveStage(options.config) === 'off') {
-    return { ...none, reason: 'stage_off' };
-  }
+  const snap = isPlainObject(snapshot) ? snapshot : {};
+  const { key: projectKey, source: projectIdSource } = projectKeyFor(snap, options);
+  const stageOff = resolveStage(options.config) === 'off';
 
   const resolved = await resolveSupportDir({
     homeDir: options.homeDir,
     env: options.env,
     platform: options.platform,
   });
+
+  if (stageOff) {
+    // Kill switch: previously-owned support material for this project must
+    // not survive the switch. Best-effort — never blocks, never touches
+    // foreign files, skips silently when Documents cannot resolve.
+    if (resolved.ok) {
+      try {
+        await invalidateSupportView(path.join(resolved.dir, projectDirName(projectKey)));
+      } catch {
+        // invalidation is best-effort; the skip result is unchanged
+      }
+    }
+    return { ...none, reason: 'stage_off' };
+  }
+
   if (!resolved.ok) {
     return { status: 'degraded', reason: resolved.reason, bytes: 0 };
   }
-  const dir = resolved.dir;
 
   // The support path itself must be a real directory — never a symlink,
   // never a foreign file. Missing is fine; we create it.
+  try {
+    const st = await fs.promises.lstat(resolved.dir);
+    if (st.isSymbolicLink()) {
+      return { ...none, reason: 'support_path_symlink' };
+    }
+    if (!st.isDirectory()) {
+      return { ...none, reason: 'support_path_not_directory' };
+    }
+  } catch (err) {
+    if (!err || err.code !== 'ENOENT') {
+      return { status: 'degraded', reason: ioReason(err), bytes: 0 };
+    }
+  }
+
+  // Per-project isolation: this project's material lives in its own
+  // proj-<sha256(key).slice(0,12)> subdirectory so alternating projections
+  // from sibling projects never share or clobber a manifest.
+  const dir = path.join(resolved.dir, projectDirName(projectKey));
   try {
     const st = await fs.promises.lstat(dir);
     if (st.isSymbolicLink()) {
@@ -277,7 +413,7 @@ export async function projectSupport(snapshot = {}, options = {}) {
   };
 
   // --- collect + double-gate ---
-  const raw = await collectRecords(isPlainObject(snapshot) ? snapshot : {}, coverage);
+  const raw = await collectRecords(snap, coverage);
   coverage.records_in = raw.length;
 
   const kept = [];
@@ -314,8 +450,8 @@ export async function projectSupport(snapshot = {}, options = {}) {
   coverage.records_projected = projected.length;
 
   const projectRef =
-    typeof snapshot.project_ref === 'string' && snapshot.project_ref.length > 0
-      ? snapshot.project_ref
+    typeof snap.project_ref === 'string' && snap.project_ref.length > 0
+      ? snap.project_ref
       : (kept.find((r) => typeof r.project_ref === 'string') || {}).project_ref;
   const projectPseudonym = projectRef
     ? `proj-${sha256Hex(`${salt}:project:${projectRef}`).slice(0, 16)}`
@@ -390,7 +526,7 @@ export async function projectSupport(snapshot = {}, options = {}) {
   coverage.truncated_records += recordLines.length - keptLines;
   files['records.jsonl'] = keptLines > 0 ? `${recordLines.slice(0, keptLines).join('\n')}\n` : '';
 
-  const manifest = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files });
+  const manifest = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files, projectIdSource });
   files['manifest.json'] = `${JSON.stringify(manifest, null, 2)}\n`;
 
   // --- write phase: per-file atomic temp-rename, manifest last ---

@@ -1,6 +1,6 @@
 # TASK-001 — Path semantics + per-project layout + disable/invalidation
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -90,3 +90,16 @@ yarn vitest run tests/core/observability/support.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- `EXECUTOR_MODEL: devin/swe-2`
+- RED (before implementation): `yarn vitest run tests/core/observability/support.test.js` → `Tests 22 failed | 11 passed (33)` — new TASK-001 describes fail on missing `proj-*` layout, absent `project_id_source`, missing `invalidateSupportView` export, posix join under injected win32; existing tests fail on flat-layout assumptions.
+- GREEN (after): same command → `Tests 33 passed (33)`.
+- Changes:
+  - `src/core/observability/support/paths.js` — `pathFor(platform)` picks `path.win32`/`path.posix`; all candidate joins + final `dir` join use it; candidates and typed reasons unchanged.
+  - `src/core/observability/support/projector.js` — `projectKeyFor` (precedence options.projectKey > snapshot.project_key > options.projectRoot > 'unknown'), `projectDirName` = `proj-<sha256(key).slice(0,12)>`; stage-off resolves Documents and best-effort calls `invalidateSupportView` on the project's prior dir before returning `{status:'skipped',reason:'stage_off',bytes:0}`; resolved-dir and proj-dir both lstat-checked (symlink/not_directory typed skips); manifest gains additive `project_id_source`; new export `invalidateSupportView(dir)` — manifest-with-our-format list ∪ `isOwnedName` ∪ `digest-*`, regular files only, symlinked/missing dir → `{ok:true,removed:[]}`/`{ok:false,reason:'unsupported_file_type'}`, never follows symlinks.
+  - `tests/core/observability/support.test.js` — +12 tests in 3 new describes; `projDirOf` helper; existing reads repointed to proj dir (behavior change, not re-pinning).
+  - `tests/core/observability/rollout.test.js` — `projDirOf` helper; e2e bundle validation pointed at proj dir.
+- Regression: `yarn vitest run tests/core/observability` → `399 passed | 1 failed` — sole failure is `docs:render:check` CLAUDE.md/AGENTS.md DRIFT, pre-existing on main (verified by running the command in main checkout).
+- Notes: symlinked support dir is refused with `unsupported_file_type` inside `invalidateSupportView` (dir-level), while projector path checks keep their `support_path_symlink`/`support_path_not_directory` vocabulary.

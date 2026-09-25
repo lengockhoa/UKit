@@ -208,7 +208,7 @@ function zipStore(entries) {
     ch.writeUInt16LE(0, 32);
     ch.writeUInt16LE(0, 34);
     ch.writeUInt16LE(0, 36);
-    ch.writeUInt32LE(0, 38);
+    ch.writeUInt32LE(e.externalAttrs ?? 0, 38); // unix mode << 16
     ch.writeUInt32LE(offset, 42);
     centrals.push(Buffer.concat([ch, nameBuf]));
     offset += 30 + nameBuf.length + compressed.length;
@@ -397,6 +397,160 @@ describe('validateSupportBundle — hostile archives rejected', () => {
     const res = await validateSupportBundle({ buffer: zip });
     expect(res.ok).toBe(false);
     expect(res.reason).toBe('unsupported_compression');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2b. single-folder OS zip unwrap + hostile vectors (TASK-002)
+// ---------------------------------------------------------------------------
+
+/** Recompute manifest.json after mutating a bundle file set. */
+function remanifest(files) {
+  const rest = { ...files };
+  delete rest['manifest.json'];
+  const manifest = buildManifest({ files: rest });
+  files['manifest.json'] = `${JSON.stringify(manifest, null, 2)}\n`;
+  return files;
+}
+
+/** Build a zip whose every member is prefixed `Folder/…` (OS "Compress folder"). */
+function folderZip(files, prefix, { deflate = false, includeDirEntry = false } = {}) {
+  const members = [];
+  if (includeDirEntry) members.push({ name: `${prefix}/`, data: Buffer.alloc(0) });
+  for (const [name, content] of Object.entries(files)) {
+    members.push({
+      name: `${prefix}/${name}`,
+      data: Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8'),
+      method: deflate ? 8 : 0,
+    });
+  }
+  return zipStore(members);
+}
+
+describe('validateSupportBundle — one-folder zip unwrap (TASK-002)', () => {
+  it('accepts a real OS "Compress folder" zip: single shared prefix stripped, checksums verified', async () => {
+    const zip = folderZip(buildBundleFiles(), 'UKit Support', { includeDirEntry: true });
+    const res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(true);
+    expect(res.bundle.checksums_verified).toBe(true);
+    expect(res.bundle.format).toBe(SUPPORT_FORMAT);
+    expect(res.bundle.records.length).toBe(2);
+  });
+
+  it('accepts mixed DEFLATE + STORED members inside a one-folder zip', async () => {
+    const files = buildBundleFiles();
+    const members = [
+      { name: 'UKit Support/', data: Buffer.alloc(0) },
+      ...Object.entries(files).map(([name, content], i) => ({
+        name: `UKit Support/${name}`,
+        data: Buffer.from(content, 'utf8'),
+        method: i % 2 === 0 ? 8 : 0,
+      })),
+    ];
+    const res = await validateSupportBundle({ buffer: zipStore(members) });
+    expect(res.ok).toBe(true);
+    expect(res.bundle.records.length).toBe(2);
+  });
+
+  it('rejects mixed-root archives (a/x.md + root.md, a/x.md + b/y.md) with the real typed reason', async () => {
+    for (const members of [
+      [
+        { name: 'a/x.md', data: Buffer.from('x') },
+        { name: 'root.md', data: Buffer.from('y') },
+      ],
+      [
+        { name: 'a/x.md', data: Buffer.from('x') },
+        { name: 'b/y.md', data: Buffer.from('y') },
+      ],
+    ]) {
+      const res = await validateSupportBundle({ buffer: zipStore(members) });
+      expect(res.ok).toBe(false);
+      expect(res.reason).toBe('unsafe_entry_name'); // pinned observed reason
+    }
+  });
+
+  it('rejects traversal under the shared prefix (UKit Support/../evil.md)', async () => {
+    const escapeDir = tmp('ukit-escape-prefix-');
+    const marker = path.join(escapeDir, 'evil.md');
+    const zip = zipStore([
+      { name: 'UKit Support/manifest.json', data: Buffer.from('{}') },
+      { name: 'UKit Support/../evil.md', data: Buffer.from('pwned') },
+    ]);
+    const res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('unsafe_entry_name');
+    expect(fs.existsSync(marker)).toBe(false);
+  });
+
+  it('rejects an archive containing only prefix dir entries (no files)', async () => {
+    const zip = zipStore([{ name: 'UKit Support/', data: Buffer.alloc(0) }]);
+    const res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('missing_manifest');
+  });
+});
+
+describe('validateSupportBundle — hostile zip vectors (TASK-002)', () => {
+  it('rejects a unix symlink member (external attrs mode 0120000)', async () => {
+    const files = buildBundleFiles();
+    const zip = zipStore([
+      { name: 'manifest.json', data: Buffer.from(files['manifest.json']) },
+      {
+        name: 'evil.md',
+        data: Buffer.from('/etc/passwd'),
+        externalAttrs: (0o120777 << 16) >>> 0, // unix S_IFLNK in upper 16 bits
+      },
+    ]);
+    const res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('symlink_entry');
+    expect(res.details.name).toBe('evil.md');
+  });
+
+  it('rejects a nested-archive member nested.zip listed in the manifest', async () => {
+    const files = buildBundleFiles();
+    files['nested.zip'] = zipStore([{ name: 'x.md', data: Buffer.from('x') }]);
+    remanifest(files);
+    const res = await validateSupportBundle({ buffer: zipOfFiles(files) });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('unsupported_file_type'); // pinned literal reason
+    expect(res.details.name).toBe('nested.zip');
+  });
+
+  it('leading junk before a valid archive rejects with corrupt_central_directory (pinned behavior)', async () => {
+    const junk = Buffer.concat([Buffer.from('JUNK'), crypto.randomBytes(256)]);
+    const zip = Buffer.concat([junk, zipOfFiles(buildBundleFiles())]);
+    const res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(false);
+    // documented actual: cd_offset is absolute, so prepended junk shifts
+    // the declared central-directory location into junk bytes.
+    expect(res.reason).toBe('corrupt_central_directory');
+  });
+
+  it('oversized entry, truncated archive and wrong CRC still reject under the unwrap path', async () => {
+    // oversized member inside a prefixed archive
+    const big = Buffer.alloc(17 * 1024 * 1024, 0x61);
+    let zip = zipStore([
+      { name: 'UKit Support/manifest.json', data: Buffer.from('{}') },
+      { name: 'UKit Support/huge.md', data: big },
+    ]);
+    let res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('entry_too_large');
+
+    // truncated archive
+    res = await validateSupportBundle({ buffer: zipOfFiles(buildBundleFiles()).subarray(0, 40) });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('not_a_zip');
+
+    // wrong CRC on a prefixed member
+    zip = zipStore([{ name: 'UKit Support/manifest.json', data: Buffer.from('{}') }]);
+    zip.writeUInt32LE(0xdeadbeef, 14); // corrupt local+central crc fields
+    const cdOff = zip.readUInt32LE(zip.length - 22 + 16);
+    zip.writeUInt32LE(0xdeadbeef, cdOff + 16);
+    res = await validateSupportBundle({ buffer: zip });
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('entry_integrity');
   });
 });
 
