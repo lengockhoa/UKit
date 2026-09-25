@@ -1,6 +1,6 @@
 # TASK-003 — G5: deterministic completion-evidence evaluator
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -81,3 +81,12 @@ git diff --exit-code -- template_project/.claude/ukit/runtime/execution-ledger.m
   operationRefs, vmStatus?, modelJudgment?, now? }) → CompletionVerdict`
   (frozen SPEC §4). This is the only writer of the `CompletionVerdict`
   shape; TASK-004 consumes it.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done
+- Files: `src/core/agentRuntime/completionGate.js` (new), `tests/core/agentRuntime/completionGate.test.js` (new, 12 tests covering all 6 required cases + 4b/5b/6b/6c precedence edges + verdict vocabulary).
+- RED: initial run failed on missing module (`Failed to load url ../../../src/core/agentRuntime/completionGate.js`).
+- GREEN: `vitest run tests/core/agentRuntime/completionGate.test.js` → 12/12 passed; `vitest run tests/core/agentRuntime/` → 15 files, 155 tests passed; `git diff --exit-code -- template_project/.claude/ukit/runtime/execution-ledger.mjs` → empty.
+- Design: `evaluateCompletionEvidence` matches each requirement to a check via `check.requirementId === req.id` or `req.checkId === check.checkId`. Check status normalized (passed/failed/warning/unproven); staleness = evidence patchId/head mismatch vs `operationRefs` → `staleEvidence[]` + FIX_REQUIRED. Precedence enforced: FAILED (any failed check, vm `failed`/`cancelled`) > FIX_REQUIRED (stale evidence, non-zero `exitStatus`, vm `recovery_required`) > MORE_EVIDENCE (missing/warning/unproven requirement, vm in-flight) > PASS. `modelJudgment` recorded on the frozen verdict; non-'pass' downgrades PASS→MORE_EVIDENCE, 'pass' can never promote. Only import is `isTerminal` from `./contract.js`; `now` injectable; verdict `Object.freeze`d (SPEC §4 fields + `staleEvidence`/`warnings`/`vmStatus`/`modelJudgment`/`evaluatedAt` for named-evidence requirements).

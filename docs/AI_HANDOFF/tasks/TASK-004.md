@@ -87,3 +87,13 @@ yarn test   # wave boundary
   `evaluateCompletion` result shape as recorded fixture input only.
 - Produces: `runQualityShadow({ fixtures }) → { rows, summary }` frozen in
   SPEC §4; four new `decisionRuntime.*` stage keys.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done — scoped suites green; full `yarn test` fails identically on a clean stash baseline (~55 files: consistency/audit/hooks/observability spawn-type failures) → pre-existing worktree-baseline breakage, not attributable to this diff.
+- Files: `src/core/agentRuntime/qualityComparison.js` (new), `src/core/runtimeConfig.js` (four pinned keys + validation loop), `tests/core/agentRuntime/qualityShadow.test.js` (new, 8 tests), `tests/core/agentRuntime/flagOffG5.test.js` (new, 5 tests).
+- RED: `runQualityShadow` module missing → import failure; flags test failed on absent keys (valid=true, resolve → 'off' via missing path, no `decisionRuntime.quality must be an object.` error).
+- GREEN: `vitest run tests/core/agentRuntime/qualityShadow.test.js tests/core/agentRuntime/flagOffG5.test.js` → 13/13 passed; `vitest run tests/core/agentRuntime/ tests/decision/` → 28 files, 286 tests passed.
+- Design: `runQualityShadow({fixtures, evaluator?})` is async pure replay. `evaluator` injectable (spy-proven to receive only the recorded `evidence` object); default lazy-imports `./completionGate.js` so the module lands safely when TASK-003 ships same-wave. Ledger verdict mapping per `execution-ledger.mjs evaluateCompletion`: `complete:true` or `continue:false` (loud release) → released; `continue:true` → blocked; non-boolean `continue` → unverifiable. Gate: `PASS` → released; `MORE_EVIDENCE|FIX_REQUIRED|FAILED` → blocked. Kinds: agree / stricter (ledger released where gate blocks; counted in `falsePassBlocks`) / looser (gate released where ledger blocked) / unverifiable (never guessed). Rows + summary frozen; deterministic (double-run asserted equal).
+- Config: `decisionRuntime.{adapters,context,completion,quality}` added to `buildDefaultRuntimeConfig` at `{stage:'off'}` and to the existing per-key validation loop — absent → valid + 'off'; malformed → error + 'off'; sibling keys untouched.
