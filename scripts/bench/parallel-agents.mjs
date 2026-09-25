@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const SLOWDOWN_LIMIT = 2.0;
 
@@ -121,6 +122,28 @@ function fail(msg) {
   process.exit(1);
 }
 
+// BUG-C27-24: `wallClockMs === 0` (a sub-ms --cmd) made the base `base` 0 →
+// every slowdownFactor NaN → `eligible` empty → `eligible.reduce(..., eligible[0])`
+// dereffed undefined and threw a cryptic TypeError AFTER the whole benchmark ran.
+// `wallClockMs === 0` is below Date.now() resolution for a spawned child, so it is
+// marked unmeasurable and excluded; an empty `eligible` yields recommended=null so
+// main() fails with a clear message, and the reduce is seeded with rows[0] so it can
+// never deref undefined.
+export function computeRecommendation(rows) {
+  const base = rows[0].wallClockMs;
+  for (const row of rows) {
+    row.unmeasurable = row.wallClockMs === 0 || base === 0;
+    row.slowdownFactor = base === 0 ? NaN : row.wallClockMs / base;
+    row.perRunCost = row.wallClockMs / row.n;
+  }
+  const eligible = rows.filter((r) => !r.unmeasurable && r.slowdownFactor <= SLOWDOWN_LIMIT);
+  const recommended = eligible.length === 0
+    ? null
+    : eligible.reduce((best, r) => (r.perRunCost < best.perRunCost ? r : best), rows[0]).n;
+  return { recommended, eligible };
+}
+
+
 async function main() {
   const opts = (() => {
     try {
@@ -145,22 +168,18 @@ async function main() {
     // eslint-disable-next-line no-await-in-loop -- levels are measured sequentially on purpose
     rows.push(await runLevel(n, opts.cmd));
   }
-  const base = rows[0].wallClockMs;
-  for (const row of rows) {
-    row.slowdownFactor = row.wallClockMs / base;
-    row.perRunCost = row.wallClockMs / row.n;
+  const { recommended } = computeRecommendation(rows);
+  if (recommended === null) {
+    fail('no level met slowdown limit (base wall clock 0ms?) — benchmark is unmeasurable; rerun with a slower --cmd');
   }
-
-  const eligible = rows.filter((r) => r.slowdownFactor <= SLOWDOWN_LIMIT);
-  const recommended = eligible.reduce((best, r) => (r.perRunCost < best.perRunCost ? r : best), eligible[0]).n;
 
   const loadAvgEnd = os.loadavg();
   const finishedAt = new Date().toISOString();
 
   const result = {
     cpuCount,
-    levels: rows.map(({ n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut }) => ({
-      n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut,
+    levels: rows.map(({ n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut, unmeasurable }) => ({
+      n, wallClockMs, slowdownFactor, perRunCost, failures, concurrencyHighWaterMark, timedOut, unmeasurable,
     })),
     recommended,
     measurementConditions: { loadAvgStart, loadAvgEnd, startedAt, finishedAt, cpuCount },
@@ -173,7 +192,7 @@ async function main() {
     console.log(
       String(r.n).padStart(4)
       + '  ' + String(r.wallClockMs).padStart(12)
-      + '  ' + r.slowdownFactor.toFixed(2).padStart(15)
+      + '  ' + (r.unmeasurable ? 'unmeasurable'.padStart(15) : r.slowdownFactor.toFixed(2).padStart(15))
       + '  ' + r.perRunCost.toFixed(1).padStart(11)
       + '  ' + String(r.failures).padStart(8)
       + '  ' + String(r.concurrencyHighWaterMark).padStart(23),
@@ -199,4 +218,7 @@ async function main() {
   }
 }
 
-main().catch((err) => fail(err && err.message ? err.message : String(err)));
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  main().catch((err) => fail(err && err.message ? err.message : String(err)));
+}

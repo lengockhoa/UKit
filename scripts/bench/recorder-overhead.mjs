@@ -84,8 +84,17 @@ function gitRevision() {
 }
 
 // --- workload: corpus records → hook-telemetry-shaped rows ------------------
-const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
-const sourceRecords = corpus.traces.flatMap((t) => t.records);
+let corpus;
+let sourceRecords;
+try {
+  corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+  sourceRecords = corpus.traces.flatMap((t) => t.records);
+} catch {
+  console.error(
+    `recorder-overhead: cannot load ${corpusPath} — run 'node scripts/bench/data-foundation.mjs --fixture' first`,
+  );
+  process.exit(1);
+}
 const events = sourceRecords.map((r, i) => ({
   v: 1,
   ts: Date.parse(r.wall_time_utc),

@@ -1,6 +1,6 @@
 # TASK-013 — parallel-agents.mjs: zero wall-clock → empty eligible → reduce crash
 
-- Status: `ready`
+- Status: `done`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -18,6 +18,7 @@
 - `scripts/bench/parallel-agents.mjs` — recommendation math (:148-155): `if (eligible.length === 0) fail('no level met slowdown limit (base wall clock 0ms?)')`; reduce seeded `rows[0]`; wallClockMs===0 → marked unmeasurable.
 
 ## Progress
+- 2026-09-25T19:02:00+07:00 · milestone: green-guard-empty-eligible · last-green: 7/7 pass `vitest run tests/scripts/parallelAgentsTimeout.test.js` · files: scripts/bench/parallel-agents.mjs, tests/scripts/parallelAgentsTimeout.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -61,3 +62,15 @@ yarn vitest run tests/scripts/parallelAgentsTimeout.test.js
 (chưa có comment)
 
 ---
+2026-09-25 · Exec013 — chose small pure-function extraction (`computeRecommendation`, exported + `isMain` guard per runGold.mjs:214 convention) so the base=0 math path is unit-testable — `spawn` floors at ~3-5ms so `wallClockMs=0` cannot be reproduced via spawnSync. Spec's `fail()` message used verbatim when `recommended === null`; JSON `--out` explicitly skipped on that path (allowed by test case 4). Also marked `wallClockMs===0` rows `unmeasurable` in table+JSON per spec "treat wallClock 0 as unmeasurable". Task-file `Status:` flipped to `done`; INDEX.md untouched per contract.
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: omp:feature-implementer (Exec013)
+- RED_OUTPUT: `../../node_modules/.bin/vitest run tests/scripts/parallelAgentsTimeout.test.js` → 4 new tests failed `TypeError: computeRecommendation is not a function` (3 pre-existing passed).
+- VERIFICATION OUTPUT: `../../node_modules/.bin/vitest run tests/scripts/parallelAgentsTimeout.test.js` → Test Files 1 passed (1), Tests 7 passed (7). `yarn vitest ...` fails `Command "vitest" not found` — worktree has no node_modules (documented); equivalent binary used. Smoke: `node scripts/bench/parallel-agents.mjs --levels 1,2 --cmd "sleep 0.05"` exits 0, prints table + `recommended: 2`, writes JSON. No eslint binary in node_modules — lint not runnable in worktree.
+- Status: DONE
+- Note: script-level behavior only; `unmeasurable` added to JSON levels rows; fail() exits 1 before --out write on empty eligible (explicit skip, per test case 4).
+

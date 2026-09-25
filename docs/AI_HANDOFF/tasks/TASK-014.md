@@ -19,6 +19,8 @@ Corpus fixture load+shape runs at module top level (:87-88) with zero guards —
 
 ## Progress
 
+- 2026-09-25T19:00:46+0700 · milestone: guard-top-level-corpus-load · last-green: vitest recorderOverhead.test.js 4/4 + recorder.test.js 8/8 (12/12) · files: scripts/bench/recorder-overhead.mjs, tests/scripts/recorderOverhead.test.js, docs/AI_HANDOFF/tasks/TASK-014.md · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
