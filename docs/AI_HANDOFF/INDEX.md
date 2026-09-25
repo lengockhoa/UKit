@@ -5,16 +5,10 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C65 — decision-first-runtime G3 (DR-05 decision scheduling), omp-scoped.
+Cycle: none — C65 archived to archive/cycle-65/ (all tasks done). Queued remainder: decision-first-runtime G4–G7.
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001|Deterministic runtime event pre-filter (runtimeFilter.js)|P1|M|done|-|-|tasks/TASK-001.md|
-|TASK-002|Bounded priority scheduler + burst coalescing (runtimeScheduler.js)|P1|M|done|-|-|tasks/TASK-002.md|
-|TASK-003|Registered semantic decisions + fallback + scheduler flag (runtimeDecide.js)|P1|M|done|-|-|tasks/TASK-003.md|
-|TASK-004|Gateway cost/latency measurement evidence|P2|S|done|-|-|tasks/TASK-004.md|
+|TASK-C65 | C65 decision-first-runtime G3 — 4/4 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-65/ |
 
-Wave map: W1 = TASK-001 ∥ TASK-002 · W2 = TASK-003 ∥ TASK-004 (W2 needs only
-frozen SPEC §4 shape; both waves internally parallel).
-
-Updated: 2026-09-25 (C65 planned — G4–G7 remain queued)
+Updated: 2026-09-24 (C65 finalized + archived)

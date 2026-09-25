@@ -582,3 +582,11 @@ so no non-header line of a moved entry exists in both files.
 - **Supervisor** (`supervisor.js`, 508 lines): createSupervisor — owned-only spawn, (pid,startTime) fence, serialized transition chain per op, cancel via -pgid group kill, wall timeout → cancel_pending→cancelled, disableLaunches/enableLaunches kill switch (typed refuse, zero writes, evidence preserved), reconcile() delegates to recovery.js. Fix round: real impl recovered after copy-back race overwrote it with stub.
 - **Recovery** (`recovery.js` + `decisionRuntime.supervisor` flag): reconcileOwnedOperations — start_unconfirmed/orphan_possible/live_mismatch/exited_unconfirmed/launch_disabled/stale_owner + idempotent terminal backfill; flag off default; zero spawn/kill proven by spies.
 - 4/4 approved (1 fix round: TASK-003 impl restored); pushed d646eb5e. G3–G7 remain queued.
+
+## 2026-09-24 — Cycle C65: decision-first-runtime G3 (decision scheduling, omp-scoped)
+
+- **Filter** (`src/decision/runtimeFilter.js`): deterministic pre-filter — terminal→local_transition/critical, progress coalesced by opId+class, stalled/timeout→policy or runtime.stall_action.v1, ambiguities→runtime.wake_needed.v1, permission/input→escalate, malformed→ignore.
+- **Scheduler** (`src/decision/runtimeScheduler.js`): 3-tier queue — critical bypasses bound/coalescing; progress latest-wins coalescing; typed queue_full/fallback; throw→invalid, timeout→timeout; close() clears timers, DrainReport.
+- **Decide** (`src/decision/runtimeDecide.js` + registry runtime family): model called only for registered model_decision keys (spy-verified); all failure modes → frozen conservative fallback; DECISION_KEY_PATTERN allows snake_case; `decisionRuntime.scheduler` flag off-default.
+- **Measurement** (`scripts/measure-decision-gateway.mjs` + inventory/g3-gateway-measurement.{json,md}): live probe — gateway reachable but rejected all 20 tool-batch calls (endpoint-rejected) → availability=unavailable, cost=unknown, latencies null; honest no-fabrication verdict.
+- 4/4 approved (0 fix rounds); pushed 57fa2eae. G4–G7 remain queued.
