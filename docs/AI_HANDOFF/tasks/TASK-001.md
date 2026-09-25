@@ -1,7 +1,6 @@
 # TASK-001 — Deterministic rebuild + store digest + cohort denominators
 
-- Status: `ready`
-- Size: `L`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
@@ -83,3 +82,52 @@ yarn vitest run tests/core/observability/
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+RED (pasted):
+
+```
+FAIL  tests/core/observability/rebuild.test.js
+Error: Failed to load url ../../../src/core/observability/analytics/storeDigest.js
+(resolved id: ../../../src/core/observability/analytics/storeDigest.js) —
+Does the file exist?   0 tests collected, suite failed to load.
+```
+
+GREEN: `tests/core/observability/rebuild.test.js` — 6/6 pass:
+byte-identical `digestStoreHash` over recorder-written corpus (case 1 +
+input-order-shuffle canonicalization), `token_source=UNKNOWN` cohort with
+records/traces denominators and null resource_total (case 2), truncated
+tail + corrupt line + checksum-mismatch quarantine surfacing in digest
+gap counters and cohort coverage.open_spans (case 3), deterministic +
+capped render with explicit `[truncated: store digest exceeded byte cap]`
+marker (case 4), untraced records counted as `untraced_records=3` and
+never grouped into a phantom trace/cohort (case 6). Case 5 (parallel
+critical path → max, never sum) audited: already GREEN in
+`analytics.test.js` ("parallel branches take the max, never the sum") —
+recorded, no manufactured RED; store-level causal path flows through
+`cohort.aggregates.critical_path_max`.
+
+Implementation: `analytics/storeDigest.js` (`renderStoreDigest`,
+`digestStoreHash`, `STORE_DIGEST_MAX_BYTES=16KB`, stable-key canonical
+serialization + sha256, trace order sorted by trace_id) and
+`analytics/cohorts.js` (`cohortize` → Map sorted by key; keys
+`operation=…|model_version=…|token_source=…|telemetry=…`; missing fields
+→ `UNKNOWN`; sorted-unique sources `'+'`-joined for mixed). Both pure —
+only `node:crypto` import, zero fs calls. `rebuild.js` unchanged: audit
+found no nondeterminism gap (summaries already sorted by trace_id;
+coverage already carries untraced/corrupt/partial/quarantined counters);
+no edits without a failing test.
+
+Verification: `rebuild.test.js` 6/6; `analytics.test.js` +
+`digest.test.js` 10/10; `tests/core/observability/` 382/383 — the single
+failure (`rollout.test.js` docs:render:check parity) reproduces
+byte-identical on clean main (pre-existing environmental failure,
+unrelated to this slice). `node scripts/bench/data-foundation.mjs
+--analytics` green. Work left UNCOMMITTED per contract.
+
+Frozen signatures (TASK-002/TASK-003 depend): `renderStoreDigest
+(rebuildResult, opts?) → string`; `digestStoreHash(rebuildResult) → hex`;
+`cohortize(summaries) → Map`.
