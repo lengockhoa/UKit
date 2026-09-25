@@ -1,8 +1,8 @@
 Command: handoff-fullstack
 Goal: Deep full-codebase sweep — find ≥20 real execution-path bugs with rootcause+evidence, plan and fix them.
 Base: main
-Phase: I3
-Cursor: plan committed (804df19c + review R1 approved); 17 tasks all ready, single wave → 9 batches of ≤2
-Next: wave-1 batch 1 — TASK-001 + TASK-002 worktrees + executors
+Phase: done
+Cursor: C79 complete — 22 new bugs, 17/17 tasks approved, 1 fix round, archived cycle-79
+Next: none
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 0/2
+QuietScans: 2/2
