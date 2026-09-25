@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute ukit-memory W3 slice (M03-01..M03-04): benchmark harness, lexical vs inverted-index vs SQLite+FTS5 ablation, SQLite viability spike, storage decision gate G3.
+Goal: Execute ukit-memory W4 slice — JSON branch (G3 verdict=json): M04-J1 guarded RMW hardening + bounded cache/index + safe backup/restore + corruption diagnostic; M04-01 migration v1→v2 separation with deterministic mapping, dry-run, idempotency, tombstone precedence. M04-S1/S2 (SQLite EXP) skipped per G3.
 Base: main
 Phase: P2.5
-Cursor: P2 planning done — SPEC.md + PLAN.md + tasks/TASK-001..006 + INDEX.md + ACTIVE.md written (6 tasks, 4 waves)
-Next: plan review (code-reviewer, REVIEW_TARGET_TYPE=plan on PLAN.md), then Phase 3 wave 1 (TASK-001 + TASK-002 parallel)
+Cursor: P2 planning done — SPEC.md, PLAN.md (Model-Tier Guard Override, OVERRIDE_APPROVED_BY: human), tasks/TASK-001..006, INDEX.md (6 ready, 3 waves), ACTIVE.md written
+Next: plan review — spawn code-reviewer (REVIEW_TARGET_TYPE=plan) on PLAN.md + SPEC.md + tasks; then Phase 3 wave 1 (TASK-001 ∥ TASK-002)
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/1

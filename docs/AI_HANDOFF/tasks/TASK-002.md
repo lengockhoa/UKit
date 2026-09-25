@@ -1,0 +1,109 @@
+# TASK-002 — Guarded RMW completion + generation monotonicity (M04-J1a)
+
+- Status: `ready`
+- Size: `L`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §1, §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-004, FR-005; §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Prove and close the guarded read-modify-write contract end to end: every
+write to project/user `records.json` funnels through `mutateMemory` →
+`mutateRecordStore` under the shared file lock; `generation` is strictly
+`prior+1` per persisted write; multi-process bursts lose zero updates;
+crash mid-write is all-or-nothing.
+
+## Target Files
+
+- `src/core/memory/recordStore.js` — verify/ensure `generation` passed to
+  `writeRecordStore` is `prior.generation + 1` (never caller-supplied
+  backwards); add explicit assertion/comment; keep quarantine + lock
+  contract unchanged.
+- `src/core/memory/mutateMemory.js` — audit only; edit only if a guard
+  gap is found (e.g. an op path that skips tombstone/idempotency).
+- `src/core/memory/storeV2.js`, `src/core/memory/userMemory.js`,
+  `src/core/memory/store.js`, `src/core/memory/deltaOverlays.js`,
+  `src/core/memory/learningCandidates.js` — audit only; edit only if a
+  direct `writeRecordStore`/`writeJson` bypass on the records path is
+  found (route it through `mutateMemory`).
+- `tests/core/memoryRmwStress.test.js` (new) — cases 3–6.
+- `tests/core/recordStoreDurability.test.js` — extend: generation
+  monotonicity + write-path guard (cases 1–2).
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit (guard) | static scan: no module outside `recordStore.js`/`mutateMemory.js` writes the records path | zero bypass hits (allowlist asserted) | repo source tree |
+| 2 | unit (generation) | two sequential persisted mutations | generation increases by exactly 1 each time | temp store |
+| 3 | integration (concurrent) | 2 child processes × 10 `mutateMemory` adds on one store | 20 records persisted, 0 lost, generation == start + 20 | temp project store |
+| 4 | edge (crash) | kill writer between tmp write and rename | store readable; doc is pre- or post-write, never torn | fault-injection harness |
+| 5 | edge (crash-journal) | kill between doc rename and journal append | doc committed; retried idempotency key does not duplicate | fault-injection harness |
+| 6 | edge (mixed ops) | concurrent add+update+forget on same record | final state consistent; no resurrection of forgotten record | temp store |
+
+## Test Files
+
+- `tests/core/memoryRmwStress.test.js` (new) — cases 3–6.
+- `tests/core/recordStoreDurability.test.js` — cases 1–2.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/memoryRmwStress.test.js tests/core/recordStoreDurability.test.js tests/core/mutateMemory.test.js
+git diff --check
+```
+
+Lint/typecheck: N/A — package.json defines no lint/typecheck script.
+Test selection: tests-map.json maps `recordStore.js` →
+`recordStoreDurability.test.js`, `mutateMemory.js` → `mutateMemory.test.js`;
+new stress file added for multi-process cases.
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED first).
+- [ ] Guard test proves no write bypass (SPEC FR-004).
+- [ ] Generation strictly monotonic; 0 lost updates in multi-process
+      burst; crash injection all-or-nothing (SPEC FR-005).
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none) — wave 1, parallel with TASK-001 (disjoint files).
+
+## Interfaces
+
+- Consumes: `mutateRecordStore(recordsPath, mutate, opts)` and
+  `mutateMemory(target, envelope)` — existing signatures unchanged.
+- Produces: generation monotonicity guarantee relied on by TASK-003
+  (index invalidation keys on generation) and TASK-004 (backup manifest
+  records generation).
+
+---
+
+## Discussion
+
+### 2026-09-25 · planner · devin/swe-2
+W2 already built the lock+quarantine+journal machinery — this task is
+hardening/proof, not redesign. The static guard test (case 1) is the
+durable win: it fails CI the day anyone adds a `writeJson(recordsPath)`
+bypass. Crash-injection uses child-process kill at instrumented points;
+if a clean injection point doesn't exist, add a test-only hook env var
+(`UKIT_TEST_CRASH_AT`) rather than weakening production code.
+
+---
+
+<!--
+Phase 3 executor append `## Executor Report` BÊN DƯỚI dấu phân cách này.
+Phase 4 reviewer append `## Reviewer Verdict` BÊN DƯỚI Executor Report.
+
+Executor Report header contract (REQUIRED — FR-013). The report MUST open with:
+  - EXECUTOR_TOOL: <tool> / EXECUTOR_MODEL: <model> / EXECUTOR_SUBAGENT: <agent> / RED_OUTPUT: <excerpt>
+All four fields are mandatory; missing fields fail the `templates` doc-contract
+check (src/core/docContracts.js).
+-->
