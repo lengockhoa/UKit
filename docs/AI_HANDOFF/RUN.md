@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Drain all remaining queued handoff cycles (user directive: làm hết mấy cái cycle chưa xong).
+Goal: Execute data-foundation W0 G0 slice (DF-00/01 inventory/baseline): source SHA + memory W0 shared dataset → reader/writer/host capability map, synthetic golden traces, metric definitions/baseline, threat model, ADRs; evidence-only, no runtime enablement.
 Base: main
-Phase: done
-Cursor: ALL COMPLETE — C58 (memory W2), C59 (W3, G3=json), C60 (W4 JSON), C61 (W5), C62 (W6), C63-C69 (decision-first-runtime G1-G7); 34/34 tasks approved, 3 fix rounds total; all archived; pushed b7a1a2db
-Next: none — all queued backlogs drained (ukit-memory W0-W6, decision-first-runtime G0-G7)
+Phase: P2.5
+Cursor: P2 planning done — canonical SPEC/PLAN written; TASK-001 (inventory/capability/threat-model/ADRs/glossary) + TASK-002 (metric defs + golden traces + baseline + consistency test) ready, single wave W1 (≤2 parallel); harness verified green at 4e5dcdef.
+Next: Phase 3 — spawn executors for TASK-001 ∥ TASK-002
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 1/1
+QuietScans: 0/2

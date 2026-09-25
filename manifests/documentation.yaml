@@ -763,6 +763,17 @@ entries:
     validation: [manual]
     archive_policy: immutable
     notes: vendor evidence extracted from docs/PROMPT_CACHING.md (DOC-206, TASK-212)
+  - id: docs-decision-runtime-replay
+    path: docs/decision-runtime-replay.md
+    class: canonical
+    audience: [maintainer, user]
+    owner: runtime
+    source_of_truth: docs/decision-runtime-replay.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: C69 G7 operator doc — timeline render, support bundle contents/exclusions, replay limits
 
 # Declared complexity→docs mapping consumed by the router's `docs=` summary segment
 # (src/index/taskRouting.js CONTEXT_LAYER_DOCS mirrors this block; DOC-201 FR-001/002).
