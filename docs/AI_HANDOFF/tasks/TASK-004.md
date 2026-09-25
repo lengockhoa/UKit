@@ -126,3 +126,11 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp (task subagent) / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (AsleepScallop) / RED_OUTPUT: `× runMemory > expand prints the hit block … → Unknown memory subcommand: expand`; `× 9a route-task … → expected '[project_rule] idempotent checkout ru…' to contain '[stale]'`; `× search prints id — snippet [tag] … → no citation/tag in output`
+- Status: done — all 9 task test cases PASS; changes left UNCOMMITTED.
+- Files: `template_project/.claude/ukit/runtime/memory-freshness.mjs` (new, watermark-free mirror, identical verdict strings); `reinject-context.mjs` + `index/route-task.mjs` (record snippet ` [stale]`/` [unknown]` labels, resolved post-limit on ≤2 rendered items only; pool/eligibility/dedup/fingerprint unchanged); `src/cli/commands/memory.js` (`search` prints `<id> — <snippet> [<state≠fresh>] (<kind>:<locator>)`; new `expand` subcommand prints hit JSON + relatedItems; help updated); `tests/cli/memoryCommand.test.js` (cases 5–6); `tests/consistency/memoryFreshnessParity.test.js` (new, cases 1–4, 7–9).
+- VERIFY: `vitest run tests/cli/memoryCommand.test.js tests/consistency/memoryFreshnessParity.test.js tests/consistency/memoryPolicyParity.test.js tests/consistency/installedMirrorSync.test.js` → 91 passed / 5 failed; `git diff --check` clean. The 5 failures (`searches memory by content`, `recalls…` ×2, `shows convention count`, `v2 list prints migrated records`) are PRE-EXISTING on this worktree — identical failures reproduced with my changes stashed (baseline run: 5 ×, same tests). They stem from the wave-2 v2-lane search path, not TASK-004 files.
+- Notes: mirror drops watermarks by design (non-file evidence → `unknown`/`watermark-missing`, parity asserted vs src called without watermarks). `[unknown]` label rendered only when the record carries evidence (no-evidence stays unlabeled per SPEC §9). CLI `expand` did not exist — added per FR-007/SPEC §9. Test fixtures mint a registry under temp HOME (os.homedir spy / env) since repo-scoped records deny on null binding; reinject subprocess needs `input:''` to close stdin.

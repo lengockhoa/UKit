@@ -685,6 +685,72 @@ describe('runMemory', () => {
     expect(entries).not.toContain('v2');
     expect(entries.some((name) => name.startsWith('v1-backup-'))).toBe(false);
   });
+
+  // ---- TASK-004 (M05-01, FR-007): MemoryHit provenance on CLI output ----
+
+  it('search prints id — snippet [tag] (kind:locator) for evidenced v2 records', async () => {
+    const { addRecord } = await import('../../src/core/memory/storeV2.js');
+    const { fileFingerprint } = await import('../../src/core/memory/memoryFreshness.js');
+
+    const evidenceAbs = path.join(tmpDir, 'src', 'keep.js');
+    await fs.mkdir(path.dirname(evidenceAbs), { recursive: true });
+    await fs.writeFile(evidenceAbs, 'stable');
+    const fp = await fileFingerprint(evidenceAbs);
+
+    await addRecord(tmpDir, {
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'idempotent checkout rule',
+      createdBy: 'test',
+      projectId: 'demo-project',
+      evidence: [{ kind: 'file', locator: 'src/keep.js', observed_at: 1, fingerprint: fp, trust_tier: 'verified' }],
+    });
+    await addRecord(tmpDir, {
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'idempotent retry budget',
+      createdBy: 'test',
+      projectId: 'demo-project',
+      evidence: [{ kind: 'file', locator: 'src/gone.js', observed_at: 1, fingerprint: 'fs:1:1', trust_tier: 'verified' }],
+    });
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['search', 'idempotent'] }),
+    );
+
+    // Fresh hit: no tag, citation present.
+    expect(combined).toMatch(/mem_[0-9a-f]{12} — idempotent checkout rule \(file:src\/keep\.js\)/);
+    // Stale hit: [stale] tag + citation.
+    expect(combined).toMatch(/mem_[0-9a-f]{12} — idempotent retry budget \[stale\] \(file:src\/gone\.js\)/);
+    // Labels only — never record meta/bodies beyond the snippet.
+    expect(combined).not.toContain('"meta"');
+    expect(combined).not.toContain('source_fingerprint');
+  });
+
+  it('expand prints the hit block with citation/freshness/reasons', async () => {
+    const { addRecord } = await import('../../src/core/memory/storeV2.js');
+
+    const record = await addRecord(tmpDir, {
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'idempotent checkout rule',
+      createdBy: 'test',
+      projectId: 'demo-project',
+      evidence: [{ kind: 'file', locator: 'src/gone.js', observed_at: 1, fingerprint: 'fs:1:1', trust_tier: 'verified' }],
+    });
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['expand', record.id] }),
+    );
+
+    expect(combined).toContain(record.id);
+    expect(combined).toContain('"citation"');
+    expect(combined).toContain('src/gone.js');
+    expect(combined).toContain('"freshness"');
+    expect(combined).toContain('stale');
+    expect(combined).toContain('"reasons"');
+    expect(combined).toContain('relatedItems');
+  });
 });
 
 // ---- `ukit memory promote` + `ukit memory episode` (TASK-231, SPEC §7) ----

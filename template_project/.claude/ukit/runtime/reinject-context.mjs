@@ -28,6 +28,7 @@ import {
   eligible as memoryRecordEligible,
   resolveProjectIdentityMirror,
 } from './memory-policy.mjs';
+import { resolveRecordFreshness } from './memory-freshness.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): the reinject-context hook passes
 // UKIT_HOOK_DEADLINE_MS so a wedged read can never orphan this process past the hook
@@ -1102,12 +1103,21 @@ async function listMemoryItems(projectRoot) {
   ];
 }
 
-function buildPreviousContextSnippet(item) {
+// M05-01 (FR-008): record snippets carry a freshness label — ' [stale]' or
+// ' [unknown]' — resolved via memory-freshness.mjs for the ≤2 rendered items
+// only. `unknown` is rendered only when the record carries evidence that
+// failed verification; no-evidence records stay unlabeled (token cost).
+function buildPreviousContextSnippet(item, freshness = null) {
   const content = item.content ?? {};
   if (item.type === 'record') {
     const text = String(content.text ?? '').trim();
     const truncated = text.length > 120 ? `${text.slice(0, 117)}...` : text;
-    return `[${content.recordType ?? 'record'}] ${truncated}`;
+    const label = freshness?.state === 'stale'
+      ? ' [stale]'
+      : freshness?.state === 'unknown' && Array.isArray(item.record?.evidence) && item.record.evidence.length > 0
+        ? ' [unknown]'
+        : '';
+    return `[${content.recordType ?? 'record'}] ${truncated}${label}`;
   }
 
   if (item.type === 'project') {
@@ -1206,8 +1216,17 @@ async function buildPreviousContextLines(projectRoot, state, config) {
   if (rankedItems.length === 0) {
     return [];
   }
+  // Freshness is resolved post-limit only — the ≤2 rendered items, never the
+  // pool. Resolver errors degrade to `unknown` and never break the hook.
+  const freshnessById = new Map();
+  await Promise.all(rankedItems.map(async (item) => {
+    if (item.type !== 'record') return;
+    try {
+      freshnessById.set(item.id, await resolveRecordFreshness(item.record, { projectRoot }));
+    } catch { /* absent → unlabeled */ }
+  }));
 
-  return [`- Previous context: ${rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | ')}`];
+  return [`- Previous context: ${rankedItems.map((item) => buildPreviousContextSnippet(item, freshnessById.get(item.id))).join(' | ')}`];
 }
 
 // BUG-C23-13: only run main() on direct CLI invocation — an unguarded bottom

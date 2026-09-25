@@ -23,7 +23,7 @@ import { createBackup, restoreBackup, diagnoseStore } from '../../core/memory/st
 import { mutateMemory } from '../../core/memory/mutateMemory.js';
 import { redactWritePayload } from '../../core/memory/writeGuard.js';
 import { deletePromptCacheEntries } from '../../core/token/index.js';
-import { getContextInjection, search } from '../../core/memory/retrieval.js';
+import { expand, getContextInjection, search } from '../../core/memory/retrieval.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { buildUserPaths } from '../../core/userPaths.js';
@@ -887,8 +887,42 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
     }
 
     for (const result of results) {
-      console.log(`${result.id} — ${result.summary}`);
+      // FR-007: `<id> — <snippet> [<freshness≠fresh>] (<kind>:<locator>)` —
+      // tag only when the resolved state is not fresh; citation only when the
+      // hit carries one. Ids/locators/labels only — never meta or bodies.
+      const snippet = result.snippet ?? result.summary;
+      const tag = result.freshness && result.freshness.state !== 'fresh'
+        ? ` [${result.freshness.state}]`
+        : '';
+      const cite = result.citation
+        ? ` (${result.citation.kind}:${result.citation.locator})`
+        : '';
+      console.log(`${result.id} — ${snippet}${tag}${cite}`);
     }
+    return;
+  }
+
+  if (subcommand === 'expand') {
+    const id = rest.join(' ').trim();
+    if (!id) {
+      throw new Error('Missing memory id. Usage: ukit memory expand <id>');
+    }
+
+    const projectContext = await detectProjectContext(projectRoot, { homeDir });
+    const result = await expand(id, {
+      projectRoot,
+      projectId: projectContext.project.id ?? null,
+      projectAliases: projectContext.project.aliases ?? [],
+    });
+    // FR-007: the hit block carries citation/freshness/reasons — provenance
+    // surface only, never record meta. Legacy lane has no hit; its
+    // fullContent is the pre-existing expansion surface.
+    if (result.hit) {
+      console.log(JSON.stringify(result.hit, null, 2));
+    } else {
+      console.log(result.fullContent);
+    }
+    console.log(`relatedItems: ${(result.relatedItems ?? []).join(', ') || 'none'}`);
     return;
   }
 
@@ -988,12 +1022,13 @@ export async function runMemory({ projectRoot, homeDir = os.homedir(), argv = []
 
 export function printMemoryHelp() {
   console.log('UKit Memory Commands');
-  console.log('Usage: ukit memory <list|search|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|hygiene|backup|restore|doctor> [args]');
+  console.log('Usage: ukit memory <list|search|expand|recall|forget|purge|export|propose|approve|reject|learn|promote|episode|hygiene|backup|restore|doctor> [args]');
   console.log('');
   console.log('Subcommands:');
   console.log('  list               List memory items in shared .ukit/storage/memory');
   console.log('  list --pending     List pending pattern candidates awaiting approval');
-  console.log('  search <query>     Search memory summaries and content');
+  console.log('  search <query>     Search memory summaries and content (prints freshness tag + citation)');
+  console.log('  expand <id>        Print the MemoryHit block (citation/freshness/reasons) + related ids');
   console.log('  recall <task>      Print a compact previous-context block for the current task');
   console.log('  forget <id>        Archive one memory item by id');
   console.log('  purge <id>         Remove a v2 record + tombstone it, and sweep prompt-cache entries');

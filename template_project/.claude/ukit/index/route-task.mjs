@@ -31,6 +31,7 @@ import {
   eligible as memoryRecordEligible,
   resolveProjectIdentityMirror,
 } from '../runtime/memory-policy.mjs';
+import { resolveRecordFreshness } from '../runtime/memory-freshness.mjs';
 
 const {
   resolveContext,
@@ -5744,12 +5745,21 @@ async function listMemoryV2RecordItems(runtimeRoot) {
     }));
 }
 
-function buildPreviousContextSnippet(item) {
+// M05-01 (FR-008): record snippets carry a freshness label — ' [stale]' or
+// ' [unknown]' — resolved via memory-freshness.mjs for the ≤2 rendered items
+// only. `unknown` is rendered only when the record carries evidence that
+// failed verification; no-evidence records stay unlabeled (token cost).
+function buildPreviousContextSnippet(item, freshness = null) {
   const content = item.content ?? {};
   if (item.type === 'record') {
     const text = String(content.text ?? '').trim();
     const truncated = text.length > 120 ? `${text.slice(0, 117)}...` : text;
-    return `[${content.recordType ?? 'record'}] ${truncated}`;
+    const label = freshness?.state === 'stale'
+      ? ' [stale]'
+      : freshness?.state === 'unknown' && Array.isArray(item.record?.evidence) && item.record.evidence.length > 0
+        ? ' [unknown]'
+        : '';
+    return `[${content.recordType ?? 'record'}] ${truncated}${label}`;
   }
 
   if (item.type === 'project') {
@@ -5838,8 +5848,18 @@ async function buildPreviousContextSnapshot({ rootDir = process.cwd(), routingCo
     return null;
   }
 
+  // Freshness is resolved post-limit only — the ≤2 rendered items, never the
+  // pool. Resolver errors degrade to `unknown` and never break routing.
+  const freshnessById = new Map();
+  await Promise.all(rankedItems.map(async (item) => {
+    if (item.type !== 'record') return;
+    try {
+      freshnessById.set(item.id, await resolveRecordFreshness(item.record, { projectRoot: rootDir }));
+    } catch { /* absent → unlabeled */ }
+  }));
+
   return {
-    line: rankedItems.map((item) => buildPreviousContextSnippet(item)).join(' | '),
+    line: rankedItems.map((item) => buildPreviousContextSnippet(item, freshnessById.get(item.id))).join(' | '),
     selectedIds: rankedItems.map((item) => item.id),
     fingerprint: buildCompactMachineKey('route-memory-v2', {
       taskQuery: normalize(taskQuery),

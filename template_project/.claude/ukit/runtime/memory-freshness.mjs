@@ -1,0 +1,155 @@
+// memory-freshness.mjs — shipped-runtime mirror of
+// src/core/memory/memoryFreshness.js (M05-01, SPEC §5 FR-008).
+//
+// Self-contained: no src/ import, no other runtime dependency. Deliberately
+// watermark-free — the hook path has no cheap ledger/head accessor, so
+// non-file evidence always resolves `unknown` (the safe verdict). Verdict
+// strings are identical to the src resolver; parity is asserted by
+// tests/consistency/memoryFreshnessParity.test.js.
+//
+// Contract:
+//   resolveRecordFreshness(record, { projectRoot, now? })
+//     -> Promise<{ state: 'fresh'|'stale'|'unknown', detail }>  // never rejects
+//   fileFingerprint(absPath) -> Promise<'fs:<mtimeMs>:<size>'|null>
+
+import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+
+// Duplicated from src/core/memory/records.js — mirrors cannot import src/.
+const MAX_EVIDENCE = 8;
+
+const FRESH = 'fresh';
+const STALE = 'stale';
+const UNKNOWN = 'unknown';
+
+/**
+ * fileFingerprint(absPath) → 'fs:<mtimeMs>:<size>' or null on any fs error.
+ */
+export async function fileFingerprint(absPath) {
+  try {
+    const st = await fsp.stat(absPath);
+    if (!st.isFile()) return null;
+    return `fs:${st.mtimeMs}:${st.size}`;
+  } catch {
+    return null;
+  }
+}
+
+async function sha1Fingerprint(absPath) {
+  try {
+    const buf = await fsp.readFile(absPath);
+    return `sha1:${crypto.createHash('sha1').update(buf).digest('hex')}`;
+  } catch {
+    return null;
+  }
+}
+
+// Resolve a file-evidence locator against projectRoot. Returns the absolute
+// path when it stays inside projectRoot, else null (unverifiable — never
+// followed). Absolute locators are used as-is but must still land inside
+// projectRoot.
+function resolveLocator(projectRoot, locator) {
+  if (typeof locator !== 'string' || locator.length === 0) return null;
+  const root = path.resolve(projectRoot);
+  const abs = path.resolve(root, locator);
+  if (abs !== root && !abs.startsWith(root + path.sep)) return null;
+  return abs;
+}
+
+async function checkFileEvidence(projectRoot, entry) {
+  const abs = resolveLocator(projectRoot, entry.locator);
+  if (abs == null) return { state: UNKNOWN, detail: 'locator-unverifiable' };
+
+  const fp = entry.fingerprint;
+  if (typeof fp === 'string' && fp.startsWith('sha1:')) {
+    const actual = await sha1Fingerprint(abs);
+    if (actual == null) {
+      // Distinguish missing file from unreadable file.
+      const probe = await fileFingerprint(abs);
+      if (probe == null) {
+        try {
+          await fsp.stat(abs);
+          return { state: UNKNOWN, detail: 'file-unverified' }; // exists, unreadable
+        } catch {
+          return { state: STALE, detail: 'file-missing' };
+        }
+      }
+      return { state: UNKNOWN, detail: 'file-unverified' };
+    }
+    return actual === fp
+      ? { state: FRESH, detail: 'file-match' }
+      : { state: STALE, detail: 'file-changed' };
+  }
+
+  let st;
+  try {
+    st = await fsp.stat(abs);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { state: STALE, detail: 'file-missing' };
+    return { state: UNKNOWN, detail: 'file-unverified' };
+  }
+  if (!st.isFile()) return { state: STALE, detail: 'file-missing' };
+
+  if (typeof fp !== 'string' || fp.length === 0) {
+    return { state: UNKNOWN, detail: 'file-unverified' };
+  }
+  if (fp.startsWith('fs:')) {
+    return `fs:${st.mtimeMs}:${st.size}` === fp
+      ? { state: FRESH, detail: 'file-match' }
+      : { state: STALE, detail: 'file-changed' };
+  }
+  // Unrecognized fingerprint scheme — cannot verify.
+  return { state: UNKNOWN, detail: 'file-unverified' };
+}
+
+/**
+ * resolveRecordFreshness(record, { projectRoot, now } = {})
+ *   → Promise<{ state: 'fresh'|'stale'|'unknown', detail: string }>
+ *
+ * Aggregate precedence: any stale → stale; else any unknown → unknown;
+ * else fresh. Never rejects — every per-entry error degrades to `unknown`.
+ * Non-file evidence is always `unknown`/`watermark-missing`: the shipped
+ * runtime carries no watermark source.
+ */
+export async function resolveRecordFreshness(record, { projectRoot, now } = {}) {
+  void now;
+  try {
+    const evidence = Array.isArray(record?.evidence) ? record.evidence : [];
+    if (evidence.length === 0) return { state: UNKNOWN, detail: 'no-evidence' };
+
+    let sawStale = false;
+    let sawUnknown = false;
+    let firstDetail = 'no-evidence';
+
+    for (const entry of evidence.slice(0, MAX_EVIDENCE)) {
+      let verdict;
+      try {
+        if (entry != null && entry.kind === 'file') {
+          verdict = await checkFileEvidence(projectRoot, entry);
+        } else {
+          // No watermark source on the hook path — non-file evidence is
+          // unverifiable by construction.
+          verdict = { state: UNKNOWN, detail: 'watermark-missing' };
+        }
+      } catch {
+        verdict = { state: UNKNOWN, detail: 'file-unverified' };
+      }
+      if (verdict.state === STALE) {
+        if (!sawStale) firstDetail = verdict.detail;
+        sawStale = true;
+      } else if (verdict.state === UNKNOWN) {
+        if (!sawStale && !sawUnknown) firstDetail = verdict.detail;
+        sawUnknown = true;
+      } else if (!sawStale && !sawUnknown) {
+        firstDetail = verdict.detail;
+      }
+    }
+
+    if (sawStale) return { state: STALE, detail: firstDetail };
+    if (sawUnknown) return { state: UNKNOWN, detail: firstDetail };
+    return { state: FRESH, detail: firstDetail };
+  } catch {
+    return { state: UNKNOWN, detail: 'resolver-error' };
+  }
+}
