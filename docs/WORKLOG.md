@@ -566,3 +566,11 @@ so no non-header line of a moved entry exists in both files.
 - **Canary + G6** (`memory-canary.mjs` + g6-verdict.md + c62-canary.json): delta tracking counts/latency/codes only; kill-switch drill pass; storage downgrade = config revert documented.
 - **Release prep** (CHANGELOG 3.0.9 draft + c62-release-readiness.md): evidence-only, NOT shipped — verify-release doc-contracts + render-check drift are pre-existing; pack 618 files OK.
 - 5/5 approved (1 fix round); pushed 65cc0db2. ukit-memory roadmap COMPLETE (W0-W6). Remaining queued: decision-first-runtime G1-G7.
+
+## 2026-09-24 — Cycle C63: decision-first-runtime G1 (event/operation contract, omp-scoped)
+
+- **Contract** (`src/core/agentRuntime/contract.js`): CONTRACT_VERSION=1, OPERATION_STATES/TERMINAL_STATES, validateTransition (invalid_transition/terminal_reentry/unknown_state/stale_owner via ctx.fencingEpoch), validateSemanticEvent (bounded safePayload, never throws), validateRetry (unsafe classes + unknown → retry_unsafe), validateEventOrder (dup/out-of-order seq), isTerminal. 33 tests.
+- **Event store** (`eventStore.js`): JSONL journal + guarded state; register-before-start structural; all 5 crash windows tested (orphaned continuation, truncated tail, state-write gap replay, idempotent re-delivery, atomic fail-closed migration); migration 3× byte-identical.
+- **Flag** (`runtimeConfig.js`): `decisionRuntime.contract` pinned, off default, malformed→off; absent → zero agent-runtime dir writes (parity asserted).
+- Storage ADR: JSONL+guarded-files prototype chosen; SQLite deferred. omp-scoped per G0 verdict.
+- 4/4 approved (0 fix rounds); pushed f4080242. G2–G7 remain queued.
