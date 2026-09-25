@@ -1,14 +1,11 @@
 # Worklog
 
-## 2026-09-25 — C78 crash-bug sweep: 24 bugs fixed across 15 tasks (3.0.9 shipped)
+## 2026-09-25 — C78 crash-bug sweep: 24 bugs fixed, 15 tasks, 3.0.10 shipped
 
-- Full-codebase crash-bug hunt (4 parallel scouts): 24 confirmed crash/error bugs with rootcause+evidence — 9 in src/core (agentRuntime JSONL/plan-parse guards, tee-write, diagnostics TOCTOU, runner/fallback throw escape, token touch-write), 7 in index/render/manifest (null-row poisoning of the whole query lane, resolveItemOrder filtered-dep crash, unguarded render reads/writes), 6 in scripts (missing top-level catch, NaN reduce, top-level fixture parse), 2 in decision plane (requestBatch never-throws contract drift vs shipped twin, candidates deref).
-- 15 file-disjoint tasks, all TDD executor passes in worktrees; 8 wave commits.
-- Review: 8 approved/approved_minor first-pass; 5 changes_requested → fix round 1 (003,004,007,008,011) + report appends (014,015); TASK-007 fix round 2 (mirror index-core.mjs ports, analogs/styles coercion). Final: 15/15 approved.
-- Housekeeping absorbed: EVIDENCE_KINDS stale-orphan unpin, archive/cycle-55 stub, .claude↔template_project mirror sync (index-core, unic-decision, output-compression), rendered instruction regen, baseline doc version.
-- Released 3.0.9 to npm (changelog head had shipped unpublished; package.json bumped to match, npm parity restored).
-- Known pre-existing failures (verified at plan commit b5350a85, unrelated to C78): memory-loader shape drift (~16 tests), scriptsToolchain timeout audit, fixture price.test.mjs, memoryCommand/memoryScopeBinding — queued for a future cycle.
-
+- 4-scout codebase hunt → 24 confirmed crash/error bugs (rootcause+evidence): 9 core (agentRuntime JSONL/plan-parse, tee-write, diagnostics TOCTOU, workflow throws, token touch), 7 index/render/manifest (null-row query-lane poisoning, filtered-dep resolveItemOrder crash, unguarded render IO), 6 scripts (missing catch, NaN reduce, top-level fixture parse), 2 decision (never-throws drift vs shipped twin, candidates deref).
+- 15 file-disjoint TDD tasks, 8 wave commits; review 8 pass + 5 changes_requested → fix rounds 1-2 → 15/15 approved.
+- Housekeeping: EVIDENCE_KINDS unpin, cycle-55 stub, .claude↔template mirror sync, rendered regen; npm 3.0.9 staged-limbo → republished as 3.0.10.
+- Pre-existing failures (verified at b5350a85, not C78): memory-loader shape drift ~16 tests, scriptsToolchain audit, fixture price.test, memoryCommand/scopeBinding — queued future cycle.
 
 ## 2026-09-22 — pstack roadmap controlled expansion completed
 
@@ -562,14 +559,6 @@ so no non-header line of a moved entry exists in both files.
 - **Privacy boundary proof**: leak-corpus +4 shapes (memory-record/journal-line/ledger-receipt/provider-usage covering w0-threat-model G1–G4 rows), two-gate byte-scan + reason-echo; non-vacuity probed (corpus secret → [REDACTED:*]).
 - **Taxonomy honesty map**: w1-field-taxonomy.md + w1Taxonomy.test.js — 11 envelope fields + 18 registry producers mapped to w0 capability cells, verbatim parse, zero fabricated `tested` for claude-code/codex.
 - 3/3 approved (0 fix rounds); pushed 9cb5387f.
-
-## 2026-09-25 — Cycle C72: data-foundation W2 G2 (recorder + durability)
-
-- **Observer seam** (`adapters/hookTelemetryAdapter.js`): read-only, allowlist+version gate, UNKNOWN never 0, malformed → null, deadline flush non-blocking.
-- **Overhead benchmark** (`scripts/bench/recorder-overhead.mjs` + w2-overhead-benchmark.md): real measured darwin/arm64 M4 — emit p50 0.060ms/p99 0.149ms, flush p50 0.273ms/p99 0.509ms, 593B/record, 720/720 written 0 drops.
-- **Real fault injection** (`faults.test.js` + fault-child.mjs): SIGKILL mid-write, chmod-0 EACCES, backpressure, orphan-seg quarantine; torn tail marked, prefix preserved, queue bounded. Fix round 1: case-4 40% flake = lazy `once('exit')` race → eager 'close' promise at spawn.
-- **Durability contract** (`w2-durability-contract.md` + w2Durability.test.js): explicit gaps, verbatim cell citations.
-- 3/3 approved (1 fix round); pushed ddda3090.
 
 ## 2026-09-25 — Cycle C73: data-foundation W3 G3 (measurement/analytics)
 

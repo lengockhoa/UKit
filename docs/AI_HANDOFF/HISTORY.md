@@ -51,3 +51,4 @@
 | 054 | 2026-09-24 | Data-foundation blueprint DF-00..13 + unic-decision docs/code emphasis; 15/15 tasks done (1 fix round); npm 3.0.8 published (3.0.7 staged-limbo re-released), tags+releases created; pushed d152a38a (see archive/cycle-54/) |
 | 055 | 2026-09-24 | ukit-memory W0 baseline (queued roadmap activation): 26-row memory I/O inventory, 14-category synthetic fixture corpus, baseline harness+report (40 cmds, lost-update not reproduced, corrupt-store preserved), policy/metric lock; 4/4 approved_minor, 0 fix rounds; pushed b848d459 (see archive/cycle-55/) |
 | 075 | 2026-09-25 | data-foundation W5 G5: fingerprints/opportunity detection, outcome/correction evaluation, benchmarks/replay, golden corpus + perturbation detection; folded into HISTORY per retention (full task files in git history) |
+| 076 | 2026-09-25 | decision-first-runtime slice; folded into HISTORY per retention (full task files in git history) |

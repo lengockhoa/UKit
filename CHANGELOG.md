@@ -2,7 +2,11 @@
 
 All notable changes to UKit are documented here.
 
-## 3.0.9 - 2026-09-25
+## 3.0.10 - 2026-09-25
+
+- Re-publish of the 3.0.9 content: npm staged-publish left 3.0.9 in limbo (E409 "previously staged version"); re-published as 3.0.10 — same tree, version bump only.
+
+## 3.0.9 - 2026-09-25 (staged, never published)
 
 - **ukit-memory stack (cycles C57–C62, waves W1–W6)** — the full v2 memory layer lands behind staged rollout flags:
   - **Record store v2**: versioned `records.json` store (`src/core/memory/storeV2.js`, `recordStore.js`, `records.js`) with tombstones, generation counters, fingerprint dedupe, and a locked read-modify-write path in `mutateMemory`; automatic v1→v2 migration (`migrate.js`, `migrateMapping.js`) with `autoMigrate` config.
