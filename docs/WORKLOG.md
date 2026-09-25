@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-09-26 — C79 second-sweep: 22 NEW bugs fixed across 17 tasks
+
+- Second full-codebase hunt (4 scouts): 22 confirmed bugs vs C78's 24 — headline: memory restore no-op wiped the whole v2 store (mutateMemory returns defined `records: []` → write gate persists empty), agentRuntime journal races (uncaught unknown_continuation, EACCES-vs-ENOENT conflation, lock-free seq fork → permanent journal_corrupt), 5 src↔shipped-mirror fix-drifts (token touch, output-compression persistRaw, impact lane, changed-hint exclusion, EXDEV atomic publish).
+- Medium tail: `ukit update` killed at 120s vs 10min npm budget, block-dangerous sync-fs defeating fail-closed deadline, auto-prune-bash unlocked on lock failure, route-task bare await, install.json unlocked RMW, JSONL rotation races (receipts + telemetry), non-ASCII git porcelain misparsing, overlay-content bricks ukit install, promoted records expiring with episode TTL.
+- 17 file-disjoint TDD tasks, single wave, 9 batches; review 15 pass + 2 changes_requested → 1 fix round → 17/17 approved. Zero regressions; consistency suite green.
+- Also fixed the 4 pre-existing stale tests C78 queued: memoryLoaderStates (4), packageVersion fixture, scriptsToolchain re-pin (5 bounded execSync sites + canary 120s timeout), audit memory D8 entanglement resolved via C79-01 fix.
+- Shipped: no version bump (bugfix-only internal lanes; 3.0.10 already released C78 cycle-end).
+
+
 ## 2026-09-25 — C78 crash-bug sweep: 24 bugs fixed, 15 tasks, 3.0.10 shipped
 
 - 4-scout codebase hunt → 24 confirmed crash/error bugs (rootcause+evidence): 9 core (agentRuntime JSONL/plan-parse, tee-write, diagnostics TOCTOU, workflow throws, token touch), 7 index/render/manifest (null-row query-lane poisoning, filtered-dep resolveItemOrder crash, unguarded render IO), 6 scripts (missing catch, NaN reduce, top-level fixture parse), 2 decision (never-throws drift vs shipped twin, candidates deref).
@@ -566,13 +575,6 @@ so no non-header line of a moved entry exists in both files.
 - **Rollout seam** (`rollout.js`): analytics first-class seam @shadow, restrictive-only, malformed→off, killSwitch; chain tests prove receipt `selected≠applied`, causal path max-branch not sum.
 - **Measurement contract** (`w3-measurement-contract.md` + w3Measurement.test.js): digest caps, cohort keys+UNKNOWN rule, rollback = derived only, facts untouched (sha256 walk byte-identical).
 - Serialized waves (001→002→003) per mid-wave dep. 3/3 approved (0 fix rounds); pushed 2c6d8632.
-
-## 2026-09-25 — Cycle C74: data-foundation W4 G4 (support)
-
-- **Paths + ownership** (`support/paths.js`, `projector.js`): win32/posix joins; proj-<sha256(key).slice(0,12)> per-project dirs + project_id_source; invalidateSupportView (owned-names only, lstat no symlink follow, typed refusal); stage-off invalidates prior proj dir.
-- **Import hardening** (`import.js`): single-prefix unwrap for OS-zipped folders (root/leading-slash member disables → unsafe_entry_name); symlink_entry via CD external attrs S_IFLNK pre-extraction; nested zip → unsupported_file_type; leading junk → corrupt_central_directory; no symlink follow.
-- **Contract** (`w4-support-contract.md` + w4Support.test.js): 65 verbatim citations, 33 reason literals match source, no-network source scan (13 patterns × 6 files).
-- 3/3 approved (0 fix rounds); pushed 6ec83ad4.
 
 ## 2026-09-25 — Cycle C75: data-foundation W5 G5 (improvement evidence)
 
