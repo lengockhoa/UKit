@@ -9,6 +9,7 @@ import {
   deriveUsage,
   claudeCodeAdapter,
   ompAdapter,
+  codexAdapter,
 } from './solution-discipline/drivers.mjs';
 import { validateRecord, aggregateRecords } from './solution-discipline/protocol.mjs';
 
@@ -158,12 +159,14 @@ describe('solution-discipline host driver (fake-host matrix)', () => {
     ).toThrow(/string/i);
   });
 
-  // Adapter honesty: real CLI probing is deferred, not invented.
-  it('ships adapters with unverified CLI invocation deferred to the pilot', () => {
+  // Adapter honesty: claude/omp argv is --help-probed (flags verified this
+  // cycle, event schema still unverified); codex stays honest-unprobed.
+  it('ships adapters with --help-probed argv; codex remains unprobed', () => {
     for (const adapter of [claudeCodeAdapter, ompAdapter]) {
-      expect(adapter.realCliVerified).toBe(false);
-      expect(typeof adapter.argvForRun).toBe('function');
-      expect(() => adapter.argvForRun()).toThrow(/unverified/i);
+      expect(adapter.realCliVerified).toBe('help-probed');
+      expect(Array.isArray(adapter.argvForRun({ prompt: 'p' }))).toBe(true);
     }
+    expect(codexAdapter.realCliVerified).toBe(false);
+    expect(() => codexAdapter.argvForRun()).toThrow(/unprobed/i);
   });
 });

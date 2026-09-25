@@ -308,35 +308,75 @@ export function runArm(options) {
 }
 
 /**
- * Claude Code adapter — PLACEHOLDER ONLY.
+ * Claude Code adapter — argv verified against `claude --help` (claude
+ * 2.1.261, probed this cycle). `-p` headless mode, `stream-json` event
+ * output, permissions fully non-interactive, `--settings` pinned at the
+ * run-owned fake global config so a real ~/.claude can never contaminate
+ * the arm.
  *
- * Real CLI flags (`--output-format`, permission/plugin flags, setting sources)
- * are UNVERIFIED this cycle: they must be probed from the installed host's own
- * `--help` output during the funded pilot. `argvForRun` throws deliberately so
- * no unverified flag assumption can leak into a benchmark run.
+ * realCliVerified:'help-probed' — flags verified verbatim; the stream-json
+ * event schema was NOT probed, so parseEventStream stays tolerant.
  */
 export const claudeCodeAdapter = Object.freeze({
   name: 'claude-code',
-  realCliVerified: false,
-  argvForRun() {
-    throw new Error(
-      'claudeCodeAdapter: real CLI invocation UNVERIFIED — probe flags from the host --help in the pilot cycle',
-    );
+  realCliVerified: 'help-probed',
+  argvForRun(opts = {}) {
+    return [
+      'claude',
+      '-p',
+      '--output-format',
+      'stream-json',
+      '--verbose',
+      '--permission-mode',
+      'dontAsk',
+      '--permission-prompts',
+      'none',
+      '--settings',
+      opts.globalSettingsPath,
+      opts.prompt,
+    ];
   },
 });
 
 /**
- * omp adapter — PLACEHOLDER ONLY.
+ * omp adapter — argv verified against `omp --help` (omp v18.3.0, probed
+ * this cycle). `-p` prompt mode, `--mode json` output, sessionless,
+ * auto-approved, run-scoped profile isolating it from real omp config.
  *
- * omp event/output schema must be read from local CLI help/source during the
- * pilot; it must not be inferred from Pi. Real invocation is UNVERIFIED here.
+ * realCliVerified:'help-probed' — flags verified; the `--mode json` line
+ * schema was NOT probed, so parseEventStream stays tolerant.
  */
 export const ompAdapter = Object.freeze({
   name: 'omp',
+  realCliVerified: 'help-probed',
+  argvForRun(opts = {}) {
+    return [
+      'omp',
+      '-p',
+      '--mode',
+      'json',
+      '--no-session',
+      '--auto-approve',
+      '--profile',
+      opts.profileName ?? 'ukit-bench',
+      opts.prompt,
+    ];
+  },
+});
+
+/**
+ * Codex adapter — HONEST-UNPROBED.
+ *
+ * Codex is not on PATH on this host, so no flags were or could be probed
+ * from `codex --help`. `argvForRun` throws deliberately so no unverified
+ * flag assumption can leak into a benchmark run.
+ */
+export const codexAdapter = Object.freeze({
+  name: 'codex',
   realCliVerified: false,
   argvForRun() {
     throw new Error(
-      'ompAdapter: real CLI invocation UNVERIFIED — read local omp help/source in the pilot cycle',
+      'codexAdapter: codex not on PATH this host — honest-unprobed',
     );
   },
 });

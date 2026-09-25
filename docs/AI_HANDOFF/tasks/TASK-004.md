@@ -76,3 +76,57 @@ the externally gated C18 items as blocked-with-evidence.
 - No live sessions — `--help` evidence only; do not "verify" the
   stream event schema beyond what probing proved.
 - `protocol.mjs` scoring semantics untouched.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+Status: done (uncommitted, in `.worktrees/task-004`).
+
+TDD RED (before `drivers.mjs` change):
+
+```
+ FAIL  tests/benchmarks/solution-discipline/adapters.test.mjs (6)
+ FAIL  tests/benchmarks/solution-discipline/contamination.test.mjs (4)
+Error: claudeCodeAdapter: real CLI invocation UNVERIFIED — probe flags
+from the host --help in the pilot cycle  (and ompAdapter equivalent)
+ Test Files  2 failed (2)
+      Tests  8 failed | 2 passed (10)
+```
+
+GREEN after implementation:
+
+```
+ ✓ tests/benchmarks/solution-discipline/adapters.test.mjs (6 tests)
+ ✓ tests/benchmarks/solution-discipline/contamination.test.mjs (4 tests)
+ ✓ tests/benchmarks/solutionDisciplineDrivers.test.js (8 tests)
+ Test Files  3 passed (3)   Tests  18 passed (18)
+```
+
+Changes:
+
+- `drivers.mjs`: `claudeCodeAdapter.argvForRun` → verified argv
+  (`claude -p --output-format stream-json --verbose --permission-mode
+  dontAsk --permission-prompts none --settings <path> <prompt>`),
+  `realCliVerified:'help-probed'` (claude 2.1.261 `--help`). Same shape
+  for `ompAdapter` (omp v18.3.0: `-p --mode json --no-session
+  --auto-approve --profile <name|ukit-bench> <prompt>`). New
+  `codexAdapter`: `realCliVerified:false`, `argvForRun` throws
+  `codex not on PATH this host — honest-unprobed`. `runArm`, usage
+  derivation, and parsing untouched.
+- `adapters.test.mjs` (NEW): exact argv equality, no shell strings,
+  `runArm` round-trips adapter argv through a spawned `node -e` echo
+  probe, codex throws.
+- `contamination.test.mjs` (NEW): tmp fake global config with sentinel
+  marker; argv carries `--settings`/fake path; no `~/.claude`/`~/.omp`
+  literal in argv; `HOME` swapped to tmp dir for a spawned probe — real
+  home never touched.
+- `solutionDisciplineDrivers.test.js`: replaced the now-obsolete
+  "adapters throw UNVERIFIED" case with the new contract
+  (`help-probed` + codex unprobed). All other cases unchanged.
+- `docs/AI_HANDOFF/inventory/c18-gated-items.md` (NEW): 3 blocked items
+  (L01–L04, live RED→GREEN wording validation, PT-06 pilot + PT-09
+  design) each with prerequisite + on-disk evidence links; packaging +
+  probing records included.
+- `package.json`: NOT edited — `npm pack --dry-run --json` shows 648
+  files, zero `tests/`/`docs/` entries (whitelist already excludes).
