@@ -557,3 +557,12 @@ so no non-header line of a moved entry exists in both files.
 - **Retrieval integration** (`retrieval.js`): rankHits owns ranking both paths; scan pre-filters score>0 for index≡scan parity; freshness post-limit; command watermark lazy getHeadSha; bench p@5=1.0, p95 0.04ms inverted.
 - **Surfaces** (`memory-freshness.mjs` mirror + reinject/route labels + CLI): [stale] tags on rendered items; new `expand` op; mirror watermark-free (non-file→unknown); parity tests.
 - M05-04/05 EXP deferred (need own canary/ablation gates). 4/4 approved (0 fix rounds); pushed 007c7f05. W6 remains.
+
+## 2026-09-24 — Cycle C62: ukit-memory W6 (rollout, e2e, security, canary, release prep) — FINAL WAVE
+
+- **Rollout flags** (`memoryFlags.js` + `memory-flags.mjs` mirror): per-plane stages off/shadow/canary/default on resolveConfigStage; killSwitch absolute; canaryProjects exact-id opt-in; shadow receipts bounded JSONL counts/codes/bands only; eligibility off→legacy lane, shadow→measure-only; decision plane off. Fix round: writer canary projectId threading (was dead lane).
+- **E2E matrix** (`memoryE2e.test.js` + install/uninstall/artifact/hook ext): install/update/uninstall, corrupt DB, concurrent write, invalidation, offline, hook budget; artifact ceilings raised ~1% (memory/decision growth).
+- **Security review** (`memorySecurity.test.js` + w6-security-review.md): 11 tests; fixed 2 real vulns — symlink locator followed (→lstat+realpath containment), restore manifest traversal (→boundary check); recordIndexes ReferenceError. 0 high-severity open.
+- **Canary + G6** (`memory-canary.mjs` + g6-verdict.md + c62-canary.json): delta tracking counts/latency/codes only; kill-switch drill pass; storage downgrade = config revert documented.
+- **Release prep** (CHANGELOG 3.0.9 draft + c62-release-readiness.md): evidence-only, NOT shipped — verify-release doc-contracts + render-check drift are pre-existing; pack 618 files OK.
+- 5/5 approved (1 fix round); pushed 65cc0db2. ukit-memory roadmap COMPLETE (W0-W6). Remaining queued: decision-first-runtime G1-G7.
