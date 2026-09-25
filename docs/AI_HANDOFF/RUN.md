@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Implement remaining pending handoff work — C18 proposal queue offline slice: benchmark fixtures F02–F05, F07, F08, F10, F12 (per PROPOSAL-C18 priority F10→F05→F12→F07→F08→F02/F03/F04) + real-host driver --help probing (claude/omp; codex absent=honest) + contamination sentinel + packaging check; record externally-gated items (live pilot, pressure validation, lifecycle scenarios, C17 context-runtime) as blocked-with-evidence in inventory doc.
+Goal: Implement all pending handoff work (user directive: làm hết tất cả những gì đang pending trong bộ handoff, kể cả queue).
 Base: main
-Phase: P2.5
-Cursor: P2 planning complete — SPEC.md (C77-FR01..12), PLAN.md (+Model-Tier Guard Override, OVERRIDE_APPROVED_BY: human), tasks/TASK-001..004, INDEX.md (4 ready, waves W1: 001∥002→003, W2: 004), ACTIVE.md (C77). Probing evidence captured: claude 2.1.261 --help, omp v18.3.0 --help, codex absent.
-Next: dispatch wave 1 executors (TASK-001 ∥ TASK-002, then TASK-003) per handoff-fullstack procedure
+Phase: done
+Cursor: ALL COMPLETE — C77 (C18 queue offline slice: 8 fixtures F02-F05/F07/F08/F10/F12, verified claude/omp adapters, sentinel, gated-items doc); all roadmaps previously drained (ukit-memory, decision-first-runtime, data-foundation); pushed 5a628604
+Next: none — everything implementable is done; externally-gated items recorded in docs/AI_HANDOFF/inventory/c18-gated-items.md (need spending cap/billable model/UNIC contract)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 0/2
+QuietScans: 2/2
