@@ -9,10 +9,10 @@ Cycle: C64 — decision-first-runtime G2 (DR-03,04 owned supervisor, omp-scoped)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001 | Bounded output artifact writer (caps, hashes, ENOSPC) | P0 | M | ready | - | - | tasks/TASK-001.md |
-|TASK-002 | Liveness/progress observation classifier | P0 | S | ready | - | - | tasks/TASK-002.md |
-|TASK-003 | Owned-process supervisor: spawn, lifecycle, cancel, kill switch | P0 | L | ready | - | - | tasks/TASK-003.md |
-|TASK-004 | Restart reconciliation, fencing, flag wiring, crash windows | P0 | L | ready | - | - | tasks/TASK-004.md |
+|TASK-001 | Bounded output artifact writer (caps, hashes, ENOSPC) | P0 | M | pending_review | - | - | tasks/TASK-001.md |
+|TASK-002 | Liveness/progress observation classifier | P0 | S | pending_review | - | - | tasks/TASK-002.md |
+|TASK-003 | Owned-process supervisor: spawn, lifecycle, cancel, kill switch | P0 | L | pending_review | - | - | tasks/TASK-003.md |
+|TASK-004 | Restart reconciliation, fencing, flag wiring, crash windows | P0 | L | pending_review | - | - | tasks/TASK-004.md |
 |TASK-C63 | C63 decision-first-runtime G1 — 4/4 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-63/ |
 
 Updated: 2026-09-25 (C64 planning complete, tasks ready)
