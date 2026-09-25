@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import {
   isTombstoned,
@@ -161,5 +162,80 @@ describe('record store durability (M02-02 + M02-03b)', () => {
     expect(doc.tombstones).toHaveLength(512);
     expect(doc.tombstones[0].id).toBe('id-1'); // oldest dropped
     expect(doc.tombstones[511].id).toBe('id-512');
+  });
+});
+
+describe('guarded RMW contract (TASK-002 / M04-J1a)', () => {
+  it('case 1 (guard): no module outside recordStore.js/mutateMemory.js writes the records path', async () => {
+    const srcRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../src');
+    const files = [];
+    const walk = async (dir) => {
+      for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) await walk(full);
+        else if (entry.name.endsWith('.js')) files.push(full);
+      }
+    };
+    await walk(srcRoot);
+
+    const ALLOW_WRITE_RECORD_STORE = new Set(['src/core/memory/recordStore.js']);
+    const ALLOW_MUTATE_RECORD_STORE = new Set([
+      'src/core/memory/recordStore.js',
+      'src/core/memory/mutateMemory.js',
+    ]);
+    // writeJson on the journal/marker/legacy files is fine — only a write
+    // whose argument resolves to the records document path is a bypass.
+    const RECORDS_PATH_ARG = /recordsPath|memoryV2RecordsPath|v2\/records\.json/;
+    const WRITE_CALL = /\b(?:writeJson|writeFile|writeFileAtomic|writeFileSync|writeRecordStore)\s*\(/;
+
+    const violations = [];
+    for (const file of files) {
+      const rel = path.relative(srcRoot, file).split(path.sep).join('/');
+      const relFromRepo = `src/${rel}`;
+      const text = await fs.readFile(file, 'utf8');
+      for (const [lineNo, line] of text.split('\n').entries()) {
+        if (/\bwriteRecordStore\s*\(/.test(line) && !/export async function writeRecordStore/.test(line)
+          && !ALLOW_WRITE_RECORD_STORE.has(relFromRepo)) {
+          violations.push(`${relFromRepo}:${lineNo + 1} writeRecordStore`);
+        }
+        if (/\bmutateRecordStore\s*\(/.test(line) && !/export async function mutateRecordStore/.test(line)
+          && !/import/.test(line)
+          && !ALLOW_MUTATE_RECORD_STORE.has(relFromRepo)) {
+          violations.push(`${relFromRepo}:${lineNo + 1} mutateRecordStore`);
+        }
+        if (WRITE_CALL.test(line) && RECORDS_PATH_ARG.test(line)
+          && !ALLOW_WRITE_RECORD_STORE.has(relFromRepo)) {
+          violations.push(`${relFromRepo}:${lineNo + 1} direct write to records path`);
+        }
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('case 2 (generation): two sequential persisted mutations bump generation by exactly 1 each', async () => {
+    const record = validRawRecord('first');
+    await mutateRecordStore(recordsPath(), async (records) => ({
+      result: 'a', records: [...records, record],
+    }));
+    let doc = await readRecordStore(recordsPath());
+    expect(doc.generation).toBe(1);
+
+    await mutateRecordStore(recordsPath(), async (records) => ({
+      result: 'b', records: [...records, validRawRecord('second')],
+    }));
+    doc = await readRecordStore(recordsPath());
+    expect(doc.generation).toBe(2);
+    expect(doc.records).toHaveLength(2);
+  });
+
+  it('case 2b (generation): caller-supplied backwards generation never regresses the doc', async () => {
+    await writeRecordStore(recordsPath(), [validRawRecord()], { generation: 4, tombstones: [] });
+    let doc = await readRecordStore(recordsPath());
+    expect(doc.generation).toBe(5);
+
+    // A stale caller passes generation:0 — the write must still land at 6.
+    await writeRecordStore(recordsPath(), [validRawRecord('again')], { generation: 0, tombstones: [] });
+    doc = await readRecordStore(recordsPath());
+    expect(doc.generation).toBe(6);
   });
 });

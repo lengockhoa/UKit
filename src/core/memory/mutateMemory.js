@@ -274,6 +274,11 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
         additions.push(record);
       }
       appliedRecordId = additions[0]?.id;
+      // No-op restore: nothing to add → skip the write entirely so a
+      // re-run leaves the doc byte-identical (no generation bump).
+      if (additions.length === 0) {
+        return { result: { status: 'ok', added: 0, records: [] } };
+      }
       return {
         result: { status: 'ok', added: additions.length, records: additions },
         records: [...records, ...additions],

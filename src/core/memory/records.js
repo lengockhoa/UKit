@@ -56,7 +56,11 @@ export const EVIDENCE_KINDS = Object.freeze([
 export const MAX_EVIDENCE = 8;
 export const MAX_LOCATOR = 512;
 
+// Record ids: `mem_<12 hex>` (random, createRecord default) or
+// `v1-<40 hex sha1>` (deterministic migration ids — SPEC §5 FR-001).
 const MEM_ID_RE = /^mem_[0-9a-f]{12}$/;
+const V1_ID_RE = /^v1-[0-9a-f]{40}$/;
+const RECORD_ID_RE = /^(mem_[0-9a-f]{12}|v1-[0-9a-f]{40})$/;
 
 function newId() {
   return `mem_${crypto.randomBytes(6).toString('hex')}`;
@@ -70,8 +74,8 @@ export function validateRecord(record) {
   if (!record || typeof record !== 'object' || Array.isArray(record)) {
     return { ok: false, errors: ['record is not an object'] };
   }
-  if (typeof record.id !== 'string' || !/^mem_[0-9a-f]{12}$/.test(record.id)) {
-    errors.push('id must match mem_<12 hex>');
+  if (typeof record.id !== 'string' || !RECORD_ID_RE.test(record.id)) {
+    errors.push('id must match mem_<12 hex> | v1-<40 hex>');
   }
   if (!RECORD_TYPES.includes(record.type)) {
     errors.push(`type must be one of ${RECORD_TYPES.join('|')}`);
@@ -153,15 +157,15 @@ export function validateRecord(record) {
   }
   if (record.supersedes != null) {
     if (!Array.isArray(record.supersedes)
-        || record.supersedes.some((s) => typeof s !== 'string' || !MEM_ID_RE.test(s))) {
-      errors.push('supersedes must be an array of mem_* ids');
+        || record.supersedes.some((s) => typeof s !== 'string' || !RECORD_ID_RE.test(s))) {
+      errors.push('supersedes must be an array of record ids');
     } else if (typeof record.id === 'string' && record.supersedes.includes(record.id)) {
       errors.push('supersedes must not contain own id');
     }
   }
   if (record.superseded_by != null
-      && (typeof record.superseded_by !== 'string' || !MEM_ID_RE.test(record.superseded_by))) {
-    errors.push('superseded_by must be mem_* id | null');
+      && (typeof record.superseded_by !== 'string' || !RECORD_ID_RE.test(record.superseded_by))) {
+    errors.push('superseded_by must be record id | null');
   }
   if (record.trust_tier != null && !RECORD_TRUST_TIERS.includes(record.trust_tier)) {
     errors.push(`trust_tier must be one of ${RECORD_TRUST_TIERS.join('|')}`);
@@ -176,6 +180,7 @@ export function validateRecord(record) {
  * createRecord(input) → record — validates + fills defaults. Throws on invalid input.
  */
 export function createRecord({
+  id = null,
   type,
   scope,
   text,
@@ -195,7 +200,7 @@ export function createRecord({
   reason = 'manual',
 } = {}) {
   const record = {
-    id: newId(),
+    id: id != null ? id : newId(),
     type,
     scope,
     text,
@@ -266,7 +271,7 @@ export function normalizeRecord(raw) {
     ? raw.valid_until : null;
 
   const record = {
-    id: typeof raw.id === 'string' && /^mem_[0-9a-f]{12}$/.test(raw.id) ? raw.id : newId(),
+    id: typeof raw.id === 'string' && RECORD_ID_RE.test(raw.id) ? raw.id : newId(),
     type,
     scope,
     text,

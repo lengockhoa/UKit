@@ -107,3 +107,13 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (BrilliantGoldfish)
+- RED_OUTPUT: `3 failed | 11 passed` — case 2b backwards-generation (`expected 1 to be 6`), case 4 pre-rename crash hook missing (child exited 0), case 5 post-doc-write crash hook missing (child exited 0).
+- AUDIT: no bypass found — `writeRecordStore` called only inside `recordStore.js`; `mutateRecordStore` called only from `mutateMemory.js`; `storeV2/userMemory/deltaOverlays/learningCandidates/migrate` all persist via `mutateMemory` (journal/marker/legacy `writeJson` targets are not the records path). No edits to audited files.
+- CHANGES: `recordStore.js` — `writeRecordStore` now persists `max(supplied, on-disk prior).generation + 1` (monotonic, stale-caller safe); `mutateRecordStore` documents the generation contract + `UKIT_TEST_CRASH_AT=post-doc-write` hook. `fileOps.js` — `UKIT_TEST_CRASH_AT=pre-rename` hook before rename in `writeFileAtomic`.
+- TESTS: `recordStoreDurability.test.js` +3 (static guard scan, sequential generation, backwards-generation clamp); `memoryRmwStress.test.js` new (cases 3–6: 2×10 multi-process burst → 20 records/gen 20; pre-rename kill → never torn; post-doc-write kill → idem retry dedupes via meta.idem; concurrent add+update+forget → consistent, no resurrection).
+- VERIFY: `vitest run` 3 files → 24/24 PASS; adjacent suites (memoryV2, userMemory, memoryWritersGuard, memoryMigration) 31/31 PASS; `git diff --check` clean.
+- NEXT_STATUS_FOR_INDEX: pending_review

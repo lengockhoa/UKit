@@ -133,6 +133,10 @@ export async function writeFileAtomic(filePath, content, { fsync = false } = {})
         if (handle) await handle.close().catch(() => {});
       }
     }
+    // Test-only crash-injection hook (TASK-002): UKIT_TEST_CRASH_AT=
+    // 'pre-rename' kills the process after the tmp write but before the
+    // rename publishes it — proving a mid-write crash is all-or-nothing.
+    if (process.env.UKIT_TEST_CRASH_AT === 'pre-rename') process.exit(1);
     try {
       await withTransientFsRetry(() => fs.rename(tempPath, filePath));
     } catch (renameError) {

@@ -74,22 +74,25 @@ export async function readRecordStore(recordsPath) {
 /**
  * writeRecordStore(recordsPath, records) → void
  * Atomic write; drops unrecoverable entries.
+ *
+ * Generation is strictly monotonic (SPEC §5 FR-005): the persisted value is
+ * `max(supplied, on-disk prior) + 1`, so a caller that passes a stale or
+ * backwards generation can never regress the doc. The prior re-read is cheap
+ * (one stat+parse) and keeps this function safe even when invoked outside
+ * mutateRecordStore's lock.
  */
 export async function writeRecordStore(recordsPath, records, { generation, tombstones } = {}) {
   const normalized = (Array.isArray(records) ? records : [])
     .map((raw) => normalizeRecord(raw))
     .filter(Boolean);
-  let baseGeneration = generation;
-  let baseTombstones = tombstones;
-  if (baseGeneration === undefined || baseTombstones === undefined) {
-    const prior = await readRecordStore(recordsPath);
-    if (baseGeneration === undefined) baseGeneration = prior.generation;
-    if (baseTombstones === undefined) baseTombstones = prior.tombstones;
-  }
+  const prior = await readRecordStore(recordsPath);
+  const supplied = Number.isInteger(generation) && generation >= 0 ? generation : 0;
+  const baseGeneration = Math.max(supplied, prior.generation);
+  const baseTombstones = tombstones === undefined ? prior.tombstones : tombstones;
   const nextTombstones = (Array.isArray(baseTombstones) ? baseTombstones : []).slice(-TOMBSTONE_MAX);
   await writeJson(recordsPath, {
     schemaVersion: SCHEMA_VERSION,
-    generation: (Number.isInteger(baseGeneration) && baseGeneration >= 0 ? baseGeneration : 0) + 1,
+    generation: baseGeneration + 1,
     tombstones: nextTombstones,
     records: normalized,
   }, { fsync: true });
@@ -170,10 +173,17 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
     const mutation = await mutate(records, prior);
     if (!mutation) return null;
     if (mutation.records !== undefined) {
+      // Generation contract: pass the generation read under THIS lock —
+      // writeRecordStore persists prior.generation + 1 (and clamps against
+      // the on-disk doc, so a stale caller can never regress it).
       await writeRecordStore(recordsPath, mutation.records, {
         generation: prior.generation,
         tombstones: mutation.tombstones ?? prior.tombstones,
       });
+      // Test-only crash-injection hook (TASK-002): UKIT_TEST_CRASH_AT=
+      // 'post-doc-write' kills the process after the doc rename but before
+      // postWrite (journal append), proving crash recovery never duplicates.
+      if (process.env.UKIT_TEST_CRASH_AT === 'post-doc-write') process.exit(1);
       if (typeof mutation.postWrite === 'function') await mutation.postWrite();
     }
     return mutation.result ?? null;

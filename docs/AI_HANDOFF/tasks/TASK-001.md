@@ -120,3 +120,44 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (EthnicSkink)
+- RED_OUTPUT: `FAIL tests/core/migrationMapping.test.js` (module absent) + `migrateLegacy.test.js case 8/10: Cannot read properties of undefined (reading 'filter')` — result.plan undefined before implementation.
+- STATUS: DONE — all 10 cases pass; 139 related memory tests green; `git diff --check` clean.
+
+### What changed
+
+- `src/core/memory/migrateMapping.js` (new): pure `mapLegacySources(sources,
+  {projectId, now, episodeTtlMs, tombstones, resolveProjectId})` →
+  `{records, plan[], skipped}`. Deterministic ids `v1-<sha1(sourceKind:type:
+  normalizedText)>`; plan entries `{id, source(file), action, reason}`.
+  Rules: tombstone→`tombstoned` (id OR fingerprint match), resolved-id
+  mismatch→`conflict` (file skipped, never rebound), pending candidate→
+  `trust_tier:'candidate'` + `status:'stale'` + `meta.legacyStatus:'pending'`,
+  default `trust_tier:'legacy-unverified'`, corrupt files→`skip` + counted.
+- `src/core/memory/migrate.js`: `collectLegacySources` now attaches file
+  names (`userFile`, `projects[].file`, `sessions[]={file,session}`,
+  `corrupt[]`); `runMigration` reads prior tombstones via `readRecordStore`,
+  pre-resolves legacy project ids (async registry lookup → sync closure),
+  returns `{migrated, skipped, plan, markerPath, backupDir}`; dry-run writes
+  nothing.
+- `src/core/memory/records.js`: `RECORD_ID_RE` accepts `v1-<40hex>` alongside
+  `mem_<12hex>` (validate/normalize/supersedes); `createRecord` accepts
+  optional `id`.
+- `src/core/memory/projectIdentity.js`: new read-only
+  `lookupRegisteredProjectId(legacyId)` → projectId | 'ambiguous' | null.
+- `src/core/memory/mutateMemory.js`: restore with zero additions skips the
+  write — re-runs leave records.json byte-identical (no generation bump).
+- Tests: `tests/core/migrationMapping.test.js` (cases 1–7, new);
+  `tests/core/migrateLegacy.test.js` (cases 8–10 appended).
+
+### Verification
+
+- `vitest run tests/core/migrationMapping.test.js tests/core/migrateLegacy.test.js` → 24 pass.
+- Regression: memoryMigration, memoryRecordsSchema, mutateMemory,
+  recordStoreDurability, memoryV2, userMemory, memoryLifecycle,
+  memoryLoaderStates, memoryRetrieval, memoryWritersGuard, memoryPolicy,
+  projectIdentity, memoryScopeBinding → all pass.
+- `git diff --check` → clean. Changes left UNCOMMITTED.

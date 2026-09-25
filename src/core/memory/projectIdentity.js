@@ -244,3 +244,23 @@ export async function resolveProjectIdentity(projectRoot, { homeDir, mint = true
   if (minted === undefined || minted === null) return unverified;
   return { projectId: minted, source: 'registry', ambiguous: false, aliases };
 }
+
+/**
+ * lookupRegisteredProjectId(legacyId, { homeDir } = {}) → string | 'ambiguous' | null
+ * Read-only registry lookup for migration alias-collision checks (M04-01):
+ * a legacy project id that IS a registered projectId resolves to itself;
+ * an alias resolves to its bound projectId; 'ambiguous' when the alias is
+ * contested; null when unknown. Never mints, never writes.
+ */
+export async function lookupRegisteredProjectId(legacyId, { homeDir } = {}) {
+  if (typeof legacyId !== 'string' || !legacyId) return null;
+  const registry = await readRegistry(registryPathFor(homeDir));
+  if (registry === null) return null; // corrupt registry → unknown, never guess
+  if (registry.projects[legacyId]) return legacyId;
+  const aliasEntry = registry.aliasIndex?.[legacyId];
+  if (aliasEntry === 'ambiguous') return 'ambiguous';
+  if (Array.isArray(aliasEntry) && aliasEntry.length === 1) return aliasEntry[0];
+  if (Array.isArray(aliasEntry) && aliasEntry.length > 1) return 'ambiguous';
+  if (typeof aliasEntry === 'string' && aliasEntry) return aliasEntry;
+  return null;
+}
