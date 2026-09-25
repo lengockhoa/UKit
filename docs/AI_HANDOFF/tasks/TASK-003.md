@@ -66,3 +66,14 @@ yarn vitest run tests/core/agentRuntime/ tests/decision/   # regression
 - [ ] Critical events never dropped under injected pressure.
 - [ ] No promotion of any key beyond `off`/`shadow`; no default-stage
   change; no edits to TASK-001/002 modules beyond import.
+
+## Executor Report
+
+- Status: `done` (uncommitted in .worktrees/task-003)
+- EXECUTOR_MODEL: devin/swe-2
+- FILES: `src/core/runtimeConfig.js` (two pinned keys `decisionRuntime.promotion` + `decisionRuntime.resourcePolicy` `{stage:'off'}` defaults; validation loop extended; comments updated), `src/core/agentRuntime/supervisor.js` (PROMOTION_FLAG, `waitPolicyFn`/`durationProfile`/`resourcesFn` injection seams, `consultWaitPolicy` at the `start()` caller-wait decision behind stage≠'off', bounded 128-entry frozen `waitPolicyReceipts()`), `src/decision/runtimeScheduler.js` (RESOURCE_FLAG, `resourcePolicyFn`/`resourcesFn`/`config` injection seams, `consultResourcePolicy` on `submit` behind stage≠'off', bounded `resourcePolicyReceipts()`), `tests/core/agentRuntime/flagOffG6.test.js` (new, 7 tests — cases 1,3,6), `tests/core/agentRuntime/promotionWire.test.js` (new, 8 tests — cases 2,4,5).
+- RED: pre-implementation run failed 11/15 — missing `waitPolicyReceipts`/`resourcePolicyReceipts`, malformed keys validated clean, consults never invoked.
+- GREEN: `yarn vitest run tests/core/agentRuntime/flagOffG6.test.js tests/core/agentRuntime/promotionWire.test.js` → 15/15 PASS.
+- VERIFY: `yarn vitest run tests/core/agentRuntime/ tests/decision/` → 33 files, 332/332 PASS.
+- DESIGN: shadow consults evaluate + record receipts only; served wait/enqueue path is always the prior code. Policy throw or malformed decision ({mode∉foreground|handle} / {action∉emit|coalesce|defer}) → receipt with `policy:null`/`error`, prior path served — deterministic fallback, zero unhandled rejections. `decision`-priority items consult as `progress` eventClass (fail-open, only coalescible class); critical submits consult as `terminal` before the critical push so receipts capture every submit. Receipts are in-memory bounded (cap 128, FIFO), never fs — off/absent/malformed still yields zero `.ukit/storage/agent-runtime/` writes. Rollback toggles stage at read time (`resolveConfigStage` per call) — flipping config mid-suite restores prior behavior with pending queue truth preserved.
+- ACCEPTANCE: all §Test Cases PASS; no key promoted beyond off/shadow wiring; no edits to TASK-001/002 modules beyond import; off parity spy-proven (`selectWaitPolicy`/`selectResourcePolicy` never invoked, receipts empty).

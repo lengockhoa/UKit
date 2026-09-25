@@ -455,8 +455,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     // gates the G4 plan-VM engine; `decisionRuntime.adapters`,
     // `decisionRuntime.context`, `decisionRuntime.completion`, and
     // `decisionRuntime.quality` gate the G5 adapters/context/completion/quality
-    // slice. Absence or malformed stage resolves 'off' → zero files under
-    // .ukit/storage/agent-runtime/, zero behavior change.
+    // slice; `decisionRuntime.promotion` gates the G6 caller-wait promotion
+    // profile and `decisionRuntime.resourcePolicy` gates the G6
+    // pressure/coalescing policy. Absence or malformed stage resolves 'off' →
+    // zero files under .ukit/storage/agent-runtime/, zero behavior change.
     decisionRuntime: {
       contract: { stage: 'off' },
       supervisor: { stage: 'off' },
@@ -466,6 +468,8 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       context: { stage: 'off' },
       completion: { stage: 'off' },
       quality: { stage: 'off' },
+      promotion: { stage: 'off' },
+      resourcePolicy: { stage: 'off' },
     },
 
     // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
@@ -762,17 +766,19 @@ export function validateRuntimeConfig(config) {
     }
   }
 
-  // C63 DR-02 + C64 DR-03/04 + C67 DR-07/08 decisionRuntime — optional-present;
-  // carries one stage key per prototype (pinned: decisionRuntime.contract,
-  // decisionRuntime.supervisor, decisionRuntime.scheduler, decisionRuntime.vm,
-  // decisionRuntime.adapters, decisionRuntime.context,
-  // decisionRuntime.completion, decisionRuntime.quality). Absent → valid;
-  // malformed stage → error + resolver falls back to 'off'.
+  // C63 DR-02 + C64 DR-03/04 + C67 DR-07/08 + C68 DR-09 decisionRuntime —
+  // optional-present; carries one stage key per prototype (pinned:
+  // decisionRuntime.contract, decisionRuntime.supervisor,
+  // decisionRuntime.scheduler, decisionRuntime.vm, decisionRuntime.adapters,
+  // decisionRuntime.context, decisionRuntime.completion,
+  // decisionRuntime.quality, decisionRuntime.promotion,
+  // decisionRuntime.resourcePolicy). Absent → valid; malformed stage → error
+  // + resolver falls back to 'off'.
   if (config.decisionRuntime !== undefined) {
     if (!isPlainObject(config.decisionRuntime)) {
       errors.push('decisionRuntime must be an object.');
     } else {
-      for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality']) {
+      for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality', 'promotion', 'resourcePolicy']) {
         const stageKey = config.decisionRuntime[key];
         if (stageKey === undefined) continue;
         if (!isPlainObject(stageKey)) {

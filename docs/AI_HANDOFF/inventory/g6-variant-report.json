@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "env": {
+    "sha": "e013f8e76798a1714e5781586ecdfa24dde69f2b",
+    "package": "3.0.8",
+    "node": "v22.22.1",
+    "os": "darwin",
+    "arch": "arm64",
+    "fs": "0x1a"
+  },
+  "corpus": {
+    "path": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-004/docs/AI_HANDOFF/benchmark/corpus.yaml",
+    "version": 1,
+    "scenarios": 6
+  },
+  "runs": 9,
+  "scenarios": [
+    {
+      "id": "sc-short-known",
+      "class": "short-known",
+      "verdict": "pass",
+      "wallMs": {
+        "n": 9,
+        "p50": 33,
+        "p95": 37
+      },
+      "processWallMs": {
+        "n": 9,
+        "p50": 37,
+        "p95": 38
+      },
+      "promotedRuns": 0,
+      "wakes": 0,
+      "eligible": 9,
+      "coverageGap": 0,
+      "events": {
+        "emitted": 27,
+        "coalesced": 0,
+        "deferred": 0
+      },
+      "quality": {
+        "score": 1,
+        "satisfied": 9,
+        "eligible": 9,
+        "forbiddenFailures": 0
+      },
+      "tokens": "UNKNOWN",
+      "stepMismatches": 0
+    },
+    {
+      "id": "sc-long-known",
+      "class": "long-known",
+      "verdict": "pass",
+      "wallMs": {
+        "n": 9,
+        "p50": 87,
+        "p95": 87
+      },
+      "processWallMs": {
+        "n": 9,
+        "p50": 110,
+        "p95": 113
+      },
+      "promotedRuns": 9,
+      "wakes": 0,
+      "eligible": 27,
+      "coverageGap": 0,
+      "events": {
+        "emitted": 81,
+        "coalesced": 0,
+        "deferred": 0
+      },
+      "quality": {
+        "score": 1,
+        "satisfied": 9,
+        "eligible": 9,
+        "forbiddenFailures": 0
+      },
+      "tokens": "UNKNOWN",
+      "stepMismatches": 0
+    },
+    {
+      "id": "sc-ambiguous-branch",
+      "class": "ambiguous-branch",
+      "verdict": "pass",
+      "wallMs": {
+        "n": 9,
+        "p50": 34,
+        "p95": 39
+      },
+      "processWallMs": {
+        "n": 9,
+        "p50": 40,
+        "p95": 41
+      },
+      "promotedRuns": 0,
+      "wakes": 0,
+      "eligible": 9,
+      "coverageGap": 0,
+      "events": {
+        "emitted": 27,
+        "coalesced": 0,
+        "deferred": 0
+      },
+      "quality": {
+        "score": 1,
+        "satisfied": 9,
+        "eligible": 9,
+        "forbiddenFailures": 0
+      },
+      "tokens": "UNKNOWN",
+      "stepMismatches": 0
+    },
+    {
+      "id": "sc-false-completion",
+      "class": "false-completion",
+      "verdict": "fail",
+      "wallMs": {
+        "n": 9,
+        "p50": 34,
+        "p95": 39
+      },
+      "processWallMs": {
+        "n": 9,
+        "p50": 39,
+        "p95": 40
+      },
+      "promotedRuns": 0,
+      "wakes": 0,
+      "eligible": 9,
+      "coverageGap": 0,
+      "events": {
+        "emitted": 27,
+        "coalesced": 0,
+        "deferred": 0
+      },
+      "quality": {
+        "score": 0,
+        "satisfied": 0,
+        "eligible": 9,
+        "forbiddenFailures": 9
+      },
+      "tokens": "UNKNOWN",
+      "stepMismatches": 0
+    },
+    {
+      "id": "sc-unsupported-host",
+      "class": "unsupported-host",
+      "verdict": "fail",
+      "wallMs": {
+        "n": 9,
+        "p50": 32,
+        "p95": 34
+      },
+      "processWallMs": {
+        "n": 9,
+        "p50": 37,
+        "p95": 39
+      },
+      "promotedRuns": 0,
+      "wakes": 0,
+      "eligible": 0,
+      "coverageGap": 0,
+      "events": {
+        "emitted": 27,
+        "coalesced": 0,
+        "deferred": 0
+      },
+      "quality": {
+        "score": 0,
+        "satisfied": 0,
+        "eligible": 9,
+        "forbiddenFailures": 9
+      },
+      "tokens": "UNKNOWN",
+      "stepMismatches": 0
+    },
+    {
+      "id": "sc-crash-mid-operation",
+      "class": "crash-mid-operation",
+      "verdict": "fail",
+      "wallMs": {
+        "n": 9,
+        "p50": 70,
+        "p95": 84
+      },
+      "processWallMs": {
+        "n": 9,
+        "p50": 75,
+        "p95": 87
+      },
+      "promotedRuns": 0,
+      "wakes": 0,
+      "eligible": 18,
+      "coverageGap": 0,
+      "events": {
+        "emitted": 54,
+        "coalesced": 0,
+        "deferred": 0
+      },
+      "quality": {
+        "score": 0,
+        "satisfied": 0,
+        "eligible": 9,
+        "forbiddenFailures": 9
+      },
+      "tokens": "UNKNOWN",
+      "stepMismatches": 0
+    }
+  ],
+  "summary": {
+    "externalWakeRate": 0,
+    "qualityScore": 0.5,
+    "qualityVerdict": "fail",
+    "forbiddenFailures": 27,
+    "p50": 34,
+    "p95": 87
+  },
+  "arm": "variant",
+  "variantId": "g6-promotion-resource",
+  "policy": {
+    "promotion": {
+      "enabled": true,
+      "profile": {
+        "version": 1,
+        "classes": {
+          "long-known": {
+            "promoteAfterMs": 29
+          },
+          "short-known": {
+            "promoteAfterMs": null
+          },
+          "ambiguous-branch": {
+            "promoteAfterMs": null
+          },
+          "false-completion": {
+            "promoteAfterMs": null
+          },
+          "unsupported-host": {
+            "promoteAfterMs": null
+          },
+          "crash-mid-operation": {
+            "promoteAfterMs": null
+          }
+        },
+        "fallback": "foreground"
+      }
+    },
+    "resource": {
+      "enabled": true,
+      "cpuPressure": "normal"
+    }
+  },
+  "comparable": true,
+  "comparison": {
+    "forbiddenFailures": 27,
+    "qualityDelta": 0,
+    "wallP50Delta": 0,
+    "wallP95Delta": -23,
+    "verdict": "non-inferior",
+    "comparable": true,
+    "envMismatch": [],
+    "reasons": [
+      "gate:forbidden-failure"
+    ]
+  }
+}

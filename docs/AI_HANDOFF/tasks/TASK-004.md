@@ -1,7 +1,6 @@
 # TASK-004 — G6: paired A/B evaluation gate (pass-or-rollback)
 
-- Status: `ready`
-- Size: `M`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3 W2
@@ -72,4 +71,46 @@ yarn vitest run tests/core/agentRuntime/                   # regression
   verdict recorded honestly; non-`pass` → documented as rollback-standing
   (flags remain `off`) — both outcomes valid.
 - [ ] No provider-token fabrication (chars/4 banned → `UNKNOWN`); no corpus
-  or metric-module edits; no stage promotion.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+- RED: `vitest run tests/core/agentRuntime/evaluation.test.js` failed at
+  import — `Failed to load url ../../../src/core/agentRuntime/evaluation.js
+  ... Does the file exist?` (module absent). After implementation: 13/13
+  tests pass (tests 1–5 of the required map plus floor/env/frozen edges).
+- Implemented `src/core/agentRuntime/evaluation.js`:
+  `computeGateComparison({baseline, variant, scoreFloor?})` → frozen
+  `GateComparison` per SPEC §4/§5: forbidden-failure hard gate → 0.05 score
+  floor → p95 wall target; `UNKNOWN` never waived; env-mismatch and
+  smoke-sample recorded as `comparable:false` + `unknown`; malformed reports
+  throw typed `EvaluationError`; delta math imports the frozen metric module
+  (`UNKNOWN`), never re-implements it. Verdict inversion (`non-inferior` =
+  failed the floor) documented per plan-review minor 1.
+- Implemented `scripts/bench/decision-runtime-variant.mjs`: replays all 6
+  corpus scenarios through the real G2 supervisor (paired baseline+variant
+  arms, same host/env fields), applies `selectWaitPolicy` (DurationProfile
+  `long-known.promoteAfterMs=29` traceable to baseline-report latency
+  reinject-context p50) and `selectResourcePolicy` on every supervisor event;
+  caller wall = promoted threshold under `handle`, `processWallMs` recorded
+  beside it; zero external model calls; `tokens`/`wakes` honest
+  (`UNKNOWN`/0). Emits `VariantReport` + `comparison`.
+- `inventory/g6-preregistration.md` written BEFORE any variant run: SPEC §5
+  contract verbatim + thresholds sourced to `inventory/baseline-report.json`
+  and metric-spec §3/§6, not advisor numbers.
+- VERIFY:
+  - `vitest run tests/core/agentRuntime/evaluation.test.js` → 13 passed.
+  - `node scripts/bench/decision-runtime-variant.mjs --runs 1` → exit 0,
+    schema-valid report, `comparable:false` + `sample:smoke` note, zero
+    model calls, tokens `UNKNOWN`.
+  - `node scripts/bench/decision-runtime-variant.mjs --runs 9` →
+    `inventory/g6-variant-report.json` written; verdict **non-inferior**
+    (`forbiddenFailures: 27` on the corpus's deliberately-fail scenarios —
+    identical on both arms, `qualityDelta: 0`, `wallP95Delta: -23`,
+    `comparable: true`). Per SPEC §5 this records a successful rollback
+    outcome: promotion/resourcePolicy flags remain `off`.
+  - `vitest run tests/core/agentRuntime/` regression → 20 files / 200 tests
+    passed.
+- Changes left UNCOMMITTED. No corpus or metric-module edits; no stage
+  promotion; no chars/4 estimates.

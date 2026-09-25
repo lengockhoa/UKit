@@ -19,6 +19,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 
 import { resolveConfigStage } from '../runtimeConfig.js';
+import { selectWaitPolicy } from './promotion.js';
 import {
   CONTRACT_VERSION,
   SIDE_EFFECT_CLASSES,
@@ -35,6 +36,11 @@ import { createArtifactWriter } from './artifacts.js';
 import { reconcileOwnedOperations } from './recovery.js';
 
 const SUPERVISOR_FLAG = 'decisionRuntime.supervisor.stage';
+// G6 (DR-09): `decisionRuntime.promotion.stage` — absent/malformed → 'off';
+// 'shadow' consults selectWaitPolicy at the caller-wait decision and records a
+// bounded receipt WITHOUT changing served wait semantics (prior path always
+// served; a throw/malformed decision falls back deterministically).
+const PROMOTION_FLAG = 'decisionRuntime.promotion.stage';
 const PRODUCER_VERSION = '3.0.8';
 const PRIVACY_CLASS = 'internal';
 const SIGTERM = 'SIGTERM';
@@ -90,6 +96,47 @@ export function createSupervisor(opts = {}) {
   const runtimeDir = opts.runtimeDir;
   const artifactDir = opts.artifactDir
     ?? (typeof runtimeDir === 'string' ? path.join(runtimeDir, 'artifacts') : undefined);
+  const promotionStage = () => resolveConfigStage(opts.config ?? null, PROMOTION_FLAG);
+  const waitPolicyFn = typeof opts.waitPolicyFn === 'function' ? opts.waitPolicyFn : selectWaitPolicy;
+  const durationProfile = opts.durationProfile ?? null;
+  const resourcesFn = typeof opts.resourcesFn === 'function' ? opts.resourcesFn : () => ({});
+  // Bounded receipt log — shadow-stage evidence only, never fs.
+  const WAIT_RECEIPT_CAP = 128;
+  const waitReceipts = [];
+
+  function recordWaitReceipt(entry) {
+    if (waitReceipts.length >= WAIT_RECEIPT_CAP) waitReceipts.shift();
+    waitReceipts.push(Object.freeze(entry));
+  }
+
+  /**
+   * Consult selectWaitPolicy at the caller-wait decision point. Only invoked
+   * when `decisionRuntime.promotion` resolves non-'off'; a policy throw or
+   * malformed decision is still recorded and the prior path is always served.
+   */
+  function consultWaitPolicy(spec, policy) {
+    let decision;
+    let error;
+    try {
+      decision = waitPolicyFn(
+        durationProfile,
+        { class: spec?.sideEffectClass, spec },
+        resourcesFn() ?? {},
+        policy,
+      );
+    } catch (err) {
+      error = String(err?.message ?? err);
+    }
+    const valid = decision !== null && typeof decision === 'object'
+      && (decision.mode === 'foreground' || decision.mode === 'handle');
+    recordWaitReceipt({
+      operationId: spec?.operationId ?? null,
+      stage: promotionStage(),
+      policy: valid ? { mode: decision.mode, reason: decision.reason } : null,
+      error: error ?? null,
+    });
+  }
+
   const limits = { ...DEFAULT_LIMITS, ...(opts.limits ?? {}) };
   const stage = () => resolveConfigStage(opts.config ?? null, SUPERVISOR_FLAG);
   const enabledByConfig = () => stage() !== 'off' || opts.config?.enabled === true;
@@ -341,6 +388,11 @@ export function createSupervisor(opts = {}) {
       if (!specIsValid(spec)) {
         return unsupported('invalid_spec');
       }
+      // G6 promotion consult — shadow evaluates+records a receipt; served
+      // wait semantics below are always the prior path.
+      if (promotionStage() !== 'off') {
+        consultWaitPolicy(spec, policy);
+      }
 
       const op = {
         id: spec.operationId,
@@ -479,6 +531,11 @@ export function createSupervisor(opts = {}) {
 
     enableLaunches() {
       if (enabledAtCreate) launchesDisabled = false;
+    },
+
+    /** Bounded frozen receipts of shadow-stage wait-policy consults (G6). */
+    waitPolicyReceipts() {
+      return [...waitReceipts];
     },
 
     /**

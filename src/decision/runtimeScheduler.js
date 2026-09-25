@@ -17,6 +17,25 @@
  * Pure module: no I/O, no config. All dependencies injected via opts.
  */
 
+import { resolveConfigStage } from '../core/runtimeConfig.js';
+import { selectResourcePolicy } from '../core/agentRuntime/resourcePolicy.js';
+
+// G6 (DR-09): `decisionRuntime.resourcePolicy.stage` — absent/malformed →
+// 'off'; 'shadow' consults selectResourcePolicy on submit and records a
+// bounded receipt WITHOUT changing enqueue behavior. A policy throw or
+// malformed decision deterministically falls back to the prior path.
+const RESOURCE_FLAG = 'decisionRuntime.resourcePolicy.stage';
+const RESOURCE_RECEIPT_CAP = 128;
+
+// priority → eventClass for the resource consult. Scheduler-internal,
+// fail-open: unknown priorities consult as 'progress' (the only coalescible
+// class); malformed input still resolves emit downstream.
+const EVENT_CLASS_BY_PRIORITY = Object.freeze({
+  critical: 'terminal',
+  progress: 'progress',
+  decision: 'progress',
+});
+
 const DEFAULT_COALESCE_WINDOW_MS = 250;
 const DEFAULT_MAX_QUEUE = 256;
 const DEFAULT_DECISION_TIMEOUT_MS = 5000;
@@ -35,6 +54,47 @@ export function createScheduler(opts = {}) {
   // maxInFlight accepted for forward-compat; drain is serial regardless.
   void (opts.maxInFlight ?? 1);
 
+  const resourceStage = () => resolveConfigStage(opts.config ?? null, RESOURCE_FLAG);
+  const resourcePolicyFn = typeof opts.resourcePolicyFn === 'function'
+    ? opts.resourcePolicyFn
+    : selectResourcePolicy;
+  const resourcesFn = typeof opts.resourcesFn === 'function'
+    ? opts.resourcesFn
+    : () => ({});
+  const resourceReceipts = [];
+
+  function recordResourceReceipt(entry) {
+    if (resourceReceipts.length >= RESOURCE_RECEIPT_CAP) resourceReceipts.shift();
+    resourceReceipts.push(Object.freeze(entry));
+  }
+
+  /**
+   * Shadow consult: evaluate the resource policy for this submit and record
+   * a bounded receipt. Never changes enqueue behavior; never throws.
+   */
+  function consultResourcePolicy(item) {
+    let decision;
+    let error;
+    try {
+      const resources = resourcesFn() ?? {};
+      decision = resourcePolicyFn({
+        cpuPressure: typeof resources.cpuPressure === 'string' ? resources.cpuPressure : 'normal',
+        eventClass: EVENT_CLASS_BY_PRIORITY[item?.priority] ?? 'progress',
+        queueDepth: boundedSize(),
+      });
+    } catch (err) {
+      error = String(err?.message ?? err);
+    }
+    const valid = decision !== null && typeof decision === 'object'
+      && (decision.action === 'emit' || decision.action === 'coalesce' || decision.action === 'defer');
+    recordResourceReceipt({
+      priority: item?.priority ?? null,
+      stage: resourceStage(),
+      decision: valid ? { action: decision.action, reason: decision.reason } : null,
+      error: error ?? null,
+    });
+  }
+
   const critical = [];
   const decision = [];
   const progressPending = new Map(); // coalesceKey -> { item, firstArrival }
@@ -50,6 +110,12 @@ export function createScheduler(opts = {}) {
   function submit(item) {
     if (closed || !item || typeof item !== 'object') {
       return { accepted: false, code: closed ? 'closed' : 'invalid' };
+    }
+    // G6 resource consult — shadow evaluates+records a bounded receipt;
+    // enqueue below is always the prior path (throw/malformed → prior
+    // behavior deterministically).
+    if (resourceStage() !== 'off') {
+      consultResourcePolicy(item);
     }
     if (item.priority === 'critical') {
       critical.push(item);
@@ -164,5 +230,10 @@ export function createScheduler(opts = {}) {
     timers.clear();
   }
 
-  return { submit, flush, stats, close };
+  /** Bounded frozen receipts of shadow-stage resource-policy consults (G6). */
+  function resourcePolicyReceipts() {
+    return [...resourceReceipts];
+  }
+
+  return { submit, flush, stats, close, resourcePolicyReceipts };
 }
