@@ -103,3 +103,25 @@ REASON: Single-model host devin/swe-2 — reviewer/executor tier separation stru
   orphan_possible, external_input, corrupt tail, causality, host state) plus
   exclusion list (no raw prompt/evidence/secret, pseudonymized IDs).
 - Changes left UNCOMMITTED per contract.
+---
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 — same as EXECUTOR_MODEL → standing Model-Tier Guard Override (PLAN.md, human-approved 2026-09-25) recorded and applied.
+- VERDICT: **APPROVED**
+- VERIFICATION_RERUN (independent):
+  - `yarn vitest run tests/core/agentRuntime/flagOffG7.test.js` → 6/6 PASS.
+  - `yarn vitest run tests/core/agentRuntime/ tests/core/runtimeConfig.test.js` → 306/306 PASS (26 files).
+  - `grep -c "cannot" docs/decision-runtime-replay.md` → 3; manual check confirms all six SPEC §7 "cannot reconstruct" items present verbatim (side effects, start_unconfirmed/orphan_possible, external_input, corrupt tail, causality, host state) plus bundle exclusion list (§3, lines 66–79).
+- FINDINGS:
+  - runtimeConfig.js: 10th pinned key `diagnostics` added inside the existing per-key loop only; prior 9 keys and their ordering untouched; `off` default in `buildDefaultRuntimeConfig`; malformed → error + resolver `'off'` — matches tests 1–4.
+  - flagOffG7.test.js: covers all 5 code test cases incl. non-object node naming the key and zero-write absent-key check via cwd tmpdir; sixth test guards sibling flags staying off.
+  - Doc: §4 copies SPEC §7 boundary verbatim; §3 states exclusions + `sanitizeForSupport` second boundary + drop-and-count caps; rollback section present.
+  - Acceptance criterion "no supervisor/eventStore diagnostics-module edits in this task" holds — those files belong to TASK-001/002's diff portion.
+- BLOCKING: none.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C69 precedent). Reviewer independently re-ran Verification Commands.

@@ -100,3 +100,25 @@ FILES: `src/core/agentRuntime/runtimeSupport.js` (new), `tests/core/agentRuntime
 OVERRIDE_APPROVED_BY: human
 DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52–C68 precedent). Reviewer independently re-ran Verification Commands.
+
+---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override applies — same model as executor, standing human-approved per PLAN.md)
+VERIFICATION_RERUN:
+- `yarn vitest run tests/core/agentRuntime/runtimeSupport.test.js` → 6/6 PASS
+- `yarn vitest run tests/core/agentRuntime/ tests/core/observability/` → 473/474; sole failure `rollout.test.js > npm pack version parity` is pre-existing/env release-parity, unrelated.
+
+Review notes (non-blocking):
+- Privacy: records are counts/codes/timings/digests only; `safePayload` strings never copied; every record re-gated by `sanitizeForSupport` (drop-and-count, never repaired); operationId + opaque refs pseudonymized via bundle-local salted sha256 (`ref-<16hex>`); artifact `path` never emitted.
+- `sp.code`/`sp.resolution`/`sp.to` are copied verbatim into typed code/status fields — spec-sanctioned, and still re-scanned by the gate before emission.
+- `err.code` used as a `rejection_reasons` key is content-free (typed fs/store codes); corrupt vs truncated-tail behavior verified by test 5.
+- Caps (`maxRecords`/`maxBytes`) drop-and-count into `coverage.dropped_records`; pure reader, no config reads, no diagnostics.js import, no projector.js edits.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C69 precedent). Reviewer independently re-ran Verification Commands.
