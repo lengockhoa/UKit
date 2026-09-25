@@ -630,3 +630,12 @@ so no non-header line of a moved entry exists in both files.
 - `golden/cases.json` refresh: additive failure/dropped/UNKNOWN gap cases.
 - `tests/consistency/w0Inventory.test.js` 7/7 green; evidence-only, zero source/config edits.
 - 2/2 approved (0 fix rounds); pushed 68eae685.
+
+## 2026-09-25 — Cycle C71: data-foundation W1 G1 (semantics + privacy)
+
+- **Compatibility validator** (`compatibility.js` + tests): closed violation codes, golden round-trip w/ privacy-floor default.
+- **Registry/validate hardening**: additive-only unit/deprecated/privacy_class metadata, `duration_ms` unit check, reason-codes `$defs`; replay.js privacy-floor sanctioned gap fix.
+- **Golden fixtures**: corrections UNKNOWN→null, MODEL_TIMEOUT→TOOL_TIMEOUT, +golden-gap-orphan-01; unknown never 0.
+- **Privacy boundary proof**: leak-corpus +4 shapes (memory-record/journal-line/ledger-receipt/provider-usage covering w0-threat-model G1–G4 rows), two-gate byte-scan + reason-echo; non-vacuity probed (corpus secret → [REDACTED:*]).
+- **Taxonomy honesty map**: w1-field-taxonomy.md + w1Taxonomy.test.js — 11 envelope fields + 18 registry producers mapped to w0 capability cells, verbatim parse, zero fabricated `tested` for claude-code/codex.
+- 3/3 approved (0 fix rounds); pushed 9cb5387f.

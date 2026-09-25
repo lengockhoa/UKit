@@ -5,13 +5,10 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C71 — data-foundation W1 G1 (DF-02/03 semantics + privacy). Base main @ 580f8e68.
-Waves: W1 = TASK-001 ∥ TASK-002; W2 = TASK-003 (deps: TASK-001).
+Cycle: none — C71 archived to archive/cycle-71/. Queued remainder: data-foundation W2–W6 (DF-04..13).
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001 | Semantic contract freeze: envelope/registries + compatibility validator + golden fixtures | 1 | L | done | - | - | tasks/TASK-001.md |
-|TASK-002 | Privacy boundary audit + serialized-byte leak proof | 1 | M | done | - | - | tasks/TASK-002.md |
-|TASK-003 | Field taxonomy → W0 capability-cell mapping + honesty test | 2 | M | done | - | - | tasks/TASK-003.md |
+|TASK-C71 | C71 data-foundation W1 G1 — 3/3 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-71/ |
 
-Updated: 2026-09-25 (C71 planned, 3 tasks ready)
+Updated: 2026-09-25 (C71 finalized + archived)
