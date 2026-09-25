@@ -73,3 +73,38 @@ implemented semantics). Produces: W6 G6 exit evidence.
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host; standing override C52–C75. Reviewer re-runs
 Verification Commands independently.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE — uncommitted
+
+### RED (before implementation)
+```
+FAIL  tests/consistency/w6Evidence.test.js > w6 closed-loop evidence contract (G6-FR08/09) > doc exists and names each shipped module, field, and the prepare-only posture
+FAIL  ... > every test name cited in the doc exists verbatim in its named suite
+Error: ENOENT: no such file or directory, open '.../docs/AI_HANDOFF/inventory/w6-closed-loop-evidence.md'
+Tests  2 failed | 3 passed (5)
+```
+
+### GREEN (after)
+```
+Test Files  1 passed (1)
+Tests  5 passed (5)
+npm pack --dry-run --json → PACK_OK; git diff --check → DIFF_OK
+```
+
+### Changes
+- `docs/AI_HANDOFF/inventory/w6-closed-loop-evidence.md` (NEW): W6 closed-loop
+  evidence contract — findings/KB invariants, evaluator flow
+  (aiPacket → validateEvaluatorFindings, advisory `unsupported` only, mock-only
+  in CI), planner action vocabulary with shipped signature verbatim
+  (`planControlledRollout({ optimization, gate, abort }) → { actions }`),
+  kill-switch recap, release-gate evidence, prepare-only statement, SPEC §6
+  unknowns. All test citations verified verbatim by the consistency suite.
+- `tests/consistency/w6Evidence.test.js` (NEW): 5 pins — doc existence + tokens
+  (`optimizationKnowledge.js`, `findings.js`, `experimentPlan.js`,
+  `alternative_explanations`, `prepare-only`); verbatim citation validation;
+  purity scan (no `node:fs`, no `killSwitch`/`resolveSeamConfig` calls);
+  construction pin (promoted w/o alternatives → TypeError, tmp root);
+  prepare-only pin (`package.json` version == `git show HEAD:package.json`).
