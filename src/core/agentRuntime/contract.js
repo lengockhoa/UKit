@@ -1,0 +1,213 @@
+/**
+ * agentRuntime/contract.js — decision-first-runtime G1 (DR-02), contract v1.
+ *
+ * Pure validators for the versioned operation state machine, the SemanticEvent
+ * envelope, and side-effect/retry permission rules. No I/O, no host calls.
+ * Every rejection is a typed result `{ ok:false, code }` — never a throw.
+ *
+ * Spec: docs/AI_HANDOFF/SPEC.md §2 (G1-FR01/02/04), §4, §5.
+ */
+
+export const CONTRACT_VERSION = 1;
+
+export const OPERATION_STATES = Object.freeze([
+  'queued',
+  'starting',
+  'running',
+  'cancel_pending',
+  'retry_pending',
+  'recovery_required',
+  'completed',
+  'failed',
+  'cancelled',
+]);
+
+export const TERMINAL_STATES = Object.freeze(['completed', 'failed', 'cancelled']);
+
+const TERMINAL_SET = new Set(TERMINAL_STATES);
+const STATE_SET = new Set(OPERATION_STATES);
+
+/**
+ * Legal edges. `recovery_required` is reachable from every non-terminal state
+ * and resolves to exactly one terminal state — it never re-enters `running`.
+ */
+const TRANSITIONS = Object.freeze({
+  queued: new Set(['starting', 'recovery_required']),
+  starting: new Set(['running', 'cancel_pending', 'recovery_required']),
+  running: new Set(['completed', 'failed', 'cancel_pending', 'retry_pending', 'recovery_required']),
+  cancel_pending: new Set(['cancelled', 'recovery_required']),
+  retry_pending: new Set(['running', 'cancel_pending', 'recovery_required']),
+  recovery_required: new Set(TERMINAL_STATES),
+  completed: new Set(),
+  failed: new Set(),
+  cancelled: new Set(),
+});
+
+export const SIDE_EFFECT_CLASSES = Object.freeze([
+  'pure',
+  'read_only',
+  'idempotent_write',
+  'write',
+  'network',
+  'destructive',
+]);
+
+/** Classes that MAY auto-retry under bounded attempts + backoff (SPEC §5). */
+const AUTO_RETRYABLE = new Set(['pure', 'read_only', 'idempotent_write']);
+
+const DEFAULT_MAX_ATTEMPTS = 1;
+const MAX_SAFE_PAYLOAD_BYTES = 32 * 1024;
+
+const ok = () => ({ ok: true });
+const reject = (code) => ({ ok: false, code });
+
+export function isTerminal(state) {
+  return TERMINAL_SET.has(state);
+}
+
+/**
+ * Validate an operation state transition.
+ *
+ * @param {string} prev current state
+ * @param {string} next requested next state
+ * @param {object} ctx transition context; MUST carry `fencingEpoch` (monotonic
+ *   owner epoch). When `ctx.ownerEpoch` is provided, `fencingEpoch` must be
+ *   >= ownerEpoch; a lower or absent epoch is a stale-owner reject.
+ * @returns {{ok:true}|{ok:false, code:string}}
+ */
+export function validateTransition(prev, next, ctx = {}) {
+  if (!STATE_SET.has(prev) || !STATE_SET.has(next)) {
+    return reject('unknown_state');
+  }
+
+  const { fencingEpoch, ownerEpoch } = ctx ?? {};
+  if (
+    !Number.isInteger(fencingEpoch)
+    || fencingEpoch < 0
+    || (ownerEpoch !== undefined && fencingEpoch < ownerEpoch)
+  ) {
+    return reject('stale_owner');
+  }
+
+  if (isTerminal(prev)) {
+    return reject('terminal_reentry');
+  }
+
+  if (!TRANSITIONS[prev].has(next)) {
+    return reject('invalid_transition');
+  }
+
+  return ok();
+}
+
+const REQUIRED_EVENT_FIELDS = Object.freeze([
+  'eventId',
+  'operationId',
+  'seq',
+  'eventType',
+  'observedAt',
+  'producerVersion',
+  'contractVersion',
+  'privacyClass',
+  'artifactRefs',
+  'safePayload',
+]);
+
+/**
+ * Validate a versioned SemanticEvent envelope (SPEC §2 G1-FR02).
+ * Ordering (`seq` cursor, duplicate/gap handling) is enforced by the journal
+ * reader — this validator checks envelope shape only.
+ *
+ * @param {object} event
+ * @returns {{ok:true}|{ok:false, code:string}}
+ */
+export function validateSemanticEvent(event) {
+  if (event === null || typeof event !== 'object' || Array.isArray(event)) {
+    return reject('malformed_event');
+  }
+
+  for (const field of REQUIRED_EVENT_FIELDS) {
+    if (!(field in event)) {
+      return reject('malformed_event');
+    }
+  }
+
+  if (typeof event.eventId !== 'string' || event.eventId.length === 0) {
+    return reject('malformed_event');
+  }
+  if (typeof event.operationId !== 'string' || event.operationId.length === 0) {
+    return reject('malformed_event');
+  }
+  if (!Number.isInteger(event.seq) || event.seq < 0) {
+    return reject('malformed_event');
+  }
+  if (typeof event.eventType !== 'string' || event.eventType.length === 0) {
+    return reject('malformed_event');
+  }
+  if (typeof event.observedAt !== 'string' || Number.isNaN(Date.parse(event.observedAt))) {
+    return reject('malformed_event');
+  }
+  if (typeof event.producerVersion !== 'string' || event.producerVersion.length === 0) {
+    return reject('malformed_event');
+  }
+  if (event.contractVersion !== CONTRACT_VERSION) {
+    return reject('unsupported_contract_version');
+  }
+  if (typeof event.privacyClass !== 'string' || event.privacyClass.length === 0) {
+    return reject('malformed_event');
+  }
+  if (!Array.isArray(event.artifactRefs)) {
+    return reject('malformed_event');
+  }
+
+  // safePayload is bounded and must never carry raw output (SPEC §2).
+  let payloadBytes;
+  try {
+    payloadBytes = Buffer.byteLength(JSON.stringify(event.safePayload ?? null), 'utf8');
+  } catch {
+    return reject('malformed_event');
+  }
+  if (payloadBytes > MAX_SAFE_PAYLOAD_BYTES) {
+    return reject('payload_too_large');
+  }
+
+  return ok();
+}
+
+/**
+ * Validate whether an attempt is permitted for a side-effect class.
+ *
+ * `attempt` is 1-based: attempt 1 is the initial execution and is always
+ * allowed; attempt >= 2 is a replay and is only permitted for auto-retryable
+ * classes within `policy.maxAttempts`. `write`/`network`/`destructive` and any
+ * unrecognized class fall into the most conservative bucket: no auto-replay —
+ * post-crash they resolve to `recovery_required` (SPEC §5).
+ *
+ * @param {string} sideEffectClass
+ * @param {number} attempt 1-based attempt number
+ * @param {object} [policy] `{ maxAttempts }` — total attempts allowed
+ * @returns {{ok:true}|{ok:false, code:string}}
+ */
+export function validateRetry(sideEffectClass, attempt, policy = {}) {
+  if (!Number.isInteger(attempt) || attempt < 1) {
+    return reject('invalid_attempt');
+  }
+
+  const maxAttempts = Number.isInteger(policy?.maxAttempts) && policy.maxAttempts >= 1
+    ? policy.maxAttempts
+    : DEFAULT_MAX_ATTEMPTS;
+
+  if (attempt === 1) {
+    return ok();
+  }
+
+  if (!AUTO_RETRYABLE.has(sideEffectClass)) {
+    return reject('retry_unsafe');
+  }
+
+  if (attempt > maxAttempts) {
+    return reject('retry_exhausted');
+  }
+
+  return ok();
+}

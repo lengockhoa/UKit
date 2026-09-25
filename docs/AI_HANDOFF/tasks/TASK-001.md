@@ -1,6 +1,6 @@
 # TASK-001 — Contract validator: states, transitions, envelope, permission, retry
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -72,3 +72,21 @@ yarn vitest run tests/core/agentRuntime/contract.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- Executor: feature-implementer (devin/swe-2), worktree `.worktrees/task-001`
+- RED: `vitest run tests/core/agentRuntime/contract.test.js` failed pre-implementation (module absent).
+- Implemented `src/core/agentRuntime/contract.js`: `CONTRACT_VERSION=1`, frozen
+  `OPERATION_STATES`/`TERMINAL_STATES`, `validateTransition` (transition table,
+  terminal_reentry, invalid_transition, unknown_state, stale_owner via
+  `ctx.fencingEpoch`/`ownerEpoch`), `validateSemanticEvent` (envelope shape,
+  bounded safePayload, typed rejects — never throws), `validateRetry`
+  (auto-retryable classes only; unknown → `retry_unsafe`; `retry_exhausted`),
+  `isTerminal`. Pure functions, no I/O.
+- Tests: TASK-002's file had not landed → created
+  `tests/core/agentRuntime/contract.test.js` (27 tests) covering all 4 required
+  cases plus recovery_required resolution, cancel path, fencing epoch, and
+  envelope edge cases.
+- VERIFY: `../../node_modules/.bin/vitest run tests/core/agentRuntime/contract.test.js`
+  → 27/27 passed. Changes left UNCOMMITTED.
