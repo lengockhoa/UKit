@@ -1,6 +1,6 @@
 # TASK-002 — G7: privacy-sanitized runtime support bundle (runtimeSupport.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -72,7 +72,24 @@ yarn vitest run tests/core/agentRuntime/ tests/core/observability/   # regressio
 
 ---
 
-## Discussion
+
+---
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: done (pending_review)
+FILES: `src/core/agentRuntime/runtimeSupport.js` (new), `tests/core/agentRuntime/runtimeSupport.test.js` (new)
+
+- `buildRuntimeSupportRecords(dir, opts?)` → `{version:'ukit-runtime-support/1', records[], coverage:{read,rejected_records,rejection_reasons{},dropped_records}, redaction_version}`.
+- Per-op record: envelope allowlist fields only + `redaction_version` stamp; payload = `status`/`count`/`duration_ms`/`type[{name,count}]`/`error_code[]`/`reason_code[]`/`fingerprint[{name,fingerprint}]` — counts/codes/timings/sha256 digests only.
+- operationId + opaque string artifactRefs pseudonymized via bundle-local salted sha256 (`ref-<16hex>`, `opts.salt`); artifact `path` never emitted.
+- Every record passed through `sanitizeForSupport`; reject = drop-and-count (`rejection_reasons` keyed by static code). Journal errors (`journal_corrupt`/typed) also drop-and-count; truncated tails read cleanly.
+- Caps: `opts.maxRecords`/`opts.maxBytes` drop-and-count into `coverage.dropped_records`.
+- RED: all 6 tests failed at import (module missing). GREEN: 6/6 pass.
+- VERIFY: `yarn vitest run tests/core/agentRuntime/runtimeSupport.test.js` → 6/6 PASS. Regression `tests/core/agentRuntime/ tests/core/observability/` → 460/461; 1 failure `rollout.test.js > npm pack version parity` is pre-existing on base (reproduced in main repo root, unrelated env/release-parity test).
+- Pure reader: no writes, no config reads, no diagnostics.js import, no projector.js edits.
+
 
 (chưa có comment)
 

@@ -27,7 +27,27 @@ journal + contract are the only inputs.
 
 ## Progress
 
-(milestone entries appended by executor per template)
+### 2026-09-25 — Executor (ForeignViper)
+
+- RED: new test file failed at import (`diagnostics.js` absent, 0 tests collected).
+- GREEN: `vitest run tests/core/agentRuntime/diagnostics.test.js` → 7/7 pass.
+- Regression: `vitest run tests/core/agentRuntime/` → 23 files / 222 tests pass.
+- Implementation: `renderOperationTimeline` + `replayOperation` in new
+  `src/core/agentRuntime/diagnostics.js`; summaries assembled from eventType +
+  whitelisted code fields (state-validated from/to, `^[a-z0-9_.:-]{1,64}$` codes,
+  finite numerics) — raw safePayload text never copied; `journal_missing` /
+  `malformed_event` / `unsupported_contract_version` DiagnosticsError codes;
+  truncated-tail detection via unterminated final line; replay folds through
+  `validateTransition`, stops at `recovery_boundary`/`replay_boundary`, records
+  `external_input` for model.*/tool.* events; all outputs frozen.
+- Read-only proven by test: `vi.mock('node:child_process')` spawn/execFile
+  never called; fs write/append/rename spies never called; dir sha256 hash
+  unchanged across two replays; results byte-identical.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE — all 6 §Test Cases implemented and passing; §Verification Commands clean.
 
 ## Test Cases (REQUIRED — TDD)
 
