@@ -84,3 +84,22 @@ grep -c "cannot" docs/decision-runtime-replay.md   # ≥ every SPEC §7 item
 OVERRIDE_APPROVED_BY: human
 DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52–C68 precedent). Reviewer independently re-ran Verification Commands.
+
+
+---
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done — all 6 test cases pass; 10th pinned key added; §7 limits doc
+  complete with every "cannot" item verbatim + bundle exclusion list.
+- FILES: `src/core/runtimeConfig.js` (+1 pinned key, comment updates only),
+  `tests/core/agentRuntime/flagOffG7.test.js` (new), `docs/decision-runtime-replay.md` (new).
+- RED: `vitest run tests/core/agentRuntime/flagOffG7.test.js` → 2 failed/6
+  (malformed stage + non-object node silently accepted).
+- VERIFY: `flagOffG7.test.js` 6/6 green; `tests/core/agentRuntime/ +
+  tests/core/runtimeConfig.test.js` 306/306 green; doc contains all 6 SPEC §7
+  "cannot reconstruct" items verbatim (side effects, start_unconfirmed/
+  orphan_possible, external_input, corrupt tail, causality, host state) plus
+  exclusion list (no raw prompt/evidence/secret, pseudonymized IDs).
+- Changes left UNCOMMITTED per contract.

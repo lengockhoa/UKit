@@ -447,18 +447,21 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     continuity: {
       resumableRun: { stage: 'off' },
     },
-    // C63 DR-02 + C64 DR-03/04 + C66 DR-06 + C67 DR-07/08 decision-first-runtime
-    // (SPEC §2 G1-FR07, §2 G2-FR07/08, §2 G4-FR07, §2 G5-FR07). Pinned keys —
-    // `decisionRuntime.contract` gates the G1 contract/eventStore prototype;
-    // `decisionRuntime.supervisor` gates the G2 owned-process supervisor;
-    // `decisionRuntime.scheduler` gates the G3 scheduler; `decisionRuntime.vm`
-    // gates the G4 plan-VM engine; `decisionRuntime.adapters`,
-    // `decisionRuntime.context`, `decisionRuntime.completion`, and
-    // `decisionRuntime.quality` gate the G5 adapters/context/completion/quality
-    // slice; `decisionRuntime.promotion` gates the G6 caller-wait promotion
-    // profile and `decisionRuntime.resourcePolicy` gates the G6
-    // pressure/coalescing policy. Absence or malformed stage resolves 'off' →
-    // zero files under .ukit/storage/agent-runtime/, zero behavior change.
+    // C63 DR-02 + C64 DR-03/04 + C66 DR-06 + C67 DR-07/08 + C69 DR-10
+    // decision-first-runtime (SPEC §2 G1-FR07, §2 G2-FR07/08, §2 G4-FR07,
+    // §2 G5-FR07, §2 G7-FR04/07). Pinned keys — `decisionRuntime.contract`
+    // gates the G1 contract/eventStore prototype; `decisionRuntime.supervisor`
+    // gates the G2 owned-process supervisor; `decisionRuntime.scheduler`
+    // gates the G3 scheduler; `decisionRuntime.vm` gates the G4 plan-VM
+    // engine; `decisionRuntime.adapters`, `decisionRuntime.context`,
+    // `decisionRuntime.completion`, and `decisionRuntime.quality` gate the
+    // G5 adapters/context/completion/quality slice; `decisionRuntime.promotion`
+    // gates the G6 caller-wait promotion profile and
+    // `decisionRuntime.resourcePolicy` gates the G6 pressure/coalescing
+    // policy; `decisionRuntime.diagnostics` gates the G7 explainable-trace /
+    // replay / support-record readers. Absence or malformed stage resolves
+    // 'off' → zero files under .ukit/storage/agent-runtime/, zero behavior
+    // change.
     decisionRuntime: {
       contract: { stage: 'off' },
       supervisor: { stage: 'off' },
@@ -470,6 +473,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       quality: { stage: 'off' },
       promotion: { stage: 'off' },
       resourcePolicy: { stage: 'off' },
+      diagnostics: { stage: 'off' },
     },
 
     // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
@@ -766,19 +770,19 @@ export function validateRuntimeConfig(config) {
     }
   }
 
-  // C63 DR-02 + C64 DR-03/04 + C67 DR-07/08 + C68 DR-09 decisionRuntime —
-  // optional-present; carries one stage key per prototype (pinned:
-  // decisionRuntime.contract, decisionRuntime.supervisor,
+  // C63 DR-02 + C64 DR-03/04 + C67 DR-07/08 + C68 DR-09 + C69 DR-10
+  // decisionRuntime — optional-present; carries one stage key per prototype
+  // (pinned: decisionRuntime.contract, decisionRuntime.supervisor,
   // decisionRuntime.scheduler, decisionRuntime.vm, decisionRuntime.adapters,
   // decisionRuntime.context, decisionRuntime.completion,
   // decisionRuntime.quality, decisionRuntime.promotion,
-  // decisionRuntime.resourcePolicy). Absent → valid; malformed stage → error
-  // + resolver falls back to 'off'.
+  // decisionRuntime.resourcePolicy, decisionRuntime.diagnostics). Absent →
+  // valid; malformed stage → error + resolver falls back to 'off'.
   if (config.decisionRuntime !== undefined) {
     if (!isPlainObject(config.decisionRuntime)) {
       errors.push('decisionRuntime must be an object.');
     } else {
-      for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality', 'promotion', 'resourcePolicy']) {
+      for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality', 'promotion', 'resourcePolicy', 'diagnostics']) {
         const stageKey = config.decisionRuntime[key];
         if (stageKey === undefined) continue;
         if (!isPlainObject(stageKey)) {

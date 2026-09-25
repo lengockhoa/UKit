@@ -338,7 +338,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   tree (65,701 over 2,492,000 — growth from the memory/decision waves
     //   landed since the C54 raise, not this task's test-only change). Raise
     //   only the packed ceiling once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_583_000);
+    // + C69 decision-first-runtime wave (TASK-001/002): 17 src/core/agentRuntime/*
+    //   modules (diagnostics, runtimeSupport, supervisor, recovery, …) measured
+    //   packed 2,622,129 (39,129 over 2,583,000). Raise only the packed ceiling
+    //   once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_648_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -425,7 +429,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   merged tree (239,714 over 8,024,000 — same memory/decision wave
     //   growth as the packed raise above). Raised once to measured delta
     //   plus ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_346_000);
+    // + C69 decision-first-runtime wave (TASK-001/002): the same 17
+    //   src/core/agentRuntime/* modules plus their unit tests took unpacked to
+    //   8,500,681 (154,681 over 8,346,000). Raise only the unpacked ceiling once
+    //   to measured delta plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_586_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
