@@ -13,16 +13,20 @@ vi.mock('../../src/core/memory/storeV2Loader.js', () => ({
     let doc;
     try {
       doc = JSON.parse(await fs.readFile(filePath, 'utf8'));
-    } catch {
-      return [];
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        return { state: 'missing', records: [] };
+      }
+      return { state: 'corrupt', records: [] };
     }
-    const records = Array.isArray(doc?.records) ? doc.records : [];
-    return records.filter((record) => (
+    const all = Array.isArray(doc?.records) ? doc.records : [];
+    const records = all.filter((record) => (
       (!type || record.type === type)
       && (!scope || record.scope === scope)
       && (!status || record.status === status)
       && (!projectId || record.project_id === projectId)
     ));
+    return { state: all.length > 0 ? 'ok' : 'empty', records };
   },
 }));
 
@@ -365,16 +369,18 @@ describe('memory retrieval v2 records', () => {
       scope: 'repo',
       text: 'Always run lintfix before committing',
       createdBy: 'test',
+      projectId: 'demo-project',
     });
     const episode = createRecord({
       type: 'episode',
       scope: 'session',
       text: 'Touched lintfix config once',
       createdBy: 'test',
+      projectId: 'demo-project',
     });
     await writeV2Records(tmpDir, [rule, episode]);
 
-    const results = await search('lintfix', 'all', 5, { projectRoot: tmpDir });
+    const results = await search('lintfix', 'all', 5, { projectRoot: tmpDir, projectId: 'demo-project' });
 
     expect(results.length).toBeGreaterThan(0);
     expect(results[0]?.id).toBe(rule.id);
@@ -388,6 +394,7 @@ describe('memory retrieval v2 records', () => {
       scope: 'repo',
       text: 'Use yarn for every install',
       createdBy: 'test',
+      projectId: 'demo-project',
     });
     const now = Date.now();
     const nonUsable = [
@@ -401,12 +408,13 @@ describe('memory retrieval v2 records', () => {
         scope: 'repo',
         text: 'Use yarn for every install',
         createdBy: 'test',
+        projectId: 'demo-project',
       }),
       ...patch,
     }));
     await writeV2Records(tmpDir, [usable, ...nonUsable]);
 
-    const results = await search('yarn install', 'all', 10, { projectRoot: tmpDir });
+    const results = await search('yarn install', 'all', 10, { projectRoot: tmpDir, projectId: 'demo-project' });
     const resultIds = results.map((item) => item.id);
 
     expect(resultIds).toContain(usable.id);
@@ -414,7 +422,7 @@ describe('memory retrieval v2 records', () => {
       expect(resultIds).not.toContain(record.id);
     }
 
-    const injection = await getContextInjection('yarn install workflow', null, {
+    const injection = await getContextInjection('yarn install workflow', 'demo-project', {
       projectRoot: tmpDir,
       maxTokens: 300,
       limit: 8,
@@ -443,7 +451,6 @@ describe('memory retrieval v2 records', () => {
     expect(injection).toContain('## Previous Context');
     expect(injection).toContain('Demo Project');
   });
-
   it('keeps the ## Previous Context header and honors maxTokens with v2 records', async () => {
     const records = [
       createRecord({
@@ -451,17 +458,19 @@ describe('memory retrieval v2 records', () => {
         scope: 'repo',
         text: 'Prefer atomic writes for state files',
         createdBy: 'test',
+        projectId: 'demo-project',
       }),
       createRecord({
         type: 'episode',
         scope: 'session',
         text: 'Refactored state file writes to tmp+rename for durability',
         createdBy: 'test',
+        projectId: 'demo-project',
       }),
     ];
     await writeV2Records(tmpDir, records);
 
-    const injection = await getContextInjection('atomic state writes', null, {
+    const injection = await getContextInjection('atomic state writes', 'demo-project', {
       projectRoot: tmpDir,
       maxTokens: 200,
       limit: 4,
@@ -471,5 +480,123 @@ describe('memory retrieval v2 records', () => {
     expect(injection).toContain('atomic writes');
     // ~4 chars/token upper bound gives a generous bounded-length check
     expect(injection.length).toBeLessThanOrEqual(200 * 8);
+  });
+
+  it('repo query with resolved projectId returns only matching-project records', async () => {
+    const mine = createRecord({
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Use pnpm workspaces for this monorepo',
+      createdBy: 'test',
+      projectId: 'demo-project',
+    });
+    const foreign = createRecord({
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Use pnpm workspaces for this monorepo',
+      createdBy: 'test',
+      projectId: 'other-project',
+    });
+    await writeV2Records(tmpDir, [mine, foreign]);
+
+    const results = await search('pnpm workspaces', 'all', 10, {
+      projectRoot: tmpDir,
+      projectId: 'demo-project',
+    });
+    const ids = results.map((item) => item.id);
+
+    expect(ids).toContain(mine.id);
+    expect(ids).not.toContain(foreign.id);
+  });
+
+  it('project_id:null record is denied by default and allowed under compat policy', async () => {
+    const nullId = createRecord({
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Prefer pnpm workspaces for installs',
+      createdBy: 'test',
+      projectId: null,
+    });
+    const bound = createRecord({
+      type: 'project_rule',
+      scope: 'repo',
+      text: 'Prefer pnpm workspaces for installs',
+      createdBy: 'test',
+      projectId: 'demo-project',
+    });
+    await writeV2Records(tmpDir, [nullId, bound]);
+
+    const denied = await search('pnpm workspaces', 'all', 10, {
+      projectRoot: tmpDir,
+      projectId: 'demo-project',
+    });
+    expect(denied.map((item) => item.id)).not.toContain(nullId.id);
+    expect(denied.map((item) => item.id)).toContain(bound.id);
+
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        memoryV2: { autoMigrate: false, policy: { legacyNullProjectId: 'compat' } },
+      }, null, 2),
+    );
+
+    const compat = await search('pnpm workspaces', 'all', 10, {
+      projectRoot: tmpDir,
+      projectId: 'demo-project',
+    });
+    expect(compat.map((item) => item.id)).toContain(nullId.id);
+  });
+
+  it('corrupt v2 store returns no records and never falls back to legacy items', async () => {
+    const v2Dir = path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2');
+    await fs.mkdir(v2Dir, { recursive: true });
+    const corruptPath = path.join(v2Dir, 'records.json');
+    await fs.writeFile(corruptPath, 'not-json{{{');
+
+    const results = await search('postgresql auth', 'all', 10, {
+      projectRoot: tmpDir,
+      projectId: 'demo-project',
+    });
+    expect(results).toEqual([]);
+
+    const injection = await getContextInjection('PostgreSQL auth', 'demo-project', {
+      projectRoot: tmpDir,
+      maxTokens: 200,
+    });
+    expect(injection).toBe('');
+
+    // Corrupt file is never rewritten by the read path.
+    expect(await fs.readFile(corruptPath, 'utf8')).toBe('not-json{{{');
+  });
+
+  it('expand filters related v2 records through the eligibility policy', async () => {
+    const target = createRecord({
+      type: 'procedure',
+      scope: 'repo',
+      text: 'Run the migration checklist before deploy',
+      createdBy: 'test',
+      projectId: 'demo-project',
+    });
+    const related = createRecord({
+      type: 'procedure',
+      scope: 'repo',
+      text: 'Rollback steps for the migration checklist',
+      createdBy: 'test',
+      projectId: 'demo-project',
+    });
+    const foreign = createRecord({
+      type: 'procedure',
+      scope: 'repo',
+      text: 'Foreign project migration checklist',
+      createdBy: 'test',
+      projectId: 'other-project',
+    });
+    await writeV2Records(tmpDir, [target, related, foreign]);
+
+    const expanded = await expand(target.id, { projectRoot: tmpDir, projectId: 'demo-project' });
+
+    expect(expanded.id).toBe(target.id);
+    expect(expanded.relatedItems).toContain(related.id);
+    expect(expanded.relatedItems).not.toContain(foreign.id);
   });
 });

@@ -6,8 +6,8 @@ import {
   writePromptCacheEntry,
 } from '../token/index.js';
 import { listMemoryItems } from './store.js';
-import { isRecordUsable } from './records.js';
 import { loadV2Records } from './storeV2Loader.js';
+import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
 const STOPWORDS = new Set([
@@ -171,19 +171,32 @@ const RECORD_TYPE_WEIGHTS = Object.freeze({
   episode: 3,
 });
 
-// Lazy import: storeV2.js is owned by TASK-002; missing module or a disabled
-// memoryV2 config falls back to the legacy items path. queryRecords itself
-// triggers ensureMigrated on the real store — no explicit migration here.
+// Lazy import: storeV2.js is owned by TASK-002; the loader reports a typed
+// {state, records} result. Legacy fallback is allowed ONLY on 'missing' or
+// 'empty' — 'corrupt'|'disabled'|'migrating' mean the v2 lane is authoritative
+// and empty (FR-008). queryRecords itself triggers ensureMigrated on the real
+// store — no explicit migration here.
 async function queryV2Records(projectRoot) {
+  let policy = {};
   try {
     const config = await loadRuntimeConfig(projectRoot);
     if (config?.memoryV2?.enabled === false) {
-      return [];
+      return { state: 'disabled', records: [], policy };
+    }
+    if (config?.memoryV2?.policy && typeof config.memoryV2.policy === 'object') {
+      policy = config.memoryV2.policy;
     }
   } catch {
-    // unreadable config → default enabled, keep going
+    // unreadable config → default enabled, default policy, keep going
   }
-  return loadV2Records(projectRoot, {});
+  const { state, records } = await loadV2Records(projectRoot, {});
+  return { state, records, policy };
+}
+
+// 'missing'|'empty' → legacy compat lane; every other state keeps the v2 lane
+// authoritative (deny-by-default, no silent legacy injection).
+function v2AllowsLegacyFallback(state) {
+  return state === 'missing' || state === 'empty';
 }
 
 function scoreRecord(record, queryTokens) {
@@ -217,16 +230,12 @@ const LEGACY_SCOPE_MATCH = {
   session: (record) => record.type === 'episode' || record.scope === 'session',
 };
 
-function recordWithinScope(record, scope, projectId) {
-  if (scope !== 'all') {
-    const matcher = LEGACY_SCOPE_MATCH[scope];
-    const matches = matcher ? matcher(record) : (record.scope === scope || record.type === scope);
-    if (!matches) return false;
-  }
-  if (projectId && record.project_id && record.project_id !== projectId) {
-    return false;
-  }
-  return true;
+// Requested-scope narrowing only — eligibility (status/TTL/provenance/project
+// binding) is owned by policy.js, never duplicated here.
+function recordMatchesRequestedScope(record, scope) {
+  if (scope === 'all') return true;
+  const matcher = LEGACY_SCOPE_MATCH[scope];
+  return matcher ? matcher(record) : (record.scope === scope || record.type === scope);
 }
 
 function buildRecordSearchResult(record, relevanceScore) {
@@ -240,11 +249,11 @@ function buildRecordSearchResult(record, relevanceScore) {
   };
 }
 
-function searchRecords(records, query, scope, limit, projectId) {
+function searchRecords(records, query, scope, limit, eligibleCtx, policy) {
   const queryTokens = tokenize(query);
   return records
-    .filter((record) => isRecordUsable(record))
-    .filter((record) => recordWithinScope(record, scope, projectId))
+    .filter((record) => eligible(record, eligibleCtx, policy).ok)
+    .filter((record) => recordMatchesRequestedScope(record, scope))
     .map((record) => ({ record, score: scoreRecord(record, queryTokens) }))
     .filter((entry) => entry.score > 0)
     .sort((left, right) => (
@@ -256,10 +265,22 @@ function searchRecords(records, query, scope, limit, projectId) {
     .map((entry) => buildRecordSearchResult(entry.record, entry.score));
 }
 
+// Legacy requested scopes map onto policy scopes: 'project' is repo-bound.
+const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
+
 export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId } = {}) {
-  const records = await queryV2Records(projectRoot);
-  if (records.length > 0) {
-    return searchRecords(records, query, scope, limit, projectId);
+  const { state, records, policy } = await queryV2Records(projectRoot);
+  const effective = resolveEffectiveScope(
+    { projectId: projectId ?? null },
+    REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
+  );
+  if (effective.denied) {
+    return [];
+  }
+  const eligibleCtx = { projectId: effective.projectId, includeUser: effective.includeUser };
+
+  if (!v2AllowsLegacyFallback(state)) {
+    return searchRecords(records, query, scope, limit, eligibleCtx, policy);
   }
 
   const items = await listMemoryItems(projectRoot);
@@ -309,9 +330,11 @@ function findRelatedItemIds(targetItem, allItems) {
     .slice(0, 5);
 }
 
-export async function expand(id, { projectRoot } = {}) {
-  const records = await queryV2Records(projectRoot);
-  if (records.length > 0) {
+export async function expand(id, { projectRoot, projectId } = {}) {
+  const { state, records, policy } = await queryV2Records(projectRoot);
+  if (!v2AllowsLegacyFallback(state)) {
+    const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
+    const eligibleCtx = { projectId: effective.projectId, includeUser: effective.includeUser };
     // Resolve legacy item ids too: 'session:<legacyId>' → episode with
     // meta.legacyId, 'project:<projectId>' → records of that project.
     const colonIdx = String(id).indexOf(':');
@@ -332,6 +355,7 @@ export async function expand(id, { projectRoot } = {}) {
       relatedItems: records
         .filter((record) => record.id !== target.id)
         .filter((record) => record.type === target.type || record.project_id === target.project_id)
+        .filter((record) => eligible(record, eligibleCtx, policy).ok)
         .map((record) => record.id)
         .slice(0, 5),
     };
@@ -389,9 +413,6 @@ function buildInjectionSnippet(item) {
   return `user-rules=${(content.rules ?? []).slice(0, 3).join('; ') || 'n/a'}`;
 }
 
-function includeUserMemoryOrRecord(includeUserMemory, record) {
-  return includeUserMemory || record.scope !== 'user';
-}
 
 function buildRecordSnippet(record) {
   const text = String(record.text ?? '').trim();
@@ -501,6 +522,7 @@ function buildContextRequestKey({
     limit,
     inputCompression,
     pressurePhase,
+    policyVersion: POLICY_VERSION,
     items: selectedItems.map((item) => ({
       id: item.id,
       timestamp: getTimestamp(item),
@@ -519,8 +541,9 @@ export async function getContextInjection(
     inputCompression = true,
   } = {},
 ) {
-  const records = await queryV2Records(projectRoot);
-  const items = records.length > 0 ? [] : await listMemoryItems(projectRoot);
+  const { state, records, policy } = await queryV2Records(projectRoot);
+  const v2Active = !v2AllowsLegacyFallback(state);
+  const items = v2Active ? [] : await listMemoryItems(projectRoot);
   const pressureState = await readCompactPressureState(projectRoot);
   const recallPlan = resolveRecallPressurePlan({
     maxTokens,
@@ -528,11 +551,12 @@ export async function getContextInjection(
     pressureState,
   });
   const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId });
-  const selectedItems = records.length > 0
+  const eligibleCtx = { projectId: projectId ?? null, includeUser: recallPlan.includeUserMemory };
+  const selectedItems = v2Active
     ? dedupeItemsById(rankedItems
         .map((entry) => records.find((record) => record.id === entry.id))
         .filter(Boolean)
-        .filter((record) => includeUserMemoryOrRecord(recallPlan.includeUserMemory, record)))
+        .filter((record) => eligible(record, eligibleCtx, policy).ok))
         .slice(0, Math.max(1, recallPlan.limit))
     : selectContextItems({
         items,
@@ -564,10 +588,10 @@ export async function getContextInjection(
     }
   }
 
-  const rawBodyLines = records.length > 0
+  const rawBodyLines = v2Active
     ? selectedItems.map((record) => `- [${record.type}] ${buildRecordSnippet(record)}`)
     : selectedItems.map((item) => `- [${item.type}] ${buildDetailedInjectionSnippet(item)}`);
-  const bodyLines = records.length > 0
+  const bodyLines = v2Active
     ? selectedItems.map((record) => `- ${buildRecordSnippet(record)}`)
     : selectedItems.map((item) => `- ${buildInjectionSnippet(item)}`);
   const rawLines = ['## Previous Context', ...rawBodyLines];

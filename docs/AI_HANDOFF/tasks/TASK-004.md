@@ -122,3 +122,16 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (VariedQuail) / RED_OUTPUT: `5 failed | 16 passed` — parity suite failed to load missing `memory-policy.mjs`; retrieval cases failed on `expected [] to include 'mem_…'` (records returned unfiltered pre-policy).
+- STATUS: done (uncommitted)
+- Changes:
+  - `src/core/memory/retrieval.js` — `queryV2Records` now returns `{state, records, policy}`; legacy fallback only on `missing|empty` (`v2AllowsLegacyFallback`), `corrupt|disabled|migrating` keep the v2 lane authoritative-empty (FR-008). `search` resolves `resolveEffectiveScope` (legacy `'project'` → `'repo'`), denies early on repo-bound scope with null/ambiguous id, and filters via `eligible` + `recordMatchesRequestedScope` (scope narrowing only). `expand(id, {projectRoot, projectId})` filters related records through `eligible`. `getContextInjection` uses the typed result + `eligible` for selection; `buildContextRequestKey` gains `policyVersion: POLICY_VERSION`. Removed `isRecordUsable`/`recordWithinScope`/`includeUserMemoryOrRecord` — no private scope/status/TTL logic remains.
+  - `template_project/.claude/ukit/runtime/memory-policy.mjs` (new) — self-contained mirror: `POLICY_VERSION='w1-1'`, `resolveEffectiveScope`, `eligible` (identical semantics), `resolveProjectIdentityMirror(rootDir,{homeDir})` — read-only registry/git-common-dir/alias resolution, never mints/writes; corrupt/missing → `{projectId:null, source:'unverified'}`. Ships via `ukit-runtime-scripts` dir item (no manifest edit).
+  - `src/core/codeintel/analogy.js` — already adapted to the typed loader by TASK-003 (`loaded?.state !== 'ok'` → `memory-unavailable`); verified, no further edit needed.
+  - `tests/core/memoryRetrieval.test.js` — mock seam updated to `{state, records}` (ENOENT→missing, parse error→corrupt); v2 fixtures bound to `projectId:'demo-project'`; added cases 1–5 (project match, null-id deny/compat, corrupt no-fallback + bytes unchanged, missing→legacy, expand eligible filter).
+  - `tests/consistency/memoryPolicyParity.test.js` (new) — POLICY_VERSION equality, 13-case `eligible` matrix covering every deny reason, 10-case `resolveEffectiveScope` matrix, mirror read-only checks (missing/corrupt registry, registered-root hit).
+- VERIFY: `yarn vitest run tests/core/memoryRetrieval.test.js tests/consistency/memoryPolicyParity.test.js tests/core/memoryLoaderStates.test.js tests/core/analogy.test.js` → 4 files, 63 tests, all PASS. `git diff --check` clean.
+- NOTE: `memoryV2.policy.legacyNullProjectId:'compat'` is read from runtime config (additive, no schema change); default stays deny. `search`/`expand` signatures unchanged except `expand` gains optional `projectId`.
