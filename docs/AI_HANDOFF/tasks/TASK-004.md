@@ -93,3 +93,16 @@ yarn vitest run tests/core/runtimeConfig.test.js tests/core/agentRuntime/   # re
 - VERIFY: `yarn vitest run tests/core/runtimeConfig.test.js tests/core/agentRuntime/` → 193/193 PASS (initial single ENOENT on `.ukit/storage/config.json` was a missing gitignored runtime file in the fresh worktree; copied from main repo, then full pass).
 - NOTE: `vm` is config-only here (G4-FR07 host gate); no VM engine wired — engine lands in TASK-001/002/003. Changes left UNCOMMITTED.
 ---
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 (same as EXECUTOR_MODEL — standing Model-Tier Guard Override per PLAN.md §Model-Tier Guard Override, single-model host).
+- VERDICT: APPROVED
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/flagOffVm.test.js` → 5/5 PASS; `yarn vitest run tests/core/runtimeConfig.test.js tests/core/agentRuntime/` → 202/202 PASS (13 files).
+- NOTES: `decisionRuntime.vm: { stage: 'off' }` pinned correctly in `buildDefaultRuntimeConfig`; validation loop extended to `'vm'` yielding `decisionRuntime.vm must be an object.` for non-object nodes. Test file mirrors flagOffSupervisor convention exactly — 5 tests cover all §Test Cases (default-off, absent→ENOENT, malformed→off+error, non-object→named error, siblings unaffected). SPEC §2 G4-FR07 / §7 wording matches shipped key path. Config-only gate; no VM engine wired — correct per task scope.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C66 precedent). Reviewer independently re-ran Verification Commands.

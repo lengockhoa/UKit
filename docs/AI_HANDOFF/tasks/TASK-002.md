@@ -104,3 +104,19 @@ yarn vitest run tests/core/agentRuntime/   # regression over G1 eventStore/contr
 - NOTE: does not import planCompiler.js; ValidatedPlan consumed as literal fixtures per SPEC §4. Flag wiring deferred to TASK-004 per interfaces.
 
 ---
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 — same as EXECUTOR_MODEL; standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override, single-model host C52–C65) recorded.
+- VERDICT: APPROVED-WITH-MINOR
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/vmEngine.test.js` → 7/7 pass; `yarn vitest run tests/core/agentRuntime/` → 12 files, 130/130 pass (incl. TASK-003 vmFaultInjection 9 tests + flagOffVm) — no regression.
+- Review covers post-TASK-003 state (ensureInst rehydration seed, hook forwarding) — fixes verified sound; journal replay stays authoritative, plan file is rebuildable cache.
+- Verified in code: register-before-start structural (continuations.jsonl + persist before first activate/startFn); delivered event journaled BEFORE consumeContinuation (crash-safe idempotency); routine transitions never call classifyFn (spy=0 test proven); undeclared outcome / unknown branch / non-idempotent crash window → recovery_required with zero retry; no planCompiler import (wave disjointness kept).
+- MINOR (non-blocking): (a) `escalateUnclassified` marks only the first non-queued node recovery_required then breaks — other waiting nodes keep 'running' in node records, covered by `forcedStatus`/`planStatus` but slightly asymmetric on disk; (b) ordering checks in `deliver` run before match resolution, so a stale event routed to a non-running node reports `out_of_order` rather than escalating — defensible, documented behavior; (c) `close()` re-persists all in-memory instances unconditionally — harmless cache rewrite.
+- BLOCKING: none.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C66 precedent). Reviewer independently re-ran Verification Commands.

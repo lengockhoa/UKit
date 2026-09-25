@@ -84,3 +84,19 @@ yarn vitest run tests/core/agentRuntime/   # regression
 - RED: initial `vitest run tests/core/agentRuntime/planCompiler.test.js` failed at collect — `planCompiler.js` did not exist (no tests ran).
 - VERIFY: `vitest run tests/core/agentRuntime/planCompiler.test.js` → 15/15 pass; `vitest run tests/core/agentRuntime/` → 109/109 pass, no regression.
 - NOTES: ValidatedPlan + nodes deep-frozen; `planVersion` = sha256 of canonicalized topo-ordered nodes (stable across recompiles). Error codes: `empty_plan`, `too_many_nodes`, `invalid_node`, `unknown_op`, `missing_ref`, `cycle`, `unbounded_timeout`, `invalid_selector`, `invalid_retry`, `unknown_side_effect_class`, `permission_escalation`. Retry: `maxAttempts` absent→1, ceiling 3, `>1` allowed only for AUTO_RETRYABLE classes; RUN retry class must be declared in `spec.sideEffects`; `spec.writes` must stay inside `allowedPaths` and may not contain `..`.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override per PLAN.md — EXECUTOR_MODEL identical)
+- VERIFICATION_RERUN: `vitest run tests/core/agentRuntime/planCompiler.test.js` → 15/15 pass; `vitest run tests/core/agentRuntime/` → 130/130 pass, no regression.
+- FINDINGS (minor, non-blocking):
+  1. `deepFreeze({...spec})` / `{...selector}` shallow-copies then deep-freezes — nested objects of the caller's input IR get frozen too (shared references). Harmless for immutable-IR convention but mutates input as a side effect.
+  2. `deepFreeze`/`canonicalize` recurse without cycle guard — a cyclic (non-JSON) input would throw instead of returning `{ok:false,errors}`. IR is JSON-shaped per SPEC, so low risk.
+- BLOCKING: none — pure module, no I/O, no vmEngine import, frozen ValidatedPlan with stable content-hash planVersion; all 5 required test cases covered.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C66 precedent). Reviewer independently re-ran Verification Commands.

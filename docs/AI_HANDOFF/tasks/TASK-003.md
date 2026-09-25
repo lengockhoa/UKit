@@ -88,3 +88,16 @@ yarn test   # wave boundary (TASK-003 is the last G4 gate)
 - Executor (devin/swe-2): fault suite exposed a real vmEngine gap — `resume` could not rehydrate a plan instance after the owning process dropped (`unknown_plan`), and `hooks` was not forwarded to the event-append/state-write boundaries. Fix applied in-place in `src/core/agentRuntime/vmEngine.js` (persist compiled plan as rehydration seed in `plans/<pi>.json`, `ensureInst`, hook forwarding + `beforePlanWrite`); journal replay remains authoritative. Flagging per wave rules since Target Files scoped this task to tests-only.
 
 ---
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 — same as EXECUTOR_MODEL; standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override, single-model host) recorded.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/vmFaultInjection.test.js` → 9/9 PASS; `yarn vitest run tests/core/agentRuntime/` → 130/130 PASS; `yarn test` → 31 pre-existing failures in consistency/doc-drift suites — re-verified identical at base `71e37466` (baseline rerun under stash), so unrelated to this diff. Task-level gate green.
+- Findings (minor, non-blocking): (1) cold `state()` returns the raw plan file including the `plan` field while warm `state()` omits it — output shape asymmetry, cache-only file so acceptable; (2) `resume` report may push duplicate nodeIds into `recovered` for multi-event journals — cosmetic. Correctness confirmed: `ensureInst` seeds bookkeeping only, journal replay stays authoritative, `seenEventIds` rebuilt during replay preserves dup/OOO typing across process rebuild, `hooks.afterEventAppend` forwarded at both append seams, `beforePlanWrite` wraps the atomic persist, ambiguous non-idempotent crash window → `recovery_required` with `startFn` never re-fired, truncated/mid-file journal corruption fails closed.
+- BLOCKING: none
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C66 precedent). Reviewer independently re-ran Verification Commands.
