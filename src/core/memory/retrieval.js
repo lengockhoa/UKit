@@ -9,26 +9,7 @@ import { listMemoryItems } from './store.js';
 import { loadV2Records } from './storeV2Loader.js';
 import { POLICY_VERSION, eligible, resolveEffectiveScope } from './policy.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
-
-const STOPWORDS = new Set([
-  'the', 'a', 'an', 'and', 'or', 'to', 'for', 'of', 'with', 'in', 'on', 'is', 'are',
-  'this', 'that', 'it', 'as', 'by', 'be', 'use', 'using', 'implement', 'fix', 'task',
-  'cần', 'và', 'là', 'cho', 'một', 'những', 'dùng',
-]);
-
-function normalize(text) {
-  return String(text ?? '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s./:_-]/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function tokenize(text) {
-  return normalize(text)
-    .split(/\s+/)
-    .filter((token) => token && !STOPWORDS.has(token) && token.length > 1);
-}
+import { createIndex, normalize, scoreRecordTokens, tokenize } from './recordIndex.js';
 
 function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
   const normalized = [...new Set(
@@ -193,7 +174,7 @@ async function queryV2Records(projectRoot) {
   try {
     const config = await loadRuntimeConfig(projectRoot);
     if (config?.memoryV2?.enabled === false) {
-      return { state: 'disabled', records: [], policy };
+      return { state: 'disabled', records: [], policy, generation: 0 };
     }
     if (config?.memoryV2?.policy && typeof config.memoryV2.policy === 'object') {
       policy = config.memoryV2.policy;
@@ -201,8 +182,8 @@ async function queryV2Records(projectRoot) {
   } catch {
     // unreadable config → default enabled, default policy, keep going
   }
-  const { state, records } = await loadV2Records(projectRoot, {});
-  return { state, records, policy };
+  const { state, records, generation } = await loadV2Records(projectRoot, {});
+  return { state, records, policy, generation: generation ?? 0 };
 }
 
 // 'missing'|'empty' → legacy compat lane; every other state keeps the v2 lane
@@ -212,28 +193,8 @@ function v2AllowsLegacyFallback(state) {
 }
 
 function scoreRecord(record, queryTokens) {
-  const typeWeight = RECORD_TYPE_WEIGHTS[record.type] ?? 1;
-  if (queryTokens.length === 0) {
-    return typeWeight * Math.max(0.1, record.confidence ?? 1);
-  }
-
-  const recordTokens = new Set(tokenize(`${record.text ?? ''} ${record.provenance ?? ''}`));
-  let matched = 0;
-  for (const token of queryTokens) {
-    if (recordTokens.has(token)) {
-      matched += 1;
-    }
-  }
-  if (matched === 0) {
-    return 0;
-  }
-
-  const recencyBonus = record.created_at > 0
-    ? Math.min(1, record.created_at / Date.now())
-    : 0;
-  return typeWeight * matched * Math.max(0.1, record.confidence ?? 1) + recencyBonus;
+  return scoreRecordTokens(record, queryTokens);
 }
-
 // Legacy scope names ('user'|'project'|'session') map onto v2 scope/type:
 // 'project' ↔ scope 'repo'/'task', 'session' ↔ type 'episode'.
 const LEGACY_SCOPE_MATCH = {
@@ -280,8 +241,53 @@ function searchRecords(records, query, scope, limit, eligibleCtx, policy) {
 // Legacy requested scopes map onto policy scopes: 'project' is repo-bound.
 const REQUESTED_SCOPE_TO_POLICY = { project: 'repo' };
 
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases } = {}) {
-  const { state, records, policy } = await queryV2Records(projectRoot);
+// TASK-003 (FR-006/FR-007): module-scoped inverted index, in-process only,
+// never persisted. Cache key = projectRoot + project identity + POLICY_VERSION;
+// validity additionally requires index.generation === store generation. Any
+// mismatch, absence, or error falls back to the lexical scan — the index
+// narrows candidates, eligible() still gates.
+const recordIndexes = new Map();
+
+export function resetRecordIndexForTests() {
+  recordIndexes.clear();
+}
+
+function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation) {
+  const queryTokens = tokenize(query);
+  if (queryTokens.length === 0) {
+    // Empty-token queries score every record — the index adds nothing; scan.
+    return searchRecords(records, query, scope, limit, eligibleCtx, policy);
+  }
+  try {
+    let index = recordIndexes.get(indexKey);
+    if (!index) {
+      index = createIndex();
+      recordIndexes.set(indexKey, index);
+    }
+    if (index.stats().generation !== generation) {
+      index.build(records, { generation });
+    }
+    const hits = index.query(queryTokens, { limit: records.length });
+    return hits
+      .map((hit) => hit.record)
+      .filter((record) => eligible(record, eligibleCtx, policy).ok)
+      .filter((record) => recordMatchesRequestedScope(record, scope))
+      .map((record) => ({ record, score: scoreRecord(record, queryTokens) }))
+      .filter((entry) => entry.score > 0)
+      .sort((left, right) => (
+        right.score - left.score
+        || (right.record.created_at ?? 0) - (left.record.created_at ?? 0)
+        || String(right.record.text ?? '').localeCompare(String(left.record.text ?? ''))
+      ))
+      .slice(0, limit)
+      .map((entry) => buildRecordSearchResult(entry.record, entry.score));
+  } catch {
+    return searchRecords(records, query, scope, limit, eligibleCtx, policy);
+  }
+}
+
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true } = {}) {
+  const { state, records, policy, generation } = await queryV2Records(projectRoot);
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
     REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
@@ -296,7 +302,11 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
   };
 
   if (!v2AllowsLegacyFallback(state)) {
-    return searchRecords(records, query, scope, limit, eligibleCtx, policy);
+    if (index === false) {
+      return searchRecords(records, query, scope, limit, eligibleCtx, policy);
+    }
+    const indexKey = `${projectRoot ?? ''}::${effective.projectId ?? ''}::${POLICY_VERSION}`;
+    return searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation);
   }
 
   const items = await listMemoryItems(projectRoot);

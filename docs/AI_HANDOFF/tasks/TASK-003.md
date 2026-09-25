@@ -115,3 +115,25 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (LengthyGazelle) / RED_OUTPUT: `FAIL tests/core/recordIndex.test.js — Failed to load url ../../src/core/memory/recordIndex.js … Does the file exist?` (memoryRetrieval.test.js 23 passed pre-change; new cases 6–7 failed only via missing module seam)
+
+### What changed
+
+- `src/core/memory/recordIndex.js` (new): `createIndex({maxRecords=10000, maxPostings=50000})` → `{build, query, invalidate, stats}`. Token→postings map; eviction drops lowest base-score (typeWeight×confidence, oldest first) records until both caps hold; `invalidate(G)` records the store generation and drops postings when it differs from the built generation so no stale hits are served. Owns `tokenize`/`normalize`/`STOPWORDS`/`scoreRecordTokens` — single source imported by `retrieval.js` (no second copy).
+- `src/core/memory/retrieval.js`: `search()` gains `index` opt (default on). V2 lane consults a module-scoped `recordIndexes` map keyed `projectRoot::projectId::POLICY_VERSION`; index used only when `index.generation === store generation` (rebuild on mismatch), non-empty query tokens, and any error → lexical scan. `eligible()` still gates every candidate — index narrows, never decides. `resetRecordIndexForTests()` exported for suite isolation. `getContextInjection` covered automatically (it calls `search()`).
+- `src/core/memory/storeV2.js` + `storeV2Loader.js`: `loadRecordsDetailed`/`loadV2Records` now return `generation` (additive passthrough from `readRecordStore`).
+- Tests: `tests/core/recordIndex.test.js` (cases 1–5); `memoryRetrieval.test.js` mock returns `generation`, `writeV2Records` accepts `{generation}`, cases 6–7 added.
+
+### Verification
+
+- `yarn vitest run tests/core/recordIndex.test.js tests/core/memoryRetrieval.test.js` → 28/28 PASS.
+- `memory-corpus --tier medium` → 2000 records; `memory-bench --variants lexical,inverted --runs 9 --surfaces inproc` → lexical p@5=0.28 p95=2.64ms, inverted p@5=0.28 p95=0.54ms, both `measured`, complete=true — parity held, no correctness regression.
+- `git diff --check` clean. Changes left UNCOMMITTED.
+
+### Notes
+
+- Empty-token queries bypass the index by design (index `query([])` → `[]` per spec; scan scores all records) — parity preserved.
+- `index: false` search option added as the deterministic forced-scan lane used by case 6.

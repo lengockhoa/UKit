@@ -1,6 +1,6 @@
 # TASK-004 — Safe backup/restore + corruption diagnostic (M04-J1c)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -106,3 +106,26 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (TenderSnipe) / RED_OUTPUT: `FAIL tests/core/memoryBackup.test.js — Failed to load url ../../src/core/memory/storeBackup.js … Does the file exist?` (0 tests collected)
+- Status: `pending_review`
+- Date: 2026-09-25
+
+### What changed
+
+- `src/core/memory/storeBackup.js` (new): `createBackup` (timestamped dir under `<memoryRoot>/backups/` or `outDir`; byte-identical copies mode 0600; manifest `{version:1, createdAt, stores:[{kind, state, generation, recordCount, tombstoneCount, sha256, file}]}`; corrupt store copied but marked `state:'corrupt'`), `restoreBackup` (manifest + sha256 + JSON-shape verification → plan `skip` for tampered/malformed files; merges via `mutateMemory` op `restore`; one retry after `corrupt` status; `dryRun` returns plan with zero writes; `restored/skipped/plan[]` result), `diagnoseStore` (read-only typed states + counts + quarantine listing + hints; user store included when `homeDir` given).
+- `src/core/memory/mutateMemory.js` (1 line): `mutateRecordStore` now receives `{ onCorrupt: op === 'restore' ? 'quarantine-empty' : undefined }` — the existing explicit-restore escape hatch, so a corrupt target is quarantined and merged in one call instead of requiring a retry. All other ops unchanged (still fail closed).
+- `tests/core/memoryBackup.test.js` (new): cases 1–8 + includeUser coverage.
+
+### Verification
+
+- `vitest run tests/core/memoryBackup.test.js` → 9/9 PASS (RED first: module missing).
+- Regression: `memoryLifecycle` 6/6, `recordStoreDurability`, `memoryRmwStress` 4/4, `userMemory` 7/7 — all PASS.
+- `git diff --check` clean. Changes left UNCOMMITTED.
+
+### Notes
+
+- Tombstone precedence, fingerprint dedupe, and guard redaction are enforced inside `mutateMemory` op `restore` — not duplicated in storeBackup.
+- `diagnoseStore` reads via `readRecordStore` only; verified zero-mutation via file-hash snapshot on a corrupt store.

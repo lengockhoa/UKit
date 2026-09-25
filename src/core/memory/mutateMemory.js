@@ -284,7 +284,7 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
         records: [...records, ...additions],
         postWrite,
       };
-    });
+    }, { onCorrupt: op === 'restore' ? 'quarantine-empty' : undefined });
   } catch (error) {
     if (error instanceof StoreCorruptError || error?.name === 'StoreCorruptError') {
       return { status: 'corrupt', reason: error.code };

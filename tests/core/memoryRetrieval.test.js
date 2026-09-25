@@ -26,7 +26,11 @@ vi.mock('../../src/core/memory/storeV2Loader.js', () => ({
       && (!status || record.status === status)
       && (!projectId || record.project_id === projectId)
     ));
-    return { state: all.length > 0 ? 'ok' : 'empty', records };
+    return {
+      state: all.length > 0 ? 'ok' : 'empty',
+      records,
+      generation: Number.isInteger(doc?.generation) ? doc.generation : 0,
+    };
   },
 }));
 
@@ -353,12 +357,12 @@ describe('memory hygiene', () => {
   });
 });
 
-async function writeV2Records(root, records) {
+async function writeV2Records(root, records, { generation = 1 } = {}) {
   const dir = path.join(root, '.ukit', 'storage', 'memory', 'v2');
   await fs.mkdir(dir, { recursive: true });
   await fs.writeFile(
     path.join(dir, 'records.json'),
-    JSON.stringify({ schemaVersion: 2, records }, null, 2),
+    JSON.stringify({ schemaVersion: 2, generation, records }, null, 2),
   );
 }
 
@@ -598,5 +602,61 @@ describe('memory retrieval v2 records', () => {
     expect(expanded.id).toBe(target.id);
     expect(expanded.relatedItems).toContain(related.id);
     expect(expanded.relatedItems).not.toContain(foreign.id);
+  });
+});
+
+describe('memory retrieval v2 inverted index', () => {
+  it('case 6: indexed search returns identical result ids as forced scan on the same store', async () => {
+    const records = [
+      createRecord({
+        type: 'project_rule', scope: 'repo',
+        text: 'Always run lintfix before committing',
+        createdBy: 'test', projectId: 'demo-project',
+      }),
+      createRecord({
+        type: 'procedure', scope: 'repo',
+        text: 'lintfix config lives in tools directory',
+        createdBy: 'test', projectId: 'demo-project',
+      }),
+      createRecord({
+        type: 'episode', scope: 'session',
+        text: 'unrelated database migration notes',
+        createdBy: 'test', projectId: 'demo-project',
+      }),
+    ];
+    await writeV2Records(tmpDir, records, { generation: 4 });
+
+    const indexed = await search('lintfix', 'all', 10, { projectRoot: tmpDir, projectId: 'demo-project' });
+    const scanned = await search('lintfix', 'all', 10, {
+      projectRoot: tmpDir, projectId: 'demo-project', index: false,
+    });
+
+    expect(indexed.map((item) => item.id)).toEqual(scanned.map((item) => item.id));
+    expect(indexed.length).toBeGreaterThan(0);
+  });
+
+  it('case 7: a write bumping generation after index build never serves pre-write hits', async () => {
+    const before = createRecord({
+      type: 'project_rule', scope: 'repo',
+      text: 'oldtoken guidance before the write',
+      createdBy: 'test', projectId: 'demo-project',
+    });
+    await writeV2Records(tmpDir, [before], { generation: 7 });
+
+    const first = await search('oldtoken', 'all', 10, { projectRoot: tmpDir, projectId: 'demo-project' });
+    expect(first.map((item) => item.id)).toContain(before.id);
+
+    const after = createRecord({
+      type: 'project_rule', scope: 'repo',
+      text: 'newtoken guidance after the write',
+      createdBy: 'test', projectId: 'demo-project',
+    });
+    await writeV2Records(tmpDir, [after], { generation: 8 });
+
+    const staleQuery = await search('oldtoken', 'all', 10, { projectRoot: tmpDir, projectId: 'demo-project' });
+    expect(staleQuery.map((item) => item.id)).not.toContain(before.id);
+
+    const freshQuery = await search('newtoken', 'all', 10, { projectRoot: tmpDir, projectId: 'demo-project' });
+    expect(freshQuery.map((item) => item.id)).toContain(after.id);
   });
 });

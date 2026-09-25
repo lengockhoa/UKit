@@ -82,8 +82,8 @@ export async function loadRecordsDetailed(projectRoot) {
   }
   // inFlight callers awaited the same migration promise — it has completed,
   // so fall through and read the store like a normal caller.
-  const { records, state } = await readStore(projectRoot);
-  return { state, records };
+  const { records, state, generation } = await readStore(projectRoot);
+  return { state, records, generation };
 }
 
 /**

@@ -16,7 +16,7 @@ export async function loadV2Records(projectRoot, filter = {}) {
       || typeof storeV2?.loadRecordsDetailed !== 'function') {
       return { state: 'missing', records: [] };
     }
-    const { state, records } = await storeV2.loadRecordsDetailed(projectRoot);
+    const { state, records, generation } = await storeV2.loadRecordsDetailed(projectRoot);
     const { type, scope, status, projectId } = filter ?? {};
     const filtered = (Array.isArray(records) ? records : []).filter((r) => (
       (type == null || r.type === type)
@@ -24,7 +24,7 @@ export async function loadV2Records(projectRoot, filter = {}) {
       && (status == null || r.status === status)
       && (projectId == null || r.project_id === projectId)
     ));
-    return { state, records: filtered };
+    return { state, records: filtered, generation: generation ?? 0 };
   } catch {
     return { state: 'missing', records: [] };
   }
