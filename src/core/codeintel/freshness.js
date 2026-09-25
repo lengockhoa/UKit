@@ -56,17 +56,21 @@ export function getBranchKey(rootDir) {
   return 'nogit';
 }
 
+// Porcelain v1 -z records are NUL-separated: `XY<space>path\0`. With
+// `-c core.quotePath=false` paths arrive as literal UTF-8 (no quoting, no
+// octal escapes, no `->` arrows). For rename/copy (R/C in XY) the NEXT NUL
+// field carries the ORIG path — the record's own path is already the new
+// path — so it is consumed without being emitted.
 function parsePorcelainPaths(output) {
   const paths = [];
-  for (const line of output.split('\n')) {
-    if (!line.trim()) continue;
-    let p = line.slice(3);
-    // rename entries: "old -> new" — track the new path
-    const arrow = p.indexOf(' -> ');
-    if (arrow !== -1) p = p.slice(arrow + 4);
-    p = p.trim();
-    if (p.startsWith('"') && p.endsWith('"')) p = p.slice(1, -1);
+  const fields = output.split('\0');
+  for (let i = 0; i < fields.length; i++) {
+    const record = fields[i];
+    if (!record) continue;
+    const xy = record.slice(0, 2);
+    const p = record.slice(3);
     if (p) paths.push(p);
+    if (xy.includes('R') || xy.includes('C')) i++;
   }
   return paths;
 }
@@ -171,7 +175,7 @@ function hashEntries(entries) {
 async function computeOverlayEntries(rootDir, headSha, { incremental = true, snapshot } = {}) {
   const dirty = await readDirtySet(rootDir);
   if (headSha !== 'nogit') {
-    const status = runGit(rootDir, ['status', '--porcelain']);
+    const status = runGit(rootDir, ['-c', 'core.quotePath=false', 'status', '--porcelain', '-z']);
     if (status !== null) {
       // Git mode: porcelain output IS the diff — dirty.json unioned defensively.
       const extra = dirty && !dirty.saturated ? dirty.paths : [];

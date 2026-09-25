@@ -1,8 +1,8 @@
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 
+import { withFileLock } from '../fileOps.js';
 import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, normalizeRelative } from '../../index/paths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createEdge, getSemanticProvider, IndexFileSyntaxProvider } from './providers.js';
@@ -262,15 +262,18 @@ function concatMerge(lanes) {
   return merged;
 }
 
-// FR-202b (TASK-228): fire-and-forget lane telemetry. One JSONL line per
-// retrieval at .ukit/storage/cache/retriever-lanes.jsonl; query persisted as
-// sha256 only (no raw prompts on disk). Failures are swallowed — telemetry
-// must never break retrieve(). Sync writes keep the fire-and-forget contract
-// deterministic for callers/tests.
+// FR-202b (TASK-228): lane telemetry, awaited before retrieve() resolves so
+// the write is durable for callers/tests — failures still never propagate.
+// One JSONL line per retrieval at .ukit/storage/cache/retriever-lanes.jsonl;
+// query persisted as sha256 only (no raw prompts on disk).
+// C79-14 (TASK-011): stat→read→truncate→append used to run unlocked, so an
+// append landing between a sibling process's snapshot-read and its truncating
+// writeFile was silently destroyed. The mutation now runs under withFileLock;
+// an expired lock wait drops this event whole (journaled), never torn.
 const RETRIEVER_LANES_MAX_BYTES = 256 * 1024;
 const RETRIEVER_LANES_KEEP_LINES = 2000;
 
-function emitRetrieverLaneTelemetry(rootDir, { query, mode, lanes, omitted, mergedPaths, merge, weights }) {
+async function emitRetrieverLaneTelemetry(rootDir, { query, mode, lanes, omitted, mergedPaths, merge, weights }) {
   try {
     const laneStats = {};
     for (const laneName of LANE_ORDER) {
@@ -293,19 +296,21 @@ function emitRetrieverLaneTelemetry(rootDir, { query, mode, lanes, omitted, merg
       merge,
     };
     const filePath = path.join(rootDir, '.ukit', 'storage', 'cache', 'retriever-lanes.jsonl');
-    fsSync.mkdirSync(path.dirname(filePath), { recursive: true });
-    // Best-effort cap: past 256 KiB keep only the newest ~2000 lines.
-    try {
-      const st = fsSync.statSync(filePath);
-      if (st.size > RETRIEVER_LANES_MAX_BYTES) {
-        const kept = fsSync.readFileSync(filePath, 'utf8').split('\n').filter(Boolean)
-          .slice(-RETRIEVER_LANES_KEEP_LINES);
-        fsSync.writeFileSync(filePath, kept.length ? `${kept.join('\n')}\n` : '');
+    await fs.mkdir(path.dirname(filePath), { recursive: true });
+    await withFileLock(filePath, async () => {
+      // Best-effort cap: past 256 KiB keep only the newest ~2000 lines.
+      try {
+        const st = await fs.stat(filePath);
+        if (st.size > RETRIEVER_LANES_MAX_BYTES) {
+          const kept = (await fs.readFile(filePath, 'utf8')).split('\n').filter(Boolean)
+            .slice(-RETRIEVER_LANES_KEEP_LINES);
+          await fs.writeFile(filePath, kept.length ? `${kept.join('\n')}\n` : '', 'utf8');
+        }
+      } catch {
+        // Missing/unreadable file is fine — append below recreates it.
       }
-    } catch {
-      // Missing/unreadable file is fine — append below recreates it.
-    }
-    fsSync.appendFileSync(filePath, `${JSON.stringify(event)}\n`);
+      await fs.appendFile(filePath, `${JSON.stringify(event)}\n`, 'utf8');
+    });
   } catch {
     // Telemetry is advisory; never propagate.
   }
@@ -438,7 +443,7 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
   // FR-202b: emit lane telemetry only when a merge result exists — skipped
   // entirely on the early no-index return and on empty merges.
   if (merged.length > 0) {
-    emitRetrieverLaneTelemetry(rootDir, {
+    await emitRetrieverLaneTelemetry(rootDir, {
       query: normalizedQuery,
       mode,
       lanes,

@@ -62,3 +62,37 @@ yarn vitest run tests/core/freshness.test.js tests/core/freshnessIncremental.tes
 ## Discussion
 
 (chưa có comment)
+
+## Progress
+
+- 2026-09-25T23:09:40+07:00 · milestone: NUL-safe git porcelain parsing (C79-16) · last-green: 43/43 across freshness, freshnessIncremental, memoryFreshness, memoryFreshnessParity · files: src/core/codeintel/freshness.js, tests/core/freshness.test.js, tests/core/freshnessIncremental.test.js · drift: none
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec012-2
+SUMMARY: `git status --porcelain` is now invoked as `git -c core.quotePath=false status --porcelain -z` and `parsePorcelainPaths` was rewritten for NUL-separated records (`XY<space>path`); rename/copy records consume the following NUL field (ORIG path) without emitting it. Octal-escaped non-ASCII paths and `->` rename arrows no longer misparse into phantom overlay keys.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (3 in freshness.test.js new describe "porcelain parsing", 2 in freshnessIncremental.test.js new describe "porcelain parsing staleness regression (C79-16)")
+FILES_CHANGED:
+  - src/core/codeintel/freshness.js: parsePorcelainPaths → NUL-record parser with rename orig-field consumption; runGit status call gains `-c core.quotePath=false` + `-z`
+  - tests/core/freshness.test.js: +5 tests (ASCII modified, non-ASCII literal UTF-8, rename new-path-only, clean tree empty, spaces in path)
+  - tests/core/freshnessIncremental.test.js: +2 tests (non-ASCII edit flips overlayHash; rename emits only new path)
+TESTS_ADDED:
+  - tests/core/freshness.test.js: porcelain parsing (NUL-safe, quotePath=false) — 5 tests
+  - tests/core/freshnessIncremental.test.js: porcelain parsing staleness regression (C79-16) — 2 tests
+VERIFICATION:
+  RED (before fix): tests/core/freshness.test.js non-ASCII case failed — `expected [ 't\303\240i li\341\273\207u.md' ] to deeply equal [ 'tài liệu.md' ]`; tests/core/freshnessIncremental.test.js non-ASCII staleness failed — `expected undefined to be defined` (misparsed key → 'deleted:0' → verdict stuck clean). 2 failed / 21 passed.
+  command: ../../node_modules/.bin/vitest run tests/core/freshness.test.js tests/core/freshnessIncremental.test.js tests/core/memoryFreshness.test.js tests/consistency/memoryFreshnessParity.test.js
+  result: 43 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/core/memoryFreshness.test.js (11 tests) 29ms
+    ✓ tests/consistency/memoryFreshnessParity.test.js (9 tests) 315ms
+    ✓ tests/core/freshnessIncremental.test.js (12 tests) 1679ms
+    ✓ tests/core/freshness.test.js (11 tests) 1291ms
+    Test Files  4 passed (4)
+         Tests  43 passed (43)
+ISSUES: none — milestone commit 15e1377d on handoff/task-012
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, all acceptance criteria met; pending_review flip in INDEX.md left to orchestrator per worktree contract
+NEXT: ready for review

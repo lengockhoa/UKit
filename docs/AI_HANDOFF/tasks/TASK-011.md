@@ -19,6 +19,7 @@ Two bounded JSONL sidecars do unlocked append→stat→read→rewrite: `appendRo
 - `src/core/codeintel/retriever.js:295-308` — make `emitRetrieverLaneTelemetry` async; stat→read→truncate→append under `withFileLock`; keep try/catch swallow-all. Verify the call site `await`s it (call site ~:273 in `retrieve`'s async flow).
 
 ## Progress
+- 2026-09-25T23:14:42+0700 · milestone: locked JSONL sidecars (RED→GREEN) · last-green: vitest 4 files / 52 tests pass incl. concurrency+lock-expiry cases · files: src/core/memory/memoryFlags.js, src/core/codeintel/retriever.js, tests/core/memoryFlags.test.js, tests/index/retrieverTelemetry.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -62,4 +63,41 @@ yarn vitest run tests/core/memoryFlags.test.js tests/index/retrieverTelemetry.te
 
 ## Discussion
 
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (Exec011-2)
+SUMMARY: Wrapped the two unlocked JSONL sidecar mutations in withFileLock: appendRolloutReceipt now runs append→stat→rotate inside the lock; emitRetrieverLaneTelemetry is async, awaits stat→read→truncate→append under the lock, and retrieve() awaits it. Swallow contract preserved — expired lock waits drop the whole record (journaled), never a torn file.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 covered (1 & 5 in memoryFlags incl. exact-64KB boundary; 2 via 20 staggered concurrent appends on ~8MB oversized file; 3 via 8 parallel node processes on ~280KB seed; 4 via in-process held lock past the 5s budget + existing unwritable-file case)
+FILES_CHANGED:
+  - src/core/memory/memoryFlags.js: append→stat→rotate wrapped in withFileLock; added fileOps import
+  - src/core/codeintel/retriever.js: emitRetrieverLaneTelemetry async + withFileLock around stat→read→truncate→append; call site now awaits; dropped unused fsSync import
+  - tests/core/memoryFlags.test.js: +3 tests (concurrent-appends regression, held-lock drop/journal, 64KB boundary)
+  - tests/index/retrieverTelemetry.test.js: +2 tests (8-proc concurrency regression, 256KB rotation boundary)
+TESTS_ADDED:
+  - tests/core/memoryFlags.test.js: keeps every receipt under 20 concurrent appends on an oversized file; resolves cleanly when the receipt lock is held beyond the wait budget; appends without rotating when the file sits exactly at the 64KB cap
+  - tests/index/retrieverTelemetry.test.js: parallel retrieve() processes keep every telemetry event under rotation; keeps the newest ~2000 lines once the file exceeds the 256KB cap
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/memoryFlags.test.js tests/index/retrieverTelemetry.test.js tests/consistency/memoryFlagsParity.test.js tests/core/retrieverRrf.test.js
+  result: 52 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/core/retrieverRrf.test.js (8 tests)
+    ✓ tests/index/retrieverTelemetry.test.js (5 tests)
+    ✓ tests/core/memoryFlags.test.js (17 tests)
+    ✓ tests/consistency/memoryFlagsParity.test.js (22 tests)
+    Test Files  4 passed (4)
+         Tests  52 passed (52)
+  red_evidence: |
+    Pre-fix: concurrency test lost a receipt (expected 20, got 19 — staggered
+    append wiped by truncating rewrite); held-lock test failed ENOENT on
+    lock-drops journal (lock ignored); retriever cross-proc test: expected 8
+    events, got 0 (concurrent truncate+append destroyed every line).
+ISSUES: none — emitRetrieverLaneTelemetry order kept per spec (stat→read→truncate→append); receipt lane kept its original append-first order per Target Files.
+HANDOFF_TO_REVIEWER: yes — task completion, pending_review
+NEXT: ready for review
+```
 (chưa có comment)

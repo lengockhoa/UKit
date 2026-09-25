@@ -9,6 +9,7 @@ import {
   appendRolloutReceipt,
   MEMORY_PLANES,
 } from '../../src/core/memory/memoryFlags.js';
+import { withFileLock } from '../../src/core/fileOps.js';
 import {
   buildDefaultRuntimeConfig,
   validateRuntimeConfig,
@@ -145,6 +146,74 @@ describe('appendRolloutReceipt', () => {
     const last = JSON.parse(lines[lines.length - 1]);
     expect(last.plane).toBe('index');
     expect(last.latencyBand).toBe('p95');
+  });
+
+  it('keeps every receipt under 20 concurrent appends on an oversized file', async () => {
+    const dir = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'rollout-receipts.jsonl');
+    // ~8MB seed: every writer rotates, and the readFile→writeFile window is
+    // wide enough that a staggered append landing mid-rotation used to be
+    // wiped by the truncating rewrite (C79-13).
+    const fat = `${JSON.stringify({ pad: 'x'.repeat(4000) })}\n`;
+    await fs.writeFile(file, fat.repeat(2000));
+
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const N = 20;
+    await Promise.all(Array.from({ length: N }, async (_, i) => {
+      await sleep(i * 5); // stagger appends across the rotation window
+      await appendRolloutReceipt(tmpDir, {
+        plane: 'writer', stage: 'shadow', outcome: 'ok', code: `receipt-${i}`, latencyBand: 'p50',
+      });
+    }));
+
+    const lines = (await fs.readFile(file, 'utf8')).split('\n').filter(Boolean);
+    const parsed = lines.map((line) => JSON.parse(line)); // no torn lines
+    const receipts = parsed.filter((entry) => typeof entry.code === 'string' && entry.code.startsWith('receipt-'));
+    expect(new Set(receipts.map((entry) => entry.code)).size).toBe(N);
+    expect(lines.length).toBeLessThanOrEqual(200 + N);
+  });
+
+  it('resolves cleanly when the receipt lock is held beyond the wait budget', async () => {
+    const dir = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'rollout-receipts.jsonl');
+    // A live in-process holder outlasts the 5s acquisition budget → the
+    // mutation is dropped (journaled), never run unlocked — and the caller
+    // still resolves.
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const holder = withFileLock(file, () => sleep(6500));
+    await sleep(300); // let the holder stamp its lock
+    await expect(appendRolloutReceipt(tmpDir, {
+      plane: 'writer', stage: 'shadow', outcome: 'ok', code: 'dropme', latencyBand: 'p50',
+    })).resolves.toBeUndefined();
+    await holder;
+    const journalLines = (await fs.readFile(`${file}.lock-drops.jsonl`, 'utf8'))
+      .split('\n').filter(Boolean).map((line) => JSON.parse(line));
+    expect(journalLines.some((entry) => entry.reason === 'lock-wait-expired')).toBe(true);
+    const lines = (await fs.readFile(file, 'utf8').catch(() => '')).split('\n').filter(Boolean);
+    expect(lines.every((line) => !line.includes('dropme'))).toBe(true);
+  }, 20000);
+
+  it('appends without rotating when the file sits exactly at the 64KB cap', async () => {
+    const dir = path.join(tmpDir, '.ukit', 'storage', 'memory');
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'rollout-receipts.jsonl');
+    const padLine = (n) => `${JSON.stringify({ pad: 'x'.repeat(n) })}\n`; // n+11 bytes
+    let content = '';
+    while (content.length < 64 * 1024 - 1200) content += padLine(1000);
+    const rem = 64 * 1024 - content.length;
+    content += padLine(rem - 11);
+    await fs.writeFile(file, content);
+    expect((await fs.stat(file)).size).toBe(64 * 1024);
+
+    await appendRolloutReceipt(tmpDir, {
+      plane: 'index', stage: 'shadow', outcome: 'ok', code: 'boundary', latencyBand: 'p99',
+    });
+    const lines = (await fs.readFile(file, 'utf8')).split('\n').filter(Boolean);
+    const parsed = lines.map((line) => JSON.parse(line));
+    expect(parsed[parsed.length - 1].code).toBe('boundary');
+    expect(lines.length).toBeLessThanOrEqual(200 + 1);
   });
 });
 

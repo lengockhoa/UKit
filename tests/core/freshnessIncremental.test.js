@@ -187,3 +187,31 @@ describe('computeOverlayHash opts', () => {
     expect(hash).toMatch(/^[0-9a-f]{40}$/);
   });
 });
+
+describe('porcelain parsing staleness regression (C79-16)', () => {
+  it('modified non-ASCII tracked path gets a live stat → verdict flips on edit', async () => {
+    await initGitRepo();
+    const rel = 'tài liệu.md';
+    await fs.writeFile(path.join(tmpDir, rel), 'v1\n');
+    git(['add', '--', rel]);
+    git(['commit', '-m', 'add non-ascii']);
+    const clean = await computeIdentity(tmpDir);
+    expect(clean.overlayEntries[rel]).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 20));
+    await fs.writeFile(path.join(tmpDir, rel), 'v2-different-length\n');
+    const dirty = await computeIdentity(tmpDir);
+    expect(dirty.overlayEntries[rel]).toBeDefined();
+    expect(dirty.overlayEntries[rel]).not.toBe('deleted:0');
+    expect(dirty.overlayHash).not.toBe(clean.overlayHash);
+  });
+
+  it('rename emits only the new path; orig record consumed, not misparsed as a path', async () => {
+    await initGitRepo();
+    git(['mv', 'a.txt', 'b.txt']);
+    const { overlayEntries } = await computeIdentity(tmpDir);
+    expect(Object.keys(overlayEntries)).toEqual(['b.txt']);
+    expect(overlayEntries['b.txt']).not.toBe('deleted:0');
+    // NUL-parse bug: orig record "a.txt" must not leak as a key (e.g. sliced to "xt")
+    expect(Object.keys(overlayEntries).some((k) => k.includes('a.txt'))).toBe(false);
+  });
+});

@@ -86,6 +86,52 @@ describe('guardLevel', () => {
   });
 });
 
+describe('porcelain parsing (NUL-safe, quotePath=false)', () => {
+  it('modified ASCII path is tracked as an overlay entry', async () => {
+    await initGitRepo();
+    await fs.writeFile(path.join(tmpDir, 'a.txt'), 'changed\n');
+    const { overlayEntries } = await computeIdentity(tmpDir);
+    expect(Object.keys(overlayEntries)).toEqual(['a.txt']);
+    expect(overlayEntries['a.txt']).not.toBe('deleted:0');
+  });
+
+  it('non-ASCII filename parses as literal UTF-8 path (no octal escapes)', async () => {
+    await initGitRepo();
+    const rel = 'tài liệu.md';
+    await fs.writeFile(path.join(tmpDir, rel), 'hello\n');
+    git(['add', '--', rel]);
+    const { overlayEntries } = await computeIdentity(tmpDir);
+    expect(Object.keys(overlayEntries)).toEqual([rel]);
+    expect(overlayEntries[rel]).not.toBe('deleted:0');
+  });
+
+  it('rename entry tracks the NEW path; orig path is consumed, not emitted', async () => {
+    await initGitRepo();
+    git(['mv', 'a.txt', 'b.txt']);
+    const { overlayEntries } = await computeIdentity(tmpDir);
+    expect(Object.keys(overlayEntries)).toEqual(['b.txt']);
+    expect(overlayEntries['b.txt']).not.toBe('deleted:0');
+    expect(overlayEntries['a.txt']).toBeUndefined();
+  });
+
+  it('clean tree yields empty overlay entries', async () => {
+    await initGitRepo();
+    const { overlayEntries } = await computeIdentity(tmpDir);
+    expect(Object.keys(overlayEntries)).toEqual([]);
+  });
+
+  it('spaces in path are preserved whole', async () => {
+    await initGitRepo();
+    const rel = 'dir/my file.js';
+    await fs.mkdir(path.join(tmpDir, 'dir'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, rel), 'x\n');
+    git(['add', '--', rel]);
+    const { overlayEntries } = await computeIdentity(tmpDir);
+    expect(Object.keys(overlayEntries)).toEqual([rel]);
+    expect(overlayEntries[rel]).not.toBe('deleted:0');
+  });
+});
+
 describe('snapshot read/write', () => {
   it('readSnapshot returns null when missing and round-trips written snapshots', async () => {
     expect(await readSnapshot(tmpDir)).toBeNull();

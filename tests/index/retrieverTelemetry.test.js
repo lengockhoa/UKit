@@ -2,6 +2,9 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 
 import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
@@ -102,4 +105,61 @@ it('early return on missing index writes no telemetry', async () => {
 
   const stat = await fs.stat(telemetryPath(tmpDir)).catch(() => null);
   expect(stat).toBeNull();
+});
+
+// TASK-011 / C79-14 — concurrent retriever-lane writers used to race
+// stat→read→truncate→append unlocked: an append landing between a sibling's
+// snapshot-read and its truncating writeFile was silently destroyed. The
+// mutation now runs under withFileLock across processes.
+const execFileAsync = promisify(execFile);
+const RETRIEVER_PATH = fileURLToPath(new URL('../../src/core/codeintel/retriever.js', import.meta.url));
+
+it('parallel retrieve() processes keep every telemetry event under rotation', async () => {
+  await seedIndex(tmpDir);
+  // Oversized seed (~>256KB) so every writer's stat sees the cap and races a
+  // truncate+append — the interleaving that used to destroy sibling appends.
+  const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+  await fs.mkdir(cacheDir, { recursive: true });
+  const fatLine = `${JSON.stringify({ ts: 0, pad: 'x'.repeat(2000) })}\n`;
+  await fs.writeFile(telemetryPath(tmpDir), fatLine.repeat(140)); // ~280KB
+
+  const N = 8;
+  const results = await Promise.all(Array.from({ length: N }, (_, i) => execFileAsync(
+    process.execPath,
+    ['--input-type=module', '-e', `import { retrieve } from ${JSON.stringify(RETRIEVER_PATH)}; await retrieve(${JSON.stringify(tmpDir)}, 'leaf.js');`],
+    { timeout: 30000 },
+  ).then(
+    () => 'ok',
+    (error) => `fail:${error?.message ?? error}`,
+  )));
+  expect(results).toEqual(Array.from({ length: N }, () => 'ok'));
+
+  // Every line parses; the rotation kept the newest ~2000 lines; exactly N
+  // real events exist — each either on disk or journaled as a lock-drop.
+  const events = await readTelemetryLines(tmpDir);
+  const real = events.filter((event) => typeof event?.ts === 'number' && event.ts > 0 && event.lanes);
+  const drops = await fs.readFile(`${telemetryPath(tmpDir)}.lock-drops.jsonl`, 'utf8')
+    .then((raw) => raw.split('\n').filter(Boolean).map((line) => JSON.parse(line)))
+    .catch(() => []);
+  expect(real.length + drops.length).toBe(N);
+  expect((await fs.readFile(telemetryPath(tmpDir), 'utf8')).split('\n').filter(Boolean).length)
+    .toBeLessThanOrEqual(2000 + N);
+}, 60000);
+
+it('keeps the newest ~2000 lines once the file exceeds the 256KB cap', async () => {
+  await seedIndex(tmpDir);
+  const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+  await fs.mkdir(cacheDir, { recursive: true });
+  const fatLine = `${JSON.stringify({ ts: 0, pad: 'x'.repeat(2000) })}\n`;
+  await fs.writeFile(telemetryPath(tmpDir), fatLine.repeat(140)); // ~280KB
+
+  const result = await retrieve(tmpDir, 'leaf.js');
+  expect(result.anchors.length).toBeGreaterThan(0);
+
+  const lines = (await fs.readFile(telemetryPath(tmpDir), 'utf8')).split('\n').filter(Boolean);
+  expect(lines.length).toBeLessThanOrEqual(2000);
+  for (const line of lines) JSON.parse(line); // every kept line parses
+  const newest = JSON.parse(lines[lines.length - 1]);
+  expect(newest.lanes).toBeTypeOf('object');
+  expect(newest.mergedPaths).toContain('src/leaf.js');
 });

@@ -11,6 +11,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { withFileLock } from '../fileOps.js';
 import { resolveConfigStage } from '../runtimeConfig.js';
 
 export const MEMORY_PLANES = Object.freeze(['eligibility', 'writer', 'index', 'decision']);
@@ -71,12 +72,19 @@ export async function appendRolloutReceipt(root, receipt = {}) {
     const dir = path.join(root, '.ukit', 'storage', 'memory');
     const file = path.join(dir, 'rollout-receipts.jsonl');
     await fs.mkdir(dir, { recursive: true });
-    await fs.appendFile(file, `${JSON.stringify(line)}\n`, 'utf8');
-    const stat = await fs.stat(file);
-    if (stat.size > RECEIPT_MAX_BYTES) {
-      const lines = (await fs.readFile(file, 'utf8')).split('\n').filter(Boolean);
-      await fs.writeFile(file, `${lines.slice(-RECEIPT_KEEP_LINES).join('\n')}\n`, 'utf8');
-    }
+    // C79-13: append→stat→rotate is one read-modify-write mutation. Unlocked,
+    // a concurrent writer's truncating rewrite silently ate sibling appends
+    // and a mid-rotation death left a torn JSONL. withFileLock serializes the
+    // whole mutation across processes and async flows; an expired wait drops
+    // THIS receipt whole (journaled) — never a torn file.
+    await withFileLock(file, async () => {
+      await fs.appendFile(file, `${JSON.stringify(line)}\n`, 'utf8');
+      const stat = await fs.stat(file);
+      if (stat.size > RECEIPT_MAX_BYTES) {
+        const lines = (await fs.readFile(file, 'utf8')).split('\n').filter(Boolean);
+        await fs.writeFile(file, `${lines.slice(-RECEIPT_KEEP_LINES).join('\n')}\n`, 'utf8');
+      }
+    });
   } catch {
     // EACCES / ENOSPC / vanished dir — swallowed by contract.
   }
