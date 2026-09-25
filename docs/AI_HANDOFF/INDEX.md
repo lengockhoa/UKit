@@ -9,9 +9,9 @@ Cycle: C73 — data-foundation W3 G3 (DF-06/07 measurement/analytics). Base: mai
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001|Deterministic rebuild + store digest + cohort denominators|high|L|ready|-|-|tasks/TASK-001.md|
-|TASK-002|Analytics stage binding + rollback + adapter→digest chain|high|L|ready|-|-|tasks/TASK-002.md|
-|TASK-003|W3 measurement contract doc + honesty consistency|med|M|ready|-|-|tasks/TASK-003.md|
+|TASK-001|Deterministic rebuild + store digest + cohort denominators|high|L|pending_review|-|-|tasks/TASK-001.md|
+|TASK-002|Analytics stage binding + rollback + adapter→digest chain|high|L|pending_review|-|-|tasks/TASK-002.md|
+|TASK-003|W3 measurement contract doc + honesty consistency|med|M|pending_review|-|-|tasks/TASK-003.md|
 
 Dependencies: TASK-003 → TASK-001, TASK-002. Waves: W1 = TASK-001 ∥ TASK-002; W2 = TASK-003.
 
