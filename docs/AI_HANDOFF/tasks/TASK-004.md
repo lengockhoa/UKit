@@ -112,3 +112,28 @@ yarn vitest run tests/core/agentRuntime/   # full module sweep
 - RED observed first: both suites failed module-missing before implementation.
 
 ---
+
+## Reviewer Verdict
+
+- Verdict: **APPROVED-WITH-MINOR**
+- REVIEWER_MODEL: devin/swe-2 — same as EXECUTOR_MODEL → standing
+  Model-Tier Guard Override (PLAN.md) recorded; review proceeded.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/recovery.test.js
+  tests/core/agentRuntime/flagOffSupervisor.test.js` → **19/19 pass**. Full
+  `tests/core/agentRuntime/` sweep → 85 pass / 9 fail, all 9 in
+  `supervisor.test.js` — sibling TASK-003's missing implementation (already
+  judged CRITICAL there); TASK-004's own files contribute zero failures.
+- Correctness: `reconcileOwnedOperations` is sound — journal-truth over state
+  cache, stale-owner fence checked eagerly AND re-validated inside every
+  persist path, `(pid, processStartTime)` PID-reuse fence never signals a
+  foreign process, zero spawn/kill deps consumed, idempotent terminal
+  backfill proven by double-reconcile. Flag wiring (`decisionRuntime.supervisor`,
+  default `off`, malformed → `off`, non-object → named-key error) mirrors the
+  pinned `contract` arm exactly; parity tests cover absent/malformed/enabled
+  and zero-dir assertions.
+- Minor (non-blocking): (1) `Number.isInteger(stateRec?.exitStatus)` means a
+  string sentinel (e.g. `'cancelled'`) cannot reach the `'cancelled'` branch —
+  falls through to safe `recovery_required`, but the branch is currently
+  unreachable; producer is TASK-003's so revisit on merge. (2)
+  `PRODUCER_VERSION` is a hardcoded `'3.0.8'` string — drift risk on version
+  bumps; prefer resolving from package metadata.

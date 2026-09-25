@@ -106,4 +106,27 @@ yarn vitest run tests/core/agentRuntime/supervisor.test.js
 
 (chưa có comment)
 
+## Fix Round 1
+
+- Fixer: ConcernedHeron (task subagent)
+- Reviewer verdict: CRITICAL — tree contained only the 90-line TASK-004 stub;
+  real implementation lost to a copy-back race. Test file survived.
+- Re-implemented `src/core/agentRuntime/supervisor.js` in full: owned
+  detached process-group spawn, serialized per-op transition chain
+  (gap-free seq under exit/cancel races), `validateTransition` +
+  `appendEvent`/`writeOperationState` on transitions only (never per-tick),
+  liveness classifier ticks via injectable clock, one observation per tier,
+  SIGTERM→killGraceMs→SIGKILL group cancel via `killImpl(-pgid)`,
+  ENOSPC/other artifact errors → typed `failed` with `error.code`,
+  kill switch (`{unsupported,code:'launch_disabled'}`, zero fs writes,
+  evidence preserved; `config.enabled===true` also enables the surface for
+  embedders without stage flags), `close()` bounded wait on the REAL clock,
+  `reconcile()` thin-delegates to recovery.js (dynamic import + safe
+  `{results:[]}` fallback). FileHandle `.sync()` handled by tolerant
+  default `fsyncImpl`.
+- VERIFY: `vitest run tests/core/agentRuntime/supervisor.test.js` → 9/9
+  passed; `vitest run tests/core/agentRuntime/` → 94/94 passed.
+  Changes left UNCOMMITTED.
+
+
 ---
