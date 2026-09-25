@@ -590,3 +590,11 @@ so no non-header line of a moved entry exists in both files.
 - **Decide** (`src/decision/runtimeDecide.js` + registry runtime family): model called only for registered model_decision keys (spy-verified); all failure modes → frozen conservative fallback; DECISION_KEY_PATTERN allows snake_case; `decisionRuntime.scheduler` flag off-default.
 - **Measurement** (`scripts/measure-decision-gateway.mjs` + inventory/g3-gateway-measurement.{json,md}): live probe — gateway reachable but rejected all 20 tool-batch calls (endpoint-rejected) → availability=unavailable, cost=unknown, latencies null; honest no-fabrication verdict.
 - 4/4 approved (0 fix rounds); pushed 57fa2eae. G4–G7 remain queued.
+
+## 2026-09-24 — Cycle C66: decision-first-runtime G4 (VM vertical slice, omp-scoped)
+
+- **planCompiler** (`planCompiler.js`): 5 frozen opcodes (RUN/WAIT_EVENT/BRANCH/COMPLETE/ESCALATE), maxNodes=8, deep-frozen ValidatedPlan, sha256 planVersion, typed error codes; pure module.
+- **vmEngine** (`vmEngine.js`): register-before-start structural; journal-replay truth + plan-state cache; consumptionKey idempotent consume (dup/OOO typed no-ops); zero classifyFn on routine transitions; ambiguous side-effect → recovery_required never replay; injected startFn/classifyFn seams.
+- **Fault injection** (`vmFaultInjection.test.js`, 9 tests): full SPEC §5 matrix on composed path — crash before/after continuation registration, post-append/pre-consume re-consume (1 transition), post-consume/pre-state-write journal-derived, truncated tail fail-closed, journal_corrupt; found+fixed real rehydration gap (plan seed persisted, ensureInst rebuild).
+- **Flag** (`decisionRuntime.vm`): off default, validated, parity test.
+- 4/4 approved (0 fix rounds); pushed 495d79b2. G5–G7 remain queued.
