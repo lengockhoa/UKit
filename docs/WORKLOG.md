@@ -529,3 +529,13 @@ so no non-header line of a moved entry exists in both files.
 - **Classification** (`writeClassification.js`): deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW; REVIEW=archived+meta.review_status, bounded queue 64; user-edit-conflict guards.
 - **CLI** (`memory.js`): all writes via mutateMemory; export redacted at store level (both lanes) + CLI layer; purge cmd; --user lanes guarded.
 - 8/8 approved (1 fix round: TASK-007 store-level export redaction); pushed 3dfa2c66. W3–W6 remain queued.
+
+## 2026-09-24 — Cycle C59: ukit-memory W3 (storage/retrieval benchmark, gate G3)
+
+- **Corpus** (`scripts/bench/memory-corpus.mjs`): synthetic generator, seeded deterministic, tiers small/medium/large, planted relevant/stale/foreign records; no real user data.
+- **Metrics** (`memory-metrics.mjs`): precisionAtK, scopeLeakRate, falseAuthorityRate, staleHitRate, summarizeRuns p50/p95/p99, footprintBytes.
+- **Runner** (`memory-bench.mjs`): cold/warm, write burst (40/40 persisted, 0 lost), inproc+cli surfaces, report.json+md.
+- **Ablation** (`memory-ablation.mjs`): lexical vs inverted-index vs sqlite-fts5 variants + compare report.
+- **SQLite spike** (`sqlite-spike.mjs`): node:sqlite unflagged on v22.22.1; WAL ok; busy_timeout ok; 2×25 burst 0 lost; **backup() unsupported**; footprint 1.30× JSON; CREATE TABLE race noted.
+- **Gate G3 verdict: `json`** — correctness breaches identical across variants (shared eligible()/corpus issue, recorded in ADR) + backup unsupported → inconclusive gap resolves to json per FR-011. CLI p95 70ms ≤150ms budget. Artifacts: inventory/c59-*.{json,md}, g3-verdict.{md,json}.
+- 6/6 approved (0 fix rounds); pushed 06a08400. W4 = JSON-hardening branch (G3 chose JSON); W5–W6 remain.
