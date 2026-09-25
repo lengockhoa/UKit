@@ -59,3 +59,11 @@ yarn vitest run tests/core/agentRuntime/   # regression
 - [ ] Pure module: no fs/config/model imports; profile injected frozen.
 - [ ] No imports of resourcePolicy/evaluation; no supervisor edits in this
   task.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Status: implemented — `selectWaitPolicy` pure module + 10 tests, all green.
+- RED: `Failed to load url ../../../src/core/agentRuntime/promotion.js` (module absent).
+- VERIFY: `vitest run tests/core/agentRuntime/promotion.test.js` 10/10 PASS; `vitest run tests/core/agentRuntime/` 178/178 PASS.
+- Notes: `handle` only for profile-declared `promoteAfterMs:number` class at non-critical pressure; typed foreground reasons (`profile:absent|profile:version|class:unknown|class:<name>|pressure:critical`); result frozen; no I/O/config/resourcePolicy/evaluation imports. node_modules symlinked to main repo for vitest (gitignored).

@@ -1,6 +1,6 @@
 # TASK-002 — G6: resource policy (selectResourcePolicy)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -56,3 +56,12 @@ yarn vitest run tests/core/agentRuntime/   # regression
 - [ ] Unknown class → `emit`; malformed input never throws.
 - [ ] Pure module: no fs/config/model imports; no supervisor/scheduler edits
   in this task.
+---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: AccessibleWildfowl (feature-implementer worktree)
+- RED_OUTPUT: `FAIL tests/core/agentRuntime/resourcePolicy.test.js — Failed to load url ../../../src/core/agentRuntime/resourcePolicy.js … Does the file exist?` (module absent → 0 tests collected)
+- GREEN: `yarn vitest run tests/core/agentRuntime/resourcePolicy.test.js` → 9/9 pass; regression `yarn vitest run tests/core/agentRuntime/` → 18 files / 177 tests pass.
+- Implemented `selectResourcePolicy` (pure, frozen decision, no 'drop' action): critical classes (`terminal|failure|permission|user-input`) always `emit` under any pressure/depth; `progress` defers under `critical` or `elevated`+deep queue (≥8), else coalesces under `elevated` — both with bounded `maxDeferMs` (500/2000ms); `normal` → `emit`; unknown class → `emit`/`class:unknown`; malformed input → `emit`/`malformed`, never throws.
+- Files: `src/core/agentRuntime/resourcePolicy.js`, `tests/core/agentRuntime/resourcePolicy.test.js`. Changes UNCOMMITTED.
