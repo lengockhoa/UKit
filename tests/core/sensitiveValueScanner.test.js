@@ -18,6 +18,13 @@ const STRIPE = `sk_live_${'4eC39HiyLyjWijnajMigCwTS'}`; // 24 chars
 const GOOGLE = `AIza${'SyD4kJh8F2nQpR7sT1uVwXyZ0aB'}`; // >20
 const JWT = `eyJ${'hbGciOiJIUzI1NiIs'}.${'c3ViIjoixMjM0NTY3ODkw'}.${'SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV'}`;
 const PRIVKEY = '-----BEGIN RSA PRIVATE KEY-----';
+const PEM_BLOCK = [
+  '-----BEGIN RSA PRIVATE KEY-----',
+  'MIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1Pt8Qu',
+  '-----END RSA PRIVATE KEY-----',
+].join('\n');
+const GENERIC_CRED = 'api_key=AbCdEfGh12345678';
+
 
 describe('scanText — high-confidence classes', () => {
   const cases = [
@@ -38,6 +45,36 @@ describe('scanText — high-confidence classes', () => {
       expect(res.labels).toContain(label);
     });
   }
+});
+
+describe('scanText — TASK-002 new patterns', () => {
+  it('detects a whole multiline private-key block as private-key-block', () => {
+    const res = scanText(`cert:\n${PEM_BLOCK}\nend`);
+    expect(res.hasSecret).toBe(true);
+    expect(res.labels).toContain('private-key-block');
+  });
+  it('detects generic key=value credentials as generic-credential', () => {
+    for (const text of [
+      GENERIC_CRED,
+      'password: "Xy9_AbCdEfGh1234"',
+      "secret='Zz9yXx8wVv7uTt6s'",
+      'auth_token = QwErTyUiOp123456',
+    ]) {
+      const res = scanText(text);
+      expect(res.hasSecret, text).toBe(true);
+      expect(res.labels).toContain('generic-credential');
+    }
+  });
+  it('does not flag short or prose credentials', () => {
+    for (const text of [
+      'password = "hunter2"',
+      'api_key=short',
+      'the secret sauce recipe',
+    ]) {
+      const res = scanText(text);
+      expect(res.labels, text).not.toContain('generic-credential');
+    }
+  });
 });
 
 describe('scanText — SHA-256 exact-value allowlist', () => {

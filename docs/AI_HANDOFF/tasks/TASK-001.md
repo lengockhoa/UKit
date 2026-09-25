@@ -115,3 +115,11 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (LiteraryOx) / RED_OUTPUT: `Tests 13 failed (13)` on tests/core/memoryRecordsSchema.test.js before implementation.
+- Implemented in `.worktrees/task-001/src/core/memory/records.js`: added `SCHEMA_VERSION_RECORD=2`, `RECORD_TRUST_TIERS`, `RECORD_REASONS`, `EVIDENCE_KINDS`, `MAX_EVIDENCE=8`, `MAX_LOCATOR=512`; extended `validateRecord` (evidence entries, valid_from, revision, supersedes/self-supersede, superseded_by, trust_tier, reason, schema_version); extended `createRecord` kwargs (evidence, validFrom, revision, supersedes, supersededBy, trustTier, reason) with spec defaults; `normalizeRecord` fail-safe — present-but-unknown `status` or `schema_version > SCHEMA_VERSION_RECORD` → `archived` + `meta.unknown_status` (≤64 chars) + `reason:'unknown-status'`; absent status still defaults to `active` (backward compat); new fields default on old-shape records, roundtrip idempotent.
+- New test file `tests/core/memoryRecordsSchema.test.js` — cases 1–6 (13 tests).
+- VERIFY: `vitest run tests/core/memoryRecordsSchema.test.js tests/core/memoryV2.test.js tests/core/memoryLoaderStates.test.js tests/core/userMemory.test.js tests/core/memoryMigration.test.js` → 43 passed, 0 failed; `git diff --check` clean.
+- Changes left UNCOMMITTED in worktree `.worktrees/task-001`.

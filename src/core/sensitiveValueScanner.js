@@ -36,7 +36,11 @@ const TOKEN_PATTERNS = [
   { label: 'Google API key', re: /(?<![A-Za-z0-9+/_-])AIza[0-9A-Za-z_-]{20,}(?![A-Za-z0-9+/_-])/g },
   { label: 'Stripe live key', re: /\b[srp]k_live_[A-Za-z0-9]{20,}/g },
   { label: 'JWT', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g },
+  // Whole-block pattern must precede the BEGIN-marker pattern so redactText
+  // consumes the full PEM span before the marker can match inside it.
+  { label: 'private-key-block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
   { label: 'private key block', re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY-----/g },
+  { label: 'generic-credential', re: /(?:password|passwd|secret|api[_-]?key|access[_-]?token|auth[_-]?token)\s*[:=]\s*['"]?[A-Za-z0-9/+=_.\-]{16,}/gi },
 ];
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/i;
@@ -84,6 +88,42 @@ export function scanText(text, options = {}) {
     return { hasSecret: false, allowed: sawAllowlisted, labels: [] };
   }
   return { hasSecret: true, allowed: false, labels: [...labels] };
+}
+
+/**
+ * Redact high-confidence secret values from text, replacing each matched
+ * span with `[REDACTED:<label>]` — the label names the pattern class, never
+ * the value. Allowlisted exact values are left intact; gate-off is a clean
+ * passthrough. Never throws; non-string input returns `{text, redacted:false,
+ * labels:[]}` with `text` echoed back.
+ *
+ * @param {string} text
+ * @param {{ allowlistHashes?: string[], gateEnabled?: boolean }} [options]
+ * @returns {{ text: string, redacted: boolean, labels: string[] }}
+ */
+export function redactText(text, options = {}) {
+  const { allowlistHashes = [], gateEnabled = true } = options || {};
+  const clean = { text, redacted: false, labels: [] };
+  if (gateEnabled === false) return clean;
+  if (typeof text !== 'string' || text.length === 0) return clean;
+
+  const allowed = new Set(
+    Array.isArray(allowlistHashes)
+      ? allowlistHashes.filter((h) => typeof h === 'string').map((h) => h.toLowerCase())
+      : [],
+  );
+
+  const labels = new Set();
+  let out = text;
+  for (const { label, re } of TOKEN_PATTERNS) {
+    const marker = `[REDACTED:${label}]`;
+    out = out.replace(re, (match) => {
+      if (allowed.has(sha256(match))) return match;
+      labels.add(label);
+      return marker;
+    });
+  }
+  return { text: out, redacted: labels.size > 0, labels: [...labels] };
 }
 
 /**
