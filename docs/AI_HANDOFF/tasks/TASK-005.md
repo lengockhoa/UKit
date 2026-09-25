@@ -139,3 +139,35 @@ check (src/core/docContracts.js).
 - `tests/consistency/memoryPolicyParity.test.js` + policy/identity/context tests → 71/71 pass.
 - `npm pack --dry-run --json` → ok, `memory-policy.mjs` in pack list. `git diff --check` clean.
 - NOTE: `tests/consistency/` has 27 pre-existing failures identical on baseline stash (worktree lacks installed `.claude`/`.omp` twins); unrelated to this task.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard
+  Override (PLAN.md §Model-Tier Guard Override, human-approved) applied;
+  verification independently re-run, not rubber-stamped.
+- VERIFICATION_RERUN: PASS — `yarn vitest run` 5 files 96/96;
+  `npm pack --dry-run --json` ok (600 files, `memory-policy.mjs` present);
+  `git diff --check` clean.
+- FINDINGS:
+  - storeV2.js D2b race fix verified: concurrent callers now `await
+    existing.promise` before reading the store; `failed` flag yields typed
+    `migrating` state instead of silently reading a half-migrated store.
+    Correct and minimal.
+  - `eligible()` `projectAliases` is registry-attested only (resolver sources
+    aliases from registry entry, never raw pkg name) — no cross-repo widening;
+    deny-by-default on null/ambiguous binding preserved.
+  - Minor: legacy `project`/`session` lane in route-task/reinject still binds
+    via pkg-name/basename (`binding.names`) — intentional compat for
+    name-keyed legacy items; record lane correctly uses `eligible` only.
+  - Minor: reinject `listMemoryV2RecordItems` reads `records.json` directly
+    rather than via a shared loader — acceptable for a read-only mirror, but
+    duplicates the stale-record filter that `eligible` re-applies downstream.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C57 precedent). Reviewer independently re-ran Verification Commands.

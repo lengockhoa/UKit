@@ -122,3 +122,22 @@ check (src/core/docContracts.js).
 - RED: vitest run failed to collect — `src/core/memory/policy.js` did not exist.
 - VERIFY: `vitest run tests/core/memoryPolicy.test.js` → 21/21 pass; `git diff --check` clean.
 - NOTE: Pure module, zero imports. Deny-by-default ordering: status → expired → unverified-provenance → user-scope → repo-bound checks (no-project-binding → project-mismatch → null-project-id). `legacyNullProjectId:'compat'` is the only escape hatch. `resolveEffectiveScope` treats unknown requestedScope as `'all'`; repo/task/session deny on null or ambiguous projectId.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override, human-approved 2026-09-25) recorded and applied; verification independently re-run.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/memoryPolicy.test.js` → 21/21 pass; `git diff --check` clean.
+- FINDINGS:
+  - Module is pure (zero imports, no I/O); deny-by-default ordering matches spec: status → expired → unverified-provenance → user-scope → no-project-binding → project-mismatch → null-project-id; `compat` only via explicit `legacyNullProjectId` override.
+  - All 6 required test cases present and passing (21 tests).
+  - MINOR: `context.projectAliases` escape in the project-mismatch check is beyond the task spec's stated context shape — additive, documented in the module comment, and needed by TASK-004 alias resolution; acceptable but should be reflected in SPEC if it becomes contract.
+  - MINOR: `record == null` returns reason `'status'` — reasonable collapse, consistent with deny-by-default.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C57 precedent). Reviewer independently re-ran Verification Commands.

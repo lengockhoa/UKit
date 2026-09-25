@@ -121,3 +121,18 @@ check (src/core/docContracts.js).
 - RED: suite failed on missing module before implementation (above).
 - VERIFY: `vitest run tests/core/projectIdentity.test.js tests/context/detectProjectContext.test.js` → 23/23 PASS; `git diff --check` clean.
 - NOTE: Alias hits deny-by-default (`ambiguous:true, projectId:null`) — a same-basename repo never inherits another project's id (SPEC §10). Corrupt registry → `unverified`, bytes untouched, never throws. Mint is serialized under `withFileLock` with re-check inside the critical section. Changes left UNCOMMITTED in `.worktrees/task-001`.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md) recorded and applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/projectIdentity.test.js tests/context/detectProjectContext.test.js` → 23/23 PASS; `git diff --check` clean.
+- FINDINGS: Resolution order matches spec (realpath → git commondir → alias → mint under `withFileLock` with in-lock re-check). Corrupt registry → `unverified`, bytes untouched, never throws. Worktree `.git` file → `commondir` resolution correct. Minor deviations, all safe: (a) alias hit denies on ANY hit (stricter than spec's "multiple distinct ids" — consistent with deny-by-default §10); (b) return object carries extra `aliases` field used by `detectProjectContext` for M01-05 legacy-name matching — harmless extension; (c) `detectProjectContext` gained `{homeDir}` opt + `project.aliases` — additive, no caller breakage. `package.json.name` remains display-only.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C57 precedent). Reviewer independently re-ran Verification Commands.

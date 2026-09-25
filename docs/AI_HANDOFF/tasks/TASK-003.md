@@ -137,3 +137,22 @@ check (src/core/docContracts.js).
 ### Notes / drift flags
 - `retrieval.js:186` (`queryV2Records`) still treats `loadV2Records` as `record[]` — owned by TASK-004 per plan; flagged here per acceptance criteria. Its mock in `tests/core/memoryRetrieval.test.js` also returns a bare array.
 - `loadRecords` behavior change: now returns `[]` when `memoryV2.enabled===false` (previously ran migration+read regardless) — matches `cli/commands/memory.js` intent and spec.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md) recorded and proceeded.
+- VERIFICATION_RERUN: PASS — `vitest run tests/core/memoryLoaderStates.test.js tests/core/memoryV2.test.js tests/core/userMemory.test.js tests/core/migrateLegacy.test.js` → 37/37; `tests/core/analogy.test.js` → 9/9; `git diff --check` clean.
+- FINDINGS:
+  - `readRecordStore` states additive and correct; corrupt path returns before any write — byte-identical invariant preserved.
+  - `loadRecordsDetailed` disabled/migrating/delegated states correct; concurrent `ensureMigrated` callers await the same promise then read normally — no race.
+  - `loadV2Records` filter replicates `queryRecords` semantics exactly (type/scope/status/projectId); `analogy.js` correctly treats non-`ok` as memory-unavailable.
+  - Minor (non-blocking): `retrieval.js:186` still consumes old `record[]` signature — explicitly owned by TASK-004; executor flagged it per acceptance criteria.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C57 precedent). Reviewer independently re-ran Verification Commands.

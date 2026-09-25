@@ -135,3 +135,21 @@ check (src/core/docContracts.js).
   - `tests/consistency/memoryPolicyParity.test.js` (new) — POLICY_VERSION equality, 13-case `eligible` matrix covering every deny reason, 10-case `resolveEffectiveScope` matrix, mirror read-only checks (missing/corrupt registry, registered-root hit).
 - VERIFY: `yarn vitest run tests/core/memoryRetrieval.test.js tests/consistency/memoryPolicyParity.test.js tests/core/memoryLoaderStates.test.js tests/core/analogy.test.js` → 4 files, 63 tests, all PASS. `git diff --check` clean.
 - NOTE: `memoryV2.policy.legacyNullProjectId:'compat'` is read from runtime config (additive, no schema change); default stays deny. `search`/`expand` signatures unchanged except `expand` gains optional `projectId`.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md) applied.
+- VERIFICATION_RERUN: PASS — `yarn vitest run tests/core/memoryRetrieval.test.js tests/consistency/memoryPolicyParity.test.js tests/core/memoryLoaderStates.test.js tests/core/analogy.test.js` → 4 files, 63 tests, all pass; `git diff --check` clean.
+- FINDINGS:
+  - `retrieval.js`: `queryV2Records` returns `{state, records, policy}`; legacy fallback gated to `missing|empty` only — `corrupt|disabled|migrating` keep v2 authoritative-empty (FR-008). `search` resolves `resolveEffectiveScope` (`project`→`repo`), denies early on repo-bound+null/ambiguous id, filters via `eligible` + `recordMatchesRequestedScope` (narrowing only). `expand` filters related records through `eligible`. `getContextInjection` uses typed result + `eligible`; `buildContextRequestKey` gains `policyVersion: POLICY_VERSION`. No private scope/status/TTL logic remains in the v2 lane.
+  - Mirror `memory-policy.mjs`: self-contained, `POLICY_VERSION='w1-1'` identical; `eligible`/`resolveEffectiveScope` byte-equivalent semantics; `resolveProjectIdentityMirror` is the mint:false path verbatim — read-only, corrupt/missing → `{projectId:null, source:'unverified'}`, alias hit → ambiguous deny. Parity suite covers all deny reasons (13 eligible + 10 scope cases).
+  - Minor (non-blocking): `disabled` state now suppresses legacy fallback — matches FR-008 spec text; noted as intentional behavior change vs pre-diff.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C57 precedent). Reviewer independently re-ran Verification Commands.
