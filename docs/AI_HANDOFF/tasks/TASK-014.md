@@ -64,3 +64,37 @@ yarn vitest run tests/core/fileOpsExdev.test.js tests/core/resumableRun.test.js 
 ## Discussion
 
 (chưa có comment)
+
+## Progress
+
+- 2026-09-25T23:21:00 · milestone: exdev-copy-up GREEN · last-green: vitest fileOpsExdev+resumableRun+fileOpsLockSpin+fileOpsTransientRetry 21/21 · files: src/core/fileOps.js, template_project/.claude/ukit/runtime/resumable-run.mjs, tests/core/fileOpsExdev.test.js, tests/core/resumableRun.test.js · drift: `.claude/ukit/runtime/resumable-run.mjs` listed as a twin is a gitignored installed copy — synced for byte-identity, not committed
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec014-2
+SUMMARY: writeFileAtomic and the resumable-run writeJsonAtomic twin now publish atomically on EXDEV: copy the fully-written payload up to a sibling `<target>.exdev-*` temp on the destination mount, then same-layer rename onto the target; direct copy onto the live target remains only when the second rename also throws EXDEV, and both temps are always cleaned.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 cases implemented (happy rename, single-EXDEV copy-up, double-EXDEV direct-copy last resort, ENOSPC mid-copy never touches live target, resumable-run mirror)
+FILES_CHANGED:
+  - src/core/fileOps.js: EXDEV branch rewritten — copyFile(tmp → `<file>.exdev-<rand>`) then rename(exdev → filePath); second EXDEV falls back to documented direct copy; `.exdev-*` cleaned in finally
+  - template_project/.claude/ukit/runtime/resumable-run.mjs: identical copy-up pattern in writeJsonAtomic (twin kept byte-identical; installed `.claude/` copy synced)
+  - tests/core/fileOpsExdev.test.js: new — cases 1-4
+  - tests/core/resumableRun.test.js: case 5 mirror test + vi import/restore
+TESTS_ADDED:
+  - tests/core/fileOpsExdev.test.js: publishes atomically via rename when no EXDEV occurs; copy-up + same-layer rename publishes atomically after a first EXDEV; falls back to direct copy only when the same-layer rename also throws EXDEV; never touches the live target when the copy-up write fails mid-copy
+  - tests/core/resumableRun.test.js: copy-up + same-layer rename publishes the record after a first EXDEV
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/fileOpsExdev.test.js tests/core/resumableRun.test.js tests/core/fileOpsLockSpin.test.js tests/core/fileOpsTransientRetry.test.js
+  result: 21 pass / 0 fail (4 test files)
+  output_excerpt: |
+    ✓ tests/core/fileOpsExdev.test.js (4 tests) 15ms
+    ✓ tests/core/resumableRun.test.js (13 tests) 164ms
+    ✓ tests/core/fileOpsLockSpin.test.js (2 tests) 517ms
+    ✓ tests/core/fileOpsTransientRetry.test.js (2 tests) 42ms
+    Test Files  4 passed (4)
+    Tests  21 passed (21)
+ISSUES: RED confirmed before fix — 3/4 fileOpsExdev assertions failed on old code (direct copy dest was live target; only 1 rename call) and mirror test failed (1 publish rename). `.claude/ukit/runtime/resumable-run.mjs` is gitignored (installed copy); edited+synced for byte-identity but not committed.
+HANDOFF_TO_REVIEWER: yes — file-based handoff per handoff-fullstack I3; INDEX.md update is orchestrator-owned
+NEXT: ready for review

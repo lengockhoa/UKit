@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -59,7 +59,53 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await fs.rm(projectRoot, { recursive: true, force: true });
+});
+
+describe('writeJsonAtomic EXDEV publish (TASK-014)', () => {
+  // Mirror of fileOps.writeFileAtomic: on EXDEV the record copies up to a
+  // sibling `<target>.exdev-*` temp on the destination mount and publishes via
+  // a second rename — never a direct copy onto the live record.
+  it('copy-up + same-layer rename publishes the record after a first EXDEV', async () => {
+    const record = validRecord();
+    const target = resumableRunPath(projectRoot, record.taskId);
+
+    const realRename = fs.rename;
+    const realCopyFile = fs.copyFile;
+    const renameCalls = [];
+    const copyDests = [];
+    vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      renameCalls.push([String(from), String(to)]);
+      if (String(from).includes('.tmp-')) {
+        const error = new Error('EXDEV: cross-device link not permitted');
+        error.code = 'EXDEV';
+        throw error;
+      }
+      return realRename(from, to);
+    });
+    vi.spyOn(fs, 'copyFile').mockImplementation(async (from, to) => {
+      copyDests.push(String(to));
+      return realCopyFile(from, to);
+    });
+
+    const write = await writeResumableRun(projectRoot, record);
+    expect(write.ok).toBe(true);
+
+    // Publish path: tmp → target failed EXDEV; sibling .exdev-* → target landed.
+    const publishRenames = renameCalls.filter(([, to]) => to === target);
+    expect(publishRenames).toHaveLength(2);
+    expect(publishRenames[1][0]).toContain('.exdev-');
+    expect(path.dirname(publishRenames[1][0])).toBe(path.dirname(target));
+    expect(copyDests).toEqual([publishRenames[1][0]]);
+
+    const persisted = JSON.parse(await fs.readFile(target, 'utf8'));
+    expect(persisted.taskId).toBe(record.taskId);
+    expect(persisted.nextAction).toBe('run the verification suite');
+
+    const siblings = await fs.readdir(path.dirname(target));
+    expect(siblings.filter((name) => name.includes('.tmp-') || name.includes('.exdev-'))).toEqual([]);
+  });
 });
 
 describe('validateResumableRun', () => {

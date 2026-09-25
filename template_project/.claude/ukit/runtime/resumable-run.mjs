@@ -266,9 +266,25 @@ async function writeJsonAtomic(filePath, value) {
     try {
       await fs.rename(tempPath, filePath);
     } catch (renameError) {
-      // EXDEV: tmp and destination on different mounts — copy over and unlink.
+      // EXDEV: tmp and destination on different mounts — copy UP to a sibling
+      // temp on the destination's mount and publish with a second, same-layer
+      // rename. A direct copy onto the live record is the last resort only:
+      // it is non-atomic, and a crash mid-copy truncates the live record.
       if (renameError?.code !== 'EXDEV') throw renameError;
-      await fs.copyFile(tempPath, filePath);
+      const exdevPath = `${filePath}.exdev-${process.pid}-${Date.now()}-${atomicWriteCounter++}`;
+      try {
+        await fs.copyFile(tempPath, exdevPath);
+        try {
+          await fs.rename(exdevPath, filePath);
+        } catch (secondRenameError) {
+          // Union/bind mount where even same-dir rename is refused: the direct
+          // copy below is non-atomic, but the record must not be silently lost.
+          if (secondRenameError?.code !== 'EXDEV') throw secondRenameError;
+          await fs.copyFile(tempPath, filePath);
+        }
+      } finally {
+        await fs.rm(exdevPath, { force: true }).catch(() => {});
+      }
       await fs.rm(tempPath, { force: true });
     }
   } catch (error) {

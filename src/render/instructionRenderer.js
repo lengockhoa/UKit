@@ -19,19 +19,48 @@ import { renderTemplateString } from './renderTemplate.js';
 
 export const PREAMBLE_KEY = '__preamble__';
 
-const SECTION_HEADING_RE = /^## (.+)$/gm;
+const FENCE_OPEN_RE = /^ {0,3}(`{3,}|~{3,})/;
+const FENCE_CLOSE_RES = {
+  '`': /^ {0,3}(`{3,})\s*$/,
+  '~': /^ {0,3}(~{3,})\s*$/,
+};
 const LEFTOVER_TOKEN_RE = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/;
 
 /**
  * Split markdown into a Map<heading, body> at `## ` boundaries.
- * `### ` and deeper stay inside the enclosing body. Leading non-## text lands
- * under the reserved `__preamble__` key (absent when the file starts with `## `).
- * Throws on a duplicate `## ` heading, naming it.
+ * The reserved key PREAMBLE_KEY holds the leading non-## block verbatim.
+ * Bodies are raw slices (leading+trailing whitespace byte-meaningful).
+ *
+ * FR-017 (SPEC §5): heading detection is fence-aware — a `## ` line inside a
+ * fenced code block is content, not a boundary. Fences follow CommonMark: the
+ * opener is ``` or ~~~ indented ≤3 spaces; the closer uses the same character
+ * at the same or greater length with nothing after it. Duplicate `## `
+ * headings warn and keep the FIRST boundary (the duplicate line and its text
+ * stay inside the first section's verbatim body — no content is dropped).
  */
 export function parseSections(markdown) {
+  // Collect `## ` heading boundaries by line scan, tracking fence state.
+  // Byte offsets are maintained manually so bodies stay raw slices.
+  const boundaries = []; // {index, matchLength, heading}
+  let fence = null; // {char, length} of the open fence
+  let offset = 0;
+  for (const line of markdown.split('\n')) {
+    if (fence) {
+      const close = line.match(FENCE_CLOSE_RES[fence.char]);
+      if (close && close[1].length >= fence.length) fence = null;
+    } else {
+      const open = line.match(FENCE_OPEN_RE);
+      if (open) {
+        fence = { char: open[1][0], length: open[1].length };
+      } else if (line.startsWith('## ') && line.length > 3) {
+        boundaries.push({ index: offset, matchLength: line.length, heading: line.slice(3).trimEnd() });
+      }
+    }
+    offset += line.length + 1;
+  }
+
   const sections = new Map();
-  const matches = [...markdown.matchAll(SECTION_HEADING_RE)];
-  const first = matches[0];
+  const first = boundaries[0];
 
   const preamble = first ? markdown.slice(0, first.index) : markdown;
   if (preamble.trim().length > 0) {
@@ -40,18 +69,30 @@ export function parseSections(markdown) {
     sections.set(PREAMBLE_KEY, preamble);
   }
 
-  for (let i = 0; i < matches.length; i++) {
-    const m = matches[i];
-    const heading = m[1].trimEnd();
-    if (sections.has(heading)) {
-      throw new Error(`duplicate ## heading in source: ${heading}`);
+  // Seed with the reserved key so a literal `## __preamble__` heading after a
+  // preamble degrades to keep-first instead of overwriting it.
+  const seen = new Set(sections.has(PREAMBLE_KEY) ? [PREAMBLE_KEY] : []);
+  const heads = [];
+  for (const b of boundaries) {
+    if (seen.has(b.heading)) {
+      console.warn(
+        `instructionRenderer: duplicate ## heading '${b.heading}' — keeping first occurrence`,
+      );
+      continue;
     }
-    const bodyStart = m.index + m[0].length;
-    const bodyEnd = i + 1 < matches.length ? matches[i + 1].index : markdown.length;
+    seen.add(b.heading);
+    heads.push(b);
+  }
+
+  for (let i = 0; i < heads.length; i++) {
+    const h = heads[i];
+    const bodyStart = h.index + h.matchLength;
+    const bodyEnd = i + 1 < heads.length ? heads[i + 1].index : markdown.length;
     // Raw slice up to (not including) the next `## ` heading — leading AND
     // trailing whitespace are byte-meaningful (marker line vs blank line
-    // under the heading; multi-blank separators between sections).
-    sections.set(heading, markdown.slice(bodyStart, bodyEnd));
+    // under the heading; multi-blank separators between sections). A skipped
+    // duplicate boundary leaves its line inside this slice.
+    sections.set(h.heading, markdown.slice(bodyStart, bodyEnd));
   }
 
   return sections;
@@ -111,8 +152,10 @@ export function renderOutput(outputSpec, sources, vars = {}) {
     out = renderTemplateString(out, vars);
     const leftover = out.match(LEFTOVER_TOKEN_RE);
     if (leftover) {
-      throw new Error(
-        `output ${outputSpec.target}: unresolved template variable '{{${leftover[1]}}}'`,
+      // FR-017(d): warn + emit the token verbatim instead of bricking
+      // install/render on an imperfect user overlay.
+      console.warn(
+        `instructionRenderer: output '${outputSpec.target}' has unresolved template variable '{{${leftover[1]}}}' — emitted verbatim`,
       );
     }
   }
@@ -124,8 +167,10 @@ export function renderOutput(outputSpec, sources, vars = {}) {
  * Source names are looked up as `sources.get(ref.from)`; overlay sources are
  * named `overlay:<file-stem>` by convention in renderInstructionsFromDisk.
  * `varsByResolve` supplies variables to outputs with resolve_vars: true.
- * FR-006 strictness: a `## ` section in any source referenced by zero outputs
- * throws, naming the heading.
+ * FR-006 strictness: a `## ` section referenced by zero outputs throws for
+ * shipped sources, preserving the layout contract. FR-017(c): the same
+ * condition in a USER overlay (`overlay:*` source name) downgrades to
+ * console.warn + keep — an imperfect repo.md must not brick install/render.
  */
 export function renderAll(layout, sourceTexts, varsByResolve = {}) {
   if (!layout || !Array.isArray(layout.outputs) || layout.outputs.length === 0) {
@@ -156,9 +201,16 @@ export function renderAll(layout, sourceTexts, varsByResolve = {}) {
     }
   }
   for (const [name, source] of sources) {
+    const isOverlay = name.startsWith('overlay:');
     for (const heading of source.keys()) {
       if (heading === PREAMBLE_KEY) continue;
       if (!referenced.get(name) || !referenced.get(name).has(heading)) {
+        if (isOverlay) {
+          console.warn(
+            `instructionRenderer: overlay source '${name}' has ## section '${heading}' referenced by zero outputs — kept`,
+          );
+          continue;
+        }
         throw new Error(`source '${name}': ## section '${heading}' referenced by zero outputs`);
       }
     }

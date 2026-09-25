@@ -21,6 +21,8 @@
 
 ## Progress
 
+- 2026-09-25T23:21:46+07:00 · milestone: fence-aware scan + lenient overlays · last-green: 32/32 instructionRender + 52/52 related suites (contextDocsParity, diagnosticsRender, renderTemplate) + docs:render:check clean · files: src/render/instructionRenderer.js, tests/consistency/instructionRender.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -62,6 +64,40 @@ yarn vitest run tests/consistency/instructionRender.test.js && yarn docs:render:
 
 ---
 
-## Discussion
-
 (chưa có comment)
+
+- Executor note (TASK-013): spec FR-017(c) keeps the strict zero-reference throw for shipped sources — leniency is keyed on the `overlay:` source-name prefix, so `core` still throws and the shipped layout contract is unchanged. Duplicate-heading "keep FIRST" is implemented as dedupe-then-slice: the duplicate `## ` line and its body stay inside the first section's verbatim body, so no user bytes are dropped. `layout.yaml` untouched — shipped sources have no `## ` inside fences (checked).
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec013-2 (feature-implementer)
+SUMMARY: parseSections now scans headings line-by-line with CommonMark fence state (``` and ~~~, ≤3-space indent, same-char ≥len closer) so `## ` inside code blocks is never a boundary; duplicate headings warn + keep-first (dedupe-then-slice, no bytes dropped). Zero-reference check throws only for shipped sources — `overlay:*` warns + keeps. Leftover `{{var}}` after resolve_vars warns + emits verbatim.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 cases implemented (happy byte-parity is the DOC-102/shrink suite; fenced ``` + ~~~, duplicate, leftover var, unreferenced overlay covered by new tests plus fence-char-tracking and post-fence-split edge tests)
+FILES_CHANGED:
+  - src/render/instructionRenderer.js: SECTION_HEADING_RE → FENCE_OPEN_RE/FENCE_CLOSE_RES; parseSections rewritten as fence-aware line scan + dedupe keep-first; renderOutput leftover-token throw → console.warn; renderAll zero-reference throw scoped to non-overlay sources (overlay:* → warn); doc comments updated
+  - tests/consistency/instructionRender.test.js: strictness block updated to FR-017 lenient contract (core still throws); new describe 'fence-aware scan + lenient overlays (TASK-013)' with 6 tests
+TESTS_ADDED:
+  - tests/consistency/instructionRender.test.js: parseSections warns and keeps FIRST on duplicate ## heading; resolve_vars leftover {{ }} warns + verbatim; `## ` inside ``` and ~~~ fences not a boundary; headings after closed fence still split; tilde does not close backtick fence; unreferenced overlay section warns + retained; duplicate overlay heading warns + renders
+RED_OUTPUT: |
+  11 failed pre-implementation, including:
+  - parseSections warns and keeps FIRST on duplicate → Error: duplicate ## heading in source: Skills
+  - `## ` inside ``` fence → Error: source 'overlay:repo': ## section 'Example' referenced by zero outputs
+  - leftover {{project.name}} → Error: unresolved template variable '{{project.name}}'
+  (3 further failures were environmental: gitignored generated root CLAUDE.md/AGENTS.md absent in fresh worktree; fixed by `yarn docs:render`)
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/consistency/instructionRender.test.js && yarn docs:render:check
+  result: 32/32 pass; docs:render:check clean (byte-identical, exit 0)
+  output_excerpt: |
+    ✓ tests/consistency/instructionRender.test.js (32 tests) 163ms
+     Test Files  1 passed (1)
+          Tests  32 passed (32)
+    $ node scripts/docs/render-instructions.mjs --check
+    Done in 0.21s.
+  regression: tests/consistency/contextDocsParity.test.js + tests/audit/diagnosticsRender.test.js + tests/render/renderTemplate.test.js → 52/52 pass
+ISSUES: none — layout.yaml untouched (no shipped source trips the lenient path)
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer flow per orchestrator
+NEXT: ready for review
+MILESTONE_COMMIT: 7863c6df (handoff/task-013, worktree-only)

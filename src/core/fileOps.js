@@ -141,11 +141,26 @@ export async function writeFileAtomic(filePath, content, { fsync = false } = {})
       await withTransientFsRetry(() => fs.rename(tempPath, filePath));
     } catch (renameError) {
       // EXDEV: the tmp file and the destination sit on different mounts (union
-      // mounts, per-dir bind mounts, tmpfs overlays), so rename cannot link them.
-      // The payload is already fully written — copy it over and unlink the tmp.
-      // Less atomic than rename, but the update must not be silently lost.
+      // mounts, per-dir bind mounts, tmpfs overlays), so rename cannot link
+      // them. The payload is already fully written — copy it UP to a sibling
+      // temp on the destination's mount and publish with a second, same-layer
+      // rename. A direct copy onto the live target is the last resort only:
+      // it is non-atomic, and a crash mid-copy truncates the live file.
       if (renameError?.code !== 'EXDEV') throw renameError;
-      await withTransientFsRetry(() => fs.copyFile(tempPath, filePath));
+      const exdevPath = `${filePath}.exdev-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      try {
+        await withTransientFsRetry(() => fs.copyFile(tempPath, exdevPath));
+        try {
+          await withTransientFsRetry(() => fs.rename(exdevPath, filePath));
+        } catch (secondRenameError) {
+          // Union/bind mount where even same-dir rename is refused: the direct
+          // copy below is non-atomic, but the update must not be silently lost.
+          if (secondRenameError?.code !== 'EXDEV') throw secondRenameError;
+          await withTransientFsRetry(() => fs.copyFile(tempPath, filePath));
+        }
+      } finally {
+        await withTransientFsRetry(() => fs.rm(exdevPath, { force: true })).catch(() => {});
+      }
       await withTransientFsRetry(() => fs.rm(tempPath, { force: true }));
     }
   } catch (error) {

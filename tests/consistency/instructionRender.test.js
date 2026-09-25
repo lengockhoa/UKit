@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -58,7 +58,9 @@ describe('instructionRenderer — committed render matches disk (DOC-102)', () =
 });
 
 describe('instructionRenderer — strictness (FR-006)', () => {
-  it('renderAll throws when a source ## section is referenced by zero outputs', () => {
+  // FR-017(c): the strict zero-reference contract still applies to shipped
+  // sources (core); only overlay:* sources degrade to warn + keep.
+  it('renderAll throws when a shipped core ## section is referenced by zero outputs', () => {
     const layout = {
       version: 1,
       outputs: [
@@ -75,26 +77,116 @@ describe('instructionRenderer — strictness (FR-006)', () => {
     expect(() => renderAll(layout, sourceTexts, {})).toThrow(/Unused Section/);
   });
 
-  it('parseSections throws on duplicate ## heading', () => {
-    const md = '## Skills\n\none\n\n## Skills\n\ntwo\n';
-    expect(() => parseSections(md)).toThrow(/Skills/);
+  it('parseSections warns and keeps FIRST on duplicate ## heading (FR-017b)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const md = '## Skills\n\none\n\n## Skills\n\ntwo\n';
+      const sections = parseSections(md);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Skills'));
+      expect([...sections.keys()]).toEqual(['Skills']);
+      // keep-first: the duplicate heading line + its body stay inside the first
+      // section's verbatim body slice — no user content is dropped.
+      expect(sections.get('Skills')).toBe('\n\none\n\n## Skills\n\ntwo\n');
+    } finally {
+      warn.mockRestore();
+    }
   });
 
-  it('repo output with leftover {{ }} throws naming the var', () => {
-    const layout = {
-      version: 1,
-      outputs: [
-        {
-          target: 'out.md',
-          h1: '# out — {{project.name}}',
-          banner: 'b',
-          resolve_vars: true,
-          sections: [{ from: 'core', heading: 'Only' }],
-        },
-      ],
-    };
-    const sourceTexts = { core: '## Only\n\nbody\n' };
-    expect(() => renderAll(layout, sourceTexts, {})).toThrow(/project\.name/);
+  it('resolve_vars output with leftover {{ }} warns and emits token verbatim (FR-017d)', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layout = {
+        version: 1,
+        outputs: [
+          {
+            target: 'out.md',
+            h1: '# out — {{project.name}}',
+            banner: 'b',
+            resolve_vars: true,
+            sections: [{ from: 'core', heading: 'Only' }],
+          },
+        ],
+      };
+      const sourceTexts = { core: '## Only\n\nbody\n' };
+      const rendered = renderAll(layout, sourceTexts, {});
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('project.name'));
+      expect(rendered.get('out.md')).toContain('{{project.name}}');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+// FR-017 (SPEC §5, C79-17): a user overlay (repo.md) must not brick
+// `ukit install`/`docs:render` — `## ` inside fenced code blocks is not a
+// section boundary, and overlay-only strictness downgrades to console.warn.
+describe('instructionRenderer — fence-aware scan + lenient overlays (TASK-013)', () => {
+  const overlayLayout = (heading) => ({
+    version: 1,
+    outputs: [
+      {
+        target: 'out.md',
+        h1: '# out',
+        banner: 'b',
+        resolve_vars: false,
+        sections: [{ from: 'overlay:repo', heading }],
+      },
+    ],
+  });
+
+  it('## line inside ``` fenced block is not a section boundary', () => {
+    const text = '## Real\n\n```md\n## Example\ninside\n```\n\ntail\n';
+    const sections = parseSections(text);
+    expect([...sections.keys()]).toEqual(['Real']);
+    expect(sections.get('Real')).toContain('## Example');
+    const rendered = renderAll(overlayLayout('Real'), { 'overlay:repo': text }, {});
+    expect(rendered.get('out.md')).toContain('## Example');
+  });
+
+  it('## line inside ~~~ fenced block is not a section boundary', () => {
+    const text = '## Real\n\n~~~\n## Example\ninside\n~~~\n\ntail\n';
+    const sections = parseSections(text);
+    expect([...sections.keys()]).toEqual(['Real']);
+    expect(sections.get('Real')).toContain('## Example');
+  });
+
+  it('## headings after a closed fence still split sections', () => {
+    const text = '## A\n\n```\n## inside\n```\n\n## B\n\nbody\n';
+    expect([...parseSections(text).keys()]).toEqual(['A', 'B']);
+  });
+
+  it('a tilde fence does not close a backtick fence (fence char tracked)', () => {
+    const text = '## A\n\n```\n~~~\n## still inside\n```\n\n## B\n\nbody\n';
+    expect([...parseSections(text).keys()]).toEqual(['A', 'B']);
+  });
+
+  it('unreferenced ## section in an overlay warns + section retained, render completes', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layout = overlayLayout('Used');
+      const sourceTexts = { 'overlay:repo': '## Used\n\nbody\n\n## Extra\n\norphan\n' };
+      const rendered = renderAll(layout, sourceTexts, {});
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Extra'));
+      expect(rendered.get('out.md')).toContain('body');
+      // overlay source map still carries the unreferenced section
+      expect(parseSections(sourceTexts['overlay:repo']).has('Extra')).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('duplicate ## heading in a user overlay warns + renders without throwing', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const layout = overlayLayout('Notes');
+      const sourceTexts = { 'overlay:repo': '## Notes\n\nfirst\n\n## Notes\n\nsecond\n' };
+      const rendered = renderAll(layout, sourceTexts, {});
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Notes'));
+      expect(rendered.get('out.md')).toContain('first');
+      expect(rendered.get('out.md')).toContain('second');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 
