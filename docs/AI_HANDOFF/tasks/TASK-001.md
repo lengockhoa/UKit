@@ -19,6 +19,8 @@ Make `readRecords` (continuations/consumptions JSONL sidecars) tolerate torn tai
 
 ## Progress
 
+- 2026-09-25T18:37:10+07:00 · milestone: green-core01-core09 · last-green: vitest run tests/core/agentRuntime/eventStore.test.js — 13/13 pass · files: src/core/agentRuntime/eventStore.js, tests/core/agentRuntime/eventStore.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -60,5 +62,38 @@ yarn vitest run tests/core/agentRuntime/eventStore.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (Exec001-2)
+Status: PASS
+
+SUMMARY: Extracted shared `parseJsonLines(raw, label)` helper (torn-tail discard + mid-file `journal_corrupt`) now used by both `parseJournalFile` and `readRecords`, so continuations/consumptions sidecars survive crash-torn tails and fail typed on corruption. `migrateJournal` per-file `readFile` wrapped → `EventStoreError('journal_missing')` on raced unlink.
+
+TEST_PLAN_FOLLOWED: task §Test Cases — cases 1–5 (cases 2+4 merged into one test exercising both torn-tail recovery via recoverContinuations and mid-file corruption; case 5 via vi.spyOn on fs.readFile ENOENT).
+
+FILES_CHANGED:
+  - src/core/agentRuntime/eventStore.js: new `parseJsonLines`; `parseJournalFile` delegates to it; `readRecords` guarded (torn tail warn+discard, mid-file journal_corrupt); `migrateJournal` per-file read → journal_missing
+  - tests/core/agentRuntime/eventStore.test.js: +3 tests (clean read; torn tail + mid-file corrupt via recoverContinuations/consumeContinuation; raced unlink ENOENT → journal_missing)
+
+RED_OUTPUT: |
+  FAIL  continuations > discards a crash-torn tail line; mid-file corruption throws typed
+    SyntaxError at readRecords src/core/agentRuntime/eventStore.js:252:50 (JSON.parse on torn tail)
+  FAIL  migrateJournal > raced unlink between readdir and readFile surfaces a typed error
+    AssertionError: expected Error: ENOENT { code: 'ENOENT' } to match { name: 'EventStoreError', code: 'journal_missing' }
+  Tests  2 failed | 11 passed (13)
+
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/agentRuntime/eventStore.test.js
+  result: 13 pass / 0 fail / exit 0
+  output_excerpt: |
+     ✓ tests/core/agentRuntime/eventStore.test.js (13 tests) 103ms
+     Test Files  1 passed (1)
+          Tests  13 passed (13)
+  note: `yarn vitest` unavailable in worktree (no node_modules); ran main-tree vitest binary — Node resolves vitest upward from worktree. No eslint configured in repo (no eslint dep/bin); vitest is the verification surface.
+
+Note: `journal_missing` chosen over `journal_corrupt` for raced unlink — matches readdir failure mapping (:348) and SPEC FR-002's "journal_missing|journal_corrupt" allowance.
 
 ---

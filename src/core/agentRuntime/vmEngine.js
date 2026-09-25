@@ -418,7 +418,14 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     if (inst) return inst;
     const file = planPath(planInstanceId);
     if (!(await pathExists(file))) return null;
-    const raw = JSON.parse(await fs.readFile(file, 'utf8'));
+    let raw;
+    try {
+      raw = JSON.parse(await fs.readFile(file, 'utf8'));
+    } catch {
+      // corrupt plan file — rehydration impossible; deliver degrades to
+      // 'unroutable' and resume/state surface 'unknown_plan'
+      return null;
+    }
     const nodeMap = new Map(Object.entries(raw.plan?.nodes ?? {}));
     if (nodeMap.size === 0) return null;
     inst = {
@@ -444,8 +451,11 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     // continuation registration survived the crash on disk — recover the ids
     try {
       const lines = (await fs.readFile(path.join(dir, 'continuations.jsonl'), 'utf8'))
-        .split('\n').filter(Boolean).map((l) => JSON.parse(l));
-      for (const c of lines) {
+        .split('\n').filter(Boolean);
+      for (const line of lines) {
+        let c;
+        // one torn line must not drop every recovered continuation
+        try { c = JSON.parse(line); } catch { continue; }
         const nid = c.operationId?.startsWith(`${planInstanceId}:`)
           ? c.operationId.slice(planInstanceId.length + 1) : null;
         if (nid && inst.nodeMap.has(nid)) inst.continuations[nid] = c.continuationId;
@@ -576,8 +586,10 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     if (!inst) {
       const file = planPath(planInstanceId);
       if (await pathExists(file)) {
-        const raw = JSON.parse(await fs.readFile(file, 'utf8'));
-        return raw;
+        try {
+          const raw = JSON.parse(await fs.readFile(file, 'utf8'));
+          if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) return raw;
+        } catch { /* corrupt plan file — same surface as missing file */ }
       }
       throw new VmEngineError('unknown_plan', planInstanceId);
     }

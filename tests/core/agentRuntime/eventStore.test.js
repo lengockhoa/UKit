@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -156,6 +156,30 @@ describe('continuations', () => {
     expect(second.consumed).toBe(false);
     expect(second.duplicate).toBe(true);
   });
+
+  it('reads a clean continuations.jsonl', async () => {
+    await registerContinuation(dir, cont());
+    await registerContinuation(dir, { ...cont(), continuationId: 'cont-2', consumptionKey: 'ck-2' });
+    const records = await recoverContinuations(dir);
+    expect(records.map((r) => r.continuationId)).toEqual(['cont-1', 'cont-2']);
+  });
+
+  it('discards a crash-torn tail line; mid-file corruption throws typed', async () => {
+    const file = path.join(dir, 'continuations.jsonl');
+    // torn tail: truncated JSON, no trailing newline → recoverable
+    await fs.writeFile(file, `${JSON.stringify(cont())}\n{"continuationId":"cont-x"`);
+    const recovered = await recoverContinuations(dir);
+    expect(recovered.map((r) => r.continuationId)).toEqual(['cont-1']);
+
+    // mid-file corrupt line is real corruption → fail closed
+    await fs.writeFile(file, `{bad}\n${JSON.stringify(cont())}\n`);
+    await expect(recoverContinuations(dir)).rejects.toMatchObject({
+      name: 'EventStoreError',
+      code: 'journal_corrupt',
+    });
+    await expect(consumeContinuation(dir, 'cont-1', validEvent({ seq: 2 })))
+      .rejects.toMatchObject({ code: 'journal_corrupt' });
+  });
 });
 
 describe('migrateJournal v0→v1', () => {
@@ -191,5 +215,24 @@ describe('migrateJournal v0→v1', () => {
     ).rejects.toMatchObject({ code: 'journal_corrupt' });
     // no partial output left behind
     await expect(fs.access(out)).rejects.toThrow();
+  });
+
+  it('raced unlink between readdir and readFile surfaces a typed error', async () => {
+    const src = path.join(dir, 'v0race');
+    await writeV0Journal(src);
+    const target = path.join(src, 'op-1.jsonl');
+    const enoent = Object.assign(new Error(`ENOENT: no such file, open '${target}'`), { code: 'ENOENT' });
+    const realReadFile = fs.readFile;
+    const spy = vi.spyOn(fs, 'readFile').mockImplementation(async (p, ...rest) => {
+      if (String(p) === target) throw enoent;
+      return realReadFile(p, ...rest);
+    });
+    try {
+      await expect(
+        migrateJournal(src, path.join(dir, 'out-race'), { from: 0, to: 1 }),
+      ).rejects.toMatchObject({ name: 'EventStoreError', code: 'journal_missing' });
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

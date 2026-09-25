@@ -88,6 +88,39 @@ async function appendLine(file, obj) {
 }
 
 /**
+ * Parse raw JSONL text. A final line without a terminating newline that fails
+ * to parse is a crash-truncated tail → discarded, `truncatedTail: true`
+ * (logged by caller). A malformed line mid-file is corruption → throws
+ * journal_corrupt. Shared by journal files and JSONL sidecars so both follow
+ * the same torn-tail/fail-closed contract.
+ */
+function parseJsonLines(raw, label) {
+  const endsWithNewline = raw.endsWith('\n');
+  const lines = raw.split('\n');
+  if (endsWithNewline) lines.pop(); // trailing empty segment
+
+  const records = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line === '') continue;
+    const isLast = i === lines.length - 1;
+    try {
+      records.push(JSON.parse(line));
+    } catch {
+      if (isLast && !endsWithNewline) {
+        // crash mid-write: truncated tail is recoverable
+        return { records, truncatedTail: true };
+      }
+      throw new EventStoreError(
+        'journal_corrupt',
+        `corrupt journal line ${i + 1} in ${label}`,
+      );
+    }
+  }
+  return { records, truncatedTail: false };
+}
+
+/**
  * Parse a journal file. Returns `{ events, truncatedTail }`:
  * - a final line without a terminating newline or with unparseable JSON is a
  *   crash-truncated tail → discarded, `truncatedTail: true` (logged by caller).
@@ -97,30 +130,8 @@ async function parseJournalFile(file) {
   if (!(await pathExists(file))) return { events: [], truncatedTail: false };
   const raw = await fs.readFile(file, 'utf8');
   if (raw.length === 0) return { events: [], truncatedTail: false };
-
-  const endsWithNewline = raw.endsWith('\n');
-  const lines = raw.split('\n');
-  if (endsWithNewline) lines.pop(); // trailing empty segment
-
-  const events = [];
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (line === '') continue;
-    const isLast = i === lines.length - 1;
-    try {
-      events.push(JSON.parse(line));
-    } catch {
-      if (isLast && !endsWithNewline) {
-        // crash mid-write: truncated tail is recoverable
-        return { events, truncatedTail: true };
-      }
-      throw new EventStoreError(
-        'journal_corrupt',
-        `corrupt journal line ${i + 1} in ${file}`,
-      );
-    }
-  }
-  return { events, truncatedTail: false };
+  const { records: events, truncatedTail } = parseJsonLines(raw, file);
+  return { events, truncatedTail };
 }
 
 /**
@@ -246,10 +257,21 @@ export async function registerContinuation(dir, continuation) {
   return record;
 }
 
+/**
+ * Read a JSONL sidecar (continuations/consumptions). Same contract as
+ * parseJournalFile: a crash-torn final line is discarded; mid-file
+ * corruption throws journal_corrupt — never a raw SyntaxError.
+ */
 async function readRecords(file) {
   if (!(await pathExists(file))) return [];
   const raw = await fs.readFile(file, 'utf8');
-  return raw.split('\n').filter((l) => l !== '').map((l) => JSON.parse(l));
+  if (raw.length === 0) return [];
+  const { records, truncatedTail } = parseJsonLines(raw, file);
+  if (truncatedTail) {
+    // eslint-disable-next-line no-console
+    console.warn(`eventStore: discarded truncated tail line in ${path.basename(file)}`);
+  }
+  return records;
 }
 
 /**
@@ -330,7 +352,13 @@ export async function migrateJournal(fromDir, outDir, opts = {}) {
   // output write (no partial migration state).
   const outputs = [];
   for (const name of names) {
-    const raw = await fs.readFile(path.join(fromDir, name), 'utf8');
+    // raced unlink between readdir and read → typed error, not raw fs error
+    let raw;
+    try {
+      raw = await fs.readFile(path.join(fromDir, name), 'utf8');
+    } catch (err) {
+      throw new EventStoreError('journal_missing', `${name}: ${err.message}`);
+    }
     const lines = raw.split('\n').filter((l) => l !== '');
     const events = [];
     for (let i = 0; i < lines.length; i += 1) {

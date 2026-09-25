@@ -285,3 +285,86 @@ describe('vmEngine', () => {
     }
   });
 });
+
+describe('vmEngine — plan-file + continuation corruption guards', () => {
+  const planFile = (pi) => path.join(dir, 'plans', `${pi}.json`);
+
+  it('rehydrates a running instance from a valid plan file after process drop', async () => {
+    const startFn = vi.fn(async () => {});
+    const engineA = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engineA.start(linearPlan());
+    // simulate owning-process drop: no close(), fresh engine on same dir
+    const engineB = createVmEngine({ dir, startFn });
+
+    const r = await engineB.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-rehyd' }));
+    expect(r.consumed).toBe(true);
+    const st = await engineB.state(pi);
+    expect(st.nodes.n1.state).toBe('completed');
+    expect(st.nodes.n2.state).toBe('running');
+    await engineB.close();
+  });
+
+  it('corrupt plans/<id>.json: deliver -> unroutable, resume -> unknown_plan', async () => {
+    const startFn = vi.fn(async () => {});
+    const engineA = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engineA.start(linearPlan());
+    await fs.writeFile(planFile(pi), '{invalid', 'utf8');
+
+    const engineB = createVmEngine({ dir, startFn });
+    const r = await engineB.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-corrupt' }));
+    expect(r.consumed).toBe(false);
+    expect(r.code).toBe('unroutable');
+    await expect(engineB.resume(pi)).rejects.toMatchObject({
+      name: 'VmEngineError', code: 'unknown_plan',
+    });
+    await expect(engineB.state(pi)).rejects.toMatchObject({
+      name: 'VmEngineError', code: 'unknown_plan',
+    });
+  });
+
+  it('non-object plans/<id>.json: state() throws VmEngineError unknown_plan', async () => {
+    const startFn = vi.fn(async () => {});
+    const engineA = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engineA.start(linearPlan());
+    await fs.writeFile(planFile(pi), '42', 'utf8');
+
+    const engineB = createVmEngine({ dir, startFn });
+    await expect(engineB.state(pi)).rejects.toMatchObject({
+      name: 'VmEngineError', code: 'unknown_plan',
+    });
+    // corrupt shape must not poison recovery either
+    const r = await engineB.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-shape' }));
+    expect(r.consumed).toBe(false);
+    expect(r.code).toBe('unroutable');
+  });
+
+  it('one torn continuations.jsonl line skips it but keeps valid continuations', async () => {
+    const startFn = vi.fn(async () => {});
+    const engineA = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engineA.start(linearPlan());
+    // settle n1 so resume does not mark its running write-node crash window
+    await engineA.deliver(evt(opId(pi, 'n1'), 3, { eventId: 'e-n1' }));
+
+    // torn write: truncated JSON line appended after the valid records
+    const contFile = path.join(dir, 'continuations.jsonl');
+    await fs.appendFile(contFile, '{"continuationId":"cont-torn","oper', 'utf8');
+
+    // owning process dropped. ensureInst replays the file WHILE torn:
+    // the torn line must be skipped, valid lines still recovered.
+    const engineB = createVmEngine({ dir, startFn });
+    const report = await engineB.resume(pi);
+    expect(report.planInstanceId).toBe(pi);
+
+    // operator trims the torn tail (the durable store's own line guard is
+    // TASK-001); the recovered continuation id must still be attached —
+    // without per-line recovery it is lost and consume throws.
+    const clean = (await fs.readFile(contFile, 'utf8'))
+      .split('\n').filter(Boolean).slice(0, -1).join('\n');
+    await fs.writeFile(contFile, `${clean}\n`, 'utf8');
+    const r = await engineB.deliver(evt(opId(pi, 'n2'), 3, { eventId: 'e-n2' }));
+    expect(r.consumed).toBe(true);
+    const st = await engineB.state(pi);
+    expect(st.nodes.n2.state).toBe('completed');
+    await engineB.close();
+  });
+});
