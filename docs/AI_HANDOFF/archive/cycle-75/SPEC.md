@@ -1,7 +1,7 @@
 # SPEC — C75 data-foundation W5 G5 (DF-10/11 improvement evidence)
 
 > Normative target for cycle C75 on main @ `feb0aad2`. Source: queued
-> roadmap `docs/AI_HANDOFF/queued/data-foundation/PLAN.md` §3 W5 + §4–6 +
+> roadmap `docs/AI_HANDOFF/archive/queued/blueprints/data-foundation/PLAN.md` §3 W5 + §4–6 +
 > `queued/data-foundation/tasks/DF-10.md`, `DF-11.md`. The W5 evaluation/
 > fingerprint stack already exists on main
 > (`src/core/observability/analytics/{fingerprints,opportunities,cohorts}.js`,

@@ -20,7 +20,7 @@ roadmaps drained except `data-foundation`.** ukit-memory W0–W6 done
 (C57–C62; G3 verdict `json`); decision-first-runtime G0–G7 done omp-scoped
 (C63–C69; 10 `decisionRuntime.*` flags all off, G6 verdict non-inferior =
 rollback-standing; G7 release-readiness evidence-only, not shipped). Archive
-keeps cycle-67/68/69. Remaining queue: `queued/data-foundation/` DF-00..13
+keeps cycle-67/68/69. Remaining queue: `archive/queued/blueprints/data-foundation/` DF-00..13 (executed C70-C76)
 (W0 G0 inventory → W6 G6 closed-loop), prereqs satisfied. Awaiting go/no-go.
 Main @ e8bd304e clean; npm 3.0.8.
 

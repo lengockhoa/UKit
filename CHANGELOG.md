@@ -122,7 +122,7 @@ All notable changes to UKit are documented here.
 ## 2.7.8 - 2026-09-22
 
 Stall/hang fixes — cycle C43 (TASK-001..008): the indefinite-stall producers
-root-caused in `docs/AI_REPORT/2026-09-21-NORMAL_CHAT_STALL.md` are fixed
+root-caused in `docs/AI_REPORT/archive/2026-09-21-NORMAL_CHAT_STALL.md` are fixed
 across Claude Code, omp, and Codex runtimes.
 
 - **CX-8**: route-state writes are atomic + locked — torn `skill-router-state.json`
