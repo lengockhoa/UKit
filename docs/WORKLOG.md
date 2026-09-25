@@ -639,3 +639,11 @@ so no non-header line of a moved entry exists in both files.
 - **Privacy boundary proof**: leak-corpus +4 shapes (memory-record/journal-line/ledger-receipt/provider-usage covering w0-threat-model G1–G4 rows), two-gate byte-scan + reason-echo; non-vacuity probed (corpus secret → [REDACTED:*]).
 - **Taxonomy honesty map**: w1-field-taxonomy.md + w1Taxonomy.test.js — 11 envelope fields + 18 registry producers mapped to w0 capability cells, verbatim parse, zero fabricated `tested` for claude-code/codex.
 - 3/3 approved (0 fix rounds); pushed 9cb5387f.
+
+## 2026-09-25 — Cycle C72: data-foundation W2 G2 (recorder + durability)
+
+- **Observer seam** (`adapters/hookTelemetryAdapter.js`): read-only, allowlist+version gate, UNKNOWN never 0, malformed → null, deadline flush non-blocking.
+- **Overhead benchmark** (`scripts/bench/recorder-overhead.mjs` + w2-overhead-benchmark.md): real measured darwin/arm64 M4 — emit p50 0.060ms/p99 0.149ms, flush p50 0.273ms/p99 0.509ms, 593B/record, 720/720 written 0 drops.
+- **Real fault injection** (`faults.test.js` + fault-child.mjs): SIGKILL mid-write, chmod-0 EACCES, backpressure, orphan-seg quarantine; torn tail marked, prefix preserved, queue bounded. Fix round 1: case-4 40% flake = lazy `once('exit')` race → eager 'close' promise at spawn.
+- **Durability contract** (`w2-durability-contract.md` + w2Durability.test.js): explicit gaps, verbatim cell citations.
+- 3/3 approved (1 fix round); pushed ddda3090.
