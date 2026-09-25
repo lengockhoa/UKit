@@ -598,3 +598,11 @@ so no non-header line of a moved entry exists in both files.
 - **Fault injection** (`vmFaultInjection.test.js`, 9 tests): full SPEC §5 matrix on composed path — crash before/after continuation registration, post-append/pre-consume re-consume (1 transition), post-consume/pre-state-write journal-derived, truncated tail fail-closed, journal_corrupt; found+fixed real rehydration gap (plan seed persisted, ensureInst rebuild).
 - **Flag** (`decisionRuntime.vm`): off default, validated, parity test.
 - 4/4 approved (0 fix rounds); pushed 495d79b2. G5–G7 remain queued.
+
+## 2026-09-24 — Cycle C67: decision-first-runtime G5 (adapters/context/quality, omp-scoped)
+
+- **Adapters** (`adapters.js`): generic + Vitest selected parser; raw bytes only via artifactRefs; secret lines redacted; indeterminate never passed.
+- **Context** (`context.js`): frozen BoundedContext; byte budget incl. framing; eligible() gate per record; stale→omitted, unverified labeled+quoted; omissions always recorded.
+- **Completion gate** (`completionGate.js`): precedence FAILED>FIX_REQUIRED>MORE_EVIDENCE>PASS; modelJudgment 'pass' never overrides failed checks, non-pass downgrades; vmStatus failed→FAILED, recovery_required→FIX_REQUIRED; frozen verdict.
+- **Quality shadow** (`qualityComparison.js`): pure replay vs recorded ledger — agree/stricter/looser/unverifiable kinds; stricter counted in falsePassBlocks; 4 pinned flags decisionRuntime.{adapters,context,completion,quality} off default.
+- 4/4 approved (0 fix rounds); pushed 00da5f04. G6–G7 remain queued.
