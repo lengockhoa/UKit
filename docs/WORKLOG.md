@@ -661,3 +661,10 @@ so no non-header line of a moved entry exists in both files.
 - **Import hardening** (`import.js`): single-prefix unwrap for OS-zipped folders (root/leading-slash member disables → unsafe_entry_name); symlink_entry via CD external attrs S_IFLNK pre-extraction; nested zip → unsupported_file_type; leading junk → corrupt_central_directory; no symlink follow.
 - **Contract** (`w4-support-contract.md` + w4Support.test.js): 65 verbatim citations, 33 reason literals match source, no-network source scan (13 patterns × 6 files).
 - 3/3 approved (0 fix rounds); pushed 6ec83ad4.
+
+## 2026-09-25 — Cycle C75: data-foundation W5 G5 (improvement evidence)
+
+- **Stratification** (`cohorts.js` task_type 5th key; `scorecard.js` task_type pairing; cases.json task_type×14 + 4 golden-negative-*): Simpson's-paradox guard; UNKNOWN cohort never dropped/coerced; `--evaluate` exits 1 honestly on negative strata (by design, documented).
+- **Perturbation harness** (`evaluation/perturbation.js` + `--perturb` flag): labeled manifest, eligibility-filtered mutations, seeded (seed=42); measured injected:5 detected:5 missed:[] — sabotage surfaces in missed[], not hidden.
+- **Evidence contract** (`w5-evaluation-evidence.md` + w5Evidence.test.js): REPLAY_LIMITATIONS + MUTATION_KINDS mapped verbatim; exit-1-by-design documented; evidence-only pinned.
+- 3/3 approved (0 fix rounds); pushed 799e490f.
