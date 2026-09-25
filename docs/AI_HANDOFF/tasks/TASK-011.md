@@ -21,6 +21,7 @@ Two drift/guard bugs in the decision plane: `client.requestBatch` rethrows `enco
 ## Progress
 
 - 2026-09-25T18:58:32+07:00 · milestone: never-throws requestBatch + validateValue candidates guard · last-green: 3 verification files (43 tests) + tests/decision/ dir (134 tests) all pass · files: src/decision/client.js, src/decision/protocol.js, template_project/.claude/ukit/index/unic-decision.mjs, tests/decision/client.test.js, tests/decision/protocol.test.js, tests/index/unicDecision.test.js · drift: twin + its parity test updated per task §Interfaces "twin drift check" — twin had the same DEC-2 `.includes` deref at :187
+- 2026-09-25T19:27:40+07:00 · milestone: fix round 1 — twin requestBatch cyclic-packet guard · last-green: 3 verification files (44 tests) + tests/decision/ dir (134 tests) all pass · files: template_project/.claude/ukit/index/unic-decision.mjs, src/decision/client.js, tests/index/unicDecision.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -127,3 +128,42 @@ FINDINGS:
     - file: src/decision/client.js:238 — fallback outcome includes `checkpoint: undefined` when serialize throws before resolveCheckpoint; everywhere else checkpoint is a string. Cosmetic — consider `checkpoint ?? null` for result-shape consistency.
 NEXT_STATUS_FOR_INDEX: changes_requested
 NOTES: Lint/typecheck gate N/A (no such script in package.json). Executor-model override per PLAN.md honored — same-model is expected on this host.
+
+---
+
+## Executor Report (fix round 1)
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: Fix011
+
+### FINDING ADDRESSED
+
+- important: `unic-decision.mjs:547-548` — twin `requestBatch` called `stableStringify(batch?.statePacket)` unguarded; cyclic statePacket → `RangeError`. Wrapped the serialize→questionText→classify→checkpoint→budget section (~:552-572) in try/catch mirroring `src/decision/client.js:219-246`: throws inside that region resolve `outcome('invalid', {fallbackCode:'malformed-question', checkpoint: checkpoint ?? null, detail})`; the `stateBudgetExceeded` → 'state-too-large' typed outcome is preserved inside the try. `sensitiveGate` onward unchanged.
+- minor: `src/decision/client.js:238` — applied `checkpoint ?? null` on both catch-branch outcomes for result-shape consistency (string | null, never `undefined`).
+
+### RED_OUTPUT (new parity test vs pre-fix twin — captured by stashing the twin fix)
+
+```
+× requestBatch resolves malformed-question — never throws — on a cyclic statePacket
+    RangeError: Maximum call stack size exceeded (unic-decision.mjs:114 stableStringify, recursive :119)
+Test Files 1 failed (1) | Tests 1 failed | 11 passed (12)
+```
+
+### Verification Output
+
+```
+$ ../../node_modules/.bin/vitest run tests/decision/client.test.js tests/decision/protocol.test.js tests/index/unicDecision.test.js
+ ✓ tests/decision/protocol.test.js (15 tests)
+ ✓ tests/decision/client.test.js (17 tests)
+ ✓ tests/index/unicDecision.test.js (12 tests)   # +1 new cyclic-packet parity test
+ Test Files  3 passed (3)
+      Tests  44 passed (44)
+
+$ ../../node_modules/.bin/vitest run tests/decision/     # regression sweep
+ Test Files  12 passed (12)
+      Tests  134 passed (134)
+```
+
+- Status: DONE
+- FILES_CHANGED: `template_project/.claude/ukit/index/unic-decision.mjs` (try/catch around serialize→budget), `src/decision/client.js` (checkpoint ?? null, minor), `tests/index/unicDecision.test.js` (cyclic statePacket requestBatch parity test).

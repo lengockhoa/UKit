@@ -542,18 +542,33 @@ export async function requestBatch(batch, {
     return outcome('invalid', { fallbackCode: 'empty-batch' });
   }
 
-  const serialized =
-    typeof batch?.statePacket === 'string'
-      ? batch.statePacket
-      : stableStringify(batch?.statePacket ?? {});
-  const questionText = questions
-    .map((q) => `${q.decisionKey} ${q.instruction} ${(q.candidates ?? []).join(' ')}`)
-    .join(' ');
-  const languageClass = classifyLanguage(`${serialized} ${questionText}`);
-  const checkpoint = resolveCheckpoint(languageClass, config);
+  // Language classification covers state + question text; the English
+  // checkpoint is reachable only when the whole request proves English.
+  // Malformed batch input (cyclic state, non-serializable values, internal
+  // budget-gate faults) resolves to a typed 'invalid' outcome instead of
+  // throwing — requestBatch never throws (src/decision/client.js parity).
+  let serialized;
+  let checkpoint;
+  try {
+    serialized =
+      typeof batch?.statePacket === 'string'
+        ? batch.statePacket
+        : stableStringify(batch?.statePacket ?? {});
+    const questionText = questions
+      .map((q) => `${q.decisionKey} ${q.instruction} ${(q.candidates ?? []).join(' ')}`)
+      .join(' ');
+    const languageClass = classifyLanguage(`${serialized} ${questionText}`);
+    checkpoint = resolveCheckpoint(languageClass, config);
 
-  if (stateBudgetExceeded(serialized, languageClass, dp.maxStateTokens)) {
-    return outcome('invalid', { fallbackCode: 'state-too-large', checkpoint });
+    if (stateBudgetExceeded(serialized, languageClass, dp.maxStateTokens)) {
+      return outcome('invalid', { fallbackCode: 'state-too-large', checkpoint });
+    }
+  } catch (error) {
+    return outcome('invalid', {
+      fallbackCode: 'malformed-question',
+      checkpoint: checkpoint ?? null,
+      detail: error?.message ?? String(error),
+    });
   }
   if (sensitiveGate(serialized, config).blocked) {
     return outcome('blocked-sensitive', { checkpoint });

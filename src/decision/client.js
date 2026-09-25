@@ -235,12 +235,12 @@ export function createDecisionClient({
       if (err?.code === 'state-too-large') {
         return outcome('invalid', {
           fallbackCode: 'state-too-large',
-          checkpoint,
+          checkpoint: checkpoint ?? null,
         });
       }
       return outcome('invalid', {
         fallbackCode: 'malformed-question',
-        checkpoint,
+        checkpoint: checkpoint ?? null,
         detail: err?.message ?? String(err),
       });
     }

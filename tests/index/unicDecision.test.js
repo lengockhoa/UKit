@@ -255,6 +255,30 @@ describe('protocol parity — mirror vs src/decision/protocol.js', () => {
     expect(mirrorResult).toEqual(src.parseBatchResponse(response, questions));
     expect(mirrorResult.answers[0].fallbackCode).toBe('out-of-enum');
   });
+
+  it('requestBatch resolves malformed-question — never throws — on a cyclic statePacket', async () => {
+    const mirror = await loadCliModule();
+    const statePacket = { stateVersion: 1, taskClass: 'fix' };
+    statePacket.self = statePacket; // cyclic → stableStringify RangeError
+    let transportCalls = 0;
+    const result = await mirror.requestBatch(
+      { statePacket, questions: QUESTIONS },
+      {
+        config: { decisionPlane: { enabled: true } },
+        transport: async () => {
+          transportCalls += 1;
+          return okResponse([]);
+        },
+      },
+    );
+    expect(result).toMatchObject({
+      status: 'invalid',
+      fallbackCode: 'malformed-question',
+      checkpoint: null,
+    });
+    expect(transportCalls).toBe(0);
+  });
+
 });
 
 describe('route-task decision-plane shadow hook', () => {
