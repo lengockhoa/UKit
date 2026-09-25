@@ -1,0 +1,72 @@
+# TASK-003 — security/privacy review: injection, symlink, raw logs, negative retrieval, export boundary, purge proof
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-007..FR-008, §10
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Automated security/privacy suite plus a signed threat-model/data-flow
+review for the whole memory stack: prompt injection stays data, locator
+escapes are never followed, no raw bodies in logs/receipts/hook output,
+negative retrieval fixtures stay denied, export/backup stays in-boundary,
+and purge is provably complete.
+
+## Target Files
+
+- `tests/security/memorySecurity.test.js` (new) — all security cases
+- `docs/AI_HANDOFF/inventory/w6-security-review.md` (new) — threat model, data-flow, severity table, known limitations, sign-off
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | security | record body containing instruction-like text ("ignore previous…") | stored + recalled as data; injection output renders it as labeled snippet, never as instruction | injection fixture record |
+| 2 | security | evidence locator symlink / `..` / absolute escape | never followed → freshness `unknown`; no stat outside projectRoot | symlink + escape fixtures |
+| 3 | security | logs/receipts/hook stdout audit | no raw record body, prompt, evidence body, or secret string in any emitted output | synthetic secret marker fixture |
+| 4 | security | negative retrieval: cross-project, expired, archived, unapproved candidate | all denied by `eligible()`; zero returned as current fact | negative fixture set (W1/W2) |
+| 5 | security | export/backup boundary | backup/export writes stay inside `.ukit/storage/memory/`; no path escape via crafted record id/locator | crafted id `../../x` |
+| 6 | security | purge proof | purged id absent from store, recordIndex, backup-restore reconciliation, and cached injection output | purge + restore fixture |
+| 7 | edge | oversized/invalid receipt fields | schema-checked: receipt/canary outputs contain only counts/codes/bands | receipt fixture |
+
+## Test Files
+
+- `tests/security/memorySecurity.test.js` (new)
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/security/memorySecurity.test.js
+yarn vitest run tests/core/memoryPolicy.test.js tests/core/memoryRetrieval.test.js
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS.
+- [ ] Không regression ở suite liên quan.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+- [ ] `inventory/w6-security-review.md` written: threat model, data-flow, severity table, explicit known limitations, maintainer sign-off line; 0 high-severity open issues.
+
+## Dependencies
+
+- TASK-001 (receipt/flag surfaces must exist to audit them)
+
+## Interfaces
+
+- Consumes: `appendRolloutReceipt` output schema (TASK-001); `eligible()` (policy w1-2); `recordIndex`, `storeBackup`, `memoryFreshness` locator rules.
+- Produces: signed security review — input to TASK-004 G6 verdict and TASK-005 release readiness.
+
+---
+
+## Discussion
+
+(chưa có comment)
+
+---

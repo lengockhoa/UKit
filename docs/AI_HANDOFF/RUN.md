@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute ukit-memory W5 slice (M05-01..M05-03 core; M05-04/05 EXP optional per plan): MemoryHit provenance API (search/recall/expand), freshness resolver via source fingerprint+revision, dual-score eligibility-first ranking. Gate G5.
+Goal: Execute ukit-memory W6 slice (M06-01..M06-05): feature flags off/shadow/canary/default, end-to-end matrix, security/privacy review, canary review + kill switch, release prep. Gate G6 — final ukit-memory wave.
 Base: main
 Phase: P2.5
-Cursor: P2 planning done — SPEC.md (15 sections), PLAN.md (§1–§7 + Model-Tier Guard Override human), tasks/TASK-001..004 ready, INDEX wave map W1(001∥002)→W2(003)→W3(004), ACTIVE.md set. M05-04/05 deferred to W6/later (EXP, unbounded without own gates).
-Next: spawn plan reviewer (REVIEW_TARGET_TYPE=plan) on docs/AI_HANDOFF/PLAN.md + SPEC.md; on approval proceed to Phase 3 wave 1 (TASK-001 ∥ TASK-002)
+Cursor: P2 planning done — SPEC.md, PLAN.md (Model-Tier Guard Override, OVERRIDE_APPROVED_BY: human), tasks/TASK-001..005, INDEX.md, ACTIVE.md written; wave map W1: 001∥002, W2: 003∥004, W3: 005
+Next: plan review (code-reviewer, REVIEW_TARGET_TYPE=plan) → then Phase 3 wave 1 execution
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/1
