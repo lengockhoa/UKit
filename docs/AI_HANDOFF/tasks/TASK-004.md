@@ -70,6 +70,8 @@ yarn vitest run tests/core/agentRuntime/flagOff.test.js
 
 ## Executor Report
 
+- EXECUTOR_MODEL: devin/swe-2
+
 - Status: done (pending_review)
 - Model: devin/swe-2
 - Files: `src/core/runtimeConfig.js` (+`decisionRuntime.contract` default `{stage:'off'}`, +validator block after `continuity`), `tests/core/agentRuntime/flagOff.test.js` (new, 5 tests), `docs/AI_HANDOFF/SPEC.md` §8 (pinned `decisionRuntime.contract.stage`).

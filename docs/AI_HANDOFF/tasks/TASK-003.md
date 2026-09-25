@@ -73,6 +73,8 @@ yarn vitest run tests/core/agentRuntime/eventStore.test.js
 
 ## Executor Report
 
+- EXECUTOR_MODEL: devin/swe-2
+
 - **Model:** devin/swe-2 (feature-implementer, worktree `.worktrees/task-003`)
 - **RED:** `vitest run tests/core/agentRuntime/eventStore.test.js` failed (module missing) before implementation.
 - **GREEN:** same command → 10/10 tests pass.

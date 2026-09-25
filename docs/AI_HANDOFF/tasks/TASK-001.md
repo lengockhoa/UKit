@@ -75,6 +75,8 @@ yarn vitest run tests/core/agentRuntime/contract.test.js
 
 ## Executor Report
 
+- EXECUTOR_MODEL: devin/swe-2
+
 - Executor: feature-implementer (devin/swe-2), worktree `.worktrees/task-001`
 - RED: `vitest run tests/core/agentRuntime/contract.test.js` failed pre-implementation (module absent).
 - Implemented `src/core/agentRuntime/contract.js`: `CONTRACT_VERSION=1`, frozen

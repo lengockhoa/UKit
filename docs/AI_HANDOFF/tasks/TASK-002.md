@@ -74,6 +74,8 @@ yarn vitest run tests/core/agentRuntime/contract.test.js
 
 ## Executor Report
 
+- EXECUTOR_MODEL: devin/swe-2
+
 - Executor: feature-implementer (worktree `.worktrees/task-002`)
 - TASK-001 files imported uncommitted from main commit `8654f6ca` (worktree was at plan commit `8240f879`).
 - Matrix audit vs 27 existing tests: cases 1,3,6,7,8,9 covered; gaps filled —
