@@ -102,3 +102,35 @@ ls docs/AI_HANDOFF/inventory/g3-gateway-measurement.json docs/AI_HANDOFF/invento
   `tests/decision/gatewayMeasurement.test.js` (8 tests pass — artifact
   writer schema, percentile, extractCost, partial/unavailable paths).
 - Status: ready → pending_review.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2 — same as EXECUTOR_MODEL; standing Model-Tier
+  Guard Override (PLAN.md, human-approved 2026-09-25) recorded; proceeded.
+- VERIFICATION_RERUN: `node scripts/measure-decision-gateway.mjs` re-executed
+  by reviewer (129s, 20 real requestBatch attempts via real client path);
+  exit 0, `availability=unavailable samples=0 p50=null p95=null
+  cost=unknown`, artifacts rewritten. `ls` on both artifacts: present.
+  `npx vitest run tests/decision/gatewayMeasurement.test.js`: 8/8 pass.
+- FINDINGS:
+  - Honest recording confirmed: cost is verbatim provider `usage` or literal
+    `unknown` (extractCost never estimates; chars/4 forbidden and absent).
+    Latencies null when zero samples — never padded (percentile returns null).
+    `partial:true` honestly reflects 0/20; errorClass `endpoint-rejected`
+    accurately described in md interpretation.
+  - Artifact writer + markdown renderer cover ok/unavailable/partial paths;
+    schema complete (`availability`, `samples`, `attempted`, `p50Ms`, `p95Ms`,
+    `checkpoint`, `cost`, `measuredAt`, `gitSha`, `errorClass`,
+    `endpointSource`).
+  - Minor (non-blocking): when health status is not ok/timeout/unavailable,
+    the sample loop is skipped but `attempted` still reports N=20 — wording,
+    not fabrication. `checkpoint: "unic-decision/laya"` is recorded from the
+    health probe path, consistent with spec.
+- BLOCKING: none
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C65 precedent). Reviewer independently re-ran Verification Commands.

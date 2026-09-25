@@ -101,3 +101,24 @@ yarn vitest run tests/decision/runtimeDecide.test.js tests/decision/flagOffSched
 - RED: `yarn vitest run tests/decision/runtimeDecide.test.js tests/decision/flagOffScheduler.test.js` failed pre-implementation (missing module; unknown scheduler key).
 - VERIFY: same command → 20/20 pass. Regression: `tests/decision` + `tests/core/agentRuntime` + `tests/core/runtimeConfig.test.js` → 287/288; single failure `orchestration.permissionMode` confirmed pre-existing on base commit d3557cfd (stash-verified, unrelated).
 - NOTES: `decide` returns non-`model_decision` items unchanged (0 transport calls — spy-verified); unregistered decisionKey → `code:'invalid'` fallback without gateway call. Batch statuses map: `timeout→timeout`, `invalid|blocked-sensitive→invalid`, `abstained→abstained`, `unavailable|unsupported→unavailable`; `partial` falls through to answer validation → `invalid`. Missing confidence treated as 0 (never auto-approves). `confidenceFloor` accepts number or per-key map, default 0.6. Fallback map frozen: stall→`continue_observe`, wake→`escalate`, retry→`no_retry`. Changes left uncommitted.
+
+---
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 — **Model-Tier Guard Override** (PLAN.md §92): reviewer tier equals executor tier; override standing, review proceeds.
+- VERIFICATION_RERUN: `yarn vitest run tests/decision/runtimeDecide.test.js tests/decision/flagOffScheduler.test.js` → **20/20 pass** (re-run by reviewer, 2026-09-25).
+- DIFF REVIEW (`git diff 92b608a6`, scope: runtimeDecide.js + registry.js + runtimeConfig.js):
+  - Correctness: `STATUS_CODES` covers every `requestBatch`/`parseBatchResponse` status — `timeout|invalid|abstained|unavailable|unsupported|blocked-sensitive` mapped; `partial`/`accepted` fall through to per-answer `validationStatus==='valid'` lookup → `invalid` if none. Matches client contract exactly.
+  - Fail-safe verified: throwing client caught → `invalid`; missing confidence → 0 → `low_confidence`; unregistered key → `invalid` with zero gateway calls; non-`model_decision` items pass through untouched (spy-verified in tests).
+  - Fallback map frozen and conservative: stall→`continue_observe`, wake→`escalate`, retry→`no_retry`; unknown key → `escalate`. Never auto-approves.
+  - registry.js: `DECISION_KEY_PATTERN` widened to `[a-z0-9_-]` per segment + `'runtime'` family + `validateEntry` exported — minimal, justified by frozen spec keys.
+  - runtimeConfig.js: `scheduler:{stage:'off'}` pinned, validation loop extended — parity with contract/supervisor.
+- MINOR (non-blocking): `actProbability` present on valid answers is not propagated to the TypedDecision output; `now` injected but unused; `runtime.safe_retry.v1` registered but not yet emitted by runtimeFilter (catalog-complete per spec — forward registration acceptable).
+- VERDICT: **APPROVED-WITH-MINOR**
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C65 precedent). Reviewer independently re-ran Verification Commands.

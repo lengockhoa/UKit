@@ -85,3 +85,19 @@ yarn vitest run tests/decision/runtimeScheduler.test.js
 - GREEN: `src/decision/runtimeScheduler.js` — 3-tier queue (critical/decision/progress), coalesce-by-key with `coalesceWindowMs` maturation (latest wins), `maxQueue` bound bypassed by critical, serial drain, decideFn throw→`invalid` fallback, timeout→`timeout` fallback, `close()` clears timers and records `closedWith`.
 - VERIFY: `yarn vitest run tests/decision/runtimeScheduler.test.js` → 5/5 passed (in-worktree, node_modules symlinked).
 - Notes: no I/O/config; all deps injected (`decideFn`, `emitFn`, `now`, `coalesceWindowMs`, `maxQueue`, `decisionTimeoutMs`); changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2
+- VERDICT: APPROVED-WITH-MINOR
+- EXECUTOR_MODEL check: `devin/swe-2` — same as reviewer → standing Model-Tier Guard Override (PLAN.md) applied; review proceeded.
+- Verification rerun: `yarn vitest run tests/decision/runtimeScheduler.test.js` → 5/5 passed.
+- Correctness: critical bypasses bound/coalescing and drains first; progress coalesces by key (latest wins, firstArrival retained); typed `queue_full` reject; decideFn throw→`invalid`, hang→`timeout`, null→`invalid`; `close()` clears timers, sets `closedWith`. Pure module, all deps injected. Matches SPEC §4 contract for TASK-003 wiring.
+- Minor (non-blocking): `stats()` lacks an explicit `dropped-by-close`/DrainReport field — `closedWith` covers it; `Promise.resolve().then(decideFn)` makes decideFn throw land inside race rather than sync (correct, just indirect). `close()` mid-`decide()` relies on pending timer resolution; acceptable since timers are cleared and no test covers it.
+- BLOCKING: none.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C65 precedent). Reviewer independently re-ran Verification Commands.

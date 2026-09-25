@@ -83,3 +83,19 @@ yarn vitest run tests/decision/runtimeFilter.test.js
 - RED: vitest failed on missing module before implementation.
 - VERIFY: `yarn vitest run tests/decision/runtimeFilter.test.js` → 26/26 pass; `yarn vitest run tests/decision` → 97/97 pass, no regression.
 - NOTES: permission/user-input/authorization signals detected via eventType or `safePayload.class` → `escalate`/critical. `exited` observation → `local_observation`/critical (terminal-adjacent, never dropped). `stalled`/`timeout`: explicit `policy.stallAction` → `local_action`/critical; absent → `model_decision` `runtime.stall_action.v1`. Other ambiguities → `runtime.wake_needed.v1`. Malformed event (non-object / missing or non-string eventType) → deterministic `ignore`, no throw. Pure module: only imports TERMINAL_STATES + LIVENESS_CLASSES vocabularies. Changes left uncommitted.
+
+---
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override on record — PLAN.md §Model-Tier Guard Override, human-approved, single-model host)
+- VERDICT: APPROVED
+- VERIFICATION_RERUN: `yarn vitest run tests/decision/runtimeFilter.test.js` → 26/26 pass (re-run 2026-09-25)
+- NOTES: Spec contract honored — pure module (only vocabulary imports: TERMINAL_STATES, LIVENESS_CLASSES; no I/O/config/gateway). Full emitted vocabulary coverage: `operation.transition` (terminal→critical local_transition; non-terminal incl. recovery_required→local, never model) and `operation.observation` (live_progressing/silent_live→coalescible progress keyed per operationId+class; stalled/timeout→policy `stallAction` local_action else model_decision `runtime.stall_action.v1`; exited→critical local_observation, never dropped; unknown class→model_decision `runtime.wake_needed.v1`). Model-reachable only via registered `runtime.*.v1` keys — both `stall_action` and `wake_needed` documented as registered in registry.js. Malformed events → deterministic `ignore`, no throw. Escalation regexes cover eventType and payload-class channels, never coalesced. Tests pin exact acceptance criteria incl. coalesceKey stability across seq/eventId. No blocking issues.
+- BLOCKING: none
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C65 precedent). Reviewer independently re-ran Verification Commands.
