@@ -80,3 +80,39 @@ node scripts/bench/memory-canary.mjs --tier medium --out docs/AI_HANDOFF/invento
 - Evidence: `docs/AI_HANDOFF/inventory/c62-canary.json` — medium tier, 2000 records, 8 queries, candidate receipts 8/8 `ok`, delta hits 0, `hitIdsMatchBaseline:true`, drill `pass`.
 - Verify: `vitest run tests/bench/memoryCanary.test.js` → 6/6 pass; `node scripts/bench/memory-canary.mjs --tier medium --out docs/AI_HANDOFF/inventory/c62-canary.json` → exit 0, drill pass. Adjacent suites (memoryFlags 13, parity 22) green.
 - Note: corpus query text is a single hyphenated token — drill probes use `manifest.queries[0].text`, not a prefix.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (code-reviewer, DarkBeaver)
+- EXECUTOR_MODEL: not recorded on task file — standing Model-Tier Guard
+  Override applies (PLAN.md §Model-Tier Guard Override,
+  OVERRIDE_APPROVED_BY: human, 2026-09-25; single-model host,
+  executor = devin/swe-2).
+- VERIFICATION_RERUN: PASS — `yarn vitest run tests/bench/memoryCanary.test.js`
+  6/6 green; `node scripts/bench/memory-canary.mjs --tier medium --out
+  docs/AI_HANDOFF/inventory/c62-canary.json` exit 0, drill=pass, regenerated
+  report byte-identical to committed evidence (reviewer-run, this tree).
+- FINDINGS:
+  - Aggregate-only contract enforced both ways: report builder emits only
+    counts/latencyBands/errorCodes/tokenBudget/receipts; test audits keys via
+    forbidden-key regex plus raw-text scan for corpus tokens.
+  - Kill-switch drill is honest: read leg requires live v2 hits BEFORE the
+    flip (no vacuous pass); write leg asserts `disabled`/`rollout-stage` and
+    store generation unchanged; drill runs on a third seeded store so delta
+    runs stay pristine.
+  - g6-verdict.md satisfies BEFORE/AFTER discipline: sample size, confidence,
+    traffic definition pre-declared; measured table matches c62-canary.json;
+    storage downgrade = config revert, correctly documented as no reverse
+    migration.
+  - Minor: EXECUTOR_MODEL field absent from task header (covered by
+    override, but should be stamped for audit trail).
+  - Minor: `hitIdSets` holds sorted hit-id strings in memory for the
+    equality check only — never reaches the report; acceptable.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C62 precedent). Reviewer independently re-ran Verification Commands.

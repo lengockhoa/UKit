@@ -74,8 +74,35 @@ yarn vitest run tests/core/memoryPolicy.test.js tests/core/memoryRetrieval.test.
 ## Executor Report
 
 - Executor: devin/swe-2 (worktree `.worktrees/task-003`)
+- EXECUTOR_MODEL: devin/swe-2
 - RED: `tests/security/memorySecurity.test.js` — 11 tests written; initial run failed all 11 on missing `recordIndexes` declaration, then 2 real vulnerabilities: (a) symlink inside projectRoot pointing outside was followed → `fresh`; (b) crafted manifest `file` entry (`../../planted.json`) was read by `restoreBackup` and merged.
 - Fixes: `memoryFreshness.js` lstat+realpath containment → `locator-unverifiable`; `storeBackup.js` manifest file boundary check → `backup-file-out-of-boundary` skip; `retrieval.js` declared module-scope `recordIndexes` Map (wave-1 defect).
 - VERIFY: `yarn vitest run tests/security/memorySecurity.test.js` → 11/11 PASS. `yarn vitest run tests/core/memoryPolicy.test.js tests/core/memoryRetrieval.test.js` → 60/60 PASS. Extra regression: memoryFreshness/memoryBackup/memoryFlags → 33/33 PASS.
 - Doc: `docs/AI_HANDOFF/inventory/w6-security-review.md` — threat model, data-flow, severity table (0 high open), known limitations, sign-off line.
 - Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 (field was missing from the report; stamped above)
+- VERIFICATION_RERUN: `yarn vitest run tests/security/memorySecurity.test.js` → 11/11 PASS. `yarn vitest run tests/core/memoryPolicy.test.js tests/core/memoryRetrieval.test.js` → 60/60 PASS on 4 consecutive runs; first rerun showed 1 transient failure in memoryRetrieval (unreproduced, likely flaky — monitor).
+- FINDINGS:
+  - Symlink fix (memoryFreshness.js): correct for final-component symlinks — lstat + realpath containment → `locator-unverifiable`. Residual gap (minor): intermediate-path-component symlinks and TOCTOU between lstat and readFile are not covered; lexical containment + final-component check only. Acceptable for this wave; worth a known-limitations note.
+  - Manifest traversal fix (storeBackup.js): `path.resolve(backupRoot, entry.file)` + prefix check correctly skips `../../planted.json` with `backup-file-out-of-boundary`. Sound.
+  - `recordIndexes` ReferenceError fix (retrieval.js): module-scope `Map` declared; indexed path + `resetRecordIndexForTests` work. Sound.
+  - w6-security-review.md: threat model, data-flow, severity table (0 high open), known limitations, sign-off line present — meets acceptance criteria.
+  - Test quality: cases assert real behavior (symlink test proves a followed link would report fresh; receipt whitelist asserts exact key set; boundary test asserts skip reason). No anti-patterns.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host (devin/swe-2) — planner/executor/reviewer tier separation structurally unavailable; standing human-approved override per PLAN.md §Model-Tier Guard Override (C52–C62). Reviewer independently re-ran all Verification Commands; not a rubber stamp.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C62 precedent). Reviewer independently re-ran Verification Commands.

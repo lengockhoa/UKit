@@ -99,3 +99,9 @@ npm pack --dry-run --json
   - Ceiling raises scrutinized: packed 2,492,000→2,583,000 (measured 2,557,701, +0.99% headroom); unpacked 8,024,000→8,346,000 (measured 8,263,714, +1.00%). Growth consistent with the memory/decision src wave in this diff, not this task's test-only change; single raise per ceiling with measured justification + C62 comments matches repo convention. Minor: ~1% headroom is tight — next src wave will likely trip both ceilings again; acceptable since each raise forces measured re-justification.
   - Minor: EXECUTOR_MODEL field absent from task header (covered by override, but should be stamped for audit trail).
 - NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C62 precedent). Reviewer independently re-ran Verification Commands.

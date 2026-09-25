@@ -88,7 +88,7 @@ yarn vitest run tests/cli/memoryCommand.test.js tests/consistency/installedMirro
 ## Executor Report
 
 - Status: `pending_review`
-- Executor: feature-implementer (devin/swe-2)
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer
 - Date: 2026-09-25
 
 ### Implemented
@@ -146,3 +146,37 @@ yarn vitest run tests/cli/memoryCommand.test.js tests/consistency/installedMirro
   `writeGuard`/`mutateMemory` suites PASS; `memoryCommand` 5 failures
   byte-identical to main (pre-existing).
 - Changes left UNCOMMITTED.
+
+---
+
+## Reviewer Verdict (Round 2)
+
+- Date: 2026-09-25
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2 (code-reviewer, LoudChameleon)
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard
+  Override (PLAN.md §Model-Tier Guard Override, OVERRIDE_APPROVED_BY: human)
+  recorded and applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/memoryFlags.test.js
+  tests/consistency/memoryFlagsParity.test.js
+  tests/consistency/installedMirrorSync.test.js` → 40/40 PASS (14+22+4);
+  `tests/core/writeGuard.test.js` + `tests/core/mutateMemory.test.js` →
+  23/23 PASS; `tests/cli/memoryCommand.test.js` → 49 pass / 5 fail, the
+  identical pre-existing baseline on main, unrelated to this diff.
+- BLOCKING RESOLVED: `mutateMemory.js:117-121` resolves projectId via
+  `resolveProjectIdentity(root, { homeDir, mint:false })` (failure → `null`
+  → deny-by-default) and threads it into
+  `resolveMemoryStage(config,'writer',{projectId})`; `mutateMemory.js:127`
+  forwards it to `guardWritePayload(p,{config,projectId})`;
+  `writeGuard.js:58,66` accepts and forwards `projectId`. Canary now admits
+  the opted-in project and denies unlisted/absent; `mint:false` keeps
+  unregistered roots denied (projectId null → 'off').
+- FINDINGS: none new. Round-1 blocking finding verified fixed in source and
+  covered by the new canary test (admitted/denied/guard-level parity).
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C62 precedent). Reviewer independently re-ran Verification Commands.
