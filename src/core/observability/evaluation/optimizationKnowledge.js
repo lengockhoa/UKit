@@ -18,7 +18,8 @@
  *
  * Invariants (SPEC §12, DF-FR12):
  *   - `decision: 'promoted'` or `applied: true` REQUIRE
- *     `controlled_rollout.evidence_refs` — no promotion from token
+ *     `controlled_rollout.evidence_refs` AND a non-empty
+ *     `alternative_explanations` list — no promotion from token
  *     reduction alone; violating entries throw TypeError.
  *   - `decision: 'unsupported'` records can never carry `applied: true`.
  *   - This module writes ONLY inside `root` — no runtime config, no
@@ -110,6 +111,13 @@ export function createOptimizationStore({ root, clock } = {}) {
       throw new TypeError(
         'recordOptimization: decision promoted / applied requires controlled_rollout.evidence_refs',
       );
+    } else if (decision === 'promoted' || applied) {
+      const alternatives = stringList(entry.alternative_explanations);
+      if (alternatives.length === 0) {
+        throw new TypeError(
+          'recordOptimization: decision promoted / applied requires alternative_explanations',
+        );
+      }
     }
 
     const core = {
@@ -127,6 +135,7 @@ export function createOptimizationStore({ root, clock } = {}) {
       rollback_criterion:
         typeof entry.rollback_criterion === 'string' ? entry.rollback_criterion : null,
       supersedes: stringList(entry.supersedes),
+      alternative_explanations: stringList(entry.alternative_explanations),
       created_at: now(),
     };
 

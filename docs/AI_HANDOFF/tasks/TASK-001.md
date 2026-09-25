@@ -65,3 +65,34 @@ Dependencies: none (wave 1). Produces: KB record contract field
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host; standing override C52–C75. Reviewer re-runs
 Verification Commands independently.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE — uncommitted
+
+### RED (before implementation)
+```
+FAIL  tests/core/observability/optimization.test.js > optimizationKnowledge — alternative_explanations promotion guard (GAP-a) > promoted record WITH controlled_rollout.evidence_refs + alternative_explanations round-trips verbatim
+FAIL  ... > promoted with evidence_refs but missing/empty alternative_explanations throws naming the field
+FAIL  ... > reversal via supersedes keeps original and alternatives stored on the new record
+FAIL  ... > hypothesis with no evidence refs is stored unsupported; alternatives optional
+Tests  4 failed | 7 passed (11)
+```
+
+### GREEN (after)
+```
+Test Files  1 passed (1)
+Tests  11 passed (11)
+```
+
+### Changes
+- `src/core/observability/evaluation/optimizationKnowledge.js`: `alternative_explanations`
+  persisted in immutable `core` via `stringList` (dedup+sort, same as `supersedes`/
+  `evidence_refs`); promotion guard chain now `!supported → coerce` else
+  `missing controlled_rollout.evidence_refs → TypeError` else
+  `empty alternative_explanations → TypeError` (distinct message).
+  Header docblock names the new invariant.
+- `tests/core/observability/optimization.test.js`: +1 describe (4 cases); two
+  existing promoted fixtures gained `alternative_explanations` (spec-mandated
+  field on promotion); all other assertions unchanged.

@@ -122,6 +122,7 @@ describe('optimizationKnowledge — append-only evidence-linked KB', () => {
     const entry = baseEntry({
       decision: 'promoted',
       controlled_rollout: { evidence_refs: ['rollout-rec-1', 'rollout-rec-2'] },
+      alternative_explanations: ['canary cohort skew', 'release-window confound'],
       applied: true,
     });
     const { id } = store.recordOptimization(entry);
@@ -188,6 +189,7 @@ describe('optimizationKnowledge — append-only evidence-linked KB', () => {
         decision: 'promoted',
         applied: true,
         controlled_rollout: { evidence_refs: ['rollout-rec-1'] },
+        alternative_explanations: ['confounder-x'],
       }),
     );
     const linesAfterFirst = readStoreLines(root);
@@ -221,6 +223,96 @@ describe('optimizationKnowledge — append-only evidence-linked KB', () => {
     expect(store.listOptimizations({ decision: 'rolled_back' })).toHaveLength(1);
     expect(store.listOptimizations({ opportunity_id: 'opp-abc123' })).toHaveLength(2);
     expect(store.listOptimizations({ opportunity_id: 'opp-nope' })).toHaveLength(0);
+  });
+});
+
+describe('optimizationKnowledge — alternative_explanations promotion guard (GAP-a)', () => {
+  it('promoted record WITH controlled_rollout.evidence_refs + alternative_explanations round-trips verbatim', () => {
+    const root = tmpRoot();
+    const store = createOptimizationStore({ root, clock: () => '2026-09-25T00:00:00.000Z' });
+
+    const { id } = store.recordOptimization(
+      baseEntry({
+        decision: 'promoted',
+        applied: true,
+        controlled_rollout: { evidence_refs: ['rollout-rec-1'] },
+        alternative_explanations: ['warm cache in canary cohort', 'release window overlap'],
+      }),
+    );
+
+    const record = store.listOptimizations()[0];
+    expect(record.id).toBe(id);
+    expect(record.decision).toBe('promoted');
+    expect(record.alternative_explanations).toEqual([
+      'release window overlap',
+      'warm cache in canary cohort',
+    ]);
+    expect(record.created_at).toBe('2026-09-25T00:00:00.000Z');
+
+    // Fresh store reads identical record.
+    expect(createOptimizationStore({ root }).listOptimizations()).toEqual([record]);
+  });
+
+  it('promoted with evidence_refs but missing/empty alternative_explanations throws naming the field', () => {
+    const store = createOptimizationStore({ root: tmpRoot() });
+    const rollout = { evidence_refs: ['rollout-rec-1'] };
+
+    for (const alt of [undefined, [], ['']]) {
+      expect(() =>
+        store.recordOptimization(
+          baseEntry({ decision: 'promoted', controlled_rollout: rollout, alternative_explanations: alt }),
+        ),
+      ).toThrowError(/alternative_explanations/);
+    }
+
+    // applied:true path also enforces alternatives — distinct from the evidence_refs message.
+    expect(() =>
+      store.recordOptimization(
+        baseEntry({ applied: true, controlled_rollout: rollout }),
+      ),
+    ).toThrowError(/alternative_explanations/);
+    expect(() => store.recordOptimization(baseEntry({ applied: true }))).toThrowError(
+      /controlled_rollout\.evidence_refs/,
+    );
+  });
+
+  it('reversal via supersedes keeps original and alternatives stored on the new record', () => {
+    const root = tmpRoot();
+    const store = createOptimizationStore({ root });
+
+    const original = store.recordOptimization(
+      baseEntry({
+        decision: 'promoted',
+        applied: true,
+        controlled_rollout: { evidence_refs: ['rollout-rec-1'] },
+        alternative_explanations: ['confounder-a'],
+      }),
+    );
+    const reversal = store.recordOptimization(
+      baseEntry({
+        decision: 'rolled_back',
+        supersedes: [original.id],
+        evidence_refs: ['regression-rec-9'],
+      }),
+    );
+
+    const records = store.listOptimizations();
+    expect(records).toHaveLength(2);
+    expect(records[0].id).toBe(original.id);
+    expect(records[0].alternative_explanations).toEqual(['confounder-a']);
+    expect(records[1].id).toBe(reversal.id);
+    expect(records[1].supersedes).toEqual([original.id]);
+    expect(records[1].alternative_explanations).toEqual([]);
+  });
+
+  it('hypothesis with no evidence refs is stored unsupported; alternatives optional', () => {
+    const store = createOptimizationStore({ root: tmpRoot() });
+    const { id } = store.recordOptimization(baseEntry({ evidence_refs: [] }));
+    const record = store.listOptimizations()[0];
+    expect(record.id).toBe(id);
+    expect(record.decision).toBe('unsupported');
+    expect(record.applied).toBe(false);
+    expect(record.alternative_explanations).toEqual([]);
   });
 });
 

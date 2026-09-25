@@ -69,3 +69,25 @@ conceptually (DF-12). Produces: `validateEvaluatorFindings` contract.
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host; standing override C52–C75. Reviewer re-runs
 Verification Commands independently.
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done — pending_review
+- Date: 2026-09-25
+
+RED (before module existed):
+```
+error Command failed with exit code 1.
+Test Files  1 failed (1) — no tests (module not found)
+```
+
+GREEN: `yarn vitest run tests/core/observability/findings.test.js` → 9/9 passed.
+
+Files: `src/core/observability/evaluation/findings.js` (NEW, pure),
+`tests/core/observability/findings.test.js` (NEW). Contract:
+`validateEvaluatorFindings` accepts `{findings:[...]}` or bare array;
+rejects carry `{candidate_index, reason}` (`missing-claim`,
+`missing-evidence-refs`, `malformed-payload`); output findings frozen
+with fixed `decision:'unsupported', applied:false` — fabricated
+promotion impossible by construction. Left UNCOMMITTED.
