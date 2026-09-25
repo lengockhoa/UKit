@@ -79,3 +79,19 @@ yarn vitest run tests/core/agentRuntime/flagOff.test.js
 - VERIFY: `yarn vitest run tests/core/agentRuntime/flagOff.test.js` → 5/5 pass. `contract.test.js` all pass; `runtimeConfig.test.js` 1 pre-existing env failure (`ENOENT .ukit/storage/config.json` — gitignored file absent in worktree; fails identically on clean stash), unrelated.
 - Parity: `loadRuntimeConfig` on fresh tmp project with flag absent → stage `off`, `.ukit/storage/agent-runtime/` never created (ENOENT asserted).
 - ADR: SPEC §5 (JSONL+guarded files, SQLite deferred) unchanged — implementation uses JSONL journal; §8 wording updated to match shipped stage-pattern key.
+
+## Reviewer Verdict
+
+- Verdict: **APPROVED-WITH-MINOR**
+- REVIEWER_MODEL: devin/swe-2
+- Model-Tier Guard Override: recorded — EXECUTOR_MODEL (devin/swe-2) equals reviewer model; PLAN.md OVERRIDE_APPROVED_BY: human applies.
+- Verification re-run: `yarn vitest run tests/core/agentRuntime/flagOff.test.js` → 5/5 pass; sibling suite `tests/core/agentRuntime/` → 48/48 pass.
+- Findings: Flag `decisionRuntime.contract.stage` defaults `off`; resolver falls back `off` for absent/malformed/non-object nodes; validator errors correctly name the pinned key; SPEC §8 wording matches shipped key path; no-op parity (no `.ukit/storage/agent-runtime/` writes) proven.
+- Minor (non-blocking): test 2's "usable" check calls `validateTransition` unconditionally — contract module is not flag-gated, so the test proves module availability, not flag gating; gate semantics land with the future G2 supervisor.
+- Blocking: none.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C63 precedent). Reviewer independently re-ran Verification Commands.

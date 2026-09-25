@@ -94,3 +94,22 @@ yarn vitest run tests/core/agentRuntime/contract.test.js
   were RED until the export was added in this pass.
 - Files changed (uncommitted): `src/core/agentRuntime/contract.js` (+`validateEventOrder`),
   `tests/core/agentRuntime/contract.test.js` (+6 tests), this task file.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same tier as reviewer; standing Model-Tier Guard Override (PLAN.md, OVERRIDE_APPROVED_BY: human) applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/contract.test.js` → 33/33 pass (re-run by reviewer, 2026-09-25).
+- FINDINGS:
+  - All 10 required matrix cases present and asserted with correct codes (invalid_transition, terminal_reentry, out_of_order, retry_unsafe, retry_exhausted, stale_owner, unsupported_contract_version).
+  - `validateEventOrder` (contract.js:192) correct: seen-eventId or seq<=lastSeq → idempotent `{ok:true,duplicate:true}`; gap → `out_of_order` without cursor advance; cursor mutates only on accept; malformed cursor rejected without throwing. Consistent with prior reviewer's clean finding.
+  - Case-10 recovery block covers entry, terminal resolution, and rejected direct retry (both via transitions and `validateRetry('unknown',…)`).
+  - Minor (non-blocking): scope note — `validateEventOrder` export landed in TASK-001's file (`contract.js`) from this task's worktree; acceptable per executor report since ordering surface had no other home (TASK-003 owns journal reader).
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C63 precedent). Reviewer independently re-ran Verification Commands.
