@@ -91,3 +91,17 @@ rejects carry `{candidate_index, reason}` (`missing-claim`,
 `missing-evidence-refs`, `malformed-payload`); output findings frozen
 with fixed `decision:'unsupported', applied:false` — fabricated
 promotion impossible by construction. Left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2
+- Override: executor model == reviewer model; Model-Tier Guard Override present (OVERRIDE_APPROVED_BY: human, C52–C75).
+- Verification re-run: `yarn vitest run tests/core/observability/findings.test.js` → 9/9 passed.
+- Promotion impossible by construction: `decision:'unsupported'`/`applied:false` assigned unconditionally from literals, input `decision`/`applied`/`promoted` never read, output `Object.freeze`d; rejections carry `{candidate_index, reason}`; pure module (no fs/clock/model).
+- VERDICT: APPROVED — Status: pending_review → done.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C76 precedent). Reviewer independently re-ran Verification Commands.
