@@ -94,7 +94,16 @@ async function loadJournal(dir, operationId) {
   if (!(await pathExists(file))) {
     throw new DiagnosticsError('journal_missing', `no journal for ${operationId}`);
   }
-  const truncatedTail = !(await fs.readFile(file, 'utf8')).endsWith('\n');
+  let raw;
+  try {
+    raw = await fs.readFile(file, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') {
+      throw new DiagnosticsError('journal_missing', `no journal for ${operationId}`);
+    }
+    throw new DiagnosticsError('journal_unreadable', err && err.code ? err.code : 'read_failed');
+  }
+  const truncatedTail = !raw.endsWith('\n');
   const events = [];
   try {
     for await (const e of readJournal(dir, operationId)) events.push(e);

@@ -511,6 +511,104 @@ describe('output compression', () => {
   });
 });
 
+describe('output compression — unwritable tee storage (TASK-003)', () => {
+  // case 2 — EACCES-equivalent edge: a non-directory entry sits where the tee
+  // dir should be, so mkdir fails (deterministic on every platform/user).
+  it('returns zeroed raw-output metadata instead of rejecting when the tee dir is unwritable', async () => {
+    const projectRoot = path.join(tmpDir, 'blocked-tee');
+    const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
+    await fs.mkdir(path.dirname(teeCacheDir), { recursive: true });
+    await fs.writeFile(teeCacheDir, 'not a directory', 'utf8');
+
+    const result = await captureCompressedToolOutput(projectRoot, {
+      command: 'npm run build',
+      stdout: [
+        'error in src/app.js',
+        'FAIL build failed',
+        '  at src/app.js:3:1',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+    });
+
+    expect(result.rawSaved).toBe(false);
+    expect(result.rawPath).toBe('');
+    expect(result.rawBytes).toBe(0);
+    expect(result.recoveryReason).toBe('failure');
+    expect(result.summary).toContain('FAIL build failed');
+  });
+
+  // case 3 — ENOSPC edge: the tee writeFile itself rejects.
+  it('returns zeroed raw-output metadata instead of rejecting when the tee write hits ENOSPC', async () => {
+    const projectRoot = path.join(tmpDir, 'enospc-tee');
+    const enospc = Object.assign(new Error('no space left on device'), { code: 'ENOSPC' });
+    const spy = vi.spyOn(fs, 'writeFile').mockRejectedValueOnce(enospc);
+
+    let result;
+    try {
+      result = await captureCompressedToolOutput(projectRoot, {
+        command: 'npm run build',
+        stdout: [
+          'error in src/app.js',
+          'FAIL build failed',
+          '  at src/app.js:3:1',
+        ].join('\n'),
+        stderr: '',
+        exitCode: 1,
+        promptCache: false,
+      });
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(result.rawSaved).toBe(false);
+    expect(result.rawPath).toBe('');
+    expect(result.rawBytes).toBe(0);
+
+    const outputHistory = JSON.parse(
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+    expect(outputHistory.entries).toHaveLength(1);
+    expect(outputHistory.entries[0]?.rawSaved).toBe(false);
+    expect(outputHistory.entries[0]?.recoveryReason).toBe('failure');
+  });
+
+  // case 4 — regression: the full captureCompressedToolOutput chain resolves
+  // with its compression result and records history even when raw persist fails.
+  it('resolves with the compression result and records history when the tee dir is unwritable', async () => {
+    const projectRoot = path.join(tmpDir, 'blocked-tee-chain');
+    const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
+    await fs.mkdir(path.dirname(teeCacheDir), { recursive: true });
+    await fs.writeFile(teeCacheDir, 'not a directory', 'utf8');
+
+    const result = await captureCompressedToolOutput(projectRoot, {
+      command: 'npx vitest run tests/auth/login.test.js',
+      stdout: [
+        ' RUN  v2.1.9 /repo',
+        ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+        'AssertionError: expected 401 to be 403',
+        '      Tests  1 failed | 42 passed (43)',
+      ].join('\n'),
+      stderr: '',
+      exitCode: 1,
+      promptCache: false,
+      maxTokens: 120,
+    });
+
+    expect(result.summary).toContain('AssertionError: expected 401 to be 403');
+    expect(result.rawSaved).toBe(false);
+
+    const outputHistory = JSON.parse(
+      await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
+    );
+    expect(outputHistory.entries).toHaveLength(1);
+    expect(outputHistory.entries[0]?.rawSaved).toBe(false);
+    expect(outputHistory.entries[0]?.rawPath).toBe('');
+    expect(outputHistory.entries[0]?.rawBytes).toBe(0);
+  });
+});
+
 describe('output compression — budget options (TASK-001)', () => {
   // case 5 — regression: default budget is 600/40, not 180/10
   it('keeps a ~300-token output intact under the new 600-token default', () => {

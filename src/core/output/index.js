@@ -457,8 +457,15 @@ async function persistRawOutput(projectRoot, {
     exitCode,
   });
 
-  await fs.mkdir(teeCacheDir, { recursive: true });
-  await fs.writeFile(absolutePath, rawOutputText, 'utf8');
+  try {
+    await fs.mkdir(teeCacheDir, { recursive: true });
+    await fs.writeFile(absolutePath, rawOutputText, 'utf8');
+  } catch {
+    // TASK-003 / FR-006: an unwritable tee dir (EACCES, ENOSPC, EEXIST on a
+    // non-dir, …) must degrade to "no raw file" — never reject the caller's
+    // compression result.
+    return { rawSaved: false, rawPath: '', rawBytes: 0 };
+  }
   // Bounded, sampled tee/ prune (BUG-C21-07): advisory only.
   await maybeSweepTeeCache(teeCacheDir).catch(() => {});
 

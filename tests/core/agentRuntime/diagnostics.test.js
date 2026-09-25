@@ -172,3 +172,45 @@ describe('replayOperation', () => {
     expect(await dirHash(dir)).toBe(before);
   });
 });
+
+describe('loadJournal TOCTOU guard', () => {
+  const rawFsErr = (code) => Object.assign(new Error(code), { code });
+
+  it('journal exists and readable → loads events, correct truncatedTail', async () => {
+    await seedCompleted();
+    const t = await renderOperationTimeline(dir, 'op-1');
+    expect(t.steps).toHaveLength(4);
+    expect(t.journalTruncated).toBe(false);
+  });
+
+  it('file deleted between pathExists and read → DiagnosticsError, not raw ENOENT', async () => {
+    await seedCompleted();
+    vi.spyOn(fs, 'readFile').mockRejectedValueOnce(rawFsErr('ENOENT'));
+    const err = await renderOperationTimeline(dir, 'op-1').catch((e) => e);
+    expect(err).toBeInstanceOf(DiagnosticsError);
+    expect(err.name).toBe('DiagnosticsError');
+    expect(err.code).not.toBe('ENOENT');
+    vi.spyOn(fs, 'readFile').mockRejectedValueOnce(rawFsErr('ENOENT'));
+    await expect(replayOperation(dir, 'op-1')).rejects.toBeInstanceOf(DiagnosticsError);
+  });
+
+  it('journal unreadable (EACCES) at pre-read → DiagnosticsError, not raw EACCES', async () => {
+    await seedCompleted();
+    vi.spyOn(fs, 'readFile').mockRejectedValueOnce(rawFsErr('EACCES'));
+    const err = await renderOperationTimeline(dir, 'op-1').catch((e) => e);
+    expect(err).toBeInstanceOf(DiagnosticsError);
+    expect(err.name).toBe('DiagnosticsError');
+    expect(err.code).not.toBe('EACCES');
+  });
+
+  it('no bare Error escapes loadJournal on fs failure (typed-error contract)', async () => {
+    await seedCompleted();
+    for (const code of ['ENOENT', 'EACCES', 'EIO']) {
+      vi.spyOn(fs, 'readFile').mockRejectedValueOnce(rawFsErr(code));
+      const err = await renderOperationTimeline(dir, 'op-1').catch((e) => e);
+      expect(err).toBeInstanceOf(DiagnosticsError);
+      expect(err.name).toBe('DiagnosticsError');
+      vi.restoreAllMocks();
+    }
+  });
+});

@@ -192,7 +192,6 @@ describe('case 5 — diagnostics exports reachability', () => {
     // exported for tests only. Any NEW orphan fails this test.
     expect(orphans.sort()).toEqual([
       'classifyHang.js:C19_LANE_MAP',
-      'classifyHang.js:EVIDENCE_KINDS',
       'classifyHang.js:HANG_CLASSES',
       'classifyHang.js:UNKNOWN_CLASS',
       'classifyHang.js:classifyHang',
