@@ -58,3 +58,31 @@ yarn vitest run tests/core/packageVersion.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Progress
+
+- 2026-09-25T23:32:40+07:00 · milestone: repin-config-version-invariant · last-green: vitest run tests/core/packageVersion.test.js (4/4 pass) · files: tests/core/packageVersion.test.js · drift: none
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec017
+SUMMARY: Repinned the runtime-config version assertion from literal `toBe(pkg.version)` to the install-stamp invariant — config version is valid semver AND `<= pkg.version` — via an inline `compareSemver` helper; added an edge test proving a config newer than pkg is flagged as an anomaly.
+TEST_PLAN_FOLLOWED: task §Test Cases (all 3 rows)
+FILES_CHANGED:
+  - tests/core/packageVersion.test.js: replaced literal equality with semver + `<= pkg.version` invariant; added `compareSemver` helper and "newer config flagged" edge test.
+TESTS_ADDED:
+  - tests/core/packageVersion.test.js: "flags a runtime config version newer than package.json"
+VERIFICATION:
+  command: ../../node_modules/.bin/vitest run tests/core/packageVersion.test.js (in .worktrees/task-017)
+  result: 4 pass / 0 fail
+  output_excerpt: |
+    RED (before): expected '3.0.7' to be '3.0.10' // Object.is equality — 1 failed | 2 passed
+    GREEN (config 3.0.7 < pkg 3.0.10): 4 passed (4)
+    Mutation (config 99.0.0 > pkg): invariant test correctly fails — 1 failed | 3 passed
+    Happy (config 3.0.10 == pkg): 4 passed (4)
+ISSUES: none — `.ukit/storage/config.json` is gitignored install state; staged `{version:"3.0.7"}` fixture in worktree to exercise the assertion (worktrees otherwise carry no `.ukit/` and the test would skip).
+HANDOFF_TO_REVIEWER: yes — Handoff mode, STATUS DONE
+NEXT: ready for review
