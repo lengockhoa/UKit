@@ -647,3 +647,10 @@ so no non-header line of a moved entry exists in both files.
 - **Real fault injection** (`faults.test.js` + fault-child.mjs): SIGKILL mid-write, chmod-0 EACCES, backpressure, orphan-seg quarantine; torn tail marked, prefix preserved, queue bounded. Fix round 1: case-4 40% flake = lazy `once('exit')` race → eager 'close' promise at spawn.
 - **Durability contract** (`w2-durability-contract.md` + w2Durability.test.js): explicit gaps, verbatim cell citations.
 - 3/3 approved (1 fix round); pushed ddda3090.
+
+## 2026-09-25 — Cycle C73: data-foundation W3 G3 (measurement/analytics)
+
+- **Store digest** (`analytics/storeDigest.js`): canonical sha256, byte-identical rebuild proof; cohorts.js — UNKNOWN buckets with real denominators (never 0), denominators+aggregates+coverage.
+- **Rollout seam** (`rollout.js`): analytics first-class seam @shadow, restrictive-only, malformed→off, killSwitch; chain tests prove receipt `selected≠applied`, causal path max-branch not sum.
+- **Measurement contract** (`w3-measurement-contract.md` + w3Measurement.test.js): digest caps, cohort keys+UNKNOWN rule, rollback = derived only, facts untouched (sha256 walk byte-identical).
+- Serialized waves (001→002→003) per mid-wave dep. 3/3 approved (0 fix rounds); pushed 2c6d8632.
