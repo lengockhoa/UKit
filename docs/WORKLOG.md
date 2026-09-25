@@ -539,3 +539,13 @@ so no non-header line of a moved entry exists in both files.
 - **SQLite spike** (`sqlite-spike.mjs`): node:sqlite unflagged on v22.22.1; WAL ok; busy_timeout ok; 2×25 burst 0 lost; **backup() unsupported**; footprint 1.30× JSON; CREATE TABLE race noted.
 - **Gate G3 verdict: `json`** — correctness breaches identical across variants (shared eligible()/corpus issue, recorded in ADR) + backup unsupported → inconclusive gap resolves to json per FR-011. CLI p95 70ms ≤150ms budget. Artifacts: inventory/c59-*.{json,md}, g3-verdict.{md,json}.
 - 6/6 approved (0 fix rounds); pushed 06a08400. W4 = JSON-hardening branch (G3 chose JSON); W5–W6 remain.
+
+## 2026-09-24 — Cycle C60: ukit-memory W4 (JSON hardening + migration separation)
+
+- **Migration mapping** (`migrateMapping.js`): v1→v2 separated from store migration; deterministic `v1-<sha1>` ids; dry-run full plan; tombstone precedence; alias collision→conflict; pending candidates→trust_tier candidate+stale; legacy-unverified backfill; corrupt files counted never empty.
+- **RMW hardening** (`recordStore.js`/`fileOps.js`): generation = max(supplied,on-disk)+1 monotonic; crash hooks pre-rename/post-doc-write; bypass audit clean (all writes via mutateMemory).
+- **Inverted index** (`recordIndex.js`): bounded in-process, generation-keyed invalidation, scan fallback; retrieval p95 0.54ms vs lexical 2.64ms, identical p@5.
+- **Backup/restore** (`storeBackup.js`): createBackup/restoreBackup via mutateMemory op:'restore' (tombstone precedence); diagnoseStore read-only; copies 0600; dry-run zero-write.
+- **Policy floor fix** (`policy.js` + mirror): trust_tier now narrows eligibility (candidate/observation not admitted as authority); POLICY_VERSION w1-2; corpus labeling fixed → bench medium p@5=1.0, scopeLeak=0, falseAuth=0, stale=0.
+- **CLI** (`memory.js`): backup/restore/doctor/v2 migrate --dry-run; doctor never mutates; medium CLI p95 82ms ≤150ms G3 budget.
+- 6/6 approved (0 fix rounds); pushed 2028fdd2. W5–W6 remain queued.
