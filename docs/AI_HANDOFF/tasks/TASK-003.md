@@ -155,3 +155,35 @@ check (src/core/docContracts.js).
 - `node scripts/bench/memory-corpus.mjs --tier medium --out /tmp/c61-corpus` → 2000 records.
 - `node scripts/bench/memory-bench.mjs --fixture-root /tmp/c61-corpus --variants lexical,inverted --runs 9 --out /tmp/c61-bench.json` → lexical p@5=1.000 p95=2.68ms; inverted p@5=1.000 p95=0.04ms; scopeLeak=0, falseAuthority=0, staleHit=0; CLI surface 72/72 measured (warm p95=77ms). Floor holds.
 - `git diff --check` → clean. Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard
+  Override (PLAN.md) recorded and applied.
+- VERIFICATION_RERUN: PASS — vitest 53/53 (memoryRetrieval 30, memoryHit 12,
+  memoryFreshness 11); corpus regen 2000 records; bench lexical p@5=1.000
+  p95=2.72ms, inverted p@5=1.000 p95=0.04ms, scopeLeak=0 falseAuthority=0
+  staleHit=0 (floor holds); `git diff --check` clean.
+- FINDINGS:
+  - Structural parity confirmed: scan pre-filters `scoreRecordTokens > 0`,
+    index narrows to the same candidate pool, both delegate gating+scoring
+    to `rankHits` — identical output by construction, not just by test.
+  - Freshness correctly post-limit (`attachFreshness` on sliced hits);
+    `getHeadSha` spawned once per call only when non-file evidence exists;
+    resolver errors degrade to `unknown`; legacy lane byte-identical.
+  - FR-006 cache-bust correct: freshness signature folded into
+    `buildContextRequestKey` before promptCache lookup; ` [stale]` tag
+    appended only on `state === 'stale'`.
+  - Minor (non-blocking): equal-score/equal-timestamp tie-break direction
+    flipped vs. the deleted inline sort (now ascending `localeCompare` in
+    rankHits) — deterministic and consistent across both paths; noted for
+    the record. Stray blank line added in legacy lane (cosmetic).
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

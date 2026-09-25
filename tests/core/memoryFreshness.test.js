@@ -159,7 +159,6 @@ describe('resolveRecordFreshness', () => {
     // Simulate EACCES on one entry.
     const realStat = fsp.stat;
     const statSpy = vi.spyOn(fsp, 'stat');
-    let n = 0;
     statSpy.mockImplementation(async (p, ...rest) => {
       if (String(p).endsWith('f3.js')) {
         const err = new Error('EACCES');
@@ -169,7 +168,7 @@ describe('resolveRecordFreshness', () => {
       return realStat.call(fsp, p, ...rest);
     });
     const res = await resolveRecordFreshness(record({ evidence: entries }), { projectRoot: tmp });
-    expect(n).toBeLessThanOrEqual(8);
+    expect(statSpy.mock.calls.length).toBeLessThanOrEqual(8);
     expect(res.state).toBe('stale'); // other entries have wrong fingerprints
     expect(res.detail).toBe('file-changed');
 

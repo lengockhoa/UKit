@@ -123,3 +123,21 @@ check (src/core/docContracts.js).
 - Files: `src/core/memory/memoryHit.js` (new, pure — no fs/I/O, no `confidence` token), `tests/core/memoryHit.test.js` (new), `src/core/memory/retrieval.js` (added `export` to existing `RECORD_TYPE_WEIGHTS` + `LEGACY_SCOPE_MATCH`; no logic change).
 - Design: composite = `scoreRecordTokens` + `typeWeight/10` (≤0.7) + `+1` locator-evidence bonus + exp decay (30-day half-life) on `created_at`; sort score desc → created_at desc → text asc; first-occurrence id dedup; `reasons` always non-empty (`type:<type>` unconditional). Empty `queryTokens` → `[]` (test 9). Freshness stays a slot — TASK-003 injects post-rank.
 - Verify: `vitest run tests/core/memoryHit.test.js` → 12/12 pass; `git diff --check` clean; `recordIndex`+`retrieverRrf` suites still pass after export edit. Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md) recorded and applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/memoryHit.test.js` → 12/12 pass; `git diff --check` clean. PASS.
+- FINDINGS:
+  - Correctness: `buildMemoryHit` matches SPEC §8 shape incl. compat fields; citation = first locator-bearing evidence (opaque passthrough); `observedAt` = max evidence observed_at else created_at. `rankHits` is eligibility-first (`eligible()` + `LEGACY_SCOPE_MATCH` narrowing), composite = lexical + type/10 + evidence +1 + bounded exp recency; sort/dedup/limit per spec; `confidence` never read (grep-verified).
+  - Shared constants: `RECORD_TYPE_WEIGHTS`/`LEGACY_SCOPE_MATCH` exported from retrieval.js, single source — no duplicated weighting; parity test present.
+  - Minor (non-blocking): records with missing/duplicate `id` collapse into one hit via `seen` — acceptable given store assigns ids; `matchesRequestedScope` unknown-scope fallback is reasonable.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.
