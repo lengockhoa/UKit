@@ -1,8 +1,8 @@
 # TASK-003 — Owned-process supervisor: spawn, lifecycle, cancel, kill switch
 
-- Status: `pending_review`
+- Status: `done`
 - Owner: `-`
-- Reviewer: `-`
+- Reviewer: `IndividualUnicorn`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 W2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §2 (G2-FR01/03/04/07/08), §4, §6
 - Supersedes: `(none)`
@@ -130,3 +130,30 @@ yarn vitest run tests/core/agentRuntime/supervisor.test.js
 
 
 ---
+
+## Reviewer Verdict (Round 2)
+
+- REVIEWER_MODEL: devin/swe-2
+- Reviewer: IndividualUnicorn (code-reviewer, devin/swe-2 — same tier as
+  executor; standing Model-Tier Guard Override per PLAN.md applies).
+- VERDICT: APPROVED.
+- Blocking resolved: `src/core/agentRuntime/supervisor.js` is the real
+  508-line implementation (was the 90-line TASK-004 stub in round 1).
+- Verification re-run: `yarn vitest run
+  tests/core/agentRuntime/supervisor.test.js` → 9/9 passed;
+  `yarn vitest run tests/core/agentRuntime/` → 94/94 passed (8 files).
+- Contract confirmed: owned-only signaling (`killImpl(signal, -op.pgid)`,
+  only supervisor-spawned pgids); `validateTransition` on every
+  transition; `appendEvent`/`writeOperationState` on transitions and
+  observation tiers only (no per-tick writes); `disableLaunches()` →
+  typed `{unsupported:true, code:'launch_disabled'}` refuse preserving
+  evidence; `reconcile()` thin-delegates to `recovery.js`
+  (`reconcileOwnedOperations`, safe `{results:[]}` fallback).
+- All acceptance criteria met; no regression observed. Changes committed
+  at b089d045.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C64 precedent). Reviewer independently re-ran Verification Commands.

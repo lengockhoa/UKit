@@ -107,3 +107,9 @@ yarn vitest run tests/core/agentRuntime/liveness.test.js
   (non-blocking): `processAlive !== false` treats an absent field as alive —
   consistent with the conservative-malformed contract, documented for
   downstream TASK-003 callers.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C64 precedent). Reviewer independently re-ran Verification Commands.

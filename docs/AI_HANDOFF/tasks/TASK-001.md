@@ -105,3 +105,9 @@ yarn vitest run tests/core/agentRuntime/artifacts.test.js
 ### Findings
 - Correct: per-stream + total caps enforced in `write` hook, over-cap dropped with `truncated:true`; SHA-256 covers written bytes only; typed `ArtifactError` (`enospc`/`artifact_write_failed`); `handleReady` pre-handled so failed open/write never produces an unhandled rejection; `close()` fsyncs/closes partial file and resolves `ArtifactRef[]` with `error` field — matches §Interfaces contract for TASK-003.
 - Minor (non-blocking): `mkdirImpl(dir)` invoked once per stream (redundant but harmless, `recursive:true`); `close()` not idempotent — a second call would `hash.digest` again and throw, contract assumes single call.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C64 precedent). Reviewer independently re-ran Verification Commands.

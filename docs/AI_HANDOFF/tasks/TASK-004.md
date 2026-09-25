@@ -137,3 +137,9 @@ yarn vitest run tests/core/agentRuntime/   # full module sweep
   unreachable; producer is TASK-003's so revisit on merge. (2)
   `PRODUCER_VERSION` is a hardcoded `'3.0.8'` string — drift risk on version
   bumps; prefer resolving from package metadata.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C64 precedent). Reviewer independently re-ran Verification Commands.
