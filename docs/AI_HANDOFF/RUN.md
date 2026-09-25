@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute ukit-memory W1 slice (M01-01..M01-05): host-owned project identity resolver, resolveEffectiveScope + eligible() deny-by-default policy, typed loader result states, single policy source-of-truth, callsite fixes (search/recall/expand/getContextInjection/route-task/reinject). Shadow + legacy compatibility; no write-path changes (W2 scope).
+Goal: Execute ukit-memory W1 slice (M01-01..M01-05): host-owned project identity, deny-by-default eligibility policy, typed loader states, single policy source-of-truth, callsite fixes.
 Base: main
-Phase: P2.5
-Cursor: P2 planning done — SPEC.md, PLAN.md, tasks/TASK-001..005, INDEX.md (5 ready), ACTIVE.md written; waves {001,002}→{003}→{004,005}
-Next: P2.5 code-reviewer plan review → P3 commit → I3 waves → R2-R5 → F
+Phase: done
+Cursor: C57 complete — 5/5 tasks approved (0 fix rounds), archived to archive/cycle-57/, pushed 5f701649; queued remainder: ukit-memory W2-W6, decision-first-runtime G1-G7
+Next: none — cycle closed; next queued wave is ukit-memory W2 (safe writes/schema/governance) or decision-first-runtime G1 (omp-scoped)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 0
+QuietScans: 1/1
