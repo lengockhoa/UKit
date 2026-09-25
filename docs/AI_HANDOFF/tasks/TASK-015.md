@@ -19,6 +19,8 @@ Bare `main();` (:295) + unguarded `fs.readFileSync` in the scan loop (:263): `--
 
 ## Progress
 
+- 2026-09-25T19:03:34+0700 · milestone: green · last-green: vitest run tests/scripts/decisionCoverage.test.js — 8/8 pass + smoke `--extra-scan src` exits 1 with `extra-scan path is not a file` · files: scripts/audit/decision-coverage.mjs, tests/scripts/decisionCoverage.test.js · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |

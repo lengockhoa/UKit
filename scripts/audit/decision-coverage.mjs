@@ -200,6 +200,17 @@ function scanFiles(root, extraScan) {
       if (entry.endsWith('.js')) files.push(path.join(absDir, entry));
     }
   }
+  for (const extra of extraScan) {
+    let stat;
+    try {
+      stat = fs.statSync(extra);
+    } catch (error) {
+      return { error: `extra-scan path is not a file: ${extra} (${error.code ?? error.message})` };
+    }
+    if (!stat.isFile()) {
+      return { error: `extra-scan path is not a file: ${extra}` };
+    }
+  }
   files.push(...extraScan);
   return { files };
 }
@@ -260,7 +271,16 @@ function main() {
       console.error(`decision-coverage: scan file missing: ${path.relative(args.root, file)}`);
       process.exit(1);
     }
-    const source = fs.readFileSync(file, 'utf8');
+    let source;
+    try {
+      source = fs.readFileSync(file, 'utf8');
+    } catch (error) {
+      const rel = path.relative(args.root, file);
+      console.error(
+        `decision-coverage: cannot read ${rel}: ${error.code ?? error.message}`,
+      );
+      process.exit(1);
+    }
     discovered.push(...discoverInSource(source, path.basename(file)));
   }
 
@@ -292,4 +312,11 @@ function main() {
   );
 }
 
-main();
+try {
+  main();
+} catch (error) {
+  console.error(
+    `decision-coverage: ${error instanceof Error ? error.message : String(error)}`,
+  );
+  process.exit(1);
+}

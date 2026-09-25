@@ -103,4 +103,42 @@ describe('decision-coverage guard', () => {
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toMatch(/reason/i);
   });
+
+  // TASK-015 (SPEC §5 FR-022): scan-read crashes must surface as structured
+  // `decision-coverage:` diagnostics + exit 1, never raw uncaught stacks.
+  it('an --extra-scan directory exits 1 with a diagnostic naming the path', () => {
+    const scanDir = path.join(tmpDir, 'scandir');
+    fs.mkdirSync(scanDir);
+
+    const result = runGuard(['--extra-scan', scanDir]);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toMatch(/decision-coverage:/);
+    expect(result.stdout + result.stderr).toContain('scandir');
+  });
+
+  it('an unreadable --extra-scan file exits 1 with a cannot-read diagnostic', () => {
+    if (typeof process.getuid === 'function' && process.getuid() === 0) {
+      return; // root bypasses mode bits — EACCES cannot be simulated
+    }
+    const locked = path.join(tmpDir, 'locked.js');
+    fs.writeFileSync(locked, 'export const X = 1;\n', 'utf8');
+    fs.chmodSync(locked, 0o000);
+
+    const result = runGuard(['--extra-scan', locked]);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout + result.stderr).toMatch(/decision-coverage: cannot read/);
+  });
+
+  it('scan read failures print a structured diagnostic, not an uncaught stack', () => {
+    const scanDir = path.join(tmpDir, 'stackcheck');
+    fs.mkdirSync(scanDir);
+
+    const result = runGuard(['--extra-scan', scanDir]);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).not.toMatch(/\n\s+at\s/);
+    expect(result.stdout + result.stderr).not.toMatch(/EISDIR/);
+  });
 });
