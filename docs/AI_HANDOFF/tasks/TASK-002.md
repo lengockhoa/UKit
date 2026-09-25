@@ -1,0 +1,91 @@
+# TASK-002 — One-folder zip UX + hostile-zip coverage
+
+- Status: `ready`
+- Size: `M`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
+- Spec references: `docs/AI_HANDOFF/SPEC.md` §2 G4-FR09, G4-FR10, G4-FR11; §4
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+Close GAP-d/e: make a real OS "Compress folder → .zip" bundle (entries
+prefixed `FolderName/…`) importable, and add real hostile-vector coverage
+— zip symlink entries, nested-archive members, trailing garbage — all
+rejecting with typed reasons and zero filesystem escape.
+
+## Target Files
+
+- `src/core/observability/support/import.js` —
+  (a) **one-folder unwrap**: after central-directory parse, if every
+  member name shares exactly one top-level directory prefix
+  (`prefix/…`), strip the prefix before all name-safety/manifest checks;
+  members of mixed root (no shared single prefix, or any member already
+  at root while others are prefixed) → keep flat-namespace behavior
+  (they fail `unsafe_entry_name` / `unlisted_entries` as today — pin the
+  observed reason in test); traversal under the prefix (`x/../evil`)
+  still rejected after unwrap; prefix-only dir entries (name ends `/`)
+  ignored;
+  (b) reject `symlink_entry` when central-directory external file
+  attributes carry unix mode `(mode & 0o170000) === 0o120000` — parse
+  external attrs at CD offset +38;
+  (c) pin nested-archive: a member whose name maps to `.zip` (after
+  unwrap) reaches the existing extension allowlist check → typed
+  `unsupported_entry_type` (name the reason literally; if current code
+  emits a different reason for disallowed extensions, use the real one);
+  (d) pin trailing-garbage/EOCD-offset edge: `findEocd` already scans —
+  assert a valid archive + leading junk still parses or rejects with a
+  typed reason, whichever is real (document the actual behavior in test).
+- `tests/core/observability/import.test.js` — extend only. Zip fixtures
+  MUST be real buffers built in-test (reuse existing zip-builder helper
+  pattern in this file; STORED + DEFLATE).
+
+## Progress
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | unit | real one-folder zip `UKit Support/{README.md,manifest.json,records.jsonl}` → accepted | `ok:true`, checksums verified, bundle parsed — the nontechnical-zip gate evidence | full bundle zip-built with `UKit Support/` prefix on every member |
+| 2 | edge | mixed-root archive (`a/x.md` + `b/y.md` or `a/x.md` + `root.md`) | rejected with the real typed reason (`unsafe_entry_name`/`unlisted_entries` — pin actual); zero writes | crafted zip |
+| 3 | edge | `UKit Support/../evil.md` traversal under the prefix | rejected `unsafe_entry_name` after unwrap; zero filesystem escape | crafted zip |
+| 4 | edge | member with external-attr unix mode `0o120000` (symlink) | rejected `symlink_entry` before extraction | crafted zip with correct CD external attrs |
+| 5 | edge | member `nested.zip` inside otherwise-valid bundle | rejected with the extension/type reason (pin literal); bundle never partially accepted | crafted zip |
+| 6 | edge | oversized entry + truncated archive + wrong CRC | existing cases stay green under unwrap path | existing fixtures |
+| 7 | unit | DEFLATE + STORED mixed members inside one-folder zip | accepted, CRC + declared-size verified per member | crafted zip |
+| 8 | edge | archive with only `prefix/` dir entries and no files | rejected (no manifest) with typed reason — never a crash | crafted zip |
+| 9 | regression | flat unprefixed zip still accepted (current behavior) | existing STORED/DEFLATE/path tests green | existing fixtures |
+
+## Test Files
+
+- `tests/core/observability/import.test.js` — chứa các test ở trên.
+
+## Verification Commands
+
+```bash
+yarn vitest run tests/core/observability/import.test.js
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS.
+- [ ] Không regression ở suite liên quan (support/chain green).
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- (none)
+
+## Interfaces
+
+- Consumes: `verifyManifest`, `isSafeEntryName`, `MANIFEST_NAME`,
+  `IMPORT_LIMITS` — existing exports, unchanged signatures.
+- Produces: `validateSupportBundle` rejects `symlink_entry` and accepts
+  single-prefixed zips — TASK-003 documents both rules and the reason
+  codes; no signature changes.
+
+## Discussion
+
+(chưa có comment)
