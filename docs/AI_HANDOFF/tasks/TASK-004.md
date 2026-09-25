@@ -184,3 +184,18 @@ check (src/core/docContracts.js).
 - `git diff --check` → clean.
 - Grep: no `mutateRecordStore`/`writeRecordStore` callers outside `recordStore.js`/`mutateMemory.js`/`migrate.js` (TASK-005 owns migrate rewiring).
 - Note: mid-session the worktree's tracked files were externally reverted once (mtime rollback); all edits re-applied and verified on disk.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (code-reviewer, SupportingMarmoset)
+- EXECUTOR_MODEL: devin/swe-2 — same tier as reviewer; standing Model-Tier Guard Override (PLAN.md) recorded and applied.
+- VERIFICATION_RERUN: PASS — `vitest run tests/core/mutateMemory.test.js tests/core/memoryV2.test.js tests/core/userMemory.test.js tests/core/memoryLoaderStates.test.js tests/core/memoryRetrieval.test.js tests/core/migrateLegacy.test.js` → 68 passed / 6 files; `git diff --check` clean.
+
+### FINDINGS
+- Correctness: pipeline order matches spec — disabled → idempotency (journal + `meta.idem`) → tombstone → optimistic (`expectedGeneration`/`expectedRevision`) → classify → guard → apply → persist + journal `postWrite` inside the same lock. Typed results never throw for domain failures; `StoreCorruptError` → `{status:'corrupt'}`; lock-timeout still propagates (fail-closed, per contract).
+- `recordStore.mutateRecordStore` extension (`{result}` no-op, `tombstones` override, `postWrite` inside lock) is coherent; `PATCHABLE_FIELDS` additions (`revision`, `supersedes`, `superseded_by`, `reason`, `evidence`, `trust_tier`) are required for revision bump + SUPERSEDE.
+- Rewiring: `storeV2.addRecord/updateRecord/saveRecords` and `userMemory.add/update/remove/save` all delegate to `mutateMemory`; signatures and throw-contracts preserved; `removeUserRecord` → `purge` + `confirmScope:'user'` is the honest hard-delete semantic. Grep confirms no `mutateRecordStore`/`writeRecordStore` callers outside `recordStore.js`/`mutateMemory.js`/`migrate.js` (TASK-005 scope).
+- Journal bounded at 256 FIFO, stores `{op,recordId,at}` only — no record text. Tombstones capped at 512 in `writeRecordStore`.
+- Minor (non-blocking): (a) `classifyWrite` is imported and used as the default `classifyAdd` now rather than a pure passthrough — spec deferred this to TASK-006, but the wiring is correct and REVIEW/ENRICH/SUPERSEDE/NOOP paths are covered by tests; (b) `addRecord` on `{status:'disabled'}` returns the unpersisted record (documented passthrough); (c) `expectedRevision` on `op:'restore'` is ignored since `existing` is undefined — acceptable, restore is bulk-merge.
+- NEXT_STATUS_FOR_INDEX: `done`

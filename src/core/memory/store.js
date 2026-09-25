@@ -5,6 +5,7 @@ import { buildRuntimePaths } from '../runtimePaths.js';
 import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
+import { redactWritePayload } from './writeGuard.js';
 
 // ---- Memory v2 facade (SPEC §3/§11) ----
 // Every exported signature and CLI output shape is preserved. When the v2
@@ -272,22 +273,26 @@ function createSearchableText(type, content) {
 
 export async function exportMemory(projectRoot) {
   const runtimePaths = buildRuntimePaths(projectRoot);
+  // FR-023/025: export is a bulk read lane — redact at the store boundary so
+  // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
+  const config = await loadRuntimeConfig(projectRoot);
+  const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
   if (await v2Active(projectRoot)) {
     const v2 = await storeV2();
     const items = recordsToMemoryItems(await v2.loadRecords(projectRoot), runtimePaths);
     const user = items.find((item) => item.type === 'user')?.content ?? defaultUserMemory();
-    return {
+    return redact({
       user,
       projects: items.filter((item) => item.type === 'project').map((item) => item.content),
       sessions: items.filter((item) => item.type === 'session').map((item) => item.content),
-    };
+    });
   }
 
   const user = (await readMemoryJson(runtimePaths.userMemoryPath)) ?? defaultUserMemory();
   const projects = (await readDirectoryJsonItems(runtimePaths.projectsDir)).map((item) => item.content);
   const sessions = (await readDirectoryJsonItems(runtimePaths.sessionsDir)).map((item) => item.content);
 
-  return { user, projects, sessions };
+  return redact({ user, projects, sessions });
 }
 
 // Read-compat: corrupt legacy files still surface the same warning the legacy

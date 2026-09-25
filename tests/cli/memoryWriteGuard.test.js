@@ -9,6 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { runMemory } from '../../src/cli/commands/memory.js';
 import { getRecord, queryRecords } from '../../src/core/memory/storeV2.js';
+import { exportMemory } from '../../src/core/memory/store.js';
 import { readPromptCache } from '../../src/core/token/index.js';
 import { writeJson } from '../../src/core/fileOps.js';
 import * as storeV2 from '../../src/core/memory/storeV2.js';
@@ -182,6 +183,46 @@ describe('memory write guard (TASK-007)', () => {
     const out = await capture(['export']);
     expect(out).toContain('[REDACTED:');
     expect(out).not.toContain(SECRET);
+  });
+
+  it('case 3c: store.js exportMemory itself redacts on both lanes (no CLI)', async () => {
+    // v2 lane
+    await seedV2([
+      makeRecord({
+        id: 'mem_eeeeeeeeeeee',
+        type: 'project_rule',
+        text: `always use ${SECRET} for auth`,
+      }),
+    ]);
+    const v2Export = await exportMemory(tmpDir);
+    const v2Serialized = JSON.stringify(v2Export);
+    expect(v2Serialized).toContain('[REDACTED:');
+    expect(v2Serialized).not.toContain(SECRET);
+
+    // legacy lane: v2 disabled so exportMemory takes the file-based path
+    await fs.rm(v2Dir(), { recursive: true, force: true });
+    await writeJson(path.join(tmpDir, '.ukit', 'storage', 'config.json'), {
+      memory: { enabled: true },
+      memoryV2: { enabled: false },
+    });
+    await writeJson(
+      path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'),
+      {
+        id: 'demo-project',
+        name: 'demo-project',
+        architecture: `uses key ${SECRET}`,
+        techStack: [],
+        conventions: [],
+        activeRules: [],
+        decisions: [],
+        sessions: [],
+        updatedAt: 1,
+      },
+    );
+    const legacyExport = await exportMemory(tmpDir);
+    const legacySerialized = JSON.stringify(legacyExport);
+    expect(legacySerialized).toContain('[REDACTED:');
+    expect(legacySerialized).not.toContain(SECRET);
   });
 
   it('case 4: `memory episode` twice on the same ledger writes one record', async () => {

@@ -142,3 +142,18 @@ check (src/core/docContracts.js).
 ### Limitations (SPEC §3)
 
 - Purge removes the record from `v2/records.json`, the legacy mirror, and prompt-cache entries referencing its id. Exports, `v1-backup-*` dirs, and other machines' copies are out-of-scope surfaces — they are NOT swept and are not claimed deleted.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2 — standing Model-Tier Guard Override applies (PLAN.md §Model-Tier Guard Override, human-approved, single-model host); independently re-ran verification, no rubber-stamp.
+- EXECUTOR_MODEL: devin/swe-2 (feature-implementer SolidMouse)
+- VERIFICATION_RERUN: `yarn vitest run` on the 6 listed files → **87 passed / 6 files**; `git diff --check` → clean.
+- FINDINGS:
+  - `forgetMemoryItemV2` correctly routes archival through `mutateMemory({op:'forget'})` (lazy import matches storeV2 cycle-avoidance pattern); non-ok results decrement `archived` without throwing — acceptable since `removed` reports the forget, not the count. Legacy mirror unlink + `user.json` reset preserved.
+  - `runMigration` merge via `op:'restore'` is fail-closed (non-ok status throws before marker write) — correct; `migrated` now reports `restore.added`, which is the honest count under tombstone/dedupe skips.
+  - Restore op (mutateMemory.js:259-281) enforces fingerprint+id dedupe, tombstone precedence, and `redactWritePayload` — purged records cannot resurrect via re-migration or explicit restore (cases 2–3 prove both lanes).
+  - `deletePromptCacheEntries` never throws, `{removed:0}` on empty/absent/empty-ids; writes `{entries:kept}` un-normalized — safe because the read path already normalized to ≤maxEntries, matching the sibling writers' invariant.
+  - Tombstone shape asserted as exactly `{id, fingerprint, purged_at}` — no record body (SPEC §12). Limitations section honestly scopes out exports/backups/other machines (SPEC §3).
+  - Minor (non-blocking): `resolvePatternCandidateV2` approve path gained `trust_tier:'verified'` — adjacent to this task's trust-tier work, consistent with the schema; noted for completeness.
+- NEXT_STATUS_FOR_INDEX: `done`

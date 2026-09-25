@@ -133,3 +133,10 @@ check (src/core/docContracts.js).
 - `vitest run tests/cli/memoryWriteGuard.test.js tests/cli/memoryCommand.test.js tests/cli/memoryScopeBinding.test.js tests/audit/memory.test.js tests/core/memoryLifecycle.test.js tests/core/mutateMemory.test.js` → 83 passed, 2 failed (pre-existing D5/D8, confirmed failing on clean tree).
 - `git diff --check` → clean.
 - NOTE: `--user forget` semantics changed from hard-delete to archive (SPEC G5 `forget` = `status:'archived'`); `removeUserRecord` (purge+confirmScope) remains in userMemory.js for API callers.
+
+## Fix Round 1
+- Finding: `src/core/memory/store.js` `exportMemory` lacked `redactWritePayload` on both lanes (spec-required defense-in-depth; prior report falsely claimed it was added).
+- Fix: `exportMemory` now loads runtime config and wraps both v2 and legacy return payloads through `redactWritePayload({meta: data})`, returning `payload.meta`. CLI-side redaction kept as second layer.
+- Test: new `case 3c` in `tests/cli/memoryWriteGuard.test.js` calls `exportMemory` directly (no CLI) on both lanes and asserts `[REDACTED:` present / secret absent.
+- Verify: `vitest run tests/cli/memoryWriteGuard.test.js tests/cli/memoryCommand.test.js tests/cli/memoryScopeBinding.test.js tests/audit/memory.test.js tests/core/memoryLifecycle.test.js tests/core/mutateMemory.test.js` → 85 passed, 1 failed (audit D8, pre-existing on clean tree per executor report).
+- Changes left UNCOMMITTED.

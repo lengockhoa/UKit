@@ -142,3 +142,15 @@ check (src/core/docContracts.js).
 - Notes: REVIEW candidates persist with `supersedes` stripped so malformed self-supersede payloads validate instead of throwing; user-edit-conflict checked on same-key matches and supersede targets before ENRICH/SUPERSEDE; classification is pure/deterministic (case 8 pins identical output).
 - Verify: `yarn vitest run tests/core/writeClassification.test.js tests/core/mutateMemory.test.js tests/core/memoryV2.test.js tests/core/memoryRetrieval.test.js` → 49/49 pass; `git diff --check` clean; adjacent suites (recordStoreDurability, memoryRecordsSchema, memoryPolicy) 41/41 pass.
 - Changes UNCOMMITTED.
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 — EXECUTOR_MODEL: devin/swe-2 (same tier; standing Model-Tier Guard Override, PLAN.md §Model-Tier Guard Override, human-approved 2026-09-25 applies)
+- VERIFICATION_RERUN: `yarn vitest run tests/core/writeClassification.test.js tests/core/mutateMemory.test.js tests/core/memoryV2.test.js tests/core/memoryRetrieval.test.js` → 49/49 PASS (re-run by reviewer); `git diff --check` clean.
+- FINDINGS:
+  - Rules (a)–(f) implemented in spec order; supersede validation precedes key matching so malformed `supersedes` can never fall through to ADD — correct.
+  - REVIEW records persist `status:'archived'` + `meta.review_status:'pending'` + `review_reason`; `eligible()` denies non-active — never recall-eligible, never auto-promoted. Queue bound 64 enforced inside the lock; overflow returns typed `review-queue-full` with no write.
+  - `evidence` added to `PATCHABLE_FIELDS` so ENRICH merge persists; merge bounded at MAX_EVIDENCE with existing-entry precedence.
+  - MINOR (non-blocking): a confidence/provenance-only delta triggers ENRICH but the patch applies only merged evidence + revision bump — the new confidence/provenance value is not written to the target. Spec §Test Cases only requires evidence merge + revision bump; noted for a future refinement.
+  - MINOR (non-blocking): SUPERSEDE accepts targets with any non-archived status (e.g. `forgotten`); spec only requires exist/not-self/not-already-superseded.
+- NEXT_STATUS_FOR_INDEX: `done`

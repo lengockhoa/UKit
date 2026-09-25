@@ -123,3 +123,17 @@ check (src/core/docContracts.js).
 - New test file `tests/core/memoryRecordsSchema.test.js` — cases 1–6 (13 tests).
 - VERIFY: `vitest run tests/core/memoryRecordsSchema.test.js tests/core/memoryV2.test.js tests/core/memoryLoaderStates.test.js tests/core/userMemory.test.js tests/core/memoryMigration.test.js` → 43 passed, 0 failed; `git diff --check` clean.
 - Changes left UNCOMMITTED in worktree `.worktrees/task-001`.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md) recorded and applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/memoryRecordsSchema.test.js tests/core/memoryV2.test.js tests/core/memoryLoaderStates.test.js` → 29 passed, 0 failed; `git diff --check` clean.
+- FINDINGS:
+  - Fail-safe correct: unknown `status` and `schema_version > SCHEMA_VERSION_RECORD` both → `archived` + `meta.unknown_status` (≤64 chars) + `reason:'unknown-status'`; absent status still defaults `active` (backward compat preserved).
+  - `validateRecord` covers all new fields per spec: evidence shape/kind/locator≤512/observed_at/trust_tier, `valid_from`, `revision≥1`, `supersedes` mem_* ids + self-supersede rejection, `superseded_by`, `trust_tier`, `reason`, `schema_version` positive int.
+  - `normalizeRecord` routes all new raw fields through `validateRecord` → invalid evidence/self-supersede/boundary values return `null` as required; defaults applied to old-shape records; roundtrip idempotent (test case 6).
+  - `createRecord` kwargs additive with spec defaults; signature backward compatible.
+  - Minor (non-blocking): non-integer `schema_version` (e.g. `2.5`, `'3'`) skips the fail-safe branch but is still caught by `validateRecord` → `null`; acceptable since it never becomes `active`.
+- NEXT_STATUS_FOR_INDEX: `done`

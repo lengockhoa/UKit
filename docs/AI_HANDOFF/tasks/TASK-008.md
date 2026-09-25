@@ -158,4 +158,37 @@ check (src/core/docContracts.js).
 - `tests/core/memoryWritersGuard.test.js` → 7 passed.
 - Adjacent: memoryRecordsSchema/memoryLifecycle/memoryRetrieval/memoryPolicy/memoryMigration → 68 passed.
 - `git diff --check` → clean.
+
 - Stage gating unchanged ('off' → null/[] before any write); rollbackOverlay live at every stage; unapproved records keep non-authoritative tiers + provenance.
+
+---
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard
+  Override (PLAN.md §Model-Tier Guard Override, human-approved) applies.
+- VERIFICATION_RERUN: PASS — `vitest run` on the 4 listed suites +
+  memoryWritersGuard.test.js → 51 passed (5 files); `git diff --check` clean.
+- FINDINGS:
+  - `classifyAdd: () => ({action:'ADD'})` override on observe/candidate writes
+    is correct and well-scoped: recurring signals share meta.signature with
+    differing text, so generic classifyWrite would REVIEW-archive them as
+    'contradiction'. Guard still runs after classification (mutateMemory
+    step 5→6 order), so secret-bearing signals are still rejected — test 2
+    proves it. Tombstone + idempotency checks run before classification, so
+    the override cannot resurrect purged data or duplicate journal hits.
+  - `registerOverlay` deliberately has NO classifyAdd override — overlay text
+    is deterministic per overlay.id and the `ov:` journal key + existing-scan
+    dedupe covers it; correct asymmetry.
+  - `persistOverlayStatus`/`rollbackOverlay` use `expectedRevision` from the
+    fetched record; conflict → null, no write (test 7). `trust_tier` added to
+    PATCHABLE_FIELDS enables the 'verified' promotion on approval; store.js
+    approve path stamps it too.
+  - Minor (non-blocking): re-registerOverlay now returns the existing record
+    unchanged instead of merging meta — matches the task's "single record"
+    spec; behavior change is intentional and test-pinned.
+  - NEVER-THROWS preserved: all mutateMemory failures map to typed
+    null/false; stage gating ('off' → null/[]) checked before any write.
+- NEXT_STATUS_FOR_INDEX: `done`
