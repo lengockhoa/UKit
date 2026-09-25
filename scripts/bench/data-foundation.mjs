@@ -7,6 +7,8 @@
 //   --evaluate   Replay the golden corpus (tests/fixtures/observability/golden/cases.json)
 //                under both pre-registered policies and print paired scorecards +
 //                a fixed-seed variance report (TASK-014).
+//   --perturb    Inject seeded synthetic mutations into corpus summaries and measure
+//                detection through computeFingerprint/detectOpportunities (TASK-002).
 //
 // The corpus is a synthetic, seeded fixture: no real user content. Records are
 // envelope-shaped per SPEC §7 (DF-FR01) but intentionally NOT schema-validated —
@@ -521,6 +523,43 @@ async function runEvaluateBench() {
   return failed ? 1 : 0;
 }
 
+// --perturb: summarize the corpus, inject seeded synthetic mutations via
+// mutateSummaries, then measure detection through the real
+// computeFingerprint/detectOpportunities path. Exit 0 when every injected
+// mutation is detected; 1 when missed[] is non-empty or the corpus is
+// unloadable. Deterministic at SEED; evaluation is offline — no model calls.
+export async function runPerturb({ quiet = false } = {}) {
+  const { summarizeTrace } = await import('../../src/core/observability/analytics/summary.js');
+  const { mutateSummaries, detectPerturbations } = await import(
+    '../../src/core/observability/evaluation/perturbation.js'
+  );
+
+  let corpus;
+  try {
+    corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+  } catch (err) {
+    process.stderr.write(`--perturb: cannot load ${corpusPath}: ${err && err.message}\n`);
+    return { code: 1, report: null };
+  }
+
+  const baseline = corpus.traces.map((t) => summarizeTrace(t.records));
+  const { summaries: mutated, manifest } = mutateSummaries(baseline, { seed: SEED });
+  const outcome = detectPerturbations(mutated, baseline, manifest);
+
+  const report = {
+    metric_version: METRIC_VERSION,
+    bench: 'perturb',
+    seed: SEED,
+    corpus: path.relative(repoRoot, corpusPath),
+    injected: outcome.injected,
+    detected: outcome.detected,
+    missed: outcome.missed,
+    manifest,
+  };
+  if (!quiet) process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  return { code: outcome.missed.length > 0 ? 1 : 0, report };
+}
+
 function main(argv) {
   const flag = argv[2];
   switch (flag) {
@@ -550,13 +589,23 @@ function main(argv) {
           return 1;
         },
       );
+    case '--perturb':
+      return runPerturb().then(
+        ({ code }) => code,
+        (err) => {
+          process.stderr.write(`--perturb failed: ${err && err.message}\n`);
+          return 1;
+        },
+      );
     default:
       process.stderr.write(
-        `usage: node scripts/bench/data-foundation.mjs --fixture|--recorder|--analytics|--evaluate\n`,
+        `usage: node scripts/bench/data-foundation.mjs --fixture|--recorder|--analytics|--evaluate|--perturb\n`,
       );
       return 2;
   }
 }
-
-Promise.resolve(main(process.argv)).then((code) => process.exit(code));
+const invokedAs = process.argv[1] ? path.resolve(process.argv[1]) : '';
+if (invokedAs === fileURLToPath(import.meta.url)) {
+  Promise.resolve(main(process.argv)).then((code) => process.exit(code));
+}
 

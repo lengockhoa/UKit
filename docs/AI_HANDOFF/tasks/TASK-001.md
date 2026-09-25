@@ -89,6 +89,51 @@ yarn vitest run tests/core/observability/evaluation.test.js tests/core/observabi
 
 ## Executor Report
 
+EXECUTOR_MODEL: devin/swe-2
+
+RED (before `cohorts.js`/`scorecard.js` edits; corpus+tests already added —
+7 of 22 failed):
+
+```text
+❯ tests/core/observability/analytics.test.js (8 tests | 2 failed)
+ × cohortize — task_type stratification > cohort key gains task_type component; cohorts carry the task_type field
+ × cohortize — task_type stratification > summary without task_type lands in an UNKNOWN cohort with its own denominators
+❯ tests/core/observability/evaluation.test.js (14 tests | 5 failed)
+ × evaluateVariant — before/after policy comparison > same golden set through two policies → per-cohort scorecards with provenance, sample size, confidence band
+ × bench chain intact > --evaluate reports honest fail verdicts for the negative-case strata
+ × evaluateVariant — negative golden cases > forbidden-mistake hit is detected from replayed records → quality violated
+ × evaluateVariant — task_type stratification > every corpus case carries task_type; scorecard cohorts key by task_type with per-block quality
+ × evaluateVariant — task_type stratification > two task_types with opposite outcomes stay separated — no pooled pass label
+```
+
+Changes:
+
+- `cases.json`: `task_type` on all 14 cases (`code_edit`×4, `repair`×4,
+  `recall`×6); 4 new `golden-negative-*` (forbidden-hit→violated,
+  missing-evidence→unmet, bound-unmeasurable→unknown, SIMULATED→unknown);
+  `pre_registered.cohorts` gained `golden-negative`; `metric_version` stays `df-m1`.
+- `cohorts.js`: `task_type` appended as 5th key component (additive);
+  `summary.task_type` string else literal `UNKNOWN`; cohort objects carry `task_type`.
+- `scorecard.js`: case results gain `task_type` (`goldenCase.task_type` else
+  `'unknown'`); `blockKeyOf` = task_type→cohort→'unknown'; `evaluateVariant` and
+  `compareScorecards` pair/aggregate by that key only — no global pool.
+- `schema.test.js`: corpus-wide cleanliness assertions (all evidence present /
+  no forbidden hits) skipped for `golden-negative-*` only — their expect blocks
+  are detection ground truth, not cleanliness invariants.
+- `evaluation.test.js` bench/cohort assertions updated for stratified keys and
+  honest `fail` verdicts: recorded-bad episodes now fail their task_type stratum,
+  so `--evaluate` exits 1. Intended consequence of detection-labeled negative
+  cases (§Test Cases 1/5) — flagged for TASK-003 doc + reviewer.
+
+GREEN: `yarn vitest run tests/core/observability/evaluation.test.js
+tests/core/observability/analytics.test.js` → 22/22 pass. Slice sweep
+`tests/core/observability/` → 417/418; sole failure is `rollout.test.js`
+npm-pack/docs parity, verified identical on clean main — pre-existing,
+unrelated.
+
+Files left UNCOMMITTED; `.worktrees/task-001/{node_modules,.ukit}` symlinked
+to main per contract.
+
 ## Reviewer Verdict
 
 ## Model-Tier Guard Override

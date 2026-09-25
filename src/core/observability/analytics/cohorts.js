@@ -8,6 +8,8 @@
  *   model_version  — summary.metric_version
  *   token_source   — sorted unique resource sources ('+'-joined when mixed)
  *   telemetry      — 'complete' | 'incomplete'
+ *   task_type      — summary.task_type (appended last: key format stays
+ *                    additive for existing consumers)
  *
  * Any missing or unattributable field maps to the literal key `UNKNOWN` —
  * never dropped, never coerced to 0. A trace with no resource values lands
@@ -15,7 +17,8 @@
  * (records + traces) so unknown usage is visible, not silently 0.
  *
  * Each cohort carries:
- *   { key, operation, model_version, token_source, telemetry, count,
+ *   { key, operation, model_version, token_source, telemetry, task_type,
+ *     count,
  *     denominators: { records, traces },
  *     aggregates:  { resource_total, resource_numeric, resource_unknown,
  *                    critical_path_max, dropped_count, retries },
@@ -61,6 +64,11 @@ function modelVersionOf(summary) {
     ? summary.metric_version
     : UNKNOWN;
 }
+function taskTypeOf(summary) {
+  return typeof summary.task_type === 'string' && summary.task_type.length > 0
+    ? summary.task_type
+    : UNKNOWN;
+}
 
 export function cohortize(summaries) {
   const input = Array.isArray(summaries) ? summaries.filter(isPlainObject) : [];
@@ -74,7 +82,8 @@ export function cohortize(summaries) {
     const model_version = modelVersionOf(summary);
     const token_source = tokenSourceOf(summary);
     const telemetry = summary.telemetry_complete === true ? 'complete' : 'incomplete';
-    const key = `operation=${operation}|model_version=${model_version}|token_source=${token_source}|telemetry=${telemetry}`;
+    const task_type = taskTypeOf(summary);
+    const key = `operation=${operation}|model_version=${model_version}|token_source=${token_source}|telemetry=${telemetry}|task_type=${task_type}`;
 
     let cohort = byKey.get(key);
     if (!cohort) {
@@ -84,6 +93,7 @@ export function cohortize(summaries) {
         model_version,
         token_source,
         telemetry,
+        task_type,
         count: 0,
         denominators: { records: 0, traces: 0 },
         aggregates: {

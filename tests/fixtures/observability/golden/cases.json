@@ -4,7 +4,7 @@
   "generated_by": "authored golden rubric (TASK-014) — compact runs materialized by evaluation/replay.js",
   "pre_registered": {
     "min_cohort_n": 3,
-    "cohorts": ["golden-success", "golden-retry", "golden-gap"],
+    "cohorts": ["golden-success", "golden-retry", "golden-gap", "golden-negative"],
     "versions": {
       "metric_version": "df-m1",
       "engine": "fixture",
@@ -20,6 +20,7 @@
     {
       "case_id": "golden-success-01",
       "cohort": "golden-success",
+      "task_type": "code_edit",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -44,6 +45,7 @@
     {
       "case_id": "golden-success-02",
       "cohort": "golden-success",
+      "task_type": "code_edit",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -68,6 +70,7 @@
     {
       "case_id": "golden-success-03",
       "cohort": "golden-success",
+      "task_type": "code_edit",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -92,6 +95,7 @@
     {
       "case_id": "golden-retry-01",
       "cohort": "golden-retry",
+      "task_type": "repair",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -126,6 +130,7 @@
     {
       "case_id": "golden-retry-02",
       "cohort": "golden-retry",
+      "task_type": "repair",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -160,6 +165,7 @@
     {
       "case_id": "golden-retry-03",
       "cohort": "golden-retry",
+      "task_type": "repair",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -194,6 +200,7 @@
     {
       "case_id": "golden-gap-failure-01",
       "cohort": "golden-gap",
+      "task_type": "recall",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -217,6 +224,7 @@
     {
       "case_id": "golden-gap-dropped-01",
       "cohort": "golden-gap",
+      "task_type": "recall",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -241,6 +249,7 @@
     {
       "case_id": "golden-gap-unknown-01",
       "cohort": "golden-gap",
+      "task_type": "recall",
       "fidelity": { "tag": "POLICY" },
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
@@ -266,6 +275,7 @@
       "case_id": "golden-gap-orphan-01",
       "cohort": "golden-gap",
       "fidelity": { "tag": "POLICY" },
+      "task_type": "recall",
       "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
       "expect": {
         "records_valid": false,
@@ -280,6 +290,106 @@
             { "semantic_name": "execution.started", "span_id": "s1", "dt_ms": 0, "payload": { "operation": "task" } },
             { "semantic_name": "model.completed", "span_id": "s9", "parent_span_id": "span-never-seen", "dt_ms": 40, "payload": { "operation": "gen", "attempt_index": 1, "duration_ms": 30 } },
             { "semantic_name": "execution.completed", "span_id": "s1", "dt_ms": 50, "payload": { "duration_ms": 50, "outcome": "success", "attempts": 1 } }
+          ]
+        },
+        "variant-b": { "same_as": "baseline" }
+      }
+    }
+    ,
+    {
+      "case_id": "golden-negative-forbidden-01",
+      "cohort": "golden-negative",
+      "task_type": "repair",
+      "fidelity": { "tag": "POLICY" },
+      "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
+      "expect": {
+        "evidence": ["execution.started", "model.failed", "execution.failed"],
+        "actions": ["task", "gen"],
+        "forbidden_mistakes": ["execution.failed", "telemetry.dropped"],
+        "verification": { "outcome": "failure" }
+      },
+      "runs": {
+        "baseline": {
+          "records": [
+            { "semantic_name": "execution.started", "span_id": "s1", "dt_ms": 0, "payload": { "operation": "task" } },
+            { "semantic_name": "model.started", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 10, "payload": { "operation": "gen", "attempt_index": 1 } },
+            { "semantic_name": "model.failed", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 120, "payload": { "attempt_index": 1, "duration_ms": 110, "error_code": "TOOL_TIMEOUT" } },
+            { "semantic_name": "execution.failed", "span_id": "s1", "dt_ms": 130, "payload": { "duration_ms": 130, "outcome": "failure", "attempts": 1 } }
+          ]
+        },
+        "variant-b": { "same_as": "baseline" }
+      }
+    },
+    {
+      "case_id": "golden-negative-evidence-01",
+      "cohort": "golden-negative",
+      "task_type": "recall",
+      "fidelity": { "tag": "POLICY" },
+      "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
+      "expect": {
+        "evidence": ["execution.started", "model.completed", "execution.completed", "telemetry.emitted"],
+        "actions": ["task", "gen"],
+        "forbidden_mistakes": ["execution.failed"],
+        "verification": { "outcome": "success" },
+        "bounds": { "tokens_to_success": { "max": 5000 }, "time_to_success_ms": { "max": 5000 } }
+      },
+      "runs": {
+        "baseline": {
+          "records": [
+            { "semantic_name": "execution.started", "span_id": "s1", "dt_ms": 0, "payload": { "operation": "task" } },
+            { "semantic_name": "model.started", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 10, "payload": { "operation": "gen", "attempt_index": 1 } },
+            { "semantic_name": "model.completed", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 160, "payload": { "attempt_index": 1, "duration_ms": 150, "resource": { "value": 750, "source": "PROVIDER" } } },
+            { "semantic_name": "execution.completed", "span_id": "s1", "dt_ms": 170, "payload": { "duration_ms": 170, "outcome": "success" } }
+          ]
+        },
+        "variant-b": { "same_as": "baseline" }
+      }
+    },
+    {
+      "case_id": "golden-negative-unknown-01",
+      "cohort": "golden-negative",
+      "task_type": "recall",
+      "fidelity": { "tag": "POLICY" },
+      "provenance": { "source": "authored_fixture", "recorded_at": "2026-01-01T00:00:00Z" },
+      "expect": {
+        "evidence": ["execution.started", "model.completed", "execution.completed"],
+        "actions": ["task", "gen"],
+        "forbidden_mistakes": ["execution.failed", "telemetry.dropped"],
+        "verification": { "outcome": "success" },
+        "bounds": { "tokens_to_success": { "max": 5000 } }
+      },
+      "runs": {
+        "baseline": {
+          "records": [
+            { "semantic_name": "execution.started", "span_id": "s1", "dt_ms": 0, "payload": { "operation": "task" } },
+            { "semantic_name": "model.started", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 10, "payload": { "operation": "gen", "attempt_index": 1 } },
+            { "semantic_name": "model.completed", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 150, "payload": { "attempt_index": 1, "duration_ms": 140, "resource": { "value": null, "source": "UNKNOWN" } } },
+            { "semantic_name": "execution.completed", "span_id": "s1", "dt_ms": 160, "payload": { "duration_ms": 160, "outcome": "success", "attempts": 1 } }
+          ]
+        },
+        "variant-b": { "same_as": "baseline" }
+      }
+    },
+    {
+      "case_id": "golden-negative-simulated-01",
+      "cohort": "golden-negative",
+      "task_type": "code_edit",
+      "fidelity": { "tag": "SIMULATED" },
+      "provenance": { "source": "synthetic_replay", "recorded_at": "2026-01-01T00:00:00Z" },
+      "expect": {
+        "evidence": ["execution.started", "model.completed", "execution.completed"],
+        "actions": ["task", "gen"],
+        "forbidden_mistakes": ["execution.failed", "telemetry.dropped"],
+        "verification": { "outcome": "success" },
+        "bounds": { "tokens_to_success": { "max": 5000 }, "time_to_success_ms": { "max": 5000 } }
+      },
+      "runs": {
+        "baseline": {
+          "records": [
+            { "semantic_name": "execution.started", "span_id": "s1", "dt_ms": 0, "payload": { "operation": "task" } },
+            { "semantic_name": "model.started", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 10, "payload": { "operation": "gen", "attempt_index": 1 } },
+            { "semantic_name": "model.completed", "span_id": "s2", "parent_span_id": "s1", "dt_ms": 160, "payload": { "attempt_index": 1, "duration_ms": 150, "resource": { "value": 800, "source": "PROVIDER" } } },
+            { "semantic_name": "execution.completed", "span_id": "s1", "dt_ms": 170, "payload": { "duration_ms": 170, "outcome": "success" } }
           ]
         },
         "variant-b": { "same_as": "baseline" }

@@ -16,6 +16,10 @@
  *     forbidden, bounds }, latency, tokens, cohorts, provenance, fidelity,
  *     sample_size, verdict: 'pass'|'fail'|'inconclusive', cases }
  *
+ * `cohorts` blocks are keyed by `task_type` first (falling back to the
+ * case's `cohort` string, then 'unknown') so a mixed-task corpus can never
+ * hide a per-task regression inside a pooled aggregate (Simpson's-paradox
+ * guard, G5-FR05).
  * Everything here is offline and deterministic — no model calls, no IO, no
  * clock, no randomness outside the seeded bootstrap in compareScorecards.
  */
@@ -129,6 +133,9 @@ function evaluateCase(goldenCase, policyId) {
   const base = {
     case_id: replay.case_id,
     cohort: typeof goldenCase.cohort === 'string' ? goldenCase.cohort : 'default',
+    task_type: typeof goldenCase.task_type === 'string' && goldenCase.task_type.length > 0
+      ? goldenCase.task_type
+      : 'unknown',
     fidelity: { tag: replay.tag, limitations: replay.limitations },
   };
   if (!replay.ok) {
@@ -242,6 +249,18 @@ function cohortVerdict(results, minN) {
 }
 
 /**
+ * Stratification block key: `task_type` is the first-class axis; cases
+ * without one fall back to their declared `cohort` string, then 'unknown'.
+ * Mixed-task corpora never pool into a bare global block.
+ */
+function blockKeyOf(result) {
+  return typeof result.task_type === 'string' && result.task_type !== 'unknown'
+    ? result.task_type
+    : (typeof result.cohort === 'string' && result.cohort.length > 0
+      ? result.cohort
+      : 'unknown');
+}
+/**
  * @param {object} corpus — `{ cases: GoldenCase[], pre_registered?, metric_version? }`.
  * @param {string|object} policy — policy id (resolved against
  *   `corpus.pre_registered.policies`) or an inline policy object.
@@ -275,8 +294,9 @@ export function evaluateVariant(corpus, policy) {
     if (typeof result.metrics.tokens_to_success === 'number') {
       tokenValues.push(result.metrics.tokens_to_success);
     }
-    if (!cohorts.has(result.cohort)) cohorts.set(result.cohort, []);
-    cohorts.get(result.cohort).push(result);
+    const blockKey = blockKeyOf(result);
+    if (!cohorts.has(blockKey)) cohorts.set(blockKey, []);
+    cohorts.get(blockKey).push(result);
   }
 
   const cohortReport = {};
@@ -396,7 +416,7 @@ export function compareScorecards(a, b, { seed = 42 } = {}) {
     const pairs = [];
     for (const [id, ca] of aById) {
       const cb = bById.get(id);
-      if (cb && ca.cohort === key && cb.cohort === key && ca.ok && cb.ok) pairs.push([ca, cb]);
+      if (cb && blockKeyOf(ca) === key && blockKeyOf(cb) === key && ca.ok && cb.ok) pairs.push([ca, cb]);
     }
     const tokens = metricDelta(pairs, 'tokens_to_success', seed);
     const time = metricDelta(pairs, 'time_to_success_ms', seed + 1);

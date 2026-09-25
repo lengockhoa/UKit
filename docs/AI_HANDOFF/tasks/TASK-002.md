@@ -1,8 +1,8 @@
 # TASK-002 — Synthetic perturbation detection + replay fidelity pins
 
-- Status: `ready`
+- Status: `done`
 - Size: `L`
-- Owner: `-`
+- Owner: `DominantDragonfly`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §2 G5-FR06, G5-FR07; §4
@@ -96,6 +96,60 @@ node scripts/bench/data-foundation.mjs --perturb
 (chưa có comment)
 
 ## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+Implemented on the single-model host under the standing human-approved
+override (§Model-Tier Guard Override). All changes left uncommitted in
+.worktrees/task-002.
+
+Changes:
+- NEW `src/core/observability/evaluation/perturbation.js` — pure module
+  (no fs/clock/unseeded randomness; mulberry32 identical to the bench
+  corpus generator). Exports `MUTATION_KINDS`,
+  `mutateSummaries(summaries, { seed, plan? })` → `{ summaries, manifest }`,
+  and `detectPerturbations(mutated, baseline, manifest)` →
+  `{ injected, detected, missed[], details[] }`.
+  Mutators edit real TraceSummary structures: drop_record removes a span
+  and raises drops.dropped_count; retry_inflation appends an
+  attempt_index>1 model span and raises retries; cache_miss_spike adds
+  misses and recomputes hit_rate; orphan_span rewrites parent_span_id to
+  an absent id; telemetry_incomplete flips telemetry_complete=false.
+  Candidate selection is eligibility-filtered (e.g. telemetry_incomplete
+  only targets telemetry_complete===true traces) so every injected
+  mutation is genuinely different from its baseline. Detection is
+  measured via real computeFingerprint + detectOpportunities output —
+  fingerprint kind/count divergence, or (once the trace is proven
+  changed by hash) the cluster's inconclusive/non-clean status; an
+  unmutated trace named in the manifest cannot be detected.
+- `scripts/bench/data-foundation.mjs` — new `--perturb` mode and exported
+  `runPerturb({ quiet })` returning `{ code, report }`; the main() call
+  is now guarded by argv[1] === import.meta.url so the script is
+  import-safe for tests. Exit non-zero when missed[] is non-empty.
+- NEW `tests/core/observability/perturbation.test.js` — 7 tests covering
+  every §Test Cases row: all-kinds detection (missed[] empty), empty-plan
+  control (zero detections), telemetry_incomplete → inconclusive with
+  null savings claim, seed determinism, sabotage named in missed[] plus
+  runPerturb end-to-end on the shipped corpus, REPLAY_TAGS /
+  REPLAY_LIMITATIONS pins (POLICY→[], CONTEXT→[imported_content_static_only],
+  SIMULATED→[recorded_inputs_only, no_user_acceptance_observable,
+  no_full_causal_claim], unknown→POLICY), and the support_bundle
+  provenance limitation-append rule.
+
+RED paste (first run, before perturbation.js existed):
+```
+ FAIL  tests/core/observability/perturbation.test.js
+ Error: Failed to load url ../../../src/core/observability/evaluation/perturbation.js
+  (resolved id: ../../../src/core/observability/evaluation/perturbation.js)
+ Test Files  1 failed (1)
+```
+
+Verification (run inside .worktrees/task-002):
+- `yarn vitest run tests/core/observability/perturbation.test.js` → 7/7 PASS.
+- `node scripts/bench/data-foundation.mjs --perturb` → exit 0:
+  `{"bench":"perturb","seed":42,"injected":5,"detected":5,"missed":[]}`
+- Regression: evaluation.test.js 7/7, opportunities.test.js 5/5,
+  analytics.test.js 6/6 PASS; `--analytics` and `--evaluate` exit 0.
 
 ## Reviewer Verdict
 

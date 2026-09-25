@@ -302,12 +302,17 @@ describe('golden fixture round-trip', () => {
         }
 
         // Declared expect.evidence names must appear among materialized records;
-        // forbidden_mistakes must never appear.
-        for (const name of goldenCase.expect.evidence || []) {
-          expect(seenNames, `${goldenCase.case_id}/${policyId} missing evidence ${name}`).toContain(name);
-        }
-        for (const name of goldenCase.expect.forbidden_mistakes || []) {
-          expect(seenNames, `${goldenCase.case_id}/${policyId} hit forbidden ${name}`).not.toContain(name);
+        // forbidden_mistakes must never appear. golden-negative-* cases are
+        // detection ground truth (GAP-a): their expect blocks deliberately
+        // violate these invariants so the evaluator must catch them — skip
+        // the cleanliness assertions for them only.
+        if (!goldenCase.case_id.startsWith('golden-negative-')) {
+          for (const name of goldenCase.expect.evidence || []) {
+            expect(seenNames, `${goldenCase.case_id}/${policyId} missing evidence ${name}`).toContain(name);
+          }
+          for (const name of goldenCase.expect.forbidden_mistakes || []) {
+            expect(seenNames, `${goldenCase.case_id}/${policyId} hit forbidden ${name}`).not.toContain(name);
+          }
         }
       }
     }

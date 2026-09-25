@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 import { summarizeTrace } from '../../../src/core/observability/analytics/summary.js';
+import { cohortize } from '../../../src/core/observability/analytics/cohorts.js';
 import { rebuildIndex } from '../../../src/core/observability/analytics/rebuild.js';
 import { createRecorder } from '../../../src/core/observability/emit/recorder.js';
 import { appendRecord } from '../../../src/core/observability/segments/retention.js';
@@ -244,5 +245,58 @@ describe('rebuildIndex — deterministic rebuild from retained segments', () => 
     expect(result.coverage.quarantined_segments).toBe(1);
     expect(result.coverage.degraded.length).toBeGreaterThan(0);
     expect(result.ok).toBe(false);
+  });
+});
+describe('cohortize — task_type stratification', () => {
+  function syntheticSummary(traceId, taskType, fields = {}) {
+    return {
+      trace_id: traceId,
+      task_type: taskType,
+      metric_version: 'df-m1',
+      telemetry_complete: true,
+      spans: [
+        { span_id: 's1', family: 'exec', parent_span_id: null },
+      ],
+      coverage: { records: 3, spans: 1, open_spans: 0, orphan_spans: 0, duplicate_ends: 0 },
+      resource: { total_value: 100, numeric_count: 1, unknown_count: 0, sources: { PROVIDER: 100 } },
+      ...fields,
+    };
+  }
+
+  it('cohort key gains task_type component; cohorts carry the task_type field', () => {
+    const summaries = [
+      syntheticSummary('t-1', 'code_edit'),
+      syntheticSummary('t-2', 'recall'),
+      syntheticSummary('t-3', 'code_edit'),
+    ];
+    const cohorts = [...cohortize(summaries).values()];
+
+    const edit = cohorts.find((c) => c.task_type === 'code_edit');
+    const recall = cohorts.find((c) => c.task_type === 'recall');
+    expect(edit).toBeDefined();
+    expect(recall).toBeDefined();
+    expect(edit.count).toBe(2);
+    expect(recall.count).toBe(1);
+    expect(edit.key).toContain('task_type=code_edit');
+    expect(recall.key).toContain('task_type=recall');
+  });
+
+  it('summary without task_type lands in an UNKNOWN cohort with its own denominators', () => {
+    const summaries = [
+      syntheticSummary('t-1', 'code_edit'),
+      syntheticSummary('t-2', undefined),
+    ];
+    delete summaries[1].task_type;
+    const cohorts = [...cohortize(summaries).values()];
+
+    const unknown = cohorts.find((c) => c.task_type === 'UNKNOWN');
+    expect(unknown).toBeDefined();
+    expect(unknown.key).toContain('task_type=UNKNOWN');
+    expect(unknown.count).toBe(1);
+    expect(unknown.denominators.traces).toBe(1);
+    expect(unknown.denominators.records).toBe(3);
+    // never coerced into the named task_type bucket
+    const edit = cohorts.find((c) => c.task_type === 'code_edit');
+    expect(edit.count).toBe(1);
   });
 });

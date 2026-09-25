@@ -75,20 +75,25 @@ describe('evaluateVariant — before/after policy comparison', () => {
         checked: expect.any(Number),
         violated: expect.any(Number),
       });
-      expect(sc.cohorts['golden-retry'].n).toBe(3);
-      expect(sc.cohorts['golden-retry'].tokens.n).toBe(3);
-      expect(sc.cohorts['golden-retry'].latency.n).toBe(3);
-      expect(sc.fidelity.tags.POLICY).toBe(corpus.cases.length);
+      // cohort blocks are keyed by task_type (G5-FR05): repair holds the
+      // 3 golden-retry cases plus the golden-negative-forbidden case.
+      expect(sc.cohorts.repair.n).toBe(4);
+      expect(sc.cohorts.repair.tokens.n).toBe(3);
+      expect(sc.cohorts.repair.latency.n).toBe(3);
+      expect(sc.fidelity.tags.POLICY).toBe(corpus.cases.length - 1);
+      expect(sc.fidelity.tags.SIMULATED).toBe(1);
     }
-    expect(a.verdict).toBe('pass');
-    expect(b.verdict).toBe('pass');
+    // the corpus now ships expected-negative cases: a recorded
+    // forbidden-mistake episode is honestly reported as a failed stratum.
+    expect(a.verdict).toBe('fail');
+    expect(b.verdict).toBe('fail');
 
     const cmp = compareScorecards(a, b, { seed: 42 });
-    const retry = cmp.cohorts['golden-retry'];
-    expect(retry.n_paired).toBe(3);
-    // variant-b avoids the correction → strictly cheaper on every paired case.
+    const retry = cmp.cohorts.repair;
+    expect(retry.n_paired).toBe(4);
+    // variant-b avoids the correction on the three retry cases → strictly
+    // cheaper on every paired case.
     expect(retry.tokens_to_success.mean_delta).toBeLessThan(0);
-    expect(Array.isArray(retry.tokens_to_success.ci95)).toBe(true);
     expect(retry.tokens_to_success.ci95[1]).toBeLessThan(0);
     // tokens/latency are proxies — the comparison must say so explicitly.
     expect(cmp.notes.join(' ')).toMatch(/proxy/i);
@@ -227,21 +232,152 @@ describe('evaluateVariant — insufficient sample', () => {
 });
 
 describe('bench chain intact', () => {
-  it('--evaluate runs the paired corpus with fixed seed and reports variance', () => {
+  it('--evaluate reports honest fail verdicts for the negative-case strata', () => {
     const r = runCli(['--evaluate']);
-    expect(r.status, r.stderr).toBe(0);
+    // golden-negative-* cases carry forbidden/unmet expected outcomes →
+    // every policy scorecard reports a failed task_type stratum → exit 1.
+    expect(r.status, r.stderr).toBe(1);
     const report = JSON.parse(r.stdout);
     expect(report.bench).toBe('evaluate');
     expect(report.seed).toBe(42);
-    expect(report.scorecards.baseline.verdict).toBe('pass');
-    expect(report.scorecards['variant-b'].verdict).toBe('pass');
-    expect(report.comparison.cohorts['golden-retry'].tokens_to_success.ci95).toBeTruthy();
+    expect(report.scorecards.baseline.verdict).toBe('fail');
+    expect(report.scorecards['variant-b'].verdict).toBe('fail');
+    expect(report.scorecards.baseline.cohorts.repair.quality.violated).toBeGreaterThanOrEqual(1);
+    expect(report.comparison.cohorts.repair.tokens_to_success.ci95).toBeTruthy();
   });
 
   it('--fixture, --recorder, --analytics still behave per their tasks', () => {
     for (const flag of ['--fixture', '--recorder', '--analytics']) {
       const r = runCli([flag]);
       expect(r.status, `${flag}: ${r.stderr}`).toBe(0);
+    }
+  });
+});
+describe('evaluateVariant — negative golden cases', () => {
+  it('forbidden-mistake hit is detected from replayed records → quality violated', () => {
+    const corpus = loadGolden();
+    const sc = evaluateVariant(corpus, 'baseline');
+    const result = sc.cases.find((c) => c.case_id === 'golden-negative-forbidden-01');
+
+    expect(result.ok).toBe(true);
+    expect(result.quality).toBe('violated');
+    expect(result.forbidden_mistakes.hits).toContain('execution.failed');
+    expect(sc.cohorts[result.task_type].quality.violated).toBeGreaterThanOrEqual(1);
+  });
+
+  it('missing required evidence → quality unmet (never collapsed into violated)', () => {
+    const corpus = loadGolden();
+    const sc = evaluateVariant(corpus, 'baseline');
+    const result = sc.cases.find((c) => c.case_id === 'golden-negative-evidence-01');
+
+    expect(result.ok).toBe(true);
+    expect(result.quality).toBe('unmet');
+    expect(result.evidence.missing).toContain('telemetry.emitted');
+    expect(result.forbidden_mistakes.hits).toEqual([]);
+  });
+
+  it('bound unmeasurable (usage unknown) → quality unknown', () => {
+    const corpus = loadGolden();
+    const sc = evaluateVariant(corpus, 'baseline');
+    const result = sc.cases.find((c) => c.case_id === 'golden-negative-unknown-01');
+
+    expect(result.ok).toBe(true);
+    expect(result.quality).toBe('unknown');
+    expect(result.bounds.unknown).toBeGreaterThanOrEqual(1);
+  });
+
+  it('SIMULATED fidelity dominates clean records → quality unknown regardless', () => {
+    const corpus = loadGolden();
+    const sc = evaluateVariant(corpus, 'baseline');
+    const result = sc.cases.find((c) => c.case_id === 'golden-negative-simulated-01');
+
+    expect(result.ok).toBe(true);
+    expect(result.fidelity.tag).toBe('SIMULATED');
+    expect(result.quality).toBe('unknown');
+    expect(result.evidence.missing).toEqual([]);
+    expect(sc.fidelity.tags.SIMULATED).toBe(1);
+  });
+});
+
+describe('evaluateVariant — task_type stratification', () => {
+  it('every corpus case carries task_type; scorecard cohorts key by task_type with per-block quality', () => {
+    const corpus = loadGolden();
+    for (const c of corpus.cases) {
+      expect(typeof c.task_type).toBe('string');
+      expect(c.task_type.length).toBeGreaterThan(0);
+    }
+
+    const sc = evaluateVariant(corpus, 'baseline');
+    const types = new Set(corpus.cases.map((c) => c.task_type));
+    expect(types.size).toBeGreaterThanOrEqual(2);
+
+    for (const type of types) {
+      const block = sc.cohorts[type];
+      expect(block).toBeDefined();
+      expect(block.n).toBe(corpus.cases.filter((c) => c.task_type === type).length);
+      expect(block.quality.met).toBeGreaterThanOrEqual(0);
+      expect(block.cases.length).toBe(block.n);
+    }
+
+    const result = sc.cases.find((c) => c.case_id === 'golden-negative-evidence-01');
+    expect(result.task_type).toBe('recall');
+  });
+
+  it('two task_types with opposite outcomes stay separated — no pooled pass label', () => {
+    const bad = {
+      case_id: 'mix-bad',
+      cohort: 'mixed',
+      task_type: 'edit',
+      fidelity: { tag: 'POLICY' },
+      expect: {
+        evidence: ['execution.completed'],
+        forbidden_mistakes: ['execution.failed'],
+      },
+      runs: {
+        baseline: {
+          records: [
+            rec('execution.started', 's1', 0, { operation: 'task' }),
+            rec('execution.failed', 's1', 50, { outcome: 'failure' }),
+          ],
+        },
+      },
+    };
+    const good = {
+      case_id: 'mix-good',
+      cohort: 'mixed',
+      task_type: 'recall',
+      fidelity: { tag: 'POLICY' },
+      expect: {
+        evidence: ['execution.completed'],
+        verification: { outcome: 'success' },
+      },
+      runs: { baseline: successRun(400) },
+    };
+    const corpus = {
+      metric_version: 'df-m1',
+      cases: [bad, good],
+      pre_registered: { min_cohort_n: 1 },
+    };
+
+    const sc = evaluateVariant(corpus, 'baseline');
+    expect(sc.cohorts.edit.quality.violated).toBe(1);
+    expect(sc.cohorts.edit.verdict).toBe('fail');
+    expect(sc.cohorts.recall.quality.met).toBe(1);
+    expect(sc.cohorts.recall.verdict).toBe('pass');
+    // stratified corpora never get a bare global pool hiding the regression.
+    expect(sc.cohorts.mixed).toBeUndefined();
+    expect(sc.verdict).toBe('fail');
+  });
+
+  it('existing ten cases keep prior expected labels after task_type addition', () => {
+    const corpus = loadGolden();
+    const sc = evaluateVariant(corpus, 'baseline');
+    const legacy = sc.cases.filter((c) => c.case_id.startsWith('golden-success')
+      || c.case_id.startsWith('golden-retry')
+      || c.case_id.startsWith('golden-gap'));
+    expect(legacy).toHaveLength(10);
+    for (const result of legacy) {
+      expect(result.quality).toBe('met');
     }
   });
 });
