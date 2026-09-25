@@ -121,3 +121,12 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (SoftPartridge)
+- RED_OUTPUT: `FAIL tests/bench/memoryBench.test.js — 6 skipped/1 failed (runner absent: spawnSync ENOENT → status null ≠ 0)`; after implementation: 6/6 pass.
+- FILES: `scripts/bench/memory-bench.mjs` (new), `tests/bench/memoryBench.test.js` (new). No `src/` changes.
+- DESIGN: temp project store at `<tmp>/project/.ukit/storage/memory/v2/records.json`; temp HOME registry binds project root → `proj-alpha` (the corpus's boundProjectId) so CLI + inproc probes share one identity. Inline `lexical` replicates retrieval.js tokenize/score/eligible() semantics; `--variant-module` (default `memory-ablation.mjs`) supplies other variants — missing module → `unsupported`, never silent. Surfaces: inproc (per-query × runs), cli (cold=first run, warm=rest), route/reinject optional probes. Write burst 4×10 via `bin/ukit memory --user add` on temp HOME. `complete:false` when any verdict is error/fail; exit 0 (verdicts are data).
+- VERIFY: `vitest run tests/bench/memoryBench.test.js` → 6/6 pass; corpus gen + `--variants lexical --runs 3 --surfaces inproc` → report.json+md written, complete=true; `--surfaces inproc,cli` → cli cold/warm p95≈60ms, writeBurst 40/40 persisted, 0 lost updates; `git diff --check` clean.
+- NOTE: p@5=0.04 on small tier is expected — planted relevant records carry random project_ids and only ~1/3 are eligible under the proj-alpha binding; that is corpus/policy data for G3, not a runner defect. Changes left UNCOMMITTED.
