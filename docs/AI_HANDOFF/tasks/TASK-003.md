@@ -1,7 +1,6 @@
 # TASK-003 — JSONL journal + guarded state + migration prototype + crash windows
 
-- Status: `ready`
-- Size: `L`
+- Status: `pending_review`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3 W2
@@ -71,3 +70,12 @@ yarn vitest run tests/core/agentRuntime/eventStore.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- **Model:** devin/swe-2 (feature-implementer, worktree `.worktrees/task-003`)
+- **RED:** `vitest run tests/core/agentRuntime/eventStore.test.js` failed (module missing) before implementation.
+- **GREEN:** same command → 10/10 tests pass.
+- **Files:** `src/core/agentRuntime/eventStore.js`, `tests/core/agentRuntime/eventStore.test.js` (both new, uncommitted).
+- **§6 crash-window coverage:** all 5 rows tested — registration/orphaned (`recoverContinuations` → `orphaned`, consume rejects `orphaned_continuation`), truncated tail discard + cursor recovery, transition-commit gap via injected `hooks.beforeWrite` + `deriveOperationState` replay, consumption re-delivery idempotent via consumptionKey/eventId, migration atomic temp+rename + fail-closed on corrupt input (no partial output).
+- **Notes:** register-before-start enforced structurally (module exposes no start API). Migration is deterministic (sorted files, fixed key order) — 3 runs byte-identical. Corrupt mid-file journal rejects reads AND appends (`journal_corrupt`). Flag wiring (`decisionRuntime.contract`, off default) is TASK-004's scope — this module reads no config.

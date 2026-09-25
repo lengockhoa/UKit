@@ -1,0 +1,376 @@
+/**
+ * agentRuntime/eventStore.js — decision-first-runtime G1 storage prototype
+ * (SPEC §4, §5 G1-FR03/05/06, §6 crash windows).
+ *
+ * Layout under `dir`:
+ *   events/<operationId>.jsonl  append-only SemanticEvent journal (truth)
+ *   state/<operationId>.json    guarded operation state (cache — replay wins)
+ *   continuations.jsonl         durable continuation registrations
+ *   consumptions.jsonl          durable consumptionKey records
+ *
+ * Crash windows (SPEC §6):
+ *   - continuation registration: appended to continuations.jsonl BEFORE the
+ *     operation is started — the API has no "start"; a registered continuation
+ *     whose operation journal never appears is `orphaned` and never auto-fires.
+ *   - event append: a crash mid-line leaves a truncated tail; readers discard
+ *     the tail and the last good seq remains the cursor.
+ *   - transition commit: state file is a cache; replay derives state from the
+ *     journal — no event is ever lost to a missing state write.
+ *   - consumption commit: consumptionKey records are checked before
+ *     consumption; a re-delivery of the same consuming event is an idempotent
+ *     no-op (duplicate), never a second consumption.
+ *   - migration: output is written to temp files then atomically renamed;
+ *     corrupt input fails closed before any output is produced.
+ *
+ * Prototype scope (omp, flag-gated by TASK-004 — this module performs no
+ * config reads and writes nothing unless called).
+ */
+
+import { promises as fs } from 'node:fs';
+import path from 'node:path';
+
+import {
+  CONTRACT_VERSION,
+  validateSemanticEvent,
+  validateEventOrder,
+} from './contract.js';
+
+export class EventStoreError extends Error {
+  constructor(code, message) {
+    super(message ?? code);
+    this.name = 'EventStoreError';
+    this.code = code;
+  }
+}
+
+const JOURNAL_DIR = 'events';
+const STATE_DIR = 'state';
+const CONTINUATIONS_FILE = 'continuations.jsonl';
+const CONSUMPTIONS_FILE = 'consumptions.jsonl';
+
+const journalPath = (dir, operationId) =>
+  path.join(dir, JOURNAL_DIR, `${operationId}.jsonl`);
+const statePath = (dir, operationId) =>
+  path.join(dir, STATE_DIR, `${operationId}.json`);
+
+async function pathExists(p) {
+  try {
+    await fs.access(p);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Atomic write: temp file + fsync + rename (SPEC §6 migration/state windows). */
+async function writeFileAtomic(target, data) {
+  const tmp = `${target}.tmp-${process.pid}`;
+  const handle = await fs.open(tmp, 'w');
+  try {
+    await handle.writeFile(data, 'utf8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+  await fs.rename(tmp, target);
+}
+
+/** Append one line and fsync. */
+async function appendLine(file, obj) {
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  const handle = await fs.open(file, 'a');
+  try {
+    await handle.writeFile(`${JSON.stringify(obj)}\n`, 'utf8');
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
+ * Parse a journal file. Returns `{ events, truncatedTail }`:
+ * - a final line without a terminating newline or with unparseable JSON is a
+ *   crash-truncated tail → discarded, `truncatedTail: true` (logged by caller).
+ * - a malformed line mid-file is corruption → throws journal_corrupt.
+ */
+async function parseJournalFile(file) {
+  if (!(await pathExists(file))) return { events: [], truncatedTail: false };
+  const raw = await fs.readFile(file, 'utf8');
+  if (raw.length === 0) return { events: [], truncatedTail: false };
+
+  const endsWithNewline = raw.endsWith('\n');
+  const lines = raw.split('\n');
+  if (endsWithNewline) lines.pop(); // trailing empty segment
+
+  const events = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line === '') continue;
+    const isLast = i === lines.length - 1;
+    try {
+      events.push(JSON.parse(line));
+    } catch {
+      if (isLast && !endsWithNewline) {
+        // crash mid-write: truncated tail is recoverable
+        return { events, truncatedTail: true };
+      }
+      throw new EventStoreError(
+        'journal_corrupt',
+        `corrupt journal line ${i + 1} in ${file}`,
+      );
+    }
+  }
+  return { events, truncatedTail: false };
+}
+
+/**
+ * Scan the journal and build the ordering cursor. Mirrors readJournal's
+ * semantics: truncated tail is skipped; mid-file corruption throws.
+ */
+async function loadCursor(dir, operationId) {
+  const { events, truncatedTail } = await parseJournalFile(journalPath(dir, operationId));
+  if (truncatedTail) {
+    // eslint-disable-next-line no-console
+    console.warn(`eventStore: discarded truncated tail line in journal for ${operationId}`);
+  }
+  const cursor = { lastSeq: 0, seenEventIds: new Set() };
+  for (const event of events) {
+    const v = validateEventOrder(event, cursor);
+    if (!v.ok) {
+      throw new EventStoreError(v.code, `journal seq violation at seq ${event.seq}`);
+    }
+  }
+  return cursor;
+}
+
+/**
+ * Append a validated SemanticEvent to the operation journal. Envelope and
+ * ordering are validated against contract.js; duplicate eventId/seq is an
+ * idempotent no-op; a future seq rejects out_of_order. The line is fsync'd
+ * before returning — once this resolves, the event survives a crash.
+ *
+ * @param {string} dir store root
+ * @param {object} event SemanticEvent (contract v1)
+ * @param {object} [opts] `{ hooks: { afterAppend } }` — test fault injection
+ * @returns {Promise<{seq:number, duplicate?:boolean}>}
+ */
+export async function appendEvent(dir, event, opts = {}) {
+  const shape = validateSemanticEvent(event);
+  if (!shape.ok) throw new EventStoreError(shape.code, shape.code);
+
+  const cursor = await loadCursor(dir, event.operationId);
+  const order = validateEventOrder(event, cursor);
+  if (!order.ok) throw new EventStoreError(order.code, order.code);
+  if (order.duplicate) return { seq: event.seq, duplicate: true };
+
+  await appendLine(journalPath(dir, event.operationId), event);
+  await opts.hooks?.afterAppend?.(event);
+  return { seq: event.seq };
+}
+
+/**
+ * Read an operation journal in seq order. Truncated tail lines are discarded
+ * (crash-mid-write); mid-file corruption throws journal_corrupt.
+ *
+ * @param {string} dir
+ * @param {string} operationId
+ * @returns {AsyncIterable<object>}
+ */
+export async function* readJournal(dir, operationId) {
+  const { events, truncatedTail } = await parseJournalFile(journalPath(dir, operationId));
+  if (truncatedTail) {
+    // eslint-disable-next-line no-console
+    console.warn(`eventStore: discarded truncated tail line in journal for ${operationId}`);
+  }
+  for (const event of events) {
+    const shape = validateSemanticEvent(event);
+    if (!shape.ok) {
+      throw new EventStoreError('journal_corrupt', `invalid event envelope at seq ${event?.seq}`);
+    }
+    yield event;
+  }
+}
+
+/**
+ * Write the guarded operation state file (cache only — the journal is truth).
+ * Atomic temp+rename+fsync.
+ *
+ * @param {string} dir
+ * @param {string} operationId
+ * @param {object} state `{ state, ...meta }`
+ * @param {object} [opts] `{ hooks: { beforeWrite } }` — test fault injection
+ */
+export async function writeOperationState(dir, operationId, state, opts = {}) {
+  await opts.hooks?.beforeWrite?.();
+  const file = statePath(dir, operationId);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await writeFileAtomic(file, `${JSON.stringify({ operationId, ...state, contractVersion: CONTRACT_VERSION })}\n`);
+}
+
+/**
+ * Derive operation state by replaying `operation.transition` events. Proves
+ * the state file is a cache: a crash between event append and state write
+ * loses nothing.
+ *
+ * @returns {Promise<{state:string|null, lastSeq:number}>}
+ */
+export async function deriveOperationState(dir, operationId) {
+  let state = null;
+  let lastSeq = 0;
+  for await (const event of readJournal(dir, operationId)) {
+    lastSeq = event.seq;
+    if (event.eventType === 'operation.transition' && event.safePayload?.to) {
+      state = event.safePayload.to;
+    }
+  }
+  return { operationId, state, lastSeq };
+}
+
+/**
+ * Durably register a continuation BEFORE the operation it waits on can be
+ * started (register-before-start invariant — this module exposes no "start"
+ * API, so registration always precedes any operation activity a caller
+ * performs). Appended fsync'd to continuations.jsonl.
+ *
+ * @param {string} dir
+ * @param {object} continuation `{continuationId, planVersion, nodeId, operationId, afterSeq, selector, consumptionKey}`
+ */
+export async function registerContinuation(dir, continuation) {
+  for (const f of ['continuationId', 'operationId', 'nodeId', 'consumptionKey']) {
+    if (typeof continuation?.[f] !== 'string' || continuation[f] === '') {
+      throw new EventStoreError('malformed_continuation', `missing ${f}`);
+    }
+  }
+  const record = { ...continuation, status: 'registered' };
+  await appendLine(path.join(dir, CONTINUATIONS_FILE), record);
+  return record;
+}
+
+async function readRecords(file) {
+  if (!(await pathExists(file))) return [];
+  const raw = await fs.readFile(file, 'utf8');
+  return raw.split('\n').filter((l) => l !== '').map((l) => JSON.parse(l));
+}
+
+/**
+ * Recovery pass: registered continuations whose operation journal never
+ * appeared are marked `orphaned` and never auto-fire (SPEC §6 row 1).
+ *
+ * @returns {Promise<object[]>} continuations with resolved status
+ */
+export async function recoverContinuations(dir) {
+  const records = await readRecords(path.join(dir, CONTINUATIONS_FILE));
+  const out = [];
+  for (const c of records) {
+    const hasJournal = await pathExists(journalPath(dir, c.operationId));
+    out.push({ ...c, status: hasJournal ? c.status : 'orphaned' });
+  }
+  return out;
+}
+
+/**
+ * Consume a continuation for a delivered event. Idempotent on
+ * `consumptionKey` plus the consuming event's `eventId`: a re-delivery of the
+ * same event is a duplicate no-op even if the crash window hit between
+ * consumption and the key record (SPEC §6 row 4).
+ *
+ * @returns {Promise<{consumed:boolean, duplicate?:boolean}>}
+ */
+export async function consumeContinuation(dir, continuationId, event) {
+  const records = await readRecords(path.join(dir, CONTINUATIONS_FILE));
+  const cont = records.find((c) => c.continuationId === continuationId);
+  if (!cont) throw new EventStoreError('unknown_continuation', continuationId);
+  if (cont.status === 'orphaned') {
+    throw new EventStoreError('orphaned_continuation', continuationId);
+  }
+
+  const consumptionFile = path.join(dir, CONSUMPTIONS_FILE);
+  const consumed = await readRecords(consumptionFile);
+  const hit = consumed.find(
+    (r) => r.consumptionKey === cont.consumptionKey || r.eventId === event.eventId,
+  );
+  if (hit) return { consumed: false, duplicate: true };
+
+  await appendLine(consumptionFile, {
+    continuationId,
+    consumptionKey: cont.consumptionKey,
+    eventId: event.eventId,
+    seq: event.seq,
+    consumedAt: new Date().toISOString(),
+  });
+  return { consumed: true };
+}
+
+/**
+ * Migration prototype v0→v1. Reads a v0 journal dir (`<op>.jsonl` files with
+ * `{id,op,n,kind,at,data}` lines), emits contract-v1 SemanticEvent JSONL files
+ * in `outDir`. Deterministic: key order fixed, file order sorted → N runs on
+ * the same input are byte-identical. Corrupt input fails closed BEFORE any
+ * output is written; output lands via temp file + atomic rename per journal.
+ *
+ * @param {string} fromDir directory containing v0 `<op>.jsonl` files
+ * @param {string} outDir output directory
+ * @param {object} opts `{ from: 0, to: 1 }`
+ * @returns {Promise<{migrated:number}>}
+ */
+export async function migrateJournal(fromDir, outDir, opts = {}) {
+  const { from = 0, to = CONTRACT_VERSION } = opts;
+  if (from !== 0 || to !== CONTRACT_VERSION) {
+    throw new EventStoreError('unsupported_migration', `v${from}→v${to}`);
+  }
+
+  let names;
+  try {
+    names = (await fs.readdir(fromDir)).filter((n) => n.endsWith('.jsonl')).sort();
+  } catch {
+    throw new EventStoreError('journal_missing', fromDir);
+  }
+
+  // Phase 1: fully transform all input in memory — fail closed before any
+  // output write (no partial migration state).
+  const outputs = [];
+  for (const name of names) {
+    const raw = await fs.readFile(path.join(fromDir, name), 'utf8');
+    const lines = raw.split('\n').filter((l) => l !== '');
+    const events = [];
+    for (let i = 0; i < lines.length; i += 1) {
+      let rec;
+      try {
+        rec = JSON.parse(lines[i]);
+      } catch {
+        throw new EventStoreError('journal_corrupt', `${name} line ${i + 1}`);
+      }
+      if (
+        typeof rec?.id !== 'string' || typeof rec?.op !== 'string'
+        || !Number.isInteger(rec?.n) || typeof rec?.kind !== 'string'
+        || typeof rec?.at !== 'string'
+      ) {
+        throw new EventStoreError('journal_corrupt', `${name} line ${i + 1}: malformed v0 record`);
+      }
+      events.push({
+        eventId: rec.id,
+        operationId: rec.op,
+        seq: rec.n,
+        eventType: rec.kind === 'transition' ? 'operation.transition' : rec.kind,
+        observedAt: rec.at,
+        producerVersion: 'migrated-v0',
+        contractVersion: CONTRACT_VERSION,
+        privacyClass: 'internal',
+        artifactRefs: [],
+        safePayload: rec.data ?? {},
+      });
+      const shape = validateSemanticEvent(events[events.length - 1]);
+      if (!shape.ok) {
+        throw new EventStoreError('journal_corrupt', `${name} line ${i + 1}: ${shape.code}`);
+      }
+    }
+    outputs.push({ name, body: events.map((e) => JSON.stringify(e)).join('\n') + (events.length ? '\n' : '') });
+  }
+
+  // Phase 2: write each output via temp + atomic rename.
+  await fs.mkdir(outDir, { recursive: true });
+  for (const { name, body } of outputs) {
+    await writeFileAtomic(path.join(outDir, name), body);
+  }
+  return { migrated: outputs.reduce((n, o) => n + (o.body ? o.body.trimEnd().split('\n').length : 0), 0) };
+}

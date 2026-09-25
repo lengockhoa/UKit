@@ -115,8 +115,10 @@ crash → `recovery_required`).
 
 ## 8. Open questions / defaults
 
-- Flag name: `decisionRuntime.contract` under existing `runtimeConfig`
-  feature-stage pattern (default `off`); executor confirms exact key path.
+- Flag name (confirmed, TASK-004): `decisionRuntime.contract` under the
+  existing `runtimeConfig` feature-stage pattern — the stage key is
+  `decisionRuntime.contract.stage`, default `off`; absent/malformed resolves
+  `off` and never promotes.
 - Journal location: `.ukit/storage/agent-runtime/` project-local, created only
   when flag on.
 - DF event-store reuse: deferred — G1 owns a minimal journal; merging with

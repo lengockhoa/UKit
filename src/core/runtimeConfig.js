@@ -447,6 +447,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     continuity: {
       resumableRun: { stage: 'off' },
     },
+    // C63 DR-02 decision-first-runtime G1 (SPEC §2 G1-FR07). Pinned key —
+    // `decisionRuntime.contract` gates the agentRuntime contract/eventStore
+    // prototype; absence or malformed stage resolves 'off' → zero files
+    // written under .ukit/storage/agent-runtime/, zero behavior change.
+    decisionRuntime: {
+      contract: { stage: 'off' },
+    },
+
     // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
     // zero calls and zero prompt content when off; no auto-promotion.
     experiments: {
@@ -737,6 +745,21 @@ export function validateRuntimeConfig(config) {
         errors.push('continuity.resumableRun must be an object.');
       } else {
         pushStageError(errors, config.continuity.resumableRun, 'continuity.resumableRun');
+      }
+    }
+  }
+
+  // C63 DR-02 decisionRuntime — optional-present; contract carries one stage
+  // key (pinned: decisionRuntime.contract). Absent → valid; malformed stage →
+  // error + resolver falls back to 'off'.
+  if (config.decisionRuntime !== undefined) {
+    if (!isPlainObject(config.decisionRuntime)) {
+      errors.push('decisionRuntime must be an object.');
+    } else if (config.decisionRuntime.contract !== undefined) {
+      if (!isPlainObject(config.decisionRuntime.contract)) {
+        errors.push('decisionRuntime.contract must be an object.');
+      } else {
+        pushStageError(errors, config.decisionRuntime.contract, 'decisionRuntime.contract');
       }
     }
   }

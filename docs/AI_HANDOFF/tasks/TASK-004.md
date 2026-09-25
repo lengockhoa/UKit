@@ -67,3 +67,13 @@ yarn vitest run tests/core/agentRuntime/flagOff.test.js
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- Status: done (pending_review)
+- Model: devin/swe-2
+- Files: `src/core/runtimeConfig.js` (+`decisionRuntime.contract` default `{stage:'off'}`, +validator block after `continuity`), `tests/core/agentRuntime/flagOff.test.js` (new, 5 tests), `docs/AI_HANDOFF/SPEC.md` §8 (pinned `decisionRuntime.contract.stage`).
+- RED: 2/5 failing before impl (malformed/non-object cases); GREEN after.
+- VERIFY: `yarn vitest run tests/core/agentRuntime/flagOff.test.js` → 5/5 pass. `contract.test.js` all pass; `runtimeConfig.test.js` 1 pre-existing env failure (`ENOENT .ukit/storage/config.json` — gitignored file absent in worktree; fails identically on clean stash), unrelated.
+- Parity: `loadRuntimeConfig` on fresh tmp project with flag absent → stage `off`, `.ukit/storage/agent-runtime/` never created (ENOENT asserted).
+- ADR: SPEC §5 (JSONL+guarded files, SQLite deferred) unchanged — implementation uses JSONL journal; §8 wording updated to match shipped stage-pattern key.
