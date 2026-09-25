@@ -1,0 +1,18 @@
+{
+  "schema": "g3-gateway-measurement/1",
+  "availability": "unavailable",
+  "samples": 0,
+  "attempted": 20,
+  "failures": 20,
+  "p50Ms": null,
+  "p95Ms": null,
+  "minMs": null,
+  "maxMs": null,
+  "checkpoint": "unic-decision/laya",
+  "cost": "unknown",
+  "measuredAt": "2026-09-25T05:04:08.118Z",
+  "gitSha": "d3557cfd515f01ccc7254618e31934d1aba9b3a2",
+  "errorClass": "endpoint-rejected",
+  "endpointSource": "claude-settings",
+  "partial": true
+}

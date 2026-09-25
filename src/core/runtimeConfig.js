@@ -455,6 +455,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     decisionRuntime: {
       contract: { stage: 'off' },
       supervisor: { stage: 'off' },
+      scheduler: { stage: 'off' },
     },
 
     // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
@@ -759,7 +760,7 @@ export function validateRuntimeConfig(config) {
     if (!isPlainObject(config.decisionRuntime)) {
       errors.push('decisionRuntime must be an object.');
     } else {
-      for (const key of ['contract', 'supervisor']) {
+      for (const key of ['contract', 'supervisor', 'scheduler']) {
         const stageKey = config.decisionRuntime[key];
         if (stageKey === undefined) continue;
         if (!isPlainObject(stageKey)) {

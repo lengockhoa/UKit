@@ -85,3 +85,20 @@ ls docs/AI_HANDOFF/inventory/g3-gateway-measurement.json docs/AI_HANDOFF/invento
 (chưa có comment)
 
 ---
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Probe: `node scripts/measure-decision-gateway.mjs` — 20 real requestBatch
+  samples attempted via createDecisionClient + gatewayProbe env indirection
+  (endpoint source: claude-settings).
+- Result: availability=`unavailable`, errorClass=`endpoint-rejected`
+  (gateway answered HTTP but rejected the C13 tools batch — 400/404/422);
+  samples=0, p50/p95=null, cost=`unknown` (no provider `usage` block —
+  estimates forbidden), checkpoint recorded as `unic-decision/laya`.
+  Recorded `unavailable` is a passing measurement per task spec.
+- Artifacts: docs/AI_HANDOFF/inventory/g3-gateway-measurement.{json,md}
+  written with real probe output; nothing fabricated.
+- Kept script `scripts/measure-decision-gateway.mjs` + test
+  `tests/decision/gatewayMeasurement.test.js` (8 tests pass — artifact
+  writer schema, percentile, extractCost, partial/unavailable paths).
+- Status: ready → pending_review.

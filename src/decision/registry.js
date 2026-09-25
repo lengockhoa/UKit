@@ -23,6 +23,7 @@ export const DECISION_FAMILIES = new Set([
   'review',
   'resume',
   'learn',
+  'runtime',
 ]);
 
 export const DECISION_KINDS = new Set(['choice', 'noul', 'score']);
@@ -37,9 +38,10 @@ export const CACHE_SENSITIVITY = new Set([
   'verified-native-update',
   'none',
 ]);
-
 // Stable dotted key ending in an explicit schema version: `family.name.vN`.
-const DECISION_KEY_PATTERN = /^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*\.v[0-9]+$/;
+// Segments allow `[a-z0-9_-]` — registered runtime keys (runtime.stall_action.v1,
+// runtime.wake_needed.v1, runtime.safe_retry.v1) use snake_case segments.
+const DECISION_KEY_PATTERN = /^[a-z][a-z0-9_-]*(\.[a-z0-9_-]+)*\.v[0-9]+$/;
 
 const REQUIRED_STRING_FIELDS = [
   'decisionKey',
@@ -280,7 +282,7 @@ function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-function validateEntry(entry, index, seen) {
+export function validateEntry(entry, index, seen) {
   const label = isPlainObject(entry) && typeof entry.decisionKey === 'string'
     ? entry.decisionKey
     : `entry[${index}]`;

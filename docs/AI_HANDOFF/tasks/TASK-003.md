@@ -1,6 +1,6 @@
 # TASK-003 — Registered semantic decisions + bounded fallback + scheduler flag (runtimeDecide.js)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -91,3 +91,13 @@ yarn vitest run tests/decision/runtimeDecide.test.js tests/decision/flagOffSched
 (chưa có comment)
 
 ---
+
+---
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- FILES: `src/decision/runtimeDecide.js` (new: `createRuntimeDecider` + `RUNTIME_DECISIONS` 3 entries), `src/decision/registry.js` (added `'runtime'` family; exported `validateEntry`; widened `DECISION_KEY_PATTERN` segment charset to `[a-z0-9_-]` — frozen keys `runtime.stall_action.v1`/`wake_needed`/`safe_retry` use snake_case and were otherwise unregistrable), `src/core/runtimeConfig.js` (`decisionRuntime.scheduler` `{stage:'off'}` default + validation loop `['contract','supervisor','scheduler']`), `tests/decision/runtimeDecide.test.js` (new, 14 tests), `tests/decision/flagOffScheduler.test.js` (new, 6 tests, parity with flagOffSupervisor).
+- RED: `yarn vitest run tests/decision/runtimeDecide.test.js tests/decision/flagOffScheduler.test.js` failed pre-implementation (missing module; unknown scheduler key).
+- VERIFY: same command → 20/20 pass. Regression: `tests/decision` + `tests/core/agentRuntime` + `tests/core/runtimeConfig.test.js` → 287/288; single failure `orchestration.permissionMode` confirmed pre-existing on base commit d3557cfd (stash-verified, unrelated).
+- NOTES: `decide` returns non-`model_decision` items unchanged (0 transport calls — spy-verified); unregistered decisionKey → `code:'invalid'` fallback without gateway call. Batch statuses map: `timeout→timeout`, `invalid|blocked-sensitive→invalid`, `abstained→abstained`, `unavailable|unsupported→unavailable`; `partial` falls through to answer validation → `invalid`. Missing confidence treated as 0 (never auto-approves). `confidenceFloor` accepts number or per-key map, default 0.6. Fallback map frozen: stall→`continue_observe`, wake→`escalate`, retry→`no_retry`. Changes left uncommitted.
