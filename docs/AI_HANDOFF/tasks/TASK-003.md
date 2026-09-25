@@ -92,6 +92,26 @@ yarn vitest run tests/core/observability/
 
 ## Executor Report
 
+- EXECUTOR_MODEL: devin/swe-2
+- Status: done — uncommitted (per contract).
+- Files: `docs/AI_HANDOFF/inventory/w5-evaluation-evidence.md` (NEW, GAP-e contract:
+  corpus layout + negative-case semantics + fidelity tags; task_type rule;
+  MUTATION_KINDS table + `--perturb` report shape; replay limits each mapped
+  to a `REPLAY_LIMITATIONS` constant or named test; evidence-only guarantee;
+  SPEC §6 unknowns; **`--evaluate` exits 1 on negative-case strata BY DESIGN**
+  documented in §1), `tests/consistency/w5Evidence.test.js` (NEW, 5 tests).
+- RED (doc absent): `yarn vitest run tests/consistency/w5Evidence.test.js`
+  → 3 failed / 2 passed; failures: `ENOENT … w5-evaluation-evidence.md` on
+  citation/REPLAY_LIMITATIONS/MUTATION_KINDS tests; honesty tests
+  (source scan + TypeError invariants) already green.
+- GREEN: same command → 5/5 PASS.
+- `yarn vitest run tests/core/observability/` → 424 passed, 1 failed:
+  `rollout.test.js > npm pack version === package.json …` fails inside
+  `yarn docs:render:check` subprocess (`DRIFT CLAUDE.md / AGENTS.md`) —
+  pre-existing environmental drift, reproduced identically on `main`
+  (generated instruction files absent in this worktree); unrelated to this
+  change (no rollout/docs-render files touched).
+
 ## Reviewer Verdict
 
 ## Model-Tier Guard Override
