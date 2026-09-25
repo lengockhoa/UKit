@@ -614,3 +614,11 @@ so no non-header line of a moved entry exists in both files.
 - **Flag wiring** (runtimeConfig `decisionRuntime.promotion|resourcePolicy` + supervisor/scheduler consults): shadow = evaluate + bounded in-memory receipts (128 FIFO, never fs); throw/malformed → deterministic fallback; stage resolved per call; off-path byte-identical.
 - **Evaluation gate** (`evaluation.js` + `decision-runtime-variant.mjs` + g6-preregistration.md + g6-variant-report.json): paired A/B, pre-registered non-inferiority floor (forbiddenFailures=0 hard gate, score≥baseline−0.05, p95≤baseline) signed before variant run; --runs 9 verdict=non-inferior = rollback-standing (flags stay off); no chars/4 estimates, tokens UNKNOWN.
 - 4/4 approved (0 fix rounds); pushed a9a96ce5. G7 remains queued (final).
+
+## 2026-09-24 — Cycle C69: decision-first-runtime G7 (replay/operational delivery, FINAL)
+
+- **Diagnostics** (`diagnostics.js`): journal→explainable timeline + read-only replay (proven via fs/write spies + dir hash); whitelisted code fields only; gap kinds recovery_boundary/external_input/replay_boundary.
+- **Support bundle** (`runtimeSupport.js`): privacy-sanitized — counts/codes/timings/sha256 digests only; salted-sha256 pseudonyms; drop-and-count rejects+caps; artifact paths never emitted; double sanitize gate.
+- **Flag + limits** (`decisionRuntime.diagnostics` 10th pinned key off default; docs/decision-runtime-replay.md): all 6 SPEC §7 cannot-reconstruct items verbatim + bundle exclusions.
+- **Release readiness** (`agentRuntimePackParity.test.js` + g7-install-verify.md + g7-release-readiness.md): pack dry-run 640 files, all 17 agentRuntime modules present; ceilings raised measured+~1%; npm/pkg/tag 3.0.8 parity; NOT shipped — missing push/release/npm; pre-existing failures recorded verbatim.
+- 4/4 approved (0 fix rounds); pushed 93ade749. **decision-first-runtime roadmap COMPLETE (G0-G7).** All queued backlogs drained.
