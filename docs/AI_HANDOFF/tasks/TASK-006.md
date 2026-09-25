@@ -19,6 +19,9 @@
 
 ## Progress
 
+- 2026-09-25T18:46:00 · milestone: green + verification · last-green: `vitest tests/core/tokenPipeline.test.js tests/liveness/tokenUtilsLockSpin.test.js tests/manifest/c38RenderedTokens.test.js` — 11/11 pass · files: src/core/token/index.js, tests/core/tokenPipeline.test.js, docs/AI_HANDOFF/tasks/TASK-006.md · drift: task file updated in-worktree (progress/report only)
+
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -61,3 +64,57 @@ yarn vitest run tests/core/tokenPipeline.test.js tests/liveness/tokenUtilsLockSp
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp
+- EXECUTOR_MODEL: devin/swe-2
+- EXECUTOR_SUBAGENT: Exec006 (feature-implementer)
+- Status: `done` — PASS
+
+### RED_OUTPUT (before fix — expected failures)
+
+```
+ FAIL  tests/core/tokenPipeline.test.js > token pipeline > touch:true still resolves the bumped entry when the cache dir is unwritable
+Caused by: Error: EACCES: permission denied, open '.../ukit-token-pipeline-.../.ukit/storage/cache/prompt-cache.json.tmp-...'
+ ❯ writeFileAtomic src/core/fileOps.js:120:7
+ ❯ Module.writeJson src/core/fileOps.js:201:3
+ ❯ writePromptCacheDocument src/core/token/index.js:232:3
+ ❯ Module.readPromptCacheEntry src/core/token/index.js:274:3
+
+ FAIL  tests/core/tokenPipeline.test.js > token pipeline > touch:true read never rejects on a failed cache rewrite
+AssertionError: promise rejected "Error: EACCES: permission denied, open ..." instead of resolving
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+```
+
+### Implementation
+
+`src/core/token/index.js` `readPromptCacheEntry` touch branch: wrapped `normalizePromptCacheDocument` + `writePromptCacheDocument` in try/catch — on any write failure it now `return touchedEntry` (in-memory bumped entry) instead of rejecting the read. No other code path touched; `writePromptCacheEntry`/`deletePromptCacheEntries` semantics unchanged.
+
+### Verification Output (after fix — fresh run this turn)
+
+Command: `../../node_modules/.bin/vitest run tests/core/tokenPipeline.test.js tests/liveness/tokenUtilsLockSpin.test.js tests/manifest/c38RenderedTokens.test.js`
+(worktree has no node_modules; vitest binary resolved from parent repo install — imports resolve through the worktree's own src/)
+
+```
+ ✓ tests/core/tokenPipeline.test.js (7 tests) 17ms
+ ✓ tests/manifest/c38RenderedTokens.test.js (2 tests) 47ms
+ ✓ tests/liveness/tokenUtilsLockSpin.test.js (2 tests) 516ms
+
+ Test Files  3 passed (3)
+      Tests  11 passed (11)
+```
+
+### Tests Added (tests/core/tokenPipeline.test.js)
+
+- `touch:true still resolves the bumped entry when the cache dir is unwritable` — case #2: chmod 0o500 cache dir → resolves touchedEntry with hitCount=1, no throw.
+- `touch:true read never rejects on a failed cache rewrite` — case #4: `.resolves.toMatchObject({requestKey, hitCount:1})` under unwritable dir.
+- `touch:true resolves null for a missing cache key` — case #3: missing-entry contract unchanged.
+- Case #1 (happy touch writable) already covered by existing `stores prompt-cache entries and tracks hits` (hitCount + persisted doc stats).
+
+### Notes
+
+- chmod-deny tests guard-skip on win32/root, matching `tests/core/installSummaryAccounting.test.js` convention.
+- Not user-facing — no CHANGELOG/docs change needed.

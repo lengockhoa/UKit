@@ -72,6 +72,68 @@ describe('token pipeline', () => {
     expect(stats.totalHits).toBe(1);
     expect(stats.savingsLabel).toBe('50% avg');
   });
+
+  // TASK-006 case #2 + #4: a full/unwritable cache must not reject the read —
+  // the touch-write degrades to returning the in-memory touched entry.
+  it('touch:true still resolves the bumped entry when the cache dir is unwritable', async () => {
+    const canDenyWithChmod = process.platform !== 'win32' && process.getuid?.() !== 0;
+    if (!canDenyWithChmod) {
+      return;
+    }
+
+    await writePromptCacheEntry(tmpDir, {
+      requestKey: 'memory-recall:locked',
+      updatedAt: Date.now(),
+      tokensBefore: 100,
+      tokensAfter: 50,
+      savedTokens: 50,
+      content: '## Previous Context\n- locked',
+    });
+
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    await fs.chmod(cacheDir, 0o500);
+    try {
+      const cached = await readPromptCacheEntry(tmpDir, 'memory-recall:locked', { touch: true });
+      expect(cached?.content).toContain('locked');
+      expect(cached?.hitCount).toBe(1);
+    } finally {
+      await fs.chmod(cacheDir, 0o700).catch(() => {});
+    }
+  });
+
+  // TASK-006 case #4 (regression): the read path never rejects on write failure.
+  it('touch:true read never rejects on a failed cache rewrite', async () => {
+    const canDenyWithChmod = process.platform !== 'win32' && process.getuid?.() !== 0;
+    if (!canDenyWithChmod) {
+      return;
+    }
+
+    await writePromptCacheEntry(tmpDir, {
+      requestKey: 'memory-recall:reject',
+      updatedAt: Date.now(),
+      tokensBefore: 80,
+      tokensAfter: 40,
+      savedTokens: 40,
+      content: '## Previous Context\n- reject',
+    });
+
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    await fs.chmod(cacheDir, 0o500);
+    try {
+      await expect(
+        readPromptCacheEntry(tmpDir, 'memory-recall:reject', { touch: true }),
+      ).resolves.toMatchObject({ requestKey: 'memory-recall:reject', hitCount: 1 });
+    } finally {
+      await fs.chmod(cacheDir, 0o700).catch(() => {});
+    }
+  });
+
+  // TASK-006 case #3: missing entry contract unchanged — resolves null.
+  it('touch:true resolves null for a missing cache key', async () => {
+    await expect(
+      readPromptCacheEntry(tmpDir, 'memory-recall:absent', { touch: true }),
+    ).resolves.toBeNull();
+  });
 });
 
 describe('compact runtime history', () => {

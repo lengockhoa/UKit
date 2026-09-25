@@ -412,7 +412,14 @@ export function runProgram({
     while (!done && blockedReason === null) {
       attempt += 1;
       const strategy = strategies.length > 0 ? strategies[attempt - 1] : undefined;
-      const result = runner({ task, attempt, strategy, state }) ?? {};
+      // A throwing runner degrades to a failure result — it must never escape
+      // runProgram as an exception (degrade contract, SPEC §FR-008).
+      let result;
+      try {
+        result = runner({ task, attempt, strategy, state }) ?? {};
+      } catch (err) {
+        result = { status: 'runner-threw', failure: String(err?.message ?? err) };
+      }
       state.budget.consumed += 1;
       if (completion(result)) {
         done = true;
@@ -482,7 +489,15 @@ export function runProgram({
 
   state.workflow.phase = 'blocked';
   if (typeof fallback === 'function') {
-    const fallbackResult = fallback({ state, blockers }) ?? {};
+    // A throwing fallback is still a degrade contract — record the throw as a
+    // blocker and report 'blocked', never let the exception escape (FR-008).
+    let fallbackResult = null;
+    try {
+      fallbackResult = fallback({ state, blockers }) ?? {};
+    } catch {
+      blockers.push({ taskId: null, reason: 'fallback-threw' });
+      return { status: 'blocked', ...result, blockers };
+    }
     if (fallbackResult.status === 'ok') {
       return { status: 'degraded', fallback: fallbackResult, ...result };
     }

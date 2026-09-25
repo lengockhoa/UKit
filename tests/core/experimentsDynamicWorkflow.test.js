@@ -265,3 +265,64 @@ describe('experiments.dynamicWorkflow — fallback degradation', () => {
     });
   });
 });
+
+describe('experiments.dynamicWorkflow — runner/fallback throws degrade, never escape', () => {
+  it('still completes a healthy program through the normal path', () => {
+    const result = runProgram({
+      tasks: [{ id: 'edit' }],
+      runner: () => ({ status: 'ok' }),
+      config: ENABLED,
+    });
+    expect(result.status).toBe('ok');
+    expect(result.completed).toEqual(['edit']);
+    expect(result.blockers).toEqual([]);
+  });
+
+  it('treats a throwing runner as a failure result — recorded, then handled by the fallback path', () => {
+    const fallback = vi.fn(() => ({ status: 'ok', workflowId: 'stable-linear' }));
+    const result = runProgram({
+      tasks: [{ id: 'edit' }],
+      runner: () => {
+        throw new Error('boom');
+      },
+      fallback,
+      config: ENABLED,
+    });
+    // The throw is classified as an identical repeated failure — bounded by
+    // maxAttemptsPerFailure — then degraded via fallback, never an exception.
+    expect(result.status).toBe('degraded');
+    expect(result.attempts.edit).toBe(2);
+    expect(result.blockers).toHaveLength(1);
+    expect(result.blockers[0].taskId).toBe('edit');
+    expect(result.blockers[0].reason).toBe('repeated-identical-failure');
+    expect(result.blockers[0].signature).toBe('boom');
+    expect(fallback).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a throwing fallback as blocked — pushes a fallback-threw blocker', () => {
+    const result = runProgram({
+      tasks: [{ id: 'edit' }],
+      runner: () => ({ status: 'fail', failure: 'disk-full' }),
+      fallback: () => {
+        throw new Error('fallback exploded');
+      },
+      config: ENABLED,
+    });
+    expect(result.status).toBe('blocked');
+    expect(result.blockers).toContainEqual({ taskId: null, reason: 'fallback-threw' });
+  });
+
+  it('runner throw never escapes runProgram as an exception', () => {
+    let result;
+    expect(() => {
+      result = runProgram({
+        tasks: [{ id: 'edit' }],
+        runner: () => {
+          throw new Error('boom');
+        },
+        config: ENABLED,
+      });
+    }).not.toThrow();
+    expect(result.status).toBe('blocked');
+  });
+});

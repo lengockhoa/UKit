@@ -270,9 +270,17 @@ export async function readPromptCacheEntry(
     ...cache.entries.slice(0, entryIndex),
     ...cache.entries.slice(entryIndex + 1),
   ].slice(0, maxEntries);
-  const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
-  await writePromptCacheDocument(projectRoot, nextDocument);
-  return nextDocument.entries[0] ?? touchedEntry;
+  try {
+    const nextDocument = normalizePromptCacheDocument({ entries }, { maxEntries });
+    await writePromptCacheDocument(projectRoot, nextDocument);
+    return nextDocument.entries[0] ?? touchedEntry;
+  } catch {
+    // TASK-006 (SPEC §5 FR-009): the touch-write is a side effect of a READ —
+    // a full/unwritable cache (EACCES, ENOSPC, ...) must never reject the
+    // read. Degrade to the in-memory touched entry; the persisted hitCount
+    // simply lags until a later write succeeds.
+    return touchedEntry;
+  }
 }
 
 export async function writePromptCacheEntry(
