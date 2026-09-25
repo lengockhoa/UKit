@@ -27,6 +27,7 @@ import { createRecord, normalizeRecord } from './records.js';
 import { guardWritePayload, redactWritePayload } from './writeGuard.js';
 import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
 import { resolveMemoryStage, appendRolloutReceipt, latencyBandForMs } from './memoryFlags.js';
+import { resolveProjectIdentity } from './projectIdentity.js';
 
 const JOURNAL_MAX = 256;
 const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore']);
@@ -101,6 +102,7 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
   }
   let config = null;
   let receiptStage = null;
+  let projectId = null;
   if (target.kind === 'project') {
     try {
       config = await loadRuntimeConfig(target.projectRoot);
@@ -112,13 +114,17 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
     // or an unlisted canary project) disables the write lane entirely —
     // flags only reduce capability. 'shadow' runs the same write and emits
     // a bounded content-free receipt; 'canary'/'default' are live.
-    const writerStage = resolveMemoryStage(config, 'writer');
+    const identity = await resolveProjectIdentity(target.projectRoot, {
+      homeDir: target.homeDir, mint: false,
+    }).catch(() => null);
+    projectId = identity?.projectId ?? null;
+    const writerStage = resolveMemoryStage(config, 'writer', { projectId });
     if (writerStage === 'off') {
       return { status: 'disabled', reason: 'rollout-stage' };
     }
     receiptStage = writerStage === 'shadow' ? 'shadow' : null;
   }
-  const guardFn = guard ?? ((p) => guardWritePayload(p, { config }));
+  const guardFn = guard ?? ((p) => guardWritePayload(p, { config, projectId }));
 
   try {
     const startedAt = receiptStage ? Date.now() : 0;

@@ -15,6 +15,8 @@ import {
 } from '../../src/core/runtimeConfig.js';
 import { mutateMemory } from '../../src/core/memory/mutateMemory.js';
 import { queryRecords } from '../../src/core/memory/storeV2.js';
+import { resolveProjectIdentity } from '../../src/core/memory/projectIdentity.js';
+import { guardWritePayload } from '../../src/core/memory/writeGuard.js';
 
 let tmpDir;
 
@@ -207,6 +209,54 @@ describe('writer stage through mutateMemory', () => {
       expect(['p50', 'p95', 'p99', 'over']).toContain(receipt.latencyBand);
     } finally {
       await fs.rm(shadowDir, { recursive: true, force: true });
+    }
+  });
+
+  it('writer canary admits the opted-in projectId and denies others', async () => {
+    // Opted-in project: registry-bound id listed in canaryProjects → live.
+    const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memflags-home-'));
+    try {
+      const identity = await resolveProjectIdentity(tmpDir, { homeDir });
+      expect(identity.projectId).toMatch(/^prj_/);
+      await writeConfig({
+        memoryV2: { writer: { stage: 'canary' }, canaryProjects: [identity.projectId] },
+      });
+      const admitted = await mutateMemory(
+        { kind: 'project', projectRoot: tmpDir, homeDir }, addEnvelope,
+      );
+      expect(admitted.status).toBe('ok');
+
+      // Unlisted project: no registry binding → projectId null → 'off'.
+      const otherDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-memflags-other-'));
+      try {
+        await fs.mkdir(path.join(otherDir, '.ukit', 'storage'), { recursive: true });
+        await fs.writeFile(
+          path.join(otherDir, '.ukit', 'storage', 'config.json'),
+          JSON.stringify({
+            memoryV2: { writer: { stage: 'canary' }, canaryProjects: [identity.projectId] },
+          }),
+        );
+        const denied = await mutateMemory(
+          { kind: 'project', projectRoot: otherDir, homeDir }, addEnvelope,
+        );
+        expect(denied.status).toBe('disabled');
+        expect(denied.reason).toBe('rollout-stage');
+      } finally {
+        await fs.rm(otherDir, { recursive: true, force: true });
+      }
+
+      // Guard-level parity (defense-in-depth): same verdicts at the gate.
+      const config = {
+        memoryV2: { writer: { stage: 'canary' }, canaryProjects: [identity.projectId] },
+      };
+      expect(guardWritePayload({ text: 'benign' }, { config, projectId: identity.projectId }))
+        .toEqual({ ok: true });
+      expect(guardWritePayload({ text: 'benign' }, { config, projectId: 'prj_0000000000000000' }))
+        .toEqual({ ok: false, reason: 'writer-disabled' });
+      expect(guardWritePayload({ text: 'benign' }, { config }))
+        .toEqual({ ok: false, reason: 'writer-disabled' });
+    } finally {
+      await fs.rm(homeDir, { recursive: true, force: true });
     }
   });
 });

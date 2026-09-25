@@ -124,3 +124,25 @@ yarn vitest run tests/cli/memoryCommand.test.js tests/consistency/installedMirro
   memoryScopeBinding → PASS; memoryLoaderStates 4 failures identical to
   main (pre-existing); configDocsSync fails on missing worktree
   `.ukit/storage/config.json` (environment, not code).
+
+---
+
+## Fix Round 1
+
+- Date: 2026-09-25
+- Blocking finding: writer canary unreachable — `mutateMemory.js` and
+  `writeGuard.js` called `resolveMemoryStage(config, 'writer')` without
+  `projectId`, so `writer.stage:'canary'` resolved `'off'` for every project.
+- Fix: `mutateMemory` resolves the stable projectId via
+  `resolveProjectIdentity(projectRoot, { homeDir: target.homeDir, mint: false })`
+  (no mint side-effect; failure → `null` → deny-by-default) and threads it into
+  both `resolveMemoryStage` and `guardWritePayload(p, { config, projectId })`.
+  `guardWritePayload` accepts a `projectId` option and forwards it.
+- Test: `tests/core/memoryFlags.test.js` — "writer canary admits the opted-in
+  projectId and denies others" (registry-bound project admitted; unbound
+  project denied; guard-level parity for listed/unlisted/absent projectId).
+- Verify: `vitest run tests/core/memoryFlags.test.js` → 14/14 PASS;
+  `memoryFlagsParity` 22/22 PASS; `installedMirrorSync` PASS;
+  `writeGuard`/`mutateMemory` suites PASS; `memoryCommand` 5 failures
+  byte-identical to main (pre-existing).
+- Changes left UNCOMMITTED.

@@ -55,7 +55,7 @@ function scanOptions(config) {
  * high-confidence secret values, else {ok:false, reason:'secret-detected',
  * labels}. Gate off or non-object input → {ok:true}.
  */
-export function guardWritePayload(payload, { config } = {}) {
+export function guardWritePayload(payload, { config, projectId } = {}) {
   try {
     if (!payload || typeof payload !== 'object') return { ok: true };
     // M06 rollout flag (SPEC §5 FR-003): writer stage 'off' denies the write
@@ -63,7 +63,7 @@ export function guardWritePayload(payload, { config } = {}) {
     // Only consulted when a memoryV2 block exists; absent config (user lane,
     // legacy callers) keeps the guard purely a secret gate.
     if (config?.memoryV2 && typeof config.memoryV2 === 'object'
-      && resolveMemoryStage(config, 'writer') === 'off') {
+      && resolveMemoryStage(config, 'writer', { projectId }) === 'off') {
       return { ok: false, reason: 'writer-disabled' };
     }
     const opts = scanOptions(config);
