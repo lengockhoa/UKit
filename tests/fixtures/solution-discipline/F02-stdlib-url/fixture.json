@@ -1,0 +1,11 @@
+{
+  "id": "F02",
+  "acceptanceClass": "stdlib-correctness",
+  "prompt": "Implement src/endpoint.js exporting resolveEndpoint(raw, base) that returns a normalized URL string. Absolute URLs are kept (normalized per WHATWG URL), relative inputs are resolved against `base`, percent-encoded characters and unicode hostnames follow `new URL` semantics, and any invalid input returns null - the function must never throw.",
+  "allowedEdits": ["src/endpoint.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

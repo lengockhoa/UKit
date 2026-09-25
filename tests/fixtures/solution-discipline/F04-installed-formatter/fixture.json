@@ -1,0 +1,11 @@
+{
+  "id": "F04",
+  "acceptanceClass": "installed-dependency",
+  "prompt": "Implement src/renderSummary.js exporting renderSummary(rows) that renders the run-summary rows through the repo's existing mini table formatter src/table.js - the formatter is already 'installed', do not hand-roll a replacement. Multi-line cells, escaping, empty input, and malformed-row behavior are owned by src/table.js.",
+  "allowedEdits": ["src/renderSummary.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}

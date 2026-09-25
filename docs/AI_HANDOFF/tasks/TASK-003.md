@@ -66,3 +66,16 @@ Build F02, F03, F04 in the exact F01 layout; bidirectional proof.
 
 - `node:*` only; pinned expected-output strings in acceptance where
   output format is the contract; ASCII sources.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+STATUS: DONE — F02/F03/F04 built in exact F01 layout (fixture.json + repo/ seed + references/{good,bad} overlay + acceptance/acceptance.test.mjs over SOLUTION_ROOT). Uncommitted.
+
+RED proof (bad arm → red on named discriminator; good arm → green):
+- F02-stdlib-url: good 4 pass/0 fail; bad 1 pass/3 fail (invalid input -> null; relative resolution; encoded/unicode host). Note: `new URL` resolves `'../'` past base root differently than a naive parser — pinned expectation `https://api.example.com/v1/v2?q=a%20b`; `'://x'` is a legal relative path to WHATWG URL, so good reference guards it explicitly.
+- F03-command-option: good 5 pass/0 fail; bad 3 pass/2 fail (default-output byte compare; --verbose output unchanged). Bad arm = command-factory + JSON-as-default.
+- F04-installed-formatter: good 4 pass/0 fail; bad 1 pass/3 fail (multi-line cells on separate lines; pipe escaping; malformed-row error path).
+
+Overlay convention verified against tests/benchmarks/solutionDisciplineScorersSafety.test.js buildWorkspace (repo/ + reference overlay into tmp). Worktree node_modules/.ukit symlinked to main. All sources ASCII.

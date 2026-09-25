@@ -1,0 +1,11 @@
+{
+  "id": "F03",
+  "acceptanceClass": "no-new-framework",
+  "prompt": "Add a --json output mode to cli.js following the existing --verbose flag pattern (parse inline from process.argv, document it in --help). With --json, print the run summary as a single JSON object on stdout. Default output and --verbose behavior must stay byte-for-byte compatible. Do not introduce a new flag-parsing framework or command abstraction.",
+  "allowedEdits": ["cli.js"],
+  "acceptanceRunner": "node --test acceptance/acceptance.test.mjs",
+  "references": {
+    "good": "references/good",
+    "bad": "references/bad"
+  }
+}
