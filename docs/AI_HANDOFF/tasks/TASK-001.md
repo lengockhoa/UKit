@@ -1,6 +1,6 @@
 # TASK-001 — G4 VM: IR v1 plan compiler
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -75,3 +75,12 @@ yarn vitest run tests/core/agentRuntime/   # regression
 (chưa có comment)
 
 ---
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- STATUS: done (uncommitted, worktree `.worktrees/task-001`)
+- FILES: `src/core/agentRuntime/planCompiler.js` (new, pure — only read-only `SIDE_EFFECT_CLASSES` import); `tests/core/agentRuntime/planCompiler.test.js` (new, 15 tests); `node_modules` symlink → `../../node_modules` (test-runner setup, not a source change).
+- RED: initial `vitest run tests/core/agentRuntime/planCompiler.test.js` failed at collect — `planCompiler.js` did not exist (no tests ran).
+- VERIFY: `vitest run tests/core/agentRuntime/planCompiler.test.js` → 15/15 pass; `vitest run tests/core/agentRuntime/` → 109/109 pass, no regression.
+- NOTES: ValidatedPlan + nodes deep-frozen; `planVersion` = sha256 of canonicalized topo-ordered nodes (stable across recompiles). Error codes: `empty_plan`, `too_many_nodes`, `invalid_node`, `unknown_op`, `missing_ref`, `cycle`, `unbounded_timeout`, `invalid_selector`, `invalid_retry`, `unknown_side_effect_class`, `permission_escalation`. Retry: `maxAttempts` absent→1, ceiling 3, `>1` allowed only for AUTO_RETRYABLE classes; RUN retry class must be declared in `spec.sideEffects`; `spec.writes` must stay inside `allowedPaths` and may not contain `..`.

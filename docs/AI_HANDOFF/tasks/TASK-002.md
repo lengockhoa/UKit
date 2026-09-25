@@ -1,6 +1,6 @@
 # TASK-002 — G4 VM: event-driven engine with durable cursor + idempotent consume
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -87,5 +87,20 @@ yarn vitest run tests/core/agentRuntime/   # regression over G1 eventStore/contr
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+- EXECUTOR_MODEL: devin/swe-2
+- Status: done — all 7 §Test Cases pass (RED: module missing → GREEN).
+- RED_OUTPUT: `yarn vitest run tests/core/agentRuntime/vmEngine.test.js` → 1 failed file, 0 tests collected (Cannot find module '../../../src/core/agentRuntime/vmEngine.js').
+- Implementation: `src/core/agentRuntime/vmEngine.js` — `createVmEngine({dir,now?,classifyFn?,startFn?,hooks?})` with `start/deliver/resume/state/close`.
+- Register-before-start: continuations + cursor persisted to `continuations.jsonl` before first `startFn` (proven by spy reading the file inside startFn).
+- No external poll: routine RUN/WAIT_EVENT/BRANCH/COMPLETE transitions use the local outcome table; classifyFn spy = 0 calls (test 2); classifyFn only for unclassifiable events (test 7).
+- Idempotent consume: `consumeContinuation` on `consumptionKey`+`eventId`; delivered event journaled BEFORE consumption record so post-crash re-consumption is a no-op; duplicate eventId → `{consumed:false, code:'duplicate'}`, startFn spy unchanged.
+- Ordering: `seq <= cursor.lastSeq` with fresh eventId → `out_of_order`; journal seqs stay gap-free (engine activation/transition records occupy seq1-2+ per node).
+- recovery_required: undeclared outcome, unknown BRANCH value, non-idempotent crash window, unclassifiable event (ESCALATE) — node+plan fold, `recoveryReason` set, zero retry, never replayed.
+- Journal is truth: activation records precede startFn; `resume()` replays journals, suppresses startFn for journaled activations, marks ambiguous non-idempotent nodes recovery_required; `plans/<pi>.json` is rebuildable cache.
+- VERIFY: `yarn vitest run tests/core/agentRuntime/vmEngine.test.js` → 7/7 pass; `yarn vitest run tests/core/agentRuntime/` → 101/101 pass, no regression.
+- NOTE: does not import planCompiler.js; ValidatedPlan consumed as literal fixtures per SPEC §4. Flag wiring deferred to TASK-004 per interfaces.
 
 ---
