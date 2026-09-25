@@ -1,5 +1,15 @@
 # Worklog
 
+## 2026-09-25 — C78 crash-bug sweep: 24 bugs fixed across 15 tasks (3.0.9 shipped)
+
+- Full-codebase crash-bug hunt (4 parallel scouts): 24 confirmed crash/error bugs with rootcause+evidence — 9 in src/core (agentRuntime JSONL/plan-parse guards, tee-write, diagnostics TOCTOU, runner/fallback throw escape, token touch-write), 7 in index/render/manifest (null-row poisoning of the whole query lane, resolveItemOrder filtered-dep crash, unguarded render reads/writes), 6 in scripts (missing top-level catch, NaN reduce, top-level fixture parse), 2 in decision plane (requestBatch never-throws contract drift vs shipped twin, candidates deref).
+- 15 file-disjoint tasks, all TDD executor passes in worktrees; 8 wave commits.
+- Review: 8 approved/approved_minor first-pass; 5 changes_requested → fix round 1 (003,004,007,008,011) + report appends (014,015); TASK-007 fix round 2 (mirror index-core.mjs ports, analogs/styles coercion). Final: 15/15 approved.
+- Housekeeping absorbed: EVIDENCE_KINDS stale-orphan unpin, archive/cycle-55 stub, .claude↔template_project mirror sync (index-core, unic-decision, output-compression), rendered instruction regen, baseline doc version.
+- Released 3.0.9 to npm (changelog head had shipped unpublished; package.json bumped to match, npm parity restored).
+- Known pre-existing failures (verified at plan commit b5350a85, unrelated to C78): memory-loader shape drift (~16 tests), scriptsToolchain timeout audit, fixture price.test.mjs, memoryCommand/memoryScopeBinding — queued for a future cycle.
+
+
 ## 2026-09-22 — pstack roadmap controlled expansion completed
 
 - Expanded `docs/pstack/` without adding another runtime subsystem: six merge-first streams now contain sixteen incremental milestones with explicit ownership and dependency gates.
