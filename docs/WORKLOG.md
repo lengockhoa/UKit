@@ -574,3 +574,11 @@ so no non-header line of a moved entry exists in both files.
 - **Flag** (`runtimeConfig.js`): `decisionRuntime.contract` pinned, off default, malformed→off; absent → zero agent-runtime dir writes (parity asserted).
 - Storage ADR: JSONL+guarded-files prototype chosen; SQLite deferred. omp-scoped per G0 verdict.
 - 4/4 approved (0 fix rounds); pushed f4080242. G2–G7 remain queued.
+
+## 2026-09-24 — Cycle C64: decision-first-runtime G2 (owned supervisor, omp-scoped)
+
+- **Artifacts** (`artifacts.js`): bounded output writer — caps, sha256 digests, lifecycle, ENOSPC typed ArtifactError, close fsyncs partial.
+- **Liveness** (`liveness.js`): pure classifier — silent_live vs stall vs timeout vs exited; timeout dominates; malformed→conservative silent_live.
+- **Supervisor** (`supervisor.js`, 508 lines): createSupervisor — owned-only spawn, (pid,startTime) fence, serialized transition chain per op, cancel via -pgid group kill, wall timeout → cancel_pending→cancelled, disableLaunches/enableLaunches kill switch (typed refuse, zero writes, evidence preserved), reconcile() delegates to recovery.js. Fix round: real impl recovered after copy-back race overwrote it with stub.
+- **Recovery** (`recovery.js` + `decisionRuntime.supervisor` flag): reconcileOwnedOperations — start_unconfirmed/orphan_possible/live_mismatch/exited_unconfirmed/launch_disabled/stale_owner + idempotent terminal backfill; flag off default; zero spawn/kill proven by spies.
+- 4/4 approved (1 fix round: TASK-003 impl restored); pushed d646eb5e. G3–G7 remain queued.
