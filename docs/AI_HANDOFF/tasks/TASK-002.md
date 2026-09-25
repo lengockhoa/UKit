@@ -160,3 +160,18 @@ DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation
 structurally unavailable; standing human-approved override per PLAN.md
 (C52–C75 precedent). Reviewer independently re-ran Verification Commands.
+REVIEWER_MODEL: devin/swe-2
+VERDICT: APPROVED
+Override: EXECUTOR_MODEL == REVIEWER_MODEL (devin/swe-2) — single-model host, standing human-approved override per PLAN.md; proceeded with independent re-verification.
+Verification re-run (mainline working tree): `yarn vitest run tests/core/observability/perturbation.test.js` → 7/7 PASS; `node scripts/bench/data-foundation.mjs --perturb` → exit 0, `{"injected":5,"detected":5,"missed":[]}`.
+Scrutiny:
+- Mutations are REAL edits, not assertions: drop_record splices a span + raises drops counters, retry_inflation appends an attempt_index>1 model span, cache_miss_spike recomputes hit_rate, orphan_span rewrites parent_span_id to an absent id, telemetry_incomplete flips the flag; eligibility filter (telemetry_complete===true) guarantees the mutated trace genuinely differs.
+- Detection is measured through real computeFingerprint/detectOpportunities output: hash-divergence gate before inconclusive/opportunity credit — manifest alone cannot claim detection.
+- Sabotage: test injects a manifest entry for an unmutated control trace and asserts it is named in missed[] — verified by test Case 5 pass.
+- Honesty: telemetry_incomplete → status 'inconclusive', estimated_savings.value null (pinned). Replay fidelity tag→limitations mapping + support_bundle append rule pinned. No automatic policy change.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C75 precedent). Reviewer independently re-ran Verification Commands.

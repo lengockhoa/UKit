@@ -143,3 +143,35 @@ DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation
 structurally unavailable; standing human-approved override per PLAN.md
 (C52–C75 precedent). Reviewer independently re-ran Verification Commands.
+REVIEWER_MODEL: devin/swe-2 (Override: single-model host — EXECUTOR_MODEL identical;
+standing human-approved override per PLAN.md C52–C75 precedent. EXECUTOR_MODEL
+present: devin/swe-2.)
+
+VERDICT: APPROVED
+DATE: 2026-09-25
+
+Verification re-run: `yarn vitest run tests/core/observability/evaluation.test.js
+tests/core/observability/analytics.test.js` → 22/22 pass (reviewer, independent).
+Spot-verified against `git diff 37056df1`:
+
+- GAP-a: 4 `golden-negative-*` cases — forbidden→violated, missing-evidence→unmet,
+  unmeasurable bound→unknown, SIMULATED→unknown. Detection is from replayed
+  records (confirmed live via evaluateVariant: per-case labels correct); schema
+  cleanliness skip is scoped to `golden-negative-*` only — detection ground
+  truth, not weakened invariants.
+- GAP-b: `task_type` appended as 5th cohort-key component (additive); missing →
+  literal `UNKNOWN` with own denominators — never dropped, never coerced
+  (synthetic-summary test + live smoke: absent task_type falls back to the case
+  cohort string per spec, not into another task bucket).
+- scorecard `cohorts` keyed task_type-first; Simpson's-paradox test proves no
+  pooled global block; `compareScorecards` pairs by the same key.
+- `--evaluate` exit 1 is intentional design, not a bug: recorded-bad episodes
+  honestly fail their task_type stratum (flagged for TASK-003 doc).
+- Minor nit (non-blocking): leading-comma placement in cases.json is
+  stylistically awkward but valid JSON.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C75 precedent). Reviewer independently re-ran Verification Commands.

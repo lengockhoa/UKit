@@ -114,6 +114,24 @@ yarn vitest run tests/core/observability/
 
 ## Reviewer Verdict
 
+- REVIEWER_MODEL: devin/swe-2 — same-tier as executor; standing human-approved
+  override already on file below (single-model host).
+- Verdict: **APPROVED** — contract ↔ impl agreement verified.
+- Re-ran §Verification: `tests/consistency/w5Evidence.test.js` → 5/5 PASS;
+  `tests/core/observability/` → 424 passed / 1 pre-existing environmental
+  failure (`rollout.test.js` docs:render:check drift — generated instruction
+  files absent in this worktree; unrelated to this change).
+- Doc↔impl: `violated>unmet>unknown>met` precedence matches scorecard.js;
+  UNKNOWN/task_type block keys, MUTATION_KINDS table, `--perturb` report
+  shape, and every REPLAY_LIMITATIONS constant ↔ §4 mapping confirmed by
+  the consistency suite (doc cites named tests; citations resolve verbatim).
+- Exit-1-by-design: §1 documents `--evaluate` exits 1 on negative-case
+  strata as the honesty contract, citing the honest-fail-verdicts test.
+- REPLAY_LIMITATIONS: §4 lists each limit (wall-clock interleaving, host
+  fs/provider state, user acceptance, cache warmth, cross-trace
+  concurrency, imported-content execution) mapped to a constant or named
+  test — explicit.
+
 ## Model-Tier Guard Override
 
 OVERRIDE_APPROVED_BY: human
@@ -121,3 +139,9 @@ DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation
 structurally unavailable; standing human-approved override per PLAN.md
 (C52–C75 precedent). Reviewer independently re-ran Verification Commands.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C75 precedent). Reviewer independently re-ran Verification Commands.
