@@ -79,6 +79,9 @@ describe('memory-corpus generator', () => {
     for (const q of byKind('negative')) {
       expect(q.relevantIds).toEqual([]);
     }
+    for (const q of byKind('positive')) {
+      expect(q.relevantIds.length).toBeGreaterThan(0);
+    }
     for (const q of byKind('stale')) {
       expect(Array.isArray(q.relevantIds)).toBe(true);
     }

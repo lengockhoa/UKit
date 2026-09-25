@@ -181,6 +181,7 @@ function generateCorpus({ tier, seed, idBits = 48 }) {
     const n = 1 + rng.int(3);
     for (let k = 0; k < n; k += 1) {
       const id = nextId();
+      relevantIds.push(id);
       planted.push(makeRecord(rng, id, planted.length, {
         text: synthText(rng, { token }),
         // Retrievable under the bench binding (proj-alpha, repo scope) —

@@ -110,3 +110,31 @@ check (src/core/docContracts.js).
 - TDD: RED (module absent → suite fails to collect) → GREEN (16/16 pass).
 - Verify: `vitest run tests/bench/memoryMetrics.test.js` → 16 passed; `git diff --check` → clean.
 - Notes: `summarizeRuns` adds p99 per FR-003 (spec §7 shape extended); `staleHitRate` accepts `manifest.staleIds` or derives from stale/superseded/expired-kind queries; `footprintBytes` is the only async/fs export and returns `'UNKNOWN'` on unreadable dir. Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard
+  Override (PLAN.md §Model-Tier Guard Override, human-approved, C52–C58)
+  recorded; verification independently re-run, not rubber-stamped.
+- VERIFICATION_RERUN: `yarn vitest run tests/bench/memoryMetrics.test.js` →
+  16/16 pass; `git diff --check` → clean.
+- FINDINGS: No blocking issues. Metric math matches metric-spec §7
+  nearest-rank (`ceil(q/100 × n)`); `'UNKNOWN'` literal returned on every
+  invalid denominator — never 0/NaN/Infinity. Documented edge choices are
+  reasonable: hits without `project_id` are not leaks (not bound to a
+  *different* project); `staleHitRate` accepts `manifest.staleIds` or derives
+  from stale/superseded/expired-kind queries; `summarizeRuns` drops
+  non-finite/negative durations and reports `n` over valid only;
+  `footprintBytes` is the sole async/fs export and returns `'UNKNOWN'` on
+  unreadable dir. Minor (non-blocking): `precisionAtK` returns UNKNOWN when
+  `relevantIds` is empty even though its denominator is `k` — consistent
+  with task spec test case 2, kept as-is.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

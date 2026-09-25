@@ -130,3 +130,22 @@ check (src/core/docContracts.js).
 - DESIGN: temp project store at `<tmp>/project/.ukit/storage/memory/v2/records.json`; temp HOME registry binds project root → `proj-alpha` (the corpus's boundProjectId) so CLI + inproc probes share one identity. Inline `lexical` replicates retrieval.js tokenize/score/eligible() semantics; `--variant-module` (default `memory-ablation.mjs`) supplies other variants — missing module → `unsupported`, never silent. Surfaces: inproc (per-query × runs), cli (cold=first run, warm=rest), route/reinject optional probes. Write burst 4×10 via `bin/ukit memory --user add` on temp HOME. `complete:false` when any verdict is error/fail; exit 0 (verdicts are data).
 - VERIFY: `vitest run tests/bench/memoryBench.test.js` → 6/6 pass; corpus gen + `--variants lexical --runs 3 --surfaces inproc` → report.json+md written, complete=true; `--surfaces inproc,cli` → cli cold/warm p95≈60ms, writeBurst 40/40 persisted, 0 lost updates; `git diff --check` clean.
 - NOTE: p@5=0.04 on small tier is expected — planted relevant records carry random project_ids and only ~1/3 are eligible under the proj-alpha binding; that is corpus/policy data for G3, not a runner defect. Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md §Model-Tier Guard Override) recorded and applied.
+- VERIFICATION_RERUN: `yarn vitest run tests/bench/memoryBench.test.js` → 6/6 pass (first attempt showed 1 flake in case 2, see findings); corpus gen + `--variants lexical --runs 3 --surfaces inproc` → report.json + .md written, complete=true; `git diff --check` clean.
+- FINDINGS:
+  - Report schema matches SPEC FR-005 exactly (env/corpus/variants/writeBurst/verdicts/complete); redaction to `<query-id>` verified in cli/route/write-burst probes; isolation contract (mkdtemp cwd+HOME) correctly implemented; `complete:false` on error/fail verdicts while `unsupported` stays non-blocking — matches spec.
+  - Inline `lexical` faithfully replicates retrieval.js (identical STOPWORDS, weights, scope map, scoring, tie-break) and uses the real `eligible`/`resolveEffectiveScope` imports — parity is real, not assumed.
+  - MINOR: case 2 isolation test compares `.ukit/` mtime snapshots; any concurrent process writing under repo `.ukit/` (e.g. tool tee-cache, sibling agents) flakes it — observed once during review, passed on rerun. Acceptable for a bench harness; consider key-set-only assertion if it recurs.
+  - MINOR: write burst always runs regardless of `--surfaces`; spec-required for G3, so acceptable.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

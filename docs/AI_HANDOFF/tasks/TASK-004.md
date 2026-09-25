@@ -150,3 +150,25 @@ Verification (all PASS):
 - `node scripts/bench/memory-corpus.mjs --tier small --out /tmp/c59-corpus-t004-b` — ok
 - `node scripts/bench/memory-ablation.mjs --fixture-root … --compare --out …` — lexical/inverted/sqlite-fts5 all `measured`, p@5=0.2 each
 - `git diff --check` — clean; changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override per PLAN.md §Model-Tier Guard Override — single-model host)
+- EXECUTOR_MODEL: devin/swe-2
+- VERIFICATION_RERUN: PASS — `vitest run tests/bench/memoryAblation.test.js` 6/6; corpus regen + `--compare` run clean (all 3 variants `measured`, p@5=0.28); `git diff --check` clean.
+- FINDINGS:
+  - All variants share the imported `eligible()`/`resolveEffectiveScope()` policy and one scoring/sort pipeline — parity is genuinely measured (test 2), not assumed. SPEC §15 satisfied.
+  - `sqlite-fts5` correctly degrades to `{supported:false, reason}` on import failure or missing `DatabaseSync`; `--compare` records `unsupported` without dropping the variant. No package.json dependency added.
+  - FTS5 index-time `indexable()` prefilter duplicates a context-independent subset of `eligible()` (status/expiry/provenance) — acceptable per spec ("eligible text only"), documented in-code, and full `eligible()` still runs before ranking. Minor: if policy.js denial rules change, this prefilter could drift; a comment cross-reference already mitigates.
+  - FTS `MATCH` correctly binds `records_fts` table name; join on `records_mirror.rowid` is valid (rowid table). Phrase-quoted OR tokens prevent FTS tokenizer divergence from dropping candidates — good recall-parity guard.
+  - `inverted.invalidate(generation)` rebuilds only on generation change; stale-serving behavior covered by test 3. `lexical.invalidate` no-op is consistent with the contract (full scan reads at index()).
+  - Corpus fix verified: planted positive/stale/injection/multilingual records bound to `scope:'repo', project_id:'proj-alpha'` matching BENCH_PROJECT_ID — required for `eligible()` to admit positives.
+  - `createVariant` unknown name returns `{supported:false}` instead of throwing — defensible; callers mark unsupported.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

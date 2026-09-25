@@ -139,3 +139,30 @@ check (src/core/docContracts.js).
   unbounded collision loop); widened to 8 bits and added a retry cap in the
   generator so an exhausted id space errors instead of hanging.
 - No `src/` changes; no package.json changes; synthetic text only.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard
+  Override (PLAN.md §149, human-approved, C52–C58 host constraint) applies.
+- VERIFICATION_RERUN: `vitest run tests/bench/memoryCorpus.test.js` 6/6 PASS;
+  `node scripts/bench/memory-corpus.mjs --tier small --out /tmp/c59-corpus-t001-r2`
+  → 200 records, all 6 kinds; `git diff --check` clean; full `tests/bench/`
+  69/69 PASS (no downstream regression).
+- FINDINGS:
+  - FIXED-BY-REVIEWER: positive queries emitted `relevantIds: []` — planted
+    ids were never pushed into the array, so precision/recall for positive
+    queries silently degraded to 'UNKNOWN' in memory-metrics. Added
+    `relevantIds.push(id)` and a non-empty assertion in the labels test.
+  - TASK-004's binding fix (scope:'repo', project_id:'proj-alpha' on planted
+    records) is correct and consistent with the bench binding.
+  - Minor: `--seed` accepts non-integer floats (harmless for bench use);
+    `--out` non-empty check is TOCTOU-benign for a local tool.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.

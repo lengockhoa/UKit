@@ -127,3 +127,23 @@ check (src/core/docContracts.js).
 - Real chain run this cycle on medium tier (2000 records, seed 20260925): corpus → `memory-bench.mjs --variants lexical,inverted,sqlite-fts5 --surfaces cli` → `memory-ablation.mjs --compare` → `sqlite-spike.mjs` → `memory-gate.mjs`. Reports committed to `docs/AI_HANDOFF/inventory/c59-{bench,ablation,sqlite-spike}-medium.*` + `g3-verdict.{md,json}`.
 - Verdict: `json`. Measured: lexical p@5=0.2 scopeLeak=0.3125 falseAuth=0.0625 (breaches, identical across all 3 variants → shared eligible()/corpus issue, noted in ADR); CLI warm p95=70ms ≤150ms; write burst 0 lost; FTS5 p95 gain 2.74→0.87ms; spike 8 tested / 1 unsupported (`backup` — no DatabaseSync.backup() on Node 22.22) / 0 failed → inconclusive gap resolves to `json` per FR-011.
 - VERIFY: `vitest run tests/bench/memoryGate.test.js` 6/6 PASS; gate CLI smoke on real reports exit 0; `git diff --check` clean. Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (code-reviewer, ScientificAlbatross)
+- EXECUTOR_MODEL: devin/swe-2 — same as reviewer; standing Model-Tier Guard Override (PLAN.md) recorded and applied.
+- VERIFICATION_RERUN: `vitest run tests/bench/memoryGate.test.js` 6/6 PASS; gate CLI on `/tmp/c59-{bench-t003,spike-t005}.json` exit 0 (decision=json, gaps=3); rerun on committed `c59-*-medium` reports reproduces `g3-verdict.json` byte-identical; `git diff --check` clean.
+- FINDINGS:
+  - Real multi-variant medium-tier run confirmed: `c59-bench-medium.json` has corpus tier=medium, recordCount=2000, seed=20260925, variants lexical+inverted+sqlite-fts5, cli surface, writeBurst 40/40 lost=0 — satisfies gate condition (c) evidence requirement (not a lexical-only smoke).
+  - Verdict `json` correctly derived per FR-011: breaches=true, spikeClean=true, ftsGain=true, but spike cell `backup` is `unsupported` (no DatabaseSync.backup() on Node 22.22) → treated as missing spike cell → inconclusive resolves to `json` with `inconclusiveGap` recorded. Conservative fallback matches spec intent; ADR documents it transparently.
+  - FR-012 thresholds emitted verbatim into ADR; ADR has Context/Options/Decision/Reversal-trigger sections; verdict JSON has ruleVersion=1 + evidence refs.
+  - MINOR: correctness breaches (p@5=0.2, scopeLeak=0.3125, falseAuth=0.0625) are identical across all 3 variants — shared `eligible()`/corpus-labeling issue, not storage-layer; correctly noted in ADR as W4 policy-fix item rather than SQLite evidence. No action required for this gate.
+  - MINOR: treating `unsupported` spike cells as inconclusive gaps (vs. a third status) is a judgment call; acceptable since it errs toward incumbent and is recorded.
+- NEXT_STATUS_FOR_INDEX: `done`
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C59 precedent). Reviewer independently re-ran Verification Commands.
