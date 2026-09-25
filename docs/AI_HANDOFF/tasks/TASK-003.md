@@ -81,3 +81,48 @@ yarn vitest run tests/consistency/w4Support.test.js
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+- `docs/AI_HANDOFF/inventory/w4-support-contract.md` — NEW. Per-platform
+  resolver table (darwin/linux/win32, injected-platform boundary,
+  host-FS probe vs target-path grammar), `proj-<12-hex>` layout +
+  `project_id_source` precedence (project_key > project_root > 'unknown'),
+  ownership + stage-off/`REDACTION_VERSION` invalidation rules, import
+  single-prefix unwrap + full reject-reason map with real literals
+  (`symlink_entry`, `unsafe_entry_name`, `unsupported_file_type`,
+  `zip_bomb_suspected`, mixed-root → `unsafe_entry_name`, …), structural
+  no-upload section, SPEC §6 unknowns carried.
+- `tests/consistency/w4Support.test.js` — NEW, mirrors
+  `w3Measurement.test.js`: symbol↔export existence, `test:` citations →
+  real `it()`/`describe()` titles (39 citations), doc reason literals ↔
+  source literals (`import.js`/`projector.js`/`paths.js`/`manifest.js` +
+  `ioReason`), `project_id_source` vocabulary match, overclaim scan, and
+  the **no-upload source scan** across all 6 `support/*.js` files.
+- Counts pinned to reality: support.test.js 33 `it(`, import.test.js 34
+  `it(` — doc claims recomputed by test, never hardcoded.
+
+RED (doc absent — `mv` to /tmp, then restored):
+
+```
+ FAIL  tests/consistency/w4Support.test.js > w4-support-contract.md (G4 TASK-003) > exists and names implemented W4 symbols verbatim, each exported by its named file
+AssertionError: docs/AI_HANDOFF/inventory/w4-support-contract.md missing: expected false to be true // Object.is equality
+ FAIL  ... > every test-name citation resolves to a real it()/describe() in the named file
+ FAIL  ... > reject/skip reason literals cited in the doc exist verbatim in the support sources
+ FAIL  ... > project_id_source values in the doc match projector.js exactly
+ FAIL  ... > makes no forbidden claim: no zero-loss/zero-cost/raw-path-allowed/unknown-as-0
+ FAIL  ... > suite-size claims in the doc match real it( counts
+      Tests  6 failed | 1 passed (7)
+```
+
+GREEN:
+
+```
+ ✓ tests/consistency/w4Support.test.js (7 tests)
+      Tests  7 passed (7)
+ ✓ tests/core/observability/support.test.js + import.test.js — 67 passed (no regression)
+```
+
+Uncommitted, per instructions.
