@@ -11,9 +11,9 @@ Wave map: W1 = TASK-001 ∥ TASK-002 · W2 = TASK-003 · W3 = TASK-004
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001 | Freshness resolver (memoryFreshness.js) | P0 | M | ready | - | - | tasks/TASK-001.md |
-|TASK-002 | MemoryHit schema + dual-score rankHits (memoryHit.js) | P1 | M | ready | - | - | tasks/TASK-002.md |
-|TASK-003 | Retrieval integration: MemoryHit on search/expand/recall + bench | P0 | L | ready | - | - | tasks/TASK-003.md |
-|TASK-004 | CLI output + shipped mirror freshness labels | P1 | M | ready | - | - | tasks/TASK-004.md |
+|TASK-001 | Freshness resolver (memoryFreshness.js) | P0 | M | pending_review | - | - | tasks/TASK-001.md |
+|TASK-002 | MemoryHit schema + dual-score rankHits (memoryHit.js) | P1 | M | pending_review | - | - | tasks/TASK-002.md |
+|TASK-003 | Retrieval integration: MemoryHit on search/expand/recall + bench | P0 | L | pending_review | - | - | tasks/TASK-003.md |
+|TASK-004 | CLI output + shipped mirror freshness labels | P1 | M | pending_review | - | - | tasks/TASK-004.md |
 
 Updated: 2026-09-25 (C61 planned — 4 tasks ready, awaiting plan review P2.5)
