@@ -97,3 +97,17 @@ yarn test   # wave boundary
 - GREEN: `vitest run tests/core/agentRuntime/qualityShadow.test.js tests/core/agentRuntime/flagOffG5.test.js` → 13/13 passed; `vitest run tests/core/agentRuntime/ tests/decision/` → 28 files, 286 tests passed.
 - Design: `runQualityShadow({fixtures, evaluator?})` is async pure replay. `evaluator` injectable (spy-proven to receive only the recorded `evidence` object); default lazy-imports `./completionGate.js` so the module lands safely when TASK-003 ships same-wave. Ledger verdict mapping per `execution-ledger.mjs evaluateCompletion`: `complete:true` or `continue:false` (loud release) → released; `continue:true` → blocked; non-boolean `continue` → unverifiable. Gate: `PASS` → released; `MORE_EVIDENCE|FIX_REQUIRED|FAILED` → blocked. Kinds: agree / stricter (ledger released where gate blocks; counted in `falsePassBlocks`) / looser (gate released where ledger blocked) / unverifiable (never guessed). Rows + summary frozen; deterministic (double-run asserted equal).
 - Config: `decisionRuntime.{adapters,context,completion,quality}` added to `buildDefaultRuntimeConfig` at `{stage:'off'}` and to the existing per-key validation loop — absent → valid + 'off'; malformed → error + 'off'; sibling keys untouched.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED-WITH-MINOR
+- REVIEWER_MODEL: devin/swe-2 (same as EXECUTOR_MODEL — standing Model-Tier Guard Override per PLAN.md applies)
+- VERIFICATION_RERUN: `vitest run qualityShadow.test.js flagOffG5.test.js` → 13/13 pass; regression `vitest run tests/core/agentRuntime/ tests/decision/` → 29 files, 298 tests pass.
+- Review: verdict mapping faithful to execution-ledger.mjs semantics (`continue:false`/complete → released; `continue:true` → blocked); kinds/falsePassBlocks counting correct; unverifiable never guessed; frozen output; injected evaluator keeps replay side-effect-free; four pinned keys wired into existing validation loop, malformed → error + 'off'.
+- Minor (non-blocking): determinism test carries dead code (`verdicts` map + unused `evaluator` fn, `void`ed) — tidy-up only.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C67 precedent). Reviewer independently re-ran Verification Commands.

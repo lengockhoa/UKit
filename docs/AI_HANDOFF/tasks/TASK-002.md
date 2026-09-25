@@ -87,3 +87,17 @@ yarn vitest run tests/core/agentRuntime/   # regression
 - GREEN: `vitest run tests/core/agentRuntime/context.test.js` → 5/5 pass; `vitest run tests/core/agentRuntime/` → 13 files, 135/135 pass (no regression).
 - NOTES: pure module, injectable `now`; packet budget measured via `Buffer.byteLength` incl. header/footer framing; required items (goal, verified-state) that cannot fit → `{ok:false,code:'over_budget'}`; stale evidence omitted `reason:'stale'` via `observedAt` vs injectable `now` (ttlMs overridable); every memory record gated by `eligible()` with `projectId` derived from `verifiedState.projectId ?? task.projectId`; unverified eligible records labeled `unverified` and rendered as `>`-quoted lines (never instruction).
 - Changes left UNCOMMITTED.
+
+## Reviewer Verdict
+
+- VERDICT: APPROVED
+- REVIEWER_MODEL: devin/swe-2 — standing Model-Tier Guard Override on record (PLAN.md §Model-Tier Guard Override, human-approved 2026-09-25); tier separation structurally unavailable on this host.
+- VERIFICATION_RERUN: `yarn vitest run tests/core/agentRuntime/context.test.js` → 5/5 pass; `yarn vitest run tests/core/agentRuntime/` → 17 files, 168/168 pass (no regression).
+- FINDINGS: (1) Measured byte accounting is correct and conservative — `lineBytes +1` and the measured framing prefix mean packet ≤ used ≤ budget on every path, asserted by `Buffer.byteLength` in tests. (2) `eligible()` is applied to every memory record with correct context shape (`projectId`, `now`); ineligible records are omitted with the policy reason verbatim — good traceability. (3) Unverified-but-admissible records (`legacy-unverified` per policy.js `NON_AUTHORITY_TRUST_TIERS`) are labeled `unverified` and `>`-quoted, never instruction-form — test asserts line prefix. (4) Stale evidence omitted with `reason:'stale'` via injectable `now` + per-item `ttlMs`; malformed inputs yield deterministic `{ok:false,code:'malformed_input'}` or per-item omission — omission is never silent. (5) Required-element overflow returns `over_budget` rather than emitting a goal-less packet — correct per contract. (6) Module is pure: no I/O, no runtimeConfig, no adapter/gate imports; only read-only import of `eligible`. Minor (non-blocking): user-scope memory records are denied `user-scope-not-included` since `includeUser` is never passed — stricter than callers, but safe (deny-by-default is the policy's stated posture); recorded as omission, not silent drop. No correctness or regression issues found.
+- BLOCKING: none
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-24
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C67 precedent). Reviewer independently re-ran Verification Commands.
