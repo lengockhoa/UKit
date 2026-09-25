@@ -1,145 +1,272 @@
-# SPEC — C78 crash-bug sweep: 24 confirmed crash/error bugs
+# SPEC — C79 second-sweep: 22 confirmed execution-path bugs
 
 ## 1. Problem and context
 
-A full-repo bug hunt (4 scout sweeps: core, render/index/manifest, CLI/scripts, decision/context/diagnostics/learning) confirmed 24 bugs that throw uncaught exceptions, escape typed-error contracts, or silently corrupt recovered state. Full evidence: `docs/AI_HANDOFF/inventory/c78-bug-inventory.md` (which cites the scout reports). Every bug below carries file:line, root cause, trigger, and the chosen fix. The fixes are all narrow guards — no API or behavior contract changes beyond "stop crashing".
+Second deep full-codebase sweep (`docs/AI_HANDOFF/inventory/c79-bug-inventory.md`, 4 scouts, deduped
+against C78's 24 shipped fixes) confirmed 22 NEW bugs across memory restore, agentRuntime delivery,
+index consumers, shipped `.claude`/template mirrors, hooks, and scripts. Bug classes: silent data
+loss (C79-01 store wipe, C79-12/13/14 lost updates), in-memory/disk divergence (C79-02/03),
+unmirrored C78 fixes (C79-04/05), unlocked state mutations (C79-10/11/12/19), sync-blocking calls
+inside deadline-bounded code (C79-07/09/22), parser fragility (C79-16/17), and non-atomic publish
+(C79-20). Four stale-test findings ride along (§5 ST rows). Every FR carries file:line + chosen fix.
 
 ## 2. Goals
 
-- All 24 listed bugs fixed; each guarded by a regression test that fails on pre-fix code.
-- `ukit index query/context/triage`, `ukit install`, agentRuntime recovery, and the three standalone scripts no longer crash on the documented triggers.
-- Zero new runtime dependencies; no behavior change on the happy path.
+- All 22 bugs fixed, each guarded by a regression test RED on pre-fix code.
+- Shipped mirrors (`.claude/` live + `template_project/.claude/` template) receive the same fix as
+  any `src/` twin — byte-identical twin pairs stay identical.
+- Zero new runtime dependencies; happy-path behavior unchanged.
+- The 4 stale tests updated to current contract (additive `generation`, config-version stamp, D8
+  merge expectation) so `yarn test` ends green.
 
 ## 3. Non-goals
 
-- No refactor of the artifact schema version or migration system.
-- No new features, no perf work, no docs-site changes.
-- Modules audited clean by scouts are NOT re-swept (list in inventory).
+- No schema/version bumps; no new artifact formats; no perf work.
+- No re-sweep of modules scouts cleared; no shipping pipeline steps in this cycle's tasks.
+- No redesign of the locking layers — reuse `src/core/fileOps.js` `withFileLock` and
+  `.claude/ukit/runtime/async-lock.mjs` `withAsyncLock` exactly as their current contracts specify.
 
 ## 4. User journeys
 
-- Developer runs `ukit index query|context|triage` with a stale/hand-edited `.cache/index/*.json` containing a null item row → today: TypeError crash; after fix: null rows filtered, query succeeds.
-- `ukit install` on a project whose detected packs filter out a required manifest dependency → today: abort with "requires missing item"; after fix: auto-include dep or skip dependent with warning (chosen: auto-include, §14).
-- AgentRuntime recovers a plan after a crash mid-append to `continuations.jsonl` → today: all continuations dropped silently or SyntaxError escapes; after fix: per-line skip + typed errors.
-- Operator runs `node scripts/perf/audit-perf.mjs --root` / `--extra-scan <dir>` → today: raw TypeError/EISDIR; after fix: usage error / `decision-coverage:` diagnostic exit 1.
+- Operator re-runs memory v1→v2 migration on a repo whose records all dedupe → today: the whole v2
+  store is WIPED (C79-01); after: no-op restore returns without writing, store byte-identical.
+- VM event routed by classifyFn to a running node whose continuation was never registered → today:
+  journal append + `unknown_continuation` throw = disk/memory divergence (C79-02); after: escalation
+  happens BEFORE journaling, no divergence.
+- `ukit update` on a slow network → today: CLI watchdog kills `npm install -g` at 120s leaving an
+  orphan npm racing the global package dir (C79-07); after: update gets its own 10-min budget.
+- Hook scans `rm -rf /stalled-mount/x` → today: `realpathSync.native` pins the loop, deadline timer
+  never fires, gate freezes (C79-09); after: bounded async realpath, verdict falls back fail-closed.
+- `ukit install` on a repo whose overlay repo.md contains a fenced `## ` heading → today: render
+  throws, install bricks (C79-17); after: fence-aware parse + lenient heading rules.
+- Two concurrent `ukit install` runs → today: install.json read-modify-write loses tracked files
+  (C79-12); after: serialized under file lock.
 
 ## 5. Functional requirements
 
-Convention: "guard" = try/catch + the stated fallback; "typed" = existing error class of that module. Every FR maps 1:1 to a bug ID in the inventory.
+"guard" = try/catch + stated fallback; "locked" = `withFileLock` (src) / `withAsyncLock` (runtime
+twins); "mirror" = apply the identical change to `.claude/...` AND `template_project/.claude/...`
+(pairs verified byte-identical at plan time).
 
-- FR-001 (CORE-01, `src/core/agentRuntime/eventStore.js:252` `readRecords`): parse each JSONL line in try/catch mirroring `parseJournalFile` (:96-127). Unparseable final line without trailing newline → discard (truncated tail); unparseable mid-file line → throw `EventStoreError('journal_corrupt')`. Given corrupt `continuations.jsonl` → When `recoverContinuations`/`consumeContinuation` → Then no raw SyntaxError.
-- FR-002 (CORE-09, `eventStore.js:333` `migrateJournal`): wrap per-file `readFile` → `EventStoreError('journal_missing'|'journal_corrupt', name)`. Raced unlink between readdir and read → typed error, not raw fs error.
-- FR-003 (CORE-02, `src/core/agentRuntime/vmEngine.js:421` `ensureInst`): try/catch plan-file `JSON.parse` → return `null` (deliver → 'unroutable'; resume → existing `VmEngineError('unknown_plan')`).
-- FR-004 (CORE-03, `vmEngine.js:578-580` `state`): try/catch parse + plain-object guard on result; corrupt/non-object → `VmEngineError('unknown_plan')` (or `'corrupt_plan'`).
-- FR-005 (CORE-04, `vmEngine.js:446-454`): per-line try/catch in the continuations replay loop inside `ensureInst` — skip unparseable lines, keep valid ones. One torn line must NOT drop all continuations.
-- FR-006 (CORE-05, `src/core/output/index.js:460-461` `persistRawOutput`, call site :1323): try/catch around mkdir+writeFile → on failure return `{ rawSaved:false, rawPath:'', rawBytes:0 }` so `captureCompressedToolOutput` still returns its compression result.
-- FR-007 (CORE-06, `src/core/agentRuntime/diagnostics.js:97` `loadJournal`): move/wrap the pre-read `fs.readFile` in try/catch → `DiagnosticsError` (journal_missing) or fall through to the guarded readJournal; raw fs error must not escape untyped.
-- FR-008 (CORE-07, `src/core/experiments/dynamicWorkflow.js:394,487` `runProgram`): try/catch around `runner(...)` → failure result `{status:'runner-threw', failure:String(err?.message ?? err)}`; try/catch around `fallback(...)` → push `{taskId:null, reason:'fallback-threw'}` to blockers and return status `'blocked'`.
-- FR-009 (CORE-08, `src/core/token/index.js:278-284` `readPromptCacheEntry` touch branch): try/catch around normalize+`writePromptCacheDocument` → on write failure `return touchedEntry`; a read API must not reject on cache-write failure.
-- FR-010 (R1+R2, `src/index/queryIndex.js:57-59, 229, 266-283, 608-610`): add `safeItems(artifact)` = `(artifact?.items ?? []).filter(e => e && typeof e === 'object')`; use at every load site (`loadQuerySearchBundle`, `loadQuerySupportBundle`, `queryAnalog`, the :57 hot loop) instead of `x.items ?? []`. Also fold into `ensureArtifact` (`items: items.filter(Boolean)`) so all callers benefit.
-- FR-011 (R8, `src/index/relatedTests.js:171-176`): filter analog rows before deref: `(analogsMap.get(f) ?? []).filter(a => a && typeof a.filePath === 'string').slice(0,3)`.
-- FR-012 (CLI-5, `src/index/relatedTests.js:127-128` + `src/bug/triageBug.js:34`): normalize `readArtifact` result — coerce non-array `items` to `[]` (ensureArtifact-equivalent, mirroring queryIndex.js:672-680). Then `ukit index triage` survives `{"items":"corrupted"}` analogs.json/relations.json.
-- FR-013 (R3, `src/index/buildIndex.js:2411-2417` `classifyArchetypes`): guard `s.name` — `typeof s.name === 'string' &&` before `.toLowerCase()` (also tolerate null symbol rows: `s?.name` guard for the `s.type === 'component-name'` read).
-- FR-014 (R4, `src/manifest/selectItems.js:39-41` `resolveItemOrder`): dependency filtered out of the selected set → auto-include it (walk `requires` transitively), NOT throw. Chosen over skip-dependent because install completeness beats minimalism (§14).
-- FR-015 (R5, `src/render/instructionRenderer.js:189-197`): wrap each `readFileSync`/`YAML.parse`/`JSON.parse` of layout.yaml, repo-vars.yaml, package.json, and the 5 SOURCE_FILES overlays in try/catch → rethrow as `Failed to read render input <rel>: <code|message>`.
-- FR-016 (R6, `instructionRenderer.js:205-207`): `fs.mkdirSync(path.dirname(abs(target)), {recursive:true})` before each `writeFileSync` (or route through existing writeFileAtomic/ensureDir helper if one exists in-repo).
-- FR-017 (DEC-1, `src/decision/client.js:266-268` + :194-200): wrap `encodeBatch`/`JSON.stringify` in try/catch → `outcome('invalid', {fallbackCode:'malformed-question', checkpoint})`, and generalize the assertStateBudget rethrow — mirror shipped twin `template_project/.claude/ukit/index/unic-decision.mjs:575-586`. requestBatch keeps its never-throws contract.
-- FR-018 (DEC-2, `src/decision/protocol.js:171-174` `validateValue` choice branch): `if (!Array.isArray(question.candidates) || !question.candidates.includes(value)) return 'out-of-enum';`
-- FR-019 (CLI-1+CLI-2, `scripts/perf/audit-perf.mjs:92-95, 396-397, 1177`): (a) parseArgs — when a value flag's `next` is `undefined` or starts with `--`, throw/print usage + `process.exit(1)` (mirror decision-coverage.mjs:172-177); (b) `loadSettings` — try/catch readFileSync+JSON.parse → degrade to `{file:candidate, settings:null}`; (c) add top-level `.catch` on `main()` so any residual rejection prints `[audit-perf] <msg>` + exit 1.
-- FR-020 (CLI-3, `scripts/bench/parallel-agents.mjs:148-155`): after filtering, `if (eligible.length === 0) fail('no level met slowdown limit (base wall clock 0ms?)')`; seed reduce with `rows[0]`; treat `wallClockMs === 0` as unmeasurable.
-- FR-021 (CLI-4, `scripts/bench/recorder-overhead.mjs:87-88`): wrap the module-top-level corpus `JSON.parse(readFileSync)` + `flatMap` in try/catch → `console.error('recorder-overhead: cannot load <path> — run 'node scripts/bench/data-foundation.mjs --fixture' first')` + `process.exit(1)` (pattern: data-foundation.mjs:543-546).
-- FR-022 (CLI-6, `scripts/audit/decision-coverage.mjs:263,295`): (a) `main().catch`/try inside main so scan errors print `decision-coverage: cannot read <file>: <code>` + exit 1; (b) `--extra-scan` values validated `fs.statSync(...).isFile()` (or caught EISDIR) before `readFileSync`.
+- FR-001 (C79-01, `src/core/memory/mutateMemory.js:296-298`): the no-op restore branch must return
+  `{ result }` WITHOUT a top-level `records` key so `mutateRecordStore` skips the write (matching its
+  own comment). Fully-deduped restore → store doc unchanged, generation unbumped, zero data loss.
+- FR-002 (C79-02, `src/core/agentRuntime/vmEngine.js:519`): before `appendEvent`, verify a
+  continuation exists for the target node (`inst.continuations[nodeId]`). Missing → escalate via
+  `escalateUnclassified(inst, event)` and return `{consumed:false, code:'escalated'}` — the event is
+  never journaled, so in-memory and disk cannot diverge.
+- FR-003 (C79-03, `src/core/agentRuntime/eventStore.js:168-180`): serialize the
+  `loadCursor`→`appendLine` pair per journal file under `withFileLock` (journal path as lock
+  target). Lock-wait expiry → `EventStoreError('journal_lock_timeout', operationId)` — new typed
+  code, recorded §14. Same-seq-distinct-eventId appends become impossible.
+- FR-004 (C79-04, `template_project/.claude/ukit/runtime/token-utils.mjs:479-493` + `.claude` twin):
+  wrap the touch-path `writeJson` in try/catch → on failure return `touchedEntry` (in-memory value),
+  mirroring `src/core/token/index.js:273-283` (C78 FR-009). Cache-hit path never rejects on
+  EACCES/ENOSPC.
+- FR-005 (C79-05, `template_project/.claude/ukit/runtime/output-compression.mjs:515-544` + `.claude`
+  twin): wrap persistRawOutput mkdir+writeFile → on failure return `{rawSaved:false, rawPath:'',
+  rawBytes:0}` so the compression result still reaches the model, mirroring
+  `src/core/output/index.js` C78 FR-006.
+- FR-006 (C79-06, `src/index/impactContext.js:97-98,149` + `index-core.mjs:4303+` ×2): route every
+  artifact `items` read through a `safeItems` filter (object rows only), same contract as C78
+  FR-010 `queryIndex.js`. Null/short-circuit rows no longer throw TypeError on `item.filePath`.
+- FR-007 (C79-07, `bin/ukit:18-32`): per-subcommand deadline — when `argv[0]==='update'` the watchdog
+  default becomes 10 min (aligned to `NPM_INSTALL_TIMEOUT_MS`); `UKIT_CLI_DEADLINE_MS` still wins.
+  Timeout message names the subcommand (`timed out during 'ukit update'` vs generic wedge text).
+- FR-008 (C79-08, `vmEngine.js:452-463`): scope the continuations-replay catch to `ENOENT` only;
+  rethrow EACCES/EMFILE/other so a transient fs fault cannot silently drop every registered
+  continuation (which chains into C79-02-class divergence).
+- FR-009 (C79-09, `.claude/hooks/block-dangerous.mjs:136-165` + template twin): make `canonicalPath`
+  async, replace `realpathSync.native`/`lstatSync` with `fsp.realpath`/`fsp.lstat` raced against the
+  hook deadline (`Promise.race` + caller-supplied ms, default hook budget when ctx absent). Stall →
+  fall back to the existing lexical path (verdict stays fail-closed). `evaluate`/`runHook` await it.
+- FR-010 (C79-10, `template_project/.claude/hooks/auto-prune-bash.sh:143-183` + `.claude` twin):
+  replace the inline `withLock` (which calls `fn()` UNLOCKED on non-EEXIST errors and after
+  maxWaitMs) with the `async-lock.mjs` `withAsyncLock` + `lockBudgetMs` contract its sibling
+  `auto-allow-bash.sh:261-284` already uses: module missing → return (skip write); `!outcome.ok` →
+  return. Settings/usage mutation runs only under a held lock.
+- FR-011 (C79-11, `template_project/.claude/ukit/index/route-task.mjs:1601-1606,1695-1704,6011-6013`
+  + `.claude` twin): (a) guard the hit-count touch so a cache-write failure degrades to no-touch;
+  (b) guard `persistSharedRouteState`/`appendRouteAuditEntry`/`writeRecentCacheEntry` — failure
+  warns on stderr and `printRouteState` still runs (route output is never lost to a cache fault);
+  (c) top-level `await main()` gets `.catch` → stderr `route-task: <msg>` + `process.exitCode=1`.
+- FR-012 (C79-12, `src/core/metadata.js:38-97,109-131`): wrap both install.json read-modify-write
+  flows (`writeInstallMetadata`, `removeTrackedPathsFromMetadata`) in `withFileLock(installMetaPath,
+  ...)`. Lock expiry → console.warn + skip the write (install completes; degradation is explicit,
+  never a silent unlocked write). §14 records the choice over throw.
+- FR-013 (C79-13, `src/core/memory/memoryFlags.js:65-83`): wrap the
+  append→stat→rotate-rewrite sequence in `withFileLock`. Any failure (incl. lock wait expiry) is
+  swallowed per the existing "telemetry never breaks" contract — the receipt is dropped, not
+  half-written.
+- FR-014 (C79-14, `src/core/codeintel/retriever.js:295-308`): make
+  `emitRetrieverLaneTelemetry` async (callers already `await` in `retrieve`'s async body — verify
+  call site) and run stat→read→truncate→append under `withFileLock`; all failures still swallowed.
+- FR-015 (C79-15, `src/index/buildIndex.js:696-752` + `index-core.mjs:671-754` ×2): in
+  `resolveChangedHintUpdates`, skip upserts/removals whose relative path contains an
+  `EXCLUDED_DIR_NAMES` segment (mirror the `collectGitTrackedFiles:2132` predicate). node_modules/
+  .cache hints become safe no-ops instead of phantom index rows + perpetual staleness.
+- FR-016 (C79-16, `src/core/codeintel/freshness.js:59-72,174`): invoke
+  `git -c core.quotePath=false status --porcelain -z`; rewrite `parsePorcelainPaths` to split NUL
+  records, take `line.slice(3)`, and for rename/copy status (`R`,`C` in XY) consume the extra NUL
+  field as the ORIG path (first field is the new path under -z). Non-ASCII and renamed paths hash
+  correctly → no staleness flapping.
+- FR-017 (C79-17, `src/render/instructionRenderer.js:22,31-58,158-165` + LEFTOVER_TOKEN check):
+  (a) `parseSections` ignores `## ` lines inside fenced code blocks (``` and ~~~, indented ≥4
+  optional); (b) duplicate `## ` heading → `console.warn` + keep FIRST section (no throw);
+  (c) unreferenced `## ` section in a USER overlay source → `console.warn` + include section (no
+  throw) — the strict zero-reference check still applies to shipped sources `__preamble__`-style
+  layout contract is unchanged; (d) leftover `{{var}}` after var substitution → `console.warn`,
+  token emitted verbatim (no throw). `renderInstructionsFromDisk` keeps returning
+  Map<target,content>.
+- FR-018 (C79-18, `src/cli/commands/memory.js:188-200`): promote patch adds `valid_until: null` so
+  a promoted project_rule never silently expires from recall (episodes carry ~90d validity;
+  `valid_until` is already PATCHABLE_FIELDS-legal).
+- FR-019 (C79-19, `src/core/token/index.js:239-306` + token-utils twins): run prompt-cache
+  read-merge-write (`readPromptCacheEntry` touch path, `writePromptCacheEntry`,
+  `deletePromptCacheEntries`) under `withFileLock` on the cache file (src) / the module's own
+  embedded lock twin (token-utils.mjs). Lock-busy → degrade gracefully (skip write for touch path —
+  advisory cache; write path propagates typed failure, never unlocked).
+- FR-020 (C79-20, `src/core/fileOps.js:140-150` + `resumable-run.mjs:265-273` ×2): on EXDEV, copy the
+  tmp to a NEW sibling (`<file>.exdev-<rand>`) and rename THAT onto the target (copy-up lands the
+  file in the upper layer → same-layer rename succeeds); only if the second rename also throws
+  EXDEV fall back to direct copy (documented). Crash mid-EXDEV never leaves a truncated target.
+- FR-021 (C79-21, `.claude/ukit/runtime/async-lock.mjs:298-322` + template twin): reap orphaned
+  `*.lock.reclaim-*` quarantine dirs — on each `withAsyncLock` acquire attempt, best-effort sweep of
+  sibling dirs matching the reclaim pattern whose mtime is older than staleMs (bounded single
+  readdir; sweep failures swallowed).
+- FR-022 (C79-22, `scripts/bench/memory-canary.mjs:94`): `spawnSync` gets `timeout` (120_000) +
+  `killSignal:'SIGKILL'` (update.js:20-24 documents why SIGKILL, not TERM). Hung corpus child can no
+  longer park the canary forever.
+- ST-001 (stale test, `tests/core/memoryLoaderStates.test.js`): replace `toEqual` exact-shape
+  assertions on loader results with `toMatchObject` + an explicit additive-field check
+  (`generation >= 0` where the field is defined) — the `generation` field is a legitimate additive
+  contract, not a failure.
+- ST-002 (stale test, `tests/core/packageVersion.test.js:31`): `runtimeConfig.version` is stamped at
+  install time and legitimately lags package.json between releases — assert semver shape +
+  `<= pkg.version` ordering (or equal when just installed), not literal `toBe`.
+- ST-003 (stale test, `tests/audit/memory.test.js` D8:361-393): after FR-001 lands, a marker-less
+  migration re-run on a fully-merged corpus legitimately returns `migrated: 0` (no-op merge is the
+  fix's raison d'être). Update expectation to `>= 0` and keep the sentinel-survival assertions —
+  they are the real invariant.
+- ST-004 (stale test, `tests/audit/scriptsToolchain.test.js` case 2): no source change needed — the
+  10 timer-bounded children already satisfy the bounded-call window; the only real violation is
+  C79-22 (FR-022). Re-pin only if the window regex miscounts legitimate `timeout:` options.
 
 ## 6. Fullstack scope
 
 ### Backend
-17 source files listed in §5 + PLAN §2 table. No framework/web layer.
+20 source/mirror/script files listed in §5 + PLAN §2 table.
 ### Database / schema / migrations
-N/A — file-based artifacts only; no schema version bumps (guards are reader-side, backward compatible with existing artifacts).
+N/A — file-based stores only; no format changes (generation field already shipped).
 ### API contract
-`requestBatch` keeps its documented never-throws contract (now enforced); `resolveItemOrder` stops throwing on filtered-out deps (auto-includes); `readRecords`/`migrateJournal`/`loadJournal` keep typed-error contracts; all other fixes are internal.
+`deliver` keeps `{consumed, code}` shape (new `escalated`-before-journal path); `consumeContinuation`
+unchanged; `writeInstallMetadata` signature unchanged; `emitRetrieverLaneTelemetry` becomes async
+(internal); `parseSections` no longer throws on fenced/duplicate headings (lenient contract).
 ### Frontend UI and state
-N/A — CLI/library code.
+N/A — CLI/library/hook code.
 ### Integration
-Tasks are file-disjoint; TASK-007 (queryIndex + relatedTests + triageBug caller contract) is the one cross-file group, kept in a single task deliberately.
+Mirror rule: every `.claude/` live copy and `template_project/.claude/` template copy receives the
+same edit (pairs currently byte-identical; parity tests enforce).
 ### Security and permissions
-No new input-trust surface — fixes harden handling of on-disk data that is already untrusted.
+FR-009/010 are fail-closed by construction (stall→lexical fallback; no lock→no write). FR-016 removes
+shell-quote misparsing; no new trust surface.
 ### Performance
-Filters run once per artifact load (O(items)); no hot-path cost beyond a `filter(Boolean)`/`Array.isArray` per row already being iterated.
+Locks are per-file JSONL/JSON sidecars on cold paths (metadata writes, telemetry rotation, cache
+touch) — no hot-path cost beyond the fs ops already performed.
 ### Observability / logging
-Skipped-lines and degraded paths use each module's existing style (typed error codes / advisory warnings); no new log framework.
+New warnings use each module's own console.warn/diagnostic voice; route-task catches print
+`route-task:`-prefixed stderr. No new log framework.
 ### Deployment and rollback
-No flags. Rollback = revert per-wave commits.
+No flags. Rollback = revert per-wave commit.
 
 ## 7. Data model
 
-No schema changes. Invariants gained: index-artifact `items` arrays may contain non-object rows and readers must tolerate them; JSONL sidecars may have torn final lines.
+No schema changes. Invariants gained: `records.json` survives no-op restore byte-identical;
+install.json merges serialize under lock; JSONL sidecars (rollout-receipts, retriever-lanes,
+journals) are single-writer under lock; prompt-cache documents converge under lock instead of
+last-writer-wins.
 
 ## 8. API contract
 
-N/A — no network endpoints; covered in §6 API contract.
+N/A — no network endpoints (see §6).
 
 ## 9. UI behavior
 
-N/A — CLI. Error copy specified per-FR (`decision-coverage: cannot read <file>: <code>`, `recorder-overhead: cannot load <path>`, usage-error for missing flag values).
+CLI output changes: `ukit update` timeout message now names the subcommand; `ukit install` no
+longer aborts on fenced/duplicate overlay headings — warnings print instead; `ukit memory v2
+promote` output unchanged.
 
 ## 10. Edge cases
 
-- Corrupt artifact row types: `null`, string, number, `{name:null}` symbol rows.
-- Torn JSONL tail (crash mid-append) vs mid-file corruption (must still throw typed).
-- TOCTOU: file deleted between existsSync/readdir and read.
-- `wallClockMs === 0` (sub-ms command), `eligible` empty.
-- `candidates` missing/non-array on choice questions via direct `parseBatchResponse`.
-- `--extra-scan` pointing at a directory (EISDIR) and flag-as-last-arg (missing value).
-- EACCES/ENOSPC on `.ukit/storage/tee/` and prompt-cache writes.
+- Fully-deduped restore (empty additions) — store must stay byte-identical.
+- Selector-less running node routed by classifyFn — must escalate without journaling.
+- Two writers appending same seq cross-process — second sees cursor post-lock, rejects out_of_order.
+- Stalled filesystem under hook deadline — verdict emitted by lexical fallback, gate exits.
+- ENOENT vs EACCES on continuations replay — ENOENT means "none registered"; EACCES must surface.
+- Git rename with non-ASCII path under -z — new path field only; orig field consumed.
+- `## ` inside ``` fenced block — not a section boundary; duplicate `## ` in overlay — keep first.
+- EXDEV on overlayfs — copy-up sibling then same-layer rename.
+- Reclaim dir orphaned by process death between rename→rm — reaped on next acquire.
+- Hung corpus child — SIGKILL at 120s instead of infinite park.
 
 ## 11. Test matrix
 
 | Area | Cases | Test file |
 |------|-------|-----------|
-| eventStore JSONL + migrate | torn tail skipped; mid-corrupt typed; raced unlink typed | tests/core/agentRuntime/eventStore.test.js |
-| vmEngine plan load + continuations | corrupt plan → null/typed; torn line keeps valid continuations | tests/core/agentRuntime/vmEngine.test.js |
-| output persistRawOutput | EACCES tee dir → rawSaved:false, result still returned | tests/core/outputCompression.test.js |
-| diagnostics loadJournal | TOCTOU delete → DiagnosticsError | tests/core/agentRuntime/diagnostics.test.js |
-| dynamicWorkflow | throwing runner → failure result; throwing fallback → blocked | tests/core/experimentsDynamicWorkflow.test.js |
-| token readPromptCacheEntry | touch on unwritable cache → returns touchedEntry | tests/core/tokenPipeline.test.js |
-| queryIndex null rows | null rows in files/hotspots/tests-map/analogs → query OK | tests/index/queryIndexRobustness.test.js (new) |
-| relatedTests + triageBug | null analog rows; non-array items → triage OK | tests/index/relatedTestsRobustness.test.js (new) |
-| buildIndex classifyArchetypes | `{name:null}` reused symbol row → no throw | tests/index/buildIndexArchetypes.test.js (new) |
-| selectItems resolveItemOrder | filtered-out required dep → auto-included, no throw | tests/manifest/selectItems.test.js |
-| instructionRenderer | missing overlay → typed error; missing target dir → mkdir'd | tests/consistency/instructionRender.test.js |
-| decision client+protocol | malformed question → invalid outcome; candidates non-array → out-of-enum | tests/decision/client.test.js, tests/decision/protocol.test.js |
-| audit-perf | flag w/o value → usage exit 1; corrupt settings → degrade | tests/scripts/auditPerf.test.js (new) |
-| parallel-agents | `--cmd true` wallClock 0 → clear fail msg, no TypeError | tests/scripts/parallelAgentsTimeout.test.js |
-| recorder-overhead | corrupt fixture → diagnostic exit 1 | tests/scripts/recorderOverhead.test.js (new) |
-| decision-coverage | `--extra-scan <dir>` → `cannot read …` exit 1 | tests/scripts/decisionCoverage.test.js |
+| memory restore/promote | no-op restore byte-identical; promote valid_until:null; D8+loader stale fixes | tests/core/mutateMemory.test.js, tests/cli/memoryCommand.test.js, tests/audit/memory.test.js, tests/core/memoryLoaderStates.test.js |
+| vmEngine/eventStore | continuation-missing escalate pre-journal; concurrent append serialized; EACCES replay rethrows | tests/core/agentRuntime/vmEngine.test.js, tests/core/agentRuntime/eventStore.test.js |
+| token-utils mirror | touch EACCES→entry; locked RMW converges | tests/liveness/tokenUtilsLockSpin.test.js, tests/core/tokenPipeline.test.js |
+| output-compression mirror | EACCES tee → rawSaved:false, result intact | tests/core/outputCompression.test.js, tests/hooks/outputCompressionHook.test.js |
+| impactContext + hints | null item rows skipped; node_modules hint no-op | tests/index/impactContext.test.js, tests/index/indexIncrementalRefresh.test.js, tests/index/indexCoreParity.test.js |
+| bin/ukit deadline | update argv → 10-min budget; env override wins | tests/cli/cliDeadline.test.js |
+| block-dangerous | realpath stall → lexical fallback verdict, exits before deadline | tests/hooks/blockDangerousModule.test.js |
+| auto-prune lock | non-EEXIST/timeout → no unlocked write | tests/hooks/autoPruneLock.test.js (new) + autoPermissionHooks |
+| route-task | cache write EACCES → route still printed; crash → exitCode 1 | tests/index/routeTaskAtomicWrites.test.js (+new cases) |
+| metadata | concurrent writes serialize, no lost files entries | tests/core/installMetadata.test.js (new) + tests/cli/uninstall.test.js |
+| memoryFlags receipts | concurrent append+rotate keep every receipt | tests/core/memoryFlags.test.js |
+| retriever telemetry | concurrent rotation under lock, no lost lines | tests/index/retrieverTelemetry.test.js |
+| freshness porcelain | -z rename + non-ASCII path parsed | tests/core/freshness.test.js, tests/core/freshnessIncremental.test.js |
+| instructionRenderer | fenced `## ` ignored; duplicate warn-keep-first; leftover {{var}} warn | tests/consistency/instructionRender.test.js |
+| fileOps EXDEV | EXDEV → copy-up sibling + rename; target never truncated | tests/core/fileOpsExdev.test.js (new) + resumableRun |
+| async-lock reaper | orphan reclaim dir removed on next acquire | tests/hooks/asyncLock.test.js |
+| canary + stale tests | spawn timeout kills child; packageVersion semver-lag; toolchain case2 | tests/audit/scriptsToolchain.test.js, tests/core/packageVersion.test.js, tests/audit/memory.test.js |
 
 ## 12. Acceptance criteria
 
-- [ ] All 24 FRs implemented; every task's Verification Commands pass.
-- [ ] Each bug has a regression test that is RED on pre-fix code (executor records RED_OUTPUT).
-- [ ] Full `yarn test` green at end of cycle (wave-boundary regression net).
-- [ ] `git status` clean at end (per RUN.md ExitPredicate).
+- [ ] All 22 FRs + 4 ST items implemented; every task's Verification Commands pass.
+- [ ] Every bugfix carries RED-before/GREEN-after regression evidence in its Executor Report.
+- [ ] Mirror twin pairs remain byte-identical where they were before (or parity tests updated only
+      where divergence is intentional — none expected this cycle).
+- [ ] Full `yarn test` green at cycle end (wave-boundary regression net), `git status` clean.
+- [ ] Previously-failing stale suites (memoryLoaderStates, packageVersion, audit/memory D8,
+      scriptsToolchain case 2) pass under current contract.
 
 ## 13. Migration / upgrade steps
 
-N/A — reader-side guards only; existing on-disk artifacts (including corrupt ones) need no migration.
+N/A — guards and locks only; on-disk artifacts (incl. corrupt/leaked `*.reclaim-*` dirs) need no
+migration; the reaper cleans leftovers lazily on next lock acquire.
 
 ## 14. Open questions and chosen defaults
 
 | Question | Chosen default | Rationale |
 |----------|----------------|-----------|
-| FR-014: filtered-out required dep — auto-include or skip dependent? | Auto-include dep transitively | `requires` is a hard dependency; skipping the dependent silently breaks install intent. Auto-include is the least surprising fix and keeps `ukit install` total. |
-| FR-001: mid-file corrupt JSONL line — skip or throw? | Throw `EventStoreError('journal_corrupt')` | Matches parseJournalFile's documented contract (truncated tail recoverable; mid-file corruption is real corruption, fail-closed). |
-| FR-012: normalize in relatedTests.readArtifact or catch in triageBug? | Normalize in relatedTests (ensureArtifact-equivalent) | Inventory recommends the ensureArtifact route; fixes all callers, not just triage. Keep the cache re-throw (transient fs errors should still surface). |
-| FR-004: corrupt plan in `state()` — `unknown_plan` or `corrupt_plan`? | `VmEngineError('unknown_plan')` | Consistent with the missing-file branch; avoids introducing a new code consumers must learn. |
-| FR-019c/FR-022a: catch style for script mains | `.catch`/typed exit at top of main, matching each script's existing `fail()`/diagnostic idiom | Scripts already own their diagnostic voice; bin/ukit-style wrapper is for the CLI lane only. |
-| Regression tests for pre-fix RED where guard makes old crash unreachable in new code? | Executor writes test asserting post-fix behavior; RED shown by running the same test against unfixed source (git stash / targeted repro) | Standard TDD loop per RULES Phase 3 — RED_OUTPUT pasted in report. |
+| FR-003 lock-expiry typed code | New `EventStoreError('journal_lock_timeout', opId)` | Typed > raw; no existing code covers lock expiry; consumers already switch on `.code`. |
+| FR-009 canonicalPath under stall | Async `fsp.realpath` raced vs deadline → lexical fallback | libuv pool absorbs a stalled kernel call; event loop + timer stay live; verdict stays fail-closed. |
+| FR-010 missing async-lock module | Skip mutation entirely (return) | Mirrors auto-allow-bash.sh:271-276 precedent — degraded install costs one prompt, not corruption. |
+| FR-011 cache write failure | Warn + still print route state | Router is recommend-only; losing route output over an advisory cache write inverts priorities. |
+| FR-012 metadata lock expiry | console.warn + skip write | Throwing aborts install over bookkeeping; unlocked write causes the tracked corruption — explicit degrade is honest and matches receipts contract. |
+| FR-014 telemetry under lock | Make emit async, await inside `retrieve` | `retrieve` is already async; sync fsSync was the anomaly. Swallow-all contract unchanged. |
+| FR-017 duplicate/unreferenced/`{{var}}` | warn + keep-first / include / verbatim | User overlays must not brick `ukit install`; shipped-source strictness preserved via warnings, not silence. |
+| FR-018 promote valid_until | Set `valid_until: null` in promote patch | Project rules are durable policy; inheriting episode TTL silently drops them from recall ~90d later. |
+| FR-019 lock scope | Cache file lock around read-merge-write in all three writers | Advisory cache: lock-busy on touch → skip write; on explicit write → typed failure (never unlocked). |
+| ST-002 config version | Semver + `<= pkg.version` (install-time stamp may lag) | config.json is stamped at install; literal equality fails on every pre-release bump cycle. |
 
 ## 15. Review checklist
 
-- [x] Every FR testable (concrete trigger + expected outcome given).
+- [x] Every FR testable (concrete trigger + expected outcome).
 - [x] All layers covered or N/A with reason.
-- [x] No vague instructions — every fix names the guard and fallback.
-- [x] Dependencies between parts recorded (all none — file-disjoint).
-- [x] Phase 0 sweep: INDEX shows C77 archived/done, inventory is the only pending input; no stale tasks; uncommitted WIP = only RUN.md cursor + the inventory file itself (folded into this cycle).
+- [x] No vague instructions — every fix names guard/lock/fallback.
+- [x] Dependencies: all none — tasks are file-disjoint (verified below).
+- [x] Phase 0 sweep: INDEX has only the archived C78 row; no stale task files; git shows only the
+      RUN.md cursor + inventory file — nothing else pending.
+- [x] Stale-test findings folded into owning tasks (ST-003→TASK-001, ST-004 note→TASK-017).

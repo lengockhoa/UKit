@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Sweep entire codebase for ≥20 crash-causing bugs with rootcause+evidence, plan and fix them now.
+Goal: Deep full-codebase sweep — find ≥20 real execution-path bugs with rootcause+evidence, plan and fix them.
 Base: main
-Phase: done
-Cursor: C78 complete — 24 bugs, 15/15 tasks approved, 2 fix rounds, published 3.0.10, archived cycle-78
-Next: none
+Phase: P3
+Cursor: C79 planning done — SPEC.md (22 FRs + 4 ST repins), PLAN.md, 17 ready tasks written (all Dependencies: none, file-disjoint, one wave)
+Next: run independent plan review (REVIEW_TARGET_TYPE=plan on PLAN.md), then launch wave-1 executors on ready tasks
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2
