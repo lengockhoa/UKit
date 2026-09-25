@@ -39,6 +39,63 @@ source edits.
 
 <!-- Executor appends milestone entries here per _TEMPLATE contract. -->
 
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE
+DATE: 2026-09-25
+
+### RED (test-first)
+
+`tests/consistency/w0Inventory.test.js` is owned by TASK-002 (same wave) and
+did not exist at executor start — run recorded as RED:
+
+```text
+$ yarn vitest run tests/consistency/w0Inventory.test.js
+filter:  tests/consistency/w0Inventory.test.js
+include: **/*.{test,spec}.?(c|m)[jt]s?(x)
+exclude: **/node_modules/**, **/dist/**, **/build/**, **/.cache/**,
+  **/.claude/worktrees/**, **/.worktrees/**, **/tests/handoff/**,
+  **/tests/fixtures/**/acceptance/**
+No test files found, exiting with code 1
+error Command failed with exit code 1.
+```
+
+### Self-checks (task-level audit cases)
+
+- Case 1 (path:line refs): all evidence refs spot-verified against the
+  working tree — `token/index.js:24`, `supervisor.js:173`,
+  `token/index.js:239`, `diagnostics.js:11`, `projector.js:290`,
+  `classifyHang.js:43`, `runtimeSupport.js:158/169`; all `export` line refs
+  extracted programmatically.
+- Case 2 (unprobed engines): `model-token-usage-events` and
+  `prompt-cache-signal` are `unknown` verbatim on all 3 engines;
+  claude-code has 2 `unknown` cells, codex 2 `unknown` + 3 `unsupported`
+  (ENGINE_CONFORMANCE-grounded). No fabricated `0`/`supported`.
+- Case 3 (post-C54 surfaces): memory (records/storeV2/recordStore/
+  userMemory/retrieval/token) and all 17 `src/core/agentRuntime/*` modules
+  each have an owner row and a threat-model data-flow entry (F3/F4/F5/F6).
+- YAML parses clean (js-yaml): `baseline_sha: 4e5dcdef`, 6 capabilities, all
+  cells ∈ `tested|observed|unknown|unsupported`.
+
+### Verification Commands
+
+- `yarn vitest run tests/consistency/w0Inventory.test.js` — file owned by
+  TASK-002, not yet landed in this worktree (parallel wave); RED recorded
+  above, expected GREEN once both tasks land per task file §Test Files.
+- `git diff --check` — clean (no whitespace errors).
+
+### Files produced (uncommitted)
+
+- `docs/AI_HANDOFF/inventory/w0-owners-inventory.md`
+- `docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml`
+- `docs/AI_HANDOFF/inventory/w0-df-capability-matrix.md`
+- `docs/AI_HANDOFF/inventory/w0-threat-model.md`
+- `docs/AI_HANDOFF/inventory/w0-adr-evidence-boundaries.md`
+- `docs/AI_HANDOFF/inventory/w0-glossary.md`
+
+No source/config/fixture file modified.
+
 ## Test Cases (REQUIRED — TDD)
 
 Docs/inventory slice: contract checked by `tests/consistency/

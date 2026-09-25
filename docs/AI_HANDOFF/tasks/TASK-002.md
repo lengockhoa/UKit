@@ -109,3 +109,45 @@ DATE: 2026-09-25
 REASON: Single-model host devin/swe-2 — reviewer/executor tier separation
 structurally unavailable; standing human-approved override per PLAN.md
 (C52–C69 precedent). Reviewer independently re-ran Verification Commands.
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+STATUS: DONE (artifacts complete; consistency test intentionally RED until TASK-001 lands — validated GREEN 7/7 with temporary stubs, stubs removed)
+
+### RED (pre-artifact, recorded 2026-09-25)
+
+```text
+$ vitest run tests/consistency/w0Inventory.test.js
+ → missing W0 artifacts: docs/AI_HANDOFF/inventory/w0-owners-inventory.md,
+   w0-df-capabilities.yaml, w0-df-capability-matrix.md, w0-threat-model.md,
+   w0-adr-evidence-boundaries.md, w0-glossary.md,
+   benchmark/w0-metric-definitions.md, inventory/w0-baseline-report.md,
+   inventory/w0-baseline-report.json: expected [ …(9) ] to deeply equal []
+ Test Files  1 failed (1)
+      Tests  6 failed | 1 passed (7)
+```
+
+### Files
+
+- `tests/consistency/w0Inventory.test.js` (new — wave gate: existence, link
+  integrity, cell vocabulary, sha pinning, unknown-never-0, baseline JSON
+  §4 shape, metric vocab)
+- `docs/AI_HANDOFF/benchmark/w0-metric-definitions.md` (new — all 6 metrics
+  with numerator/denominator/cohort/missingness/provenance/confidence;
+  writeOk_rate labeled proxy; token sources verbatim RESOURCE_SOURCES)
+- `tests/fixtures/observability/golden/cases.json` (refreshed: added
+  `golden-gap` cohort — failure / telemetry.dropped / resource.source
+  UNKNOWN; other bytes unchanged) + README note
+- `docs/AI_HANDOFF/inventory/w0-baseline-report.{md,json}` (new — real
+  recorded output, env, ≥2-run variance, coverage 96.0/4.0 pct)
+
+### Verification (all re-run post-change)
+
+- `node scripts/bench/data-foundation.mjs --fixture|--recorder|--analytics|--evaluate` → exit 0 each
+- `vitest run tests/core/observability/baseline.test.js` → 5/5 pass
+- `vitest run tests/consistency/w0Inventory.test.js` → 3/7 pass in this worktree (all TASK-002 assertions green); 4 failures are exclusively missing TASK-001 paths; 7/7 GREEN verified with temporary TASK-001 stubs, then stubs deleted — gate goes green when sibling artifacts land.
+
+### Notes
+
+- No source/config files modified; `git status` shows only docs/fixtures/test changes; changes left UNCOMMITTED.

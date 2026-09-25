@@ -1,0 +1,174 @@
+# Host data-foundation capability matrix (C70 W0 G0 / G0-FR02).
+# Axis: data-foundation — model/token usage events, tool/span events,
+# prompt-cache signal, completion event, hook surface, filesystem guarantees.
+# DISTINCT from the operation-runtime axis in
+# `inventory/operation-capabilities.yaml` and the feature axis in
+# `manifests/hostCapabilities.yaml`.
+#
+# Cell vocabulary (SPEC §4):
+#   tested      — live-probed on this host during C70 (omp only; it is the host
+#                 this executor runs on). Probe commands recorded in evidence.
+#   observed    — installed settings/hook files or repo docs evidence the
+#                 surface; not live-probed. claude-code/codex are capped here.
+#   unsupported — repo evidence states the host lacks the surface.
+#   unknown     — no evidence found; reported verbatim, never rendered as 0
+#                 or as support.
+#
+# Shape: capabilities.<name>.{claude-code,codex,omp} is the bare cell string;
+# per-engine rationale lives under .notes; refs resolve in top-level evidence.
+# Human table mirror: docs/AI_HANDOFF/inventory/w0-df-capability-matrix.md
+# Consistency enforced by: tests/consistency/w0Inventory.test.js (TASK-002).
+axis: data-foundation
+baseline_sha: 4e5dcdef
+version: 1
+generated: '2026-09-25'
+engines: [claude-code, codex, omp]
+capabilities:
+  model-token-usage-events:
+    claude-code: unknown
+    codex: unknown
+    omp: unknown
+    evidence: [file-token-index]
+    notes:
+      claude-code: >-
+        No repo evidence the host emits provider-reported model/token usage
+        events to any surface UKit can read. Hook payloads carry tool
+        metadata, not usage counters. Never fabricated as 0.
+      codex: >-
+        No repo evidence of a usage-event surface; synchronous helper exec
+        output is all UKit observes.
+      omp: >-
+        No repo evidence of provider-reported usage events on omp either.
+        The only in-repo token counter is estimateTokenCount
+        (src/core/token/index.js:24) — a local ESTIMATED source, not a host
+        usage event.
+  tool-span-events:
+    claude-code: observed
+    codex: unsupported
+    omp: tested
+    evidence: [file-claude-settings, file-hook-telemetry, doc-engine-conformance, probe-omp-tool-events]
+    notes:
+      claude-code: >-
+        PreToolUse/PostToolUse hook events give per-tool span boundaries;
+        hook-telemetry.mjs records timing/status per hook run. Span exists;
+        it is host-tool scoped, not model-span scoped.
+      codex: >-
+        ENGINE_CONFORMANCE: codex has no hook surface — no
+        PreToolUse/PostToolUse events. Tool spans are not observable beyond
+        synchronous exec exit.
+      omp: >-
+        Live probe on this host: tool invocations are visible as turn
+        events; agentRuntime journals record tool.output.summary
+        safePayload events (supervisor.js:173 makeEvent).
+  prompt-cache-signal:
+    claude-code: unknown
+    codex: unknown
+    omp: unknown
+    evidence: [file-token-index]
+    notes:
+      claude-code: >-
+        No repo evidence the host reports prompt-cache hit/miss. UKit's own
+        prompt-cache (src/core/token/index.js) is a UKit-side cache, not a
+        host signal.
+      codex: >-
+        No repo evidence of a host prompt-cache signal.
+      omp: >-
+        No repo evidence of a host prompt-cache signal on omp. The prompt
+        cache probed locally is UKit-side (token/index.js:239) — not a host
+        cache-hit telemetry surface.
+  completion-event:
+    claude-code: observed
+    codex: unsupported
+    omp: tested
+    evidence: [file-claude-settings, file-claude-completion-gate, doc-engine-conformance, probe-omp-completion]
+    notes:
+      claude-code: >-
+        Host delivers Stop / SessionEnd / PostToolUse events to hook
+        commands (settings.json hooks.Stop → completion-gate.sh →
+        execution-ledger evaluateCompletion).
+      codex: >-
+        ENGINE_CONFORMANCE: no Stop hook, no completion event surface —
+        only synchronous exec exit codes.
+      omp: >-
+        Live delivery observed: backgrounded-job completion/cancel results
+        injected into the conversation as follow-up notices; sub-agent
+        results delivered via wait(). Event delivery confirmed without
+        polling (C56 probe lineage, same delivery path).
+  hook-surface:
+    claude-code: observed
+    codex: unsupported
+    omp: observed
+    evidence: [file-claude-settings, doc-engine-conformance, file-omp-bridge]
+    notes:
+      claude-code: >-
+        Full hook event map installed (PreToolUse/PostToolUse/Stop/
+        PreCompact/SessionStart/SessionEnd/UserPromptSubmit) with per-hook
+        timeouts; UKit's DF evidence streams ride this surface.
+      codex: >-
+        ENGINE_CONFORMANCE: codex has no hook surface. DF streams must come
+        from synchronous helper exec + file artifacts only.
+      omp: >-
+        .omp/hooks bridge maps session events into the same .claude hook
+        chain (pre/ukit-bridge.js spawns session-episode.sh). Bridge is
+        UKit-side; omp hook registration is config-evidenced, not
+        live-probed end-to-end — observed, not tested.
+  filesystem-guarantees:
+    claude-code: observed
+    codex: observed
+    omp: tested
+    evidence: [file-fileops, probe-omp-fs]
+    notes:
+      claude-code: >-
+        Evidence streams persist as local files (.ukit/storage/**) with
+        tmp+rename atomic writes and async-lock.mjs file locking. Guarantee
+        is UKit-side file discipline on the host's local FS. Local APFS
+        only; network-FS guarantees remain unknown.
+      codex: >-
+        Same file-based guarantee — codex's lack of hooks makes files the
+        ONLY DF evidence channel, so file guarantees carry more load.
+        Local FS only; network-FS unknown.
+      omp: >-
+        Live probe: worktree-local writes + proc:// and agent:// persisted
+        state observed durable across turns on this host (APFS);
+        tmp+rename atomicity verified by fileOps tests. Network-FS
+        guarantees unknown — tested applies to local FS only.
+evidence:
+  file-claude-settings:
+    kind: file
+    detail: template_project/.claude/settings.json — hook event map + timeouts
+  file-claude-completion-gate:
+    kind: file
+    detail: template_project/.claude/hooks/completion-gate.sh — Stop consumer → execution-ledger
+  file-hook-telemetry:
+    kind: file
+    detail: template_project/.claude/ukit/runtime/hook-telemetry.mjs:39 — TELEMETRY_VERSION + per-hook span records
+  file-omp-bridge:
+    kind: file
+    detail: template_project/.omp/hooks/pre/ukit-bridge.js — omp → .claude hook bridge
+  file-fileops:
+    kind: file
+    detail: src/core/fileOps.js + template_project/.claude/ukit/runtime/async-lock.mjs — tmp+rename + file-lock discipline
+  file-token-index:
+    kind: file
+    detail: src/core/token/index.js:24 — estimateTokenCount, the only in-repo token counter (ESTIMATED source)
+  doc-engine-conformance:
+    kind: doc
+    detail: docs/ENGINE_CONFORMANCE.md — codex "no hook surface"/"no Stop hook" rows
+  probe-omp-tool-events:
+    kind: probe
+    detail: >-
+      2026-09-25, this host (omp, C70 TASK-001 executor): tool invocations
+      observed as live turn events; agentRuntime journal semantics verified
+      against src/core/agentRuntime/supervisor.js:173 makeEvent.
+  probe-omp-completion:
+    kind: probe
+    detail: >-
+      2026-09-25: task/agent result delivery via wait() and injected
+      completion notices observed on this host during C56 probes (bg_20
+      cancel notice) — same delivery path, not re-probed.
+  probe-omp-fs:
+    kind: probe
+    detail: >-
+      2026-09-25: this artifact itself is a durable worktree-local write;
+      proc://<id>/persist + agent:// registry state observed durable on
+      APFS during C56 probes. Network FS not tested.

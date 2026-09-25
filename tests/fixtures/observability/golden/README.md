@@ -21,3 +21,7 @@ This directory holds the golden evaluation rubric for the data-foundation corpus
 - Evaluation: `node scripts/bench/data-foundation.mjs --evaluate` replays
   both pre-registered policies over `cases.json` and prints the paired
   scorecards + bootstrap variance report.
+- `golden-gap` cohort (added C70/W0): gap cases for failure
+  (`golden-gap-failure-01`), telemetry.dropped (`golden-gap-dropped-01`),
+  and `resource.source: UNKNOWN` (`golden-gap-unknown-01`) — the original
+  corpus covered success/retry only.
