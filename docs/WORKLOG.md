@@ -509,3 +509,12 @@ so no non-header line of a moved entry exists in both files.
 - **Metrics + corpus + runner** (`benchmark/metric-spec.md`, `benchmark/corpus.yaml`, `scripts/bench/decision-runtime-{metrics,baseline}.mjs`): external_wake_rate, quality rubric, forbidden failures, 9-run default, schema-valid reports.
 - **G0 verdict** (`inventory/g0-verdict.md`): supported_path_found scoped to **omp only** — GO for G1 on omp; claude-code/codex lack proven handle+event+resume.
 - 5/5 tasks approved_minor, 1 fix round (spawn/execSync timeouts → scriptsToolchain baseline parity); pushed 563b0d36. G1–G7 remain queued; queue remainder: data-foundation, ukit-memory W1–W6.
+
+## 2026-09-24 — Cycle C57: ukit-memory W1 (identity/eligibility/authority read path)
+
+- **Project identity** (`src/core/memory/projectIdentity.js` + detectProjectContext/runtimePaths): host-owned registry at `~/.ukit/storage/projects/registry.json`; realpath→git-commondir→alias(deny)→mint under `withFileLock`; corrupt→`unverified` never overwritten; rename keeps ID; `package.json.name` display-only.
+- **Eligibility policy** (`src/core/memory/policy.js`): pure `resolveEffectiveScope` + `eligible()` deny-by-default (status→expired→unverified-provenance→user-scope→repo-binding); `project_id=null` denied unless explicit `legacyNullProjectId:'compat'`; `projectAliases` for registry-attested legacy-name binding.
+- **Typed loader** (`loadRecordsDetailed`/`loadUserRecordsDetailed`): `ok/empty/missing/corrupt/disabled/migrating` states across recordStore/storeV2/storeV2Loader/userMemory/analogy; corrupt never falls back to legacy or blind injection.
+- **Policy wiring** (`retrieval.js` + `runtime/memory-policy.mjs` mirror): `eligible()` replaces recordWithinScope; `policyVersion` in cache key; mirror is read-only resolver (no minting); parity tests pin identical verdicts.
+- **Callsites** (memory.js CLI, route-task.mjs, reinject-context.mjs): effective project ID bound to search/recall/expand/getContextInjection; no v2/legacy dup; null-ID no cross-repo; stale PreCompact snapshot filtered. Bonus fix: pre-existing D2b in-flight migration race in storeV2.js.
+- 5/5 tasks approved (0 fix rounds); pushed a432eab0. W2–W6 remain queued.
