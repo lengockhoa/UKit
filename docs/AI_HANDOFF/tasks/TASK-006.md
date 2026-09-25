@@ -133,3 +133,12 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (CorporateSnail) / RED_OUTPUT: `Error: Failed to load url ../../src/core/memory/writeClassification.js ... Does the file exist?`
+- Status: done — all 8 required cases PASS; verification suite green.
+- Files: `src/core/memory/writeClassification.js` (new: `classifyWrite`, `REVIEW_QUEUE_MAX=64`, `mergeEvidence`); `src/core/memory/mutateMemory.js` (default `classifyAdd=classifyWrite`; NOOP→duplicate, ENRICH→evidence-merge+revision bump `{reason:'enriched'}`, SUPERSEDE→archive all `targetIds`, REVIEW→archived+`meta.review_status:'pending'`+`review_reason`, queue-full→`review-queue-full`); `src/core/memory/recordStore.js` (`evidence` added to PATCHABLE_FIELDS); `tests/core/writeClassification.test.js` (new, cases 1–8).
+- Notes: REVIEW candidates persist with `supersedes` stripped so malformed self-supersede payloads validate instead of throwing; user-edit-conflict checked on same-key matches and supersede targets before ENRICH/SUPERSEDE; classification is pure/deterministic (case 8 pins identical output).
+- Verify: `yarn vitest run tests/core/writeClassification.test.js tests/core/mutateMemory.test.js tests/core/memoryV2.test.js tests/core/memoryRetrieval.test.js` → 49/49 pass; `git diff --check` clean; adjacent suites (recordStoreDurability, memoryRecordsSchema, memoryPolicy) 41/41 pass.
+- Changes UNCOMMITTED.

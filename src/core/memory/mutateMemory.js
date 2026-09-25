@@ -25,9 +25,9 @@ import {
 } from './recordStore.js';
 import { createRecord, normalizeRecord } from './records.js';
 import { guardWritePayload, redactWritePayload } from './writeGuard.js';
+import { classifyWrite, mergeEvidence, REVIEW_QUEUE_MAX } from './writeClassification.js';
 
 const JOURNAL_MAX = 256;
-const REVIEW_QUEUE_MAX = 64;
 const OPS = new Set(['add', 'update', 'archive', 'forget', 'purge', 'restore']);
 
 function sha1(text) {
@@ -153,9 +153,13 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
 
       // 5-7. Per-op apply.
       if (op === 'add') {
-        const decision = classifyAdd ? await classifyAdd(payload, records) : { action: 'ADD' };
+        const classify = classifyAdd ?? ((p, recs) => classifyWrite(p, recs));
+        const decision = await classify(payload, records);
         if (decision?.action === 'NOOP') {
-          return { result: { status: 'duplicate', record: findRecord(records, payload) } };
+          const target = decision.targetId
+            ? records.find((r) => r.id === decision.targetId)
+            : findRecord(records, payload);
+          return { result: { status: 'duplicate', record: target } };
         }
         if (decision?.action === 'REVIEW') {
           const pending = records.filter((r) => r.meta?.review_status === 'pending').length;
@@ -167,24 +171,52 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
         if (guarded && guarded.ok === false) {
           return { result: { status: 'rejected', reason: guarded.reason ?? 'secret-detected', labels: guarded.labels } };
         }
-        const record = buildRecord(payload, idempotencyKey);
+        // REVIEW records must persist even when the candidate itself is
+        // malformed (e.g. self-supersede) — strip the offending field so the
+        // quarantined record validates instead of crashing the write.
+        const recordPayload = decision?.action === 'REVIEW'
+          ? { ...payload, supersedes: [] }
+          : payload;
+        let record;
+        try {
+          record = buildRecord(recordPayload, idempotencyKey);
+        } catch {
+          record = null;
+        }
         if (!record) return { result: { status: 'rejected', reason: 'invalid-record' } };
         if (decision?.action === 'REVIEW') {
           record.status = 'archived';
           record.meta = { ...record.meta, review_status: 'pending', review_reason: decision.reason };
+          appliedRecordId = record.id;
+          return { result: { status: 'ok', record, reason: 'review' }, records: [...records, record], postWrite };
         }
-        if ((decision?.action === 'ENRICH' || decision?.action === 'SUPERSEDE') && decision.targetId) {
+        if (decision?.action === 'ENRICH' && decision.targetId) {
           const targetRec = records.find((r) => r.id === decision.targetId);
           if (targetRec) {
-            const patch = decision.action === 'SUPERSEDE'
-              ? { status: 'archived', superseded_by: record.id, reason: 'superseded' }
-              : { revision: (targetRec.revision ?? 1) + 1 };
-            const patched = applyRecordPatch(records, targetRec.id, patch);
-            const next = decision.action === 'SUPERSEDE'
-              ? [...patched.records, record] : patched.records;
-            appliedRecordId = record.id;
-            return { result: { status: 'ok', record }, records: next, postWrite };
+            const patched = applyRecordPatch(records, targetRec.id, {
+              evidence: mergeEvidence(targetRec.evidence, record.evidence),
+              revision: (targetRec.revision ?? 1) + 1,
+            });
+            appliedRecordId = patched.record.id;
+            return {
+              result: { status: 'ok', record: patched.record, reason: 'enriched' },
+              records: patched.records,
+              postWrite,
+            };
           }
+        }
+        if (decision?.action === 'SUPERSEDE') {
+          const targetIds = decision.targetIds
+            ?? (decision.targetId ? [decision.targetId] : []);
+          let next = records;
+          for (const id of targetIds) {
+            const patched = applyRecordPatch(next, id, {
+              status: 'archived', superseded_by: record.id, reason: 'superseded',
+            });
+            if (patched) next = patched.records;
+          }
+          appliedRecordId = record.id;
+          return { result: { status: 'ok', record }, records: [...next, record], postWrite };
         }
         appliedRecordId = record.id;
         return { result: { status: 'ok', record }, records: [...records, record], postWrite };

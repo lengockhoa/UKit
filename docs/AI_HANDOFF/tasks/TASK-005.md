@@ -121,3 +121,24 @@ Executor Report header contract (REQUIRED — FR-013). The report MUST open with
 All four fields are mandatory; missing fields fail the `templates` doc-contract
 check (src/core/docContracts.js).
 -->
+
+## Executor Report
+
+- EXECUTOR_TOOL: omp / EXECUTOR_MODEL: devin/swe-2 / EXECUTOR_SUBAGENT: feature-implementer (SolidMouse)
+- RED_OUTPUT: `3 failed | 3 passed` — case 2 (purged record resurrected via re-migration: `migrated` was 1, tombstone check absent), case 4 (`deletePromptCacheEntries is not a function`), case 6 (`expected 'verified' to be 'legacy-unverified'`).
+
+### Changes
+
+- `src/core/memory/store.js` — `forgetMemoryItemV2` archives each matched record via `mutateMemory({kind:'project'}, {op:'forget', payload:{id}})` (lazy import, same cycle-avoidance pattern as storeV2); legacy mirror unlink + `user.json` reset preserved exactly.
+- `src/core/memory/migrate.js` — `runMigration` merge now routes through `mutateMemory({kind:'project'}, {op:'restore', payload:{records}})`; tombstoned fingerprints skipped inside the restore op. `migrated` now reports `restore.added` (records actually written). Non-`ok` restore status throws (fail-closed — marker never written over a store that rejected the merge). `makeRecord` sets `trustTier:'legacy-unverified'`, `reason:'migration'`. Dropped now-unused `mutateRecordStore` import.
+- `src/core/token/index.js` — new `deletePromptCacheEntries(projectRoot, {selectedIds}) → {removed}`: drops entries whose `metadata.selectedIds` intersect the purge set, persists via the existing normalize+write path; empty/absent cache → `{removed:0}`, never throws.
+- `tests/core/memoryLifecycle.test.js` — new, cases 1–6.
+
+### Verification
+
+- `vitest run tests/core/memoryLifecycle.test.js tests/core/migrateLegacy.test.js tests/core/memoryMigration.test.js tests/core/graphStore.test.js tests/core/mutateMemory.test.js tests/cli/memoryCommand.test.js` → **87 passed / 6 files**.
+- `git diff --check` → clean. Changes left UNCOMMITTED.
+
+### Limitations (SPEC §3)
+
+- Purge removes the record from `v2/records.json`, the legacy mirror, and prompt-cache entries referencing its id. Exports, `v1-backup-*` dirs, and other machines' copies are out-of-scope surfaces — they are NOT swept and are not claimed deleted.

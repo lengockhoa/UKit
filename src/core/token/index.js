@@ -297,6 +297,35 @@ export async function writePromptCacheEntry(
   return nextDocument;
 }
 
+/**
+ * deletePromptCacheEntries(projectRoot, {selectedIds}) → Promise<{removed:int}>
+ * Purge sweep (SPEC §5 FR-018): drops every cache entry whose
+ * `metadata.selectedIds` intersects `selectedIds` — cached content embeds
+ * record text, so purged records must not linger in the cache. Persists via
+ * the same normalize+write path as the other cache writers. Empty or absent
+ * cache → {removed:0}; never throws.
+ */
+export async function deletePromptCacheEntries(projectRoot, { selectedIds } = {}) {
+  try {
+    const ids = new Set(Array.isArray(selectedIds) ? selectedIds : []);
+    if (ids.size === 0) return { removed: 0 };
+    const cache = await readPromptCacheDocument(projectRoot);
+    if (cache.entries.length === 0) return { removed: 0 };
+    const kept = cache.entries.filter((entry) => {
+      const entryIds = Array.isArray(entry?.metadata?.selectedIds)
+        ? entry.metadata.selectedIds
+        : [];
+      return !entryIds.some((id) => ids.has(id));
+    });
+    const removed = cache.entries.length - kept.length;
+    if (removed === 0) return { removed: 0 };
+    await writePromptCacheDocument(projectRoot, { entries: kept });
+    return { removed };
+  } catch {
+    return { removed: 0 };
+  }
+}
+
 export function buildPromptCacheStats(rawCache) {
   const cache = normalizePromptCacheDocument(rawCache);
   const totalEntries = cache.entries.length;

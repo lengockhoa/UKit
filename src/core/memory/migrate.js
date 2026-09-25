@@ -10,7 +10,6 @@ import { buildRuntimePaths } from '../runtimePaths.js';
 import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { createRecord } from './records.js';
-import { mutateRecordStore } from './recordStore.js';
 
 const MARKER_NAME = 'migrated-from-v1.json';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -83,6 +82,8 @@ function makeRecord({ type, scope, text, confidence, provenance, projectId = nul
       projectId,
       validUntil,
       meta,
+      trustTier: 'legacy-unverified',
+      reason: 'migration',
     });
     if (createdAt != null && Number.isFinite(createdAt)) record.created_at = createdAt;
     if (status) record.status = status;
@@ -324,17 +325,24 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
   // Merge into the existing store under the shared lock — never clobber.
   // records.json can already hold records when the marker is absent (a crash
   // between saveRecords and the marker write, or a manual re-run); overwriting
-  // it would silently destroy post-migration data. source_fingerprint dedupes
-  // re-migrated records so the merge stays idempotent.
-  await mutateRecordStore(paths.memoryV2RecordsPath, (existing) => {
-    const fingerprints = new Set(
-      existing.map((r) => r.source_fingerprint).filter(Boolean),
+  // it would silently destroy post-migration data.
+  // Merge into the existing store through mutateMemory's restore op — the
+  // single guarded write entry. Tombstone precedence lives there, so a
+  // purged record can never resurrect via re-migration; source_fingerprint
+  // dedupe keeps the merge idempotent. A non-ok status (corrupt/disabled/
+  // rejected) is fail-closed: surface it as an error rather than writing the
+  // marker over a store that never received the records.
+  const { mutateMemory } = await import('./mutateMemory.js');
+  const restore = await mutateMemory(
+    { kind: 'project', projectRoot },
+    { op: 'restore', payload: { records } },
+  );
+  if (restore.status !== 'ok') {
+    throw new Error(
+      `runMigration: restore rejected — ${restore.status}${restore.reason ? `:${restore.reason}` : ''}`,
     );
-    const additions = records.filter(
-      (r) => !r.source_fingerprint || !fingerprints.has(r.source_fingerprint),
-    );
-    return { result: additions.length, records: [...existing, ...additions] };
-  });
+  }
+  const migrated = restore.added ?? 0;
 
   const counts = {
     total: records.length,
@@ -347,5 +355,5 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
     backupDir,
   });
 
-  return { migrated: records.length, skipped, markerPath, backupDir };
+  return { migrated, skipped, markerPath, backupDir };
 }

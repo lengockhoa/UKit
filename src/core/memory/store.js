@@ -352,12 +352,16 @@ export async function listMemoryItems(projectRoot) {
 
 async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
   const v2 = await storeV2();
+  const { mutateMemory } = await import('./mutateMemory.js');
   const archiveAll = async (records) => {
     let archived = 0;
     for (const record of records) {
       if (record.status !== 'archived') {
-        await v2.updateRecord(projectRoot, record.id, { status: 'archived' });
-        archived += 1;
+        const res = await mutateMemory(
+          { kind: 'project', projectRoot },
+          { op: 'forget', payload: { id: record.id } },
+        );
+        if (res.status === 'ok') archived += 1;
       }
     }
     return archived;
