@@ -549,3 +549,11 @@ so no non-header line of a moved entry exists in both files.
 - **Policy floor fix** (`policy.js` + mirror): trust_tier now narrows eligibility (candidate/observation not admitted as authority); POLICY_VERSION w1-2; corpus labeling fixed → bench medium p@5=1.0, scopeLeak=0, falseAuth=0, stale=0.
 - **CLI** (`memory.js`): backup/restore/doctor/v2 migrate --dry-run; doctor never mutates; medium CLI p95 82ms ≤150ms G3 budget.
 - 6/6 approved (0 fix rounds); pushed 2028fdd2. W5–W6 remain queued.
+
+## 2026-09-24 — Cycle C61: ukit-memory W5 (provenance recall, freshness, dual-score)
+
+- **Freshness** (`memoryFreshness.js`): fs:<mtime>:<size> fingerprints + sha1 + watermarks (string vs locator, numeric vs observed_at/revision); ≤8 stats, escapes never followed, never rejects; label not verdict.
+- **MemoryHit** (`memoryHit.js`): schema (id/type/scope/citation/observedAt/freshness/reasons); rankHits = eligible() gate + scope narrowing (shared LEGACY_SCOPE_MATCH/RECORD_TYPE_WEIGHTS exports) + composite lexical+type+evidence+recency; confidence never read; dedup by id.
+- **Retrieval integration** (`retrieval.js`): rankHits owns ranking both paths; scan pre-filters score>0 for index≡scan parity; freshness post-limit; command watermark lazy getHeadSha; bench p@5=1.0, p95 0.04ms inverted.
+- **Surfaces** (`memory-freshness.mjs` mirror + reinject/route labels + CLI): [stale] tags on rendered items; new `expand` op; mirror watermark-free (non-file→unknown); parity tests.
+- M05-04/05 EXP deferred (need own canary/ablation gates). 4/4 approved (0 fix rounds); pushed 007c7f05. W6 remains.
