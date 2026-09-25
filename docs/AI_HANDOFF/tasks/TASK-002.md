@@ -103,3 +103,19 @@ yarn vitest run tests/core/observability/import.test.js
 - Changes: `src/core/observability/support/import.js` — parse CD external attrs (offset +38); single-shared-`Prefix/` unwrap before name-safety/manifest checks (prefix-only `Prefix/` dir entries dropped; mixed-root archives keep raw names); `symlink_entry` rejection on unix S_IFLNK mode before extraction; header doc updated. `tests/core/observability/import.test.js` — `zipStore` gained `externalAttrs` field; 9 new tests in 2 describes.
 - Pinned real behaviors: mixed-root → `unsafe_entry_name`; nested `.zip` member listed in manifest → `unsupported_file_type` (literal used; code emits `unsupported_file_type`, not `unsupported_entry_type`); leading junk → `corrupt_central_directory` (cd_offset is absolute, prepended junk shifts CD into garbage); prefix-only archive → `missing_manifest`.
 - GREEN: `vitest run tests/core/observability/import.test.js` → 34/34 pass. Regression: import + support + chain + privacy suites → 294/294 pass.
+
+## Reviewer Verdict
+
+- REVIEWER_MODEL: devin/swe-2
+- Verdict: APPROVED-WITH-MINOR
+- Executor model same as reviewer — recorded as same-model override per contract; review proceeded.
+- Verification: `yarn vitest run tests/core/observability/import.test.js` → 34/34 PASS (re-run by reviewer).
+- Unwrap safety: single-shared-`Prefix/` detection correct — any root-level/leading-slash member (`indexOf('/') <= 0`) disables unwrap, so mixed-root archives keep raw names and fail `unsafe_entry_name`/`unlisted_entries` as before; `P/../evil` unwraps to `../evil` → rejected by `isSafeEntryName`; prefix-only dir entries dropped; `entries` map populated with unwrapped names so dup-check and manifest lookup stay consistent. No symlink following (in-memory buffer only).
+- Symlink check: external attrs read at CD offset +38 (correct per APPNOTE §4.4.15), unix mode `(attrs >>> 16) & 0o170000 === 0o120000` → `symlink_entry` before payload touch; non-unix zips (attrs=0) unaffected.
+- Pinned real reasons verified against code: `unsupported_file_type` (not `unsupported_entry_type`), `corrupt_central_directory` for leading junk (cd_offset is absolute), `missing_manifest` for prefix-only archive. Minor: leading-junk `findEocd` comment could note absolute-offset semantics, but behavior is correctly pinned in test.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C74 precedent). Reviewer independently re-ran Verification Commands.

@@ -103,3 +103,22 @@ yarn vitest run tests/core/observability/support.test.js
   - `tests/core/observability/rollout.test.js` — `projDirOf` helper; e2e bundle validation pointed at proj dir.
 - Regression: `yarn vitest run tests/core/observability` → `399 passed | 1 failed` — sole failure is `docs:render:check` CLAUDE.md/AGENTS.md DRIFT, pre-existing on main (verified by running the command in main checkout).
 - Notes: symlinked support dir is refused with `unsupported_file_type` inside `invalidateSupportView` (dir-level), while projector path checks keep their `support_path_symlink`/`support_path_not_directory` vocabulary.
+
+## Reviewer Verdict
+
+- `REVIEWER_MODEL: devin/swe-2`
+- Override: EXECUTOR_MODEL identical to reviewer model (`devin/swe-2`); override recorded per review protocol, review proceeded.
+- Verification: `yarn vitest run tests/core/observability/support.test.js` → 33/33 passed.
+- Verdict: **APPROVED-WITH-MINOR**
+- Findings:
+  - paths.js: `pathFor(platform)` correctly applies `path.win32`/`path.posix` to all candidate joins and the final `dir` join; injected-platform semantics correct.
+  - invalidateSupportView: lstat-only (never follows symlinks), refuses symlinked/non-directory dir with typed `unsupported_file_type`, removes only manifest-our-format ∪ `isOwnedName` ∪ `digest-*` regular files, foreign files survive. Stage-off path resolves Documents first, best-effort invalidates only this project's `proj-*` dir — correct.
+  - proj-<sha256(key).slice(0,12)> layout + key precedence + additive `project_id_source` match spec; write path keeps lstat ownership discipline.
+  - MINOR 1: `path.join` (host-mode) joins `resolved.dir` → `proj-*` rather than `pathFor(options.platform)`; harmless in practice (win32-resolved dirs only exist on win32 hosts) but technically inconsistent with the injected-platform contract.
+  - MINOR 2: stage-off invalidation does not remove legacy flat-layout owned files at `<resolved>` root — pre-dates per-proj dirs; no migration sweep was specified, noted for contract doc (TASK-003).
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+DATE: 2026-09-25
+REASON: Single-model host devin/swe-2 - reviewer/executor tier separation structurally unavailable; standing human-approved override per PLAN.md (C52-C74 precedent). Reviewer independently re-ran Verification Commands.

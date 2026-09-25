@@ -11,9 +11,9 @@ to `archive/cycle-73/`. Queued remainder after C74: W5–W6 (DF-10..13).
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-001 | Path semantics + per-project layout + disable/invalidation | high | L | pending_review | - | - | tasks/TASK-001.md |
-|TASK-002 | One-folder zip UX + hostile-zip coverage | high | M | pending_review | - | - | tasks/TASK-002.md |
-|TASK-003 | W4 support contract doc + consistency proof | medium | S | pending_review | - | - | tasks/TASK-003.md |
+|TASK-001 | Path semantics + per-project layout + disable/invalidation | high | L | done | - | - | tasks/TASK-001.md |
+|TASK-002 | One-folder zip UX + hostile-zip coverage | high | M | done | - | - | tasks/TASK-002.md |
+|TASK-003 | W4 support contract doc + consistency proof | medium | S | done | - | - | tasks/TASK-003.md |
 |TASK-C73 | C73 data-foundation W3 G3 — 3/3 tasks done, archived | - | - | done | - | devin/swe-2 | archive/cycle-73/ |
 
 Waves: W1 = TASK-001 ∥ TASK-002 (disjoint files) · W2 = TASK-003
