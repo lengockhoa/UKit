@@ -103,41 +103,96 @@ function allFileBytes(dir) {
 }
 
 describe('rollout — staged promotion per seam', () => {
-  it('resolves effective stage per seam: recorder@shadow, projector@canary, evaluation@default', () => {
+  it('resolves effective stage per seam: recorder+analytics@shadow, projector@canary, evaluation@default', () => {
     // Absent/malformed config can never promote a seam.
-    expect(resolveSeamStages()).toEqual({ recorder: 'off', projector: 'off', evaluation: 'off' });
-    expect(resolveSeamStages({})).toEqual({ recorder: 'off', projector: 'off', evaluation: 'off' });
+    expect(resolveSeamStages()).toEqual({
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
+    });
+    expect(resolveSeamStages({})).toEqual({
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
+    });
     expect(resolveSeamStages({ observability: 'nope' })).toEqual({
-      recorder: 'off', projector: 'off', evaluation: 'off',
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
     });
     expect(resolveSeamStages({ observability: { stage: 'bogus' } })).toEqual({
-      recorder: 'off', projector: 'off', evaluation: 'off',
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
     });
 
     // Global ladder: each stage activates exactly the seams at/below its rank.
-    expect(resolveSeamStages({ observability: { stage: 'off' } }))
-      .toEqual({ recorder: 'off', projector: 'off', evaluation: 'off' });
-    expect(resolveSeamStages({ observability: { stage: 'shadow' } }))
-      .toEqual({ recorder: 'shadow', projector: 'off', evaluation: 'off' });
-    expect(resolveSeamStages({ observability: { stage: 'canary' } }))
-      .toEqual({ recorder: 'canary', projector: 'canary', evaluation: 'off' });
-    expect(resolveSeamStages({ observability: { stage: 'default' } }))
-      .toEqual({ recorder: 'default', projector: 'default', evaluation: 'default' });
+    expect(resolveSeamStages({ observability: { stage: 'off' } })).toEqual({
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
+    });
+    expect(resolveSeamStages({ observability: { stage: 'shadow' } })).toEqual({
+      recorder: 'shadow', analytics: 'shadow', projector: 'off', evaluation: 'off',
+    });
+    expect(resolveSeamStages({ observability: { stage: 'canary' } })).toEqual({
+      recorder: 'canary', analytics: 'canary', projector: 'canary', evaluation: 'off',
+    });
+    expect(resolveSeamStages({ observability: { stage: 'default' } })).toEqual({
+      recorder: 'default', analytics: 'default', projector: 'default', evaluation: 'default',
+    });
 
     // Per-seam overrides are restrictive-only: they can lower a seam, never
     // raise it above the global stage — a global 'off' kill is absolute.
     expect(resolveSeamStages({
       observability: { stage: 'default', seams: { projector: { stage: 'off' } } },
-    })).toEqual({ recorder: 'default', projector: 'off', evaluation: 'default' });
+    })).toEqual({
+      recorder: 'default', analytics: 'default', projector: 'off', evaluation: 'default',
+    });
     expect(resolveSeamStages({
       observability: { stage: 'off', seams: { recorder: { stage: 'default' } } },
-    })).toEqual({ recorder: 'off', projector: 'off', evaluation: 'off' });
+    })).toEqual({
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
+    });
     // Malformed override = 'off' for that seam only.
     expect(resolveSeamStages({
       observability: { stage: 'default', seams: { recorder: { stage: 'bogus' } } },
-    })).toEqual({ recorder: 'off', projector: 'default', evaluation: 'default' });
-    expect(SEAM_NAMES).toEqual(['recorder', 'projector', 'evaluation']);
-    expect(SEAM_MIN_STAGE).toEqual({ recorder: 'shadow', projector: 'canary', evaluation: 'default' });
+    })).toEqual({
+      recorder: 'off', analytics: 'default', projector: 'default', evaluation: 'default',
+    });
+    expect(SEAM_NAMES).toEqual(['recorder', 'analytics', 'projector', 'evaluation']);
+    expect(SEAM_MIN_STAGE).toEqual({
+      recorder: 'shadow', analytics: 'shadow', projector: 'canary', evaluation: 'default',
+    });
+  });
+
+  it('analytics seam: shadow+ effective, malformed off, override restrictive-only', () => {
+    // Analytics binds to the shadow rung alongside the recorder: it derives
+    // only from retained segments, so it can run wherever facts are written.
+    const stages = resolveSeamStages;
+    expect(stages({ observability: { stage: 'shadow' } }).analytics).toBe('shadow');
+    expect(stages({ observability: { stage: 'canary' } }).analytics).toBe('canary');
+    expect(stages({ observability: { stage: 'default' } }).analytics).toBe('default');
+
+    // Malformed override resolves 'off' for analytics only.
+    expect(stages({
+      observability: { stage: 'default', seams: { analytics: { stage: 'bogus' } } },
+    }).analytics).toBe('off');
+    expect(stages({
+      observability: { stage: 'default', seams: { analytics: { stage: 42 } } },
+    }).analytics).toBe('off');
+
+    // Override can lower, never raise above global.
+    expect(stages({
+      observability: { stage: 'default', seams: { analytics: { stage: 'off' } } },
+    }).analytics).toBe('off');
+    expect(stages({
+      observability: { stage: 'off', seams: { analytics: { stage: 'default' } } },
+    }).analytics).toBe('off');
+    expect(stages({
+      observability: { stage: 'shadow', seams: { analytics: { stage: 'default' } } },
+    }).analytics).toBe('shadow');
+
+    // Bound view reports the analytics effective stage; killSwitch can pin it.
+    const config = { observability: { stage: 'canary' } };
+    const view = resolveSeamConfig(config, 'analytics');
+    expect(view.observability.stage).toBe('canary');
+    killSwitch(config, 'analytics');
+    expect(view.observability.stage).toBe('off');
+    // The rest of the ladder is untouched by an analytics-only kill.
+    expect(resolveSeamStages(config)).toEqual({
+      recorder: 'canary', analytics: 'off', projector: 'canary', evaluation: 'off',
+    });
   });
 
   it('shadow: recorder writes, projector skipped; canary: both run when Documents resolvable', async () => {
@@ -192,7 +247,7 @@ describe('rollout — staged promotion per seam', () => {
     // Global kill is absolute: re-raising the global stage cannot revive a seam.
     config.observability.stage = 'default';
     expect(resolveSeamStages(config)).toEqual({
-      recorder: 'off', projector: 'off', evaluation: 'off',
+      recorder: 'off', analytics: 'off', projector: 'off', evaluation: 'off',
     });
 
     // killSwitch input validation.

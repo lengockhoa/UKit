@@ -1,17 +1,20 @@
 /**
  * rollout.js (TASK-015, SPEC §5 DF-FR13 / §13) — per-seam staged rollout.
  *
- *   SEAM_MIN_STAGE = { recorder: 'shadow', projector: 'canary', evaluation: 'default' }
- *   resolveSeamStages(config) → { recorder, projector, evaluation }
+ *   SEAM_MIN_STAGE = { recorder: 'shadow', analytics: 'shadow',
+ *                      projector: 'canary', evaluation: 'default' }
+ *   resolveSeamStages(config) → { recorder, analytics, projector, evaluation }
  *   resolveSeamConfig(config, seam) → live config view bound to that seam
  *   killSwitch(config, seam?) → config
  *
  * The single global flag `observability.stage` promotes off → shadow →
  * canary → default; each seam activates at its own minimum stage, so the
- * ladder is: shadow records only, canary adds the support projection,
- * default adds the evaluation surface. A seam whose effective stage falls
- * below its minimum resolves to 'off' — the value existing consumers
- * (createRecorder, projectSupport) already treat as their kill switch.
+ * ladder is: shadow records only (and unlocks the derived analytics lane —
+ * rebuildIndex/renderStoreDigest over retained segments), canary adds the
+ * support projection, default adds the evaluation surface. A seam whose
+ * effective stage falls below its minimum resolves to 'off' — the value
+ * existing consumers (createRecorder, projectSupport) already treat as
+ * their kill switch.
  *
  * Per-seam overrides live at `observability.seams.<seam>.stage` and are
  * RESTRICTIVE-ONLY: the effective stage is min(global, override) clamped
@@ -38,10 +41,11 @@ import { resolveStage } from './emit/config.js';
 
 const STAGE_RANK = { off: 0, shadow: 1, canary: 2, default: 3 };
 
-export const SEAM_NAMES = Object.freeze(['recorder', 'projector', 'evaluation']);
+export const SEAM_NAMES = Object.freeze(['recorder', 'analytics', 'projector', 'evaluation']);
 
 export const SEAM_MIN_STAGE = Object.freeze({
   recorder: 'shadow',
+  analytics: 'shadow',
   projector: 'canary',
   evaluation: 'default',
 });

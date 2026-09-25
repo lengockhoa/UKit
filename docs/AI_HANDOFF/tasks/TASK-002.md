@@ -1,6 +1,6 @@
 # TASK-002 — Analytics stage binding + rollback proof + adapter→digest provenance chain
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -28,6 +28,17 @@ adapter→emit→segments→rebuild→storeDigest provenance chain end-to-end.
   binding adds a seam entry; all existing expectations must stay green.
 
 ## Progress
+
+- Binding chosen (recorded for TASK-003): `analytics` is a first-class seam
+  entry — `SEAM_NAMES = ['recorder','analytics','projector','evaluation']`,
+  `SEAM_MIN_STAGE.analytics = 'shadow'`. It resolves through the same
+  `resolveSeamStages` / `resolveSeamConfig` / `killSwitch` machinery as the
+  other seams: effective at global `shadow`+, restrictive-only override,
+  malformed override → `off` for that seam only.
+- Rollback contract: derived analytics (rebuildIndex / renderStoreDigest /
+  cohortize) writes nothing — rollback is deleting derived output only, and
+  segment-root file hashes stay byte-identical (test: chain.test.js
+  "rollback" describe).
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -73,3 +84,31 @@ yarn vitest run tests/core/observability/
 ## Discussion
 
 (chưa có comment)
+
+## Executor Report
+
+EXECUTOR_MODEL: devin/swe-2
+
+TDD RED (before rollout.js seam entry):
+- `resolveSeamStages()` returned no `analytics` key → updated
+  `toEqual({recorder,analytics,projector,evaluation})` expectations failed
+  (`SEAM_NAMES` was `['recorder','projector','evaluation']`,
+  `SEAM_MIN_STAGE.analytics` undefined → `effectiveStage` threw on
+  `SEAM_MIN_STAGE[seam]` lookup producing `off`-rank NaN → 'off').
+- chain.test.js `resolveSeamStages(config).analytics` → `undefined` vs
+  expected `'shadow'`; `resolveSeamConfig(config,'analytics')` → RangeError
+  "unknown seam".
+
+GREEN: after adding `analytics` to `SEAM_NAMES` + `SEAM_MIN_STAGE`
+(`min='shadow'`), all new expectations pass.
+
+Verification:
+- `yarn vitest run tests/core/observability/chain.test.js
+  tests/core/observability/rollout.test.js` → 11/12 pass; the 1 failure is
+  the pre-existing "npm pack / docs:render:check" parity test — CLAUDE.md /
+  AGENTS.md render drift exists on `main` (verified: `yarn docs:render:check`
+  fails identically at repo root), unrelated to this task.
+- `yarn vitest run tests/core/observability/` → 387 passed, 1 failed
+  (same pre-existing docs parity test).
+
+Uncommitted, as required.
