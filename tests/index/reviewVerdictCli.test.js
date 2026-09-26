@@ -270,3 +270,23 @@ describe('producer parity — mirror vs src/decision/reviewVerdict.js', () => {
       .toEqual(src.parseVerdictAnswer(parsed, { findings }));
   });
 });
+describe('review-verdict.mjs main-gate — symlinked invocation', () => {
+  // Installed mirrors reach the CLI through a symlinked directory
+  // (.codex/ukit -> ../.claude/ukit): argv[1] carries the symlink path while
+  // import.meta.url is realpath'd. The gate must still run main() — a silent
+  // exit 0 with empty output is the regression this guards.
+  it('runs main() when invoked through a symlink: fallback verdict on empty stdin, not silent exit 0', async () => {
+    const linkPath = path.join(workRoot, 'review-verdict.mjs');
+    await fs.symlink(CLI_PATH, linkPath);
+    const run = spawnSync(process.execPath, [linkPath], {
+      input: '', encoding: 'utf8', cwd: repoRoot,
+      env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir },
+      timeout: 15_000,
+    });
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain('review-verdict:');
+    const out = JSON.parse(run.stdout);
+    expect(out.outcomeClass).toBe('invalid-input');
+    expect(out.verdict).toBe('CHANGES-REQUESTED');
+  });
+});

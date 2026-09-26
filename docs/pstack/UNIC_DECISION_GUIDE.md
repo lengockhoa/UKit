@@ -177,6 +177,20 @@ policy, never an unregistered generative judge.
 never raw prompts, diffs, secrets, or tool output — and oversize state fails
 `state-too-large` instead of being silently truncated.
 
+Registered family keys (all `rolloutStage: 'off'` — deterministic fallbacks
+stay authoritative until a family stage is promoted):
+
+- `decisionPlane.families.review.stage` — `review.verdict.v1`,
+  `review.finding-bucket.v1`, `review.panel-verdict.v1`; producer
+  `.claude/ukit/index/review-verdict.mjs` (findings in → verdict/buckets out).
+- `decisionPlane.families.workflow.stage` — `workflow.sidecar-lane.v1`,
+  `workflow.sidecar-risk.v1`, `workflow.routing-needed.v1`,
+  `workflow.step-budget.v1`, `workflow.compact-now.v1`,
+  `workflow.summarize-vs-keep.v1`; producer
+  `.claude/ukit/index/sidecar-decision.mjs` (`.codex/settings.json`
+  `smallTaskModel.decisionPolicy` sidecar decisions; spawns the sibling
+  `unic-decision.mjs` for transport).
+
 ## 6. Endpoint and auth — env indirection only
 
 Endpoint and credentials resolve through the existing UNIC gateway chain —
@@ -245,6 +259,15 @@ node .claude/ukit/index/unic-decision.mjs --health-probe   # no-tools probe (onl
 node .claude/ukit/index/unic-decision.mjs --fixture f.json # offline replay, zero transport
 echo '{"statePacket":{...},"questions":[...]}' \
   | node .claude/ukit/index/unic-decision.mjs --root .     # live batch on stdin
+```
+
+```bash
+# review family: findings JSON → verdict + per-finding buckets
+cat findings.json | node .claude/ukit/index/review-verdict.mjs [--panel]
+# workflow family: one bounded sidecar decision
+node .claude/ukit/index/sidecar-decision.mjs --list
+echo '{"context":{"targetPath":"src/x.js"}}' \
+  | node .claude/ukit/index/sidecar-decision.mjs --decision safe-vs-risky-lane
 ```
 
 Exit code is `0` for every typed outcome — the JSON `status` field carries the

@@ -249,3 +249,11 @@ schema (never a callable), and `choices[0].message.tool_calls` in the response
 is data only — parsed once, never dispatched. See
 [pstack/UNIC_DECISION_GUIDE.md](pstack/UNIC_DECISION_GUIDE.md) for checkpoints,
 language routing, the typed contract, and usage examples.
+
+Two family adapters ride the same transport: `review-verdict.mjs` (family
+stage key `decisionPlane.families.review.stage` — review verdicts and
+finding buckets) and `sidecar-decision.mjs`
+(`decisionPlane.families.workflow.stage` — the six bounded sidecar workflow
+decisions). Both ship stage-`off` defaults where deterministic rules stay
+authoritative and no decision traffic reaches the gateway; a gateway that
+carries `unic-decision` batches needs no additional surface for either.

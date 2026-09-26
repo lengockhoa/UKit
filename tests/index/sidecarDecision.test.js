@@ -391,3 +391,36 @@ describe('sidecar-decision.mjs malformed input', () => {
     }
   });
 });
+describe('sidecar-decision.mjs main-gate — symlinked invocation', () => {
+  // Installed mirrors reach the CLI through a symlinked directory
+  // (.codex/ukit -> ../.claude/ukit): argv[1] carries the symlink path while
+  // import.meta.url is realpath'd. The gate must still run main() — a silent
+  // exit 0 with empty output is the regression this guards.
+  it('runs main() when invoked through a symlink: usage error on missing --decision, not silent exit 0', async () => {
+    const linkPath = path.join(workRoot, 'sidecar-decision.mjs');
+    await fs.symlink(CLI_PATH, linkPath);
+    const run = spawnSync(process.execPath, [linkPath], {
+      input: '{}', encoding: 'utf8', cwd: repoRoot,
+      env: { ...process.env, ...cliEnv() },
+      timeout: 15_000,
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('sidecar-decision:');
+  });
+});
+
+describe('catalog parity — sidecar spec vs src/decision/registry.js', () => {
+  it('every sidecar decisionKey is registered in the workflow family, stage off', async () => {
+    const cli = await loadCliModule();
+    const { getDecision } = await import('../../src/decision/registry.js');
+    for (const name of DECISION_NAMES) {
+      const spec = cli.SIDECAR_DECISIONS[name];
+      const entry = getDecision(spec.decisionKey);
+      expect(entry, name).not.toBeNull();
+      expect(entry.family).toBe('workflow');
+      expect(entry.rolloutStage).toBe('off');
+      expect(entry.kind).toBe(spec.question.kind);
+      expect(entry.fallbackPolicy).toBe(spec.fallbackPolicy);
+    }
+  });
+});

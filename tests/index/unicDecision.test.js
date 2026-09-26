@@ -454,3 +454,20 @@ describe('route-task decision-plane shadow hook', () => {
     expect(receipt.probabilityBands['route.rigor.v1']).toBe('medium');
   });
 });
+describe('unic-decision.mjs main-gate — symlinked invocation', () => {
+  // Installed mirrors reach the CLI through a symlinked directory
+  // (.codex/ukit -> ../.claude/ukit): argv[1] carries the symlink path while
+  // import.meta.url is realpath'd. The gate must still run main() — a silent
+  // exit 0 with empty output is the regression this guards.
+  it('runs main() when invoked through a symlink: usage error on empty stdin, not silent exit 0', async () => {
+    const linkPath = path.join(workRoot, 'unic-decision.mjs');
+    await fs.symlink(CLI_PATH, linkPath);
+    const run = spawnSync(process.execPath, [linkPath], {
+      input: '', encoding: 'utf8', cwd: repoRoot,
+      env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir },
+      timeout: 15_000,
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('unic-decision:');
+  });
+});
