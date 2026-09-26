@@ -33,6 +33,7 @@ import { withFileLock } from '../fileOps.js';
 
 import {
   CONTRACT_VERSION,
+  OPERATION_STATES,
   validateSemanticEvent,
   validateEventOrder,
 } from './contract.js';
@@ -228,6 +229,144 @@ export async function* readJournal(dir, operationId) {
     }
     yield event;
   }
+}
+
+// --- V-06 support-bundle excerpt surface -----------------------------------
+// The privacy whitelist lives on the event itself (single convention —
+// diagnostics.js and the support-bundle assembler share these constants).
+// Values must match CODE_RE to surface; anything else is dropped silently,
+// so free text can never ride a summary into a bundle.
+
+const EXCERPT_STATE_SET = new Set(OPERATION_STATES);
+
+/** Bounded code pattern — states, codes, digests only; never free text. */
+const CODE_RE = /^[a-z0-9_.:-]{1,64}$/;
+
+/** Whitelisted safePayload fields whose values are enumerated codes. */
+const CODE_FIELDS = Object.freeze(['code', 'reason', 'status', 'kind', 'attempt']);
+const NUMERIC_FIELDS = Object.freeze(['seq', 'step', 'attempt', 'count', 'durationMs']);
+
+function codeValue(v) {
+  return typeof v === 'string' && CODE_RE.test(v) ? v : null;
+}
+
+/**
+ * Build a sanitized one-line summary from eventType + enumerated code
+ * fields only. `from`/`to` are emitted only when they are known contract
+ * states; raw `safePayload` text is NEVER copied.
+ */
+export function summarizeEvent(event) {
+  const parts = [event.eventType];
+  const p = event.safePayload;
+  if (p !== null && typeof p === 'object' && !Array.isArray(p)) {
+    for (const f of ['from', 'to']) {
+      if (EXCERPT_STATE_SET.has(p[f])) parts.push(`${f}=${p[f]}`);
+    }
+    for (const f of CODE_FIELDS) {
+      const v = codeValue(p[f]);
+      if (v !== null) parts.push(`${f}=${v}`);
+    }
+    for (const f of NUMERIC_FIELDS) {
+      if (Number.isFinite(p[f]) && !['from', 'to'].includes(f) && !CODE_FIELDS.includes(f)) {
+        parts.push(`${f}=${p[f]}`);
+      }
+    }
+  }
+  return parts.join(' ');
+}
+
+/**
+ * Sanitized journal excerpt (V-06): a bounded, content-free view of one
+ * operation journal for support-bundle assembly. Unlike `readJournal`
+ * this API NEVER throws — every failure mode becomes a typed status plus
+ * a `gaps` marker so the bundle can declare the hole instead of failing:
+ *
+ *   status 'ok'         — journal parsed; `entries` may still be empty
+ *   status 'missing'    — no journal file for this operation
+ *   status 'corrupt'    — mid-file invalid line or malformed event;
+ *                         entries before the bad line are kept
+ *   status 'unreadable' — io failure opening/reading the file
+ *
+ * `truncated` flags a crash-torn final line (same tail rule as
+ * `readJournal`). `gaps` entries are `{seq, code}` with bounded codes —
+ * free-text failure details never reach the caller.
+ *
+ * @param {string} dir store root
+ * @param {string} operationId
+ * @param {object} [opts] `{ maxEntries }` (default 512, clamped ≥1)
+ * @returns {Promise<{ operationId: string, status: string, truncated: boolean,
+ *   entries: Array, gaps: Array }>}
+ */
+export async function readJournalExcerpt(dir, operationId, opts = {}) {
+  const maxEntries = Number.isInteger(opts.maxEntries) ? Math.max(1, opts.maxEntries) : 512;
+  const file = journalPath(dir, operationId);
+  const gaps = [];
+  const entries = [];
+  let truncated = false;
+
+  const excerpt = (e) => ({
+    seq: e.seq,
+    eventType: e.eventType,
+    observedAt: e.observedAt,
+    summary: summarizeEvent(e),
+    artifactRefs: (Array.isArray(e.artifactRefs) ? e.artifactRefs : [])
+      .filter((r) => typeof r === 'string'),
+  });
+
+  if (!(await pathExists(file))) {
+    gaps.push({ seq: 0, code: 'journal_missing' });
+    return { operationId, status: 'missing', truncated, entries, gaps };
+  }
+
+  let raw;
+  try {
+    raw = await fs.readFile(file, 'utf8');
+  } catch (err) {
+    if (err && err.code === 'ENOENT') {
+      gaps.push({ seq: 0, code: 'journal_missing' });
+      return { operationId, status: 'missing', truncated, entries, gaps };
+    }
+    gaps.push({ seq: 0, code: 'journal_unreadable' });
+    return { operationId, status: 'unreadable', truncated, entries, gaps };
+  }
+
+  // Line-by-line tolerant parse: unlike readJournal's all-or-nothing
+  // parseJournalFile, the excerpt keeps the good prefix of a corrupt
+  // journal and marks the hole — same torn-tail rule (unterminated or
+  // unparseable final line is a crash artifact, never corruption).
+  truncated = !raw.endsWith('\n');
+  const lines = raw.split('\n');
+  if (!truncated) lines.pop();
+  let lastSeq = 0;
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line === '') continue;
+    const isLast = i === lines.length - 1;
+    let event;
+    try {
+      event = JSON.parse(line);
+    } catch {
+      if (isLast && truncated) break; // torn tail — discarded silently
+      gaps.push({ seq: lastSeq, code: 'journal_corrupt' });
+      return { operationId, status: 'corrupt', truncated, entries, gaps };
+    }
+    const shape = validateSemanticEvent(event);
+    if (!shape.ok) {
+      gaps.push({
+        seq: Number.isInteger(event?.seq) ? event.seq : lastSeq,
+        code: codeValue(shape.code) ?? 'journal_corrupt',
+      });
+      return { operationId, status: 'corrupt', truncated, entries, gaps };
+    }
+    if (entries.length >= maxEntries) {
+      gaps.push({ seq: event.seq ?? lastSeq, code: 'excerpt_truncated' });
+      break;
+    }
+    entries.push(excerpt(event));
+    lastSeq = Number.isInteger(event.seq) ? event.seq : lastSeq;
+  }
+
+  return { operationId, status: 'ok', truncated, entries, gaps };
 }
 
 /**

@@ -27,12 +27,22 @@
  * recorder via telemetry.js — synchronous, never-throw, stage-gated
  * inside emit(). `now` and `artifactStore` are injectable for tests.
  *
+ * Host lane adapters (V-02, AGENT_VM_RUNTIME_PLAN item V2) live at the
+ * end of this module: HOST_ADAPTERS is the frozen capability registry
+ * for the owned-runner host lanes (omp / claude-code / codex),
+ * detectHost best-effort resolves the ambient engine session from env
+ * markers, and probeHostAdapter evaluates one lane against the current
+ * environment + injectable primitives — honest statuses only
+ * ('supported' | 'unsupported-probe' | 'unsupported'), never a faked
+ * supported.
+ *
  * `artifactStore` protocol (injected): `put(buffer)` →
  * `Promise<string | { path: string }>`; the returned ref is recorded on
  * `event.artifactRefs` and in the result `artifactRefs` list.
  */
 
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 
 import {
   validateSemanticEvent,
@@ -332,4 +342,171 @@ export async function adaptOutput({
     });
   }
   return { events: [event], artifactRefs, parseStatus };
+}
+
+// --- V-02: host lane adapters (AGENT_VM_RUNTIME_PLAN item V2) ---------
+// The owned runner (supervisor.js) is primitive-level identical on every
+// engine: Node child_process spawn, detached process-group kill, and
+// kill(pid, 0) liveness — UKit-owned children only; no engine's own
+// process lifecycle is hijacked. The lanes below describe that contract
+// per host honestly: no engine exposes a host-owned durable completion
+// API, so completionApi is UKit's own durable journal on every lane.
+//
+// Status ladder (G-V2 — never fake a completion signal):
+//   'supported'         — primitives present AND live host E2E evidence
+//                         was explicitly declared (opts.liveHostE2E).
+//                         Absent live evidence a probe never upgrades.
+//   'unsupported-probe' — the lane contract is available at the
+//                         primitive level but live host E2E has NOT
+//                         been proven in this environment. The owned
+//                         runner may launch; capability reports stay
+//                         honest about the evidence gap.
+//   'unsupported'       — a required primitive is absent (win32 process-
+//                         group kill, no spawnImpl, …) or the host is
+//                         unknown. Never runnable.
+
+export const HOST_NAMES = Object.freeze(['omp', 'claude-code', 'codex']);
+
+export const HOST_SUPPORTED = 'supported';
+export const HOST_UNSUPPORTED_PROBE = 'unsupported-probe';
+export const HOST_UNSUPPORTED = 'unsupported';
+
+// No engine exposes a host-owned durable completion API today; every
+// lane's durable completion channel is the eventStore journal.
+export const OWNED_COMPLETION_API = 'eventStore-journal';
+
+// Frozen per-lane descriptor — static contract only; environment truth
+// comes from probeHostAdapter, never from this table.
+export const HOST_ADAPTERS = Object.freeze({
+  'omp': Object.freeze({
+    name: 'omp',
+    completionApi: OWNED_COMPLETION_API,
+    ownedProcessGroups: true,
+  }),
+  'claude-code': Object.freeze({
+    name: 'claude-code',
+    completionApi: OWNED_COMPLETION_API,
+    ownedProcessGroups: true,
+  }),
+  'codex': Object.freeze({
+    name: 'codex',
+    completionApi: OWNED_COMPLETION_API,
+    ownedProcessGroups: true,
+  }),
+});
+
+// Documented session env markers for ambient engine detection. Explicit
+// identity always wins: UKIT_HOST, then UKIT_AGENT_ID, then the marker
+// sets — a hit in >1 marker set is ambiguous and resolves null (never a
+// guessed lane).
+const HOST_ENV_MARKERS = {
+  'omp': ['OMP_HOME', 'OMP_SESSION_ID', 'ORCA_OMP_SOURCE_AGENT_DIR'],
+  'claude-code': ['CLAUDECODE', 'CLAUDE_CODE_ENTRYPOINT'],
+  'codex': ['CODEX_SANDBOX', 'CODEX_CI', 'ORCA_CODEX_HOME'],
+};
+
+/**
+ * Best-effort ambient host resolution.
+ * @param {object} [env] default process.env
+ * @returns {string|null} a HOST_NAMES member, or null when absent/ambiguous.
+ */
+export function detectHost(env = process.env) {
+  const source = env && typeof env === 'object' ? env : {};
+  const explicit = source.UKIT_HOST ?? source.UKIT_AGENT_ID;
+  if (typeof explicit === 'string' && HOST_ADAPTERS[explicit]) return explicit;
+  const hits = HOST_NAMES.filter(
+    (name) => HOST_ENV_MARKERS[name].some((key) => source[key] != null),
+  );
+  return hits.length === 1 ? hits[0] : null;
+}
+
+/**
+ * Evaluate one host lane against the current environment.
+ *
+ * @param {string} name lane name (HOST_NAMES member or arbitrary string)
+ * @param {object} [opts]
+ * @param {boolean} [opts.liveHostE2E] declare live host E2E evidence —
+ *   the ONLY path to 'supported'. Never derived from primitive presence.
+ * @param {Function} [opts.spawnImpl] required primitive (default Node spawn)
+ * @param {Function} [opts.killImpl] required primitive (default process.kill)
+ * @param {Function} [opts.probeImpl] required liveness primitive (default sig-0)
+ * @param {string} [opts.platform] default process.platform
+ * @returns {{name:string|null, supported:string, reason:string|null,
+ *   completionApi:string|null, primitives:object}}
+ */
+export function probeHostAdapter(name, opts = {}) {
+  const descriptor = HOST_ADAPTERS[name];
+  if (!descriptor) {
+    return {
+      name: null,
+      supported: HOST_UNSUPPORTED,
+      reason: 'unknown_host',
+      completionApi: null,
+      primitives: {},
+    };
+  }
+  const platform = typeof opts.platform === 'string' ? opts.platform : process.platform;
+  // `undefined` picks the Node defaults; any other non-function value is a
+  // caller-supplied (possibly deliberately absent) primitive — probes must
+  // evaluate what was given, never silently fall back.
+  const spawnImpl = opts.spawnImpl === undefined
+    ? (argv, spawnOpts) => spawn(argv[0], argv.slice(1), spawnOpts)
+    : opts.spawnImpl;
+  const killImpl = opts.killImpl === undefined
+    ? (signal, target) => process.kill(target, signal)
+    : opts.killImpl;
+  const probeImpl = opts.probeImpl === undefined
+    ? (pid) => {
+      try { process.kill(pid, 0); return true; } catch { return false; }
+    }
+    : opts.probeImpl;
+  const primitives = {
+    spawn: typeof spawnImpl === 'function',
+    processGroupKill: platform !== 'win32' && typeof killImpl === 'function',
+    livenessProbe: typeof probeImpl === 'function',
+  };
+  if (platform === 'win32') {
+    return {
+      name,
+      supported: HOST_UNSUPPORTED,
+      reason: 'process_group_kill_unavailable',
+      completionApi: descriptor.completionApi,
+      primitives,
+    };
+  }
+  if (!primitives.spawn || !primitives.livenessProbe || !primitives.processGroupKill) {
+    return {
+      name,
+      supported: HOST_UNSUPPORTED,
+      reason: 'host_spawn_unavailable',
+      completionApi: descriptor.completionApi,
+      primitives,
+    };
+  }
+  if (opts.liveHostE2E === true) {
+    return {
+      name,
+      supported: HOST_SUPPORTED,
+      reason: null,
+      completionApi: descriptor.completionApi,
+      primitives,
+    };
+  }
+  return {
+    name,
+    supported: HOST_UNSUPPORTED_PROBE,
+    reason: 'live_host_e2e_unproven',
+    completionApi: descriptor.completionApi,
+    primitives,
+  };
+}
+
+/**
+ * Probe every registered lane. Returns `{hostName: probe}` — one entry
+ * per HOST_NAMES member, in registry order.
+ */
+export function listHostAdapters(opts = {}) {
+  const out = {};
+  for (const name of HOST_NAMES) out[name] = probeHostAdapter(name, opts);
+  return out;
 }

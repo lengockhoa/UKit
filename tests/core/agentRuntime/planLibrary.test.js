@@ -225,3 +225,50 @@ describe('planLibrary', () => {
     expect(missing.errors[0].code).toBe('plan_not_found');
   });
 });
+
+describe('planLibrary — IR v2 flag gate (V-01)', () => {
+  const v2Plan = () => ({
+    planId: 'v2-fan',
+    nodes: [
+      { id: 'fan', op: 'PARALLEL', deps: [], children: ['a', 'b'] },
+      {
+        id: 'a', op: 'RUN', deps: ['fan'], timeoutMs: 1000,
+        selector: { eventType: 'task.done' },
+        spec: { cmd: 'probe', sideEffects: ['read_only'], writes: [], allowedPaths: [] },
+      },
+      { id: 'b', op: 'WAIT_EVENT', deps: ['fan'], timeoutMs: 1000, selector: { eventType: 'task.done' } },
+      { id: 'done', op: 'COMPLETE', deps: ['fan'] },
+    ],
+  });
+
+  async function writePlanDoc(doc) {
+    await fs.writeFile(path.join(dir, `${doc.planId}.json`), JSON.stringify(doc), 'utf8');
+  }
+
+  it('vm stage off + undeclared artifact -> ir_v2_disabled; non-off stage enables', async () => {
+    await writePlanDoc(v2Plan());
+    const off = loadPlan('v2-fan', { plansDir: dir, pins: {} });
+    expect(off.ok).toBe(false);
+    expect(off.errors.map((e) => e.code)).toContain('ir_v2_disabled');
+
+    // every non-off stage opens v2 parsing
+    for (const stage of ['shadow', 'canary', 'default']) {
+      const on = loadPlan('v2-fan', {
+        plansDir: dir,
+        pins: {},
+        config: { decisionRuntime: { vm: { stage } } },
+      });
+      expect(on.ok, `stage=${stage}`).toBe(true);
+      expect(on.plan.irVersion).toBe('v2');
+    }
+  });
+
+  it('artifact planVersion:\'v2\' loads even with the vm stage off', async () => {
+    const doc = v2Plan();
+    doc.planVersion = 'v2';
+    await writePlanDoc(doc);
+    const entry = loadPlan('v2-fan', { plansDir: dir, pins: {} });
+    expect(entry.ok, JSON.stringify(entry.errors)).toBe(true);
+    expect(entry.plan.irVersion).toBe('v2');
+  });
+});

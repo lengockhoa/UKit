@@ -272,3 +272,32 @@ finding buckets) and `sidecar-decision.mjs`
 decisions). Both ship stage-`off` defaults where deterministic rules stay
 authoritative and no decision traffic reaches the gateway; a gateway that
 carries `unic-decision` batches needs no additional surface for either.
+
+## 9. Owned-runner host lanes (multi-engine parity)
+
+The agent runtime's owned runner (`src/core/agentRuntime/supervisor.js`)
+executes UKit-owned child processes only — it never hijacks a host engine's
+own lifecycle. The contract is primitive-level identical on all three
+supported engines: Node `child_process.spawn` (detached), `kill(-pgid)` group
+reaping, `kill(pid, 0)` liveness, and the durable `eventStore` journal as the
+completion channel. No engine exposes a host-owned durable completion API, so
+every lane reports `completionApi: 'eventStore-journal'`.
+
+Per-host capability is reported honestly via
+`runtimeSupport.buildHostCapabilityMap()` / `probeHostAdapter` in
+`adapters.js`:
+
+- `supported` — primitives present AND live host E2E evidence was explicitly
+  declared (`liveHostE2E`). Never inferred from primitive presence (G-V2).
+- `unsupported-probe` — the lane contract runs but live host E2E is unproven
+  in this environment. The runner may launch; capability reports keep the
+  evidence gap visible.
+- `unsupported` — a required primitive is absent: `unknown_host`,
+  `host_spawn_unavailable`, or `process_group_kill_unavailable` (win32 — the
+  detached process-group kill contract is POSIX-only).
+
+Lane selection: `spec.host` per launch → `opts.host` at supervisor creation →
+ambient `detectHost()` (`UKIT_HOST`, `UKIT_AGENT_ID`, documented engine env
+markers; ambiguous/absent → no lane). A lane probed `unsupported` refuses
+`start()` typed with zero journal writes; the `no-lane` legacy contract is
+byte-identical.

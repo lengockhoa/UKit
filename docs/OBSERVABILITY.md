@@ -49,6 +49,12 @@ The flow when you want to share diagnostics with a maintainer:
 
 Uninstall never deletes this folder; it is your data.
 
+### Per-run bundles (decisionRuntime.diagnostics)
+
+`ukit telemetry export-run <operationId>` writes a **single-operation** support bundle beside the projected view: `Documents/UKit Support/proj-<sha256>/run-<sha256>/` with `README.md`, `journal.jsonl` (sanitized journal excerpt — seq, eventType, bounded code summary, artifact refs), `trace.jsonl` (double-gated span excerpt with pseudonymous ids), `SUMMARY.md`, and `manifest.json` (format `ukit-support/1`, sha256 checksums). It is hard-gated by `decisionRuntime.diagnostics.stage`: `off` → `skipped` with zero writes (unlike `export-support`, it is never lifted past the gate).
+
+Same privacy contract as the projection, enforced per bundle: payloads are allowlist-pruned (no prompts, diffs, argv, output or paths), every string passes secret/path/PII redaction, trace records additionally pass `sanitizeForSupport`, and the assembled bytes are re-scanned — any residual secret blocks all writes. A missing or corrupt journal still produces a bundle: the hole is declared as `gap` entries and `coverage.journal.status` in the manifest. Bundles are byte-capped (256 KiB); excerpt lines are dropped deterministically and `coverage.dropped_lines` says how many. A received bundle validates with `ukit telemetry import <path>`.
+
 ## `ukit telemetry` commands
 
 | Command | What it does |
@@ -57,6 +63,7 @@ Uninstall never deletes this folder; it is your data.
 | `ukit telemetry collect` | Ingests stored hook telemetry, route/decision ledgers, memory and context items into segments, then flushes and (at `canary+`) refreshes the support view. |
 | `ukit telemetry digest [--json]` | Rebuilds the analytics index and prints anomaly + digest output. |
 | `ukit telemetry export-support` | Runs the support projection immediately — the explicit zip-and-send step. |
+| `ukit telemetry export-run <op>` | Writes the sanitized per-operation support bundle (V-06); hard-gated by `decisionRuntime.diagnostics.stage`. |
 | `ukit telemetry import <path>` | Validates a received support bundle (manifest, checksums, traversal and decompression bounds). |
 | `ukit telemetry evaluate [--json]` | Runs the configured evaluator provider (`default` stage + `observability.evaluator`); reports `skipped` honestly when no provider is configured. |
 

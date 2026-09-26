@@ -34,7 +34,12 @@ import {
 import { classifyObservation } from './liveness.js';
 import { createArtifactWriter } from './artifacts.js';
 import { reconcileOwnedOperations } from './recovery.js';
-import { beginToolSpan, endToolSpan } from './adapters.js';
+import {
+  beginToolSpan,
+  endToolSpan,
+  probeHostAdapter,
+  detectHost,
+} from './adapters.js';
 import {
   resolveTelemetry,
   newRunContext,
@@ -86,6 +91,9 @@ function specIsValid(spec) {
   const hasArgv = Array.isArray(spec.argv) && spec.argv.length > 0
     && spec.argv.every((a) => typeof a === 'string' && a !== '');
   if (!hasCommand && !hasArgv) return false;
+  // V-02: optional host lane selector — absent or non-empty string.
+  if (spec.host !== undefined
+    && (typeof spec.host !== 'string' || spec.host === '')) return false;
   return SIDE_EFFECT_CLASSES.includes(spec.sideEffectClass);
 }
 
@@ -105,7 +113,11 @@ function specIsValid(spec) {
  * @param {Function} [opts.fsyncImpl] artifact fsync
  * @param {Function} [opts.appendEventImpl] journal append (test injection)
  * @param {object} [opts.artifactDeps] artifact writer dep overrides
- * @returns {object} Supervisor — SPEC §4 surface.
+ * @param {string} [opts.host] V-02 host lane ('omp'|'claude-code'|'codex') —
+ *   default for specs without `spec.host`; absent spec.host falls back to
+ *   ambient `detectHost()`, then no lane. A lane probed `unsupported`
+ *   refuses `start()` typed, `unsupported-probe` lanes still run (live
+ *   host E2E is an evidence claim, not a launch gate — G-V2).
  */
 export function createSupervisor(opts = {}) {
   const runtimeDir = opts.runtimeDir;
@@ -223,6 +235,17 @@ export function createSupervisor(opts = {}) {
   const spawnImpl = opts.spawnImpl ?? defaultSpawnImpl;
   const killImpl = opts.killImpl ?? defaultKillImpl;
   const probeImpl = opts.probeImpl ?? defaultProbeImpl;
+
+  // V-02 host lane resolution. Precedence per launch: spec.host →
+  // opts.host → ambient detectHost() → no lane (legacy contract,
+  // byte-identical to pre-V2 behaviour). The probe shares this
+  // supervisor's injectable primitives so a test-supplied spawn is what
+  // gets evaluated, never the ambient ones.
+  const configuredHost = typeof opts.host === 'string' && opts.host !== '' ? opts.host : undefined;
+  const hostLaneFor = (spec) => {
+    const name = spec?.host ?? configuredHost ?? detectHost(opts.env);
+    return name ? probeHostAdapter(name, { spawnImpl, killImpl, probeImpl }) : null;
+  };
   const append = opts.appendEventImpl ?? appendEvent;
   const clock = opts.clock && typeof opts.clock.setTimeout === 'function'
     ? opts.clock
@@ -520,6 +543,23 @@ export function createSupervisor(opts = {}) {
         });
         return unsupported('invalid_spec');
       }
+      // V-02 host lane gate: only a probed `unsupported` lane refuses —
+      // typed, zero fs writes (same contract as launch_disabled).
+      // `unsupported-probe` lanes launch: the runner is primitive-level
+      // identical on every engine; live-E2E status is a capability-map
+      // claim, never a launch precondition.
+      const hostLane = hostLaneFor(spec);
+      if (hostLane && hostLane.supported === 'unsupported') {
+        endExecutionSpan(ctx, 'blocked', {
+          operation: spec.operationId,
+          reason_code: 'GATE_BLOCKED',
+        });
+        return {
+          unsupported: true,
+          code: hostLane.reason === 'unknown_host' ? 'host_unknown' : 'host_unsupported',
+          reason: hostLane.reason,
+        };
+      }
       // G6 promotion consult — shadow evaluates+records a receipt; served
       // wait semantics below are always the prior path.
       if (promotionStage() !== 'off') {
@@ -556,6 +596,7 @@ export function createSupervisor(opts = {}) {
       await transition(op, 'starting', {
         attempt: spec.attempt,
         sideEffectClass: spec.sideEffectClass,
+        ...(hostLane ? { host: hostLane.name } : {}),
       });
 
       let proc;
@@ -635,6 +676,7 @@ export function createSupervisor(opts = {}) {
         operationId: op.id,
         pid: proc.pid,
         state: op.state,
+        host: hostLane ? hostLane.name : null,
         get currentState() {
           return op.state;
         },

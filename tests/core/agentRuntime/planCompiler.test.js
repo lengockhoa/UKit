@@ -216,6 +216,7 @@ describe('compilePlan — permission escalation', () => {
 
 function parallelIr() {
   return {
+    planVersion: 'v2',
     nodes: [
       { id: 'fan', op: 'PARALLEL', deps: [], children: ['a', 'b'] },
       {
@@ -235,6 +236,7 @@ function parallelIr() {
 
 function timeoutIr(overrides = {}) {
   return {
+    planVersion: 'v2',
     nodes: [
       {
         id: 't', op: 'TIMEOUT', deps: [], node: 'w',
@@ -269,7 +271,7 @@ describe('compilePlan — IR v2: PARALLEL', () => {
   });
 
   it.each([
-    ['empty children', { nodes: [{ id: 'p', op: 'PARALLEL', deps: [], children: [] }] }, 'invalid_children'],
+    ['empty children', { planVersion: 'v2', nodes: [{ id: 'p', op: 'PARALLEL', deps: [], children: [] }] }, 'invalid_children'],
     ['duplicate children', (() => {
       const ir = parallelIr();
       ir.nodes[0].children = ['a', 'a'];
@@ -343,5 +345,78 @@ describe('compilePlan — IR v2: TIMEOUT', () => {
     const result = compilePlan(ir);
     expect(result.ok).toBe(false);
     expect(errorCodes(result)).toContain(code);
+  });
+});
+
+describe('compilePlan — IR v2 flag gate (V-01)', () => {
+
+  it('ir.planVersion:\'v2\' opts the artifact in (gate independent of caller opts)', () => {
+    expect(compilePlan(parallelIr()).ok).toBe(true);
+    expect(compilePlan(timeoutIr()).ok).toBe(true);
+    // artifact opt-in survives an explicit stage-off caller channel
+    expect(compilePlan(parallelIr(), { irVersion: 'v1' }).ok).toBe(true);
+  });
+
+  it('opts.irVersion:\'v2\' enables v2 ops for a plain artifact', () => {
+    const ir = parallelIr();
+    delete ir.planVersion;
+    const gated = compilePlan(ir);
+    expect(gated.ok).toBe(false);
+    expect(errorCodes(gated)).toContain('ir_v2_disabled');
+    const enabled = compilePlan(ir, { irVersion: 'v2' });
+    expect(enabled.ok).toBe(true);
+    expect(enabled.plan.irVersion).toBe('v2');
+  });
+
+  it('explicit allowedOps naming a v2 op is a caller opt-in', () => {
+    const ir = parallelIr();
+    delete ir.planVersion;
+    const result = compilePlan(ir, { allowedOps: ['RUN', 'WAIT_EVENT', 'COMPLETE', 'PARALLEL'] });
+    expect(result.ok).toBe(true);
+    // but allowedOps that omit the v2 op still reject it
+    const narrowed = compilePlan(ir, { allowedOps: ['RUN', 'WAIT_EVENT', 'COMPLETE'] });
+    expect(narrowed.ok).toBe(false);
+    expect(errorCodes(narrowed)).toContain('unknown_op');
+  });
+
+  it.each([
+    ['artifact', () => { const ir = parallelIr(); ir.planVersion = 'v9'; return ir; }],
+    ['opts', () => parallelIr()],
+  ])('rejects an unknown IR version literal via %s', (_name, mk) => {
+    const result = mk().planVersion === 'v9'
+      ? compilePlan(mk())
+      : compilePlan(mk(), { irVersion: 'beta' });
+    expect(result.ok).toBe(false);
+    expect(errorCodes(result)).toContain('invalid_ir_version');
+  });
+
+  it('bounded fan-out honors maxNodes ceiling', () => {
+    const result = compilePlan(parallelIr(), { maxNodes: 3 });
+    expect(result.ok).toBe(false);
+    expect(errorCodes(result)).toContain('too_many_nodes');
+  });
+
+  it('v1 regression: identical planVersion with and without every opt-in channel', () => {
+    const ir = linearIr();
+    const base = compilePlan(ir);
+    const optsV1 = compilePlan(ir, { irVersion: 'v1' });
+    const optsV2 = compilePlan(ir, { irVersion: 'v2' });
+    const declaredV2 = compilePlan({ ...ir, planVersion: 'v2' });
+    for (const r of [base, optsV1, optsV2, declaredV2]) {
+      expect(r.ok, JSON.stringify(r.errors)).toBe(true);
+      expect(r.plan.planVersion).toBe(base.plan.planVersion);
+      expect(r.plan.irVersion).toBe('v1'); // derived from ops used, not the opt-in label
+      expect(r.plan.order).toEqual(base.plan.order);
+      expect(r.plan.entryNodes).toEqual(base.plan.entryNodes);
+    }
+  });
+
+  it.each([
+    ['PARALLEL fan-out', () => { const ir = parallelIr(); delete ir.planVersion; return ir; }],
+    ['TIMEOUT wrapper', () => { const ir = timeoutIr(); delete ir.planVersion; return ir; }],
+  ])('rejects %s without an opt-in', (_name, mk) => {
+    const result = compilePlan(mk());
+    expect(result.ok).toBe(false);
+    expect(errorCodes(result)).toContain('ir_v2_disabled');
   });
 });

@@ -28,6 +28,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 import { readJournal } from './eventStore.js';
+import { listHostAdapters } from './adapters.js';
 import { sanitizeForSupport } from '../observability/privacy/sanitizeForSupport.js';
 import { REDACTION_VERSION } from '../observability/privacy/allowlist.js';
 
@@ -234,4 +235,21 @@ export async function buildRuntimeSupportRecords(dir, opts = {}) {
     coverage,
     redaction_version: REDACTION_VERSION,
   };
+}
+
+/**
+ * V-02 (AGENT_VM_RUNTIME_PLAN item V2): per-host capability map for the
+ * owned-runner lanes. Pure delegation to `listHostAdapters` — every lane
+ * reports `{supported, reason, completionApi, primitives}` honestly:
+ * 'supported' only with declared live host E2E, 'unsupported-probe'
+ * when primitives exist but live evidence is missing, 'unsupported'
+ * with a typed reason otherwise. No journal reads, no fs writes.
+ *
+ * @param {object} [opts] forwarded to probeHostAdapter (spawnImpl,
+ *   killImpl, probeImpl, platform, liveHostE2E)
+ * @returns {{[host:string]: {supported:string, reason:string|null,
+ *   completionApi:string|null, primitives:object}}}
+ */
+export function buildHostCapabilityMap(opts = {}) {
+  return listHostAdapters(opts);
 }

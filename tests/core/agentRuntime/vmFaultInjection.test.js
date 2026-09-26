@@ -356,6 +356,7 @@ describe('vmFaultInjection — real composed compilePlan + vmEngine path', () =>
 // WAIT_EVENT 'b'; 'done' waits on the join.
 function irParallel() {
   return {
+    planVersion: 'v2',
     nodes: [
       { id: 'fan', op: 'PARALLEL', deps: [], children: ['a', 'b'] },
       {
@@ -457,5 +458,87 @@ describe('vmFaultInjection — IR v2 PARALLEL/TIMEOUT', () => {
     expect(st.nodes.a.state).toBe('completed');
     expect(st.nodes.fan.state).toBe('running');
     expect(startFn).toHaveBeenCalledTimes(1); // no second side-effect
+  });
+});
+
+// IR v2 deadline plan: TIMEOUT 't' wraps WAIT_EVENT 'w' under an 'escalate'
+// policy; 'done' waits on the wrapper.
+function irTimeoutEscalate() {
+  return {
+    planVersion: 'v2',
+    nodes: [
+      { id: 't', op: 'TIMEOUT', deps: [], node: 'w', deadlineMs: 1000, onTimeout: 'escalate' },
+      {
+        id: 'w', op: 'WAIT_EVENT', deps: ['t'], timeoutMs: 5000,
+        selector: { eventType: 'task.done' },
+      },
+      { id: 'done', op: 'COMPLETE', deps: ['t'] },
+    ],
+  };
+}
+
+describe('vmFaultInjection — IR v2 TIMEOUT + join idempotency', () => {
+  it('TIMEOUT fires mid-node on deliver: deadline wins, deterministic escalate', async () => {
+    let nowMs = Date.parse('2026-09-25T00:00:00.000Z');
+    const startFn = vi.fn(async () => {});
+    const vm = createVmEngine({ dir, now: () => new Date(nowMs), startFn });
+    const { planInstanceId: pi } = await vm.start(compileOrThrow(irTimeoutEscalate()));
+    let st = await vm.state(pi);
+    expect(st.nodes.t.state).toBe('running');
+    expect(st.nodes.w.state).toBe('running'); // wrapped node mid-flight
+
+    // clock crosses the deadline while w is still running; the next deliver
+    // (for w itself) must sweep the deadline BEFORE evaluating the event
+    nowMs += 5000;
+    const r = await vm.deliver(evt(pi, 'w', 99)); // seq > swept transitions' journal seq
+    expect(r.consumed).toBe(false);
+    expect(r.code).toBe('escalated'); // event lands on a parked node — escalated, never consumed
+
+    st = await vm.state(pi);
+    expect(st.nodes.t.state).toBe('completed'); // escalated wrapper completes
+    expect(st.nodes.w.state).toBe('recovery_required'); // mid-flight child parked, never blind-recompleted
+    expect(st.nodes.done.state).toBe('queued');
+    expect(st.status).toBe('recovery_required');
+    expect(st.recoveryReason).toMatch(/escalated|unclassifiable/); // fireTimeout escalated; late event overwritten
+    expect(startFn).not.toHaveBeenCalled();
+
+    // deterministic replay: rebuilt engine folds the same way from the journal
+    const vm2 = createVmEngine({ dir, now: () => new Date(nowMs), startFn });
+    const report = await vm2.resume(pi);
+    expect(report.status).toBe('recovery_required');
+    st = await vm2.state(pi);
+    expect(st.nodes.t.state).toBe('completed');
+    expect(st.nodes.w.state).toBe('recovery_required');
+  });
+
+  it('duplicate delivery at the join is idempotent: completed plan survives crash + redelivery', async () => {
+    const plan = compileOrThrow(irParallel());
+    const startFn = vi.fn(async () => {});
+    const vm1 = createVmEngine({ dir, now, startFn });
+    const { planInstanceId: pi } = await vm1.start(plan);
+
+    const ea = evt(pi, 'a', 3);
+    expect((await vm1.deliver(ea)).consumed).toBe(true);
+    const eb = evt(pi, 'b', 3);
+    expect((await vm1.deliver(eb)).consumed).toBe(true);
+    expect((await vm1.state(pi)).status).toBe('completed'); // join folded, done completed
+
+    // crash + rebuild: resume folds nothing twice; redelivery is a typed no-op
+    const vm2 = createVmEngine({ dir, now, startFn });
+    const report = await vm2.resume(pi);
+    expect(report.status).toBe('completed');
+    expect(report.recovered).not.toContain('fan');
+    const dup = await vm2.deliver({ ...eb });
+    expect(dup.consumed).toBe(false);
+    expect(dup.code).toBe('duplicate');
+
+    const st = await vm2.state(pi);
+    expect(st.nodes.fan.state).toBe('completed');
+    expect(st.nodes.done.state).toBe('completed');
+    expect(startFn).toHaveBeenCalledTimes(1); // child a fired exactly once, ever
+
+    // exactly ONE join fold in the fan journal — no double-complete records
+    const fanJournal = await fs.readFile(journalPath(pi, 'fan'), 'utf8');
+    expect(fanJournal.split('\n').filter((l) => l.includes('"to":"completed"'))).toHaveLength(1);
   });
 });

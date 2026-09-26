@@ -42,7 +42,7 @@ import { validateSupportBundle } from '../../core/observability/support/import.j
 import { runEvaluation } from '../../core/observability/evaluation/runner.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
-const SUBCOMMANDS = new Set(['collect', 'status', 'digest', 'export-support', 'import', 'evaluate']);
+const SUBCOMMANDS = new Set(['collect', 'status', 'digest', 'export-support', 'export-run', 'import', 'evaluate']);
 const JSON_SUBCOMMANDS = new Set(['status', 'digest', 'evaluate']);
 
 // The automatic support refresh's canary gate lives in schedule.js via
@@ -62,6 +62,7 @@ function printUsage() {
   console.log('  status           Show stage, segments, counters, support lag, crashes');
   console.log('  digest           Rebuild the trace index; print anomalies + digest markdown');
   console.log('  export-support   Write the sanitized UKit Support bundle now');
+  console.log('  export-run <op>  Write a sanitized per-run support bundle (V-06)');
   console.log('  import <path>    Validate a received support bundle (zip or directory)');
   console.log('  evaluate         Run the AI evaluator lane (needs observability.evaluator config)');
   console.log('');
@@ -370,6 +371,45 @@ async function exportSupportCommand({ projectRoot, config }) {
   process.exitCode = 2;
 }
 
+// --- export-run (V-06) -------------------------------------------------------
+
+/**
+ * `export-run <operationId>` — stage-gated per-operation support bundle.
+ * Unlike export-support this is NOT lifted past the stage gate: the
+ * bundle lives under decisionRuntime.diagnostics, and 'off' means zero
+ * writes by contract (SPEC G7-FR04).
+ */
+async function exportRunCommand({ projectRoot, config, operationId }) {
+  const { exportSupportBundle } = await import('../../core/agentRuntime/diagnostics.js');
+  const runtimeDir = path.join(projectRoot, '.ukit', 'storage', 'agent-runtime');
+  let res;
+  try {
+    res = await exportSupportBundle(runtimeDir, operationId, {
+      config,
+      projectKey: projectRoot,
+      traceRoot: segmentsRoot(projectRoot),
+    });
+  } catch {
+    res = { status: 'degraded', reason: 'bundle_error', bytes: 0 };
+  }
+  if (res.status === 'written') {
+    // Pseudonymous location only — the absolute path is user-private.
+    const proj = path.basename(path.dirname(res.dir));
+    const run = path.basename(res.dir);
+    console.log(
+      `export-run: written bytes=${res.bytes ?? 0} ` +
+        `dir=${SUPPORT_DIR_NAME}/${proj}/${run}`,
+    );
+    return;
+  }
+  console.log(
+    `export-run: ${res.status}` +
+      (res.reason ? ` reason=${res.reason}` : '') +
+      ` bytes=${res.bytes ?? 0}`,
+  );
+  process.exitCode = 2;
+}
+
 async function importCommand({ bundlePath }) {
   const res = await validateSupportBundle({ path: bundlePath });
   if (!res.ok) {
@@ -434,7 +474,7 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
   const flags = rest.filter((a) => a.startsWith('-'));
   const allowed = JSON_SUBCOMMANDS.has(sub) ? new Set(['--json']) : new Set();
   const unknownFlags = flags.filter((f) => !allowed.has(f));
-  const maxPositional = sub === 'import' ? 1 : 0;
+  const maxPositional = (sub === 'import' || sub === 'export-run') ? 1 : 0;
 
   if (unknownFlags.length > 0) {
     console.error(`[UKit] Unknown telemetry flag(s): ${unknownFlags.join(', ')}`);
@@ -442,7 +482,8 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
     process.exitCode = 1;
     return;
   }
-  if (positional.length > maxPositional || (sub === 'import' && positional.length === 0)) {
+  const wantsOperand = sub === 'import' || sub === 'export-run';
+  if (positional.length > maxPositional || (wantsOperand && positional.length === 0)) {
     printUsage();
     process.exitCode = 1;
     return;
@@ -455,6 +496,7 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
   if (sub === 'status') return statusCommand({ projectRoot, config, json });
   if (sub === 'digest') return digestCommand({ projectRoot, json });
   if (sub === 'export-support') return exportSupportCommand({ projectRoot, config });
+  if (sub === 'export-run') return exportRunCommand({ projectRoot, config, operationId: positional[0] });
   if (sub === 'evaluate') return evaluateCommand({ projectRoot, config, json });
   return importCommand({ bundlePath: positional[0] });
 }

@@ -52,6 +52,17 @@ export const SIDE_EFFECT_CLASSES = Object.freeze([
   'destructive',
 ]);
 
+// ---------------------------------------------------------------------------
+// V-01 — IR versioning (plan-language level, independent of CONTRACT_VERSION).
+
+/**
+ * Frozen IR versions understood by planCompiler. 'v1' is the original opcode
+ * set (RUN, WAIT_EVENT, BRANCH, COMPLETE, ESCALATE); 'v2' adds the wrapper
+ * ops PARALLEL and TIMEOUT. A plan opts into v2 via `ir.planVersion: 'v2'`
+ * or an enabled caller channel — v1 IR never parses v2 ops by default.
+ */
+export const IR_VERSIONS = Object.freeze(['v1', 'v2']);
+
 /** Classes that MAY auto-retry under bounded attempts + backoff (SPEC §5). */
 const AUTO_RETRYABLE = new Set(['pure', 'read_only', 'idempotent_write']);
 

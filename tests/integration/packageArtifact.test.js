@@ -353,7 +353,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   sidecar-decision.mjs adapters + src/decision/reviewVerdict.js measured
     //   packed 2,735,385 (13,385 over 2,722,000). Raise only the packed
     //   ceiling once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_763_000);
+    // + AGENT_VM_RUNTIME V-wave (V-03 stage machinery, V-04 planLibrary,
+    //   V-05 decision nodes, V-06 support bundle: readJournalExcerpt +
+    //   buildTraceExcerpt + exportSupportBundle + export-run CLI) measured
+    //   packed 2,774,582 (11,582 over 2,763,000). Raise only the packed
+    //   ceiling once to measured delta plus ~1% headroom for the wave.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_804_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -454,7 +459,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + UNIC_DECISION_MIGRATION S1-S4 (3.1.1): same adapter wave measured
     //   unpacked 8,887,558 (67,558 over 8,820,000). Raise only the unpacked
     //   ceiling once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_977_000);
+    // + AGENT_VM_RUNTIME V-wave: the same merged tree measured unpacked
+    //   9,017,328 (40,328 over 8,977,000) — V-03/V-04/V-05 modules plus the
+    //   V-06 bundle/excerpt surfaces. Raise once with ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(9_108_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

@@ -7,6 +7,7 @@
  *   emitSpanRecord(telemetry, ctx, semanticName, payload) → EmitResult
  *   durationMs(startNs, nowNs) → positive ms | null
  *   projectRootFromRuntimeDir(runtimeDir) → projectRoot | null
+ *   buildTraceExcerpt(records, opts) → {entries, gaps, stats} (V-06)
  *
  * Contracts:
  *   - Emission is fire-and-forget: every helper is synchronous, wraps
@@ -31,6 +32,11 @@ import path from 'node:path';
 import { getRecorder } from '../observability/emit/lifecycle.js';
 import { RESOURCE_SOURCES } from '../observability/schema/constants.js';
 import { REASON_CODES } from '../observability/schema/registry.js';
+import { validateSemanticRecord } from '../observability/schema/validate.js';
+import { sanitizeForSupport } from '../observability/privacy/sanitizeForSupport.js';
+import { MAX_SUPPORT_STRING_CHARS } from '../observability/privacy/allowlist.js';
+import { redactString } from '../observability/privacy/redaction.js';
+import { scanText } from '../sensitiveValueScanner.js';
 
 /** Monotonic nanoseconds — BigInt where available (process.hrtime). */
 export function nowNs() {
@@ -53,6 +59,10 @@ export function durationMs(startNs, endNs) {
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.length > 0;
+}
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**
@@ -201,4 +211,117 @@ export function typedResource(resource) {
   if (value === null) return { resource: { value: null, source: 'UNKNOWN' }, complete: false };
   if (source && source !== 'UNKNOWN') return { resource: { value, source }, complete: true };
   return { resource: { value, source: 'ESTIMATED' }, complete: true };
+}
+
+// --- V-06 trace excerpt for support bundles --------------------------------
+// `buildTraceExcerpt` is the read-side counterpart of emitSpanRecord: it
+// turns recorder-fed SemanticRecords into bounded, sanitized trace lines
+// for a support bundle. Every record passes validateSemanticRecord AND
+// the independent sanitizeForSupport second gate; survivors keep only
+// allowlisted envelope/payload fields, strings pass redactString, and
+// caller-supplied pseudonyms replace raw ids. Non-conforming records are
+// reported as typed gap entries — never silently smuggled, never thrown.
+
+const TRACE_ID_FIELDS = Object.freeze([
+  'record_id', 'trace_id', 'span_id', 'parent_span_id',
+  'execution_id', 'session_id', 'project_ref', 'boot_id', 'writer_id',
+]);
+
+const TRACE_ENVELOPE_KEEP = new Set([
+  'record_type', 'semantic_name', 'schema_version', 'record_id', 'trace_id',
+  'span_id', 'parent_span_id', 'execution_id', 'session_id', 'project_ref',
+  'boot_id', 'writer_id', 'sequence', 'wall_time_utc', 'monotonic_ns',
+  'importance', 'privacy_class', 'redaction_version', 'sampling',
+]);
+
+/**
+ * Build a sanitized trace excerpt from SemanticRecords. Never throws.
+ *
+ * Every record passes the FULL two-gate chain — validateSemanticRecord
+ * then the independent sanitizeForSupport default-deny gate — so a
+ * survivor's payload is already allowlist-clean (codes, counts, timings
+ * only). The excerpt keeps only the envelope fields named in
+ * TRACE_ENVELOPE_KEEP, re-passes strings through redactString, and
+ * substitutes caller-supplied pseudonyms for raw ids. Rejects land as
+ * typed gap entries — never silently smuggled, never thrown.
+ *
+ * @param {unknown} records array of records (non-array → 'trace_unavailable')
+ * @param {object} [opts]
+ * @param {number} [opts.maxRecords=256] entry cap (gaps share the budget)
+ * @param {(value:string)=>{hasSecret:boolean}} [opts.scanner] defaults scanText
+ * @param {(value:string,kind:string)=>string} [opts.pseudonymize] id rewrite
+ * @returns {{ entries: Array, gaps: Array, stats: {in:number, kept:number,
+ *   rejected:number, truncated:number} }}
+ */
+
+export function buildTraceExcerpt(records, opts = {}) {
+  const maxRecords = Number.isInteger(opts.maxRecords) ? Math.max(0, opts.maxRecords) : 256;
+  const scanner = typeof opts.scanner === 'function' ? opts.scanner : scanText;
+  const pseudonymize = typeof opts.pseudonymize === 'function' ? opts.pseudonymize : null;
+  const local = { scanner, maxChars: MAX_SUPPORT_STRING_CHARS };
+
+  const entries = [];
+  const gaps = [];
+  const stats = { in: 0, kept: 0, rejected: 0, truncated: 0 };
+
+  if (!Array.isArray(records)) {
+    gaps.push({ index: 0, code: 'trace_unavailable' });
+    return { entries, gaps, stats };
+  }
+
+  for (const record of records) {
+    stats.in += 1;
+    if (entries.length + gaps.length >= maxRecords) {
+      stats.truncated += 1;
+      continue;
+    }
+    const index = stats.in - 1;
+    if (!isPlainObject(record)) {
+      stats.rejected += 1;
+      gaps.push({ index, code: 'record_not_object' });
+      continue;
+    }
+    const valid = validateSemanticRecord(record);
+    if (!valid.ok) {
+      stats.rejected += 1;
+      gaps.push({ index, code: 'schema_rejected' });
+      continue;
+    }
+    const gate = sanitizeForSupport(record, { scanner });
+    if (!gate.ok) {
+      stats.rejected += 1;
+      gaps.push({ index, code: 'support_gate_rejected' });
+      continue;
+    }
+
+    const out = {};
+    for (const key of Object.keys(gate.record)) {
+      if (!TRACE_ENVELOPE_KEEP.has(key)) continue;
+      const value = gate.record[key];
+      if (key === 'sampling') {
+        const s = isPlainObject(value) ? value : {};
+        out.sampling = {
+          policy_version: typeof s.policy_version === 'string'
+            ? redactString(s.policy_version, local) : null,
+          rate: typeof s.rate === 'number' && Number.isFinite(s.rate) ? s.rate : null,
+        };
+        continue;
+      }
+      if (TRACE_ID_FIELDS.includes(key) && typeof value === 'string') {
+        out[key] = pseudonymize ? pseudonymize(value, key) : redactString(value, local);
+        continue;
+      }
+      if (typeof value === 'string') {
+        out[key] = redactString(value, local);
+        continue;
+      }
+      out[key] = value;
+    }
+    // The gate already allowlist-pruned the payload — copy it verbatim.
+    out.payload = gate.record.payload;
+
+    entries.push(out);
+    stats.kept += 1;
+  }
+  return { entries, gaps, stats };
 }

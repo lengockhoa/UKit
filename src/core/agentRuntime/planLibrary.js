@@ -26,6 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+
+import { resolveDecisionRuntimeStage } from '../runtimeConfig.js';
 import { compilePlan } from './planCompiler.js';
 
 const PLANS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'plans');
@@ -51,7 +53,7 @@ export function listPlanIds({ plansDir = PLANS_DIR } = {}) {
     .sort();
 }
 
-export function loadPlan(planId, { plansDir = PLANS_DIR, pins = PLAN_PINS } = {}) {
+export function loadPlan(planId, { plansDir = PLANS_DIR, pins = PLAN_PINS, config = null } = {}) {
   if (typeof planId !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(planId)) {
     return { ok: false, errors: [{ code: 'invalid_plan_id', planId }] };
   }
@@ -68,7 +70,11 @@ export function loadPlan(planId, { plansDir = PLANS_DIR, pins = PLAN_PINS } = {}
   } catch {
     return { ok: false, errors: [{ code: 'plan_malformed', planId }] };
   }
-  const result = compilePlan(ir);
+  // V-01 flag gate: a non-'off' decisionRuntime.vm stage enables IR v2 op
+  // parsing for every loaded plan; 'off' (or absent config) compiles v1-only
+  // unless the plan artifact itself declares planVersion:'v2'.
+  const irVersion = resolveDecisionRuntimeStage(config, 'vm') === 'off' ? 'v1' : 'v2';
+  const result = compilePlan(ir, { irVersion });
   if (!result.ok) return result;
   const pinned = pins?.[planId];
   if (pinned !== undefined && pinned !== result.plan.planVersion) {
@@ -94,10 +100,10 @@ export function loadPlan(planId, { plansDir = PLANS_DIR, pins = PLAN_PINS } = {}
   };
 }
 
-export function loadPlanLibrary({ plansDir = PLANS_DIR, pins = PLAN_PINS } = {}) {
+export function loadPlanLibrary({ plansDir = PLANS_DIR, pins = PLAN_PINS, config = null } = {}) {
   const catalog = {};
   for (const planId of listPlanIds({ plansDir })) {
-    catalog[planId] = loadPlan(planId, { plansDir, pins });
+    catalog[planId] = loadPlan(planId, { plansDir, pins, config });
   }
   return Object.freeze(catalog);
 }

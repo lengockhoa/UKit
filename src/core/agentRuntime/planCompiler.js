@@ -3,8 +3,9 @@
  *
  * Pure plan compiler: validates a small DAG IR (frozen opcode set: RUN,
  * WAIT_EVENT, BRANCH, COMPLETE, ESCALATE — plus IR v2 wrappers PARALLEL
- * and TIMEOUT) and emits an immutable
- * ValidatedPlan { planVersion, nodes, entryNodes, order }.
+ * and TIMEOUT, gated behind an explicit opt-in per the V-01 flag contract
+ * in compilePlan()) and emits an immutable
+ * ValidatedPlan { planVersion, irVersion, nodes, entryNodes, order }.
  *
  * No I/O, no runtimeConfig reads, no imports of vmEngine. The only
  * dependency is the read-only SIDE_EFFECT_CLASSES table from contract.js.
@@ -14,7 +15,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { SIDE_EFFECT_CLASSES, validateNodeQuestion } from './contract.js';
+import { SIDE_EFFECT_CLASSES, IR_VERSIONS, validateNodeQuestion } from './contract.js';
 
 export const PLAN_OPS = Object.freeze([
   'RUN',
@@ -25,6 +26,9 @@ export const PLAN_OPS = Object.freeze([
   'PARALLEL',
   'TIMEOUT',
 ]);
+
+/** Ops that require an explicit IR v2 opt-in (V-01 flag gate). */
+const V2_OPS = new Set(['PARALLEL', 'TIMEOUT']);
 
 const OP_SET = new Set(PLAN_OPS);
 const SIDE_EFFECT_SET = new Set(SIDE_EFFECT_CLASSES);
@@ -169,8 +173,14 @@ function validateRetryPolicy(retry, nodeId, declaredEffects, errors) {
 /**
  * compilePlan(ir, opts) — SPEC §4.
  *
- * @param {object} ir `{ nodes: [...] }`
- * @param {{maxNodes?:number, allowedOps?:string[]}} [opts]
+ * V-01 gate: IR v2 ops (PARALLEL, TIMEOUT) parse only when the caller opts
+ * in — `ir.planVersion: 'v2'`, `opts.irVersion: 'v2'` (how callers forward a
+ * non-'off' decisionRuntime.vm stage), or an `opts.allowedOps` list that
+ * explicitly names them. v1 plans compile byte-identical under every flag
+ * state; their planVersion hash never gets the 'v2:' prefix.
+ *
+ * @param {object} ir `{ nodes: [...], planVersion?: 'v1'|'v2' }`
+ * @param {{maxNodes?:number, allowedOps?:string[], irVersion?:string}} [opts]
  * @returns {{ok:true, plan:object}|{ok:false, errors:object[]}}
  */
 export function compilePlan(ir, opts = {}) {
@@ -181,6 +191,19 @@ export function compilePlan(ir, opts = {}) {
   const allowedOps = Array.isArray(opts.allowedOps)
     ? new Set(opts.allowedOps)
     : OP_SET;
+
+  // V-01 flag gate (see docstring): BOTH channels are validated ('v1' is an
+  // explicit no-op, anything else is a typo that must not widen parsing);
+  // v2 enables when EITHER the artifact or the caller opts in — a stage-off
+  // caller ('v1') can never veto an artifact's own planVersion:'v2'.
+  const declared = [opts.irVersion, ir?.planVersion].filter((v) => v !== undefined);
+  for (const v of declared) {
+    if (!IR_VERSIONS.includes(v)) {
+      err(errors, 'invalid_ir_version', undefined,
+        `IR version ${JSON.stringify(v)} must be one of: ${IR_VERSIONS.join(', ')}`);
+    }
+  }
+  const v2Enabled = declared.includes('v2');
 
   const rawNodes = Array.isArray(ir?.nodes) ? ir.nodes : [];
   if (rawNodes.length === 0) {
@@ -210,6 +233,13 @@ export function compilePlan(ir, opts = {}) {
     const op = node.op;
     if (!OP_SET.has(op) || !allowedOps.has(op)) {
       err(errors, 'unknown_op', nodeId, `op ${JSON.stringify(op)} not allowed`);
+      continue;
+    }
+    // Gate BEFORE other per-node checks so a gated op surfaces exactly one
+    // typed error; explicit allowedOps lists are the caller's opt-in.
+    if (V2_OPS.has(op) && !v2Enabled && !Array.isArray(opts.allowedOps)) {
+      err(errors, 'ir_v2_disabled', nodeId,
+        `op ${op} requires IR v2 (ir.planVersion:'v2', opts.irVersion:'v2', or a non-off decisionRuntime.vm stage forwarded by the caller)`);
       continue;
     }
 
@@ -390,7 +420,7 @@ export function compilePlan(ir, opts = {}) {
   // v1 plans hash exactly as before; IR v2 usage switches the canonical
   // input to a 'v2:'-prefixed serialization so v2 planVersions can never
   // collide with (or silently change) v1 hashes.
-  const usesV2 = [...compiled.values()].some((n) => n.op === 'PARALLEL' || n.op === 'TIMEOUT');
+  const usesV2 = [...compiled.values()].some((n) => V2_OPS.has(n.op));
 
   if (errors.length > 0) {
     return { ok: false, errors };
@@ -409,6 +439,10 @@ export function compilePlan(ir, opts = {}) {
 
   const plan = Object.freeze({
     planVersion,
+    // IR version is derived from the ops actually used, not the opt-in
+    // label: a 'v2'-declared plan that uses only v1 ops reports 'v1' and
+    // hashes as v1.
+    irVersion: usesV2 ? 'v2' : 'v1',
     nodes: Object.freeze(nodes),
     entryNodes: Object.freeze(entryNodes),
     order: Object.freeze(order),
