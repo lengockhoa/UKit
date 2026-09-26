@@ -798,4 +798,38 @@ describe('TASK-011 — anomaly + crash surfacing in projection', () => {
     expect(summary).toMatch(/^crash_count: unknown$/m);
     expect(manifest.coverage.crash_count).toBe(null);
   });
+  it('span-less event-only traces project without TypeError; event detectors still fire (C81 fix)', async () => {
+    const homeDir = fakeHome();
+    const records = [
+      rec({ semantic_name: 'telemetry.dropped', trace_id: 'trace-evt-drops', span_id: null, parent_span_id: null, monotonic_ns: 1_000_000, payload: { reason_code: 'SAMPLED_OUT', dropped_count: 4 } }),
+      rec({ semantic_name: 'telemetry.dropped', trace_id: 'trace-evt-drops', span_id: null, parent_span_id: null, monotonic_ns: 2_000_000, payload: { reason_code: 'SAMPLED_OUT', dropped_count: 4 } }),
+      rec({ semantic_name: 'telemetry.dropped', trace_id: 'trace-evt-drops', span_id: null, parent_span_id: null, monotonic_ns: 3_000_000, payload: { reason_code: 'SAMPLED_OUT', dropped_count: 4 } }),
+      ...cleanTrace('trace-ok-evt'),
+    ];
+    const res = await projectSupport({ records }, enabledOpts(homeDir));
+    expect(res.status).toBe('written');
+    const dir = projDirOf(homeDir);
+    const summary = fs.readFileSync(path.join(dir, 'SUMMARY.md'), 'utf8');
+    expect(summary).toContain('anomaly:drop-rate-spike');
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(manifest.coverage.anomalies_detected).toBeGreaterThanOrEqual(1);
+  });
+
+  it('written bundle never exceeds maxBytes — SUMMARY.md and manifest are charged against the cap (C81 fix)', async () => {
+    const homeDir = fakeHome();
+    // Many traces: SUMMARY.md's ## traces listing and the manifest files
+    // table grow past the old 4KB manifest reserve, so a bundle that only
+    // charged digests against the cap would silently overflow.
+    const records = [];
+    for (let i = 0; i < 60; i += 1) records.push(...cleanTrace(`trace-cap-${i}`));
+    const maxBytes = 40 * 1024;
+    const res = await projectSupport(
+      { records },
+      enabledOpts(homeDir, { caps: { maxDigests: 64, maxBytes } }),
+    );
+    expect(res.status).toBe('written');
+    const dir = projDirOf(homeDir);
+    expect(totalBytes(dir)).toBeLessThanOrEqual(maxBytes);
+    expect(fs.readdirSync(dir)).toContain('SUMMARY.md');
+  });
 });

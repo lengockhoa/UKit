@@ -301,6 +301,71 @@ describe('ingestStoredTelemetry — cursor', () => {
     expect(emitted2()).toHaveLength(0);
     expect(emitted()).toHaveLength(1);
   });
+
+  // C81 regression (fix round 1): ledger docs are rewritten in place by
+  // execution-ledger.mjs as the run progresses. The route dedup key must
+  // carry the doc version, not just its identity — otherwise the mutated
+  // row dedupes against the earlier key and the newer outcome is lost.
+  it('an in-place ledger mutation re-emits the joined route row', async () => {
+    const root = tmp();
+    writeFile(root, STORAGE('cache', 'route-audit.json'), JSON.stringify({ entries: [auditEntry()] }));
+    const ledgerRel = STORAGE('cache', 'exec-ledger', 'sess-aaa.json');
+    writeFile(root, ledgerRel, JSON.stringify(ledgerDoc({ updatedAt: 1000 })));
+    const { recorder, emitted } = capturingRecorder();
+
+    const first = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(first.coverage.routes.emitted).toBeGreaterThan(0);
+    const before = emitted().length;
+
+    // Same file, same requestKey — only the outcome fields and updatedAt
+    // changed (mirrors a verification receipt landing after the write).
+    writeFile(
+      root,
+      ledgerRel,
+      JSON.stringify(
+        ledgerDoc({
+          updatedAt: 2000,
+          writeSucceeded: false,
+          verificationFailed: true,
+          verificationSucceeded: false,
+        }),
+      ),
+    );
+
+    const second = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(second.coverage.routes.read).toBe(1);
+    expect(second.coverage.routes.emitted).toBeGreaterThan(0);
+    expect(emitted().length).toBeGreaterThan(before);
+    const latest = emitted().at(-1);
+    expect(latest.payload.request_key).toBe('route-v3:aaa');
+    expect(latest.payload.write_succeeded).toBe(false);
+    expect(latest.semantic_name).toBe('execution.failed');
+  });
+
+  it('a ledger mutation that keeps updatedAt still re-emits (digest catches it)', async () => {
+    const root = tmp();
+    writeFile(root, STORAGE('cache', 'route-audit.json'), JSON.stringify({ entries: [auditEntry()] }));
+    const ledgerRel = STORAGE('cache', 'exec-ledger', 'sess-aaa.json');
+    writeFile(root, ledgerRel, JSON.stringify(ledgerDoc({ updatedAt: 1000 })));
+    const { recorder, emitted } = capturingRecorder();
+
+    await ingestStoredTelemetry({ projectRoot: root, recorder });
+    const before = emitted().length;
+
+    // Same updatedAt stamp — a same-millisecond or hand-edited rewrite —
+    // but a different outcome field.
+    writeFile(
+      root,
+      ledgerRel,
+      JSON.stringify(ledgerDoc({ updatedAt: 1000, writeSucceeded: false })),
+    );
+
+    const second = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(second.coverage.routes.read).toBe(1);
+    expect(second.coverage.routes.emitted).toBeGreaterThan(0);
+    expect(emitted().length).toBeGreaterThan(before);
+    expect(emitted().at(-1).semantic_name).toBe('execution.failed');
+  });
 });
 
 // --- test 5: malformed input is rejected, never fatal -------------------------

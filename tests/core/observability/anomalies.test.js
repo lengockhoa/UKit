@@ -292,6 +292,38 @@ describe('detectAnomalies — contract + purity', () => {
     expect(() => detectAnomalies([{ spans: [] }])).toThrow(TypeError);
   });
 
+  it('span-less event-only summaries are valid input — event-level detectors still run (C81 fix: projector TypeError)', () => {
+    // A trace of only telemetry.dropped events has spans: [] — a legal
+    // summarizeTrace output. detectAnomalies must accept it and the
+    // event-level detectors must still fire with real evidence ids.
+    const records = [
+      rec({ semantic_name: 'telemetry.dropped', trace_id: 'trace-events', span_id: null, parent_span_id: null, monotonic_ns: 1e6, payload: { reason_code: 'SAMPLED_OUT', dropped_count: 5 } }),
+      rec({ semantic_name: 'telemetry.dropped', trace_id: 'trace-events', span_id: null, parent_span_id: null, monotonic_ns: 2e6, payload: { reason_code: 'SAMPLED_OUT', dropped_count: 5 } }),
+      rec({ semantic_name: 'telemetry.dropped', trace_id: 'trace-events', span_id: null, parent_span_id: null, monotonic_ns: 3e6, payload: { reason_code: 'SAMPLED_OUT', dropped_count: 5 } }),
+    ];
+    const summary = summarizeTrace(records);
+    expect(summary.spans).toEqual([]);
+
+    const anomalies = detectAnomalies([summary], {
+      evidenceRecords: new Map([['trace-events', records]]),
+    });
+    const spikes = anomalies.filter((a) => a.payload && a.payload.kind === 'drop-rate-spike');
+    expect(spikes).toHaveLength(1);
+    expect(spikes[0].trace_id).toBe('trace-events');
+    const ids = new Set(records.map((r) => r.record_id));
+    for (const ref of spikes[0].payload.evidence_refs) {
+      expect(ids.has(ref)).toBe(true);
+    }
+  });
+
+  it('a mixed cohort (span-less + spanned summaries) does not throw', () => {
+    const eventOnly = summarizeTrace([
+      rec({ semantic_name: 'telemetry.redacted', trace_id: 'trace-evt', span_id: null, parent_span_id: null, payload: { count: 2 } }),
+    ]);
+    const spanned = summarizeTrace(modelTrace('trace-span', 100));
+    expect(() => detectAnomalies([eventOnly, spanned])).not.toThrow();
+  });
+
   it('same summaries → byte-identical anomalies (pure, deterministic)', () => {
     const summaries = [
       ...[0, 1, 2].map((i) => summarizeTrace(modelTrace(`trace-c-${i}`, 100))),

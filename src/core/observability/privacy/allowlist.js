@@ -145,6 +145,7 @@ export const ALLOWED_SUPPORT_PAYLOAD_FIELDS = new Set([
   'count',
   'total',
   'dropped',
+  'dropped_count',
   'sampled',
   'truncated',
   'cache',

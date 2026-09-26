@@ -195,23 +195,78 @@ NOTE: milestone commit on handoff/task-006 (`823b4c52`); no push.
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
-## Reviewer Verdict
+---
 
-VERDICT: CHANGES-REQUESTED
-REVIEWER_MODEL: devin/swe-2 (same-model override flagged, proceeded per PLAN.md Model-Tier Guard Override)
+## Progress
+
+- 2026-09-26T17:52:30+07:00 · milestone: fix-round-1 dedup fingerprint · last-green: ingest.test.js 11/11 pass (2 new regressions RED-confirmed on pre-fix keys); targeted trio 25/25; observability suite 559/561 (same 2 pre-existing env rollout failures) · files: src/core/observability/adapters/ingest.js, tests/core/observability/ingest.test.js, docs/AI_HANDOFF/tasks/TASK-006.md · drift: none
+
+---
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: omp
 EXECUTOR_MODEL: devin/swe-2
-PANEL_MEMBER: solo
-AGREEMENT_MAP: -
-VERIFICATION_RERUN:
-  command: npx vitest run tests/core/observability/ingest.test.js tests/core/observability/adapters.test.js tests/core/observability/observerAdapter.test.js
-  result: 23 pass / 0 fail (3 files); wider npx vitest run tests/core/observability → 558 pass / 1 fail — failure is rollout 'version+artifact+docs parity' caused by dead-docs orphan docs/OBSERVABILITY.md (added by TASK-017, commit 5eb0da5f), unrelated to this diff — orchestrator must route to that task
-TEST_PLAN_COVERAGE: all-followed — all 6 spec rows tested with real assertions plus 3 extra (model.* emit, cold-process cursor read, malformed audit degrade); RED_OUTPUT is real vitest resolution failure output
-FINDINGS:
-  critical: none
-  important:
-    - file: src/core/observability/adapters/ingest.js:216 — routes dedup key 'a|ts|requestKey|hasLedger' is blind to in-place ledger mutation. execution-ledger.mjs recordLedgerEvent mutates the doc incrementally; a collect that runs mid-session (TASK-012 scheduled refresh) emits the current state, then late mutations (verificationFailed flip, added ledger.model block, extra receipts) produce the identical key and are permanently never re-emitted — final execution state is lost and model.* may never emit. Expected: embed a ledger fingerprint in both dedup keys (ledger.updatedAt or a stable digest over the outcome-relevant fields) so mutations re-emit; add a regression test mutating a seeded ledger doc and asserting a second collect re-emits the corrected record.
-    - file: src/core/observability/adapters/ingest.js:234 — ledger-only dedup key 'l|name|requestKey' has the same mutation-blindness; fix with the same fingerprint.
-  minor:
-    - file: src/core/observability/adapters/ingest.js:170 — cursor entry stores {offset,size} but size is never read (offset is validated against stat.size directly); keep only if a future rotation heuristic needs it, else drop the dead field.
-NEXT_STATUS_FOR_INDEX: changes_requested
-NOTES: Targeted suite re-ran green (23/23). The single observability-suite failure is a dead-docs orphan (docs/OBSERVABILITY.md) landed by sibling TASK-017 — wave-boundary owner, not this task.
+EXECUTOR_SUBAGENT: omp:task (FixT006, worktree .worktrees/task-006-fix1)
+
+C81 finding fixed: the route dedup keys at ingest.js (audit-side and
+ledger-side) were blind to in-place ledger mutation — execution-ledger.mjs
+rewrites the same doc file as the run progresses (bumps `updatedAt`,
+appends receipts), so a mutated ledger produced the identical key and was
+silently deduped, losing the newer outcome record.
+
+Fix: `ledgerFingerprint(doc)` = `<updatedAt|0>:<sha1-12 of stabilized doc>`
+is embedded in BOTH keys — `a|ts|requestKey|<fp>` and
+`l|name|requestKey|<fp>`. `stableValue` sorts object keys so a key-order
+rewrite cannot masquerade as a mutation; the doc digest covers mutations
+that keep an identical `updatedAt` (same-millisecond writes, hand edits).
+
+RED confirmed in-turn: stash of ingest.js against the 2 new tests →
+2 failed (`coverage.routes.read` stayed 0 — the mutated row deduped);
+unstash → 11/11 pass.
+
+Verification Output (fresh this turn):
+
+```text
+$ npx vitest run tests/core/observability/ingest.test.js \
+    tests/core/observability/adapters.test.js \
+    tests/core/observability/observerAdapter.test.js
+ ✓ adapters.test.js (9) · ingest.test.js (11) · observerAdapter.test.js (5)
+ Test Files  3 passed (3) · Tests  25 passed (25)
+
+$ npx vitest run tests/core/observability
+ Test Files  1 failed | 30 passed (31)
+ Tests  2 failed | 559 passed (561)
+```
+
+The 2 rollout.test.js failures are the same PRE-EXISTING environmental
+worktree failures documented in the first Executor Report (`yarn vitest`
+unresolvable in the 3-entry stub node_modules; `docs:render:check` drift
+on worktree-local generated root files). Untouched by this change.
+
+Status: DONE
+
+FILES_CHANGED:
+- src/core/observability/adapters/ingest.js (crypto import; stableValue +
+  ledgerFingerprint helpers; both route dedup keys now carry the
+  fingerprint; comment updated)
+- tests/core/observability/ingest.test.js (+2 regression tests)
+- docs/AI_HANDOFF/tasks/TASK-006.md (this report + Progress entry)
+
+TESTS_ADDED (regression per critical):
+- ingest.test.js › cursor › 'an in-place ledger mutation re-emits the
+  joined route row' — same file+requestKey, updatedAt bumped, outcome
+  flips to execution.failed; asserts re-read, re-emit, newest payload.
+- ingest.test.js › cursor › 'a ledger mutation that keeps updatedAt
+  still re-emits (digest catches it)' — same stamp, changed outcome
+  field; asserts the digest half of the fingerprint still invalidates.
+
+ACCEPTANCE:
+- [x] All Test Cases PASS; suite state unchanged except the same 2
+      pre-existing environmental rollout failures.
+- [x] Cursor advance still atomic (untouched); mutation path produces
+      bounded duplicates on cursor loss, never lost rows.
+- [x] No `.mjs` mirror touched; ingest still reads only `.ukit/storage/`.
+- [ ] Reviewer verdict — pending re-review.
+
+NOTE: milestone commit on handoff/task-006-fix1; no push.

@@ -49,7 +49,8 @@
  *     stamps them on persistence (fillEnvelope). The records are
  *     deterministic and IO-free.
  *   - Malformed input violates the contract: non-array input or a
- *     summary without a spans array → TypeError.
+ *     summary missing the TraceSummary shape → TypeError. An EMPTY spans
+ *     array is valid — summarizeTrace emits it for event-only traces.
  */
 
 import { computeFingerprint } from './fingerprints.js';
@@ -240,10 +241,20 @@ export function detectAnomalies(summaries, opts = {}) {
     throw new TypeError('detectAnomalies: summaries must be an array of TraceSummary');
   }
   for (const summary of summaries) {
-    // A summary without measured spans has no anomaly surface at all —
-    // treating it as clean would silently swallow malformed input.
-    if (!isPlainObject(summary) || !Array.isArray(summary.spans) || summary.spans.length === 0) {
-      throw new TypeError('detectAnomalies: each summary must be a TraceSummary object with a non-empty spans array');
+    // A valid TraceSummary may carry spans: [] — event-only traces produce
+    // it and the event-level detectors (cache/drop/verification) still
+    // apply. What is malformed is an object that is not a TraceSummary at
+    // all: coverage and durations accompany every summarizeTrace result,
+    // so requiring them keeps genuine shape violations a TypeError.
+    if (
+      !isPlainObject(summary) ||
+      !Array.isArray(summary.spans) ||
+      !isPlainObject(summary.coverage) ||
+      !isPlainObject(summary.durations)
+    ) {
+      throw new TypeError(
+        'detectAnomalies: each summary must be a TraceSummary object with spans, coverage and durations'
+      );
     }
   }
 

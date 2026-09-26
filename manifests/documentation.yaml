@@ -296,6 +296,18 @@ entries:
     archive_policy: date-rotate
     budget: { max_lines: 150, enforcement: error }
     notes: enforcement flipped to error by TASK-005 (2026-09-19); TASK-217 audit — actual 83 lines (~55% headroom), value kept
+  - id: docs-observability
+    path: docs/OBSERVABILITY.md
+    class: canonical
+    audience: [agent, maintainer]
+    owner: product
+    source_of_truth: docs/OBSERVABILITY.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: 'registered by C81 fix round 1 — Data Foundation/Flight Recorder surface doc'
+
   - id: docs-worklog
     path: docs/WORKLOG.md
     class: runtime

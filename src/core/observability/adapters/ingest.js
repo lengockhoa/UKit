@@ -35,6 +35,7 @@
 // deliberately NOT read: TASK-013 emits `outcome.observed` at write-time;
 // ingesting that file would double-count the same event.
 
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -196,6 +197,37 @@ async function consumeJsonlFile(filePath, cursorEntry, cov, rowFn, expired) {
 // ledgers ordered mtime-desc, non-ledger filenames excluded), but kept at
 // row granularity: adaptRouteOutcomes consumes {audit, ledger} pairs and
 // the owner's public surface returns aggregates only.
+
+// Deterministic serialization for the dedup fingerprint: object keys sort
+// so a same-content write in a different key order cannot masquerade as a
+// mutation. Values are ledger doc fields only — JSON.parse output, never
+// cyclic.
+function stableValue(value) {
+  if (Array.isArray(value)) return value.map(stableValue);
+  if (isPlainObject(value)) {
+    const out = {};
+    for (const key of Object.keys(value).sort()) out[key] = stableValue(value[key]);
+    return out;
+  }
+  return value;
+}
+
+// Ledger docs are mutated in place (execution-ledger.mjs bumps updatedAt on
+// every mutation and appends receipts). The dedup key must reflect the doc
+// version, not just its identity: updatedAt is the fast signal, and a
+// digest of the stabilized doc catches mutations that reuse or lack a
+// distinct timestamp (same-millisecond writes, hand-edited docs). An absent
+// ledger fingerprints as '0'.
+function ledgerFingerprint(doc) {
+  if (!isPlainObject(doc)) return '0';
+  const digest = crypto
+    .createHash('sha1')
+    .update(JSON.stringify(stableValue(doc)))
+    .digest('hex')
+    .slice(0, 12);
+  return `${Number.isFinite(doc.updatedAt) ? doc.updatedAt : 0}:${digest}`;
+}
+
 async function collectRouteRows(projectRoot, { limitLedgers, errors }) {
   const { doc: auditDoc, error: auditError } = await readJsonSafe(
     path.join(projectRoot, ROUTE_AUDIT_REL),
@@ -233,18 +265,22 @@ async function collectRouteRows(projectRoot, { limitLedgers, errors }) {
   for (const audit of auditByKey.values()) {
     const hit = ledgerByKey.get(audit.requestKey);
     if (hit) matched.add(hit.name);
-    // The dedup key includes ledger presence so a ledger arriving after
-    // the audit re-emits as the completed row instead of deduping against
-    // the earlier execution.started record.
+    // The dedup key embeds the ledger fingerprint (updatedAt + digest of
+    // the doc), so a ledger arriving after its audit — or mutated in place
+    // (execution-ledger.mjs rewrites the same file as the run progresses) —
+    // re-emits as the newer row instead of deduping against the stale key.
     rows.push({
-      key: `a|${audit.ts ?? ''}|${audit.requestKey}|${hit ? 1 : 0}`,
+      key: `a|${audit.ts ?? ''}|${audit.requestKey}|${hit ? ledgerFingerprint(hit.doc) : 0}`,
       row: { audit, ledger: hit?.doc ?? {} },
     });
   }
   for (const { name, doc } of ledgers) {
     if (matched.has(name)) continue;
     if (typeof doc.requestKey !== 'string' || !doc.requestKey) continue;
-    rows.push({ key: `l|${name}|${doc.requestKey}`, row: { audit: {}, ledger: doc } });
+    rows.push({
+      key: `l|${name}|${doc.requestKey}|${ledgerFingerprint(doc)}`,
+      row: { audit: {}, ledger: doc },
+    });
   }
   return rows;
 }

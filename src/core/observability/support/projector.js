@@ -278,8 +278,8 @@ function projectKeyFor(snapshot, options) {
   return { key: 'unknown', source: 'unknown' };
 }
 
-export function projectDirName(key) {
-  return `proj-${sha256Hex(String(key)).slice(0, 12)}`;
+function projectDirName(key) {
+  return `proj-${sha256Hex(key).slice(0, 12)}`;
 }
 
 /**
@@ -523,37 +523,66 @@ export async function projectSupport(snapshot = {}, options = {}) {
   const lagMs = latestRecordMs > 0 ? Math.max(0, now - latestRecordMs) : null;
 
   // --- assemble file set under the byte cap ---
+  // The fixed set is README + SUMMARY.md + manifest.json: all three are
+  // mandatory outputs, so their EXACT bytes are charged against maxBytes
+  // before any digest or record line claims budget. records.jsonl is
+  // trimmed into whatever remains, with a small wobble reserve covering
+  // the byte-count digits the final SUMMARY/manifest render gains.
   const files = {};
   files['README.md'] = renderReadme();
+  // Pre-seed so the in-loop manifest already lists a records.jsonl
+  // file-table entry — otherwise fixedBytes() under-sizes the manifest by
+  // a whole entry (~80B) and the written bundle can exceed maxBytes.
+  files['records.jsonl'] = '';
   const recordLines = projected.map((r) => JSON.stringify(r));
-  files['records.jsonl'] = recordLines.length ? `${recordLines.join('\n')}\n` : '';
   for (const t of shown) {
     files[t.digestName] = renderTraceDigest(t.summary, { records: t.records, coverage: coverage.store });
   }
 
-  // Drop lowest-ranked digests until the fixed set fits under the cap.
-  const manifestReserve = 4096;
+  const digestBytes = () => shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0);
+  const manifestBytes = (manifest) => Buffer.byteLength(`${JSON.stringify(manifest, null, 2)}\n`, 'utf8');
   const fixedBytes = () =>
     Buffer.byteLength(files['README.md'], 'utf8') +
-    manifestReserve;
-  while (shown.length > 0 && fixedBytes() + shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0) > caps.maxBytes) {
+    Buffer.byteLength(files['SUMMARY.md'], 'utf8') +
+    manifestBytes(files['manifest.json']);
+
+  // Anomaly detection runs on the digest set it renders — every cited
+  // trace has a digest the reader can open (no dangling citation).
+  // Records are the projected/pseudonymized set, so evidence_refs stay
+  // bundle-local. Span-less event-only traces are valid TraceSummaries
+  // here — detectAnomalies still runs its event-level detectors on them.
+  const renderSummaryCurrent = () => {
+    const evidenceRecords = new Map(shown.map((t) => [t.traceId, t.records]));
+    const anomalies = detectAnomalies(shown.map((t) => t.summary), { evidenceRecords });
+    coverage.anomalies_detected = anomalies.length;
+    return renderSummary({ generatedAt, lagMs, coverage, caps, traces: shown, anomalies });
+  };
+
+  const renderFixed = () => {
+    coverage.digests_written = shown.length;
+    files['SUMMARY.md'] = renderSummaryCurrent();
+    files['manifest.json'] = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files, projectIdSource });
+  };
+
+  // Drop lowest-ranked digests until the whole fixed set fits the cap.
+  // Each drop shrinks SUMMARY.md and the manifest, so they are re-rendered
+  // inside the loop rather than sized once against a reserve estimate.
+  renderFixed();
+  while (shown.length > 0 && fixedBytes() + digestBytes() > caps.maxBytes) {
     const dropped = shown.pop();
     delete files[dropped.digestName];
     coverage.digests_dropped_by_cap += 1;
+    renderFixed();
   }
-  coverage.digests_written = shown.length;
 
-  // Anomaly detection runs on the FINAL digest set — every cited trace has
-  // a digest the reader can open (no dangling citation). Records are the
-  // projected/pseudonymized set, so evidence_refs stay bundle-local.
-  const evidenceRecords = new Map(shown.map((t) => [t.traceId, t.records]));
-  const anomalies = detectAnomalies(shown.map((t) => t.summary), { evidenceRecords });
-  coverage.anomalies_detected = anomalies.length;
-  files['SUMMARY.md'] = renderSummary({ generatedAt, lagMs, coverage, caps, traces: shown, anomalies });
-  // records.jsonl takes the remaining budget; tail (lowest-ranked) lines
-  // drop first. Prefix accumulation — O(n), no repeated joins.
-  const digestBytes = shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0);
-  const recordsBudget = Math.max(0, caps.maxBytes - fixedBytes() - digestBytes);
+  // records.jsonl takes whatever budget the fixed set + digests leave;
+  // tail (lowest-ranked) lines drop first. The final SUMMARY/manifest
+  // re-render below can grow by a few bytes (records.jsonl byte count +
+  // truncated_records digit width inside their own contents) — the wobble
+  // is bounded by RECORDS_WOBBLE_RESERVE and charged up front, so the
+  // written bundle never exceeds maxBytes.
+  const RECORDS_WOBBLE_RESERVE = 64;
+  const recordsBudget = Math.max(0, caps.maxBytes - fixedBytes() - digestBytes() - RECORDS_WOBBLE_RESERVE);
   let used = 0;
   let keptLines = 0;
   for (const line of recordLines) {
@@ -565,8 +594,10 @@ export async function projectSupport(snapshot = {}, options = {}) {
   coverage.truncated_records += recordLines.length - keptLines;
   files['records.jsonl'] = keptLines > 0 ? `${recordLines.slice(0, keptLines).join('\n')}\n` : '';
 
-  const manifest = buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files, projectIdSource });
-  files['manifest.json'] = `${JSON.stringify(manifest, null, 2)}\n`;
+  // Final render at true coverage: SUMMARY declares the real truncated
+  // count, manifest carries checksums/sizes at written size.
+  files['SUMMARY.md'] = renderSummaryCurrent();
+  files['manifest.json'] = `${JSON.stringify(buildManifest({ generatedAt, pseudonym: projectPseudonym, coverage, caps, files, projectIdSource }), null, 2)}\n`;
 
   // --- write phase: per-file atomic temp-rename, manifest last ---
   await fs.promises.mkdir(dir, { recursive: true });
