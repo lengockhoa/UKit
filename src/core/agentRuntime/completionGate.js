@@ -152,7 +152,10 @@ export function evaluateCompletionEvidence({
     verdict = 'FAILED';
   }
 
-  // modelJudgment may only request more evidence, never promote.
+  // modelJudgment may only request more evidence, never promote (enforced
+  // below: a judgment can downgrade PASS → MORE_EVIDENCE, nothing else). When
+  // model-backed, the judgment MUST originate from the decision plane
+  // (unic-decision, a bounded verdict question) — never a general LLM call.
   const judgment = modelJudgment != null
     ? (typeof modelJudgment === 'string' ? modelJudgment : String(modelJudgment))
     : null;

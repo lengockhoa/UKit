@@ -491,6 +491,13 @@ async function runNonStreamingProbe({ url, headers, body: requestBody, fetchImpl
 }
 
 /**
+ * Migration-contract exemption (decision plane): the two `fetchImpl` calls below
+ * are the ONLY generic-LLM HTTP calls under src/. They are diagnostic-only —
+ * connectivity probes that send a trivial "pong?" message and measure the
+ * transport (SSE events, buffering, Anthropic Message shape) — and are
+ * intentionally NOT routed through the decision plane: no bounded verdict
+ * vocabulary exists for a connectivity probe. Keep-as-probe; do not migrate.
+ *
  * Runs both probes against `baseUrl`. Returns a structured result; never propagates exceptions
  * — every failure is reflected in the returned object so the CLI can print it.
  *

@@ -52,13 +52,24 @@ justified — review each item below and convert to a slice/task at will.
   `evaluateCompletionEvidence({modelJudgment})` (completionGate.js:156) — today
   zero-call, but an LLM impl would bypass unic-decision. Decide: document-only or
   hard-wire to createDecisionClient/registry.
+  → RESOLVED (2026-09-26): document-only; contract comments added at all three
+  injection points. `smartJudge` verified deterministic.
 - **memoryV2.decision plane**: reserved stage key with no consumer — register keys
   or drop the plane.
+  → RESOLVED (2026-09-26): kept, documented-as-reserved in memoryFlags.js header
+  for the `learn.candidate-class.v1` lane (memoryV2 candidate classification).
 - **Producer-less registry keys**: route.intent-kind/route.rigor (shadow producer
   exists in twin only), capability.impact, verify.depth, resume.next-action,
   learn.candidate-class — wire batch producers where a bounded question fits.
+  → RESOLVED (2026-09-26): route-task twin `ROUTE_SHADOW_QUESTIONS` gained
+  `resume.next-action.v1` + `verify.depth.v1`. `capability.impact.v1` not wired —
+  noul kind has no threshold baseline on routeSummary (capabilityPolicy
+  unpopulated upstream), so the question had no comparison value.
+  `learn.candidate-class.v1` not wired — reserved for the memoryV2.decision lane.
 - **gatewayProbe** (src/core/gatewayProbe.js:500): only generic-LLM HTTP call in
   src — diagnostic today; decide keep-as-probe vs typed health check. Owner's call.
+  → RESOLVED (2026-09-26): keep-as-probe; header comment marks it exempt from the
+  migration contract (no bounded verdict vocabulary exists for connectivity).
 - **Stage promotion measurement (S5)**: shadow-enable one family in dev config and
   measure unic-decision agreement vs deterministic baseline before any promotion.
 - **3-engine parity sweep**: every new decision path must work on Claude Code,

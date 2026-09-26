@@ -85,6 +85,11 @@ async function writeFileAtomic(target, data) {
 }
 
 /**
+ * Migration contract (decision plane): `classifyFn` is invoked only when the
+ * IR itself cannot route an event (see deliver()). It may only consult the
+ * decision plane (unic-decision / createDecisionClient registry keys) for a
+ * bounded route/escalate answer — never a general LLM call.
+ *
  * @param {{dir:string, now?:()=>Date, classifyFn?:Function, startFn?:Function, hooks?:object}} opts
  */
 export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
@@ -512,7 +517,9 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
       return { consumed: false, code: 'out_of_order' };
     }
 
-    // classify only when the IR itself cannot route the event (G4-FR05)
+    // classify only when the IR itself cannot route the event (G4-FR05);
+    // classifyFn may consult the decision plane for bounded route/escalate
+    // answers only — never a general LLM call (see createVmEngine opts).
     let outcome = event.safePayload?.outcome;
     let targetMatched = matched;
     if (!targetMatched) {

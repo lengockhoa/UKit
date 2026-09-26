@@ -1883,6 +1883,36 @@ const ROUTE_SHADOW_QUESTIONS = Object.freeze([
     instruction: 'R0-R4 rigor recommendation inside deterministic floors.',
     candidates: ['r0', 'r1', 'r2', 'r3', 'r4'],
   },
+  {
+    decisionKey: 'resume.next-action.v1',
+    family: 'resume',
+    kind: 'choice',
+    instruction: 'Next resumable action at the continuation boundary.',
+    // deriveNextAction vocabulary (read from source); the rescue-bias override
+    // 'execute-current-milestone' can overwrite nextActionType post-derivation —
+    // baseline compare then scores 'disagree', which is a real signal, not noise.
+    candidates: [
+      'ask-user-confirmation',
+      'run-primary-verification',
+      'run-fallback-verification',
+      'pull-indexed-context',
+      'read-skill-instructions',
+      'inspect-structure',
+    ],
+  },
+  {
+    decisionKey: 'verify.depth.v1',
+    family: 'verify',
+    kind: 'choice',
+    instruction: 'Verification depth among allowed levels.',
+    candidates: ['sanity', 'targeted', 'impact', 'full'],
+  },
+  // NOT wired — recorded per migration-backlog review:
+  //   capability.impact.v1 — noul kind; no threshold baseline exists on
+  //     routeSummary (capabilityPolicy.recommended is unpopulated upstream), so
+  //     the question has no comparison value.
+  //   learn.candidate-class.v1 — reserved for the memoryV2 `decision` plane
+  //     (memoryFlags.js), not the route boundary.
 ]);
 
 // Only families whose resolved stage is not 'off' get a question.
@@ -1906,6 +1936,17 @@ function probabilityBand(value) {
 function shadowBaselineFor(decisionKey, routeSummary) {
   if (decisionKey === 'route.intent-kind.v1') return routeSummary?.intent?.kind ?? null;
   if (decisionKey === 'route.rigor.v1') return routeSummary?.execution?.rigor ?? null;
+  if (decisionKey === 'resume.next-action.v1') return routeSummary?.nextActionType ?? null;
+  // Verification depth: routeSummary carries neither verificationRecommendation
+  // nor resolvedVerificationPlan (the plan lives on the outer route result at
+  // ~:2412, and its `mode` uses a different vocabulary — docs-only/
+  // targeted-tests-first/… — NOT a depth). Baseline resolves null → agreement
+  // 'unknown'; bands still record.
+  if (decisionKey === 'verify.depth.v1') {
+    return routeSummary?.verificationRecommendation?.depth
+      ?? routeSummary?.resolvedVerificationPlan?.depth
+      ?? null;
+  }
   return null;
 }
 

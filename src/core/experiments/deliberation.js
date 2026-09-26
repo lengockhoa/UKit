@@ -244,6 +244,12 @@ function deepFreezeCopy(value) {
  * verdict is post-checked: hard-constraint waivers/violations and
  * majority-only (citation-free) verdicts are rejected.
  *
+ * Migration contract (decision plane): an injected `judge` implementation
+ * that performs bounded verdict work MUST route it through the decision
+ * plane (`createDecisionClient` + `src/decision/registry.js` keys) — never a
+ * general LLM call. The default `smartJudge` is deterministic: pure scoring,
+ * hard-constraint filtering, and a stable sort — no I/O, no model calls.
+ *
  * @param {{candidates: object[], rubric: object, judge: Function,
  *   config?: object}} input
  * @returns {{status: 'ok'|'disabled'|'rejected', selected?: object|null,

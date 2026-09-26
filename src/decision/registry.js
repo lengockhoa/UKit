@@ -259,7 +259,7 @@ export const DECISION_REGISTRY = Object.freeze([
     family: 'learn',
     owner: 'learningCandidates',
     kind: 'choice',
-    description: 'Learning candidate classification for a captured signal.',
+    description: 'Learning candidate classification for a captured signal. Reserved for the memoryV2 decision lane; promotion gates via decisionPlane.families.learn.stage.',
     candidatePolicy: 'owner-shortlist',
     hardConstraints: ['promotion-approval'],
     probabilityPolicy: 'raw-label',
