@@ -42,14 +42,13 @@ import {
 } from './statePacket.js';
 
 const DEFAULT_CHECKPOINTS = {
-  // 'unic-decision-multilingual' is credential-bound (verified live
-  // 2026-09-26) and is the shipped default; english/unknown classes keep the
-  // bare 'unic-decision' alias until laya/auto variants are bound.
-  default: 'unic-decision-multilingual',
+  // Locked 2026-09-26: every language class routes to the single
+  // credential-safe 'unic-decision' model — the provider swaps the backend
+  // (Lava/JEV) behind that name, so UKit never needs per-class variants.
+  default: 'unic-decision',
   english: 'unic-decision',
   unknownLanguage: 'unic-decision',
 };
-
 // Credential-safe alias: every UNIC decision credential binds the bare name
 // first — variants (unic-decision-multilingual, …) may lag. On model_not_found
 // the client falls back here once per batch.

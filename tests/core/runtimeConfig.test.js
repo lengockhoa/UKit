@@ -1038,8 +1038,8 @@ describe('C52 config blocks (TASK-001)', () => {
     const config = buildDefaultRuntimeConfig();
 
     expect(config.decisionPlane.enabled).toBe(true);
-    expect(config.decisionPlane.stage).toBe('off');
-  expect(config.decisionPlane.checkpoints.default).toBe('unic-decision-multilingual');
+  expect(config.decisionPlane.stage).toBe('default');
+  expect(config.decisionPlane.checkpoints.default).toBe('unic-decision');
     expect(config.continuity.resumableRun.stage).toBe('off');
     expect(config.learning.candidates.minOccurrences).toBe(3);
     expect(config.experiments.deliberation.enabled).toBe(false);

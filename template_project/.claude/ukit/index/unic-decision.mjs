@@ -476,10 +476,10 @@ function readMergedConfig(rootDir, homeDir) {
 // ---------------------------------------------------------------------------
 // Client core — mirror of src/decision/client.js semantics minus the circuit
 const DEFAULT_CHECKPOINTS = {
-  // 'unic-decision-multilingual' is credential-bound (verified live
-  // 2026-09-26) and is the shipped default; english/unknown classes keep the
-  // bare 'unic-decision' alias until laya/auto variants are bound.
-  default: 'unic-decision-multilingual',
+  // Locked 2026-09-26: every language class routes to the single
+  // credential-safe 'unic-decision' model — the provider swaps the backend
+  // (Lava/JEV) behind that name, so UKit never needs per-class variants.
+  default: 'unic-decision',
   english: 'unic-decision',
   unknownLanguage: 'unic-decision',
 };

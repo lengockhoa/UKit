@@ -44,18 +44,21 @@ is not evidence the rollout is active.
 
 | Checkpoint | Role | When it is used |
 |---|---|---|
-| `unic-decision-multilingual` | default | shipped default checkpoint — credential-bound, verified live; Vietnamese, mixed-language, or ordinary default input |
-| `unic-decision` | english + unknownLanguage | bare credential-safe alias; also the automatic fallback when a variant returns `model_not_found` |
-| `unic-decision/laya` `unic-decision/auto` `unic-decision/laya-multilingual` | legacy names | present in `/v1/models` but unbound for the standard credential — `model_not_found`; kept only for config compatibility |
+| `unic-decision` | sole checkpoint (all classes) | the only model — locked 2026-09-26: the provider swaps the backend (Lava/JEV) behind this single name, so UKit never routes per-language; Vietnamese, English, mixed, or unknown input all land here |
 
-The English checkpoint MUST NOT receive Vietnamese or mixed-language state.
-Routing is deterministic: `classifyLanguage` scans the serialized state packet
-plus all question text; any non-ASCII letter or non-letter forces
-`'multilingual'`, text with no letters is `'unknown'`, and only proven
-all-English input returns `'english'`. `resolveCheckpoint` maps that class to
-the configured checkpoint (overridable via `decisionPlane.checkpoints`). On a
-`model_not_found` response the client retries once on the bare `unic-decision`
-alias — a variant that lacks bound credentials never becomes a hard failure.
+Legacy variant names (`unic-decision-multilingual`, `unic-decision/laya`,
+`unic-decision/auto`, `unic-decision/laya-multilingual`) appear in
+`/v1/models` but are NOT the shipped route — `decisionPlane.checkpoints`
+maps every class to `unic-decision`. A `model_not_found` response still
+retries once on this same alias.
+
+Routing is still classified deterministically for metadata (statePacket
+`languageClass`): `classifyLanguage` scans the serialized state packet plus
+question text — non-ASCII/non-letter → `'multilingual'`, no letters →
+`'unknown'`, proven all-English → `'english'` — but `resolveCheckpoint` maps
+every class to the single `unic-decision` model (locked decision; the
+provider owns backend choice behind that name). A `model_not_found`
+response retries once on the same alias — never a hard failure.
 
 ### Endpoint resolution (decision lane)
 
@@ -180,7 +183,7 @@ policy, never an unregistered generative judge.
     stage: 'off',                    // off | shadow | canary | default
     logicalModel: 'unic-decision',
     checkpoints: {
-      default: 'unic-decision-multilingual',
+      default: 'unic-decision',
       english: 'unic-decision',
       unknownLanguage: 'unic-decision',
     },
@@ -243,7 +246,7 @@ curl -sS "$ANTHROPIC_BASE_URL/v1/chat/completions" \
   -H "content-type: application/json" \
   -H "Authorization: Bearer $ANTHROPIC_AUTH_TOKEN" \
   -d '{
-    "model": "unic-decision/laya-multilingual",
+    "model": "unic-decision",
     "messages": [{"role": "user", "content": "{\"stateVersion\":1,\"taskClass\":\"bugfix\"}"}],
     "tools": [{
       "type": "function",

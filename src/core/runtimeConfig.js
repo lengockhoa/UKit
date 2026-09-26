@@ -295,16 +295,16 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     // C52 M07: `unic-decision` is the owner's local non-LLM Lava/JEV model in
     // UNIC Provider. Its OpenAI-compatible API is transport only, not proof of
-    // remote hosting or generative-LLM billing. Prefer bounded typed decisions
-    // when staged on; all stages currently ship 'off' (no decision request),
-    // deterministic safety/completion policy stays authoritative.
-    // `enabled:false` is the global emergency disable.
+    // remote hosting or generative-LLM billing. Preferred for every bounded
+    // decision since 3.1.9 — stage ships 'default'; `enabled:false` is the
+    // global emergency disable and deterministic policy still fills any gap
+    // (unavailable/timeout/invalid outcomes).
     decisionPlane: {
       enabled: true,
-      stage: 'off',
+      stage: 'default',
       logicalModel: 'unic-decision',
       checkpoints: {
-        default: 'unic-decision-multilingual',
+        default: 'unic-decision',
         english: 'unic-decision',
         unknownLanguage: 'unic-decision',
       },

@@ -86,7 +86,7 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
     const defaults = buildDefaultRuntimeConfig();
 
     // toEqual on two undefined subtrees passes vacuously — pin presence first.
-    expect(defaults.decisionPlane?.stage).toBe('off');
+    expect(defaults.decisionPlane?.stage).toBe('default');
     expect(shipped.decisionPlane).toEqual(defaults.decisionPlane);
     expect(shipped.continuity).toEqual(defaults.continuity);
     expect(shipped.experiments).toEqual(defaults.experiments);

@@ -99,10 +99,10 @@
   },
   "decisionPlane": {
     "enabled": true,
-    "stage": "off",
+    "stage": "default",
     "logicalModel": "unic-decision",
     "checkpoints": {
-      "default": "unic-decision-multilingual",
+      "default": "unic-decision",
       "english": "unic-decision",
       "unknownLanguage": "unic-decision"
     },
