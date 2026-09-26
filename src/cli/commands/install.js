@@ -296,6 +296,13 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
       reason: error?.message ?? 'provision_failed',
     };
   }
+
+  // Observability storage root: the segment writer's resolveRoot refuses a
+  // missing parent, so seed <project>/.ukit/storage/observability/ at install
+  // (advisory — never fails install). The recorder creates segments inside.
+  try {
+    await fs.mkdir(path.join(projectRoot, '.ukit', 'storage', 'observability'), { recursive: true });
+  } catch { /* advisory — never fail install */ }
   const { create, update, unchanged, skip } = result.summary;
 
   console.log(`[UKit] Project: ${result.projectContext.project.name}`);

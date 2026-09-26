@@ -333,8 +333,7 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
     const children = node.children ?? [];
     if (!children.every((c) => isTerminal(inst.nodes[c]?.state))) return null;
 
-    const failed = children.find((c) => inst.nodes[c].state === 'failed'
-      || inst.nodes[c].state === 'recovery_required');
+    const failed = children.find((c) => inst.nodes[c].state === 'failed');
     const cancelled = children.find((c) => inst.nodes[c].state === 'cancelled');
     if (failed) {
       await moveNode(inst, nodeId, 'failed', { reason: `child_failed:${failed}` });
