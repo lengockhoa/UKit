@@ -34,6 +34,15 @@ import {
 import { classifyObservation } from './liveness.js';
 import { createArtifactWriter } from './artifacts.js';
 import { reconcileOwnedOperations } from './recovery.js';
+import { beginToolSpan, endToolSpan } from './adapters.js';
+import {
+  resolveTelemetry,
+  newRunContext,
+  emitSpanRecord,
+  durationMs,
+  reasonCodeForFailure,
+  projectRootFromRuntimeDir,
+} from './telemetry.js';
 
 const SUPERVISOR_FLAG = 'decisionRuntime.supervisor.stage';
 // G6 (DR-09): `decisionRuntime.promotion.stage` — absent/malformed → 'off';
@@ -108,6 +117,66 @@ export function createSupervisor(opts = {}) {
   const resourcesFn = typeof opts.resourcesFn === 'function' ? opts.resourcesFn : () => ({});
   // Bounded receipt log — shadow-stage evidence only, never fs.
   const WAIT_RECEIPT_CAP = 128;
+
+  // DF2-FR07 telemetry lane — resolved once at creation; null = emit path
+  // never runs (zero per-event cost when no recorder exists). Stage gating
+  // stays inside recorder.emit per record (kill switch is live-read).
+  const telemetry = resolveTelemetry({
+    recorder: opts.telemetry?.recorder,
+    projectRoot: opts.telemetry?.projectRoot ?? projectRootFromRuntimeDir(runtimeDir),
+    config: opts.config ?? null,
+    env: opts.env,
+    clock: opts.telemetry?.clock,
+  });
+
+  /** Open the run's execution root span (emits execution.started). */
+  function beginExecutionSpan(spec) {
+    const ctx = newRunContext(telemetry, { traceId: spec?.traceId });
+    emitSpanRecord(telemetry, ctx, 'execution.started', {
+      operation: spec?.operationId ?? 'run',
+      duration_ms: null,
+    });
+    return ctx;
+  }
+
+  /** Close the run root span: completed | failed | blocked. */
+  function endExecutionSpan(ctx, status, payload = {}) {
+    if (!ctx) return;
+    emitSpanRecord(telemetry, ctx, `execution.${status}`, {
+      operation: payload.operation ?? ctx.operation ?? 'run',
+      duration_ms: durationMs(ctx.start_ns, telemetry.nowNs()),
+      ...payload,
+    });
+  }
+
+  /**
+   * Close tool + execution spans exactly once per op. `status` is the
+   * terminal outcome ('completed'|'failed'|'blocked'); `info` carries
+   * exit/cancel detail mapped onto the frozen reason vocabulary.
+   */
+  function closeOpSpans(op, status, { errorCode, reasonCode, exitCode } = {}) {
+    if (!telemetry || !op.telemetryCtx || op.spansClosed) return;
+    op.spansClosed = true;
+    // A blocked execution never spawned a tool — its tool span either
+    // does not exist or failed before the gate; 'blocked' only describes
+    // the execution end record.
+    const toolFailed = status === 'failed';
+    if (op.toolCtx) {
+      endToolSpan(telemetry, op.toolCtx, {
+        status: toolFailed ? 'failed' : 'completed',
+        errorCode: toolFailed ? errorCode : undefined,
+        toolName: op.spec?.toolName ?? op.spec?.sideEffectClass,
+        operationId: op.id,
+        exitCode,
+      });
+    }
+    endExecutionSpan(op.telemetryCtx, status, {
+      operation: op.id,
+      ...(toolFailed && errorCode != null ? { error_code: errorCode } : {}),
+      ...(reasonCode != null ? { reason_code: reasonCode } : {}),
+      ...(Number.isInteger(exitCode) ? { exit_code: exitCode } : {}),
+    });
+  }
   const waitReceipts = [];
 
   function recordWaitReceipt(entry) {
@@ -281,6 +350,10 @@ export function createSupervisor(opts = {}) {
             fencingEpoch,
             ownerEpoch,
           });
+          closeOpSpans(op, 'failed', {
+            errorCode: reasonCodeForFailure({ cancelReason: op.cancelReason ?? 'cancel_requested' }),
+            exitCode: op.exitInfo?.code,
+          });
         });
       }
     }, limits.killGraceMs));
@@ -389,6 +462,23 @@ export function createSupervisor(opts = {}) {
     const event = makeEvent(op, 'operation.transition', { from, to, ...extra }, op.artifactRefs);
     await append(runtimeDir, event);
     await writeOperationState(runtimeDir, op.id, { state: to, fencingEpoch, ownerEpoch });
+    // DF2-FR07: terminal transition committed — close tool + execution
+    // spans with the same outcome. Cancelled is a failed run with a
+    // USER_CANCELLED/TOOL_TIMEOUT code, never a silent open span.
+    if (to === 'completed') {
+      closeOpSpans(op, 'completed', { exitCode: op.exitInfo?.code });
+    } else {
+      closeOpSpans(op, 'failed', {
+        errorCode: reasonCodeForFailure({
+          cancelReason: to === 'cancelled' ? (op.cancelReason ?? 'cancel_requested') : undefined,
+          exitCode: op.exitInfo?.code,
+          signal: op.exitInfo?.signal,
+          errno: artErr,
+          code: artErr != null ? undefined : (op.cancelRequested ? 'cancelled' : 'exit_nonzero'),
+        }),
+        exitCode: op.exitInfo?.code,
+      });
+    }
   }
 
   function onExit(op, code, signal) {
@@ -411,10 +501,23 @@ export function createSupervisor(opts = {}) {
      * whole tree via `-pgid`.
      */
     async start(spec, policy = {}) {
+      // DF2-FR07: the run's execution root span opens at supervisor entry —
+      // BEFORE the preflight gates so a refused launch still lands an
+      // execution.blocked record on a real trace (flight recorder keeps
+      // refusals, not just runs).
+      const ctx = telemetry ? beginExecutionSpan(spec) : null;
       if (closed || launchesDisabled || !enabledByConfig()) {
+        endExecutionSpan(ctx, 'blocked', {
+          operation: spec?.operationId ?? 'run',
+          reason_code: 'GATE_BLOCKED',
+        });
         return unsupported('launch_disabled');
       }
       if (!specIsValid(spec)) {
+        endExecutionSpan(ctx, 'blocked', {
+          operation: 'run',
+          reason_code: 'SCHEMA_MISMATCH',
+        });
         return unsupported('invalid_spec');
       }
       // G6 promotion consult — shadow evaluates+records a receipt; served
@@ -447,6 +550,7 @@ export function createSupervisor(opts = {}) {
         artifacts: null,
         timers: new Set(),
       };
+      op.telemetryCtx = ctx;
       operations.set(op.id, op);
 
       await transition(op, 'starting', {
@@ -455,6 +559,16 @@ export function createSupervisor(opts = {}) {
       });
 
       let proc;
+      // DF2-FR07: the owned child process IS this run's tool invocation —
+      // tool.started opens right before spawn so a spawn throw still
+      // closes it as tool.failed (never an orphaned open span).
+      if (telemetry) {
+        op.toolCtx = beginToolSpan(telemetry, ctx, {
+          toolName: spec.toolName ?? spec.sideEffectClass,
+          operationId: spec.operationId,
+          attempt: spec.attempt,
+        });
+      }
       try {
         const argv = Array.isArray(spec.argv) && spec.argv.length > 0
           ? spec.argv
@@ -469,6 +583,19 @@ export function createSupervisor(opts = {}) {
         await transition(op, 'failed', {
           error: { code: 'spawn_failed', message: String(err?.message ?? err) },
         });
+        if (telemetry) {
+          const code = reasonCodeForFailure({ code: 'spawn_failed', errno: err?.code });
+          endToolSpan(telemetry, op.toolCtx, {
+            status: 'failed',
+            errorCode: code,
+            toolName: spec.toolName ?? spec.sideEffectClass,
+            operationId: spec.operationId,
+          });
+          endExecutionSpan(ctx, 'failed', {
+            operation: spec.operationId,
+            error_code: code,
+          });
+        }
         return { ok: false, code: 'spawn_failed' };
       }
 
@@ -511,6 +638,16 @@ export function createSupervisor(opts = {}) {
         get currentState() {
           return op.state;
         },
+        // DF2-FR07: the run's span ctx propagates to callers so tool/model/
+        // verification emits parent onto this span — the span-context
+        // convention the task's Interfaces contract specifies.
+        telemetry: ctx ? {
+          trace_id: ctx.trace_id,
+          span_id: ctx.span_id,
+          execution_id: ctx.execution_id,
+          ...(ctx.agent_id ? { agent_id: ctx.agent_id } : {}),
+          nowNs: ctx.nowNs,
+        } : null,
       };
     },
 

@@ -22,8 +22,10 @@
  * `PASSWORD=...`, `AUTHORIZATION: ...`) are redacted before any payload
  * or digest is built.
  *
- * Pure module: no imports of context/completionGate/qualityComparison.
- * `now` and `artifactStore` are injectable for tests.
+ * Pure module for summarization; the DF2-FR07 tool-span emit helpers
+ * (beginToolSpan/endToolSpan) own `tool.*` records and emit through the
+ * recorder via telemetry.js — synchronous, never-throw, stage-gated
+ * inside emit(). `now` and `artifactStore` are injectable for tests.
  *
  * `artifactStore` protocol (injected): `put(buffer)` →
  * `Promise<string | { path: string }>`; the returned ref is recorded on
@@ -37,6 +39,12 @@ import {
   CONTRACT_VERSION,
   MAX_SAFE_PAYLOAD_BYTES,
 } from './contract.js';
+import {
+  makeSpanContext,
+  emitSpanRecord,
+  durationMs,
+  registryCode,
+} from './telemetry.js';
 
 export const TOOL_PROFILES = Object.freeze(['generic', 'vitest']);
 
@@ -176,6 +184,59 @@ async function storeArtifact(artifactStore, buf) {
   }
 }
 
+// --- DF2-FR07: tool.* span records (TASK-008) ------------------------------
+// A tool span is a CHILD of the run's execution span — beginToolSpan is
+// only ever called with a parent ctx emitted in the same trace, so
+// parent_span_id always resolves (validator causality rule). Tool name is
+// an opaque code string (`spec.toolName`, profile, or operationId) — raw
+// command/argv/output are DENIED_PAYLOAD_FIELDS and never enter payloads.
+
+/**
+ * Open a `tool.started` span under a run ctx. Returns the child span ctx
+ * (with start_ns) or null when telemetry is off — callers branch once on
+ * null, the emit path itself is never reached.
+ * @param {object|null} telemetry resolved lane (telemetry.js)
+ * @param {object} parent run span ctx {trace_id, span_id, execution_id, agent_id?}
+ * @param {object} [opts] {toolName?, operationId?, attempt?}
+ */
+export function beginToolSpan(telemetry, parent, { toolName, operationId, attempt } = {}) {
+  if (telemetry == null || parent == null) return null;
+  const ctx = makeSpanContext(parent);
+  const name = typeof toolName === 'string' && toolName.length > 0
+    ? toolName
+    : String(operationId ?? 'tool');
+  const payload = { operation: name, tool_name: name };
+  if (Number.isInteger(attempt)) payload.attempt = attempt;
+  emitSpanRecord(telemetry, ctx, 'tool.started', payload);
+  return ctx;
+}
+
+/**
+ * Close a tool span. `status` is 'completed' | 'failed' | 'blocked'; a
+ * failure carries a registry error_code (UPPER_SNAKE only). Duration is
+ * measured from the begin() ctx's start_ns on the same injected clock.
+ * @param {object|null} telemetry
+ * @param {object} ctx span ctx returned by beginToolSpan
+ * @param {object} [opts] {status?, errorCode?, toolName?, operationId?, exitCode?}
+ */
+export function endToolSpan(telemetry, ctx, { status = 'completed', errorCode, toolName, operationId, exitCode } = {}) {
+  if (telemetry == null || ctx == null) return;
+  const semantic = `tool.${status === 'completed' ? 'completed' : status === 'blocked' ? 'blocked' : 'failed'}`;
+  const name = typeof toolName === 'string' && toolName.length > 0
+    ? toolName
+    : String(operationId ?? 'tool');
+  const payload = {
+    operation: name,
+    tool_name: name,
+    duration_ms: durationMs(ctx.start_ns, ctx.nowNs ? ctx.nowNs() : null),
+  };
+  if (semantic === 'tool.failed') {
+    payload.error_code = registryCode(errorCode);
+  }
+  if (Number.isInteger(exitCode)) payload.exit_code = exitCode;
+  emitSpanRecord(telemetry, ctx, semantic, payload);
+}
+
 /**
  * @param {object} args
  * @param {AsyncIterable<Buffer|string>} [args.stream] async-iterable output.
@@ -185,6 +246,11 @@ async function storeArtifact(artifactStore, buf) {
  * @param {number} [args.exitCode] child exit code when known.
  * @param {() => string} [args.now] injectable clock (ISO string).
  * @param {{put: (buf: Buffer) => Promise<string|{path:string}>}} [args.artifactStore]
+ * @param {object} [args.telemetry] resolved telemetry lane (DF2-FR07).
+ * @param {object} [args.toolSpan] open span ctx from beginToolSpan — when
+ *   supplied, adaptOutput closes it as tool.completed/tool.failed using
+ *   the summarized status (the adapter boundary IS the tool's outcome:
+ *   'failed' status or a throw inside adaptation → tool.failed).
  * @returns {Promise<{events: object[], artifactRefs: string[],
  *   parseStatus: 'parsed'|'generic'|'parse_fallback'}>}
  */
@@ -196,6 +262,8 @@ export async function adaptOutput({
   exitCode,
   now = () => new Date().toISOString(),
   artifactStore,
+  telemetry,
+  toolSpan,
 } = {}) {
   const raw = await collectInput({ stream, chunks });
   const redacted = redactSecrets(raw.toString('utf8'));
@@ -250,5 +318,18 @@ export async function adaptOutput({
     };
   }
 
+  // DF2-FR07: the summarizer owns the tool invocation's terminal record.
+  // status 'failed' (or an unparseable/indeterminate verdict never fakes
+  // a completion — indeterminate still closes 'completed' because the
+  // invocation itself finished; the payload carries the real status).
+  if (toolSpan) {
+    endToolSpan(telemetry, toolSpan, {
+      status: safePayload.status === 'failed' ? 'failed' : 'completed',
+      errorCode: safePayload.status === 'failed' ? 'HOST_BLIND' : undefined,
+      toolName: safePayload.profile,
+      operationId,
+      exitCode,
+    });
+  }
   return { events: [event], artifactRefs, parseStatus };
 }

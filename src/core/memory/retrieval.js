@@ -14,6 +14,7 @@ import { createIndex, normalize, scoreRecordTokens, tokenize } from './recordInd
 import { buildMemoryHit, rankHits } from './memoryHit.js';
 import { resolveRecordFreshness } from './memoryFreshness.js';
 import { getHeadSha } from '../codeintel/freshness.js';
+import { emitRetrievalQuery, emitMemoryRetrieved } from './memoryEmit.js';
 
 function compactPhraseList(values, { limit = 1, fallback = 'n/a' } = {}) {
   const normalized = [...new Set(
@@ -179,7 +180,7 @@ async function queryV2Records(projectRoot, { projectId, homeDir } = {}) {
   try {
     config = await loadRuntimeConfig(projectRoot, { homeDir });
     if (config?.memoryV2?.enabled === false) {
-      return { state: 'disabled', records: [], policy, generation: 0 };
+    return { state: 'disabled', records: [], policy, generation: 0, config };
     }
     if (config?.memoryV2?.policy && typeof config.memoryV2.policy === 'object') {
       policy = config.memoryV2.policy;
@@ -195,7 +196,7 @@ async function queryV2Records(projectRoot, { projectId, homeDir } = {}) {
     ? resolveMemoryStage(config, 'eligibility', { projectId })
     : 'default';
   if (eligibilityStage === 'off') {
-    return { state: 'missing', records: [], policy, generation: 0 };
+    return { state: 'missing', records: [], policy, generation: 0, config };
   }
   if (eligibilityStage === 'shadow') {
     const startedAt = Date.now();
@@ -207,7 +208,7 @@ async function queryV2Records(projectRoot, { projectId, homeDir } = {}) {
       code: probe.state,
       latencyBand: latencyBandForMs(Date.now() - startedAt),
     });
-    return { state: 'missing', records: [], policy, generation: 0 };
+    return { state: 'missing', records: [], policy, generation: 0, config };
   }
   const { state, records, generation } = await loadV2Records(projectRoot, {}, { config, projectId, homeDir });
   // Index plane (FR-003): 'off' → linear scan; 'shadow' → indexed path runs
@@ -215,7 +216,7 @@ async function queryV2Records(projectRoot, { projectId, homeDir } = {}) {
   const indexStage = config
     ? resolveMemoryStage(config, 'index', { projectId })
     : 'default';
-  return { state, records, policy, generation: generation ?? 0, indexStage };
+  return { state, records, policy, generation: generation ?? 0, indexStage, config };
 }
 
 // 'missing'|'empty' → legacy compat lane; every other state keeps the v2 lane
@@ -236,10 +237,15 @@ export const LEGACY_SCOPE_MATCH = {
 // rankHits includes bonus-only (lexical=0) records; the index path can only
 // surface token-matching candidates, so the scan path pre-filters to the
 // same candidate pool (scoreRecordTokens > 0) — identical hits either way.
+// Returns {hits, candidateCount} — the count feeds retrieval.query telemetry
+// (DF2-FR08) without recomputing the pool.
 function searchRecords(records, query, scope, limit, eligibleCtx, policy, now) {
   const queryTokens = tokenize(query);
   const candidates = records.filter((record) => scoreRecordTokens(record, queryTokens, now) > 0);
-  return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now });
+  return {
+    hits: rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now }),
+    candidateCount: candidates.length,
+  };
 }
 
 // Freshness is resolved post-limit only (≤ limit × MAX_EVIDENCE stats per
@@ -304,19 +310,48 @@ function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy,
     }
     const candidates = index.query(queryTokens, { limit: records.length })
       .map((hit) => hit.record);
-    return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now });
+    return {
+      hits: rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now }),
+      candidateCount: candidates.length,
+    };
   } catch {
     return searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
   }
 }
 
 export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now } = {}) {
-  const { state, records, policy, generation, indexStage } = await queryV2Records(projectRoot, { projectId, homeDir });
+  const startedAt = Date.now();
+  const { state, records, policy, generation, indexStage, config } = await queryV2Records(projectRoot, { projectId, homeDir });
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
     REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
   );
+
+  // TASK-007 (DF2-FR08): every search() exits through emitQuery once —
+  // one retrieval.query + one memory.retrieved per returned hit, metadata
+  // only. Stage-off short-circuits inside the helpers before any hashing.
+  const emitQuery = ({ lane, indexed, candidateCount, results }) => {
+    const freshness = {};
+    for (const hit of results) {
+      const bucket = hit?.freshness?.state;
+      if (typeof bucket === 'string') freshness[bucket] = (freshness[bucket] ?? 0) + 1;
+    }
+    emitRetrievalQuery({
+      projectRoot,
+      config,
+      lane,
+      scope,
+      indexed,
+      candidateCount,
+      returnedCount: results.length,
+      durationMs: Date.now() - startedAt,
+      freshness,
+    });
+    emitMemoryRetrieved({ projectRoot, config, hits: results });
+  };
+
   if (effective.denied) {
+    emitQuery({ lane: 'v2', indexed: false, candidateCount: 0, results: [] });
     return [];
   }
   const eligibleCtx = {
@@ -331,37 +366,38 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     // indexed path for measurement, discards it, and serves the scan result
     // (zero output change) plus a bounded receipt.
     if (index !== false && indexStage === 'shadow') {
-      const startedAt = Date.now();
+      const shadowStarted = Date.now();
       try {
         searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation, now);
         await appendRolloutReceipt(projectRoot, {
           plane: 'index', stage: 'shadow', outcome: 'ok', code: 'search',
-          latencyBand: latencyBandForMs(Date.now() - startedAt),
+          latencyBand: latencyBandForMs(Date.now() - shadowStarted),
         });
       } catch {
         await appendRolloutReceipt(projectRoot, {
           plane: 'index', stage: 'shadow', outcome: 'error', code: 'search',
-          latencyBand: latencyBandForMs(Date.now() - startedAt),
+          latencyBand: latencyBandForMs(Date.now() - shadowStarted),
         });
       }
     }
-    const hits = index === false || indexStage === 'off' || indexStage === 'shadow'
-      ? searchRecords(records, query, scope, limit, eligibleCtx, policy, now)
-      : searchRecordsIndexed(
+    const useIndex = index !== false && indexStage !== 'off' && indexStage !== 'shadow';
+    const { hits, candidateCount } = useIndex
+      ? searchRecordsIndexed(
           records, query, scope, limit, eligibleCtx, policy,
           indexKey,
           generation,
           now,
-        );
-    return attachFreshness(hits, records, { projectRoot, watermarks, now });
+        )
+      : searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
+    const results = await attachFreshness(hits, records, { projectRoot, watermarks, now });
+    emitQuery({ lane: 'v2', indexed: useIndex, candidateCount, results });
+    return results;
   }
 
   const items = await listMemoryItems(projectRoot, { homeDir });
   const queryTokens = tokenize(query);
-
-
-  return items
-    .filter((item) => withinScope(item, scope, projectId, projectAliases))
+  const inScope = items.filter((item) => withinScope(item, scope, projectId, projectAliases));
+  const results = inScope
     .map((item) => ({
       item,
       score: scoreItem(item, queryTokens),
@@ -374,6 +410,8 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     ))
     .slice(0, limit)
     .map((entry) => buildSearchResult(entry.item, entry.score));
+  emitQuery({ lane: 'legacy', indexed: false, candidateCount: inScope.length, results });
+  return results;
 }
 
 function findRelatedItemIds(targetItem, allItems) {

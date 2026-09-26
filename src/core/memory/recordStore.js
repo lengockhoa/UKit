@@ -10,6 +10,7 @@ import path from 'node:path';
 
 import { copyFileRawExclusive, readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { normalizeRecord } from './records.js';
+import { emitMemoryWrite } from './memoryEmit.js';
 
 const SCHEMA_VERSION = 2;
 const TOMBSTONE_MAX = 512;
@@ -72,7 +73,10 @@ export async function readRecordStore(recordsPath) {
 }
 
 /**
- * writeRecordStore(recordsPath, records) → void
+ * writeRecordStore(recordsPath, records, {generation?, tombstones?,
+ * telemetry?}) → {generation, recordCount} of the persisted doc.
+ * `telemetry` = {projectRoot, config, op} → one metadata-only memory.write
+ * record after the rename lands (DF2-FR08); absent → no emit.
  * Atomic write; drops unrecoverable entries.
  *
  * Generation is strictly monotonic (SPEC §5 FR-005): the persisted value is
@@ -81,7 +85,7 @@ export async function readRecordStore(recordsPath) {
  * (one stat+parse) and keeps this function safe even when invoked outside
  * mutateRecordStore's lock.
  */
-export async function writeRecordStore(recordsPath, records, { generation, tombstones } = {}) {
+export async function writeRecordStore(recordsPath, records, { generation, tombstones, telemetry } = {}) {
   const normalized = (Array.isArray(records) ? records : [])
     .map((raw) => normalizeRecord(raw))
     .filter(Boolean);
@@ -90,12 +94,25 @@ export async function writeRecordStore(recordsPath, records, { generation, tombs
   const baseGeneration = Math.max(supplied, prior.generation);
   const baseTombstones = tombstones === undefined ? prior.tombstones : tombstones;
   const nextTombstones = (Array.isArray(baseTombstones) ? baseTombstones : []).slice(-TOMBSTONE_MAX);
+  const nextGeneration = baseGeneration + 1;
   await writeJson(recordsPath, {
     schemaVersion: SCHEMA_VERSION,
-    generation: baseGeneration + 1,
+    generation: nextGeneration,
     tombstones: nextTombstones,
     records: normalized,
   }, { fsync: true });
+  // TASK-007 (DF2-FR08): one memory.write record per persisted doc write,
+  // emitted only after the tmp+rename lands. Metadata-only (op, counts,
+  // kind buckets, sha256 refs); O(1) no-op when the stage is off and
+  // never-throw — telemetry can never fail the write.
+  if (telemetry != null) {
+    emitMemoryWrite({
+      ...telemetry,
+      recordCount: normalized.length,
+      tombstoneCount: nextTombstones.length,
+    });
+  }
+  return { generation: nextGeneration, recordCount: normalized.length };
 }
 
 /**
@@ -179,6 +196,14 @@ export async function mutateRecordStore(recordsPath, mutate, opts = {}) {
       await writeRecordStore(recordsPath, mutation.records, {
         generation: prior.generation,
         tombstones: mutation.tombstones ?? prior.tombstones,
+        // Emit contract (TASK-007): the caller supplies the observability
+        // binding once ({projectRoot, config}); the subject — the record(s)
+        // this write changed — is derived from the mutation's own result so
+        // every op emits exactly one record for one persisted write.
+        telemetry: opts.telemetry == null ? undefined : {
+          ...opts.telemetry,
+          subject: mutation.result?.record ?? mutation.result?.records,
+        },
       });
       // Test-only crash-injection hook (TASK-002): UKIT_TEST_CRASH_AT=
       // 'post-doc-write' kills the process after the doc rename but before

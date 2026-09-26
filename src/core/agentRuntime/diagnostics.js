@@ -14,6 +14,13 @@
  * Read-only guarantee: this module performs no writes, spawns, signals,
  * or enqueues. Journal + contract are the only inputs. It performs no
  * config reads (same convention as eventStore.js).
+ *
+ * DF2-FR07 (TASK-008): this module is ALSO the diagnostics-side emit
+ * surface — `emitModelAttempt` and `emitVerificationCompleted` turn a
+ * finished model attempt / verification gate outcome into canonical
+ * recorder records parented onto the caller's run span ctx. Emit helpers
+ * are synchronous, never throw, and never write to journals — the
+ * read-only contract above still holds for the two readers.
  */
 
 import { promises as fs } from 'node:fs';
@@ -26,6 +33,7 @@ import {
   validateTransition,
 } from './contract.js';
 import { readJournal, EventStoreError } from './eventStore.js';
+import { makeSpanContext, emitSpanRecord, typedResource, registryCode } from './telemetry.js';
 
 export class DiagnosticsError extends Error {
   constructor(code, message) {
@@ -241,4 +249,100 @@ export async function replayOperation(dir, operationId, _opts = {}) {
     replayable,
     gaps: Object.freeze(gaps),
   });
+}
+
+// --- DF2-FR07: model.* / verification.completed emit helpers ---------------
+// The emit surface lives here (not on the read path): callers that own a
+// model attempt or a verification gate call these with the run's span ctx
+// (from supervisor.start().telemetry or a parent's ctx) so every record
+// lands on the run's trace_id with a resolvable parent_span_id.
+// DF-FR08 resource honesty is enforced by typedResource — absent usage
+// is {value:null, source:'UNKNOWN'} + telemetry_complete:false, never 0.
+
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function safeDurationMs(value) {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0
+    ? Math.max(value, 1e-6)
+    : null;
+}
+
+/**
+ * Emit a `model.started` + `model.completed`/`model.failed` span pair for
+ * one model attempt. `ctx` is the parent (run) span ctx — the attempt
+ * span is a child of it. Returns the child ctx; null when ctx missing.
+ *
+ * @param {object} recorder live recorder (emit only — never flushed here)
+ * @param {object} args
+ * @param {object} args.ctx parent span ctx {trace_id, span_id, execution_id, agent_id?, nowNs?}
+ * @param {boolean} [args.ok=true] whether the attempt succeeded
+ * @param {number} [args.durationMs] caller-measured attempt duration (ms)
+ * @param {number} [args.attemptIndex] 1-based attempt index (retries >1)
+ * @param {{value:number|null, source:string}} [args.resource] DF-FR08 usage
+ * @param {string} [args.errorCode] registry reason code for failures
+ */
+export function emitModelAttempt(recorder, {
+  ctx,
+  ok = true,
+  durationMs: duration,
+  attemptIndex,
+  resource,
+  errorCode,
+} = {}) {
+  if (recorder == null || typeof recorder.emit !== 'function' || !isPlainObject(ctx)) {
+    return null;
+  }
+  const telemetry = { recorder };
+  const span = makeSpanContext(ctx);
+  const payload = { operation: 'model' };
+  if (Number.isInteger(attemptIndex)) payload.attempt_index = attemptIndex;
+  emitSpanRecord(telemetry, span, 'model.started', payload);
+  const end = { ...payload };
+  const measured = safeDurationMs(duration);
+  if (measured !== null) end.duration_ms = measured;
+  const typed = typedResource(resource);
+  end.resource = typed.resource;
+  end.telemetry_complete = typed.complete;
+  if (ok !== true) end.error_code = registryCode(errorCode);
+  emitSpanRecord(telemetry, span, ok === true ? 'model.completed' : 'model.failed', end);
+  return span;
+}
+
+/**
+ * Emit `verification.completed` for a verification gate that ran to a
+ * verdict — outcome is the gate's typed verdict string (never raw
+ * output), reason_code only from the frozen registry.
+ *
+ * @param {object} recorder
+ * @param {object} args
+ * @param {object} args.ctx parent span ctx
+ * @param {string} args.outcome verdict code ('passed'|'failed'|'indeterminate'|gate verdict)
+ * @param {number} [args.durationMs] gate duration in ms when measured
+ * @param {string} [args.reasonCode] registry code explaining the outcome
+ * @param {number} [args.attempt] verification attempt count
+ */
+export function emitVerificationCompleted(recorder, {
+  ctx,
+  outcome,
+  durationMs: duration,
+  reasonCode,
+  attempt,
+} = {}) {
+  if (recorder == null || typeof recorder.emit !== 'function' || !isPlainObject(ctx)) {
+    return null;
+  }
+  const telemetry = { recorder };
+  const span = makeSpanContext(ctx);
+  const payload = {
+    operation: 'verification',
+    outcome: typeof outcome === 'string' && outcome.length > 0 ? outcome : 'unknown',
+  };
+  const measured = safeDurationMs(duration);
+  if (measured !== null) payload.duration_ms = measured;
+  if (reasonCode != null) payload.reason_code = registryCode(reasonCode);
+  if (Number.isInteger(attempt)) payload.attempt = attempt;
+  emitSpanRecord(telemetry, span, 'verification.completed', payload);
+  return span;
 }

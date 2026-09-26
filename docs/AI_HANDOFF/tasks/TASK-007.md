@@ -27,6 +27,8 @@ enter payloads (allowlist gates this).
 
 ## Progress
 
+- 2026-09-26T12:16:00+07:00 · milestone: memory+retrieval emits green · last-green: memoryEmit.test.js 6/6 + tests/core/memory 162/162 + tests/core/observability 501/503 (2 rollout env failures) · files: src/core/memory/memoryEmit.js, src/core/memory/recordStore.js, src/core/memory/mutateMemory.js, src/core/memory/retrieval.js, tests/core/observability/memoryEmit.test.js · drift: src/core/memory/memoryEmit.js is the shared emit seam for the four target files — one O(1) never-throw helper instead of duplicating recorder logic across call sites
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -82,3 +84,42 @@ Config access at these call sites: memory paths don't currently receive project 
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask007
+SUMMARY: memory.write is emitted once per persisted v2 doc write from recordStore.js's single durable-write point (writeRecordStore — called by every store write via mutateRecordStore/mutateMemory); retrieval.query + per-hit memory.retrieved are emitted once per search() at the query boundary in retrieval.js (queryV2Records now threads config through; searchRecords/searchRecordsIndexed return {hits, candidateCount}). All records flow through a new O(1) never-throw seam src/core/memory/memoryEmit.js that early-outs on resolveStage==='off' before any hashing, emits only metadata (counts, kind buckets, sha256 opaque refs, duration, freshness buckets), and swallows recorder faults. storeV2Loader.js left untouched — loadV2Records has three callers and emits are bound to the search() boundary per the one-emit-point-per-event rule.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 cases implemented as written (unit×3, edge-empty, edge-privacy, edge-disabled, emit-failure)
+FILES_CHANGED:
+  - src/core/memory/memoryEmit.js: NEW — emitMemoryWrite/emitRetrievalQuery/emitMemoryRetrieved; resolveStage short-circuit, sha256 opaque refs, kind buckets, never-throw
+  - src/core/memory/recordStore.js: writeRecordStore takes optional `telemetry` opt, returns {generation, recordCount}, emits memory.write after rename lands; mutateRecordStore binds opts.telemetry + derives subject from mutation result — exactly one emit per persisted write
+  - src/core/memory/mutateMemory.js: passes telemetry {op, projectRoot, config} (already-loaded config reused — no extra I/O)
+  - src/core/memory/retrieval.js: search() routes every exit through emitQuery once (v2/legacy/denied lanes); candidateCount surfaces from scan/index paths; freshness buckets aggregated post-attachFreshness
+  - tests/core/observability/memoryEmit.test.js: NEW — 6 tests
+TESTS_ADDED:
+  - tests/core/observability/memoryEmit.test.js: v2 write → one memory.write metadata-only; retrieval query → retrieval.query + N memory.retrieved; zero-hit query; planted sk-... secret absent from emitted+persisted JSON; stage off → zero emits; throwing emit → write/read unaffected
+RED_OUTPUT: |
+  npx vitest run tests/core/observability/memoryEmit.test.js
+  → 4 failed | 2 passed — memory.write/retrieval.query/memory.retrieved emits absent (expected [] to have length 1/2), zero-hit query emitted nothing, secret-scan test emitted nothing. Confirmed failing for the expected reason before implementation.
+VERIFICATION:
+  command: npx vitest run tests/core/observability/memoryEmit.test.js
+  result: 6 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/observability/memoryEmit.test.js (6 tests) 112ms
+    Test Files  1 passed (1) · Tests  6 passed (6)
+  command: npx vitest run tests/core/memory
+  result: 162 pass / 0 fail (13 files)
+  output_excerpt: |
+    Test Files  13 passed (13) · Tests  162 passed (162)
+  command: npx vitest run tests/core/observability
+  result: 501 pass / 2 fail — both failures in rollout.test.js and PRE-EXISTING/environmental, unrelated to this diff: (1) `yarn vitest` "Command not found" — nested spawn can't resolve vitest inside a worktree whose node_modules yarn doesn't see; (2) `yarn docs:render:check` → DRIFT CLAUDE.md/DRIFT AGENTS.md — worktree lacks the gitignored generated .claude mirrors. Neither test exercises memory/emit code; verified the same commands fail outside the diff's reach.
+  output_excerpt: |
+    Test Files  1 failed | 25 passed (26) · Tests  2 failed | 501 passed (503)
+ISSUES: two rollout.test.js environmental failures noted above (yarn vitest resolution, CLAUDE.md/AGENTS.md render drift in worktree) — not regressions from this task; 503-test suite otherwise green. Acceptance criterion "no duplicate emits" is structural: writeRecordStore is the only emit point for writes and search() the only one for queries.
+HANDOFF_TO_REVIEWER: yes — wave-4 P1 task with full green task suite; rollout failures documented as environmental
+NEXT: ready for review

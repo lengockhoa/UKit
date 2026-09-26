@@ -1,6 +1,6 @@
 # TASK-008 — agentRuntime instrumentation: execution/tool/model/verification spans
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Wave: `4`
 - Owner: `-`
@@ -26,6 +26,8 @@ per gate — all linked by one trace_id with parent_span_id wiring and
 - `src/core/agentRuntime/diagnostics.js` — model attempt records + `verification.completed` (outcome, duration, reason_code) at the gate points it already instruments.
 
 ## Progress
+
+- 2026-09-26T12:25:00+07:00 · milestone: green — instrumentation suite 9/9, agentRuntime 262/262, observability 495+2env · last-green: instrumentation.test.js 9/9 + agentRuntime suite 262/262 · files: src/core/agentRuntime/telemetry.js, src/core/agentRuntime/supervisor.js, src/core/agentRuntime/adapters.js, src/core/agentRuntime/diagnostics.js, tests/core/agentRuntime/instrumentation.test.js, docs/AI_HANDOFF/tasks/TASK-008.md · drift: telemetry.js NEW — span-context convention ({trace_id,span_id,parent_span_id,execution_id,agent_id,nowNs}) shared by supervisor/adapters/diagnostics emit sites; no production caller exists in-repo for model.* (runtime has no model seam), so diagnostics hosts the emit helpers per task target line.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -80,3 +82,41 @@ Read `createRecorder` span API first — if `startSpan` returns a span handle, r
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (ExecTask008, worktree .worktrees/task-008 @ branch handoff/task-008)
+SUMMARY: Live DF2-FR07 instrumentation for agentRuntime. New `telemetry.js` owns the span-context convention (resolveTelemetry/newRunContext/makeSpanContext/emitSpanRecord/typedResource/reasonCodeForFailure + hrtime clock). supervisor.start() opens `execution.started` at entry (before preflight so refusals land `execution.blocked{reason_code}`), propagates the ctx via `start().telemetry`, opens a `tool.started` child before spawn (adapters-owned helpers), and `finalizeExit`/cancel-backstop/spawn-fail close `tool.*` + `execution.{completed|failed}` with measured duration_ms and registry error_code. adapters.js owns beginToolSpan/endToolSpan + adaptOutput toolSpan close. diagnostics.js hosts emitModelAttempt (model.started+completed/failed, DF-FR08 typed resource, telemetry_complete flag) + emitVerificationCompleted (outcome/duration/reason_code). agent_id: UKIT_AGENT_ID env → config.agent.id → absent (never '').
+TEST_PLAN_FOLLOWED: task §Test Cases 1-7 all implemented (1→root+tool+model one-trace linkage; 2→UNKNOWN resource + telemetry_complete:false; 3→tool.failed+execution.failed registry code; 4→agent_id env set/unset; 5→stage-off zero accepted + unimpeded run; 6→throwing writer: run completes, dropped_write/write_failures counters; 7→launch_disabled → execution.blocked{GATE_BLOCKED}, no completed) + 2 extra (model.failed error_code path; registry-name coverage sweep). Every record asserted through real validateSemanticRecord post-gate + emit results asserted 'accepted'.
+FILES_CHANGED:
+  - src/core/agentRuntime/telemetry.js: NEW — span ctx plumbing, DF-FR08 typedResource, agent_id resolution, reason-code mapper, projectRoot inference from .ukit layout
+  - src/core/agentRuntime/supervisor.js: telemetry lane resolve; execution root span at start() entry; blocked/failed/completed end records; tool child span around spawn; ctx propagation on start() result
+  - src/core/agentRuntime/adapters.js: beginToolSpan/endToolSpan exports (tool.* emit owner); adaptOutput closes a passed toolSpan from summarized status
+  - src/core/agentRuntime/diagnostics.js: emitModelAttempt + emitVerificationCompleted helpers (pure readers unchanged)
+  - tests/core/agentRuntime/instrumentation.test.js: NEW — 9 tests
+TESTS_ADDED:
+  - tests/core/agentRuntime/instrumentation.test.js: run linkage+durations, host-blind UNKNOWN, model.failed code, tool/execution failure chain, agent_id env both ways, stage-off, writer-failure isolation, preflight blocked, registry-name sweep
+RED_OUTPUT: |
+  FAIL tests/core/agentRuntime/instrumentation.test.js (9 tests | 9 failed)
+  TypeError: emitModelAttempt is not a function / execution.blocked absent —
+  no telemetry surface existed; expected RED.
+VERIFICATION:
+  command: npx vitest run tests/core/agentRuntime/instrumentation.test.js
+  result: 9 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/agentRuntime/instrumentation.test.js (9 tests) 237ms
+  command: npx vitest run tests/core/agentRuntime
+  result: 262 pass / 0 fail (26 files)
+  output_excerpt: |
+    Test Files  26 passed (26)   Tests  262 passed (262)
+  command: npx vitest run tests/core/observability
+  result: 495 pass / 2 fail — both rollout.test.js, identical on clean base (git stash verified: same 2 fails without my diff; worktree env gaps — nested vitest .bin missing + gitignored CLAUDE.md/AGENTS.md docs drift; same pre-existing failures TASK-004 recorded)
+ISSUES: model.* helpers have no production caller inside agentRuntime — the runtime contains no model call seam (hosts own model transport; supervisor/adapters/VM cover subprocess/tool paths). Emit surface is tested end-to-end through the propagated span ctx and ready for host/vmEngine wiring; fabricating a model span with no model event would violate SPEC §7 no-fabrication.
+HANDOFF_TO_REVIEWER: yes — independent reviewer reruns Verification Commands; INDEX marked pending_review.
+NEXT: ready for review
+NOTE: tool name uses spec.toolName??sideEffectClass??operationId (opaque code) — command/argv are DENIED_PAYLOAD_FIELDS. Unclassifiable failures map to HOST_BLIND rather than an invented reason; wall_timeout/stalled→TOOL_TIMEOUT, cancel→USER_CANCELLED, spawn EACCES/EPERM→PERMISSION_DENIED, ENOSPC→DISK_FULL.

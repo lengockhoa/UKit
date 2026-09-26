@@ -313,7 +313,13 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
         records: [...records, ...additions],
         postWrite,
       };
-    }, { onCorrupt: op === 'restore' ? 'quarantine-empty' : undefined });
+    }, {
+      onCorrupt: op === 'restore' ? 'quarantine-empty' : undefined,
+      // TASK-007 (DF2-FR08): binds the memoized recorder to this project —
+      // recordStore emits one memory.write per persisted doc write. User
+      // targets carry no projectRoot → the disabled recorder no-ops.
+      telemetry: { op, projectRoot: target.projectRoot, config },
+    });
     if (receiptStage) {
       // Shadow receipt (FR-004): outcome/code/latency band only — never the
       // record body. Swallowed internally; cannot break the write.
