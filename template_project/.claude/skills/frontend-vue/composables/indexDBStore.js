@@ -73,6 +73,10 @@ export const addDataIDB = async (storage, data) => {
     return new Promise((resolve, reject) => {
         try{
             let transaction = db.transaction([storage], 'readwrite');
+            // C80-16: transaction abort must settle the outer promise.
+            transaction.onerror = () => {
+                reject('Error writing to object store (transaction failed)');
+            };
             let objectStore = transaction.objectStore(storage);
             let clearRequest = objectStore.clear();
 
@@ -89,9 +93,13 @@ export const addDataIDB = async (storage, data) => {
                     resolve(); // Resolve immediately if no data is provided
                 }
             }
+            clearRequest.onerror = () => {
+                reject('Error clearing object store');
+            };
         } catch (e) {
             window.indexedDB.deleteDatabase(db_state.DB_NAME);
             createStoreIDB(storage);
+            reject(e); // C80-16: never leave the await hanging
         }
         
     });
@@ -114,23 +122,36 @@ export const getDataIDB = async (storage) => {
                 return;
             }
             let trans = db.transaction([storage],'readonly');
+            let store = trans.objectStore(storage);
+            let to_return = [];
+
             trans.oncomplete = e => {
                 resolve(to_return[0]);
             };
-            
-            let store = trans.objectStore(storage);
-            let to_return = [];
-            
-            store.openCursor().onsuccess = e => {
+            // C80-15: a failed transaction/cursor must settle the promise —
+            // previously the outer await hung forever.
+            trans.onerror = () => {
+                resolve([]);
+            };
+            trans.onabort = () => {
+                resolve([]);
+            };
+
+            const cursorRequest = store.openCursor();
+            cursorRequest.onsuccess = e => {
                 let cursor = e.target.result;
                 if (cursor) {
                     to_return.push(cursor.value)
                     cursor.continue();
                 }
             };
+            cursorRequest.onerror = () => {
+                resolve(to_return[0] ?? []);
+            };
         } catch (e) {
             window.indexedDB.deleteDatabase(db_state.DB_NAME);
             createStoreIDB(storage);
+            resolve([]); // C80-15: never leave the await hanging
         }
 	});
 };

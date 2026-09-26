@@ -63,6 +63,11 @@ const defaultFsyncImpl = async (handle) => {
 
 const defaultSpawnImpl = (argv, opts) => spawn(argv[0], argv.slice(1), opts);
 const defaultKillImpl = (signal, target) => process.kill(target, signal);
+// Liveness probe — separate injectable from killImpl so sig-0 checks never
+// count as kill calls (C80-23).
+const defaultProbeImpl = (pid) => {
+  try { process.kill(pid, 0); return true; } catch { return false; }
+};
 
 function specIsValid(spec) {
   if (spec === null || typeof spec !== 'object') return false;
@@ -86,6 +91,7 @@ function specIsValid(spec) {
  * @param {number} [opts.ownerEpoch] epoch floor for transition validation
  * @param {object} [opts.limits] {pollIntervalMs,killGraceMs,closeWaitMs,artifact caps}
  * @param {Function} [opts.spawnImpl] (argv, spawnOpts) → child-like proc
+ * @param {Function} [opts.probeImpl] (pid) → boolean — liveness probe (kill(pid,0))
  * @param {Function} [opts.killImpl] (signal, target) → void (target = -pgid)
  * @param {Function} [opts.fsyncImpl] artifact fsync
  * @param {Function} [opts.appendEventImpl] journal append (test injection)
@@ -147,6 +153,7 @@ export function createSupervisor(opts = {}) {
 
   const spawnImpl = opts.spawnImpl ?? defaultSpawnImpl;
   const killImpl = opts.killImpl ?? defaultKillImpl;
+  const probeImpl = opts.probeImpl ?? defaultProbeImpl;
   const append = opts.appendEventImpl ?? appendEvent;
   const clock = opts.clock && typeof opts.clock.setTimeout === 'function'
     ? opts.clock
@@ -226,7 +233,21 @@ export function createSupervisor(opts = {}) {
     emitEvent(op, 'operation.observation', { class: cls });
   }
 
+  // C80-23: probe the real pid — liveness must come from the OS, not the
+  // exited flag (a missed 'exit' event used to look alive forever).
+  function procAlive(op) {
+    if (op.exited) return false;
+    const pid = op.proc?.pid ?? op.pgid;
+    if (pid == null) return false;
+    return probeImpl(pid) === true;
+  }
+
   function killGroup(op, signal) {
+    // Revalidate ownership: if we believe the child already exited, do not
+    // signal a possibly-recycled pgid we no longer own.
+    if (op.exited || signal === 0) {
+      return;
+    }
     try {
       killImpl(signal, -op.pgid);
     } catch {
@@ -272,8 +293,16 @@ export function createSupervisor(opts = {}) {
   function tick(op) {
     if (op.exited || isTerminal(op.state)) return;
     const now = nowMs();
+    const alive = procAlive(op);
+    if (!alive && !op.exited) {
+      // C80-23: the 'exit' event was missed (or libuv dropped it) but the OS
+      // says the pid is gone — resolve as exited so op state, timers, and any
+      // later killGroup() see the truth instead of wall-timing a dead child.
+      onExit(op, op.proc?.exitCode ?? 1, null);
+      return;
+    }
     const sample = {
-      processAlive: !op.exited,
+      processAlive: alive,
       bytesWritten: op.bytesWritten,
       lastOutputAt: op.lastOutputAt,
       startedAt: op.startedAt,
@@ -447,14 +476,9 @@ export function createSupervisor(opts = {}) {
       op.pgid = proc.pid;
       op.lastOutputAt = nowMs();
 
-      if (artifactWriter) {
-        try {
-          op.artifacts = artifactWriter.open(op.id);
-        } catch {
-          op.artifacts = null;
-        }
-      }
-
+      // C80-23: attach exit/error listeners BEFORE any other work — a fast-
+      // exiting child must never miss its terminal handler and leave
+      // op.exited false until the wall-timeout kill.
       const onData = (stream) => (chunk) => {
         op.bytesWritten += chunk?.length ?? 0;
         op.lastOutputAt = nowMs();
@@ -468,6 +492,14 @@ export function createSupervisor(opts = {}) {
       proc.stderr?.on('data', onData('stderr'));
       proc.on?.('error', () => onExit(op, proc.exitCode ?? 1, null));
       proc.on?.('exit', (code, signal) => onExit(op, code, signal));
+
+      if (artifactWriter) {
+        try {
+          op.artifacts = artifactWriter.open(op.id);
+        } catch {
+          op.artifacts = null;
+        }
+      }
 
       await transition(op, 'running', { pid: proc.pid ?? null });
       if (!op.exited) scheduleTick(op);

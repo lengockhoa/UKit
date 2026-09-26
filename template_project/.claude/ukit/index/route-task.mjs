@@ -1725,9 +1725,11 @@ async function main() {
 }
 
 async function ensureFreshIndex({ rootDir, logPrefix, signal = null, deadlineMs = null, discoverySnapshot = null } = {}) {
-  // TASK-030: the stale check and the rebuild are the router's heaviest unchanged-input
-  // reads (one full repository enumeration each), so both accept the caller's top-level
-  // deadline/signal. Omitted (main()'s CLI path) keeps the index-core defaults.
+  if (typeof indexCore.ensureIndexFresh === 'function') {
+    // Cross-process build lock + staleness re-check live in index-core (C80-07).
+    return indexCore.ensureIndexFresh({ rootDir, logPrefix, signal, deadlineMs, discoverySnapshot });
+  }
+  // Fallback for stubbed/legacy index-cores (tests inject minimal modules).
   const discoveryOptions = {
     ...(signal ? { signal } : {}),
     ...(Number.isFinite(deadlineMs) && deadlineMs > 0 ? { deadlineMs } : {}),
@@ -1744,11 +1746,7 @@ async function ensureFreshIndex({ rootDir, logPrefix, signal = null, deadlineMs 
           ...discoveryOptions,
         })
       : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
-
-  if (!stale) {
-    return lastRefreshMs;
-  }
-
+  if (!stale) return lastRefreshMs;
   const summary = await buildCodeIndex({ rootDir, ...discoveryOptions, discoverySnapshot });
   if (lastRefreshMs !== null) {
     console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);

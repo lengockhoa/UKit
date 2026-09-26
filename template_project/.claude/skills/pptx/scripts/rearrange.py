@@ -155,8 +155,17 @@ def rearrange_presentation(template_path, output_path, slide_sequence):
         output_path: Path for output PPTX file
         slide_sequence: List of slide indices (0-based) to include
     """
-    # Copy template to preserve dimensions and theme
-    if template_path != output_path:
+    # Copy template to preserve dimensions and theme.
+    # C80-21: compare RESOLVED paths, not raw strings — "./a.pptx" vs "a.pptx"
+    # are the same file and shutil.copy2 onto itself raises SameFileError.
+    same_file = os.path.abspath(template_path) == os.path.abspath(output_path)
+    if not same_file:
+        if os.path.exists(output_path) and os.path.exists(template_path):
+            try:
+                same_file = os.path.samefile(template_path, output_path)
+            except OSError:
+                same_file = False
+    if not same_file:
         shutil.copy2(template_path, output_path)
         prs = Presentation(output_path)
     else:

@@ -70,10 +70,6 @@ export const request_origin = async (url, data = {}, method = "post") => {
       state.loading = true;
     }
     let response = await ax[method.toLowerCase()](url, data);
-    state.loading_count -= 1;
-    if (state.loading_count === 0) {
-      state.loading = false;
-    }
     if(typeof response?.data === 'object'){
       return response?.data;
     } else {
@@ -82,6 +78,14 @@ export const request_origin = async (url, data = {}, method = "post") => {
     }
   } catch {
     return [];
+  } finally {
+    // C80-11: decrement on every path — a thrown request must not wedge the
+    // global loading spinner forever.
+    state.loading_count -= 1;
+    if (state.loading_count <= 0) {
+      state.loading_count = 0;
+      state.loading = false;
+    }
   }
 };
 /**
@@ -128,15 +132,19 @@ export const request = async (url, data = {}, method = "post", with_loading=true
       const gzipBuffer = decompressData(response?.data);
       to_return = JSON.parse(gzipBuffer);
     }
-    if(with_loading){
-      state.loading_count -= 1;
-      if (state.loading_count === 0) {
-        state.loading = false;
-      }
-    }
     return to_return;
   } catch {
     return [];
+  } finally {
+    // C80-09: decrement on every path — a thrown request must not wedge the
+    // global loading spinner forever.
+    if(with_loading){
+      state.loading_count -= 1;
+      if (state.loading_count <= 0) {
+        state.loading_count = 0;
+        state.loading = false;
+      }
+    }
   }
 };
 
@@ -174,15 +182,19 @@ export const requestForm = async (url, data = {}, method = "post", with_loading=
       const gzipBuffer = decompressData(response?.data);
       to_return = JSON.parse(gzipBuffer);
     }
-    if(with_loading){
-      state.loading_count -= 1;
-      if (state.loading_count === 0) {
-        state.loading = false;
-      }
-    }
     return to_return;
   } catch {
     return [];
+  } finally {
+    // C80-10: decrement on every path — a thrown request must not wedge the
+    // global loading spinner forever.
+    if(with_loading){
+      state.loading_count -= 1;
+      if (state.loading_count <= 0) {
+        state.loading_count = 0;
+        state.loading = false;
+      }
+    }
   }
 };
 

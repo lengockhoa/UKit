@@ -59,19 +59,22 @@ async function main() {
 }
 
 async function ensureFreshIndex(rootDir) {
-  const generatedAtMs = await getIndexArtifactGeneratedAt({ rootDir });
-  const stale = generatedAtMs === null
-    ? true
-    : await isIndexStale({
-        rootDir,
-        maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
-        now: Date.now(),
-        generatedAtMs,
-      });
-
-  if (stale) {
-    await buildCodeIndex({ rootDir });
+  if (typeof indexCore.ensureIndexFresh === 'function') {
+    return indexCore.ensureIndexFresh({ rootDir });
   }
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
+  const stale = lastRefreshMs === null
+    ? true
+    : typeof indexCore.isIndexStale === 'function'
+      ? await indexCore.isIndexStale({
+          rootDir,
+          maxAgeMs: DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+          now: Date.now(),
+          generatedAtMs: lastRefreshMs,
+        })
+      : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
+  if (!stale) return;
+  await buildCodeIndex({ rootDir });
 }
 
 function printCompact(impact) {
@@ -119,4 +122,9 @@ function getRootDir(args) {
   return path.resolve(explicitRoot || process.cwd());
 }
 
-await main();
+try {
+  await main();
+} catch (error) {
+  console.error(error && error.message ? error.message : error);
+  process.exit(1);
+}

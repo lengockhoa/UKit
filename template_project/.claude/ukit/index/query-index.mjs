@@ -29,7 +29,7 @@ const query = collectPositionalArgs(args, ['--root', '--limit']);
 if (!query) {
   console.error('Usage: node .claude/ukit/index/query-index.mjs "<error|symbol|path>"');
   process.exitCode = 1;
-} else {
+} else try {
   const indexGeneratedAtMs = await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
   const effectiveLimit = Number.isNaN(limit) ? 5 : limit;
   const cachePath = path.join(rootDir, '.claude', 'ukit', 'query-index-cache.json');
@@ -79,6 +79,11 @@ if (!query) {
   }
 }
 
+catch (error) {
+  console.error(error && error.message ? error.message : error);
+  process.exit(1);
+}
+
 async function printOutlineForFile(root, filePath) {
   if (typeof getFileOutline !== 'function') {
     return;
@@ -106,6 +111,10 @@ async function printOutlineForFile(root, filePath) {
 }
 
 async function ensureFreshIndex({ rootDir, logPrefix }) {
+  if (typeof indexCore.ensureIndexFresh === 'function') {
+    return indexCore.ensureIndexFresh({ rootDir, logPrefix });
+  }
+  // Fallback for stubbed/legacy index-cores (tests inject minimal modules).
   const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
   const stale = lastRefreshMs === null
     ? true
@@ -117,17 +126,10 @@ async function ensureFreshIndex({ rootDir, logPrefix }) {
           generatedAtMs: lastRefreshMs,
         })
       : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
-
-  if (!stale) {
-    return lastRefreshMs;
-  }
-
+  if (!stale) return lastRefreshMs;
   const summary = await buildCodeIndex({ rootDir });
-  if (lastRefreshMs !== null) {
-    console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
-  } else {
-    console.log(`[ukit:${logPrefix}] stale index refreshed (no previous cache timestamp)`);
-  }
+  // Prefer the build's own generatedAtMs; only re-read when the stubbed
+  // build didn't report one (keeps generatedAt call count at 1).
   return Number.isFinite(summary?.generatedAtMs)
     ? summary.generatedAtMs
     : getIndexArtifactGeneratedAt({ rootDir });

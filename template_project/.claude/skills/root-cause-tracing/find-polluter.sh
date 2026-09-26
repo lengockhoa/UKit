@@ -18,15 +18,30 @@ echo "🔍 Searching for test that creates: $POLLUTION_CHECK"
 echo "Test pattern: $TEST_PATTERN"
 echo ""
 
-# Get list of test files
-TEST_FILES=$(find . -path "$TEST_PATTERN" | sort)
-TOTAL=$(echo "$TEST_FILES" | wc -l | tr -d ' ')
+# Get list of test files.
+# C80-22: find -path has no '**' semantics — collapse runs of '*' so
+# 'src/**/*.test.ts' matches files at ANY depth (find's '*' already crosses
+# '/'), and expand '/**/' to also cover zero directory levels.
+FIND_PATTERN="${TEST_PATTERN//\*\*\/\*/*}"
+FIND_PATTERN="${FIND_PATTERN//\*\*\/\//*/}"
+FIND_PATTERN="${FIND_PATTERN//\/**\//}"
+FIND_PATTERN="${FIND_PATTERN//\*\*/*}"
+# find prints './'-prefixed paths; a pattern must match the WHOLE path.
+case "$FIND_PATTERN" in
+  ./*|/*|\**) ;;
+  *) FIND_PATTERN="./$FIND_PATTERN" ;;
+esac
+TEST_FILES=$(find . -path "$FIND_PATTERN" | sort)
+TOTAL=$(printf '%s\n' "$TEST_FILES" | grep -c . | tr -d ' ')
 
 echo "Found $TOTAL test files"
 echo ""
 
 COUNT=0
-for TEST_FILE in $TEST_FILES; do
+# C80-22: iterate line-wise — `for x in $files` splits on whitespace and
+# breaks test filenames containing spaces.
+while IFS= read -r TEST_FILE; do
+  [ -z "$TEST_FILE" ] && continue
   COUNT=$((COUNT + 1))
 
   # Skip if pollution already exists
@@ -56,7 +71,7 @@ for TEST_FILE in $TEST_FILES; do
     echo "  cat $TEST_FILE         # Review test code"
     exit 1
   fi
-done
+done <<< "$TEST_FILES"
 
 echo ""
 echo "✅ No polluter found - all tests clean!"

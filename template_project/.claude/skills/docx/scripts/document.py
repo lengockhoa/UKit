@@ -639,11 +639,17 @@ class Document:
         # Create temporary directory with subdirectories for unpacked content and baseline
         self.temp_dir = tempfile.mkdtemp(prefix="docx_")
         self.unpacked_path = Path(self.temp_dir) / "unpacked"
-        shutil.copytree(self.original_path, self.unpacked_path)
+        try:
+            shutil.copytree(self.original_path, self.unpacked_path)
 
-        # Pack original directory into temporary .docx for validation baseline (outside unpacked dir)
-        self.original_docx = Path(self.temp_dir) / "original.docx"
-        pack_document(self.original_path, self.original_docx, validate=False)
+            # Pack original directory into temporary .docx for validation baseline (outside unpacked dir)
+            self.original_docx = Path(self.temp_dir) / "original.docx"
+            pack_document(self.original_path, self.original_docx, validate=False)
+        except Exception:
+            # C80-20: a failed constructor must not rely on __del__ timing —
+            # clean the temp dir right here before the exception propagates.
+            shutil.rmtree(self.temp_dir, ignore_errors=True)
+            raise
 
         self.word_path = self.unpacked_path / "word"
 
@@ -830,10 +836,27 @@ class Document:
         self.next_comment_id += 1
         return comment_id
 
+    def close(self):
+        """Release the temp working tree (C80-20: deterministic, not __del__)."""
+        temp_dir = getattr(self, "temp_dir", None)
+        if temp_dir and Path(temp_dir).exists():
+            shutil.rmtree(temp_dir, ignore_errors=True)
+        self.temp_dir = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        self.close()
+        return False
+
     def __del__(self):
-        """Clean up temporary directory on deletion."""
-        if hasattr(self, "temp_dir") and Path(self.temp_dir).exists():
-            shutil.rmtree(self.temp_dir)
+        # Safety net only — callers should use `with` or close() explicitly;
+        # __del__ timing is non-deterministic (GC cycles, interpreter kill).
+        try:
+            self.close()
+        except Exception:
+            pass
 
     def validate(self) -> None:
         """

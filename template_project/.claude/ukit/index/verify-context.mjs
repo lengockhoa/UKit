@@ -30,7 +30,7 @@ const effectiveIntent = deriveHelperIntent({ intent, targetFile });
 if (!intent && !targetFile) {
   console.error('Usage: node .claude/ukit/index/verify-context.mjs "<intent>" [--target <file>] [--type trivial|simple|non-trivial]');
   process.exitCode = 1;
-} else {
+} else try {
   const indexGeneratedAtMs = await ensureFreshIndex({
     rootDir,
     logPrefix: 'verify',
@@ -89,7 +89,15 @@ if (!intent && !targetFile) {
   printVerificationPlan(plan);
 }
 
+catch (error) {
+  console.error(error && error.message ? error.message : error);
+  process.exit(1);
+}
+
 async function ensureFreshIndex({ rootDir, logPrefix }) {
+  if (typeof indexCore.ensureIndexFresh === 'function') {
+    return indexCore.ensureIndexFresh({ rootDir, logPrefix });
+  }
   const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir });
   const stale = lastRefreshMs === null
     ? true
@@ -101,17 +109,10 @@ async function ensureFreshIndex({ rootDir, logPrefix }) {
           generatedAtMs: lastRefreshMs,
         })
       : (Date.now() - lastRefreshMs) > DEFAULT_INDEX_CACHE_MAX_AGE_MS;
-
-  if (!stale) {
-    return lastRefreshMs;
-  }
-
+  if (!stale) return lastRefreshMs;
   const summary = await buildCodeIndex({ rootDir });
-  if (lastRefreshMs !== null) {
-    console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
-  } else {
-    console.log(`[ukit:${logPrefix}] stale index refreshed (no previous cache timestamp)`);
-  }
+  // Prefer the build's own generatedAtMs; only re-read when the stubbed
+  // build didn't report one (keeps generatedAt call count at 1).
   return Number.isFinite(summary?.generatedAtMs)
     ? summary.generatedAtMs
     : getIndexArtifactGeneratedAt({ rootDir });

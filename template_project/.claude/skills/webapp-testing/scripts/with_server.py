@@ -19,6 +19,9 @@ import socket
 import time
 import sys
 import argparse
+import os
+import signal
+
 
 def is_server_ready(port, timeout=30):
     """Wait for server to be ready by polling the port."""
@@ -65,12 +68,19 @@ def main():
         for i, server in enumerate(servers):
             print(f"Starting server {i+1}/{len(servers)}: {server['cmd']}")
 
-            # Use shell=True to support commands with cd and &&
+            # Use shell=True to support commands with cd and &&.
+            # C80-17: stdout/stderr go to the inherited terminal, NOT PIPE —
+            # a piped-but-undrained server deadlocks once it logs past the OS
+            # pipe buffer (~64KB) and is_server_ready then reports a bogus
+            # "failed to start" timeout.
+            # C80-18: start_new_session puts the shell + all its children in a
+            # dedicated process group so cleanup can signal the WHOLE tree —
+            # terminate() alone kills only the /bin/sh wrapper and orphans the
+            # real server (port stays bound for the next run).
             process = subprocess.Popen(
                 server['cmd'],
                 shell=True,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE
+                start_new_session=(os.name == 'posix'),
             )
             server_processes.append(process)
 
@@ -93,10 +103,10 @@ def main():
         print(f"\nStopping {len(server_processes)} server(s)...")
         for i, process in enumerate(server_processes):
             try:
-                process.terminate()
+                _terminate_group(process)
                 process.wait(timeout=5)
             except subprocess.TimeoutExpired:
-                process.kill()
+                _kill_group(process)
                 process.wait()
             print(f"Server {i+1} stopped")
         print("All servers stopped")
@@ -104,3 +114,24 @@ def main():
 
 if __name__ == '__main__':
     main()
+
+def _terminate_group(process):
+    """SIGTERM the whole process group on POSIX; fall back to terminate()."""
+    if os.name == 'posix':
+        try:
+            os.killpg(process.pid, signal.SIGTERM)
+            return
+        except (ProcessLookupError, PermissionError):
+            return  # group already gone
+    process.terminate()
+
+
+def _kill_group(process):
+    """SIGKILL the whole process group on POSIX; fall back to kill()."""
+    if os.name == 'posix':
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+            return
+        except (ProcessLookupError, PermissionError):
+            return
+    process.kill()

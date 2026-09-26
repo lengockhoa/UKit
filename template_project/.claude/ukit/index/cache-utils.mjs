@@ -60,25 +60,31 @@ export async function readRecentCacheEntry(
     ...entry,
     updatedAt: Date.now(),
   };
-  return withFileLock(cachePath, async () => {
-    const locked = await readRecentCache(cachePath, { maxEntries });
-    const lockedIndex = locked.entries.findIndex((lockedEntry) => lockedEntry.requestKey === requestKey);
-    if (lockedIndex < 0) {
-      return touchedEntry;
-    }
-    const lockedEntry = {
-      ...locked.entries[lockedIndex],
-      updatedAt: touchedEntry.updatedAt,
-    };
-    const entries = [
-      lockedEntry,
-      ...locked.entries.slice(0, lockedIndex),
-      ...locked.entries.slice(lockedIndex + 1),
-    ].slice(0, maxEntries);
-    const document = buildCacheDocument(entries, { maxEntries });
-    await writeCacheJson(cachePath, document);
-    return document.entries[0] ?? lockedEntry;
-  });
+  // A full/unwritable cache must never reject the read — degrade to the
+  // in-memory touched entry (same contract as token-utils readPromptCacheEntry).
+  try {
+    return await withFileLock(cachePath, async () => {
+      const locked = await readRecentCache(cachePath, { maxEntries });
+      const lockedIndex = locked.entries.findIndex((lockedEntry) => lockedEntry.requestKey === requestKey);
+      if (lockedIndex < 0) {
+        return touchedEntry;
+      }
+      const lockedEntry = {
+        ...locked.entries[lockedIndex],
+        updatedAt: touchedEntry.updatedAt,
+      };
+      const entries = [
+        lockedEntry,
+        ...locked.entries.slice(0, lockedIndex),
+        ...locked.entries.slice(lockedIndex + 1),
+      ].slice(0, maxEntries);
+      const document = buildCacheDocument(entries, { maxEntries });
+      await writeCacheJson(cachePath, document);
+      return document.entries[0] ?? lockedEntry;
+    });
+  } catch {
+    return touchedEntry;
+  }
 }
 
 export async function writeRecentCacheEntry(

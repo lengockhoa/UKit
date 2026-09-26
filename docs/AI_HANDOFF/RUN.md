@@ -1,8 +1,8 @@
-Command: handoff-fullstack
-Goal: Full UKit codebase bug sweep — find ≥20 real execution-path bugs with root cause + evidence; report only, no fixes.
+Command: handoff-fullstack (fix cycle)
+Goal: Fix all 23 bugs from REPORT-C80-bug-sweep.md, then ship (push → release → npm publish).
 Base: main
-Phase: done
-Cursor: C80 complete — 23 bugs reported in REPORT-C80-bug-sweep.md, worklog updated, committed 59a8f3a3
-Next: none
-ExitPredicate: all(index:all-done, git:clean)
+Phase: ship
+Cursor: all fixes verified (index 411 + agentRuntime 253 + installPipeline 140 green); version 3.0.11, changelog+worklog updated
+Next: commit → push → tag → GitHub release → npm publish → parity verify
+ExitPredicate: all(index:all-done, git:pushed, release:published, npm:published, versions:parity)
 QuietScans: 2/2

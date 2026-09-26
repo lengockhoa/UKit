@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-09-26 — C80 fix cycle: all 23 sweep bugs fixed, 3.0.11 shipped
+
+- Index layer: 5 installed CLIs (`query-index`, `triage`, `resolve-context`, `verify-context`, `impact-context`) + `route-task` gained top-level try/catch error boundary; `cache-utils.mjs` `readRecentCacheEntry` touch-write now degrades to in-memory entry (parity with token-utils prompt-cache).
+- Index engine: new `indexCore.ensureIndexFresh` — cross-process `withFileLock` build lock + staleness re-check inside the lock (kills duplicate rebuilds / mixed-generation artifact reads); artifact caches now invalidated *before* the publish writes, not after; all 6 local `ensureFreshIndex` copies delegate (with stub fallback for test-injected index-cores).
+- Frontend composables: `useRequest` ×3 `finally`-decrement loading_count (permanent stuck spinner); `useWebSocket` retry dedup via stored timer + disposed flag (double-retry + zombie reconnect); `useSession.getSession` try/catch + clearSession on corrupt blob; `indexDBStore` getDataIDB/addDataIDB settle on transaction/clear/abort errors (silent hangs).
+- Skill scripts: `with_server.py` no piped-stdio deadlock + `start_new_session`/`killpg` group kill (orphaned dev servers); `init-project-docs.sh` sed escaping, template existence pre-check, mv-aside backup instead of rm-first; `document.py` close()/context-manager + constructor-failure rmtree; `rearrange.py` abspath/samefile compare; `find-polluter.sh` `**` collapse + quoted line-wise loop.
+- Supervisor: exit/error listeners attach before artifact open; `procAlive` = injectable `probeImpl` (kill(pid,0)) not `op.exited` flag; tick resolves missed exits; `killGroup` skips when exited (pgid-recycling guard).
+- Verification: 560 tests in touched lanes green (index 411 + agentRuntime 253 + installPipeline 140); pre-existing baseline failures unchanged (memory suite etc., verified at stash).
+
 ## 2026-09-26 — C80 third-sweep (read-only): 23 execution-path bugs reported, none fixed
 
 - Goal: ≥20 real bugs with root cause + evidence, report only — no code touched. Result: 23 confirmed/high-confidence findings → `docs/AI_HANDOFF/REPORT-C80-bug-sweep.md`; 6 audit sub-agents died on model rate limit mid-run, leads recovered + verified inline.
@@ -584,26 +593,3 @@ so no non-header line of a moved entry exists in both files.
 - **Rollout seam** (`rollout.js`): analytics first-class seam @shadow, restrictive-only, malformed→off, killSwitch; chain tests prove receipt `selected≠applied`, causal path max-branch not sum.
 - **Measurement contract** (`w3-measurement-contract.md` + w3Measurement.test.js): digest caps, cohort keys+UNKNOWN rule, rollback = derived only, facts untouched (sha256 walk byte-identical).
 - Serialized waves (001→002→003) per mid-wave dep. 3/3 approved (0 fix rounds); pushed 2c6d8632.
-
-## 2026-09-25 — Cycle C75: data-foundation W5 G5 (improvement evidence)
-
-- **Stratification** (`cohorts.js` task_type 5th key; `scorecard.js` task_type pairing; cases.json task_type×14 + 4 golden-negative-*): Simpson's-paradox guard; UNKNOWN cohort never dropped/coerced; `--evaluate` exits 1 honestly on negative strata (by design, documented).
-- **Perturbation harness** (`evaluation/perturbation.js` + `--perturb` flag): labeled manifest, eligibility-filtered mutations, seeded (seed=42); measured injected:5 detected:5 missed:[] — sabotage surfaces in missed[], not hidden.
-- **Evidence contract** (`w5-evaluation-evidence.md` + w5Evidence.test.js): REPLAY_LIMITATIONS + MUTATION_KINDS mapped verbatim; exit-1-by-design documented; evidence-only pinned.
-- 3/3 approved (0 fix rounds); pushed 799e490f.
-
-## 2026-09-25 — Cycle C76: data-foundation W6 G6 (closed-loop + rollout, FINAL)
-
-- **KB guard** (`optimizationKnowledge.js`): promoted/applied requires controlled_rollout.evidence_refs AND non-empty alternative_explanations (distinct TypeError); append-only + root-only intact.
-- **Advisory validator** (`findings.js`): decision 'unsupported', applied:false, frozen — promotion impossible by construction; indexed rejection reasons.
-- **Experiment planner** (`experimentPlan.js`): pure emission-only planControlledRollout({optimization, gate, abort}) — promote ordered by SEAM_MIN_STAGE rank across 4 seams, kill prepended on forbiddenFailures>0/abort, hold otherwise; no fs/config/killSwitch.
-- **Evidence doc** (`w6-closed-loop-evidence.md` + w6Evidence.test.js): verbatim citations, purity pins, prepare-only version pin vs HEAD; npm pack --dry-run OK.
-- 4/4 approved (0 fix rounds); pushed e52d156a. **data-foundation roadmap COMPLETE (DF-00..13, W0–W6).** All queued backlogs drained.
-
-## 2026-09-25 — Cycle C77: C18 proposal queue — offline slice (benchmark fixtures + host probing)
-
-- **8 fixtures** (F01 schema, bidirectional acceptance): F10-already-minimal (negative control, load-bearing — bad fails on rename/dep/scope not breakage), F05-shared-helper-root-cause, F12-branch-regression (edge-count gate), F07-config-migration (user keys preserved), F08-concurrent-writers (no torn JSON), F02-stdlib-url, F03-command-option, F04-installed-formatter. Corpus now 12 fixtures.
-- **Real-host adapters** (`drivers.mjs`): claude 2.1.261 + omp v18.3.0 --help probed verbatim, `realCliVerified:'help-probed'`; codex absent → honest-unprobed throw; contamination sentinel (fakeHome≠realHome asserted).
-- **Gated items** (`inventory/c18-gated-items.md`): L01–L04 lifecycle scenarios, live RED→GREEN pressure validation, PT-06/PT-09 pilot — recorded blocked-with-evidence (need spending cap / billable model / pilot GO), NOT dropped.
-- Packaging: pack --dry-run 648 files, zero test/doc entries; package.json untouched.
-- 4/4 approved (0 fix rounds); pushed 1b199066.

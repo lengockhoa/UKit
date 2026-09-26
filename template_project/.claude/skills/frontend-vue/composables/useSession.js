@@ -120,19 +120,24 @@ export const getSession = (key) => {
   if (process.client) {
     const storedSession = localStorage.getItem(SESSION_KEY)
     if (storedSession) {
-      const { data, expiry, hash } = JSON.parse(storedSession)
-      // check hash
-      const check_hash = encrypt_string(expiry.toString());
-      if (hash !== check_hash) {
-        clearSession();
-        return undefined;
-      } else {
-        if (expiry > Date.now()) {
-          session.value = data
-          return session.value[key]
+      try {
+        const { data, expiry, hash } = JSON.parse(storedSession)
+        // check hash — C80-14: non-JSON or a blob missing expiry/hash must
+        // clear + return undefined, not throw into page guards.
+        const check_hash = encrypt_string(expiry.toString());
+        if (hash !== check_hash) {
+          clearSession();
+          return undefined;
         } else {
-          clearSession()
+          if (expiry > Date.now()) {
+            session.value = data
+            return session.value[key]
+          } else {
+            clearSession()
+          }
         }
+      } catch {
+        clearSession()
       }
     }
   }

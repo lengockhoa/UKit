@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { withFileLock } from '../../runtime/token-utils.mjs';
 
 // One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
 // enumerations AND the non-git fallback walk share this single budget. Every
@@ -464,6 +465,20 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
   // artifact-graph phases above) must not replace any artifact either, so the
   // whole write block sits behind this gate.
   assertNotAborted(signal, 'publish');
+  // Invalidate the process-lifetime artifact caches BEFORE the first write:
+  // clearing only after all writes leaves a window where queued/concurrent
+  // reads in this process keep serving the pre-rebuild generation (C80-08).
+  const preservedRuntimeCaches = canReuseFilesArtifact
+    && canReuseAllParsedArtifacts
+    && canReuseTestsMap
+    && canReuseHotspots
+    && canReuseArchetypes
+    && canReuseRelations
+    && canReuseAnalogs;
+  if (!preservedRuntimeCaches) {
+    clearIndexArtifactCache(absoluteRoot);
+    RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
+  }
   await fs.mkdir(indexDir, { recursive: true });
   if (!canReuseFilesArtifact) {
     await writeArtifact(absoluteRoot, INDEX_ARTIFACTS.files, { schemaVersion: INDEX_SCHEMA_VERSION, generatedAt, items: fileRecords });
@@ -502,17 +517,6 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
       [INDEX_ARTIFACTS.relations]: relations.length,
     },
   });
-  const preservedRuntimeCaches = canReuseFilesArtifact
-    && canReuseAllParsedArtifacts
-    && canReuseTestsMap
-    && canReuseHotspots
-    && canReuseArchetypes
-    && canReuseRelations
-    && canReuseAnalogs;
-  if (!preservedRuntimeCaches) {
-    clearIndexArtifactCache(absoluteRoot);
-    RELATED_TEST_LOOKUP_CACHE.delete(absoluteRoot);
-  }
 
   return {
     indexDir,
@@ -4534,4 +4538,75 @@ export async function isIndexStale({
 } = {}) {
   const { stale } = await evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, enumerateForSnapshot: false, signal, deadlineMs });
   return stale;
+}
+
+/**
+ * Shared freshness gate for all index CLIs/hooks. The stale check + rebuild runs
+ * inside a cross-process file lock (withAsyncLock under withFileLock): without
+ * it, two processes that both observe a stale index enumerate the repository
+ * twice and interleave writeArtifact renames, so a reader starting mid-race can
+ * consume files.json from build A and symbols.json from build B. Inside the
+ * lock the staleness check re-runs, so the second contender becomes a no-op.
+ * Fail-closed lock policy: if the lock cannot be acquired (an extreme hold), we
+ * return the prior timestamp and the caller serves the existing index rather
+ * than building unlocked.
+ */
+export async function ensureIndexFresh({
+  rootDir = process.cwd(),
+  maxAgeMs = DEFAULT_INDEX_CACHE_MAX_AGE_MS,
+  logPrefix = null,
+  signal = null,
+  deadlineMs = null,
+  discoverySnapshot = null,
+} = {}) {
+  const absoluteRoot = path.resolve(rootDir);
+  const discoveryOptions = {
+    ...(signal ? { signal } : {}),
+    ...(Number.isFinite(deadlineMs) && deadlineMs > 0 ? { deadlineMs } : {}),
+  };
+  const lastRefreshMs = await getIndexArtifactGeneratedAt({ rootDir: absoluteRoot });
+  const stale = lastRefreshMs === null
+    || (await isIndexStale({
+      rootDir: absoluteRoot,
+      maxAgeMs,
+      now: Date.now(),
+      generatedAtMs: lastRefreshMs,
+      ...discoveryOptions,
+    }));
+
+  if (!stale) {
+    return lastRefreshMs;
+  }
+
+  const lockPath = `${getIndexDir(absoluteRoot)}/index-build.lock`;
+  const result = await withFileLock(lockPath, async () => {
+    const lockedRefreshMs = await getIndexArtifactGeneratedAt({ rootDir: absoluteRoot });
+    const lockedStale = lockedRefreshMs === null
+      || (await isIndexStale({
+        rootDir: absoluteRoot,
+        maxAgeMs,
+        now: Date.now(),
+        generatedAtMs: lockedRefreshMs,
+        ...discoveryOptions,
+      }));
+    if (!lockedStale) {
+      return { refreshed: false, generatedAtMs: lockedRefreshMs };
+    }
+    const summary = await buildCodeIndex({ rootDir: absoluteRoot, ...discoveryOptions, discoverySnapshot });
+    return { refreshed: true, summary, generatedAtMs: summary?.generatedAtMs ?? Date.now() };
+  });
+
+  if (result === undefined) {
+    // Lock wait expired — serve the previous generation rather than build
+    // unlocked. The drop is journaled by withFileLock.
+    return lastRefreshMs;
+  }
+  if (result.refreshed && logPrefix) {
+    if (lastRefreshMs !== null) {
+      console.log(`[ukit:${logPrefix}] stale index refreshed (last=${new Date(lastRefreshMs).toISOString()})`);
+    } else {
+      console.log(`[ukit:${logPrefix}] stale index refreshed (no previous cache timestamp)`);
+    }
+  }
+  return result.generatedAtMs ?? lastRefreshMs;
 }

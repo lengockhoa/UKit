@@ -42,6 +42,12 @@ export function useWebSocket(url, options = {}) {
   const RETRY_DELAY = options.retryDelay || 3000
   const connectionStatus = ref('initial') // 'initial', 'connecting', 'connected', 'disconnected', 'error'
   const lastError = ref(null)
+  // C80-12/13: pending retry timer + disposed flag. Both onerror and onclose
+  // call retryConnection for a single failure; without dedup that fires two
+  // parallel reconnect loops. Without storing the timer, a pending retry
+  // survives unmount and reconnects a zombie socket.
+  let retryTimer = null
+  let disposed = false
 
   // Debug logging function
   const debugLog = (type, message, data = null) => {
@@ -50,6 +56,7 @@ export function useWebSocket(url, options = {}) {
   }
 
   const connect = () => {
+    disposed = false
     if (!url) {
       debugLog('ERROR', 'WebSocket URL is required')
       error.value = 'WebSocket URL is required'
@@ -61,7 +68,7 @@ export function useWebSocket(url, options = {}) {
 
     try {
       socket.value = new WebSocket(url)
-      
+
       socket.value.onopen = () => {
         connectionStatus.value = 'connected'
         debugLog('SUCCESS', 'WebSocket connection opened successfully')
@@ -106,10 +113,16 @@ export function useWebSocket(url, options = {}) {
   }
 
   const retryConnection = () => {
+    if (disposed || retryTimer !== null) {
+      return
+    }
     if (retryCount.value < MAX_RETRIES) {
       retryCount.value++
       debugLog('INFO', `Retrying connection (${retryCount.value}/${MAX_RETRIES})...`)
-      setTimeout(connect, RETRY_DELAY)
+      retryTimer = setTimeout(() => {
+        retryTimer = null
+        connect()
+      }, RETRY_DELAY)
     } else {
       connectionStatus.value = 'error'
       debugLog('ERROR', 'Max retry attempts reached')
@@ -130,6 +143,11 @@ export function useWebSocket(url, options = {}) {
 
   onMounted(connect)
   onUnmounted(() => {
+    disposed = true
+    if (retryTimer !== null) {
+      clearTimeout(retryTimer)
+      retryTimer = null
+    }
     if (socket.value) {
       debugLog('INFO', 'Disconnecting WebSocket')
       socket.value.close()
@@ -143,6 +161,11 @@ export function useWebSocket(url, options = {}) {
   return {
     connect,
     disconnect: () => {
+      disposed = true
+      if (retryTimer !== null) {
+        clearTimeout(retryTimer)
+        retryTimer = null
+      }
       if (socket.value) {
         debugLog('INFO', 'Disconnecting WebSocket')
         socket.value.close()
