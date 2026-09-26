@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.3.3 - 2026-09-27
+
+Republish of 3.3.2 — npm staged-version E409 limbo (same content, version bump only).
+
 ## 3.3.2 - 2026-09-27
 
 **Agent VM driver + self-improve code lane.**  CLI (list/show/status/shadow-run/evidence),  driver producing promotion evidence into , self-improve  step (one shadow run per reference plan per pass), and  step (AUTO-<id>.md handoff task files mined from recurring failure patterns — whitelist fix classes, denylist protected lanes, ≤3/pass, never commits code). See docs/plans/AGENT_VM_DRIVER_PLAN.md + SELF_IMPROVE_CODE_LANE.md.
