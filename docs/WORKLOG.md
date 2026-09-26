@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-09-26 — C80 third-sweep (read-only): 23 execution-path bugs reported, none fixed
+
+- Goal: ≥20 real bugs with root cause + evidence, report only — no code touched. Result: 23 confirmed/high-confidence findings → `docs/AI_HANDOFF/REPORT-C80-bug-sweep.md`; 6 audit sub-agents died on model rate limit mid-run, leads recovered + verified inline.
+- Headline: index-CLI crash class — 5 installed CLIs (`query-index`, `triage`, `resolve-context`, `verify-context`, `impact-context`) run bare top-level awaits (unhandled rejection on any throw; repo-side twins all carry try/catch); `cache-utils.mjs` touch-write throws through reads — C79 hardened `token-utils` prompt-cache twin but not this file.
+- Index engine: `ensureFreshIndex` duplicated ×5 with no cross-process build lock (duplicate whole-repo rebuild + mixed-generation artifact reads); `ARTIFACT_CACHE`/`QUERY_SEARCH_BUNDLE_CACHE` never invalidated after `buildCodeIndex` → same-process queries serve the pre-rebuild generation.
+- Frontend composables (ship to projects): `useRequest.js` stuck-loading — catch paths never decrement `state.loading_count` (3 sites: request, requestForm, request_origin); `useWebSocket` double-retry on error+close + uncancellable retry timer reconnecting after unmount; `useSession.getSession` unguarded `JSON.parse` on corrupt localStorage; `indexDBStore` getDataIDB/addDataIDB promises never settle on transaction/clear errors.
+- Skill scripts: `with_server.py` PIPE-buffer deadlock (piped stdio never drained) + orphan grandchildren (shell=True terminate hits wrapper only); `init-project-docs.sh` unescaped sed vars + `rm -rf docs/` before write → data loss on template failure; `rearrange.py` string-compare path equality (SameFileError / in-place mutation); `document.py` temp-dir lifecycle on `__del__`; supervisor.js spawn→listener gap → dead-child pgid-recycling SIGKILL hazard.
+- Rejected after verification: replace.py clear() (documented), gatewayProbe/scheduler timers (cleared), observability JSONL parsers (all guarded).
+
 ## 2026-09-26 — C79 second-sweep: 22 NEW bugs fixed across 17 tasks
 
 - Second full-codebase hunt (4 scouts): 22 confirmed bugs vs C78's 24 — headline: memory restore no-op wiped the whole v2 store (mutateMemory returns defined `records: []` → write gate persists empty), agentRuntime journal races (uncaught unknown_continuation, EACCES-vs-ENOENT conflation, lock-free seq fork → permanent journal_corrupt), 5 src↔shipped-mirror fix-drifts (token touch, output-compression persistRaw, impact lane, changed-hint exclusion, EXDEV atomic publish).
