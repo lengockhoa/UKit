@@ -56,6 +56,15 @@ const DEFAULT_CHECKPOINTS = {
 const FALLBACK_CHECKPOINT = 'unic-decision';
 
 const DEFAULT_TIMEOUT_MS = 5000;
+
+// Join `<baseUrl>/v1/chat/completions` tolerantly: users reasonably paste a
+// base that already ends in /v1 (OpenAI convention). Strip a trailing /v1
+// before appending so `.../v1` and `.../` yield the same endpoint.
+function decisionCompletionsUrl(baseUrl) {
+  const trimmed = String(baseUrl).replace(/\/+$/, '').replace(/\/v1$/i, '');
+  return `${trimmed}/v1/chat/completions`;
+}
+
 const DEFAULT_MAX_RETRIES = 1;
 const DEFAULT_BREAKER = { failureThreshold: 3, cooldownMs: 30_000 };
 
@@ -218,7 +227,7 @@ export function createDecisionClient({
     if (!base?.baseUrl) return null;
     const key = await resolveDecisionApiKey({ projectRoot, homeDir, env });
     return {
-      url: `${String(base.baseUrl).replace(/\/+$/, '')}/v1/chat/completions`,
+      url: `${decisionCompletionsUrl(base.baseUrl)}`,
       headers: buildAuthHeaders(key),
     };
   }

@@ -486,6 +486,15 @@ const DEFAULT_CHECKPOINTS = {
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_MAX_RETRIES = 1;
+
+// Join `<baseUrl>/v1/chat/completions` tolerantly: users reasonably paste a
+// base that already ends in /v1 (OpenAI convention). Strip a trailing /v1
+// before appending so `.../v1` and `.../` yield the same endpoint.
+function decisionCompletionsUrl(baseUrl) {
+  const trimmed = String(baseUrl).replace(/\/+$/, '').replace(/\/v1$/i, '');
+  return `${trimmed}/v1/chat/completions`;
+}
+
 const DEFAULT_STATE_LIMITS = { multilingual: 1024, english: 512 };
 
 function decisionPlaneConfig(config) {
@@ -671,7 +680,7 @@ export async function requestBatch(batch, {
   }
   const key = resolveDecisionApiKey({ projectRoot, homeDir, env });
   const endpoint = {
-    url: `${String(base.baseUrl).replace(/\/+$/, '')}/v1/chat/completions`,
+    url: decisionCompletionsUrl(base.baseUrl),
     headers: buildAuthHeaders(key),
   };
 
@@ -801,7 +810,7 @@ export async function runHealthProbe({
   try {
     const res = await postWithDeadline(
       transport,
-      `${String(base.baseUrl).replace(/\/+$/, '')}/v1/chat/completions`,
+      decisionCompletionsUrl(base.baseUrl),
       buildAuthHeaders(key),
       body,
       timeoutMs,
