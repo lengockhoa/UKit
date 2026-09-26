@@ -285,7 +285,7 @@ describe('learning.* namespace (TASK-232)', () => {
       proposals: { minCount: 3, minSessions: 2 },
       episodes: { autoWrite: true },
       tuning: { enabled: true, applyMode: 'auto' },
-      selfImprove: { enabled: true },
+      selfImprove: { enabled: true, codeProposals: true, codeProposalsCommit: false },
       // 3.3.0 zero-config: every learning plane ships 'default'.
       candidates: { stage: 'default', minOccurrences: 3 },
       overlays: { stage: 'default' },

@@ -229,7 +229,7 @@ function pushStageError(errors, node, label) {
 export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
-  return mergeObjects({
+  const config = mergeObjects({
     version: PACKAGE_VERSION,
     agent: 'claude-code',
     autonomy: {
@@ -451,7 +451,10 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       episodes: { autoWrite: true },
       tuning: { enabled: true, applyMode: 'auto' },
       // 3.3.0: automatic collect → learn → apply pass (src/learning/selfImprove.js).
-      selfImprove: { enabled: true },
+      // codeProposals: AUTO task-file lane (SELF_IMPROVE_CODE_LANE plan).
+      // codeProposalsCommit is a reserved hard-false — writing a task file is
+      // the ceiling; self-improve never commits code (clamped below).
+      selfImprove: { enabled: true, codeProposals: true, codeProposalsCommit: false },
       // C52 M04.2 stage keys (SPEC §5 FR-016–FR-018). candidates: repeated
       // corrections/suppressions/escalations promote to a LearningCandidate
       // only after minOccurrences + cross-session evidence (status
@@ -575,6 +578,15 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       },
     },
   }, safeOverrides);
+
+  // learning.selfImprove.codeProposalsCommit is hard-false forever: writing an
+  // AUTO task file is the ceiling of the code lane — applying/committing a
+  // patch is always the executor's job under test + review. A user-provided
+  // `true` is silently clamped, never honored.
+  if (isPlainObject(config.learning?.selfImprove)) {
+    config.learning.selfImprove.codeProposalsCommit = false;
+  }
+  return config;
 }
 
 export function validateRuntimeConfig(config) {
@@ -1114,6 +1126,8 @@ export function validateRuntimeConfig(config) {
           errors.push('learning.selfImprove must be an object.');
         } else {
           pushBooleanError(errors, learning.selfImprove.enabled, 'learning.selfImprove.enabled');
+          pushBooleanError(errors, learning.selfImprove.codeProposals, 'learning.selfImprove.codeProposals');
+          pushBooleanError(errors, learning.selfImprove.codeProposalsCommit, 'learning.selfImprove.codeProposalsCommit');
         }
       }
       // C52 M04.2 stage keys — same optional-present contract as routing.*.

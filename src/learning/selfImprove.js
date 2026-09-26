@@ -9,14 +9,22 @@
 // Steps (each isolated: one failing step never skips the others):
 //   1. episodes   — backfill an episode record for every idle exec-ledger
 //   2. diagnostics — failure patterns, feedback events, skill accuracy
-//   3. tuning     — compute suggestions; applyMode 'auto' applies them as
+//   3. vmShadow   — when decisionRuntime.vm stage ≥ 'shadow', one shadow-run
+//                   per reference plan via the agent-VM driver (D-04); off →
+//                   skipped, any failure → status 'error', never throws
+//   4. tuning     — compute suggestions; applyMode 'auto' applies them as
 //                   clamped one-step changes in learning/tuned.json, with a
 //                   per-key cooldown so one noisy window cannot ratchet a
 //                   value across its whole range
-//   4. proposals  — repeated failure patterns become PENDING memory
+//   5. proposals  — repeated failure patterns become PENDING memory
 //                   candidates (rules still need `ukit memory approve`)
-//   5. telemetry  — ingest stored hook/ledger telemetry, flush, refresh the
+//   6. telemetry  — ingest stored hook/ledger telemetry, flush, refresh the
 //                   support view
+//   7. codeProposals — eligible mined patterns become AUTO-<seq> handoff task
+//                      files (docs/AI_HANDOFF/tasks/); whitelist fix classes
+//                      only, ≤3/pass, signature-deduped, denylisted targets
+//                      skipped. Proposals are task FILES — self-improve never
+//                      writes code or commits (SELF_IMPROVE_CODE_LANE plan)
 //
 // Guards: `.ukit/storage/learning/self-improve.json` stamp rate-limits the
 // pass (minIntervalMs, default 10 min) and a file lock keeps two triggers from
@@ -26,7 +34,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-import { inspectRuntimeConfig } from '../core/runtimeConfig.js';
+import { inspectRuntimeConfig, resolveDecisionRuntimeStage } from '../core/runtimeConfig.js';
 import { withFileLock } from '../core/fileOps.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
 import { backfillEpisodes } from '../core/memory/episodes.js';
@@ -35,6 +43,7 @@ import { collectFeedbackEvents } from '../diagnostics/feedbackEvents.js';
 import { collectSkillAccuracy } from '../diagnostics/skillAccuracy.js';
 import { computeTuningSuggestions } from './tuning.js';
 import { proposeFromPatterns } from './patternProposals.js';
+import { proposeCodeFixTasks } from './codeProposals.js';
 import {
   TUNABLE_KEYS,
   clampTunable,
@@ -133,7 +142,12 @@ async function collectTelemetry(projectRoot, config) {
 /**
  * Run one self-improve pass.
  * @param {string} projectRoot
- * @param {{ force?: boolean, homeDir?: string, now?: number, minIntervalMs?: number }} [opts]
+ * @param {{ force?: boolean, homeDir?: string, now?: number, minIntervalMs?: number,
+ *   runShadowPlan?: Function, codeProposalsOpts?: { dryRun?: boolean } }} [opts] —
+ *   runShadowPlan overrides the agentRuntime shadow-run driver (tests); absent →
+ *   dynamic import of agentRuntime/shadowRun.js (import failure → vmShadow step
+ *   'error'). codeProposalsOpts.dryRun:false lets the codeProposals step write
+ *   AUTO task files; anything else keeps it dry-run.
  * @returns {Promise<{status: 'ran'|'skipped', reason?: string, steps?: object[]}>}
  */
 export async function runSelfImprove(projectRoot, {
@@ -141,6 +155,8 @@ export async function runSelfImprove(projectRoot, {
   homeDir = os.homedir(),
   now = Date.now(),
   minIntervalMs = DEFAULT_MIN_INTERVAL_MS,
+  runShadowPlan,
+  codeProposalsOpts,
 } = {}) {
   const root = path.resolve(projectRoot);
   const stampPath = path.join(root, STAMP_REL);
@@ -172,6 +188,43 @@ export async function runSelfImprove(projectRoot, {
           skills: Object.keys(skills?.skills ?? {}).length,
         };
       }));
+      steps.push(await step('vmShadow', async () => {
+        if (resolveDecisionRuntimeStage(config, 'vm') === 'off') {
+          return { status: 'skipped', reason: 'stage_off' };
+        }
+        try {
+          const runner = runShadowPlan
+            ?? (await import('../core/agentRuntime/shadowRun.js')).runShadowPlan;
+          const { listPlanIds } = await import('../core/agentRuntime/planLibrary.js');
+          const runs = [];
+          for (const planId of listPlanIds()) {
+            let res;
+            try {
+              res = await runner(planId, { projectRoot: root, config });
+            } catch (error) {
+              res = { ok: false, code: 'driver_threw', reason: error?.message ?? String(error) };
+            }
+            runs.push({
+              planId,
+              ok: res?.ok === true,
+              code: res?.code ?? null,
+              transitions: Array.isArray(res?.transitions) ? res.transitions.length : 0,
+              wallMs: res?.wallMs ?? null,
+              irHash: res?.irHash ?? null,
+            });
+          }
+          const failed = runs.filter((r) => !r.ok).length;
+          return {
+            status: failed === 0 ? 'ok' : 'error',
+            ran: runs.length - failed,
+            failed,
+            runs,
+          };
+        } catch (error) {
+          // Driver not built yet or plansDir unreadable: report, never throw.
+          return { status: 'error', reason: error?.message ?? String(error) };
+        }
+      }));
       steps.push(await step('tuning', async () => {
         const result = await computeTuningSuggestions(root);
         const mode = resolveApplyMode(rawConfig ?? {});
@@ -188,7 +241,20 @@ export async function runSelfImprove(projectRoot, {
           reason: res.error,
         };
       }));
+
       steps.push(await step('telemetry', () => collectTelemetry(root, config)));
+      steps.push(await step('codeProposals', async () => {
+        if (config?.learning?.selfImprove?.codeProposals === false) {
+          return { status: 'skipped', reason: 'disabled' };
+        }
+        const res = await proposeCodeFixTasks(root, { dryRun: codeProposalsOpts?.dryRun !== false });
+        return {
+          status: res.error ? 'failed' : 'ok',
+          created: res.created,
+          results: res.results,
+          reason: res.error,
+        };
+      }));
 
       await writeJsonAtomic(stampPath, {
         lastRunAt: new Date(now).toISOString(),

@@ -6,17 +6,19 @@
 import { runSelfImprove } from '../../learning/selfImprove.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
-const KNOWN_FLAGS = new Set(['--if-due', '--json', '--quiet']);
+const KNOWN_FLAGS = new Set(['--if-due', '--json', '--quiet', '--proposals', '--dry-run']);
 
 function printUsage() {
-  console.log('Usage: ukit self-improve [--if-due] [--json] [--quiet]');
+  console.log('Usage: ukit self-improve [--if-due] [--proposals] [--dry-run] [--json] [--quiet]');
   console.log('');
   console.log('Runs one self-improve pass: episode backfill, diagnostics, auto-tuning,');
-  console.log('pattern proposals, telemetry collect. Hooks run it automatically.');
+  console.log('pattern proposals, telemetry collect, code proposals. Hooks run it automatically.');
   console.log('');
-  console.log('  --if-due   Skip when the last pass ran < 10 minutes ago (hook mode)');
-  console.log('  --json     JSON output');
-  console.log('  --quiet    No output (hook mode)');
+  console.log('  --if-due      Skip when the last pass ran < 10 minutes ago (hook mode)');
+  console.log('  --proposals   Print the AUTO handoff-task proposals from the codeProposals step');
+  console.log('  --dry-run     List would-be AUTO tasks without writing files');
+  console.log('  --json        JSON output');
+  console.log('  --quiet       No output (hook mode)');
 }
 
 function describeStep(stepResult) {
@@ -40,7 +42,11 @@ export async function runSelfImproveCommand({ projectRoot, argv = [] }) {
     process.exitCode = 1;
     return;
   }
-  const result = await runSelfImprove(projectRoot, { force: !argv.includes('--if-due') });
+  const dryRun = argv.includes('--dry-run');
+  const result = await runSelfImprove(projectRoot, {
+    force: !argv.includes('--if-due'),
+    codeProposalsOpts: { dryRun },
+  });
   if (argv.includes('--quiet')) return;
   if (argv.includes('--json')) {
     console.log(JSON.stringify(result, null, 2));
@@ -52,4 +58,15 @@ export async function runSelfImproveCommand({ projectRoot, argv = [] }) {
   }
   console.log('[UKit] self-improve: ran');
   for (const stepResult of result.steps) console.log(describeStep(stepResult));
+  if (argv.includes('--proposals') || dryRun) {
+    const codeStep = result.steps.find((s) => s.name === 'codeProposals');
+    const entries = Array.isArray(codeStep?.results) ? codeStep.results : [];
+    console.log(`[UKit] code proposals${dryRun ? ' (dry-run — no files written)' : ''}:`);
+    for (const entry of entries) {
+      const target = entry.taskFile ?? '-';
+      const detail = entry.reason ? ` (${entry.reason})` : '';
+      console.log(`  ${entry.status}: ${entry.signature} → ${target}${detail}`);
+    }
+    if (entries.length === 0) console.log('  (no mined patterns)');
+  }
 }
