@@ -109,9 +109,9 @@ export function checkRegistryCompatibility(prev, next, options = {}) {
 }
 
 /**
- * Gate a semantic envelope on its declared schema major. Tolerates any
- * unknown optional fields — version compatibility is judged ONLY on
- * `schema_version` (DF-FR03 additive-only tolerance lives upstream in
+ * Gate a semantic envelope on its declared schema major. The version gate
+ * itself never inspects fields — compatibility is judged ONLY on
+ * `schema_version` (envelope-field strictness lives in
  * validateSemanticRecord).
  *
  * @param {object} record — candidate semantic envelope.
@@ -133,3 +133,48 @@ export function validateEnvelopeSchemaVersion(record) {
   }
   return { ok: true };
 }
+
+/**
+ * Reader tolerance check (DF2-FR01): a v1 reader can consume records that
+ * carry v1.1 additive envelope fields (agent_id, project_instance_id,
+ * sampling) because the additive contract keeps schema_version at 1.
+ * The check gates on schema_version and REPORTS which fields were newer
+ * than the reader's known set — tolerance is observed, not assumed.
+ *
+ * @param {object} record — candidate semantic envelope.
+ * @returns {{ ok: true, newerFields: string[] } | { ok: false, reason: string }}
+ */
+export function checkReaderTolerance(record) {
+  const gate = validateEnvelopeSchemaVersion(record);
+  if (!gate.ok) return gate;
+  const newerFields = Object.keys(record).filter((key) => !V1_0_ENVELOPE_FIELDS.has(key));
+  return { ok: true, newerFields };
+}
+
+// The v1.0 baseline envelope — what a reader frozen before the v1.1
+// additive release knows about. `redaction_version` is the stamp
+// sanitizeObserved adds before persistence; v1.1's agent_id,
+// project_instance_id and sampling are intentionally ABSENT so the check
+// reports them as tolerated-but-newer.
+const V1_0_ENVELOPE_FIELDS = new Set([
+  'record_type',
+  'semantic_name',
+  'schema_version',
+  'record_id',
+  'trace_id',
+  'span_id',
+  'parent_span_id',
+  'execution_id',
+  'session_id',
+  'project_ref',
+  'boot_id',
+  'writer_id',
+  'sequence',
+  'wall_time_utc',
+  'monotonic_ns',
+  'importance',
+  'privacy_class',
+  'origin',
+  'payload',
+  'redaction_version',
+]);

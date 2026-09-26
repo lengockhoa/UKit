@@ -15,6 +15,7 @@ import {
 } from '../../../src/core/observability/schema/constants.js';
 import { SEMANTIC_REGISTRY, REASON_CODES } from '../../../src/core/observability/schema/registry.js';
 import { validateSemanticRecord } from '../../../src/core/observability/schema/validate.js';
+import { sanitizeObserved } from '../../../src/core/observability/privacy/sanitizeObserved.js';
 import { replayCase } from '../../../src/core/observability/evaluation/replay.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -122,16 +123,147 @@ describe('semantic schema validation', () => {
       expect(SEMANTIC_REGISTRY, `missing semantic name ${name}`).toHaveProperty(name);
     }
   });
-
-  it('tolerates unknown optional fields but rejects unsupported schema version', () => {
+  it('rejects unknown envelope fields but tolerates unknown payload fields', () => {
+    // Payload is intentionally open (vocabulary lives in registry + reason
+    // codes); an unknown PAYLOAD field is tolerated, never a free pass on
+    // the envelope itself.
     const withVendorHint = baseRecord({ payload: { operation: 'task', vendor_hint: 'acme-telemetry' } });
     expect(validateSemanticRecord(withVendorHint).ok).toBe(true);
+
+    // Unknown ENVELOPE field → hard reject: envelope fields are the frozen
+    // contract surface, additions only arrive via schema-versioned releases.
+    const bogus = validateSemanticRecord(baseRecord({ bogus_field: 'x' }));
+    expect(bogus.ok).toBe(false);
+    expect(bogus.errors.join(' ')).toMatch(/unknown envelope field/);
 
     const futureVersion = baseRecord({ schema_version: SCHEMA_VERSION + 1 });
     const result = validateSemanticRecord(futureVersion);
     expect(result.ok).toBe(false);
     expect(result.errors.join(' ')).toContain('unsupported schema version');
   });
+
+  describe('schema v1.1 — additive envelope fields + new semantic names', () => {
+    const NEW_NAMES = [
+      'memory.write',
+      'memory.retrieved',
+      'retrieval.query',
+      'outcome.observed',
+      'anomaly.detected',
+      'telemetry.crashed',
+    ];
+
+    // Metadata-only corpus payloads per SPEC §5 DF-FR08 / §7 — counts,
+    // kinds, opaque refs, verdict, detector, evidence_refs; never content.
+    const NEW_NAME_PAYLOADS = {
+      'memory.write': { kind: 'memory-note', item_count: 3, ref: 'mem-01HX' },
+      'memory.retrieved': { kind: 'memory-note', item_count: 2, ref: 'mem-01HX' },
+      'retrieval.query': { kind: 'memory-search', item_count: 5, duration_ms: 12 },
+      'outcome.observed': {
+        trace_ref: 'trace-test-0001',
+        verdict: 'accepted',
+        kind: 'user-correction',
+        source: 'ukit-feedback',
+        evidence_refs: ['rec-test-0001'],
+      },
+      'anomaly.detected': {
+        detector: 'duration-outlier',
+        kind: 'duration-outlier',
+        evidence_refs: ['rec-test-0001', 'rec-test-0002'],
+        confidence: { type: 'STATISTICAL', value: 0.92 },
+        cohort_key: 'cohort-7f3a',
+      },
+      'telemetry.crashed': { codes: ['uncaughtException'], digest: 'sha256:abc123' },
+    };
+    // memory.* records may quote memory metadata — floor is `sensitive`
+    // (DF2-FR01); the other new names stay metadata-only at `internal`.
+    const NEW_NAME_FLOORS = {
+      'memory.write': 'sensitive',
+      'memory.retrieved': 'sensitive',
+      'retrieval.query': 'internal',
+      'outcome.observed': 'internal',
+      'anomaly.detected': 'internal',
+      'telemetry.crashed': 'internal',
+    };
+
+    it('optional agent_id/project_instance_id/sampling validate and round-trip through sanitizeObserved', () => {
+      const record = baseRecord({
+        agent_id: 'agent-omp-001',
+        project_instance_id: 'proj-inst-9f2c',
+        sampling: { policy_version: 'sampling-v1', rate: 0.25 },
+      });
+      const validated = validateSemanticRecord(record);
+      expect(validated.errors).toEqual([]);
+      expect(validated.ok).toBe(true);
+
+      const clean = sanitizeObserved(record);
+      expect(clean.ok).toBe(true);
+      expect(clean.record.agent_id).toBe('agent-omp-001');
+      expect(clean.record.project_instance_id).toBe('proj-inst-9f2c');
+      expect(clean.record.sampling).toEqual({ policy_version: 'sampling-v1', rate: 0.25 });
+
+      // The persisted (sanitized) record must re-validate — the write gate
+      // stamps redaction_version, which is a known additive field.
+      const revalidated = validateSemanticRecord(clean.record);
+      expect(revalidated.errors).toEqual([]);
+      expect(revalidated.ok).toBe(true);
+    });
+
+    it('rejects malformed v1.1 field shapes', () => {
+      for (const bad of [
+        { agent_id: 42 },
+        { agent_id: 'x'.repeat(129) },
+        { project_instance_id: { id: 'x' } },
+        { sampling: 'on' },
+        { sampling: { policy_version: 7, rate: 0.5 } },
+        { sampling: { policy_version: 'v1', rate: 'half' } },
+        { sampling: { policy_version: 'v1', rate: -0.1 } },
+        { sampling: { policy_version: 'v1', rate: 1.5 } },
+      ]) {
+        const result = validateSemanticRecord(baseRecord(bad));
+        expect(result.ok, `expected reject for ${JSON.stringify(bad)}`).toBe(false);
+      }
+    });
+
+    it('all six new semantic names validate well-formed payloads', () => {
+      for (const name of NEW_NAMES) {
+        const result = validateSemanticRecord(
+          baseRecord({ semantic_name: name, privacy_class: NEW_NAME_FLOORS[name], payload: NEW_NAME_PAYLOADS[name] }),
+        );
+        expect(result.errors, `${name}: ${result.errors.join('; ')}`).toEqual([]);
+        expect(result.ok).toBe(true);
+      }
+    });
+
+    it('enforces the registry floor on memory.* names', () => {
+      const below = validateSemanticRecord(
+        baseRecord({ semantic_name: 'memory.write', privacy_class: 'internal', payload: NEW_NAME_PAYLOADS['memory.write'] }),
+      );
+      expect(below.ok).toBe(false);
+      expect(below.errors.join(' ')).toMatch(/below the registry floor/);
+    });
+
+    it('records without the new optional fields still validate (backward compat)', () => {
+      const c54 = baseRecord();
+      expect(validateSemanticRecord(c54).ok).toBe(true);
+      const clean = sanitizeObserved(c54);
+      expect(clean.ok).toBe(true);
+      expect(validateSemanticRecord(clean.record).ok).toBe(true);
+    });
+
+    it('every new registry entry is dated introduced_version 1.1 with complete metadata', () => {
+      for (const name of NEW_NAMES) {
+        const entry = SEMANTIC_REGISTRY[name];
+        expect(entry, `${name} missing from registry`).toBeTruthy();
+        expect(entry.introduced_version, `${name} not dated 1.1`).toBe('1.1');
+        expect(entry.definition, `${name} missing definition`).toBeTruthy();
+        expect(entry.unit, `${name} missing unit`).toBeTruthy();
+        expect(PRIVACY_CLASSES).toContain(entry.privacy_class);
+        expect(entry.retention_hint, `${name} missing retention_hint`).toBeTruthy();
+        expect(entry.deprecated, `${name} deprecated must be null`).toBeNull();
+      }
+    });
+  });
+
 
   it('rejects malformed identity and chronology without inventing causality', () => {
     // Duplicate (boot_id, writer_id, sequence) — sequence total-orders same writer/boot only.

@@ -1,6 +1,6 @@
 # TASK-004 — Crash capture: bounded `crashes/` dir + signal handlers
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Wave: `1`
 - Owner: `-`
@@ -23,6 +23,7 @@ projection/health surfaces.
 - `src/core/observability/emit/crash.js` — NEW: `registerCrashCapture({root,writerId,bootId,now?}) → {ok:true,dispose}|{ok:false,reason}`; `readCrashReports(root) → {ok:true,crashes:[],coverage:{files,parsed,corrupt,expired}}|{ok:false,reason}`; dir creation, FIFO prune, atomic temp-rename write.
 
 ## Progress
+- 2026-09-26T11:03:00+07:00 · milestone: crash-capture green · last-green: 11/11 crash.test.js passed; 456/458 observability suite (2 rollout fails = pre-existing release-parity env) · files: src/core/observability/emit/crash.js, tests/core/observability/crash.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -75,3 +76,37 @@ Payload must NOT contain raw stack strings (paths leak) — store `error_kind`, 
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (ExecTask004, worktree .worktrees/task-004 @ branch handoff/task-004)
+SUMMARY: New `src/core/observability/emit/crash.js` — `registerCrashCapture({root,writerId,bootId,now?})` installs uncaughtException/unhandledRejection/SIGINT/SIGTERM handlers that write bounded `crashes/crash-<boot>-<seq>.json` records (temp-write+rename, FIFO cap 10, sync fs only, never throws) through the `sanitizeObserved` allowlist gate; `readCrashReports(root)` returns parsed records + `{files,parsed,corrupt,expired}` coverage. Original semantics preserved: signals remove-our-listener then re-`process.kill(self)` (delegate listener suppresses re-kill); sole-listener uncaught/unhandled print the original stack and `exit(1)` — re-throw was measured to exit 7, so the default is reproduced explicitly.
+TEST_PLAN_FOLLOWED: task §Test Cases 1-6 all implemented + 3 added subprocess semantic-preservation tests (SIGTERM die-by-signal, uncaughtException exit 1 + stderr stack, SIGINT delegate survives) covering AC2; plus non-Error reason and injected-clock cases (11 tests total).
+FILES_CHANGED:
+  - src/core/observability/emit/crash.js: NEW — registerCrashCapture/readCrashReports, MAX_CRASH_FILES=10, CRASH_EXPIRY_MS=30d; payload {kind,codes[],digest,signal|error_kind,exit_code}, digest = sha256 of normalized stack frames (fn+basename only, line:col stripped)
+  - tests/core/observability/crash.test.js: NEW — 11 tests
+TESTS_ADDED:
+  - tests/core/observability/crash.test.js: injected-error write, non-Error no-leak, 12-write FIFO cap, unwritable root io_*+silent, readCrashReports corrupt coverage, missing-dir empty, dispose restores listener counts, injected clock, SIGTERM/uncaughtException/SIGINT-delegate subprocess semantics
+RED_OUTPUT: |
+  FAIL tests/core/observability/crash.test.js
+  Error: Failed to load url ../../../src/core/observability/emit/crash.js ... Does the file exist?
+  Test Files 1 failed (1) — module absent; expected RED.
+VERIFICATION:
+  command: npx vitest run tests/core/observability/crash.test.js
+  result: 11 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/observability/crash.test.js (11 tests) 2484ms
+  output_excerpt: |
+    ✓ tests/core/observability/crash.test.js (11 tests)
+    22/23 files pass; FAIL rollout.test.js ×2:
+      - "recorder+projector ... hook suite unaffected" — nested `yarn vitest run tests/core/permissionPolicy.test.js` exits 1 because the worktree lacks node_modules/.bin ("Command \"vitest\" not found"; `npx vitest` itself passes 9/9 by resolving the parent repo's install)
+      - "npm pack version === ... docs:render:check green" — `yarn docs:render:check` reports DRIFT CLAUDE.md/AGENTS.md (gitignored generated files absent in worktree checkouts)
+ISSUES: 2 rollout.test.js failures are worktree-environment gaps (no .bin links, missing gitignored CLAUDE.md/AGENTS.md), NOT regressions — baseline rollout.test.js re-run on main checkout passes 8/8 (verified, 198s), and neither test touches crash code. Suite impact of this task: crash.test.js +11 pass, zero other changes.
+HANDOFF_TO_REVIEWER: yes — independent reviewer reruns both Verification Commands; INDEX marked pending_review.
+NEXT: ready for review
+NOTE: `signal`/`error_kind`/`exit_code`/`codes`/`digest` live in `payload` (sanitizeObserved drops non-allowlisted envelope fields — spec §7's envelope-level `signal|error_kind` cannot survive the write gate; payload placement keeps the same fields under the same names).

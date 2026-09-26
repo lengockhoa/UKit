@@ -11,7 +11,7 @@
  * redaction rules change so downstream readers can detect stale records.
  */
 
-export const REDACTION_VERSION = 'df-redact-3';
+export const REDACTION_VERSION = 'df-redact-4';
 
 /**
  * Envelope fields permitted on a persisted record (DF-FR01) plus the
@@ -39,6 +39,11 @@ export const ALLOWED_FIELDS = new Set([
   'payload',
   'origin',
   'redaction_version',
+  // DF2-FR01 v1.1 additive envelope fields: multi-agent correlation ids and
+  // the recorder's sampling policy stamp — additive, never required.
+  'agent_id',
+  'project_instance_id',
+  'sampling',
 ]);
 
 /**
@@ -157,8 +162,22 @@ export const ALLOWED_SUPPORT_PAYLOAD_FIELDS = new Set([
   'p95',
   'p99',
   'min',
-  'max',
   'mean',
+  // DF2-FR01 v1.1: metadata-only payload keys for the new semantic names —
+  // counts, kinds, opaque refs, verdict, detector, evidence_refs, crash
+  // codes/digest, and the sampling stamp shape. Never content fields.
+  'item_count',
+  'ref',
+  'trace_ref',
+  'execution_ref',
+  'verdict',
+  'detector',
+  'evidence_refs',
+  'cohort_key',
+  'codes',
+  'digest',
+  'policy_version',
+  'rate',
 ]);
 
 // --- size caps (prototype defaults per SPEC §14; freeze after measurement) ---

@@ -12,7 +12,7 @@ Cycle: C81 — Data Foundation & Flight Recorder live wiring (ship 3.1.0). Base:
 |TASK-001 | Schema v1.1: envelope fields + memory/retrieval/outcome/anomaly/crash names | P0 | M | ready | - | - | tasks/TASK-001.md |
 |TASK-002 | Recorder sampling policy (deterministic, critical never dropped) | P0 | M | ready | - | - | tasks/TASK-002.md |
 |TASK-003 | Sealed-segment `.zst` compression + `none` fallback | P1 | M | ready | - | - | tasks/TASK-003.md |
-|TASK-004 | Crash capture: bounded `crashes/` + signal handlers | P0 | S | ready | - | - | tasks/TASK-004.md |
+|TASK-004 | Crash capture: bounded `crashes/` + signal handlers | P0 | S | pending_review | - | - | tasks/TASK-004.md |
 |TASK-005 | Recorder lifecycle: memoized recorder, interval/exit flush, health | P0 | M | ready | - | - | tasks/TASK-005.md |
 |TASK-006 | Ingestion lane: stored telemetry → adapters → recorder | P0 | L | ready | - | - | tasks/TASK-006.md |
 |TASK-007 | Memory + retrieval instrumentation (metadata-only) | P1 | M | ready | - | - | tasks/TASK-007.md |

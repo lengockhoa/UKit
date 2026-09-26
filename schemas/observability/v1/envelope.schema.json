@@ -44,7 +44,13 @@
         "decision.made",
         "telemetry.dropped",
         "telemetry.recovered",
-        "telemetry.redacted"
+        "telemetry.redacted",
+        "memory.write",
+        "memory.retrieved",
+        "retrieval.query",
+        "outcome.observed",
+        "anomaly.detected",
+        "telemetry.crashed"
       ]
     },
     "schema_version": { "type": "integer", "const": 1 },
@@ -60,6 +66,17 @@
     "sequence": { "type": "integer", "minimum": 0 },
     "wall_time_utc": { "type": "string", "format": "date-time" },
     "monotonic_ns": { "type": ["number", "null"], "minimum": 0 },
+    "agent_id": { "type": ["string", "null"], "minLength": 1, "maxLength": 128, "description": "v1.1 additive: agent correlation id (UKIT_AGENT_ID or config agent.id)." },
+    "project_instance_id": { "type": ["string", "null"], "minLength": 1, "maxLength": 128, "description": "v1.1 additive: project instance correlation id." },
+    "sampling": {
+      "type": ["object", "null"],
+      "description": "v1.1 additive: sampling policy stamp applied to this record.",
+      "properties": {
+        "policy_version": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "rate": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "additionalProperties": true
+    },
     "importance": { "type": "string", "enum": ["low", "normal", "high", "critical"] },
     "privacy_class": { "type": "string", "enum": ["public", "internal", "sensitive", "private"] },
     "origin": {
@@ -92,10 +109,14 @@
         },
         "error_code": { "type": ["string", "null"] },
         "reason_code": { "type": ["string", "null"] },
-        "wait_code": { "type": ["string", "null"] },
         "confidence": {
-          "type": "string",
-          "enum": ["HEURISTIC", "STATISTICAL", "EVALUATOR", "CALIBRATED_MODEL", "MODEL_SELF_REPORT"]
+          "type": ["string", "object"],
+          "description": "v1: CONFIDENCE_TYPES enum string; v1.1 (anomaly.detected): {type: enum, value: number}. Enum values enforced by the JS validator: HEURISTIC|STATISTICAL|EVALUATOR|CALIBRATED_MODEL|MODEL_SELF_REPORT.",
+          "properties": {
+            "type": { "type": "string" },
+            "value": { "type": "number" }
+          },
+          "additionalProperties": true
         },
         "telemetry_complete": { "type": "boolean" }
       },

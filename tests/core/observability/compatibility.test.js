@@ -4,6 +4,7 @@ import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants
 import { SEMANTIC_REGISTRY, REASON_CODES } from '../../../src/core/observability/schema/registry.js';
 import {
   checkRegistryCompatibility,
+  checkReaderTolerance,
   validateEnvelopeSchemaVersion,
 } from '../../../src/core/observability/schema/compatibility.js';
 import { validateSemanticRecord } from '../../../src/core/observability/schema/validate.js';
@@ -125,13 +126,46 @@ describe('validateEnvelopeSchemaVersion — version gate', () => {
     const older = validateEnvelopeSchemaVersion(baseRecord({ schema_version: 0 }));
     expect(older.ok).toBe(false);
 
-    // Same major + unknown optional fields → tolerated (DF-FR03 additive-only).
+    // Same major: the version gate itself tolerates unknown optional fields —
+    // compatibility is judged ONLY on schema_version. The strict semantic
+    // validator is the layer that rejects unknown ENVELOPE fields.
     const withVendorField = baseRecord({ vendor_extension: { acme: true } });
     expect(validateEnvelopeSchemaVersion(withVendorField)).toEqual({ ok: true });
-    expect(validateSemanticRecord(withVendorField).ok).toBe(true);
+    const semantic = validateSemanticRecord(withVendorField);
+    expect(semantic.ok).toBe(false);
+    expect(semantic.errors.join(' ')).toMatch(/unknown envelope field/);
 
     expect(validateEnvelopeSchemaVersion(baseRecord({ schema_version: '1' })).ok).toBe(false);
     expect(validateEnvelopeSchemaVersion(null).ok).toBe(false);
+  });
+});
+
+describe('schema v1.1 reader tolerance (DF2-FR01)', () => {
+  it('v1 readers accept records carrying v1.1 envelope fields', () => {
+    // A v1.1 record is still schema_version 1: the additive fields pass the
+    // version gate untouched and validate under the current envelope.
+    const v11 = baseRecord({
+      semantic_name: 'memory.write',
+      privacy_class: 'sensitive',
+      agent_id: 'agent-claude-7',
+      project_instance_id: 'proj-inst-3fa9',
+      sampling: { policy_version: 'sampling-v1', rate: 0.5 },
+      payload: { kind: 'memory-note', item_count: 2, ref: 'mem-01HX' },
+    });
+    expect(validateEnvelopeSchemaVersion(v11)).toEqual({ ok: true });
+    const result = checkReaderTolerance(v11);
+    expect(result.ok).toBe(true);
+    expect(result.newerFields.sort()).toEqual(['agent_id', 'project_instance_id', 'sampling']);
+    const validation = validateSemanticRecord(v11);
+    expect(validation.errors).toEqual([]);
+    expect(validation.ok).toBe(true);
+  });
+
+  it('v1 readers flag only fields newer than their known set', () => {
+    const legacy = baseRecord();
+    const result = checkReaderTolerance(legacy);
+    expect(result.ok).toBe(true);
+    expect(result.newerFields).toEqual([]);
   });
 });
 

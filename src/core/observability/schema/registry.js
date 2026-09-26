@@ -14,6 +14,7 @@
 import { PRIVACY_CLASSES } from './constants.js';
 
 const V1 = '1';
+const V1_1 = '1.1';
 
 export const SEMANTIC_REGISTRY = Object.freeze({
   'execution.started': {
@@ -158,6 +159,55 @@ export const SEMANTIC_REGISTRY = Object.freeze({
     privacy_class: 'internal',
     retention_hint: 'retain',
     introduced_version: V1,
+    deprecated: null,
+  },
+  // --- schema v1.1 additions (DF2-FR01, append-only) ---
+  'memory.write': {
+    definition: 'A memory item was written to the store. Payload carries counts, kinds and an opaque ref — never content.',
+    unit: 'items',
+    privacy_class: 'sensitive',
+    retention_hint: 'aggregate',
+    introduced_version: V1_1,
+    deprecated: null,
+  },
+  'memory.retrieved': {
+    definition: 'Memory items were retrieved for a task. Payload carries counts, kinds and an opaque ref — never content.',
+    unit: 'items',
+    privacy_class: 'sensitive',
+    retention_hint: 'aggregate',
+    introduced_version: V1_1,
+    deprecated: null,
+  },
+  'retrieval.query': {
+    definition: 'A retrieval query ran against memory or context stores. Payload carries the query kind, result count and duration — never query text.',
+    unit: 'ms',
+    privacy_class: 'internal',
+    retention_hint: 'aggregate',
+    introduced_version: V1_1,
+    deprecated: null,
+  },
+  'outcome.observed': {
+    definition: 'A user or system outcome signal was observed and linked to a trace or execution ref. Payload carries verdict, kind, source and evidence_refs.',
+    unit: 'event',
+    privacy_class: 'internal',
+    retention_hint: 'retain',
+    introduced_version: V1_1,
+    deprecated: null,
+  },
+  'anomaly.detected': {
+    definition: 'A deterministic detector flagged an anomalous trace. Payload carries detector, kind, evidence_refs, typed confidence and cohort_key.',
+    unit: 'event',
+    privacy_class: 'internal',
+    retention_hint: 'retain',
+    introduced_version: V1_1,
+    deprecated: null,
+  },
+  'telemetry.crashed': {
+    definition: 'The host process crashed or exited abnormally; capture wrote a bounded crash file. Payload carries signal/error kind codes and a digest — never stacks or paths.',
+    unit: 'event',
+    privacy_class: 'internal',
+    retention_hint: 'retain',
+    introduced_version: V1_1,
     deprecated: null,
   },
 });

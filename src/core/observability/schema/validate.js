@@ -3,9 +3,10 @@
 //   validateSemanticRecord(record, context?) → { ok: boolean, errors: string[] }
 //
 // Validates one semantic envelope against SCHEMA_VERSION 1. Never throws:
-// malformed input returns { ok: false, errors }. Unknown optional fields are
-// tolerated (DF-FR03); unknown REQUIRED-field values (schema_version,
-// record_type, semantic_name, vocabularies) are rejected.
+// malformed input returns { ok: false, errors }. Unknown ENVELOPE fields
+// reject (the envelope is the frozen contract surface — DF2-FR01); unknown
+// payload fields are tolerated. Unknown REQUIRED-field values
+// (schema_version, record_type, semantic_name, vocabularies) are rejected.
 //
 // `context` is optional cross-record state for stream validation:
 //   { knownSpanIds?: Set<string>, seenSequences?: Set<string> }
@@ -17,6 +18,7 @@
 
 import {
   SCHEMA_VERSION,
+  ENVELOPE_FIELDS,
   REQUIRED_ENVELOPE_FIELDS,
   RECORD_TYPES,
   PRIVACY_CLASSES,
@@ -26,8 +28,23 @@ import {
 } from './constants.js';
 import { SEMANTIC_REGISTRY, REASON_CODES } from './registry.js';
 
-const OPTIONAL_ID_FIELDS = ['trace_id', 'span_id', 'parent_span_id', 'execution_id', 'session_id', 'project_ref'];
+const OPTIONAL_ID_FIELDS = [
+  'trace_id',
+  'span_id',
+  'parent_span_id',
+  'execution_id',
+  'session_id',
+  'project_ref',
+  'agent_id',
+  'project_instance_id',
+];
 const REASON_CODE_FIELDS = ['error_code', 'reason_code', 'wait_code'];
+// Fields a v1 reader knows about: the frozen envelope plus the stamp
+// sanitizeObserved adds before persistence. Anything else at the top level
+// is an unknown envelope field and rejects.
+const KNOWN_ENVELOPE_FIELDS = new Set([...ENVELOPE_FIELDS, 'redaction_version']);
+// DF2-FR01: correlation ids are bounded opaque strings.
+const MAX_ID_FIELD_CHARS = 128;
 const ISO_8601_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 
 function isPlainObject(value) {
@@ -106,8 +123,19 @@ function validatePayload(payload, errors) {
       errors.push(`payload.${field} ${JSON.stringify(code)} is not in the reason-code registry`);
     }
   }
-  if (payload.confidence !== undefined && !CONFIDENCE_TYPES.includes(payload.confidence)) {
-    errors.push(`payload.confidence must be one of ${CONFIDENCE_TYPES.join('|')}`);
+  // Confidence is either the typed enum (v1) or the v1.1 scored shape
+  // {type: CONFIDENCE_TYPE, value: finite number} used by anomaly.detected.
+  if (payload.confidence !== undefined && payload.confidence !== null) {
+    if (isPlainObject(payload.confidence)) {
+      if (!CONFIDENCE_TYPES.includes(payload.confidence.type)) {
+        errors.push(`payload.confidence.type must be one of ${CONFIDENCE_TYPES.join('|')} (got ${JSON.stringify(payload.confidence.type)})`);
+      }
+      if (typeof payload.confidence.value !== 'number' || !Number.isFinite(payload.confidence.value)) {
+        errors.push('payload.confidence.value must be a finite number');
+      }
+    } else if (!CONFIDENCE_TYPES.includes(payload.confidence)) {
+      errors.push(`payload.confidence must be one of ${CONFIDENCE_TYPES.join('|')}`);
+    }
   }
   if (payload.telemetry_complete !== undefined && typeof payload.telemetry_complete !== 'boolean') {
     errors.push('payload.telemetry_complete must be a boolean');
@@ -126,6 +154,16 @@ export function validateSemanticRecord(record, context) {
 
   if (!isPlainObject(record)) {
     return { ok: false, errors: ['record must be a plain object'] };
+  }
+
+
+  // The envelope is the frozen contract surface: any top-level key outside
+  // the known field set (envelope + the persisted redaction stamp) rejects.
+  // New fields arrive only via schema-versioned additive releases.
+  for (const key of Object.keys(record)) {
+    if (!KNOWN_ENVELOPE_FIELDS.has(key)) {
+      errors.push(`unknown envelope field: ${key}`);
+    }
   }
 
   for (const field of REQUIRED_ENVELOPE_FIELDS) {
@@ -196,6 +234,30 @@ export function validateSemanticRecord(record, context) {
     const value = record[field];
     if (value !== undefined && value !== null && typeof value !== 'string') {
       errors.push(`${field} must be a string or null`);
+    }
+  }
+
+  // DF2-FR01 v1.1 additive shapes — correlation ids are bounded opaque
+  // strings; sampling stamps the policy that produced this record.
+  for (const field of ['agent_id', 'project_instance_id']) {
+    const value = record[field];
+    if (value !== undefined && value !== null) {
+      if (typeof value !== 'string' || value.length === 0 || value.length > MAX_ID_FIELD_CHARS) {
+        errors.push(`${field} must be a non-empty string of at most ${MAX_ID_FIELD_CHARS} characters`);
+      }
+    }
+  }
+  if (record.sampling !== undefined && record.sampling !== null) {
+    const sampling = record.sampling;
+    if (!isPlainObject(sampling)) {
+      errors.push('sampling must be an object {policy_version, rate}');
+    } else {
+      if (!isNonEmptyString(sampling.policy_version) || sampling.policy_version.length > MAX_ID_FIELD_CHARS) {
+        errors.push(`sampling.policy_version must be a non-empty string of at most ${MAX_ID_FIELD_CHARS} characters`);
+      }
+      if (typeof sampling.rate !== 'number' || !Number.isFinite(sampling.rate) || sampling.rate < 0 || sampling.rate > 1) {
+        errors.push('sampling.rate must be a number in [0, 1]');
+      }
     }
   }
 

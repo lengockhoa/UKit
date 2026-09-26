@@ -41,6 +41,12 @@ dependency is durable local persistence, so they map to
 | telemetry.dropped | filesystem-guarantees |
 | telemetry.recovered | filesystem-guarantees |
 | telemetry.redacted | filesystem-guarantees |
+| memory.write | filesystem-guarantees |
+| memory.retrieved | filesystem-guarantees |
+| retrieval.query | filesystem-guarantees |
+| outcome.observed | filesystem-guarantees |
+| anomaly.detected | filesystem-guarantees |
+| telemetry.crashed | filesystem-guarantees |
 
 ## Field → capability cells
 
@@ -81,6 +87,22 @@ dependency is durable local persistence, so they map to
 | payload.verdict | verification.completed | observed | unsupported | tested | file-claude-completion-gate probe-omp-completion |
 | payload.item_kind | decision.made | observed | observed | tested | file-fileops |
 | payload.count | telemetry.recovered | observed | observed | tested | file-fileops |
+| agent_id | envelope | observed | observed | tested | file-fileops |
+| project_instance_id | envelope | observed | observed | tested | file-fileops |
+| sampling | envelope | observed | observed | tested | file-fileops |
+| payload.item_count | memory.write | observed | observed | tested | file-fileops |
+| payload.ref | memory.write | observed | observed | tested | file-fileops |
+| payload.item_count | memory.retrieved | observed | observed | tested | file-fileops |
+| payload.ref | memory.retrieved | observed | observed | tested | file-fileops |
+| payload.item_count | retrieval.query | observed | observed | tested | file-fileops |
+| payload.verdict | outcome.observed | observed | observed | tested | file-fileops |
+| payload.trace_ref | outcome.observed | observed | observed | tested | file-fileops |
+| payload.evidence_refs | outcome.observed | observed | observed | tested | file-fileops |
+| payload.detector | anomaly.detected | observed | observed | tested | file-fileops |
+| payload.evidence_refs | anomaly.detected | observed | observed | tested | file-fileops |
+| payload.cohort_key | anomaly.detected | observed | observed | tested | file-fileops |
+| payload.codes | telemetry.crashed | observed | observed | tested | file-fileops |
+| payload.digest | telemetry.crashed | observed | observed | tested | file-fileops |
 
 ## Explicit unknowns carried verbatim (SPEC §7)
 

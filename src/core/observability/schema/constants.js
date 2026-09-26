@@ -26,6 +26,11 @@ export const ENVELOPE_FIELDS = Object.freeze([
   'privacy_class',
   'origin',
   'payload',
+  // DF2-FR01 v1.1 additive optional fields (introduced_version '1.1') —
+  // multi-agent correlation ids and the recorder's sampling policy stamp.
+  'agent_id',
+  'project_instance_id',
+  'sampling',
 ]);
 
 export const REQUIRED_ENVELOPE_FIELDS = Object.freeze([
