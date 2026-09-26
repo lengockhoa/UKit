@@ -2,7 +2,11 @@
 
 All notable changes to UKit are documented here.
 
-## 3.0.11 - 2026-09-26
+## 3.0.12 - 2026-09-26
+
+- Re-publish of the 3.0.11 content: npm staged-publish left 3.0.11 in limbo (E409 "previously staged version"); re-published as 3.0.12 — same tree, version bump only.
+
+## 3.0.11 - 2026-09-26 (staged, never published)
 
 - **C80 bug-sweep fix cycle — all 23 confirmed/high-confidence execution-path bugs fixed** (`docs/AI_HANDOFF/REPORT-C80-bug-sweep.md`):
   - Index CLIs (`query-index`, `triage`, `resolve-context`, `verify-context`, `impact-context`, `route-task`): top-level try/catch error boundary — unhandled-rejection crashes become clean exit(1) (C80-01..06).
