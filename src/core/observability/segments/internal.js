@@ -10,11 +10,38 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 export const ACTIVE_FILE = 'active.jsonl';
 export const STATE_FILE = '_state.json';
 export const QUARANTINE_DIR = 'quarantine';
 export const SEALED_RE = /^seg-(\d+)-([A-Za-z0-9_-]+)-([A-Za-z0-9_-]+)\.jsonl$/;
+export const SEALED_ZST_RE = /^seg-(\d+)-([A-Za-z0-9_-]+)-([A-Za-z0-9_-]+)\.jsonl\.zst$/;
+
+// Meta sidecar `compression` field values (SPEC §10): 'zst' sealed via
+// zlib.zstdCompressSync, 'none' plain JSONL (legacy segments and Node <22.15).
+export const COMPRESSION_ZST = 'zst';
+export const COMPRESSION_NONE = 'none';
+
+/** zlib provider for a policy/opts object — injectable for tests (policy.zlib). */
+export function zlibOf(source) {
+  const z = source && source.zlib;
+  return z && typeof z === 'object' ? z : zlib;
+}
+
+let zstdProbe;
+
+/**
+ * True when zstd compression is usable on this runtime (Node ≥22.15).
+ * Presence-checked against `zlib.zstdCompressSync`; the real-zlib result is
+ * cached per process — an injected `source.zlib` is evaluated every call.
+ */
+export function zstdAvailable(source) {
+  const z = source && source.zlib !== undefined ? zlibOf(source) : null;
+  if (z) return typeof z.zstdCompressSync === 'function';
+  if (zstdProbe === undefined) zstdProbe = typeof zlib.zstdCompressSync === 'function';
+  return zstdProbe;
+}
 
 export const DEFAULT_IO_TIMEOUT_MS = 5000;
 
@@ -136,7 +163,11 @@ export async function resolveFileInDir(filePath, timeoutMs = DEFAULT_IO_TIMEOUT_
 }
 
 export function metaPathFor(segmentPath) {
-  return segmentPath.replace(/\.jsonl$/, '.meta.json');
+  // Per-format sidecar: a .zst segment pairs with seg-*.jsonl.zst.meta.json so
+  // an orphaned plain .jsonl (crash mid-seal) can never inherit the zst meta.
+  return segmentPath.endsWith('.jsonl.zst')
+    ? `${segmentPath}.meta.json`
+    : segmentPath.replace(/\.jsonl$/, '.meta.json');
 }
 
 export function sha256Buffer(buf) {
@@ -181,11 +212,12 @@ export function sanitizeNameComponent(value) {
 
 /**
  * Enumerate the segment directory.
- * → { ok: true, sealed: [{ name, seq, path, size }], active: { path, size } | null,
+ * → { ok: true, sealed: [{ name, seq, path, size, compressed }], active: { path, size } | null,
  *     skipped: [{ name, reason }] }
  *   | { ok: false, reason }
- * Symlinks are never followed — reported as skipped. Foreign .jsonl files that
- * match neither the active nor sealed naming scheme are skipped, never read.
+ * Symlinks are never followed — reported as skipped. Foreign .jsonl/.jsonl.zst
+ * files that match neither the active nor sealed naming scheme are skipped,
+ * never read. `compressed` marks seg-*.jsonl.zst entries (zstd-sealed).
  */
 export async function listSegments(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
   let entries;
@@ -201,7 +233,7 @@ export async function listSegments(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
   for (const entry of entries) {
     const name = entry.name;
     if (name === QUARANTINE_DIR || name === STATE_FILE || name.endsWith('.meta.json')) continue;
-    if (!name.endsWith('.jsonl')) continue;
+    if (!name.endsWith('.jsonl') && !name.endsWith('.jsonl.zst')) continue;
     if (entry.isSymbolicLink()) {
       skipped.push({ name, reason: 'symlink_skipped' });
       continue;
@@ -223,8 +255,10 @@ export async function listSegments(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
       continue;
     }
     const m = SEALED_RE.exec(name);
-    if (m) {
-      sealed.push({ name, seq: Number.parseInt(m[1], 10), path: full, size });
+    const mz = m ? null : SEALED_ZST_RE.exec(name);
+    if (m || mz) {
+      const hit = m || mz;
+      sealed.push({ name, seq: Number.parseInt(hit[1], 10), path: full, size, compressed: Boolean(mz) });
     } else {
       skipped.push({ name, reason: 'unrecognized_segment_name' });
     }
@@ -233,7 +267,7 @@ export async function listSegments(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
   return { ok: true, sealed, active, skipped };
 }
 
-/** Total bytes held in live .jsonl segment files (meta/state excluded). */
+/** Total bytes held in live segment files (meta/state excluded). */
 export function totalSegmentBytes(listing) {
   let total = listing.active ? listing.active.size : 0;
   for (const seg of listing.sealed) total += seg.size;

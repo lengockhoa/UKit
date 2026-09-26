@@ -31,14 +31,15 @@ import {
 } from './internal.js';
 
 /**
- * Move a corrupt sealed segment (and its meta sidecar) into `quarantine/`.
+ * Move a corrupt sealed segment (.jsonl or .jsonl.zst, and its meta sidecar)
+ * into `quarantine/`.
  * The segment is never deleted and never silently repaired — it is preserved
  * for inspection outside the live read path.
  */
 export async function quarantineSegment(root, segmentName, reason, opts = {}) {
   const timeoutMs = Number.isFinite(opts.ioTimeoutMs) ? opts.ioTimeoutMs : DEFAULT_IO_TIMEOUT_MS;
   const base = path.basename(String(segmentName));
-  if (base !== segmentName || !base.endsWith('.jsonl')) {
+  if (base !== segmentName || !(base.endsWith('.jsonl') || base.endsWith('.jsonl.zst'))) {
     return { ok: false, reason: 'unsafe_path' };
   }
   const quarantineDir = path.join(root, QUARANTINE_DIR);

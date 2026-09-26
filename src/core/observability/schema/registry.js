@@ -362,6 +362,13 @@ export const REASON_CODES = Object.freeze({
     deprecated: null,
     privacy_class: 'internal',
   },
+  CONFIG_INVALID: {
+    definition: 'Sampling configuration was malformed; sampling disabled for this boot.',
+    unit: null,
+    introduced_version: V1_1,
+    deprecated: null,
+    privacy_class: 'internal',
+  },
 });
 
 // Guard: registry privacy classes must stay inside the frozen vocabulary.

@@ -3,7 +3,7 @@
  *
  * Typed reader over the append-only JSONL segment store.
  *
- *   readSegments(root, { fromInclusive?, limit?, ioTimeoutMs? })
+ *   readSegments(root, { fromInclusive?, limit?, ioTimeoutMs?, zlib? })
  *     → AsyncIterable<record> with attached:
  *         .coverage → { expired_segments, quarantined_segments, corrupt_lines,
  *                       partial_tail_bytes, cursor_missed, degraded[] }
@@ -19,6 +19,10 @@
  * Integrity: every sealed segment's sha256 is verified against its meta
  * sidecar before a single row is served; a mismatch or missing meta sends the
  * segment to quarantine/ — corrupt data is never falsified into the stream.
+ * seg-*.jsonl.zst payloads are decoded via zlib.zstdDecompressSync after the
+ * checksum passes (checksum covers the stored bytes); a decode failure is
+ * quarantined like a corrupt .jsonl, and a missing decoder on old Node
+ * degrades 'zstd_unavailable' instead of throwing.
  * A partial tail row in the active segment (hard-kill artifact) is skipped
  * and counted, never parsed. Symlinked or foreign-named files are never
  * followed or read.
@@ -38,6 +42,7 @@ import {
   resolveRoot,
   sha256Buffer,
   withTimeout,
+  zlibOf,
 } from './internal.js';
 
 export function readSegments(root, opts = {}) {
@@ -128,6 +133,35 @@ export function readSegments(root, opts = {}) {
           degrade(`quarantine_failed:${q.reason}`, seg.name);
         }
         continue;
+      }
+      if (seg.compressed) {
+        const decompress = zlibOf(opts).zstdDecompressSync;
+        let decoded = null;
+        if (typeof decompress !== 'function') {
+          // Old Node can't decode — degrade typed, never claim the records.
+          degrade('zstd_unavailable', seg.name);
+          continue;
+        }
+        try {
+          decoded = decompress(buf);
+        } catch {
+          decoded = null;
+        }
+        if (decoded === null || decoded.length === 0) {
+          // Stored bytes verified but not a valid/non-empty zstd stream →
+          // corrupt like a bad .jsonl: quarantine, never falsify rows.
+          const q = await quarantineSegment(resolved.root, seg.name, 'decode_failed', {
+            ioTimeoutMs: timeoutMs,
+          });
+          if (q.ok) {
+            coverage.quarantined_segments += 1;
+            degrade('decode_failed_quarantined', seg.name);
+          } else {
+            degrade(`quarantine_failed:${q.reason}`, seg.name);
+          }
+          continue;
+        }
+        buf = decoded;
       }
       const text = buf.toString('utf8');
       const complete = text.endsWith('\n') ? text.slice(0, -1) : text;

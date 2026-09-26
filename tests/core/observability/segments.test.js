@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import zlib from 'node:zlib';
 
 import { readSegments } from '../../../src/core/observability/segments/readSegments.js';
 import { recoverTail } from '../../../src/core/observability/segments/recovery.js';
@@ -11,6 +12,10 @@ import {
   rotateIfNeeded,
   enforceRetention,
 } from '../../../src/core/observability/segments/retention.js';
+import {
+  metaPathFor,
+  zstdAvailable,
+} from '../../../src/core/observability/segments/internal.js';
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
 
 const tmpRoots = [];
@@ -68,7 +73,11 @@ function liveSegmentBytes(root) {
 }
 
 function sealedNames(root) {
-  return fs.readdirSync(root).filter((n) => /^seg-.*\.jsonl$/.test(n)).sort();
+  return fs.readdirSync(root).filter((n) => /^seg-.*\.jsonl(\.zst)?$/.test(n)).sort();
+}
+
+function sealedMeta(root, name) {
+  return JSON.parse(fs.readFileSync(metaPathFor(path.join(root, name)), 'utf8'));
 }
 
 async function collect(root, opts) {
@@ -93,7 +102,7 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
     expect(sealed.length).toBeGreaterThanOrEqual(2);
 
     for (const name of sealed) {
-      const meta = JSON.parse(fs.readFileSync(path.join(root, name.replace(/\.jsonl$/, '.meta.json')), 'utf8'));
+      const meta = sealedMeta(root, name);
       expect(meta.checksum).toMatch(/^sha256:[0-9a-f]{64}$/);
       const actual = 'sha256:' + crypto.createHash('sha256').update(fs.readFileSync(path.join(root, name))).digest('hex');
       expect(meta.checksum).toBe(actual);
@@ -154,7 +163,10 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
     const root = tmp();
     const probe = rec(8, { importance: 'high' });
     const cap = recordBytes(probe) * 3 + 8;
-    const policy = { ...BIG, maxSegmentBytes: recordBytes(probe), maxTotalBytes: cap };
+    // 'none' compression keeps the cap math in raw record bytes — this case
+    // is about eviction order and the disabled latch, not payload encoding.
+    const NONE = { zlib: { zstdCompressSync: undefined } };
+    const policy = { ...BIG, ...NONE, maxSegmentBytes: recordBytes(probe), maxTotalBytes: cap };
 
     for (let i = 1; i <= 8; i++) {
       const importance = i <= 4 ? 'low' : 'high';
@@ -171,7 +183,7 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
 
     // Unhittable cap → typed disabled state, never unbounded growth.
     const root2 = tmp();
-    const tiny = { ...BIG, maxSegmentBytes: recordBytes(probe), maxTotalBytes: 8 };
+    const tiny = { ...BIG, ...NONE, maxSegmentBytes: recordBytes(probe), maxTotalBytes: 8 };
     const res = await appendRecord(root2, rec(1), tiny);
     expect(res.ok).toBe(false);
     expect(res.reason).toBe('disabled');
@@ -318,5 +330,165 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
     expect(miss.coverage.cursor_missed).toBe(true);
     // Contract: a missed cursor still yields ALL retained records.
     expect(miss.records.map((r) => r.sequence)).toEqual([4, 5, 6]);
+  });
+});
+
+describe('sealed-segment .zst compression (TASK-003)', () => {
+  const SMALL = { ...BIG, maxSegmentBytes: 1024 };
+
+  it('seals to .zst when zstd is available and readSegments decodes transparently', async () => {
+    const root = tmp();
+    const inputs = [];
+    const policy = { ...SMALL, maxSegmentBytes: recordBytes(rec(1)) * 3 };
+    for (let i = 1; i <= 6; i++) {
+      const r = rec(i);
+      inputs.push(r);
+      expect((await appendRecord(root, r, policy)).ok).toBe(true);
+    }
+    // Force-seal the active tail (active.jsonl itself is never compressed).
+    expect((await rotateIfNeeded(root, { ...policy, maxSegmentAgeMs: 0 })).rotated).toBe(true);
+
+    const sealed = sealedNames(root);
+    expect(sealed.length).toBe(2);
+    if (!zstdAvailable()) {
+      // Dev Node <22.15: the 'none' contract applies to the real path too.
+      for (const name of sealed) {
+        expect(name.endsWith('.jsonl')).toBe(true);
+        expect(sealedMeta(root, name).compression).toBe('none');
+      }
+    } else {
+      expect(sealed.every((n) => n.endsWith('.jsonl.zst'))).toBe(true);
+      let decoded = '';
+      for (const name of sealed) {
+        const meta = sealedMeta(root, name);
+        expect(meta.compression).toBe('zst');
+        const stored = fs.readFileSync(path.join(root, name));
+        expect(meta.checksum).toBe(
+          'sha256:' + crypto.createHash('sha256').update(stored).digest('hex'),
+        );
+        decoded += zlib.zstdDecompressSync(stored).toString('utf8');
+      }
+      // Byte-identical record stream: decompressed payload === appended lines.
+      expect(decoded).toBe(inputs.map((r) => `${JSON.stringify(r)}\n`).join(''));
+    }
+
+    const { records, ok } = await collect(root);
+    expect(ok).toBe(true);
+    expect(records.map((r) => JSON.stringify(r))).toEqual(inputs.map((r) => JSON.stringify(r)));
+  });
+
+  it('falls back to compression none when zstd is unavailable (injected zlib)', async () => {
+    const root = tmp();
+    const policy = { ...SMALL, maxSegmentBytes: recordBytes(rec(1)), zlib: { zstdCompressSync: undefined } };
+    expect(zstdAvailable(policy)).toBe(false);
+    await appendRecord(root, rec(1), policy);
+    await appendRecord(root, rec(2), policy); // seals segment holding rec(1)
+
+    const sealed = sealedNames(root);
+    expect(sealed.length).toBe(1);
+    expect(sealed[0].endsWith('.jsonl')).toBe(true);
+    expect(sealed[0].endsWith('.zst')).toBe(false);
+    expect(sealedMeta(root, sealed[0]).compression).toBe('none');
+
+    const { records, ok } = await collect(root);
+    expect(ok).toBe(true);
+    expect(records.map((r) => r.sequence)).toEqual([1, 2]);
+  });
+
+  it('quarantines a truncated .zst sealed segment like a corrupt .jsonl', async () => {
+    if (!zstdAvailable()) return; // .zst cannot be produced on this Node; row 2 covers 'none'
+    const root = tmp();
+    const small = { ...SMALL, maxSegmentBytes: recordBytes(rec(1)) };
+    await appendRecord(root, rec(1), small);
+    await appendRecord(root, rec(2), small); // seals rec(1) as .zst
+
+    const zst = sealedNames(root).find((n) => n.endsWith('.jsonl.zst'));
+    expect(zst).toBeTruthy();
+    const zstPath = path.join(root, zst);
+    const stored = fs.readFileSync(zstPath);
+    fs.writeFileSync(zstPath, stored.subarray(0, Math.max(1, stored.length - 4)));
+
+    const { records, coverage, ok } = await collect(root);
+    expect(ok).toBe(false);
+    expect(coverage.quarantined_segments).toBe(1);
+    expect(fs.existsSync(zstPath)).toBe(false);
+    expect(fs.existsSync(path.join(root, 'quarantine', zst))).toBe(true);
+    expect(records.map((r) => r.sequence)).toEqual([2]);
+  });
+
+  it('enumerates legacy .jsonl and new .jsonl.zst segments in sealed order', async () => {
+    const root = tmp();
+    const line1 = `${JSON.stringify(rec(1))}\n`;
+    fs.writeFileSync(path.join(root, '_state.json'), JSON.stringify({ next_segment_seq: 2 }));
+    fs.writeFileSync(path.join(root, 'seg-000001-legacy-w.jsonl'), line1);
+    fs.writeFileSync(
+      path.join(root, 'seg-000001-legacy-w.meta.json'),
+      JSON.stringify({
+        sealed_seq: 1,
+        compression: 'none',
+        checksum: 'sha256:' + crypto.createHash('sha256').update(Buffer.from(line1, 'utf8')).digest('hex'),
+      }),
+    );
+
+    const small = { ...SMALL, maxSegmentBytes: recordBytes(rec(2)) };
+    await appendRecord(root, rec(2), small);
+    await appendRecord(root, rec(3), small); // seals seq 2
+
+    const sealed = sealedNames(root);
+    expect(sealed.length).toBe(2);
+    expect(sealed[0]).toBe('seg-000001-legacy-w.jsonl');
+    if (zstdAvailable()) expect(sealed[1].endsWith('.jsonl.zst')).toBe(true);
+
+    const { records, ok } = await collect(root);
+    expect(ok).toBe(true);
+    expect(records.map((r) => r.sequence)).toEqual([1, 2, 3]);
+  });
+
+  it('preserves (boot,writer,sequence) ordering across compressed sealed segments', async () => {
+    const root = tmp();
+    const small = { ...SMALL, maxSegmentBytes: recordBytes(rec(1)) * 2 };
+    for (let i = 0; i < 8; i++) {
+      await Promise.all([
+        appendRecord(root, rec(i, { writer_id: 'wA', boot_id: 'bA', record_id: `zA-${i}` }), small),
+        appendRecord(root, rec(i, { writer_id: 'wB', boot_id: 'bB', record_id: `zB-${i}` }), small),
+      ]);
+    }
+    if (zstdAvailable()) {
+      expect(sealedNames(root).some((n) => n.endsWith('.jsonl.zst'))).toBe(true);
+    }
+    const { records, ok } = await collect(root);
+    expect(ok).toBe(true);
+    expect(records.length).toBe(16);
+    const seqA = records.filter((r) => r.writer_id === 'wA').map((r) => r.sequence);
+    const seqB = records.filter((r) => r.writer_id === 'wB').map((r) => r.sequence);
+    expect(seqA).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(seqB).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+  });
+
+  it('treats a zero-byte .zst payload as corrupt and quarantines it', async () => {
+    const root = tmp();
+    const name = 'seg-000001-b-w.jsonl.zst';
+    fs.writeFileSync(path.join(root, name), Buffer.alloc(0));
+    fs.writeFileSync(
+      path.join(root, `${name}.meta.json`),
+      JSON.stringify({
+        sealed_seq: 1,
+        compression: 'zst',
+        checksum: 'sha256:' + crypto.createHash('sha256').update(Buffer.alloc(0)).digest('hex'),
+      }),
+    );
+    await appendRecord(root, rec(9), BIG); // live record alongside the forged file
+
+    const { records, coverage } = await collect(root);
+    expect(records.map((r) => r.sequence)).toEqual([9]);
+    if (zstdAvailable()) {
+      // Decode attempted, fails → quarantined like a corrupt .jsonl.
+      expect(coverage.quarantined_segments).toBe(1);
+      expect(fs.existsSync(path.join(root, 'quarantine', name))).toBe(true);
+    } else {
+      // No decoder on this Node → typed degrade, never a record.
+      expect(coverage.quarantined_segments).toBe(0);
+      expect(coverage.degraded.some((d) => d.reason === 'zstd_unavailable' && d.file === name)).toBe(true);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { createRecorder } from '../../../src/core/observability/emit/recorder.js';
-import { resolveStage } from '../../../src/core/observability/emit/config.js';
+import { resolveStage, resolveSampling, resetSamplingConfigInvalid } from '../../../src/core/observability/emit/config.js';
 import { readSegments } from '../../../src/core/observability/segments/readSegments.js';
 import { sanitizeObserved } from '../../../src/core/observability/privacy/sanitizeObserved.js';
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
@@ -265,5 +265,186 @@ describe('recorder — bounded emit, spans, stage gate, deadline flush', () => {
     expect(report.bench).toBe('analytics');
     expect(report.equivalent_to_direct).toBe(true);
     expect(report.coverage.traces).toBe(5);
+  });
+});
+
+// --- TASK-002 (DF2-FR02): deterministic, config-driven sampling ---------
+
+function recIds(n, prefix = 'rec') {
+  return Array.from({ length: n }, (_, i) => `${prefix}-${i}`);
+}
+
+// Reference reimplementation of the seeded bucket decider in recorder.js —
+// murmur-like hash, bucket = h % 10000, keep iff bucket < round(rate*10000).
+function bucket(recordId, seed) {
+  let h = (seed >>> 0) ^ recordId.length;
+  for (let i = 0; i < recordId.length; i++) {
+    h = Math.imul(h ^ recordId.charCodeAt(i), 0x5bd1e995);
+    h ^= h >>> 13;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x5bd1e995);
+  h ^= h >>> 15;
+  return (h >>> 0) % 10000;
+}
+
+function samplingConfig(rates, policy_version = 'v1-test') {
+  return { observability: { stage: 'default', sampling: { policy_version, rates } } };
+}
+
+describe('recorder — sampling policy (DF2-FR02)', () => {
+  // resolveSampling's malformed-config latch is a one-shot per BOOT (a
+  // process-level flag by design); each test here is its own boot.
+  beforeEach(() => resetSamplingConfigInvalid());
+  it('rate 0.5 on low drops ~50% deterministically; same seed → same drops', async () => {
+    const ids = recIds(200);
+    const records = ids.map((id, i) => rec(i + 1, { record_id: id, importance: 'low' }));
+    const seed = 42;
+    const written = [];
+    const writer = async (r) => { written.push(r); return { ok: true }; };
+    const recorder = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: samplingConfig({ low: 0.5 }),
+      writer,
+      samplingSeed: seed,
+    });
+
+    let dropped = 0;
+    for (const record of records) if (recorder.emit(record).status === 'dropped') dropped += 1;
+
+    const expectedDrop = ids.filter((id) => bucket(id, seed) >= 5000).length;
+    expect(dropped).toBe(expectedDrop);
+    expect(dropped).toBeGreaterThan(60);
+    expect(dropped).toBeLessThan(140);
+    expect(recorder.health().dropped_sampled).toBe(expectedDrop);
+    const droppedId = ids.find((id) => bucket(id, seed) >= 5000);
+    expect(recorder.emit(rec(999, { record_id: droppedId, importance: 'low' })))
+      .toEqual({ status: 'dropped', reason: 'sampled-out' });
+
+    // Determinism: a second recorder at the same seed drops the same ids.
+    const recorder2 = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: samplingConfig({ low: 0.5 }),
+      writer: async () => ({ ok: true }),
+      samplingSeed: seed,
+    });
+    const drops2 = records.map((record) => recorder2.emit(record).status);
+    expect(drops2.filter((s) => s === 'dropped').length).toBe(expectedDrop);
+
+    const flush = await recorder.flush({ deadlineMs: 5000 });
+    expect(flush.status).toBe('ok');
+    const kept = written.filter((r) => r.semantic_name !== 'telemetry.dropped');
+    expect(kept.length).toBe(200 - expectedDrop);
+    for (const record of kept) {
+      expect(record.sampling).toEqual({ policy_version: 'v1-test', rate: 0.5 });
+    }
+  });
+
+  it('critical is never sampled: rates.critical 0 still admits every critical record', async () => {
+    const written = [];
+    const writer = async (r) => { written.push(r); return { ok: true }; };
+    const recorder = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: samplingConfig({ low: 0, normal: 0, high: 0, critical: 0 }),
+      writer,
+      samplingSeed: 7,
+    });
+    for (let i = 1; i <= 50; i++) {
+      expect(recorder.emit(rec(i, { importance: 'critical' })).status).toBe('accepted');
+    }
+    for (let i = 51; i <= 60; i++) {
+      expect(recorder.emit(rec(i)).status).toBe('dropped');
+    }
+    expect(recorder.health().dropped_sampled).toBe(10);
+    const flush = await recorder.flush({ deadlineMs: 5000 });
+    expect(flush.status).toBe('ok');
+    const kept = written.filter((r) => r.semantic_name !== 'telemetry.dropped');
+    expect(kept.length).toBe(50);
+    expect(kept.every((r) => r.importance === 'critical')).toBe(true);
+    // The stamp reports the effective rate — critical is kept at certainty.
+    expect(kept.every((r) => r.sampling?.rate === 1)).toBe(true);
+  });
+
+  it("malformed sampling:{rates:'nope'} → sampling off, CONFIG_INVALID counted once per boot, records still queued", async () => {
+    const written = [];
+    const badConfig = { observability: { stage: 'default', sampling: { policy_version: 'v1-test', rates: 'nope' } } };
+    expect(resolveSampling(badConfig)).toBeNull();
+    expect(resolveSampling({ observability: { sampling: { rates: { low: 0.5 } } } })).toBeNull(); // no policy_version
+    expect(resolveSampling({ observability: { sampling: { policy_version: 'v', rates: { bogus: 0.5 } } } })).toBeNull(); // unknown level
+    expect(resolveSampling({ observability: { sampling: { policy_version: 'v', rates: { low: 1.5 } } } })).toBeNull(); // out of range
+    expect(resolveSampling(STAGED)).toBeNull(); // absent → off, no flag
+    const recorder = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: badConfig,
+      writer: async (r) => { written.push(r); return { ok: true }; },
+    });
+    for (let i = 1; i <= 5; i++) expect(recorder.emit(rec(i)).status).toBe('accepted');
+    const flush = await recorder.flush({ deadlineMs: 5000 });
+    expect(flush.status).toBe('ok');
+    const flagged = written.filter((r) => r.semantic_name === 'telemetry.dropped');
+    expect(flagged.length).toBe(1);
+    expect(flagged[0].payload.reason_code).toBe('CONFIG_INVALID');
+    expect(flagged[0].payload.dropped_count).toBe(1);
+    expect(written.filter((r) => r.semantic_name !== 'telemetry.dropped').length).toBe(5);
+    // One-shot per boot: a second flush does not re-emit the flag.
+    await recorder.flush({ deadlineMs: 5000 });
+    expect(written.filter((r) => r.semantic_name === 'telemetry.dropped').length).toBe(1);
+  });
+
+  it('emitted records carry sampling:{policy_version,rate}; missing rates default to 1.0', async () => {
+    const written = [];
+    const recorder = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: samplingConfig({ normal: 1 }),
+      writer: async (r) => { written.push(r); return { ok: true }; },
+      samplingSeed: 1,
+    });
+    expect(recorder.emit(rec(1)).status).toBe('accepted');
+    expect(recorder.emit(rec(2, { importance: 'high' })).status).toBe('accepted');
+    await recorder.flush({ deadlineMs: 5000 });
+    expect(written[0].sampling).toEqual({ policy_version: 'v1-test', rate: 1 });
+    expect(written[1].sampling).toEqual({ policy_version: 'v1-test', rate: 1 });
+  });
+
+  it('no observability.sampling key → no sampling, no stamp, no self-records', async () => {
+    const written = [];
+    const recorder = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: STAGED,
+      writer: async (r) => { written.push(r); return { ok: true }; },
+    });
+    for (let i = 1; i <= 10; i++) expect(recorder.emit(rec(i)).status).toBe('accepted');
+    const flush = await recorder.flush({ deadlineMs: 5000 });
+    expect(flush.written).toBe(10);
+    expect(written.every((r) => r.sampling === undefined)).toBe(true);
+    expect(written.some((r) => r.semantic_name === 'telemetry.dropped')).toBe(false);
+    expect(recorder.health().dropped_sampled).toBe(0);
+  });
+
+  it('sampled drops aggregate into one telemetry.dropped{SAMPLED_OUT} self-record per flush', async () => {
+    const written = [];
+    const recorder = createRecorder({
+      root: path.join(tmp(), 'segments'),
+      config: samplingConfig({ normal: 0 }),
+      writer: async (r) => { written.push(r); return { ok: true }; },
+      samplingSeed: 3,
+    });
+    for (let i = 1; i <= 4; i++) {
+      expect(recorder.emit(rec(i))).toEqual({ status: 'dropped', reason: 'sampled-out' });
+    }
+    const flush = await recorder.flush({ deadlineMs: 5000 });
+    expect(flush.status).toBe('ok');
+    const aggregates = written.filter((r) => r.semantic_name === 'telemetry.dropped');
+    expect(aggregates.length).toBe(1);
+    expect(aggregates[0].payload.reason_code).toBe('SAMPLED_OUT');
+    expect(aggregates[0].payload.dropped_count).toBe(4);
+    // The aggregate is never recursively sampled: it persists at rate 0.
+    expect(aggregates[0].sampling).toEqual({ policy_version: 'v1-test', rate: 0 });
+    // Second flush after more drops carries only the new count.
+    recorder.emit(rec(5));
+    recorder.emit(rec(6));
+    await recorder.flush({ deadlineMs: 5000 });
+    expect(written.filter((r) => r.semantic_name === 'telemetry.dropped').length).toBe(2);
+    expect(written.filter((r) => r.semantic_name === 'telemetry.dropped')[1].payload.dropped_count).toBe(2);
   });
 });

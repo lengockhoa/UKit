@@ -6,9 +6,13 @@
  *
  *   active.jsonl                  shared append target (O_APPEND — concurrent
  *                                 writers interleave whole rows, never bytes)
- *   seg-<seq>-<boot>-<writer>.jsonl   sealed segment
+ *   seg-<seq>-<boot>-<writer>.jsonl   sealed segment (or .jsonl.zst when the
+ *                                     runtime has zlib.zstdCompressSync)
  *   seg-<...>.meta.json           sidecar: checksum, record/seq/importance
- *                                 stats, sealed_at_ms, recovered flag
+ *                                 stats, sealed_at_ms, recovered flag,
+ *                                 compression ('zst'|'none')
+ *   seg-<seq>.claim               0-byte seq allocator: 'wx' claim at seal,
+ *                                 never released — a seq can never be reused
  *   quarantine/                   corrupt sealed segments (never falsified)
  *   _state.json                   next_segment_seq, expired/quarantined
  *                                 counters, disabled flag, active_since_ms
@@ -32,7 +36,8 @@
  *                                         | { ok: false, reason }
  *
  * policy: { maxSegmentBytes, maxSegmentAgeMs, maxTotalBytes, ioTimeoutMs,
- *           now } — `now` is injectable for deterministic tests.
+ *           now, zlib } — `now` and `zlib` are injectable for deterministic
+ *           tests (zlib stub → compression 'none' fallback).
  */
 
 import fs from 'node:fs';
@@ -42,6 +47,8 @@ import { validateSemanticRecord } from '../schema/validate.js';
 import { IMPORTANCE_LEVELS } from '../schema/constants.js';
 import {
   ACTIVE_FILE,
+  COMPRESSION_NONE,
+  COMPRESSION_ZST,
   DEFAULT_IO_TIMEOUT_MS,
   ioReason,
   ioTimeoutMsOf,
@@ -56,6 +63,8 @@ import {
   totalSegmentBytes,
   withTimeout,
   writeState,
+  zlibOf,
+  zstdAvailable,
 } from './internal.js';
 
 function importanceRank(level) {
@@ -64,10 +73,15 @@ function importanceRank(level) {
 }
 
 /**
- * Seal the current active segment: parse stats, checksum the exact bytes,
- * move it aside via link+unlink (atomic, never overwrites an existing seal),
- * and write its meta sidecar. Concurrent rotators lose the race on ENOENT
- * and simply report not-sealed.
+ * Seal the current active segment: claim a seq via seg-<seq>.claim ('wx',
+ * never released), move the file aside via an atomic rename, then parse
+ * stats + checksum the exact moved bytes, compress to seg-*.jsonl.zst when
+ * zstd is available (compression:'zst'), and write its meta sidecar.
+ * The meta write is the commit point — the plain
+ * .jsonl is deleted only after meta lands, so a crash mid-seal leaves an
+ * orphan .jsonl whose missing/meta-less state routes it to quarantine rather
+ * than being served twice. Concurrent rotators lose the race on ENOENT and
+ * simply report not-sealed.
  */
 async function sealActive(root, state, policy) {
   const timeoutMs = ioTimeoutMsOf(policy);
@@ -87,9 +101,91 @@ async function sealActive(root, state, policy) {
     return { ok: true, sealed: false };
   }
 
+  // Peek only to name the segment — boot/writer from the first valid row.
+  // Authoritative stats/checksum come from a post-rename read: the file may
+  // gain rows between this read and the move.
+  let bootId = 'unknown';
+  let writerId = 'unknown';
+  try {
+    const peek = await withTimeout(fs.promises.readFile(activePath), timeoutMs);
+    for (const line of peek.toString('utf8').split('\n')) {
+      if (line.length === 0) continue;
+      let parsed = null;
+      try {
+        parsed = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      if (bootId === 'unknown' && typeof parsed.boot_id === 'string') bootId = parsed.boot_id;
+      if (writerId === 'unknown' && typeof parsed.writer_id === 'string') writerId = parsed.writer_id;
+      if (bootId !== 'unknown' && writerId !== 'unknown') break;
+    }
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { ok: true, sealed: false };
+    return { ok: false, reason: ioReason(err) };
+  }
+
+  // Segments are named seg-<seq>-<boot>-<writer>.* — the name alone cannot
+  // arbitrate seq ownership because concurrent sealers see different
+  // boot/writer components (a stale next_segment_seq otherwise commits the
+  // same seq twice under different names and scrambles read order). The
+  // seg-<seq>.claim marker is the atomic allocator: 'wx' creation wins the
+  // seq, and a claim is NEVER released — a burned seq cannot be reused, so a
+  // segment sealed later can never sort before an earlier commit even when
+  // _state.json reads stale. Claims happen before the move, so seq follows
+  // segment append order. Orphan claims from a lost race or crash are
+  // 0-byte and ignored by the listing.
+  //
+  // The move itself is rename(active → seg-N.jsonl), not link+unlink: under
+  // concurrent sealers link+unlink lets BOTH movers commit the same inode —
+  // a recreated active.jsonl satisfies the second unlink. Rename is atomic:
+  // exactly one mover wins; the loser sees ENOENT and reports not-sealed.
+  let seq = state.next_segment_seq;
+  let name = null;
+  let sealedPath = null;
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const padded = String(seq).padStart(6, '0');
+    name = `seg-${padded}-${sanitizeNameComponent(bootId)}-${sanitizeNameComponent(writerId)}.jsonl`;
+    const target = path.join(root, name);
+    try {
+      await withTimeout(
+        fs.promises.writeFile(path.join(root, `seg-${padded}.claim`), '', { flag: 'wx' }),
+        timeoutMs,
+      );
+    } catch (err) {
+      if (err && err.code === 'EEXIST') {
+        seq += 1;
+        continue;
+      }
+      return { ok: false, reason: ioReason(err) };
+    }
+    try {
+      // Claim won — but a crash-orphan segment may still sit at this name
+      // (its claim predates this run). Never rename over it: burn the seq
+      // and let the reader quarantine the meta-less orphan.
+      await withTimeout(fs.promises.lstat(target), timeoutMs);
+      seq += 1;
+      continue;
+    } catch (err) {
+      if (!(err && err.code === 'ENOENT')) return { ok: false, reason: ioReason(err) };
+    }
+    try {
+      await withTimeout(fs.promises.rename(activePath, target), timeoutMs);
+      sealedPath = target;
+      break;
+    } catch (err) {
+      // ENOENT: another sealer moved active.jsonl first — our claim stays
+      // (the seq is burned), nothing else to unwind.
+      if (err && err.code === 'ENOENT') return { ok: true, sealed: false };
+      return { ok: false, reason: ioReason(err) };
+    }
+  }
+  // Every attempt collided — never write meta for a name that was not sealed.
+  if (!sealedPath) return { ok: false, reason: 'seal_conflict' };
+
   let buf;
   try {
-    buf = await withTimeout(fs.promises.readFile(activePath), timeoutMs);
+    buf = await withTimeout(fs.promises.readFile(sealedPath), timeoutMs);
   } catch (err) {
     return { ok: false, reason: ioReason(err) };
   }
@@ -101,8 +197,6 @@ async function sealActive(root, state, policy) {
   let seqMax = null;
   let importanceMax = 'low';
   let maxRank = -1;
-  let bootId = 'unknown';
-  let writerId = 'unknown';
   const text = buf.toString('utf8');
   const complete = text.endsWith('\n') ? text.slice(0, -1) : text;
   for (const line of complete.split('\n')) {
@@ -128,30 +222,29 @@ async function sealActive(root, state, policy) {
     }
   }
 
-  // link+unlink: fails atomically if the target seal already exists (another
-  // writer won the seq) — rename would silently overwrite it.
-  let seq = state.next_segment_seq;
-  let name = null;
-  let linked = false;
-  for (let attempt = 0; attempt < 64; attempt++) {
-    name = `seg-${String(seq).padStart(6, '0')}-${sanitizeNameComponent(bootId)}-${sanitizeNameComponent(writerId)}.jsonl`;
-    const target = path.join(root, name);
+  // Compression happens only here, at seal time — the emit/append hot path is
+  // untouched. The payload lands via tmp+rename (atomic, never a half-written
+  // .zst); any compress/write failure drops back to 'none' on the plain
+  // .jsonl — a seal never fails over compression.
+  let payloadPath = sealedPath;
+  let payloadBuf = buf;
+  let compression = COMPRESSION_NONE;
+  if (zstdAvailable(policy)) {
     try {
-      await withTimeout(fs.promises.link(activePath, target), timeoutMs);
-      await withTimeout(fs.promises.unlink(activePath), timeoutMs);
-      linked = true;
-      break;
-    } catch (err) {
-      if (err && err.code === 'ENOENT') return { ok: true, sealed: false }; // lost the race
-      if (err && err.code === 'EEXIST') {
-        seq += 1;
-        continue;
+      const out = zlibOf(policy).zstdCompressSync(buf);
+      if (Buffer.isBuffer(out) && out.length > 0) {
+        const zstPath = `${sealedPath}.zst`;
+        const tmpPath = `${zstPath}.tmp-${process.pid}-${seq}`;
+        await withTimeout(fs.promises.writeFile(tmpPath, out), timeoutMs);
+        await withTimeout(fs.promises.rename(tmpPath, zstPath), timeoutMs);
+        payloadPath = zstPath;
+        payloadBuf = out;
+        compression = COMPRESSION_ZST;
       }
-      return { ok: false, reason: ioReason(err) };
+    } catch {
+      // 'none' fallback — the reserved .jsonl simply stays the segment.
     }
   }
-  // Every attempt collided — never write meta for a name that was not sealed.
-  if (!linked) return { ok: false, reason: 'seal_conflict' };
 
   const meta = {
     sealed_seq: seq,
@@ -164,21 +257,32 @@ async function sealActive(root, state, policy) {
     importance_max: importanceMax,
     corrupt_lines: corruptLines,
     recovered: false,
-    checksum: sha256Buffer(buf),
+    compression,
+    checksum: sha256Buffer(payloadBuf),
   };
   try {
     await withTimeout(
-      fs.promises.writeFile(metaPathFor(path.join(root, name)), JSON.stringify(meta, null, 2)),
+      fs.promises.writeFile(metaPathFor(payloadPath), JSON.stringify(meta, null, 2)),
       timeoutMs,
     );
   } catch (err) {
     return { ok: false, reason: ioReason(err) };
   }
 
+  // Commit point passed: drop the plain .jsonl when a .zst payload exists.
+  if (compression === COMPRESSION_ZST) {
+    try {
+      await withTimeout(fs.promises.unlink(sealedPath), timeoutMs);
+    } catch {
+      // Orphan .jsonl beside a committed .zst: it has no meta of its own, so
+      // the reader quarantines it — never falsified, never double-served.
+    }
+  }
+
   state.next_segment_seq = Math.max(state.next_segment_seq, seq + 1);
   state.active_since_ms = null;
   await writeState(root, state, timeoutMs);
-  return { ok: true, sealed: true, name };
+  return { ok: true, sealed: true, name: path.basename(payloadPath) };
 }
 
 /**

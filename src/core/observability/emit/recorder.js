@@ -6,11 +6,11 @@
  *     → { emit, startSpan, endSpan, flush, health }
  *
  * Pipeline per emit(): stage gate → fill missing envelope fields →
- * validateSemanticRecord → sanitizeObserved → bounded in-memory queue.
- * Nothing reaches disk from emit(); flush() drains the queue through the
- * segment store's appendRecord (TASK-006) — the recorder composes the
- * writer, it never reimplements writes.
- *
+ * validateSemanticRecord → sanitizeObserved → sampling decider → bounded
+ * in-memory queue. Nothing reaches disk from emit(); flush() drains the
+ * queue through the segment store's appendRecord (TASK-006) — the recorder
+ * composes the writer, it never reimplements writes.
+
  * Guarantees (DF-FR04):
  *   - emit() is synchronous, non-blocking, and never throws — every failure
  *     is a typed { status: 'dropped', reason } plus a health() counter.
@@ -25,6 +25,22 @@
  *   - No LLM, no sync fs, no daemon. Stage is read live per emit, so
  *     config.observability.stage = 'off' is an immediate kill switch.
  *
+ * DF2-FR02: when `observability.sampling` resolves to a policy (see
+ * emit/config.js), every kept record is stamped
+ * `sampling:{policy_version, rate}` with its EFFECTIVE keep rate and a
+ * seeded-bucket decider evicts records pre-queue:
+ * `bucket = murmurHash(record_id, seed) % 10000`, kept iff
+ * `bucket < round(rate * 10000)` — same record_id + seed always lands the
+ * same decision, and `samplingSeed` is injectable for tests. `critical`
+ * importance is never sampled (effective rate 1 regardless of config).
+ * Sampled drops never emit per-record telemetry on the hot path: they
+ * accumulate into `pending_sampled` and flush() enqueues ONE
+ * telemetry.dropped{reason_code:'SAMPLED_OUT', dropped_count} aggregate per
+ * flush; a malformed config latch surfaces once per boot as
+ * telemetry.dropped{reason_code:'CONFIG_INVALID'}. Self-records are built
+ * through the same validate/sanitize path but are never recursively
+ * sampled.
+ *
  * DF-FR08: model.completed/model.failed records emitted without
  * payload.resource are stamped { value: null, source: 'UNKNOWN' } —
  * host-blind stays explicitly unknown, never 0, never invented.
@@ -37,15 +53,58 @@ import { sanitizeObserved } from '../privacy/sanitizeObserved.js';
 import { SEMANTIC_REGISTRY } from '../schema/registry.js';
 import { SCHEMA_VERSION } from '../schema/constants.js';
 import { appendRecord } from '../segments/retention.js';
-import { resolveStage } from './config.js';
+import { resolveStage, resolveSampling, samplingConfigInvalid } from './config.js';
 
 const DEFAULT_QUEUE_SIZE = 1024;
+const SAMPLING_BUCKETS = 10000;
+const SAMPLING_SEED = 0;
 const SPAN_STATUSES = new Set(['completed', 'failed', 'blocked']);
 // Semantic names whose payload carries typed resource usage (DF-FR08).
 const RESOURCE_SEMANTICS = new Set(['model.completed', 'model.failed']);
 
 function isPlainObject(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+// DF2-FR02 decider: murmur-like seeded hash of record_id → bucket in
+// [0, SAMPLING_BUCKETS). Pure integer math — no allocation, no IO, and the
+// same (record_id, seed) always yields the same bucket across hosts so a
+// sampling run is replayable from the recorded ids alone.
+function samplingBucket(recordId, seed) {
+  let h = (seed >>> 0) ^ recordId.length;
+  for (let i = 0; i < recordId.length; i++) {
+    h = Math.imul(h ^ recordId.charCodeAt(i), 0x5bd1e995);
+    h ^= h >>> 13;
+  }
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x5bd1e995);
+  h ^= h >>> 15;
+  return (h >>> 0) % SAMPLING_BUCKETS;
+}
+
+// 'critical' is never sampled (DF2-FR02): effective keep rate is 1 even
+// when the policy carries rates.critical below 1 — a misconfigured
+// critical rate can never shed the records kept for crash diagnosis.
+function effectiveSamplingRate(policy, importance) {
+  if (importance === 'critical') return 1;
+  const rate = policy.rates[importance];
+  return typeof rate === 'number' ? rate : 1;
+}
+
+function keptBySampling(recordId, rate, seed) {
+  if (rate >= 1) return true;
+  if (rate <= 0) return false;
+  if (typeof recordId !== 'string' || recordId.length === 0) return true;
+  return samplingBucket(recordId, seed) < Math.round(rate * SAMPLING_BUCKETS);
+}
+
+function stampSampling(candidate, policy) {
+  if (policy !== null && isPlainObject(candidate)) {
+    candidate.sampling = {
+      policy_version: policy.policy_version,
+      rate: effectiveSamplingRate(policy, candidate.importance),
+    };
+  }
 }
 
 function defaultClock() {
@@ -56,10 +115,11 @@ function defaultClock() {
   };
 }
 
-export function createRecorder({ root, config, queueSize, writer, clock } = {}) {
+export function createRecorder({ root, config, queueSize, writer, clock, samplingSeed } = {}) {
   const bound = Number.isInteger(queueSize) && queueSize > 0 ? queueSize : DEFAULT_QUEUE_SIZE;
   const write = typeof writer === 'function' ? writer : (record) => appendRecord(root, record);
   const time = clock && typeof clock.nowNs === 'function' ? clock : defaultClock();
+  const seed = Number.isFinite(samplingSeed) ? samplingSeed >>> 0 : SAMPLING_SEED;
 
   const state = {
     queue: [],
@@ -76,6 +136,9 @@ export function createRecorder({ root, config, queueSize, writer, clock } = {}) 
     dropped_write: 0,
     write_failures: 0,
     invalid_spans: 0,
+    dropped_sampled: 0,
+    pending_sampled: 0,
+    config_invalid_reported: false,
     last_error: null,
   };
 
@@ -120,7 +183,9 @@ export function createRecorder({ root, config, queueSize, writer, clock } = {}) 
         state.dropped_stage_off += 1;
         return { status: 'dropped', reason: 'stage-off' };
       }
+      const policy = resolveSampling(config);
       const candidate = isPlainObject(record) ? fillEnvelope(record) : record;
+      stampSampling(candidate, policy);
       const validation = validateSemanticRecord(candidate);
       if (!validation.ok) {
         state.dropped_invalid += 1;
@@ -130,6 +195,11 @@ export function createRecorder({ root, config, queueSize, writer, clock } = {}) 
       if (!clean.ok) {
         state.dropped_sanitized += 1;
         return { status: 'dropped', reason: 'sanitize-rejected' };
+      }
+      if (policy !== null && !keptBySampling(candidate.record_id, candidate.sampling.rate, seed)) {
+        state.dropped_sampled += 1;
+        state.pending_sampled += 1;
+        return { status: 'dropped', reason: 'sampled-out' };
       }
       let evicted = false;
       if (state.queue.length >= bound) {
@@ -146,6 +216,25 @@ export function createRecorder({ root, config, queueSize, writer, clock } = {}) 
       state.dropped_invalid += 1;
       return { status: 'dropped', reason: 'recorder-error' };
     }
+  }
+
+  // Recorder-originated telemetry (drop aggregates, config faults) goes
+  // through the same fill/validate/sanitize path as caller records but
+  // bypasses the decider — a self-record is never recursively sampled. On a
+  // full queue the oldest record is evicted for it, same policy as emit().
+  function queueSelfRecord(record, policy) {
+    const candidate = fillEnvelope(record);
+    stampSampling(candidate, policy);
+    const validation = validateSemanticRecord(candidate);
+    if (!validation.ok) return false;
+    const clean = sanitizeObserved(candidate);
+    if (!clean.ok) return false;
+    if (state.queue.length >= bound) {
+      state.queue.shift();
+      state.dropped_oldest += 1;
+    }
+    state.queue.push(clean.record);
+    return true;
   }
 
   function startSpan(traceId, operation) {
@@ -266,6 +355,29 @@ export function createRecorder({ root, config, queueSize, writer, clock } = {}) 
         /* pump() never rejects; belt-and-suspenders */
       }
     }
+    // Drain pending self-telemetry into the same flush: ONE aggregate per
+    // reason — sampled drops are rate-limited to a single queued record per
+    // flush (never recursively sampled), and the malformed-config latch is
+    // reported once per boot. The aggregate record itself stays queued if
+    // its write fails, so the count is never silently lost before landing.
+    const policyAtFlush = resolveSampling(config);
+    if (state.pending_sampled > 0) {
+      const count = state.pending_sampled;
+      if (queueSelfRecord({
+        semantic_name: 'telemetry.dropped',
+        payload: { reason_code: 'SAMPLED_OUT', dropped_count: count },
+      }, policyAtFlush)) {
+        state.pending_sampled = 0;
+      }
+    }
+    if (samplingConfigInvalid() && !state.config_invalid_reported) {
+      if (queueSelfRecord({
+        semantic_name: 'telemetry.dropped',
+        payload: { reason_code: 'CONFIG_INVALID', dropped_count: 1 },
+      }, policyAtFlush)) {
+        state.config_invalid_reported = true;
+      }
+    }
     const run = pump(deadlineMs);
     state.pumping = run;
     try {
@@ -288,6 +400,7 @@ export function createRecorder({ root, config, queueSize, writer, clock } = {}) 
       dropped_oldest: state.dropped_oldest,
       dropped_write: state.dropped_write,
       write_failures: state.write_failures,
+      dropped_sampled: state.dropped_sampled,
       invalid_spans: state.invalid_spans,
       last_error: state.last_error,
     };

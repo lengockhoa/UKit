@@ -25,7 +25,8 @@
     "GATE_BLOCKED",
     "WAITING_ON_TOOL",
     "WAITING_ON_MODEL",
-    "WAITING_ON_USER"
+    "WAITING_ON_USER",
+    "CONFIG_INVALID"
   ],
   "$defs": {
     "TOOL_TIMEOUT": {
@@ -171,6 +172,13 @@
     "WAITING_ON_USER": {
       "definition": "The span is waiting on user input.",
       "introduced_version": "1",
+      "unit": null,
+      "deprecated": null,
+      "privacy_class": "internal"
+    },
+    "CONFIG_INVALID": {
+      "definition": "Sampling configuration was malformed; sampling disabled for this boot.",
+      "introduced_version": "1.1",
       "unit": null,
       "deprecated": null,
       "privacy_class": "internal"

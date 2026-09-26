@@ -27,6 +27,8 @@ REASON_CODES). The active policy version is stamped on emitted records
 
 ## Progress
 
+- 2026-09-26T11:19:22+0700 · milestone: sampling-policy-green · last-green: 14/14 recorder.test.js; observability suite 470/472 (2 rollout fails pre-existing on base 5d8fec5e, verified by stash) · files: src/core/observability/emit/config.js, src/core/observability/emit/recorder.js, src/core/observability/schema/registry.js, schemas/observability/v1/reason-codes.json, tests/core/observability/recorder.test.js · drift: reason-codes.json — schema.test.js mirror test asserts enum === REASON_CODES keys in order, so CONFIG_INVALID must be appended there too
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -78,3 +80,45 @@ Deterministic decider: `murmur-like hash(record_id) mod 10000 < rate*10000` — 
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask002
+SUMMARY: Config-driven deterministic sampling in the emit pipeline. `resolveSampling(config)` validates `observability.sampling{policy_version, rates}` (rates keyed by IMPORTANCE_LEVELS, values [0,1], absent levels default 1.0; ANY malformed part → null + one-shot `samplingConfigInvalid` latch). Recorder stamps kept records `sampling:{policy_version, rate}` with the EFFECTIVE keep rate (critical → 1 regardless of config), and a seeded murmur-like bucket decider (`hash(record_id,seed) % 10000 < round(rate*10000)`, seed injectable via `createRecorder({samplingSeed})`, default 0) evicts pre-queue. Sampled drops aggregate into ONE `telemetry.dropped{SAMPLED_OUT, dropped_count}` self-record enqueued per flush; the malformed-config latch surfaces once per boot as `telemetry.dropped{CONFIG_INVALID}`. Self-records run the same fill/validate/sanitize path but never the decider. REASON_CODES gains `CONFIG_INVALID` (introduced_version '1.1'); SAMPLED_OUT reused unchanged.
+TEST_PLAN_FOLLOWED: task §Test Cases rows 1-6 — all six implemented in tests/core/observability/recorder.test.js new describe block
+FILES_CHANGED:
+  - src/core/observability/emit/config.js: `resolveSampling`, `samplingConfigInvalid`, `resetSamplingConfigInvalid` (boot-latch test hook); strict malformed detection, normalized rates output
+  - src/core/observability/emit/recorder.js: sampling decider between sanitize and queue; `sampling` stamp (effective rate); `queueSelfRecord` (never recursively sampled); flush drains pending_sampled → one SAMPLED_OUT aggregate + once-per-boot CONFIG_INVALID record; `dropped_sampled` health counter; `samplingSeed` option
+  - src/core/observability/schema/registry.js: REASON_CODES append CONFIG_INVALID only (V1_1, internal) — SAMPLED/QUEUE_FULL NOT added
+  - schemas/observability/v1/reason-codes.json: enum + $defs mirror of CONFIG_INVALID (drift — mirror parity test requires it)
+  - tests/core/observability/recorder.test.js: new DF2-FR02 describe, 6 tests + reference bucket reimplementation
+TESTS_ADDED:
+  - tests/core/observability/recorder.test.js: 'rate 0.5 on low drops ~50% deterministically'; 'critical is never sampled'; 'malformed sampling:{rates:nope} → CONFIG_INVALID once per boot'; 'emitted records carry sampling stamp'; 'no observability.sampling key → zero overhead'; 'sampled drops aggregate into one SAMPLED_OUT self-record per flush'
+RED_OUTPUT (excerpt — 6 failures before implementation):
+  × rate 0.5 on low drops ~50% — emit returned {status:'accepted'} (decider absent)
+  × critical is never sampled — no dropped_sampled counter
+  × malformed sampling — no telemetry.dropped{CONFIG_INVALID} self-record
+  × sampling stamp — record.sampling undefined
+  × sampled drops aggregate — no SAMPLED_OUT record on flush
+  Tests  6 failed | 8 passed (14)
+VERIFICATION:
+  command: npx vitest run tests/core/observability/recorder.test.js tests/core/observability/rollout.test.js
+  result: 20 pass / 2 fail — both rollout.test.js, PRE-EXISTING on base 5d8fec5e (verified: identical 2 failures with all changes stashed); causes environmental — spawnSync 'vitest' not found, docs:render:check exit 1 — unrelated to this task's files.
+  output_excerpt: |
+    Test Files  1 failed | 1 passed (2)
+         Tests  2 failed | 20 passed (22)
+  command: npx vitest run tests/core/observability
+  result: 470 pass / 2 fail (same two pre-existing rollout failures)
+  output_excerpt: |
+    ✓ tests/core/observability/recorder.test.js (14 tests) 217ms
+    Test Files  1 failed | 22 passed (23)
+         Tests  2 failed | 470 passed (472)
+ISSUES: none for this task. Design decision recorded: the `sampling` stamp reports the EFFECTIVE keep rate, so critical records carry `rate:1` even when rates.critical is configured below 1 (the never-sample rule implemented as effective rate). `CONFIG_INVALID` latch is process-wide ("per boot" = per process); recorder drains it once per recorder instance via `config_invalid_reported`.
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer default is file-based; INDEX status updated by orchestrator.
+NEXT: ready for review
+
