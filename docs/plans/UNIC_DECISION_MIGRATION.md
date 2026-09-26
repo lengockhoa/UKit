@@ -32,7 +32,20 @@ MapDecisionStageConfig). Key facts:
 ## Slice plan
 
 > Status 2026-09-26: S1–S4 executed (commits 57b84539, 5aebf11f, ac75e54f,
-> 05971158). S5 remains owner-gated. Remaining work = optional backlog below.
+> 05971158). S5 measured live (below). Remaining work = optional backlog.
+>
+> S5 evidence (2026-09-26, `decisionPlane.stage:'default'` live since 3.1.9):
+> `review-verdict.mjs` solo runs — mixed findings [critical+minor+important] →
+> model CRITICAL vs deterministic CHANGES-REQUESTED (disagree, defensible:
+> model promoted severity); 2 minor-only → model CRITICAL vs APPROVED-WITH-MINOR
+> (disagree); **empty findings → model CRITICAL vs APPROVED** (disagree,
+> model is conservative on zero evidence); 1 minor → model
+> APPROVED-WITH-MINOR vs APPROVED (near-agree, model adds margin). Buckets:
+> minor→Consider/Noted mixed vs deterministic Noted-only. Net: model agrees
+> directionally but runs ~1 severity notch more conservative than the
+> deterministic floor; disagreement is concentrated on low-severity and
+> empty-evidence cases. Recommendation: keep `default` for verdict keys
+> (model-first per owner lock) — deterministic fallback unchanged on failure.
 
 | Slice | Content | Files (primary) | Dep |
 |---|---|---|---|
