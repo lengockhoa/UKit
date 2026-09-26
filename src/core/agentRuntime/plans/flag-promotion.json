@@ -1,0 +1,138 @@
+{
+  "planId": "flag-promotion",
+  "description": "Stage-promotion gate for decisionRuntime.vm-family flags: replay baseline → sampled shadow runs → quality-floor branch → promote one stage or rollback to off. Reference plan for the language-compiled runtime (V4 seed; mirrors promotion.js).",
+  "specText": "Promote a decision-runtime flag one stage (off → shadow → canary → default): (1) replay the recorded baseline to fix quality floor and wall-time/cost targets; (2) run N sampled shadow runs under the candidate stage; (3) branch on the sampled results — meets the pre-registered floor → update the flag stage and complete as promoted, misses → roll the flag back to off and complete as rolled-back. Rollback keeps deterministic owners authoritative; a failed gate never silently promotes.",
+  "nodes": [
+    {
+      "id": "baseline-replay",
+      "op": "RUN",
+      "deps": [],
+      "timeoutMs": 300000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 2,
+        "backoffMs": 500
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "replay the recorded baseline run; fix the quality floor + wall-time/cost targets",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "shadow-run",
+      "op": "RUN",
+      "deps": [
+        "baseline-replay"
+      ],
+      "timeoutMs": 600000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "execute N sampled shadow runs under the candidate stage and record outcomes",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "gate",
+      "op": "BRANCH",
+      "deps": [
+        "shadow-run"
+      ],
+      "selector": {
+        "eventType": "branch.selected",
+        "field": "verdict"
+      },
+      "branches": {
+        "meets-floor": "promote-flag",
+        "misses-floor": "rollback-flag"
+      }
+    },
+    {
+      "id": "promote-flag",
+      "op": "RUN",
+      "deps": [
+        "gate"
+      ],
+      "timeoutMs": 120000,
+      "retry": {
+        "sideEffectClass": "idempotent_write",
+        "maxAttempts": 2,
+        "backoffMs": 500
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "advance the flag to the next stage in config (off -> shadow -> canary -> default)",
+        "sideEffects": [
+          "idempotent_write"
+        ],
+        "writes": [
+          ".ukit/storage/config.json"
+        ],
+        "allowedPaths": [
+          ".ukit/storage"
+        ]
+      }
+    },
+    {
+      "id": "rollback-flag",
+      "op": "RUN",
+      "deps": [
+        "gate"
+      ],
+      "timeoutMs": 120000,
+      "retry": {
+        "sideEffectClass": "idempotent_write",
+        "maxAttempts": 2,
+        "backoffMs": 500
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "roll the flag back to 'off' — deterministic lane owners stay authoritative",
+        "sideEffects": [
+          "idempotent_write"
+        ],
+        "writes": [
+          ".ukit/storage/config.json"
+        ],
+        "allowedPaths": [
+          ".ukit/storage"
+        ]
+      }
+    },
+    {
+      "id": "promoted",
+      "op": "COMPLETE",
+      "deps": [
+        "promote-flag"
+      ]
+    },
+    {
+      "id": "rolled-back",
+      "op": "COMPLETE",
+      "deps": [
+        "rollback-flag"
+      ]
+    }
+  ]
+}

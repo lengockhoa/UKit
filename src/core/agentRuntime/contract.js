@@ -245,3 +245,69 @@ export function validateRetry(sideEffectClass, attempt, policy = {}) {
 
   return ok();
 }
+
+// ---------------------------------------------------------------------------
+// V-05 — VM decision-node question block + classify verdict shapes.
+
+/** Verdict actions a classifyFn may return (agent-vm-runtime V5). */
+export const CLASSIFY_ACTIONS = Object.freeze(['route', 'escalate']);
+
+/**
+ * Validate a classifyFn verdict — the bounded decision-node answer shape:
+ * `{action:'route', outcome:string}` routes the event into the node's
+ * deterministic transition table (which still gates the outcome); any other
+ * valid verdict escalates onto the deterministic lane.
+ *
+ * @param {object} verdict
+ * @returns {{ok:true}|{ok:false, code:string}}
+ */
+export function validateClassifyVerdict(verdict) {
+  if (verdict === null || typeof verdict !== 'object' || Array.isArray(verdict)) {
+    return reject('malformed_verdict');
+  }
+  if (verdict.action === 'escalate') {
+    return ok();
+  }
+  if (verdict.action === 'route' && typeof verdict.outcome === 'string' && verdict.outcome.length > 0) {
+    return ok();
+  }
+  return reject('malformed_verdict');
+}
+
+/**
+ * Validate a VM node's optional `question` block — the bounded
+ * classify/select question the decision plane may answer when the plan IR
+ * cannot route an event. Absent is valid (nodes need not ask); a malformed
+ * block is rejected wholesale, never partially honored.
+ *
+ * @param {object} question `{decisionKey?, instruction?, candidates?}` —
+ *   each declared field must be a non-empty bounded string / string list.
+ * @param {object} [bounds] `{maxText?, maxCandidates?}`
+ * @returns {{ok:true}|{ok:false, code:string}}
+ */
+export function validateNodeQuestion(question, bounds = {}) {
+  if (question === undefined) {
+    return ok();
+  }
+  if (question === null || typeof question !== 'object' || Array.isArray(question)) {
+    return reject('malformed_question');
+  }
+  const maxText = Number.isInteger(bounds.maxText) && bounds.maxText > 0 ? bounds.maxText : 240;
+  const maxCandidates = Number.isInteger(bounds.maxCandidates) && bounds.maxCandidates > 0 ? bounds.maxCandidates : 8;
+  const bounded = (v) => typeof v === 'string' && v.length > 0 && v.length <= maxText;
+  if (question.decisionKey !== undefined && !bounded(question.decisionKey)) {
+    return reject('malformed_question');
+  }
+  if (question.instruction !== undefined && !bounded(question.instruction)) {
+    return reject('malformed_question');
+  }
+  if (question.candidates !== undefined) {
+    if (!Array.isArray(question.candidates)
+      || question.candidates.length === 0
+      || question.candidates.length > maxCandidates
+      || !question.candidates.every(bounded)) {
+      return reject('malformed_question');
+    }
+  }
+  return ok();
+}

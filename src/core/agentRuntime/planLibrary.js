@@ -4,9 +4,17 @@
  *
  * Loads the IR documents under `src/core/agentRuntime/plans/<planId>.json`,
  * compiles each through `compilePlan`, and returns an immutable catalog:
- * { planId -> { planId, description, irHash, plan } }. `irHash` is a sha256
- * over the canonical IR bytes — changing a plan bumps its version artifact
- * (the compiled `planVersion` is also content-derived inside compilePlan).
+ * { planId -> { ok, planId, description, specText, irHash, planVersion, plan } }.
+ * `irHash` is a sha256 over the raw artifact bytes; `planVersion` is the
+ * content-derived hash inside the compiled ValidatedPlan. Each plan JSON
+ * carries a `specText` field — the human-authored spec the IR was compiled
+ * from — so spec → artifact stays in one file and edits bump `irHash`.
+ *
+ * Release pinning: `PLAN_PINS` records the compiled planVersion of each
+ * shipped plan. Editing a plan's nodes changes its planVersion, so a plan
+ * that drifts from its pin fails load with `plan_version_mismatch` instead
+ * of silently shipping a different workflow. Bump the pin in the same
+ * commit that changes the plan — that re-pin is the release review point.
  *
  * Read-only: no writes, no host calls. Compile errors surface as
  * { ok:false, errors } entries — they never throw so a bad draft plan cannot
@@ -22,6 +30,14 @@ import { compilePlan } from './planCompiler.js';
 
 const PLANS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'plans');
 
+/** planId -> compiled planVersion pinned at ship time. */
+export const PLAN_PINS = Object.freeze({
+  'bugfix-loop': '959c23b0a834b022',
+  'flag-promotion': 'c7af6411d4be570b',
+  'handoff-review-batch': 'bb3194edfc33ea0e',
+  'release-check': 'b59e5be91a205aa2',
+});
+
 export function listPlanIds({ plansDir = PLANS_DIR } = {}) {
   let entries;
   try {
@@ -35,7 +51,7 @@ export function listPlanIds({ plansDir = PLANS_DIR } = {}) {
     .sort();
 }
 
-export function loadPlan(planId, { plansDir = PLANS_DIR } = {}) {
+export function loadPlan(planId, { plansDir = PLANS_DIR, pins = PLAN_PINS } = {}) {
   if (typeof planId !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(planId)) {
     return { ok: false, errors: [{ code: 'invalid_plan_id', planId }] };
   }
@@ -54,20 +70,34 @@ export function loadPlan(planId, { plansDir = PLANS_DIR } = {}) {
   }
   const result = compilePlan(ir);
   if (!result.ok) return result;
+  const pinned = pins?.[planId];
+  if (pinned !== undefined && pinned !== result.plan.planVersion) {
+    return {
+      ok: false,
+      errors: [{
+        code: 'plan_version_mismatch',
+        planId,
+        expected: pinned,
+        actual: result.plan.planVersion,
+      }],
+    };
+  }
   const irHash = createHash('sha256').update(raw, 'utf8').digest('hex').slice(0, 16);
   return {
     ok: true,
     planId,
     description: typeof ir?.description === 'string' ? ir.description : null,
+    specText: typeof ir?.specText === 'string' ? ir.specText : null,
     irHash,
+    planVersion: result.plan.planVersion,
     plan: result.plan,
   };
 }
 
-export function loadPlanLibrary({ plansDir = PLANS_DIR } = {}) {
+export function loadPlanLibrary({ plansDir = PLANS_DIR, pins = PLAN_PINS } = {}) {
   const catalog = {};
   for (const planId of listPlanIds({ plansDir })) {
-    catalog[planId] = loadPlan(planId, { plansDir });
+    catalog[planId] = loadPlan(planId, { plansDir, pins });
   }
   return Object.freeze(catalog);
 }

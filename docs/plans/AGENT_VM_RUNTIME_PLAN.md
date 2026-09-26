@@ -22,8 +22,8 @@ runtimeSupport, telemetry, diagnostics).
 - **Quality layer** (`completionGate`, `evaluation`, `promotion`,
   `qualityComparison`): deterministic completion evidence mandatory; sampled
   model comparison advisory.
-- **Decision plane** (3.1.2–3.1.5): live on UNIC `unic-decision-multilingual`;
-  `unic-decision` alias fallback; `decisionRuntime.vm`-family flags all `off`.
+- **Decision plane** (3.1.2–3.1.9): live on UNIC `unic-decision` (sole
+  checkpoint for all language classes since 3.1.9); `decisionRuntime.vm`-family flags all `off`.
 - **Evidence**: `tests/core/agentRuntime/` incl. `vmFaultInjection.test.js`,
   `flagOff*.test.js` per family.
 

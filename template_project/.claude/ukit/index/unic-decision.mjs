@@ -718,8 +718,7 @@ export async function requestBatch(batch, {
 
     const status = res?.status ?? (res?.ok === false ? 500 : 200);
     if (res?.ok === false || status < 200 || status >= 300) {
-      // A variant checkpoint without bound credentials (e.g.
-      // unic-decision-multilingual before provider binding) returns a 4xx
+      // A checkpoint without bound credentials returns a 4xx
       // model_not_found body — retry once on the bare `unic-decision` model.
       if (checkpoint !== 'unic-decision') {
         let notFound = status === 404;

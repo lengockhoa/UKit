@@ -49,9 +49,9 @@ const DEFAULT_CHECKPOINTS = {
   english: 'unic-decision',
   unknownLanguage: 'unic-decision',
 };
-// Credential-safe alias: every UNIC decision credential binds the bare name
-// first — variants (unic-decision-multilingual, …) may lag. On model_not_found
-// the client falls back here once per batch.
+// Credential-safe alias: every UNIC decision credential binds the bare name.
+// On model_not_found the client falls back here once per batch — the bare
+// name is also the only checkpoint name UKit ever sends.
 const FALLBACK_CHECKPOINT = 'unic-decision';
 
 const DEFAULT_TIMEOUT_MS = 5000;
@@ -360,8 +360,7 @@ export function createDecisionClient({
 
         const status = res?.status ?? (res?.ok === false ? 500 : 200);
         if (res?.ok === false || status < 200 || status >= 300) {
-          // A variant checkpoint without bound credentials (e.g.
-          // unic-decision-multilingual before provider binding) returns a 4xx
+          // A checkpoint without bound credentials returns a 4xx
           // model_not_found body — retry once on the bare `unic-decision`
           // model, the credential-safe alias the owner provisions first.
           if (checkpoint !== FALLBACK_CHECKPOINT) {

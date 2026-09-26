@@ -83,6 +83,46 @@ export const RUNTIME_DECISIONS = Object.freeze([
       'A runtime event may warrant a retry but no deterministic policy covers it. Decide conservatively.',
     candidates: ['retry', 'no_retry', 'escalate'],
   },
+  // V-05: VM decision nodes — the bounded route/classify questions a
+  // vmEngine classifyFn may ask when the plan IR cannot route an event.
+  // Owner is the deterministic escalation lane: every failure mode resolves
+  // to escalateUnclassified, never a hard failure.
+  {
+    decisionKey: 'runtime.node_route.v1',
+    schemaVersion: 1,
+    family: 'runtime',
+    owner: 'vmEngine',
+    kind: 'choice',
+    description: 'Outcome for a VM node event the plan IR could not route — bounded route/escalate answer only.',
+    candidatePolicy: 'node-outcomes-plus-escalate',
+    hardConstraints: ['data-only-no-tool-dispatch'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'frozen-conservative-fallback',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    instruction:
+      'A VM node event did not match any plan selector. Choose the node outcome, or escalate to the deterministic lane.',
+    candidates: ['completed', 'failed', 'cancelled', 'escalate'],
+  },
+  {
+    decisionKey: 'runtime.node_classify.v1',
+    schemaVersion: 1,
+    family: 'runtime',
+    owner: 'vmEngine',
+    kind: 'choice',
+    description: 'Bounded node-declared classification for an unclassifiable VM event; candidates come from the node question block.',
+    candidatePolicy: 'node-declared-candidates',
+    hardConstraints: ['data-only-no-tool-dispatch'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'frozen-conservative-fallback',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    instruction:
+      'Classify this unclassifiable VM node event into exactly one of the node-declared candidates.',
+    candidates: ['completed', 'failed', 'escalate'],
+  },
 ]);
 
 // Decision→fallback action map (frozen, SPEC §4). Fallbacks are conservative:
@@ -92,6 +132,9 @@ const FALLBACK_ACTIONS = Object.freeze({
   'runtime.stall_action.v1': 'continue_observe',
   'runtime.wake_needed.v1': 'escalate',
   'runtime.safe_retry.v1': 'no_retry',
+  // VM decision nodes fail closed onto the deterministic escalation lane.
+  'runtime.node_route.v1': 'escalate',
+  'runtime.node_classify.v1': 'escalate',
 });
 
 // Batch-level statuses → fallback codes. 'abstained' stays distinct so
@@ -135,21 +178,36 @@ function buildStatePacket(item) {
     decisionKey: item.decisionKey ?? null,
     reason: item.reason ?? null,
     eventType: item.event?.eventType ?? item.eventType ?? null,
+    nodeId: typeof item.nodeId === 'string' ? item.nodeId : null,
+    planInstanceId:
+      typeof item.planInstanceId === 'string' ? item.planInstanceId : null,
   };
 }
 
 function buildQuestion(item, entry) {
+  // A node-declared question block may override the registered instruction/
+  // candidates — it is still a bounded choice against one registered key.
+  const instruction =
+    typeof item.instruction === 'string' && item.instruction.length > 0
+      ? item.instruction
+      : typeof entry.instruction === 'string' && entry.instruction.length > 0
+        ? entry.instruction
+        : `Decide ${entry.decisionKey} for the described runtime event.`;
+  const candidates =
+    Array.isArray(item.candidates) && item.candidates.length > 0
+      ? item.candidates
+      : Array.isArray(entry.candidates)
+        ? entry.candidates
+        : [];
   return {
     decisionKey: entry.decisionKey,
     schemaVersion: entry.schemaVersion ?? 1,
     kind: entry.kind,
-    instruction:
-      typeof entry.instruction === 'string' && entry.instruction.length > 0
-        ? entry.instruction
-        : `Decide ${entry.decisionKey} for the described runtime event.`,
-    candidates: Array.isArray(entry.candidates) ? entry.candidates : [],
+    instruction,
+    candidates,
   };
 }
+
 
 /**
  * @param {{client: {requestBatch: Function}, registry?: object,
@@ -239,4 +297,124 @@ export function createRuntimeDecider({
   }
 
   return { decide };
+}
+
+// ---------------------------------------------------------------------------
+// V-05 — VM decision nodes (agent-vm-runtime V5): a classifyFn for vmEngine
+// that asks one bounded runtime.node_route.v1 / runtime.node_classify.v1
+// question per unclassifiable event. The model answer is data only — the
+// client's tool_calls envelope is consumed as an answer list, NEVER
+// dispatched. Every failure mode maps to the deterministic escalation lane
+// with a fallbackCode; this adapter never throws.
+
+// Registry keys a VM decision node may ask — anything else resolves to the
+// deterministic escalation lane without touching the gateway.
+export const VM_NODE_DECISION_KEYS = Object.freeze([
+  'runtime.node_route.v1',
+  'runtime.node_classify.v1',
+]);
+const DEFAULT_NODE_DECISION_KEY = VM_NODE_DECISION_KEYS[0];
+
+// Node question-block bounds — keeps a bounded choice small enough to stay
+// inside the state/question budget.
+const MAX_NODE_CANDIDATES = 8;
+const MAX_NODE_QUESTION_TEXT = 240;
+
+function isShortString(value) {
+  return typeof value === 'string'
+    && value.length > 0
+    && value.length <= MAX_NODE_QUESTION_TEXT;
+}
+
+// A node question block is valid only when every declared field is
+// well-formed; a malformed block is rejected wholesale (never partially
+// honored) so a bad plan cannot smuggle an unbounded question.
+function validNodeQuestion(question) {
+  return isPlainObject(question)
+    && (question.decisionKey === undefined || isShortString(question.decisionKey))
+    && (question.instruction === undefined || isShortString(question.instruction))
+    && (question.candidates === undefined
+      || (Array.isArray(question.candidates)
+        && question.candidates.length > 0
+        && question.candidates.length <= MAX_NODE_CANDIDATES
+        && question.candidates.every(isShortString)));
+}
+
+/**
+ * Build a vmEngine-compatible `classifyFn(event, ctx)` backed by the decision
+ * plane. Returns only `{action:'route', outcome}` / `{action:'escalate',
+ * fallbackCode?}` verdicts — model unavailability, timeouts, malformed
+ * answers, and adapter faults all resolve to the deterministic escalation
+ * lane with a `fallbackCode`, and the function NEVER throws.
+ *
+ * @param {{client?: {requestBatch: Function}, decider?: {decide: Function},
+ *          registry?: object, confidenceFloor?: number|object}} options
+ *   `decider` wins over `client` (a custom decider composes its own client).
+ *   Neither present → every call escalates 'unavailable' with zero I/O.
+ */
+export function createVmClassifyFn({
+  client,
+  decider,
+  registry,
+  confidenceFloor,
+} = {}) {
+  const resolvedDecider =
+    decider
+    ?? (client != null
+      ? createRuntimeDecider({ client, registry, confidenceFloor })
+      : null);
+
+  return async function vmClassify(event, ctx = {}) {
+    try {
+      const node = isPlainObject(ctx?.node) ? ctx.node : null;
+      const question = node?.question;
+      if (question !== undefined && !validNodeQuestion(question)) {
+        return { action: 'escalate', fallbackCode: 'malformed-question' };
+      }
+      const decisionKey = question?.decisionKey ?? DEFAULT_NODE_DECISION_KEY;
+      if (!VM_NODE_DECISION_KEYS.includes(decisionKey)) {
+        return { action: 'escalate', fallbackCode: 'unregistered-key' };
+      }
+      if (!resolvedDecider || typeof resolvedDecider.decide !== 'function') {
+        return { action: 'escalate', fallbackCode: 'unavailable' };
+      }
+
+      const decision = await resolvedDecider.decide({
+        action: 'model_decision',
+        decisionKey,
+        reason: `vm_unrouted:${String(event?.eventType ?? 'unknown')}`,
+        event: isPlainObject(event) ? event : null,
+        nodeId: typeof ctx?.nodeId === 'string' ? ctx.nodeId : null,
+        planInstanceId:
+          typeof ctx?.planInstanceId === 'string' ? ctx.planInstanceId : null,
+        ...(isShortString(question?.instruction)
+          ? { instruction: question.instruction }
+          : {}),
+        ...(Array.isArray(question?.candidates)
+          ? { candidates: question.candidates }
+          : {}),
+      });
+
+      if (!isPlainObject(decision)) {
+        return { action: 'escalate', fallbackCode: 'invalid' };
+      }
+      if (decision.decidedBy === 'fallback') {
+        return { action: 'escalate', fallbackCode: decision.code ?? 'invalid' };
+      }
+      const outcome = decision.action ?? decision.value;
+      if (outcome === 'escalate') {
+        return { action: 'escalate', decisionKey };
+      }
+      if (typeof outcome !== 'string' || outcome.length === 0) {
+        return { action: 'escalate', fallbackCode: 'invalid' };
+      }
+      // The engine's transition table still gates the outcome — an undeclared
+      // value fails closed to recovery_required downstream, never silently.
+      return { action: 'route', outcome, decisionKey };
+    } catch {
+      // Any adapter fault (bad ctx shape, throwing decider impl) resolves to
+      // the same deterministic lane — decision nodes never hard-fail the VM.
+      return { action: 'escalate', fallbackCode: 'adapter-error' };
+    }
+  };
 }

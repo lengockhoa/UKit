@@ -1,6 +1,7 @@
 {
   "planId": "handoff-review-batch",
   "description": "Collect pending_review tasks, fan out per-panel-member reviews, aggregate verdicts, and escalate on CHANGES-REQUESTED/CRITICAL. Reference plan for the language-compiled runtime (V4 seed).",
+  "specText": "(1) List pending_review task files under docs/AI_HANDOFF/tasks; (2) wait for the panel's per-member verdict rows (event 'review.verdicts', boundary 'task-review'); (3) aggregate verdicts via review-panel-aggregate.mjs — the lead member's verdict takes precedence; (4) branch on the aggregated verdict: approved → complete; blocked (CHANGES-REQUESTED/CRITICAL) → escalate, the deterministic gate stays authoritative.",
   "nodes": [
     {
       "id": "collect-tasks",

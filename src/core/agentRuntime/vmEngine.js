@@ -1,7 +1,8 @@
 /**
  * agentRuntime/vmEngine.js — decision-first-runtime G4 (DR-06), VM vertical
- * slice, omp-scoped, off-rollout (gated by host-side `decisionRuntime.vm`
- * flag; this module reads no config itself).
+ * slice, omp-scoped, off-rollout (`decisionRuntime.vm` gates the V-05
+ * decision-plane classifyFn default below; deterministic escalation stays
+ * the default lane regardless of the flag).
  *
  * Executes a compiled ValidatedPlan (SPEC §4 frozen shape — literal nodes
  * Map, entryNodes, topological order) purely against G1 durable
@@ -39,7 +40,11 @@ import {
   validateTransition,
   validateSemanticEvent,
   validateRetry,
+  validateClassifyVerdict,
 } from './contract.js';
+import { resolveDecisionRuntimeStage } from '../runtimeConfig.js';
+import { createDecisionClient } from '../../decision/client.js';
+import { createVmClassifyFn } from '../../decision/runtimeDecide.js';
 import {
   registerContinuation,
   consumeContinuation,
@@ -88,18 +93,48 @@ async function writeFileAtomic(target, data) {
   await fs.rename(tmp, target);
 }
 
+
 /**
  * Migration contract (decision plane): `classifyFn` is invoked only when the
  * IR itself cannot route an event (see deliver()). It may only consult the
  * decision plane (unic-decision / createDecisionClient registry keys) for a
  * bounded route/escalate answer — never a general LLM call.
  *
- * @param {{dir:string, now?:()=>Date, classifyFn?:Function, startFn?:Function, hooks?:object}} opts
+ * V-05 default: when no `classifyFn` is injected AND
+ * `decisionRuntime.vm.stage` resolves non-'off', the engine installs the
+ * bounded runtimeDecide adapter (runtime.node_route.v1 /
+ * runtime.node_classify.v1 through `decisionClient` — or the default
+ * createDecisionClient when none is injected). Stage 'off' (absent or
+ * malformed) leaves `classifyFn` unset → zero decision calls, byte-identical
+ * behaviour to the deterministic escalation lane.
+ *
+ * @param {{dir:string, now?:()=>Date, classifyFn?:Function, startFn?:Function,
+ *         hooks?:object, config?:object, decisionClient?:object,
+ *         decider?:object}} opts
  */
-export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
+export function createVmEngine({
+  dir,
+  now,
+  classifyFn,
+  startFn,
+  hooks,
+  config,
+  decisionClient,
+  decider,
+} = {}) {
   if (typeof dir !== 'string' || dir === '') {
     throw new VmEngineError('malformed_opts', 'dir required');
   }
+  // The injected classifyFn always wins; the decision-plane adapter is a
+  // stage-gated default for embedders that opt in via runtime config.
+  const classify =
+    classifyFn
+    ?? (resolveDecisionRuntimeStage(config ?? null, 'vm') === 'off'
+      ? undefined
+      : createVmClassifyFn({
+          decider,
+          client: decisionClient ?? createDecisionClient({ config }),
+        }));
   const clock = typeof now === 'function' ? now : () => new Date();
   const fire = typeof startFn === 'function' ? startFn : async () => {};
   const instances = new Map(); // planInstanceId -> instance
@@ -712,20 +747,26 @@ export function createVmEngine({ dir, now, classifyFn, startFn, hooks } = {}) {
 
     // classify only when the IR itself cannot route the event (G4-FR05);
     // classifyFn may consult the decision plane for bounded route/escalate
-    // answers only — never a general LLM call (see createVmEngine opts).
+    // answers only — never a general LLM call (see createVmEngine opts). A
+    // throwing classifyFn or a malformed verdict is an unclassifiable event,
+    // never a hard failure (V-05 never-throws contract).
     let outcome = event.safePayload?.outcome;
     let targetMatched = matched;
     if (!targetMatched) {
-      if (typeof classifyFn !== 'function') {
+      if (typeof classify !== 'function') {
         return escalateUnclassified(inst, event);
       }
-      const verdict = await classifyFn(event, { planInstanceId: pi, nodeId, node });
-      if (verdict?.action === 'escalate' || verdict == null) {
-        return escalateUnclassified(inst, event);
+      let verdict = null;
+      try {
+        verdict = await classify(event, { planInstanceId: pi, nodeId, node });
+      } catch {
+        verdict = null;
       }
-      if (verdict?.action === 'route' && typeof verdict.outcome === 'string') {
+      if (validateClassifyVerdict(verdict).ok && verdict.action === 'route') {
         outcome = verdict.outcome;
         targetMatched = node != null && inst.nodes[nodeId]?.state === 'running';
+      } else {
+        return escalateUnclassified(inst, event);
       }
     }
     if (!targetMatched) return escalateUnclassified(inst, event);

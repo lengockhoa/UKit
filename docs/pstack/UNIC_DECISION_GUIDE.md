@@ -46,7 +46,7 @@ is not evidence the rollout is active.
 |---|---|---|
 | `unic-decision` | sole checkpoint (all classes) | the only model — locked 2026-09-26: the provider swaps the backend (Lava/JEV) behind this single name, so UKit never routes per-language; Vietnamese, English, mixed, or unknown input all land here |
 
-Legacy variant names (`unic-decision-multilingual`, `unic-decision/laya`,
+Legacy variant names (`unic-decision/laya`,
 `unic-decision/auto`, `unic-decision/laya-multilingual`) appear in
 `/v1/models` but are NOT the shipped route — `decisionPlane.checkpoints`
 maps every class to `unic-decision`. A `model_not_found` response still
@@ -217,6 +217,17 @@ stay authoritative until a family stage is promoted):
   `.claude/ukit/index/sidecar-decision.mjs` (`.codex/settings.json`
   `smallTaskModel.decisionPolicy` sidecar decisions; spawns the sibling
   `unic-decision.mjs` for transport).
+- `decisionRuntime.vm.stage` — `runtime.node_route.v1`,
+  `runtime.node_classify.v1` (VM decision nodes; omp-scoped, gated by the
+  `decisionRuntime.*` flag family rather than `decisionPlane.families` —
+  stage `off` keeps classifyFn unset → zero calls, byte-identical
+  deterministic escalation). Producer `createVmClassifyFn` in
+  `src/decision/runtimeDecide.js` (bounded route/classify question per
+  unclassifiable event; answers are data only — `tool_calls` are never
+  dispatched — and every failure mode escalates with a `fallbackCode`,
+  never a hard failure). Node plans may declare a `question` block
+  (`{decisionKey?, instruction?, candidates?}`; validated by
+  `validateNodeQuestion` / carried through `planCompiler`).
 
 ## 6. Endpoint and auth — env indirection only
 

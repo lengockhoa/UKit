@@ -204,6 +204,18 @@ export function resolveConfigStage(config = null, path) {
   return VALID_ROUTE_STAGES.has(node) ? node : 'off';
 }
 
+// decisionRuntime family stage resolver (V-03): resolves
+// `decisionRuntime.<key>.stage` for one pinned family flag ('vm',
+// 'supervisor', 'scheduler', 'contract', 'adapters', 'context',
+// 'completion', 'quality', 'promotion', 'resourcePolicy',
+// 'diagnostics'). Same semantics as resolveConfigStage: absent config,
+// absent family, non-string key, or malformed stage all resolve 'off'
+// — a bad config can never promote a decisionRuntime slice.
+export function resolveDecisionRuntimeStage(config = null, key = 'vm') {
+  if (typeof key !== 'string' || key.trim() === '') return 'off';
+  return resolveConfigStage(config, `decisionRuntime.${key}.stage`);
+}
+
 // Pushes a stage-enum error when `node.stage` is present but not reserved.
 // Absent stage is valid (absence = 'off'); a non-object node is reported by
 // the caller's own "must be an object" check.

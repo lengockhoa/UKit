@@ -14,7 +14,7 @@
 
 import { createHash } from 'node:crypto';
 
-import { SIDE_EFFECT_CLASSES } from './contract.js';
+import { SIDE_EFFECT_CLASSES, validateNodeQuestion } from './contract.js';
 
 export const PLAN_OPS = Object.freeze([
   'RUN',
@@ -309,6 +309,10 @@ export function compilePlan(ir, opts = {}) {
     }
 
 
+    if (node.question !== undefined && !validateNodeQuestion(node.question).ok) {
+      err(errors, 'malformed_question', nodeId, 'question block fails validateNodeQuestion');
+    }
+
     const retry = validateRetryPolicy(node.retry, nodeId, declaredEffects, errors);
 
     const compiledNode = {
@@ -316,6 +320,7 @@ export function compilePlan(ir, opts = {}) {
       op,
       deps: [...deps],
       ...(retry ? { retry } : {}),
+      ...(node.question !== undefined ? { question: deepFreeze({ ...node.question }) } : {}),
       ...(node.selector !== undefined ? { selector: deepFreeze({ ...node.selector }) } : {}),
       ...(node.timeoutMs !== undefined ? { timeoutMs: node.timeoutMs } : {}),
       ...(node.spec !== undefined ? { spec: deepFreeze({ ...node.spec }) } : {}),

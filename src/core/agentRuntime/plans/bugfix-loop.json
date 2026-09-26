@@ -1,6 +1,7 @@
 {
   "planId": "bugfix-loop",
   "description": "Reproduce a failing test, locate the cause via index, patch the smallest surface, re-run the test to green, then summarize the fix. Reference plan for the language-compiled runtime (V4 seed).",
+  "specText": "Given a reported failing test or command: (1) reproduce it and capture the output; (2) query the index on the error/symbol, open the top suspects, and trace backward to the source line; (3) apply the minimal source patch at the located cause; (4) re-run the failing test plus the affected suite slice until green; (5) complete with a root-cause + fix summary. No escalation path — a failure at any step surfaces as a failed node for the caller to handle.",
   "nodes": [
     {
       "id": "reproduce",

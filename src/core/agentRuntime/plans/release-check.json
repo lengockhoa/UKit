@@ -1,6 +1,7 @@
 {
   "planId": "release-check",
-  "description": "Version parity gate before ship: bump \u2192 targeted tests + twin parity \u2192 commit/push/tag \u2192 npm publish \u2192 parity verify. Reference plan for the language-compiled runtime (V4 seed).",
+  "description": "Version parity gate before ship: bump → targeted tests + twin parity → commit/push/tag → npm publish → parity verify. Reference plan for the language-compiled runtime (V4 seed).",
+  "specText": "Version-parity ship gate: (1) bump package.json via 'npm version <v> --no-git-tag-version' and sync the baseline-reconciliation version; (2) run the targeted vitest slice plus templateParity and docs render checks; (3) commit → push → tag → GitHub release → npm publish; (4) poll 'npm view dist-tags.latest' until it equals the package.json version; (5) complete. Any parity failure leaves the plan failed — no silent drift.",
   "nodes": [
     {
       "id": "version-bump",
