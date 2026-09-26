@@ -246,7 +246,7 @@ describe('memory e2e matrix (M06-02)', { timeout: 120_000 }, () => {
 
     const client = createDecisionClient({
       config: { decisionPlane: { enabled: true, timeoutMs: 800 } },
-      env: { ANTHROPIC_BASE_URL: `http://127.0.0.1:${port}` },
+      env: { UKIT_DECISION_BASE_URL: `http://127.0.0.1:${port}`, UKIT_DECISION_API_KEY: 'test-key' },
       projectRoot,
       homeDir: path.join(tmpDir, 'home'),
     });
@@ -273,7 +273,7 @@ describe('memory e2e matrix (M06-02)', { timeout: 120_000 }, () => {
   it('case 7b: offline decision — hanging gateway aborts at the deadline', async () => {
     const client = createDecisionClient({
       config: { decisionPlane: { enabled: true, timeoutMs: 300 } },
-      env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:1' },
+      env: { UKIT_DECISION_BASE_URL: 'http://127.0.0.1:1', UKIT_DECISION_API_KEY: 'test-key' },
       projectRoot,
       homeDir: path.join(tmpDir, 'home'),
       // Transport that never resolves — only the client's own deadline can

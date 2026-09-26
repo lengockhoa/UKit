@@ -1,0 +1,107 @@
+{
+  "planId": "bugfix-loop",
+  "description": "Reproduce a failing test, locate the cause via index, patch the smallest surface, re-run the test to green, then summarize the fix. Reference plan for the language-compiled runtime (V4 seed).",
+  "nodes": [
+    {
+      "id": "reproduce",
+      "op": "RUN",
+      "deps": [],
+      "timeoutMs": 300000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "run the reported failing test/command and capture output",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "locate-cause",
+      "op": "RUN",
+      "deps": [
+        "reproduce"
+      ],
+      "timeoutMs": 300000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 2,
+        "backoffMs": 500
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "query-index on error/symbol, open top suspects, trace backward to the source line",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "patch",
+      "op": "RUN",
+      "deps": [
+        "locate-cause"
+      ],
+      "timeoutMs": 300000,
+      "retry": {
+        "sideEffectClass": "write",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "apply the minimal source fix at the located cause",
+        "sideEffects": [
+          "write"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "verify",
+      "op": "RUN",
+      "deps": [
+        "patch"
+      ],
+      "timeoutMs": 600000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "re-run the failing test plus the affected suite slice; require green",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "done",
+      "op": "COMPLETE",
+      "deps": [
+        "verify"
+      ]
+    }
+  ]
+}

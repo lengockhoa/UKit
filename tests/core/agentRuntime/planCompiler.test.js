@@ -213,3 +213,135 @@ describe('compilePlan — permission escalation', () => {
     expect(errorCodes(result)).toContain('permission_escalation');
   });
 });
+
+function parallelIr() {
+  return {
+    nodes: [
+      { id: 'fan', op: 'PARALLEL', deps: [], children: ['a', 'b'] },
+      {
+        id: 'a', op: 'RUN', deps: ['fan'], timeoutMs: 1000,
+        spec: { command: 'probe', sideEffects: ['read_only'] },
+        retry: { sideEffectClass: 'read_only' },
+        selector: { eventType: 'task.done' },
+      },
+      {
+        id: 'b', op: 'WAIT_EVENT', deps: ['fan'], timeoutMs: 1000,
+        selector: { eventType: 'task.done' },
+      },
+      { id: 'done', op: 'COMPLETE', deps: ['fan'] },
+    ],
+  };
+}
+
+function timeoutIr(overrides = {}) {
+  return {
+    nodes: [
+      {
+        id: 't', op: 'TIMEOUT', deps: [], node: 'w',
+        deadlineMs: 1000, onTimeout: 'fail', ...overrides,
+      },
+      {
+        id: 'w', op: 'WAIT_EVENT', deps: ['t'], timeoutMs: 5000,
+        selector: { eventType: 'task.done' },
+      },
+      { id: 'done', op: 'COMPLETE', deps: ['t'] },
+    ],
+  };
+}
+
+describe('compilePlan — IR v2: PARALLEL', () => {
+  it('compiles a bounded fan-out: children emitted, join defaults to all, order places fan before children', () => {
+    const result = compilePlan(parallelIr());
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+
+    const { plan } = result;
+    const fan = plan.nodes.get('fan');
+    expect(fan.children).toEqual(['a', 'b']);
+    expect(fan.join).toBe('all');
+    expect(Object.isFrozen(fan.children)).toBe(true);
+    expect(plan.order.indexOf('fan')).toBeLessThan(plan.order.indexOf('a'));
+    expect(plan.order.indexOf('fan')).toBeLessThan(plan.order.indexOf('b'));
+    expect(plan.order.indexOf('fan')).toBeLessThan(plan.order.indexOf('done'));
+    expect(plan.entryNodes).toEqual(['fan']); // contained children are never entries
+
+    // v2 plans hash distinctly from the same plan without wrappers
+    expect(result.plan.planVersion).not.toBe(compilePlan(linearIr()).plan.planVersion);
+  });
+
+  it.each([
+    ['empty children', { nodes: [{ id: 'p', op: 'PARALLEL', deps: [], children: [] }] }, 'invalid_children'],
+    ['duplicate children', (() => {
+      const ir = parallelIr();
+      ir.nodes[0].children = ['a', 'a'];
+      return ir;
+    })(), 'invalid_children'],
+    ['child not in plan', (() => {
+      const ir = parallelIr();
+      ir.nodes[0].children = ['a', 'ghost'];
+      return ir;
+    })(), 'missing_ref'],
+    ['non-RUN/WAIT_EVENT child', (() => {
+      const ir = parallelIr();
+      ir.nodes[0].children = ['a', 'done'];
+      ir.nodes[3].deps = ['fan'];
+      return ir;
+    })(), 'invalid_children'],
+    ['child missing wrapper dep', (() => {
+      const ir = parallelIr();
+      ir.nodes[1].deps = [];
+      return ir;
+    })(), 'missing_ref'],
+    ['cycle through a child', (() => {
+      const ir = parallelIr();
+      ir.nodes[0].deps = ['a']; // fan depends on its own child
+      return ir;
+    })(), 'cycle'],
+    ['unsupported join policy', (() => {
+      const ir = parallelIr();
+      ir.nodes[0].join = 'quorum';
+      return ir;
+    })(), 'invalid_children'],
+  ])('rejects %s', (_name, ir, code) => {
+    const result = compilePlan(ir);
+    expect(result.ok).toBe(false);
+    expect(errorCodes(result)).toContain(code);
+  });
+});
+
+describe('compilePlan — IR v2: TIMEOUT', () => {
+  it('compiles a deadline wrapper: node/deadlineMs/onTimeout emitted, order places t before w', () => {
+    const result = compilePlan(timeoutIr());
+    expect(result.ok, JSON.stringify(result.errors)).toBe(true);
+
+    const { plan } = result;
+    const t = plan.nodes.get('t');
+    expect(t.node).toBe('w');
+    expect(t.deadlineMs).toBe(1000);
+    expect(t.onTimeout).toBe('fail');
+    expect(plan.order.indexOf('t')).toBeLessThan(plan.order.indexOf('w'));
+    expect(plan.order.indexOf('t')).toBeLessThan(plan.order.indexOf('done'));
+
+    // onTimeout defaults to 'fail' when omitted
+    const defaulted = compilePlan(timeoutIr({ onTimeout: undefined }));
+    expect(defaulted.ok).toBe(true);
+    expect(defaulted.plan.nodes.get('t').onTimeout).toBe('fail');
+  });
+
+  it.each([
+    ['zero deadline', timeoutIr({ deadlineMs: 0 }), 'unbounded_timeout'],
+    ['non-integer deadline', timeoutIr({ deadlineMs: 1.5 }), 'unbounded_timeout'],
+    ['deadline above ceiling', timeoutIr({ deadlineMs: 1_800_001 }), 'unbounded_timeout'],
+    ['unknown target', timeoutIr({ node: 'ghost' }), 'missing_ref'],
+    ['bad onTimeout policy', timeoutIr({ onTimeout: 'retry' }), 'invalid_timeout'],
+    ['non-RUN/WAIT_EVENT target', (() => {
+      const ir = timeoutIr();
+      ir.nodes[0].node = 'done';
+      ir.nodes[2].deps = ['t'];
+      return ir;
+    })(), 'invalid_children'],
+  ])('rejects %s', (_name, ir, code) => {
+    const result = compilePlan(ir);
+    expect(result.ok).toBe(false);
+    expect(errorCodes(result)).toContain(code);
+  });
+});

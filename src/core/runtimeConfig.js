@@ -431,14 +431,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     learning: {
       feedback: { enabled: true, maxEvents: 200 },
       proposals: { minCount: 3, minSessions: 2 },
-      episodes: { autoWrite: false },
+      episodes: { autoWrite: true },
       tuning: { enabled: true, applyMode: 'manual' },
       // C52 M04.2 stage keys (SPEC §5 FR-016–FR-018). candidates: repeated
       // corrections/suppressions/escalations promote to a LearningCandidate
       // only after minOccurrences + cross-session evidence; report-only at
       // 'shadow'. overlays: delta overlays on policy fields; base-version
       // mismatch → conflict, never silent apply. Promotion stays manual.
-      candidates: { stage: 'off', minOccurrences: 3 },
+      candidates: { stage: 'shadow', minOccurrences: 3 },
       overlays: { stage: 'off' },
     },
     // C52 M04.1 compact resumable state (SPEC §5 FR-012–FR-015). Stage 'off'

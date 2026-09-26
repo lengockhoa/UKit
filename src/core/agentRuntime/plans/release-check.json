@@ -1,0 +1,113 @@
+{
+  "planId": "release-check",
+  "description": "Version parity gate before ship: bump \u2192 targeted tests + twin parity \u2192 commit/push/tag \u2192 npm publish \u2192 parity verify. Reference plan for the language-compiled runtime (V4 seed).",
+  "nodes": [
+    {
+      "id": "version-bump",
+      "op": "RUN",
+      "deps": [],
+      "timeoutMs": 60000,
+      "retry": {
+        "sideEffectClass": "idempotent_write",
+        "maxAttempts": 2,
+        "backoffMs": 500
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "npm version <v> --no-git-tag-version; sync baseline-reconciliation version",
+        "sideEffects": [
+          "idempotent_write"
+        ],
+        "writes": [
+          "package.json",
+          "docs/AI_HANDOFF/inventory/baseline-reconciliation.md"
+        ],
+        "allowedPaths": [
+          "package.json",
+          "docs/AI_HANDOFF"
+        ]
+      }
+    },
+    {
+      "id": "verify-tests",
+      "op": "RUN",
+      "deps": [
+        "version-bump"
+      ],
+      "timeoutMs": 600000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "targeted vitest slice + templateParity + docs render check",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "ship",
+      "op": "RUN",
+      "deps": [
+        "verify-tests"
+      ],
+      "timeoutMs": 300000,
+      "retry": {
+        "sideEffectClass": "network",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "commit \u2192 push \u2192 tag \u2192 GitHub release \u2192 npm publish",
+        "sideEffects": [
+          "network"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "parity",
+      "op": "RUN",
+      "deps": [
+        "ship"
+      ],
+      "timeoutMs": 180000,
+      "retry": {
+        "sideEffectClass": "network",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "npm view dist-tags.latest must equal package.json version (poll until published)",
+        "sideEffects": [
+          "network"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "done",
+      "op": "COMPLETE",
+      "deps": [
+        "parity"
+      ]
+    }
+  ]
+}

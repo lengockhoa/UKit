@@ -283,10 +283,10 @@ describe('learning.* namespace (TASK-232)', () => {
     expect(config.learning).toEqual({
       feedback: { enabled: true, maxEvents: 200 },
       proposals: { minCount: 3, minSessions: 2 },
-      episodes: { autoWrite: false },
+      episodes: { autoWrite: true },
       tuning: { enabled: true, applyMode: 'manual' },
       // C52 M04.2 additive stage keys (TASK-001).
-      candidates: { stage: 'off', minOccurrences: 3 },
+      candidates: { stage: 'shadow', minOccurrences: 3 },
       overlays: { stage: 'off' },
     });
     expect(validateRuntimeConfig(config).valid).toBe(true);

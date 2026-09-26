@@ -287,6 +287,164 @@ describe('vmEngine', () => {
   });
 });
 
+// IR v2 literal plans (vmEngine MUST NOT import planCompiler): a PARALLEL
+// wrapper contains RUN/WAIT_EVENT children whose deps === [wrapper id];
+// a TIMEOUT wrapper contains exactly one wrapped node.
+function parallelPlan() {
+  const nodes = new Map([
+    ['fan', { id: 'fan', op: 'PARALLEL', deps: [], children: ['a', 'b'], join: 'all' }],
+    ['a', {
+      id: 'a', op: 'RUN', deps: ['fan'],
+      retry: { sideEffectClass: 'pure', maxAttempts: 1, backoffMs: 0 },
+      selector: { eventType: 'task.done' },
+      spec: { cmd: 'A' },
+    }],
+    ['b', {
+      id: 'b', op: 'WAIT_EVENT', deps: ['fan'],
+      selector: { eventType: 'task.done' },
+    }],
+    ['done', { id: 'done', op: 'COMPLETE', deps: ['fan'] }],
+  ]);
+  return Object.freeze({
+    planVersion: 'pv-parallel',
+    nodes,
+    entryNodes: ['fan'],
+    order: ['fan', 'a', 'b', 'done'],
+  });
+}
+
+function timeoutPlan(onTimeout = 'fail') {
+  const nodes = new Map([
+    ['t', {
+      id: 't', op: 'TIMEOUT', deps: [],
+      node: 'w', deadlineMs: 1000, onTimeout,
+    }],
+    ['w', {
+      id: 'w', op: 'WAIT_EVENT', deps: ['t'],
+      selector: { eventType: 'task.done' },
+    }],
+    ['done', { id: 'done', op: 'COMPLETE', deps: ['t'] }],
+  ]);
+  return Object.freeze({
+    planVersion: 'pv-timeout',
+    nodes,
+    entryNodes: ['t'],
+    order: ['t', 'w', 'done'],
+  });
+}
+
+describe('vmEngine — IR v2: PARALLEL', () => {
+  it('fan-out activates every child; all-completed folds to completed, zero classify', async () => {
+    const startFn = vi.fn(async () => {});
+    const classifyFn = vi.fn();
+    const engine = createVmEngine({ dir, startFn, classifyFn });
+    const { planInstanceId: pi } = await engine.start(parallelPlan());
+
+    let st = await engine.state(pi);
+    expect(st.nodes.fan.state).toBe('running');
+    expect(st.nodes.a.state).toBe('running');
+    expect(st.nodes.b.state).toBe('running');
+    expect(st.nodes.done.state).toBe('queued');
+    expect(startFn).toHaveBeenCalledTimes(1); // RUN child only; WAIT_EVENT never fires
+
+    await engine.deliver(evt(opId(pi, 'a'), 3, { eventId: 'e-a' }));
+    st = await engine.state(pi);
+    expect(st.nodes.fan.state).toBe('running'); // join waits for ALL children
+    expect(st.nodes.done.state).toBe('queued');
+
+    await engine.deliver(evt(opId(pi, 'b'), 3, { eventId: 'e-b' }));
+    st = await engine.state(pi);
+    expect(st.nodes.a.state).toBe('completed');
+    expect(st.nodes.b.state).toBe('completed');
+    expect(st.nodes.fan.state).toBe('completed');
+    expect(st.nodes.done.state).toBe('completed');
+    expect(st.status).toBe('completed');
+    expect(classifyFn).not.toHaveBeenCalled();
+    await engine.close();
+  });
+
+  it('first child failure propagates after join: parallel fails once all children are terminal', async () => {
+    const startFn = vi.fn(async () => {});
+    const engine = createVmEngine({ dir, startFn });
+    const { planInstanceId: pi } = await engine.start(parallelPlan());
+
+    await engine.deliver(evt(opId(pi, 'a'), 3, {
+      eventId: 'e-afail',
+      safePayload: { outcome: 'failed' },
+    }));
+    let st = await engine.state(pi);
+    expect(st.nodes.a.state).toBe('failed');
+    expect(st.nodes.fan.state).toBe('running'); // 'all' join still waits on b
+
+    await engine.deliver(evt(opId(pi, 'b'), 3, { eventId: 'e-b' }));
+    st = await engine.state(pi);
+    expect(st.nodes.fan.state).toBe('failed');
+    expect(st.recoveryReason).toContain('node_failed:a'); // first failure reason propagates
+    expect(st.status).toBe('failed');
+    expect(st.nodes.done.state).toBe('queued'); // failed wrapper never activates dependents
+    await engine.close();
+  });
+});
+
+describe('vmEngine — IR v2: TIMEOUT', () => {
+  it('elapsed deadline fires first: wrapped node fails with deadline_exceeded', async () => {
+    let nowMs = Date.parse('2026-09-25T00:00:00.000Z');
+    const engine = createVmEngine({ dir, now: () => new Date(nowMs), startFn: vi.fn(async () => {}) });
+    const { planInstanceId: pi } = await engine.start(timeoutPlan('fail'));
+
+    let st = await engine.state(pi);
+    expect(st.nodes.t.state).toBe('running');
+    expect(st.nodes.w.state).toBe('running');
+
+    nowMs += 5000; // clock advances past deadlineMs before any child event
+    await engine.resume(pi); // deadline sweep fires inside resume's post-pass
+
+    st = await engine.state(pi);
+    expect(st.nodes.w.state).toBe('failed');
+    expect(st.nodes.t.state).toBe('failed');
+    expect(st.recoveryReason).toContain('deadline_exceeded');
+    expect(st.status).toBe('failed');
+    expect(st.nodes.done.state).toBe('queued');
+    await engine.close();
+  });
+
+  it('wrapped node completing before the deadline resolves TIMEOUT completed', async () => {
+    let nowMs = Date.parse('2026-09-25T00:00:00.000Z');
+    const engine = createVmEngine({ dir, now: () => new Date(nowMs), startFn: vi.fn(async () => {}) });
+    const { planInstanceId: pi } = await engine.start(timeoutPlan('fail'));
+
+    await engine.deliver(evt(opId(pi, 'w'), 3, { eventId: 'e-w' }));
+    let st = await engine.state(pi);
+    expect(st.nodes.w.state).toBe('completed');
+    expect(st.nodes.t.state).toBe('completed'); // wrapper folds on child completion
+    expect(st.nodes.done.state).toBe('completed');
+    expect(st.status).toBe('completed');
+
+    nowMs += 5000; // a later sweep must NOT touch a resolved wrapper
+    await engine.resume(pi);
+    st = await engine.state(pi);
+    expect(st.nodes.t.state).toBe('completed');
+    expect(st.status).toBe('completed');
+    await engine.close();
+  });
+
+  it("onTimeout 'escalate' routes the deadline to ESCALATE semantics", async () => {
+    let nowMs = Date.parse('2026-09-25T00:00:00.000Z');
+    const engine = createVmEngine({ dir, now: () => new Date(nowMs), startFn: vi.fn(async () => {}) });
+    const { planInstanceId: pi } = await engine.start(timeoutPlan('escalate'));
+
+    nowMs += 5000;
+    await engine.resume(pi);
+
+    const st = await engine.state(pi);
+    expect(st.nodes.t.state).toBe('completed'); // escalated wrapper completes
+    expect(st.nodes.w.state).toBe('recovery_required'); // ambiguous window parked
+    expect(st.status).toBe('recovery_required');
+    expect(st.recoveryReason).toBe('escalated');
+    await engine.close();
+  });
+});
+
 describe('vmEngine — plan-file + continuation corruption guards', () => {
   const planFile = (pi) => path.join(dir, 'plans', `${pi}.json`);
 

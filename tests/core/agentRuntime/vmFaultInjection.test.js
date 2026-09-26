@@ -351,3 +351,111 @@ describe('vmFaultInjection — real composed compilePlan + vmEngine path', () =>
     expect(startFn).toHaveBeenCalledTimes(1);
   });
 });
+
+// IR v2 fan-out plan: PARALLEL 'fan' contains idempotent RUN 'a' and
+// WAIT_EVENT 'b'; 'done' waits on the join.
+function irParallel() {
+  return {
+    nodes: [
+      { id: 'fan', op: 'PARALLEL', deps: [], children: ['a', 'b'] },
+      {
+        id: 'a', op: 'RUN', deps: ['fan'], timeoutMs: 1000,
+        spec: { sideEffects: ['idempotent_write'], cmd: 'A' },
+        retry: { sideEffectClass: 'idempotent_write', maxAttempts: 2 },
+        selector: { eventType: 'task.done' },
+      },
+      {
+        id: 'b', op: 'WAIT_EVENT', deps: ['fan'], timeoutMs: 1000,
+        selector: { eventType: 'task.done' },
+      },
+      { id: 'done', op: 'COMPLETE', deps: ['fan'] },
+    ],
+  };
+}
+
+describe('vmFaultInjection — IR v2 PARALLEL/TIMEOUT', () => {
+  it('crash between fan-out and join: resume folds from child journals, completed child never re-runs', async () => {
+    const plan = compileOrThrow(irParallel());
+    const startFn = vi.fn(async () => {});
+    let armed = true;
+    const hooks = {
+      // kill the process right after a's 'completed' transition record is
+      // durable — the parallel join records never get written
+      afterEventAppend: async (event) => {
+        if (armed && event.eventType === 'operation.transition'
+          && event.operationId.endsWith(':a')
+          && event.safePayload?.to === 'completed') {
+          armed = false;
+          throw new Error('crash:fanout_join');
+        }
+      },
+    };
+    const vm1 = createVmEngine({ dir, now, startFn, hooks });
+    const { planInstanceId: pi } = await vm1.start(plan);
+    expect(startFn).toHaveBeenCalledTimes(1); // fan-out fired a exactly once
+
+    await expect(vm1.deliver(evt(pi, 'a', 3))).rejects.toThrow('crash:fanout_join');
+    // the child-completion record is durable; the fan join fold never journaled
+    const ajournal = await fs.readFile(journalPath(pi, 'a'), 'utf8');
+    expect(ajournal).toContain('"to":"completed"');
+
+    const vm2 = createVmEngine({ dir, now, startFn });
+    const report = await vm2.resume(pi);
+    let st = await vm2.state(pi);
+    expect(st.nodes.a.state).toBe('completed'); // replayed, NOT re-run
+    expect(st.nodes.fan.state).toBe('running'); // join still waits on b
+    expect(startFn).toHaveBeenCalledTimes(1); // no re-run across the crash
+
+    const r = await vm2.deliver(evt(pi, 'b', 3));
+    expect(r.consumed).toBe(true);
+    st = await vm2.state(pi);
+    expect(st.nodes.fan.state).toBe('completed');
+    expect(st.nodes.done.state).toBe('completed');
+    expect(st.status).toBe('completed');
+  });
+
+  it('crash leaves a non-idempotent child mid-run: recovery_required propagates to the wrapper', async () => {
+    const ir = irParallel();
+    ir.nodes[1].spec = { sideEffects: ['write'], cmd: 'charge-card' };
+    ir.nodes[1].retry = { sideEffectClass: 'write', maxAttempts: 1 };
+    const plan = compileOrThrow(ir);
+    const startFn = vi.fn(async () => {});
+    const vm1 = createVmEngine({ dir, now, startFn });
+    const { planInstanceId: pi } = await vm1.start(plan);
+    expect(startFn).toHaveBeenCalledTimes(1); // side effect may have fired
+
+    const vm2 = createVmEngine({ dir, now, startFn });
+    const report = await vm2.resume(pi);
+    expect(report.recoveryRequired).toContain('a');
+    expect(report.status).toBe('recovery_required');
+
+    const st = await vm2.state(pi);
+    expect(st.nodes.a.state).toBe('recovery_required');
+    expect(st.nodes.fan.state).toBe('recovery_required'); // never joins over ambiguity
+    expect(st.nodes.b.state).toBe('running'); // wait child unaffected
+    expect(st.nodes.done.state).toBe('queued');
+    expect(startFn).toHaveBeenCalledTimes(1); // NEVER re-run
+  });
+
+  it('duplicate delivery of a child event is a consume no-op across a crash', async () => {
+    const plan = compileOrThrow(irParallel());
+    const startFn = vi.fn(async () => {});
+    const vm1 = createVmEngine({ dir, now, startFn });
+    const { planInstanceId: pi } = await vm1.start(plan);
+
+    const e = evt(pi, 'a', 3);
+    expect((await vm1.deliver(e)).consumed).toBe(true);
+
+    // crash + rebuild: cursor and consumption records recover from disk
+    const vm2 = createVmEngine({ dir, now, startFn });
+    await vm2.resume(pi);
+    const dup = await vm2.deliver({ ...e });
+    expect(dup.consumed).toBe(false);
+    expect(dup.code).toBe('duplicate');
+
+    const st = await vm2.state(pi);
+    expect(st.nodes.a.state).toBe('completed');
+    expect(st.nodes.fan.state).toBe('running');
+    expect(startFn).toHaveBeenCalledTimes(1); // no second side-effect
+  });
+});

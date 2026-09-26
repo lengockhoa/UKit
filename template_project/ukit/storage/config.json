@@ -342,14 +342,14 @@
       "minSessions": 2
     },
     "episodes": {
-      "autoWrite": false
+      "autoWrite": true
     },
     "tuning": {
       "enabled": true,
       "applyMode": "manual"
     },
     "candidates": {
-      "stage": "off",
+      "stage": "shadow",
       "minOccurrences": 3
     },
     "overlays": {
@@ -772,5 +772,8 @@
         "specRequired": "true = handoff-create b\u1eaft bu\u1ed9c vi\u1ebft docs/AI_HANDOFF/SPEC.md chi ti\u1ebft tr\u01b0\u1edbc khi t\u1ea1o task."
       }
     }
+  },
+  "observability": {
+    "stage": "default"
   }
 }

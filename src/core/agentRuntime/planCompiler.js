@@ -1,8 +1,9 @@
 /**
- * agentRuntime/planCompiler.js — decision-first-runtime G4 (DR-06), IR v1.
+ * agentRuntime/planCompiler.js — decision-first-runtime G4 (DR-06), IR v1+v2.
  *
  * Pure plan compiler: validates a small DAG IR (frozen opcode set: RUN,
- * WAIT_EVENT, BRANCH, COMPLETE, ESCALATE) and emits an immutable
+ * WAIT_EVENT, BRANCH, COMPLETE, ESCALATE — plus IR v2 wrappers PARALLEL
+ * and TIMEOUT) and emits an immutable
  * ValidatedPlan { planVersion, nodes, entryNodes, order }.
  *
  * No I/O, no runtimeConfig reads, no imports of vmEngine. The only
@@ -21,6 +22,8 @@ export const PLAN_OPS = Object.freeze([
   'BRANCH',
   'COMPLETE',
   'ESCALATE',
+  'PARALLEL',
+  'TIMEOUT',
 ]);
 
 const OP_SET = new Set(PLAN_OPS);
@@ -34,6 +37,10 @@ const DEFAULT_MAX_ATTEMPTS = 1;
 const MAX_ATTEMPTS_CEILING = 3;
 const SELECTOR_OPS = new Set(['eq', 'neq', 'in', 'exists']);
 const PATH_TRAVERSAL = /(^|\/)\.\.(\/|$)/;
+/** Ceiling for TIMEOUT.deadlineMs — bounded deadlines only (IR v2). */
+const MAX_DEADLINE_MS = 1_800_000;
+const TIMEOUT_POLICIES = new Set(['fail', 'escalate']);
+const WRAPPABLE_OPS = new Set(['RUN', 'WAIT_EVENT']);
 
 function err(errors, code, nodeId, detail) {
   errors.push({ code, nodeId, detail });
@@ -254,6 +261,54 @@ export function compilePlan(ir, opts = {}) {
       }
     }
 
+    let children;
+    if (op === 'PARALLEL') {
+      children = node.children;
+      if (!Array.isArray(children) || children.length === 0) {
+        err(errors, 'invalid_children', nodeId, 'PARALLEL requires a non-empty children array');
+      } else if (children.some((c) => !isNonEmptyString(c)) || new Set(children).size !== children.length) {
+        err(errors, 'invalid_children', nodeId, 'PARALLEL children must be unique node ids');
+      } else {
+        for (const child of children) {
+          if (!ids.has(child)) {
+            err(errors, 'missing_ref', nodeId, `child ${JSON.stringify(child)} not in plan`);
+          }
+          if (child === nodeId) {
+            err(errors, 'cycle', nodeId, 'PARALLEL self-reference');
+          }
+        }
+      }
+      const join = node.join === undefined ? 'all' : node.join;
+      if (join !== 'all') {
+        err(errors, 'invalid_children', nodeId, `join ${JSON.stringify(node.join)} unsupported (only 'all')`);
+      }
+    }
+
+    let wrappedId;
+    if (op === 'TIMEOUT') {
+      wrappedId = node.node;
+      if (!isNonEmptyString(wrappedId)) {
+        err(errors, 'missing_ref', nodeId, 'TIMEOUT requires node: <nodeId>');
+      } else {
+        if (!ids.has(wrappedId)) {
+          err(errors, 'missing_ref', nodeId, `timeout target ${JSON.stringify(wrappedId)} not in plan`);
+        }
+        if (wrappedId === nodeId) {
+          err(errors, 'cycle', nodeId, 'TIMEOUT self-reference');
+        }
+      }
+      const deadline = node.deadlineMs;
+      if (!Number.isInteger(deadline) || deadline <= 0 || deadline > MAX_DEADLINE_MS) {
+        err(errors, 'unbounded_timeout', nodeId,
+          `deadlineMs must be an integer in 1..${MAX_DEADLINE_MS} (MAX_DEADLINE_MS)`);
+      }
+      const onTimeout = node.onTimeout === undefined ? 'fail' : node.onTimeout;
+      if (!TIMEOUT_POLICIES.has(onTimeout)) {
+        err(errors, 'invalid_timeout', nodeId, `onTimeout ${JSON.stringify(node.onTimeout)} unsupported`);
+      }
+    }
+
+
     const retry = validateRetryPolicy(node.retry, nodeId, declaredEffects, errors);
 
     const compiledNode = {
@@ -264,6 +319,11 @@ export function compilePlan(ir, opts = {}) {
       ...(node.selector !== undefined ? { selector: deepFreeze({ ...node.selector }) } : {}),
       ...(node.timeoutMs !== undefined ? { timeoutMs: node.timeoutMs } : {}),
       ...(node.spec !== undefined ? { spec: deepFreeze({ ...node.spec }) } : {}),
+      ...(Array.isArray(children) ? { children: deepFreeze([...children]) } : {}),
+      ...(wrappedId !== undefined ? { node: wrappedId } : {}),
+      ...(node.deadlineMs !== undefined ? { deadlineMs: node.deadlineMs } : {}),
+      ...(op === 'TIMEOUT' ? { onTimeout: node.onTimeout === undefined ? 'fail' : node.onTimeout } : {}),
+      ...(op === 'PARALLEL' ? { join: node.join === undefined ? 'all' : node.join } : {}),
       ...(branches !== undefined ? { branches: deepFreeze({ ...branches }) } : {}),
     };
     compiled.set(nodeId, compiledNode);
@@ -278,6 +338,30 @@ export function compilePlan(ir, opts = {}) {
       if (!compiled.has(dep)) continue;
       if (!dependents.has(dep)) dependents.set(dep, []);
       dependents.get(dep).push(node.id);
+    }
+  }
+
+  // IR v2 wrapper containment (checked after all nodes are compiled):
+  // every PARALLEL child / TIMEOUT wrapped node is a RUN/WAIT_EVENT that
+  // declares exactly the wrapper as its dep — it can never be an entry
+  // node, never activate outside its wrapper, and the deps edge is what
+  // keeps the wrapper before it in `order`.
+  for (const node of compiled.values()) {
+    let ids = null;
+    if (node.op === 'PARALLEL') ids = node.children;
+    if (node.op === 'TIMEOUT' && isNonEmptyString(node.node)) ids = [node.node];
+    if (!ids) continue;
+    for (const childId of ids) {
+      const child = compiled.get(childId);
+      if (!child) continue; // missing_ref already reported
+      if (!WRAPPABLE_OPS.has(child.op)) {
+        err(errors, 'invalid_children', node.id,
+          `${node.op} may only wrap RUN/WAIT_EVENT nodes; ${childId} is ${child.op}`);
+      }
+      if (!(child.deps.length === 1 && child.deps[0] === node.id)) {
+        err(errors, 'missing_ref', childId,
+          `wrapped node must declare exactly deps:['${node.id}']`);
+      }
     }
   }
 
@@ -298,12 +382,18 @@ export function compilePlan(ir, opts = {}) {
     err(errors, 'cycle', undefined, 'dependency cycle detected');
   }
 
+  // v1 plans hash exactly as before; IR v2 usage switches the canonical
+  // input to a 'v2:'-prefixed serialization so v2 planVersions can never
+  // collide with (or silently change) v1 hashes.
+  const usesV2 = [...compiled.values()].some((n) => n.op === 'PARALLEL' || n.op === 'TIMEOUT');
+
   if (errors.length > 0) {
     return { ok: false, errors };
   }
 
+  const canonical = canonicalize(order.map((id) => compiled.get(id)));
   const planVersion = createHash('sha256')
-    .update(canonicalize(order.map((id) => compiled.get(id))), 'utf8')
+    .update(usesV2 ? `v2:${canonical}` : canonical, 'utf8')
     .digest('hex')
     .slice(0, 16);
 

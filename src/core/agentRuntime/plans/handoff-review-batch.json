@@ -1,0 +1,116 @@
+{
+  "planId": "handoff-review-batch",
+  "description": "Collect pending_review tasks, fan out per-panel-member reviews, aggregate verdicts, and escalate on CHANGES-REQUESTED/CRITICAL. Reference plan for the language-compiled runtime (V4 seed).",
+  "nodes": [
+    {
+      "id": "collect-tasks",
+      "op": "RUN",
+      "deps": [],
+      "timeoutMs": 60000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 2,
+        "backoffMs": 500
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "list pending_review task files from docs/AI_HANDOFF/tasks",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": [
+          "docs/AI_HANDOFF/tasks"
+        ]
+      }
+    },
+    {
+      "id": "wait-reviews",
+      "op": "WAIT_EVENT",
+      "deps": [
+        "collect-tasks"
+      ],
+      "timeoutMs": 3600000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "review.verdicts",
+        "boundary": "task-review"
+      },
+      "spec": {
+        "cmd": "wait for panel verdict rows (per member, per task)",
+        "sideEffects": [
+          "read_only"
+        ],
+        "writes": [],
+        "allowedPaths": []
+      }
+    },
+    {
+      "id": "aggregate",
+      "op": "RUN",
+      "deps": [
+        "wait-reviews"
+      ],
+      "timeoutMs": 120000,
+      "retry": {
+        "sideEffectClass": "read_only",
+        "maxAttempts": 1,
+        "backoffMs": 0
+      },
+      "selector": {
+        "eventType": "operation.completed"
+      },
+      "spec": {
+        "cmd": "node .claude/ukit/index/review-panel-aggregate.mjs <tasks> \u2014 lead member takes precedence",
+        "sideEffects": [
+          "read_only",
+          "idempotent_write"
+        ],
+        "writes": [
+          "docs/AI_HANDOFF/tasks"
+        ],
+        "allowedPaths": [
+          "docs/AI_HANDOFF"
+        ]
+      }
+    },
+    {
+      "id": "gate",
+      "op": "BRANCH",
+      "deps": [
+        "aggregate"
+      ],
+      "selector": {
+        "eventType": "branch.selected",
+        "field": "verdict"
+      },
+      "branches": {
+        "approved": "done",
+        "blocked": "escalate"
+      }
+    },
+    {
+      "id": "done",
+      "op": "COMPLETE",
+      "deps": [
+        "gate"
+      ]
+    },
+    {
+      "id": "escalate",
+      "op": "ESCALATE",
+      "deps": [
+        "gate"
+      ],
+      "spec": {
+        "reason": "changes-requested-or-critical \u2014 deterministic gate stays authoritative"
+      }
+    }
+  ]
+}
