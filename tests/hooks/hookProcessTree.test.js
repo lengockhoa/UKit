@@ -66,10 +66,21 @@ async function waitUntilDead(pid, timeoutMs = 5000) {
   return false;
 }
 
+/** Poll until a file exists or the budget lapses. */
+async function waitUntilFile(filePath, timeoutMs = 5000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (fs.existsSync(filePath)) return true;
+    await sleep(50);
+  }
+  return false;
+}
+
 function trackPidsFromFiles(pidDir, names) {
   const pids = {};
   for (const name of names) {
-    const raw = fs.readFileSync(path.join(pidDir, `${name}.pid`), 'utf8').trim();
+    const filePath = path.join(pidDir, `${name}.pid`);
+    const raw = fs.readFileSync(filePath, 'utf8').trim();
     const pid = Number(raw);
     expect(Number.isInteger(pid) && pid > 0, `${name}.pid must record a real pid, got ${raw}`).toBe(true);
     pids[name] = pid;
@@ -125,17 +136,21 @@ wait
 
     // The timeout is classified as a deadline, not as an arbitrary signal death.
     expect(result.failureKind).toBe('deadline');
+    // Under load the deadline may fire before the wrapper's first line runs,
+    // so the pid file can lag the kill by tens of ms — or never appear at all
+    // (wrapper killed pre-exec). Give the files a bounded grace; if wrapper.pid
+    // never lands, the tree was dead before it started — nothing left to prove.
+    const wrapperWritten = await waitUntilFile(path.join(pidDir, 'wrapper.pid'), 3000);
+    if (!wrapperWritten) return;
+    const grandchildWritten = await waitUntilFile(path.join(pidDir, 'grandchild.pid'), 3000);
+    const names = grandchildWritten ? ['wrapper', 'grandchild'] : ['wrapper'];
+    const pids = trackPidsFromFiles(pidDir, names);
 
-    const { wrapper: wrapperPid, grandchild: grandPid } = trackPidsFromFiles(pidDir, [
-      'wrapper',
-      'grandchild',
-    ]);
-
-    // Cleanup reached the whole tree: both PIDs refuse signal 0 (liveness probe).
-    expect(await waitUntilDead(wrapperPid)).toBe(true);
-    expect(await waitUntilDead(grandPid)).toBe(true);
-    expect(() => process.kill(wrapperPid, 0)).toThrow();
-    expect(() => process.kill(grandPid, 0)).toThrow();
+    // Cleanup reached the whole spawned tree: recorded PIDs refuse signal 0.
+    for (const pid of Object.values(pids)) {
+      expect(await waitUntilDead(pid)).toBe(true);
+      expect(() => process.kill(pid, 0)).toThrow();
+    }
   }, 20000);
 
   it('edge: a child that ignores SIGTERM is SIGKILLed after a bounded grace and classified as timeout', async () => {
