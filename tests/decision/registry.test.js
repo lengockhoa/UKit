@@ -22,6 +22,15 @@ const EXPECTED_KEYS = [
   'verify.depth.v1',
   'resume.next-action.v1',
   'learn.candidate-class.v1',
+  'review.verdict.v1',
+  'review.finding-bucket.v1',
+  'review.panel-verdict.v1',
+  'workflow.sidecar-lane.v1',
+  'workflow.sidecar-risk.v1',
+  'workflow.routing-needed.v1',
+  'workflow.step-budget.v1',
+  'workflow.compact-now.v1',
+  'workflow.summarize-vs-keep.v1',
 ];
 
 describe('initial catalog', () => {
@@ -63,6 +72,33 @@ describe('initial catalog', () => {
     expect(listDecisions({ stage: 'off' }).length).toBe(DECISION_REGISTRY.length);
     expect(listDecisions({ stage: 'default' })).toEqual([]);
     expect(listDecisions()).toEqual(DECISION_REGISTRY);
+  });
+
+  it('populates the reserved review and workflow families, all staged off', () => {
+    const review = listDecisions({ family: 'review' });
+    expect(review.map((e) => e.decisionKey)).toEqual([
+      'review.verdict.v1',
+      'review.finding-bucket.v1',
+      'review.panel-verdict.v1',
+    ]);
+    for (const entry of review) {
+      expect(entry.owner).toBe('handoffReview');
+      expect(entry.rolloutStage).toBe('off');
+    }
+
+    const workflow = listDecisions({ family: 'workflow' });
+    expect(workflow.map((e) => e.decisionKey)).toEqual([
+      'workflow.sidecar-lane.v1',
+      'workflow.sidecar-risk.v1',
+      'workflow.routing-needed.v1',
+      'workflow.step-budget.v1',
+      'workflow.compact-now.v1',
+      'workflow.summarize-vs-keep.v1',
+    ]);
+    for (const entry of workflow) {
+      expect(entry.owner).toBe('smallTaskMaintainer');
+      expect(entry.rolloutStage).toBe('off');
+    }
   });
 });
 
