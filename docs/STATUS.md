@@ -22,6 +22,18 @@ handoff-review/code-reviewer docs; `.codex` settings + maintainer-agent bounded
 decisions consult unic-decision; isMainModule realpath fix across index CLIs;
 197 decision/index tests green; commits 57b84539..05971158. S5 shadow-enable
 remains owner-gated; optional backlog items in plan §"Optional backlog".
+**2026-09-26 (later) — Optional backlog drained**: injection-point contract
+comments (deliberation.runArena, vmEngine.classifyFn, completionGate
+.modelJudgment — deterministic defaults verified), memoryV2.decision plane
+documented-as-reserved for learn.candidate-class.v1 (namespace pointer:
+decisionPlane.families.learn.stage), resume.next-action.v1 +
+verify.depth.v1 shadow questions wired in route-task.mjs, gatewayProbe
+documented as diagnostic-only migration-exempt. capability.impact.v1 and
+learn.candidate-class.v1 intentionally NOT wired (no baseline / reserved).
+Commit e91e64f3, pushed. Open threads remaining: S5 shadow measurement
+(owner-gated) + Agent VM/Language-Compiled Runtime plan draft (no blueprint
+exists — DR-06..10 blueprints consumed in C76).
+
 
 ## Active work
 
