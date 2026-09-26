@@ -33,6 +33,15 @@ learn.candidate-class.v1 intentionally NOT wired (no baseline / reserved).
 Commit e91e64f3, pushed. Open threads remaining: S5 shadow measurement
 (owner-gated) + Agent VM/Language-Compiled Runtime plan draft (no blueprint
 exists — DR-06..10 blueprints consumed in C76).
+**2026-09-26 (v3.1.2) — decision plane live on UNIC**: dedicated endpoint
+chain `~/.ukit/storage/gateway.json` → `UKIT_DECISION_*` env →
+`openai.unicjsc.com` default + shared UNIC token fallback; bare
+`unic-decision` model (credential-safe alias); live-verified fixes — glued
+SSE `data: [DONE]` trailer, native arg names (`choice`/`noul`/`score`),
+`model_not_found` → bare-alias retry. `decisionPlane.stage` set to `default`
+in repo dev config (model authoritative, deterministic fallback on
+unavailable). Pushed `6bf38a8e`, tagged v3.1.2, GitHub release created.
+
 
 
 ## Active work
