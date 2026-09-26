@@ -188,6 +188,9 @@
           "compact-now-or-later",
           "summarize-docs-or-keep-detail"
         ],
+        "decisionAdapter": "sidecar-decision.mjs",
+        "decisionStageGate": "decisionPlane.families.workflow.stage",
+        "decisionKeysSource": "cli",
         "stepBudgets": {
           "trivial": {
             "maxSteps": 1,
