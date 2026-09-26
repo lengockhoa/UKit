@@ -211,3 +211,23 @@ HANDOFF_TO_REVIEWER: yes — fix round complete; verdict was
   changes_requested, re-review required.
 NEXT: ready for re-review.
 STATUS: DONE
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2 (configured reviewer: unic-smart — single-model host; model-difference not enforceable here)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/cli/telemetryCommand.test.js
+  result: 0 pass / 16 fail — SyntaxError: module 'projector.js' does not provide an export named 'projectDirName' (all tests fail at import time)
+TEST_PLAN_COVERAGE: all-followed (16 its incl. new parity regression at tests/cli/telemetryCommand.test.js:347-367 — test itself is correct)
+FINDINGS:
+  critical:
+    - file: src/core/observability/support/projector.js:281 — commit 95d3a392 ("fix round 1 — TASK-006/011/017") REVERTED bbf6dafa's `export function projectDirName(key)` back to bare `function` (also dropped the String(key) coercion). telemetry.js:36 imports the named export → SyntaxError; the ENTIRE telemetry CLI surface (every subcommand) is broken at HEAD. Restore `export function projectDirName(key) { return \`proj-${sha256Hex(String(key)).slice(0, 12)}\`; }`.
+  important: none beyond the critical — the TASK-009 portion of bbf6dafa (telemetry.js dedup, call-site rename, regression test) is intact and correct; only the projector export was lost.
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-009.md — fix report claims `String(key)` coercion; that coercion was also reverted, so at HEAD even a restored bare export should keep `String(key)` per the fix report.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Not an executor failure of the round-0 finding — the dedup was correctly applied in bbf6dafa, then silently reverted by the sibling fix commit 95d3a392 (stale-file merge). Re-export is a one-word fix; verification command fails at HEAD.

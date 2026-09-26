@@ -17,7 +17,7 @@ Cycle: C81 — Data Foundation & Flight Recorder live wiring (ship 3.1.0). Base:
 |TASK-006 | Ingestion lane: stored telemetry → adapters → recorder | P0 | L | changes_requested | devin/swe-2 | - | tasks/TASK-006.md |
 |TASK-007 | Memory + retrieval instrumentation (metadata-only) | P1 | M | approved_minor | devin/swe-2 | - | tasks/TASK-007.md |
 |TASK-008 | agentRuntime spans: execution/tool/model/verification | P0 | L | approved_minor | devin/swe-2 | devin/swe-2 | tasks/TASK-008.md |
-|TASK-009 | CLI `ukit telemetry` (collect/status/digest/export/import) | P0 | M | changes_requested | devin/swe-2 | - | tasks/TASK-009.md |
+|TASK-009 | CLI `ukit telemetry` (collect/status/digest/export/import) | P0 | M | critical_block | devin/swe-2 | devin/swe-2 | tasks/TASK-009.md |
 |TASK-010 | Install-time `Documents/UKit Support` provisioning | P0 | S | approved_minor | devin/swe-2 | - | tasks/TASK-010.md |
 |TASK-011 | Anomaly detection + projector crash/anomaly surfacing | P1 | L | changes_requested | - | devin/swe-2 | tasks/TASK-011.md |
 |TASK-012 | Support projection scheduling (≥15min + post-collect) | P1 | M | approved_minor | devin/swe-2 | - | tasks/TASK-012.md |
