@@ -41,6 +41,18 @@ SSE `data: [DONE]` trailer, native arg names (`choice`/`noul`/`score`),
 `model_not_found` → bare-alias retry. `decisionPlane.stage` set to `default`
 in repo dev config (model authoritative, deterministic fallback on
 unavailable). Pushed `6bf38a8e`, tagged v3.1.2, GitHub release created.
+**2026-09-26 (v3.1.4–v3.1.5) — decision-lane setup UX**: `ukit decision` CLI
+writes `~/.ukit/storage/gatewayDecision.json` (per-lane `gateway<X>.json`
+pattern, fields named `UKIT_DECISION_BASE_URL/API_KEY/SCHEME` mirroring env).
+Resolution: env → lane file → `config.json decisionGateway` → UNIC default +
+shared token. Install/update seeds both files (`mergeStrategy: skip` — user
+values never overwritten) and prints a bold-red warning with setup
+instructions when no key resolves. Pilot slice run: F09+F10 GREEN first pass;
+F11 needed a clarified prompt ("keep API" → agent kept throwing stubs; retry
+with "make them work" → 5/5). Recorded as a prompt-clarity finding in the
+pilot corpus, not an agent defect. Agent VM phase-2 plan drafted at
+`docs/plans/AGENT_VM_RUNTIME_PLAN.md` (owner review pending).
+
 
 
 
