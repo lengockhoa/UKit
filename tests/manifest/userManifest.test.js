@@ -15,6 +15,7 @@ const EXPECTED_ITEMS = [
   { id: 'user-readme', sourceTemplate: 'README.md', targetPath: 'README.md' },
   { id: 'user-config', sourceTemplate: 'storage/config.json', targetPath: 'storage/config.json' },
   { id: 'user-playbook-bugfix', sourceTemplate: 'playbooks/bug-fix.md', targetPath: 'playbooks/bug-fix.md' },
+  { id: 'user-gateway-decision', sourceTemplate: 'storage/gatewayDecision.json', targetPath: 'storage/gatewayDecision.json' },
   {
     id: 'user-playbook-issue',
     sourceTemplate: 'playbooks/issue-implementation.md',

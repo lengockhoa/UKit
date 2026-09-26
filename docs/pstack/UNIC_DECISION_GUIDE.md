@@ -62,11 +62,15 @@ alias — a variant that lacks bound credentials never becomes a hard failure.
 The decision plane resolves its own endpoint, independent of the engine's LLM
 endpoint — a project pointing Claude/Codex/omp elsewhere still reaches UNIC:
 
-1. `~/.ukit/storage/gateway.json` → `{"decision": {"baseUrl", "apiKey",
-   "scheme"}}` — user-level override; `scheme` `'auth-token'` (Bearer, default)
-   or `'api-key'` (x-api-key).
-2. Env: `UKIT_DECISION_BASE_URL` / `UKIT_DECISION_API_KEY`.
-3. Default: `https://openai.unicjsc.com`; credential falls back to the shared
+1. Env: `UKIT_DECISION_BASE_URL` / `UKIT_DECISION_API_KEY`
+   (`UKIT_DECISION_SCHEME` = `auth-token` Bearer or `api-key` x-api-key).
+2. `~/.ukit/storage/gatewayDecision.json` → same env-style field names —
+   user-level lane file (pattern `gateway<Lane>.json` for future lanes);
+   seeded by `ukit install` with the full key set, edited via `ukit
+   decision`; `ukit update` never overwrites user values.
+3. `~/.ukit/storage/config.json` → `{"decisionGateway": {...}}` — second
+   source for the same fields (the lane file wins field-by-field).
+4. Default: `https://openai.unicjsc.com`; credential falls back to the shared
    UNIC token (`ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` chain) so an install
    already on UNIC needs zero extra config.
 

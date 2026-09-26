@@ -210,7 +210,7 @@ export function createDecisionClient({
   }
 
   async function resolveEndpoint() {
-    // Decision lane resolves its own endpoint (user-level gateway.json →
+    // Decision lane resolves its own endpoint (gatewayDecision.json →
     // env → openai.unicjsc.com default), independent of the host's LLM
     // endpoint — the UNIC provider is used even when the engine points
     // elsewhere.

@@ -587,22 +587,45 @@ describe('gatewayProbe', () => {
       expect(result).toEqual({ baseUrl: 'https://openai.unicjsc.com', source: 'default' });
     });
 
-    it('env UKIT_DECISION_* overrides the default; user gateway.json beats env', async () => {
+    it('env UKIT_DECISION_* beats the user files; gatewayDecision.json beats config.json', async () => {
       const { resolveDecisionBaseUrl, resolveDecisionApiKey } = await import('../../src/core/gatewayProbe.js');
-      const env = { UKIT_DECISION_BASE_URL: 'https://env.test', UKIT_DECISION_API_KEY: 'env-key' };
-      expect(resolveDecisionBaseUrl({ homeDir: '/tmp/no-home-ukit', env }))
-        .toEqual({ baseUrl: 'https://env.test', source: 'env' });
-
-      // user file wins over env for both url + key
       const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-gw-'));
       await fs.mkdir(path.join(home, '.ukit', 'storage'), { recursive: true });
-      await fs.writeFile(path.join(home, '.ukit', 'storage', 'gateway.json'), JSON.stringify({
-        decision: { baseUrl: 'https://file.test', apiKey: 'file-key' },
+      await fs.writeFile(path.join(home, '.ukit', 'storage', 'gatewayDecision.json'), JSON.stringify({
+        UKIT_DECISION_BASE_URL: 'https://lane.test', UKIT_DECISION_API_KEY: 'lane-key',
       }));
+      await fs.writeFile(path.join(home, '.ukit', 'storage', 'config.json'), JSON.stringify({
+        decisionGateway: { UKIT_DECISION_BASE_URL: 'https://cfg.test', UKIT_DECISION_API_KEY: 'cfg-key', UKIT_DECISION_SCHEME: 'api-key' },
+      }));
+
+      // env outranks both user files
+      const env = { UKIT_DECISION_BASE_URL: 'https://env.test', UKIT_DECISION_API_KEY: 'env-key' };
       expect(resolveDecisionBaseUrl({ homeDir: home, env }))
-        .toEqual({ baseUrl: 'https://file.test', source: 'ukit-gateway-json' });
+        .toEqual({ baseUrl: 'https://env.test', source: 'env' });
       expect(resolveDecisionApiKey({ projectRoot: null, homeDir: home, env }))
-        .toEqual({ value: 'file-key', scheme: 'auth-token', source: 'ukit-gateway-json' });
+        .toEqual({ value: 'env-key', scheme: 'auth-token', source: 'env' });
+
+      // without env the lane file wins over config.json, with its own scheme
+      await fs.writeFile(path.join(home, '.ukit', 'storage', 'gatewayDecision.json'), JSON.stringify({
+        UKIT_DECISION_BASE_URL: 'https://lane.test', UKIT_DECISION_API_KEY: 'lane-key', UKIT_DECISION_SCHEME: 'api-key',
+      }));
+      expect(resolveDecisionBaseUrl({ homeDir: home, env: {} }))
+        .toEqual({ baseUrl: 'https://lane.test', source: 'gatewayDecision-json' });
+      expect(resolveDecisionApiKey({ projectRoot: null, homeDir: home, env: {} }))
+        .toEqual({ value: 'lane-key', scheme: 'api-key', source: 'gatewayDecision-json' });
+    });
+
+    it('config.json decisionGateway block supplies values when the lane file is absent', async () => {
+      const { resolveDecisionBaseUrl, resolveDecisionApiKey } = await import('../../src/core/gatewayProbe.js');
+      const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-gw-'));
+      await fs.mkdir(path.join(home, '.ukit', 'storage'), { recursive: true });
+      await fs.writeFile(path.join(home, '.ukit', 'storage', 'config.json'), JSON.stringify({
+        decisionGateway: { UKIT_DECISION_BASE_URL: 'https://cfg.test', UKIT_DECISION_API_KEY: 'cfg-key', UKIT_DECISION_SCHEME: 'api-key' },
+      }));
+      expect(resolveDecisionBaseUrl({ homeDir: home, env: {} }))
+        .toEqual({ baseUrl: 'https://cfg.test', source: 'ukit-config-json' });
+      expect(resolveDecisionApiKey({ projectRoot: null, homeDir: home, env: {} }))
+        .toEqual({ value: 'cfg-key', scheme: 'api-key', source: 'ukit-config-json' });
     });
 
     it('falls back to the shared UNIC token when no decision key exists', async () => {

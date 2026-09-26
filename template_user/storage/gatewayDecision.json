@@ -1,0 +1,6 @@
+{
+  "_help": "unic-decision lane endpoint — field names mirror the env vars. Fill only to override the default UNIC provider (https://openai.unicjsc.com). Empty values = default endpoint + shared UNIC token. UKIT_DECISION_SCHEME: 'auth-token' (Authorization: Bearer) or 'api-key' (x-api-key). Prefer `ukit decision --base-url <url> --key <key> [--scheme s]` over manual edits. UKit update never overwrites your values.",
+  "UKIT_DECISION_BASE_URL": "",
+  "UKIT_DECISION_API_KEY": "",
+  "UKIT_DECISION_SCHEME": "auth-token"
+}

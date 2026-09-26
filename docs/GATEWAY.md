@@ -242,10 +242,16 @@ is served through the OpenAI-compatible `/v1/chat/completions` transport on the
 UNIC provider. The decision lane resolves its own endpoint, independent of the
 engine's LLM endpoint, in this order:
 
-1. `~/.ukit/storage/gateway.json` → `{"decision": {"baseUrl", "apiKey",
-   "scheme": "auth-token"|"api-key"}}` — user-level override.
-2. Env `UKIT_DECISION_BASE_URL` / `UKIT_DECISION_API_KEY`.
-3. Default `https://openai.unicjsc.com`; the credential then falls back to the
+1. Env `UKIT_DECISION_BASE_URL` / `UKIT_DECISION_API_KEY`
+   (`UKIT_DECISION_SCHEME` = `auth-token` Bearer or `api-key` x-api-key).
+2. `~/.ukit/storage/gatewayDecision.json` → `{"UKIT_DECISION_BASE_URL",
+   "UKIT_DECISION_API_KEY", "UKIT_DECISION_SCHEME"}` — user-level lane file
+   (one `gateway<Lane>.json` per lane; field names mirror the env vars);
+   seeded by `ukit install` with the full key set, edited via `ukit
+   decision`, and `ukit update` never overwrites user values.
+3. `~/.ukit/storage/config.json` → `{"decisionGateway": {...}}` — same
+   env-style fields, second source (the lane file wins field-by-field).
+4. Default `https://openai.unicjsc.com`; the credential then falls back to the
    shared UNIC token (`ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`), so a host
    already on UNIC needs no extra config.
 

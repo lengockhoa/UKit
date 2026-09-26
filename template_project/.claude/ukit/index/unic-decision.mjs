@@ -332,37 +332,49 @@ function pickString(...candidates) {
 
 // --- Decision-plane gateway resolution -------------------------------------
 // The decision lane is independent of the host's LLM endpoint: default is the
-// UNIC OpenAI-compatible provider; ~/.ukit/storage/gateway.json {decision:
-// {baseUrl, apiKey, scheme}} overrides; env UKIT_DECISION_BASE_URL /
-// UKIT_DECISION_API_KEY next; the shared UNIC token (ANTHROPIC_*) is the
-// credential fallback so existing installs need nothing extra.
+// UNIC OpenAI-compatible provider. Override chain (first hit wins per field):
+//   1. env UKIT_DECISION_BASE_URL / UKIT_DECISION_API_KEY / UKIT_DECISION_SCHEME
+//   2. ~/.ukit/storage/gatewayDecision.json — fields named exactly like the
+//      env vars; one file per lane: gateway<Lane>.json.
+//   3. ~/.ukit/storage/config.json -> "decisionGateway" (same env-style names)
+//   4. shared UNIC token (ANTHROPIC_*) — existing installs need nothing extra.
 const DEFAULT_DECISION_BASE_URL = 'https://openai.unicjsc.com';
-const USER_GATEWAY_REL = () => path.join('.ukit', 'storage', 'gateway.json');
+const USER_GATEWAY_REL = () => path.join('.ukit', 'storage', 'gatewayDecision.json');
+const USER_CONFIG_REL = () => path.join('.ukit', 'storage', 'config.json');
 
-function readUserGatewayDecision(homeDir) {
-  if (!homeDir) return null;
-  const json = safeReadJson(path.join(homeDir, USER_GATEWAY_REL()));
-  const decision = json?.decision;
-  return decision && typeof decision === 'object' ? decision : null;
+function readUserDecisionBlock(homeDir) {
+  if (!homeDir) return {};
+  const g = safeReadJson(path.join(homeDir, USER_GATEWAY_REL()));
+  const c = safeReadJson(path.join(homeDir, USER_CONFIG_REL()))?.decisionGateway;
+  const gj = g && typeof g === 'object' ? g : null;
+  const cj = c && typeof c === 'object' ? c : null;
+  return {
+    baseUrl: pickString(gj?.UKIT_DECISION_BASE_URL, cj?.UKIT_DECISION_BASE_URL),
+    apiKey: pickString(gj?.UKIT_DECISION_API_KEY, cj?.UKIT_DECISION_API_KEY),
+    scheme: pickString(gj?.UKIT_DECISION_SCHEME, cj?.UKIT_DECISION_SCHEME),
+    source: gj ? 'gatewayDecision-json' : (cj ? 'ukit-config-json' : null),
+  };
 }
 
 function resolveDecisionBaseUrl({ homeDir, env }) {
-  const fileUrl = pickString(readUserGatewayDecision(homeDir)?.baseUrl);
-  if (fileUrl) return { baseUrl: fileUrl, source: 'ukit-gateway-json' };
   const envUrl = pickString(env?.UKIT_DECISION_BASE_URL);
   if (envUrl) return { baseUrl: envUrl, source: 'env' };
+  const block = readUserDecisionBlock(homeDir);
+  if (block.baseUrl) return { baseUrl: block.baseUrl, source: block.source };
   return { baseUrl: DEFAULT_DECISION_BASE_URL, source: 'default' };
 }
 
 function resolveDecisionApiKey({ projectRoot, homeDir, env }) {
-  const file = readUserGatewayDecision(homeDir);
-  const fileKey = pickString(file?.apiKey);
-  if (fileKey) {
-    const scheme = file?.scheme === 'api-key' ? 'api-key' : 'auth-token';
-    return { value: fileKey, scheme, source: 'ukit-gateway-json' };
-  }
   const envKey = pickString(env?.UKIT_DECISION_API_KEY);
-  if (envKey) return { value: envKey, scheme: 'auth-token', source: 'env' };
+  if (envKey) {
+    const envScheme = env?.UKIT_DECISION_SCHEME === 'api-key' ? 'api-key' : 'auth-token';
+    return { value: envKey, scheme: envScheme, source: 'env' };
+  }
+  const block = readUserDecisionBlock(homeDir);
+  if (block.apiKey) {
+    const scheme = block.scheme === 'api-key' ? 'api-key' : 'auth-token';
+    return { value: block.apiKey, scheme, source: block.source };
+  }
   const shared = resolveGatewayApiKey({ projectRoot, homeDir, env });
   if (shared?.value) return { ...shared, source: 'shared-unic-token' };
   return { value: null, scheme: null, source: null };

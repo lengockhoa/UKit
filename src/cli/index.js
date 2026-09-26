@@ -11,7 +11,7 @@ import { runMetrics } from './commands/metrics.js';
 import { runTelemetry } from './commands/telemetry.js';
 import { runFeedback } from './commands/feedback.js';
 import { runPlaybook } from './commands/playbook.js';
-
+import { runDecision } from './commands/decision.js';
 const GLOBAL_FLAGS = new Set(['--help', '-h', '--version', '-v']);
 
 export async function runCli({ argv, packageRoot, projectRoot, packageVersion }) {
@@ -91,6 +91,11 @@ export async function runCli({ argv, packageRoot, projectRoot, packageVersion })
 
   if (command === 'update') {
     await runUpdate({ packageVersion, argv: commandArgv });
+    return;
+  }
+
+  if (command === 'decision') {
+    await runDecision({ projectRoot, argv: commandArgv });
     return;
   }
 

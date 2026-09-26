@@ -41,6 +41,17 @@ items:
     packs:
       - core
 
+  - id: user-gateway-decision
+    type: config
+    sourceTemplate: storage/gatewayDecision.json
+    targetPath: storage/gatewayDecision.json
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: user-playbook-issue
     type: config
     sourceTemplate: playbooks/issue-implementation.md

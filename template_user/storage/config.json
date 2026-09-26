@@ -12,5 +12,11 @@
   "compact": {
     "tokenThreshold": 150000,
     "hardCapTokens": 500000
+  },
+  "decisionGateway": {
+    "_help": "unic-decision lane endpoint — field names mirror the env vars. Fill only to override the default UNIC provider (https://openai.unicjsc.com); the lane file ~/.ukit/storage/gatewayDecision.json takes precedence over this block. Empty = default + shared UNIC token. scheme: 'auth-token' (Bearer) or 'api-key' (x-api-key). Prefer `ukit decision` over manual edits; ukit update never overwrites your values.",
+    "UKIT_DECISION_BASE_URL": "",
+    "UKIT_DECISION_API_KEY": "",
+    "UKIT_DECISION_SCHEME": "auth-token"
   }
 }
