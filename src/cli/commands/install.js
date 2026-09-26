@@ -2,6 +2,7 @@ import { buildPathConfig } from '../../core/paths.js';
 import { runInstallPipeline } from '../../core/runInstallPipeline.js';
 import { formatRepairReport } from '../../core/repairBrokenHooks.js';
 import { formatGatewayResilienceReport } from '../../core/gatewayResilienceEnv.js';
+import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewayProbe.js';
 import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
@@ -337,6 +338,29 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
 
   for (const line of formatGatewayResilienceReport(result.gatewayResilience ?? { customGateway: false })) {
     console.log(`[UKit] ${line}`);
+  }
+
+  // Decision-lane credential check: warn (bold red) when no dedicated key is
+  // configured. Resolution: env UKIT_DECISION_API_KEY →
+  // ~/.ukit/storage/gatewayDecision.json → config.json decisionGateway →
+  // shared UNIC token. Tell the user exactly how to set it.
+  try {
+    const decisionKey = await resolveDecisionApiKey({ projectRoot });
+    const decisionBase = resolveDecisionBaseUrl({});
+    const R = '[1;31m';
+    const X = '[0m';
+    if (!decisionKey?.value) {
+      console.warn(`${R}[UKit] WARNING — decision lane (unic-decision) has NO API key configured.${X}`);
+      console.warn(`${R}[UKit] The typed-decision features will report 'unavailable' and fall back to deterministic rules.${X}`);
+      console.warn(`${R}[UKit] Set it with:  ukit decision --base-url https://openai.unicjsc.com --key <YOUR_KEY>${X}`);
+      console.warn(`${R}[UKit] Or edit ~/.ukit/storage/gatewayDecision.json -> UKIT_DECISION_API_KEY, or export UKIT_DECISION_API_KEY=<key>.${X}`);
+    } else if (decisionKey.source === 'shared-unic-token') {
+      console.log(`[UKit] Decision lane: using shared UNIC token at ${decisionBase.baseUrl} (no dedicated key needed).`);
+    } else {
+      console.log(`[UKit] Decision lane: key configured (${decisionKey.source}) at ${decisionBase.baseUrl}.`);
+    }
+  } catch {
+    // advisory only — never fail install on the check
   }
 
   const docsLabels = [
