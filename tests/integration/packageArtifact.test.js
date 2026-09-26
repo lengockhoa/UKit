@@ -349,7 +349,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   cli/index.js dispatch) measured packed 2,695,026 (11,026 over
     //   2,684,000). Raise only the packed ceiling once to measured delta plus
     //   ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_722_000);
+    // + UNIC_DECISION_MIGRATION S1-S4 (3.1.1): review-verdict.mjs +
+    //   sidecar-decision.mjs adapters + src/decision/reviewVerdict.js measured
+    //   packed 2,735,385 (13,385 over 2,722,000). Raise only the packed
+    //   ceiling once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_763_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -447,7 +451,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   cli/index.js dispatch) measured unpacked 8,732,616 (32,616 over
     //   8,700,000). Raise only the unpacked ceiling once to measured delta plus
     //   ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_820_000);
+    // + UNIC_DECISION_MIGRATION S1-S4 (3.1.1): same adapter wave measured
+    //   unpacked 8,887,558 (67,558 over 8,820,000). Raise only the unpacked
+    //   ceiling once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_977_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

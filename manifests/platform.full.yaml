@@ -1750,6 +1750,30 @@ items:
     packs:
       - core
 
+  - id: ukit-index-review-verdict-script
+    type: config
+    sourceTemplate: .claude/ukit/index/review-verdict.mjs
+    targetPath: .claude/ukit/index/review-verdict.mjs
+    requires:
+      - ukit-index-unic-decision-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-sidecar-decision-script
+    type: config
+    sourceTemplate: .claude/ukit/index/sidecar-decision.mjs
+    targetPath: .claude/ukit/index/sidecar-decision.mjs
+    requires:
+      - ukit-index-unic-decision-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-extract-image-script
     type: config
     sourceTemplate: .claude/ukit/index/extract-image.mjs

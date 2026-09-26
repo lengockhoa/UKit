@@ -115,12 +115,19 @@ function validateBaseline(text) {
     }
   }
 
-  // C55 close-out must cite the archived cycle directory and that directory
-  // must exist.
+  // C55 close-out must cite the cycle archive; the archive dir itself may be
+  // pruned by the cycle cap, so retention is satisfied by either the dir or a
+  // HISTORY.md row for cycle 55 ("folded into HISTORY, recoverable from git").
   if (!text.includes('archive/cycle-55/')) {
     problems.push('C55 close-out not recorded (archive/cycle-55/ not cited)');
-  } else if (!fs.existsSync(abs('docs/AI_HANDOFF/archive/cycle-55'))) {
-    problems.push('C55 archive directory missing: docs/AI_HANDOFF/archive/cycle-55');
+  } else {
+    const dirExists = fs.existsSync(abs('docs/AI_HANDOFF/archive/cycle-55'));
+    const historyRow = /\|\s*0*55\s*\|/m.test(
+      fs.readFileSync(abs('docs/AI_HANDOFF/HISTORY.md'), 'utf8'),
+    );
+    if (!dirExists && !historyRow) {
+      problems.push('C55 record missing: no archive dir and no HISTORY.md row');
+    }
   }
 
   // FR-008: unknowns must be recorded explicitly, not hidden.

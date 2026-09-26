@@ -15,6 +15,16 @@
     "owner": "template_project/.claude/ukit/index/route-task.mjs"
   },
   {
+    "key": "reviewVerdict.js:deriveDeterministicBucket",
+    "reason": "deterministic",
+    "owner": "src/decision/reviewVerdict.js"
+  },
+  {
+    "key": "reviewVerdict.js:deriveDeterministicVerdict",
+    "reason": "deterministic",
+    "owner": "src/decision/reviewVerdict.js"
+  },
+  {
     "key": "route-task.mjs:deriveRiskFloor",
     "reason": "deterministic",
     "owner": "template_project/.claude/ukit/index/route-task.mjs"

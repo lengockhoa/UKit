@@ -14,7 +14,7 @@ suite did not resolve.
 
 Suite size at contract time (audited by grep, machine-checked by the
 consistency test — cited as observed, not promised):
-(support.test.js: 33 `it(` cases; import.test.js: 34 `it(` cases — SPEC §6
+(support.test.js: 38 `it(` cases; import.test.js: 34 `it(` cases — SPEC §6
 count correction; counts recomputed by `tests/consistency/w4Support.test.js`.)
 
 ## 1. Implemented artifacts
