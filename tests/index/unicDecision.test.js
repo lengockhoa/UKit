@@ -186,7 +186,7 @@ describe('unic-decision.mjs --health-probe', () => {
     };
     const result = await runHealthProbe({
       transport,
-      env: { ANTHROPIC_BASE_URL: 'https://unic.example.test', ANTHROPIC_AUTH_TOKEN: 'tok' },
+      env: { UKIT_DECISION_BASE_URL: 'https://unic.example.test', UKIT_DECISION_API_KEY: 'tok' },
       projectRoot: workRoot,
       homeDir,
     });

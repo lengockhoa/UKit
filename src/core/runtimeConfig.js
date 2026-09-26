@@ -304,9 +304,9 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       stage: 'off',
       logicalModel: 'unic-decision',
       checkpoints: {
-        default: 'unic-decision/laya-multilingual',
-        english: 'unic-decision/laya',
-        unknownLanguage: 'unic-decision/auto',
+        default: 'unic-decision',
+        english: 'unic-decision',
+        unknownLanguage: 'unic-decision',
       },
       timeoutMs: 5000,
       maxStateTokens: { multilingual: 1024, english: 512 },

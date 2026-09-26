@@ -79,8 +79,8 @@ function makeClient({ transport, env, config = BASE_CONFIG, now } = {}) {
     projectRoot: tmpDir,
     homeDir: tmpDir,
     env: env ?? {
-      ANTHROPIC_BASE_URL: 'https://unic.example.test',
-      ANTHROPIC_AUTH_TOKEN: 'token-abc',
+      UKIT_DECISION_BASE_URL: 'https://unic.example.test',
+      UKIT_DECISION_API_KEY: 'token-abc',
     },
   });
 }
@@ -230,12 +230,19 @@ describe('requestBatch', () => {
     expect(transportCalls).toBe(2);
   });
 
-  it('returns unsupported when no gateway endpoint is configured', async () => {
-    const transport = async () => okResponse([]);
+  it('falls back to the default UNIC decision endpoint when nothing is configured', async () => {
+    const calls = [];
+    const transport = async (url) => {
+      calls.push(url);
+      return okResponse([]);
+    };
     const client = makeClient({ transport, env: {} });
     const result = await client.requestBatch(makeBatch());
-    expect(result.status).toBe('unsupported');
-    expect(result.fallbackCode).toBe('endpoint-unconfigured');
+    // No user file, no env → DEFAULT_DECISION_BASE_URL (openai.unicjsc.com);
+    // abstained answers, never 'unsupported' — the default is always set.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toBe('https://openai.unicjsc.com/v1/chat/completions');
+    expect(result.status).toBe('abstained');
   });
 
   it('returns unavailable when the decision plane is disabled', async () => {

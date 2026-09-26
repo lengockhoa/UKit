@@ -44,16 +44,36 @@ is not evidence the rollout is active.
 
 | Checkpoint | Role | When it is used |
 |---|---|---|
-| `unic-decision/laya-multilingual` | default | Vietnamese, mixed-language, or ordinary default input |
-| `unic-decision/laya` | english | only when `classifyLanguage` proves the entire state and all question text are English — never a guess |
-| `unic-decision/auto` | unknownLanguage | fallback when language cannot be classified safely |
+| `unic-decision` | default (all classes) | the credential-safe alias — the only model a freshly-bound UNIC decision key serves; shipped defaults map all three classes here |
+| `unic-decision-multilingual` | optional override | once the provider binds credentials for it, set `decisionPlane.checkpoints.default` to route Vietnamese/mixed state here |
+| `unic-decision/laya` `unic-decision/auto` `unic-decision/laya-multilingual` | legacy names | present in `/v1/models` but unbound for the standard credential — `model_not_found`; kept only for config compatibility |
 
 The English checkpoint MUST NOT receive Vietnamese or mixed-language state.
 Routing is deterministic: `classifyLanguage` scans the serialized state packet
 plus all question text; any non-ASCII letter or non-letter forces
 `'multilingual'`, text with no letters is `'unknown'`, and only proven
 all-English input returns `'english'`. `resolveCheckpoint` maps that class to
-the configured checkpoint (overridable via `decisionPlane.checkpoints`).
+the configured checkpoint (overridable via `decisionPlane.checkpoints`). On a
+`model_not_found` response the client retries once on the bare `unic-decision`
+alias — a variant that lacks bound credentials never becomes a hard failure.
+
+### Endpoint resolution (decision lane)
+
+The decision plane resolves its own endpoint, independent of the engine's LLM
+endpoint — a project pointing Claude/Codex/omp elsewhere still reaches UNIC:
+
+1. `~/.ukit/storage/gateway.json` → `{"decision": {"baseUrl", "apiKey",
+   "scheme"}}` — user-level override; `scheme` `'auth-token'` (Bearer, default)
+   or `'api-key'` (x-api-key).
+2. Env: `UKIT_DECISION_BASE_URL` / `UKIT_DECISION_API_KEY`.
+3. Default: `https://openai.unicjsc.com`; credential falls back to the shared
+   UNIC token (`ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN` chain) so an install
+   already on UNIC needs zero extra config.
+
+Live quirk handled: the endpoint appends an SSE `data: [DONE]` trailer to the
+JSON body (sometimes glued with no newline); the client extracts the balanced
+JSON object. Model answers use native arg names (`choice`/`noul`/`score`) —
+the parser accepts those plus the schema's `value`.
 
 ## 3. API surface (real signatures)
 

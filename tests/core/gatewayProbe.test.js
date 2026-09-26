@@ -579,4 +579,40 @@ describe('gatewayProbe', () => {
       expect(result).toEqual({ value: null, scheme: null, source: null });
     });
   });
+
+  describe('resolveDecisionBaseUrl / resolveDecisionApiKey', () => {
+    it('defaults to the UNIC openai endpoint when nothing is configured', async () => {
+      const { resolveDecisionBaseUrl } = await import('../../src/core/gatewayProbe.js');
+      const result = resolveDecisionBaseUrl({ homeDir: '/tmp/no-home-ukit', env: {} });
+      expect(result).toEqual({ baseUrl: 'https://openai.unicjsc.com', source: 'default' });
+    });
+
+    it('env UKIT_DECISION_* overrides the default; user gateway.json beats env', async () => {
+      const { resolveDecisionBaseUrl, resolveDecisionApiKey } = await import('../../src/core/gatewayProbe.js');
+      const env = { UKIT_DECISION_BASE_URL: 'https://env.test', UKIT_DECISION_API_KEY: 'env-key' };
+      expect(resolveDecisionBaseUrl({ homeDir: '/tmp/no-home-ukit', env }))
+        .toEqual({ baseUrl: 'https://env.test', source: 'env' });
+
+      // user file wins over env for both url + key
+      const home = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-gw-'));
+      await fs.mkdir(path.join(home, '.ukit', 'storage'), { recursive: true });
+      await fs.writeFile(path.join(home, '.ukit', 'storage', 'gateway.json'), JSON.stringify({
+        decision: { baseUrl: 'https://file.test', apiKey: 'file-key' },
+      }));
+      expect(resolveDecisionBaseUrl({ homeDir: home, env }))
+        .toEqual({ baseUrl: 'https://file.test', source: 'ukit-gateway-json' });
+      expect(resolveDecisionApiKey({ projectRoot: null, homeDir: home, env }))
+        .toEqual({ value: 'file-key', scheme: 'auth-token', source: 'ukit-gateway-json' });
+    });
+
+    it('falls back to the shared UNIC token when no decision key exists', async () => {
+      const { resolveDecisionApiKey } = await import('../../src/core/gatewayProbe.js');
+      const result = resolveDecisionApiKey({
+        projectRoot: '/tmp/no-root-ukit',
+        homeDir: '/tmp/no-home-ukit',
+        env: { ANTHROPIC_AUTH_TOKEN: 'shared-tok' },
+      });
+      expect(result).toEqual({ value: 'shared-tok', scheme: 'auth-token', source: 'shared-unic-token' });
+    });
+  });
 });

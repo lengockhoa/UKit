@@ -23,6 +23,52 @@ import path from 'node:path';
 
 const GATEWAY_DOC = 'docs/GATEWAY.md';
 const SETTINGS_RELATIVE_PROBE_PATH = path.join('.claude', 'settings.json');
+// --- Decision-plane gateway resolution (UNIC_DECISION_MIGRATION backlog) -----
+// The decision plane is a SEPARATE lane from the host's LLM endpoint: it must
+// reach the UNIC OpenAI-compatible provider no matter what Claude Code/omp is
+// configured to. Chain: ~/.ukit/storage/gateway.json {decision:{baseUrl,
+// apiKey, scheme}} → env UKIT_DECISION_BASE_URL / UKIT_DECISION_API_KEY →
+// DEFAULT_DECISION_BASE_URL + the shared UNIC token (ANTHROPIC_*) so a host
+// already pointed at UNIC works with zero extra config. Missing key → the
+// caller surfaces 'unavailable' and deterministic policy stays authoritative.
+export const DEFAULT_DECISION_BASE_URL = 'https://openai.unicjsc.com';
+const USER_GATEWAY_REL = path.join('.ukit', 'storage', 'gateway.json');
+
+function readUserGatewayDecision(homeDir) {
+  if (!homeDir) return null;
+  const json = safeReadJson(path.join(homeDir, USER_GATEWAY_REL));
+  const decision = json?.decision;
+  return decision && typeof decision === 'object' ? decision : null;
+}
+
+// Endpoint for the decision lane. Never throws; file and env malformed values
+// are ignored, the default is the final fallback (not ANTHROPIC_BASE_URL —
+// that env may point at a non-decision gateway).
+export function resolveDecisionBaseUrl({ homeDir = os.homedir(), env = process.env } = {}) {
+  const file = readUserGatewayDecision(homeDir);
+  const fromFile = pickString(file?.baseUrl);
+  if (fromFile) return { baseUrl: fromFile, source: 'ukit-gateway-json' };
+  const fromEnv = pickString(env?.UKIT_DECISION_BASE_URL);
+  if (fromEnv) return { baseUrl: fromEnv, source: 'env' };
+  return { baseUrl: DEFAULT_DECISION_BASE_URL, source: 'default' };
+}
+
+// API key for the decision lane. `scheme`: 'auth-token' → Authorization: Bearer
+// (UNIC OpenAI-compatible default) | 'api-key' → x-api-key. Falls back to the
+// host's UNIC token so existing installs need no duplicate credential.
+export function resolveDecisionApiKey({ projectRoot, homeDir = os.homedir(), env = process.env } = {}) {
+  const file = readUserGatewayDecision(homeDir);
+  const fileKey = pickString(file?.apiKey);
+  if (fileKey) {
+    const scheme = file?.scheme === 'api-key' ? 'api-key' : 'auth-token';
+    return { value: fileKey, scheme, source: 'ukit-gateway-json' };
+  }
+  const envKey = pickString(env?.UKIT_DECISION_API_KEY);
+  if (envKey) return { value: envKey, scheme: 'auth-token', source: 'env' };
+  const shared = resolveGatewayApiKey({ projectRoot, homeDir, env });
+  if (shared?.value) return { ...shared, source: 'shared-unic-token' };
+  return { value: null, scheme: null, source: null };
+}
 
 function safeReadFile(filePath) {
   try {

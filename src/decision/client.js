@@ -27,8 +27,8 @@
 
 import { createHash } from 'node:crypto';
 import {
-  resolveGatewayBaseUrl,
-  resolveGatewayApiKey,
+  resolveDecisionBaseUrl,
+  resolveDecisionApiKey,
 } from '../core/gatewayProbe.js';
 import {
   encodeBatch,
@@ -42,10 +42,19 @@ import {
 } from './statePacket.js';
 
 const DEFAULT_CHECKPOINTS = {
-  default: 'unic-decision/laya-multilingual',
-  english: 'unic-decision/laya',
-  unknownLanguage: 'unic-decision/auto',
+  // Bare 'unic-decision' is the credential-safe alias — the only checkpoint a
+  // freshly-bound UNIC decision key serves. Variants (e.g.
+  // unic-decision-multilingual once the provider binds it) override via
+  // decisionPlane.checkpoints.
+  default: 'unic-decision',
+  english: 'unic-decision',
+  unknownLanguage: 'unic-decision',
 };
+
+// Credential-safe alias: every UNIC decision credential binds the bare name
+// first — variants (unic-decision-multilingual, …) may lag. On model_not_found
+// the client falls back here once per batch.
+const FALLBACK_CHECKPOINT = 'unic-decision';
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_MAX_RETRIES = 1;
@@ -102,9 +111,44 @@ function isTransientStatus(status) {
   return status === 429 || (status >= 500 && status <= 599);
 }
 
+// The UNIC decision endpoint streams the completion even without stream:true —
+// the body is one JSON object followed by an SSE "data: [DONE]" trailer.
+// Parse the first JSON object, ignore the trailer.
+function parseMaybeSse(text) {
+  const trimmed = String(text ?? '').trim();
+  if (!trimmed.startsWith('{')) {
+    // Pure SSE frames: join data payloads.
+    const payload = trimmed
+      .split('\n')
+      .filter((line) => line.startsWith('data:') && !line.includes('[DONE]'))
+      .map((line) => line.slice(5).trim())
+      .join('');
+    return JSON.parse(payload || trimmed);
+  }
+  // JSON object possibly followed by a glued SSE trailer (`}data: [DONE]`,
+  // observed live) — extract the balanced object, strings/comments aware.
+  let depth = 0;
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const ch = trimmed[i];
+    if (ch === '"' || ch === "'") {
+      for (let j = i + 1; j < trimmed.length; j += 1) {
+        if (trimmed[j] === '\\') j += 1;
+        else if (trimmed[j] === ch) { i = j; break; }
+      }
+      continue;
+    }
+    if (ch === '{') depth += 1;
+    else if (ch === '}') {
+      depth -= 1;
+      if (depth === 0) return JSON.parse(trimmed.slice(0, i + 1));
+    }
+  }
+  return JSON.parse(trimmed);
+}
+
 async function readResponseBody(res) {
+  if (res && typeof res.text === 'function') return parseMaybeSse(await res.text());
   if (res && typeof res.json === 'function') return res.json();
-  if (res && typeof res.text === 'function') return JSON.parse(await res.text());
   return res;
 }
 
@@ -167,9 +211,13 @@ export function createDecisionClient({
   }
 
   async function resolveEndpoint() {
-    const base = await resolveGatewayBaseUrl({ projectRoot, homeDir, env });
+    // Decision lane resolves its own endpoint (user-level gateway.json →
+    // env → openai.unicjsc.com default), independent of the host's LLM
+    // endpoint — the UNIC provider is used even when the engine points
+    // elsewhere.
+    const base = await resolveDecisionBaseUrl({ projectRoot, homeDir, env });
     if (!base?.baseUrl) return null;
-    const key = await resolveGatewayApiKey({ projectRoot, homeDir, env });
+    const key = await resolveDecisionApiKey({ projectRoot, homeDir, env });
     return {
       url: `${String(base.baseUrl).replace(/\/+$/, '')}/v1/chat/completions`,
       headers: buildAuthHeaders(key),
@@ -305,6 +353,27 @@ export function createDecisionClient({
 
         const status = res?.status ?? (res?.ok === false ? 500 : 200);
         if (res?.ok === false || status < 200 || status >= 300) {
+          // A variant checkpoint without bound credentials (e.g.
+          // unic-decision-multilingual before provider binding) returns a 4xx
+          // model_not_found body — retry once on the bare `unic-decision`
+          // model, the credential-safe alias the owner provisions first.
+          if (checkpoint !== FALLBACK_CHECKPOINT) {
+            let notFound = status === 404;
+            try {
+              const clone = typeof res?.clone === 'function' ? res.clone() : null;
+              const errBody = clone ? parseMaybeSse(await clone.text()) : null;
+              if (errBody?.error?.code === 'model_not_found') notFound = true;
+            } catch { /* keep status-based guess */ }
+            if (notFound) {
+              checkpoint = FALLBACK_CHECKPOINT;
+              try {
+                body = JSON.stringify(
+                  encodeBatch({ model: checkpoint, statePacket: serialized, questions }),
+                );
+              } catch { /* keep prior body */ }
+              continue;
+            }
+          }
           if (isTransientStatus(status) && attempt + 1 < maxAttempts) continue;
           if (status === 401 || status === 403) {
             lastError = 'unavailable';

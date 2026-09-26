@@ -169,7 +169,10 @@ function normalizeProbabilities(raw) {
 }
 
 function validateValue(question, args) {
-  const value = args?.value;
+  // The model answers with its native field names — `choice`/`noul`/`score` —
+  // not the schema's `value`; accept both so a live gateway isn't parsed as
+  // malformed.
+  const value = args?.value ?? args?.choice ?? args?.noul ?? args?.score;
   if (question.kind === 'choice') {
     if (typeof value !== 'string') return 'missing-value';
     if (!Array.isArray(question.candidates) || !question.candidates.includes(value)) return 'out-of-enum';
