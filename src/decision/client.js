@@ -42,11 +42,10 @@ import {
 } from './statePacket.js';
 
 const DEFAULT_CHECKPOINTS = {
-  // Bare 'unic-decision' is the credential-safe alias — the only checkpoint a
-  // freshly-bound UNIC decision key serves. Variants (e.g.
-  // unic-decision-multilingual once the provider binds it) override via
-  // decisionPlane.checkpoints.
-  default: 'unic-decision',
+  // 'unic-decision-multilingual' is credential-bound (verified live
+  // 2026-09-26) and is the shipped default; english/unknown classes keep the
+  // bare 'unic-decision' alias until laya/auto variants are bound.
+  default: 'unic-decision-multilingual',
   english: 'unic-decision',
   unknownLanguage: 'unic-decision',
 };

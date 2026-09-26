@@ -44,8 +44,8 @@ is not evidence the rollout is active.
 
 | Checkpoint | Role | When it is used |
 |---|---|---|
-| `unic-decision` | default (all classes) | the credential-safe alias — the only model a freshly-bound UNIC decision key serves; shipped defaults map all three classes here |
-| `unic-decision-multilingual` | optional override | once the provider binds credentials for it, set `decisionPlane.checkpoints.default` to route Vietnamese/mixed state here |
+| `unic-decision-multilingual` | default | shipped default checkpoint — credential-bound, verified live; Vietnamese, mixed-language, or ordinary default input |
+| `unic-decision` | english + unknownLanguage | bare credential-safe alias; also the automatic fallback when a variant returns `model_not_found` |
 | `unic-decision/laya` `unic-decision/auto` `unic-decision/laya-multilingual` | legacy names | present in `/v1/models` but unbound for the standard credential — `model_not_found`; kept only for config compatibility |
 
 The English checkpoint MUST NOT receive Vietnamese or mixed-language state.
@@ -176,9 +176,9 @@ policy, never an unregistered generative judge.
     stage: 'off',                    // off | shadow | canary | default
     logicalModel: 'unic-decision',
     checkpoints: {
-      default: 'unic-decision/laya-multilingual',
-      english: 'unic-decision/laya',
-      unknownLanguage: 'unic-decision/auto',
+      default: 'unic-decision-multilingual',
+      english: 'unic-decision',
+      unknownLanguage: 'unic-decision',
     },
     timeoutMs: 5000,
     maxStateTokens: { multilingual: 1024, english: 512 },

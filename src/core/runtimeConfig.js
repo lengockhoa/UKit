@@ -304,7 +304,7 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       stage: 'off',
       logicalModel: 'unic-decision',
       checkpoints: {
-        default: 'unic-decision',
+        default: 'unic-decision-multilingual',
         english: 'unic-decision',
         unknownLanguage: 'unic-decision',
       },
