@@ -95,6 +95,7 @@ Maintainer/debug commands (advanced workflows, not team onboarding):
 - `ukit memory ...` — inspect/export/forget shared memory items
 - `ukit update` — upgrade the global UKit CLI to the latest published version
 - `ukit index ...` — run repo indexing/query/triage tools directly
+- `ukit telemetry ...` — inspect the opt-in local flight recorder (segments, digests, `Documents/UKit Support` export) — see [docs/OBSERVABILITY.md](docs/OBSERVABILITY.md)
 - `ukit build index` — alias for `ukit index build`
 
 ## Development
