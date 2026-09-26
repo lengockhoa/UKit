@@ -1,6 +1,6 @@
 # TASK-013 — Outcome signals: `outcome.observed` from feedback + verification
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Wave: `7`
 - Owner: `-`
@@ -75,3 +75,40 @@ feedback.js is a thin CLI; the emit must not change its latency contract — bui
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+## Progress
+
+- 2026-09-26T15:30+07:00 · milestone: outcomes emit via recordOutcome + feedback wiring · last-green: npx vitest run tests/core/observability/outcomes.test.js (10/10), tests/cli/feedbackCommand.test.js (6/6) · files: src/core/observability/evaluation/outcomes.js, src/cli/commands/feedback.js, tests/core/observability/outcomes.test.js · drift: none
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask013
+SUMMARY: New `src/core/observability/evaluation/outcomes.js` exposes `recordOutcome({recorder,ref,verdict,kind,source,sessionId,evidenceRefs})` → EmitResult with verdict enum `accepted|rejected|revised|unknown` (invalid → `{status:'dropped',reason:'invalid-verdict'}`), kind enum `user-correction|acceptance|verification|manual` (invalid → `invalid-kind`), missing recorder → `recorder-missing`. Ref resolution is honest: `{trace_ref|execution_ref|{kind:'trace'|'execution',value}}` resolves; anything else emits `ref:{kind:'unresolved'}` and omits the typed ref fields — never fabricated. `ukit feedback` now emits one `outcome.observed` (kind `user-correction`, verdict `rejected`, source `ukit-feedback`) after `appendManualLine` succeeds, carrying `session_id` on the envelope and `session:<id>` in `evidence_refs` — never the feedback text (also denied by sanitizer). Best-effort: stage off → silent skip before recorder construction; emit/flush errors swallowed (`UKIT_DEBUG_OUTCOME=1` surfaces the error for debugging). One-shot CLI provisions the segments dir (appendRecord realpaths the parent — ENOENT on fresh projects) and flushes with a 1s deadline so the record reaches disk. `runFeedback` gained an optional `config` param (test seam; production loads via inspectRuntimeConfig, `{}` on failure).
+TEST_PLAN_FOLLOWED: task §Test Cases — cases 1–5 covered (cases 4–5 via runFeedback import inside outcomes.test.js; feedbackCommand.test.js kept as-is for UX regression)
+FILES_CHANGED:
+  - src/core/observability/evaluation/outcomes.js: NEW — recordOutcome seam
+  - src/cli/commands/feedback.js: emits outcome.observed after appendManualLine; optional config param; resolves stage, provisions segments dir, flushes ≤1s
+  - tests/core/observability/outcomes.test.js: NEW — 10 tests (enum guards, ref honesty, persistence to active.jsonl, feedback wiring on/off/throwing-recorder)
+TESTS_ADDED:
+  - tests/core/observability/outcomes.test.js: recordOutcome (7 tests) + ukit feedback outcome emit (3 tests)
+RED_OUTPUT: `npx vitest run tests/core/observability/outcomes.test.js` → failed suite, `Failed to load url ../../../src/core/observability/evaluation/outcomes.js. Does the file exist?` (module absent — expected RED)
+VERIFICATION:
+  command: npx vitest run tests/core/observability/outcomes.test.js
+  result: 10 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/observability/outcomes.test.js (10 tests) 18ms
+    Test Files  1 passed (1)
+         Tests  10 passed (10)
+  command: npx vitest run tests/cli tests/core/observability
+  result: 811 pass / 2 fail (48 files) — both failures pre-existing in tests/core/observability/rollout.test.js, unrelated to this task: (1) nested exec 'vitest not found' (PATH/env in subprocess); (2) `npm run docs:render:check` exits 1 on CLAUDE.md/AGENTS.md render drift — reproduced by running `npm run docs:render:check` directly at base commit d89b040e; this diff touches no docs render inputs. All feedbackCommand (6/6) and observability suites pass.
+  output_excerpt: |
+    ✓ tests/cli/feedbackCommand.test.js (6 tests) 524ms
+    ❯ tests/core/observability/rollout.test.js (8 tests | 2 failed) 1348ms
+    Test Files  1 failed | 47 passed (48)
+         Tests  2 failed | 811 passed (813)
+ISSUES: none in scope; rollout.test.js 2 failures are environmental/pre-existing (docs render drift + nested vitest PATH), flagged for orchestrator.
+HANDOFF_TO_REVIEWER: yes — per PLAN.md reviewer model equals executor (single-model host override); separation via independent subagent + fresh verification rerun. Task status set to pending_review in INDEX.md.
+NEXT: ready for review

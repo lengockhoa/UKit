@@ -4,7 +4,8 @@
  *
  *   getRecorder({ projectRoot, config, recorderOpts? }) → recorder
  *   startLifecycle({ projectRoot, config, recorder?, flushIntervalMs?,
- *                    exitDeadlineMs?, registerCrashCapture? }) → { stop() }
+ *                    exitDeadlineMs?, registerCrashCapture?,
+ *                    projectionIntervalMs?, refreshSupport? }) → { stop() }
  *   recorderHealth({ projectRoot? }?) → counters
  *   resetForTests()
  *
@@ -32,6 +33,16 @@
  *     crash capture under the observability root. stop() clears every
  *     handle and awaits any in-flight flush so no timer/handler can leak
  *     or pin the event loop.
+ *   - DF2-FR12 (TASK-012): startLifecycle also wires a second unref'd
+ *     interval (default 15min — `observability.projector.min_interval_ms`
+ *     lengthens it; `projectionIntervalMs` overrides wholesale for tests;
+ *     the stamp gate in schedule.js always enforces the ≥15min floor
+ *     between writes) calling the support-projection seam:
+ *     `refreshSupport` when injected, else `maybeRefreshSupport` from
+ *     ../support/schedule.js via dynamic import so the emit hot path
+ *     never eagerly loads the projector graph. Refresh ticks are
+ *     serialized by projectionInFlight and awaited by stop() like the
+ *     flush lane.
  *   - Crash capture is stage-gated at start: with stage 'off' nothing is
  *     written anywhere — "off" is the kill switch for disk too. (A later
  *     runtime promotion mid-process does not retro-install capture; the
@@ -57,6 +68,24 @@ import { resolveStage } from './config.js';
 
 const DEFAULT_FLUSH_INTERVAL_MS = 30_000;
 const DEFAULT_EXIT_DEADLINE_MS = 2_000;
+
+// Mirrors MIN_PROJECTION_INTERVAL_MS in ../support/schedule.js — kept local
+// so the emit hot path never eagerly loads the projector graph (the refresh
+// seam itself is reached via dynamic import inside the timer tick).
+const PROJECTION_FLOOR_INTERVAL_MS = 15 * 60 * 1000;
+
+function projectionIntervalOf(config, overrideMs) {
+  if (Number.isFinite(overrideMs) && overrideMs > 0) return overrideMs;
+  const node = config && typeof config === 'object' ? config.observability : undefined;
+  const projector = node && typeof node === 'object' && !Array.isArray(node)
+    ? node.projector
+    : undefined;
+  const raw = projector && typeof projector === 'object' && !Array.isArray(projector)
+    ? projector.min_interval_ms
+    : undefined;
+  const interval = Number.isFinite(raw) && raw > 0 ? raw : PROJECTION_FLOOR_INTERVAL_MS;
+  return Math.max(interval, PROJECTION_FLOOR_INTERVAL_MS);
+}
 
 /** `<projectRoot>/.ukit/storage/observability` — crashes + diagnostics. */
 export function observabilityRoot(projectRoot) {
@@ -122,6 +151,8 @@ const lifecycle = {
   recorder: null,
   inFlight: null,
   exitFlushed: false,
+  projection: null,
+  projectionInFlight: null,
 };
 
 export function getRecorder({ projectRoot, config, recorderOpts } = {}) {
@@ -147,6 +178,7 @@ function detachLifecycle() {
   if (lifecycle.interval !== null) {
     (lifecycle.clearIntervalFn || clearInterval)(lifecycle.interval);
   }
+  clearInterval(lifecycle.projection);
   if (lifecycle.beforeExit !== null) {
     process.removeListener('beforeExit', lifecycle.beforeExit);
   }
@@ -155,6 +187,8 @@ function detachLifecycle() {
   }
   lifecycle.interval = null;
   lifecycle.clearIntervalFn = null;
+  lifecycle.projection = null;
+  lifecycle.projectionInFlight = null;
   lifecycle.beforeExit = null;
   lifecycle.capture = null;
   lifecycle.recorder = null;
@@ -169,6 +203,8 @@ export function startLifecycle({
   flushIntervalMs,
   exitDeadlineMs,
   registerCrashCapture: captureImpl,
+  projectionIntervalMs,
+  refreshSupport,
 } = {}) {
   // Idempotent restart: a second start replaces the wiring rather than
   // stacking listeners/timers.
@@ -230,18 +266,49 @@ export function startLifecycle({
     }
   }
 
+  // DF2-FR12 scheduled support refresh: unref'd timer on the same lifecycle
+  // — the emit hot path stays free of the projector graph because the
+  // default seam is a dynamic import resolved on the first tick. Ticks
+  // overlap-guard via projectionInFlight (a slow projection skips the next
+  // tick rather than stacking concurrent writes).
+  const projectionMs = projectionIntervalOf(config, projectionIntervalMs);
+  const refreshImpl =
+    typeof refreshSupport === 'function'
+      ? refreshSupport
+      : async (opts) => {
+          const { maybeRefreshSupport } = await import('../support/schedule.js');
+          return maybeRefreshSupport(opts);
+        };
+  const onProjectionTick = () => {
+    if (lifecycle.projectionInFlight) return;
+    const run = Promise.resolve()
+      .then(() => refreshImpl({ projectRoot, config, recorder: rec }))
+      .catch(() => {});
+    lifecycle.projectionInFlight = run;
+    run.finally(() => {
+      if (lifecycle.projectionInFlight === run) lifecycle.projectionInFlight = null;
+    });
+  };
+  const projection = setInterval(onProjectionTick, projectionMs);
+  if (typeof projection.unref === 'function') projection.unref();
+
   lifecycle.running = true;
   lifecycle.interval = interval;
   lifecycle.clearIntervalFn = clearInterval;
   lifecycle.beforeExit = onBeforeExit;
   lifecycle.capture = capture;
   lifecycle.recorder = rec;
+  lifecycle.projection = projection;
 
   async function stop() {
     const pending = lifecycle.inFlight;
+    const pendingProjection = lifecycle.projectionInFlight;
     detachLifecycle();
     if (pending) {
       try { await pending; } catch {}
+    }
+    if (pendingProjection) {
+      try { await pendingProjection; } catch {}
     }
   }
 

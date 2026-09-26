@@ -263,6 +263,40 @@ describe('ukit telemetry collect', () => {
     expect(r.code).toBe(2);
     expect(r.stdout + r.stderr).toMatch(/status:\s+(degraded|partial|error)|io_|eacces/i);
   });
+
+  it('refreshes the support view after collect and interval-gates a repeat (DF2-FR12)', async () => {
+    seedConfig(tmpDir);
+    await seedSegments(tmpDir);
+    const documents = path.join(homeDir, 'Documents');
+    await fs.mkdir(documents, { recursive: true });
+
+    const r = await runTelemetry(['collect']);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toMatch(/support:\s+(refreshed|skipped)/);
+
+    const supportRoot = path.join(documents, 'UKit Support');
+    const entries = await fs.readdir(supportRoot);
+    const projDir = entries.find((n) => n.startsWith('proj-'));
+    expect(projDir).toBeTruthy();
+    const bundle = await fs.readdir(path.join(supportRoot, projDir));
+    expect(bundle).toContain('SUMMARY.md');
+    expect(bundle).toContain('manifest.json');
+
+    // The same invocation stamps .ukit/storage/observability/last-projection.json
+    // so an immediate re-collect is gated, not re-projected.
+    const stamp = JSON.parse(
+      await fs.readFile(
+        path.join(tmpDir, '.ukit', 'storage', 'observability', 'last-projection.json'),
+        'utf8',
+      ),
+    );
+    expect(stamp.format).toBe('ukit-last-projection/1');
+
+    const r2 = await runTelemetry(['collect']);
+    expect(r2.code).toBe(0);
+    expect(r2.stdout).toMatch(/support:\s+skipped reason=min_interval/);
+  });
+
 });
 
 describe('ukit telemetry digest', () => {

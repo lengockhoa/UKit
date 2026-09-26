@@ -6,10 +6,21 @@
 // `sessionId` = UKIT_SESSION_ID env only (SessionEnd hook exports it) — omitted
 // when unset. `--list` prints a byKind roll-up via collectFeedbackEvents and
 // never writes. Missing/empty text or unknown flag → usage on stderr, exit 1.
+//
+// DF2-FR13 (TASK-013): a successful write also emits one `outcome.observed`
+// record (kind 'user-correction', verdict 'rejected') through the recorder —
+// the write-time emit seam: the ingest lane does NOT read the manual file
+// (SPEC §14). Best-effort only: observability stage off → silent skip, and
+// any emit failure is swallowed — telemetry never changes the feedback UX.
 
 import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { collectFeedbackEvents } from '../../diagnostics/feedbackEvents.js';
+import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
+import { resolveStage } from '../../core/observability/emit/config.js';
+import { getRecorder, segmentsRoot } from '../../core/observability/emit/lifecycle.js';
+import { recordOutcome } from '../../core/observability/evaluation/outcomes.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 
@@ -27,7 +38,55 @@ async function appendManualLine(projectRoot, record) {
   await fs.appendFile(filePath, JSON.stringify(record) + '\n');
 }
 
-export async function runFeedback({ projectRoot, argv = [] }) {
+// Outcome-emit latency bound: a one-shot CLI has no lifecycle loop, so the
+// record must be flushed inline to reach the segment file — bounded so the
+// telemetry path can never stall the command.
+const OUTCOME_FLUSH_DEADLINE_MS = 1_000;
+
+async function loadOutcomeConfig(projectRoot) {
+  try {
+    const inspection = await inspectRuntimeConfig(projectRoot, { homeDir: os.homedir() });
+    return inspection && inspection.config && typeof inspection.config === 'object'
+      ? inspection.config
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+// One logical event → one record: emit at write-time only. `manualRecord` is
+// the line just appended; only its sessionId leaves the process as an
+// envelope join key + opaque evidence ref — the feedback text stays in the
+// manual file, never in a payload.
+async function emitFeedbackOutcome(projectRoot, config, manualRecord) {
+  try {
+    const resolved = config ?? (await loadOutcomeConfig(projectRoot));
+    if (resolveStage(resolved) === 'off') return;
+    const recorder = getRecorder({ projectRoot, config: resolved });
+    const sessionId = typeof manualRecord?.sessionId === 'string' && manualRecord.sessionId
+      ? manualRecord.sessionId
+      : undefined;
+    recordOutcome({
+      recorder,
+      verdict: 'rejected', // a manual wrong-route label rejects the routed pick
+      kind: 'user-correction',
+      source: 'ukit-feedback',
+      sessionId,
+      evidenceRefs: sessionId ? [`session:${sessionId}`] : [],
+    });
+    // The segment store's appendRecord resolves the parent dir by realpath,
+    // which ENOENTs when no lifecycle has provisioned it yet (fresh project,
+    // one-shot CLI). Provision the recorder root inline — production does the
+    // same via startLifecycle's crash capture.
+    await fs.mkdir(segmentsRoot(projectRoot), { recursive: true });
+    await recorder.flush({ deadlineMs: OUTCOME_FLUSH_DEADLINE_MS });
+  } catch (err) {
+    if (process.env.UKIT_DEBUG_OUTCOME) console.error('outcome emit failed:', err);
+    // best-effort by contract — outcome telemetry never breaks feedback
+  }
+}
+
+export async function runFeedback({ projectRoot, argv = [], config } = {}) {
   const args = argv ?? [];
 
   if (args.some((a) => HELP_FLAGS.has(a))) {
@@ -94,4 +153,8 @@ export async function runFeedback({ projectRoot, argv = [] }) {
     return;
   }
   console.log('feedback recorded');
+
+  // DF2-FR13: land the outcome signal after the UX line is printed so the
+  // emit path can never stand between the user and the confirmation.
+  await emitFeedbackOutcome(projectRoot, config, record);
 }

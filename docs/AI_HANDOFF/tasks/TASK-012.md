@@ -1,6 +1,6 @@
 # TASK-012 — Support projection scheduling (interval + post-collect refresh)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Wave: `7`
 - Owner: `-`
@@ -24,7 +24,10 @@ after `ukit telemetry collect` completes AND on lifecycle interval ≥15min
 - `src/core/observability/emit/lifecycle.js` — extend `startLifecycle` with an unref'd ≥15min projection-refresh timer calling `maybeRefreshSupport` (same file as TASK-005 — serialized by dependency, waves 3→7).
 - `src/core/observability/support/schedule.js` — NEW: `maybeRefreshSupport({projectRoot,config,recorder?,now?}) → {status:'refreshed'|'skipped',reason}`; interval gate persisted in `.ukit/storage/observability/last-projection.json`; wraps `projectSupport` (readSegments root mode).
 
+
 ## Progress
+
+- 2026-09-26T15:35:00 · milestone: green — schedule module + lifecycle timer + collect hook · last-green: schedule.test.js 8/8, telemetryCommand.test.js 13/13, support.test.js 36/36 · files: src/core/observability/support/schedule.js, src/core/observability/emit/lifecycle.js, src/cli/commands/telemetry.js, tests/core/observability/schedule.test.js, tests/cli/telemetryCommand.test.js, docs/AI_HANDOFF/tasks/TASK-012.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -79,3 +82,79 @@ Scheduling lives at CLI/lifecycle level (per-invocation + collect-driven), NOT a
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+
+## Executor Report
+
+STATUS: DONE (suite note below)
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask012
+
+### Summary
+
+`maybeRefreshSupport` (`src/core/observability/support/schedule.js`, NEW)
+wraps `projectSupport` in a seam gate (projector ≥ canary via
+`resolveSeamConfig`/`resolveSeamStages` semantics) plus a persisted
+`last-projection.json` interval gate — floor 15min,
+`observability.projector.min_interval_ms` lengthens but never shortens.
+Corrupt/missing stamp is treated as absent (refresh once, never
+crash-loop); only `written` projections re-stamp. `telemetry collect`
+now routes through the seam (STAGE_RANK pre-gate removed);
+`export-support` stays direct/immediate. `startLifecycle` gained an
+unref'd, serialized projection-refresh timer (default 15min;
+`projectionIntervalMs`/`refreshSupport` injectable for tests; the default
+seam resolves schedule.js via dynamic import so the emit hot path never
+eagerly loads the projector graph). stop() clears it and awaits an
+in-flight refresh.
+
+### RED output (first run, pre-implementation)
+
+```
+FAIL tests/core/observability/schedule.test.js — Failed to load url
+  ../../../src/core/observability/support/schedule.js. Does the file exist?
+FAIL telemetryCommand.test.js > collect refreshes the support view —
+  expected 'support: written bytes=3066' to match /support:\s+(refreshed|skipped)/
+```
+
+### Verification output
+
+```
+$ npx vitest run tests/core/observability/schedule.test.js tests/cli/telemetryCommand.test.js tests/core/observability/support.test.js
+ ✓ tests/core/observability/schedule.test.js (8 tests) 56ms
+ ✓ tests/core/observability/support.test.js (36 tests) 131ms
+ ✓ tests/cli/telemetryCommand.test.js (13 tests) 1522ms
+ Test Files  3 passed (3)  Tests 57 passed (57)
+
+$ npx vitest run tests/core/observability
+ Test Files  1 failed | 28 passed (29)
+ Tests  1 failed | 539 passed (540)
+ FAIL tests/core/observability/rollout.test.js >
+   version + artifact + docs parity: yarn docs:render:check exits 1 —
+   "DRIFT CLAUDE.md / DRIFT AGENTS.md"
+```
+
+The single failure reproduces identically on main @ d89b040e (verified in
+the root checkout): render drift between generated instruction files —
+pre-existing environmental drift, unrelated to this task's diff.
+
+### Files changed
+
+- `src/core/observability/support/schedule.js` — NEW: `maybeRefreshSupport`,
+  `MIN_PROJECTION_INTERVAL_MS`, `STAMP_FORMAT`, `lastProjectionStampPath`,
+  `projectionMinIntervalMs`
+- `src/core/observability/emit/lifecycle.js` — `projectionIntervalMs` +
+  `refreshSupport` params, unref'd serialized projection timer, stop()
+  awaits in-flight refresh
+- `src/cli/commands/telemetry.js` — collect routes through
+  `maybeRefreshSupport`; STAGE_RANK/local canary gate removed
+- `tests/core/observability/schedule.test.js` — NEW (8 tests)
+- `tests/cli/telemetryCommand.test.js` — collect→refresh end-to-end row
+
+### Note
+
+Worktree had no `node_modules`; `node_modules/.bin` was symlinked to the
+root checkout so `yarn`-spawned subtests resolve binaries (env-only,
+not committed). TEST_PLAN_FOLLOWED: task §Test Cases — all 7 rows covered
+(row 7 via injected `refreshSupport` spy + `projectionIntervalMs:100`
+under fake timers).

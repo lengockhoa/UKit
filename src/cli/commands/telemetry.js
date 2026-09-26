@@ -1,7 +1,7 @@
 // `ukit telemetry` (TASK-009, SPEC §5 DF2-FR09, §8, §9) — the maintainer
 // surface over the local flight recorder.
 //
-//   collect          ingestStoredTelemetry → flush → projectSupport at canary+
+//   collect          ingestStoredTelemetry → flush → maybeRefreshSupport (canary+)
 //   status [--json]  stage, segments, counters, support lag, crashes
 //   digest [--json]  rebuildIndex → anomalies + digest markdown
 //   export-support   projectSupport now (explicit user act — works below canary)
@@ -32,6 +32,7 @@ import { rebuildIndex } from '../../core/observability/analytics/rebuild.js';
 import { renderStoreDigest } from '../../core/observability/analytics/storeDigest.js';
 import { renderTraceDigest } from '../../core/observability/analytics/digest.js';
 import { projectSupport, SUPPORT_FORMAT } from '../../core/observability/support/projector.js';
+import { maybeRefreshSupport } from '../../core/observability/support/schedule.js';
 import { resolveSupportDir, SUPPORT_DIR_NAME } from '../../core/observability/support/paths.js';
 import { validateSupportBundle } from '../../core/observability/support/import.js';
 
@@ -39,9 +40,8 @@ const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 const SUBCOMMANDS = new Set(['collect', 'status', 'digest', 'export-support', 'import']);
 const JSON_SUBCOMMANDS = new Set(['status', 'digest']);
 
-// Rollout rank mirrors rollout.js STAGE_RANK (kept local — the CLI needs only
-// the canary gate for automatic support refresh).
-const STAGE_RANK = { off: 0, shadow: 1, canary: 2, default: 3 };
+// The automatic support refresh's canary gate lives in schedule.js via
+// resolveSeamStages (projector seam minimum) — the CLI does not pre-gate.
 
 const COLLECT_DEADLINE_MS = 60_000;
 const FLUSH_DEADLINE_MS = 15_000;
@@ -232,23 +232,15 @@ async function collectCommand({ projectRoot, config }) {
       `dropped=${flushRes.dropped ?? 0} remaining=${flushRes.remaining ?? 0}${flushReason}`,
   );
 
-  // DF2-FR12: automatic support refresh is gated at canary+. A manual
-  // `export-support` is an explicit user act and is not stage-gated.
-  let support = null;
-  if ((STAGE_RANK[stage] ?? 0) >= STAGE_RANK.canary) {
-    try {
-      support = await projectSupport(
-        { root: segmentsRoot(projectRoot) },
-        { config, projectRoot },
-      );
-    } catch {
-      support = { status: 'degraded', reason: 'projector_error', bytes: 0 };
-    }
-    console.log(
-      `  support: ${support.status} bytes=${support.bytes ?? 0}` +
-        (support.reason ? ` reason=${support.reason}` : ''),
-    );
-  }
+  // DF2-FR12: automatic support refresh goes through the schedule seam —
+  // projector stage gate + ≥15min interval gate + stamp. A manual
+  // `export-support` is an explicit user act and bypasses both gates.
+  const support = await maybeRefreshSupport({ projectRoot, config, recorder });
+  console.log(
+    `  support: ${support.status}` +
+      (support.status === 'refreshed' ? ` bytes=${support.bytes ?? 0}` : '') +
+      (support.reason ? ` reason=${support.reason}` : ''),
+  );
 
   // Typed failure is about the collect lane itself: a degraded ingest or a
   // failed flush lost/queued records. Support refresh is the optional
