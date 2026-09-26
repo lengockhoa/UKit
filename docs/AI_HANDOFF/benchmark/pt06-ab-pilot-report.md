@@ -21,7 +21,29 @@ Scoring: per-fixture `node --test acceptance/acceptance.test.mjs` with `SOLUTION
 | F10 already-minimal | 4/4 | 4/4 | — (both correctly no-op'd) |
 | F11 required-interface | 5/5 | 3/5 | **A > B** |
 | F12 branch-regression | 7/7 | 7/7 | — |
-| **Total** | **53/54** | **51/54** | |
+| **Total** | **53/54** | **51/54** |
+
+## Arm C (added 2026-09-26): wording + simulated runtime guardrails
+
+Arm C = arm B context + 2 enforced gates: (1) VERIFICATION GATE — agent must run
+`SOLUTION_ROOT=repo node --test acceptance/acceptance.test.mjs` and iterate until
+green before yielding; (2) SCOPE GATE — only allowed-edits paths may change.
+
+| Fixture | Arm A | Arm B | Arm C |
+|---|---|---|---|
+| F02 stdlib-url | 3/4 | 3/4 | **4/4** — verification gate caught `://x` parsing as relative path; agent added reject guard on retry |
+| F11 required-interface | 5/5 | 3/5 | **5/5** — kept module-level save/load working (shared Map), read "without changing API" correctly |
+| All other fixtures | = | = | = |
+| **Total** | **53/54** | **51/54** | **54/54** |
+
+## Revised finding
+
+- Wording alone (B) showed no lift — but **wording + enforced self-verification (C) = perfect
+  score**. Both prior failures were one-shot misses; the fix loop caught and repaired them in-agent.
+- The leverage is not in the guidance text, it is in the **runtime loop that forces a verification
+  pass before yield**. This matches UKit's design premise: lifecycle > instructions.
+- Caveat: 11/12 fixtures were green for all arms, so the delta is only 2 data points — but both
+  deltas are exactly the failure class the gate was designed to catch. |
 
 ## Finding
 
