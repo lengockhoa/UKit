@@ -39,8 +39,8 @@ describe('resolveMemoryStage', () => {
   it('resolves every plane to default under the shipped defaults', () => {
     const config = buildDefaultRuntimeConfig();
     for (const plane of MEMORY_PLANES) {
-      const expected = plane === 'decision' ? 'off' : 'default';
-      expect(resolveMemoryStage(config, plane)).toBe(expected);
+      // 3.3.0 zero-config: all planes incl. decision ship 'default'.
+      expect(resolveMemoryStage(config, plane)).toBe('default');
     }
   });
 

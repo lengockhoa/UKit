@@ -112,25 +112,45 @@ try {
 const config = readJson(configPath) || {};
 if (config?.learning?.episodes?.autoWrite !== true) process.exit(0);
 
-const probe = spawnSync("ukit", ["--version"], {
-  shell: true, stdio: "ignore", timeout: 2000,
-});
-if (probe.error || probe.status === null || probe.status === undefined) process.exit(0);
-
 const sessionId = typeof payload.session_id === "string" && payload.session_id.trim()
   ? payload.session_id.trim()
   : null;
 
-spawnSync("ukit", ["memory", "episode"], {
-  shell: true,
-  stdio: "ignore",
-  timeout: 4000,
-  cwd: projectRoot,
-  env: sessionId
-    ? { ...process.env, UKIT_SESSION_ID: sessionId }
-    : process.env,
-});
-' "$UKIT_INPUT_FILE" "$CONFIG_FILE" "$PROJECT_ROOT" 2>/dev/null || true
+(async () => {
+  // 3.3.0: prefer the absolute node + CLI recorded by `ukit install`
+  // (.ukit/storage/cli.json, validated by resolveCliLocator) — GUI-launched
+  // hosts often lack nvm/volta on PATH, which made the bare `ukit` spawn fail
+  // silently. PATH lookup stays the fallback for pre-locator installs.
+  let trigger = null;
+  try {
+    trigger = await import(require("url").pathToFileURL(process.argv[4]).href);
+  } catch {}
+  const located = trigger?.resolveCliLocator?.(projectRoot) ?? null;
+  const cli = located
+    ? { cmd: located.node, pre: [located.bin], shell: false }
+    : { cmd: "ukit", pre: [], shell: true };
+
+  const probe = spawnSync(cli.cmd, [...cli.pre, "--version"], {
+    shell: cli.shell, stdio: "ignore", timeout: 2000,
+  });
+  if (probe.error || probe.status === null || probe.status === undefined) return;
+
+  spawnSync(cli.cmd, [...cli.pre, "memory", "episode"], {
+    shell: cli.shell,
+    stdio: "ignore",
+    timeout: 4000,
+    cwd: projectRoot,
+    env: sessionId
+      ? { ...process.env, UKIT_SESSION_ID: sessionId }
+      : process.env,
+  });
+
+  // Detached self-improve pass (episode backfill for sessions whose stop id
+  // did not match their ledger, diagnostics, auto-tuning, telemetry
+  // collect). Returns in ms; rate-limited inside the trigger.
+  trigger?.triggerSelfImprove?.({ projectRoot });
+})().catch(() => {}).finally(() => process.exit(0));
+' "$UKIT_INPUT_FILE" "$CONFIG_FILE" "$PROJECT_ROOT" "$SCRIPT_DIR/../ukit/runtime/self-improve-trigger.mjs" 2>/dev/null || true
 
 rm -f "$UKIT_INPUT_FILE" 2>/dev/null || true
 exit 0

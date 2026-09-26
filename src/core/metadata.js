@@ -114,6 +114,27 @@ export async function writeInstallMetadata({
   }
 }
 
+export const CLI_LOCATOR_REL = path.join('.ukit', 'storage', 'cli.json');
+
+// `.ukit/storage/cli.json` — absolute node + CLI entry of the install that
+// last refreshed this project. Read by .claude/ukit/runtime/ukit-cli.mjs so
+// hook-side CLI spawns work without `ukit` on the host's PATH. Advisory:
+// a write failure only degrades hooks back to the PATH lookup.
+export async function writeCliLocator({ projectRoot, packageRoot, packageVersion }) {
+  if (!projectRoot || !packageRoot) return false;
+  try {
+    await writeJson(path.join(projectRoot, CLI_LOCATOR_REL), {
+      node: process.execPath,
+      bin: path.join(path.resolve(packageRoot), 'bin', 'ukit'),
+      version: packageVersion ?? null,
+      writtenAt: new Date().toISOString(),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export async function removeTrackedPathsFromMetadata({
   installMetaPath,
   projectRoot,

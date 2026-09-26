@@ -5,6 +5,7 @@ import { buildRuntimePaths } from './runtimePaths.js';
 import { buildUserPaths } from './userPaths.js';
 import { loadShippedCompactBudget } from './compact/contextBudget.js';
 import { buildConfigContracts } from './executionContracts.js';
+import { mergeTunedOverlay } from '../learning/tunedOverlay.js';
 
 const require = createRequire(import.meta.url);
 const { version: PACKAGE_VERSION } = require('../../package.json');
@@ -299,11 +300,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     },
     // M01.1 stage keys (docs/pstack/MIGRATION_ROLLBACK named-keys table). Every stage
     // key treats absence as "off"; stages promote off -> shadow -> canary -> default.
+    // 3.3.0 zero-config: every routing stage ships 'default'. escalation at
+    // 'default' enforces verification evidence at Stop for high-risk routes —
+    // self-healing (run the verification), never a hard deadlock.
     routing: {
-      routeSchema: { stage: 'off' },
-      rigor: { stage: 'off' },
-      fastPath: { stage: 'off' },
-      escalation: { stage: 'off' },
+      routeSchema: { stage: 'default' },
+      rigor: { stage: 'default' },
+      fastPath: { stage: 'default' },
+      escalation: { stage: 'default' },
     },
     // C52 M07: `unic-decision` is the owner's local non-LLM Lava/JEV model in
     // UNIC Provider. Its OpenAI-compatible API is transport only, not proof of
@@ -413,13 +417,12 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       promotion: { episodeToRuleRequiresApproval: true },
       recall: { maxRecords: 8 },
       // M06 rollout flags (SPEC §5 FR-001): per-plane stage on the shared
-      // off→shadow→canary→default ladder. eligibility/writer/index ship
-      // 'default' (the w1-2 path is the shipped behavior); decision ships
-      // 'off' — plumbing only, no consumer yet. killSwitch is absolute.
+      // off→shadow→canary→default ladder. 3.3.0 zero-config: every plane
+      // ships 'default'. killSwitch is absolute.
       eligibility: { stage: 'default' },
       writer: { stage: 'default' },
       index: { stage: 'default' },
-      decision: { stage: 'off' },
+      decision: { stage: 'default' },
       canaryProjects: [],
       killSwitch: false,
     },
@@ -438,26 +441,29 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       maxRetries: 1,
       confidenceThreshold: 50,
     },
-    // Phase-4 learning loop (SPEC §8a). Advisory only — applyMode 'manual'
-    // means suggestions are computed + persisted, never auto-applied.
+    // Phase-4 learning loop (SPEC §8a). 3.3.0 zero-config: applyMode 'auto'
+    // lets the self-improve cycle apply clamped one-step tuning through the
+    // .ukit/storage/learning/tuned.json overlay (src/learning/tunedOverlay.js);
+    // 'manual' = suggestions only, 'off' = nothing computed.
     learning: {
       feedback: { enabled: true, maxEvents: 200 },
       proposals: { minCount: 3, minSessions: 2 },
       episodes: { autoWrite: true },
-      tuning: { enabled: true, applyMode: 'manual' },
+      tuning: { enabled: true, applyMode: 'auto' },
+      // 3.3.0: automatic collect → learn → apply pass (src/learning/selfImprove.js).
+      selfImprove: { enabled: true },
       // C52 M04.2 stage keys (SPEC §5 FR-016–FR-018). candidates: repeated
       // corrections/suppressions/escalations promote to a LearningCandidate
-      // only after minOccurrences + cross-session evidence; report-only at
-      // 'shadow'. overlays: delta overlays on policy fields; base-version
-      // mismatch → conflict, never silent apply. Promotion stays manual.
-      candidates: { stage: 'shadow', minOccurrences: 3 },
-      overlays: { stage: 'off' },
+      // only after minOccurrences + cross-session evidence (status
+      // 'proposed'; rule promotion still needs approval). overlays: only
+      // approved + enabled overlays apply; base-version mismatch → conflict.
+      candidates: { stage: 'default', minOccurrences: 3 },
+      overlays: { stage: 'default' },
     },
-    // C52 M04.1 compact resumable state (SPEC §5 FR-012–FR-015). Stage 'off'
-    // → no resumable-run records written or consumed; resume falls back to
-    // the existing reinject path.
+    // C52 M04.1 compact resumable state (SPEC §5 FR-012–FR-015): a bounded
+    // resumable-run record per route so a compacted session resumes mid-task.
     continuity: {
-      resumableRun: { stage: 'off' },
+      resumableRun: { stage: 'default' },
     },
     // C63 DR-02 + C64 DR-03/04 + C66 DR-06 + C67 DR-07/08 + C69 DR-10
     // decision-first-runtime (SPEC §2 G1-FR07, §2 G2-FR07/08, §2 G4-FR07,
@@ -471,29 +477,35 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
     // gates the G6 caller-wait promotion profile and
     // `decisionRuntime.resourcePolicy` gates the G6 pressure/coalescing
     // policy; `decisionRuntime.diagnostics` gates the G7 explainable-trace /
-    // replay / support-record readers. Absence or malformed stage resolves
-    // 'off' → zero files under .ukit/storage/agent-runtime/, zero behavior
-    // change.
+    // replay / support-record readers. 3.3.0 zero-config: every family ships
+    // 'shadow' — evidence is recorded while the deterministic owners stay
+    // authoritative; promotion.js promotes a family only once its frozen
+    // PROMOTION_CRITERIA hold on sampled runs. diagnostics ships 'default'
+    // (sanitized support records, explicit CLI act).
     decisionRuntime: {
-      contract: { stage: 'off' },
-      supervisor: { stage: 'off' },
-      scheduler: { stage: 'off' },
-      vm: { stage: 'off' },
-      adapters: { stage: 'off' },
-      context: { stage: 'off' },
-      completion: { stage: 'off' },
-      quality: { stage: 'off' },
-      promotion: { stage: 'off' },
-      resourcePolicy: { stage: 'off' },
-      diagnostics: { stage: 'off' },
+      contract: { stage: 'shadow' },
+      supervisor: { stage: 'shadow' },
+      scheduler: { stage: 'shadow' },
+      vm: { stage: 'shadow' },
+      adapters: { stage: 'shadow' },
+      context: { stage: 'shadow' },
+      completion: { stage: 'shadow' },
+      quality: { stage: 'shadow' },
+      promotion: { stage: 'shadow' },
+      resourcePolicy: { stage: 'shadow' },
+      diagnostics: { stage: 'default' },
     },
 
-    // C52 M06 experiments (SPEC §5 FR-021–FR-023). Disabled by default —
-    // zero calls and zero prompt content when off; no auto-promotion.
+    // C52 M06 experiments (SPEC §5 FR-021–FR-023). 3.3.0 zero-config: enabled;
+    // each experiment still runs only where a caller invokes it and never
+    // auto-promotes its own result.
     experiments: {
-      deliberation: { enabled: false },
-      dynamicWorkflow: { enabled: false, maxAttemptsPerFailure: 2, noProgressCap: 3 },
+      deliberation: { enabled: true },
+      dynamicWorkflow: { enabled: true, maxAttemptsPerFailure: 2, noProgressCap: 3 },
     },
+    // Flight recorder (docs/OBSERVABILITY.md): 'default' activates recorder,
+    // analytics, support projection and evaluation. 'off' is the kill switch.
+    observability: { stage: 'default' },
     safePatch: {
       enabled: true,
       strictSharedRisk: true,
@@ -1091,10 +1103,17 @@ export function validateRuntimeConfig(config) {
           errors.push('learning.tuning must be an object.');
         } else {
           pushBooleanError(errors, learning.tuning.enabled, 'learning.tuning.enabled');
-          const VALID_APPLY_MODES = new Set(['manual', 'off']);
+          const VALID_APPLY_MODES = new Set(['auto', 'manual', 'off']);
           if (!VALID_APPLY_MODES.has(learning.tuning.applyMode)) {
             errors.push(`learning.tuning.applyMode must be one of: ${[...VALID_APPLY_MODES].join(', ')}.`);
           }
+        }
+      }
+      if (learning.selfImprove !== undefined) {
+        if (!isPlainObject(learning.selfImprove)) {
+          errors.push('learning.selfImprove must be an object.');
+        } else {
+          pushBooleanError(errors, learning.selfImprove.enabled, 'learning.selfImprove.enabled');
         }
       }
       // C52 M04.2 stage keys — same optional-present contract as routing.*.
@@ -1191,7 +1210,7 @@ export async function inspectRuntimeConfig(projectRoot, { homeDir } = {}) {
 
   const user = await readUserConfig(homeDir);
   const userLayer = user.parseError ? null : stripProjectManagedKeys(user.rawConfig);
-  const mergedRaw = mergeObjects(userLayer ?? {}, rawConfig ?? {});
+  const mergedRaw = await mergeTunedOverlay(projectRoot, mergeObjects(userLayer ?? {}, rawConfig ?? {}));
 
   const config = normalizeLegacyOpencodeEntries(buildDefaultRuntimeConfig(mergedRaw));
   const validation = validateRuntimeConfig(config);

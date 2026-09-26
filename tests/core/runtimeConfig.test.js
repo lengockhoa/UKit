@@ -284,10 +284,11 @@ describe('learning.* namespace (TASK-232)', () => {
       feedback: { enabled: true, maxEvents: 200 },
       proposals: { minCount: 3, minSessions: 2 },
       episodes: { autoWrite: true },
-      tuning: { enabled: true, applyMode: 'manual' },
-      // C52 M04.2 additive stage keys (TASK-001).
-      candidates: { stage: 'shadow', minOccurrences: 3 },
-      overlays: { stage: 'off' },
+      tuning: { enabled: true, applyMode: 'auto' },
+      selfImprove: { enabled: true },
+      // 3.3.0 zero-config: every learning plane ships 'default'.
+      candidates: { stage: 'default', minOccurrences: 3 },
+      overlays: { stage: 'default' },
     });
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
@@ -315,7 +316,7 @@ describe('learning.* namespace (TASK-232)', () => {
         feedback: { enabled: 'yes', maxEvents: 0 },
         proposals: { minCount: 0, minSessions: -1 },
         episodes: { autoWrite: 'yes' },
-        tuning: { enabled: 'yes', applyMode: 'auto' },
+        tuning: { enabled: 'yes', applyMode: 'bogus' },
       },
     });
     const validation = validateRuntimeConfig(config);
@@ -332,12 +333,13 @@ describe('learning.* namespace (TASK-232)', () => {
     ).toBe(true);
   });
 
-  it('accepts applyMode manual and off only', () => {
-    for (const applyMode of ['manual', 'off']) {
+  it('accepts applyMode auto, manual and off', () => {
+    for (const applyMode of ['auto', 'manual', 'off']) {
       const config = buildDefaultRuntimeConfig({ learning: { tuning: { applyMode } } });
       expect(validateRuntimeConfig(config).valid).toBe(true);
     }
   });
+
 });
 
 describe('loadRuntimeConfig diagnostics', () => {
@@ -934,12 +936,13 @@ describe('routing.* stage keys (TASK-001 C47)', () => {
   const STAGE_KEYS = ['rigor', 'fastPath', 'escalation'];
 
   // case 1
-  it('ships all three stage keys at "off" in the defaults', () => {
+  it('ships all three stage keys at "default" in the defaults (3.3.0 zero-config)', () => {
     const config = buildDefaultRuntimeConfig();
 
     for (const key of STAGE_KEYS) {
-      expect(config.routing[key].stage).toBe('off');
+      expect(config.routing[key].stage).toBe('default');
     }
+    expect(config.routing.routeSchema.stage).toBe('default');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
@@ -989,18 +992,19 @@ describe('routing.* stage keys (TASK-001 C47)', () => {
   });
 });
 
-// C48 TASK-004: rollout regression pins. The shipped config flips rigor/fastPath/
-// escalation to "shadow" (tests/manifest/stageRollout.test.js); the code floor stays
-// "off" so rollback is `stage:"off"` or key removal — never a code change.
+// C48 TASK-004 pins updated for 3.3.0 zero-config: the code floor for every
+// routing stage is now 'default' (test at line ~939). Rollback is stage:"off"
+// or key removal in the project config — resolveRouteStage still treats
+// absent/malformed stages as 'off'.
 describe('routing.* rollout floor (C48 TASK-004)', () => {
   const ALL_STAGE_KEYS = ['routeSchema', 'rigor', 'fastPath', 'escalation'];
 
   // case 3
-  it('keeps every routing stage at "off" in the code defaults', () => {
+  it('keeps every routing stage at "default" in the code defaults', () => {
     const config = buildDefaultRuntimeConfig();
 
     for (const key of ALL_STAGE_KEYS) {
-      expect(config.routing[key].stage).toBe('off');
+      expect(config.routing[key].stage).toBe('default');
     }
   });
 
@@ -1040,10 +1044,10 @@ describe('C52 config blocks (TASK-001)', () => {
     expect(config.decisionPlane.enabled).toBe(true);
   expect(config.decisionPlane.stage).toBe('default');
   expect(config.decisionPlane.checkpoints.default).toBe('unic-decision');
-    expect(config.continuity.resumableRun.stage).toBe('off');
+    expect(config.continuity.resumableRun.stage).toBe('default');
     expect(config.learning.candidates.minOccurrences).toBe(3);
-    expect(config.experiments.deliberation.enabled).toBe(false);
-    expect(config.experiments.dynamicWorkflow.enabled).toBe(false);
+    expect(config.experiments.deliberation.enabled).toBe(true);
+    expect(config.experiments.dynamicWorkflow.enabled).toBe(true);
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 

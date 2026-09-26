@@ -10,7 +10,7 @@ import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
-import { writeInstallMetadata } from './metadata.js';
+import { writeInstallMetadata, writeCliLocator } from './metadata.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
@@ -476,6 +476,11 @@ export async function runInstallPipeline({
       managedRelativePaths: [...trackedManagedRelativePaths],
       retainedManagedRelativePaths,
     });
+
+    // 3.3.0: hooks spawn the CLI (episodes, self-improve) from a GUI-launched
+    // host whose PATH often lacks nvm/volta shims — `ukit` on PATH silently
+    // failed. Record the absolute node + bin path of THIS install instead.
+    await writeCliLocator({ projectRoot: pathConfig.projectRoot, packageRoot: pathConfig.packageRoot, packageVersion });
 
     const { userLayer, userRows } = await runUserLayerPass({
       pathConfig,

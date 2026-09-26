@@ -29,7 +29,7 @@ import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { buildUserPaths } from '../../core/userPaths.js';
 import { pathExists } from '../../core/fileOps.js';
 import { detectProjectContext } from '../../context/detectProjectContext.js';
-import { listLedgerFiles, LEDGER_DIR_REL } from '../../diagnostics/ledgerFiles.js';
+import { episodeText, resolveLedger, writeEpisode } from '../../core/memory/episodes.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -520,53 +520,8 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
 }
 
 // ---- `ukit memory episode` — session episode from exec-ledger (SPEC §7b) ----
-
-// Mirrors execution-ledger.mjs safeSegment — src/ cannot import the runtime
-// module, so the segment rule is duplicated deliberately.
-function safeSegment(value) {
-  return String(value || 'default')
-    .trim()
-    .replace(/[^a-zA-Z0-9._-]/g, '_')
-    .slice(0, 96) || 'default';
-}
-
-async function readJsonIfExists(filePath) {
-  try {
-    return JSON.parse(await fs.readFile(filePath, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-// Resolution order: --session <id> → UKIT_SESSION_ID env → most-recent ledger.
-async function resolveLedger(projectRoot, sessionFlag) {
-  const dir = path.join(projectRoot, LEDGER_DIR_REL);
-  const candidate = sessionFlag ?? process.env.UKIT_SESSION_ID;
-  if (candidate) {
-    const file = `${safeSegment(candidate)}.json`;
-    const ledger = await readJsonIfExists(path.join(dir, file));
-    return ledger ? { ledger, ledgerKey: file } : { ledger: null, ledgerKey: file };
-  }
-  const [name] = await listLedgerFiles(dir, 1);
-  if (!name) return { ledger: null, ledgerKey: null };
-  const ledger = await readJsonIfExists(path.join(dir, name));
-  return ledger ? { ledger, ledgerKey: name } : { ledger: null, ledgerKey: name };
-}
-
-function episodeText(ledger, sessionId) {
-  const write = ledger.writeSucceeded === true ? 'writeOk' : 'writeFail';
-  const verify = ledger.verificationAttempted !== true
-    ? 'not-run'
-    : ledger.verificationSucceeded === true ? 'ok' : 'fail';
-  const receipts = Array.isArray(ledger.receipts) ? ledger.receipts : [];
-  const lastReceipt = receipts.length > 0 ? receipts[receipts.length - 1] : null;
-  const lastCommand = lastReceipt
-    ? String(lastReceipt?.command ?? '').split('\n')[0].trim() || 'n/a'
-    : 'n/a';
-  const text = `Session ${sessionId}: ${write}, verify=${verify}, `
-    + `${receipts.length} receipts, last command ${lastCommand}`;
-  return text.slice(0, 300);
-}
+// Record shape + dedupe live in core/memory/episodes.js (shared with the
+// self-improve backfill).
 
 async function runMemoryEpisode(projectRoot, homeDir, args) {
   const dryRun = args.includes('--dry-run');
@@ -578,62 +533,31 @@ async function runMemoryEpisode(projectRoot, homeDir, args) {
     return;
   }
 
-  const { ledger, ledgerKey } = await resolveLedger(projectRoot, sessionFlag);
+  const { ledger, ledgerKey } = await resolveLedger(projectRoot, sessionFlag ?? process.env.UKIT_SESSION_ID);
   if (!ledger) {
     console.log('[UKit] episode: nothing to record');
     return;
   }
 
-  const sessionId = ledger.sessionId ?? ledger.sessionKey
-    ?? (ledgerKey ? ledgerKey.replace(/\.json$/, '') : 'unknown');
-  const text = episodeText(ledger, sessionId);
-
   if (dryRun) {
-    console.log(`[UKit] episode (dry-run): ${text}`);
+    const sessionId = ledger.sessionId ?? ledger.sessionKey ?? ledgerKey.replace(/\.json$/, '');
+    console.log(`[UKit] episode (dry-run): ${episodeText(ledger, sessionId)}`);
     return;
   }
 
-  const existing = await loadRecords(projectRoot, { homeDir });
-  if (existing.some((r) => r.meta?.ledgerKey === ledgerKey)) {
-    console.log('[UKit] episode: already recorded');
-    return;
-  }
-
-  const ttlDays = Number(config?.memoryV2?.episodeTtlDays) || 90;
-  const projectId = (await detectProjectContext(projectRoot, { homeDir })).project.name;
-  // FR-023: the add goes through mutateMemory with the ledger key as the
-  // idempotency key — a hook-invoked rerun is a journal 'duplicate' even if
-  // the meta.ledgerKey fast-path above is bypassed.
-  const res = await mutateMemory(
-    { kind: 'project', projectRoot, homeDir },
-    {
-      op: 'add',
-      idempotencyKey: ledgerKey,
-      payload: {
-        type: 'episode',
-        scope: 'session',
-        text,
-        provenance: 'exec-ledger',
-        confidence: 0.6,
-        createdBy: 'episode-hook',
-        projectId,
-        validUntil: Date.now() + ttlDays * 24 * 60 * 60 * 1000,
-        meta: { sessionId, ledgerKey },
-      },
-    },
-  );
+  const res = await writeEpisode(projectRoot, { ledger, ledgerKey, config, homeDir });
   if (res.status === 'duplicate') {
     console.log('[UKit] episode: already recorded');
     return;
   }
   if (res.status === 'rejected') {
-    printGuardRejection(res);
+    printGuardRejection(res.result);
     return;
   }
-  if (res.status !== 'ok') {
-    throw new Error(`episode write failed: ${res.status}${res.reason ? ` — ${res.reason}` : ''}`);
+  if (res.status !== 'recorded') {
+    throw new Error(`episode write failed: ${res.reason}`);
   }
-  console.log(`[UKit] episode: recorded ${res.record.id} for session ${sessionId}`);
+  console.log(`[UKit] episode: recorded ${res.id} for session ${res.sessionId}`);
 }
 
 // ---- `ukit memory backup|restore|doctor` — operator lane (SPEC §9, FR-011) ----

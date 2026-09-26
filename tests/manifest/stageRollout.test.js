@@ -4,11 +4,11 @@ import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import { validateRuntimeConfig } from '../../src/core/runtimeConfig.js';
 
-// C48 TASK-004 — stage-key shadow rollout. The shipped config is the rollout lever:
-// routing.rigor / routing.fastPath / routing.escalation flip off -> shadow while
-// routing.routeSchema stays off and the code floor (buildDefaultRuntimeConfig) stays
-// off, so deleting the key is a free rollback (SPEC §14). This file pins the shipped
-// state so a later stage change is a deliberate, reviewed edit — not drift.
+// 3.3.0 zero-config: every routing stage ships 'default' in both the shipped
+// config and the code floor (buildDefaultRuntimeConfig). Rollback is still
+// free: drop the key in the project config or set stage:"off" — the resolver
+// treats absent/malformed as 'off'. This file pins the shipped state so a
+// stage change is a deliberate, reviewed edit — not drift.
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -19,15 +19,14 @@ const installConfig = JSON.parse(
   readFileSync(resolve(repoRoot, '.ukit/storage/config.json'), 'utf8'),
 );
 
-const SHADOW_KEYS = ['rigor', 'fastPath', 'escalation'];
+const ROUTING_KEYS = ['routeSchema', 'rigor', 'fastPath', 'escalation'];
 
-describe('stage-key shadow rollout (C48 TASK-004)', () => {
+describe('stage-key shipped rollout (3.3.0)', () => {
   // case 1
-  it('ships rigor/fastPath/escalation at "shadow" with routeSchema still "off"', () => {
-    for (const key of SHADOW_KEYS) {
-      expect(shippedConfig.routing?.[key]?.stage).toBe('shadow');
+  it('ships every routing stage key at "default"', () => {
+    for (const key of ROUTING_KEYS) {
+      expect(shippedConfig.routing?.[key]?.stage).toBe('default');
     }
-    expect(shippedConfig.routing?.routeSchema?.stage).toBe('off');
   });
 
   // case 2
@@ -42,3 +41,4 @@ describe('stage-key shadow rollout (C48 TASK-004)', () => {
     expect(validation.errors.filter((e) => e.startsWith('routing'))).toEqual([]);
   });
 });
+

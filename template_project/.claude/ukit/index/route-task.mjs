@@ -1722,6 +1722,19 @@ async function main() {
   }
 
   printRouteState(sharedState);
+
+  // 3.3.0: Codex has no hook lifecycle — route-task is the one helper it runs
+  // per task, so it doubles as the self-improve trigger there. Fire-and-forget:
+  // detached child, rate-limited inside the trigger, never throws. Opt out
+  // with UKIT_SELF_IMPROVE=0 (tests/CI) or learning.selfImprove.enabled:false.
+  if (process.env.UKIT_SELF_IMPROVE !== '0') {
+    try {
+      const { triggerSelfImprove } = await import('../runtime/self-improve-trigger.mjs');
+      triggerSelfImprove({ projectRoot: rootDir });
+    } catch {
+      // background work only — a missing/broken trigger never affects routing
+    }
+  }
 }
 
 async function ensureFreshIndex({ rootDir, logPrefix, signal = null, deadlineMs = null, discoverySnapshot = null } = {}) {
