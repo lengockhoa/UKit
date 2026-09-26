@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-09-26 — C81: Data Foundation & Flight Recorder live wiring, 3.1.0 shipped
+
+- Recorder core: schema v1.1 envelope + event-name registries (TASK-001); deterministic sampling — critical never dropped, CONFIG_INVALID latch (TASK-002); sealed-segment .zst compression + `none` fallback, claim-marker seq allocator (TASK-003); bounded crash capture with signal handlers, fatalExit unconditional exit, liveOrder last-registered, fileSeq dedup (TASK-004); memoized recorder lifecycle w/ interval+exit flush + health() (TASK-005).
+- Ingestion: stored hook/tool telemetry → adapters → recorder; ledger-fingerprint dedup so in-place mutations re-emit (TASK-006); memory+retrieval metadata-only emit (TASK-007); agentRuntime spans execution/tool/model/verification (TASK-008).
+- Surfaces: `ukit telemetry` collect/status/digest/export/import/evaluate (TASK-009/014); install-time Documents/UKit Support provisioning (TASK-010); anomaly detection + projector crash/anomaly surfacing w/ SUMMARY byte-cap (TASK-011); ≥15min support projection scheduling + post-collect (TASK-012); outcome.observed via feedback (TASK-013); doctor flight-recorder section (TASK-016); docs/OBSERVABILITY.md + README + CHANGELOG (TASK-017).
+- Also in the same commit train: baseline test-health sweep — 20 pre-existing failures fixed (memory homeDir threading, recordIndex gen-0 sentinel, mutateMemory restore-missing-only, hook async-lock staging + SIGKILL self-deadline, artifact ceilings, fixture excludes, doc drift rows).
+- Ship: 3.1.0 published (npm staged-limbo again → dist-tag add fixed parity); verify-release --post-publish PASS.
+
+
 ## 2026-09-26 — C80 fix cycle: all 23 sweep bugs fixed, 3.0.11 shipped
 
 - Index layer: 5 installed CLIs (`query-index`, `triage`, `resolve-context`, `verify-context`, `impact-context`) + `route-task` gained top-level try/catch error boundary; `cache-utils.mjs` `readRecentCacheEntry` touch-write now degrades to in-memory entry (parity with token-utils prompt-cache).
@@ -586,10 +595,3 @@ so no non-header line of a moved entry exists in both files.
 - **Privacy boundary proof**: leak-corpus +4 shapes (memory-record/journal-line/ledger-receipt/provider-usage covering w0-threat-model G1–G4 rows), two-gate byte-scan + reason-echo; non-vacuity probed (corpus secret → [REDACTED:*]).
 - **Taxonomy honesty map**: w1-field-taxonomy.md + w1Taxonomy.test.js — 11 envelope fields + 18 registry producers mapped to w0 capability cells, verbatim parse, zero fabricated `tested` for claude-code/codex.
 - 3/3 approved (0 fix rounds); pushed 9cb5387f.
-
-## 2026-09-25 — Cycle C73: data-foundation W3 G3 (measurement/analytics)
-
-- **Store digest** (`analytics/storeDigest.js`): canonical sha256, byte-identical rebuild proof; cohorts.js — UNKNOWN buckets with real denominators (never 0), denominators+aggregates+coverage.
-- **Rollout seam** (`rollout.js`): analytics first-class seam @shadow, restrictive-only, malformed→off, killSwitch; chain tests prove receipt `selected≠applied`, causal path max-branch not sum.
-- **Measurement contract** (`w3-measurement-contract.md` + w3Measurement.test.js): digest caps, cohort keys+UNKNOWN rule, rollback = derived only, facts untouched (sha256 walk byte-identical).
-- Serialized waves (001→002→003) per mid-wave dep. 3/3 approved (0 fix rounds); pushed 2c6d8632.
