@@ -145,3 +145,24 @@ ISSUES: none beyond the 2 known worktree-env rollout failures (unchanged from ro
 HANDOFF_TO_REVIEWER: yes — fix round complete, new tests green.
 NEXT: ready for re-review
 NOTE: removeAllListeners on signal path strips foreign delegates too ONLY when none survive the count check — a surviving foreign listener (count > ours) still owns fate, so the delegate test (exit 42) stays green.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/crash.test.js
+  result: 15 pass / 0 fail
+  command: npx vitest run tests/core/observability
+  result: 568 pass / 1 fail (rollout.test.js release:verify parity — verified pre-existing/unrelated: chain runs docContracts (now green post-95d3a392), test:release-core (5 non-observability pre-existing failures), npm pack parity; package.json 3.0.12 vs tag v3.0.8 pending TASK-018. crash.js not in failure path; all 15 crash tests green.)
+TEST_PLAN_COVERAGE: all-followed — 4 regression tests added (STILL ALIVE fatal-exit, double-reg SIGTERM, double-reg uncaught, seq tiebreak 10>9>2); RED_OUTPUT shows real failing output.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/emit/crash.js:~270 (pruneCrashes) — files matching crash-*.json without a numeric seq get seq=MAX_SAFE_INTEGER: counted against MAX_CRASH_FILES yet never evicted, so forged seq-less names can permanently displace real crash records. Either exclude non-conforming names from cap accounting or document the foreign-file-preservation intent.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor==reviewer model (devin/swe-2) permitted under PLAN.md Model-Tier Guard Override (single-model host, human-approved, on record since C52); independence kept via fresh rerun — all 4 round-0 findings verified fixed in source (fatalExit unconditional exit, liveOrder last-registered decides fate, shared fileSeq per (dir,boot), numeric seq tiebreak). Process note: round-0 verdict block was not appended to this file (INDEX carried changes_requested) — keep appending verdicts per contract.

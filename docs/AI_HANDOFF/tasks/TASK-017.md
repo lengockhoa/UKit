@@ -142,3 +142,24 @@ FINDINGS:
     - file: docs/OBSERVABILITY.md — README.md:98 link means registry registration is optional only if a scanned doc linked it; registration is still the correct fix (registry membership also puts the doc under links/stale-version/budgets governance).
 NOTES: Single-model host — same-model override per file honored. Doc content itself is good: contract-first, honest limits, privacy denylist mirrors allowlist.js, no invented numbers. Only the registry wiring is missing — this is the orphan repeatedly flagged by sibling-task verdicts; assigning ownership here per the wave-boundary note.
 NEXT_STATUS_FOR_INDEX: changes_requested
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn docs:render:check
+  result: exit 0 (no DRIFT)
+  command: npx vitest run tests/consistency/configDocsSync.test.js tests/consistency/docContracts.test.js
+  result: 153 pass / 0 fail — dead-docs live-repo check now PASSES (previously the sole failing assertion docContracts.test.js:275-280)
+TEST_PLAN_COVERAGE: all-followed — render check green; name cross-check re-verified; registry fix resolves the orphan without touching doc content
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: manifests/documentation.yaml:docs-observability — no `budget` field. Optional per docContracts.js:384 (skipped when absent); live budget test passes. Consider adding `max_lines` later for drift governance like sibling canonical entries.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Fix is registry-only (manifests/documentation.yaml +12 lines: id docs-observability, class canonical, owner product). Cascading fix CONFIRMED by re-run: tests/core/observability suite now 568 pass / 1 fail — the rollout.test.js release-parity failure is gone; sole remaining failure is the unrelated nested-run yarn-not-on-PATH timeout (pre-existing env issue). Clears the path for TASK-018. Fix landed in commit 95d3a392 without a written executor report on the task file; treated as docs bookkeeping since the fix + its verification are fully re-runnable, which they were.

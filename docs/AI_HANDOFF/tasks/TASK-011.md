@@ -135,3 +135,25 @@ VERIFICATION:
   result: 561 pass / 2 fail — same 2 rollout.test.js failures as base (yarn-not-on-PATH nested run + docs:render:check DRIFT on untracked generated files; pre-existing env issue, stash-verified by round-1 executor)
 ISSUES: none
 NEXT: ready for review (fix round 1)
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/anomalies.test.js tests/core/observability/support.test.js tests/core/observability/digest.test.js
+  result: 54 pass / 0 fail (12 anomalies, 38 support, 4 digest)
+  command: npx vitest run tests/core/observability
+  result: 568 pass / 1 fail — sole failure rollout.test.js nested-run timeout (yarn-not-on-PATH env issue, pre-existing on clean base); the release-parity dead-docs failure is gone post TASK-017 fix
+TEST_PLAN_COVERAGE: all-followed — +4 regression tests covering both criticals (span-less valid input, mixed cohort, event-only projection, bundle ≤ maxBytes); RED verified by executor stash-run with concrete outputs (TypeError ×2, totalBytes 49577 > 40960)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/support/projector.js:584 — RECORDS_WOBBLE_RESERVE=64 relies on the post-records re-render growing <64B (records.jsonl bytes/checksum digits + truncated_records digit width). Bounded and test-covered at 40960 cap; a pathological digit-width jump would be a warning, not a correctness hole (pruneSupportView still enforces cap).
+    - file: src/core/observability/support/projector.js:570 — detectAnomalies re-runs inside the digest-drop loop; bounded by caps.maxDigests=8 so worst case is 9 invocations. Acceptable; not an N+1.
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: span-less guard fix matches summarizeTrace's real contract (spans:[] for event-only traces); shape check via coverage+durations still TypeErrors on malformed input. dropped_count allowlist add verified against real emitted field (recorder.js:374,382). projectDirName export restored at HEAD (4b77ce2b); telemetryCommand.test.js re-verified 16/16 green.

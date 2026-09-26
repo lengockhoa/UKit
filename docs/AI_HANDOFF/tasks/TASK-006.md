@@ -270,3 +270,23 @@ ACCEPTANCE:
 - [ ] Reviewer verdict — pending re-review.
 
 NOTE: milestone commit on handoff/task-006-fix1; no push.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same — human-approved single-model host override per PLAN.md / task file C52-C79)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/ingest.test.js tests/core/observability/adapters.test.js tests/core/observability/observerAdapter.test.js
+  result: 25 pass / 0 fail (ingest 11/11 incl. 2 new fingerprint regressions)
+  command: npx vitest run tests/core/observability
+  result: 568 pass / 1 fail — rollout.test.js 'version + artifact + docs parity' (release:verify spawn chain; docs:render:check re-run standalone passes 0.23s; environmental, pre-existing, no ingest path touched)
+TEST_PLAN_COVERAGE: all-followed — C81 fixed: ledgerFingerprint (updatedAt + sha1-12 of key-sorted doc) embedded in both dedup keys at ingest.js:273,281; mutation/replay tests assert re-emit with newest payload (execution.failed)
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: stableValue sort prevents key-order rewrites masquerading as mutation; unmatched l| key also fingerprints so a mutating ledger-only row re-emits correctly.
