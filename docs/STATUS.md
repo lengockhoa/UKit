@@ -52,6 +52,14 @@ F11 needed a clarified prompt ("keep API" → agent kept throwing stubs; retry
 with "make them work" → 5/5). Recorded as a prompt-clarity finding in the
 pilot corpus, not an agent defect. Agent VM phase-2 plan drafted at
 `docs/plans/AGENT_VM_RUNTIME_PLAN.md` (owner review pending).
+**2026-09-26 (v3.1.6–v3.1.8) — URL fix, record-everything, IR v2**: `/v1`
+baseUrl normalization; `observability.stage='default'` + `episodes.autoWrite`
++ `candidates='shadow'` shipped as install defaults (record-everything, all
+privacy gates intact); install seeds `.ukit/storage/observability/` (first
+emit previously ENOENT'd); `planLibrary` + 3 reference plans; IR v2
+`PARALLEL`/`TIMEOUT` opcodes landed (290 agentRuntime tests). One known
+flaky: `tests/hooks/transientFsRetry.test.js` deadline test (passes solo).
+
 
 
 
