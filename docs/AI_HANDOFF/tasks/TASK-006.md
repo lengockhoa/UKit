@@ -194,3 +194,24 @@ NOTE: milestone commit on handoff/task-006 (`823b4c52`); no push.
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (same-model override flagged, proceeded per PLAN.md Model-Tier Guard Override)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/ingest.test.js tests/core/observability/adapters.test.js tests/core/observability/observerAdapter.test.js
+  result: 23 pass / 0 fail (3 files); wider npx vitest run tests/core/observability → 558 pass / 1 fail — failure is rollout 'version+artifact+docs parity' caused by dead-docs orphan docs/OBSERVABILITY.md (added by TASK-017, commit 5eb0da5f), unrelated to this diff — orchestrator must route to that task
+TEST_PLAN_COVERAGE: all-followed — all 6 spec rows tested with real assertions plus 3 extra (model.* emit, cold-process cursor read, malformed audit degrade); RED_OUTPUT is real vitest resolution failure output
+FINDINGS:
+  critical: none
+  important:
+    - file: src/core/observability/adapters/ingest.js:216 — routes dedup key 'a|ts|requestKey|hasLedger' is blind to in-place ledger mutation. execution-ledger.mjs recordLedgerEvent mutates the doc incrementally; a collect that runs mid-session (TASK-012 scheduled refresh) emits the current state, then late mutations (verificationFailed flip, added ledger.model block, extra receipts) produce the identical key and are permanently never re-emitted — final execution state is lost and model.* may never emit. Expected: embed a ledger fingerprint in both dedup keys (ledger.updatedAt or a stable digest over the outcome-relevant fields) so mutations re-emit; add a regression test mutating a seeded ledger doc and asserting a second collect re-emits the corrected record.
+    - file: src/core/observability/adapters/ingest.js:234 — ledger-only dedup key 'l|name|requestKey' has the same mutation-blindness; fix with the same fingerprint.
+  minor:
+    - file: src/core/observability/adapters/ingest.js:170 — cursor entry stores {offset,size} but size is never read (offset is validated against stat.size directly); keep only if a future rotation heuristic needs it, else drop the dead field.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Targeted suite re-ran green (23/23). The single observability-suite failure is a dead-docs orphan (docs/OBSERVABILITY.md) landed by sibling TASK-017 — wave-boundary owner, not this task.

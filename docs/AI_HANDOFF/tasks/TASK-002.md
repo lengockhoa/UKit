@@ -122,3 +122,25 @@ ISSUES: none for this task. Design decision recorded: the `sampling` stamp repor
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer default is file-based; INDEX status updated by orchestrator.
 NEXT: ready for review
 
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (host single model — standing override PLAN.md §Model-Tier Guard Override; separation via fresh-context reviewer subagent + verification rerun)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/recorder.test.js tests/core/observability/rollout.test.js
+  result: 21 pass / 1 fail — rollout parity test fails on dead-docs orphan `docs/OBSERVABILITY.md` (unregistered, committed by TASK-017 @ 5eb0da5f); outside this task's diff. recorder.test.js 14/14 pass.
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail (same rollout parity failure; executor's claim of "2 pre-existing rollout fails" is now 1 — the other cleared since).
+TEST_PLAN_COVERAGE: all-followed — 6/6 rows implemented with real assertions; RED_OUTPUT contains real failing output.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/emit/config.js:51 — process-wide latch + per-recorder `config_invalid_reported` means a second recorder in the same process re-reports CONFIG_INVALID once; documented design, acceptable per "boot = process" caveat, note for TASK-005 lifecycle review.
+    - file: src/core/observability/emit/recorder.js:401-403 — health() grew boot_id/writer_id/flushes/last_flush fields beyond task scope (TASK-005 ahead-wire); harmless, noted.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Critical-never-sampled enforced as effective rate 1 with test proof; CONFIG_INVALID correctly appended (SAMPLED/QUEUE_FULL not added); SAMPLED_OUT aggregate is single-record-per-flush and never recursively sampled. Verification rerun honest: sole failure is TASK-017's unregistered doc, not this diff.

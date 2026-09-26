@@ -115,3 +115,25 @@ RED_OUTPUT: |
 ISSUES: none in-scope; 2 rollout.test.js failures are pre-existing env issues on base (no vitest on PATH for spawn; worktree docs DRIFT).
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true; status set to pending_review in task file + INDEX.md (file-based handoff; single-model host override per PLAN.md).
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (configured: unic-smart — same-tier override per PLAN.md Model-Tier Guard Override; subagent-separated review)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/provision.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js
+  result: 156 pass / 0 fail
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail (rollout.test.js:417 — `yarn release:verify` spawn exit 1, env infra; same-class pre-existing failure executor recorded on base; untouched by this diff — provision.js/install.js not on that path)
+TEST_PLAN_COVERAGE: all-followed — 7/7 cases implemented with real assertions; RED_OUTPUT contains genuine failing output (module-not-found + 3 missing-line failures). ≥2 edge cases satisfied (5 edges: unwritable, missing-Documents, foreign file, symlink, file-at-path).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/support/provision.js:154 — on `required_file_blocked` degrade the loop may have already written earlier skeleton files (README written, manifest symlinked → status degraded yet manifest claims provisioned:true). Contract still holds (nothing overwritten, warning shown) but a blocked sibling leaves a "provisioned" manifest; acceptable — consider returning degraded before writing remaining files or document intent.
+    - file: src/core/observability/support/provision.js:145 — `!st.isFile() || st.isSymbolicLink()` is redundant: lstat'd symlinks already fail `isFile()`. Harmless; simplify or keep as explicit intent.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor==reviewer model expected on single-model host (human override on record, PLAN.md §Model-Tier Guard Override); separation via independent reviewer subagent + fresh rerun. Install wiring is correct: provision runs post-pipeline pre-summary, degrade → `console.warn` never a failure, uninstall untouched. No lint/typecheck script exists in package.json, so verification package is complete.

@@ -72,6 +72,14 @@ function assertPayloadClean(record) {
   }
 }
 
+function childArgs(root, code) {
+  const script =
+    `const { registerCrashCapture } = await import(${JSON.stringify(crashModule)});\n` +
+    `registerCrashCapture(${JSON.stringify({ root, writerId: 'w', bootId: 'b' })});\n` +
+    code;
+  return ['--input-type=module', '-e', script];
+}
+
 describe('crash capture — bounded crashes/ + signal handlers', () => {
   it('injected uncaught error writes one valid crash JSON record', () => {
     const root = tmp();
@@ -197,14 +205,6 @@ describe('crash capture — bounded crashes/ + signal handlers', () => {
 });
 
 describe('crash capture — signal/error semantics preserved (subprocess)', () => {
-  function childArgs(root, code) {
-    const script =
-      `const { registerCrashCapture } = await import(${JSON.stringify(crashModule)});\n` +
-      `registerCrashCapture(${JSON.stringify({ root, writerId: 'w', bootId: 'b' })});\n` +
-      code;
-    return ['--input-type=module', '-e', script];
-  }
-
   it('SIGTERM: record written, process dies by SIGTERM (re-emit preserved)', async () => {
     const root = tmp();
     const child = spawn(process.execPath, childArgs(root, 'setInterval(() => {}, 1e6);\n'), {
@@ -265,4 +265,78 @@ describe('crash capture — signal/error semantics preserved (subprocess)', () =
     const files = crashFiles(path.join(root, 'crashes'));
     expect(files.length).toBe(1);
   }, 15000);
+});
+
+describe('crash capture — regression: fatal path + double registration', () => {
+  it('fatal stderr failure still exits (unconditional process.exit — STILL ALIVE regression)', async () => {
+    const root = tmp();
+    const code =
+      'process.stderr.write = () => { throw new Error("dead stderr"); };\n' +
+      'setInterval(() => {}, 1e6);\n' +
+      'setTimeout(() => { throw new Error("boom"); }, 50);\n';
+    const child = spawn(process.execPath, childArgs(root, code), { stdio: ['ignore', 'pipe', 'pipe'] });
+    const [code2, signal] = await Promise.race([
+      once(child, 'exit'),
+      new Promise((_, reject) => setTimeout(() => { child.kill('SIGKILL'); reject(new Error('STILL ALIVE')); }, 8000)),
+    ]);
+    expect(signal).toBeNull();
+    expect(code2).toBe(1);
+  }, 15000);
+
+  it('double registration: fatal signal still kills the process (mutual-defer regression)', async () => {
+    const root = tmp();
+    const code =
+      `registerCrashCapture(${JSON.stringify({ root, writerId: 'w2', bootId: 'b' })});\n` +
+      'setInterval(() => {}, 1e6);\n';
+    const child = spawn(process.execPath, childArgs(root, code), { stdio: ['ignore', 'pipe', 'pipe'] });
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    child.kill('SIGTERM');
+    const [code2, signal] = await Promise.race([
+      once(child, 'exit'),
+      new Promise((_, reject) => setTimeout(() => { child.kill('SIGKILL'); reject(new Error('STILL ALIVE — mutual defer')); }, 8000)),
+    ]);
+    expect(signal).toBe('SIGTERM');
+    expect(code2).toBeNull();
+    // Two registrations on the same root+bootId wrote distinct files —
+    // the shared seq counter prevents `crash-b-1.json` overwrite.
+    expect(crashFiles(path.join(root, 'crashes'))).toEqual(['crash-b-1.json', 'crash-b-2.json']);
+  }, 15000);
+
+  it('double registration: uncaught exception still exits 1 with fatal print', async () => {
+    const root = tmp();
+    const code =
+      `registerCrashCapture(${JSON.stringify({ root, writerId: 'w2', bootId: 'b2' })});\n` +
+      'setTimeout(() => { throw new Error("double-boom"); }, 50);\n';
+    const child = spawn(process.execPath, childArgs(root, code), { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stderr = '';
+    child.stderr.on('data', (d) => { stderr += d; });
+    const [code2, signal] = await Promise.race([
+      once(child, 'exit'),
+      new Promise((_, reject) => setTimeout(() => { child.kill('SIGKILL'); reject(new Error('STILL ALIVE')); }, 8000)),
+    ]);
+    expect(signal).toBeNull();
+    expect(code2).toBe(1);
+    expect(stderr).toContain('double-boom');
+    // Distinct roots were captured in both crash dirs.
+    const files = crashFiles(path.join(root, 'crashes'));
+    expect(files.length).toBeGreaterThanOrEqual(1);
+  }, 15000);
+});
+
+describe('readCrashReports ordering', () => {
+  it('newest-first by mtime with numeric seq tiebreak (10 sorts after 9)', () => {
+    const root = tmp();
+    const dir = path.join(root, 'crashes');
+    fs.mkdirSync(dir, { recursive: true });
+    const stamp = new Date('2026-09-20T00:00:00Z');
+    for (const seq of [9, 10, 2]) {
+      const f = path.join(dir, `crash-b-${seq}.json`);
+      fs.writeFileSync(f, JSON.stringify({ semantic_name: 'telemetry.crashed', seq }) + '\n');
+      fs.utimesSync(f, stamp, stamp);
+    }
+    const res = readCrashReports(root);
+    expect(res.ok).toBe(true);
+    // Same mtime → numeric seq desc: 10, 9, 2 (lexical order would give 10, 2, 9).
+    expect(res.crashes.map((r) => r.seq)).toEqual([10, 9, 2]);
+  });
 });

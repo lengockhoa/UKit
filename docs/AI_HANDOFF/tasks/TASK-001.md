@@ -136,3 +136,24 @@ VERIFICATION:
 ISSUES: none for this task. Note: `npx vitest run tests/core/observability` is not fully green on the untouched base either — the two rollout.test.js environment failures predate this cycle.
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer default is file-based; INDEX status updated by orchestrator.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (EXECUTOR_TOOL: omp, EXECUTOR_SUBAGENT: ExecTask001)
+PANEL_MEMBER: solo (modelRoles['review-panel']=[smart,code,lite] all resolve to the same model on this host; single-model standing human override per PLAN.md Model-Tier Guard Override — same-model isolation bypass is human-approved, flagged per contract)
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/schema.test.js tests/core/observability/compatibility.test.js tests/core/observability/privacy.test.js
+  result: 264 pass / 0 fail (re-run by reviewer)
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail — rollout.test.js:417 `docs:render:check` env failure, unrelated to task files (file untouched in range; environmental)
+TEST_PLAN_COVERAGE: all-followed — rows 1-6 implemented with real assertions; ≥2 edge cases (malformed-shape matrix, floor-clamp, backward-compat); RED_OUTPUT contains concrete failure list (9 failing tests incl. TypeError and assertion diffs) — genuine TDD evidence.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/privacy/allowlist.js:~163 — wave-1 commit silently DELETED 'max' from ALLOWED_SUPPORT_PAYLOAD_FIELDS while keeping 'min'/'p50'/'p95'/'p99'/'mean'; task goal was additive-only ("accepts the new field names"). No current emitter writes payload.max (verified via grep) so impact is near-zero, but any persisted record carrying a `max` stats key now fails closed at sanitizeForSupport with 'payload_field_not_allowed'. Restore 'max' for parity unless removal was intentional and documented.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Strict unknown-envelope-field rejection in validate.js is a deliberate semantic change required by Test Case 2 (bogus_field reject) and SPEC DF2-FR01; compatibility.test.js updated coherently (version gate tolerant, semantic validator strict). Executor/reviewer model identical — covered by standing human override; human should confirm before merge per contract.

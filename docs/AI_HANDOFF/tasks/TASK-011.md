@@ -106,3 +106,28 @@ VERIFICATION:
   result: 521 pass / 2 fail — rollout.test.js failures reproduce identically on clean base (stash-verified): yarn-not-on-PATH nested run + docs:render:check DRIFT on untracked generated CLAUDE.md/AGENTS.md absent in worktree. Pre-existing env issue, unrelated.
 ISSUES: anomalies.test.js on disk was replaced mid-run (authoritative per Main); implementation adapted — confidence.value is uncapped ratio (>1 allowed), verification-failure-cluster is cohort-level via summary.verification.failed_refs.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (host-bound; config handoff.reviewer.model=unic-smart unavailable — same-tier override human-approved per Model-Tier Guard Override / PLAN.md C52-C79)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/anomalies.test.js tests/core/observability/support.test.js tests/core/observability/digest.test.js
+  result: 50 pass / 0 fail (executor claimed 51; actual file count 10+4+36=50)
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail — rollout.test.js:417 pre-existing env failure (yarn release:verify), unrelated, matches executor note
+TEST_PLAN_COVERAGE: all-followed (8/8 incl. ≥2 edge cases; RED_OUTPUT real: module-missing + 3 failing asserts)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - file: src/core/observability/support/projector.js:545-547 + src/core/observability/analytics/anomalies.js:237-241 — projectSupport now crashes (unhandled TypeError) on any projected trace whose summary has spans: []. summarizeTrace legitimately produces spans:[] for span-less traces (event-only trace_id, e.g. bare verification.completed/telemetry.dropped — summary.js:185 skips non-span records). detectAnomalies throws on `spans.length === 0`, which is a valid TraceSummary, not just a malformed one — the contract requires TypeError on malformed, and valid-but-empty is reachable in normal pipeline input. Repro: summarizeTrace([{...event-only record}]) → spans 0 → detectAnomalies throws → whole projection fails. Correct: treat empty-spans summaries as having no anomaly surface (skip them in detectAnomalies or filter in projector before the call).
+    - file: src/core/observability/support/projector.js:534-557 — SUMMARY.md bytes were dropped from the byte-cap budget. Old fixedBytes() counted README+SUMMARY+manifestReserve; new fixedBytes() counts only README+manifestReserve, and SUMMARY.md is rendered after digest-eviction so its bytes are never budgeted. recordsBudget = maxBytes - README - 4096 - digests lets records.jsonl retain bytes that push the written total over caps.maxBytes whenever SUMMARY+manifest > 4096 (≈15+ digests in bundle — reachable at default maxDigests=20). Repro path: recordsBudget formula at line 556 omits a file that is always written. Correct: budget SUMMARY.md (render/estimate before the recordsBudget computation, or add its actual bytes to fixedBytes and re-run eviction).
+  minor:
+    - file: src/core/observability/analytics/anomalies.js:44 — header doc claims `confidence.value ∈ (0, 1]: … capped at 0.99`, but confidenceOf (line ~178) returns uncapped ratios and the test asserts value > 1. Fix the comment.
+    - file: src/core/observability/analytics/anomalies.js:183 — record_id `anm-${fingerprint.hash}-${kind}` collides when ≥2 traces in one cohort trip the same detector (two duration-outliers → identical record_id, distinct evidence). Spec does not mandate uniqueness, but duplicate ids make downstream citation ambiguous; consider a per-trace discriminator.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Verification passes cleanly; both important findings are regressions reachable through the normal projection path, untested by the new tests. Executor model equals reviewer model — single-model host, override approved by human per task file.

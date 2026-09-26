@@ -124,3 +124,25 @@ ISSUES:
   - 2 rollout.test.js failures are environmental (yarn spawn / docs render), identical on the clean base tree — flagged for the orchestrator, out of scope here.
 HANDOFF_TO_REVIEWER: yes — all task verification commands pass for touched surface
 NEXT: ready for review (STATUS: DONE)
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same as reviewer — standing human-approved single-model override per PLAN.md; flagged, proceeding)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/lifecycle.test.js tests/core/observability/recorder.test.js
+  result: 24 pass / 0 fail
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail — rollout.test.js dead-docs orphan docs/OBSERVABILITY.md; pre-existing, introduced by TASK-017 wave-9 commit, unrelated to this diff
+TEST_PLAN_COVERAGE: all-followed — 7/7 covered + 3 extra (disabled recorder, handle-leak listener counts, resetForTests); real asserts throughout; RED_OUTPUT present (module-not-found load failure)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/emit/lifecycle.js:141 — `const DISABLED_KEY = Symbol('disabled')` is dead code, never referenced
+    - file: src/core/observability/emit/lifecycle.js:123 — disabled recorder `startSpan()` returns `{ ended: true }` with no `trace_id`/`span_id`/`execution_id`/`operation`; shape differs from live recorder's span (recorder.js:244-252). Harmless today (no caller uses ids on a disabled recorder; endSpan guard rejects it), but an easy latent contract drift — return a full-shaped ended span
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Correctness verified against actual signatures — pump() serialization makes lifecycle.inFlight overwrite safe; writeBounded Infinity fix is real (interval flush depended on it). The 1 rollout failure is TASK-017's doc-orphan, not this diff; orchestrator should route it to TASK-017's review.

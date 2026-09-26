@@ -278,8 +278,8 @@ function projectKeyFor(snapshot, options) {
   return { key: 'unknown', source: 'unknown' };
 }
 
-function projectDirName(key) {
-  return `proj-${sha256Hex(key).slice(0, 12)}`;
+export function projectDirName(key) {
+  return `proj-${sha256Hex(String(key)).slice(0, 12)}`;
 }
 
 /**

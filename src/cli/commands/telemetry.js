@@ -12,7 +12,6 @@
 // degrade to `unknown`, never to a fabricated zero; written output carries
 // pseudonymous refs only (project dir is proj-<sha256>), no raw paths/secrets.
 
-import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,7 +31,11 @@ import { readSegments } from '../../core/observability/segments/readSegments.js'
 import { rebuildIndex } from '../../core/observability/analytics/rebuild.js';
 import { renderStoreDigest } from '../../core/observability/analytics/storeDigest.js';
 import { renderTraceDigest } from '../../core/observability/analytics/digest.js';
-import { projectSupport, SUPPORT_FORMAT } from '../../core/observability/support/projector.js';
+import {
+  projectSupport,
+  projectDirName,
+  SUPPORT_FORMAT,
+} from '../../core/observability/support/projector.js';
 import { maybeRefreshSupport } from '../../core/observability/support/schedule.js';
 import { resolveSupportDir, SUPPORT_DIR_NAME } from '../../core/observability/support/paths.js';
 import { validateSupportBundle } from '../../core/observability/support/import.js';
@@ -81,10 +84,9 @@ async function loadConfig(projectRoot) {
 }
 
 // Bundle-local pseudonym convention shared with the projector: the support
-// view is addressed by hashed key, never by the project path.
-function projDirName(key) {
-  return `proj-${crypto.createHash('sha256').update(String(key)).digest('hex').slice(0, 12)}`;
-}
+// view is addressed by hashed key, never by the project path — the
+// projectDirName helper lives in support/projector.js.
+
 
 function fmt(value) {
   return value === null || value === undefined ? 'unknown' : String(value);
@@ -95,7 +97,7 @@ function fmt(value) {
 async function supportLagMs(projectRoot) {
   const resolved = await resolveSupportDir({});
   if (!resolved.ok) return null;
-  const manifestPath = path.join(resolved.dir, projDirName(projectRoot), 'manifest.json');
+  const manifestPath = path.join(resolved.dir, projectDirName(projectRoot), 'manifest.json');
   try {
     const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf8'));
     if (!manifest || manifest.format !== SUPPORT_FORMAT) return null;
@@ -356,7 +358,7 @@ async function exportSupportCommand({ projectRoot, config }) {
     // Pseudonymous location only — the absolute path is user-private.
     console.log(
       `export-support: written bytes=${res.bytes ?? 0} ` +
-        `dir=${SUPPORT_DIR_NAME}/${projDirName(projectRoot)}`,
+        `dir=${SUPPORT_DIR_NAME}/${projectDirName(projectRoot)}`,
     );
     return;
   }

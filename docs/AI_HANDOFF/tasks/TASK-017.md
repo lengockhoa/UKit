@@ -122,3 +122,23 @@ NAME CROSS-CHECK (task test #2 — every named key/command verified against sour
 ISSUES: none. Note: `docs:render` does not render docs/OBSERVABILITY.md itself (it renders the five instruction-contract outputs); the check still runs and is green, per planner note.
 HANDOFF_TO_REVIEWER: yes — wave-9 reviewer gate applies; single-model host override on file.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn docs:render:check; npx vitest run tests/consistency/configDocsSync.test.js
+  result: render check exit 0; 129 pass / 0 fail — BUT npx vitest run tests/consistency/docContracts.test.js -t "live repo" → 1 FAIL (see findings)
+TEST_PLAN_COVERAGE: all-followed — render check green; name cross-check verified against source independently (telemetry subcommands, VALID_STAGES, seam minimums, DENIED_PAYLOAD_FIELDS denylist, support paths); honesty holds — zero latency/overhead claims, "Honest limits" section explicit
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/OBSERVABILITY.md — NOT registered in manifests/documentation.yaml (grep: no OBSERVABILITY entry). README.md:98 links to it, but README is in DEAD_DOC_EXCLUDED_BASENAMES (docContracts.js:414) so its link does not count as inbound → dead-docs flags it as orphan. Live-repo assertion `docContracts.test.js:275-280` FAILS on re-run, and this same failure cascades into rollout.test.js's release-parity test (yarn release:verify runs the suite) — 10 prior verdicts attribute the sole observability-suite failure to this. TASK-018's release chain will hit it. Fix: add a registry entry to manifests/documentation.yaml (e.g. `id: docs-observability`, `path: docs/OBSERVABILITY.md`, `class: canonical`, `audience: [user]`, `source_of_truth: docs/OBSERVABILITY.md`, `merge_strategy: none`, `load_policy: on-demand`, `archive_policy: never`), then re-run `npx vitest run tests/consistency/docContracts.test.js`.
+  minor:
+    - file: docs/OBSERVABILITY.md — README.md:98 link means registry registration is optional only if a scanned doc linked it; registration is still the correct fix (registry membership also puts the doc under links/stale-version/budgets governance).
+NOTES: Single-model host — same-model override per file honored. Doc content itself is good: contract-first, honest limits, privacy denylist mirrors allowlist.js, no invented numbers. Only the registry wiring is missing — this is the orphan repeatedly flagged by sibling-task verdicts; assigning ownership here per the wave-boundary note.
+NEXT_STATUS_FOR_INDEX: changes_requested

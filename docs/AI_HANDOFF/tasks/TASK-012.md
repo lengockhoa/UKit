@@ -158,3 +158,23 @@ root checkout so `yarn`-spawned subtests resolve binaries (env-only,
 not committed). TEST_PLAN_FOLLOWED: task §Test Cases — all 7 rows covered
 (row 7 via injected `refreshSupport` spy + `projectionIntervalMs:100`
 under fake timers).
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (configured reviewer unic-smart unavailable — single-model host; standing human-approved Model-Tier Guard Override per PLAN.md; reviewer≠executor held by subagent identity)
+EXECUTOR_MODEL: devin/swe-2 (self-reported; ExecTask012)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/schedule.test.js tests/cli/telemetryCommand.test.js tests/core/observability/support.test.js; npx vitest run tests/core/observability
+  result: 59/59 pass (targeted); wider 558 pass / 1 fail — rollout.test.js parity test fails on pre-existing dead-docs orphan `docs/OBSERVABILITY.md` (introduced by wave-9 commit 5eb0da5f, NOT this diff; executor's stated DRIFT cause differs but non-TASK-012 origin confirmed)
+TEST_PLAN_COVERAGE: all-followed — 7/7 rows: interval floor, lengthen-only override, corrupt stamp, seam-off, documents degrade, collect e2e, lifecycle fake-timer seam; RED_OUTPUT is real failing output
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/emit/lifecycle.js:179 — detachLifecycle clears the projection timer via global clearInterval while the flush interval honors lifecycle.clearIntervalFn; harmless today (clearIntervalFn is always the global) but asymmetric — clear both through the same path or drop clearIntervalFn.
+    - file: src/cli/commands/telemetry.js:243 — collect→maybeRefreshSupport→projectSupport runs without a deadline (pre-projection flush is bounded at 10s but projection itself is not); a pathological store could exceed the collect lane's 60s deadline intent. Bounded in practice by projector caps; acceptable, no test requires it.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Interval gate honest (corrupt/missing stamp = absent, refresh once); stamp only re-written on 'written' results; degraded results propagate typed reasons; lifecycle timer unref'd + serialized via projectionInFlight, stop() awaits in-flight refresh; emit hot path keeps projector graph behind dynamic import. Model self-report: executor==reviewer expected under override — no same-model refusal per standing human approval.

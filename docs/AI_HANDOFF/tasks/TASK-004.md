@@ -24,6 +24,7 @@ projection/health surfaces.
 
 ## Progress
 - 2026-09-26T11:03:00+07:00 · milestone: crash-capture green · last-green: 11/11 crash.test.js passed; 456/458 observability suite (2 rollout fails = pre-existing release-parity env) · files: src/core/observability/emit/crash.js, tests/core/observability/crash.test.js · drift: none
+- 2026-09-26T17:48:50+07:00 · milestone: fix-round-1 fatal-exit + double-registration · last-green: 15/15 crash.test.js; 561/563 observability suite (2 rollout fails = pre-existing worktree env, unchanged) · files: src/core/observability/emit/crash.js, tests/core/observability/crash.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -110,3 +111,37 @@ ISSUES: 2 rollout.test.js failures are worktree-environment gaps (no .bin links,
 HANDOFF_TO_REVIEWER: yes — independent reviewer reruns both Verification Commands; INDEX marked pending_review.
 NEXT: ready for review
 NOTE: `signal`/`error_kind`/`exit_code`/`codes`/`digest` live in `payload` (sanitizeObserved drops non-allowlisted envelope fields — spec §7's envelope-level `signal|error_kind` cannot survive the write gate; payload placement keeps the same fields under the same names).
+
+## Executor Report (fix round 1)
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (FixT004, worktree .worktrees/task-004-fix1 @ branch handoff/task-004-fix1)
+SUMMARY: Critical — `fatalExit` catch no longer swallows: `process.exit(1)` is unconditional (removed `process.exitCode=1` fallback that left the loop alive; stderr/removeListener failures now still exit). Important — double registration no longer mutual-defers: module-level `liveOrder` tracks handlers per event; the LAST live capture decides fate and `removeAllListeners` strips siblings (Node emits to a snapshot so every capture still writes) before re-kill/exit; foreign delegates still own fate via listenerCount comparison. Filename collisions fixed via shared `fileSeq` per (dir, bootId) — a second registration appends seq instead of overwriting `crash-<boot>-1.json`. `readCrashReports` tiebreak now numeric seq desc (was lexical → 10 sorted before 9).
+TEST_PLAN_FOLLOWED: reviewer findings → added regression test per critical + 2 for double-registration + 1 for lexical ordering (4 new tests, 15 total).
+FILES_CHANGED:
+  - src/core/observability/emit/crash.js: fatalExit unconditional exit; liveOrder/orderAdd/orderRemove/decidesFate shared fate-ownership; fileSeq/nextFileSeq shared filename counter; writeRecord(name) param; numeric-seq sort tiebreak in readCrashReports; header contract updated
+  - tests/core/observability/crash.test.js: 4 regression tests; childArgs hoisted to module scope for reuse
+TESTS_ADDED:
+  - tests/core/observability/crash.test.js: fatal-stderr-failure exits (STILL ALIVE repro), double-registration SIGTERM kills + 2 distinct files, double-registration uncaughtException exits 1 + print, readCrashReports seq tiebreak 10>9>2
+RED_OUTPUT: |
+  × fatal stderr failure → Error: STILL ALIVE (8s timeout, process hung)
+  × double reg SIGTERM → Error: STILL ALIVE — mutual defer
+  × double reg uncaught → exit code 0, expected 1 (mutual defer swallowed fatal)
+  × readCrashReports → [9,2,10] expected [10,9,2]
+VERIFICATION:
+  command: npx vitest run tests/core/observability/crash.test.js
+  result: 15 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/observability/crash.test.js (15 tests) 3912ms
+  command: npx vitest run tests/core/observability
+  result: 561 pass / 2 fail
+  output_excerpt: |
+    FAIL rollout.test.js ×2 — identical pre-existing worktree-env failures as
+    baseline report (nested `yarn vitest` missing .bin; docs:render:check
+    drift on gitignored CLAUDE.md/AGENTS.md). Neither touches crash code.
+ISSUES: none beyond the 2 known worktree-env rollout failures (unchanged from round 0).
+HANDOFF_TO_REVIEWER: yes — fix round complete, new tests green.
+NEXT: ready for re-review
+NOTE: removeAllListeners on signal path strips foreign delegates too ONLY when none survive the count check — a surviving foreign listener (count > ours) still owns fate, so the delegate test (exit 42) stays green.

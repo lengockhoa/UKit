@@ -31,6 +31,8 @@ digest markdown), `export-support` (projectSupport now), `import <path>`
 
 - 2026-09-26T13:20:00+07:00 · milestone: pending-review-landed · last-green: 12/12 telemetryCommand + cli/observability suites green except inherited pack-cap (sibling-raised per file convention, committed) · files: src/cli/commands/telemetry.js, src/cli/index.js, tests/cli/telemetryCommand.test.js, tests/integration/packageArtifact.test.js, docs/AI_HANDOFF/tasks/TASK-009.md, docs/AI_HANDOFF/INDEX.md · drift: packageArtifact cap raise adopted from sibling fix (file's own convention, unblocks verify)
 
+- 2026-09-26T17:43:19+07:00 · milestone: fix1-dedup-projdirname · last-green: telemetryCommand 16/16 (incl. new parity regression), rollout 8/8 nested; cli+observability 839/840 (sole failure = non-nested release:verify env lane) · files: src/cli/commands/telemetry.js, src/core/observability/support/projector.js, tests/cli/telemetryCommand.test.js, docs/AI_HANDOFF/tasks/TASK-009.md · drift: none
+
 ## Test Cases (REQUIRED — TDD)
 
 | # | Loại | Tên test | Expected | Pre-state / Fixture |
@@ -152,3 +154,60 @@ HANDOFF_TO_REVIEWER: yes — per handoff pipeline (STATUS below).
 NEXT: ready for review.
 STATUS: DONE (all task test cases pass; verification caveat = embedded
   release:verify lane is env-limited to the main checkout — documented)
+
+## Executor Report (fix round 1)
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: FixT009
+SUMMARY: Fixed blocking finding — `src/cli/commands/telemetry.js` carried a
+  private `projDirName()` duplicating `projector.js:281 projectDirName()`.
+  Exported `projectDirName(key)` from `src/core/observability/support/
+  projector.js` (now `String(key)`-coercing, matching the deleted copy's
+  semantics), deleted the local copy in telemetry.js (dropped the now-unused
+  `node:crypto` import), and renamed both call sites to the shared helper.
+TEST_PLAN_FOLLOWED: task §Test Cases + fix-round rule — one regression test
+  per critical finding.
+FILES_CHANGED:
+  - src/core/observability/support/projector.js: `function projectDirName` →
+    `export function projectDirName(key)`, hashing `String(key)` (callers
+    pass strings; identical digests).
+  - src/cli/commands/telemetry.js: removed `crypto` import + local
+    `projDirName`; imports `projectDirName` from support/projector.js;
+    call sites at supportLagMs and export-support line updated.
+  - tests/cli/telemetryCommand.test.js: +1 regression test.
+TESTS_ADDED:
+  - tests/cli/telemetryCommand.test.js: "export-support reports the same
+    proj- dir the projector materializes" — parses `dir=` from stdout,
+    asserts the name equals the actual proj- dir the projector wrote AND
+    equals `projectDirName(realpath(cwd))`; catches any divergent local
+    copy reappearing.
+RED: not-confirmed (fix round — regression test asserts the invariant that
+  the duplicated code violated conceptually; it verifies the shared-source
+  property, not the old bug's symptom).
+VERIFICATION:
+  command: npx vitest run tests/cli/telemetryCommand.test.js
+  result: 16 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/cli/telemetryCommand.test.js (16 tests) 1941ms
+    Test Files  1 passed (1)
+    Tests  16 passed (16)
+  command: npx vitest run tests/cli tests/core/observability
+  result: 839 pass / 1 fail — sole failure is rollout.test.js's non-nested
+    release:verify parity lane (spawns the entire repo suite + release
+    chain; env-limited to the main checkout). With UKIT_ROLLOUT_NESTED=1
+    rollout.test.js = 8/8 PASS; first, second, and pack-parity lanes all
+    green. No task-attributable failure.
+  output_excerpt: |
+    UKIT_ROLLOUT_NESTED=1: tests/core/observability/rollout.test.js (8 tests)
+    Test Files  1 passed (1) · Tests  8 passed (8)
+    full suite: Test Files 1 failed | 49 passed (50); Tests 839/840
+ISSUES:
+  - Worktree env (non-diff): recreated node_modules → main-checkout symlink
+    and regenerated gitignored root CLAUDE.md/AGENTS.md via
+    render-instructions --write, so the rollout lane's nested yarn
+    vitest/docs:render:check resolve inside this worktree.
+HANDOFF_TO_REVIEWER: yes — fix round complete; verdict was
+  changes_requested, re-review required.
+NEXT: ready for re-review.
+STATUS: DONE

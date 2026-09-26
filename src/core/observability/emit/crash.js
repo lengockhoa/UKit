@@ -15,18 +15,25 @@
  *   - Writes `crashes/crash-<boot>-<seq>.json` via temp-write + rename
  *     (all-or-nothing publish), capped at MAX_CRASH_FILES = 10, FIFO —
  *     the oldest file is evicted, newest data wins (flight-recorder rule).
- *   - Original signal/error semantics are preserved (AC2):
- *       signals        — we remove our listener and re-kill self with the
- *                        same signal so the OS default (die by signal,
- *                        exit 128+n) is restored; when another listener
- *                        survives we simply return and it decides.
- *       uncaughtException — when we are the sole listener we print the
- *                        original stack to stderr and exit(1), matching
- *                        Node's default fatal print + exit code; a
- *                        delegate listener suppresses our exit and owns
- *                        the process fate. (Re-throwing inside the
- *                        handler exits 7, not 1 — it cannot restore the
- *                        default, so we reproduce it explicitly.)
+ *     The seq counter is shared per (dir, bootId) so a second registration
+ *     in the same process appends instead of overwriting prior files.
+ *   - Original signal/error semantics are preserved (AC2). When several
+ *     captures are live the LAST-registered one decides fate; every
+ *     sibling still records first (Node emits to a listener snapshot —
+ *     removal mid-emit never skips a sibling's write). The deciding
+ *     handler strips all of this module's listeners for the event, so
+ *     the two-registration case can never mutual-defer into a live
+ *     process swallowing a fatal error/signal:
+ *       signals        — when a foreign listener survives we return and
+ *                        it decides; otherwise every listener is removed
+ *                        and we re-kill self with the same signal so the
+ *                        OS default (die by signal, exit 128+n) applies.
+ *       uncaughtException — when no foreign listener survives we print
+ *                        the original stack to stderr and exit(1) —
+ *                        UNCONDITIONALLY, a stderr/write failure must
+ *                        not leave the loop alive. (Re-throwing inside
+ *                        the handler exits 7, not 1 — it cannot restore
+ *                        the default, so we reproduce it explicitly.)
  *       unhandledRejection — same rule; the reason is wrapped when it
  *                        is not Error-like so a printed stack exists.
  *   - Crash records pass through sanitizeObserved (the canonical write
@@ -60,6 +67,58 @@ const SIGNALS = ['SIGINT', 'SIGTERM'];
 const SIGNAL_EXIT_CODES = Object.freeze({ SIGINT: 130, SIGTERM: 143 });
 const ERROR_CODE_RE = /^[A-Z][A-Z0-9_]*$/;
 const SAFE_IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
+
+/**
+ * Process-wide coordination between concurrent registrations.
+ *
+ * liveOrder — event name → registered handler list in listener order. A
+ *   second registerCrashCapture must NOT defuse the process: every
+ *   capture still records (Node emits to a listener snapshot — removing
+ *   listeners mid-emit never skips them), then the LAST-registered live
+ *   handler alone decides fate. Without this, two captures each see
+ *   "another listener exists", both defer, and a fatal signal/error
+ *   leaves the process alive.
+ * fileSeq — file-key prefix (dir + sanitized boot id) → last assigned
+ *   seq. Two registrations sharing root+bootId would otherwise each
+ *   count their own seq from 1 and overwrite each other's
+ *   `crash-<boot>-<seq>.json` records.
+ */
+const liveOrder = new Map();
+const fileSeq = new Map();
+
+function orderAdd(event, handler) {
+  const order = liveOrder.get(event);
+  if (order) order.push(handler);
+  else liveOrder.set(event, [handler]);
+}
+
+function orderRemove(event, handler) {
+  const order = liveOrder.get(event);
+  if (!order) return;
+  const i = order.indexOf(handler);
+  if (i >= 0) order.splice(i, 1);
+  if (order.length === 0) liveOrder.delete(event);
+}
+
+/** True when this handler is the last live capture for `event`. */
+function decidesFate(event, handler) {
+  const order = liveOrder.get(event);
+  return Boolean(order) && order.length > 0 && order[order.length - 1] === handler;
+}
+
+/** Monotonic per-(dir,bootId) sequence — shared across registrations. */
+function nextFileSeq(dir, bootKey) {
+  const key = `${dir}::${bootKey}`;
+  const seq = (fileSeq.get(key) || 0) + 1;
+  fileSeq.set(key, seq);
+  return seq;
+}
+
+/** Numeric seq parsed from a crash filename (0 when absent/malformed). */
+function fileSeqOf(name) {
+  const m = /-(\d+)\.json$/.exec(name);
+  return m ? Number(m[1]) : 0;
+}
 
 function sha256(text) {
   return 'sha256:' + crypto.createHash('sha256').update(text).digest('hex');
@@ -170,8 +229,10 @@ export function readCrashReports(root) {
       coverage.corrupt += 1;
     }
   }
-  // Newest first — projection/health surfaces read the tail first.
-  crashes.sort((a, b) => (b.mtime_ms - a.mtime_ms) || (a.file < b.file ? 1 : -1));
+  // Newest first — mtime desc; numeric seq desc on ties so seq 10 sorts
+  // after seq 9 (a lexical filename tiebreak inverts them); lexical asc
+  // for deterministic order across boots when both fields tie.
+  crashes.sort((a, b) => (b.mtime_ms - a.mtime_ms) || (fileSeqOf(b.file) - fileSeqOf(a.file)) || (a.file < b.file ? -1 : 1));
   return { ok: true, crashes: crashes.map((c) => c.record), coverage };
 }
 
@@ -184,8 +245,8 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
   const dir = validRoot ? path.join(root, CRASH_DIR_NAME) : null;
   const clock = typeof now === 'function' ? now : Date.now;
   const state = {
-    seq: 0,
     disposed: false,
+    bootKey: sanitizeNameComponent(bootId),
     // Rejection reasons re-emitted for capture are deduped once. WeakSet —
     // a long-lived capture must not retain every captured error object.
     seen: new WeakSet(),
@@ -216,8 +277,7 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
     }
   }
 
-  function writeRecord(record) {
-    const name = `crash-${sanitizeNameComponent(bootId)}-${state.seq}.json`;
+  function writeRecord(record, name) {
     const target = path.join(dir, name);
     const tmpPath = `${target}.tmp-${process.pid}`;
     try {
@@ -237,7 +297,6 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
         if (state.seen.has(err)) return;
         state.seen.add(err);
       }
-      state.seq += 1;
 
       const isSignal = trigger === 'SIGINT' || trigger === 'SIGTERM';
       const errorKind = errorKindOf(err, trigger);
@@ -267,7 +326,10 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
       if (!sanitized.ok) return;
 
       fs.mkdirSync(dir, { recursive: true });
-      writeRecord(sanitized.record);
+      writeRecord(
+        sanitized.record,
+        `crash-${state.bootKey}-${nextFileSeq(dir, state.bootKey)}.json`,
+      );
       pruneCrashes();
     } catch {
       // Best-effort by contract: a capture failure can never take the
@@ -280,44 +342,51 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
   /**
    * Reproduce Node's default fatal semantics once we are the sole
    * listener: raw stack (or reason text) to stderr, exit code 1. The
-   * fallback guards every io path — a stderr/write/exit failure must
-   * still end the process, never silently swallow a fatal error.
+   * exit is UNCONDITIONAL — a stderr/write failure must still end the
+   * process, never silently swallow a fatal error (setting only
+   * process.exitCode leaves an alive loop running: STILL ALIVE repro).
    */
   function fatalExit(err) {
     try {
-      process.removeListener('uncaughtException', onUncaughtException);
-      process.removeListener('unhandledRejection', onUnhandledRejection);
+      process.removeAllListeners('uncaughtException');
+      process.removeAllListeners('unhandledRejection');
       const errLike = toError(err);
       process.stderr.write(`${errLike.stack || errLike}\n`);
-      process.exit(1);
     } catch {
-      process.exitCode = 1;
+      // Reporting is best-effort; the exit below must run regardless.
     }
+    process.exit(1);
   }
 
   function onUncaughtException(err) {
     _onError(err, 'uncaught_exception');
-    // A surviving delegate listener owns the process fate — do not exit.
-    if (process.listenerCount('uncaughtException') > 1) return;
+    if (!decidesFate('uncaughtException', onUncaughtException)) return;
+    // A surviving foreign delegate owns the process fate — do not exit.
+    if (process.listenerCount('uncaughtException') > liveOrder.get('uncaughtException').length) return;
     fatalExit(err);
   }
 
   function onUnhandledRejection(reason) {
     _onError(reason, 'unhandled_rejection');
-    if (process.listenerCount('unhandledRejection') > 1) return;
+    if (!decidesFate('unhandledRejection', onUnhandledRejection)) return;
+    if (process.listenerCount('unhandledRejection') > liveOrder.get('unhandledRejection').length) return;
     fatalExit(reason);
   }
 
   const signalHandlers = new Map();
   function onSignal(signal) {
+    const handler = signalHandlers.get(signal);
     _onError(null, signal);
-    // Delegate owns the fate when another listener survives.
-    if (process.listenerCount(signal) > 1) return;
-    // Restore OS semantics: unregister, re-raise the same signal on self.
+    if (!decidesFate(signal, handler)) return;
+    const order = liveOrder.get(signal);
+    // Foreign delegate owns the fate when one survives our listeners.
+    if (process.listenerCount(signal) > order.length) return;
+    // Restore OS semantics: strip every listener on the signal (sibling
+    // captures already recorded — Node emitted to a snapshot, so removal
+    // mid-emit never skips them), then re-raise the same signal on self.
     // POSIX kills synchronously; the explicit exit covers platforms where
     // the kill is emulated (Windows) so 128+n is still honoured.
-    const handler = signalHandlers.get(signal);
-    if (handler) process.removeListener(signal, handler);
+    process.removeAllListeners(signal);
     try {
       process.kill(process.pid, signal);
     } catch {}
@@ -325,20 +394,26 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
   }
 
   process.on('uncaughtException', onUncaughtException);
+  orderAdd('uncaughtException', onUncaughtException);
   process.on('unhandledRejection', onUnhandledRejection);
+  orderAdd('unhandledRejection', onUnhandledRejection);
   for (const signal of SIGNALS) {
     const handler = () => onSignal(signal);
     signalHandlers.set(signal, handler);
     process.on(signal, handler);
+    orderAdd(signal, handler);
   }
 
   function dispose() {
     if (state.disposed) return;
     state.disposed = true;
     process.removeListener('uncaughtException', onUncaughtException);
+    orderRemove('uncaughtException', onUncaughtException);
     process.removeListener('unhandledRejection', onUnhandledRejection);
+    orderRemove('unhandledRejection', onUnhandledRejection);
     for (const [signal, handler] of signalHandlers) {
       process.removeListener(signal, handler);
+      orderRemove(signal, handler);
     }
     signalHandlers.clear();
   }

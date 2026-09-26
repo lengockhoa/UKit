@@ -1,8 +1,8 @@
 Command: handoff-fullstack
 Goal: Build UKit Data Foundation & Flight Recorder — local-first execution telemetry (trace/span/event semantics, bounded recorder, privacy, support folder, analytics, optimization KB) per the attached architecture document.
 Base: main
-Phase: blocked
-Cursor: paused by user 2026-09-26 — waves 1-6 in flight; waves 1-5 committed, wave-6 executors (TASK-011/TASK-015) running at pause time
-Next: /ukit:handoff-fullstack re-invocation resumes at wave 6 (collect TASK-011/TASK-015, then waves 7-10)
+Phase: R2
+Cursor: reviews in flight over diff f31e959b..HEAD — TASK-016 approved; TASK-017 changes_requested (register docs/OBSERVABILITY.md in manifests/documentation.yaml — dead-docs orphan breaking docContracts live-repo test + release:verify chain); TASK-018 release pending
+Next: continue R2–R4 batched reviews; then TASK-017 fix round (registry entry) before TASK-018
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2

@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 import { appendRecord, rotateIfNeeded } from '../../src/core/observability/segments/retention.js';
 import { SCHEMA_VERSION } from '../../src/core/observability/schema/constants.js';
+import { projectDirName } from '../../src/core/observability/support/projector.js';
 
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -338,6 +339,32 @@ describe('ukit telemetry export-support / import', () => {
     const bundle = await fs.readdir(projDir);
     expect(bundle).toContain('SUMMARY.md');
     expect(bundle).toContain('manifest.json');
+  });
+
+  // Regression (C81 review): the CLI used to carry a private copy of the
+  // projector's proj-<sha256(key).slice(0,12)> convention — divergent copies
+  // report a dir the projector never wrote. The CLI must consume
+  // projectDirName() so reported and materialized names are one source.
+  it('export-support reports the same proj- dir the projector materializes', async () => {
+    seedConfig(tmpDir);
+    await seedSegments(tmpDir);
+    const documents = path.join(homeDir, 'Documents');
+    await fs.mkdir(documents, { recursive: true });
+
+    const r = await runTelemetry(['export-support']);
+    expect(r.code).toBe(0);
+    const reported = r.stdout.match(/dir=UKit Support\/(proj-[0-9a-f]+)/);
+    expect(reported).toBeTruthy();
+
+    const supportRoot = path.join(documents, 'UKit Support');
+    const entries = await fs.readdir(supportRoot);
+    const written = entries.find((n) => n.startsWith('proj-'));
+    expect(written).toBeTruthy();
+    expect(reported[1]).toBe(written);
+
+    // process.cwd() inside the spawned CLI is realpath-normalized, so hash
+    // the real path of tmpDir — the same key projectKeyFor selects.
+    expect(written).toBe(projectDirName(fsSync.realpathSync(tmpDir)));
   });
 
   it('import on a forged bundle prints the typed reason and exits 2', async () => {

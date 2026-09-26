@@ -123,3 +123,24 @@ VERIFICATION:
 ISSUES: two rollout.test.js environmental failures noted above (yarn vitest resolution, CLAUDE.md/AGENTS.md render drift in worktree) — not regressions from this task; 503-test suite otherwise green. Acceptance criterion "no duplicate emits" is structural: writeRecordStore is the only emit point for writes and search() the only one for queries.
 HANDOFF_TO_REVIEWER: yes — wave-4 P1 task with full green task suite; rollout failures documented as environmental
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (config asks unic-smart — host offers single model; standing human-approved same-model override per PLAN.md §Model-Tier Guard)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo (single-model host; review-panel degenerates)
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/memoryEmit.test.js → 6 pass / 0 fail; npx vitest run tests/core/memory → 162 pass / 0 fail; npx vitest run tests/core/observability → 558 pass / 1 fail (rollout.test.js — dead-docs orphan docs/OBSERVABILITY.md, introduced by TASK-017 commit 5eb0da5f, NOT by this diff; env/cross-task artifact)
+TEST_PLAN_COVERAGE: all-followed — 6/6 cases with real assertions (sha256-ref regex, secret-scan on emitted+persisted JSON, spy not-called for stage-off, throwing-emit isolation); ≥2 edge cases present; RED_OUTPUT contains real failing output
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: src/core/memory/retrieval.js:183 — indentation drift: `return { state: 'disabled'…}` lost one indent level vs surrounding block (cosmetic only)
+    - file: tests/core/observability — suite not fully green (rollout dead-docs orphan docs/OBSERVABILITY.md from TASK-017); outside this diff's reach, orchestrator must resolve at wave-boundary full `yarn test`
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Emit topology is clean — writeRecordStore is the single write emit point (mutateRecordStore binds telemetry once, subject derived from mutation result), search() routes all exits through one emitQuery. stage-off short-circuits before hashing; getRecorder/resolveStage are pure/memoized so never-throw holds. Same-model reviewer flagged per override protocol.

@@ -120,3 +120,28 @@ ISSUES: model.* helpers have no production caller inside agentRuntime — the ru
 HANDOFF_TO_REVIEWER: yes — independent reviewer reruns Verification Commands; INDEX marked pending_review.
 NEXT: ready for review
 NOTE: tool name uses spec.toolName??sideEffectClass??operationId (opaque code) — command/argv are DENIED_PAYLOAD_FIELDS. Unclassifiable failures map to HOST_BLIND rather than an invented reason; wall_timeout/stalled→TOOL_TIMEOUT, cancel→USER_CANCELLED, spawn EACCES/EPERM→PERMISSION_DENIED, ENOSPC→DISK_FULL.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same as reviewer — standing human-approved single-model override per PLAN.md + task Model-Tier Guard Override; flagged, proceeding)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/agentRuntime/instrumentation.test.js
+  result: 9 pass / 0 fail
+  command: npx vitest run tests/core/agentRuntime
+  result: 262 pass / 0 fail (26 files)
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail — rollout.test.js (dead-docs orphan, TASK-017 wave-9 artifact; diff touches zero observability files, pre-existing)
+TEST_PLAN_COVERAGE: all-followed — 7/7 covered + 2 extra (model.failed code path, registry-name sweep); real asserts via live validateSemanticRecord; RED_OUTPUT present (module-missing failures)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/agentRuntime/supervisor.js:471-478 — closeOpSpans passes `errno: artErr` to reasonCodeForFailure, but artifacts.js:46 emits lowercase `'enospc'`; errno match is case-sensitive so an artifact-write ENOSPC lands as HOST_BLIND instead of DISK_FULL (fidelity only — still registry-honest)
+    - file: src/core/agentRuntime/diagnostics.js:255-348 — emitModelAttempt/emitVerificationCompleted have no in-repo production caller (justified: agentRuntime has no model seam; ctx propagation via start().telemetry is the documented contract). Ensure host/vmEngine wiring task consumes them
+    - file: src/core/agentRuntime/adapters.js:262-331 — adaptOutput `telemetry`/`toolSpan` params unused by any in-repo caller; convention reserved for hosts — harmless but adds unexercised surface
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Trace linkage, parent_span_id causality, DF-FR08 typed-resource honesty (UNKNOWN/ESTIMATED/PROVIDER), agent_id env behavior, stage-off zero-write, and writer-failure isolation all verified live. Span-close idempotency via op.spansClosed is correct; blocked runs emit execution.blocked with reason_code before op creation as designed.

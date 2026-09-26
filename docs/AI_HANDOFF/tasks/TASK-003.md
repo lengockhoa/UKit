@@ -129,3 +129,25 @@ VERIFICATION:
 ISSUES: Pre-existing duplicate-sealed_seq race found via stress repro (concurrent sealers committed same seq under different names / same inode under different seqs) — fixed as part of this change via claim markers + rename; documented in sealActive comments. `seg-<seq>.claim` 0-byte markers are permanent by design (seq never reusable → read order can never regress); ignored by listing/retention.
 HANDOFF_TO_REVIEWER: yes — status set to pending_review per handoff protocol
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (same as executor — standing single-model-host override per PLAN.md Model-Tier Guard Override)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/core/observability/segments.test.js tests/core/observability/faults.test.js tests/core/observability/rebuild.test.js
+  result: 24 pass / 0 fail (3 files)
+  command: npx vitest run tests/core/observability
+  result: 558 pass / 1 fail — rollout.test.js dead-docs orphan `docs/OBSERVABILITY.md` (introduced by TASK-017, commit 5eb0da5f); unrelated to segments
+TEST_PLAN_COVERAGE: all-followed — rows 1-6 implemented with real assertions; RED_OUTPUT contains genuine TypeError/AssertionError output
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: src/core/observability/segments/retention.js:240 + internal.js:236 — crash between `writeFile(tmpPath)` and `rename(tmp→.zst)` leaves `seg-*.jsonl.zst.tmp-<pid>-<seq>` orphans; listSegments silently drops them (not sealed, not skipped, excluded from totalSegmentBytes) so they linger unreported. Non-blocking: add a `.tmp-` sweep on seal/list or report them in `skipped`.
+    - file: tests/core/observability/segments.test.js (truncated-.zst test) — truncation also breaks the stored-bytes checksum, so the quarantine lands via `checksum_mismatch` not `decode_failed`; decode_failed path is still covered by the zero-byte row, so coverage intent is met.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Scope-adjacent fix of the pre-existing duplicate-sealed_seq race (link+unlink → claim-marker + atomic rename) is a correct root-cause fix, stress-proven by executor; read-side checksum-over-stored-bytes then decode is the right order. Same-model review is the documented single-model-host override.
