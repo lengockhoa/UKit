@@ -82,3 +82,27 @@ Detector thresholds: follow existing honest-sample conventions — nearest-rank 
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask011 (feature-implementer)
+SUMMARY: analytics/anomalies.js — detectAnomalies(summaries, opts?) → AnomalyRecord[], pure/deterministic, 5 detectors (duration-outlier cohort-relative p50×2, MIN_COHORT=3 floor; retry-storm ≥3 same-op retries; cache-miss-spike ≥3 lookups & misses>2×hits; drop-rate-spike ≥3 telemetry.dropped events; verification-failure-cluster ≥MIN_COHORT failed verification traces per fingerprint cohort). anomaly.detected derived-record skeletons w/ detector/kind/evidence_refs/confidence{STATISTICAL}/cohort_key + origin.derived_from. summary.js gains verification{completed,failed,failed_refs}. projector.js SUMMARY.md gains ## anomalies (failed digests + anomaly:<kind> lines), crash_count (unknown w/o canonical root), anomalies_detected; manifest coverage keys crash_count + anomalies_detected. allowlist.js: attempt_index allowed + REDACTION_VERSION → df-redact-5.
+RED_OUTPUT: anomalies.test.js failed to load (module missing); support.test.js 3 new tests failed (no ## anomalies/crash_count).
+FILES_CHANGED:
+  - src/core/observability/analytics/anomalies.js: NEW
+  - src/core/observability/analytics/summary.js: verification field
+  - src/core/observability/support/projector.js: anomalies section + crash_count + coverage keys
+  - src/core/observability/support/renderer.js: AI_README anomalies line
+  - src/core/observability/privacy/allowlist.js: attempt_index, df-redact-5
+  - tests/core/observability/anomalies.test.js: NEW (10 tests)
+  - tests/core/observability/support.test.js: +3 surfacing tests
+VERIFICATION:
+  command: npx vitest run tests/core/observability/anomalies.test.js tests/core/observability/support.test.js tests/core/observability/digest.test.js
+  result: 51 pass / 0 fail
+  command: npx vitest run tests/core/observability
+  result: 521 pass / 2 fail — rollout.test.js failures reproduce identically on clean base (stash-verified): yarn-not-on-PATH nested run + docs:render:check DRIFT on untracked generated CLAUDE.md/AGENTS.md absent in worktree. Pre-existing env issue, unrelated.
+ISSUES: anomalies.test.js on disk was replaced mid-run (authoritative per Main); implementation adapted — confidence.value is uncapped ratio (>1 allowed), verification-failure-cluster is cohort-level via summary.verification.failed_refs.
+NEXT: ready for review

@@ -29,8 +29,10 @@
  * Pipeline: stage gate → Documents resolution → collect → double-gate
  * (validateSemanticRecord + sanitizeForSupport — default-deny, unknown
  * fields rejected) → age cap → bundle-local pseudonymization → per-trace
- * summarize + digest (failure-promoted ordering) → byte cap → atomic
- * per-file temp-rename write (manifest.json last = commit point) →
+ * summarize + digest (failure-promoted ordering) → byte cap →
+ * detectAnomalies over the final digest set + readCrashReports (DF2-FR11:
+ * anomalies section + crash_count in SUMMARY.md and manifest coverage) →
+ * atomic per-file temp-rename write (manifest.json last = commit point) →
  * stale owned-file cleanup → support-view prune.
  *
  * Safety invariants:
@@ -60,6 +62,8 @@ import { validateSemanticRecord } from '../schema/validate.js';
 import { summarizeTrace, METRIC_VERSION } from '../analytics/summary.js';
 import { renderTraceDigest } from '../analytics/digest.js';
 import { resolveStage } from '../emit/config.js';
+import { detectAnomalies } from '../analytics/anomalies.js';
+import { readCrashReports } from '../emit/crash.js';
 import { resolveSupportDir } from './paths.js';
 import { pruneSupportView, isOwnedName } from './retention.js';
 
@@ -167,7 +171,7 @@ function renderReadme() {
   ].join('\n');
 }
 
-function renderSummary({ generatedAt, lagMs, coverage, caps, traces }) {
+function renderSummary({ generatedAt, lagMs, coverage, caps, traces, anomalies }) {
   const lines = [
     '# UKit Support — projection summary',
     '',
@@ -185,6 +189,8 @@ function renderSummary({ generatedAt, lagMs, coverage, caps, traces }) {
     `traces: ${traces.length}`,
     `digests_written: ${coverage.digests_written}`,
     `digests_dropped_by_cap: ${coverage.digests_dropped_by_cap}`,
+    `anomalies_detected: ${coverage.anomalies_detected}`,
+    `crash_count: ${coverage.crash_count === null ? 'unknown' : coverage.crash_count}`,
   ];
   if (coverage.store) {
     lines.push(
@@ -195,6 +201,24 @@ function renderSummary({ generatedAt, lagMs, coverage, caps, traces }) {
     lines.push(`skipped_files: ${coverage.skipped_files.join(', ')}`);
   }
   lines.push('', '## caps', `max_bytes: ${caps.maxBytes}`, `max_age_ms: ${caps.maxAgeMs}`, `max_digests: ${caps.maxDigests}`, `max_records: ${caps.maxRecords}`, '');
+
+  // Anomalies: failed digests first (existing promotion), then detector
+  // hits (`- anomaly:<kind> <trace-ref>`). Deterministic — detectAnomalies
+  // returns sorted records; anomaly counts are declared in coverage above.
+  lines.push('## anomalies');
+  const anomalyLines = [];
+  for (const t of traces) {
+    if (t.failed) anomalyLines.push(`- failed:${t.digestName}`);
+  }
+  for (const a of anomalies) {
+    const owner = traces.find((t) => t.traceId === a.trace_id);
+    const traceRef = a.trace_id === null ? 'untraced' : a.trace_id;
+    anomalyLines.push(`- anomaly:${a.payload.kind} trace=${traceRef}${owner ? ` digest=${owner.digestName}` : ''}`);
+  }
+  if (anomalyLines.length === 0) anomalyLines.push('- none');
+  lines.push(...anomalyLines);
+  lines.push('');
+
   lines.push('## traces');
   for (const t of traces) {
     lines.push(`- ${t.digestName} failed=${t.failed} spans=${t.summary.coverage.spans} telemetry_complete=${t.summary.telemetry_complete}`);
@@ -408,9 +432,19 @@ export async function projectSupport(snapshot = {}, options = {}) {
     truncated_records: 0,
     digests_written: 0,
     digests_dropped_by_cap: 0,
+    anomalies_detected: 0,
+    // null until readCrashReports resolves — unknown is declared, never 0.
+    crash_count: null,
     skipped_files: [],
     store: null,
   };
+
+  // Crash reports live beside the canonical segment root; when the
+  // snapshot is record-array-only the crash state is honestly unknown.
+  if (typeof snap.root === 'string' && snap.root.length > 0) {
+    const crashRead = readCrashReports(snap.root);
+    if (crashRead.ok) coverage.crash_count = crashRead.crashes.length;
+  }
 
   // --- collect + double-gate ---
   const raw = await collectRecords(snap, coverage);
@@ -491,7 +525,6 @@ export async function projectSupport(snapshot = {}, options = {}) {
   // --- assemble file set under the byte cap ---
   const files = {};
   files['README.md'] = renderReadme();
-  files['SUMMARY.md'] = renderSummary({ generatedAt, lagMs, coverage, caps, traces: shown });
   const recordLines = projected.map((r) => JSON.stringify(r));
   files['records.jsonl'] = recordLines.length ? `${recordLines.join('\n')}\n` : '';
   for (const t of shown) {
@@ -502,7 +535,6 @@ export async function projectSupport(snapshot = {}, options = {}) {
   const manifestReserve = 4096;
   const fixedBytes = () =>
     Buffer.byteLength(files['README.md'], 'utf8') +
-    Buffer.byteLength(files['SUMMARY.md'], 'utf8') +
     manifestReserve;
   while (shown.length > 0 && fixedBytes() + shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0) > caps.maxBytes) {
     const dropped = shown.pop();
@@ -511,6 +543,13 @@ export async function projectSupport(snapshot = {}, options = {}) {
   }
   coverage.digests_written = shown.length;
 
+  // Anomaly detection runs on the FINAL digest set — every cited trace has
+  // a digest the reader can open (no dangling citation). Records are the
+  // projected/pseudonymized set, so evidence_refs stay bundle-local.
+  const evidenceRecords = new Map(shown.map((t) => [t.traceId, t.records]));
+  const anomalies = detectAnomalies(shown.map((t) => t.summary), { evidenceRecords });
+  coverage.anomalies_detected = anomalies.length;
+  files['SUMMARY.md'] = renderSummary({ generatedAt, lagMs, coverage, caps, traces: shown, anomalies });
   // records.jsonl takes the remaining budget; tail (lowest-ranked) lines
   // drop first. Prefix accumulation — O(n), no repeated joins.
   const digestBytes = shown.reduce((s, t) => s + Buffer.byteLength(files[t.digestName], 'utf8'), 0);

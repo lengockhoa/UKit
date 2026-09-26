@@ -1,6 +1,6 @@
 # TASK-015 — Golden corpus expansion: anomaly + multi-agent + outcome cases
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Wave: `6`
 - Owner: `-`
@@ -26,6 +26,9 @@ flag degrades to `detector: unavailable` before TASK-011 lands).
 - `scripts/bench/data-foundation.mjs` — extend fixture generator for new semantic names + `--anomalies` reporting flag.
 
 ## Progress
+
+
+- 2026-09-26T15:15+07:00 · milestone: executor-complete · last-green: baseline.test.js 14/14, evaluation.test.js 14/14, observability suite 518/519 (1 pre-existing rollout env failure at base) · files: tests/fixtures/observability/golden/cases.json, tests/fixtures/observability/golden/README.md, tests/fixtures/observability/corpus.json, scripts/bench/data-foundation.mjs, tests/core/observability/baseline.test.js, tests/core/observability/recorder.test.js · drift: recorder.test.js — removed stale hardcoded corpus counts (`accepted: 24`, `traces: 5`) that corpus regen would re-break every run; golden/README.md — documents new cohorts + --anomalies contract.
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -79,3 +82,51 @@ If `--anomalies` can't import detectAnomalies yet (TASK-011 same/later wave orde
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (ExecTask015)
+SUMMARY: Appended 4 golden cases (`golden-cascade-failure-01` multi-span failure cascade, `golden-anomaly-retry-storm-01` 4-attempt RATE_LIMITED storm, `golden-anomaly-cache-miss-01` 5-miss/0-hit spike, `golden-multi-agent-01` two-agent trace via `agent_id`), regenerated corpus.json with `memory_outcome` + `multi_agent` scenarios (memory.write/memory.retrieved/retrieval.query/outcome.observed records + agent_id envelope), and added `--anomalies` to data-foundation.mjs — per-case signals + detection counts, degrading to `detector: 'unavailable'` until TASK-011 lands, with `expect.anomalies.expected_kinds` as a regression gate once it exists. Also fixed `main()` to run flags in argument order (PLAN §5 chains `--recorder --analytics --evaluate`) and replaced `process.exit()` with `process.exitCode` (stdout was truncated at 64 KiB pipe buffer).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 rows landed in baseline.test.js 'golden corpus expansion (TASK-015)' describe (a test block for this task was already staged uncommitted in the worktree from an earlier interrupted stage; converged case ids/report shape on its conventions).
+FILES_CHANGED:
+  - tests/fixtures/observability/golden/cases.json: +4 cases appended (old 14 untouched), pre_registered.cohorts += golden-anomaly/golden-multiagent.
+  - tests/fixtures/observability/golden/README.md: documented new cohorts, expected_kinds, --anomalies.
+  - tests/fixtures/observability/corpus.json: regenerated via --fixture (seed=42), now 7 traces incl. memory_outcome + multi_agent.
+  - scripts/bench/data-foundation.mjs: agentId through record/execSpan/modelAttempt/execEnd/buildTrace; memory_outcome + multi_agent scenarios; runAnomaliesBench; multi-flag main; process.exitCode flush fix.
+  - tests/core/observability/baseline.test.js: 'golden corpus expansion' describe — 7 tests covering all 6 task test cases.
+  - tests/core/observability/recorder.test.js: derive bench expectations from corpus.json (was hardcoded 24/5).
+TESTS_ADDED:
+  - tests/core/observability/baseline.test.js: replay-validate-all-new-cases; failure-cascade scorecard; anomaly-positive signals + clean negative (+conditional detector firing when anomalies.js exists); multi-agent single-trace_id; malformed-case typed rejection; append-only regression; corpus memory/outcome/agent_id presence; --anomalies degrade/upgrade; multi-flag order.
+RED_OUTPUT: |
+  npx vitest run tests/core/observability/baseline.test.js
+  FAIL — new-case tests: missing golden-cascade-failure-01 / golden-multi-agent-01
+  (fixtures not yet appended), report.cases[...].signals undefined
+  (--anomalies flag absent). Implementation then applied → all green.
+VERIFICATION:
+  command: npx vitest run tests/core/observability/baseline.test.js tests/core/observability/evaluation.test.js
+  result: 28 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/core/observability/evaluation.test.js (14 tests)
+    ✓ tests/core/observability/baseline.test.js (14 tests)
+    Test Files  2 passed (2) — Tests 28 passed (28)
+  command: node scripts/bench/data-foundation.mjs --fixture --recorder --analytics --evaluate
+  result: exit 1 — all four benches ran in order; exit code is --evaluate's
+    honest fail verdict (expected-negative strata, pre-existing TASK-014
+    contract: evaluation.test.js asserts --evaluate exits 1).
+  output_excerpt: |
+    wrote tests/fixtures/observability/corpus.json (seed=42, traces=7)
+    "bench": "recorder" (accepted=39 dropped=0 flush_status=ok)
+    "bench": "analytics" (equivalent_to_direct=true, traces=7)
+    "bench": "evaluate" (verdict=fail: recall+repair negative strata; new
+    cohorts failure_cascade/retry_storm/cache_miss_spike/multi_agent
+    inconclusive at n=1<min_cohort_n=3 — honest small-sample rule)
+  command: npx vitest run tests/core/observability (corpus regen regression gate)
+  result: 518 pass / 1 fail — sole failure rollout.test.js docs:render:check
+    (DRIFT CLAUDE.md/AGENTS.md) reproduces identically on clean HEAD worktree:
+    pre-existing, unrelated to this task.
+ISSUES: none — corpus regeneration byte-identical confirmed (existing seed-42 test); --anomalies exits 0 degraded until TASK-011 lands.
+HANDOFF_TO_REVIEWER: yes — Status: pending_review; reviewer must re-run the two Verification Commands (chain exits 1 by design on --evaluate).
+NEXT: ready for review

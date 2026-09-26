@@ -655,6 +655,408 @@
         "tokens_to_success": null,
         "correction_observed": false
       }
+    },
+    {
+      "trace_id": "trace-0006",
+      "scenario": "memory_outcome",
+      "privacy_class": "sensitive",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0025",
+          "trace_id": "trace-0006",
+          "span_id": "span-0014",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 25,
+          "wall_time_utc": "2026-01-01T00:00:01.090Z",
+          "monotonic_ns": 1090000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "retrieval.query",
+          "schema_version": 1,
+          "record_id": "rec-0026",
+          "trace_id": "trace-0006",
+          "span_id": "span-0015",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 26,
+          "wall_time_utc": "2026-01-01T00:00:01.098Z",
+          "monotonic_ns": 1098000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "lane": "v2",
+            "scope": "all",
+            "indexed": true,
+            "candidate_count": 15,
+            "returned_count": 3,
+            "duration_ms": 13,
+            "freshness": {}
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "memory.retrieved",
+          "schema_version": 1,
+          "record_id": "rec-0027",
+          "trace_id": "trace-0006",
+          "span_id": "span-0016",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 27,
+          "wall_time_utc": "2026-01-01T00:00:01.102Z",
+          "monotonic_ns": 1102000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "kind": "fact",
+            "record_ref": "memref-3459"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "memory.retrieved",
+          "schema_version": 1,
+          "record_id": "rec-0028",
+          "trace_id": "trace-0006",
+          "span_id": "span-0017",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 28,
+          "wall_time_utc": "2026-01-01T00:00:01.106Z",
+          "monotonic_ns": 1106000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "kind": "decision",
+            "record_ref": "memref-6622"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "memory.retrieved",
+          "schema_version": 1,
+          "record_id": "rec-0029",
+          "trace_id": "trace-0006",
+          "span_id": "span-0018",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 29,
+          "wall_time_utc": "2026-01-01T00:00:01.110Z",
+          "monotonic_ns": 1110000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "kind": "decision",
+            "record_ref": "memref-8789"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0030",
+          "trace_id": "trace-0006",
+          "span_id": "span-0019",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 30,
+          "wall_time_utc": "2026-01-01T00:00:01.115Z",
+          "monotonic_ns": 1115000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "attempt_index": 1
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.completed",
+          "schema_version": 1,
+          "record_id": "rec-0031",
+          "trace_id": "trace-0006",
+          "span_id": "span-0019",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 31,
+          "wall_time_utc": "2026-01-01T00:00:01.265Z",
+          "monotonic_ns": 1265000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": 989,
+              "source": "PROVIDER"
+            }
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "memory.write",
+          "schema_version": 1,
+          "record_id": "rec-0032",
+          "trace_id": "trace-0006",
+          "span_id": "span-0020",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 32,
+          "wall_time_utc": "2026-01-01T00:00:01.271Z",
+          "monotonic_ns": 1271000000,
+          "importance": "normal",
+          "privacy_class": "sensitive",
+          "payload": {
+            "op": "write",
+            "record_count": 2,
+            "changed_count": 1,
+            "kinds": {
+              "fact": 1
+            },
+            "record_refs": [
+              "memref-8938"
+            ],
+            "tombstone_count": 0
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.completed",
+          "schema_version": 1,
+          "record_id": "rec-0033",
+          "trace_id": "trace-0006",
+          "span_id": "span-0014",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 33,
+          "wall_time_utc": "2026-01-01T00:00:01.281Z",
+          "monotonic_ns": 1281000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "success"
+          }
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "outcome.observed",
+          "schema_version": 1,
+          "record_id": "rec-0034",
+          "trace_id": "trace-0006",
+          "span_id": "span-0021",
+          "parent_span_id": "span-0014",
+          "execution_id": "exec-trace-0006",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 34,
+          "wall_time_utc": "2026-01-01T00:00:01.311Z",
+          "monotonic_ns": 1311000000,
+          "importance": "high",
+          "privacy_class": "internal",
+          "payload": {
+            "kind": "feedback",
+            "verdict": "accepted",
+            "source": "user",
+            "evidence_refs": [
+              "rec-0033"
+            ]
+          }
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": 989,
+        "correction_observed": false
+      }
+    },
+    {
+      "trace_id": "trace-0007",
+      "scenario": "multi_agent",
+      "privacy_class": "public",
+      "records": [
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.started",
+          "schema_version": 1,
+          "record_id": "rec-0035",
+          "trace_id": "trace-0007",
+          "span_id": "span-0022",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0007",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 35,
+          "wall_time_utc": "2026-01-01T00:00:01.321Z",
+          "monotonic_ns": 1321000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "operation": "task",
+            "duration_ms": null
+          },
+          "agent_id": "agent-orchestrator"
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "retrieval.query",
+          "schema_version": 1,
+          "record_id": "rec-0036",
+          "trace_id": "trace-0007",
+          "span_id": "span-0023",
+          "parent_span_id": "span-0022",
+          "execution_id": "exec-trace-0007",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 36,
+          "wall_time_utc": "2026-01-01T00:00:01.329Z",
+          "monotonic_ns": 1329000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "lane": "v2",
+            "scope": "all",
+            "indexed": true,
+            "candidate_count": 33,
+            "returned_count": 2,
+            "duration_ms": 9,
+            "freshness": {}
+          },
+          "agent_id": "agent-orchestrator"
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.started",
+          "schema_version": 1,
+          "record_id": "rec-0037",
+          "trace_id": "trace-0007",
+          "span_id": "span-0024",
+          "parent_span_id": "span-0022",
+          "execution_id": "exec-trace-0007",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 37,
+          "wall_time_utc": "2026-01-01T00:00:01.334Z",
+          "monotonic_ns": 1334000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "attempt_index": 1
+          },
+          "agent_id": "agent-worker"
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "model.completed",
+          "schema_version": 1,
+          "record_id": "rec-0038",
+          "trace_id": "trace-0007",
+          "span_id": "span-0024",
+          "parent_span_id": "span-0022",
+          "execution_id": "exec-trace-0007",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 38,
+          "wall_time_utc": "2026-01-01T00:00:01.484Z",
+          "monotonic_ns": 1484000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "attempt_index": 1,
+            "duration_ms": 150,
+            "resource": {
+              "value": 879,
+              "source": "PROVIDER"
+            }
+          },
+          "agent_id": "agent-worker"
+        },
+        {
+          "record_type": "fact",
+          "semantic_name": "execution.completed",
+          "schema_version": 1,
+          "record_id": "rec-0039",
+          "trace_id": "trace-0007",
+          "span_id": "span-0022",
+          "parent_span_id": null,
+          "execution_id": "exec-trace-0007",
+          "session_id": "session-fixture-0001",
+          "project_ref": "project-fixture-0001",
+          "boot_id": "boot-fixture-0001",
+          "writer_id": "writer-fixture-0001",
+          "sequence": 39,
+          "wall_time_utc": "2026-01-01T00:00:01.494Z",
+          "monotonic_ns": 1494000000,
+          "importance": "normal",
+          "privacy_class": "internal",
+          "payload": {
+            "duration_ms": 0,
+            "outcome": "success"
+          },
+          "agent_id": "agent-orchestrator"
+        }
+      ],
+      "metrics": {
+        "metric_version": "df-m1",
+        "tokens_to_success": 879,
+        "correction_observed": false
+      }
     }
   ]
 }

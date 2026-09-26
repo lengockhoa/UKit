@@ -8,7 +8,8 @@
  *
  * TraceSummary shape (SPEC §8):
  *   { trace_id, spans[], durations{}, critical_path_ms, retries, drops,
- *     cache{}, resource{}, telemetry_complete, coverage{}, metric_version }
+ *     cache{}, resource{}, verification{completed,failed,failed_refs[]},
+ *     telemetry_complete, coverage{}, metric_version }
  *
  * Rules that make this a flight recorder and not a dashboard:
  *   - critical_path_ms is CAUSAL: a span contributes its own measured
@@ -100,6 +101,7 @@ export function summarizeTrace(records) {
   const cache = { observed: false, hits: 0, misses: 0, hit_rate: null };
   const resource = { total_value: null, numeric_count: 0, unknown_count: 0, sources: {} };
   const retries = { model_attempts: 0, retries: 0, failed_spans: 0 };
+  const verification = { completed: 0, failed: 0, failed_refs: [] };
   const coverage = {
     records: ordered.length,
     records_with_trace: 0,
@@ -153,6 +155,18 @@ export function summarizeTrace(records) {
         resource.total_value = (resource.total_value || 0) + payload.resource.value;
       } else {
         resource.unknown_count += 1;
+      }
+    }
+
+    // Verification gate outcomes (event-level, not span pairs): outcome
+    // verdict + the record's own id for downstream evidence citation.
+    if (name === 'verification.completed') {
+      verification.completed += 1;
+      if (payload.outcome === 'failed') {
+        verification.failed += 1;
+        if (typeof record.record_id === 'string' && record.record_id.length > 0) {
+          verification.failed_refs.push(record.record_id);
+        }
       }
     }
 
@@ -290,6 +304,7 @@ export function summarizeTrace(records) {
     retries,
     drops,
     cache,
+    verification,
     resource,
     telemetry_complete,
     coverage,

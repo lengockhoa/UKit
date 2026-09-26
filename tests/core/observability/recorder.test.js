@@ -252,9 +252,11 @@ describe('recorder — bounded emit, spans, stage gate, deadline flush', () => {
   });
 
   it('bench --recorder exits 0 with accepted/dropped/p95 summary; --analytics rebuilds', () => {
+    const corpus = JSON.parse(fs.readFileSync(corpusPath, 'utf8'));
+    const expectedRecords = corpus.traces.flatMap((t) => t.records).length;
     const run = spawnSync(process.execPath, [benchPath, '--recorder'], { encoding: 'utf8' });
     expect(run.status).toBe(0);
-    expect(run.stdout).toMatch(/"accepted": 24/);
+    expect(run.stdout).toMatch(new RegExp(`"accepted": ${expectedRecords}`));
     expect(run.stdout).toMatch(/"dropped": 0/);
     expect(run.stdout).toMatch(/"p95"/);
     expect(run.stdout).toMatch(/"flush_status": "ok"/);
@@ -264,7 +266,7 @@ describe('recorder — bounded emit, spans, stage gate, deadline flush', () => {
     const report = JSON.parse(analytics.stdout);
     expect(report.bench).toBe('analytics');
     expect(report.equivalent_to_direct).toBe(true);
-    expect(report.coverage.traces).toBe(5);
+    expect(report.coverage.traces).toBe(corpus.traces.length);
   });
 });
 

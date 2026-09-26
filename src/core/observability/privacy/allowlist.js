@@ -11,7 +11,7 @@
  * redaction rules change so downstream readers can detect stale records.
  */
 
-export const REDACTION_VERSION = 'df-redact-4';
+export const REDACTION_VERSION = 'df-redact-5';
 
 /**
  * Envelope fields permitted on a persisted record (DF-FR01) plus the
@@ -135,7 +135,7 @@ export const ALLOWED_SUPPORT_PAYLOAD_FIELDS = new Set([
   'exit_code',
   'signal',
   'attempt',
-  'attempts',
+  'attempt_index',
   'retry_count',
   'duration_ms',
   'elapsed_ms',

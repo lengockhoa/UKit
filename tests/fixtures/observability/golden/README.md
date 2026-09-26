@@ -25,3 +25,17 @@ This directory holds the golden evaluation rubric for the data-foundation corpus
   (`golden-gap-failure-01`), telemetry.dropped (`golden-gap-dropped-01`),
   and `resource.source: UNKNOWN` (`golden-gap-unknown-01`) — the original
   corpus covered success/retry only.
+- `golden-anomaly` + `golden-multiagent` cohorts (TASK-015): multi-span
+  failure cascade (`golden-cascade-failure-01`), retry-storm anomaly-positive
+  (`golden-anomaly-retry-storm-01`), cache-miss anomaly-positive
+  (`golden-anomaly-cache-miss-01`), and a clean multi-agent trace
+  (`golden-multi-agent-01`, records carry the v1.1 `agent_id` correlation
+  field under one trace_id). A case may declare
+  `expect.anomalies.expected_kinds` — the detector kinds (SPEC §5 DF2-FR11)
+  that must fire on the replayed run, `[]` meaning "must stay clean".
+- Anomalies: `node scripts/bench/data-foundation.mjs --anomalies` replays
+  every case under each policy, summarizes the runs, and reports per-case
+  signals + detection counts. While `analytics/anomalies.js` (TASK-011) is
+  absent the report carries `detector: 'unavailable'` and `anomalies: null`
+  per case; once it exists, `expected_kinds` becomes a regression gate
+  (unmet or over-fired kinds → exit 1).

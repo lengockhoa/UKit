@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveSupportDir } from '../../../src/core/observability/support/paths.js';
 import { projectSupport, invalidateSupportView } from '../../../src/core/observability/support/projector.js';
 import { pruneSupportView } from '../../../src/core/observability/support/retention.js';
+import { appendRecord } from '../../../src/core/observability/segments/retention.js';
 import { REDACTION_VERSION } from '../../../src/core/observability/privacy/allowlist.js';
 import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
 
@@ -672,5 +673,129 @@ describe('TASK-001 — stage-off invalidation + invalidateSupportView', () => {
     expect(fs.lstatSync(path.join(dir, 'SUMMARY.md')).isSymbolicLink()).toBe(true);
     expect(fs.readFileSync(victim, 'utf8')).toBe('precious');
     expect(fs.readFileSync(path.join(dir, 'keep.txt'), 'utf8')).toBe('user');
+  });
+});
+describe('TASK-011 — anomaly + crash surfacing in projection', () => {
+  function retryStormTraceRecords(traceId, attempts = 4) {
+    const records = [
+      rec({
+        semantic_name: 'execution.started',
+        trace_id: traceId,
+        span_id: `${traceId}-root`,
+        monotonic_ns: 1_000_000,
+        payload: { operation: 'task' },
+      }),
+      rec({
+        semantic_name: 'execution.completed',
+        trace_id: traceId,
+        span_id: `${traceId}-root`,
+        monotonic_ns: 200_000_000,
+        payload: { operation: 'task', status: 'completed', duration_ms: 199 },
+      }),
+    ];
+    for (let i = 1; i <= attempts; i += 1) {
+      records.push(
+        rec({
+          semantic_name: 'model.started',
+          trace_id: traceId,
+          span_id: `${traceId}-m${i}`,
+          parent_span_id: `${traceId}-root`,
+          monotonic_ns: i * 10_000_000,
+          payload: { operation: 'chat', attempt_index: i },
+        }),
+        rec({
+          semantic_name: 'model.completed',
+          trace_id: traceId,
+          span_id: `${traceId}-m${i}`,
+          parent_span_id: `${traceId}-root`,
+          monotonic_ns: i * 10_000_000 + 5_000_000,
+          payload: { operation: 'chat', attempt_index: i, duration_ms: 5 },
+        }),
+      );
+    }
+    return records;
+  }
+
+  function writeCrashFile(root, name, bootId = 'boot-test') {
+    const dir = path.join(root, 'crashes');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(
+      path.join(dir, name),
+      JSON.stringify({
+        schema_version: SCHEMA_VERSION,
+        record_type: 'fact',
+        semantic_name: 'telemetry.crashed',
+        record_id: `rec-crash-${name}`,
+        boot_id: bootId,
+        writer_id: 'writer-test',
+        sequence: 1,
+        wall_time_utc: '2026-09-24T00:00:00.000Z',
+        importance: 'critical',
+        privacy_class: 'private',
+        payload: { codes: ['uncaughtException'], digest: 'sha256:abc123' },
+      }),
+    );
+  }
+
+  it('SUMMARY.md carries an anomalies section with detected anomaly lines and crash_count; manifest covers both', async () => {
+    const homeDir = fakeHome();
+    const storeRoot = tmp('ukit-store-');
+
+    // Seed the canonical segment store: one clean trace + one retry-storm trace.
+    for (const r of [...cleanTrace('trace-ok-seg'), ...retryStormTraceRecords('trace-storm-seg')]) {
+      const written = await appendRecord(storeRoot, r);
+      expect(written.ok).toBe(true);
+    }
+
+    // Seed two crash reports under the same canonical root.
+    writeCrashFile(storeRoot, 'crash-boot-test-1.json');
+    writeCrashFile(storeRoot, 'crash-boot-test-2.json');
+
+    const res = await projectSupport({ root: storeRoot }, enabledOpts(homeDir));
+    expect(res.status).toBe('written');
+
+    const dir = projDirOf(homeDir);
+    const summary = fs.readFileSync(path.join(dir, 'SUMMARY.md'), 'utf8');
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+
+    // crash_count surfaces the parsed crash reports on this root.
+    expect(summary).toMatch(/^crash_count: 2$/m);
+    expect(manifest.coverage.crash_count).toBe(2);
+
+    // Anomalies section: detected anomaly promoted with its kind + trace ref.
+    expect(summary).toContain('## anomalies');
+    const section = summary.split('## anomalies')[1].split('##')[0];
+    expect(section).toContain('anomaly:retry-storm');
+    // no raw trace id leaks — the line references the written digest name
+    expect(section).not.toContain('trace-storm-seg');
+    expect(manifest.coverage.anomalies_detected).toBe(1);
+  });
+
+  it('clean corpus with no crashes prints `none` and counts zero honestly', async () => {
+    const homeDir = fakeHome();
+    const storeRoot = tmp('ukit-store-clean-');
+    for (const r of cleanTrace('trace-clean-seg')) {
+      expect((await appendRecord(storeRoot, r)).ok).toBe(true);
+    }
+    const res = await projectSupport({ root: storeRoot }, enabledOpts(homeDir));
+    expect(res.status).toBe('written');
+    const dir = projDirOf(homeDir);
+    const summary = fs.readFileSync(path.join(dir, 'SUMMARY.md'), 'utf8');
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(summary).toContain('## anomalies\n- none');
+    expect(summary).toMatch(/^crash_count: 0$/m);
+    expect(manifest.coverage.crash_count).toBe(0);
+    expect(manifest.coverage.anomalies_detected).toBe(0);
+  });
+
+  it('projection without a canonical root reports unknown crash state, never 0-as-truth', async () => {
+    const homeDir = fakeHome();
+    const res = await projectSupport({ records: cleanTrace('t') }, enabledOpts(homeDir));
+    expect(res.status).toBe('written');
+    const dir = projDirOf(homeDir);
+    const summary = fs.readFileSync(path.join(dir, 'SUMMARY.md'), 'utf8');
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+    expect(summary).toMatch(/^crash_count: unknown$/m);
+    expect(manifest.coverage.crash_count).toBe(null);
   });
 });
