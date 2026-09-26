@@ -31,6 +31,9 @@ MapDecisionStageConfig). Key facts:
 
 ## Slice plan
 
+> Status 2026-09-26: S1–S4 executed (commits 57b84539, 5aebf11f, ac75e54f,
+> 05971158). S5 remains owner-gated. Remaining work = optional backlog below.
+
 | Slice | Content | Files (primary) | Dep |
 |---|---|---|---|
 | S1 | Registry keys: `review.verdict.v1` (choice APPROVED/APPROVED-WITH-MINOR/CHANGES-REQUESTED/CRITICAL), `review.finding-bucket.v1` (choice Act on/Consider/Noted/Dismissed), `review.panel-verdict.v1`, `workflow.sidecar-lane.v1`, `workflow.sidecar-risk.v1`, `workflow.routing-needed.v1`, `workflow.step-budget.v1`, `workflow.compact-now.v1`, `workflow.summarize-vs-keep.v1` — all `rolloutStage:'off'`, deterministic fallback owners recorded. Plus parity test vs shipped twin registry (if twin embeds registry). | `src/decision/registry.js`, `tests/decision/registry.test.js`, twin if applicable | none |

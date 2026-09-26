@@ -13,6 +13,16 @@ threads, autonomy preferences, handoff notes) was moved **verbatim** — not
 summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
+**2026-09-26 — UNIC_DECISION_MIGRATION slices S1–S4 executed** (plan
+`docs/plans/UNIC_DECISION_MIGRATION.md`): registry +9 keys (review.* owner
+handoffReview, workflow.* owner smallTaskMaintainer, all stage `off`);
+`src/decision/reviewVerdict.js` + `review-verdict.mjs`/`sidecar-decision.mjs`
+stage-gated adapters (deterministic fallback authoritative); verdict wiring in
+handoff-review/code-reviewer docs; `.codex` settings + maintainer-agent bounded
+decisions consult unic-decision; isMainModule realpath fix across index CLIs;
+197 decision/index tests green; commits 57b84539..05971158. S5 shadow-enable
+remains owner-gated; optional backlog items in plan §"Optional backlog".
+
 ## Active work
 
 **2026-09-25 — docs cleanup done; everything implementable drained.** Deleted
