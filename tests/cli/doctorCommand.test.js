@@ -918,3 +918,124 @@ describe('doctor user layer', () => {
     expect(combined).toContain('Doctor report');
   });
 });
+// ---- `ukit doctor` flight-recorder section (TASK-016, SPEC §5 DF2-FR16) ----
+
+// Seeds the observability disk state the doctor section reads cold (no live
+// recorder): a runtime config carrying `observability.stage`, one sealed
+// segment, N crash files, and optionally the last-projection stamp.
+async function seedObservability({ stage = 'canary', crashCount = 0, projectedAt = null } = {}) {
+  await seedRuntime();
+  const configPath = path.join(tmpDir, '.ukit', 'storage', 'config.json');
+  const config = JSON.parse(await fs.readFile(configPath, 'utf8'));
+  config.observability = { stage };
+  await fs.writeFile(configPath, JSON.stringify(config));
+  const obsRoot = path.join(tmpDir, '.ukit', 'storage', 'observability');
+  const segmentsDir = path.join(obsRoot, 'segments');
+  await fs.mkdir(segmentsDir, { recursive: true });
+  await fs.writeFile(path.join(segmentsDir, 'seg-1-abc-def.jsonl'), '{"schema_version":1}\n');
+  await fs.writeFile(path.join(segmentsDir, 'active.jsonl'), '{"schema_version":1}\n');
+  if (crashCount > 0) {
+    const crashesDir = path.join(obsRoot, 'crashes');
+    await fs.mkdir(crashesDir, { recursive: true });
+    for (let i = 0; i < crashCount; i += 1) {
+      await fs.writeFile(
+        path.join(crashesDir, `crash-boot-${i + 1}.json`),
+        JSON.stringify({ format: 'ukit-crash/1' }),
+      );
+    }
+  }
+  if (projectedAt !== null) {
+    await fs.writeFile(
+      path.join(obsRoot, 'last-projection.json'),
+      JSON.stringify({ format: 'ukit-last-projection/1', projected_at: projectedAt }),
+    );
+  }
+  return { obsRoot, segmentsDir };
+}
+
+describe('doctor flight recorder', () => {
+  it('prints stage, segment counts, projection lag, and crash count on a seeded observability root', async () => {
+    await seedObservability({ crashCount: 2, projectedAt: Date.now() - 60_000 });
+
+    const combined = await captureDoctor();
+
+    expect(combined).toContain('Flight recorder:');
+    expect(combined).toContain('stage: canary');
+    expect(combined).toContain('seams:');
+    expect(combined).toContain('active=1');
+    expect(combined).toContain('sealed=1');
+    expect(combined).toMatch(/bytes=\d+/);
+    expect(combined).toMatch(/last_projection: lag=\d+ms/);
+    expect(combined).toContain('crashes: 2');
+  });
+
+  it('reports every disk-derived field unknown when the observability dir is absent', async () => {
+    await seedRuntime();
+
+    const combined = await captureDoctor();
+
+    expect(combined).toContain('Flight recorder:');
+    expect(combined).toContain('segments: unknown');
+    expect(combined).toContain('queue: depth=unknown dropped=unknown');
+    expect(combined).toContain('last_projection: unknown');
+    expect(combined).toContain('crashes: unknown');
+    expect(combined).toContain('stage: off');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('fails with a typed reason when the segment root is unwritable at stage!=off', async () => {
+    if (process.platform === 'win32') return;
+    const { segmentsDir } = await seedObservability();
+    await fs.chmod(segmentsDir, 0o000);
+    let combined;
+    try {
+      combined = await captureDoctor();
+    } finally {
+      await fs.chmod(segmentsDir, 0o755);
+    }
+
+    expect(combined).toContain('FAIL');
+    expect(combined).toContain('segments_root_unwritable');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('does not probe writability when the recorder seam is off', async () => {
+    if (process.platform === 'win32') return;
+    const { segmentsDir } = await seedObservability({ stage: 'off' });
+    await fs.chmod(segmentsDir, 0o000);
+    let combined;
+    try {
+      combined = await captureDoctor();
+    } finally {
+      await fs.chmod(segmentsDir, 0o755);
+    }
+
+    expect(combined).toContain('stage: off');
+    expect(combined).not.toContain('segments_root_unwritable');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('warns on a stale projection stamp without failing the report', async () => {
+    await seedObservability({ projectedAt: Date.now() - 60 * 60 * 1000 });
+
+    const combined = await captureDoctor();
+
+    expect(combined).toContain('WARN');
+    expect(combined).toContain('projection_stale');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('--json includes a flight_recorder object with unknown-on-absent fields', async () => {
+    await seedRuntime();
+
+    const combined = await captureDoctor(['--json']);
+    const parsed = JSON.parse(combined.slice(combined.indexOf('{')));
+
+    expect(parsed.flight_recorder).toBeDefined();
+    expect(parsed.flight_recorder.stage).toBe('off');
+    expect(parsed.flight_recorder.crashes.count).toBeNull();
+    expect(parsed.flight_recorder.queue.depth).toBeNull();
+    expect(parsed.flight_recorder.queue.dropped).toBeNull();
+    expect(parsed.flight_recorder.last_projection.lag_ms).toBeNull();
+  });
+});

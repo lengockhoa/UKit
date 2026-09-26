@@ -32,6 +32,22 @@ import { buildUserPaths } from '../../core/userPaths.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 
+import { resolveSeamStages } from '../../core/observability/rollout.js';
+import {
+  observabilityRoot,
+  segmentsRoot,
+} from '../../core/observability/emit/lifecycle.js';
+import { readCrashReports } from '../../core/observability/emit/crash.js';
+import {
+  listSegments,
+  totalSegmentBytes,
+  ioReason,
+} from '../../core/observability/segments/internal.js';
+import {
+  lastProjectionStampPath,
+  MIN_PROJECTION_INTERVAL_MS,
+} from '../../core/observability/support/schedule.js';
+
 export const DOCTOR_HELP_FLAGS = new Set(['--help', '-h']);
 const KNOWN_FLAGS = new Set([...DOCTOR_HELP_FLAGS, '--skills', '--gateway', '--docs', '--permissions', '--conformance', '--json']);
 const SUPPORTED_FLAGS_LIST = '--help, -h, --skills, --gateway, --docs, --permissions, --conformance, --json';
@@ -73,6 +89,193 @@ function printPermissionSection(permissionReport, { verbose }) {
   }
 }
 
+// TASK-016 / SPEC §5 DF2-FR16 — flight-recorder health, read COLD from disk.
+// Doctor must never spawn a live recorder (no getRecorder/recorderHealth here —
+// lifecycle.js is imported for its path helpers only), never write, rotate, or
+// queue. Every disk-derived value is `unknown` when unavailable — never a
+// fabricated zero. Queue/drop counters live only in the live recorder, so a
+// cold read honestly reports them as unknown. Severity: FAIL-class faults are
+// reserved for hard faults (segment root unwritable while the recorder seam is
+// active); staleness/degraded reads are WARN-class advisories.
+
+const FLIGHT_FAIL_REMEDY =
+  'Fix permissions on .ukit/storage/observability/segments (or an ancestor) so the recorder can write, or set observability.stage to "off".';
+
+// Writability probe that never creates anything: when the segment root itself
+// is absent the recorder would create it lazily, so walk up to the nearest
+// existing ancestor and probe that for W_OK instead.
+async function probeWritableSegmentsRoot(segRoot) {
+  let probe = segRoot;
+  for (;;) {
+    try {
+      await fs.access(probe, fs.constants.W_OK);
+      return { writable: true };
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        const parent = path.dirname(probe);
+        if (parent === probe) return { writable: false, reason: 'io_enoent' };
+        probe = parent;
+        continue;
+      }
+      return { writable: false, reason: ioReason(error) };
+    }
+  }
+}
+
+// Scheduler stamp (`ukit-last-projection/1`) read defensively — a missing or
+// corrupt stamp degrades to null, matching schedule.js's own readStamp.
+async function readProjectionStampAt(stampPath) {
+  try {
+    const parsed = JSON.parse(await fs.readFile(stampPath, 'utf8'));
+    const at = parsed && typeof parsed === 'object' ? parsed.projected_at : undefined;
+    return Number.isFinite(at) ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Read-only snapshot of the flight recorder's durable state.
+ * @returns {{stage:string, seams:object, segments:object, queue:object,
+ *   lastProjection:{lagMs:number|null}, crashes:object, faults:object[]}}
+ */
+async function inspectFlightRecorderDisk({ projectRoot, config }) {
+  const seams = resolveSeamStages(config);
+  const fr = {
+    stage: seams?.recorder ?? 'off',
+    seams,
+    segments: { active: null, sealed: null, bytes: null },
+    queue: { depth: null, dropped: null },
+    lastProjection: { lagMs: null },
+    crashes: { count: null },
+    faults: [],
+  };
+
+  const obsRoot = observabilityRoot(projectRoot);
+  if (!(await pathExists(obsRoot))) {
+    return fr; // never recorded — all disk fields stay unknown
+  }
+
+  const segRoot = segmentsRoot(projectRoot);
+  const listing = await listSegments(segRoot);
+  if (listing.ok) {
+    fr.segments = {
+      active: listing.active ? 1 : 0,
+      sealed: listing.sealed.length,
+      bytes: totalSegmentBytes(listing),
+    };
+    if (listing.skipped.length > 0) {
+      const skippedNames = listing.skipped.map((entry) => entry.name).join(', ');
+      fr.faults.push({
+        severity: 'warn',
+        reason: 'segments_degraded',
+        detail: `${listing.skipped.length} segment file(s) skipped: ${skippedNames}`,
+      });
+    }
+  } else {
+    fr.faults.push({
+      severity: 'warn',
+      reason: 'segments_unreadable',
+      detail: listing.reason,
+    });
+  }
+
+  if (fr.stage !== 'off') {
+    const probe = await probeWritableSegmentsRoot(segRoot);
+    if (!probe.writable) {
+      fr.faults.push({
+        severity: 'fail',
+        reason: 'segments_root_unwritable',
+        detail: `${segRoot} not writable (${probe.reason})`,
+      });
+    }
+  }
+
+  const stampAt = await readProjectionStampAt(lastProjectionStampPath(projectRoot));
+  if (stampAt !== null) {
+    const lagMs = Math.max(0, Date.now() - stampAt);
+    fr.lastProjection = { projectedAt: stampAt, lagMs };
+    if ((seams?.projector ?? 'off') !== 'off' && lagMs > MIN_PROJECTION_INTERVAL_MS) {
+      fr.faults.push({
+        severity: 'warn',
+        reason: 'projection_stale',
+        detail: `last projection ${lagMs}ms ago exceeds ${MIN_PROJECTION_INTERVAL_MS}ms refresh interval`,
+      });
+    }
+  }
+
+  const crashes = readCrashReports(obsRoot);
+  if (crashes.ok) {
+    fr.crashes = {
+      count: crashes.coverage.files,
+      parsed: crashes.coverage.parsed,
+      corrupt: crashes.coverage.corrupt,
+      expired: crashes.coverage.expired,
+    };
+  } else {
+    fr.crashes = { count: null, error: crashes.reason };
+  }
+
+  return fr;
+}
+
+const fmtUnknown = (value) => (value === null || value === undefined ? 'unknown' : String(value));
+
+function printFlightRecorderSection(flightRecorder) {
+  const { segments, queue, lastProjection, crashes } = flightRecorder;
+  const seamText = ['recorder', 'analytics', 'projector', 'evaluation']
+    .map((name) => `${name}=${flightRecorder.seams?.[name] ?? 'unknown'}`)
+    .join(' ');
+  const segmentText = segments.sealed === null
+    ? 'unknown'
+    : `active=${fmtUnknown(segments.active)} sealed=${fmtUnknown(segments.sealed)} bytes=${fmtUnknown(segments.bytes)}`;
+  const lagText = lastProjection.lagMs === null || lastProjection.lagMs === undefined
+    ? 'unknown'
+    : `lag=${lastProjection.lagMs}ms`;
+  const crashText = crashes.count === null || crashes.count === undefined
+    ? `unknown${crashes.error ? ` (${crashes.error})` : ''}`
+    : String(crashes.count);
+  console.log(`[UKit] Flight recorder: stage: ${flightRecorder.stage} | seams: ${seamText}`);
+  console.log(`[UKit]   segments: ${segmentText}`);
+  console.log(`[UKit]   queue: depth=${fmtUnknown(queue.depth)} dropped=${fmtUnknown(queue.dropped)}`);
+  console.log(`[UKit]   last_projection: ${lagText}`);
+  console.log(`[UKit]   crashes: ${crashText}`);
+  for (const fault of flightRecorder.faults) {
+    console.log(`[UKit]   ${fault.severity === 'fail' ? 'FAIL' : 'WARN'}  ${fault.reason}${fault.detail ? ` — ${fault.detail}` : ''}`);
+    if (fault.severity === 'fail') {
+      console.log(`[UKit]      remedy: ${FLIGHT_FAIL_REMEDY}`);
+    }
+  }
+}
+
+// --json machine shape: null = unknown (mirrors `ukit telemetry status`).
+function flightRecorderJson(flightRecorder) {
+  const { segments, queue, lastProjection, crashes } = flightRecorder;
+  return {
+    stage: flightRecorder.stage,
+    seams: { ...flightRecorder.seams },
+    segments: {
+      active: segments.active,
+      sealed: segments.sealed,
+      bytes: segments.bytes,
+    },
+    queue: { depth: queue.depth, dropped: queue.dropped },
+    last_projection: {
+      projected_at: lastProjection.projectedAt ?? null,
+      lag_ms: lastProjection.lagMs,
+    },
+    crashes: {
+      count: crashes.count ?? null,
+      ...(crashes.error ? { error: crashes.error } : {}),
+    },
+    faults: flightRecorder.faults.map((fault) => ({
+      severity: fault.severity,
+      reason: fault.reason,
+      ...(fault.detail ? { detail: fault.detail } : {}),
+    })),
+  };
+}
+
 export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir(), ompPath = 'omp' }) {
   const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
   if (unknownFlags.length > 0) {
@@ -85,11 +288,18 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   }
 
   // TASK-006 / FR-006 — `--json` is a machine surface: emit ONLY the permission
-  // report object, exit 1 when any FAIL class fires.
+  // report object (plus TASK-016's flight-recorder snapshot), exit 1 when any
+  // FAIL class fires.
   if (argv.includes('--json')) {
     const permissionReport = await inspectPermissions({ projectRoot, ompPath });
-    console.log(JSON.stringify({ permissions: permissionReport }, null, 2));
-    if (permissionReport.failures.length > 0) process.exitCode = 1;
+    const { config: jsonRuntimeConfig } = await inspectRuntimeConfig(projectRoot, { homeDir });
+    const flightRecorder = await inspectFlightRecorderDisk({ projectRoot, config: jsonRuntimeConfig });
+    console.log(JSON.stringify({
+      permissions: permissionReport,
+      flight_recorder: flightRecorderJson(flightRecorder),
+    }, null, 2));
+    const flightFailed = flightRecorder.faults.some((fault) => fault.severity === 'fail');
+    if (permissionReport.failures.length > 0 || flightFailed) process.exitCode = 1;
     return;
   }
 
@@ -343,6 +553,25 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     console.log(
       `[UKit] User layer: present (${userPaths.userRoot}) | config: ${userConfigState} | playbooks: ${userPlaybooks.size} | memory records: ${userStats.total}`,
     );
+  }
+
+  // TASK-016 / SPEC §5 DF2-FR16 — flight-recorder health read cold from disk.
+  // Read-only: no recorder spawn, no writes. FAIL-class faults join
+  // projectChecks so they print remedies and block the exit code; WARNs stay
+  // advisory and never do.
+  const flightRecorder = await inspectFlightRecorderDisk({
+    projectRoot,
+    config: runtimeConfigInspection.config,
+  });
+  printFlightRecorderSection(flightRecorder);
+  for (const fault of flightRecorder.faults) {
+    if (fault.severity !== 'fail') continue;
+    projectChecks.push({
+      label: `Flight recorder: ${fault.reason}`,
+      passed: false,
+      remediationClass: 'owner-action',
+      remedy: FLIGHT_FAIL_REMEDY,
+    });
   }
 
   console.log('[UKit] Project rules checks:');

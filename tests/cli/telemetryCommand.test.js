@@ -355,6 +355,43 @@ describe('ukit telemetry export-support / import', () => {
   });
 });
 
+describe('ukit telemetry evaluate', () => {
+  // Row 8 (TASK-014): the evaluator lane is provider-gated — with no
+  // observability.evaluator config it reports skipped/no-provider and
+  // exits 0 (a lane that never ran is not a failure), in both human and
+  // --json output. No provider was configured, so no network call and no
+  // KB write can happen at all.
+  it('no evaluator config → skipped/no-provider, exit 0, --json status block', async () => {
+    seedConfig(tmpDir); // stage default, no evaluator node
+
+    const plain = await runTelemetry(['evaluate']);
+    expect(plain.code).toBe(0);
+    expect(plain.stdout).toMatch(/evaluate:\s+skipped/);
+    expect(plain.stdout).toMatch(/no-provider/);
+
+    const json = await runTelemetry(['evaluate', '--json']);
+    expect(json.code).toBe(0);
+    const parsed = JSON.parse(json.stdout);
+    expect(parsed.status).toBe('skipped');
+    expect(parsed.reason).toBe('no-provider');
+    expect(parsed.findings_accepted).toBe(0);
+    expect(parsed.kb_ids).toEqual([]);
+
+    // Zero KB writes on a skipped run.
+    expect(
+      fsSync.existsSync(
+        path.join(tmpDir, '.ukit', 'storage', 'observability', 'optimization-kb.jsonl'),
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects unknown flags with usage + exit 1', async () => {
+    const r = await runTelemetry(['evaluate', '--bogus']);
+    expect(r.code).toBe(1);
+    expect(r.stdout + r.stderr).toMatch(/usage/i);
+  });
+});
+
 describe('ukit telemetry dispatch', () => {
   it('unknown subcommand prints usage and exits 1', async () => {
     const r = await runTelemetry(['bogus']);

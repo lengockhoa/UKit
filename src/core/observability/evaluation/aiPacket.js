@@ -2,17 +2,19 @@
  * aiPacket.js (TASK-013, SPEC §5 DF-FR12, §8) — compact offline evaluator
  * packet.
  *
- *   buildEvaluatorPacket(summaries): SafePacket
+ *   buildEvaluatorPacket(summaries, extras?): SafePacket
  *
  * Builds the bounded, sanitized packet an offline AI evaluator consumes.
  * The packet carries ONLY the evaluator's reading sequence — summary →
- * anomalies → representative evidence refs — derived from TraceSummaries.
+ * anomalies → representative evidence refs — derived from TraceSummaries,
+ * plus (when `extras` is given) the derived `anomalies` and
+ * `opportunities` sections from the analytics lane (TASK-014, DF2-FR14).
  * It never contains raw records, prompts, tee output, or payload content.
  *
  * Contract:
  *   - Hard cap: serialized packet never exceeds PACKET_MAX_BYTES (16KB).
- *     Overflow drops whole traces deterministically with explicit
- *     `truncated`/`omitted_traces` markers — never silent.
+ *     Overflow sheds whole traces first, then `opportunities`, then
+ *     `anomalies` — each section omission is marked in `omitted_sections`.
  *   - Sanitized: every string passes redactString (redaction rules +
  *     secret scanner + length cap); unknown fields are dropped, not
  *     carried through.
@@ -175,8 +177,8 @@ function traceEntryOf(summary) {
   };
 }
 
-function buildPacket(traces, totalCount, truncated, omitted) {
-  return {
+function buildPacket(traces, totalCount, truncated, omitted, sections = null, omittedSections = []) {
+  const packet = {
     packet_version: PACKET_VERSION,
     generated_by: 'buildEvaluatorPacket',
     metric_versions: [...new Set(traces.map((t) => t.metric_version).filter(Boolean))].sort(),
@@ -190,16 +192,36 @@ function buildPacket(traces, totalCount, truncated, omitted) {
     },
     traces,
   };
+  // Extras keys exist only when the caller supplied them — the unpinned
+  // trace-only shape (no anomalies/opportunities keys) stays intact.
+  if (sections !== null) {
+    packet.anomalies = sections.anomalies;
+    packet.opportunities = sections.opportunities;
+    packet.omitted_sections = omittedSections;
+  }
+  return packet;
 }
 
 function packetBytes(packet) {
   return Buffer.byteLength(JSON.stringify(packet), 'utf8');
 }
 
-export function buildEvaluatorPacket(summaries) {
+export function buildEvaluatorPacket(summaries, extras = {}) {
   if (!Array.isArray(summaries)) {
     throw new TypeError('buildEvaluatorPacket: summaries must be an array of TraceSummary');
   }
+
+  // DF2-FR14: the runner passes the derived analytics sections alongside
+  // the trace summaries. Both go through the same sanitizer as trace
+  // content — no caller field survives untouched.
+  const hasExtras =
+    isPlainObject(extras) &&
+    (extras.anomalies !== undefined || extras.opportunities !== undefined);
+  const anomalies =
+    hasExtras && Array.isArray(extras.anomalies) ? sanitizeValue(extras.anomalies, 0) : [];
+  const opportunities =
+    hasExtras && Array.isArray(extras.opportunities) ? sanitizeValue(extras.opportunities, 0) : [];
+  const sections = hasExtras ? { anomalies, opportunities } : null;
 
   const traces = summaries
     .map(traceEntryOf)
@@ -211,7 +233,7 @@ export function buildEvaluatorPacket(summaries) {
     });
 
   const total = traces.length;
-  let packet = buildPacket(traces, total, false, 0);
+  let packet = buildPacket(traces, total, false, 0, sections);
   if (packetBytes(packet) <= PACKET_MAX_BYTES) return packet;
 
   // Deterministic bound: keep the largest trace prefix that fits the cap.
@@ -219,12 +241,32 @@ export function buildEvaluatorPacket(summaries) {
   let hi = traces.length;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (packetBytes(buildPacket(traces.slice(0, mid), total, true, total - mid)) <= PACKET_MAX_BYTES) {
+    if (
+      packetBytes(buildPacket(traces.slice(0, mid), total, true, total - mid, sections)) <=
+      PACKET_MAX_BYTES
+    ) {
       lo = mid;
     } else {
       hi = mid - 1;
     }
   }
-  packet = buildPacket(traces.slice(0, lo), total, true, total - lo);
+  packet = buildPacket(traces.slice(0, lo), total, true, total - lo, sections);
+  if (packetBytes(packet) <= PACKET_MAX_BYTES) return packet;
+
+  // Traces alone no longer fit: shed the derived sections next —
+  // opportunities before anomalies — each omission recorded explicitly.
+  const omittedSections = [];
+  for (const name of ['opportunities', 'anomalies']) {
+    const kept =
+      name === 'opportunities'
+        ? { anomalies, opportunities: [] }
+        : { anomalies: [], opportunities: [] };
+    packet = buildPacket(traces.slice(0, lo), total, true, total - lo, kept, [
+      ...omittedSections,
+      name,
+    ]);
+    omittedSections.push(name);
+    if (packetBytes(packet) <= PACKET_MAX_BYTES) return packet;
+  }
   return packet;
 }

@@ -6,6 +6,7 @@
 //   digest [--json]  rebuildIndex → anomalies + digest markdown
 //   export-support   projectSupport now (explicit user act — works below canary)
 //   import <path>    validateSupportBundle on a received bundle
+//   evaluate [--json] run the AI evaluator lane (provider-configured only)
 //
 // Exit codes: 0 success, 2 typed failure, 1 usage error. Read-only surfaces
 // degrade to `unknown`, never to a fabricated zero; written output carries
@@ -35,10 +36,11 @@ import { projectSupport, SUPPORT_FORMAT } from '../../core/observability/support
 import { maybeRefreshSupport } from '../../core/observability/support/schedule.js';
 import { resolveSupportDir, SUPPORT_DIR_NAME } from '../../core/observability/support/paths.js';
 import { validateSupportBundle } from '../../core/observability/support/import.js';
+import { runEvaluation } from '../../core/observability/evaluation/runner.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
-const SUBCOMMANDS = new Set(['collect', 'status', 'digest', 'export-support', 'import']);
-const JSON_SUBCOMMANDS = new Set(['status', 'digest']);
+const SUBCOMMANDS = new Set(['collect', 'status', 'digest', 'export-support', 'import', 'evaluate']);
+const JSON_SUBCOMMANDS = new Set(['status', 'digest', 'evaluate']);
 
 // The automatic support refresh's canary gate lives in schedule.js via
 // resolveSeamStages (projector seam minimum) — the CLI does not pre-gate.
@@ -58,9 +60,10 @@ function printUsage() {
   console.log('  digest           Rebuild the trace index; print anomalies + digest markdown');
   console.log('  export-support   Write the sanitized UKit Support bundle now');
   console.log('  import <path>    Validate a received support bundle (zip or directory)');
+  console.log('  evaluate         Run the AI evaluator lane (needs observability.evaluator config)');
   console.log('');
   console.log('Options:');
-  console.log('  --json           JSON output (status, digest)');
+  console.log('  --json           JSON output (status, digest, evaluate)');
   console.log('  -h, --help       Show this help');
 }
 
@@ -381,6 +384,28 @@ async function importCommand({ bundlePath }) {
   );
 }
 
+// --- evaluate -----------------------------------------------------------------
+
+// DF2-FR14: the evaluator lane runs only when the operator configured
+// observability.evaluator — skipped/no-provider is the honest default,
+// never a failure. Degraded is a typed failure (exit 2), matching collect.
+async function evaluateCommand({ projectRoot, config, json }) {
+  const result = await runEvaluation({ root: observabilityRoot(projectRoot), config });
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    const reason = result.reason ? ` reason=${result.reason}` : '';
+    console.log(
+      `telemetry evaluate: ${result.status}${reason} ` +
+        `packet_bytes=${result.packet_bytes ?? 0} ` +
+        `findings_accepted=${result.findings_accepted ?? 0} ` +
+        `findings_rejected=${result.findings_rejected ?? 0} ` +
+        `kb_records=${(result.kb_ids ?? []).length}`,
+    );
+  }
+  if (result.status === 'degraded') process.exitCode = 2;
+}
+
 // --- dispatch ----------------------------------------------------------------
 
 export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
@@ -428,5 +453,6 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
   if (sub === 'status') return statusCommand({ projectRoot, config, json });
   if (sub === 'digest') return digestCommand({ projectRoot, json });
   if (sub === 'export-support') return exportSupportCommand({ projectRoot, config });
+  if (sub === 'evaluate') return evaluateCommand({ projectRoot, config, json });
   return importCommand({ bundlePath: positional[0] });
 }

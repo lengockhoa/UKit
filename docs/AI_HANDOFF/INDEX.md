@@ -24,7 +24,7 @@ Cycle: C81 — Data Foundation & Flight Recorder live wiring (ship 3.1.0). Base:
 |TASK-013 | Outcome signals: `outcome.observed` via feedback | P1 | S | pending_review | - | - | tasks/TASK-013.md |
 |TASK-014 | Evaluator runner: aiPacket → provider → findings → KB | P2 | L | ready | - | - | tasks/TASK-014.md |
 |TASK-015 | Golden corpus expansion + `--anomalies` bench flag | P1 | M | ready | - | - | tasks/TASK-015.md |
-|TASK-016 | Doctor: flight-recorder health section | P1 | S | ready | - | - | tasks/TASK-016.md |
+|TASK-016 | Doctor: flight-recorder health section | P1 | S | pending_review | - | - | tasks/TASK-016.md |
 |TASK-017 | Docs: OBSERVABILITY.md + README + CHANGELOG 3.1.0 | P2 | S | ready | - | - | tasks/TASK-017.md |
 |TASK-018 | Release 3.1.0: bump→push→tag→GitHub Release→npm→verify | P0 | M | ready | - | - | tasks/TASK-018.md |
 
