@@ -419,9 +419,9 @@ describe('deriveTaskRoute — stage flag end to end', () => {
 });
 
 describe('runtime config stage key', () => {
-  it('defaults routing.routeSchema.stage to off and validates', () => {
+  it('defaults routing.routeSchema.stage to default and validates (3.3.0)', () => {
     const config = buildDefaultRuntimeConfig();
-    expect(config.routing.routeSchema.stage).toBe('off');
+    expect(config.routing.routeSchema.stage).toBe('default');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 

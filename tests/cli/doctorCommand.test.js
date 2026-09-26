@@ -979,7 +979,7 @@ describe('doctor flight recorder', () => {
     expect(combined).toContain('queue: depth=unknown dropped=unknown');
     expect(combined).toContain('last_projection: unknown');
     expect(combined).toContain('crashes: unknown');
-    expect(combined).toContain('stage: off');
+    expect(combined).toContain('stage: default'); // 3.3.0: observability ships on
     expect(process.exitCode).toBeUndefined();
   });
 
@@ -1032,7 +1032,7 @@ describe('doctor flight recorder', () => {
     const parsed = JSON.parse(combined.slice(combined.indexOf('{')));
 
     expect(parsed.flight_recorder).toBeDefined();
-    expect(parsed.flight_recorder.stage).toBe('off');
+    expect(parsed.flight_recorder.stage).toBe('default');
     expect(parsed.flight_recorder.crashes.count).toBeNull();
     expect(parsed.flight_recorder.queue.depth).toBeNull();
     expect(parsed.flight_recorder.queue.dropped).toBeNull();

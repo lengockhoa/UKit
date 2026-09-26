@@ -121,7 +121,8 @@ describe('exportSupportBundle', () => {
   it('stage off → skipped, zero writes', async () => {
     await seedJournal(2);
     const res = await exportSupportBundle(dir, 'op-1', {
-      config: buildDefaultRuntimeConfig(), // diagnostics off by default
+      // 3.3.0: diagnostics ships 'default' — pin 'off' explicitly to test the gate.
+      config: buildDefaultRuntimeConfig({ decisionRuntime: { diagnostics: { stage: 'off' } } }),
       outDir: path.join(outDir, 'b1'),
       now: FIXED_NOW,
     });

@@ -14,11 +14,11 @@ import { validateTransition } from '../../../src/core/agentRuntime/contract.js';
 const FLAG_PATH = 'decisionRuntime.contract.stage';
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
-describe('decisionRuntime.contract flag (G1-FR07, off default)', () => {
-  it('ships off by default and stays valid', () => {
+describe('decisionRuntime.contract flag (G1-FR07, shadow default in 3.3.0)', () => {
+  it('ships shadow by default and stays valid (3.3.0)', () => {
     const config = buildDefaultRuntimeConfig();
 
-    expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('shadow');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
@@ -33,13 +33,13 @@ describe('decisionRuntime.contract flag (G1-FR07, off default)', () => {
     expect(validateTransition('queued', 'starting', { fencingEpoch: 1, ownerEpoch: 1 }).ok).toBe(true);
   });
 
-  it('treats an absent flag as off and writes no agent-runtime files', async () => {
+  it('a bare project resolves the shipped shadow floor and writes no agent-runtime files', async () => {
     const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-flagoff-'));
     const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-flagoff-home-'));
     try {
       const config = await loadRuntimeConfig(projectRoot, { homeDir });
 
-      expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+      expect(resolveConfigStage(config, FLAG_PATH)).toBe('shadow');
       await expect(fs.stat(path.join(projectRoot, AGENT_RUNTIME_DIR))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await fs.rm(projectRoot, { recursive: true, force: true });

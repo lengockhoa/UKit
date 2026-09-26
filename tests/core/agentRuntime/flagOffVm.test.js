@@ -13,21 +13,21 @@ import {
 const FLAG_PATH = 'decisionRuntime.vm.stage';
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
-describe('decisionRuntime.vm flag (G4-FR07, off default)', () => {
-  it('ships off by default and stays valid', () => {
+describe('decisionRuntime.vm flag (G4-FR07, shadow default in 3.3.0)', () => {
+  it('ships shadow by default and stays valid (3.3.0)', () => {
     const config = buildDefaultRuntimeConfig();
 
-    expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('shadow');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
-  it('treats an absent flag as off and writes no agent-runtime files', async () => {
+  it('a bare project resolves the shipped shadow floor and writes no agent-runtime files', async () => {
     const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-vmflagoff-'));
     const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-vmflagoff-home-'));
     try {
       const config = await loadRuntimeConfig(projectRoot, { homeDir });
 
-      expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+      expect(resolveConfigStage(config, FLAG_PATH)).toBe('shadow');
       await expect(fs.stat(path.join(projectRoot, AGENT_RUNTIME_DIR))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await fs.rm(projectRoot, { recursive: true, force: true });
@@ -61,8 +61,8 @@ describe('decisionRuntime.vm flag (G4-FR07, off default)', () => {
     });
 
     expect(resolveConfigStage(config, FLAG_PATH)).toBe('default');
-    expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('off');
-    expect(resolveConfigStage(config, 'decisionRuntime.supervisor.stage')).toBe('off');
-    expect(resolveConfigStage(config, 'decisionRuntime.scheduler.stage')).toBe('off');
+    expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('shadow');
+    expect(resolveConfigStage(config, 'decisionRuntime.supervisor.stage')).toBe('shadow');
+    expect(resolveConfigStage(config, 'decisionRuntime.scheduler.stage')).toBe('shadow');
   });
 });

@@ -43,11 +43,11 @@ async function tmpdir(prefix) {
 }
 
 describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default)', () => {
-  it('ships both off by default and stays valid', () => {
+  it('ships both at shadow by default and stays valid (3.3.0 zero-config)', () => {
     const config = buildDefaultRuntimeConfig();
 
     for (const key of FLAG_KEYS) {
-      expect(resolveConfigStage(config, flagPath(key))).toBe('off');
+      expect(resolveConfigStage(config, flagPath(key))).toBe('shadow');
     }
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
@@ -105,13 +105,13 @@ describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default
     }
   });
 
-  it('treats absent flags as off and writes no agent-runtime files', async () => {
+  it('defaults ship shadow and a bare project writes no agent-runtime files', async () => {
     const projectRoot = await tmpdir('ukit-g6flagoff-');
     const homeDir = await tmpdir('ukit-g6flagoff-home-');
     try {
       const config = await loadRuntimeConfig(projectRoot, { homeDir });
       for (const key of FLAG_KEYS) {
-        expect(resolveConfigStage(config, flagPath(key))).toBe('off');
+        expect(resolveConfigStage(config, flagPath(key))).toBe('shadow');
       }
       await expect(fs.stat(path.join(projectRoot, AGENT_RUNTIME_DIR))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
@@ -120,13 +120,13 @@ describe('decisionRuntime.{promotion,resourcePolicy} flags (G6-FR05, off default
     }
   });
 
-  it('enabling a G6 key leaves sibling decisionRuntime stages off', () => {
+  it('pinning a G6 key leaves sibling stages at the shipped floor', () => {
     const config = buildDefaultRuntimeConfig({
-      decisionRuntime: { promotion: { stage: 'shadow' } },
+      decisionRuntime: { promotion: { stage: 'default' } },
     });
-    expect(resolveConfigStage(config, 'decisionRuntime.promotion.stage')).toBe('shadow');
+    expect(resolveConfigStage(config, 'decisionRuntime.promotion.stage')).toBe('default');
     for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion', 'quality', 'resourcePolicy']) {
-      expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('off');
+      expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('shadow');
     }
   });
 

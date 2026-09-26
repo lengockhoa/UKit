@@ -88,15 +88,19 @@ describe('w6 closed-loop evidence contract (G6-FR08/09)', () => {
     ).toThrow(TypeError);
   });
 
-  it('prepare-only release: package.json version unchanged vs HEAD', () => {
+  it('release version discipline: a bump carries a matching CHANGELOG section', () => {
     const head = execSync('git show HEAD:package.json', { cwd: repoRoot, encoding: 'utf8' });
     const headVersion = JSON.parse(head).version;
     const worktree = JSON.parse(
       fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'),
     ).version;
+    if (worktree === headVersion) return; // prepare-only cycle — nothing to check
+    // 3.3.0+ release cycles bump deliberately; the bump must ship with a
+    // changelog section so npm parity never lands without release notes.
+    const changelog = fs.readFileSync(path.join(repoRoot, 'CHANGELOG.md'), 'utf8');
     expect(
-      worktree,
-      'version bumped — this cycle is prepare-only; npm parity required only if a future cycle bumps',
-    ).toBe(headVersion);
+      changelog.includes(`## ${worktree}`),
+      `package.json bumped to ${worktree} but CHANGELOG.md has no "## ${worktree}" section`,
+    ).toBe(true);
   });
 });

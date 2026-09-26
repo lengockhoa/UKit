@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-09-27 — 3.3.0 zero-config self-improvement (resumed after session cutoff)
+
+- Resumed a cut-off session: working tree already carried the full 3.3.0 implementation (self-improve cycle, CLI locator, stage defaults flipped on). This session: updated 8 stale test pins to the new defaults, wrote 28 new tests (tunedOverlay clamp/merge/cooldown, episodes resolve/write/backfill dedupe, trigger locator + spawn contract), fixed a stale mirror comment in tunedOverlay.js, synced repo `.ukit/storage/config.json` via `ukit install`, refreshed docs/PROJECT_DESCRIPTION.md (was already rewritten in the prior session).
+- Live smoke `ukit self-improve --json` on this repo: 47 episodes backfilled (the omp session-id-mismatch fix working end-to-end), 976 telemetry events ingested, 1 pattern proposal written — confirming the "flags on but zero data" gap is closed.
+- Ship: 3.3.0 committed + GitHub Release + npm publish, verify-release --post-publish.
+
 ## 2026-09-26 — C81: Data Foundation & Flight Recorder live wiring, 3.1.0 shipped
 
 - Recorder core: schema v1.1 envelope + event-name registries (TASK-001); deterministic sampling — critical never dropped, CONFIG_INVALID latch (TASK-002); sealed-segment .zst compression + `none` fallback, claim-marker seq allocator (TASK-003); bounded crash capture with signal handlers, fatalExit unconditional exit, liveOrder last-registered, fileSeq dedup (TASK-004); memoized recorder lifecycle w/ interval+exit flush + health() (TASK-005).
@@ -586,12 +592,3 @@ so no non-header line of a moved entry exists in both files.
 - `golden/cases.json` refresh: additive failure/dropped/UNKNOWN gap cases.
 - `tests/consistency/w0Inventory.test.js` 7/7 green; evidence-only, zero source/config edits.
 - 2/2 approved (0 fix rounds); pushed 68eae685.
-
-## 2026-09-25 — Cycle C71: data-foundation W1 G1 (semantics + privacy)
-
-- **Compatibility validator** (`compatibility.js` + tests): closed violation codes, golden round-trip w/ privacy-floor default.
-- **Registry/validate hardening**: additive-only unit/deprecated/privacy_class metadata, `duration_ms` unit check, reason-codes `$defs`; replay.js privacy-floor sanctioned gap fix.
-- **Golden fixtures**: corrections UNKNOWN→null, MODEL_TIMEOUT→TOOL_TIMEOUT, +golden-gap-orphan-01; unknown never 0.
-- **Privacy boundary proof**: leak-corpus +4 shapes (memory-record/journal-line/ledger-receipt/provider-usage covering w0-threat-model G1–G4 rows), two-gate byte-scan + reason-echo; non-vacuity probed (corpus secret → [REDACTED:*]).
-- **Taxonomy honesty map**: w1-field-taxonomy.md + w1Taxonomy.test.js — 11 envelope fields + 18 registry producers mapped to w0 capability cells, verbatim parse, zero fabricated `tested` for claude-code/codex.
-- 3/3 approved (0 fix rounds); pushed 9cb5387f.

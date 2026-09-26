@@ -14,11 +14,11 @@ import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
 const FLAG_PATH = 'decisionRuntime.supervisor.stage';
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
-describe('decisionRuntime.supervisor flag (G2-FR07/08, off default)', () => {
-  it('ships off by default and stays valid', () => {
+describe('decisionRuntime.supervisor flag (G2-FR07/08, shadow default in 3.3.0)', () => {
+  it('ships shadow by default and stays valid (3.3.0)', () => {
     const config = buildDefaultRuntimeConfig();
 
-    expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+    expect(resolveConfigStage(config, FLAG_PATH)).toBe('shadow');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
@@ -37,13 +37,13 @@ describe('decisionRuntime.supervisor flag (G2-FR07/08, off default)', () => {
     await supervisor.close?.();
   });
 
-  it('treats an absent flag as off and writes no agent-runtime files', async () => {
+  it('a bare project resolves the shipped shadow floor and writes no agent-runtime files', async () => {
     const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-supflagoff-'));
     const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-supflagoff-home-'));
     try {
       const config = await loadRuntimeConfig(projectRoot, { homeDir });
 
-      expect(resolveConfigStage(config, FLAG_PATH)).toBe('off');
+      expect(resolveConfigStage(config, FLAG_PATH)).toBe('shadow');
       await expect(fs.stat(path.join(projectRoot, AGENT_RUNTIME_DIR))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await fs.rm(projectRoot, { recursive: true, force: true });
@@ -76,7 +76,7 @@ describe('decisionRuntime.supervisor flag (G2-FR07/08, off default)', () => {
       decisionRuntime: { supervisor: { stage: 'default' } },
     });
 
-    expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('off');
+    expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('shadow');
     expect(resolveConfigStage(config, FLAG_PATH)).toBe('default');
   });
 });

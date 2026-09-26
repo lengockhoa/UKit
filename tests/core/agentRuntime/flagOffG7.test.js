@@ -12,10 +12,10 @@ import {
 const FLAG = 'decisionRuntime.diagnostics.stage';
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
-describe('decisionRuntime.diagnostics flag (G7-FR04/07, off default)', () => {
-  it('ships off by default and stays valid', () => {
+describe('decisionRuntime.diagnostics flag (G7-FR04/07, default on in 3.3.0)', () => {
+  it('ships default in 3.3.0 zero-config and stays valid', () => {
     const config = buildDefaultRuntimeConfig();
-    expect(resolveConfigStage(config, FLAG)).toBe('off');
+    expect(resolveConfigStage(config, FLAG)).toBe('default');
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
@@ -74,15 +74,16 @@ describe('decisionRuntime.diagnostics flag (G7-FR04/07, off default)', () => {
     }
   });
 
-  it('enabling diagnostics leaves sibling decisionRuntime stages off', () => {
+  it('pinning diagnostics off leaves siblings at the shipped floor', () => {
     const config = buildDefaultRuntimeConfig({
-      decisionRuntime: { diagnostics: { stage: 'shadow' } },
+      decisionRuntime: { diagnostics: { stage: 'off' } },
     });
+    expect(resolveConfigStage(config, FLAG)).toBe('off');
     for (const key of [
       'contract', 'supervisor', 'scheduler', 'vm', 'adapters',
       'context', 'completion', 'quality', 'promotion', 'resourcePolicy',
     ]) {
-      expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('off');
+      expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('shadow');
     }
   });
 });

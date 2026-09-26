@@ -93,7 +93,7 @@ Khoảng **8 ngày** (2026-09-19 → 2026-09-26), **614 commit**, các bản ph�
 |---|---|---|
 | Code intel + telemetry nền | 2.6.8–2.6.11 | Code Intelligence Plane P1–P3 (retriever RRF, graph, impact, cochange, summaries); tự cải tiến giai đoạn 1–4: `ukit metrics`, `ukit feedback`, `ukit memory learn/promote/episode` |
 | omp + hiệu năng + sửa stall | 2.7.x | omp unattended mode; gỡ OpenCode; permission policy compiler; hook perf (session-episode 2084 ms → ~14–40 ms); loạt sửa stall/hang C42–C45; token diet (AGENTS.md −23%) |
-| Hai lớp user/project | 2.8.0 / 3.0.0 | Lớp `~/.ukit/` riêng cho dữ liệu cá nhân; đổi tên layout lớn: `templates/` → `template_project/` + `template_user/` |
+| Hai lớp user/project | 2.8.0 / 3.0.0 | Lớp `~/.ukit/` riêng cho dữ liệu cá nhân; đổi tên layout lớn: legacy templates → `template_project/` + `template_user/` |
 | Chắc chắn hóa nền móng | 3.0.1–3.0.12 | Full source audit sửa ~86 defect (C53, mỗi fix có test RED→GREEN); Data Foundation + flight recorder (C54); memory v2 W1–W6 kèm security review và gate GO; bug sweep C80 sửa 23 lỗi đường thực thi |
 | Decision plane lên UNIC | 3.1.0–3.1.9 | `ukit telemetry` CLI; họ review/workflow decision key S1–S4; endpoint riêng cho decision lane; `ukit decision` setup; khóa checkpoint duy nhất `unic-decision`; bật observability + episode autoWrite mặc định khi install |
 | Agent VM phase 2 | 3.2.0 | V-01..V-06: IR v2 flag-gated, máy promotion `off→shadow→canary→default`, plan library có pin, decision node qua `unic-decision`, host adapter trung thực (`supported` chỉ khi có live E2E), support bundle per-run. **Tất cả surface mới ship `off`.** |

@@ -14,24 +14,24 @@ const FLAG_KEYS = ['adapters', 'context', 'completion', 'quality'];
 const flagPath = (key) => `decisionRuntime.${key}.stage`;
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
-describe('decisionRuntime.{adapters,context,completion,quality} flags (G5-FR07, off default)', () => {
-  it('ships all four off by default and stays valid', () => {
+describe('decisionRuntime.{adapters,context,completion,quality} flags (G5-FR07, shadow default in 3.3.0)', () => {
+  it('ships all four at shadow by default and stays valid (3.3.0)', () => {
     const config = buildDefaultRuntimeConfig();
 
     for (const key of FLAG_KEYS) {
-      expect(resolveConfigStage(config, flagPath(key))).toBe('off');
+      expect(resolveConfigStage(config, flagPath(key))).toBe('shadow');
     }
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 
-  it('treats absent flags as off and writes no agent-runtime files', async () => {
+  it('a bare project resolves the shipped shadow floor and writes no agent-runtime files', async () => {
     const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-g5flagoff-'));
     const homeDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-g5flagoff-home-'));
     try {
       const config = await loadRuntimeConfig(projectRoot, { homeDir });
 
       for (const key of FLAG_KEYS) {
-        expect(resolveConfigStage(config, flagPath(key))).toBe('off');
+        expect(resolveConfigStage(config, flagPath(key))).toBe('shadow');
       }
       await expect(fs.stat(path.join(projectRoot, AGENT_RUNTIME_DIR))).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
@@ -64,15 +64,15 @@ describe('decisionRuntime.{adapters,context,completion,quality} flags (G5-FR07, 
     expect(resolveConfigStage(config, 'decisionRuntime.quality.stage')).toBe('off');
   });
 
-  it('resolves a pinned stage and leaves harness output at zero when off', () => {
+  it('pinning a key leaves siblings at the shipped shadow floor', () => {
     const config = buildDefaultRuntimeConfig({
-      decisionRuntime: { quality: { stage: 'shadow' } },
+      decisionRuntime: { quality: { stage: 'default' } },
     });
 
-    expect(resolveConfigStage(config, 'decisionRuntime.quality.stage')).toBe('shadow');
-    // siblings untouched
+    expect(resolveConfigStage(config, 'decisionRuntime.quality.stage')).toBe('default');
+    // siblings stay at the shipped floor
     for (const key of ['contract', 'supervisor', 'scheduler', 'vm', 'adapters', 'context', 'completion']) {
-      expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('off');
+      expect(resolveConfigStage(config, `decisionRuntime.${key}.stage`)).toBe('shadow');
     }
   });
 });

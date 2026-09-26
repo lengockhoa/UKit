@@ -242,9 +242,9 @@ describe('route-task.mjs resolved-route contract stays locked to the canonical o
     }
   });
 
-  it('shipped template config carries the stage key default', () => {
-    expect(templateConfig?.routing?.routeSchema?.stage).toBe('off');
-    expect(buildDefaultRuntimeConfig().routing.routeSchema.stage).toBe('off');
+  it('shipped template config carries the stage key default (3.3.0: default)', () => {
+    expect(templateConfig?.routing?.routeSchema?.stage).toBe('default');
+    expect(buildDefaultRuntimeConfig().routing.routeSchema.stage).toBe('default');
   });
 });
 
