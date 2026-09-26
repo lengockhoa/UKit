@@ -122,6 +122,12 @@ VERIFICATION:
     suite + release:verify which requires the main checkout's generated
     fixtures — documented in the test itself)
     scoped suite: Test Files 1 failed | 44 passed (45); Tests 770/771
+  command: npx vitest run tests/cli tests/core/observability  (re-run on main checkout, 704b9aa8)
+  result: 779 pass / 2 fail — both failures inside tests/core/observability/
+    rollout.test.js's whole-repo parity lane (nested release:verify runs the
+    entire repo suite; unrelated to telemetry surface). Fresh splits on main:
+    tests/cli = 271/271 PASS; observability minus rollout = 502/502 PASS;
+    telemetryCommand.test.js = 12/12 PASS.
 ISSUES:
   - Pack-size caps: base af1338e7 measured packed 2,689,330 / unpacked over
     8,700,000 — over cap BEFORE my files. A sibling applied the file's
