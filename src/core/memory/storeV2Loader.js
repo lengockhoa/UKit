@@ -15,7 +15,7 @@ import { resolveMemoryStage } from './memoryFlags.js';
  * unlisted canary project) reports 'missing' so callers take the legacy
  * lane exactly as if the v2 store were absent.
  */
-export async function loadV2Records(projectRoot, filter = {}, { config, projectId } = {}) {
+export async function loadV2Records(projectRoot, filter = {}, { config, projectId, homeDir } = {}) {
   if (config && resolveMemoryStage(config, 'eligibility', { projectId }) === 'off') {
     return { state: 'missing', records: [] };
   }
@@ -25,7 +25,7 @@ export async function loadV2Records(projectRoot, filter = {}, { config, projectI
       || typeof storeV2?.loadRecordsDetailed !== 'function') {
       return { state: 'missing', records: [] };
     }
-    const { state, records, generation } = await storeV2.loadRecordsDetailed(projectRoot);
+    const { state, records, generation } = await storeV2.loadRecordsDetailed(projectRoot, { homeDir });
     const { type, scope, status, projectId } = filter ?? {};
     const filtered = (Array.isArray(records) ? records : []).filter((r) => (
       (type == null || r.type === type)

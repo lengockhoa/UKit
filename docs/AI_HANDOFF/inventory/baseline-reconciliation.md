@@ -9,7 +9,7 @@ HEAD (a static record cannot equal a moving HEAD — precedent:
 ## Environment
 
 - sha: `ce5d17948f49b046f3cd541b75074a866a0c2c22`
-- version: `3.0.10`
+- version: `3.0.12`
 - node: `v22.22.1`
 - os: `darwin 24.2.0`
 - arch: `arm64`

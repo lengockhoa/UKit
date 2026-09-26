@@ -342,7 +342,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   modules (diagnostics, runtimeSupport, supervisor, recovery, …) measured
     //   packed 2,622,129 (39,129 over 2,583,000). Raise only the packed ceiling
     //   once to measured delta plus ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_648_000);
+    // + C80 bug-sweep fix cycle: 23 execution-path fixes (index-core ensureIndexFresh,
+    //   composables, skill scripts, supervisor) measured packed 2,655,721 (7,721 over
+    //   2,648,000). Raise only the packed ceiling once to measured delta plus ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_684_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -433,7 +436,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   src/core/agentRuntime/* modules plus their unit tests took unpacked to
     //   8,500,681 (154,681 over 8,346,000). Raise only the unpacked ceiling once
     //   to measured delta plus ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_586_000);
+    // + C80 bug-sweep fix cycle: same 23-bug fix wave took unpacked to 8,612,641
+    //   (26,641 over 8,586,000). Raise only the unpacked ceiling once to measured
+    //   delta plus ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(8_700_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

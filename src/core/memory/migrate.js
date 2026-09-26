@@ -13,7 +13,7 @@ import { readJsonIfExists, writeJson } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { mapLegacySources } from './migrateMapping.js';
 import { readRecordStore } from './recordStore.js';
-import { lookupRegisteredProjectId } from './projectIdentity.js';
+import { lookupRegisteredProjectId, resolveProjectIdentity } from './projectIdentity.js';
 
 const MARKER_NAME = 'migrated-from-v1.json';
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -123,8 +123,8 @@ function hasLegacyContent(sources) {
     || sources.sessions.length > 0 || sources.corruptFiles > 0;
 }
 
-async function episodeTtlMsFor(projectRoot) {
-  const config = await loadRuntimeConfig(projectRoot);
+async function episodeTtlMsFor(projectRoot, { homeDir } = {}) {
+  const config = await loadRuntimeConfig(projectRoot, { homeDir });
   const ttlDays = Number.isFinite(config?.memoryV2?.episodeTtlDays) && config.memoryV2.episodeTtlDays > 0
     ? config.memoryV2.episodeTtlDays
     : 90;
@@ -144,12 +144,12 @@ export async function needsMigration(projectRoot) {
 }
 
 /**
- * runMigration(projectRoot, { dryRun? } = {})
+ * runMigration(projectRoot, { dryRun?, homeDir? } = {})
  * → { migrated, skipped, plan, markerPath, backupDir }
  * No-op when the marker exists or no legacy files exist. dryRun returns the
  * full per-record plan ({id, source, action, reason}) and writes nothing.
  */
-export async function runMigration(projectRoot, { dryRun = false } = {}) {
+export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}) {
   const paths = buildRuntimePaths(projectRoot);
   const markerPath = path.join(paths.memoryV2Dir, MARKER_NAME);
   const empty = { migrated: 0, skipped: 0, plan: [], markerPath, backupDir: null };
@@ -161,19 +161,26 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
 
   // Tombstones + alias resolution feed the pure mapper — tombstone
   // precedence is planned here and enforced again inside mutateMemory.
-  // Registry lookups are async, so legacy ids are pre-resolved and handed
-  // to the mapper as a synchronous closure.
+  // Registry lookups are async and scoped to THIS home, so legacy ids are
+  // pre-resolved and handed to the mapper as a synchronous closure.
+  // `projectId` is the migrating project's own verified identity
+  // (read-only: mint:false) — the mapper only marks an alias conflict when a
+  // legacy name resolves away from this VERIFIED identity; an unbound or
+  // foreign-registered name keeps the legacy id rather than losing data.
   const prior = await readRecordStore(paths.memoryV2RecordsPath);
+  const ownIdentity = await resolveProjectIdentity(projectRoot, { homeDir, mint: false })
+    .catch(() => null);
+  const ownProjectId = ownIdentity?.projectId ?? null;
   const resolvedIds = new Map();
   for (const p of sources.projects) {
     if (p.id && !resolvedIds.has(p.id)) {
-      resolvedIds.set(p.id, await lookupRegisteredProjectId(p.id));
+      resolvedIds.set(p.id, await lookupRegisteredProjectId(p.id, { homeDir }));
     }
   }
   const { records, plan, skipped } = mapLegacySources(sources, {
-    projectId: null,
+    projectId: ownProjectId,
     now: Date.now(),
-    episodeTtlMs: await episodeTtlMsFor(projectRoot),
+    episodeTtlMs: await episodeTtlMsFor(projectRoot, { homeDir }),
     tombstones: prior.tombstones,
     resolveProjectId: (legacyId) => resolvedIds.get(legacyId) ?? null,
   });
@@ -206,7 +213,7 @@ export async function runMigration(projectRoot, { dryRun = false } = {}) {
   // records.
   const { mutateMemory } = await import('./mutateMemory.js');
   const restore = await mutateMemory(
-    { kind: 'project', projectRoot },
+    { kind: 'project', projectRoot, homeDir },
     { op: 'restore', payload: { records } },
   );
   if (restore.status !== 'ok') {

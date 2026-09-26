@@ -71,9 +71,16 @@ setTimeout(() => {
   try {
     process.stdout.write(JSON.stringify({
       systemMessage: `UKit verification-guard: evaluation exceeded its ${HOOK_DEADLINE_MS}ms deadline; this command was allowed without verification tracking.`,
-    }) + '\n');
-  } catch {}
-  process.exit(0);
+    }) + '\n', () => {
+      // The degrade line must be flushed BEFORE the kill, and process.exit() cannot
+      // be used here: a wedged fs op parks a libuv threadpool thread and atexit
+      // teardown waits for it forever. SIGKILL is the only guaranteed escape; the
+      // wrapper exits 0 regardless of node status (advisory contract).
+      try { process.kill(process.pid, 'SIGKILL'); } catch {}
+    });
+  } catch {
+    try { process.kill(process.pid, 'SIGKILL'); } catch {}
+  }
 }, HOOK_DEADLINE_MS).unref();
 // TASK-015 fix round 1: the awaitable fs surface. Every state/progress read and
 // the atomic progress mutation is awaited so the unref'd self-deadline above can
@@ -570,4 +577,6 @@ process.exit(0);
 });
 NODE
 
-exit $?
+# Advisory hook: the deadline may SIGKILL node past a wedged fs op — the hook
+# contract is still always-exit-0 regardless of the child status.
+exit 0

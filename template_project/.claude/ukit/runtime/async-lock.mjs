@@ -452,6 +452,15 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   const releaseRetry = (op) => withTransientFsRetry(op, { deadlineMs: LOCK_RESERVE_MS });
 
   while (true) {
+    // Abort wins over every other condition, checked once per iteration: an abort
+    // landing mid-sweep/mid-op must still surface the typed aborted outcome — the
+    // ops below can throw the raw signal.reason (withTransientFsRetry rethrows
+    // AbortError when the signal fires during a transient retry), and a non-EEXIST
+    // throw would otherwise escape as an unhandled rejection instead of the
+    // contract's { ok: false, reason: 'aborted' } envelope.
+    if (signal?.aborted) {
+      return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
+    }
     // Reap stale `*.reclaim-*` quarantine dirs stranded by dead reapers. Cheap:
     // one readdir per attempt, all failures swallowed (C79-21).
     await sweepStaleReclaims(lockPath, stale);
@@ -489,6 +498,11 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       owned = true;
       break;
     } catch (error) {
+      // An abort surfacing as the raw AbortError out of a transient retry is the
+      // typed aborted outcome, never an untyped throw.
+      if (signal?.aborted) {
+        return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
+      }
       if (error?.code !== 'EEXIST') throw error;
     }
 
@@ -533,6 +547,12 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     }
     if (reclaimed) continue;
 
+    // Abort after the wait phase still returns the typed aborted outcome — the
+    // budget check must not claim 'busy' for a caller that was actually cancelled.
+    if (signal?.aborted) {
+      return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
+    }
+
     const waitedMs = Date.now() - startedAt;
     if (waitedMs >= budget) {
       // Fail closed: the caller's policy decides what a busy lock means. The callback
@@ -548,6 +568,12 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     }
   }
 
+  // Abort between acquire and the critical section releases the owned lock through
+  // the normal finally path and reports 'aborted' instead of running fn after the
+  // caller was cancelled.
+  if (signal?.aborted) {
+    return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
+  }
   try {
     return { ok: true, value: await fn() };
   } finally {

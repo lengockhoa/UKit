@@ -64,7 +64,9 @@ describe('test suite health — runner wiring (case 1)', () => {
   const HANDOFF_GLOBS = ['tests/handoff/**/*.test.mjs', 'tests/handoff/**/*.test.js'];
   // Fixture acceptance suites are node:test files spawned by the benchmark
   // scorer tests via spawnSync `node --test` — intentionally outside vitest.
-  const SPAWNED_GLOBS = ['tests/fixtures/**/acceptance/*.test.mjs'];
+  // Fixture repo/reference payloads (e.g. F12's test/price.test.mjs) are
+  // solution-artifact samples, not suite tests — same spawned/fixture lane.
+  const SPAWNED_GLOBS = ['tests/fixtures/**/*.test.mjs'];
 
   it('package.json test:handoff glob covers every tests/handoff file', () => {
     const script = pkg.scripts['test:handoff'];

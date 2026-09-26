@@ -47,6 +47,22 @@ function snapshotTree(root) {
   return entries;
 }
 
+/**
+ * Repo-state snapshot for case 2, excluding host instrumentation lanes that
+ * change independently of the bench: storage/cache/ (tee logs, exec-ledger,
+ * hook-latency, prompt-cache) and storage/backups/ (safe-patch artifacts of
+ * concurrent edit sessions). The bench contract — never write repo memory
+ * state — is still enforced over memory/, learning/, config.json, and every
+ * other path the runner could plausibly touch.
+ */
+function snapshotRepoState(repoUkit) {
+  return new Map(
+    [...snapshotTree(repoUkit)].filter(([rel]) =>
+      !rel.startsWith(`storage${path.sep}cache${path.sep}`)
+      && !rel.startsWith(`storage${path.sep}backups${path.sep}`)),
+  );
+}
+
 describe('memory-bench runner', () => {
   let corpusRoot;
   let report;
@@ -98,7 +114,7 @@ describe('memory-bench runner', () => {
     // state. .ukit/ may not exist in a worktree — assert it stays absent.
     const repoUkit = path.join(REPO_ROOT, '.ukit');
     const ukitExisted = fs.existsSync(repoUkit);
-    const before = ukitExisted ? snapshotTree(repoUkit) : null;
+    const before = ukitExisted ? snapshotRepoState(repoUkit) : null;
     const out = path.join(tmpDir('ukit-bench-iso-'), 'report.json');
     const result = runBench([
       '--fixture-root', corpusRoot,
@@ -110,7 +126,7 @@ describe('memory-bench runner', () => {
     expect(result.status).toBe(0);
     expect(fs.existsSync(repoUkit)).toBe(ukitExisted);
     if (before) {
-      const after = snapshotTree(repoUkit);
+      const after = snapshotRepoState(repoUkit);
       expect([...after.keys()].sort()).toEqual([...before.keys()].sort());
       for (const [rel, mtime] of before) expect(after.get(rel)).toBe(mtime);
     }

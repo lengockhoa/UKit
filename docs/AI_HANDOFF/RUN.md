@@ -1,8 +1,8 @@
-Command: handoff-fullstack (fix cycle)
-Goal: Fix all 23 bugs from REPORT-C80-bug-sweep.md, then ship (push → release → npm publish).
+Command: handoff-fullstack
+Goal: Build UKit Data Foundation & Flight Recorder — local-first execution telemetry (trace/span/event semantics, bounded recorder, privacy, support folder, analytics, optimization KB) per the attached architecture document.
 Base: main
-Phase: done
-Cursor: C80 fix cycle complete — 23/23 bugs fixed, 3.0.12 published (3.0.11 staged-limbo republish), parity verified (package.json = npm = tag v3.0.12)
-Next: none
+Phase: P2
+Cursor: plan+tasks written — SPEC.md + PLAN.md + TASK-001..018 ready (3 validator dismissals documented); INDEX/ACTIVE updated
+Next: P2.5 independent plan review → P3 wave execution
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -10,14 +10,23 @@ import {
 import { queryRecords } from '../../src/core/memory/storeV2.js';
 
 let tmpDir;
+let tmpHome;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-pattern-candidates-'));
   await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects'), { recursive: true });
+  // Lazy v1→v2 migration resolves legacy ids against the user-level project
+  // registry (~/.ukit). Point HOME at a throwaway dir so a real-registry
+  // alias named like a fixture id ('demo-project') can never collide-skip
+  // the migration — and the suite can never mint into the user's registry.
+  tmpHome = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-home-'));
+  vi.stubEnv('HOME', tmpHome);
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await fs.rm(tmpDir, { recursive: true, force: true });
+  await fs.rm(tmpHome, { recursive: true, force: true });
 });
 
 describe('proposePatternCandidate', () => {

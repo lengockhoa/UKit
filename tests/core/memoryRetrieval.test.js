@@ -738,11 +738,15 @@ describe('memory retrieval v2 MemoryHit + freshness (TASK-003)', () => {
     ];
     await writeV2Records(tmpDir, records, { generation: 3 });
 
+    // rankHits' recency bonus is time-dependent; pin `now` so the index and
+    // scan paths score on the same clock — exact score equality is the
+    // parity contract, not tolerance.
+    const now = Date.now();
     const indexed = await search('lintfix', 'all', 10, {
-      projectRoot: tmpDir, projectId: 'demo-project',
+      projectRoot: tmpDir, projectId: 'demo-project', now,
     });
     const scanned = await search('lintfix', 'all', 10, {
-      projectRoot: tmpDir, projectId: 'demo-project', index: false,
+      projectRoot: tmpDir, projectId: 'demo-project', index: false, now,
     });
 
     expect(indexed.length).toBeGreaterThan(0);

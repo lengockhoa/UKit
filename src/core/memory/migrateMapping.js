@@ -6,10 +6,12 @@
 //   opts: { projectId, now, episodeTtlMs?, tombstones?, resolveProjectId? }
 // Deterministic: record ids are `v1-<sha1(sourceKind:type:normalizedText)>` —
 // stable across runs and legacy file renames. No I/O; `now` is injected.
-// Rules (FR-003): tombstone precedence → plan 'tombstoned'; alias collision
-// (resolveProjectId returns a different verified identity) → plan 'conflict';
-// pending candidates → trust_tier 'candidate' + meta.legacyStatus 'pending',
-// never status 'active'; everything else → trust_tier 'legacy-unverified'.
+// Rules (FR-003): tombstone precedence → plan 'tombstoned'; alias conflict
+// (a contested 'ambiguous' name, or a name whose registered identity
+// provably differs from the migrating project's own verified id) → plan
+// 'conflict'; pending candidates → trust_tier 'candidate' + meta.legacyStatus
+// 'pending', never status 'active'; everything else → trust_tier
+// 'legacy-unverified'.
 
 import crypto from 'node:crypto';
 import { createRecord } from './records.js';
@@ -119,11 +121,17 @@ export function mapLegacySources(sources, {
     const file = entry?.file ?? `${legacyId ?? 'project'}.json`;
     if (!content || typeof content !== 'object') continue;
 
-    // Alias collision: a legacy id that resolves to a DIFFERENT verified
-    // identity is a conflict — never silently rebound to this project.
+    // Alias conflict: only a VERIFIED mismatch is a conflict — a contested
+    // ('ambiguous') name, or a name resolving to a registered identity that
+    // provably differs from this project's own verified id. When the
+    // migrating project has no verified binding (projectId null) the legacy
+    // name is kept as-is: repo-scoped reads still reach it through the
+    // registry's attested alias list, and keeping the id loses no data —
+    // rebinding to a foreign id is what must never happen silently.
     if (typeof resolveProjectId === 'function' && legacyId) {
       const resolved = resolveProjectId(legacyId);
-      if (resolved && resolved !== legacyId) {
+      if (resolved === 'ambiguous'
+        || (resolved && resolved !== legacyId && projectId != null && resolved !== projectId)) {
         plan.push({
           id: `v1-${crypto.createHash('sha1').update(`project:${legacyId}`).digest('hex')}`,
           source: file,

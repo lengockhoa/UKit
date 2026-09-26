@@ -54,18 +54,27 @@ const LOCK_STARTED_AT = Date.now();
 // SPEC §8: a failed prune abandons configured work — announce it (success stays silent).
 // Unpruned rules are harmless (stale entries simply never match again), so degrade is
 // advisory-only and still exits 0.
-function emitDegrade(reason) {
+function emitDegrade(reason, onDone) {
   try {
-    process.stdout.write(JSON.stringify({
-      systemMessage: `UKit auto-prune-bash: ${reason}`,
-    }) + "\n");
-  } catch {}
+    process.stdout.write(
+      JSON.stringify({ systemMessage: `UKit auto-prune-bash: ${reason}` }) + "\n",
+      () => { try { onDone?.(); } catch {} },
+    );
+  } catch {
+    try { onDone?.(); } catch {}
+  }
 }
 
 setTimeout(() => {
-  emitDegrade("prune exceeded its deadline; stale Bash auto-allow rules were not pruned this session — the next session retries.");
-  process.exit(0);
+  emitDegrade("prune exceeded its deadline; stale Bash auto-allow rules were not pruned this session — the next session retries.", () => {
+    // The degrade line must be flushed BEFORE the kill, and process.exit() cannot
+    // be used here: a wedged fs op parks a libuv threadpool thread and atexit
+    // teardown waits for it forever. SIGKILL is the only guaranteed escape; the
+    // bash call is `|| true`-masked, so the observable contract stays "exit 0".
+    try { process.kill(process.pid, "SIGKILL"); } catch {}
+  });
 }, HOOK_DEADLINE_MS).unref();
+
 const fsp = require("fs").promises;
 const path = require("path");
 const { pathToFileURL } = require("url");

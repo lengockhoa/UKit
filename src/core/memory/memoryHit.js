@@ -111,7 +111,7 @@ export function rankHits(records, {
     if (!eligible(record, ctx, policy).ok) continue;
     if (!matchesRequestedScope(record, scope)) continue;
 
-    const lexical = scoreRecordTokens(record, queryTokens);
+    const lexical = scoreRecordTokens(record, queryTokens, nowMs);
     const typeWeight = RECORD_TYPE_WEIGHTS[record.type] ?? 1;
     const typeBonus = typeWeight / TYPE_WEIGHT_SCALE;
     const evidenceBonus = hasLocatorEvidence(record) ? 1 : 0;

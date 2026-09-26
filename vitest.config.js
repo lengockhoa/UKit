@@ -18,10 +18,12 @@ export default defineConfig({
       '**/.claude/worktrees/**',
       '**/.worktrees/**',
       '**/tests/handoff/**',
-      // Fixture acceptance suites are `node:test` files that require SOLUTION_ROOT and are
-      // spawned by the benchmark scorer tests (spawnSync `node --test`); Vitest must not
-      // auto-collect them or the suite fails at import time.
-      '**/tests/fixtures/**/acceptance/**',
+      // Fixture suites are `node:test` files spawned by the benchmark scorer tests
+      // (spawnSync `node --test`); some require SOLUTION_ROOT and none are Vitest
+      // suites, so Vitest must not auto-collect any of them. The glob covers every
+      // *.test.mjs under a fixture tree — acceptance/, repo/test/, references/*/test/
+      // — not just the acceptance lane that the narrower pattern used to reach.
+      '**/tests/fixtures/**/*.test.mjs',
     ],
   },
 });

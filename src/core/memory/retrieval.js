@@ -173,11 +173,11 @@ export const RECORD_TYPE_WEIGHTS = Object.freeze({
 // 'empty' — 'corrupt'|'disabled'|'migrating' mean the v2 lane is authoritative
 // and empty (FR-008). queryRecords itself triggers ensureMigrated on the real
 // store — no explicit migration here.
-async function queryV2Records(projectRoot, { projectId } = {}) {
+async function queryV2Records(projectRoot, { projectId, homeDir } = {}) {
   let policy = {};
   let config = null;
   try {
-    config = await loadRuntimeConfig(projectRoot);
+    config = await loadRuntimeConfig(projectRoot, { homeDir });
     if (config?.memoryV2?.enabled === false) {
       return { state: 'disabled', records: [], policy, generation: 0 };
     }
@@ -199,7 +199,7 @@ async function queryV2Records(projectRoot, { projectId } = {}) {
   }
   if (eligibilityStage === 'shadow') {
     const startedAt = Date.now();
-    const probe = await loadV2Records(projectRoot, {});
+    const probe = await loadV2Records(projectRoot, {}, { config, projectId, homeDir });
     await appendRolloutReceipt(projectRoot, {
       plane: 'eligibility',
       stage: 'shadow',
@@ -209,7 +209,7 @@ async function queryV2Records(projectRoot, { projectId } = {}) {
     });
     return { state: 'missing', records: [], policy, generation: 0 };
   }
-  const { state, records, generation } = await loadV2Records(projectRoot, {}, { config, projectId });
+  const { state, records, generation } = await loadV2Records(projectRoot, {}, { config, projectId, homeDir });
   // Index plane (FR-003): 'off' → linear scan; 'shadow' → indexed path runs
   // for measurement only, linear result is served; live → indexed path.
   const indexStage = config
@@ -236,10 +236,10 @@ export const LEGACY_SCOPE_MATCH = {
 // rankHits includes bonus-only (lexical=0) records; the index path can only
 // surface token-matching candidates, so the scan path pre-filters to the
 // same candidate pool (scoreRecordTokens > 0) — identical hits either way.
-function searchRecords(records, query, scope, limit, eligibleCtx, policy) {
+function searchRecords(records, query, scope, limit, eligibleCtx, policy, now) {
   const queryTokens = tokenize(query);
-  const candidates = records.filter((record) => scoreRecordTokens(record, queryTokens) > 0);
-  return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit });
+  const candidates = records.filter((record) => scoreRecordTokens(record, queryTokens, now) > 0);
+  return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now });
 }
 
 // Freshness is resolved post-limit only (≤ limit × MAX_EVIDENCE stats per
@@ -247,7 +247,7 @@ function searchRecords(records, query, scope, limit, eligibleCtx, policy) {
 // non-file evidence, `command` is filled lazily via getHeadSha (one bounded
 // git spawn per call, never per record). Resolver errors degrade to
 // 'unknown' and never break search.
-async function attachFreshness(hits, records, { projectRoot, watermarks } = {}) {
+async function attachFreshness(hits, records, { projectRoot, watermarks, now } = {}) {
   if (!Array.isArray(hits) || hits.length === 0) return hits;
   const recordById = new Map((records ?? []).map((record) => [record.id, record]));
   const needsCommand = watermarks?.command == null && hits.some((hit) => {
@@ -266,6 +266,7 @@ async function attachFreshness(hits, records, { projectRoot, watermarks } = {}) 
     hit.freshness = await resolveRecordFreshness(record, {
       projectRoot,
       watermarks: resolvedWatermarks,
+      now,
     });
   }));
   return hits;
@@ -287,10 +288,10 @@ export function resetRecordIndexForTests() {
   recordIndexes.clear();
 }
 
-function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation) {
+function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation, now) {
   const queryTokens = tokenize(query);
   if (queryTokens.length === 0) {
-    return searchRecords(records, query, scope, limit, eligibleCtx, policy);
+    return searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
   }
   try {
     let index = recordIndexes.get(indexKey);
@@ -303,14 +304,14 @@ function searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy,
     }
     const candidates = index.query(queryTokens, { limit: records.length })
       .map((hit) => hit.record);
-    return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit });
+    return rankHits(candidates, { queryTokens, eligibleCtx, policy, scope, limit, now });
   } catch {
-    return searchRecords(records, query, scope, limit, eligibleCtx, policy);
+    return searchRecords(records, query, scope, limit, eligibleCtx, policy, now);
   }
 }
 
-export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks } = {}) {
-  const { state, records, policy, generation, indexStage } = await queryV2Records(projectRoot, { projectId });
+export async function search(query, scope = 'all', limit = 10, { projectRoot, projectId, projectAliases, index = true, watermarks, homeDir, now } = {}) {
+  const { state, records, policy, generation, indexStage } = await queryV2Records(projectRoot, { projectId, homeDir });
   const effective = resolveEffectiveScope(
     { projectId: projectId ?? null },
     REQUESTED_SCOPE_TO_POLICY[scope] ?? scope,
@@ -332,7 +333,7 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
     if (index !== false && indexStage === 'shadow') {
       const startedAt = Date.now();
       try {
-        searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation);
+        searchRecordsIndexed(records, query, scope, limit, eligibleCtx, policy, indexKey, generation, now);
         await appendRolloutReceipt(projectRoot, {
           plane: 'index', stage: 'shadow', outcome: 'ok', code: 'search',
           latencyBand: latencyBandForMs(Date.now() - startedAt),
@@ -345,16 +346,17 @@ export async function search(query, scope = 'all', limit = 10, { projectRoot, pr
       }
     }
     const hits = index === false || indexStage === 'off' || indexStage === 'shadow'
-      ? searchRecords(records, query, scope, limit, eligibleCtx, policy)
+      ? searchRecords(records, query, scope, limit, eligibleCtx, policy, now)
       : searchRecordsIndexed(
           records, query, scope, limit, eligibleCtx, policy,
           indexKey,
           generation,
+          now,
         );
-    return attachFreshness(hits, records, { projectRoot, watermarks });
+    return attachFreshness(hits, records, { projectRoot, watermarks, now });
   }
 
-  const items = await listMemoryItems(projectRoot);
+  const items = await listMemoryItems(projectRoot, { homeDir });
   const queryTokens = tokenize(query);
 
 
@@ -402,8 +404,8 @@ function findRelatedItemIds(targetItem, allItems) {
     .slice(0, 5);
 }
 
-export async function expand(id, { projectRoot, projectId, projectAliases } = {}) {
-  const { state, records, policy } = await queryV2Records(projectRoot, { projectId });
+export async function expand(id, { projectRoot, projectId, projectAliases, homeDir } = {}) {
+  const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
   if (!v2AllowsLegacyFallback(state)) {
     const effective = resolveEffectiveScope({ projectId: projectId ?? null }, 'all');
     const eligibleCtx = {
@@ -439,7 +441,7 @@ export async function expand(id, { projectRoot, projectId, projectAliases } = {}
     };
   }
 
-  const items = await listMemoryItems(projectRoot);
+  const items = await listMemoryItems(projectRoot, { homeDir });
   const target = items.find((item) => item.id === id);
   if (!target) {
     return { id, fullContent: '', relatedItems: [] };
@@ -622,18 +624,19 @@ export async function getContextInjection(
     promptCache = false,
     inputCompression = true,
     projectAliases = [],
+    homeDir,
   } = {},
 ) {
-  const { state, records, policy } = await queryV2Records(projectRoot, { projectId });
+  const { state, records, policy } = await queryV2Records(projectRoot, { projectId, homeDir });
   const v2Active = !v2AllowsLegacyFallback(state);
-  const items = v2Active ? [] : await listMemoryItems(projectRoot);
+  const items = v2Active ? [] : await listMemoryItems(projectRoot, { homeDir });
   const pressureState = await readCompactPressureState(projectRoot);
   const recallPlan = resolveRecallPressurePlan({
     maxTokens,
     limit,
     pressureState,
   });
-  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases });
+  const rankedItems = await search(currentTask, 'all', Math.max(limit * 3, 8), { projectRoot, projectId, projectAliases, homeDir });
   const eligibleCtx = { projectId: projectId ?? null, projectAliases, includeUser: recallPlan.includeUserMemory };
   const selectedItems = v2Active
     ? dedupeItemsById(rankedItems

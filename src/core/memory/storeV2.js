@@ -26,8 +26,11 @@ const migrationPromises = new Map();
 
 
 
-async function ensureMigrated(projectRoot) {
-  const key = String(projectRoot);
+async function ensureMigrated(projectRoot, { homeDir } = {}) {
+  // Keyed on root+home: the registry consulted for alias-collision checks is
+  // per-home, so identical roots under different homes must not share an
+  // in-flight migration.
+  const key = `${String(projectRoot)}::${String(homeDir ?? '')}`;
   const existing = migrationPromises.get(key);
   if (existing) {
     await existing.promise;
@@ -37,7 +40,7 @@ async function ensureMigrated(projectRoot) {
   const entry = { promise: null, failed: false };
   entry.promise = (async () => {
     try {
-      const config = await loadRuntimeConfig(projectRoot);
+      const config = await loadRuntimeConfig(projectRoot, { homeDir });
       if (config?.memoryV2?.autoMigrate === false) return;
 
       const migrate = await import('./migrate.js');
@@ -45,7 +48,7 @@ async function ensureMigrated(projectRoot) {
       // records.json stranded v1 data forever whenever the file existed
       // without the marker (a pre-migration write, a crashed first run).
       if (await migrate.needsMigration(projectRoot)) {
-        await migrate.runMigration(projectRoot);
+        await migrate.runMigration(projectRoot, { homeDir });
       }
     } catch {
       // Lazy migration is best-effort: a failed auto-run must not break reads.
@@ -67,16 +70,16 @@ async function ensureMigrated(projectRoot) {
  * 'migrating' (auto-migration in-flight or failed), otherwise the
  * readRecordStore state ('ok'|'empty'|'missing'|'corrupt').
  */
-export async function loadRecordsDetailed(projectRoot) {
+export async function loadRecordsDetailed(projectRoot, { homeDir } = {}) {
   try {
-    const config = await loadRuntimeConfig(projectRoot);
+    const config = await loadRuntimeConfig(projectRoot, { homeDir });
     if (config?.memoryV2?.enabled === false) {
       return { state: 'disabled', records: [] };
     }
   } catch {
     // unreadable config → default enabled, keep going
   }
-  const migration = await ensureMigrated(projectRoot);
+  const migration = await ensureMigrated(projectRoot, { homeDir });
   if (migration.failed) {
     return { state: 'migrating', records: [] };
   }
@@ -89,8 +92,8 @@ export async function loadRecordsDetailed(projectRoot) {
 /**
  * loadRecords(projectRoot) → record[] — tolerant: invalid entries skipped.
  */
-export async function loadRecords(projectRoot) {
-  const { records } = await loadRecordsDetailed(projectRoot);
+export async function loadRecords(projectRoot, { homeDir } = {}) {
+  const { records } = await loadRecordsDetailed(projectRoot, { homeDir });
   return records;
 }
 
@@ -103,10 +106,10 @@ async function readStore(projectRoot) {
  * saveRecords(projectRoot, records) → void — explicit restore path
  * (mutateMemory op:'restore'); drops unrecoverable entries.
  */
-export async function saveRecords(projectRoot, records) {
-  await ensureMigrated(projectRoot);
+export async function saveRecords(projectRoot, records, { homeDir } = {}) {
+  await ensureMigrated(projectRoot, { homeDir });
   const res = await mutateMemory(
-    { kind: 'project', projectRoot },
+    { kind: 'project', projectRoot, homeDir },
     { op: 'restore', payload: { records } },
   );
   if (res.status === 'rejected' || res.status === 'conflict' || res.status === 'corrupt') {
@@ -120,16 +123,16 @@ export async function saveRecords(projectRoot, records) {
  * Runs ensureMigrated first — a first v2 write must not create records.json
  * ahead of the v1→v2 migration and strand legacy data.
  */
-export async function addRecord(projectRoot, recordInput) {
+export async function addRecord(projectRoot, recordInput, { homeDir } = {}) {
   const record = isRawRecord(recordInput)
     ? normalizeRecord(recordInput)
     : createRecord(recordInput);
   if (!record) {
     throw new Error('addRecord: input could not be normalized into a valid record');
   }
-  await ensureMigrated(projectRoot);
+  await ensureMigrated(projectRoot, { homeDir });
   const res = await mutateMemory(
-    { kind: 'project', projectRoot },
+    { kind: 'project', projectRoot, homeDir },
     { op: 'add', payload: record },
   );
   if (res.status === 'ok' || res.status === 'duplicate') return res.record ?? record;
@@ -140,10 +143,10 @@ export async function addRecord(projectRoot, recordInput) {
 /**
  * updateRecord(projectRoot, id, patch) → record | null
  */
-export async function updateRecord(projectRoot, id, patch = {}) {
-  await ensureMigrated(projectRoot);
+export async function updateRecord(projectRoot, id, patch = {}, { homeDir } = {}) {
+  await ensureMigrated(projectRoot, { homeDir });
   const res = await mutateMemory(
-    { kind: 'project', projectRoot },
+    { kind: 'project', projectRoot, homeDir },
     { op: 'update', payload: { id, patch } },
   );
   if (res.status === 'ok') return res.record;
@@ -154,17 +157,17 @@ export async function updateRecord(projectRoot, id, patch = {}) {
 /**
  * getRecord(projectRoot, id) → record | null
  */
-export async function getRecord(projectRoot, id) {
-  await ensureMigrated(projectRoot);
+export async function getRecord(projectRoot, id, { homeDir } = {}) {
+  await ensureMigrated(projectRoot, { homeDir });
   const { records } = await readStore(projectRoot);
   return records.find((r) => r.id === id) ?? null;
 }
 
 /**
- * queryRecords(projectRoot, { type?, scope?, status?, projectId? }) → record[]
+ * queryRecords(projectRoot, { type?, scope?, status?, projectId?, homeDir? }) → record[]
  */
-export async function queryRecords(projectRoot, { type, scope, status, projectId } = {}) {
-  const records = await loadRecords(projectRoot);
+export async function queryRecords(projectRoot, { type, scope, status, projectId, homeDir } = {}) {
+  const records = await loadRecords(projectRoot, { homeDir });
   return records.filter((r) => (type == null || r.type === type)
     && (scope == null || r.scope === scope)
     && (status == null || r.status === status)
@@ -174,8 +177,8 @@ export async function queryRecords(projectRoot, { type, scope, status, projectId
 /**
  * stats(projectRoot) → { total, byType, byStatus, invalidSkipped }
  */
-export async function stats(projectRoot) {
-  await ensureMigrated(projectRoot);
+export async function stats(projectRoot, { homeDir } = {}) {
+  await ensureMigrated(projectRoot, { homeDir });
   const { records, invalidSkipped } = await readStore(projectRoot);
   const byType = {};
   const byStatus = {};

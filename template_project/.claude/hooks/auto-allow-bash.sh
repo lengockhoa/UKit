@@ -149,7 +149,13 @@ UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" node -e '
 // is still legally waiting for the lock.
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 8000;
 const LOCK_STARTED_AT = Date.now();
-setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
+setTimeout(() => {
+  // A wedged fs op (fifo/NFS as a state file) parks a libuv threadpool thread and
+  // the atexit teardown of process.exit()/reallyExit() waits for it forever — the
+  // deadline can only escape by killing itself. The bash call is `|| true`-masked,
+  // so the observable contract stays "exit 0".
+  try { process.kill(process.pid, "SIGKILL"); } catch {}
+}, HOOK_DEADLINE_MS).unref();
 const fsp = require("fs").promises;
 const path = require("path");
 const { pathToFileURL } = require("url");

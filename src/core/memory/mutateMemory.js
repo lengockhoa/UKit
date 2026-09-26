@@ -105,7 +105,7 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
   let projectId = null;
   if (target.kind === 'project') {
     try {
-      config = await loadRuntimeConfig(target.projectRoot);
+      config = await loadRuntimeConfig(target.projectRoot, { homeDir: target.homeDir });
       if (config?.memoryV2?.enabled === false) return { status: 'disabled' };
     } catch {
       // unreadable config → default enabled, keep going
@@ -291,9 +291,21 @@ export async function mutateMemory(target, envelope = {}, { classifyAdd, guard }
         additions.push(record);
       }
       appliedRecordId = additions[0]?.id;
-      // No-op restore: nothing to add → skip the write entirely so a
-      // re-run leaves the doc byte-identical (no generation bump).
+      // No-op restore: nothing to add → normally skip the write entirely so
+      // a re-run leaves the doc byte-identical (no generation bump). The
+      // exception is a missing store: a completed restore — and lazy v1→v2
+      // migration through this path — must still materialize an
+      // authoritative records.json, or a fully-skipped/empty legacy store
+      // silently strands the project on the pre-v2 facade. A corrupt doc is
+      // never overwritten by an empty restore — corrupt bytes stay
+      // byte-identical and reads keep reporting typed 'corrupt'.
       if (additions.length === 0) {
+        if (prior.state === 'missing') {
+          return {
+            result: { status: 'ok', added: 0, records: [] },
+            records,
+          };
+        }
         return { result: { status: 'ok', added: 0, records: [] } };
       }
       return {

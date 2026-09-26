@@ -19,9 +19,9 @@ async function storeV2() {
   return import('./storeV2.js');
 }
 
-async function v2Active(projectRoot) {
+async function v2Active(projectRoot, { homeDir } = {}) {
   try {
-    const config = await loadRuntimeConfig(projectRoot);
+    const config = await loadRuntimeConfig(projectRoot, { homeDir });
     if (config?.memoryV2?.enabled === false) return false;
   } catch {
     // unreadable config → default enabled, keep going
@@ -30,7 +30,7 @@ async function v2Active(projectRoot) {
   const v2 = await storeV2();
   // loadRecords triggers ensureMigrated (lazy migration) when autoMigrate is
   // on; records.json existing afterwards — or already — means v2 mode.
-  await v2.loadRecords(projectRoot);
+  await v2.loadRecords(projectRoot, { homeDir });
   try {
     await fs.access(buildRuntimePaths(projectRoot).memoryV2RecordsPath);
     return true;
@@ -271,15 +271,15 @@ function createSearchableText(type, content) {
   ].filter(Boolean).join('\n');
 }
 
-export async function exportMemory(projectRoot) {
+export async function exportMemory(projectRoot, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   // FR-023/025: export is a bulk read lane — redact at the store boundary so
   // every caller (CLI, future lanes) gets defense-in-depth, not just the CLI.
-  const config = await loadRuntimeConfig(projectRoot);
+  const config = await loadRuntimeConfig(projectRoot, { homeDir });
   const redact = (data) => redactWritePayload({ meta: data }, { config }).payload.meta;
-  if (await v2Active(projectRoot)) {
+  if (await v2Active(projectRoot, { homeDir })) {
     const v2 = await storeV2();
-    const items = recordsToMemoryItems(await v2.loadRecords(projectRoot), runtimePaths);
+    const items = recordsToMemoryItems(await v2.loadRecords(projectRoot, { homeDir }), runtimePaths);
     const user = items.find((item) => item.type === 'user')?.content ?? defaultUserMemory();
     return redact({
       user,
@@ -314,11 +314,11 @@ async function warnOnCorruptLegacyFiles(runtimePaths) {
   }
 }
 
-export async function listMemoryItems(projectRoot) {
+export async function listMemoryItems(projectRoot, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  if (await v2Active(projectRoot)) {
+  if (await v2Active(projectRoot, { homeDir })) {
     const v2 = await storeV2();
-    const records = await v2.loadRecords(projectRoot);
+    const records = await v2.loadRecords(projectRoot, { homeDir });
     await warnOnCorruptLegacyFiles(runtimePaths);
     return recordsToMemoryItems(records, runtimePaths);
   }
@@ -355,7 +355,7 @@ export async function listMemoryItems(projectRoot) {
   ];
 }
 
-async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
+async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir } = {}) {
   const v2 = await storeV2();
   const { mutateMemory } = await import('./mutateMemory.js');
   const archiveAll = async (records) => {
@@ -363,7 +363,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
     for (const record of records) {
       if (record.status !== 'archived') {
         const res = await mutateMemory(
-          { kind: 'project', projectRoot },
+          { kind: 'project', projectRoot, homeDir },
           { op: 'forget', payload: { id: record.id } },
         );
         if (res.status === 'ok') archived += 1;
@@ -373,7 +373,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
   };
 
   if (memoryId === 'user:user' || memoryId === 'user') {
-    const userRecords = await v2.queryRecords(projectRoot, { scope: 'user' });
+    const userRecords = await v2.queryRecords(projectRoot, { scope: 'user', homeDir });
     await archiveAll(userRecords);
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
     // The reset above always removes user memory — `removed` reports that the
@@ -392,7 +392,7 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
     return { removed: false, type, path: null };
   }
 
-  const records = await v2.loadRecords(projectRoot);
+  const records = await v2.loadRecords(projectRoot, { homeDir });
   const matched = type === 'session'
     ? records.filter((r) => r.type === 'episode' && (r.meta?.legacyId === rawId || r.id === rawId))
     : type === 'project'
@@ -420,10 +420,10 @@ async function forgetMemoryItemV2(projectRoot, memoryId, runtimePaths) {
   return { removed: archived > 0 || legacyRemoved, type: baseDir ? type : null, path: null };
 }
 
-export async function forgetMemoryItem(projectRoot, memoryId) {
+export async function forgetMemoryItem(projectRoot, memoryId, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  if (await v2Active(projectRoot)) {
-    return forgetMemoryItemV2(projectRoot, memoryId, runtimePaths);
+  if (await v2Active(projectRoot, { homeDir })) {
+    return forgetMemoryItemV2(projectRoot, memoryId, runtimePaths, { homeDir });
   }
   if (memoryId === 'user:user' || memoryId === 'user') {
     await writeJson(runtimePaths.userMemoryPath, defaultUserMemory());
@@ -576,14 +576,14 @@ function patternCandidateFromRecord(record) {
   };
 }
 
-async function proposePatternCandidateV2(projectRoot, projectId, candidate) {
+async function proposePatternCandidateV2(projectRoot, projectId, candidate, { homeDir } = {}) {
   const v2 = await storeV2();
   const normalizedText = normalizePatternText(candidate?.text);
   if (!normalizedText) {
     throw new Error('proposePatternCandidate requires candidate.text');
   }
 
-  const existing = (await v2.queryRecords(projectRoot, { projectId }))
+  const existing = (await v2.queryRecords(projectRoot, { projectId, homeDir }))
     .filter((record) => record.provenance === 'pattern-candidate'
       || String(record.provenance ?? '').includes('pattern-candidate'))
     .find((record) => record.meta?.legacyStatus === 'pending'
@@ -612,13 +612,13 @@ async function proposePatternCandidateV2(projectRoot, projectId, candidate) {
     createdBy: 'propose',
     projectId,
     meta: { ...entry, legacyStatus: 'pending' },
-  });
+  }, { homeDir });
   return entry;
 }
 
-async function listPendingPatternCandidatesV2(projectRoot, projectId) {
+async function listPendingPatternCandidatesV2(projectRoot, projectId, { homeDir } = {}) {
   const v2 = await storeV2();
-  return (await v2.queryRecords(projectRoot, { projectId }))
+  return (await v2.queryRecords(projectRoot, { projectId, homeDir }))
     .filter((record) => record.type === 'derived_fact'
       && record.status !== 'archived'
       && (record.meta?.legacyStatus === 'pending'
@@ -628,9 +628,9 @@ async function listPendingPatternCandidatesV2(projectRoot, projectId) {
     .map(patternCandidateFromRecord);
 }
 
-async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision) {
+async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision, { homeDir } = {}) {
   const v2 = await storeV2();
-  const records = await v2.queryRecords(projectRoot, { projectId });
+  const records = await v2.queryRecords(projectRoot, { projectId, homeDir });
   // Only candidate records are resolvable — matching every record by meta.id
   // let a delta-overlay (meta.id 'ov_*') be "approved" into a project_rule or
   // archived, corrupting the overlay store.
@@ -658,7 +658,7 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
         // Keep the C11 status field in sync for learning candidates.
         ...(isLearningCandidate ? { status: 'approved' } : {}),
       },
-    });
+    }, { homeDir });
   } else {
     updated = await v2.updateRecord(projectRoot, target.id, {
       status: 'archived',
@@ -667,15 +667,15 @@ async function resolvePatternCandidateV2(projectRoot, projectId, candidateId, de
         legacyStatus: 'rejected',
         ...(isLearningCandidate ? { status: 'rejected' } : {}),
       },
-    });
+    }, { homeDir });
   }
   return patternCandidateFromRecord(updated ?? target);
 }
 
-export async function proposePatternCandidate(projectRoot, projectId, candidate) {
+export async function proposePatternCandidate(projectRoot, projectId, candidate, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  if (await v2Active(projectRoot)) {
-    const entry = await proposePatternCandidateV2(projectRoot, projectId, candidate);
+  if (await v2Active(projectRoot, { homeDir })) {
+    const entry = await proposePatternCandidateV2(projectRoot, projectId, candidate, { homeDir });
     // Mirror into the legacy project file (hygiene + conventions) so the
     // untouched-on-disk legacy format stays read-compatible.
     const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
@@ -719,10 +719,10 @@ export async function proposePatternCandidate(projectRoot, projectId, candidate)
   return entry;
 }
 
-export async function listPendingPatternCandidates(projectRoot, projectId) {
+export async function listPendingPatternCandidates(projectRoot, projectId, { homeDir } = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  if (await v2Active(projectRoot)) {
-    return listPendingPatternCandidatesV2(projectRoot, projectId);
+  if (await v2Active(projectRoot, { homeDir })) {
+    return listPendingPatternCandidatesV2(projectRoot, projectId, { homeDir });
   }
 
   const { memory } = await readProjectMemoryForId(runtimePaths, projectId);
@@ -730,14 +730,14 @@ export async function listPendingPatternCandidates(projectRoot, projectId) {
   return patternCandidates.filter((entry) => entry.status === 'pending');
 }
 
-export async function resolvePatternCandidate(projectRoot, projectId, candidateId, decision) {
+export async function resolvePatternCandidate(projectRoot, projectId, candidateId, decision, { homeDir } = {}) {
   if (decision !== 'approve' && decision !== 'reject') {
     throw new Error(`Unknown decision: ${decision}`);
   }
 
   const runtimePaths = buildRuntimePaths(projectRoot);
-  if (await v2Active(projectRoot)) {
-    const resolved = await resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision);
+  if (await v2Active(projectRoot, { homeDir })) {
+    const resolved = await resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision, { homeDir });
     // Mirror the resolution into the legacy project file.
     const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
     const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
@@ -781,8 +781,8 @@ export async function resolvePatternCandidate(projectRoot, projectId, candidateI
   return target;
 }
 
-export async function countMemoryItems(projectRoot) {
-  const exported = await exportMemory(projectRoot);
+export async function countMemoryItems(projectRoot, { homeDir } = {}) {
+  const exported = await exportMemory(projectRoot, { homeDir });
   return {
     projectCount: exported.projects.length,
     sessionCount: exported.sessions.length,

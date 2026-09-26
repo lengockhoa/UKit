@@ -45,7 +45,9 @@ function recordTokens(record) {
 }
 
 // Identical scoring to retrieval.js scoreRecord — keep in sync (parity test).
-export function scoreRecordTokens(record, queryTokens) {
+// `now` is injectable so callers that pin a clock (parity checks, rankHits)
+// get byte-identical lexical scores regardless of wall-clock drift.
+export function scoreRecordTokens(record, queryTokens, now) {
   const typeWeight = RECORD_TYPE_WEIGHTS[record.type] ?? 1;
   if (queryTokens.length === 0) {
     return typeWeight * Math.max(0.1, record.confidence ?? 1);
@@ -56,8 +58,9 @@ export function scoreRecordTokens(record, queryTokens) {
     if (tokens.has(token)) matched += 1;
   }
   if (matched === 0) return 0;
+  const nowMs = typeof now === 'number' ? now : Date.now();
   const recencyBonus = record.created_at > 0
-    ? Math.min(1, record.created_at / Date.now())
+    ? Math.min(1, record.created_at / nowMs)
     : 0;
   return typeWeight * matched * Math.max(0.1, record.confidence ?? 1) + recencyBonus;
 }
@@ -74,7 +77,11 @@ export function createIndex({ maxRecords = 10000, maxPostings = 50000 } = {}) {
   let records = [];
   let postings = new Map(); // token → number[] (indexes into records)
   let postingsCount = 0;
-  let generation = 0;
+  // -1 = "no build observed yet". A fresh index must NOT report generation 0:
+  // generation-0 stores (new docs, marker-only fixtures) would compare equal
+  // in consumers' "needs rebuild" check and the first query would never build
+  // — query() then sees builtGeneration(-1) !== generation(0) and returns [].
+  let generation = -1;
   let builtGeneration = -1; // generation the postings actually reflect
   let evicted = 0;
 

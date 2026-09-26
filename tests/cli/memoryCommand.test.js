@@ -552,7 +552,9 @@ describe('runMemory', () => {
 
     expect(combined).toContain('project_rule');
     expect(combined).toContain('Use PostgreSQL');
-    expect(combined).toContain('mem_');
+    // Migrated records carry deterministic `v1-<sha1>` ids (SPEC §5 FR-001 —
+    // stable across runs; mem_<random> is only for post-migration adds).
+    expect(combined).toContain('v1-');
   });
 
   it('v2 show prints a record and errors on an unknown id', async () => {

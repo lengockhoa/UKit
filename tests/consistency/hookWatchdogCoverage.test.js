@@ -44,6 +44,11 @@ const EXIT_ARM_FAILCLOSED = /setTimeout\(\(\) => \{[\s\S]*?process\.exit\(2\)[\s
 // BUG-C22-08 posture: a fail-open arm that announces the degrade before exit(0) —
 // same watchdog, function body with an emission instead of the bare exit shape.
 const EXIT_ARM_FAILOPEN_EMITTING = /setTimeout\(\(\) => \{[\s\S]*?process\.exit\(0\)[\s\S]*?\}, HOOK_DEADLINE_MS\)\.unref\(\)/;
+// C81 posture: when a wedged fs op parks a libuv threadpool thread, the atexit
+// teardown of process.exit()/reallyExit() waits on it forever — the deadline can
+// only escape by killing itself. Arms that flush their degrade line (or run bare)
+// and then self-SIGKILL are the same wall-clock watchdog, different posture.
+const EXIT_ARM_SIGKILL = /setTimeout\(\(\) => (?:\{[\s\S]*?process\.kill\(process\.pid, ["']SIGKILL["']\)[\s\S]*?\}|process\.kill\(process\.pid, ["']SIGKILL["']\)), HOOK_DEADLINE_MS\)\.unref\(\)/;
 const INLINE_ARM = new RegExp(
   `const HOOK_DEADLINE_MS = Number\\.parseInt\\(process\\.env\\.UKIT_HOOK_DEADLINE_MS \\|\\| (?:''|""), 10\\) \\|\\| \\d+;`,
 );
@@ -156,7 +161,8 @@ function scanHookSource(entry, source, label) {
 
   findings.unarmedInline = extractInlineBlocks(source)
     .filter((block) => !(INLINE_ARM.test(block.body)
-      && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body) || EXIT_ARM_FAILOPEN_EMITTING.test(block.body))))
+      && (EXIT_ARM.test(block.body) || EXIT_ARM_FAILCLOSED.test(block.body)
+        || EXIT_ARM_FAILOPEN_EMITTING.test(block.body) || EXIT_ARM_SIGKILL.test(block.body))))
     .map((block) => `${tag}:${block.line} (${block.kind})`);
 
   if (hasWrapperSpawn(source)) {
@@ -172,7 +178,8 @@ function scanHookSource(entry, source, label) {
       const armed = SCRIPT_ARM.test(scriptSource)
         && (EXIT_ARM.test(scriptSource)
           || EXIT_ARM_FAILOPEN_EMITTING.test(scriptSource)
-          || EXIT_ARM_FAILCLOSED.test(scriptSource));
+          || EXIT_ARM_FAILCLOSED.test(scriptSource)
+          || EXIT_ARM_SIGKILL.test(scriptSource));
       if (!armed) {
         findings.unarmedScripts.push(`${path.relative(PACKAGE_ROOT, scriptPath)}: wrapped runtime script must arm the env-gated watchdog`);
       }
@@ -211,7 +218,7 @@ function scanHooksDir(dir, label) {
       findings.unarmedInline.length > 0
         ? 'every inline node block must arm the wall-clock watchdog INSIDE its own block '
           + `(const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || <ms>; `
-          + `setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref()) — unarmed blocks:\n`
+          + `setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref() or the self-SIGKILL posture) — unarmed blocks:\n`
           + findings.unarmedInline.join('\n')
         : 'every inline node block must arm the wall-clock watchdog inside its own block',
     ).toEqual([]);
