@@ -7,6 +7,7 @@ import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
 import { pathExists, readJsonIfExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
 import { removeTrackedPathsFromMetadata } from '../../core/metadata.js';
+import { provisionSupportDir } from '../../core/observability/support/provision.js';
 import {
   ADAPTER_BY_KEY,
   DEFAULT_OPTIONAL_TOOL_KEYS,
@@ -282,6 +283,18 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     withCodegraph,
   });
 
+  // TASK-010 (DF2-FR10): provision Documents/UKit Support after mirror
+  // sync + config write succeed, before the summary block. The result joins
+  // the summary below; any degrade is a WARNING — never an install failure.
+  let supportProvision = null;
+  try {
+    supportProvision = await provisionSupportDir({});
+  } catch (error) {
+    supportProvision = {
+      status: 'degraded',
+      reason: error?.message ?? 'provision_failed',
+    };
+  }
   const { create, update, unchanged, skip } = result.summary;
 
   console.log(`[UKit] Project: ${result.projectContext.project.name}`);
@@ -313,6 +326,11 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
     .join(', ');
   console.log(`[UKit] Providers: ${providerStatus}, all=${result.providerContext.allSupported}`);
 
+  if (supportProvision && supportProvision.status !== 'degraded') {
+    console.log(`[UKit] Support folder: ${supportProvision.dir}`);
+  } else {
+    console.warn(`[UKit] Support folder: deferred (${supportProvision?.reason ?? 'unknown'})`);
+  }
   for (const line of formatRepairReport(result.hookRepair ?? { removals: [], files: [] })) {
     console.log(`[UKit] ${line}`);
   }

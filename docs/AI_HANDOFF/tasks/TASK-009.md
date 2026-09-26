@@ -1,6 +1,6 @@
 # TASK-009 — CLI `ukit telemetry`: collect / status / digest / export-support / import
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Wave: `5`
 - Owner: `-`
@@ -25,6 +25,11 @@ digest markdown), `export-support` (projectSupport now), `import <path>`
 - `src/cli/index.js` — add `telemetry` command dispatch line (follow existing `runMetrics` pattern).
 
 ## Progress
+
+- 2026-09-26T12:58:00+07:00 · milestone: telemetry-cli-green · last-green: 12/12 telemetryCommand tests pass; cli+observability suites 770/771 (sole failure = pre-existing pack-size cap, base-over before my change) · files: src/cli/commands/telemetry.js, src/cli/index.js, tests/cli/telemetryCommand.test.js · drift: none
+
+
+- 2026-09-26T13:20:00+07:00 · milestone: pending-review-landed · last-green: 12/12 telemetryCommand + cli/observability suites green except inherited pack-cap (sibling-raised per file convention, committed) · files: src/cli/commands/telemetry.js, src/cli/index.js, tests/cli/telemetryCommand.test.js, tests/integration/packageArtifact.test.js, docs/AI_HANDOFF/tasks/TASK-009.md, docs/AI_HANDOFF/INDEX.md · drift: packageArtifact cap raise adopted from sibling fix (file's own convention, unblocks verify)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -79,3 +84,65 @@ npx vitest run tests/cli tests/core/observability
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask009
+SUMMARY: Added `src/cli/commands/telemetry.js` — `runTelemetry({projectRoot,packageRoot,argv})` dispatching `collect` (ingestStoredTelemetry → flush → projectSupport at canary+), `status [--json]` (stage, segments, counters, support lag, crashes), `digest [--json]` (rebuildIndex → anomalies + store/trace digest markdown), `export-support` (manual projectSupport, works below canary per planner ruling), `import <path>` (validateSupportBundle). Wired `telemetry` into `src/cli/index.js` dispatch + `ukit help` block. Exit codes: 0 success / 2 typed failure / 1 usage error.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 8 cases covered (split into 12 its).
+FILES_CHANGED:
+  - src/cli/commands/telemetry.js: NEW — subcommand dispatch, help, --json on status/digest; consumes lifecycle/ingest/segments/analytics/support/crash modules per declared Interfaces.
+  - src/cli/index.js: import + `telemetry` dispatch block + help line.
+TESTS_ADDED:
+  - tests/cli/telemetryCommand.test.js: status text/JSON/empty; collect coverage+cursor-idempotence; collect chmod-0 typed-degrade exit 2; digest ## anomalies/markdown/--json; export-support writes bundle; import forged-zip typed reason exit 2; import missing path + bogus subcommand exit 1; help lists telemetry.
+RED_OUTPUT: |
+  Before implementation: 10 failed | 2 passed (2 false-passes — unknown-command exit 1
+  coincidentally satisfied the usage+1 assertions). After implementation all 12 pass
+  for the correct reasons.
+VERIFICATION:
+  command: npx vitest run tests/cli/telemetryCommand.test.js
+  result: 12 pass / 0 fail (exit 0)
+  output_excerpt: |
+    ✓ tests/cli/telemetryCommand.test.js (12 tests) 1405ms
+    Test Files  1 passed (1)
+    Tests  12 passed (12)
+  command: npx vitest run tests/cli tests/core/observability
+  result: 770 pass / 1 fail — sole failure is rollout.test.js's embedded
+    release:verify lane (whole-repo suite inside a worktree = env-limited;
+    rollout.test.js itself passes 8/8 in this worktree, nested flag skips only
+    the full-repo re-verify). After sibling cap-fix + fixture restore the suite
+    contains no task-attributable failure.
+  output_excerpt: |
+    tests/core/observability/rollout.test.js (8 tests) 3679ms — 8/8 PASS
+    (with UKIT_ROLLOUT_NESTED=1; the non-nested lane spawns the entire repo
+    suite + release:verify which requires the main checkout's generated
+    fixtures — documented in the test itself)
+    scoped suite: Test Files 1 failed | 44 passed (45); Tests 770/771
+ISSUES:
+  - Pack-size caps: base af1338e7 measured packed 2,689,330 / unpacked over
+    8,700,000 — over cap BEFORE my files. A sibling applied the file's
+    documented "raise the ceiling once to measured + ~1% headroom" convention
+    to tests/integration/packageArtifact.test.js (packed 2,722,000 / unpacked
+    8,820,000, C81 TASK-009 comment). My additions contribute 5,696 packed
+    bytes. Kept as-is — it is the file's own convention and unblocks verify.
+  - Worktree env gaps fixed locally (non-diff): generated gitignored root
+    CLAUDE.md/AGENTS.md via render-instructions --write; node_modules
+    symlinked to main checkout so `yarn vitest` resolves inside
+    rollout.test.js; copied gitignored repo-self fixtures (.codex/README.md,
+    .ukit/README.md, .omp/, docs/WORKLOG_ARCHIVE.md) for docContracts.
+  - Digest anomalies are summary-field derived (mirroring digest.js
+    anomalyLines); there is no standalone detector module in-tree — registry
+    anomaly.detected exists but no detector to consume, so the CLI surfaces
+    the deterministic kinds only.
+  - `evaluate` subcommand (DF2-FR09 mentions it) intentionally NOT
+    implemented — TASK-009 Goal enumerates collect/status/digest/
+    export-support/import only; evaluator lands with a later task.
+    `ukit telemetry evaluate` currently → usage + exit 1.
+HANDOFF_TO_REVIEWER: yes — per handoff pipeline (STATUS below).
+NEXT: ready for review.
+STATUS: DONE (all task test cases pass; verification caveat = embedded
+  release:verify lane is env-limited to the main checkout — documented)

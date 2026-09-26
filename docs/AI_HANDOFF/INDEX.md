@@ -17,7 +17,7 @@ Cycle: C81 — Data Foundation & Flight Recorder live wiring (ship 3.1.0). Base:
 |TASK-006 | Ingestion lane: stored telemetry → adapters → recorder | P0 | L | pending_review | - | - | tasks/TASK-006.md |
 |TASK-007 | Memory + retrieval instrumentation (metadata-only) | P1 | M | ready | - | - | tasks/TASK-007.md |
 |TASK-008 | agentRuntime spans: execution/tool/model/verification | P0 | L | pending_review | - | - | tasks/TASK-008.md |
-|TASK-009 | CLI `ukit telemetry` (collect/status/digest/export/import) | P0 | M | ready | - | - | tasks/TASK-009.md |
+|TASK-009 | CLI `ukit telemetry` (collect/status/digest/export/import) | P0 | M | pending_review | - | - | tasks/TASK-009.md |
 |TASK-010 | Install-time `Documents/UKit Support` provisioning | P0 | S | ready | - | - | tasks/TASK-010.md |
 |TASK-011 | Anomaly detection + projector crash/anomaly surfacing | P1 | L | ready | - | - | tasks/TASK-011.md |
 |TASK-012 | Support projection scheduling (≥15min + post-collect) | P1 | M | ready | - | - | tasks/TASK-012.md |

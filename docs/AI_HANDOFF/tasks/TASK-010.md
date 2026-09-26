@@ -1,6 +1,6 @@
 # TASK-010 — Install-time `Documents/UKit Support` provisioning
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Wave: `5`
 - Owner: `-`
@@ -24,6 +24,7 @@ degrades to an install WARNING — never a failure.
 - `src/cli/commands/install.js` — call provision after successful install; print `[UKit] Support folder: <dir>` or `[UKit] Support folder: deferred (<reason>)` warning.
 
 ## Progress
+- 2026-09-26T12:32:17+0700 · milestone: green-verify · last-green: provision.test.js 7/7, installCommand.test.js 9/9, installPipeline.test.js 140/140 · files: src/core/observability/support/provision.js, src/cli/commands/install.js, tests/core/observability/provision.test.js, tests/cli/installCommand.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -78,3 +79,39 @@ Where exactly in runInstall: after mirror sync + config write succeed, before su
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (ExecTask010)
+SUMMARY: New `support/provision.js` resolves `Documents/UKit Support` via `resolveSupportDir`, creates it when absent, and fills in only missing skeleton files (`README.md` stub + minimal `manifest.json` with `{format, provisioned:true, redaction_version, created_at, files:{}}`); never overwrites foreign/owned files, never follows symlinks, typed `blocked_symlink`/`support_path_not_directory`/`required_file_blocked`/`documents_*`/`io_*` degrades, never throws. `runInstall` calls it after `runInstallPipeline` success, joins the result to the summary block (`[UKit] Support folder: <dir>` or `deferred (<reason>)` warn); uninstall untouched per planner note (user data retention, documented here not in code).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 7 implemented (cases 5/6 split across provision.test.js + installCommand.test.js); added 1 extra edge (foreign file at support path → support_path_not_directory).
+FILES_CHANGED:
+  - src/core/observability/support/provision.js: NEW — provisionSupportDir impl
+  - src/cli/commands/install.js: import + call post-pipeline + summary line
+  - tests/core/observability/provision.test.js: NEW — 7 tests
+  - tests/cli/installCommand.test.js: provision mock + 3 summary-line tests (nested describe)
+  - docs/AI_HANDOFF/tasks/TASK-010.md: status, milestone, this report
+TESTS_ADDED:
+  - tests/core/observability/provision.test.js: fresh-install create / idempotent exists / unwritable / missing-Documents / foreign-file / symlink / foreign-file-at-path
+  - tests/cli/installCommand.test.js: summary line created / deferred warn / throwing provision warn
+VERIFICATION:
+  command: npx vitest run tests/core/observability/provision.test.js tests/cli/installCommand.test.js tests/integration/installPipeline.test.js
+  result: 156 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/cli/installCommand.test.js (9 tests)
+    ✓ tests/core/observability/provision.test.js (7 tests)
+    ✓ tests/integration/installPipeline.test.js (140 tests)
+    Test Files  3 passed (3); Tests 156 passed (156); Duration 32.51s
+  command: npx vitest run tests/core/observability
+  result: 508 pass / 2 fail (both pre-existing on base — verified by stash: rollout.test.js "Command vitest not found" and "npm pack/docs:render:check exit 1" fail identically with my changes stashed; env/worktree-provisioning issues, unrelated to provision)
+RED_OUTPUT: |
+  ❯ tests/core/observability/provision.test.js (0 test) — module not found (provision.js did not exist)
+  tests/cli/installCommand.test.js: 3 failed — expected '[UKit] Support folder: /home/u/Documents/UKit Support' and 'deferred (…)' lines absent
+ISSUES: none in-scope; 2 rollout.test.js failures are pre-existing env issues on base (no vitest on PATH for spawn; worktree docs DRIFT).
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true; status set to pending_review in task file + INDEX.md (file-based handoff; single-model host override per PLAN.md).
+NEXT: ready for review

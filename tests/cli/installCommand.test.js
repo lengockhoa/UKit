@@ -32,6 +32,10 @@ vi.mock('../../src/index/gitHooks.js', () => ({
   installIndexRefreshHooks: vi.fn().mockResolvedValue({ installed: 3, unchanged: 0 }),
 }));
 
+vi.mock('../../src/core/observability/support/provision.js', () => ({
+  provisionSupportDir: vi.fn().mockResolvedValue({ status: 'created', dir: '/home/u/Documents/UKit Support' }),
+}));
+
 vi.mock('../../src/core/fileOps.js', () => ({
   pathExists: vi.fn().mockResolvedValue(true),
   removeFileOrLinkOnly: vi.fn().mockResolvedValue(false),
@@ -44,13 +48,14 @@ vi.mock('../../src/core/metadata.js', () => ({
 import { runInstall } from '../../src/cli/commands/install.js';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../src/index/gitHooks.js';
-import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
 import { pathExists } from '../../src/core/fileOps.js';
+import { provisionSupportDir } from '../../src/core/observability/support/provision.js';
 
 describe('runInstall', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     pathExists.mockResolvedValue(true);
+    provisionSupportDir.mockResolvedValue({ status: 'created', dir: '/home/u/Documents/UKit Support' });
   });
 
   it('builds index cache and installs auto-refresh hooks after install', async () => {
@@ -150,6 +155,57 @@ describe('runInstall', () => {
     expect(combined).not.toContain('Install completed.');
   });
 
+
+describe('runInstall support-folder provisioning (TASK-010)', () => {
+  async function captureInstallOutput() {
+    const output = [];
+    const warnings = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+      warnings.push(args.join(' '));
+    });
+    try {
+      await runInstall({
+        packageRoot: '/pkg',
+        projectRoot: '/proj',
+        packageVersion: '1.4.0',
+        argv: [],
+      });
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+    return { output: output.join('\n'), warnings: warnings.join('\n') };
+  }
+
+  it('prints the provisioned support folder line in the summary', async () => {
+    const { output } = await captureInstallOutput();
+
+    expect(provisionSupportDir).toHaveBeenCalledOnce();
+    expect(output).toContain('[UKit] Support folder: /home/u/Documents/UKit Support');
+    expect(output).toContain('Install completed.');
+  });
+
+  it('degrades to a deferred warning and still completes install', async () => {
+    provisionSupportDir.mockResolvedValueOnce({ status: 'degraded', reason: 'documents_not_found' });
+
+    const { output, warnings } = await captureInstallOutput();
+
+    expect(warnings).toContain('[UKit] Support folder: deferred (documents_not_found)');
+    expect(output).toContain('Install completed.');
+  });
+
+  it('a throwing provision call degrades to a warning, never a failure', async () => {
+    provisionSupportDir.mockRejectedValueOnce(new Error('io_boom'));
+
+    const { output, warnings } = await captureInstallOutput();
+
+    expect(warnings).toContain('[UKit] Support folder: deferred (io_boom)');
+    expect(output).toContain('Install completed.');
+  });
+});
 });
 
 // TASK-002 (M06-02) — the packaged runtime config the installer ships must
