@@ -1,0 +1,282 @@
+/**
+ * lifecycle.js (TASK-005, SPEC §5 DF2-FR05, §6, §10) — the live recorder
+ * for a `ukit` process.
+ *
+ *   getRecorder({ projectRoot, config, recorderOpts? }) → recorder
+ *   startLifecycle({ projectRoot, config, recorder?, flushIntervalMs?,
+ *                    exitDeadlineMs?, registerCrashCapture? }) → { stop() }
+ *   recorderHealth({ projectRoot? }?) → counters
+ *   resetForTests()
+ *
+ * Layout under the project (all bounded, covered by the existing `/.ukit/`
+ * gitignore rule — no new ignore machinery):
+ *
+ *   .ukit/storage/observability/          observability root (crashes/)
+ *   .ukit/storage/observability/segments/ segment root (active.jsonl + sealed)
+ *
+ * Contracts (SPEC §8):
+ *   - getRecorder memoizes one recorder per (segment root, boot_id): the
+ *     memo key is the resolved projectRoot and a recorder lives for the
+ *     process boot, so the pair is one entry. The config object supplied
+ *     on the FIRST call for a root is the one the recorder resolves
+ *     against — pass the live runtime config object so stage flips (the
+ *     kill switch) take effect; later calls with different config objects
+ *     do not re-create the recorder.
+ *   - Missing/invalid projectRoot → a memoized DISABLED recorder: emit()
+ *     → { status:'dropped', reason:'recorder-disabled' }, flush() a typed
+ *     no-op, health() zeroed. Callers (CLI, ingest, doctor) never special-
+ *     case a null recorder.
+ *   - startLifecycle wires an unref'd interval flush (default 30s, no
+ *     deadline — reliability over latency), a `beforeExit` flush bounded
+ *     by exitDeadlineMs (default 2s, runs at most once per start), and
+ *     crash capture under the observability root. stop() clears every
+ *     handle and awaits any in-flight flush so no timer/handler can leak
+ *     or pin the event loop.
+ *   - Crash capture is stage-gated at start: with stage 'off' nothing is
+ *     written anywhere — "off" is the kill switch for disk too. (A later
+ *     runtime promotion mid-process does not retro-install capture; the
+ *     stage is read at startLifecycle time.)
+ *   - The exit flush is serialized through recorder.flush() itself, so a
+ *     slow writer can only consume the deadline — the process never hangs
+ *     on telemetry. The beforeExit handler self-guards against re-entry
+ *     (beforeExit re-emits whenever an async handler keeps the loop alive,
+ *     so an unguarded handler would flush forever and prevent exit).
+ *   - recorderHealth() merges the recorder's own counters with lifecycle
+ *     state and flat aliases: emitted (=accepted into queue), dropped
+ *     (all drop counters summed), flushed (=written to disk). All values
+ *     are 'unknown'-friendly: absent recorder → zeroed counters.
+ *
+ * No LLM, no daemon, no sync fs on the hot path. The module never throws.
+ */
+
+import path from 'node:path';
+
+import { createRecorder } from './recorder.js';
+import { registerCrashCapture } from './crash.js';
+import { resolveStage } from './config.js';
+
+const DEFAULT_FLUSH_INTERVAL_MS = 30_000;
+const DEFAULT_EXIT_DEADLINE_MS = 2_000;
+
+/** `<projectRoot>/.ukit/storage/observability` — crashes + diagnostics. */
+export function observabilityRoot(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', 'observability');
+}
+
+/** `<projectRoot>/.ukit/storage/observability/segments` — recorder root. */
+export function segmentsRoot(projectRoot) {
+  return path.join(observabilityRoot(projectRoot), 'segments');
+}
+
+function isNonEmptyString(value) {
+  return typeof value === 'string' && value.length > 0;
+}
+
+// --- disabled recorder (SPEC §8: missing root → emit→dropped/recorder-disabled)
+
+function makeDisabledRecorder() {
+  const noop = () => {};
+  const health = () => ({
+    stage: 'off',
+    queue_depth: 0,
+    queue_bound: 0,
+    accepted: 0,
+    written: 0,
+    dropped_stage_off: 0,
+    dropped_invalid: 0,
+    dropped_sanitized: 0,
+    dropped_oldest: 0,
+    dropped_write: 0,
+    write_failures: 0,
+    dropped_sampled: 0,
+    invalid_spans: 0,
+    flushes: 0,
+    last_flush: null,
+    last_error: null,
+  });
+  return {
+    emit: () => ({ status: 'dropped', reason: 'recorder-disabled' }),
+    startSpan: () => ({ ended: true }),
+    endSpan: noop,
+    flush: async () => ({ status: 'ok', written: 0, dropped: 0, remaining: 0, elapsed_ms: 0 }),
+    health,
+    // Contract marker so downstream surfaces can distinguish a disabled
+    // recorder from a staged one without guessing from counters.
+    disabled: true,
+  };
+}
+
+// --- module state ------------------------------------------------------------
+
+const recorders = new Map(); // projectRoot → recorder
+const DISABLED_KEY = Symbol('disabled');
+let disabledRecorder = null;
+let lastProjectRoot = null;
+
+const lifecycle = {
+  running: false,
+  interval: null,
+  clearIntervalFn: null,
+  beforeExit: null,
+  capture: null,
+  recorder: null,
+  inFlight: null,
+  exitFlushed: false,
+};
+
+export function getRecorder({ projectRoot, config, recorderOpts } = {}) {
+  if (!isNonEmptyString(projectRoot)) {
+    if (disabledRecorder === null) disabledRecorder = makeDisabledRecorder();
+    return disabledRecorder;
+  }
+  const key = path.resolve(projectRoot);
+  lastProjectRoot = key;
+  const existing = recorders.get(key);
+  if (existing) return existing;
+  const opts = recorderOpts && typeof recorderOpts === 'object' ? recorderOpts : {};
+  const recorder = createRecorder({
+    ...opts,
+    root: segmentsRoot(key),
+    config,
+  });
+  recorders.set(key, recorder);
+  return recorder;
+}
+
+function detachLifecycle() {
+  if (lifecycle.interval !== null) {
+    (lifecycle.clearIntervalFn || clearInterval)(lifecycle.interval);
+  }
+  if (lifecycle.beforeExit !== null) {
+    process.removeListener('beforeExit', lifecycle.beforeExit);
+  }
+  if (lifecycle.capture && typeof lifecycle.capture.dispose === 'function') {
+    try { lifecycle.capture.dispose(); } catch {}
+  }
+  lifecycle.interval = null;
+  lifecycle.clearIntervalFn = null;
+  lifecycle.beforeExit = null;
+  lifecycle.capture = null;
+  lifecycle.recorder = null;
+  lifecycle.exitFlushed = false;
+  lifecycle.running = false;
+}
+
+export function startLifecycle({
+  projectRoot,
+  config,
+  recorder,
+  flushIntervalMs,
+  exitDeadlineMs,
+  registerCrashCapture: captureImpl,
+} = {}) {
+  // Idempotent restart: a second start replaces the wiring rather than
+  // stacking listeners/timers.
+  detachLifecycle();
+  const rec = recorder || getRecorder({ projectRoot, config });
+  if (isNonEmptyString(projectRoot)) lastProjectRoot = path.resolve(projectRoot);
+
+  const intervalMs = Number.isFinite(flushIntervalMs) && flushIntervalMs > 0
+    ? flushIntervalMs
+    : DEFAULT_FLUSH_INTERVAL_MS;
+  const deadlineMs = Number.isFinite(exitDeadlineMs) && exitDeadlineMs > 0
+    ? exitDeadlineMs
+    : DEFAULT_EXIT_DEADLINE_MS;
+  const installCapture = typeof captureImpl === 'function' ? captureImpl : registerCrashCapture;
+
+  // Reliability lane: the periodic flush has no deadline — it drains at
+  // the writer's own pace and is serialized with any other in-flight pump.
+  const onTick = () => {
+    const run = rec.flush();
+    lifecycle.inFlight = run;
+    run.finally(() => {
+      if (lifecycle.inFlight === run) lifecycle.inFlight = null;
+    });
+    // fire-and-forget: pump() never rejects, belt-and-suspenders anyway
+    run.catch(() => {});
+  };
+  const interval = setInterval(onTick, intervalMs);
+  if (typeof interval.unref === 'function') interval.unref();
+
+  // Exit lane: bounded flush. beforeExit re-fires while an async handler
+  // keeps work alive, so run it at most once — a slow writer must not
+  // turn telemetry into an exit hang.
+  const onBeforeExit = () => {
+    if (lifecycle.exitFlushed) return;
+    lifecycle.exitFlushed = true;
+    const run = rec.flush({ deadlineMs });
+    lifecycle.inFlight = run;
+    run.finally(() => {
+      if (lifecycle.inFlight === run) lifecycle.inFlight = null;
+    });
+    run.catch(() => {});
+  };
+  process.on('beforeExit', onBeforeExit);
+
+  // Crash capture is diagnostics, not emission — but stage 'off' means
+  // zero disk writes (the kill switch extends to disk), so it installs
+  // only when the stage is live at start time.
+  let capture = null;
+  if (resolveStage(config) !== 'off') {
+    try {
+      const ids = rec.health();
+      capture = installCapture({
+        root: observabilityRoot(path.resolve(projectRoot)),
+        writerId: ids.writer_id,
+        bootId: ids.boot_id,
+      });
+    } catch {
+      capture = null; // best-effort: capture failure never breaks lifecycle
+    }
+  }
+
+  lifecycle.running = true;
+  lifecycle.interval = interval;
+  lifecycle.clearIntervalFn = clearInterval;
+  lifecycle.beforeExit = onBeforeExit;
+  lifecycle.capture = capture;
+  lifecycle.recorder = rec;
+
+  async function stop() {
+    const pending = lifecycle.inFlight;
+    detachLifecycle();
+    if (pending) {
+      try { await pending; } catch {}
+    }
+  }
+
+  return { stop };
+}
+
+export function recorderHealth({ projectRoot } = {}) {
+  const key = isNonEmptyString(projectRoot)
+    ? path.resolve(projectRoot)
+    : lastProjectRoot;
+  const base = key && recorders.get(key) ? recorders.get(key).health() : makeDisabledRecorder().health();
+  const dropped = (base.dropped_stage_off || 0)
+    + (base.dropped_invalid || 0)
+    + (base.dropped_sanitized || 0)
+    + (base.dropped_oldest || 0)
+    + (base.dropped_write || 0)
+    + (base.dropped_sampled || 0);
+  return {
+    ...base,
+    emitted: base.accepted || 0,
+    dropped,
+    flushed: base.written || 0,
+    running: lifecycle.running === true,
+    project_root: key,
+    // Async handle for awaiting a lifecycle-triggered drain (tests, CLI
+    // status right after collect) — lifecycle state, not a counter.
+    in_flight: lifecycle.inFlight,
+  };
+}
+
+/** Test/reset seam: detach every handle and drop all memoized recorders. */
+export function resetForTests() {
+  detachLifecycle();
+  lifecycle.inFlight = null;
+  recorders.clear();
+  disabledRecorder = null;
+  lastProjectRoot = null;
+}

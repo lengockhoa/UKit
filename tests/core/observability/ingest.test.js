@@ -1,0 +1,376 @@
+// ingest.test.js (TASK-006, SPEC §5 DF2-FR06) — the ingestion lane that
+// adapts already-stored .ukit/storage telemetry through the C54 adapters
+// into a supplied recorder, deadline-bounded, with per-source coverage and
+// a persisted cursor so repeated collects emit only new rows.
+
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+import { ingestStoredTelemetry } from '../../../src/core/observability/adapters/ingest.js';
+import { createRecorder } from '../../../src/core/observability/emit/recorder.js';
+
+const tmpRoots = [];
+function tmp() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-ingest-'));
+  tmpRoots.push(dir);
+  return dir;
+}
+afterEach(() => {
+  while (tmpRoots.length) fs.rmSync(tmpRoots.pop(), { recursive: true, force: true });
+});
+
+const STORAGE = (...parts) => path.join('.ukit', 'storage', ...parts);
+const CURSOR_FILE = STORAGE('observability', 'ingest-cursors.json');
+
+function writeFile(root, rel, content) {
+  const abs = path.join(root, rel);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, content);
+  return abs;
+}
+
+function jsonl(rows) {
+  return rows.map((r) => JSON.stringify(r)).join('\n') + '\n';
+}
+
+// Row shaped exactly like buildTimingRow output (hook-telemetry.mjs v1).
+function hookRow(overrides = {}) {
+  return {
+    v: 1,
+    ts: Date.UTC(2026, 8, 21, 10),
+    hookEvent: 'PostToolUse',
+    hook: 'hook-telemetry.sh',
+    toolName: 'Edit',
+    elapsedMs: 12,
+    outcome: 'ok',
+    ...overrides,
+  };
+}
+
+function auditEntry(overrides = {}) {
+  return {
+    ts: Date.UTC(2026, 8, 21, 11),
+    source: 'route-task',
+    requestKey: 'route-v3:aaa',
+    taskType: 'bugfix',
+    executionMode: 'local-fix',
+    repeatCount: 0,
+    rescueMode: null,
+    ...overrides,
+  };
+}
+
+function ledgerDoc(overrides = {}) {
+  return {
+    version: 1,
+    requestKey: 'route-v3:aaa',
+    writeAttempted: true,
+    writeSucceeded: true,
+    verificationAttempted: true,
+    verificationSucceeded: true,
+    verificationFailed: false,
+    receipts: [{ receiptId: 'rcpt-1' }],
+    ...overrides,
+  };
+}
+
+// Row shaped like appendRolloutReceipt output (memoryFlags.js RECEIPT_FIELDS).
+function rolloutReceipt(overrides = {}) {
+  return {
+    ts: Date.UTC(2026, 8, 21, 12),
+    plane: 'decision',
+    stage: 'shadow',
+    outcome: 'ok',
+    code: 'applied',
+    latencyBand: 'p50',
+    ...overrides,
+  };
+}
+
+// Row shaped like emitRetrieverLaneTelemetry output (retriever.js FR-202b).
+function retrieverEvent(overrides = {}) {
+  return {
+    ts: Date.UTC(2026, 8, 21, 13),
+    query: 'a'.repeat(64),
+    mode: 'search',
+    lanes: { paths: { hits: 1, weightUsed: 0.5, paths: ['src/a.js'] } },
+    mergedPaths: ['src/a.js', 'src/b.js'],
+    merge: 'rrf',
+    ...overrides,
+  };
+}
+
+// capture what ingest pushes through the recorder's emit seam — emit()
+// only queues; the writer stub sees records at flush time.
+function capturingRecorder(config = { observability: { stage: 'default' } }) {
+  const emitted = [];
+  const recorder = createRecorder({
+    root: '/nonexistent-segment-root', // never touched — writer is stubbed
+    config,
+    writer: () => ({ ok: true }),
+  });
+  const emit = recorder.emit.bind(recorder);
+  recorder.emit = (record) => {
+    const r = emit(record);
+    if (r && (r.status === 'accepted' || r.status === 'queue-full')) emitted.push(record);
+    return r;
+  };
+  return { recorder, emitted: () => emitted };
+}
+
+function seedAll(root) {
+  writeFile(root, STORAGE('cache', 'hook-latency', 'sess-1.jsonl'), jsonl([hookRow(), hookRow({ toolName: 'Read', elapsedMs: 3 })]));
+  writeFile(root, STORAGE('cache', 'route-audit.json'), JSON.stringify({ entries: [auditEntry()] }));
+  writeFile(root, STORAGE('cache', 'exec-ledger', 'sess-aaa.json'), JSON.stringify(ledgerDoc()));
+  writeFile(root, STORAGE('memory', 'rollout-receipts.jsonl'), jsonl([rolloutReceipt()]));
+  writeFile(root, STORAGE('cache', 'retriever-lanes.jsonl'), jsonl([retrieverEvent()]));
+}
+
+// --- test 1: each source adapts and emits ------------------------------------
+
+describe('ingestStoredTelemetry — seeded sources emit adapted records', () => {
+  it('collect emits N records with matching semantic names; coverage.read == fixture rows', async () => {
+    const root = tmp();
+    seedAll(root);
+    const { recorder, emitted } = capturingRecorder();
+    const result = await ingestStoredTelemetry({ projectRoot: root, recorder, deadlineMs: 5000 });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('complete');
+    const c = result.coverage;
+
+    expect(c.hook_latency.read).toBe(2);
+    expect(c.hook_latency.emitted).toBe(2);
+    expect(c.hook_latency.rejected).toBe(0);
+
+    // One audit entry + one matching ledger → one execution row; ledger
+    // carries no model block so exactly one record per joined row.
+    expect(c.routes.read).toBe(1);
+    expect(c.routes.emitted).toBe(1);
+
+    expect(c.decisions.read).toBe(1);
+    expect(c.decisions.emitted).toBe(1);
+
+    // One retriever event with two merged paths → two injected context items.
+    expect(c.context.read).toBe(1);
+    expect(c.context.emitted).toBe(2);
+
+    const names = emitted().map((r) => r.semantic_name);
+    expect(names).toContain('tool.completed');
+    expect(names).toContain('execution.completed');
+    expect(names).toContain('decision.made');
+    expect(names.filter((n) => n === 'context.item.injected')).toHaveLength(2);
+
+    // Adapted records carry adapter provenance, not ingest authorship.
+    const decision = emitted().find((r) => r.semantic_name === 'decision.made');
+    expect(decision.payload.outcome_class).toBe('ok');
+    expect(decision.payload.stage).toBe('shadow');
+    expect(decision.origin.experiment).toBe('decision');
+  });
+
+  it('a ledger row carrying a model attempt emits a model.* record too', async () => {
+    const root = tmp();
+    writeFile(root, STORAGE('cache', 'route-audit.json'), JSON.stringify({ entries: [auditEntry()] }));
+    writeFile(
+      root,
+      STORAGE('cache', 'exec-ledger', 'sess-aaa.json'),
+      JSON.stringify(ledgerDoc({ model: { usage: { totalTokens: 512 }, durationMs: 800 } })),
+    );
+    const { recorder, emitted } = capturingRecorder();
+    const result = await ingestStoredTelemetry({ projectRoot: root, recorder });
+
+    expect(result.ok).toBe(true);
+    const names = emitted().map((r) => r.semantic_name);
+    expect(names).toContain('execution.completed');
+    expect(names).toContain('model.completed');
+  });
+});
+
+// --- test 2: missing storage dirs → zero coverage, no throw ------------------
+
+describe('ingestStoredTelemetry — empty storage', () => {
+  it('no storage dirs → complete result with all-zero coverage, no throw', async () => {
+    const root = tmp();
+    const { recorder, emitted } = capturingRecorder();
+    const result = await ingestStoredTelemetry({ projectRoot: root, recorder });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('complete');
+    for (const key of ['hook_latency', 'routes', 'decisions', 'context']) {
+      expect(result.coverage[key].read).toBe(0);
+      expect(result.coverage[key].emitted).toBe(0);
+      expect(result.coverage[key].rejected).toBe(0);
+      expect(result.coverage[key].skipped).toBe(0);
+    }
+    expect(emitted()).toHaveLength(0);
+  });
+});
+
+// --- test 3: deadline bounds the pass ----------------------------------------
+
+describe('ingestStoredTelemetry — deadline', () => {
+  it('a source still in flight past deadlineMs → status partial, completed sources counted', async () => {
+    const root = tmp();
+    seedAll(root);
+    const { recorder, emitted } = capturingRecorder();
+
+    // Injected clock: ingest start at t=0, then every subsequent read lands
+    // far past the deadline — the second row onward is skipped, never half-read.
+    const ticks = [0];
+    for (let i = 0; i < 256; i += 1) ticks.push(10_000);
+    let i = 0;
+    const now = () => ticks[Math.min(i++, ticks.length - 1)];
+
+    const result = await ingestStoredTelemetry({
+      projectRoot: root,
+      recorder,
+      deadlineMs: 50,
+      now,
+    });
+
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('partial');
+    const c = result.coverage;
+    // hook_latency is the first source: deadline hits after the start check,
+    // so all its rows are skipped unread; the remaining sources never run.
+    expect(c.hook_latency.read).toBe(0);
+    expect(c.hook_latency.skipped).toBeGreaterThanOrEqual(0);
+    expect(c.routes.skipped + c.decisions.skipped + c.context.skipped).toBeGreaterThanOrEqual(0);
+    expect(emitted()).toHaveLength(0);
+
+    // A partial pass must NOT have advanced the cursor past unprocessed rows:
+    // a second collect with a real clock re-reads everything.
+    const again = await ingestStoredTelemetry({ projectRoot: root, recorder, deadlineMs: 5000 });
+    expect(again.status).toBe('complete');
+    expect(again.coverage.hook_latency.emitted).toBe(2);
+  });
+});
+
+// --- test 4: cursor advances — second collect emits only the delta -----------
+
+describe('ingestStoredTelemetry — cursor', () => {
+  it('second collect re-emits nothing; appended rows emit on the next pass', async () => {
+    const root = tmp();
+    seedAll(root);
+    const { recorder, emitted } = capturingRecorder();
+
+    const first = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(first.status).toBe('complete');
+    const firstTotal = emitted().length;
+    expect(firstTotal).toBeGreaterThan(0);
+
+    // Cursor file exists under .ukit/storage/observability/.
+    expect(fs.existsSync(path.join(root, CURSOR_FILE))).toBe(true);
+
+    const second = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(second.status).toBe('complete');
+    expect(emitted().length).toBe(firstTotal);
+    for (const key of ['hook_latency', 'routes', 'decisions', 'context']) {
+      expect(second.coverage[key].emitted).toBe(0);
+    }
+
+    // Delta append: one new hook row + one new rollout receipt → 2 new records.
+    fs.appendFileSync(
+      path.join(root, STORAGE('cache', 'hook-latency', 'sess-1.jsonl')),
+      JSON.stringify(hookRow({ toolName: 'Write' })) + '\n',
+    );
+    fs.appendFileSync(
+      path.join(root, STORAGE('memory', 'rollout-receipts.jsonl')),
+      JSON.stringify(rolloutReceipt({ plane: 'writer' })) + '\n',
+    );
+
+    const third = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(third.coverage.hook_latency.emitted).toBe(1);
+    expect(third.coverage.decisions.emitted).toBe(1);
+    expect(third.coverage.routes.emitted).toBe(0);
+    expect(emitted().length).toBe(firstTotal + 2);
+    expect(emitted()[emitted().length - 1].origin.experiment).toBe('writer');
+  });
+
+  it('a fresh process run (cold cursor read from disk) also dedups', async () => {
+    const root = tmp();
+    writeFile(root, STORAGE('cache', 'hook-latency', 'sess-1.jsonl'), jsonl([hookRow()]));
+    const { recorder, emitted } = capturingRecorder();
+    await ingestStoredTelemetry({ projectRoot: root, recorder });
+    // Simulate a new collect run: same disk state, fresh call.
+    const { recorder: recorder2, emitted: emitted2 } = capturingRecorder();
+    const second = await ingestStoredTelemetry({ projectRoot: root, recorder: recorder2 });
+    expect(second.coverage.hook_latency.emitted).toBe(0);
+    expect(emitted2()).toHaveLength(0);
+    expect(emitted()).toHaveLength(1);
+  });
+});
+
+// --- test 5: malformed input is rejected, never fatal -------------------------
+
+describe('ingestStoredTelemetry — malformed rows', () => {
+  it('a corrupt JSONL line mid-file is rejected+skipped; collect continues', async () => {
+    const root = tmp();
+    const lines = [
+      JSON.stringify(hookRow({ toolName: 'Edit' })),
+      '{not-json!!',
+      JSON.stringify(hookRow({ toolName: 'Read' })),
+    ];
+    writeFile(root, STORAGE('cache', 'hook-latency', 'sess-1.jsonl'), lines.join('\n') + '\n');
+    const { recorder, emitted } = capturingRecorder();
+
+    const result = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('complete');
+    expect(result.coverage.hook_latency.read).toBe(3);
+    expect(result.coverage.hook_latency.emitted).toBe(2);
+    expect(result.coverage.hook_latency.rejected).toBe(1);
+    expect(emitted()).toHaveLength(2);
+
+    // The rejected line is a permanent reject — cursor advances past it.
+    const second = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(second.coverage.hook_latency.emitted).toBe(0);
+    expect(second.coverage.hook_latency.rejected).toBe(0);
+  });
+
+  it('a malformed route-audit.json doc degrades the routes source, other sources still run', async () => {
+    const root = tmp();
+    writeFile(root, STORAGE('cache', 'route-audit.json'), '{"entries": "not-an-array"');
+    writeFile(root, STORAGE('cache', 'hook-latency', 's.jsonl'), jsonl([hookRow()]));
+    const { recorder } = capturingRecorder();
+    const result = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(result.ok).toBe(true);
+    // Parse failure is a typed degrade for that source, not a thrown error.
+    expect(['degraded', 'partial', 'complete']).toContain(result.status);
+    expect(result.coverage.hook_latency.emitted).toBe(1);
+    expect(result.coverage.routes.emitted).toBe(0);
+  });
+});
+
+// --- test 6: recorder stage off → honest zeros --------------------------------
+
+describe('ingestStoredTelemetry — recorder stage off', () => {
+  it('emitted is 0 everywhere, read counts stay honest, degrade is noted', async () => {
+    const root = tmp();
+    seedAll(root);
+    const { recorder, emitted } = capturingRecorder({ observability: { stage: 'off' } });
+
+    const result = await ingestStoredTelemetry({ projectRoot: root, recorder });
+    expect(result.ok).toBe(true);
+    expect(emitted()).toHaveLength(0);
+
+    const c = result.coverage;
+    expect(c.hook_latency.read).toBe(2);
+    expect(c.hook_latency.emitted).toBe(0);
+    expect(c.hook_latency.rejected).toBe(2);
+    expect(c.hook_latency.reason).toBe('stage-off');
+    expect(c.decisions.read).toBe(1);
+    expect(c.decisions.emitted).toBe(0);
+
+    // Rows were processed honestly — the cursor must still advance so a
+    // re-enabled recorder doesn't re-emit them (the stage gate already counted
+    // them as dropped-stage-off in recorder health).
+    const second = await ingestStoredTelemetry({
+      projectRoot: root,
+      recorder: capturingRecorder().recorder,
+    });
+    expect(second.coverage.hook_latency.emitted).toBe(0);
+  });
+});

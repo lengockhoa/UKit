@@ -1,6 +1,6 @@
 # TASK-005 — Recorder lifecycle: memoized recorder, interval/exit flush, health
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Wave: `3`
 - Owner: `-`
@@ -23,6 +23,7 @@ queue/write/drop/flush counters for status/doctor.
 - `src/core/observability/emit/lifecycle.js` — NEW: `getRecorder`, `startLifecycle({flushIntervalMs?,exitDeadlineMs?}) → {stop()}`, `recorderHealth() → counters`, `resetForTests()`. Segment root = `<projectRoot>/.ukit/storage/observability/segments`.
 
 ## Progress
+- 2026-09-26T11:40:00+07:00 · milestone: green — lifecycle suite 10/10, recorder suite green · last-green: lifecycle.test.js 10/10 + recorder.test.js 14/14 · files: src/core/observability/emit/lifecycle.js, src/core/observability/emit/recorder.js, tests/core/observability/lifecycle.test.js, docs/AI_HANDOFF/tasks/TASK-005.md · drift: recorder.js touched — health() needed boot_id/writer_id ids for crash-capture wiring + flushes/last_flush counters for recorderHealth(); also fixed latent writeBounded bug where unbounded flush() short-circuited to 'deadline' (interval flush depends on it)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -76,3 +77,50 @@ Segment root convention follows existing `.ukit/storage/` layout (bounded dirs l
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: ExecTask005 (omp:task)
+SUMMARY: `emit/lifecycle.js` — memoized `getRecorder` per project root (disabled recorder when root missing, `recorder-disabled` drops), `startLifecycle` wiring unref'd 30s interval flush (unbounded drain), `beforeExit` flush bounded by 2s deadline (re-entry guarded — beforeExit re-fires while an async handler keeps the loop alive), stage-gated crash capture under `.ukit/storage/observability/` (off = zero disk writes), `recorderHealth()` merging recorder counters with `emitted`/`dropped`/`flushed` aliases + `in_flight` handle, `resetForTests()`. `recorder.js`: health() now exposes `boot_id`/`writer_id` (crash-capture ids) + `flushes`/`last_flush`; fixed latent `writeBounded` bug where a non-finite budget (bare `flush()`, the interval path) returned 'deadline' without ever awaiting the write.
+TEST_PLAN_FOLLOWED: task §"Test Cases" — all 7 covered (1→memoization, 2→interval flush via fake timers into active.jsonl, 3→slow writer + 50ms exit deadline → partial/deadline, 4→registerCrashCapture spy + dispose on stop, 5→stage off: dropped/stage-off + zero disk writes, 6→queue_depth/emitted/dropped/flushed/write_failures counters, 7→null config inert) + 3 extra (missing-root disabled recorder, handle-leak listener counts, resetForTests).
+FILES_CHANGED:
+  - src/core/observability/emit/lifecycle.js: NEW — getRecorder/startLifecycle/recorderHealth/resetForTests/observabilityRoot/segmentsRoot
+  - src/core/observability/emit/recorder.js: health() exposes ids + flushes/last_flush; writeBounded unbounded-budget fix
+  - tests/core/observability/lifecycle.test.js: NEW — 10 tests
+
+RED_OUTPUT:
+  FAIL  tests/core/observability/lifecycle.test.js
+  Error: Failed to load url ../../../src/core/observability/emit/lifecycle.js ... Does the file exist?
+   Test Files  1 failed (1)
+        Tests  no tests
+
+VERIFICATION:
+  command: npx vitest run tests/core/observability/lifecycle.test.js tests/core/observability/recorder.test.js
+  result: 24 pass / 0 fail
+  output_excerpt: |
+    ✓ tests/core/observability/lifecycle.test.js (10 tests) 75ms
+    ✓ tests/core/observability/recorder.test.js (14 tests) 225ms
+    Test Files  2 passed (2)
+         Tests  24 passed (24)
+
+  command: npx vitest run tests/core/observability
+  result: 486 pass / 2 fail — both in rollout.test.js, PRE-EXISTING (verified identical on clean tree via stash: `yarn vitest` spawn + `yarn docs:render:check` env failures; unrelated to this task — spawn env, not code)
+  output_excerpt: |
+    × rollout — security gates independent > recorder+projector force-enabled … → error Command "vitest" not found.
+    × rollout — version + artifact + docs parity > npm pack … docs:render:check green → Command failed with exit code 1.
+    Test Files  1 failed | 23 passed (24)
+         Tests  2 failed | 486 passed (488)
+    [baseline clean-tree run: 2 failed | 6 passed (8) — identical failures]
+
+ISSUES:
+  - writeBounded had a latent defect: bare `flush()` (no deadline → remaining=Infinity) short-circuited to 'deadline' and never wrote. All prior callers passed deadlineMs so it was unexercised; the interval flush depends on the unbounded path. Fixed: non-finite budget awaits writePromise directly; non-positive still returns 'deadline'. recorder.test.js 14/14 still green.
+  - Crash capture is stage-gated at startLifecycle: stage 'off' → no crashes/ dir (test 5's "zero disk writes"). A runtime stage promotion mid-process does not retro-install capture — documented in module header.
+  - `.ukit/storage/` already covered by `/.ukit/` via ensureGitignore.js WANTED list — no new ignore machinery added, per planner note.
+  - 2 rollout.test.js failures are environmental (yarn spawn / docs render), identical on the clean base tree — flagged for the orchestrator, out of scope here.
+HANDOFF_TO_REVIEWER: yes — all task verification commands pass for touched surface
+NEXT: ready for review (STATUS: DONE)

@@ -139,6 +139,8 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     dropped_sampled: 0,
     pending_sampled: 0,
     config_invalid_reported: false,
+    flushes: 0,
+    last_flush: null,
     last_error: null,
   };
 
@@ -287,7 +289,11 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
       .then(() => write(record))
       .then((r) => (r && r.ok ? 'ok' : (r && r.reason) || 'write-failed'))
       .catch(() => 'write-failed');
-    if (!Number.isFinite(budgetMs) || budgetMs <= 0) return 'deadline';
+    if (!Number.isFinite(budgetMs) || budgetMs <= 0) {
+      // No deadline (Infinity) → await the write unbounded; a non-positive
+      // budget reports deadline without starting another write race.
+      return Number.isFinite(budgetMs) ? 'deadline' : writePromise;
+    }
     let timer;
     try {
       return await Promise.race([
@@ -381,7 +387,10 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     const run = pump(deadlineMs);
     state.pumping = run;
     try {
-      return await run;
+      const result = await run;
+      state.flushes += 1;
+      state.last_flush = result;
+      return result;
     } finally {
       if (state.pumping === run) state.pumping = null;
     }
@@ -389,6 +398,10 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
 
   function health() {
     return {
+      boot_id: state.boot_id,
+      writer_id: state.writer_id,
+      flushes: state.flushes,
+      last_flush: state.last_flush,
       stage: resolveStage(config),
       queue_depth: state.queue.length,
       queue_bound: bound,

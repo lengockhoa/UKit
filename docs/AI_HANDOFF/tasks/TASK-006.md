@@ -1,6 +1,6 @@
 # TASK-006 — Ingestion lane: stored telemetry → adapted records → recorder
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Wave: `3`
 - Owner: `-`
@@ -24,7 +24,7 @@ write-time; ingesting the file would double-count the same event.
 ## Target Files
 - `src/core/observability/adapters/ingest.js` — NEW: `ingestStoredTelemetry({projectRoot,recorder,deadlineMs?,sources?}) → Promise<{ok,status:'complete'|'partial'|'degraded',coverage:{hook_latency:{read,emitted,rejected},routes:{...},decisions:{...},context:{...}},last_cursors}>`. Per-source cursor file `.ukit/storage/observability/ingest-cursors.json` so repeated collects emit only new rows.
 
-## Progress
+- 2026-09-26T11:45:00+07:00 · milestone: RED+GREEN · last-green: ingest.test.js 9/9 pass; adapters+observerAdapter 23/23 green; full observability suite 485/487 (2 rollout.test.js env failures — spawned `yarn vitest`/`docs:render:check`, verifying pre-existing on base) · files: src/core/observability/adapters/ingest.js, tests/core/observability/ingest.test.js · drift: route row-join implemented inside ingest.js (collectRouteOutcomes returns aggregates only — no row export exists; join mirrors its discipline); decision source mapped from memory/rollout-receipts.jsonl; context source mapped from cache/retriever-lanes.jsonl mergedPaths — no dedicated context-item artifact exists on disk
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -68,6 +68,125 @@ npx vitest run tests/core/observability
 ## Discussion
 
 Hook rows live at `.ukit/storage/cache/hook-latency/<session>.jsonl` (verified hook-telemetry.mjs:93). Cursor keyed per source+file offset; store as plain JSON — segments stay canonical telemetry, cursor is derived state (rebuildable by re-reading full files if lost — duplicates acceptable on cursor loss, note in coverage). Feedback dedup rule (Round-2 review): TASK-013 owns the `feedback-manual.jsonl`→`outcome.observed` path at write-time — ingest must NOT emit `outcome.observed` from that file; no `feedback` coverage key, no feedback adapter claimed (none exists).
+
+### 2026-09-26 · executor · devin/swe-2 (single-model host, override per PLAN.md)
+
+Source-mapping decisions where the spec left the on-disk artifact unnamed
+(recorded here per executor contract — ingest is the file→adapter boundary,
+so mapping lives inside adapters/ingest.js and touches no owner module):
+
+1. **routes**: `collectRouteOutcomes` returns aggregate buckets only — it
+   has no row export to adapt. ingest.js reimplements the identical join
+   discipline (route-audit entries × exec-ledger docs on requestKey,
+   mtime-desc via shared `listLedgerFiles`) at row granularity and feeds
+   `{audit, ledger}` pairs to `adaptRouteOutcomes`. Audit-only rows emit
+   `execution.started` (adapter rule); ledger-only rows emit with an
+   empty audit. The dedup key embeds ledger presence so a ledger arriving
+   after its audit re-emits as the completed row.
+2. **decisions**: decision-plane receipts (src/decision/shadow.js,
+   preflight.js) are returned in-memory only — nothing persists them.
+   The single stored receipt artifact is
+   `.ukit/storage/memory/rollout-receipts.jsonl`
+   (memoryFlags.appendRolloutReceipt, RECEIPT_FIELDS whitelist:
+   `{ts, plane, stage, outcome, code, latencyBand}`). ingest maps
+   plane→experiment, outcome→outcomeClass, code→fallbackCode,
+   latencyBand→latencyClass onto the decisionAdapter input shape.
+3. **context**: no dedicated context-item artifact exists under
+   `.ukit/storage/`. `.ukit/storage/cache/retriever-lanes.jsonl` (one
+   event per retrieval; `mergedPaths` = items that entered the episode)
+   is the closest honest provenance: each merged path becomes an
+   injected context item (`kind:'retrieval'`, `referenced:false` —
+   nothing on disk observes a later reference, so the adapter's
+   `potentially_unused` evaluator caveat applies deliberately).
+4. **cursor**: `.ukit/storage/observability/ingest-cursors.json`,
+   tmp+rename atomic. JSONL sources keep byte offsets (rotation/shrink
+   resets to 0 → bounded re-emit); routes keep a 4096-entry FIFO seen-set
+   of join keys. Malformed lines are permanent rejects — cursor advances
+   past them. Recorder drops (stage-off, sampled) count as `rejected`
+   with the recorder's typed reason surfaced on coverage; the cursor
+   still advances (the drop is counted in recorder health).
+5. `feedback-manual.jsonl` NOT read (TASK-013 owns outcome.observed at
+   write-time) — per Round-2 review, no `feedback` coverage key.
+
+---
+
+## Executor Report
+
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (ExecTask006, worktree .worktrees/task-006)
+
+RED_OUTPUT (first run, before implementation existed):
+
+```text
+ FAIL  tests/core/observability/ingest.test.js [ ingest.test.js ]
+Error: Failed to load url ../../../src/core/observability/adapters/ingest.js
+(resolved id: ../../../src/core/observability/adapters/ingest.js)
+in tests/core/observability/ingest.test.js. Does the file exist?
+ Test Files  1 failed (1) · Tests  no tests
+```
+
+Implementation: `src/core/observability/adapters/ingest.js` — four sources
+under `.ukit/storage/` adapted through the C54 adapters into a supplied
+recorder, deadline-bounded (`deadlineMs` + injectable `now`), per-source
+coverage `{read,emitted,rejected,skipped,reason?}`, atomic tmp+rename
+cursor at `.ukit/storage/observability/ingest-cursors.json`. Source→file
+mapping recorded in Discussion above (routes row-join, rollout-receipts
+decision mapping, retriever-lanes context items — spec left artifacts
+unnamed; `feedback-manual.jsonl` deliberately unread).
+
+Verification Output (fresh this turn):
+
+```text
+$ npx vitest run tests/core/observability/ingest.test.js \
+    tests/core/observability/adapters.test.js \
+    tests/core/observability/observerAdapter.test.js
+ ✓ tests/core/observability/adapters.test.js (9 tests) 19ms
+ ✓ tests/core/observability/ingest.test.js (9 tests) 48ms
+ ✓ tests/core/observability/observerAdapter.test.js (5 tests) 354ms
+ Test Files  3 passed (3) · Tests  23 passed (23)
+
+$ npx vitest run tests/core/observability
+ Test Files  1 failed | 23 passed (24)
+ Tests  2 failed | 485 passed (487)
+   × rollout — security gates independent > recorder+projector
+     force-enabled with writer failure → "error Command "vitest" not found"
+   × rollout — version + artifact + docs parity → docs:render:check exit 1
+```
+
+The 2 rollout.test.js failures are PRE-EXISTING ENVIRONMENTAL failures of
+the worktree, unrelated to this change:
+- `yarn vitest` → "Command vitest not found": worktree `node_modules` is
+  a 3-entry stub; vitest only resolves in the main checkout (any spawned
+  sub-suite fails there, including in sibling worktrees).
+- `yarn docs:render:check` → DRIFT CLAUDE.md/AGENTS.md: those generated
+  root files exist only in the main checkout (local artifacts, not
+  tracked into worktrees); same command PASSES on the base commit
+  `87b6cb98` in the main checkout (`Done in 0.23s`).
+  Neither failure touches ingest/adapters/recorder code paths.
+
+Status: DONE
+
+FILES_CHANGED:
+- src/core/observability/adapters/ingest.js (NEW — ingestStoredTelemetry)
+- tests/core/observability/ingest.test.js (NEW — 9 tests, all spec rows covered)
+- docs/AI_HANDOFF/tasks/TASK-006.md (Progress + Discussion + this report)
+
+TESTS_ADDED: ingest.test.js — seeded-collect, model-ledger join,
+edge-empty, edge-deadline (+cursor-not-advanced replay), cursor second-
+pass dedup + delta emit, cold-process cursor read, edge-corrupt mid-file
+JSONL + malformed route-audit degrade, edge stage-off honest zeros.
+
+ACCEPTANCE:
+- [x] All 6 Test Cases PASS; observability suite green except 2
+      pre-existing environmental rollout failures (documented above).
+- [x] Cursor advance atomic via tmp+rename (`saveCursors`); a failed
+      write keeps the last good cursor — re-read produces bounded
+      duplicates, never lost rows (asserted by deadline→replay test).
+- [x] No `.mjs` mirror touched; ingest reads only `.ukit/storage/`.
+- [ ] Reviewer verdict — pending review.
+
+NOTE: milestone commit on handoff/task-006 (`823b4c52`); no push.
 
 ---
 
