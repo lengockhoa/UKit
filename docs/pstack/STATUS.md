@@ -62,3 +62,17 @@ Allowed statuses are `Planned`, `Ready`, `In progress`, `Blocked`, `Implemented`
 ## Update Protocol
 
 When a milestone begins, update this board and its stream specification. Store compact exit evidence here; detailed source history belongs in `docs/WORKLOG.md` under normal project rules. Never duplicate mutable configuration values in this status file.
+
+## C83 — pstack advisor study (2026-09-27)
+
+Cycle C83 produced an evidence-anchored advisor study of pstack mechanisms vs UKit current
+source — docs only, no product changes. Deliverables live in `docs/pstack/c82/`:
+ground-truth audit, telemetry re-measurement, 13-mechanism gap analysis (10 wire / 2 reuse /
+1 fix — zero drop or replace), 23-playbook census (9 adopt / 6 merge / 8 defer / 0 drop),
+unified playbook architecture spec (15 work groups), file-ready drafts for all 15 playbooks,
+executable backlog (BL-001..BL-032), eval matrix + fixture corpus, integration matrix
+(45 cells + runtime edges — zero playbook cells PROVEN LIVE today), and a 6-phase
+evidence-gated roadmap (P1 join/router fixes → P2 vertical slice → P3 verification/review
+policy → P4 expansion → P5 eval spine → P6 autonomous-run/release). Start reading at
+`docs/pstack/c82/ADVISOR_REPORT.md` — its `## Risks and Open Questions` section is the
+risks register.

@@ -1,8 +1,8 @@
 # TASK-008 — Advisor report (with risks register) + STATUS.md pointer
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
-- Owner: `-`
+- Owner: `omp:task Exec008-3`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-008, FR-013, §7, §12
@@ -27,6 +27,8 @@ consolidation, not new analysis.
 ## Progress
 
 <!-- append milestone entries per RULES.md -->
+- 2026-09-27T12:15+07:00 · milestone: report-draft · last-green: ADVISOR_REPORT.md written — sections Decisions/Roadmap/Backlog/Risks present; 27 M-rows, 25 PB-U lines; STATUS.md C83 block appended · files: docs/pstack/c82/ADVISOR_REPORT.md, docs/pstack/STATUS.md · drift: none
+
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -91,3 +93,51 @@ risks register is a named section inside this file (SPEC §14) rather than a sep
 the task inside the validator's target-file budget while FR-013's content requirement is
 unchanged; the report must carry the economics framing (what the recommended path costs vs buys)
 since that's the owner's stated decision criterion.
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task Exec008-3
+SUMMARY: Wrote docs/pstack/c82/ADVISOR_REPORT.md — the owner-facing consolidation of all ten
+  c82 deliverables: five headline findings, all 13 mechanism decisions (M01-M13 named), the
+  23→15 playbook taxonomy (every PB-U01..U23 named, deferred cluster itemized), owner-claims-
+  vs-source diff table (incl. stale routeParity manifest claim), routing-taxonomy answer
+  (direct vs handoff not conflated — the defect is the implicit fast path), 6-phase roadmap
+  with economics framing, first-5 backlog tasks with why (BL-006 + BL-003/004/005/007 +
+  BL-001/002 + BL-008), INCONCLUSIVE list, and a 10-row Risks and Open Questions register
+  (each naming its resolving experiment/observation). Appended one dated C83 pointer block to
+  docs/pstack/STATUS.md (append-only diff).
+TEST_PLAN_FOLLOWED: task §Test Cases — doc-contract checks only (no code-under-test); RED =
+  pre-write `test -f ADVISOR_REPORT.md` absent (file created this turn).
+FILES_CHANGED:
+  - docs/pstack/c82/ADVISOR_REPORT.md: new deliverable (sections above)
+  - docs/pstack/STATUS.md: appended `## C83 — pstack advisor study (2026-09-27)` block (+14 lines, zero deletions)
+  - docs/AI_HANDOFF/tasks/TASK-008.md: status ready→pending_review, owner, Progress milestone, this report
+  - docs/AI_HANDOFF/INDEX.md: TASK-008 row status → pending_review
+TESTS_ADDED:
+  - none (doc/research deliverable; doc-contract checks run via Verification Commands)
+VERIFICATION:
+  command: all six Verification Commands run verbatim in the worktree
+  result: doc-contract commands all PASS; yarn test:release-core exit 1 — environmental/pre-existing only
+  output_excerpt: |
+    sections: '## Decisions' '## Roadmap' '## Backlog' '## Risks and Open Questions' all present, no MISSING
+    grep -cE 'M(0[1-9]|1[0-3])' → 27 (>=13; every M01-M13 named)
+    grep -c 'PB-U' → 25 (>=23; every PB-U01..U23 named)
+    grep -ciE 'experiment|to resolve' → 12 (>= 10 risk rows; each risk names its resolving experiment)
+    STATUS.md: 'C83' + 'docs/pstack/c82/' both present; git diff = 14 insertions, 0 deletions (append-only)
+    git status --porcelain -- src scripts bin .claude template_project template_user → 0
+    yarn test:release-core: after repairing worktree env (node bin/ukit install + yarn install —
+    worktree shipped without node_modules/generated artifacts):
+      Test Files 8 failed | 404 passed (412); Tests 12 failed | 5868 passed (5880)
+    Comparison: TASK-007 recorded 10 files/14 tests failed in the same repaired-env class, and
+    main-checkout baseline 8 files/8 tests. Same failure class (configDocsSync/contextDocsParity/
+    instructionRender/ownersInventory/rollout parity — pre-existing main baseline); zero failures
+    reference docs/pstack/c82/ or any file in this diff. Docs-only diff cannot affect product tests.
+ISSUES: none in scope. Pre-existing main baseline is red (8 tests per TASK-007's record);
+  worktree env was repaired (ukit install + yarn install — both gitignored/generated, not part of the diff).
+HANDOFF_TO_REVIEWER: yes — Status set to pending_review in INDEX.md; reviewer must differ from devin/swe-2.
+NEXT: ready for review — final wave task; cycle deliverable set complete pending review.
+```

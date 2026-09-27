@@ -16,7 +16,7 @@ Cycle: C83 — pstack-mechanisms→UKit advisor study + playbook-catalog expansi
 |TASK-005 | Playbook task backlog (10-field format) | - | M | pending_review | omp:task Exec005-3 | - | tasks/TASK-005.md |
 |TASK-006 | Eval matrix + routing/behavior fixtures | - | M | pending_review | omp:task Exec006-3 | - | tasks/TASK-006.md |
 |TASK-007 | Playbook roadmap (6 phases) | - | M | pending_review | omp:task Exec007-3 | - | tasks/TASK-007.md |
-|TASK-008 | Advisor report + risks register + STATUS.md pointer | - | M | ready | - | - | tasks/TASK-008.md |
+|TASK-008 | Advisor report + risks register + STATUS.md pointer | - | M | pending_review | omp:task Exec008-3 | - | tasks/TASK-008.md |
 |TASK-009 | pstack playbook census (23 playbooks) | - | L | pending_review | omp:task Exec009-3 | - | tasks/TASK-009.md |
 |TASK-010 | Playbook drafts (15 work groups, file-ready) | - | L | pending_review | omp:task Exec010-3 | - | tasks/TASK-010.md |
 |TASK-011 | Integration matrix (playbook × engine × edge) | - | M | pending_review | omp:task Exec011-3 | - | tasks/TASK-011.md |
