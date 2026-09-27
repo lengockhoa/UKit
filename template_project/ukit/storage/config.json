@@ -234,6 +234,7 @@
     "escalation": {
       "enabled": true,
       "debugLoopThreshold": 2,
+      "laneDeepening": true,
       "tierOrder": [
         "lite",
         "code",

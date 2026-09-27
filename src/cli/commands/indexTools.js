@@ -226,6 +226,13 @@ export async function runIndexTools({ projectRoot, argv = [] }) {
     if (nextDisplay) {
       console.log(`next: ${nextDisplay}`);
     }
+    // BL-018: the fix-loop escalation lane — 'blocked' on exhaustion.
+    if (result.routeSummary?.escalatedLane) {
+      console.log(`escalatedLane: ${result.routeSummary.escalatedLane}`);
+      if (result.routeSummary.escalateReason) {
+        console.log(`escalateReason: ${result.routeSummary.escalateReason}`);
+      }
+    }
     if (result.routeSummary?.delegateHint) {
       console.log(`delegate: ${result.routeSummary.delegateHint}`);
     }

@@ -141,6 +141,7 @@ export async function collectFeedbackEvents(projectRoot, { limitLedgers = 500, m
       const base = {
         ts: typeof entry.ts === 'number' ? entry.ts : 0,
         requestKey: typeof entry.requestKey === 'string' ? entry.requestKey : undefined,
+        routeFingerprint: typeof entry.routeFingerprint === 'string' ? entry.routeFingerprint : undefined,
         targetFile: typeof entry.targetFile === 'string' ? entry.targetFile : undefined,
         taskType: typeof entry.taskType === 'string' ? entry.taskType : undefined,
         executionMode: typeof entry.executionMode === 'string' ? entry.executionMode : undefined,
@@ -159,13 +160,14 @@ export async function collectFeedbackEvents(projectRoot, { limitLedgers = 500, m
     }
 
     // re-route: audit is newest-first — entry i is the later entry, i+1 the
-    // previous one for the same promptFingerprint + targetFile.
+    // previous one for the same routeFingerprint (BL-018: the fingerprint
+    // join, not promptFingerprint + targetFile — same-symptom detection keys
+    // on routeFingerprint/requestKey, never session-wide counters).
     for (let i = 0; i < auditEntries.length - 1; i += 1) {
       const later = auditEntries[i];
       const prev = auditEntries[i + 1];
-      if (typeof later.promptFingerprint !== 'string' || !later.promptFingerprint) continue;
-      if (later.promptFingerprint !== prev.promptFingerprint) continue;
-      if (later.targetFile !== prev.targetFile) continue;
+      if (typeof later.routeFingerprint !== 'string' || !later.routeFingerprint) continue;
+      if (later.routeFingerprint !== prev.routeFingerprint) continue;
       if (later.wideningBlocked === true) continue;
       const prevMode = prev.executionMode;
       const newMode = later.executionMode;
@@ -174,6 +176,7 @@ export async function collectFeedbackEvents(projectRoot, { limitLedgers = 500, m
         ts: typeof later.ts === 'number' ? later.ts : 0,
         kind: 're-route',
         requestKey: typeof later.requestKey === 'string' ? later.requestKey : undefined,
+        routeFingerprint: later.routeFingerprint,
         targetFile: typeof later.targetFile === 'string' ? later.targetFile : undefined,
         taskType: typeof later.taskType === 'string' ? later.taskType : undefined,
         executionMode: typeof later.executionMode === 'string' ? later.executionMode : undefined,

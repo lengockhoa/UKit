@@ -69,8 +69,13 @@ import {
   ROUTE_SHADOW_QUESTIONS,
   deriveRouteFields,
 } from './route-resolver.mjs';
-import { resolvePlaybookRoute } from './playbook-registry.mjs';
+import { resolvePlaybookRoute, loadRegistry } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
+import {
+  applyFixLoopEscalation,
+  isFixLoopEscalationDue,
+  isLiveSymptomRoute,
+} from './fix-loop-escalation.mjs';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline now
 // live in route-resolver.mjs — the same module skill-router.sh imports, so both
@@ -1045,8 +1050,11 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     useIndexedContext,
     previousContextSnapshot,
     recentOutputSnapshot,
-    previousRouteSummary: null,
+    previousRouteSummary: normalizedInput.previousRouteSummary ?? null,
     escalationConfig,
+    // BL-018: caller-injected seams — the in-process entry accepts a prior
+    // emission (exhaustion check) and a stubbed decision/registrar for tests.
+    escalationDecision: normalizedInput.escalationDecision ?? null,
     sessionId: normalizedInput.sessionId ?? null,
     indexGeneratedAtMs,
     historySignals,
@@ -1278,6 +1286,24 @@ async function main() {
         config: escalationConfig,
         targetFile: cachedRouteState.routingContext?.targetFile ?? null,
       });
+      // BL-018: re-run the fix-loop transition on the rescued summary — a
+      // refreshed fixLoopCount may trip, escalate, or exhaust (BLOCKED); the
+      // cached summary doubles as the previous emission for exhaustion.
+      if (isFixLoopEscalationDue({ historySignals: rescuedRouteSummary.historySignals, config: escalationConfig })) {
+        await applyFixLoopEscalation({
+          routeSummary: rescuedRouteSummary,
+          routingContext: cachedRouteState.routingContext ?? {},
+          previousRouteSummary: cachedRouteState.routeSummary,
+          config: escalationConfig,
+          ask: ({ batch }) => askFixLoopEscalationDecision({
+            rootDir,
+            config: escalationConfig,
+            batch,
+          }),
+          appendReceipt: (receipt) => appendDecisionReceipt(rootDir, receipt),
+          runtimeForensicsPresent: await runtimeForensicsRegistered({ projectRoot: rootDir }),
+        });
+      }
       appendRiskEscalationSegment(rescuedRouteSummary);
     }
     const sharedState = {
@@ -1780,6 +1806,55 @@ export async function runRouteDecisionShadow({
   });
   return receipt;
 }
+
+// BL-018 (SPEC FR-006): the fix-loop escalation's `ask` seam — one bounded
+// laneDeepening/verificationDepth batch through the same installed CLI the
+// shadow pass spawns. Unlike the shadow, the ESCALATION consumes the typed
+// answer (the deterministic policy already decided to escalate; the model
+// only picks the deeper lane). Every failure degrades to a typed
+// 'unavailable' result → deterministic fallback, never a throw.
+async function askFixLoopEscalationDecision({
+  rootDir = process.cwd(),
+  config = null,
+  batch = null,
+  spawnImpl = spawnSync,
+} = {}) {
+  try {
+    const cliPath = process.env.UKIT_DECISION_CLI_PATH || UNIC_DECISION_CLI_PATH;
+    const timeoutMs = Math.min(
+      Math.max(500, (Number.isFinite(batch?.deadlineMs) ? batch.deadlineMs : 2000) + 1000),
+      DECISION_SHADOW_TIMEOUT_CAP_MS + 1000,
+    );
+    const spawned = spawnImpl(
+      process.execPath,
+      [cliPath, '--root', rootDir],
+      {
+        cwd: rootDir,
+        input: JSON.stringify(batch),
+        encoding: 'utf8',
+        timeout: timeoutMs,
+      },
+    );
+    if (spawned && !spawned.error && spawned.status === 0 && spawned.stdout) {
+      return JSON.parse(spawned.stdout);
+    }
+    return { status: 'unavailable', fallbackCode: 'adapter-spawn-failed', answers: [] };
+  } catch {
+    return { status: 'unavailable', fallbackCode: 'adapter-spawn-failed', answers: [] };
+  }
+}
+
+// Whether a `runtime-forensics` playbook file resolves through the registry —
+// BL-023 owns the file; until it lands every install degrades to 'missing'
+// and the lane-deepening still applies (SPEC §14).
+async function runtimeForensicsRegistered({ projectRoot = null } = {}) {
+  try {
+    const records = await loadRegistry({ projectRoot, homeDir: os.homedir() });
+    return records.some((record) => record?.frontmatterValid && record?.playbookId === 'runtime-forensics');
+  } catch {
+    return false;
+  }
+}
 // BL-017 (SPEC FR-005, hook path): the detached shadow pass skill-router.sh
 // spawns per emitted route (`node route-task.mjs --decision-shadow --root R`).
 // It re-reads the persisted route state + merged config and replays the same
@@ -1973,6 +2048,9 @@ async function finalizeTaskRoute({
   projectVerification = null,
   cachedContextResult = null,
   cachedVerificationPlan = null,
+  // BL-018: injected decision/registrar seams — hook callers leave both null
+  // (real adapter + real registry); tests stub them for deterministic lanes.
+  escalationDecision = null,
   useIndexedContext = true,
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
@@ -2119,7 +2197,34 @@ async function finalizeTaskRoute({
     config: escalationConfig,
     targetFile: routingContext.targetFile ?? null,
   });
-  // BL-013: decisions.tsv feature packet — bounded counters/enums via the
+  // BL-018 (SPEC FR-006): fix-loop escalation. historySignals.fixLoopCount is
+  // fingerprint-joined (same routeFingerprint/requestKey, never session-wide);
+  // at debugLoopThreshold the lane deepens via the laneDeepening/
+  // verificationDepth question, endpoint-down → deterministic fallback
+  // (fallback:tier-bump), deeper-lane exhaustion → BLOCKED. Runs after the
+  // tier-bump application so both fallback surfaces coexist honestly.
+  const laneEscalationDue = isFixLoopEscalationDue({
+    historySignals: routeSummary.historySignals,
+    config: escalationConfig,
+  });
+  if (laneEscalationDue) {
+    await applyFixLoopEscalation({
+      routeSummary,
+      routingContext,
+      previousRouteSummary,
+      config: escalationConfig,
+      ask: escalationDecision?.ask
+        ?? (({ batch }) => askFixLoopEscalationDecision({
+          rootDir: absoluteRoot,
+          config: escalationConfig,
+          batch,
+        })),
+      appendReceipt: escalationDecision?.appendReceipt
+        ?? ((receipt) => appendDecisionReceipt(absoluteRoot, receipt)),
+      runtimeForensicsPresent: escalationDecision?.runtimeForensicsPresent
+        ?? await runtimeForensicsRegistered({ projectRoot: absoluteRoot }),
+    });
+  }
   // ledger's typed receipt writer (consumed signature, ledger unchanged).
   // Emitted only when extraction actually ran on a transcript pointer — a
   // route with no transcript (missing-transcript-path) stays byte-identical:
@@ -2227,6 +2332,14 @@ function printRouteState(state) {
     console.log(`escalatedTier: ${state.routeSummary.escalatedTier}`);
     if (state.routeSummary.escalationReason) {
       console.log(`escalationReason: ${state.routeSummary.escalationReason}`);
+    }
+  }
+  // BL-018: the deeper lane surface — 'blocked' is the exhaustion verdict,
+  // otherwise a lane from FIX_LOOP_LANE_CANDIDATES.
+  if (state.routeSummary?.escalatedLane) {
+    console.log(`escalatedLane: ${state.routeSummary.escalatedLane}`);
+    if (state.routeSummary.escalateReason) {
+      console.log(`escalateReason: ${state.routeSummary.escalateReason}`);
     }
   }
   if (state.routeSummary?.visionLane) {
@@ -4764,6 +4877,16 @@ export function compactRouteSummary(routeSummary = null) {
       escalatedTier: routeSummary.escalatedTier,
       escalationReason: routeSummary.escalationReason ?? null,
     } : {}),
+    // BL-018 (SPEC FR-006): the fix-loop escalation fields survive compaction
+    // so persisted route state carries the deeper lane — the next emission's
+    // exhaustion check and the stop gate read them off this record.
+    ...(routeSummary.escalatedLane ? {
+      escalatedLane: routeSummary.escalatedLane,
+      escalateReason: routeSummary.escalateReason ?? null,
+      ...(routeSummary.escalatedVerificationDepth != null ? {
+        escalatedVerificationDepth: routeSummary.escalatedVerificationDepth,
+      } : {}),
+    } : {}),
     // FR-005: riskEscalation is the Stop-gate carrier (FR-006) — it must survive
     // skill-router-state.json compaction. Conditional spread keeps stage-off
     // output byte-identical (no key emitted when the field is absent).
@@ -4879,6 +5002,11 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     repeatCount: routeSummary?.continuationState?.repeatCount ?? null,
     rescueMode: routeSummary?.continuationState?.rescueMode ?? null,
     wideningBlocked: routeSummary?.continuationState?.wideningBlocked ?? null,
+    // BL-018: the deeper lane the fix-loop escalation chose (or 'blocked') —
+    // the re-route feedback join keys on routeFingerprint, so a lane change
+    // like this one is exactly the event that collector was built to see.
+    escalatedLane: routeSummary?.escalatedLane ?? null,
+    escalateReason: routeSummary?.escalateReason ?? null,
     // BL-013: bounded history counters on the audit row — same struct as the
     // route record, identical to the hook's audit emission.
     historySignals: routeSummary?.historySignals ?? null,

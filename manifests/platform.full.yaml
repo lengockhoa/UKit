@@ -1822,6 +1822,22 @@ items:
     packs:
       - core
 
+  # C85 TASK-018 (BL-018): fix-loop escalation to a deeper lane — consumed by
+  # route-task.mjs when the fingerprint-joined fixLoopCount trips
+  # debugLoopThreshold (laneDeepening/verificationDepth hand-off).
+  - id: ukit-index-fix-loop-escalation-script
+    type: config
+    sourceTemplate: .claude/ukit/index/fix-loop-escalation.mjs
+    targetPath: .claude/ukit/index/fix-loop-escalation.mjs
+    requires:
+      - ukit-index-route-resolver-script
+      - ukit-index-cross-check-matrix-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-unic-gateway-script
     type: config
     sourceTemplate: .claude/ukit/index/unic-gateway.mjs
@@ -1892,6 +1908,7 @@ items:
       - ukit-index-route-resolver-script
       - ukit-index-playbook-registry-script
       - ukit-index-session-history-extractor-script
+      - ukit-index-fix-loop-escalation-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

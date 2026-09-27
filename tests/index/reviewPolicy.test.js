@@ -419,3 +419,73 @@ describe('BL-016 — crossCheck depth input wiring', () => {
     expect(decision.action).toBe('finish');
   });
 });
+
+// ─── C85 TASK-C85-018 (BL-018): escalate action hand-off ────────────────────
+// The policy emits 'escalate'; the route layer consumes it by executing the
+// laneDeepening hand-off — this wires the producer's signal through to the
+// consumed route fields (escalatedLane/escalateReason) end to end.
+describe('escalate → laneDeepening hand-off (TASK-C85-018)', () => {
+  it('fixLoopCount ≥ threshold → policy escalate → applyFixLoopEscalation deepens the lane', async () => {
+    const { applyFixLoopEscalation } = await import('../../src/index/fixLoopEscalation.js');
+    const decision = evaluateReviewPolicy({
+      doneCriteria: [{ name: 'repro-after (pass)', status: 'missing' }],
+      signals: {},
+      fixLoopCount: 2,
+      round: 1,
+    });
+    expect(decision.action).toBe('escalate');
+
+    // Route-layer consumption: the fingerprint-joined counter rides
+    // historySignals — the identical counter the policy read.
+    const routeSummary = {
+      executionMode: 'local-fix',
+      historySignals: {
+        priorAttemptCount: 2,
+        fixLoopCount: 2,
+        sameSymptomReask: true,
+        correctionEvents: 0,
+        degraded: false,
+      },
+    };
+    const config = {
+      routing: { escalation: { stage: 'default' } },
+      decisionPlane: { enabled: true, stage: 'off' },
+    };
+    const result = await applyFixLoopEscalation({ routeSummary, config });
+    expect(result.action).toBe('escalate');
+    expect(routeSummary.escalatedLane).toBe('find-cause');
+    expect(routeSummary.escalatedLane).not.toBe(routeSummary.executionMode);
+    expect(routeSummary.escalateReason).toContain('fixLoopCount=2');
+    expect(routeSummary.escalatedVerificationDepth).toBeTruthy();
+  });
+
+  it('the fingerprint-joined counter — not session-wide noise — drives both sides', async () => {
+    const { applyFixLoopEscalation } = await import('../../src/index/fixLoopEscalation.js');
+    // High session-wide correction noise with fixLoopCount 0 for this
+    // fingerprint: the policy does NOT escalate, and neither does the route.
+    const decision = evaluateReviewPolicy({
+      doneCriteria: [{ name: 'unit test', status: 'verified' }],
+      signals: {},
+      fixLoopCount: 0,
+      round: 0,
+    });
+    expect(decision.action).toBe('finish');
+
+    const routeSummary = {
+      executionMode: 'local-fix',
+      historySignals: {
+        priorAttemptCount: 11,
+        fixLoopCount: 0,
+        sameSymptomReask: false,
+        correctionEvents: 6,
+        degraded: false,
+      },
+    };
+    const result = await applyFixLoopEscalation({
+      routeSummary,
+      config: { routing: { escalation: { stage: 'default' } } },
+    });
+    expect(result.action).toBe('clear');
+    expect(routeSummary.escalatedLane).toBeUndefined();
+  });
+});
