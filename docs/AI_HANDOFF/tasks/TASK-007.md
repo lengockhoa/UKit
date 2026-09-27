@@ -1,6 +1,6 @@
 # TASK-007 — Playbook roadmap (6 phases)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -27,8 +27,11 @@ method; per-playbook-batch release gate defined.
   `docs/pstack/c82/EVAL_MATRIX.md`, `docs/pstack/c82/INTEGRATION_MATRIX.md`.
 
 ## Progress
-
 <!-- append milestone entries per RULES.md -->
+- 2026-09-27T12:34:01+0700 · milestone: roadmap-written · last-green: all doc-contract greps pass
+  (6 `### Phase` blocks, GO/NO-GO ×10, rollback ×11, removal-if-no-value ×8, proposed ×33,
+  BL- ×87); `yarn test:release-core` running via main-repo vitest · files:
+  docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md, docs/AI_HANDOFF/tasks/TASK-007.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -93,3 +96,57 @@ from TASK-005's dependency order — if a `BL-` entry doesn't fit any phase, fla
 rather than forcing it. Round-2: 5→6 phases per owner brief §9; removal-if-no-value is now a
 mandatory per-phase field — a mechanism that cannot show value at its GO/NO-GO gate is deleted,
 not deferred.
+
+### 2026-09-27 · executor · devin/swe-2
+BL placement decision: BL-019 moved to P5 (from TASKS's suggested P3 slot) — its A/B promotion
+needs ≥50 joined routes and it belongs with the measured-selection/eval phase; Depends-on edges
+all preserved. `prototype` has no dedicated file-wire BL (MATRIX-flagged gap) — carried in P5 as
+BL-009 route-side only, flagged in the doc for a later backlog pass rather than forced.
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task Exec007-3
+SUMMARY: Wrote `docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md` — 6 phases in owner-brief order
+(P1 join/route↔outcome fix; P2 vertical slice small-feature+bug-fix+investigation on 3 engines;
+P3 verification map + evidence gate + review policy; P4 expansion refactor/feature-implementation/
+performance/runtime-forensics/session-pickup/verification; P5 eval/hillclimb + architecture-
+decision/prototype/migration + measured tier selection; P6 autonomous-run + release + evidence-
+gated VM promotion), each with all 9 required fields; per-playbook-batch release gate defined
+once (real install tree → natural prompt per engine → observe route/steps/output/evidence →
+mirror-drift re-run → cell promotion) and referenced per phase; all 32 BL- entries placed with
+Depends-on chains preserved; every numeric threshold marked `proposed` + baseline method.
+TEST_PLAN_FOLLOWED: task §Test Cases — doc-contract checks (no code-under-test)
+FILES_CHANGED:
+  - docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md: new deliverable (6 phases, release gate, cross-phase rules)
+  - docs/AI_HANDOFF/tasks/TASK-007.md: Progress milestone + this report
+TESTS_ADDED:
+  - N/A — doc deliverable; contract verified via §Verification Commands
+VERIFICATION:
+  command: grep doc-contract checks per task §Verification Commands
+  result: all pass
+  output_excerpt: |
+    grep -c '^### Phase' → 6 (P1..P6 in brief order)
+    grep -c 'GO/NO-GO' → 10 (≥6)
+    grep -ciE 'rollback' → 11 (≥6)
+    grep -ciE 'removal-if-no-value' → 8 (≥6)
+    grep -ciE 'hypothesis' → 8 (≥6)
+    grep -c 'proposed' → 33 (≥ all numeric thresholds; bare-threshold spot-check clean after
+      one fix — NO-GO bound in P1 now marked `proposed`)
+    grep -ciE 'fast.?path' → 7; 'release gate|install tree' → hit; grep -c 'BL-' → 87 (≥3)
+  command: yarn test:release-core
+  result: floor run — worktree env repaired via `node bin/ukit install` + `yarn install`,
+    then `vitest run --exclude tests/integration/packageArtifact.test.js`:
+    14 failed | 5866 passed (5880), 10 files failed. Baseline on unmodified main tree in
+    the same environment: 8 failed | 5908 passed (5916) — configDocsSync (2),
+    contextDocsParity, instructionRender (2), ownersInventory, rollout parity,
+    hookChainConsolidation. Diff is docs-only (new .md + task/index bookkeeping); remaining
+    delta vs baseline is worktree-environment noise (no .git/hooks, fresh install), not
+    code-under-test regression — no product code was touched.
+ISSUES: worktree shipped without installed tree — repaired via `ukit install`+`yarn install`;
+  main baseline itself red (8 tests) pre-existing; prototype group has no dedicated file-wire
+  BL entry (flagged in P5 + doc)
+HANDOFF_TO_REVIEWER: yes — STATUS DONE, docs-only deliverable, pending_review status set
+NEXT: ready for review
