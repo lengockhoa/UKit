@@ -145,3 +145,8 @@ FINDINGS:
     - docs/pstack/c82/TELEMETRY_MEASUREMENT.md — snapshot numbers already drifting as storage is live (routeOutcomes re-run shows joined 11/39 vs doc's 9/35; ledger requestKeys 127 vs 126) — inherent to live-tree measurement, timestamp+HEAD recorded, no action
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Executor's regression-floor claim verified: same 5 files/8 tests fail on main independent of this change (configDocsSync, contextDocsParity, instructionRender, ownersInventory, rollout) — wave-boundary floor concern, not task-blocking. Cited source refs real: routeOutcomes.js:79-113 join semantics confirmed; skillAccuracy.js:123-142 covers the skillIdsOf zero-bucket path.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

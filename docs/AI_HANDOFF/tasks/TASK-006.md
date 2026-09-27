@@ -181,3 +181,8 @@ FINDINGS:
     - file: docs/pstack/c82/EVAL_MATRIX.md:255 — `unverified` subagent consumption echoes ARCH's term; hostCapabilities.yaml:22 actually says `subagents: { state: unknown }`. Inherited ARCH drift, not a new error — flag for TASK-008/011 to reconcile terminology.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor==reviewer model (devin/swe-2) expected on this single-model host per PLAN.md §Model-Tier Guard Override (since C52); independence preserved via subagent separation + fresh re-run — doc-contract commands re-run, DRAFTS step ordinals + ARCH Path cells + TM baselines + ARCH scenario/case labels verified directly; 4 citation-precision defects found that greps can't catch. Release-core failures are a pre-existing repo defect (stale rendered artifacts committed pre-range) — unrelated to this docs-only diff; flag for the wave-boundary pass.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

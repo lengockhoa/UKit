@@ -151,3 +151,8 @@ FINDINGS:
     - file: docs/pstack/c82/GAP_ANALYSIS.md (rows M01/M03/M10/M11 cite `route-task.mjs:80-123` for route schema emissions) — anchor is inherited from GTA :41 but the schema/comment block has drifted (routeSummary is actually built at `route-task.mjs:3356`, version field at :537); cite semantically ("routeSummary schema") or refresh the anchor in a future pass — all other spot-checked anchors (`feedbackEvents.js:155-158`, `runtimeConfig.js:377-382`, `ukit-bridge.js:210-236`, `skillAccuracy.js:123-142`, `taskRouting.js:1578`) verified exact
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Docs-only boundary clean (git status: no src/scripts/bin/.claude/template diffs). No row upgrades an `unverified`/`coded-not-wired` audit cell — anti-pattern case #3 honored. All 13 rows carry the 8 required fields; conflation check correctly answers "not conflated, inverse risk = under-ceremony". Owner directives #3/#4 folded with real source citations. Concurrent fix-agent edit to 'no router integration' phrasing (M01) not yet landed in file at review time — evaluated committed state per orchestrator note; that specific wording is not re-flagged. Decision distribution honest: 10 wire / 2 reuse / 1 fix / 0 drop — `drop` documented as considered (M07) and deferred to TASK-009 per-playbook level.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

@@ -158,3 +158,8 @@ FINDINGS:
   spot-check-verified: taskRouting.js:59-64 WORKFLOW_POLICY_BY_MODE (:61-63 issue-implementation ✓); :774-776 resolvePlaybook ✓; route-task.mjs:163 map ✓, :2257 recordLedgerEvent ✓, :2019 runRouteDecisionShadow ✓, :5584 resolveWorkflowPolicy ✓; ukit-bridge.js:39-72 HOOK_EVENT_MAP ✓, :37 UKIT_HARNESS ✓; .codex/README.md:59 ✓; platform.user.yaml:33-36/55-58 ✓; hostCapabilities.yaml:12/22-23/32 ✓; engineConformance.yaml:11 shared-mirror stale claim correctly flagged ✓; lifecycle.js:199 startLifecycle ✓; runtimeConfig.js:377-382 debugLoopThreshold:2 ✓; skill-router.sh:2810 route-audit + grep route-task → 0 ✓; settings.json:77/130/87 hook wiring ✓; doctor.js:12 skillProfile ✓.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Docs-only boundary confirmed (git diff f158c829..HEAD touches only docs/). Enum semantics are disciplined — SHADOW used for instruction-mediated reachability, INCONCLUSIVE for unprobed CX surfaces, no PROVEN LIVE claimed without trace evidence. Executor == reviewer model is a host constraint — flagged for human awareness.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

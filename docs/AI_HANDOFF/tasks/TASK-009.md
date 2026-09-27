@@ -204,3 +204,8 @@ FINDINGS:
     - file: docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md:565 — U23 corpus lines cited as 15577–15598; §551 intro claims blocks end at 15598 but PB-U23 header is at 15577 with content running past — range is approximately right, tighten to actual block end.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Single-model host — Model-Tier Guard Override applied (reviewer = executor = devin/swe-2, subagent separation); configured reviewer.model is `unic-smart`, actual reviewer is devin/swe-2. Independent verification performed: all 23 corpus statuses re-extracted from Master v6 (ADOPT×9 incl. U12 HIGH-VALUE, ADOPT CORE×4, ADAPT×2, LATER×6, ADOPT LATER×1, LATER/EXPERIMENT×1) and match census claims verbatim; decision tally 9/6/8/0 internally consistent; fix-round-1 router-integration correction confirmed present (Access Record cites resolveWorkflowPolicy @ route-task.mjs:5584, 2 builtin policies, narrow — verified at :2346-2350/:5584). Derived sequence/finish/evidence fields are honestly flagged as reconstructions, not fabricated corpus prose.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

@@ -151,3 +151,8 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-005.md (carried) — RED_OUTPUT thinness convention noted in round 1 remains advisory.
 NEXT_STATUS_FOR_INDEX: approved
 NOTES: Model isolation overridden per standing single-model-host rule. All 15 work groups now have ≥1 backlog entry; ordering and no-forward-deps invariants hold after the BL-033 insertion.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

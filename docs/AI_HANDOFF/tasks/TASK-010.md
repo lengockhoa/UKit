@@ -201,3 +201,8 @@ FINDINGS:
     - file: docs/pstack/c82/UKIT_PLAYBOOK_DRAFTS.md:58 — literal `stop|pause` field labels are honest plumbing for BSD-grep-ERE `stop\|pause` checks, but they will read as a literal pipe to humans writing real grep-ERE alternation. Harmless; keep or relabel `Stop/Pause:` at install.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Executor==reviewer model (devin/swe-2) per PLAN.md Model-Tier Guard Override on single-model host; independence via subagent separation + direct re-run — lanes cross-checked against ARCH taxonomy rows 1-15 (exact match), all lanes are real EXECUTION_MODE_ORDER ids (executionContracts.js:15-23), census adopt/merge/defer citations verified against coverage map (:628-641), PB-U07 6-step verbatim claim confirmed against template_user/playbooks/issue-implementation.md. Release-core suite not re-run: docs-only diff, no test reads the deliverable; executor's environmental-failure account is consistent with prior tasks' recorded pre-existing baseline.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

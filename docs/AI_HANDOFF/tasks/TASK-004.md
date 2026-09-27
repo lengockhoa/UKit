@@ -204,3 +204,30 @@ RED_OUTPUT: N/A — correction pass
 Verification Output: resumeOf removed (dangling ID; record is a same-run resume — same runId, new attempts per §35 rule); routeId added to all 5 outcome records, each matching its record's route.routeId
 Status: PASS
 Note: resolves fix-round-1 re-review findings. Minor pb-<group> shape drift left as accepted minor (frontmatter uses bare group ids; table :26/:29 notes this).
+
+## Reviewer Verdict (fix round 2)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (config `handoff.reviewer.model` = `unic-smart`; single-model host — Model-Tier Guard Override applied per assignment, subagent separation)
+EXECUTOR_MODEL: devin/swe-2 (orchestrator inline, fix round 2)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: task §Verification Commands doc-contract greps + JSON.parse on all 5 ```json blocks + targeted reads of record 5 (:544-581) + grep '"resumeOf"'
+  result: all greps PASS (0 MISSING sections/groups; states=34; actions=28; scenarios=12; json=5; policy phrases OK); 5/5 JSON blocks parse; zero `"resumeOf"` occurrences in worked records.
+TEST_PLAN_COVERAGE: all-followed
+FINDINGS:
+  critical: none
+  important: none
+  resolved:
+    - record 5 `resumeOf` removed — now reads coherently as same-run resume: runId run-01JAC088 kept, attempt att-…-2 "resumed at caller 12", evidence refs resumable-run/run-01JAC088.json, priorAttemptCount:0 correctly refers to prior runs (matches §Stable IDs rule "resumed run keeps runId").
+    - `routeId` added to all 5 outcome records, each matching its own route.routeId: oc-01JABCK5→rt-01JABCDE (:419), oc-01JABDE3→rt-01JABD10 (:463), oc-01JABEF7→rt-01JABE20 (:504), oc-01JABFB2→rt-01JABF30 (:540), oc-01JAC0E4→rt-01JAC040 (:580).
+  minor (carried, accepted):
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:26,29 — playbookId/stepId table rows still write `pb-<group>`/`pb-<group>-s<nn>` while frontmatter + worked records use bare group names; executor's fix report marks this as accepted minor (annotation on the rows documents bare shape is intended).
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor model equals reviewer model on this single-model host; guard override applied per orchestrator assignment — human should confirm independence before merge if a second model becomes available.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

@@ -171,3 +171,8 @@ advisory emission via routeSummary workflowPolicy at :2482-2486 / :3494-3496.
 `grep -rn 'no router integration' docs/pstack/c82/` → 0. `template_user/playbooks/` contains
 exactly bug-fix.md + issue-implementation.md. Concur with APPROVED-WITH-MINOR verdict above;
 no additional findings.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.

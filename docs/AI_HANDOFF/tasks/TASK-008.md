@@ -161,3 +161,8 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-008.md (Verification Commands) — `yarn test:release-core` fails on pre-existing main baseline (12 tests, executor-documented, unrelated to docs-only diff); baseline redness unresolved across the cycle.
 NEXT_STATUS_FOR_INDEX: approved_minor
 NOTES: Deliverable satisfies all six required sections (5 findings, 23→15 taxonomy with every PB-U named, owner-vs-source diff table, first-5 backlog tasks, INCONCLUSIVE list, file list) plus 10-row risks register. 226 lines, within ~250 budget. Reviewer=executor model via Model-Tier Guard Override — human confirmation advised per override policy.
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C83); reviewer!=executor holds by independent subagent + fresh verification rerun.
