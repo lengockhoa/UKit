@@ -99,9 +99,18 @@ items:
     packs:
       - core
 
-  # C86 TASK-020 (FR-009): wave-1 playbook seeds. user-playbook-performance is
-  # NOT seeded here — performance.md ships in TASK-C86-022 (wave 3) and the
-  # install plan throws on a missing sourceTemplate.
+  # C86 TASK-020/022 (FR-009): wave-1+3 playbook seeds.
+  - id: user-playbook-performance
+    type: config
+    sourceTemplate: playbooks/performance.md
+    targetPath: playbooks/performance.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: user-playbook-refactor
     type: config
     sourceTemplate: playbooks/refactor.md

@@ -152,8 +152,11 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     playbookId: 'performance',
     lanes: ['local-build', 'find-cause'],
     triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i],
-    // measured baseline exists or is step 1 — vague "slow" stays unregistered,
-    // and a live/intermittent symptom is runtime-forensics, not performance.
+    // confusable pair: measured baseline exists or is step 1 — a live/
+    // intermittent symptom is runtime-forensics, not performance. BL-022:
+    // unmeasured slowness (trigger hit, !measurable, no other row claim)
+    // emits the investigation playbookId in resolvePlaybookId below — this
+    // row still refuses it here so measurable stays the split column.
     discriminator: (s) => s.measurable && !s.forensicsSignal,
   },
   {
@@ -249,6 +252,9 @@ const PLAYBOOK_TO_WORKGROUP = Object.freeze(Object.fromEntries(
     .map((row) => [row.playbookId, row.workGroup]),
 ));
 
+const PERFORMANCE_ROW = PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === 'performance');
+const INVESTIGATION_ROW = PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === 'investigation');
+
 function matchFirst(text, regexes) {
   for (const regex of regexes) {
     const index = text.search(regex);
@@ -328,7 +334,11 @@ function buildRouteSignals({
   };
 }
 
-const MEASURABLE_RE = /\b(slow|slower|slowest|faster|latency|baseline|benchmark|profile|cpu|memory|heap|takes?|in \d+ ?(?:ms|s|seconds?|minutes?)|\d+ ?(?:ms|s|seconds?|minutes?)|seconds?|minutes?|ms\b)\b/i;
+// BL-022: measurable = a stated or referenced measurement — a unit-bearing
+// duration, a named measure (latency/baseline/benchmark/profile), or an
+// explicit resource (cpu/memory/heap). Bare "slow"/"faster" vocabulary is a
+// symptom, not a measurement: those asks route investigation instead.
+const MEASURABLE_RE = /\b(latency|baseline|benchmark|profile|cpu|memory|heap|takes?|in \d+ ?(?:ms|s|seconds?|minutes?)|\d+ ?(?:ms|s|seconds?|minutes?)|seconds?|minutes?|ms\b)\b/i;
 
 // --- Playbook file frontmatter (registry-strict variant) ---------------------
 // Same fence grammar as src/core/userPlaybooks.js but `id:` + `lanes:` are
@@ -525,7 +535,19 @@ export async function resolvePlaybookId({
         return false;
       }
     });
-    if (matched.length === 0) {
+    // BL-022 (SPEC §14): unmeasured slowness — the performance trigger hit but
+    // the row refused (!measurable / !forensicsSignal) and no other row
+    // claimed the prompt — resolves through the investigation row instead of
+    // degrading: the honest next step is "measure first". Emitted here rather
+    // than as an investigation-row trigger so prompts that name slowness AND
+    // hit a second row (e.g. "why is the migration slow") keep their existing
+    // resolution instead of turning ambiguous.
+    const unmeasuredSlowness =
+      matched.length === 0
+      && matchFirst(signalText, PERFORMANCE_ROW.triggers) !== -1
+      && !signals.measurable
+      && !signals.forensicsSignal;
+    if (matched.length === 0 && !unmeasuredSlowness) {
       // BL-010: a real prompt that no row claims is still a direct-in-session
       // route (ARCH §Routing Decision Table Path column) — path: 'direct',
       // fastPath: 'none' rather than null so route state records it honestly.
@@ -542,7 +564,7 @@ export async function resolvePlaybookId({
         candidates: matched.map((row) => row.workGroup),
       };
     }
-    const row = matched[0];
+    const row = unmeasuredSlowness ? INVESTIGATION_ROW : matched[0];
     const resolvedLane = row.lanes.includes(executionMode)
       ? executionMode
       : (row.lanes[0] ?? lane);
