@@ -2907,7 +2907,10 @@ export async function appendDecision(projectRoot, {
 // 'shadow' (advisory run, deterministic policy stayed authoritative),
 // 'applied' (canary/default accepted answer), 'fallback' (adapter failed and
 // the deterministic baseline stayed in force).
-const DECISION_RECEIPT_KINDS = new Set(['shadow', 'applied', 'fallback']);
+// TASK-C85-015 (BL-015): 'review-policy' receipts carry the review decision
+// evaluator's advisory verdicts (action/namedCheck/signalsHit/round per SPEC §7)
+// — additive kind; the shadow/applied/fallback semantics are unchanged.
+const DECISION_RECEIPT_KINDS = new Set(['shadow', 'applied', 'fallback', 'review-policy']);
 const DECISION_RECEIPT_CELL_MAX = 160;
 
 function receiptCell(value) {

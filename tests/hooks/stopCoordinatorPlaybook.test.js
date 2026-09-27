@@ -9,6 +9,7 @@ import {
   recordExecutionReceipt,
   readExecutionLedger,
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+import { evaluateStopReviewPolicy, coordinateStopDecisions } from '../../template_project/.claude/ukit/runtime/stop-coordinator.mjs';
 
 // TASK-009 (BL-011): bug-fix playbook completion floor. A green verdict on a
 // `playbookId: bug-fix` route requires repro-before (fail) + repro-after (pass)
@@ -467,5 +468,113 @@ describe('verification-map recipe evidence at the completion gate (TASK-C85-014)
     const result = evaluateCompletion({ state: RECIPE_UI_STATE, ledger });
 
     expect(result.missingEvidence).not.toContain('render-observation|io-case');
+  });
+});
+
+// ─── C85 TASK-015 (BL-015): advisory review-policy consumption ─────────────
+// The pre-Stop gate runs evaluateReviewPolicy when a route record exists,
+// records the action + namedCheck on the coordinator output as an ADVISORY
+// verdict, and appends a `kind:'review-policy'` decision receipt via
+// appendDecisionReceipt. The gate's own block logic is unchanged — the policy
+// never owns the stop.
+
+const POLICY_STATE = {
+  requestKey: 'req-policy',
+  routingContext: { lastExplicitUserPromptText: 'create a search-list component' },
+  routeSummary: {
+    executionMode: 'local-build',
+    playbookId: 'small-feature',
+    executionContract: {
+      completionEvidence: ['write-evidence', 'verification-evidence'],
+    },
+    verificationRecipe: {
+      artifactClass: 'ui',
+      check: 'render via test:ui',
+      evidenceRequired: ['render-observation|io-case'],
+    },
+    suspicionSignals: { 'unwired-component': true },
+    historySignals: { fixLoopCount: 0, sameSymptomReask: false, priorAttemptCount: 0, correctionEvents: 0 },
+  },
+};
+
+function seedRouteState(projectRoot, state) {
+  const statePath = path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
+  fs.mkdirSync(path.dirname(statePath), { recursive: true });
+  fs.writeFileSync(statePath, JSON.stringify(state, null, 2), 'utf8');
+}
+
+describe('review-policy advisory consumption at the stop gate (TASK-C85-015)', () => {
+  let projectRoot;
+
+  beforeEach(() => {
+    projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stop-policy-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(projectRoot, { recursive: true, force: true });
+  });
+
+  it('a seeded suspicion records a non-finish advisory verdict + review-policy receipt', async () => {
+    seedRouteState(projectRoot, POLICY_STATE);
+
+    const verdict = await evaluateStopReviewPolicy({ projectRoot, completionKind: 'complete' });
+
+    expect(verdict).not.toBeNull();
+    expect(verdict.action).toBe('run-targeted-check');
+    expect(verdict.namedCheck).toBeTruthy();
+    expect(verdict.signalsHit).toContain('unwired-component');
+
+    // The decision receipt lands in decisions.tsv via appendDecisionReceipt.
+    const tsv = fs.readFileSync(path.join(projectRoot, '.ukit', 'storage', 'decisions.tsv'), 'utf8');
+    expect(tsv).toContain('review-policy');
+    expect(tsv).toContain('run-targeted-check');
+
+    // The verdict is stamped back onto the route state for the next stop's
+    // round accounting.
+    const stamped = JSON.parse(
+      fs.readFileSync(path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(stamped.routeSummary.reviewRounds).toBe(verdict.reviewRounds);
+    expect(stamped.routeSummary.lastReviewPolicy?.action).toBe('run-targeted-check');
+  });
+
+  it('a clean route records a finish verdict', async () => {
+    seedRouteState(projectRoot, {
+      ...POLICY_STATE,
+      routeSummary: {
+        ...POLICY_STATE.routeSummary,
+        suspicionSignals: {},
+        historySignals: { fixLoopCount: 0, sameSymptomReask: false, priorAttemptCount: 0, correctionEvents: 0 },
+      },
+    });
+
+    const verdict = await evaluateStopReviewPolicy({ projectRoot, completionKind: 'complete' });
+
+    expect(verdict).not.toBeNull();
+    expect(verdict.action).toBe('finish');
+  });
+
+  it('no route record → no policy evaluation (advisory lane stays silent)', async () => {
+    const verdict = await evaluateStopReviewPolicy({ projectRoot, completionKind: 'complete' });
+    expect(verdict).toBeNull();
+    expect(fs.existsSync(path.join(projectRoot, '.ukit', 'storage', 'decisions.tsv'))).toBe(false);
+  });
+
+  it('existing gate block behavior is unchanged on old inputs', () => {
+    // The merge function predates the policy lane: a completion block still
+    // owns the stop and the output carries no review-policy interference.
+    const merged = coordinateStopDecisions({
+      completion: { kind: 'block', reason: 'missing verification-evidence' },
+      watchdog: null,
+      handoff: null,
+      failures: {},
+    });
+    expect(merged.decision).toBe('block');
+    expect(merged.reason).toBe('missing verification-evidence');
+    expect(merged.policyOwner).toBe('completion-gate');
+
+    const silent = coordinateStopDecisions({ completion: { kind: 'complete' } });
+    expect(silent.decision).toBeNull();
+    expect(silent.policyOwner).toBe('none');
   });
 });
