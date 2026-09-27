@@ -137,3 +137,24 @@ ISSUES: (a) test floor red at baseline — recorded, not caused here; (b) discov
 HANDOFF_TO_REVIEWER: yes — file-based handoff; INDEX row flipped to pending_review.
 NEXT: reviewer to confirm enum semantics (esp. CX SOURCE ONLY vs UNSUPPORTED split);
 then ready for review.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override: single-model host, subagent separation; reviewer != executor not enforceable here)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: §Verification Commands doc-contract block + `yarn test:release-core` (main tree)
+  result: all greps PASS (exists/sections/cols OK; enum 105 ≥15; BL- 114 ≥1); release-core 8 failed / 5908 passed — IDENTICAL to executor-documented baseline at 456b037b, docs-only diff, pre-existing floor red
+TEST_PLAN_COVERAGE: all-followed — doc deliverable; matrix = exactly 45 rows × 12 cols (verified programmatically); all 45 statuses ∈ 6-value enum (SOURCE ONLY 39 / SHADOW 6); 0 PROVEN LIVE playbook rows (honest); edge table 43 rows covers all 6 enum values incl. CONFIG ONLY + INCONCLUSIVE; every PROVEN LIVE edge cell carries evidence; all 32 BL-IDs resolve in UKIT_PLAYBOOK_TASKS; every TO BUILD line carries a BL-; 26/26 existing-to-modify paths exist on disk
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/pstack/c82/INTEGRATION_MATRIX.md (fix-loop escalation edge row) — cite `route-task.mjs:1614-1643` is a cache-rescue escalation-consumer block; `debugLoopThreshold` itself resolves at :4213/:4395. Claim is true (those lines do consume escalation settings), cite is imprecise.
+    - file: docs/pstack/c82/INTEGRATION_MATRIX.md (`prototype` rows) — TO BUILD cells cite shared BL-009 because no dedicated file-wire BL exists; the doc flags this gap itself in Notes. Acceptable, but backlog should get a dedicated prototype entry (BL-033 now exists — matrix predates it; consider re-citing BL-033).
+  spot-check-verified: taskRouting.js:59-64 WORKFLOW_POLICY_BY_MODE (:61-63 issue-implementation ✓); :774-776 resolvePlaybook ✓; route-task.mjs:163 map ✓, :2257 recordLedgerEvent ✓, :2019 runRouteDecisionShadow ✓, :5584 resolveWorkflowPolicy ✓; ukit-bridge.js:39-72 HOOK_EVENT_MAP ✓, :37 UKIT_HARNESS ✓; .codex/README.md:59 ✓; platform.user.yaml:33-36/55-58 ✓; hostCapabilities.yaml:12/22-23/32 ✓; engineConformance.yaml:11 shared-mirror stale claim correctly flagged ✓; lifecycle.js:199 startLifecycle ✓; runtimeConfig.js:377-382 debugLoopThreshold:2 ✓; skill-router.sh:2810 route-audit + grep route-task → 0 ✓; settings.json:77/130/87 hook wiring ✓; doctor.js:12 skillProfile ✓.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Docs-only boundary confirmed (git diff f158c829..HEAD touches only docs/). Enum semantics are disciplined — SHADOW used for instruction-mediated reachability, INCONCLUSIVE for unprobed CX surfaces, no PROVEN LIVE claimed without trace evidence. Executor == reviewer model is a host constraint — flagged for human awareness.

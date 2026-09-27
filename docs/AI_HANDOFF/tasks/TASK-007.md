@@ -179,3 +179,31 @@ RED_OUTPUT: N/A — correction pass
 Verification Output: BL-033 placed in P5 table (stale "no dedicated file-wire BL" row removed); release-gate N/A notes added to P1 + P3 headers
 Status: PASS
 Note: resolves both reviewer findings.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (config `handoff.reviewer.model` = `unic-smart`; single-model host — Model-Tier Guard Override applied per assignment, subagent separation)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: `grep -c '^### Phase'`=6, `GO/NO-GO`=10, `rollback`=11, `removal-if-no-value`=8, `proposed`=34, `BL-`=87; `^| BL-` rows = 33 distinct IDs, each in exactly one phase table
+  result: all doc-contract greps PASS; BL-033 present in P5 table at :331; release-gate N/A notes confirmed at P1 :75 ("N/A — P1 ships no playbook files; gate applies from P2 onward") and P3 :200. `yarn test:release-core` not re-run (docs-only edit); prior re-run showed 8-fail pre-existing main baseline, identical to executor measurement.
+TEST_PLAN_COVERAGE: all-followed — doc-contract checks verified independently
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md:347-348 — smallest-slice prose still claims "`prototype` is wired route-side by BL-009 — **the file-wire entry is an open backlog gap** … a later backlog pass must add it", but BL-033 now sits in the P5 table at :331 and TASKS:79 defines BL-033 as exactly that file-wire entry. Fix: rewrite the sentence so BL-033 is the file-wire for prototype in this phase (the MATRIX "flagged gap" note predates BL-033 and is satisfied by it).
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md:448-450 — "BL coverage. All 32 entries placed" and P5 brace "{BL-019, BL-026, BL-028, BL-029, + BL-009 route-side for prototype}" were not updated; 33 entries exist and BL-009 belongs to P2 only. Fix: "All 33 entries placed", P5 {BL-019, BL-026, BL-028, BL-029, BL-033}.
+  minor: none
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Second fix round needed — the table was patched but the two stale prose/count sites the original findings named were left untouched. Executor model equals reviewer model on this single-model host; guard override applied per orchestrator assignment.
+
+## Executor Report (fix round 2)
+EXECUTOR_TOOL: omp (orchestrator inline)
+EXECUTOR_MODEL: devin/swe-2
+RED_OUTPUT: N/A — correction pass on stale prose
+Verification Output: open-gap claim removed (BL-033 now wired in P5 + TASKS:79); cross-phase coverage corrected to 33 entries with BL-033 in P5 brace, duplicate BL-009 removed
+Status: PASS
+Note: resolves fix-round-1 re-review findings (ROADMAP:347-348, 448-450).

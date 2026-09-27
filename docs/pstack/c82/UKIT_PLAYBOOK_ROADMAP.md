@@ -343,9 +343,9 @@ referenced per phase as **release gate**:
   and rollbacks go unrecorded today (EVAL Arm-A cells).
 - **Smallest slice.** Fixture harness + scored-comparison consumer on top of EVAL's
   frozen corpus (BL-026); three playbook files + routing rows; the BL-019 shadow A/B
-  (log measured pick vs actual tier) promoted only on evidence. `prototype` is wired
-  route-side by BL-009 — **the file-wire entry is an open backlog gap** (MATRIX Notes);
-  a later backlog pass must add it before the group can promote past `SOURCE ONLY`.
+  (log measured pick vs actual tier) promoted only on evidence. `prototype` ships its
+  playbook file + route row via BL-033 in this phase (added in backlog fix round 1 —
+  closes the file-wire gap MATRIX Notes flagged).
 - **GO/NO-GO gate.** GO to P6 when all hold (thresholds `proposed`; baseline method
   stated): (a) E-22 records a scored fixture comparison — fixture IDs + per-arm scores,
   `proposed` pass/fail, baseline: today's zero scored runs; (b) BL-019 promotes only if
@@ -445,9 +445,9 @@ referenced per phase as **release gate**:
 
 ## Cross-phase rules
 
-- **BL coverage.** All 32 entries placed: P1 {BL-001..BL-008}, P2 {BL-009..BL-012},
-  P3 {BL-013..BL-018}, P4 {BL-020..BL-025}, P5 {BL-019, BL-026, BL-028, BL-029, + BL-009
-  route-side for prototype}, P6 {BL-027, BL-030..BL-032}. BL-019 moved from TASKS's
+- **BL coverage.** All 33 entries placed: P1 {BL-001..BL-008}, P2 {BL-009..BL-012},
+  P3 {BL-013..BL-018}, P4 {BL-020..BL-025}, P5 {BL-019, BL-026, BL-028, BL-029, BL-033},
+  P6 {BL-027, BL-030..BL-032}. BL-019 moved from TASKS's
   suggested P3 slot to P5: its A/B needs ≥50 joined routes and it belongs with the
   measured-selection/eval phase — a sequencing choice, not a scope change.
 - **Depends-on chains are preserved.** No phase violates a `Depends-on` edge: BL-008

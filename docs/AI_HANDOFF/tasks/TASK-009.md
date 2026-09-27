@@ -183,3 +183,24 @@ Owner directive #3 (mid-task, 2026-09-27) applied: PB-U02/U05/U06/U12/U15/U21 ca
 runtime-forensics rows in `## Work-Group Coverage` flagged; downstream-notes bullet added.
 HANDOFF_TO_REVIEWER: yes — set status `pending_review` in INDEX after copy-back.
 NEXT: ready for review.
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: task §Verification doc-contract greps (test -f, 3×section grep, PB-U count=64, decision words=69, 15 work-group greps, ^### PB-U=23, Decision:=23, Work-group:=23)
+  result: all pass
+TEST_PLAN_COVERAGE: all-followed — tests 1/2/4/5 verified by grep contracts (re-run PASS); test 3: every non-`none` UKit-equivalent path spot-verified present on filesystem in this review (39/39 cited paths checked — exceeds the required 3-cell sample). `yarn test:release-core` not re-run by reviewer: project-wide suite excluded by batch-review scope rule; diff is docs-only (`docs/` only in f158c829..HEAD), and executor's 74-failure count matches the recorded wave-1 worktree baseline — no test-coverage attribution to this change.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md:14 — corpus-status mapping note (`ADOPT CORE` → `adopt`) reads as strict, but census deviates for U02/U06/U07/U10/U20/U21 (corpus ADOPT/ADAPT → `merge`); deviations are individually justified via the SPEC §1 merge rule, so add "status is input, merge rule may override" to the note to remove ambiguity for TASK-004/010 consumers.
+    - file: docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md:32 — upstream URL cited as "line 15719" points at the pstack repo root, but line 15719 in the corpus actually carries the deeper `skills/how/SKILL.md` source line; cosmetic, root URL content is correct.
+    - file: docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md:565 — U23 corpus lines cited as 15577–15598; §551 intro claims blocks end at 15598 but PB-U23 header is at 15577 with content running past — range is approximately right, tighten to actual block end.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Single-model host — Model-Tier Guard Override applied (reviewer = executor = devin/swe-2, subagent separation); configured reviewer.model is `unic-smart`, actual reviewer is devin/swe-2. Independent verification performed: all 23 corpus statuses re-extracted from Master v6 (ADOPT×9 incl. U12 HIGH-VALUE, ADOPT CORE×4, ADAPT×2, LATER×6, ADOPT LATER×1, LATER/EXPERIMENT×1) and match census claims verbatim; decision tally 9/6/8/0 internally consistent; fix-round-1 router-integration correction confirmed present (Access Record cites resolveWorkflowPolicy @ route-task.mjs:5584, 2 builtin policies, narrow — verified at :2346-2350/:5584). Derived sequence/finish/evidence fields are honestly flagged as reconstructions, not fabricated corpus prose.

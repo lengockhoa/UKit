@@ -136,3 +136,38 @@ RED_OUTPUT: N/A — correction pass; misclaim re-verified false: resolveWorkflow
 Verification Output: "no router integration" occurrences now 0 across c82 docs; corrected claims cite route-task.mjs:163/5584/3494
 Status: PASS
 Note: propagation sites fixed in GROUND_TRUTH_AUDIT.md (3 sites), GAP_ANALYSIS.md, PSTACK_PLAYBOOK_CENSUS.md.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override: single-model host, subagent separation noted; reviewer != executor not enforceable here)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: §Verification Commands doc-contract block (test -f, 3x section greps, enum/anchor floors, per-engine names) — run in main tree
+  result: all PASS — enum count 42 (>=9), anchor count 57 (>=9), Claude Code 12 / Codex 27 / omp 45 (all >=1); yarn test:release-core deferred to wave-boundary (executor documented worktree-environmental failures, none from this docs-only diff)
+TEST_PLAN_COVERAGE: all-followed — doc deliverable; RED_OUTPUT waived legitimately (new file; executor pasted git-show evidence the path did not exist at base)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/pstack/c82/GROUND_TRUTH_AUDIT.md:104 — "emitted as advisory blocks at route-task.mjs:3494" cites the advisory-block assembly start; the actual stdout emission is :2482-2486 and routeSummary fields :3518-3556. Cite :2482 (or :3518-3556) for emission; :3494 is where the policy content is selected. Cosmetic, does not change the claim's truth.
+  fix-round-verification:
+    - GROUND_TRUTH_AUDIT.md:104 "CLI resolvePlaybook has no router caller, BUT the router resolves the same .ukit/playbooks/*.md files itself via resolveWorkflowPolicy" — VERIFIED: resolveWorkflowPolicy defined route-task.mjs:5584, iterates {projectRoot}/.ukit/playbooks (:5589) then ~/.ukit/playbooks (:5590), falls back to builtin WORKFLOW_POLICIES (:5600); called at :2350. Original "no router integration" misclaim correctly corrected.
+    - :163 cite — VERIFIED: `export const WORKFLOW_POLICY_BY_MODE` at route-task.mjs:163, maps only {bug-fix, issue-implementation}; "coverage is only the 2 builtin policies" accurate; template_user/playbooks/ contains exactly bug-fix.md + issue-implementation.md.
+    - :3494 — VERIFIED as advisory-block site (workflowPolicyName/workflowPolicy computed :3494-3496, consumed into emitted output :3518-3556 / stdout :2482-2486).
+    - Propagation sites: GAP_ANALYSIS.md, PSTACK_PLAYBOOK_CENSUS.md, INTEGRATION_MATRIX.md:112, UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:69 now consistent — "no router caller" phrasing refers to userPlaybooks.js CLI, with resolveWorkflowPolicy router path acknowledged. Residual "no router integration" occurrences: 0.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Docs-only diff boundary confirmed (git diff f158c829..HEAD touches only docs/). Correction is accurate against source; remaining nit is line-precision only. Executor == reviewer model is a host constraint, not a process violation — flagged for human awareness.
+
+### Second reviewer confirmation (same fix round) — devin/swe-2
+
+Independently re-verified the fix-round correction against source: `resolveWorkflowPolicy`
+defined at route-task.mjs:5584 (project `.ukit/playbooks` > `~/.ukit/playbooks` > builtin
+`WORKFLOW_POLICIES` resolve order at :5589-5605), called at :2350; `WORKFLOW_POLICY_BY_MODE` at
+:163 maps {find-cause,local-build,shared-edit,map-impact}→{bug-fix,issue-implementation};
+advisory emission via routeSummary workflowPolicy at :2482-2486 / :3494-3496.
+`grep -rn 'no router integration' docs/pstack/c82/` → 0. `template_user/playbooks/` contains
+exactly bug-fix.md + issue-implementation.md. Concur with APPROVED-WITH-MINOR verdict above;
+no additional findings.
