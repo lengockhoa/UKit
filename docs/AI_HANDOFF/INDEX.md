@@ -12,7 +12,7 @@ Cycle: C83 — pstack-mechanisms→UKit advisor study + playbook-catalog expansi
 |TASK-001 | Ground-truth audit: call-path trace + module status | - | L | approved_minor | omp:task Exec001-4 | devin/swe-2 | tasks/TASK-001.md |
 |TASK-002 | Live telemetry / storage measurement re-run | - | S | pending_review | omp:task Exec002-4 | - | tasks/TASK-002.md |
 |TASK-003 | Gap analysis: 13 mechanisms vs audited state | - | L | pending_review | omp:task Exec003-4 | - | tasks/TASK-003.md |
-|TASK-004 | Playbook architecture spec (15 work groups) | - | L | pending_review | omp:task Exec004-4 | - | tasks/TASK-004.md |
+|TASK-004 | Playbook architecture spec (15 work groups) | - | L | changes_requested | omp:task Exec004-4 | devin/swe-2 | tasks/TASK-004.md |
 |TASK-005 | Playbook task backlog (10-field format) | - | M | approved | omp:task Exec005-3 | devin/swe-2 | tasks/TASK-005.md |
 |TASK-006 | Eval matrix + routing/behavior fixtures | - | M | approved_minor | omp:task Exec006-3 | devin/swe-2 | tasks/TASK-006.md |
 |TASK-007 | Playbook roadmap (6 phases) | - | M | changes_requested | omp:task Exec007-3 | devin/swe-2 | tasks/TASK-007.md |

@@ -416,7 +416,7 @@ Field inventory per record:
     { "evidenceId": "ev-01JABCG9", "runId": "run-01JABCF0", "class": "surface-check", "surface": "file:src/components/Toast.tsx", "claim": "wired into usage flow", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T10:09:55+07:00" },
     { "evidenceId": "ev-01JABCH2", "runId": "run-01JABCF0", "class": "render-observation", "surface": "ui:/demo/toast", "claim": "component rendered + copy works", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T10:11:38+07:00" }
   ],
-  "outcome": { "outcomeId": "oc-01JABCK5", "runId": "run-01JABCF0", "routeFingerprint": "fp-toast-copy", "ledgerKey": "ledger-sess-9f", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABCG9", "ev-01JABCH2"], "cost": { "latencyMs": 448000, "rounds": 0 }, "reviewActions": ["Finish"], "ts": "2026-09-27T10:11:41+07:00" }
+  "outcome": { "outcomeId": "oc-01JABCK5", "routeId": "rt-01JABCDE", "runId": "run-01JABCF0", "routeFingerprint": "fp-toast-copy", "ledgerKey": "ledger-sess-9f", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABCG9", "ev-01JABCH2"], "cost": { "latencyMs": 448000, "rounds": 0 }, "reviewActions": ["Finish"], "ts": "2026-09-27T10:11:41+07:00" }
 }
 ```
 
@@ -460,7 +460,7 @@ Field inventory per record:
     { "evidenceId": "ev-01JABDA1", "runId": "run-01JABD55", "class": "render-observation", "surface": "ui:/products", "claim": "list renders; typing filters", "result": "pass", "status": "observed", "engine": "omp", "ts": "2026-09-27T11:40:52+07:00" },
     { "evidenceId": "ev-01JABDB7", "runId": "run-01JABD55", "class": "review-round", "surface": "reviewer:different-family", "claim": "finding F1 (unwired component) resolved", "result": "pass", "status": "observed", "engine": "omp", "ts": "2026-09-27T11:36:02+07:00" }
   ],
-  "outcome": { "outcomeId": "oc-01JABDE3", "runId": "run-01JABD55", "routeFingerprint": "fp-search-list", "ledgerKey": "ledger-sess-9f", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABD90", "ev-01JABDA1", "ev-01JABDB7"], "cost": { "latencyMs": 1267000, "rounds": 1 }, "reviewActions": ["Independent review", "Finish"], "ts": "2026-09-27T11:41:13+07:00" }
+  "outcome": { "outcomeId": "oc-01JABDE3", "routeId": "rt-01JABD10", "runId": "run-01JABD55", "routeFingerprint": "fp-search-list", "ledgerKey": "ledger-sess-9f", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABD90", "ev-01JABDA1", "ev-01JABDB7"], "cost": { "latencyMs": 1267000, "rounds": 1 }, "reviewActions": ["Independent review", "Finish"], "ts": "2026-09-27T11:41:13+07:00" }
 }
 ```
 
@@ -501,7 +501,7 @@ Field inventory per record:
     { "evidenceId": "ev-01JABEC9", "runId": "run-01JABE77", "class": "repro-after", "surface": "ui:/settings", "claim": "original repro passes", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T13:33:51+07:00" },
     { "evidenceId": "ev-01JABED2", "runId": "run-01JABE77", "class": "behavioral-check", "surface": "notes", "claim": "rejected: (1) API 4xx — ruled out, request never fired; (2) disabled state — ruled out, button enabled", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T13:34:00+07:00" }
   ],
-  "outcome": { "outcomeId": "oc-01JABEF7", "runId": "run-01JABE77", "routeFingerprint": "fp-save-btn", "ledgerKey": "ledger-sess-a1", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABEA0", "ev-01JABEB4", "ev-01JABEC9", "ev-01JABED2"], "cost": { "latencyMs": 1904000, "rounds": 0 }, "reviewActions": ["Finish"], "ts": "2026-09-27T13:34:06+07:00" }
+  "outcome": { "outcomeId": "oc-01JABEF7", "routeId": "rt-01JABE20", "runId": "run-01JABE77", "routeFingerprint": "fp-save-btn", "ledgerKey": "ledger-sess-a1", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABEA0", "ev-01JABEB4", "ev-01JABEC9", "ev-01JABED2"], "cost": { "latencyMs": 1904000, "rounds": 0 }, "reviewActions": ["Finish"], "ts": "2026-09-27T13:34:06+07:00" }
 }
 ```
 
@@ -537,7 +537,7 @@ Field inventory per record:
     { "evidenceId": "ev-01JABF80", "runId": "run-01JABF66", "class": "state-verify", "surface": "file:template_project/.claude/hooks/skill-router.sh:300", "claim": "hook router resolves lane via loadRouteCatalog", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T14:19:12+07:00" },
     { "evidenceId": "ev-01JABF91", "runId": "run-01JABF66", "class": "state-verify", "surface": "file:.codex/README.md:59", "claim": "Codex lane choice is instruction-mediated — unverified whether host honors subagents", "result": "inconclusive", "status": "unverified", "engine": "claude-code", "ts": "2026-09-27T14:21:05+07:00" }
   ],
-  "outcome": { "outcomeId": "oc-01JABFB2", "runId": "run-01JABF66", "routeFingerprint": "fp-lane-q", "ledgerKey": "ledger-sess-b2", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABF80", "ev-01JABF91"], "cost": { "latencyMs": 465000, "rounds": 0 }, "reviewActions": ["Finish"], "ts": "2026-09-27T14:22:48+07:00" }
+  "outcome": { "outcomeId": "oc-01JABFB2", "routeId": "rt-01JABF30", "runId": "run-01JABF66", "routeFingerprint": "fp-lane-q", "ledgerKey": "ledger-sess-b2", "verdict": "VERIFIED", "evidenceIds": ["ev-01JABF80", "ev-01JABF91"], "cost": { "latencyMs": 465000, "rounds": 0 }, "reviewActions": ["Finish"], "ts": "2026-09-27T14:22:48+07:00" }
 }
 ```
 
@@ -557,7 +557,6 @@ Field inventory per record:
   "run": {
     "runId": "run-01JAC088", "taskId": "task-20260927-e5f6a7b8", "routeId": "rt-01JAC040",
     "playbookId": "autonomous-run", "state": "IN_PROGRESS", "enforcement": "enforced",
-    "resumeOf": "run-01JABZ77",
     "startedAt": "2026-09-27T15:00:04+07:00",
     "attempts": [
       { "attemptId": "att-run-01JAC088-1", "summary": "migrated 11/34 callers; session compacted", "toolCallCount": 57, "errorCount": 1, "endedAt": "2026-09-27T15:31:20+07:00" },

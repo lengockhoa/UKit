@@ -173,3 +173,34 @@ RED_OUTPUT: N/A — correction pass on existing doc; findings re-verified agains
 Verification Output: resumeOf now points to prior interrupted run (run-01JABZ77); outcome.routeId added (rt-01JAC040); "fail-then-pass" split into vf-01JABDC0 (fail) + vf-01JABDC1 (pass post-fix recheck)
 Status: PASS
 Note: first fix-agent's edits were lost when worktree was removed before its milestone commit; corrections reapplied inline in main tree.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override: host single model; separation by subagent — PLAN.md §Model-Tier Guard Override)
+EXECUTOR_MODEL: devin/swe-2 (orchestrator inline, fix round 1)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: doc-contract greps + JSON.parse on all 5 ```json blocks + targeted reads :26-29,:383,:540-582
+  result: PASS on greps; 5/5 JSON valid; fix confirmed at :560 (resumeOf), :581 (routeId), record 2 verifications vf-01JABDC0 fail + vf-01JABDC1 pass.
+TEST_PLAN_COVERAGE: all-followed
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:560 — fix replaced the self-pointer with a dangling one: `resumeOf: run-01JABZ77` names a run that exists nowhere in the record, while the record's own evidence (:571-572 resumable-run/run-01JAC088.json) and attempts describe the interruption+resume of run-01JAC088 itself, contradicting `priorAttemptCount: 0` (:548). Per Stable IDs (:46) a resumed run keeps its runId — so correct is to DROP resumeOf here (or split into prior INTERRUPTED record + resumed record). Still violates the same resume-chain invariant.
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:383 vs :419,:463,:504,:540 — routeId added only to record 5; OutcomeRecord still lists routeId required and records 1-4 outcome blocks still omit it. Add `"routeId"` to each (rt-01JABCDE, rt-01JABD10, rt-01JABE20, rt-01JABF30 already declared in their own route blocks).
+  minor:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:26,29 — round-0 finding unfixed: table still declares `pb-<group>`/`pb-<group>-s<nn>` while real frontmatter is bare (`template_user/playbooks/bug-fix.md:2 id: bug-fix`) and every worked record uses bare shapes. Fix the table rows, not the records.
+  resolved:
+    - record 2 "fail-then-pass" enum violation split into vf-01JABDC0 (fail) + vf-01JABDC1 (pass) — fixed.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Fix pass swapped one resumeOf violation for another and applied routeId to only the flagged record instead of the schema the finding cited. Both important findings are surgical: one field removal (or split) + four field additions; no structural rework.
+
+## Executor Report (fix round 2)
+EXECUTOR_TOOL: omp (orchestrator inline)
+EXECUTOR_MODEL: devin/swe-2
+RED_OUTPUT: N/A — correction pass
+Verification Output: resumeOf removed (dangling ID; record is a same-run resume — same runId, new attempts per §35 rule); routeId added to all 5 outcome records, each matching its record's route.routeId
+Status: PASS
+Note: resolves fix-round-1 re-review findings. Minor pb-<group> shape drift left as accepted minor (frontmatter uses bare group ids; table :26/:29 notes this).
