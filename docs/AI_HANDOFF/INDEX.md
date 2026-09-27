@@ -14,7 +14,8 @@ Cycle: C85 — BL-013..BL-018 (roadmap P3)
 |TASK-C85-015 | Review decision policy evaluator (BL-015) | - | M | approved_minor | - | devin/swe-2 | tasks/TASK-C85-015.md |
 |TASK-C85-016 | Adaptive cross-check depth matrix + config (BL-016) | - | M | approved_minor | - | devin/swe-2 | tasks/TASK-C85-016.md |
 |TASK-C85-017 | Decision-plane shadow on hook path + families (BL-017) | - | M | approved_minor | - | devin/swe-2 | tasks/TASK-C85-017.md |
-|TASK-C85-018 | Fix-loop escalation to deeper lane (BL-018) | - | M | changes_requested | - | devin/swe-2 | tasks/TASK-C85-018.md |
+|TASK-C85-018 | Fix-loop escalation to deeper lane (BL-018) | - | M | approved | - | devin/swe-2 | tasks/TASK-C85-018.md |
+|TASK-C85-019 | Advisory turns must not demand write-evidence (fix round) | - | M | changes_requested | - | devin/swe-2 | tasks/TASK-C85-019.md |
 
 ## Queued (next cycle)
 

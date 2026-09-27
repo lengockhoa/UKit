@@ -986,25 +986,30 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
   // necessity descriptions (cần được cấu hình/must be configured), and the
   // ledger's own evidence-class names. Whatever mutation verb remains after
   // the strip is an actual implement order and vetoes the advisory route.
+  // C85-019c: clause strips must stop BEFORE a conjunction-joined imperative
+  // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving
+  // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
+  // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
+  const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
   const residue = trimmed
     .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
     .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
-    .replace(/\bgiu\s+nguyen\b[^.,;\n]*/g, ' ')
-    .replace(/\bmuon\s+giu\b[^.,;\n]*/g, ' ')
-    .replace(/\bkhong\s+(?!chi\b)[^.,;\n]*/g, ' ')
-    .replace(/\bdung\s+[^.,;\n]*/g, ' ')
-    .replace(/\b(?:neu|if)\s+[^.,;\n]*/g, ' ')
-    .replace(/\b(?:de|cho)\s+[^.,;\n]*/g, ' ')
-    .replace(/\b(?:yeu\s+cau|doi\s+hoi|ep\s+phai|bat\s+buoc|bat\s+phai)\b[^.,;\n]*/g, ' ')
-    .replace(/\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\s+to|have\s+to)\b[^.,;\n]*/g, ' ')
-    .replace(/\b(?:do\s+not|don't|dont|not|never|no)\s+(?!only\b)[^.,;\n]*/g, ' ')
-    .replace(/\b(?:can|nen|phai|duoc)\s+(?:duoc\s+)?(?:sua|cau\s+hinh|thay\s+doi|cap\s+nhat|edit|fix|config)\b[^.,;\n]*/g, ' ')
+    .replace(new RegExp(`\\bgiu\\s+nguyen\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\bmuon\\s+giu\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\bkhong\\s+(?!chi\\b)${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\bdung\\s+${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:de|cho)\\s+${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:yeu\\s+cau|doi\\s+hoi|ep\\s+phai|bat\\s+buoc|bat\\s+phai)\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|not|never|no)\\s+(?!only\\b)${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
     .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
     .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
     .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
     .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
     .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
-    .replace(/\bkeep\s+[^\n.,;]{0,60}\b(?:unchanged|as\s+is|the\s+same|intact)\b[^.,;\n]*/g, ' ');
+    .replace(new RegExp(`\\bkeep\\s+[^\\n.,;]{0,60}\\b(?:unchanged|as\\s+is|the\\s+same|intact)\\b${TAIL}`, 'g'), ' ');
   const mutationOrder = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
   return !mutationOrder;
 }
@@ -1023,29 +1028,34 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     .replace(/\u0111/g, 'd');
   const trimmed = folded.trim();
   if (!trimmed) return false;
+  // C85-019c: clause strips must stop BEFORE a conjunction-joined imperative
+  // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving
+  // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
+  // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
+  const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
   const residue = trimmed
     .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
     .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
-    .replace(/\bgiu\s+nguyen\b[^.,;\n]*/g, ' ')
-    .replace(/\bmuon\s+giu\b[^.,;\n]*/g, ' ')
-    .replace(/\bkhong\s+(?!chi\b)[^.,;\n]*/g, ' ')
-    .replace(/\bdung\s+[^.,;\n]*/g, ' ')
-    .replace(/\b(?:neu|if)\s+[^.,;\n]*/g, ' ')
+    .replace(new RegExp(`\\bgiu\\s+nguyen\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\bmuon\\s+giu\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\bkhong\\s+(?!chi\\b)${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\bdung\\s+${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
     // C85-019b: a "khi <subject> <verb>" when-clause is temporal context —
     // "khi tôi cài hệ thống này" narrates WHEN something happens; the verb
     // inside it is never the order.
-    .replace(/\bkhi\s+(?:toi|ta|ban|no|anh|chi|he|she|we)\s+[^.,;\n?]*/g, ' ')
-    .replace(/\b(?:de|cho)\s+[^.,;\n]*/g, ' ')
-    .replace(/\b(?:yeu\s+cau|doi\s+hoi|ep\s+phai|bat\s+buoc|bat\s+phai)\b[^.,;\n]*/g, ' ')
-    .replace(/\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\s+to|have\s+to)\b[^.,;\n]*/g, ' ')
-    .replace(/\b(?:do\s+not|don't|dont|not|never|no)\s+(?!only\b)[^.,;\n]*/g, ' ')
-    .replace(/\b(?:can|nen|phai|duoc)\s+(?:duoc\s+)?(?:sua|cau\s+hinh|thay\s+doi|cap\s+nhat|edit|fix|config)\b[^.,;\n]*/g, ' ')
+    .replace(new RegExp(`\\bkhi\\s+(?:toi|ta|ban|no|anh|chi|he|she|we)\\s+[^.,;\\n?]*?(?=\\s+(?:va|and)\\b|\\s*$)`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:de|cho)\\s+${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:yeu\\s+cau|doi\\s+hoi|ep\\s+phai|bat\\s+buoc|bat\\s+phai)\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|not|never|no)\\s+(?!only\\b)${TAIL}`, 'g'), ' ')
+    .replace(new RegExp(`\\b(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
     .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
     .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
     .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
     .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
     .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
-    .replace(/\bkeep\s+[^\n.,;]{0,60}\b(?:unchanged|as\s+is|the\s+same|intact)\b[^.,;\n]*/g, ' ')
+    .replace(new RegExp(`\\bkeep\\s+[^\\n.,;]{0,60}\\b(?:unchanged|as\\s+is|the\\s+same|intact)\\b${TAIL}`, 'g'), ' ')
     // C85-019b: question-tagged mutation verbs are asks, not orders. English:
     // "<modal> I/we <verb>" (should I fix). Vietnamese: S-V-order status
     // questions — "<verb> … (chưa|được không|rồi|nhỉ)?" means "has it been

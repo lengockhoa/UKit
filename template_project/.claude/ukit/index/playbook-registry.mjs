@@ -477,14 +477,6 @@ export async function resolvePlaybookId({
     if (signalText === '') {
       return { playbookId: null, workGroup: null, lane, path: null, fastPath: null, reason: 'no-route-match' };
     }
-    // C85-019: an informational/advisory turn never carries a playbook — a
-    // consult ("giữ nguyên mã, không tạo thay đổi", "should I fix?") that
-    // happens to mention feature/defect vocabulary must not adopt a workflow
-    // policy demanding receipts for work nobody ordered. Playbooks govern
-    // mutating lanes only.
-    if (executionMode === 'informational') {
-      return { playbookId: null, workGroup: null, lane, path: 'direct', fastPath: 'none', reason: 'informational-route' };
-    }
     // Merge caller-supplied triggers with the deterministic derive — a caller
     // that computed none (schema stages off) must not blind the contract
     // discriminators to real escalation signals in the prompt.
