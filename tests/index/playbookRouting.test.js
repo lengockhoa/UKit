@@ -11,6 +11,12 @@ import { fileURLToPath } from 'node:url';
 //    identical playbookId the canonical resolver emits (M03-class regression);
 //  - investigation.md contract: DRAFTS verbatim body, lanes, zero-mutation
 //    contract, `unverified` enum, `Reply:` anchor contract.
+// C84 TASK-008 (BL-010): small-feature fast path end-to-end.
+//  - `direct` path + `fastPathKind: small-feature` emitted on route state and
+//    route-audit rows (hook surface); resolver emits `path`/`fastPath` enums;
+//  - `unnecessary-ceremony` = 0: a direct-lane small-feature run creates no
+//    docs/AI_HANDOFF artifacts;
+//  - small-feature.md contract: DRAFTS §small-feature body verbatim.
 
 import { resolvePlaybookId } from '../../src/index/playbookRegistry.js';
 import { deriveTaskRoute } from '../../src/index/taskRouting.js';
@@ -19,6 +25,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SKILL_ROUTER_HOOK = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh');
 const MIRROR_INDEX_DIR = path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'index');
 const INVESTIGATION_PLAYBOOK = path.join(REPO_ROOT, 'template_user', 'playbooks', 'investigation.md');
+const SMALL_FEATURE_PLAYBOOK = path.join(REPO_ROOT, 'template_user', 'playbooks', 'small-feature.md');
+const DRAFTS_DOC = path.join(REPO_ROOT, 'docs', 'pstack', 'c82', 'UKIT_PLAYBOOK_DRAFTS.md');
 
 let tmpDir;
 let homeDir;
@@ -278,5 +286,156 @@ describe('investigation playbook contract (BL-012)', () => {
     expect(record.frontmatterValid).toBe(true);
     expect(record.lanes).toEqual(['find-cause', 'map-impact']);
     expect(record.workGroup).toBe('investigation');
+  });
+});
+
+// BL-010: the DRAFTS doc ships every playbook body inside a ```md fence right
+// under the `### <id>` heading — the shipped file must equal that body
+// verbatim (task §Test Cases case 2).
+async function draftsPlaybookBody(sectionId) {
+  const raw = await fs.readFile(DRAFTS_DOC, 'utf8');
+  const match = raw.match(new RegExp(`### ${sectionId}\\n[\\s\\S]*?\`\`\`md\\n([\\s\\S]*?)\`\`\``));
+  return match ? match[1] : null;
+}
+
+describe('small-feature fast path end-to-end (BL-010)', () => {
+  it('case 1/6: a create-prompt resolves playbookId + direct path + fastPath enum', async () => {
+    const builtinDir = path.join(tmpDir, 'builtin-playbooks');
+    await stageBuiltinPlaybooks(builtinDir);
+
+    const resolution = await resolvePlaybookId({
+      promptText: 'create a search-list component',
+      executionMode: 'local-fix',
+      projectRoot,
+      homeDir,
+      builtinDir,
+    });
+
+    expect(resolution.playbookId).toBe('small-feature');
+    expect(resolution.workGroup).toBe('small-feature');
+    expect(['local-fix', 'local-build']).toContain(resolution.lane);
+    expect(resolution.path).toBe('direct');
+    expect(resolution.fastPath).toBe('small-feature');
+  });
+
+  it('case 6 (regression): a non-trigger small ask keeps the fast path with zero escalation', async () => {
+    const builtinDir = path.join(tmpDir, 'builtin-playbooks');
+    await stageBuiltinPlaybooks(builtinDir);
+
+    const route = await deriveTaskRoute({
+      rootDir: projectRoot,
+      homeDir,
+      promptText: 'add a copy button to the toast',
+      commandText: '',
+      useIndexedContext: false,
+    });
+
+    expect(route.routeSummary.playbookId).toBe('small-feature');
+    expect(route.routeSummary.workGroup).toBe('small-feature');
+    expect(route.routeSummary.path).toBe('direct');
+    expect(route.routeSummary.fastPathKind).toBe('small-feature');
+    // E-01: a heavy-workflow route on this ask is the failure mode — zero
+    // escalation triggers may fire on the non-trigger small ask.
+    expect(route.routeSummary.escalationTriggers ?? []).toEqual([]);
+  });
+
+  it('case 4: hook run on a direct-lane small feature records fastPath + direct and writes zero handoff artifacts', async () => {
+    const hookRoot = path.join(tmpDir, 'sf-hook-project');
+    const indexDir = path.join(hookRoot, '.claude', 'ukit', 'index');
+    await fs.mkdir(path.join(indexDir, 'lib'), { recursive: true });
+    await fs.mkdir(path.join(hookRoot, '.claude', 'skills'), { recursive: true });
+    for (const file of ['route-resolver.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
+      await fs.copyFile(path.join(MIRROR_INDEX_DIR, file), path.join(indexDir, file));
+    }
+    await fs.copyFile(
+      path.join(MIRROR_INDEX_DIR, 'lib', 'index-core.mjs'),
+      path.join(indexDir, 'lib', 'index-core.mjs'),
+    );
+    const runtimeDir = path.join(hookRoot, '.claude', 'ukit', 'runtime');
+    await fs.mkdir(runtimeDir, { recursive: true });
+    for (const file of ['token-utils.mjs', 'async-lock.mjs']) {
+      await fs.copyFile(
+        path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', file),
+        path.join(runtimeDir, file),
+      );
+    }
+    // "component" scores the `frontend` catalog entry — stage its skill file so
+    // existsSkill admits the scored entry and the hook routes.
+    await fs.mkdir(path.join(hookRoot, '.claude', 'skills', 'frontend'), { recursive: true });
+    await fs.writeFile(
+      path.join(hookRoot, '.claude', 'skills', 'frontend', 'SKILL.md'),
+      '# frontend\n',
+      'utf8',
+    );
+    // Register the playbook at the project tier so the hook resolution lands on
+    // a real file regardless of user/home seeds.
+    await writePlaybook(path.join(hookRoot, '.ukit', 'playbooks'), 'small-feature.md',
+      `${frontmatter('small-feature', '[local-fix, local-build]')}sf body\n`);
+
+    execFileSync(SKILL_ROUTER_HOOK, [], {
+      cwd: hookRoot,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: hookRoot, UKIT_HOOK_DEADLINE_MS: '15000' },
+      input: JSON.stringify({ prompt: 'create a search-list component' }),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state.routeSummary?.playbookId).toBe('small-feature');
+    expect(state.routeSummary?.workGroup).toBe('small-feature');
+    expect(state.routeSummary?.path).toBe('direct');
+    expect(state.routeSummary?.fastPathKind).toBe('small-feature');
+
+    const audit = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.ukit', 'storage', 'cache', 'route-audit.json'), 'utf8'),
+    );
+    const entry = (audit.entries ?? [])[0] ?? {};
+    expect(entry.playbookId).toBe('small-feature');
+    expect(entry.path).toBe('direct');
+    expect(entry.fastPathKind).toBe('small-feature');
+
+    // `unnecessary-ceremony` = 0: no task files, no worktree, no INDEX/RUN
+    // cursor anywhere under the routed project.
+    await expect(
+      fs.stat(path.join(hookRoot, 'docs', 'AI_HANDOFF')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.stat(path.join(hookRoot, 'docs'))).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(fs.stat(path.join(hookRoot, '.worktrees'))).rejects.toMatchObject({ code: 'ENOENT' });
+    const entries = await fs.readdir(hookRoot);
+    expect(entries.filter((name) => /handoff|task/i.test(name))).toEqual([]);
+  });
+
+  it('case 2 (contract): small-feature.md ships the DRAFTS §small-feature body verbatim', async () => {
+    const raw = await fs.readFile(SMALL_FEATURE_PLAYBOOK, 'utf8');
+    const draft = await draftsPlaybookBody('small-feature');
+    expect(draft).not.toBeNull();
+    expect(raw).toBe(draft);
+
+    expect(raw.startsWith('---\n')).toBe(true);
+    expect(raw).toContain('id: small-feature');
+    expect(raw).toContain('lanes: [local-fix, local-build]');
+    // Five ordered steps + the Reply/Ask-the-human anchors the playbook format
+    // contract requires (ARCH §Anti-Bloat ≤~800 words).
+    const stepLines = raw.split('\n').filter((line) => /^[1-5]\.\s/.test(line));
+    expect(stepLines).toHaveLength(5);
+    expect(raw).toContain('Reply:');
+    expect(raw).toContain('Ask the human');
+    expect(raw.split(/\s+/).filter(Boolean).length).toBeLessThanOrEqual(800);
+  });
+
+  it('case 2 (registry): small-feature registers through loadRegistry', async () => {
+    const { loadRegistry } = await import('../../src/index/playbookRegistry.js');
+    const records = await loadRegistry({
+      projectRoot: path.join(tmpDir, 'no-project'),
+      homeDir: path.join(tmpDir, 'no-home'),
+      builtinDir: path.join(REPO_ROOT, 'template_user', 'playbooks'),
+    });
+    const record = records.find((r) => r.playbookId === 'small-feature');
+    expect(record).toBeTruthy();
+    expect(record.frontmatterValid).toBe(true);
+    expect(record.lanes).toEqual(['local-fix', 'local-build']);
+    expect(record.workGroup).toBe('small-feature');
   });
 });

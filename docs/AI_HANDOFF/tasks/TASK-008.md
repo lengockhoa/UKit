@@ -1,8 +1,8 @@
 # TASK-008 — Small-feature fast path end-to-end (BL-010)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
-- Owner: `-`
+- Owner: `C84-E008 (devin/swe-2)`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` FR-009, §4 journey 2, ARCH §Fast-Path Separation (cited)
@@ -94,7 +94,87 @@ behavior) — the false-block metric (P2 GO gate f) forbids a hard block on arti
 classes without receipts; `stop-coordinator.mjs` gating belongs to TASK-009's bug-fix
 floor only, where the spec mandates it.
 
+
+### 2026-09-27 · executor · devin/swe-2 — design decisions (in-worktree)
+
+- **Field naming:** the ARCH Task Contract's `fastPath: none|small-feature|bug-fix`
+  enum collides with the shipped FR-004 `routeSummary.fastPath = {eligible,
+  suppressed, reasons, stage}` object (TASK-004 contract, test-pinned). Resolution:
+  `resolvePlaybookId`/`resolvePlaybookRoute` emit `path` + `fastPath` verbatim per
+  ARCH; route state/audit record them as `path` (`direct|handoff`) and
+  `fastPathKind` (the enum) so the FR-004 object keeps its key untouched. `path`
+  is 'direct' for every real prompt (all 15 work-group rows are direct-in-session),
+  'handoff' only for the handoff-cycle escape row, null on empty/errored input.
+- **Escalation triggers:** the small-feature discriminator gained `!s.escalated`
+  (derived floor-raising risk codes) on top of `!contractSignal && !multiSurface`;
+  `complex[- ]?state` added to `CONTRACT_SIGNAL_RE`. The six listed triggers map
+  to: multi-screen → multiSurface/public-contract, public API → contractSignal,
+  persistent data → contractSignal/schema-change, auth → contractSignal+
+  security-sensitive, complex state → contractSignal, hard-to-reverse →
+  contractSignal/destructive-action.
+- **Guard receipts:** new ledger receipt kind `playbook-finding` (class +
+  status + detail) with a latest-per-class `playbookFindings` map; finding
+  observation is advisory only — identical-status repeats no-op so the receipt
+  window is not flooded. Wired-into-usage detection uses
+  `git status --porcelain -uall` (dir-summarized untracked entries would miss
+  the component); git-unavailable → no wiring finding rather than a fabricated
+  one. Guard requires `writeAttempted || newSourceFile` build evidence before
+  observing, so docs-only/non-feature routes emit nothing.
+- **`fastPath: 'bug-fix'` row value** ships here (ARCH verbatim); TASK-009
+  owns the stop-coordinator completion floor.
+
 ---
+
+## Progress
+
+- 2026-09-27T18:32+07:00 · milestone: fast-path-end-to-end · last-green: 24 playbook-routing/guard tests + 193 manifest/install/parity/ledger tests, `ukit playbook show small-feature` ok, mirror check clean · files: template_user/playbooks/small-feature.md, manifests/platform.user.yaml, src/index/playbookRegistry.js, template_project/.claude/ukit/index/playbook-registry.mjs, src/index/taskRouting.js, template_project/.claude/ukit/index/route-task.mjs, template_project/.claude/hooks/skill-router.sh, template_project/.claude/hooks/verification-guard.sh, template_project/.claude/ukit/runtime/execution-ledger.mjs, tests/index/playbookRouting.test.js, tests/hooks/verificationGuardPlaybook.test.js, docs/AI_HANDOFF/tasks/TASK-008.md, docs/AI_HANDOFF/INDEX.md · drift: execution-ledger.mjs gains playbook-finding receipt kind (guard receipt channel the task's Target-Files note implies); INDEX.md status flip per protocol
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (C84-E008)
+SUMMARY: template_user/playbooks/small-feature.md ships verbatim from DRAFTS;
+  user-playbook-small-feature manifest item; resolver emits path=direct +
+  fastPath enum (route state: path/fastPathKind on hook + helper + audit +
+  compacted state); six escalation triggers stay off the fast path;
+  verification-guard records wired-into-usage + surface-check playbook-finding
+  receipts into the exec-ledger (advisory, deduped per class).
+TEST_PLAN_FOLLOWED: task §Test Cases — all 6 implemented.
+FILES_CHANGED:
+  - template_user/playbooks/small-feature.md: new (DRAFTS verbatim)
+  - manifests/platform.user.yaml: user-playbook-small-feature item
+  - src/index/playbookRegistry.js + template_project/.claude/ukit/index/
+    playbook-registry.mjs: path/fastPath row values + returns, !s.escalated
+    discriminator, complex-state contract signal
+  - src/index/taskRouting.js + route-task.mjs + skill-router.sh: path +
+    fastPathKind merge/compaction/audit emission
+  - template_project/.claude/ukit/runtime/execution-ledger.mjs:
+    playbook-finding receipt kind + playbookFindings map + re-key carry
+  - template_project/.claude/hooks/verification-guard.sh: done-criteria
+    observer block (git-diff wiring check + verification-receipt check)
+  - tests/index/playbookRouting.test.js: cases 1, 2, 4, 6
+  - tests/hooks/verificationGuardPlaybook.test.js: cases 3, 5
+TESTS_ADDED:
+  - tests/index/playbookRouting.test.js: 5 tests (resolver enum, regression
+    fast path, hook ceremony=0, DRAFTS-verbatim contract, registry record)
+  - tests/hooks/verificationGuardPlaybook.test.js: 10 tests (6 escalation
+    triggers + control + 3 guard receipt fixtures)
+VERIFICATION:
+  command: ./node_modules/.bin/vitest run tests/hooks/verificationGuardPlaybook.test.js tests/index/playbookRouting.test.js tests/manifest/settingsHookCoverage.test.js tests/integration/installPipeline.test.js tests/consistency/registryParity.test.js tests/consistency/routeResolverParity.test.js tests/hooks/executionLedger.test.js; node bin/ukit playbook show small-feature; node scripts/install/sync-installed-mirror.mjs --check
+  result: see output_excerpt
+  output_excerpt: |
+    Test Files  2 passed (2) — 24 passed (routing+guard playbook tests)
+    ukit playbook show small-feature → source: builtin + verbatim body
+    ukit mirror check: clean (267 scoped targets)
+ISSUES: none — RED note: case 3/5 fail pre-change (no fastPath fields, no
+  playbook-finding kind); bug-fix `lanes` was briefly dropped mid-edit and
+  restored before green.
+HANDOFF_TO_REVIEWER: yes — pending_review per handoff protocol.
+NEXT: ready for review
+```
 
 ## Model-Tier Guard Override
 

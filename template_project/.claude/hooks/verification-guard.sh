@@ -62,7 +62,7 @@ STATE_FILE="$PROJECT_ROOT/.claude/ukit/skill-router-state.json"
 ROUTE_CACHE_FILE="$PROJECT_ROOT/.claude/ukit/route-cache.json"
 PROGRESS_FILE="$PROJECT_ROOT/.claude/ukit/verification-progress.json"
 
-INPUT_FILE="$UKIT_INPUT_FILE" STATE_FILE="$STATE_FILE" ROUTE_CACHE_FILE="$ROUTE_CACHE_FILE" PROGRESS_FILE="$PROGRESS_FILE" UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" STATE_FILE="$STATE_FILE" ROUTE_CACHE_FILE="$ROUTE_CACHE_FILE" PROGRESS_FILE="$PROGRESS_FILE" UKIT_RUNTIME_DIR="$SCRIPT_DIR/../ukit/runtime" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 const LOCK_STARTED_AT = Date.now();
 // SPEC §8: a timed-out gate silently passes work it never evaluated — announce the
@@ -88,6 +88,7 @@ setTimeout(() => {
 const fs = require('fs').promises;
 const path = require('path');
 const { pathToFileURL } = require('url');
+const { execFileSync } = require('child_process');
 
 async function readJson(filePath, fallback = null) {
   try {
@@ -402,6 +403,149 @@ if (!recommendation && !routeSummary) {
 if (typeof state?.ts === 'number' && stateAgeMs > STATE_FRESH_MS) {
   process.exit(0);
 }
+
+// --- BL-010 (TASK-008): small-feature done-criteria receipt classes ------------
+// On a `fastPathKind: small-feature` route the guard observes the two
+// done-criteria receipt classes (wired-into-usage, surface-check) and records
+// the latest status as an advisory `playbook-finding` receipt in the
+// exec-ledger. Findings never block (P2 GO gate `false-block = 0`) — docs-only
+// or non-feature routes skip the whole block.
+const runtimeDir = process.env.UKIT_RUNTIME_DIR || '';
+let ledgerModulePromise = null;
+function loadLedgerModule() {
+  if (!ledgerModulePromise) {
+    ledgerModulePromise = (async () => {
+      const modulePath = runtimeDir ? path.join(runtimeDir, 'execution-ledger.mjs') : '';
+      if (!modulePath) return null;
+      try {
+        await fs.access(modulePath);
+        return await import(pathToFileURL(modulePath).href);
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return ledgerModulePromise;
+}
+
+const NEW_SOURCE_FILE_RE = /\.(jsx?|tsx?|mjs|cjs|vue|svelte|css|scss|sass|less|html)$/i;
+
+// `git status --porcelain` positions: untracked entries start '??', index-staged
+// adds start 'A'. Both are "component-create" candidates for the wiring check.
+function readGitChangedPaths(projectRoot) {
+  try {
+    const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      timeout: 1500,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    return out.split('\n').map((line) => line.trim()).filter(Boolean);
+  } catch {
+    return null;
+  }
+}
+
+async function readSessionLedger(projectRoot, payload, ledgerModule) {
+  try {
+    if (ledgerModule && typeof ledgerModule.readExecutionLedger === 'function') {
+      return await ledgerModule.readExecutionLedger(projectRoot, payload);
+    }
+  } catch {}
+  try {
+    const sessionId = String(payload?.session_id || payload?.sessionId || 'default')
+      .trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default';
+    return await readJson(path.join(
+      projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger', `${sessionId}.json`,
+    ), null);
+  } catch {
+    return null;
+  }
+}
+
+async function observeSmallFeatureDoneCriteria({ projectRoot, payload, state }) {
+  const route = state?.routeSummary;
+  if (!route || (route.fastPathKind !== 'small-feature' && route.playbookId !== 'small-feature')) {
+    return;
+  }
+  const ledgerModule = await loadLedgerModule();
+  const ledger = await readSessionLedger(projectRoot, payload, ledgerModule);
+  const gitLines = readGitChangedPaths(projectRoot);
+  const newSourceFiles = gitLines === null ? [] : gitLines
+    .filter((line) => (line.startsWith('??') || line.startsWith('A')) && NEW_SOURCE_FILE_RE.test(line))
+    .map((line) => line.replace(/^(..)\s+/, ''))
+    // Rename lines carry "old -> new"; keep the destination only.
+    .map((entry) => entry.split(' -> ').pop());
+  const existingFileChanges = gitLines === null ? [] : gitLines
+    .filter((line) => !line.startsWith('??') && /^[MDRCTU]/.test(line));
+  const hasBuildEvidence = ledger?.writeAttempted === true || newSourceFiles.length > 0;
+  if (!hasBuildEvidence) return;
+
+  const observations = [];
+  // wired-into-usage: a created component with no change to any tracked file is
+  // the named cheat — nothing reaches it. Only observed when git answers; an
+  // absent repo yields no finding rather than a fabricated one.
+  if (gitLines !== null) {
+    if (newSourceFiles.length > 0 && existingFileChanges.length === 0) {
+      observations.push({
+        class: 'wired-into-usage',
+        status: 'missing',
+        detail: `new source file ${newSourceFiles[0]} with no tracked-file wiring edit`,
+        file: newSourceFiles[0],
+      });
+    } else if (newSourceFiles.length > 0) {
+      observations.push({
+        class: 'wired-into-usage',
+        status: 'satisfied',
+        detail: `new source file ${newSourceFiles[0]} plus ${existingFileChanges.length} tracked change(s)`,
+        file: newSourceFiles[0],
+      });
+    }
+  }
+  // surface-check: build-pass proves nothing — a verification receipt must land.
+  observations.push({
+    class: 'surface-check',
+    status: ledger?.verificationAttempted === true ? 'satisfied' : 'missing',
+    detail: ledger?.verificationAttempted === true
+      ? 'verification attempted on this ledger'
+      : 'no verification receipt recorded yet',
+  });
+
+  if (!ledgerModule || typeof ledgerModule.recordLedgerEvent !== 'function') return;
+  for (const observation of observations) {
+    try {
+      await ledgerModule.recordLedgerEvent(
+        {
+          type: 'receipt',
+          receipt: {
+            ts: Date.now(),
+            kind: 'playbook-finding',
+            success: true,
+            class: observation.class,
+            status: observation.status,
+            detail: observation.detail,
+            file: observation.file || null,
+          },
+        },
+        {
+          projectRoot,
+          payload,
+          harness: process.env.UKIT_HARNESS || 'claude',
+          routeState: state,
+          deadlineMs: Math.min(800, Math.max(200, HOOK_DEADLINE_MS - 400)),
+        },
+      );
+    } catch {
+      // Advisory finding — a failed write must never affect the command path.
+    }
+  }
+}
+
+await observeSmallFeatureDoneCriteria({
+  projectRoot: process.env.PROJECT_ROOT || process.cwd(),
+  payload,
+  state,
+});
 
 const primaryCommands = unique((
   routeSummary?.primaryCommands?.length

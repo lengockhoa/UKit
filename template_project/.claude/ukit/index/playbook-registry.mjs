@@ -54,7 +54,7 @@ const CHECK_VERB_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
 const EXPLAIN_ASK_RE = /\b(how|why|explain|understand)\b/i;
 const INTERMITTENT_RE = /\b(sometimes|intermittent|flaky|occasionally|random|sporadic|hangs?|hang|leak|in 5|one in \d+|about \d+ in \d+)\b/i;
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
-const CONTRACT_SIGNAL_RE = /\b(oauth|sso|jwt|api|contract|schema|public|persistent|multi[- ]?(?:screen|file|step)|auth\b|password|token|session|payment|billing|checkout|hard[- ]to[- ]reverse|irreversible|reset[- ]all|user[- ]data|destructive|delete all)\b/i;
+const CONTRACT_SIGNAL_RE = /\b(oauth|sso|jwt|api|contract|schema|public|persistent|multi[- ]?(?:screen|file|step)|complex[- ]?state|auth\b|password|token|session|payment|billing|checkout|hard[- ]to[- ]reverse|irreversible|reset[- ]all|user[- ]data|destructive|delete all)\b/i;
 const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|several screens|end[- ]?to[- ]?end|wiring)\b/i;
 const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
@@ -92,8 +92,12 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     playbookId: 'small-feature',
     lanes: ['local-fix', 'local-build'],
     triggers: [/create|add|write|build|implement|scaffold|tạo|thêm|update/i],
-    // confusable pair 1: no escalation trigger AND single-surface scope.
-    discriminator: (s) => !s.contractSignal && !s.multiSurface && s.changeVerbOrCreate,
+    // confusable pair 1: no escalation trigger AND single-surface scope. The
+    // `!s.escalated` clause is the BL-010 fast-path guard — any derived
+    // floor-raising trigger (the six listed triggers map to risk codes +
+    // contract signals) escalates to feature-implementation.
+    discriminator: (s) => !s.escalated && !s.contractSignal && !s.multiSurface && s.changeVerbOrCreate,
+    fastPath: 'small-feature',
   },
   {
     workGroup: 'feature-implementation',
@@ -111,7 +115,9 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     triggers: [/fix|bug|defect|broken|crash|regression|not working|doesn['’]?t work|won['’]?t work|fails?|failing|không hoạt động|lỗi/i],
     // confusable pairs 3/4: deterministic repro (no live/intermittent signal,
     // or a test-harness repro), and a change is requested — not an
-    // explanation ask, not a verification ask.
+    // explanation ask, not a verification ask. ARCH §Fast-Path Separation:
+    // bug-fix is the second fast path (TASK-009 owns the completion floor).
+    fastPath: 'bug-fix',
     discriminator: (s) => !s.explanationAsk && !s.forensicsSignal && !s.checkFirst,
   },
   {
@@ -224,6 +230,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     playbookId: null,
     lanes: [],
     triggers: [/handoff|multi[- ]?task cycle|task pipeline|execute the (?:plan|pipeline)/i],
+    path: 'handoff',
     discriminator: () => true,
   },
 ]);
@@ -440,7 +447,7 @@ export async function resolvePlaybookId({
       .filter(Boolean)
       .join('\n');
     if (signalText === '') {
-      return { playbookId: null, workGroup: null, lane, reason: 'no-route-match' };
+      return { playbookId: null, workGroup: null, lane, path: null, fastPath: null, reason: 'no-route-match' };
     }
     // Merge caller-supplied triggers with the deterministic derive — a caller
     // that computed none (schema stages off) must not blind the contract
@@ -473,13 +480,18 @@ export async function resolvePlaybookId({
       }
     });
     if (matched.length === 0) {
-      return { playbookId: null, workGroup: null, lane, reason: 'no-route-match' };
+      // BL-010: a real prompt that no row claims is still a direct-in-session
+      // route (ARCH §Routing Decision Table Path column) — path: 'direct',
+      // fastPath: 'none' rather than null so route state records it honestly.
+      return { playbookId: null, workGroup: null, lane, path: 'direct', fastPath: 'none', reason: 'no-route-match' };
     }
     if (matched.length > 1) {
       return {
         playbookId: null,
         workGroup: null,
         lane,
+        path: 'direct',
+        fastPath: 'none',
         reason: 'ambiguous-route',
         candidates: matched.map((row) => row.workGroup),
       };
@@ -490,7 +502,7 @@ export async function resolvePlaybookId({
       : (row.lanes[0] ?? lane);
     if (!row.playbookId) {
       // handoff-cycle: a pipeline row, never a file.
-      return { playbookId: null, workGroup: row.workGroup, lane: resolvedLane, reason: 'handoff-pipeline' };
+      return { playbookId: null, workGroup: row.workGroup, lane: resolvedLane, path: 'handoff', fastPath: 'none', reason: 'handoff-pipeline' };
     }
     const records = registry ?? await loadRegistry({ projectRoot, homeDir, builtinDir });
     const record = findRegistryRecord(records, row.playbookId);
@@ -502,6 +514,11 @@ export async function resolvePlaybookId({
         playbookId: null,
         workGroup: row.workGroup,
         lane: resolvedLane,
+        path: row.path ?? 'direct',
+        // The route STILL resolves the fast path — the playbook file may be
+        // deleted post-install, but the work group and its ceremony class are
+        // what the escalation trigger contract operates on.
+        fastPath: row.fastPath ?? 'none',
         reason: 'playbook-missing',
       };
     }
@@ -509,11 +526,13 @@ export async function resolvePlaybookId({
       playbookId: row.playbookId,
       workGroup: record.workGroup ?? row.workGroup,
       lane: resolvedLane,
+      path: row.path ?? 'direct',
+      fastPath: row.fastPath ?? 'none',
       file: record.file,
       source: record.source,
     };
   } catch {
-    return { playbookId: null, workGroup: null, lane, reason: 'registry-error' };
+    return { playbookId: null, workGroup: null, lane, path: null, fastPath: null, reason: 'registry-error' };
   }
 }
 
@@ -558,6 +577,12 @@ export async function resolvePlaybookRoute({
     playbookId: resolution.playbookId ?? null,
     workGroup: resolution.workGroup ?? null,
     lane: resolution.lane ?? executionMode ?? null,
+    // BL-010 (ARCH Task Contract): `path` = direct|handoff, `fastPath` =
+    // none|small-feature|bug-fix. Route state names the enum `fastPathKind`
+    // because routeSummary.fastPath already carries the FR-004 eligibility
+    // object — one field, two consumers, no collision.
+    path: resolution.path ?? null,
+    fastPath: resolution.fastPath ?? null,
     reason: resolution.reason ?? null,
     playbookLoad: resolution.reason === 'playbook-missing' ? 'missing' : null,
   };

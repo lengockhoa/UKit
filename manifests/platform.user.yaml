@@ -73,3 +73,14 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  - id: user-playbook-small-feature
+    type: config
+    sourceTemplate: playbooks/small-feature.md
+    targetPath: playbooks/small-feature.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core

@@ -394,6 +394,11 @@ export async function deriveTaskRoute({
   routeSummary.workGroup = playbookResolution.workGroup;
   routeSummary.playbookReason = playbookResolution.reason;
   routeSummary.playbookLoad = playbookResolution.playbookLoad;
+  // BL-010 (ARCH Task Contract): `path` = direct|handoff; `fastPathKind` is
+  // the ARCH `none|small-feature|bug-fix` enum — named Kind because
+  // routeSummary.fastPath already carries the FR-004 eligibility object.
+  routeSummary.path = playbookResolution.path;
+  routeSummary.fastPathKind = playbookResolution.fastPath;
   const approachSelector = routeSummary?.approachSelector ?? null;
 
   // TASK-004 (SPEC §5 FR-008/FR-009): decision-plane hook. Stage resolves via

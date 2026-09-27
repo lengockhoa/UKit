@@ -316,7 +316,14 @@ function hasUnfinishedCompletion(state = {}, ledger = {}) {
   if (!IMPLEMENT_MODES.has(mode)) return false;
   const required = requiredEvidence(state);
   if (required.length === 0) return false;
-  return required.some((item) => !evidenceSatisfied(item, ledger, state));
+  const unfinished = required.some((item) => !evidenceSatisfied(item, ledger, state));
+  if (unfinished) return true;
+  // TASK-009 (BL-011): a bug-fix route is also unfinished while its floor is
+  // missing — the generic evidence alone never releases a bug fix.
+  if (state?.routeSummary?.playbookId === BUGFIX_PLAYBOOK_ID) {
+    return bugFixFloorMissing(bugFixFloorStatus(ledger, BUGFIX_PLAYBOOK_ID)).length > 0;
+  }
+  return false;
 }
 
 function resumeSessionHash(sessionId) {
@@ -484,7 +491,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = receipt[key];
     }
@@ -898,6 +905,10 @@ function carriedEvidenceLedger(fresh, current) {
     // Verification-loop tracking and any minted blocker belong to the same logical request
     // too — dropping a blocker on re-key would resume the exact loop it recorded.
     failedVerificationStreak: current.failedVerificationStreak || null,
+    playbookId: fresh.playbookId || current.playbookId || null,
+    // The bug-fix floor bank is monotone request-scoped evidence — a same-prompt
+    // re-key must keep it or the gate would re-demand repro receipts mid-request.
+    bugFixFloor: current.bugFixFloor || fresh.bugFixFloor || null,
     verificationFailureCounts: current.verificationFailureCounts || {},
     blocker: current.blocker || null,
     // Journal bookkeeping belongs to the file, not the request: the dedupe memory must
@@ -934,6 +945,13 @@ function freshLedger(payload, routeState, harness) {
     requestKey: routeState?.requestKey || null,
     promptKey: evidencePromptKey(routeState),
     routeFingerprint: routeState?.fingerprint || null,
+    // TASK-009 (BL-011): the routed playbook rides the ledger so the bug-fix
+    // completion floor can classify repro receipts at apply time — including
+    // journaled replays, where no route state is passed.
+    playbookId: routeState?.routeSummary?.playbookId || null,
+    // Bug-fix completion floor bank: monotone, request-scoped, never evicted by
+    // the receipt window. null until the first floor receipt lands.
+    bugFixFloor: null,
     sourceSucceeded: false,
     sourceFiles: [],
     writeAttempted: false,
@@ -1087,6 +1105,24 @@ function newEventId() {
 
 const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope'];
 
+// TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
+// surface / result / claim, the ARCH §Evidence Schema fields a receipt may
+// carry — because a journaled bug-fix receipt must replay with its floor
+// evidence intact. The nested whitelist bounds the journal record the same way
+// the flat one bounds the receipt.
+const JOURNAL_EVIDENCE_FIELDS = ['class', 'surface', 'result', 'claim'];
+
+function sanitizeEvidenceForJournal(evidence) {
+  if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) return null;
+  const clean = {};
+  for (const key of JOURNAL_EVIDENCE_FIELDS) {
+    const value = evidence[key];
+    if (value === undefined || value === null || value === '') continue;
+    clean[key] = String(value).slice(0, 400);
+  }
+  return Object.keys(clean).length > 0 ? clean : null;
+}
+
 function sanitizeReceiptForJournal(receipt) {
   const clean = {};
   for (const key of JOURNAL_RECEIPT_FIELDS) {
@@ -1094,6 +1130,8 @@ function sanitizeReceiptForJournal(receipt) {
       clean[key] = receipt[key];
     }
   }
+  const evidence = sanitizeEvidenceForJournal(receipt && receipt.evidence);
+  if (evidence) clean.evidence = evidence;
   return clean;
 }
 
@@ -1322,6 +1360,203 @@ async function drainJournal(target, { ledger, payload, signal, deadlineMs }) {
   return { ledger: next, applied, quarantined: malformed.length, commit };
 }
 
+// --- TASK-009 (BL-011): bug-fix completion floor --------------------------------
+// A green verdict on a `playbookId: bug-fix` route requires verbatim
+// `repro-before` (failing) + `repro-after` (passing) evidence receipts on the
+// SAME surface plus a named root cause in the exec-ledger — a symptom patch
+// without receipts cannot pass the gate. A defect that honest attempts cannot
+// reproduce ends INCONCLUSIVE with the attempt count and the runtime-forensics
+// follow-on named; the floor never fabricates a pass.
+//
+// Receipts may carry an explicit ARCH §Evidence Schema attestation
+// (`receipt.evidence = {class, surface, result, claim}`) — minted from
+// `payload.evidence`, `payload.tool_input.evidence`, or a leading
+// `UKIT_EVIDENCE=class=…;surface=…` env assignment on a Bash command. On a
+// bug-fix ledger the apply step additionally classifies every un-attested
+// verification receipt itself: a failed verification is a `repro-before`
+// (the old failure reproduced verbatim), and a success on a surface with a
+// recorded failure is the `repro-after` — so the live hook path produces the
+// floor without any attestation at all. Derived classes are stamped back onto
+// the receipt, which keeps them verbatim inside the receipt window.
+//
+// The bank lives in `ledger.bugFixFloor` and is monotone per request: receipts
+// evicted by the MAX_RECEIPTS window can never un-bank evidence. `seen` dedupes
+// per surface+class so replayed journal records and eval-time receipt folds
+// are idempotent.
+const BUGFIX_PLAYBOOK_ID = 'bug-fix';
+const BUGFIX_REPRO_BEFORE = 'repro-before';
+const BUGFIX_REPRO_AFTER = 'repro-after';
+const BUGFIX_FLOOR_SEEN_CAP = 32;
+// Root-cause classes: the mechanism attestation carries the named cause in
+// `claim` (ARCH §Done Criteria: instrumentation/behavioral-check for the named
+// mechanism; `root-cause` attested directly is accepted too).
+const BUGFIX_ROOT_CAUSE_CLASSES = new Set(['root-cause', 'instrumentation', 'behavioral-check']);
+const BUGFIX_FLOOR_CLASSES = new Set([
+  BUGFIX_REPRO_BEFORE,
+  BUGFIX_REPRO_AFTER,
+  ...BUGFIX_ROOT_CAUSE_CLASSES,
+]);
+const EVIDENCE_RESULTS = new Set(['pass', 'fail', 'inconclusive']);
+const EVIDENCE_FIELD_MAX = 400;
+
+function emptyBugFixFloor() {
+  return {
+    seen: [],
+    reproAttempts: 0,
+    // surface -> true: the original failure reproduced verbatim on it.
+    reproBefore: {},
+    // surface -> true: the same surface went green after the fix.
+    reproAfter: {},
+    rootCause: null,
+  };
+}
+
+// A receipt's floor surface is its attested surface verbatim, else the
+// terminal-shell identity of its command — env-var prefixes (the
+// UKIT_EVIDENCE attestation channel) never change the surface of a command.
+function bugFixReceiptSurface(receipt) {
+  const attested = receipt?.evidence?.surface;
+  if (typeof attested === 'string' && attested) return attested;
+  const command = String(receipt?.command || '').trim();
+  if (!command) return null;
+  const stripped = command.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=\S+\s+)+/, '');
+  return terminalShellCommandUnit(stripped) || stripped;
+}
+
+// The class a receipt carries for the floor: an attested floor class wins;
+// otherwise, on a bug-fix ledger only, the verification outcome itself is the
+// evidence — a failed run is repro-before, a pass over a failed surface is
+// repro-after. `failureCounts` must be the per-surface failure map observed
+// BEFORE this receipt applies (the live path passes
+// `ledger.verificationFailureCounts`; the eval fold passes a counter it builds
+// while walking the receipt window in order).
+function bugFixReceiptClass(receipt, floor, failureCounts = {}, playbookId = null) {
+  const attested = receipt?.evidence?.class;
+  if (typeof attested === 'string' && BUGFIX_FLOOR_CLASSES.has(attested)) return attested;
+  if (playbookId !== BUGFIX_PLAYBOOK_ID || receipt?.kind !== 'verification' || receipt?.evidence) {
+    return null;
+  }
+  if (receipt.success === true) {
+    const surface = bugFixReceiptSurface(receipt);
+    if (
+      surface
+      && (floor.reproBefore[surface] === true || Number(failureCounts[surface]) > 0)
+    ) {
+      return BUGFIX_REPRO_AFTER;
+    }
+    return null;
+  }
+  // A failed verification on a bug-fix ledger IS the reproduced old failure —
+  // verbatim, no attestation needed.
+  return BUGFIX_REPRO_BEFORE;
+}
+
+// Fold one receipt into the floor bank. Idempotent per surface+class: replayed
+// journal records and the eval-time window fold can run over the same receipt
+// without double counting. A `repro-after` only banks on a surface with a
+// confirmed `repro-before` — a passing run on an unrelated surface is not the
+// fix-proof the playbook demands (same-surface rule, verbatim).
+function foldBugFixReceipt(floor, receipt, playbookId = null, failureCounts = {}) {
+  const cls = bugFixReceiptClass(receipt, floor, failureCounts, playbookId);
+  if (!cls) return floor;
+  const surface = bugFixReceiptSurface(receipt);
+  // The dedupe stamp identifies one receipt, not one surface: every recorded
+  // repro attempt counts toward the INCONCLUSIVE report, while a replayed
+  // journal record (same receipt) folds idempotently.
+  const stamp = `${cls}:${surface || '-'}:${receipt?.toolUseId ?? receipt?.ts ?? ''}`;
+  if (floor.seen.includes(stamp)) return floor;
+  const next = { ...floor, seen: [...floor.seen, stamp].slice(-BUGFIX_FLOOR_SEEN_CAP) };
+  if (cls === BUGFIX_REPRO_BEFORE) {
+    // Every recorded attempt counts toward the INCONCLUSIVE report; only a
+    // verbatim FAIL confirms the defect reproduced.
+    next.reproAttempts += 1;
+    const result = receipt?.evidence?.result;
+    if (result === 'fail' || (receipt?.success !== true && result !== 'pass' && result !== 'inconclusive')) {
+      next.reproBefore = { ...next.reproBefore, ...(surface ? { [surface]: true } : {}) };
+    }
+    return next;
+  }
+  if (cls === BUGFIX_REPRO_AFTER) {
+    const result = receipt?.evidence?.result;
+    const reproduced = surface !== null && next.reproBefore[surface] === true;
+    if (
+      surface !== null
+      && reproduced
+      && (result === 'pass' || (receipt?.success === true && result !== 'fail' && result !== 'inconclusive'))
+    ) {
+      next.reproAfter = { ...next.reproAfter, [surface]: true };
+    }
+    return next;
+  }
+  // Root-cause classes: the claim names the mechanism; an unattributed
+  // attestation does not satisfy the floor.
+  const claim = receipt?.evidence?.claim;
+  if (typeof claim === 'string' && claim.trim()) {
+    next.rootCause = String(claim).slice(0, EVIDENCE_FIELD_MAX);
+  }
+  return next;
+}
+
+// The eval-side view: the bank is authoritative, and receipts still inside the
+// window are folded through the same rules so a fixture ledger that never ran
+// recordExecutionReceipt (no bank) is judged identically. Per-surface failure
+// counts are rebuilt by walking the window in order.
+function bugFixFloorStatus(ledger = {}, playbookId = null) {
+  const floor = ledger.bugFixFloor || emptyBugFixFloor();
+  const counts = {};
+  let merged = {
+    ...floor,
+    seen: [...floor.seen],
+    reproBefore: { ...floor.reproBefore },
+    reproAfter: { ...floor.reproAfter },
+  };
+  for (const receipt of Array.isArray(ledger.receipts) ? ledger.receipts : []) {
+    merged = foldBugFixReceipt(merged, receipt, playbookId, counts);
+    if (receipt?.kind === 'verification') {
+      const surface = bugFixReceiptSurface(receipt);
+      if (surface) {
+        if (receipt.success === true) delete counts[surface];
+        else counts[surface] = Number(counts[surface] || 0) + 1;
+      }
+    }
+  }
+  return merged;
+}
+
+function bugFixFloorMissing(floor) {
+  const missing = [];
+  if (Object.values(floor.reproBefore).every((value) => value !== true)) {
+    missing.push('repro-before');
+  }
+  if (Object.values(floor.reproAfter).every((value) => value !== true)) {
+    missing.push('repro-after');
+  }
+  if (!floor.rootCause) missing.push('root-cause');
+  return missing;
+}
+
+// Mint the class onto the receipt (verbatim evidence) and fold it. Runs before
+// appendReceipt so the derived class is kept inside the receipt window too.
+function applyBugFixFloorReceipt(ledger, receipt) {
+  if (ledger?.playbookId !== BUGFIX_PLAYBOOK_ID) return receipt;
+  const cls = bugFixReceiptClass(
+    receipt,
+    ledger.bugFixFloor || emptyBugFixFloor(),
+    ledger.verificationFailureCounts || {},
+    ledger.playbookId,
+  );
+  if (cls && !receipt.evidence?.class) {
+    receipt = {
+      ...receipt,
+      evidence: {
+        ...(receipt.evidence && typeof receipt.evidence === 'object' ? receipt.evidence : {}),
+        class: cls,
+      },
+    };
+  }
+  return receipt;
+}
+
 function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
   if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
   const next = { ...ledger };
@@ -1416,6 +1651,21 @@ function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
       }
     }
   }
+  // TASK-009 (BL-011): fold the receipt into the bug-fix floor bank before it
+  // enters the (evictable) receipt window. The fold runs on the pre-update
+  // verificationFailureCounts: a pass over a surface whose failure is still
+  // recorded is the repro-after the floor demands. Bug-fix ledgers only —
+  // non-bug-fix ledgers never grow the field.
+  if (ledger?.playbookId === BUGFIX_PLAYBOOK_ID) {
+    receipt = applyBugFixFloorReceipt(ledger, receipt);
+    next.bugFixFloor = foldBugFixReceipt(
+      ledger.bugFixFloor || emptyBugFixFloor(),
+      receipt,
+      ledger.playbookId,
+      ledger.verificationFailureCounts || {},
+    );
+  }
+
   next.receipts = appendReceipt(next.receipts, receipt);
   next.updatedAt = Date.now();
   return { ledger: next, value: null };
@@ -1602,6 +1852,14 @@ export async function recordLedgerEvent(event, {
     ledger = drained.ledger;
     let value;
     if (event.type === 'receipt') {
+      // TASK-009 (BL-011): stamp the routed playbook on the ledger so the floor
+      // fold can classify repro receipts at apply time — including journaled
+      // replays, where the ledger's own stamp is the only playbook carrier.
+      // A lost route state (state null) keeps the stamp the request already had.
+      const playbookId = state?.routeSummary?.playbookId || null;
+      if (state && ledger.playbookId !== playbookId) {
+        ledger = { ...ledger, playbookId };
+      }
       const applied = applyReceiptToLedger(ledger, event.receipt, { vibecode: event.vibecode === true });
       if (!applied) return { committed: false, eventId, reason: 'invalid-receipt' };
       ledger = applied.ledger;
@@ -1733,6 +1991,63 @@ export async function recordLedgerEvent(event, {
   return { rejected: true, eventId, reason: journalResult.reason };
 }
 
+// TASK-009 (BL-011): an evidence attestation rides a receipt as the bounded
+// ARCH §Evidence Schema tuple {class, surface, result, claim}. Attestation
+// surfaces, checked in order: `payload.evidence` (the `--record` CLI and
+// in-proc callers), `payload.tool_input.evidence` (tools that pass extra
+// input fields through), and a leading `UKIT_EVIDENCE=class=…;surface=…` env
+// assignment on a Bash command (the one channel a model can mint through an
+// ordinary Bash call). Values are bounded strings only — no tool output.
+function normalizeEvidenceAttestation(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const clean = {};
+  for (const key of JOURNAL_EVIDENCE_FIELDS) {
+    const field = value[key];
+    if (field === undefined || field === null || field === '') continue;
+    const text = String(field).slice(0, EVIDENCE_FIELD_MAX);
+    if (key === 'result' && !EVIDENCE_RESULTS.has(text)) continue;
+    clean[key] = text;
+  }
+  return Object.keys(clean).length > 0 ? clean : null;
+}
+
+function parseCommandEvidence(command) {
+  const text = String(command || '').trim();
+  const match = text.match(/^UKIT_EVIDENCE=((?:"[^"]*")|(?:'[^']*')|(?:\S+))/);
+  if (!match) return null;
+  let token = match[1];
+  if (
+    (token.startsWith('"') && token.endsWith('"'))
+    || (token.startsWith("'") && token.endsWith("'"))
+  ) {
+    token = token.slice(1, -1);
+  }
+  const fields = {};
+  for (const part of token.split(';')) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf('=');
+    if (eq === -1) {
+      if (!('class' in fields)) fields.class = trimmed;
+      continue;
+    }
+    const key = trimmed.slice(0, eq).trim();
+    const fieldValue = trimmed.slice(eq + 1).trim();
+    if (JOURNAL_EVIDENCE_FIELDS.includes(key) && fieldValue) {
+      fields[key] = fieldValue;
+    }
+  }
+  return normalizeEvidenceAttestation(fields);
+}
+
+function receiptEvidenceAttestation(payload, toolInput) {
+  return (
+    normalizeEvidenceAttestation(payload?.evidence)
+    || normalizeEvidenceAttestation(toolInput?.evidence)
+    || parseCommandEvidence(toolInput?.command)
+  );
+}
+
 // TASK-027: the receipt is classified (kind, file, command, targeted/broad scope) from the
 // advisory route state BEFORE locking — that read is read-only — and then applied through
 // recordLedgerEvent, which owns the fail-closed lock/journal protocol.
@@ -1750,6 +2065,7 @@ export async function recordExecutionReceipt({
   const exitCode = extractExitCode(payload);
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
+  const evidence = receiptEvidenceAttestation(payload, toolInput);
   const receipt = {
     ts: Date.now(),
     toolName,
@@ -1764,7 +2080,12 @@ export async function recordExecutionReceipt({
   } else if (toolName === 'Edit' || toolName === 'Write') {
     receipt.kind = 'write';
     receipt.file = toolInput.file_path || toolInput.path || toolInput.paths?.[0] || null;
-  } else if (toolName === 'Bash' && isVerificationCommand(toolInput.command)) {
+  } else if (toolName === 'Bash' && (isVerificationCommand(toolInput.command) || evidence)) {
+    // TASK-009 (BL-011): a Bash command carrying an evidence attestation
+    // records as a verification receipt even when the command is not a known
+    // test runner — a repro command, a trace, a one-off check. The typed
+    // verdict stays restricted to real verification commands: attestation
+    // alone must never mint verification evidence.
     receipt.kind = 'verification';
     receipt.command = String(toolInput.command || '').trim();
     // WS-C routed-verification receipt: a command counts as "targeted" when it matches the
@@ -1779,10 +2100,15 @@ export async function recordExecutionReceipt({
     // SPEC-typed-verdicts §2.1: every verification receipt mints a typed verdict record
     // (kind/evidence/verifier/headSha/baseSha/patchId/ts). Explicit payload.verdict
     // fields win so a hook or subagent verifier can attest its own kind and identity.
-    receipt.verdict = mintVerificationVerdict(receipt, payload, projectRoot);
+    if (isVerificationCommand(toolInput.command)) {
+      receipt.verdict = mintVerificationVerdict(receipt, payload, projectRoot);
+    }
   } else {
     // Untracked tool: no event, no lock, no write — same as the old unlocked early return.
     return { rejected: true, eventId: null };
+  }
+  if (evidence) {
+    receipt.evidence = evidence;
   }
 
   return recordLedgerEvent(
@@ -1895,7 +2221,17 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
 
 function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { cwd } = {}) {
   let instruction = null;
-  if (missingEvidence.includes('write-evidence')) {
+  // TASK-009 (BL-011): bug-fix floor instructions take precedence — the fix
+  // loop needs the verbatim repro pair and the named mechanism, not more
+  // generic write/verify pushes.
+  if (missingEvidence.includes('repro-before')) {
+    instruction = 'Reproduce the original failure verbatim on the defect surface and record it as the repro-before receipt (failing run). No fix evidence counts before the failure is proven.';
+  } else if (missingEvidence.includes('repro-after')) {
+    instruction = 'Re-run the original repro on the same surface after the fix and record the passing repro-after receipt — a different surface or unrelated green check is not the fix-proof.';
+  } else if (missingEvidence.includes('root-cause')) {
+    instruction = 'Record the root cause: attest the named mechanism (UKIT_EVIDENCE root-cause/instrumentation/behavioral-check with claim) — the rejected hypotheses and the surviving mechanism, one line each.';
+  }
+  if (!instruction && missingEvidence.includes('write-evidence')) {
     if (!ledger.sourceSucceeded) {
       instruction = 'Pull one bounded indexed source slice, then make the requested Edit/Write in this continuation.';
     } else if (ledger.writeAttempted && !ledger.writeSucceeded) {
@@ -2015,6 +2351,44 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
     || (ledger.promptKey && evidencePromptKey(state) === ledger.promptKey);
   const effectiveLedger = sameRequest ? ledger : {};
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
+  // TASK-009 (BL-011): the bug-fix floor. On a `playbookId: bug-fix` route a
+  // green verdict requires verbatim repro-before (fail) + repro-after (pass)
+  // receipts on the same surface plus a named root cause in the exec-ledger —
+  // symptom-patching without receipts can never release green. Scoped to
+  // bug-fix only: every other playbook and plain-mode route keeps the generic
+  // completion behavior (false-block = 0 on the P2 gate).
+  const playbookId = routeSummary.playbookId || null;
+  if (playbookId === BUGFIX_PLAYBOOK_ID) {
+    const floor = bugFixFloorStatus(effectiveLedger, playbookId);
+    missingEvidence.push(...bugFixFloorMissing(floor));
+    // An unreproducible defect ends INCONCLUSIVE, never a fabricated pass and
+    // never an unbounded recovery loop: the defect could not be reproduced in
+    // the recorded attempts, so the fix floor is unreachable. The reason names
+    // the attempt count and the runtime-forensics follow-on (playbook step 5).
+    if (
+      floor.reproAttempts > 0
+      && Object.values(floor.reproBefore).every((value) => value !== true)
+      && Object.values(floor.reproAfter).every((value) => value !== true)
+    ) {
+      return {
+        continue: false,
+        notify: true,
+        inconclusive: true,
+        outcome: 'inconclusive',
+        missingEvidence,
+        reason: `UKit completion gate: bug-fix INCONCLUSIVE — the defect did not reproduce in ${floor.reproAttempts} recorded repro attempt(s), so the fix floor (verbatim repro-before fail + repro-after pass on the same surface) is unreachable. Report verified-vs-not verbatim, the attempts made, and the runtime-forensics follow-on lane (live symptom). Never claim a fix without the repro pair.`,
+      };
+    }
+    if (missingEvidence.length === 0) {
+      return {
+        continue: false,
+        notify: false,
+        complete: true,
+        outcome: 'verified',
+        missingEvidence: [],
+      };
+    }
+  }
   if (missingEvidence.length === 0) {
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
@@ -2032,6 +2406,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
   // command, or a failing check, has concrete unfinished work and must keep recovering.
   if (
     mode === 'find-cause'
+    && playbookId !== BUGFIX_PLAYBOOK_ID
     && routeSummary.policyMode === 'recommend-only'
     && !effectiveLedger.writeAttempted
     && !effectiveLedger.verificationFailed
@@ -2072,6 +2447,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
       continue: false,
       notify: true,
       missingEvidence,
+      ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'inconclusive' } : {}),
       reason: `UKit completion gate: missing ${missingEvidence.join(', ')}. This mode does not auto-continue; tell the user what is unfinished.`,
     };
   }
@@ -2094,6 +2470,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
         capped: true,
         notify: true,
         missingEvidence,
+        ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'inconclusive' } : {}),
         reason: `UKit continuation cap reached with missing evidence: ${missingEvidence.join(', ')}.`,
       };
     }
@@ -2103,6 +2480,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
       notify: true,
       capped: true,
       missingEvidence,
+      ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
       reason: `UKit stopping with unfinished work: ${missingEvidence.join(', ')}. Tell the user what is unfinished and stop; do not continue further.`,
     };
   }
@@ -2121,6 +2499,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
         notify: true,
         noProgressCount,
         missingEvidence,
+        ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'inconclusive' } : {}),
         reason: `UKit vibecode liveness breaker: ${noProgressCount} continuations produced no new verifiable progress (missing evidence: ${missingEvidence.join(', ')}). Stop and tell the user what is unfinished; do not keep continuing without new evidence.`,
       };
     }
@@ -2131,6 +2510,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
       capped: true,
       noProgressCount,
       missingEvidence,
+      ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
       reason: `UKit stopping with unfinished work: ${noProgressCount} continuations produced no new verifiable progress (${missingEvidence.join(', ')}). Tell the user what is unfinished and stop; do not continue further.`,
     };
   }
@@ -2141,6 +2521,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
     continue: true,
     missingEvidence,
     noProgressCount,
+    ...(playbookId === BUGFIX_PLAYBOOK_ID ? { outcome: 'blocked' } : {}),
     reason: [
       `UKit completion gate: missing ${missingEvidence.join(', ')}.`,
       instruction,
@@ -2290,11 +2671,13 @@ async function runEvaluateStop() {
   // own deadline so the record is durable before exit, but a failed emit
   // never changes the decision below.
   {
-    // continue → still blocked; capped/missing-evidence release → FAILED;
-    // satisfied → VERIFIED; every other release is INCONCLUSIVE (a
-    // notice-only or undecidable end is an honest non-verdict).
+    // continue → still blocked; satisfied → VERIFIED; an explicit inconclusive
+    // release (the bug-fix unreproducible path) → INCONCLUSIVE; a
+    // capped/missing-evidence release → FAILED; every other release is
+    // INCONCLUSIVE (a notice-only or undecidable end is an honest non-verdict).
     const stopVerdict = result.continue === true ? 'BLOCKED'
       : result.complete === true ? 'VERIFIED'
+      : result.inconclusive === true ? 'INCONCLUSIVE'
       : result.capped === true || (Array.isArray(result.missingEvidence) && result.missingEvidence.length > 0) ? 'FAILED'
       : 'INCONCLUSIVE';
     try {

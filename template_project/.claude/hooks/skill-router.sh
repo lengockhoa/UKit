@@ -421,7 +421,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       // bundle the hook spreads into routeSummary — hook and helper emit the
       // identical playbookId/workGroup. Missing registry degrades to
       // playbookId: null (the state still carries the field for parity).
-      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null };
+      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null, path: null, fastPath: null };
       try {
         const registry = await loadPlaybookRegistry();
         if (registry && typeof registry.resolvePlaybookRoute === 'function') {
@@ -439,6 +439,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
           playbook.workGroup = resolution.workGroup ?? null;
           playbook.playbookReason = resolution.reason ?? null;
           playbook.playbookLoad = resolution.playbookLoad ?? null;
+          // BL-010: direct/handoff path + the ARCH fast-path enum.
+          playbook.path = resolution.path ?? null;
+          playbook.fastPath = resolution.fastPath ?? null;
         }
       } catch {
         playbook.playbookReason = 'registry-error';
@@ -481,6 +484,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       if (!onlyMissing || routeSummary.playbookId === undefined) {
         routeSummary.playbookId = fields.playbookId ?? null;
         routeSummary.workGroup = fields.workGroup ?? null;
+        // BL-010: route path + ARCH fast-path enum (`fastPathKind` — the
+        // `fastPath` key already carries the FR-004 eligibility object).
+        routeSummary.path = fields.path ?? null;
+        routeSummary.fastPathKind = fields.fastPath ?? null;
       }
       if (routeSummary.playbookReason === undefined) {
         routeSummary.playbookReason = fields.playbookReason ?? null;
@@ -2545,8 +2552,12 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       executionContract: routeSummary.executionContract || null,
       // TASK-007 (BL-009): playbook fields survive compaction — identical
       // playbookId/workGroup to what route-task.mjs compactRouteSummary emits.
+      // BL-010: direct/handoff path + fast-path enum survive compaction too —
+      // verification-guard + eval fixtures read them off persisted state.
       playbookId: routeSummary.playbookId ?? null,
       workGroup: routeSummary.workGroup ?? null,
+      path: routeSummary.path ?? null,
+      fastPathKind: routeSummary.fastPathKind ?? null,
       ...(routeSummary.playbookReason ? { playbookReason: routeSummary.playbookReason } : {}),
       ...(routeSummary.playbookLoad ? { playbookLoad: routeSummary.playbookLoad } : {}),
       completionState: routeSummary.completionState || null,
@@ -2630,6 +2641,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       playbookId: routeSummary.playbookId ?? null,
       workGroup: routeSummary.workGroup ?? null,
       playbookLoad: routeSummary.playbookLoad ?? null,
+      // BL-010: direct/handoff path + fast-path enum on the audit row so the
+      // eval join can assert `direct, fastPath=small-feature` (E-01).
+      path: routeSummary.path ?? null,
+      fastPathKind: routeSummary.fastPathKind ?? null,
       rescueMode: routeSummary?.continuationState?.rescueMode || null,
       wideningBlocked: routeSummary?.continuationState?.wideningBlocked || null,
     };

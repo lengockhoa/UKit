@@ -1895,11 +1895,18 @@ async function finalizeTaskRoute({
     routeSummary.workGroup = playbookResolution.workGroup;
     routeSummary.playbookReason = playbookResolution.reason;
     routeSummary.playbookLoad = playbookResolution.playbookLoad;
+    // BL-010 (ARCH Task Contract): `path` = direct|handoff; `fastPathKind` is
+    // the ARCH `none|small-feature|bug-fix` enum — named Kind because
+    // routeSummary.fastPath already carries the FR-004 eligibility object.
+    routeSummary.path = playbookResolution.path;
+    routeSummary.fastPathKind = playbookResolution.fastPath;
   } catch {
     routeSummary.playbookId = null;
     routeSummary.workGroup = null;
     routeSummary.playbookReason = 'registry-error';
     routeSummary.playbookLoad = null;
+    routeSummary.path = null;
+    routeSummary.fastPathKind = null;
   }
   routeSummary.continuationState = advanceContinuationState(
     routeSummary.continuationState,
@@ -4499,9 +4506,13 @@ export function compactRouteSummary(routeSummary = null) {
     helperHint: routeSummary.helperHint ?? null,
     // TASK-007 (BL-009): playbook fields survive compaction so
     // skill-router-state.json and cached route states carry the identical
-    // playbookId/workGroup the helper emitted.
+    // playbookId/workGroup the helper emitted. BL-010 adds the direct/handoff
+    // path + the ARCH fast-path enum — the guard + eval fixtures read them
+    // off persisted route state.
     playbookId: routeSummary.playbookId ?? null,
     workGroup: routeSummary.workGroup ?? null,
+    path: routeSummary.path ?? null,
+    fastPathKind: routeSummary.fastPathKind ?? null,
     ...(routeSummary.playbookReason ? { playbookReason: routeSummary.playbookReason } : {}),
     ...(routeSummary.playbookLoad ? { playbookLoad: routeSummary.playbookLoad } : {}),
     // M04.1 (TASK-007): the resumable-run pointer survives compaction so
@@ -4596,10 +4607,14 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
   return {
     ts: Date.now(),
     // TASK-007 (BL-009): playbook route fields — join key for the playbook
-    // spine (BL-010/011/012 read playbookId off the route row).
+    // spine (BL-010/011/012 read playbookId off the route row). BL-010 adds
+    // the direct/handoff path + fast-path enum so the eval join can assert
+    // `direct, fastPath=small-feature` (E-01).
     playbookId: routeSummary.playbookId ?? null,
     workGroup: routeSummary.workGroup ?? null,
     playbookLoad: routeSummary.playbookLoad ?? null,
+    path: routeSummary.path ?? null,
+    fastPathKind: routeSummary.fastPathKind ?? null,
     source: state?.source ?? 'task-route',
     requestKey: state?.requestKey ?? null,
     adapter: routingContext.adapter ?? 'claude',
