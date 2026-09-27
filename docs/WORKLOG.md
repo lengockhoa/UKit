@@ -592,3 +592,11 @@ so no non-header line of a moved entry exists in both files.
 - `golden/cases.json` refresh: additive failure/dropped/UNKNOWN gap cases.
 - `tests/consistency/w0Inventory.test.js` 7/7 green; evidence-only, zero source/config edits.
 - 2/2 approved (0 fix rounds); pushed 68eae685.
+
+## 2026-09-27 — C83 pstack→UKit playbook advisor study (docs-only)
+
+- Cycle C83: 11 research/spec tasks, all approved (2 fix rounds). Deliverables in `docs/pstack/c82/`: GROUND_TRUTH_AUDIT, TELEMETRY_MEASUREMENT, GAP_ANALYSIS (13 mechanisms), PSTACK_PLAYBOOK_CENSUS (23 playbooks → 9 adopt/6 merge/8 defer), UKIT_PLAYBOOK_ARCHITECTURE_SPEC (15 work groups, contracts, review policy, cross-check matrix), UKIT_PLAYBOOK_TASKS (BL-001..033), UKIT_PLAYBOOK_DRAFTS, EVAL_MATRIX, INTEGRATION_MATRIX, UKIT_PLAYBOOK_ROADMAP (6 phases), ADVISOR_REPORT.
+- Fresh measurements: telemetry 3,934 records; memory v2 57; route↔outcome join 25.7% (9/35); started→terminal 1.4%.
+- Key correction: router DOES integrate playbook files via resolveWorkflowPolicy (route-task.mjs:5584) for 2 builtins — earlier "no router integration" claim fixed.
+- Owner directives folded: default-on shipping, UKit-as-decider, speed+cost+quality, fix-loop→unic-decision escalation, session-history routing.
+- No product code changed.
