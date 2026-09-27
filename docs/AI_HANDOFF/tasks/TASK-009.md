@@ -1,6 +1,6 @@
 # TASK-009 — pstack playbook census (23 playbooks)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -27,7 +27,8 @@ corpus access date/version recorded, and every playbook mapped to ≥1 of the 15
 
 ## Progress
 
-<!-- append milestone entries per RULES.md -->
+- 2026-09-27T10:20:00+07:00 · milestone: census-written · last-green: doc-contract checks (sections, 23 blocks, 15 groups, decisions) · files: docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md, docs/AI_HANDOFF/tasks/TASK-009.md · drift: none
+- 2026-09-27T10:45:00+07:00 · milestone: verified-and-reported · last-green: all §Verification doc-contract greps pass (64 PB-U, 69 decision words, 23 blocks, 15 groups); `yarn test:release-core` 74 failures = wave-1 worktree baseline (environmental, docs-only diff) · files: docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md, docs/AI_HANDOFF/tasks/TASK-009.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -90,3 +91,95 @@ do not duplicate its rows. The `adopt|merge|defer|drop` vocabulary is census-spe
 from the mechanism-level `reuse|fix|wire|replace|drop`); keep both verbatim so grep contracts stay
 stable. Cost column = what running the playbook costs in tokens/latency per invocation, not
 implementation effort — owner economics mandate applies.
+
+### 2026-09-27 · executor · devin/swe-2
+Mid-task owner directive #3 (escalate-on-repeated-failure) arrived via orchestrator. Decision:
+annotate rather than re-decide — the pattern is cross-cutting (routing + review policy concern),
+not a 24th playbook; PB-U02/U05/U06/U12/U15/U21 marked as carriers/destinations/chassis in their
+blocks and in `## Work-Group Coverage`. Decision vocab and group mapping unchanged.
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec009-3 (feature-implementer, worktree `.worktrees/task-009`)
+SUMMARY: Inventoried all 23 pstack playbooks (PB-U01..U23, Master §551 lines 14937–15598) into
+`docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md` — 23 `### PB-U<nn>` blocks with the 10 fixed fields
+(purpose, trigger/example, mandatory sequence, finish condition, evidence expected, cost,
+when-not-to-use, UKit equivalent, Cursor dependency+fallback, decision+reason, work-group), a
+`## Work-Group Coverage` table covering all 15 groups (3 explicit `no-source`: small-feature,
+architecture-decision, migration), and `## Access Record` with corpus access date/commit.
+Tally: 9 adopt, 6 merge, 8 defer, 0 drop.
+TEST_PLAN_FOLLOWED: task §Test Cases 1–5 — all doc-contract checks run; tests 1/2/4/5 verified
+by the grep contracts below; test 3 spot-checked — every cited UKit-equivalent path verified
+present on the filesystem (see path-check below).
+FILES_CHANGED:
+  - docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md: new census deliverable (23 blocks + coverage + access record)
+  - docs/AI_HANDOFF/tasks/TASK-009.md: `## Progress` milestone + this report
+TESTS_ADDED: none — doc/research deliverable; contract checks are the verification.
+
+RED_OUTPUT (run before writing, 2026-09-27):
+
+```text
+test -f → FAIL: file absent (expected, RED)
+marker greps → MISSING: ## Census / ## Work-Group Coverage / ## Access Record
+PB-U count → grep exit 2: 0 (need >=23)
+decision words → grep exit 2: 0 (need >=23)
+```
+
+VERIFICATION:
+
+```text
+$ test -f docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md && echo "EXISTS: ok"
+EXISTS: ok
+$ for s in '## Census' '## Work-Group Coverage' '## Access Record'; do grep -q "$s" ...; done
+(no MISSING output — all 3 sections present)
+$ grep -c 'PB-U' docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md
+64                     # >= 23 ✓ (final post-annotation count)
+$ grep -cE '\b(adopt|merge|defer|drop)\b' docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md
+69                     # >= 23 ✓
+$ for g in <15 work groups>; do grep -q "$g" ...; done
+(no MISSING GROUP output — all 15 ✓)
+$ grep -c '^### PB-U'  → 23   ·   grep -c '^- Decision:'  → 23   ·   grep -c '^- Work-group:'  → 23
+$ grep -ci 'cursor'   → 32 (every block carries a Cursor dependency→fallback line)
+```
+
+Path-check (test 3 — every non-`none` UKit-equivalent path verified on disk via `[ -e ]`):
+template_user/playbooks/{bug-fix,issue-implementation}.md; template_project/.claude/skills/
+{research,root-cause-tracing,systematic-debugging,debugging-toolkit,webapp-testing,skill-quality,
+sharing-skills,sql-optimization-patterns,file-organizer,repo-maintenance,
+principle-migrate-callers-then-delete-legacy-apis,principle-sequence-verifiable-units};
+template_project/.claude/ukit/runtime/{resumable-run,stop-coordinator,reinject-context,
+execution-ledger}.mjs; template_project/.claude/ukit/index/{route-task,query-index}.mjs;
+template_project/.claude/hooks/{completion-gate,skill-router}.sh; src/core/experiments/
+{deliberation,dynamicWorkflow}.js; src/core/{taskProgressGuard,userPlaybooks}.js;
+src/core/agentRuntime/{qualityComparison,diagnostics}.js; src/index/taskRouting.js;
+src/learning/selfImprove.js; src/skill/auditSkill.js; scripts/skill/audit-skill.mjs;
+scripts/release/verify-release.mjs; .claude/commands/ukit/handoff-fullstack.md;
+docs/AI_HANDOFF/RUN.md; docs/pstack/{MASTER_INDEX,TRACEABILITY}.md — all OK.
+
+`yarn test:release-core` (run twice in worktree after `yarn install` — first attempt failed
+`vitest: command not found` before deps existed):
+
+```text
+ Test Files  40 failed | 372 passed (412)
+      Tests  74 failed | 5686 passed | 5 skipped (5765)
+error Command failed with exit code 1.
+```
+
+Attribution: identical to the wave-1 worktree baseline — TASK-002's report recorded "74 failures
+— all install-artifact/environmental" in this same fresh-worktree setup, and 8 pre-existing
+failures on main. Zero failures attributable to this change: the diff touches only `docs/`
+(`docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md` + `docs/AI_HANDOFF/tasks/TASK-009.md`). Suite is the
+release floor, not a test of this doc.
+
+ISSUES: none blocking. Corpus supplies only purpose/mapping/status per playbook, so sequence/
+finish/evidence fields are derived reconstructions — marked as such in the doc's field notes.
+Three groups are honest `no-source` rather than force-mapped (small-feature,
+architecture-decision, migration).
+Owner directive #3 (mid-task, 2026-09-27) applied: PB-U02/U05/U06/U12/U15/U21 carry
+`Escalation note` lines marking escalate-on-repeated-failure relevance; bug-fix +
+runtime-forensics rows in `## Work-Group Coverage` flagged; downstream-notes bullet added.
+HANDOFF_TO_REVIEWER: yes — set status `pending_review` in INDEX after copy-back.
+NEXT: ready for review.

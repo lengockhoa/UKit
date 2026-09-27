@@ -1,6 +1,6 @@
 # TASK-003 — Gap analysis: 13 mechanisms vs audited UKit state
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -26,6 +26,9 @@ falsifying experiment — plus the routing conflation check on routing-relevant 
 ## Progress
 
 <!-- append milestone entries per RULES.md -->
+- 2026-09-27T03:40:00+07:00 · milestone: evidence-read · last-green: RED checks confirmed (GAP_ANALYSIS.md absent; marker greps fail); GROUND_TRUTH_AUDIT + TELEMETRY_MEASUREMENT + SPEC/PLAN + roadmaps M01-M07 + master v6 headers (incl. PB-U01..U23 @14937+) read · files: docs/pstack/c82/GAP_ANALYSIS.md · drift: none
+- 2026-09-27T03:55:00+07:00 · milestone: doc-written-contract-green · last-green: all task grep checks pass (13 ### M rows, 13 falsifying-experiment, 13 Decision lines, conflation marker, owner-mandated ≥3); docs-only constraint clean · files: docs/pstack/c82/GAP_ANALYSIS.md · drift: none
+- 2026-09-27T04:15:00+07:00 · milestone: owner-directives-folded · last-green: all 7 task greps pass; owner directive #3 (fix-loop→unic-decision deeper lane) + #4 (session-context routing inputs) folded into M12/M10/M13 + cross-cutting note 6 with source citations; test:release-core runs: worktree 77f/5683p vs main baseline 8f/5908p — investigating whether worktree deltas are environmental · files: docs/pstack/c82/GAP_ANALYSIS.md, docs/AI_HANDOFF/tasks/TASK-003.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -94,3 +97,38 @@ mechanism would add, not just implementation effort.
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this line. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec003-4 (feature-implementer)
+SUMMARY: Wrote `docs/pstack/c82/GAP_ANALYSIS.md` — 13 mechanism rows (M01-M10 brief order + M11-M13 owner-mandated), each with the 8 required fields (pstack source evidence, UKit status traced to GTA/TM anchors only, real user gap, Decision `reuse|fix|wire|replace|drop`, design sketch, latency/token cost estimate, failure modes, falsifying experiment); conflation check answered on M01/M11/M12/M13 (+M02/M05/M08). Owner directive #3 (fix-loop → unic-decision deeper-lane escalation) folded into M12 + M10 question-family; owner directive #4 (session-context routing inputs) folded into M12/M13 + cross-cutting note 6 — both with source citations (`feedbackEvents.js:155-158`, `runtimeConfig.js:377-382`, `route-task.mjs:1614-1643`, `ukit-bridge.js:210-236`, `skill-router.sh:77,624-625`).
+TEST_PLAN_FOLLOWED: task §4 doc-contract table — all 4 cases verified via Verification Commands
+FILES_CHANGED:
+  - docs/pstack/c82/GAP_ANALYSIS.md: new — the 13-row gap analysis deliverable
+  - docs/AI_HANDOFF/tasks/TASK-003.md: `## Progress` milestones + this report
+TESTS_ADDED: none — doc/research deliverable; contract checks are the Verification Commands
+RED_OUTPUT: |
+  $ test -f docs/pstack/c82/GAP_ANALYSIS.md          → exit 1 (absent)
+  $ grep -c '^### M' docs/pstack/c82/GAP_ANALYSIS.md → grep: No such file or directory
+  $ grep -ciE 'falsifying experiment' ...            → grep: No such file or directory
+VERIFICATION:
+  command: task-file Verification Commands (7 checks) + yarn test:release-core
+  result: |
+    test -f GAP_ANALYSIS.md                          → exists: PASS
+    grep -c '^### M'                                 → 13 (>= 13 PASS)
+    grep -ciE 'falsifying experiment'                → 13 (>= 13 PASS)
+    grep -cE '\b(reuse|fix|wire|replace|drop)\b'     → 77 (>= 13 PASS); 13 distinct `Decision: \`x\`` lines, one per row
+    grep -qiE 'conflat|direct.fast path.{0,30}handoff' → PASS (9 'Conflation check' blocks)
+    grep -cE 'owner-mandated'                        → 5 (>= 3 PASS; rows M11-M13 each carry 'none — owner-mandated')
+    git status --porcelain (src scripts bin .claude template_project template_user) → 0 diffs
+    yarn test:release-core → 5 files / 8 tests FAILED — IDENTICAL to main baseline (5f/8t: configDocsSync, contextDocsParity, instructionRender, ownersInventory, rollout — pre-existing doc-drift/policy-section reds, unfixable from a docs-only task). Fresh worktrees need `node bin/ukit install` + real `yarn install` (not a node_modules symlink — realpath-based hook tests fail through it) + `.omp/config.yml`/`WORKLOG_ARCHIVE.md` to reach parity; first naive run was 43f/77t purely environmental.
+  output_excerpt: |
+     Test Files  5 failed | 407 passed (412)
+         Tests  8 failed | 5872 passed (5880)
+     (main baseline run in parallel: Test Files 5 failed | 407 passed; Tests 8 failed | 5908 passed — same 5 files)
+ISSUES: test:release-core is red on main itself (pre-existing: CLAUDE.md/AGENTS.md Release-Policy drift, WORKLOG archive registry, owners-baseline sha, docs:render drift). Row statuses never upgrade unverified/coded-not-wired audit cells (anti-pattern check #3 honored by construction). Codex cells kept honest (unverified/docs-only carried through).
+HANDOFF_TO_REVIEWER: yes — docs deliverable, all contract checks green; reviewer should re-run the greps + spot-check that no row marks a mechanism running-real beyond GTA status
+NEXT: ready for review (pending_review)

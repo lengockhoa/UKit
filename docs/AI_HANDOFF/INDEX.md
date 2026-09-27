@@ -11,13 +11,13 @@ Cycle: C83 — pstack-mechanisms→UKit advisor study + playbook-catalog expansi
 |---|---|---|---|---|---|---|---|
 |TASK-001 | Ground-truth audit: call-path trace + module status | - | L | pending_review | omp:task Exec001-4 | - | tasks/TASK-001.md |
 |TASK-002 | Live telemetry / storage measurement re-run | - | S | pending_review | omp:task Exec002-4 | - | tasks/TASK-002.md |
-|TASK-003 | Gap analysis: 13 mechanisms vs audited state | - | L | ready | - | - | tasks/TASK-003.md |
+|TASK-003 | Gap analysis: 13 mechanisms vs audited state | - | L | pending_review | omp:task Exec003-4 | - | tasks/TASK-003.md |
 |TASK-004 | Playbook architecture spec (15 work groups) | - | L | ready | - | - | tasks/TASK-004.md |
 |TASK-005 | Playbook task backlog (10-field format) | - | M | ready | - | - | tasks/TASK-005.md |
 |TASK-006 | Eval matrix + routing/behavior fixtures | - | M | ready | - | - | tasks/TASK-006.md |
 |TASK-007 | Playbook roadmap (6 phases) | - | M | ready | - | - | tasks/TASK-007.md |
 |TASK-008 | Advisor report + risks register + STATUS.md pointer | - | M | ready | - | - | tasks/TASK-008.md |
-|TASK-009 | pstack playbook census (23 playbooks) | - | L | ready | - | - | tasks/TASK-009.md |
+|TASK-009 | pstack playbook census (23 playbooks) | - | L | pending_review | omp:task Exec009-3 | - | tasks/TASK-009.md |
 |TASK-010 | Playbook drafts (15 work groups, file-ready) | - | L | ready | - | - | tasks/TASK-010.md |
 |TASK-011 | Integration matrix (playbook × engine × edge) | - | M | ready | - | - | tasks/TASK-011.md |
 
