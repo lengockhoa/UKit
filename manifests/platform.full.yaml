@@ -1774,6 +1774,16 @@ items:
     packs:
       - core
 
+  - id: ukit-index-verification-map-script
+    type: config
+    sourceTemplate: .claude/ukit/index/verification-map.mjs
+    targetPath: .claude/ukit/index/verification-map.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-unic-gateway-script
     type: config
     sourceTemplate: .claude/ukit/index/unic-gateway.mjs

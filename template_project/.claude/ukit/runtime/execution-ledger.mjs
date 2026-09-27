@@ -2210,6 +2210,17 @@ function requiredEvidence(state = {}) {
   if (routeSummary.riskEscalation?.level === 'high' && routeSummary.riskEscalation?.stage !== 'shadow') {
     required.push('verification-evidence');
   }
+  // TASK-C85-014 (BL-014): a resolved verification-map recipe rides the route
+  // summary (stamped by stop-coordinator's recipe consult). Its
+  // evidenceRequired[] classes join the required set verbatim — a `|` token
+  // is an anyOf list satisfied by ANY alternative receipt class. Absent or
+  // malformed recipe data adds nothing: the gate stays exactly as before.
+  const recipeRequired = routeSummary.verificationRecipe?.evidenceRequired;
+  if (Array.isArray(recipeRequired)) {
+    for (const item of recipeRequired) {
+      if (typeof item === 'string' && item.trim()) required.push(item.trim());
+    }
+  }
   return [...new Set(required)];
 }
 
@@ -2251,6 +2262,30 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
       return readFiles.some((file) => expectedFiles.some((expected) => fileMatchesExpected(file, expected)));
     }
     return ledger.sourceSucceeded === true;
+  }
+  // TASK-C85-014 (BL-014): recipe evidence classes (verification-map.json
+  // artifactClasses.<cls>.evidenceRequired) satisfy by receipt attestation —
+  // an `|` token is anyOf. A receipt whose attested evidence.class matches an
+  // alternative, or a playbook-finding receipt that banked the class
+  // 'satisfied' (the guard's own observation loop), fulfills it. A failed
+  // receipt never does.
+  const alternatives = String(evidence || '')
+    .split('|')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  if (alternatives.length > 0 && Array.isArray(ledger?.receipts)) {
+    return ledger.receipts.some((receipt) => {
+      if (receipt?.success === false) return false;
+      const attested = receipt?.evidence?.class;
+      if (typeof attested === 'string' && alternatives.includes(attested.trim())) return true;
+      if (receipt?.kind === 'playbook-finding'
+        && typeof receipt?.class === 'string'
+        && receipt?.status === 'satisfied'
+        && (receipt.class.trim() === evidence.trim() || alternatives.includes(receipt.class.trim()))) {
+        return true;
+      }
+      return false;
+    });
   }
   return false;
 }
@@ -2299,6 +2334,21 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
       } else {
         instruction = 'Run the routed targeted verification now and inspect its result before stopping.';
       }
+    }
+  }
+  // TASK-C85-014 (BL-014): a missing recipe receipt names the recipe's own
+  // check and its capability-negotiated fallback receipt spec — never a
+  // fabricated command.
+  if (!instruction) {
+    const recipe = routeSummary?.verificationRecipe;
+    const recipeMissing = missingEvidence.filter((item) =>
+      Array.isArray(recipe?.evidenceRequired) && recipe.evidenceRequired.includes(item));
+    if (recipeMissing.length > 0) {
+      instruction = [
+        `The verification-map recipe for artifact class '${recipe.artifactClass || 'unknown'}' requires receipt class ${recipeMissing.join(', ')}.`,
+        recipe.check ? `Check: ${recipe.check}` : null,
+        recipe.fallback ? `Fallback receipt: ${recipe.fallback}` : null,
+      ].filter(Boolean).join(' ');
     }
   }
   // WS-C: the target hint travels with the reason whenever impact evidence is missing and

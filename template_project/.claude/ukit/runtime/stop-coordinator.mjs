@@ -438,8 +438,112 @@ export async function evaluateCompletionPolicy({ projectRoot, rawInput, budgetMs
   } catch {
     throw new Error('completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)');
   }
+  // TASK-C85-014 (BL-014): consult the verification map BEFORE spawning the
+  // evaluator — the resolved recipe is stamped onto the route state the child
+  // re-reads, so the single authority (the ledger's evaluateCompletion) owns
+  // the verdict either way. Advisory: any failure leaves the gate as before.
+  try {
+    await stampVerificationRecipe({ projectRoot });
+  } catch {}
   const { stdout } = await runEvaluatorChild(ledgerPath, String(rawInput || ''), budgetMs, { cwd: projectRoot });
   return normalizeEvaluatorStdout(stdout);
+}
+
+// ─── Verification-map recipe consult (C85 TASK-014, BL-014) ────────────────
+// The resolved verification recipe is an advisory INPUT to the completion
+// evaluator, not a second gate: the coordinator reads the route state, loads
+// verification-map.json through the shared index reader, classifies the
+// artifact from the change set, and stamps `routeSummary.verificationRecipe`
+// (+ `routeSummary.artifactClass`) back onto the state file before the
+// evaluator child re-reads it. The stamp persists deliberately — the
+// resume-intent lane (`hasUnfinishedCompletion`) then counts recipe evidence
+// identically across compactions. Map absent/malformed or class unknown →
+// no recipe, and a stale stamp is cleared so behavior returns to pre-map.
+let verificationMapModulePromise = null;
+function loadVerificationMapModule() {
+  if (!verificationMapModulePromise) {
+    verificationMapModulePromise = import(
+      new URL('../index/verification-map.mjs', import.meta.url).href
+    ).catch(() => null);
+  }
+  return verificationMapModulePromise;
+}
+
+function readChangedPathsForRecipe(projectRoot) {
+  try {
+    const out = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      timeout: 800,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    if (out.error || out.status !== 0) return [];
+    return out.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+async function writeJsonAtomicLocal(filePath, value) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.tmp-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  try {
+    await fs.writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
+    await fs.rename(tempPath, filePath);
+  } catch (error) {
+    try { await fs.rm(tempPath, { force: true }); } catch {}
+    throw error;
+  }
+}
+
+// The stamped recipe must round-trip through JSON: a plain data subset, never
+// the reader's full object (which carries no functions anyway, but this keeps
+// the on-disk contract explicit).
+function serializeVerificationRecipe(recipe, artifactClass) {
+  if (!recipe) return null;
+  return {
+    artifactClass,
+    name: recipe.name || null,
+    check: recipe.check || null,
+    harness: recipe.harness || null,
+    fallback: recipe.fallback || null,
+    evidenceRequired: Array.isArray(recipe.evidenceRequired) ? recipe.evidenceRequired : [],
+  };
+}
+
+async function stampVerificationRecipe({ projectRoot }) {
+  const mapModule = await loadVerificationMapModule();
+  if (!mapModule) return; // reader absent (partial install): pre-map behavior
+  const statePath = path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
+  let state;
+  try {
+    state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+  } catch {
+    return; // no route state → nothing to stamp
+  }
+  const routeSummary = state?.routeSummary;
+  if (!routeSummary || typeof routeSummary !== 'object') return;
+
+  const changedPaths = readChangedPathsForRecipe(projectRoot)
+    .map((line) => line.replace(/^(..)\s+/, ''));
+  const artifactClass = mapModule.classifyArtifactClass(changedPaths);
+  const map = await mapModule.loadVerificationMap({ projectRoot });
+  const recipe = artifactClass && map
+    ? await mapModule.recipeForArtifact({
+        playbookId: routeSummary.playbookId || null,
+        artifactClass,
+        map,
+      })
+    : null;
+  const serialized = serializeVerificationRecipe(recipe, artifactClass);
+
+  const before = JSON.stringify(routeSummary.verificationRecipe ?? null);
+  const after = JSON.stringify(serialized);
+  if (before === after) return; // no stamp change → no rewrite
+  routeSummary.verificationRecipe = serialized;
+  if (artifactClass) routeSummary.artifactClass = artifactClass;
+  else delete routeSummary.artifactClass;
+  await writeJsonAtomicLocal(statePath, state);
 }
 
 // ─── Handoff-cursor evaluator (in-process, advisory-on-failure) ───────────

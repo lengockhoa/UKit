@@ -1,0 +1,153 @@
+{
+  "version": 1,
+  "playbooks": {
+    "small-feature": {
+      "launch": "\"create X doing Y\" single-surface",
+      "doctor": "repo conventions identified; harness exists?",
+      "drive": "implement + wire + render/run",
+      "expected": "slice works on real surface",
+      "evidence": ["render-observation or IO-case receipt"],
+      "cleanup": "remove throwaway scaffolds"
+    },
+    "feature-implementation": {
+      "launch": "\"implement X\" w/ contract",
+      "doctor": "done predicate stated; analog found",
+      "drive": "predicate → smallest change → verify → widen once",
+      "expected": "predicate holds on real artifact",
+      "evidence": ["predicate evidence + impact-sweep output"],
+      "cleanup": "none"
+    },
+    "bug-fix": {
+      "launch": "\"fix X\" reproducible",
+      "doctor": "repro command/surface reachable",
+      "drive": "repro → hypothesis bisect → minimal fix → re-verify",
+      "expected": "original repro passes same-surface",
+      "evidence": ["repro-before + repro-after verbatim, root cause named"],
+      "cleanup": "rejected-hypothesis notes kept"
+    },
+    "investigation": {
+      "launch": "\"how/why X\"",
+      "doctor": "read-only confirmed",
+      "drive": "frame → gather → classify → answer",
+      "expected": "cited answer or falsified assumption",
+      "evidence": ["path:symbol/command-output anchors"],
+      "cleanup": "git status clean check"
+    },
+    "refactor": {
+      "launch": "\"restructure X\" behavior-preserved",
+      "doctor": "pin exists or characterization tests writable",
+      "drive": "pin → stepwise change → re-pin → migrate callers",
+      "expected": "pin green before+after; zero legacy callers",
+      "evidence": ["pin receipts + caller sweep"],
+      "cleanup": "old surface deleted"
+    },
+    "performance": {
+      "launch": "\"X is slow\" + symptom",
+      "doctor": "harness identified; baseline measurable",
+      "drive": "baseline → trace → improve → re-measure",
+      "expected": "measured delta ≥ stated margin",
+      "evidence": ["before/after numbers + commands"],
+      "cleanup": "harness left runnable"
+    },
+    "runtime-forensics": {
+      "launch": "live symptom / dropped artifact",
+      "doctor": "instrumentation tools present (sample, node --inspect, profilers)",
+      "drive": "attach/observe → capture → isolate → name mechanism",
+      "expected": "anomaly explained by captured evidence",
+      "evidence": ["heap/CPU/handle captures + derived readings"],
+      "cleanup": "captures stored under artifacts; processes released"
+    },
+    "architecture-decision": {
+      "launch": "\"A or B\" fork",
+      "doctor": "alternatives enumerable",
+      "drive": "gather constraints → compare → record",
+      "expected": "decision recorded w/ falsifiable rationale",
+      "evidence": ["decision record + alternatives"],
+      "cleanup": "none"
+    },
+    "prototype": {
+      "launch": "\"spike Y\"",
+      "doctor": "decision-to-settle stated",
+      "drive": "cheapest artifact → measure → verdict",
+      "expected": "fork settled; artifact dispositioned",
+      "evidence": ["experiment output + verdict + disposable/promoted flag"],
+      "cleanup": "throwaway flagged or removed"
+    },
+    "migration": {
+      "launch": "\"move to new schema/API\"",
+      "doctor": "target shape defined; rollback path exists",
+      "drive": "pin → migrate → verify on target → rollback demo",
+      "expected": "target verified + rollback demonstrated",
+      "evidence": ["migration verify + rollback receipts"],
+      "cleanup": "legacy path scheduled for removal"
+    },
+    "verification": {
+      "launch": "\"verify/check X\"",
+      "doctor": "the named check is runnable",
+      "drive": "run check → record verdict",
+      "expected": "verdict recorded (pass/fail/inconclusive)",
+      "evidence": ["check output verbatim"],
+      "cleanup": "none"
+    },
+    "skill-evaluation": {
+      "launch": "\"skill X\" / \"did change help\"",
+      "doctor": "fixture set named",
+      "drive": "author→validate→ship OR arms→score→verdict",
+      "expected": "skill discoverable OR scored comparison recorded",
+      "evidence": ["audit output / fixture IDs + scores"],
+      "cleanup": "fixtures versioned"
+    },
+    "session-pickup": {
+      "launch": "resume signal",
+      "doctor": "resumable record exists",
+      "drive": "load → reconstruct → verify vs worktree → continue",
+      "expected": "resumed at correct cursor, no re-done steps",
+      "evidence": ["state-verify receipt"],
+      "cleanup": "stale records pruned"
+    },
+    "autonomous-run": {
+      "launch": "bounded long goal",
+      "doctor": "finish condition fixable",
+      "drive": "loop: work → verify → re-check finish",
+      "expected": "finish verified or escape hatch + named blocker",
+      "evidence": ["progress ledger + final verification"],
+      "cleanup": "resumable record closed"
+    },
+    "release": {
+      "launch": "\"bump/ship/publish\"",
+      "doctor": "on UKit repo; scripts exist (verify-release.mjs)",
+      "drive": "version → test:release-core → push+tag → gh release → npm dry-run → publish → parity probes",
+      "expected": "3 version probes equal",
+      "evidence": ["probe outputs (npm view / gh release list / git tag)"],
+      "cleanup": "if parity fails: report \"not shipped\" (owner §4)"
+    }
+  },
+  "artifactClasses": {
+    "ui": {
+      "name": "UI surface verification",
+      "check": "render the changed surface or drive it through the project's UI harness (package.json script `test:ui`) and record the receipt",
+      "harness": { "packageScript": "test:ui" },
+      "fallback": "receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observed>)",
+      "evidenceRequired": ["render-observation|io-case"]
+    },
+    "cli": {
+      "name": "CLI/IO surface verification",
+      "check": "run the CLI entry or its IO harness (package.json script `test:cli`) and record the receipt",
+      "harness": { "packageScript": "test:cli" },
+      "fallback": "receipt class `io-case` — attest one input/output case via UKIT_EVIDENCE (class=io-case;surface=<command>)",
+      "evidenceRequired": ["io-case"]
+    },
+    "docs": {
+      "name": "Docs/prose verification",
+      "check": "skim the rendered prose for link/format integrity; no test run required",
+      "fallback": "receipt class `doc-render` — optional; attest a docs render check via UKIT_EVIDENCE when available",
+      "evidenceRequired": []
+    },
+    "config": {
+      "name": "Config/settings verification",
+      "check": "load or lint the changed config once (project's own loader/lint command) and record the receipt",
+      "fallback": "receipt class `config-load` — attest a config load/lint observation via UKIT_EVIDENCE when no script exists",
+      "evidenceRequired": []
+    }
+  }
+}
