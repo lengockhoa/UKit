@@ -12,8 +12,8 @@ Cycle: C84 — C83 playbook backlog implementation (BL-001..012, roadmap P1+P2)
 |TASK-001|Codex capability probes (BL-001+BL-002)|- |S |pending_review|none|- |tasks/TASK-001.md|
 |TASK-002|Route-audit schema gap + ring spill (BL-003+BL-004)|- |M |pending_review|omp:task C84-E002|- |tasks/TASK-002.md|
 |TASK-003|Live-emit session-boot caller (BL-005)|- |M |pending_review|omp:task C84-E003|- |tasks/TASK-003.md|
-|TASK-004|Shared route resolver split-brain fix (BL-006)|- |L |ready|TASK-002|- |tasks/TASK-004.md|
-|TASK-005|outcome.observed terminal emitters (BL-007)|- |M |ready|TASK-003|- |tasks/TASK-005.md|
+|TASK-004|Shared route resolver split-brain fix (BL-006)|- |L |pending_review|omp:task C84-E004|- |tasks/TASK-004.md|
+|TASK-005|outcome.observed terminal emitters (BL-007)|- |M |pending_review|omp:task C84-E005|- |tasks/TASK-005.md|
 |TASK-006|Codex advisory-fallback contract (BL-008)|- |M |ready|TASK-001,TASK-005|- |tasks/TASK-006.md|
 |TASK-007|Playbook registry + playbookId + investigation (BL-009+BL-012)|- |L |ready|TASK-004|- |tasks/TASK-007.md|
 |TASK-008|Small-feature fast path end-to-end (BL-010)|- |M |ready|TASK-007|- |tasks/TASK-008.md|

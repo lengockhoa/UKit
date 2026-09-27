@@ -233,3 +233,79 @@ describe('ukit feedback outcome emit (DF2-FR13)', () => {
     expect(manualLines()).toHaveLength(1);
   });
 });
+
+// TASK-005 (FR-005): the canonical twin's terminal-emitter seam —
+// emitOutcomeObserved records built by buildOutcomeObservedRecord carry the
+// ARCH OutcomeRecord fields incl. `enforcement` (advisory on codex) and the
+// TASK-003 session-boot request_key; ≥3 terminal emits land ≥3 records.
+describe('emitOutcomeObserved terminal-emitter contract (TASK-005, FR-005)', () => {
+  const persistedFile = () => path.join(tmpDir, '.ukit', 'storage', 'observability', 'segments', 'active.jsonl');
+  const persisted = () => {
+    if (!fs.existsSync(persistedFile())) return [];
+    return fs.readFileSync(persistedFile(), 'utf8')
+      .split('\n')
+      .filter((line) => line.trim())
+      .map((line) => JSON.parse(line))
+      .filter((record) => record.semantic_name === 'outcome.observed');
+  };
+
+  it('≥3 terminal emits land ≥3 outcome.observed records (count assertion)', async () => {
+    const { emitOutcomeObserved, buildOutcomeObservedRecord } = await import(
+      '../../../src/core/observability/emit/sessionBoot.js'
+    );
+    for (const verdict of ['VERIFIED', 'BLOCKED', 'INTERRUPTED']) {
+      const record = buildOutcomeObservedRecord({
+        outcome: { verdict, source: 'test' },
+        projectRoot: tmpDir,
+        payload: { session_id: 'sess-t5' },
+      });
+      const result = await emitOutcomeObserved({ projectRoot: tmpDir, record, config: ON });
+      expect(result.status).toBe('written');
+    }
+    const records = persisted();
+    expect(records.length).toBeGreaterThanOrEqual(3);
+    expect(records.map((r) => r.payload.verdict)).toEqual(['VERIFIED', 'BLOCKED', 'INTERRUPTED']);
+    for (const record of records) {
+      expect(record.payload.enforcement).toBe('enforced');
+      expect(record.payload.outcomeId).toMatch(/^oc-/);
+    }
+  });
+
+  it('enforcement derives advisory on codex, enforced otherwise', async () => {
+    const { emitOutcomeObserved, buildOutcomeObservedRecord } = await import(
+      '../../../src/core/observability/emit/sessionBoot.js'
+    );
+    const codexRecord = buildOutcomeObservedRecord({
+      outcome: { verdict: 'VERIFIED' },
+      projectRoot: tmpDir,
+      payload: { session_id: 'sess-t5' },
+      engine: 'codex',
+    });
+    const enforcedRecord = buildOutcomeObservedRecord({
+      outcome: { verdict: 'VERIFIED' },
+      projectRoot: tmpDir,
+      payload: { session_id: 'sess-t5' },
+      engine: 'claude-code',
+    });
+    expect(codexRecord.payload.enforcement).toBe('advisory');
+    expect(enforcedRecord.payload.enforcement).toBe('enforced');
+
+    await emitOutcomeObserved({ projectRoot: tmpDir, record: codexRecord, config: ON });
+    const [persistedCodex] = persisted();
+    expect(persistedCodex.payload.enforcement).toBe('advisory');
+  });
+
+  it('request_key matches the session-boot join key for the same session', async () => {
+    const { buildOutcomeObservedRecord, sessionBootRequestKey } = await import(
+      '../../../src/core/observability/emit/sessionBoot.js'
+    );
+    const record = buildOutcomeObservedRecord({
+      outcome: { verdict: 'VERIFIED' },
+      projectRoot: tmpDir,
+      payload: { session_id: 'sess-join' },
+    });
+    expect(record.payload.request_key).toBe(
+      sessionBootRequestKey({ projectRoot: tmpDir, sessionId: 'sess-join' }),
+    );
+  });
+});

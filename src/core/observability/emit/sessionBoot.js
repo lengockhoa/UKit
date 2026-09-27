@@ -273,4 +273,121 @@ export async function emitOutcomeObserved({
   });
 }
 
+
+// --- TASK-005 (FR-005, BL-007): terminal OutcomeRecord construction ---------
+// The three terminal emitters (record-execution.mjs receipts,
+// stop-coordinator.mjs verdicts, execution-ledger.mjs finalizers) share ONE
+// record builder so every `outcome.observed` record carries the ARCH
+// §Data Contracts OutcomeRecord fields plus the TASK-003 session-boot
+// `request_key` join id — the missing 1-of-3934 emitter surface (TM §2).
+
+export const OUTCOME_VERDICTS = Object.freeze([
+  'VERIFIED', 'FAILED', 'BLOCKED', 'INCONCLUSIVE', 'INTERRUPTED',
+]);
+
+const OUTCOME_ENFORCEMENTS = new Set(['enforced', 'advisory']);
+
+// FR-005/FR-006: `advisory` is the Codex marker — the engine stamp may arrive
+// as an explicit `engine` argument or as `env.UKIT_HARNESS` (the stamp the
+// .sh wrappers and the omp bridge export). Anything else is `enforced`.
+export function deriveEnforcement({ engine = null, env = null } = {}) {
+  const fromArg = isNonEmptyString(engine) ? engine : null;
+  const fromEnv = isPlainObject(env) && isNonEmptyString(env.UKIT_HARNESS) ? env.UKIT_HARNESS : null;
+  return (fromArg === 'codex' || fromEnv === 'codex') ? 'advisory' : 'enforced';
+}
+
+// The run id is the ledger's session identity: `run-<safe session id>` when a
+// session is known, `run-transcript-<sha256[:12]>` for transcript-only
+// payloads (never the raw path — it would be path-redacted anyway), else null.
+export function outcomeRunId(payload = {}) {
+  const sessionId = isNonEmptyString(payload.session_id)
+    ? payload.session_id
+    : (isNonEmptyString(payload.sessionId) ? payload.sessionId : null);
+  if (sessionId) {
+    const safe = sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96);
+    return `run-${safe}`;
+  }
+  const transcript = isNonEmptyString(payload.transcript_path)
+    ? payload.transcript_path
+    : (isNonEmptyString(payload.transcriptPath) ? payload.transcriptPath : null);
+  if (transcript) {
+    const digest = crypto.createHash('sha256').update(String(transcript)).digest('hex').slice(0, 12);
+    return `run-transcript-${digest}`;
+  }
+  return null;
+}
+
+function outcomeStringList(value, cap) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((item) => typeof item === 'string' && item.length > 0)
+    .map((item) => item.slice(0, 160))
+    .slice(0, cap);
+}
+
+function outcomeCost(value) {
+  if (!isPlainObject(value)) return { latencyMs: null, rounds: null };
+  const cost = value;
+  return {
+    latencyMs: Number.isFinite(cost.latencyMs) && cost.latencyMs >= 0 ? cost.latencyMs : null,
+    rounds: Number.isFinite(cost.rounds) && cost.rounds >= 0 ? cost.rounds : null,
+  };
+}
+
+/**
+ * buildOutcomeObservedRecord({ outcome, projectRoot, payload, sessionId,
+ * engine, env }) → semantic-record candidate for `outcome.observed`.
+ *
+ * `outcome` is the ARCH §Data Contracts OutcomeRecord subset the emitter knows:
+ *   { outcomeId?, runId?, routeId?, routeFingerprint?, ledgerKey?, verdict,
+ *     evidenceIds?, cost?, reviewActions?, enforcement?, engine?, source?, ts? }
+ * Every field defaults sanely — a terminal event without runId/route data
+ * still emits with nulls (task case 4) and never blocks the caller's path.
+ * `payload` is the hook payload: it supplies session identity for runId
+ * derivation, the session-boot request_key join, and the envelope session_id.
+ * `enforcement` derives per FR-006 unless the emitter overrode it.
+ */
+export function buildOutcomeObservedRecord({
+  outcome = null,
+  projectRoot = null,
+  payload = {},
+  sessionId = null,
+  engine = null,
+  env = null,
+} = {}) {
+  const safe = isPlainObject(outcome) ? outcome : {};
+  const resolvedSessionId = isNonEmptyString(sessionId)
+    ? sessionId
+    : (isNonEmptyString(payload?.session_id)
+      ? payload.session_id
+      : (isNonEmptyString(payload?.sessionId) ? payload.sessionId : null));
+  const engineName = isNonEmptyString(engine)
+    ? engine
+    : (isNonEmptyString(safe.engine) ? safe.engine : null);
+  const verdict = OUTCOME_VERDICTS.includes(safe.verdict) ? safe.verdict : 'INCONCLUSIVE';
+  const recordPayload = {
+    outcomeId: isNonEmptyString(safe.outcomeId) ? safe.outcomeId : `oc-${crypto.randomUUID()}`,
+    runId: safe.runId !== undefined ? safe.runId : outcomeRunId(payload),
+    routeId: safe.routeId !== undefined ? safe.routeId : null,
+    routeFingerprint: safe.routeFingerprint !== undefined ? safe.routeFingerprint : null,
+    ledgerKey: safe.ledgerKey !== undefined ? safe.ledgerKey : null,
+    verdict,
+    evidenceIds: outcomeStringList(safe.evidenceIds, 32),
+    cost: outcomeCost(safe.cost),
+    reviewActions: outcomeStringList(safe.reviewActions, 32),
+    enforcement: OUTCOME_ENFORCEMENTS.has(safe.enforcement)
+      ? safe.enforcement
+      : deriveEnforcement({ engine: engineName, env }),
+    engine: engineName,
+    source: isNonEmptyString(safe.source) ? safe.source.slice(0, 96) : null,
+    request_key: sessionBootRequestKey({ projectRoot, sessionId: resolvedSessionId }),
+    ts: isNonEmptyString(safe.ts) ? safe.ts : new Date().toISOString(),
+  };
+  return {
+    semantic_name: SEMANTIC_OUTCOME_OBSERVED,
+    session_id: resolvedSessionId ?? undefined,
+    payload: recordPayload,
+  };
+}
+
 export { sessionBootRequestKey };

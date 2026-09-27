@@ -64,8 +64,9 @@ async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
   if (typeof ledger.setLedgerMessageEmitter === 'function') {
     ledger.setLedgerMessageEmitter(emit);
   }
+  let receiptResult = null;
   try {
-    await ledger.recordExecutionReceipt({
+    receiptResult = await ledger.recordExecutionReceipt({
       projectRoot,
       payload,
       toolName: payload.tool_name,
@@ -79,6 +80,23 @@ async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
     if (typeof ledger.setLedgerMessageEmitter === 'function') {
       ledger.setLedgerMessageEmitter(null);
     }
+  }
+  // TASK-005 (FR-005): a committed completion receipt (write/verification
+  // terminal fields) emits `outcome.observed` — the ledger minted the
+  // descriptor inside its lock, this hook emits it here so the telemetry
+  // write never delays the ledger lock. Fire-and-forget: a failed emit
+  // returns null and must not touch the advisory exit.
+  if (receiptResult?.value?.outcome && typeof ledger.emitTerminalOutcome === 'function') {
+    try {
+      await ledger.emitTerminalOutcome({
+        projectRoot,
+        outcome: receiptResult.value.outcome,
+        payload,
+        harness: env.UKIT_HARNESS || 'claude-code',
+        env,
+        deadlineMs: Number.isFinite(deadlineMs) ? Math.min(250, deadlineMs) : 250,
+      });
+    } catch { /* telemetry never blocks the receipt */ }
   }
   return { code: 0, stdout: emitted.join(''), stderr: '' };
 }

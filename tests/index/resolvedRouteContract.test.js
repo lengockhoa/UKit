@@ -59,6 +59,24 @@ const GROUPED_ROUTE_KEYS = [
   'ceremonyBudget',
   'capabilityPolicy',
   'escalation',
+  // TASK-004 (BL-006): shared-resolver fields, present iff the schema stage is
+  // on — they ride the same gate as the C01 groups.
+  'rigor',
+  'resumable',
+  'escalationTriggers',
+  'decisionShadow',
+];
+
+// The compact adapter view stays a 7-key C01 whitelist — the TASK-004 resolver
+// fields are added at the routeSummary level, not inside the compact contract.
+const COMPACT_ROUTE_KEYS = [
+  'routeVersion',
+  'intent',
+  'execution',
+  'evidence',
+  'ceremonyBudget',
+  'capabilityPolicy',
+  'escalation',
 ];
 
 function legacyInput(overrides = {}) {
@@ -335,7 +353,7 @@ describe('compactResolvedRoute — bounded adapter view', () => {
     expect(compact.ceremonyBudget).toEqual(summary.ceremonyBudget);
     expect(compact.capabilityPolicy).toEqual(summary.capabilityPolicy);
     expect(compact.escalation).toEqual(summary.escalation);
-    expect(Object.keys(compact).sort()).toEqual([...GROUPED_ROUTE_KEYS].sort());
+    expect(Object.keys(compact).sort()).toEqual([...COMPACT_ROUTE_KEYS].sort());
   });
 
   it('returns null for legacy stage-off summaries', () => {

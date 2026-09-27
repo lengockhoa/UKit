@@ -17,6 +17,10 @@ const LEDGER_VERSION = 1;
 const RESUME_INTENT_VERSION = 1;
 const RESUME_INTENT_TTL_MS = 30 * 60 * 1000;
 const MAX_RECEIPTS = 24;
+// TASK-005 (FR-005): bounded OutcomeRecord dedupe slot — a resumable-run
+// pointer (interrupted run) emits `outcome.observed` once per task; replays
+// and resume folds are seen via this list, never re-emitted.
+const MAX_LEDGER_OUTCOMES = 16;
 const MAX_SOURCE_FILES = 16;
 const MAX_CONTINUATIONS = 6;
 // A malformed stdin payload crashes `--evaluate-stop` before a route/session can be read, so
@@ -898,6 +902,9 @@ function carriedEvidenceLedger(fresh, current) {
     blocker: current.blocker || null,
     // Journal bookkeeping belongs to the file, not the request: the dedupe memory must
     // survive a re-key or replayed journal events would be applied twice (TASK-027).
+    // Outcome-emit dedupe rides the same request carry — a same-prompt re-key
+    // must not re-emit an INTERRUPTED record it already wrote.
+    outcomes: [...(current.outcomes || []), ...(fresh.outcomes || [])].slice(-MAX_LEDGER_OUTCOMES),
     journalSeen: current.journalSeen || [],
     journalQuarantined: current.journalQuarantined || 0,
     lastJournalQuarantineAt: current.lastJournalQuarantineAt || null,
@@ -946,6 +953,9 @@ function freshLedger(payload, routeState, harness) {
     bankedWrites: {},
     bankedVerifications: {},
     notified: false,
+    // TASK-005 (FR-005): OutcomeRecord dedupe ledger ({verdict, runKey, at}).
+    // Emitted-once for INTERRUPTED survives re-keys via carriedEvidenceLedger.
+    outcomes: [],
     updatedAt: Date.now(),
   };
 }
@@ -1490,6 +1500,68 @@ function liveBaseLedger(event, current, payload, routeState, harness, fallbackLe
   return current || fallbackLedger || freshLedger(payload, null, 'unknown');
 }
 
+// --- TASK-005 (FR-005, BL-007): outcome.observed terminal emissions ---------
+// OutcomeRecord = ARCH §Data Contracts: outcomeId, runId, routeId,
+// routeFingerprint, ledgerKey, verdict ∈ OUTCOME_VERDICTS, evidenceIds[],
+// cost{latencyMs,rounds}, reviewActions[], enforcement: enforced|advisory,
+// ts — plus the TASK-003 session-boot `request_key` join id. The emit module
+// (observability-emit.mjs, TASK-003) owns record construction; the ledger
+// owns WHEN a terminal event fires.
+let observabilityEmitModule = null;
+
+async function loadObservabilityEmit() {
+  if (observabilityEmitModule === null) {
+    try {
+      observabilityEmitModule = await import(
+        new URL('./observability-emit.mjs', import.meta.url).href
+      );
+    } catch {
+      observabilityEmitModule = false;
+    }
+  }
+  return observabilityEmitModule === false ? null : observabilityEmitModule;
+}
+
+/**
+ * Fire-and-forget `outcome.observed` emission (FR-005). `outcome` is the
+ * emitter's terminal descriptor ({verdict, source, routeId?, routeFingerprint?,
+ * ledgerKey?, runId?, evidenceIds?, cost?, reviewActions?}); the builder stamps
+ * outcomeId/ts/enforcement/request_key. NEVER throws and returns null on any
+ * failure — a dropped telemetry write must never block a receipt, the Stop
+ * gate, or session end (acceptance: emission is fire-and-forget).
+ */
+export async function emitTerminalOutcome({
+  projectRoot,
+  outcome,
+  payload = {},
+  harness = null,
+  engine = null,
+  env = null,
+  deadlineMs,
+} = {}) {
+  try {
+    const emit = await loadObservabilityEmit();
+    if (!emit || typeof emit.emitOutcomeObserved !== 'function'
+      || typeof emit.buildOutcomeObservedRecord !== 'function') {
+      return null;
+    }
+    const descriptor = outcome && typeof outcome === 'object' ? outcome : {};
+    const record = emit.buildOutcomeObservedRecord({
+      outcome: { ...descriptor, engine: engine ?? harness ?? descriptor.engine ?? null },
+      projectRoot,
+      payload: payload && typeof payload === 'object' ? payload : {},
+      env: env === null ? process.env : env,
+    });
+    return await emit.emitOutcomeObserved({
+      projectRoot,
+      record,
+      deadlineMs,
+    });
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The one locked mutation protocol for the execution ledger (TASK-027). Never mutates
  * the ledger without lock ownership; journals the event when the lock cannot be taken.
@@ -1513,8 +1585,15 @@ export async function recordLedgerEvent(event, {
   }
   const eventId = newEventId();
   const target = ledgerPath(projectRoot, payload);
+  // Hoisted so the post-commit outcome emitter sees the same state snapshot
+  // the lock callback evaluated (a fresh read could observe a re-route).
+  let lockedRouteState = routeState || null;
+  // The descriptor the post-commit emitter must fire (lock-local `value` is
+  // nested two levels deep in the lock result — a hoisted ref is clearer).
+  let emittedOutcome = null;
   const outcome = await withLedgerLock(target, { signal, deadlineMs }, async () => {
     const state = routeState || await readRouteState(projectRoot, payload);
+    lockedRouteState = state || null;
     const current = await readExecutionLedger(projectRoot, payload);
     let ledger = liveBaseLedger(event, current, payload, state, harness, fallbackLedger);
     // Reconcile pending journaled events first — inside this caller's acquired lock and
@@ -1526,12 +1605,76 @@ export async function recordLedgerEvent(event, {
       const applied = applyReceiptToLedger(ledger, event.receipt, { vibecode: event.vibecode === true });
       if (!applied) return { committed: false, eventId, reason: 'invalid-receipt' };
       ledger = applied.ledger;
+      // TASK-005 (FR-005): completion receipts (write/verification terminal
+      // fields — source receipts carry no outcome signal) mint a descriptor
+      // the CALLER emits: record-execution.mjs for the hook path, the
+      // `--record` CLI for direct invocation. Emitted via the shared seam,
+      // never inside the lock.
+      if (event.receipt?.kind === 'write' || event.receipt?.kind === 'verification') {
+        value = {
+          outcome: {
+            verdict: event.receipt.success === true ? 'VERIFIED' : 'FAILED',
+            source: `receipt-${event.receipt.kind}`,
+            routeId: state?.requestKey ?? ledger?.requestKey ?? null,
+            routeFingerprint: ledger?.routeFingerprint ?? state?.fingerprint ?? null,
+            ledgerKey: `sess-${sessionIdentity(payload)}`,
+            evidenceIds: event.receipt.toolUseId ? [String(event.receipt.toolUseId).slice(0, 160)] : [],
+            cost: { latencyMs: null, rounds: Number.isFinite(ledger?.continuationCount) ? ledger.continuationCount : null },
+            reviewActions: [],
+          },
+        };
+      }
     } else if (event.type === 'continuation') {
       ledger = applyContinuationToLedger(ledger, event);
     } else if (event.type === 'notified') {
       ledger = { ...ledger, notified: true, updatedAt: Date.now() };
     } else if (event.type === 'resumable-run') {
+      // TASK-005 (FR-005): a resumable-run pointer is the interrupted-run
+      // terminal event — emit `outcome.observed` verdict INTERRUPTED exactly
+      // ONCE per task. The ledger's `outcomes` dedupe slot (carried across
+      // re-keys by carriedEvidenceLedger) suppresses journal replays and
+      // resume-fold re-emissions; `run` pointers that fail to apply never
+      // mint an outcome.
+      const resumableBefore = ledger?.resumableRun || null;
       ledger = applyResumableRunToLedger(ledger, event.run);
+      const resumableApplied = ledger.resumableRun !== resumableBefore;
+      const runKey = typeof event.run?.taskId === 'string' && event.run.taskId
+        ? String(event.run.taskId).slice(0, 160)
+        : null;
+      if (resumableApplied && runKey) {
+        const prior = Array.isArray(ledger.outcomes) ? ledger.outcomes : [];
+        if (!prior.some((entry) => entry?.verdict === 'INTERRUPTED' && entry?.runKey === runKey)) {
+          ledger = {
+            ...ledger,
+            outcomes: [...prior, { verdict: 'INTERRUPTED', runKey, at: Date.now() }]
+              .slice(-MAX_LEDGER_OUTCOMES),
+          };
+          emittedOutcome = {
+            verdict: 'INTERRUPTED',
+            source: 'resumable-run',
+            runId: `run-${runKey.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
+            routeId: state?.requestKey ?? ledger?.requestKey ?? null,
+            routeFingerprint: ledger?.routeFingerprint ?? state?.fingerprint ?? null,
+            ledgerKey: `sess-${sessionIdentity(payload)}`,
+            evidenceIds: [],
+            cost: { latencyMs: null, rounds: null },
+            reviewActions: [],
+          };
+          value = {
+            outcome: {
+              verdict: 'INTERRUPTED',
+              source: 'resumable-run',
+              runId: `run-${runKey.replace(/[^a-zA-Z0-9._-]/g, '_')}`,
+              routeId: state?.requestKey ?? ledger?.requestKey ?? null,
+              routeFingerprint: ledger?.routeFingerprint ?? state?.fingerprint ?? null,
+              ledgerKey: `sess-${sessionIdentity(payload)}`,
+              evidenceIds: [],
+              cost: { latencyMs: null, rounds: null },
+              reviewActions: [],
+            },
+          };
+        }
+      }
     } else if (event.type === 'stop-progress') {
       if (!current && drained.applied === 0) {
         // A stop with no ledger at all creates nothing (historic noteStopProgress shape).
@@ -1553,6 +1696,20 @@ export async function recordLedgerEvent(event, {
     return { committed: true, eventId, value, drained: drained.applied, quarantined: drained.quarantined };
   });
   if (outcome.ok) {
+    // TASK-005 (FR-005): ledger-owned terminal events emit their outcome
+    // descriptor after the commit — never inside the lock (the emit runs its
+    // own bounded write) and never for the caller-owned receipt path
+    // (record-execution.mjs / --record emit those).
+    if (event.type === 'resumable-run' && emittedOutcome) {
+      try {
+        await emitTerminalOutcome({
+          projectRoot,
+          outcome: emittedOutcome,
+          payload,
+          harness,
+        });
+      } catch { /* telemetry must never block the ledger */ }
+    }
     // Sampled bounded dir sweep (BUG-C21-11): runs outside the ledger lock so a
     // contended acquisition never pays sweep latency. Advisory — never throws.
     // BUG-C23-10: a persistent failure is still surfaced as a bounded degrade.
@@ -2125,6 +2282,41 @@ async function runEvaluateStop() {
 
   const result = evaluateCompletion({ state, ledger, cwd: projectRoot });
 
+  // TASK-005 (FR-005): the completion evaluator's terminal verdict emits one
+  // `outcome.observed` record per evaluated stop. The verdict maps the gate's
+  // own decision shape — a still-blocked stop is BLOCKED, a capped/unfinished
+  // release FAILED, a notice-only or undecidable release INCONCLUSIVE, and a
+  // satisfied route VERIFIED. Fire-and-forget: awaited inside this child's
+  // own deadline so the record is durable before exit, but a failed emit
+  // never changes the decision below.
+  {
+    // continue → still blocked; capped/missing-evidence release → FAILED;
+    // satisfied → VERIFIED; every other release is INCONCLUSIVE (a
+    // notice-only or undecidable end is an honest non-verdict).
+    const stopVerdict = result.continue === true ? 'BLOCKED'
+      : result.complete === true ? 'VERIFIED'
+      : result.capped === true || (Array.isArray(result.missingEvidence) && result.missingEvidence.length > 0) ? 'FAILED'
+      : 'INCONCLUSIVE';
+    try {
+      await emitTerminalOutcome({
+        projectRoot,
+        outcome: {
+          verdict: stopVerdict,
+          source: 'stop-evaluate',
+          routeId: state?.requestKey ?? ledger?.requestKey ?? null,
+          routeFingerprint: ledger?.routeFingerprint ?? state?.fingerprint ?? null,
+          ledgerKey: `sess-${sessionIdentity(payload)}`,
+          evidenceIds: [],
+          cost: { latencyMs: null, rounds: Number.isFinite(ledger?.continuationCount) ? ledger.continuationCount : null },
+          reviewActions: [],
+        },
+        payload,
+        harness: process.env.UKIT_HARNESS || null,
+        deadlineMs: 200,
+      });
+    } catch { /* advisory */ }
+  }
+
   // A reentrant Stop (Claude Code re-fires Stop after this hook already blocked once) is
   // gated exactly like any other Stop: while evidence is still missing it blocks again with
   // the actionable reason instead of silently releasing the recovery turn. Loop termination
@@ -2162,12 +2354,24 @@ async function main() {
   const payload = JSON.parse((await readStdin()) || '{}');
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || payload.cwd || process.cwd();
   if (process.argv.includes('--record')) {
-    await recordExecutionReceipt({
+    const receiptResult = await recordExecutionReceipt({
       projectRoot,
       payload,
       toolName: payload.tool_name,
       harness: process.env.UKIT_HARNESS || 'claude-code',
     });
+    // TASK-005 (FR-005): emit the committed completion receipt's outcome —
+    // same terminal contract record-execution.mjs performs for hook callers.
+    if (receiptResult?.value?.outcome) {
+      try {
+        await emitTerminalOutcome({
+          projectRoot,
+          outcome: receiptResult.value.outcome,
+          payload,
+          harness: process.env.UKIT_HARNESS || 'claude-code',
+        });
+      } catch { /* advisory: never block the receipt path */ }
+    }
   }
 }
 

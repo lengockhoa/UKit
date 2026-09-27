@@ -73,6 +73,10 @@ function extractObjectLiteral(source, marker) {
 
 const routeTaskSource = fs.readFileSync(abs('template_project/.claude/ukit/index/route-task.mjs'), 'utf8');
 const taskRoutingSource = fs.readFileSync(abs('src/index/taskRouting.js'), 'utf8');
+// TASK-004: the literal contract/risk tables moved into the shared resolver
+// mirror (route-resolver.mjs); route-task.mjs imports them from there.
+const routeResolverSource = fs.readFileSync(
+  abs('template_project/.claude/ukit/index/route-resolver.mjs'), 'utf8');
 const templateConfig = JSON.parse(fs.readFileSync(abs('template_project/ukit/storage/config.json'), 'utf8'));
 
 describe('canonical execution contract tables', () => {
@@ -98,10 +102,10 @@ describe('canonical execution contract tables', () => {
   });
 });
 
-describe('route-task.mjs contract copy stays locked to the canonical tables', () => {
-  const shipped = extractObjectLiteral(routeTaskSource, 'const contracts = {');
+describe('route-resolver.mjs contract copy stays locked to the canonical tables', () => {
+  const shipped = extractObjectLiteral(routeResolverSource, 'const contracts = {');
 
-  it('finds the literal contracts table in route-task.mjs', () => {
+  it('finds the literal contracts table in route-resolver.mjs', () => {
     expect(shipped).toBeTruthy();
   });
 

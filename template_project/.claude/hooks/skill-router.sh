@@ -342,6 +342,93 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     };
   }
 
+  // TASK-004 (BL-006): shared route resolver — the same module route-task.mjs
+  // uses, so hook state and helper state compute identical rigor/fastPath/
+  // riskFloor/resumable/decision-shadow fields. Loaded lazily via pathToFileURL
+  // (cache-utils pattern); any load/derive failure degrades to null so routing
+  // never breaks over advisory fields. Path is resolved lazily because
+  // `projectRoot` is declared below (TDZ).
+  let routeResolverModule = null;
+  let routeResolverLoadAttempted = false;
+  async function loadRouteResolver() {
+    if (!routeResolverLoadAttempted) {
+      routeResolverLoadAttempted = true;
+      try {
+        const routeResolverPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'route-resolver.mjs');
+        if (await pathExists(routeResolverPath)) {
+          routeResolverModule = await import(pathToFileURL(routeResolverPath).href);
+        }
+      } catch {
+        routeResolverModule = null;
+      }
+    }
+    return routeResolverModule;
+  }
+
+
+  async function buildSharedRouteFields({
+    routingContext = {},
+    activeSkills = [],
+    contextRecommendation = null,
+    verificationRecommendation = null,
+  } = {}) {
+    try {
+      const resolver = await loadRouteResolver();
+      if (!resolver || typeof resolver.deriveRouteFields !== 'function') {
+        return null;
+      }
+      return resolver.deriveRouteFields({
+        promptText: routingContext.promptText || '',
+        commandText: routingContext.commandText || '',
+        targetFile: routingContext.targetFile || null,
+        intentMode: routingContext.intentMode || null,
+        taskType: routingContext.taskType || null,
+        executionMode: routingContext.executionMode || null,
+        riskSignals: Array.isArray(routingContext.riskSignals)
+          ? routingContext.riskSignals
+          : [],
+        activeSkillIds: activeSkills
+          .map((item) => (item && typeof item === 'object' ? item.id : item))
+          .filter((id) => typeof id === 'string' && id),
+        verificationRecommendation,
+        contextPreview: contextRecommendation?.preview ?? contextRecommendation ?? null,
+        executionScores: routingContext.executionScores ?? {},
+        lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? null,
+        config: runtimeConfig,
+      });
+    } catch {
+      return null; // resolver failure must never break routing
+    }
+  }
+  // TASK-004 (BL-006): merge the shared-resolver output into a routeSummary
+  // with the same key-presence semantics the helper path emits:
+  //  - resolved groups + rigor/resumable/escalationTriggers/decisionShadow ride
+  //    the schema-stage gate (absent entirely when routeSchema is off);
+  //  - fastPath/riskFloor only land when non-null (their own stage gates).
+  function mergeResolverFields(routeSummary, fields, { onlyMissing = false } = {}) {
+    if (!routeSummary || !fields) {
+      return;
+    }
+    const merged = fields.resolved && typeof fields.resolved === 'object'
+      ? {
+          ...fields.resolved,
+          rigor: fields.rigor ?? null,
+          resumable: fields.resumable ?? null,
+          escalationTriggers: fields.escalationTriggers ?? [],
+          decisionShadow: fields.decisionShadowFields ?? null,
+        }
+      : null;
+    if (merged && (!onlyMissing || routeSummary.routeVersion === undefined)) {
+      Object.assign(routeSummary, merged);
+    }
+    for (const key of ['fastPath', 'riskFloor']) {
+      if (fields[key] != null
+          && (!onlyMissing || routeSummary[key] === undefined || routeSummary[key] === null)) {
+        routeSummary[key] = fields[key];
+      }
+    }
+  }
+
   async function existsSkill(projectRoot, relativePath) {
     return pathExists(path.join(projectRoot, relativePath));
   }
@@ -2400,6 +2487,27 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       nextActionType: routeSummary.nextActionType || null,
       nextActionCommand: routeSummary.nextActionCommand || null,
       helperHint: routeSummary.helperHint || null,
+      // TASK-004 (BL-006): shared-resolver fields, identical to what
+      // route-task.mjs / taskRouting.js routeSummary emits on the helper path.
+      rigor: routeSummary.rigor ?? null,
+      fastPath: routeSummary.fastPath ?? null,
+      riskFloor: routeSummary.riskFloor ?? null,
+      resumable: routeSummary.resumable ?? null,
+      decisionShadow: routeSummary.decisionShadow ?? null,
+      escalationTriggers: Array.isArray(routeSummary.escalationTriggers)
+        ? routeSummary.escalationTriggers
+        : [],
+      ...(routeSummary.routeVersion !== undefined
+        ? {
+            routeVersion: routeSummary.routeVersion,
+            intent: routeSummary.intent ?? null,
+            execution: routeSummary.execution ?? null,
+            evidence: routeSummary.evidence ?? null,
+            ceremonyBudget: routeSummary.ceremonyBudget ?? null,
+            capabilityPolicy: routeSummary.capabilityPolicy ?? null,
+            escalation: routeSummary.escalation ?? null,
+          }
+        : {}),
     };
   }
 
@@ -2421,6 +2529,16 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         prompt: routingContext.lastExplicitUserPromptText || '',
         adapter: routingContext.adapter || 'claude',
       }),
+      // TASK-004 (BL-006): shared-resolver fields so audit rows carry the same
+      // rigor/fastPath/riskFloor/resumable/shadow data the helper path emits.
+      rigor: routeSummary.rigor ?? null,
+      fastPath: routeSummary.fastPath ?? null,
+      riskFloor: routeSummary.riskFloor ?? null,
+      resumable: routeSummary.resumable ?? null,
+      decisionShadow: routeSummary.decisionShadow ?? null,
+      escalationTriggers: Array.isArray(routeSummary.escalationTriggers)
+        ? routeSummary.escalationTriggers
+        : [],
       targetFile: routingContext.targetFile || null,
       taskType: routingContext.taskType || null,
       // BL-003: the ledger-visible join key — execution-ledger.mjs stamps
@@ -3095,6 +3213,14 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     previous?.routeSummary?.continuationState || null,
   );
   applyRescueBiasToRouteSummary(provisionalRouteSummary);
+  // TASK-004 (BL-006): merge shared-resolver fields into the provisional
+  // summary so even a timeout-killed route carries rigor/riskFloor/etc. The
+  // provisional pass runs before context/verification resolution, so it passes
+  // null previews; the final pass below recomputes with the full context.
+  mergeResolverFields(provisionalRouteSummary, await buildSharedRouteFields({
+    routingContext,
+    activeSkills: selected,
+  }));
   const provisionalState = {
     ...(sessionId ? { sessionId } : {}),
     requestKey,
@@ -3153,6 +3279,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     if (rescuedRouteSummary) {
       applyRescueBiasToRouteSummary(rescuedRouteSummary);
     }
+    // TASK-004: cached summaries written before the resolver shipped (or after
+    // a resolver load failure) lack the shared fields — fill only what's
+    // missing, never overwrite a cached value.
+    if (rescuedRouteSummary) {
+      mergeResolverFields(rescuedRouteSummary, await buildSharedRouteFields({
+        routingContext,
+        activeSkills: selected,
+      }), { onlyMissing: true });
+    }
     const reusedState = {
       ...cachedRouteState,
       ...(sessionId ? { sessionId } : {}),
@@ -3170,6 +3305,8 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     await ensureDir(statePath);
     await writeJsonFileAtomic(statePath, JSON.stringify(reusedState));
     await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+      routingContext: reusedState.routingContext || {},
+      routeSummary: rescuedRouteSummary || {},
       state: reusedState,
     }));
 
@@ -3228,6 +3365,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       previous?.routeSummary?.continuationState || null,
     );
     applyRescueBiasToRouteSummary(routeSummary);
+    // TASK-004 (BL-006): shared-resolver fields with full context — the same
+    // deriveRouteFields call route-task.mjs/taskRouting.js makes, so the hook
+    // state and helper state can no longer diverge.
+    mergeResolverFields(routeSummary, await buildSharedRouteFields({
+      routingContext,
+      activeSkills: selected,
+      contextRecommendation,
+      verificationRecommendation,
+    }));
 
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,

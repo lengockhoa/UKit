@@ -10,13 +10,64 @@ import {
   CONTRACT_RISK_PROFILES,
   EXECUTION_CONTRACTS,
   EXECUTION_MODE_ORDER,
-  MODEL_TIER_BY_CONTRACT,
-  ROUTE_EFFORTS,
-  resolveModelTier,
 } from '../core/executionContracts.js';
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
+import {
+  ROUTE_VERSION,
+  ROUTE_CONTRACT_VERSION,
+  ROUTE_SCHEMA_STAGES,
+  ROUTE_INTENT_KINDS,
+  ROUTE_MUTABILITIES,
+  ROUTE_RIGOR_LEVELS,
+  ROUTE_MODEL_TIERS,
+  ROUTE_RISK_FLOORS,
+  ROUTE_RISK_REASON_CODES,
+  ROUTE_EXECUTION_MODES,
+  resolveRouteSchemaStage,
+  resolveRouteStage,
+  deriveRiskFloor,
+  formatRiskFloorSegment,
+  deriveCeremonyLimits,
+  formatLimitsSegment,
+  deriveFastPath,
+  formatFastPathSegment,
+  isDeliveryOnlyRequest,
+  buildCompletionState,
+  validateResolvedRoute,
+  compactResolvedRoute,
+  deriveRouteFields,
+} from './routeResolver.js';
+
+// TASK-004 (BL-006): the derivation primitives this file used to carry inline
+// now live in routeResolver.js — the canonical half of the shared resolver the
+// hook path consumes via route-resolver.mjs. Exported names stay identical via
+// re-export (tests and the Codex instruction path import them from here).
+export {
+  ROUTE_VERSION,
+  ROUTE_CONTRACT_VERSION,
+  ROUTE_SCHEMA_STAGES,
+  ROUTE_INTENT_KINDS,
+  ROUTE_MUTABILITIES,
+  ROUTE_RIGOR_LEVELS,
+  ROUTE_MODEL_TIERS,
+  ROUTE_RISK_FLOORS,
+  ROUTE_RISK_REASON_CODES,
+  ROUTE_EXECUTION_MODES,
+  resolveRouteSchemaStage,
+  resolveRouteStage,
+  deriveRiskFloor,
+  formatRiskFloorSegment,
+  deriveCeremonyLimits,
+  formatLimitsSegment,
+  deriveFastPath,
+  formatFastPathSegment,
+  buildCompletionState,
+  validateResolvedRoute,
+  compactResolvedRoute,
+  deriveRouteFields,
+};
 
 // --- v3 route-side advisory blocks (docs/pstack/SPEC-playbook-todo.md, ------------------
 // SPEC-principle-index.md, SPEC-model-roles.md). All three are additive stdout text —
@@ -147,480 +198,6 @@ function deriveContextDocs({ taskType = null, intentMode = null } = {}) {
   return unique(docs).slice(0, CONTEXT_DOCS_MAX);
 }
 
-// --- M01.1: additive ResolvedTaskRoute v1 (docs/pstack/CONTRACTS.md C01) -------------------
-// Emitted only when `routing.routeSchema.stage` (runtime config, default "off") is not
-// "off". All fields are additive on top of the existing routeSummary shape — legacy
-// top-level fields are never removed or renamed, so older consumers keep working.
-export const ROUTE_VERSION = 1;
-export const ROUTE_CONTRACT_VERSION = 1;
-export const ROUTE_SCHEMA_STAGES = new Set(['off', 'shadow', 'canary', 'default']);
-export const ROUTE_INTENT_KINDS = new Set(['informational', 'delivery', 'mutation', 'investigation', 'review']);
-export const ROUTE_MUTABILITIES = new Set(['read-only', 'mutating', 'mixed']);
-export const ROUTE_RIGOR_LEVELS = new Set(['R0', 'R1', 'R2', 'R3', 'R4']);
-export const ROUTE_MODEL_TIERS = new Set(['lite', 'code', 'smart']);
-export const ROUTE_RISK_FLOORS = new Set(['none', 'high-risk']);
-// SPEC §5 FR-003: fixed table order — codes are emitted and printed in this order.
-// The first six raise the floor to 'high-risk'; the last two are informational only.
-export const ROUTE_RISK_REASON_CODES = Object.freeze([
-  'security-sensitive',
-  'shared-impact',
-  'public-contract',
-  'schema-change',
-  'destructive-action',
-  'cross-engine',
-  'established-precedent',
-  'explicit-local-target',
-]);
-const ROUTE_RISK_FLOOR_RAISING_CODES = new Set(ROUTE_RISK_REASON_CODES.slice(0, 6));
-const ROUTE_RISK_ENGINES = ['claude code', 'codex', 'omp'];
-
-// FR-004 (M01.3'): Fast Path eligibility vocabulary. The suppressed list is fixed
-// text per SPEC — deliberately not configurable. Reasons are the informational
-// risk codes (the last two ROUTE_RISK_REASON_CODES entries) present on the route.
-const FAST_PATH_MODES = new Set(['tiny-fix', 'local-fix']);
-const FAST_PATH_SUPPRESSED = Object.freeze(['design', 'smart', 'subagents', 'broad-verify']);
-const FAST_PATH_REASON_CODES = new Set(ROUTE_RISK_REASON_CODES.slice(6));
-
-// 'informational' is a real router emission (no completion contract) even though it is
-// not part of the seven-lane EXECUTION_MODE_ORDER ladder.
-export const ROUTE_EXECUTION_MODES = [...EXECUTION_MODE_ORDER, 'informational'];
-const ROUTE_ESCALATION_CEILING = 'review-release';
-const ROUTE_GOAL_MAX_LENGTH = 240;
-
-// Stage keys treat absence as "off" (MIGRATION_ROLLBACK named-keys table). Unknown or
-// malformed values degrade to "off" — the conservative reading that keeps the route
-// byte-identical to the pre-M01.1 shape.
-export function resolveRouteSchemaStage(config = null) {
-  const stage = config?.routing?.routeSchema?.stage;
-  return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
-}
-
-// FR-002: generic stage resolver — every routing.<key>.stage shares the same
-// absent/malformed → 'off' contract. resolveRouteSchemaStage stays as the
-// routeSchema-specific spelling of this helper.
-export function resolveRouteStage(config = null, key) {
-  const stage = config?.routing?.[key]?.stage;
-  return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
-}
-
-// FR-003 (M01.2'): derive the additive riskFloor from hard signals. Codes are
-// collected in ROUTE_RISK_REASON_CODES table order; the floor is 'high-risk' iff
-// any of the first six (floor-raising) codes fired — informational codes never
-// raise it. Detectors read the normalized signal text (same source the mode
-// ladder uses) plus the raw target path and context preview.
-export function deriveRiskFloor({
-  promptText = '',
-  commandText = '',
-  targetFile = null,
-  executionMode = null,
-  activeSkillIds = [],
-  contextPreview = null,
-} = {}) {
-  const signalText = buildRouteSignalText(promptText, commandText);
-  const target = String(targetFile || '');
-  const skillIds = Array.isArray(activeSkillIds) ? activeSkillIds : [];
-  const codes = [];
-  if (
-    /\b(auth|security|token|permission|secret|credential|password|vulnerab|exploit|xss|injection)\b/i.test(signalText)
-    || skillIds.includes('discover-security')
-  ) {
-    codes.push('security-sensitive');
-  }
-  if (isSharedImpactFile(targetFile) || executionMode === 'shared-edit' || executionMode === 'map-impact') {
-    codes.push('shared-impact');
-  }
-  if (
-    /(^|\/)(package\.json|manifests\/|.*\.d\.ts$|(^|\/)api\/|openapi|swagger)/i.test(target)
-    || /\b(public api|breaking change|api contract|semver)\b/i.test(signalText)
-  ) {
-    codes.push('public-contract');
-  }
-  if (
-    /(^|\/)(migrations?|db|database|prisma|schema)/i.test(target)
-    || /\b(migration|migrate|schema|alter table|add column|drop column)\b/i.test(signalText)
-  ) {
-    codes.push('schema-change');
-  }
-  if (/\b(delete|drop|truncate|destroy|wipe|uninstall|rm -rf|purge)\b/i.test(signalText)) {
-    codes.push('destructive-action');
-  }
-  const engineHits = ROUTE_RISK_ENGINES.filter(
-    (name) => new RegExp(`\\b${name}\\b`, 'i').test(signalText),
-  ).length;
-  if (
-    /\bcross[- ]engine\b|\ball engines\b/i.test(signalText)
-    || engineHits >= 2
-    || /^template_project\/\.(claude|codex|omp)\//i.test(target)
-  ) {
-    codes.push('cross-engine');
-  }
-  if ((contextPreview?.analogFiles?.length ?? 0) > 0 || (contextPreview?.styleFiles?.length ?? 0) > 0) {
-    codes.push('established-precedent');
-  }
-  if (target && !isSharedImpactFile(targetFile)) {
-    codes.push('explicit-local-target');
-  }
-  return {
-    floor: codes.some((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code)) ? 'high-risk' : 'none',
-    codes,
-  };
-}
-
-// Route-line segment (FR-003): on 'high-risk' only the floor-raising codes print;
-// on 'none' the informational codes do. Empty list → no segment at all.
-function formatRiskFloorSegment(riskFloor = null) {
-  if (!riskFloor) {
-    return null;
-  }
-  const printed = riskFloor.floor === 'high-risk'
-    ? riskFloor.codes.filter((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code))
-    : riskFloor.codes;
-  return printed.length > 0 ? `risk=${riskFloor.floor}(${printed.join(',')})` : null;
-}
-
-// FR-001 (M01.2' limits fragment): compile the contract's numeric budget keys
-// into an advisory map. Only finite numbers survive — a non-numeric or missing
-// key is simply absent. Zero is a real budget ("no read passes"), never
-// filtered. Same key set as the ceremonyBudget.limits builder below.
-export function deriveCeremonyLimits(executionContract = null) {
-  if (executionContract === null || typeof executionContract !== 'object') {
-    return {};
-  }
-  return Object.fromEntries(
-    ['maxReadPasses', 'maxContextPulls', 'maxReadPassesBeforeReassess']
-      .filter((key) => Number.isFinite(executionContract[key]))
-      .map((key) => [key, executionContract[key]]),
-  );
-}
-
-// Route-line segment (FR-002): fixed reads,ctx,reassess order; only present
-// keys print. Empty/absent map → null so the segment never appears.
-export function formatLimitsSegment(limits = null) {
-  if (limits === null || typeof limits !== 'object') {
-    return null;
-  }
-  const parts = [
-    ['reads', 'maxReadPasses'],
-    ['ctx', 'maxContextPulls'],
-    ['reassess', 'maxReadPassesBeforeReassess'],
-  ]
-    .filter(([, key]) => Number.isFinite(limits[key]))
-    .map(([label, key]) => `${label}:${limits[key]}`);
-  return parts.length > 0 ? `limits=${parts.join(',')}` : null;
-}
-
-// FR-004 (M01.3'): Fast Path eligibility predicate. Returns null when no riskFloor
-// was supplied — eligibility must never be derived without the floor check, so a
-// missing floor means "not computed", not "none". Eligible iff the lane is
-// tiny-fix/local-fix, exactly one local target is known, the floor is 'none',
-// a bounded verification path exists (targeted commands or the tiny-fix
-// 'minimal-or-targeted' contract policy), and the target is not shared-impact.
-export function deriveFastPath({
-  executionMode = null,
-  targetFile = null,
-  riskFloor = null,
-  verificationRecommendation = null,
-  contextPreview = null,
-} = {}) {
-  if (!riskFloor) {
-    return null;
-  }
-  const reasons = (riskFloor.codes ?? []).filter((code) => FAST_PATH_REASON_CODES.has(code));
-  const hasLocalTarget = Boolean(targetFile) || contextPreview?.primaryTargets?.length === 1;
-  const hasBoundedVerification = (verificationRecommendation?.commands?.length ?? 0) > 0
-    || buildExecutionContract(executionMode)?.verificationPolicy === 'minimal-or-targeted';
-  const eligible = FAST_PATH_MODES.has(executionMode)
-    && hasLocalTarget
-    && riskFloor.floor === 'none'
-    && hasBoundedVerification
-    && !isSharedImpactFile(targetFile);
-  return {
-    eligible,
-    suppressed: eligible ? [...FAST_PATH_SUPPRESSED] : [],
-    reasons,
-  };
-}
-
-// Route-line segment (FR-004): emitted only for eligible routes — ineligible
-// routes keep the routeSummary.fastPath field for telemetry but stay silent.
-function formatFastPathSegment(fastPath = null) {
-  if (!fastPath?.eligible) {
-    return null;
-  }
-  const reasons = fastPath.reasons?.length ? ` (${fastPath.reasons.join(',')})` : '';
-  return `fastPath=on | suppress: ${FAST_PATH_SUPPRESSED.join(',')}${reasons}`;
-}
-
-
-
-// A bare delivery command ("push this to git", "đẩy bộ này lên git") performs no
-// repository mutation the ledger could ever receipt. With no edit/review/debug/build
-// signal present, routing it to an investigation lane fabricates write debt and the
-// completion gate then demands an edit that cannot exist. Extracted from
-// deriveExecutionMode so the C01 intent.kind mapping can reuse the identical predicate
-// (delivery-only → 'delivery') instead of duplicating the regexes.
-function isDeliveryOnlyRequest({ signalText = '', scores = {}, targetFile = null } = {}) {
-  const signalRaw = String(signalText || '').toLowerCase();
-  const deliveryWordSignal = /\bgit\s+push\b/.test(signalRaw)
-    || /\bpush\b[^\n]{0,60}\b(?:git|github|gitlab|remote|origin|repo)\b/.test(signalRaw)
-    || /\b(?:git|github|gitlab|remote|origin|repo)\b[^\n]{0,60}\bpush\b/.test(signalRaw)
-    || /\bday\b(?:\s+\S+){0,3}?\s+len\b/.test(signalRaw);
-  return deliveryWordSignal
-    && scores.editCertainty === 0
-    && !scores.implementSignal
-    && !scores.reviewSignal
-    && !scores.debugSignal
-    && !scores.failureSignal
-    && !scores.impactSignal
-    && !scores.buildSignal
-    && !scores.directTransformSignal
-    && !scores.smallFixSignal
-    && !scores.sharedRisk
-    && !targetFile;
-}
-
-
-// @decision-point route.intent-kind.v1 — intent kind is a registered
-// consequential decision (DECISION_REGISTRY); this deterministic mapping is
-// its fallback policy implementation.
-// CONTRACTS.md "Intent vocabulary mapping": taskType informs mode priors, not
-// intent.kind; intentMode maps to kind as question/explanation → informational,
-// ship/deliver → delivery, code change → mutation, root-cause/diagnosis →
-// investigation, review/audit → review.
-function deriveRouteIntentKind({ executionMode = null, intentMode = null, deliveryOnly = false } = {}) {
-  if (executionMode === 'find-cause') return 'investigation';
-  if (executionMode === 'review-release') return 'review';
-  if (executionMode === 'informational') return deliveryOnly ? 'delivery' : 'informational';
-  if (executionMode) return 'mutation';
-  if (intentMode === 'review-specific') return 'review';
-  if (intentMode === 'debug-specific') return 'investigation';
-  if (intentMode === 'implement-specific' || intentMode === 'docs-specific') return 'mutation';
-  return 'informational';
-}
-
-// Existing read-only vs mutating classification: only the informational lane carries
-// no write debt; every contract lane is mutating.
-function deriveRouteMutability(executionMode = null) {
-  return executionMode && executionMode !== 'informational' ? 'mutating' : 'read-only';
-}
-
-function compactRouteGoal(text = '') {
-  const goal = String(text || '').trim();
-  if (!goal) return null;
-  return goal.length > ROUTE_GOAL_MAX_LENGTH ? `${goal.slice(0, ROUTE_GOAL_MAX_LENGTH)}…` : goal;
-}
-
-// Builds the additive C01 groups for one resolved route. rigor stays null until
-// M01.2 derives it; ceremonyBudget/capabilityPolicy are empty shaped objects M02/M01.2
-// populate; escalation.current mirrors the selected mode.
-function buildResolvedRouteFields({
-  routingContext = {},
-  activeSkillIds = [],
-  executionMode = null,
-  executionContract = null,
-  completionState = null,
-  riskFloor = null,
-} = {}) {
-  // Decision table v2 (FR-001/FR-002): tier + effort resolve together from the
-  // contract lane and the additive riskFloor. The router cannot observe host
-  // binding capabilities, so the emitted pair is advisory text by definition.
-  const tierDecision = resolveModelTier({ executionMode, riskFloor });
-  const signalText = buildRouteSignalText(routingContext.promptText, routingContext.commandText);
-  const deliveryOnly = isDeliveryOnlyRequest({
-    signalText,
-    scores: routingContext.executionScores ?? {},
-    targetFile: routingContext.targetFile ?? null,
-  });
-  return {
-    routeVersion: ROUTE_VERSION,
-    intent: {
-      kind: deriveRouteIntentKind({
-        executionMode,
-        intentMode: routingContext.intentMode ?? null,
-        deliveryOnly,
-      }),
-      mutability: deriveRouteMutability(executionMode),
-      goal: compactRouteGoal(routingContext.lastExplicitUserPromptText ?? routingContext.promptText),
-      doneConditions: [],
-    },
-    execution: {
-      mode: executionMode,
-      rigor: null,
-      riskFloor: riskFloor?.floor ?? null,
-      phase: null,
-      contractVersion: ROUTE_CONTRACT_VERSION,
-      modelTier: tierDecision.tier,
-      effort: tierDecision.effort,
-    },
-    evidence: {
-      observations: [],
-      riskSignals: riskFloor?.codes ?? [],
-      activationReasons: [],
-      suppressionReasons: [],
-      completionRequirements: unique(completionState?.missingEvidence ?? []),
-    },
-    ceremonyBudget: {
-      policyVersion: ROUTE_CONTRACT_VERSION,
-      rigor: null,
-      limits: riskFloor
-        ? Object.fromEntries(
-            ['maxReadPasses', 'maxContextPulls', 'maxReadPassesBeforeReassess']
-              .filter((key) => typeof executionContract?.[key] === 'number')
-              .map((key) => [key, executionContract[key]]),
-          )
-        : {},
-      consumed: {},
-      exceptions: [],
-    },
-    capabilityPolicy: {
-      policyVersion: ROUTE_CONTRACT_VERSION,
-      required: [],
-      recommended: [],
-      suppressed: [],
-      activeSkillIds: unique(activeSkillIds),
-    },
-    escalation: {
-      current: { mode: executionMode, rigor: null },
-      ceiling: ROUTE_ESCALATION_CEILING,
-      triggers: [],
-      history: [],
-    },
-  };
-}
-
-// Plain-JS validator for the additive C01 groups. Returns { valid, errors }; it never
-// throws and never inspects legacy fields — old consumers may carry anything else.
-export function validateResolvedRoute(route = null) {
-  const errors = [];
-  const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-  if (!isObject(route)) {
-    return { valid: false, errors: ['route must be an object.'] };
-  }
-  if (route.routeVersion !== ROUTE_VERSION) {
-    errors.push(`routeVersion must be ${ROUTE_VERSION}.`);
-  }
-  if (!isObject(route.intent)) {
-    errors.push('intent must be an object.');
-  } else {
-    if (!ROUTE_INTENT_KINDS.has(route.intent.kind)) {
-      errors.push(`intent.kind must be one of: ${[...ROUTE_INTENT_KINDS].join(', ')}.`);
-    }
-    if (!ROUTE_MUTABILITIES.has(route.intent.mutability)) {
-      errors.push(`intent.mutability must be one of: ${[...ROUTE_MUTABILITIES].join(', ')}.`);
-    }
-    if (route.intent.goal !== null && typeof route.intent.goal !== 'string') {
-      errors.push('intent.goal must be a string or null.');
-    }
-    if (!Array.isArray(route.intent.doneConditions)) {
-      errors.push('intent.doneConditions must be an array.');
-    }
-  }
-  if (!isObject(route.execution)) {
-    errors.push('execution must be an object.');
-  } else {
-    if (route.execution.mode !== null && !ROUTE_EXECUTION_MODES.includes(route.execution.mode)) {
-      errors.push(`execution.mode must be null or one of: ${ROUTE_EXECUTION_MODES.join(', ')}.`);
-    }
-    if (route.execution.rigor !== null && !ROUTE_RIGOR_LEVELS.has(route.execution.rigor)) {
-      errors.push(`execution.rigor must be null or one of: ${[...ROUTE_RIGOR_LEVELS].join(', ')}.`);
-    }
-    if (route.execution.riskFloor !== null && !ROUTE_RISK_FLOORS.has(route.execution.riskFloor)) {
-      errors.push(`execution.riskFloor must be null or one of: ${[...ROUTE_RISK_FLOORS].join(', ')}.`);
-    }
-    if (route.execution.contractVersion !== ROUTE_CONTRACT_VERSION) {
-      errors.push(`execution.contractVersion must be ${ROUTE_CONTRACT_VERSION}.`);
-    }
-    if (route.execution.modelTier !== null && !ROUTE_MODEL_TIERS.has(route.execution.modelTier)) {
-      errors.push(`execution.modelTier must be null or one of: ${[...ROUTE_MODEL_TIERS].join(', ')}.`);
-    }
-    if (route.execution.effort !== null && route.execution.effort !== undefined
-      && !ROUTE_EFFORTS.has(route.execution.effort)) {
-      errors.push(`execution.effort must be null or one of: ${[...ROUTE_EFFORTS].join(', ')}.`);
-    }
-  }
-  if (!isObject(route.evidence)) {
-    errors.push('evidence must be an object.');
-  } else {
-    for (const key of ['observations', 'riskSignals', 'activationReasons', 'suppressionReasons', 'completionRequirements']) {
-      if (!Array.isArray(route.evidence[key])) {
-        errors.push(`evidence.${key} must be an array.`);
-      }
-    }
-    if (Array.isArray(route.evidence.riskSignals)
-      && route.evidence.riskSignals.some(
-        (code) => typeof code !== 'string' || !ROUTE_RISK_REASON_CODES.includes(code),
-      )) {
-      errors.push(`evidence.riskSignals entries must be one of: ${ROUTE_RISK_REASON_CODES.join(', ')}.`);
-    }
-  }
-  if (!isObject(route.ceremonyBudget)) {
-    errors.push('ceremonyBudget must be an object.');
-  } else {
-    if (route.ceremonyBudget.rigor !== null && !ROUTE_RIGOR_LEVELS.has(route.ceremonyBudget.rigor)) {
-      errors.push(`ceremonyBudget.rigor must be null or one of: ${[...ROUTE_RIGOR_LEVELS].join(', ')}.`);
-    }
-    if (!isObject(route.ceremonyBudget.limits)) {
-      errors.push('ceremonyBudget.limits must be an object.');
-    }
-    if (!isObject(route.ceremonyBudget.consumed)) {
-      errors.push('ceremonyBudget.consumed must be an object.');
-    }
-    if (!Array.isArray(route.ceremonyBudget.exceptions)) {
-      errors.push('ceremonyBudget.exceptions must be an array.');
-    }
-  }
-  if (!isObject(route.capabilityPolicy)) {
-    errors.push('capabilityPolicy must be an object.');
-  } else {
-    for (const key of ['required', 'recommended', 'suppressed', 'activeSkillIds']) {
-      if (!Array.isArray(route.capabilityPolicy[key])) {
-        errors.push(`capabilityPolicy.${key} must be an array.`);
-      }
-    }
-  }
-  if (!isObject(route.escalation)) {
-    errors.push('escalation must be an object.');
-  } else {
-    if (!isObject(route.escalation.current)) {
-      errors.push('escalation.current must be an object.');
-    } else {
-      if (route.escalation.current.mode !== null && !ROUTE_EXECUTION_MODES.includes(route.escalation.current.mode)) {
-        errors.push(`escalation.current.mode must be null or one of: ${ROUTE_EXECUTION_MODES.join(', ')}.`);
-      }
-      if (route.escalation.current.rigor !== null && !ROUTE_RIGOR_LEVELS.has(route.escalation.current.rigor)) {
-        errors.push(`escalation.current.rigor must be null or one of: ${[...ROUTE_RIGOR_LEVELS].join(', ')}.`);
-      }
-    }
-    if (!Array.isArray(route.escalation.triggers)) {
-      errors.push('escalation.triggers must be an array.');
-    }
-    if (!Array.isArray(route.escalation.history)) {
-      errors.push('escalation.history must be an array.');
-    }
-  }
-  return { valid: errors.length === 0, errors };
-}
-
-// Compact serialization whitelist (C01 compatibility rule): adapter/runtime consumers
-// get a bounded view that may omit verbose evidence but never mode, rigor, required
-// completion evidence, or escalation state. Returns null for legacy (stage-off)
-// summaries so compact output stays byte-identical when the schema stage is off.
-export function compactResolvedRoute(routeSummary = null) {
-  if (!routeSummary || typeof routeSummary !== 'object' || routeSummary.routeVersion == null) {
-    return null;
-  }
-  return {
-    routeVersion: routeSummary.routeVersion,
-    intent: routeSummary.intent ?? null,
-    execution: routeSummary.execution ?? null,
-    evidence: {
-      completionRequirements: unique(routeSummary.evidence?.completionRequirements ?? []),
-    },
-    ceremonyBudget: routeSummary.ceremonyBudget ?? null,
-    capabilityPolicy: routeSummary.capabilityPolicy ?? null,
-    escalation: routeSummary.escalation ?? null,
-  };
-}
 
 
 export async function deriveTaskRoute({
@@ -926,21 +503,38 @@ export function buildRouteSummary({
     nextActionType: nextAction?.type ?? null,
     completionState,
   });
-  // FR-003 (M01.2'): riskFloor is a top-level additive field emitted whenever ANY
-  // of rigor/fastPath/escalation stages is on — fastPath/escalation consumers read
-  // it even when routeSchema is off. All three off → absent, byte-identical route.
-  const riskStageOn = ['rigor', 'fastPath', 'escalation']
-    .some((key) => resolveRouteStage(runtimeConfig, key) !== 'off');
-  const riskFloor = riskStageOn
-    ? deriveRiskFloor({
-        promptText: routingContext.promptText,
-        commandText: routingContext.commandText,
-        targetFile: routingContext.targetFile ?? null,
-        executionMode,
-        activeSkillIds: activeSkills.map((entry) => entry.id),
-        contextPreview: contextRecommendation?.preview ?? null,
-      })
-    : null;
+  // TASK-004 (BL-006): one shared resolver derives the deterministic route
+  // fields — the identical object skill-router.sh merges into hook state.
+  // The explicit routeSchemaStage param remains authoritative for the resolved
+  // groups (callers may force it independent of runtimeConfig); every other
+  // stage read comes from runtimeConfig inside deriveRouteFields.
+  const routeFields = deriveRouteFields({
+    promptText: routingContext.promptText,
+    commandText: routingContext.commandText,
+    targetFile: routingContext.targetFile ?? null,
+    intentMode: routingContext.intentMode ?? null,
+    taskType,
+    executionMode,
+    activeSkillIds: activeSkills.map((entry) => entry.id),
+    verificationRecommendation,
+    contextPreview: contextRecommendation?.preview ?? null,
+    executionScores: routingContext.executionScores ?? {},
+    lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? null,
+    config: routeSchemaStage === 'off'
+      ? runtimeConfig
+      : {
+          ...(runtimeConfig && typeof runtimeConfig === 'object' ? runtimeConfig : {}),
+          routing: {
+            ...(runtimeConfig?.routing && typeof runtimeConfig.routing === 'object'
+              ? runtimeConfig.routing
+              : {}),
+            routeSchema: { stage: routeSchemaStage },
+          },
+        },
+  });
+  const riskFloor = routeFields.riskFloor;
+  const fastPath = routeFields.fastPath;
+  const resolvedRouteFields = routeFields.resolved;
   const riskSegment = formatRiskFloorSegment(riskFloor);
   // FR-003 (M01.2' limits fragment): the rigor advisory — emitted whenever
   // rigor.stage is on, independent of fastPath/escalation. Stage off → no
@@ -948,36 +542,7 @@ export function buildRouteSummary({
   const limitsSegment = resolveRouteStage(runtimeConfig, 'rigor') !== 'off'
     ? formatLimitsSegment(deriveCeremonyLimits(executionContract))
     : null;
-  // FR-004 (M01.3'): fastPath is emitted whenever its own stage is on — the field
-  // is always set then (eligible or not) so telemetry/harness can read it; the
-  // route-line segment prints only for eligible routes.
-  const fastPathStage = resolveRouteStage(runtimeConfig, 'fastPath');
-  const fastPath = fastPathStage !== 'off'
-    ? {
-        eligible: false,
-        suppressed: [],
-        reasons: [],
-        ...deriveFastPath({
-          executionMode,
-          targetFile: routingContext.targetFile ?? null,
-          riskFloor,
-          verificationRecommendation,
-          contextPreview: contextRecommendation?.preview ?? null,
-        }),
-        stage: fastPathStage,
-      }
-    : null;
   const fastPathSegment = formatFastPathSegment(fastPath);
-  const resolvedRouteFields = routeSchemaStage !== 'off'
-    ? buildResolvedRouteFields({
-        routingContext,
-        activeSkillIds: activeSkills.map((entry) => entry.id),
-        executionMode,
-        executionContract,
-        completionState,
-        riskFloor,
-      })
-    : null;
   const helperHint = compactHelperHint(
     compactHelperLane
       ? contextRecommendation?.command
@@ -1040,6 +605,16 @@ export function buildRouteSummary({
     approachSelector,
     executionContract,
     completionState,
+    // TASK-004 resolver fields — the schema-off contract requires these keys be
+    // absent entirely, so they ride the same `resolved` gate (schema stage != off).
+    ...(resolvedRouteFields
+      ? {
+          rigor: routeFields.rigor,
+          resumable: routeFields.resumable,
+          escalationTriggers: routeFields.escalationTriggers,
+          decisionShadow: routeFields.decisionShadowFields,
+        }
+      : {}),
     // M01.1 additive C01 groups — present only when routing.routeSchema.stage != "off".
     ...(resolvedRouteFields ?? {}),
     // FR-003 additive top-level field — present only when a risk stage is on.
@@ -1489,38 +1064,6 @@ function buildApproachSelectorResult({
       mode: entry.mode,
       score: entry.score,
     })),
-  };
-}
-
-function buildCompletionState({ executionMode = null, verificationRecommendation = null } = {}) {
-  if (!executionMode) {
-    return null;
-  }
-
-  const contract = buildExecutionContract(executionMode);
-  const missingEvidence = [...(contract?.completionEvidence ?? [])];
-  const requiresVerification = missingEvidence.includes('verification-evidence');
-  if (
-    requiresVerification
-    && verificationRecommendation
-    && !(verificationRecommendation.commands?.length || verificationRecommendation.fallbackCommands?.length)
-  ) {
-    missingEvidence.push('verification-plan');
-  }
-
-  let reason = 'completion evidence is still required';
-  if (['tiny-fix', 'local-fix', 'local-build', 'shared-edit'].includes(executionMode)) {
-    reason = 'implement request has not produced an edit yet';
-  } else if (executionMode === 'review-release') {
-    reason = 'review/release evidence is still required before final claim';
-  } else if (executionMode === 'map-impact') {
-    reason = 'impact evidence is still required before safe completion claim';
-  }
-
-  return {
-    claimAllowed: false,
-    missingEvidence,
-    reason,
   };
 }
 

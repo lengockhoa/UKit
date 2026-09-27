@@ -1,0 +1,373 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+
+// TASK-004 (BL-006): the shared route resolver ends the hook-vs-helper
+// split-brain — skill-router.sh state must carry the same rigor/fastPath/
+// riskFloor/resumable/decision-shadow fields the helper path derives, computed
+// by ONE resolver module consumed on both sides.
+import {
+  deriveRouteFields,
+  deriveTaskRoute,
+  ROUTE_RISK_REASON_CODES,
+} from '../../src/index/taskRouting.js';
+import * as routeResolver from '../../src/index/routeResolver.js';
+import { buildDefaultRuntimeConfig } from '../../src/core/runtimeConfig.js';
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const SKILL_ROUTER_HOOK = path.join(
+  PROJECT_ROOT,
+  'template_project',
+  '.claude',
+  'hooks',
+  'skill-router.sh',
+);
+const ROUTE_RESOLVER_MIRROR_PATH = path.join(
+  PROJECT_ROOT,
+  'template_project',
+  '.claude',
+  'ukit',
+  'index',
+  'route-resolver.mjs',
+);
+
+const loadMirrorResolver = () => import(ROUTE_RESOLVER_MIRROR_PATH);
+
+// M03 6-row corpus (PLAN §4): color change, local guard, shared runtime,
+// schema migration, auth, release — prompt/target pairs lock against the real
+// V3 corpus where the labels overlap.
+const M03_ROWS = [
+  {
+    name: 'color change',
+    prompt: 'Change the button color from blue to green in this ui component',
+    targetFile: 'src/ui/Button.jsx',
+  },
+  {
+    name: 'local guard',
+    prompt: 'Fix the guard: add a one-line null check to fileOps.js',
+    targetFile: 'src/core/fileOps.js',
+  },
+  {
+    name: 'shared runtime',
+    prompt: 'Add a small log line to this shared hook before routing',
+    targetFile: '.claude/hooks/skill-router.sh',
+  },
+  {
+    name: 'schema migration',
+    prompt: 'Fix the migration: drop the sessions table safely',
+    targetFile: 'src/db/migrations/002_drop_sessions.sql',
+  },
+  {
+    name: 'auth',
+    prompt: 'Fix the auth token validation in the login endpoint',
+    targetFile: 'src/api/auth/login.js',
+  },
+  {
+    name: 'release',
+    prompt: 'Review this release readiness for v1.4.2',
+    targetFile: 'package.json',
+  },
+];
+
+function stageOnConfig() {
+  return buildDefaultRuntimeConfig({
+    routing: {
+      routeSchema: { stage: 'default' },
+      rigor: { stage: 'default' },
+      fastPath: { stage: 'default' },
+      escalation: { stage: 'default' },
+    },
+    continuity: { resumableRun: { stage: 'shadow' } },
+  });
+}
+
+let tmpDir;
+
+async function writeFixtureFile(relativePath, contents = 'x = true;\n') {
+  const absolutePath = path.join(tmpDir, relativePath);
+  await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+  await fs.writeFile(absolutePath, contents, 'utf8');
+}
+
+async function copyMirrorFile(sourceRelative, targetRelative = sourceRelative) {
+  await writeFixtureFile(
+    targetRelative,
+    await fs.readFile(path.join(PROJECT_ROOT, 'template_project', sourceRelative), 'utf8'),
+  );
+}
+
+// Every routed row needs at least one catalog skill that exists on disk — the
+// hook drops catalog matches whose SKILL.md is absent. Creating all catalog
+// skills keeps skill selection identical to the canonical path.
+async function seedAllCatalogSkills() {
+  const { ROUTE_CATALOG } = await import(
+    '../../template_project/.claude/ukit/index/route-catalog.mjs'
+  );
+  const paths = [...new Set(ROUTE_CATALOG.map((entry) => entry.path))];
+  for (const relativePath of paths) {
+    await writeFixtureFile(relativePath, '# skill\n');
+  }
+}
+
+async function seedHookProject() {
+  await writeFixtureFile('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0' }));
+  await copyMirrorFile('.claude/ukit/index/route-catalog.mjs');
+  await copyMirrorFile('.claude/ukit/index/route-resolver.mjs');
+  await copyMirrorFile('.claude/ukit/index/lib/index-core.mjs');
+  // index-core.mjs → runtime/token-utils.mjs → async-lock chain: without the
+  // runtime dir the resolver import fails and fields degrade to null.
+  const runtimeDir = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
+  for (const entry of await fs.readdir(runtimeDir)) {
+    if (entry.endsWith('.mjs')) {
+      await copyMirrorFile(`.claude/ukit/runtime/${entry}`);
+    }
+  }
+  await writeFixtureFile(
+    '.ukit/storage/config.json',
+    JSON.stringify({
+      routing: {
+        routeSchema: { stage: 'default' },
+        rigor: { stage: 'default' },
+        fastPath: { stage: 'default' },
+        escalation: { stage: 'default' },
+      },
+      continuity: { resumableRun: { stage: 'shadow' } },
+      // buildDefaultRuntimeConfig ships decisionPlane enabled/default — keep the
+      // hook fixture identical so decisionShadow doesn't diverge hook-vs-helper.
+      decisionPlane: { enabled: true, stage: 'default' },
+    }),
+  );
+  for (const row of M03_ROWS) {
+    if (row.targetFile && row.targetFile !== 'package.json') {
+      await writeFixtureFile(row.targetFile);
+    }
+  }
+  await seedAllCatalogSkills();
+}
+
+function runHook(input) {
+  return execFileSync(SKILL_ROUTER_HOOK, [], {
+    cwd: tmpDir,
+    env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+}
+
+async function readHookState() {
+  const raw = await fs.readFile(
+    path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+    'utf8',
+  );
+  return JSON.parse(raw);
+}
+
+// The zero-divergence contract: every resolver field the task names must be
+// identical between the hook state and the canonical helper path.
+const RESOLVER_FIELDS = ['rigor', 'fastPath', 'riskFloor', 'resumable', 'decisionShadow'];
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-route-resolver-'));
+  await seedHookProject();
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+describe('M03 6-row corpus — hook-vs-helper zero divergence', () => {
+  it('hook route state carries the resolver fields identical to the canonical route', async () => {
+    const runtimeConfig = stageOnConfig();
+    const divergences = [];
+
+    for (const row of M03_ROWS) {
+      const hookOutput = runHook({
+        prompt: row.prompt,
+        session_id: `m03-${row.name.replace(/\s+/g, '-')}`,
+        tool_input: row.targetFile ? { file_path: row.targetFile } : {},
+      });
+      expect(hookOutput, row.name).toContain('[ukit-skill-router]');
+
+      const state = await readHookState();
+      const summary = state.routeSummary ?? {};
+
+      const helperRoute = await deriveTaskRoute({
+        rootDir: tmpDir,
+        promptText: row.prompt,
+        targetFile: row.targetFile,
+        runtimeConfig,
+      });
+      const helperSummary = helperRoute.routeSummary ?? {};
+
+      // Resolver inputs must be the same route — a mode divergence would make
+      // the field comparison meaningless, so report it as its own line.
+      if (summary.executionMode !== helperSummary.executionMode) {
+        divergences.push(`${row.name}: executionMode hook=${summary.executionMode} helper=${helperSummary.executionMode}`);
+      }
+      for (const field of RESOLVER_FIELDS) {
+        expect(
+          summary[field],
+          `${row.name}: hook state missing resolver field ${field}`,
+        ).not.toBeUndefined();
+        expect(summary[field], `${row.name}: ${field}`).toEqual(helperSummary[field]);
+      }
+    }
+
+    expect(divergences).toEqual([]);
+  }, 30000);
+});
+
+describe('deriveRouteFields — high-risk signals', () => {
+  const config = stageOnConfig();
+
+  it('auth prompts raise the floor with security-sensitive', async () => {
+    const fields = deriveRouteFields({
+      promptText: 'fix the auth token validation in the login endpoint',
+      targetFile: 'src/api/auth/login.js',
+      executionMode: 'find-cause',
+      config,
+    });
+    expect(fields.riskFloor.floor).toBe('high-risk');
+    expect(fields.riskFloor.codes).toContain('security-sensitive');
+    expect(fields.escalationTriggers).toContain('security-sensitive');
+  });
+
+  it('schema-migration prompts raise the floor with schema-change', async () => {
+    const fields = deriveRouteFields({
+      promptText: 'add the migration for the new sessions table',
+      targetFile: 'src/db/migrations/002_init.sql',
+      executionMode: 'local-fix',
+      config,
+    });
+    expect(fields.riskFloor.floor).toBe('high-risk');
+    expect(fields.riskFloor.codes).toContain('schema-change');
+    expect(fields.escalationTriggers).toContain('schema-change');
+  });
+
+  it('the re-exported surface and the canonical resolver module are the same derivation', async () => {
+    const input = {
+      promptText: 'fix the auth token validation in the login endpoint',
+      targetFile: 'src/api/auth/login.js',
+      executionMode: 'find-cause',
+      config,
+    };
+    // deriveRouteFields imported through taskRouting.js (the name consumers
+    // keep) and through routeResolver.js (the module) must be identical.
+    expect(deriveRouteFields(input)).toEqual(routeResolver.deriveRouteFields(input));
+  });
+});
+
+describe('deriveRouteFields — empty input defaults', () => {
+  it('empty prompt/command produce the documented defaults', () => {
+    const fields = deriveRouteFields({ promptText: '', commandText: '', config: stageOnConfig() });
+    expect(fields.rigor).toBeNull();
+    expect(fields.riskFloor.floor).toBe('none');
+    expect(fields.riskFloor.codes).toEqual([]);
+    expect(fields.fastPath.eligible).toBe(false);
+    expect(fields.escalationTriggers).toEqual([]);
+    expect(fields.resumable.stage).toBe('shadow');
+    expect(fields.decisionShadowFields.stage).toBe('default');
+  });
+
+  it('empty input resolves identically through the mirror module', async () => {
+    const mirror = await loadMirrorResolver();
+    const config = stageOnConfig();
+    const input = { promptText: '', commandText: '', config };
+    expect(mirror.deriveRouteFields(input)).toEqual(deriveRouteFields(input));
+  });
+});
+
+describe('deriveRouteFields — fast-path eligibility boundary', () => {
+  const config = stageOnConfig();
+  const base = {
+    promptText: 'rename the label',
+    targetFile: 'src/pages/AdminHome.js',
+    // local-fix carries 'targeted-if-covered' — eligibility needs a bounded
+    // verification command; tiny-fix's policy is 'minimal-or-targeted'.
+    verificationRecommendation: { commands: ['npm test -- tests/x.test.js'] },
+    config,
+  };
+
+  it('tiny-fix/local-fix are eligible; shared-edit is not', () => {
+    const tinyFix = deriveRouteFields({ ...base, executionMode: 'tiny-fix' });
+    expect(tinyFix.fastPath.eligible).toBe(true);
+    expect(tinyFix.fastPath.suppressed).toEqual(['design', 'smart', 'subagents', 'broad-verify']);
+
+    const localFix = deriveRouteFields({ ...base, executionMode: 'local-fix' });
+    expect(localFix.fastPath.eligible).toBe(true);
+
+    const sharedEdit = deriveRouteFields({ ...base, executionMode: 'shared-edit' });
+    expect(sharedEdit.fastPath.eligible).toBe(false);
+    expect(sharedEdit.fastPath.suppressed).toEqual([]);
+  });
+
+  it('a high-risk floor blocks fast-path even on an eligible lane', () => {
+    const fields = deriveRouteFields({
+      ...base,
+      executionMode: 'tiny-fix',
+      riskSignals: ['security-sensitive'],
+    });
+    expect(fields.riskFloor.floor).toBe('high-risk');
+    expect(fields.riskFloor.codes).toEqual(['security-sensitive', 'explicit-local-target']);
+    expect(fields.fastPath.eligible).toBe(false);
+  });
+
+  it('invalid riskSignals entries are ignored; the table order is preserved', () => {
+    const fields = deriveRouteFields({
+      ...base,
+      executionMode: 'tiny-fix',
+      riskSignals: ['bogus-code', 'shared-impact', 'shared-impact'],
+    });
+    expect(fields.riskFloor.floor).toBe('high-risk');
+    expect(fields.riskFloor.codes).toEqual(
+      ['shared-impact', 'explicit-local-target'].filter((code) => ROUTE_RISK_REASON_CODES.includes(code)),
+    );
+  });
+});
+
+describe('deriveRouteFields — stage gating stays byte-identical when off', () => {
+  const allOffConfig = () => ({
+    ...buildDefaultRuntimeConfig(),
+    routing: {
+      routeSchema: { stage: 'off' },
+      rigor: { stage: 'off' },
+      fastPath: { stage: 'off' },
+      escalation: { stage: 'off' },
+    },
+    continuity: { resumableRun: { stage: 'off' } },
+    decisionPlane: { enabled: false },
+  });
+
+  it('all stages off → advisory fields collapse to stage-off shape', () => {
+    const fields = deriveRouteFields({
+      promptText: 'fix the auth token validation',
+      targetFile: 'src/api/auth/login.js',
+      executionMode: 'find-cause',
+      config: allOffConfig(),
+    });
+    expect(fields.rigor).toBeNull();
+    expect(fields.fastPath).toBeNull();
+    expect(fields.riskFloor).toBeNull();
+    expect(fields.escalationTriggers).toEqual([]);
+    expect(fields.resolved).toBeNull();
+    expect(fields.resumable.stage).toBe('off');
+    expect(fields.decisionShadowFields.stage).toBe('off');
+  });
+
+  it('resolved carries the C01 groups only when routeSchema stage is on', () => {
+    const fields = deriveRouteFields({
+      promptText: 'fix the typo in the label',
+      targetFile: 'src/pages/AdminHome.js',
+      executionMode: 'local-fix',
+      config: stageOnConfig(),
+    });
+    expect(fields.resolved).not.toBeNull();
+    expect(fields.resolved.execution.mode).toBe('local-fix');
+    expect(fields.resolved.execution.riskFloor).toBe('none');
+    expect(fields.resolved.intent.kind).toBe('mutation');
+    expect(fields.resolved.escalation.triggers).toEqual(fields.escalationTriggers);
+  });
+});

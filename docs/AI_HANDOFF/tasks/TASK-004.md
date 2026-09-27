@@ -97,6 +97,42 @@ per SPEC §8 separation. Keep `route-task.mjs`'s exported names via re-export so
 real risk: measure `hook-latency/*.jsonl` before/after and report p95 — if >20%
 growth, look for redundant catalog re-reads before shipping.
 
+### 2026-09-27 · executor · devin/swe-2 — design decisions (Interfaces §"exact signature set in executor's extraction")
+
+- `deriveRouteFields({promptText, commandText, targetFile, intentMode, taskType,
+  executionMode, riskSignals, activeSkillIds, verificationRecommendation,
+  contextPreview, executionScores, lastExplicitUserPromptText, config}) →
+  { rigor, fastPath, riskFloor, resumable, escalationTriggers, decisionShadow,
+  resolved }`. Deterministic, synchronous, no IO — exactly what the hook can call.
+- Field semantics: `rigor` = the deterministic rigor level the route emits — null
+  today on both paths (no R-derivation shipped); the hook now carries the same
+  null instead of nothing. `fastPath` = `{eligible, suppressed, reasons, stage}`
+  (own stage only). `riskFloor` = `{floor, codes}` whenever ANY of
+  rigor/fastPath/escalation stages is on (existing FR-003 gating). `riskSignals`
+  input = additional valid ROUTE_RISK_REASON_CODES merged into the floor table
+  order. `resumable` = `{stage, taskBoundary}` — deterministic C10 boundary the
+  helper's resumableRun pointer shares (hook does no run IO). `decisionShadow` =
+  `{stage, familyStages}` — resolved decision-plane stage map; the async receipt
+  still attaches as `routeSummary.decisionPlane` on the helper path. `resolved` =
+  the C01 groups (execution/ceremonyBudget/capabilityPolicy/escalation…) when
+  routeSchema.stage != off — consumed by buildRouteSummary on both twins.
+  `escalationTriggers` = floor-raising codes only (spec: "the floor-raising codes
+  … fired" + FR-003 table order).
+- Extraction scope: ROUTE_* vocab constants, stage resolvers (routeSchema /
+  routing.<key> / decisionPlane+families / resumableRun), contracts literal +
+  buildExecutionContract + MODEL_TIER_* + resolveModelTier, SHARED_IMPACT_PATTERNS +
+  isSharedImpactFile, deriveRiskFloor + formatRiskFloorSegment + deriveCeremonyLimits +
+  formatLimitsSegment + deriveFastPath + formatFastPathSegment,
+  isDeliveryOnlyRequest + deriveRouteIntentKind + deriveRouteMutability +
+  compactRouteGoal + buildResolvedRouteFields + buildCompletionState +
+  validateResolvedRoute + compactResolvedRoute, ROUTE_SHADOW_QUESTIONS +
+  buildShadowDecisionQuestions, resumableTaskBoundary.
+- WORKFLOW_POLICIES / WORKFLOW_POLICY_BY_MODE / PRINCIPLE_INDEX / model-role blocks
+  stay in route-task.mjs (TASK-007 boundary, stdout-advisory only — untouched).
+- executionContractSync.test.js: literal-extraction target moves with the literals
+  (`route-task.mjs` → `route-resolver.mjs`); assertions unchanged. The resolver
+  becomes the new "canonical owner" the tests already name.
+
 ---
 
 ## Model-Tier Guard Override
@@ -104,4 +140,55 @@ growth, look for redundant catalog re-reads before shipping.
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
----
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (C84-E004)
+SUMMARY: Extracted all route derivation into src/index/routeResolver.js (canonical) +
+  template_project/.claude/ukit/index/route-resolver.mjs (mirror, parity-locked).
+  taskRouting.js/route-task.mjs now call deriveRouteFields() and re-export their
+  original names; skill-router.sh loads the mirror via pathToFileURL (lazy, cached,
+  fail-safe) and merges {rigor, fastPath, riskFloor, resumable, decisionShadow,
+  escalationTriggers} + resolved C01 groups into provisional, cache-reuse, and final
+  hook route state + route-audit entries.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 implemented (M03 hook-vs-helper corpus,
+  risk-floor detection, empty-input defaults, fast-path boundary, parity lock).
+FILES_CHANGED:
+  - src/index/routeResolver.js: new canonical resolver (vocabulary, stage resolvers,
+    deriveRiskFloor/FastPath/CeremonyLimits, buildResolvedRouteFields, resolveModelTier,
+    resumable/shadow descriptors, deriveRouteFields entry point)
+  - template_project/.claude/ukit/index/route-resolver.mjs: byte-equivalent mirror
+  - src/index/taskRouting.js: derivation calls moved to resolver; names re-exported
+  - template_project/.claude/ukit/index/route-task.mjs: same for the shipped CLI
+  - template_project/.claude/hooks/skill-router.sh: lazy resolver load + merge on all
+    three state paths; audit entries carry the six resolver fields
+  - manifests/platform.full.yaml: ukit-index-route-resolver-script item; added to
+    hook-skill-router + route-task requires
+  - tests/index/routeResolver.test.js: new (cases 1-4, M03 6-row zero-divergence)
+  - tests/consistency/routeResolverParity.test.js: new (case 5)
+  - tests/consistency/executionContractSync.test.js: contract-table lock repointed at
+    route-resolver.mjs (tables moved)
+  - tests/index/resolvedRouteContract.test.js: GROUPED_ROUTE_KEYS extended with the
+    four schema-gated resolver fields; compact view stays 7-key C01
+TESTS_ADDED:
+  - tests/index/routeResolver.test.js: 11 tests incl. M03 6-row hook-vs-helper corpus
+  - tests/consistency/routeResolverParity.test.js: 8 tests (export surface + derivation parity)
+VERIFICATION:
+  command: npx vitest run tests/index/routeResolver.test.js tests/consistency/routeResolverParity.test.js tests/index/resolvedRouteContract.test.js tests/index/taskRouting.test.js tests/index/v3RouteCorpus.test.js tests/index/routeCatalog.test.js
+  result: 6 files / 161 tests pass
+  command: npx vitest run tests/consistency/executionContractSync.test.js tests/index/routeTaskAtomicWrites.test.js tests/index/routeTaskRiskEscalation.test.js
+  result: 3 files / 55 tests pass
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: 265 drifted vs 264 baseline (stashed diff) — +1 is the new route-resolver.mjs
+    create drift, expected until install sync; all other drift is pre-existing
+  command: bash -n skill-router.sh; node --check taskRouting.js; timed hook runs
+  result: clean; hook wall-time ~0.15s (resolver ~3ms inside deadline, <20% growth)
+ISSUES: decisionShadowFields renamed to match SPEC §8 output contract (consumed as
+  decisionShadow); stage-off schema keeps byte-identical route (fields ride the
+  resolved gate); baseline mirror drift (264) predates this task.
+HANDOFF_TO_REVIEWER: yes — DONE with fresh green output; pending_review set for INDEX
+NEXT: ready for review
+```

@@ -78,6 +78,18 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 
 import { withAsyncLock } from './async-lock.mjs';
+// TASK-005 (FR-005): the outcome seam loads LAZILY — a partial install missing
+// observability-emit.mjs must degrade to "no outcome record" (telemetry is
+// advisory), never crash the coordinator at module load.
+let outcomeEmitModulePromise = null;
+function loadOutcomeEmitModule() {
+  if (!outcomeEmitModulePromise) {
+    outcomeEmitModulePromise = import(
+      new URL('./observability-emit.mjs', import.meta.url).href
+    ).catch(() => null);
+  }
+  return outcomeEmitModulePromise;
+}
 
 // Orphan-leak guard (2.4.1 / TASK-025): completion-gate.sh spawns this as
 // `node "$SCRIPT"`, so a host that kills the bash wrapper would reparent a
@@ -357,11 +369,21 @@ export function coordinateStopDecisions({ completion = null, watchdog = null, ha
 }
 
 // ─── Completion evaluator (spawn once) ────────────────────────────────────
-function runEvaluatorChild(scriptPath, input, budgetMs) {
+function runEvaluatorChild(scriptPath, input, budgetMs, { cwd = null } = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(process.execPath, [scriptPath, '--evaluate-stop'], {
-      // The child gets the same environment plus its own (smaller) self-kill budget.
-      env: { ...process.env, UKIT_HOOK_DEADLINE_MS: String(Math.max(250, budgetMs)) },
+      // The child gets the same environment plus its own (smaller) self-kill
+      // budget, and the caller's project root is pinned twice — cwd AND an
+      // explicit CLAUDE_PROJECT_DIR — because the evaluator resolves its own
+      // root from `CLAUDE_PROJECT_DIR || process.cwd()`: an in-proc caller
+      // (bridge, tests) whose cwd is another project used to evaluate THAT
+      // project's state and silently release the wrong stop.
+      cwd: cwd || undefined,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: cwd || process.env.CLAUDE_PROJECT_DIR || '',
+        UKIT_HOOK_DEADLINE_MS: String(Math.max(250, budgetMs)),
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     // Tracked so the hook-deadline path can reap a still-running evaluator instead of
@@ -416,7 +438,7 @@ export async function evaluateCompletionPolicy({ projectRoot, rawInput, budgetMs
   } catch {
     throw new Error('completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)');
   }
-  const { stdout } = await runEvaluatorChild(ledgerPath, String(rawInput || ''), budgetMs);
+  const { stdout } = await runEvaluatorChild(ledgerPath, String(rawInput || ''), budgetMs, { cwd: projectRoot });
   return normalizeEvaluatorStdout(stdout);
 }
 
@@ -822,7 +844,52 @@ export async function runStopCoordinator({
     process.stderr.write(`[ukit-stop-coordinator] handoff-cursor evaluator failed: ${failures.handoff}\n`);
   }
 
-  return { skip: null, merged: coordinateStopDecisions({ completion, watchdog, handoff, failures }) };
+  const merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+
+  // TASK-005 (FR-005): the coordinator's terminal verdict lands ONE
+  // `outcome.observed` record per coordinated stop — the merged evaluator
+  // decision is the session's honest outcome at this stop. Fire-and-forget:
+  // awaited inside the emit module's own 250ms bound; any failure returns
+  // null and never changes the decision the caller is about to emit.
+  {
+    const stopOutcomeVerdict = merged.decision === 'block' ? 'BLOCKED'
+      : typeof merged.systemMessage === 'string' && merged.systemMessage ? 'INCONCLUSIVE'
+      : 'VERIFIED';
+    // runId joins ledger-emitted outcomes on the same session identity the
+    // ledger derives (run-<session>); transcript-only payloads hash the path
+    // instead of leaking it; 'no-session' stays null (missing-data contract).
+    const outcomePayload = sessionKey === 'no-session'
+      ? payload
+      : (typeof payload?.session_id === 'string' && payload.session_id
+        ? { session_id: sessionKey }
+        : { transcript_path: sessionKey });
+    try {
+      const emitModule = await loadOutcomeEmitModule();
+      if (!emitModule || typeof emitModule.buildOutcomeObservedRecord !== 'function'
+        || typeof emitModule.emitOutcomeObserved !== 'function') {
+        return { skip: null, merged };
+      }
+      const outcomeRecord = emitModule.buildOutcomeObservedRecord({
+        outcome: {
+          verdict: stopOutcomeVerdict,
+          source: 'stop-coordinator',
+          routeId: null,
+          routeFingerprint: null,
+          ledgerKey: null,
+          runId: emitModule.outcomeRunId(outcomePayload),
+          evidenceIds: [],
+          cost: { latencyMs: null, rounds: null },
+          reviewActions: [],
+        },
+        projectRoot,
+        payload: typeof payload?.session_id === 'string' && payload.session_id ? payload : outcomePayload,
+        env: process.env,
+      });
+      await emitModule.emitOutcomeObserved({ projectRoot, record: outcomeRecord, deadlineMs: 200 });
+    } catch { /* telemetry never blocks or delays the stop decision */ }
+  }
+
+  return { skip: null, merged };
 }
 
 // ─── CLI ──────────────────────────────────────────────────────────────────

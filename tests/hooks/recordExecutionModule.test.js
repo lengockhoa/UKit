@@ -356,6 +356,88 @@ describe('record-execution.sh — thin wrapper preserves the direct contract', (
 });
 
 // ---------------------------------------------------------------------------
+// TASK-005 (FR-005): completion receipts emit `outcome.observed` records —
+// case 2 (record shape) and case 3 (enforcement per engine/env).
+// ---------------------------------------------------------------------------
+function outcomeRecords(root) {
+  const file = path.join(root, '.ukit', 'storage', 'observability', 'segments', 'active.jsonl');
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, 'utf8')
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => JSON.parse(line))
+    .filter((record) => record.semantic_name === 'outcome.observed');
+}
+
+describe('record-execution.mjs — outcome.observed emission (TASK-005)', () => {
+  it('case 2: a committed write receipt emits a full OutcomeRecord payload', async () => {
+    const result = await runModule(editPayload(), { projectRoot: tempRoot });
+    expect(result.code).toBe(0);
+
+    const records = outcomeRecords(tempRoot);
+    expect(records.length).toBe(1);
+    const [record] = records;
+    for (const field of [
+      'outcomeId', 'runId', 'routeFingerprint', 'ledgerKey',
+      'verdict', 'evidenceIds', 'cost', 'enforcement', 'ts',
+    ]) {
+      expect(record.payload, `missing payload.${field}`).toHaveProperty(field);
+    }
+    expect(record.payload.outcomeId).toMatch(/^oc-/);
+    expect(record.payload.runId).toBe('run-sess-1');
+    expect(record.payload.verdict).toBe('VERIFIED');
+    expect(record.payload.enforcement).toBe('enforced');
+    expect(record.payload.ledgerKey).toBe('sess-sess-1');
+    expect(record.payload.request_key).toMatch(/^session-boot-[0-9a-f]{24}$/);
+    expect(record.payload.source).toBe('receipt-write');
+  });
+
+  it('case 3: engine=codex via UKIT_HARNESS stamps enforcement: advisory; claude-code stays enforced', async () => {
+    const codexRoot = makeProjectRoot();
+    const enforcedRoot = makeProjectRoot();
+    try {
+      await runModule(editPayload(), { projectRoot: codexRoot, env: { UKIT_HARNESS: 'codex' } });
+      await runModule(editPayload(), { projectRoot: enforcedRoot, env: { UKIT_HARNESS: 'claude-code' } });
+
+      const [codexRecord] = outcomeRecords(codexRoot);
+      const [enforcedRecord] = outcomeRecords(enforcedRoot);
+      expect(codexRecord.payload.enforcement).toBe('advisory');
+      expect(enforcedRecord.payload.enforcement).toBe('enforced');
+    } finally {
+      fs.rmSync(codexRoot, { recursive: true, force: true });
+      fs.rmSync(enforcedRoot, { recursive: true, force: true });
+    }
+  });
+
+  it('a failed verification receipt emits verdict FAILED instead of VERIFIED', async () => {
+    const result = await runModule(bashFailPayload(), { projectRoot: tempRoot });
+    expect(result.code).toBe(0);
+    const records = outcomeRecords(tempRoot);
+    expect(records.length).toBe(1);
+    expect(records[0].payload.verdict).toBe('FAILED');
+    expect(records[0].payload.source).toBe('receipt-verification');
+  });
+
+  it('non-terminal source receipts emit no outcome record', async () => {
+    const result = await runModule(readPayload(), { projectRoot: tempRoot });
+    expect(result.code).toBe(0);
+    expect(outcomeRecords(tempRoot)).toEqual([]);
+  });
+
+  it('emission is fire-and-forget: an unwritable observability root still records the receipt', async () => {
+    // An unwritable (file-in-place-of-dir) observability root makes every emit
+    // fail; the receipt path must still commit and return code 0.
+    const broken = path.join(tempRoot, '.ukit', 'storage');
+    fs.mkdirSync(broken, { recursive: true });
+    fs.writeFileSync(path.join(broken, 'observability'), 'not-a-dir');
+    const result = await runModule(editPayload(), { projectRoot: tempRoot });
+    expect(result.code).toBe(0);
+    expect(readReceipts(tempRoot).length).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Mirror parity: installed .claude/ copies are byte-identical to template_project/.
 // ---------------------------------------------------------------------------
 describe('.claude mirrors are byte-identical to templates', () => {
