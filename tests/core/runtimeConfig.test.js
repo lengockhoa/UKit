@@ -1126,3 +1126,97 @@ describe('C52 config blocks (TASK-001)', () => {
     expect(resolveConfigStage(config, 'decisionPlane.families.route.stage')).toBe('canary');
   });
 });
+
+// TASK-C85-016 (BL-016), case 5: the `crossCheck` section ships ON with bounded
+// {role|model}×{project} overrides. Depth values are enum-only — a malformed
+// override is rejected at config parse (validation error naming the key) and
+// loadRuntimeConfig falls back to defaults with a warning. Unknown keys in the
+// section or a bound are rejected so later milestones cannot smuggle unbounded
+// knobs through the maintainer config.
+describe('crossCheck section (BL-016)', () => {
+  it('ships ON with empty bounded-override maps', () => {
+    const config = buildDefaultRuntimeConfig();
+
+    expect(config.crossCheck.enabled).toBe(true);
+    expect(config.crossCheck.byRole).toEqual({});
+    expect(config.crossCheck.byModel).toEqual({});
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+
+  it('accepts enum-bounded role × project overrides', () => {
+    const config = buildDefaultRuntimeConfig({
+      crossCheck: {
+        byRole: { executor: { '*': { maxDepth: 'runnable' }, ukit: { minDepth: 'review-round' } } },
+        byModel: { 'unic-lite': { '*': { depth: 'review-round' } } },
+      },
+    });
+
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+    expect(config.crossCheck.byRole.executor.ukit.minDepth).toBe('review-round');
+  });
+
+  it('rejects an out-of-enum depth naming the key', () => {
+    const cases = [
+      [{ crossCheck: { byRole: { executor: { '*': { depth: 'paranoid' } } } } }, 'crossCheck.byRole.executor.*.depth'],
+      [{ crossCheck: { byModel: { 'unic-lite': { maxDepth: 'everything' } } } }, 'crossCheck.byModel.unic-lite.maxDepth'],
+      [{ crossCheck: { byRole: { executor: { '*': { minDepth: 'escalate-forever' } } } } }, 'crossCheck.byRole.executor.*.minDepth'],
+    ];
+
+    for (const [overrides, prefix] of cases) {
+      const config = buildDefaultRuntimeConfig(overrides);
+      const validation = validateRuntimeConfig(config);
+
+      expect(validation.valid, prefix).toBe(false);
+      expect(
+        validation.errors.some((error) => error.startsWith(`${prefix} must be one of: none, runnable, review-round, escalate.`)),
+        `errors must name ${prefix}: ${validation.errors.join(' | ')}`,
+      ).toBe(true);
+    }
+  });
+
+  it('rejects unknown keys inside the section and inside a bound', () => {
+    const sectionConfig = buildDefaultRuntimeConfig({
+      crossCheck: { enabled: true, freeformKnob: { depth: 'none' } },
+    });
+    const sectionValidation = validateRuntimeConfig(sectionConfig);
+    expect(sectionValidation.valid).toBe(false);
+    expect(
+      sectionValidation.errors.some((error) => error.includes('crossCheck.freeformKnob')),
+      `errors: ${sectionValidation.errors.join(' | ')}`,
+    ).toBe(true);
+
+    const boundConfig = buildDefaultRuntimeConfig({
+      crossCheck: { byRole: { executor: { depth: 'none', retries: 9 } } },
+    });
+    const boundValidation = validateRuntimeConfig(boundConfig);
+    expect(boundValidation.valid).toBe(false);
+    expect(
+      boundValidation.errors.some((error) => error.includes('crossCheck.byRole.executor.retries')),
+      `errors: ${boundValidation.errors.join(' | ')}`,
+    ).toBe(true);
+  });
+
+  it('a malformed crossCheck section makes loadRuntimeConfig warn + fall back to defaults', async () => {
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        agent: 'claude-code',
+        crossCheck: { byRole: { executor: { '*': { depth: 'paranoid' } } } },
+      }),
+      'utf8',
+    );
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const config = await loadRuntimeConfig(tmpDir);
+
+    expect(config.crossCheck.byRole).toEqual({});
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('crossCheck'));
+  });
+
+  it('absent crossCheck section stays valid (pre-C85 configs keep loading)', () => {
+    const config = buildDefaultRuntimeConfig();
+    delete config.crossCheck;
+
+    expect(validateRuntimeConfig(config).valid).toBe(true);
+  });
+});

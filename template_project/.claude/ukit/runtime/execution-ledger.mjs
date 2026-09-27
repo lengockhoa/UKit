@@ -95,6 +95,16 @@ function sessionIdentity(payload = {}) {
   return 'default';
 }
 
+// TASK-C85-016 (BL-016): bounded identity string for the per-pair receipt
+// fields (implementer/reviewer/reviewVerdict). Model/role ids are short
+// strings; anything else collapses to null so OutcomeRecord fields stay
+// nullable-clean.
+function pairIdentity(value) {
+  return typeof value === 'string' && value.trim()
+    ? value.trim().slice(0, 96)
+    : null;
+}
+
 function ledgerPath(projectRoot, payload = {}) {
   return path.join(
     projectRoot,
@@ -1915,6 +1925,10 @@ export async function recordLedgerEvent(event, {
             evidenceIds: event.receipt.toolUseId ? [String(event.receipt.toolUseId).slice(0, 160)] : [],
             cost: { latencyMs: null, rounds: Number.isFinite(ledger?.continuationCount) ? ledger.continuationCount : null },
             reviewActions: [],
+            // TASK-C85-016 (BL-016): per-pair tracking — nullable, additive.
+            implementer: pairIdentity(event.receipt?.implementer ?? payload.implementer),
+            reviewer: pairIdentity(event.receipt?.reviewer ?? payload.reviewer),
+            reviewVerdict: pairIdentity(event.receipt?.reviewVerdict ?? payload.reviewVerdict),
           },
         };
       }
@@ -2146,6 +2160,14 @@ export async function recordExecutionReceipt({
   if (evidence) {
     receipt.evidence = evidence;
   }
+
+  // TASK-C85-016 (BL-016): additive per-pair tracking fields — the caller
+  // (hook payload or a future review lane) attests who implemented, who
+  // reviewed, and the verdict. Nullable + bounded; absent → null on the
+  // outcome descriptor so old ledgers stay valid.
+  receipt.implementer = pairIdentity(payload.implementer ?? toolInput.implementer);
+  receipt.reviewer = pairIdentity(payload.reviewer ?? toolInput.reviewer);
+  receipt.reviewVerdict = pairIdentity(payload.reviewVerdict ?? toolInput.reviewVerdict);
 
   return recordLedgerEvent(
     {

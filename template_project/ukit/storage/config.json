@@ -97,6 +97,11 @@
       "stage": "default"
     }
   },
+  "crossCheck": {
+    "enabled": true,
+    "byRole": {},
+    "byModel": {}
+  },
   "decisionPlane": {
     "enabled": true,
     "stage": "default",

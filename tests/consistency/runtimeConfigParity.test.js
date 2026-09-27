@@ -93,4 +93,19 @@ describe('shipped runtime config parity (BUG-C21-17)', () => {
     expect(shipped.learning.candidates).toEqual(defaults.learning.candidates);
     expect(shipped.learning.overlays).toEqual(defaults.learning.overlays);
   });
+  // TASK-C85-016 (BL-016), case 8: the shipped template must carry the
+  // crossCheck block identical to the code default — same drift class as
+  // BUG-C21-17. The maintainer-level override schema ships ON with empty
+  // bounded maps; drift here would silently drop or smuggle depth bounds.
+  it('shipped template carries the crossCheck block identical to the code default', () => {
+    const shipped = JSON.parse(
+      readFileSync(resolve(repoRoot, 'template_project/ukit/storage/config.json'), 'utf8'),
+    );
+    const defaults = buildDefaultRuntimeConfig();
+
+    expect(defaults.crossCheck).toBeDefined();
+    expect(defaults.crossCheck.enabled).toBe(true);
+    expect(shipped.crossCheck).toEqual(defaults.crossCheck);
+  });
 });
+

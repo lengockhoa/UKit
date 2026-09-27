@@ -10,7 +10,8 @@
 //
 // Contract:
 //   evaluateReviewPolicy({signals, doneCriteria, evidenceClasses, fixLoopCount,
-//     round, cap, escalationDepth?, projectRoot?, appendDecisionReceipt?})
+//     round, cap, escalationDepth?, crossCheck?, projectRoot?,
+//     appendDecisionReceipt?})
 //   → {action, namedCheck?, signalsHit[], rationale, reviewRounds,
 //      verified[], notVerified[], missingEvidence[]}
 //
@@ -42,6 +43,8 @@
 //
 // Parity: tests/consistency/reviewPolicyParity.test.js locks this module and
 // the installed mirror to identical exports and identical verdicts.
+
+import { resolveCrossCheckDepth } from './crossCheckMatrix.js';
 
 // Exactly five actions — the closed enum consumers may switch on.
 export const REVIEW_POLICY_ACTIONS = Object.freeze([
@@ -201,6 +204,26 @@ function escalationDepthAction(escalationDepth) {
     : 'finish';
 }
 
+// Resolve the route record's crossCheck sub-record (BL-016): a pinned `depth`
+// field counts as an already-resolved value; otherwise the full sub-record
+// (risk/implementerReliability/evidenceQuality/rigor/…) feeds the matrix.
+// Returns null when no usable depth exists — never throws.
+function resolveCrossCheckInput(crossCheck) {
+  if (crossCheck == null) return null;
+  if (typeof crossCheck === 'string') {
+    return Object.hasOwn(DEPTH_MIN_ACTION, crossCheck) ? crossCheck : null;
+  }
+  if (!isPlainObject(crossCheck)) return null;
+  if (typeof crossCheck.depth === 'string' && Object.hasOwn(DEPTH_MIN_ACTION, crossCheck.depth)) {
+    return crossCheck.depth;
+  }
+  try {
+    return resolveCrossCheckDepth(crossCheck);
+  } catch {
+    return null; // a malformed sub-record never blocks the evaluation
+  }
+}
+
 // ─── evaluator ──────────────────────────────────────────────────────────────
 
 export function evaluateReviewPolicy({
@@ -211,6 +234,11 @@ export function evaluateReviewPolicy({
   round = 0,
   cap = DEFAULT_REVIEW_ROUND_CAP,
   escalationDepth = null,
+  // TASK-C85-016 (BL-016): the route record's crossCheck sub-record resolves
+  // its depth through the matrix when the caller didn't pass an explicit
+  // escalationDepth. A pinned `depth` field on the sub-record wins as an
+  // already-resolved value; explicit escalationDepth wins over both.
+  crossCheck = null,
   fixLoopThreshold = DEFAULT_FIX_LOOP_THRESHOLD,
   projectRoot = null,
   appendDecisionReceipt = null,
@@ -277,9 +305,10 @@ export function evaluateReviewPolicy({
   // TASK-C85-016 wires the depth matrix here: a depth may raise the action
   // floor (e.g. 'review-round' forces ≥ independent-review) but never lowers
   // it — a fired suspicion signal always outranks a shallow depth.
-  const depthFloor = escalationDepthAction(escalationDepth);
+  const effectiveDepth = escalationDepth ?? resolveCrossCheckInput(crossCheck);
+  const depthFloor = escalationDepthAction(effectiveDepth);
   if (ACTION_SEVERITY[depthFloor] > ACTION_SEVERITY[action]) {
-    const depth = typeof escalationDepth === 'object' ? escalationDepth?.depth : escalationDepth;
+    const depth = typeof effectiveDepth === 'object' ? (effectiveDepth?.depth ?? effectiveDepth) : effectiveDepth;
     action = depthFloor;
     namedCheck = namedCheck
       ?? (action === 'independent-review'
