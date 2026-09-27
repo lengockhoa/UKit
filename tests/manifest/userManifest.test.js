@@ -66,6 +66,31 @@ const EXPECTED_ITEMS = [
     sourceTemplate: 'playbooks/verification-map.json',
     targetPath: 'playbooks/verification-map.json',
   },
+  {
+    id: 'user-playbook-autonomous-run',
+    sourceTemplate: 'playbooks/autonomous-run.md',
+    targetPath: 'playbooks/autonomous-run.md',
+  },
+  {
+    id: 'user-playbook-architecture-decision',
+    sourceTemplate: 'playbooks/architecture-decision.md',
+    targetPath: 'playbooks/architecture-decision.md',
+  },
+  {
+    id: 'user-playbook-migration',
+    sourceTemplate: 'playbooks/migration.md',
+    targetPath: 'playbooks/migration.md',
+  },
+  {
+    id: 'user-playbook-release',
+    sourceTemplate: 'playbooks/release.md',
+    targetPath: 'playbooks/release.md',
+  },
+  {
+    id: 'user-playbook-prototype',
+    sourceTemplate: 'playbooks/prototype.md',
+    targetPath: 'playbooks/prototype.md',
+  },
 ];
 async function readPlaybookSeed(id) {
   const raw = await fs.readFile(resolve(userTemplatesRoot, `playbooks/${id}.md`), 'utf8');

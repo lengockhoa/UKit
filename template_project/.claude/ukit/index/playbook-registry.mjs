@@ -170,7 +170,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'architecture-decision',
     playbookId: 'architecture-decision',
-    lanes: ['map-impact'],
+    lanes: ['map-impact', 'shared-edit'],
     triggers: [/should we|choose between|which is better|design fork|pick between|versus|\bvs\b/i],
     // a decision must be recorded, not prototyped — and an explanation ask
     // ("how does X pick") is investigation, not a fork.
@@ -188,7 +188,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'migration',
     playbookId: 'migration',
-    lanes: ['shared-edit'],
+    lanes: ['shared-edit', 'map-impact'],
     triggers: [/migrat|move (?:the |this |all )?[\w-]*|new schema|port (?:the|to)/i],
     // confusable pair 7: behavior change + data/contract move (rollback needed).
     discriminator: (s) => s.dataMove,
@@ -221,7 +221,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'autonomous-run',
     playbookId: 'autonomous-run',
-    lanes: ['shared-edit'],
+    lanes: ['shared-edit', 'map-impact'],
     triggers: [/finish (?:this|the) backlog|bounded (?:long )?goal|finish the (?:task|list|queue)/i],
     // confusable pair 2: a fresh bounded goal — a prior resumable record
     // would make this session-pickup territory.

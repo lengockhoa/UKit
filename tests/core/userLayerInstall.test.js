@@ -50,14 +50,19 @@ describe('user-layer install seeding (TASK-003)', { timeout: 60_000 }, () => {
     expect(await fileExists(path.join(userRoot, 'README.md'))).toBe(true);
     expect(await fileExists(path.join(userRoot, 'playbooks', 'bug-fix.md'))).toBe(true);
     expect(await fileExists(path.join(userRoot, 'playbooks', 'feature-implementation.md'))).toBe(true);
-    // BL-020/FR-009: the wave-1 playbook files seed through the user manifest
-    // (performance is deferred to wave 3 — its item is not seeded yet).
+    // BL-020/FR-009 + C87 FR-008: the playbook files seed through the user
+    // manifest — the wave-1 set plus the five new C87 playbooks.
     for (const seeded of [
       'refactor.md',
       'runtime-forensics.md',
       'session-pickup.md',
       'verification.md',
       'skill-evaluation.md',
+      'autonomous-run.md',
+      'architecture-decision.md',
+      'migration.md',
+      'release.md',
+      'prototype.md',
     ]) {
       expect(await fileExists(path.join(userRoot, 'playbooks', seeded)),
         `missing seeded playbook ${seeded}`).toBe(true);

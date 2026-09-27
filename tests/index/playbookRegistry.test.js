@@ -83,6 +83,11 @@ describe('routing decision table', () => {
     expect(lanesFor('session-pickup')).toEqual(['local-fix', 'local-build']);
     expect(lanesFor('verification')).toEqual(['local-fix', 'review-release']);
     expect(lanesFor('runtime-forensics')).toEqual(['find-cause']);
+    // C87 FR-009: rows 8/10/14 aligned to ARCH verbatim.
+    expect(lanesFor('architecture-decision')).toEqual(['map-impact', 'shared-edit']);
+    expect(lanesFor('migration')).toEqual(['shared-edit', 'map-impact']);
+    expect(lanesFor('autonomous-run')).toEqual(['shared-edit', 'map-impact']);
+    expect(lanesFor('release')).toEqual(['review-release']);
   });
 });
 

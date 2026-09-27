@@ -165,3 +165,61 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  # C87 FR-008: five new playbook seeds (autonomous-run, architecture-decision,
+  # migration, release, prototype) — same config/skip/core shape as the
+  # wave-1 items above.
+  - id: user-playbook-autonomous-run
+    type: config
+    sourceTemplate: playbooks/autonomous-run.md
+    targetPath: playbooks/autonomous-run.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-architecture-decision
+    type: config
+    sourceTemplate: playbooks/architecture-decision.md
+    targetPath: playbooks/architecture-decision.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-migration
+    type: config
+    sourceTemplate: playbooks/migration.md
+    targetPath: playbooks/migration.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-release
+    type: config
+    sourceTemplate: playbooks/release.md
+    targetPath: playbooks/release.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-prototype
+    type: config
+    sourceTemplate: playbooks/prototype.md
+    targetPath: playbooks/prototype.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
