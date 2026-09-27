@@ -57,6 +57,11 @@ const EXPECTED_ITEMS = [
     targetPath: 'playbooks/skill-evaluation.md',
   },
   {
+    id: 'user-playbook-performance',
+    sourceTemplate: 'playbooks/performance.md',
+    targetPath: 'playbooks/performance.md',
+  },
+  {
     id: 'user-playbook-verification-map',
     sourceTemplate: 'playbooks/verification-map.json',
     targetPath: 'playbooks/verification-map.json',
