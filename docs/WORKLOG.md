@@ -614,3 +614,15 @@ so no non-header line of a moved entry exists in both files.
   - small-feature.md fast path (path/fastPathKind emission, playbook-finding receipt kind)
   - bug-fix merge pass + completion predicate (repro-before/after + root cause required; unreproducible→INCONCLUSIVE)
 - Pushed to main through 41d38392. Mirrors synced (267 targets clean).
+
+## 2026-09-28 — C85 playbook backlog P3 implementation (BL-013..BL-018)
+
+- Cycle C85: 7 tasks (BL-013..018 + user-reported advisory fix TASK-019), all approved, 2 fix rounds. Product code shipped:
+  - Bounded session-history extractor (routeFingerprint/sameSymptomReask counters, route state + decisions.tsv)
+  - Verification-map table + two consumers (verification-guard, stop-coordinator evaluateCompletion, doctor recipe check)
+  - Review decision policy evaluator (finish/run-targeted-check/inconclusive/escalate/independent-review via ledger fixtures)
+  - Adaptive cross-check depth matrix (resolveCrossCheckDepth consumed by fix-loop escalation)
+  - Decision-plane shadow on hook path (routeFingerprint+targetFile prompt bindings, families config)
+  - Fix-loop escalation to deeper lane (fingerprint-scoped same-loop join, blocked terminal, routefp-v3)
+  - Advisory routing fix: consultShape + verbScanText + conjunction-bounded clause strips across all four twins — consult/no-change turns never mint write-evidence; imperatives and polite-edit-orders keep mutating lanes
+- Pushed to main through 7ebe3fd3. Mirrors clean (272 targets).
