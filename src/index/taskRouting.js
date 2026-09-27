@@ -15,6 +15,7 @@ import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '
 import { runShadowDecisions } from '../decision/shadow.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
 import { resolvePlaybookRoute } from './playbookRegistry.js';
+import { extractHistorySignalsAsync } from './sessionHistoryExtractor.js';
 import {
   ROUTE_VERSION,
   ROUTE_CONTRACT_VERSION,
@@ -217,6 +218,12 @@ export async function deriveTaskRoute({
   // TASK-004 (FR-008/FR-009): decision-plane runtime seam — transport/env/
   // hostCapabilities overrides for the shadow evaluator. Unused at stage off.
   decisionPlaneOptions = null,
+  // BL-013: optional transcript pointer + caller-known route keys for the
+  // bounded history extractor. Absent → historySignals degrades (zeroed struct
+  // with degraded:true), never throws, ≤50ms tail read.
+  transcriptPath = null,
+  requestKey = null,
+  routeFingerprint = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   // M01.1: additive route-schema stage. Absent config / absent key / unknown value all
@@ -348,6 +355,14 @@ export async function deriveTaskRoute({
     ? await checkHandoffBudget(absoluteRoot)
     : null;
   const worklogBudget = await checkWorklogBudget(absoluteRoot);
+  // BL-013: bounded session-history signals — extracted once per route on the
+  // hook-provided transcript path and merged into the route record. Degraded
+  // input yields the zeroed struct; the route still resolves.
+  const historySignals = await extractHistorySignalsAsync({
+    transcriptPath,
+    routeFingerprint,
+    requestKey,
+  });
   // SPEC FR-009: the lane's workflow policy resolves through the playbook layer —
   // project playbook > user playbook > builtin. resolvePlaybook already falls back to
   // the builtin table, so a null result only means the lane has no policy at all.
@@ -378,6 +393,7 @@ export async function deriveTaskRoute({
     routeSchemaStage,
     runtimeConfig: resolvedRuntimeConfig,
     resolvedWorkflowPolicy,
+    historySignals,
   });
   // TASK-007 (BL-009): playbook resolution rides the same route signals the
   // shared resolver just derived — the registry degrades to playbookId: null +
@@ -477,6 +493,9 @@ export async function deriveTaskRoute({
 }
 
 export function buildRouteSummary({
+  // BL-013: precomputed bounded history struct — merged additively via the
+  // shared resolver below. Absent/null → no field, byte-identical route.
+  historySignals = null,
   activeSkills = [],
   routingContext = {},
   contextRecommendation = null,
@@ -553,6 +572,7 @@ export function buildRouteSummary({
     contextPreview: contextRecommendation?.preview ?? null,
     executionScores: routingContext.executionScores ?? {},
     lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? null,
+    historySignals,
     config: routeSchemaStage === 'off'
       ? runtimeConfig
       : {
@@ -654,6 +674,10 @@ export function buildRouteSummary({
     ...(riskFloor ? { riskFloor } : {}),
     // FR-004 additive top-level field — present only when fastPath stage is on.
     ...(fastPath ? { fastPath } : {}),
+    // BL-013 additive top-level field — present only when the caller supplied
+    // a history struct (extraction ran, possibly degraded). Null/absent keeps
+    // the route byte-identical for callers without a transcript.
+    ...(routeFields.historySignals ? { historySignals: routeFields.historySignals } : {}),
     continuationState,
     autonomyLevel,
     continuousExecution,

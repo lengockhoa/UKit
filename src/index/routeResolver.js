@@ -19,6 +19,7 @@
 import crypto from 'node:crypto';
 
 import { buildRouteSignalText } from './languageTools.js';
+import { normalizeHistorySignals } from './sessionHistoryExtractor.js';
 import { isSharedImpactFile } from './impactCatalog.js';
 import {
   EXECUTION_CONTRACTS,
@@ -689,6 +690,11 @@ export function deriveRouteFields({
   contextPreview = null,
   executionScores = {},
   lastExplicitUserPromptText = null,
+  // BL-013: precomputed bounded session-history struct (the caller runs the
+  // extractor — resolution itself stays IO-free). Normalized into the
+  // counters/enums-only shape; non-struct input stays null so the field is
+  // additive-nullable on the route record.
+  historySignals = null,
   config = null,
 } = {}) {
   const routingContext = {
@@ -783,6 +789,12 @@ export function deriveRouteFields({
     ),
   };
 
+  // BL-013 merge call-site: the bounded counters/enums struct rides the route
+  // record additively — emitted into route state on both surfaces and into the
+  // decisions.tsv feature packet by the route helpers. Null when the caller
+  // has no transcript or supplies a non-struct value.
+  const historySignalsField = normalizeHistorySignals(historySignals);
+
   return {
     rigor: resolved?.execution?.rigor ?? null,
     fastPath,
@@ -790,6 +802,7 @@ export function deriveRouteFields({
     resumable,
     escalationTriggers,
     decisionShadowFields,
+    historySignals: historySignalsField,
     resolved,
   };
 }

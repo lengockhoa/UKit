@@ -115,6 +115,9 @@ async function seedHookProject() {
   await writeFixtureFile('package.json', JSON.stringify({ name: 'fixture', version: '0.0.0' }));
   await copyMirrorFile('.claude/ukit/index/route-catalog.mjs');
   await copyMirrorFile('.claude/ukit/index/route-resolver.mjs');
+  // BL-013: route-resolver.mjs statically imports the history extractor —
+  // without the sibling the resolver import fails and fields degrade to null.
+  await copyMirrorFile('.claude/ukit/index/session-history-extractor.mjs');
   await copyMirrorFile('.claude/ukit/index/lib/index-core.mjs');
   // index-core.mjs → runtime/token-utils.mjs → async-lock chain: without the
   // runtime dir the resolver import fails and fields degrade to null.

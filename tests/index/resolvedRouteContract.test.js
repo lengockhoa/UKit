@@ -60,6 +60,13 @@ const PLAYBOOK_ROUTE_KEYS = [
   'playbookReason',
   'playbookLoad',
 ];
+// TASK-C85-013 (BL-013): bounded session-history field — unconditional on the
+// deriveTaskRoute surface (the canonical route always runs the extractor; the
+// struct is the zeroed+degraded shape when no transcript was supplied).
+// Counters/enums only — additive, never transcript text.
+const HISTORY_ROUTE_KEYS = [
+  'historySignals',
+];
 
 const GROUPED_ROUTE_KEYS = [
   'routeVersion',
@@ -405,7 +412,7 @@ describe('deriveTaskRoute — stage flag end to end', () => {
     expect(route.routeSummary.routeVersion).toBeUndefined();
     expect(route.routeSummary.intent).toBeUndefined();
     expect(Object.keys(route.routeSummary).sort()).toEqual(
-      [...LEGACY_ROUTE_SUMMARY_KEYS, ...PLAYBOOK_ROUTE_KEYS].sort(),
+      [...LEGACY_ROUTE_SUMMARY_KEYS, ...PLAYBOOK_ROUTE_KEYS, ...HISTORY_ROUTE_KEYS].sort(),
     );
     // FR-007 degrade contract: an informational ask resolves no playbook but
     // still carries the fields with a logged reason (never an absent field).
@@ -477,5 +484,55 @@ describe('runtime config stage key', () => {
 
     const future = buildDefaultRuntimeConfig({ routing: { rigor: { stage: 'shadow' } } });
     expect(validateRuntimeConfig(future).valid).toBe(true);
+  });
+});
+
+// TASK-C85-013 (BL-013): additive `historySignals` route field — the bounded
+// session-history struct lands when the caller supplies it (hook/helper run
+// the extractor and hand the normalized struct in); absent input keeps the
+// route byte-identical. Counters/enums only — never transcript text.
+describe('historySignals additive field (BL-013)', () => {
+  const fixtureSignals = {
+    priorAttemptCount: 2,
+    sameSymptomReask: true,
+    correctionEvents: 1,
+    fixLoopCount: 1,
+    degraded: false,
+  };
+
+  it('lands verbatim on the route summary when supplied', () => {
+    const summary = buildRouteSummary(legacyInput({ historySignals: fixtureSignals }));
+    expect(summary.historySignals).toEqual(fixtureSignals);
+  });
+
+  it('is absent (not null) when the caller supplies no struct', () => {
+    const summary = buildRouteSummary(legacyInput());
+    expect('historySignals' in summary).toBe(false);
+  });
+
+  it('non-struct input stays absent', () => {
+    for (const bad of ['garbage', 42, []]) {
+      const summary = buildRouteSummary(legacyInput({ historySignals: bad }));
+      expect('historySignals' in summary, JSON.stringify(bad)).toBe(false);
+    }
+  });
+
+  it('clamps counters and normalizes the struct on merge', () => {
+    const summary = buildRouteSummary(legacyInput({
+      historySignals: {
+        priorAttemptCount: 250,
+        sameSymptomReask: 1,
+        correctionEvents: -5,
+        fixLoopCount: 7,
+        degraded: 0,
+      },
+    }));
+    expect(summary.historySignals).toMatchObject({
+      priorAttemptCount: 99,
+      sameSymptomReask: true,
+      correctionEvents: 0,
+      fixLoopCount: 7,
+      degraded: false,
+    });
   });
 });

@@ -386,8 +386,53 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return playbookRegistryModule;
   }
 
+  // BL-013: session-history extractor — same lazy pathToFileURL pattern as the
+  // shared resolver. Async extraction (fsp tail read ≤16KiB) so a stalled mount
+  // never parks the event loop under the armed deadline (BUG-C21-04 posture);
+  // a missing module or any failure degrades to null and routing continues.
+  let historyExtractorModule = null;
+  let historyExtractorLoadAttempted = false;
+  async function loadHistoryExtractor() {
+    if (!historyExtractorLoadAttempted) {
+      historyExtractorLoadAttempted = true;
+      try {
+        const extractorPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'session-history-extractor.mjs');
+        if (await pathExists(extractorPath)) {
+          historyExtractorModule = await import(pathToFileURL(extractorPath).href);
+        }
+      } catch {
+        historyExtractorModule = null;
+      }
+    }
+    return historyExtractorModule;
+  }
+
+  // One bounded extraction per route, reused by provisional/cached/final
+  // emissions. routeFingerprint is only known post-route; markers whose only
+  // key is the fingerprint of a rerun-identical route match via the previous
+  // state's fingerprint when requestKey still matches.
+  async function extractRouteHistorySignals({ requestKey: routeRequestKey = null, routeFingerprint = null } = {}) {
+    try {
+      const extractor = await loadHistoryExtractor();
+      if (!extractor || typeof extractor.extractHistorySignalsAsync !== 'function') {
+        return null;
+      }
+      return await extractor.extractHistorySignalsAsync({
+        transcriptPath,
+        routeFingerprint: routeFingerprint
+          ?? (routeRequestKey && previous?.requestKey === routeRequestKey
+            ? previous?.fingerprint ?? null
+            : null),
+        requestKey: routeRequestKey,
+      });
+    } catch {
+      return null;
+    }
+  }
+
 
   async function buildSharedRouteFields({
+    historySignals = null,
     routingContext = {},
     activeSkills = [],
     contextRecommendation = null,
@@ -396,7 +441,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     try {
       const resolver = await loadRouteResolver();
       if (!resolver || typeof resolver.deriveRouteFields !== 'function') {
-        return null;
+        // BL-013: a missing resolver must not drop the extracted history
+        // struct — return the bounded bundle alone so the merge below still
+        // lands counters/enums on route state.
+        return historySignals ? { historySignals } : null;
       }
       const fields = resolver.deriveRouteFields({
         promptText: routingContext.promptText || '',
@@ -414,6 +462,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         verificationRecommendation,
         contextPreview: contextRecommendation?.preview ?? contextRecommendation ?? null,
         executionScores: routingContext.executionScores ?? {},
+        historySignals,
         lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? null,
         config: runtimeConfig,
       });
@@ -479,6 +528,12 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
           && (!onlyMissing || routeSummary[key] === undefined || routeSummary[key] === null)) {
         routeSummary[key] = fields[key];
       }
+    }
+    // BL-013: bounded history counters land whenever extraction produced a
+    // struct — counters/enums only, additive-nullable, never transcript text.
+    if (fields.historySignals != null
+        && (!onlyMissing || routeSummary.historySignals === undefined || routeSummary.historySignals === null)) {
+      routeSummary.historySignals = fields.historySignals;
     }
     // TASK-007 (BL-009): playbook fields always land (null included) so hook
     // state and helper state carry the identical playbookId/workGroup shape.
@@ -2586,6 +2641,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       escalationTriggers: Array.isArray(routeSummary.escalationTriggers)
         ? routeSummary.escalationTriggers
         : [],
+      // BL-013: bounded history counters survive compaction — identical to the
+      // helper's compactRouteSummary; conditional so absent stays byte-identical.
+      ...(routeSummary.historySignals ? { historySignals: routeSummary.historySignals } : {}),
       ...(routeSummary.routeVersion !== undefined
         ? {
             routeVersion: routeSummary.routeVersion,
@@ -2657,6 +2715,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       fastPathKind: routeSummary.fastPathKind ?? null,
       rescueMode: routeSummary?.continuationState?.rescueMode || null,
       wideningBlocked: routeSummary?.continuationState?.wideningBlocked || null,
+      // BL-013: bounded history counters on the audit row — identical to the
+      // helper's buildRouteAuditEntry emission.
+      historySignals: routeSummary.historySignals ?? null,
     };
   }
 
@@ -3090,6 +3151,13 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       : {})
     : storedPrevious;
   const runtimeConfig = await loadRuntimeConfig(projectRoot);
+  // BL-013: the hook/bridge payload's transcript pointer (ukit-bridge.js:217,228
+  // forwards transcriptPath; Claude Code payloads carry transcript_path). The
+  // extractor reads a bounded tail of this file — never the whole transcript.
+  const transcriptPathCandidate = payload.transcript_path ?? payload.transcriptPath;
+  const transcriptPath = transcriptPathCandidate === undefined || transcriptPathCandidate === null
+    ? null
+    : String(transcriptPathCandidate).trim() || null;
 
   const promptText = extractPrompt(payload);
   const commandText = payload.tool_input?.command || payload.command || '';
@@ -3296,6 +3364,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     routingContext,
     previousContextFingerprint: previousContext?.fingerprint || null,
   });
+  // BL-013: one bounded tail extraction per route — reused by the provisional,
+  // cached-reuse, and final emissions so all three carry identical counters.
+  // ≤50ms async read, never throws, null when the extractor module is absent.
+  const routeHistorySignals = await extractRouteHistorySignals({ requestKey });
   // Persist the completion contract BEFORE any cache import or indexed-context resolution.
   // Those later steps can take longer than the host's PreToolUse hook timeout. Previously a
   // timeout killed this process before its only state write, and completion-gate.sh then had
@@ -3317,6 +3389,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   mergeResolverFields(provisionalRouteSummary, await buildSharedRouteFields({
     routingContext,
     activeSkills: selected,
+    historySignals: routeHistorySignals,
   }));
   const provisionalState = {
     ...(sessionId ? { sessionId } : {}),
@@ -3383,6 +3456,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       mergeResolverFields(rescuedRouteSummary, await buildSharedRouteFields({
         routingContext,
         activeSkills: selected,
+        historySignals: routeHistorySignals,
       }), { onlyMissing: true });
     }
     const reusedState = {
@@ -3470,6 +3544,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       activeSkills: selected,
       contextRecommendation,
       verificationRecommendation,
+      historySignals: routeHistorySignals,
     }));
 
   const fingerprint = buildRouteStateFingerprint({
