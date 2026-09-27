@@ -14,7 +14,7 @@ Cycle: C87 — playbook backlog phases 5–6 (BL-027..BL-033)
 |TASK-C87-030-BL-030 | release playbook + shared consolidation | - | M | ready | - | - | tasks/TASK-C87-030-BL-030.md |
 |TASK-C87-031-BL-031 | evidence-gated Agent-VM live promotion (`ukit vm run`) | - | L | pending_review | C87E031 | - | tasks/TASK-C87-031-BL-031.md |
 |TASK-C87-032-BL-032 | release-cluster unblock contract (RCC-01) | - | S | ready | - | - | tasks/TASK-C87-032-BL-032.md |
-|TASK-C87-033-BL-033 | prototype playbook end-to-end | - | S | ready | - | - | tasks/TASK-C87-033-BL-033.md |
+|TASK-C87-033-BL-033 | prototype playbook end-to-end | - | S | pending_review | C87E033 | - | tasks/TASK-C87-033-BL-033.md |
 
 ## Queued (next cycle)
 

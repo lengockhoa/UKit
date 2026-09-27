@@ -375,6 +375,7 @@ Field notes:
   works since it is helper/CLI-mediated, not hook-dependent.
 - Work-group: release.
 - Decision: defer.
+- Contract: RCC-01 (`docs/pstack/c82/RELEASE_CLUSTER_CONTRACT.md`).
 - Reason: corpus LATER; real value but gated on provider connectivity and repo permissions; lands
   naturally after the release group gets its first adopted playbook (PB-U23 family), and the gh-CLI
   fallback keeps it engine-portable when it does.
@@ -401,6 +402,7 @@ Field notes:
   authorization (irreversible-write boundary per `.omp/RULES.md`).
 - Work-group: release.
 - Decision: defer.
+- Contract: RCC-01 (`docs/pstack/c82/RELEASE_CLUSTER_CONTRACT.md`).
 - Reason: corpus LATER; depends on the same connector surface as PB-U13 plus a stricter
   authorization story; defer until provider fallback + land-authorization policy are designed.
 
@@ -477,6 +479,7 @@ Field notes:
   correctness).
 - Work-group: release.
 - Decision: defer.
+- Contract: RCC-01 (`docs/pstack/c82/RELEASE_CLUSTER_CONTRACT.md`).
 - Reason: corpus LATER; parallelism is a cost optimization, not a capability — the sequential
   fallback preserves semantics; defer until orchestration (PB-U16) lands since it subsumes the
   coordination need.
@@ -497,6 +500,7 @@ Field notes:
   branch chaining + `gh pr create --base`; operator landing stays manual (authorization boundary).
 - Work-group: release.
 - Decision: defer.
+- Contract: RCC-01 (`docs/pstack/c82/RELEASE_CLUSTER_CONTRACT.md`).
 - Reason: corpus LATER; same deferral cluster as PB-U13/14/17 — needs the connector fallback +
   land-authorization design; captured here so the release group knows its full backlog.
 
@@ -612,6 +616,7 @@ Field notes:
   or forge REST over Bash — available on all three engines.
 - Work-group: release.
 - Decision: defer.
+- Contract: RCC-01 (`docs/pstack/c82/RELEASE_CLUSTER_CONTRACT.md`).
 - Reason: corpus LATER; simplest of the release cluster and the natural first release playbook to
   implement when the group is built out (its fallback is trivial) — defer with the cluster but mark
   it the group's lead entry.

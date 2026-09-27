@@ -57,6 +57,10 @@ const INTERMITTENT_RE = /\b(sometimes|intermittent|flaky|occasionally|random|spo
 const TEST_HARNESS_RE = /\b(spec|test|tests|assertion)\b/i;
 const CONTRACT_SIGNAL_RE = /\b(oauth|sso|jwt|api|contract|schema|public|persistent|multi[- ]?(?:screen|file|step)|complex[- ]?state|auth\b|password|token|session|payment|billing|checkout|hard[- ]to[- ]reverse|irreversible|reset[- ]all|user[- ]data|destructive|delete all)\b/i;
 const MULTI_SURFACE_RE = /\b(across files|multi(?:ple)? files|multi[- ]?screen|several screens|end[- ]?to[- ]?end|wiring)\b/i;
+// BL-033: a spike ask that also demands wiring/shipping/integration into a
+// shipped surface is a feature ask wearing spike vocabulary — the disposable
+// signal does not apply. Confusable pair 5's feature-side veto.
+const WIRE_OR_SHIP_RE = /\b(?:wir(?:e|ed|ing)|integrat\w*|ship|deploy)\b(?:\s+[\w-]{1,20}){0,4}\s+into\b/i;
 const FORENSICS_TRIGGER_RE = /\b(hangs?|leaks?|cpuprofile|heap\s*(?:dump|snapshot|profile)|memory profile|dropped (?:a )?(?:cpu|heap|profile) artifact)\b/i;
 const REFACTOR_TRIGGER_RE = /\b(extract|rename|restructure|refactor|split|move (?:this|the) (?:function|module|file|class|logic))\b/i;
 const DATA_MOVE_RE = /\b(schema|table|column|database|db|migration|data(?:base)? move|move (?:the |this )?(?:data|rows?|records?|sessions?))\b/i;
@@ -107,10 +111,10 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'feature-implementation',
     playbookId: 'feature-implementation',
     lanes: ['local-build', 'shared-edit', 'map-impact'],
-    triggers: [/implement|add|create|build|integrat|ship|deliver/i],
+    triggers: [/implement|add|create|build|integrat|ship|deliver|wir(?:e|ed|ing)/i],
     // confusable pairs 1/5/8: articulated contract OR ≥1 escalation trigger,
     // and the ask is not a disposable spike nor the ship chain itself.
-    discriminator: (s) => (s.contractSignal || s.multiSurface || s.escalated) && !s.disposable && !s.releaseAsk,
+    discriminator: (s) => (s.contractSignal || s.multiSurface || s.escalated || s.wiredShipAsk) && !s.disposable && !s.releaseAsk,
   },
   {
     workGroup: 'bug-fix',
@@ -177,8 +181,9 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     playbookId: 'prototype',
     lanes: ['local-build'],
     triggers: [/spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|\bpoc\b|experiment/i],
-    // confusable pair 5: a disposable artifact settles the fork.
-    discriminator: () => true,
+    // confusable pair 5: a disposable artifact settles the fork — a spike ask
+    // that demands wiring/shipping is a feature ask, not disposable.
+    discriminator: (s) => s.disposable,
   },
   {
     workGroup: 'migration',
@@ -327,7 +332,9 @@ function buildRouteSignals({
     contractSignal: CONTRACT_SIGNAL_RE.test(signalText) || /\boauth\b/i.test(signalText),
     multiSurface: MULTI_SURFACE_RE.test(signalText),
     escalated: Array.isArray(escalationTriggers) && escalationTriggers.length > 0,
-    disposable: PROTOTYPE_TRIGGER_RE.test(signalText) || /\b(spike|disposable|throwaway)\b/i.test(signalText),
+    disposable: (PROTOTYPE_TRIGGER_RE.test(signalText) || /\b(spike|disposable|throwaway)\b/i.test(signalText))
+      && !WIRE_OR_SHIP_RE.test(signalText),
+    wiredShipAsk: WIRE_OR_SHIP_RE.test(signalText),
     releaseAsk: RELEASE_TRIGGER_RE.test(signalText),
     forensicsSignal: FORENSICS_TRIGGER_RE.test(signalText)
       || (INTERMITTENT_RE.test(signalText) && !TEST_HARNESS_RE.test(signalText)),
