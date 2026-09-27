@@ -70,6 +70,7 @@ import {
   deriveRouteFields,
 } from './route-resolver.mjs';
 import { resolvePlaybookRoute } from './playbook-registry.mjs';
+import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline now
 // live in route-resolver.mjs — the same module skill-router.sh imports, so both
@@ -1017,6 +1018,16 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     previousContextSnapshot,
     recentOutputSnapshot,
   });
+  // BL-013: bounded history signals from the caller-supplied transcript
+  // pointer (input.transcriptPath / UKIT_TRANSCRIPT_PATH). Degrades to the
+  // zeroed struct when absent — never throws, never extends the budget.
+  const historySignals = await extractHistorySignalsAsync({
+    transcriptPath: normalizedInput.transcriptPath
+      ?? process.env.UKIT_TRANSCRIPT_PATH
+      ?? null,
+    routeFingerprint: normalizedInput.routeFingerprint ?? null,
+    requestKey,
+  });
   const helperCacheSnapshot = await readHelperCacheSnapshot({
     rootDir: absoluteRoot,
     indexGeneratedAtMs,
@@ -1038,6 +1049,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     escalationConfig,
     sessionId: normalizedInput.sessionId ?? null,
     indexGeneratedAtMs,
+    historySignals,
   });
   const sharedState = createSharedRouteState({
     route,
@@ -1159,6 +1171,20 @@ async function main() {
     previousContextSnapshot,
     recentOutputSnapshot,
   });
+  // BL-013: bounded session-history signals from the transcript pointer
+  // (--transcript flag or UKIT_TRANSCRIPT_PATH env; absent → degraded zeroed
+  // struct). Extracted once here so provisional/cached/final emissions carry
+  // the identical counters/enums — never raw transcript text.
+  const transcriptPath = readFlagValue(args, '--transcript')
+    ?? process.env.UKIT_TRANSCRIPT_PATH
+    ?? null;
+  const historySignals = await extractHistorySignalsAsync({
+    transcriptPath,
+    routeFingerprint: previousState?.requestKey === requestKey
+      ? previousState?.fingerprint ?? null
+      : null,
+    requestKey,
+  });
   const reusableState = reuseSharedRouteState({
     previousState,
     requestKey,
@@ -1179,6 +1205,15 @@ async function main() {
   const canPersistCachedRouteState = !cachedRouteStateOwnershipBlocked;
 
   if (reusableState) {
+    // BL-013: refresh the bounded counters on a same-requestKey reuse — the
+    // emitted state always carries current signals even when the route body
+    // is reused verbatim.
+    if (historySignals && reusableState.routeSummary) {
+      reusableState.routeSummary = {
+        ...reusableState.routeSummary,
+        historySignals,
+      };
+    }
     printRouteState(reusableState);
     return;
   }
@@ -1219,6 +1254,11 @@ async function main() {
         rescuedRouteSummary.riskEscalation = riskEscalation;
       } else {
         delete rescuedRouteSummary.riskEscalation;
+      }
+      // BL-013: refresh the bounded counters on a cached-route reuse — identical
+      // merge rule as the prior-state reuse above.
+      if (historySignals) {
+        rescuedRouteSummary.historySignals = historySignals;
       }
       applyRescueBiasToRouteSummary(rescuedRouteSummary);
       applyEscalationToRouteSummary(rescuedRouteSummary, {
@@ -1273,6 +1313,7 @@ async function main() {
     escalationConfig,
     sessionId,
     indexGeneratedAtMs,
+    historySignals,
   });
   await seedHelperCaches({
     rootDir,
@@ -1806,6 +1847,9 @@ async function finalizeTaskRoute({
   escalationConfig = null,
   sessionId = null,
   indexGeneratedAtMs = null,
+  // BL-013: precomputed bounded history struct from the caller's transcript
+  // extraction — merged into the route record additively + decisions.tsv.
+  historySignals = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const activeSkills = preparedRoute?.activeSkills ?? [];
@@ -1878,6 +1922,7 @@ async function finalizeTaskRoute({
     routeSchemaStage: resolveRouteSchemaStage(escalationConfig),
     runtimeConfig: escalationConfig,
     resolvedWorkflowPolicy,
+    historySignals,
   });
   // TASK-007 (BL-009): playbook resolution rides the same route signals —
   // the registry degrades to playbookId: null + reason and never blocks the
@@ -1941,6 +1986,30 @@ async function finalizeTaskRoute({
     config: escalationConfig,
     targetFile: routingContext.targetFile ?? null,
   });
+  // BL-013: decisions.tsv feature packet — bounded counters/enums via the
+  // ledger's typed receipt writer (consumed signature, ledger unchanged).
+  // Emitted only when extraction actually ran on a transcript pointer — a
+  // route with no transcript (missing-transcript-path) stays byte-identical:
+  // no receipt, no history row. A real but unreadable transcript still lands
+  // a degraded receipt so coverage is measurable. Never carries text.
+  if (routeSummary.historySignals && routeSummary.historySignals.reason !== 'missing-transcript-path') {
+    try {
+      const hist = routeSummary.historySignals;
+      await appendDecisionReceipt(absoluteRoot, {
+        kind: 'shadow',
+        boundary: 'route-history',
+        stage: 'deterministic',
+        outcomeClass: hist.degraded ? 'degraded' : 'ok',
+        checkpoint: `hist prior=${hist.priorAttemptCount ?? 0} loop=${hist.fixLoopCount ?? 0} reask=${hist.sameSymptomReask ? 'yes' : 'no'} corrections=${hist.correctionEvents ?? 0}`,
+        latencyClass: 'fast',
+        decisionKeys: ['history.signals'],
+        agreement: 'n/a',
+        fallbackCode: hist.degraded ? (hist.reason ?? 'degraded') : null,
+      });
+    } catch {
+      // Receipt loss is advisory — never fail the route over telemetry.
+    }
+  }
   appendRiskEscalationSegment(routeSummary);
   // M07 (TASK-005): stage-gated decision-plane shadow call. 'off' → null and
   // nothing else happens (byte-identical route); any other stage → bounded
@@ -2001,6 +2070,18 @@ function printRouteState(state) {
   }
   if (recentOutputDisplay) {
     console.log(`recent-output: ${recentOutputDisplay}`);
+  }
+  // BL-013: bounded history line — counters/enums only, never transcript text.
+  // Printed whenever extraction ran (a degraded struct still reports honestly).
+  if (state.routeSummary?.historySignals) {
+    const hist = state.routeSummary.historySignals;
+    console.log(
+      `history: prior=${hist.priorAttemptCount ?? 0}`
+      + ` loop=${hist.fixLoopCount ?? 0}`
+      + ` reask=${hist.sameSymptomReask ? 'yes' : 'no'}`
+      + ` corrections=${hist.correctionEvents ?? 0}`
+      + (hist.degraded ? ` degraded=${hist.reason ?? 'unknown'}` : ''),
+    );
   }
   console.log(`summary: ${compactSummary}`);
   if (state.routeSummary?.executionContract?.modelTier) {
@@ -2928,6 +3009,9 @@ function buildRouteSummary({
   routeSchemaStage = 'off',
   runtimeConfig = null,
   resolvedWorkflowPolicy = null,
+  // BL-013: precomputed bounded history struct — merged additively via the
+  // shared resolver below. Absent/null → no field, byte-identical route.
+  historySignals = null,
 } = {}) {
   const autonomyLevel = routingContext.autonomyLevel ?? 'balanced';
   const delegationRecommendation = deriveDelegationRecommendation({
@@ -2999,6 +3083,7 @@ function buildRouteSummary({
     contextPreview: contextRecommendation?.preview ?? null,
     executionScores: routingContext.executionScores ?? {},
     lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? null,
+    historySignals,
     config: routeSchemaStage === 'off'
       ? runtimeConfig
       : {
@@ -3100,6 +3185,10 @@ function buildRouteSummary({
     ...(riskFloor ? { riskFloor } : {}),
     // FR-004 additive top-level field — present only when fastPath stage is on.
     ...(fastPath ? { fastPath } : {}),
+    // BL-013 additive top-level field — present only when the caller supplied
+    // a history struct (extraction ran, possibly degraded). Null/absent keeps
+    // the route byte-identical for callers without a transcript.
+    ...(routeFields.historySignals ? { historySignals: routeFields.historySignals } : {}),
     continuationState,
     autonomyLevel,
     continuousExecution,
@@ -4252,7 +4341,7 @@ function isFlagOrValue(argv, index) {
   const arg = argv[index];
   if (!arg.startsWith('--')) {
     const prev = argv[index - 1];
-    return Boolean(prev && ['--root', '--target', '--type', '--tool-command', '--last-prompt', '--session-id', '--adapter'].includes(prev));
+    return Boolean(prev && ['--root', '--target', '--type', '--tool-command', '--last-prompt', '--session-id', '--adapter', '--transcript'].includes(prev));
   }
   return true;
 }
@@ -4550,6 +4639,10 @@ export function compactRouteSummary(routeSummary = null) {
     // persisted route state keeps the redacted outcome. Conditional spread —
     // stage-off output stays byte-identical (no key emitted when absent).
     ...(routeSummary.decisionPlane ? { decisionPlane: routeSummary.decisionPlane } : {}),
+    // BL-013: bounded history counters survive compaction so persisted route
+    // state + cached routes keep the identical struct. Conditional spread —
+    // absent keeps output byte-identical.
+    ...(routeSummary.historySignals ? { historySignals: routeSummary.historySignals } : {}),
     // M01.1 compact whitelist (C01): grouped fields survive compaction minus verbose
     // evidence; absent entirely when the route schema stage is off.
     ...(compactResolvedRoute(routeSummary) ?? {}),
@@ -4653,6 +4746,9 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     repeatCount: routeSummary?.continuationState?.repeatCount ?? null,
     rescueMode: routeSummary?.continuationState?.rescueMode ?? null,
     wideningBlocked: routeSummary?.continuationState?.wideningBlocked ?? null,
+    // BL-013: bounded history counters on the audit row — same struct as the
+    // route record, identical to the hook's audit emission.
+    historySignals: routeSummary?.historySignals ?? null,
   };
 }
 

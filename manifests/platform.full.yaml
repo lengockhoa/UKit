@@ -1755,7 +1755,18 @@ items:
       - ukit-index-route-catalog-script
       - ukit-index-unic-gateway-script
       - ukit-index-unic-decision-script
+      - ukit-index-session-history-extractor-script
       - ukit-index-extract-image-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-session-history-extractor-script
+    type: config
+    sourceTemplate: .claude/ukit/index/session-history-extractor.mjs
+    targetPath: .claude/ukit/index/session-history-extractor.mjs
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1843,6 +1854,7 @@ items:
       - ukit-index-extract-image-script
       - ukit-index-route-resolver-script
       - ukit-index-playbook-registry-script
+      - ukit-index-session-history-extractor-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
