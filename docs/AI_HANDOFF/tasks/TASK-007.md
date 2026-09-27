@@ -214,3 +214,32 @@ FINDINGS:
     - file: docs/AI_HANDOFF/tasks/TASK-007.md — RED_OUTPUT not pasted; ISSUES only states "all 3 new suites failed at module-missing" — acceptable precedent but weak evidence for 3 new files.
 NEXT_STATUS_FOR_INDEX: critical_block
 NOTES: TASK-007's own scope is green and correct — registry resolve order, malformed skip + doctor warn, missing-file degrade, hook↔helper parity, investigation.md verbatim + manifest item, alias, mirror sync all verified on disk. The 3 failing tests are wave-4 (TASK-008 `path`/`fastPathKind` emit; TASK-009 bug-fix.md edit) breaking shared assertions; fix them to unblock this task and wave-4 reviews.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (configured reviewer `unic-smart` unbindable on this single-model host; human Model-Tier Guard Override on file)
+EXECUTOR_MODEL: devin/swe-2 (same-model separation via subagent, per standing human override C52-C79)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN (post-921cf891):
+  command: yarn test tests/index/playbookRegistry.test.js tests/index/playbookRouting.test.js tests/consistency/registryParity.test.js tests/core/userPlaybooks.test.js tests/index/resolvedRouteContract.test.js tests/index/v3RouteCorpus.test.js
+  result: 81 pass / 0 fail — previously-failing userPlaybooks (11) + resolvedRouteContract now green
+  command: yarn test tests/integration/installPipeline.test.js tests/consistency/engineConformance.test.js
+  result: 157 pass / 0 fail
+  command: yarn test tests/index/taskRouting.test.js tests/hooks/skillRouterHook.test.js tests/index/routeTaskAtomicWrites.test.js
+  result: 151 pass / 0 fail (added rerun — covers WORKFLOW_POLICIES equality + hook-path key gating)
+  command: node bin/ukit playbook list / node .claude/ukit/index/route-task.mjs "how does routing pick a lane" / node scripts/install/sync-installed-mirror.mjs --check
+  result: investigation row present; `playbook: investigation` line; mirror clean (267 targets)
+TEST_PLAN_COVERAGE: all-followed — 8/8 cases, 13/13 fixture, real assertions
+BLOCKER_RESOLUTION:
+  - RESOLVED — taskRouting.js:402-410 + route-task.mjs:1903-1911 + skill-router.sh:489-497: `path`/`fastPathKind` now gated on `playbookResolution.workGroup != null`; stage-off/no-match routes keep the frozen LEGACY+PLAYBOOK key set. Correct call: gating (not widening) preserves the FR-007 contract where playbook keys degrade with reason, while path/fastPathKind only exist when a routing-table row claims the prompt.
+  - RESOLVED — taskRouting.js:93 WORKFLOW_POLICIES['bug-fix'] literal now byte-identical to template_user/playbooks/bug-fix.md body incl. fix-loop escalation sentence; single builtin bug-fix policy restored across file-preferred and fallback paths.
+  - BONUS FIXED — skill-router.sh:443: playbook bundle key renamed fastPath→fastPathKind; resolver's FR-004 fastPath eligibility object no longer clobbered on hook path (M03 corpus).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - RED_OUTPUT still not pasted (same precedent accepted round 1; not re-blocking).
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Both blockers were wave-4 diffs on TASK-007's shared surface; 921cf891 fixes all three emission surfaces consistently (helper, .claude mirror, hook) with parity maintained.

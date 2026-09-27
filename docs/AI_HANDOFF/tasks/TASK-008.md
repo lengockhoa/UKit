@@ -248,3 +248,26 @@ ISSUES: playbookCommand/userManifest fixes touch files outside Target Files —
 HANDOFF_TO_REVIEWER: yes — regressions closed with fresh green output.
 NEXT: ready for re-review (fix round 1)
 ```
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (single-model host; standing human-approved override per PLAN.md)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/verificationGuardPlaybook.test.js tests/index/playbookRouting.test.js tests/manifest/settingsHookCoverage.test.js; yarn test tests/integration/installPipeline.test.js; node bin/ukit playbook show small-feature; node scripts/install/sync-installed-mirror.mjs --check
+  result: 42 pass + 140 pass / 0 fail; playbook show OK (source: user — ~/.ukit seed shadows packaged builtin, expected precedence); mirror clean
+TEST_PLAN_COVERAGE: all-followed — cases 1/4/6 in playbookRouting.test.js, cases 3/5 in verificationGuardPlaybook.test.js (all 10 incl. 6-trigger table), case 2 registry-record contract in playbookRouting.test.js; all re-run green. Additionally re-ran feaaa1b2 worktree: 2/24 RED (playbookFindings undefined) — confirms fix-round regressions were real.
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - docs/AI_HANDOFF/tasks/TASK-008.md (Executor Report §ISSUES): RED note claims "case 3/5 fail pre-change" but pastes no failing output; the rubric's RED_OUTPUT requirement unmet at wave 4 (fix-round report does carry annotated RED/GREEN excerpts).
+    - docs/AI_HANDOFF/tasks/TASK-008.md (wave-4 milestone): "last-green: 24 playbook-routing/guard tests" overstated — at feaaa1b2 2 guard tests were RED (RECEIPT_KINDS rejected playbook-finding); corrected in fix round 1 but milestone text remains inaccurate.
+    - template_project/.claude/ukit/runtime/execution-ledger.mjs:1670 — identical-status playbook-finding dedup silently drops the receipt; acceptable per design comment (window not flooded) but a same-status detail change is lost.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Single-model host — standing human-approved model-tier override on file; reviewer is a distinct subagent, not a distinct model. Fix-round-1 repairs verified in final state: fastPath→fastPathKind rename (skill-router.sh:427-447), workGroup-gated path/fastPathKind emission on all three surfaces, playbook-finding ledger kind + playbookFindings bank implemented, builtinDir plumbed through runPlaybook, bug-fix WORKFLOW_POLICIES literal synced to shipped file. Out-of-target edits (playbook.js, userManifest.test.js) were reviewer-adjacent drift repairs and are contract-correct.

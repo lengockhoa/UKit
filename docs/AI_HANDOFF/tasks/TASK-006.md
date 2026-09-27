@@ -184,3 +184,24 @@ RED_OUTPUT: N/A — recovery; reviewer re-verified absence (3 test fails at doct
 Verification Output: doctor.js restored from milestone tip; tests/cli/doctorCommand.test.js 55/55 pass in main tree
 Status: PASS
 Note: root cause was copy-back ordering — file existed only in milestone commit, not working tree diff.
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (configured reviewer `unic-smart` unbindable on this single-model host; human Model-Tier Guard Override on file)
+EXECUTOR_MODEL: devin/swe-2 (same-model separation via subagent/orchestrator, per standing human override C52-C79)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/cli/doctorCommand.test.js tests/cli/hookChainDoctor.test.js tests/core/unattendedDoctor.test.js tests/core/permissionDoctor.test.js
+  result: 119 pass / 0 fail (6 files)
+TEST_PLAN_COVERAGE: all-followed — 4/4 cases verified live: manifest contract tests green; doctor codex-surface section printed (installed state, .codex/agents resolves, advisory ceiling, no PROVEN LIVE); mirror check clean (267 targets)
+FINDINGS:
+  critical:
+    - none — original blocker resolved: inspectCodexDirEntry/inspectCodexSurface/printCodexSurfaceSection + section call now present in committed src/cli/commands/doctor.js:262-339,713 (commit 921cf891); the 3 previously failing doctorCommand tests pass
+  important:
+    - none
+  minor:
+    - none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Lost-edit root cause (worktree→copy-back ordering) explained and confirmed by diff; doctor.js implementation verified in tree, not just claimed. Advisory-only section never touches exit code — matches contract.

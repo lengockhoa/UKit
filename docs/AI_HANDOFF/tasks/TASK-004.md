@@ -215,3 +215,27 @@ FINDINGS:
     - Executor Report has no RED_OUTPUT field — §Test Cases required RED evidence ("RED output pasted" is also AC1); re-paste real failing output for the fix submission.
 NOTES: Extraction itself is clean — no inline duplicates, re-export surface preserved, canonical↔mirror export surface identical, byte-parity test green, resolver stage-gating correct, resolver adds ~3ms inside deadline. All three critical findings are wave-4 (TASK-007/008/009) regressions on TASK-004's surface; they violate this task's zero-divergence and byte-identity ACs on the merged tree.
 NEXT_STATUS_FOR_INDEX: critical_block
+
+## Reviewer Verdict (fix round 1)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (single-model host — Model-Tier Guard Override)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/index/routeResolver.test.js tests/consistency/routeResolverParity.test.js tests/index/resolvedRouteContract.test.js tests/index/taskRouting.test.js tests/index/v3RouteCorpus.test.js tests/index/routeCatalog.test.js
+  result: 161 pass / 0 fail — PASS
+  command: npx vitest run tests/consistency/executionContractSync.test.js tests/index/routeTaskAtomicWrites.test.js tests/index/routeTaskRiskEscalation.test.js + node scripts/install/sync-installed-mirror.mjs --check
+  result: 55 pass / 0 fail; mirror clean (267 targets) — PASS
+TEST_PLAN_COVERAGE: all-followed (M03 corpus row 'color change' now green)
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+  resolved:
+    - skill-router.sh:443-446 — playbook bundle now carries `fastPathKind`; resolver's FR-004 fastPath object no longer clobbered (M03 corpus green)
+    - taskRouting.js:405-410 — `path`/`fastPathKind` gated on `playbookResolution.workGroup != null`; stage-off/no-match routes keep PLAYBOOK_ROUTE_KEYS-only shape (resolvedRouteContract green)
+    - taskRouting.js:83+ WORKFLOW_POLICIES['bug-fix'] — literal now byte-matches template_user/playbooks/bug-fix.md incl. fix-loop escalation sentence (taskRouting.test.js green)
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: All three wave-4 regressions on this task's surface resolved in 921cf891; zero-divergence and byte-identity ACs hold on merged tree.

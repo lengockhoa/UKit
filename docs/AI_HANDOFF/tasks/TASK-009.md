@@ -159,3 +159,25 @@ NEXT: ready for review — handoff.reviewer flow per orchestrator (reviewer mode
 ## Progress (continued)
 
 - 2026-09-27T18:40 · milestone: verify + report · last-green: all scoped suites green; test:handoff 7 fails proven pre-existing on main · files: template_project/.claude/ukit/runtime/execution-ledger.mjs, template_user/playbooks/bug-fix.md, tests/hooks/stopCoordinatorPlaybook.test.js, docs/AI_HANDOFF/tasks/TASK-009.md · drift: none
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (single-model host OVERRIDE per PLAN.md — executor==reviewer expected; separation via independent subagent + fresh rerun)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/stopCoordinatorPlaybook.test.js tests/hooks/stopCoordinator.test.js tests/hooks/executionLedger.test.js tests/hooks/completionGateWrapper.test.js tests/consistency/c33FreezeAudit.test.js
+  result: 87 pass / 0 fail
+  command: node --test tests/handoff/cycle21/runCursorTerminalPhase.test.mjs tests/handoff/cycle22/completionGateCrashStreak.test.mjs
+  result: 2/2 pass; yarn test:handoff 43 pass / 7 fail — failures proven pre-existing (cycle31 fails identically on the pre-diff ledger; cycle4/cycle10 stale modelTier source-pin on route-task.mjs, moved to executionContracts.js MODEL_TIER_BY_CONTRACT in an earlier wave)
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: clean (267 scoped targets)
+TEST_PLAN_COVERAGE: all-followed — cases 1-5 implemented with real assertions + live-ledger round-trip + --evaluate-stop CLI e2e; RED_OUTPUT has real failing output
+FINDINGS:
+  minor:
+    - file: template_project/.claude/ukit/runtime/execution-ledger.mjs:1514 — attested `result` wins over `receipt.success`: a FAILED run carrying `{class:'repro-after', result:'pass'}` banks reproAfter. Acceptable inside verbatim-attestation trust, but consider rejecting attested results that contradict the exit code.
+    - file: template_project/.claude/ukit/runtime/execution-ledger.mjs:1464-1474 — un-attested repro attempts never increment `floor.reproAttempts` (auto-derivation classifies a passing repro as null), so the un-attested unreproducible path gets the generic not-green rather than the INCONCLUSIVE reason with attempt count + runtime-forensics. Exit class is right either way; only the un-attested variant loses the named follow-on.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: predicate correctly scoped to playbookId==='bug-fix' (generic behavior unchanged on all other routes); --evaluate-stop correctly emits INCONCLUSIVE for the attested unreproducible path. Executor's 7-failure attribution independently reproduced.
