@@ -221,11 +221,21 @@ export function buildFixLoopStatePacket({
  *   escalatedLane                deeper lane, or 'blocked' on exhaustion
  *   escalateReason               bounded machine-readable reason
  *   escalatedVerificationDepth   deeper verification depth (escalate only)
+ *   escalatedRouteFingerprint    the routeFingerprint this escalation record
+ *                                belongs to — the same-loop join key: a prior
+ *                                escalatedLane/blocked is only honored when
+ *                                its carried fingerprint equals the current
+ *                                routeFingerprint (SPEC §10; a different
+ *                                fingerprint's record is a different loop and
+ *                                can never fabricate a blocked verdict or
+ *                                leak a lane onto an unrelated route).
  *
  * Returns `{action:'escalate'|'blocked'|'preserve'|'clear'}`; 'preserve'/'clear'
  * leave the summary so threshold-1 attempts and non-loop routes stay exactly
  * as before (a previously escalated lane persists across emissions — it is the
- * same fingerprint's recorded escalation, not a fresh one).
+ * same fingerprint's recorded escalation, not a fresh one). 'blocked' is
+ * terminal: a same-fingerprint re-ask stays blocked with no decision-plane
+ * round and no re-escalation.
  *
  * Injected seams (each surface wires its own):
  *   ask({batch}) → DecisionBatchResult     decision-plane call; null = stage off
@@ -235,12 +245,15 @@ export function buildFixLoopStatePacket({
  *                                          registry (absent → 'missing')
  *   previousRouteSummary                   prior emission for the same route
  *                                          (drives the exhaustion BLOCKED path)
- *   verificationDepthAnswer                pre-resolved depth override
+ *   routeFingerprint                       current route's fingerprint — the
+ *                                          same-loop join key stamped onto
+ *                                          the escalation record
  */
 export async function applyFixLoopEscalation({
   routeSummary = null,
   routingContext = {},
   previousRouteSummary = null,
+  routeFingerprint = null,
   config = null,
   ask = null,
   appendReceipt = null,
@@ -257,13 +270,23 @@ export async function applyFixLoopEscalation({
     ? Math.max(0, Math.floor(routeSummary.historySignals.fixLoopCount))
     : 0;
   const thresholdMet = fixLoopCount >= settings.debugLoopThreshold;
+  // Same-loop join (SPEC §10): a prior escalation record only binds when the
+  // fingerprint it was stamped under equals THIS route's fingerprint — a
+  // different fingerprint's escalatedLane is a different loop, never this
+  // route's spent escalation, and a fingerprint-less record can never be
+  // verified as same-loop (escalate fresh, never fabricate 'blocked').
+  const priorLane = previousRouteSummary?.escalatedLane ?? null;
+  const priorLoopFingerprint = previousRouteSummary?.escalatedRouteFingerprint ?? null;
+  const sameLoop = Boolean(priorLane)
+    && Boolean(priorLoopFingerprint)
+    && priorLoopFingerprint === routeFingerprint;
 
-  // ── not due: preserve a prior fingerprint's escalation, else stay clean ──
+  // ── not due: preserve a same-fingerprint escalation, else stay clean ──
   if (stage === 'off' || !settings.enabled || !settings.laneDeepening || !thresholdMet) {
-    const priorLane = previousRouteSummary?.escalatedLane ?? null;
-    if (priorLane) {
+    if (sameLoop) {
       routeSummary.escalatedLane = priorLane;
       routeSummary.escalateReason = previousRouteSummary.escalateReason ?? null;
+      routeSummary.escalatedRouteFingerprint = priorLoopFingerprint;
       if (previousRouteSummary.escalatedVerificationDepth != null) {
         routeSummary.escalatedVerificationDepth = previousRouteSummary.escalatedVerificationDepth;
       } else {
@@ -274,6 +297,7 @@ export async function applyFixLoopEscalation({
     delete routeSummary.escalatedLane;
     delete routeSummary.escalateReason;
     delete routeSummary.escalatedVerificationDepth;
+    delete routeSummary.escalatedRouteFingerprint;
     return { action: 'clear', routeSummary };
   }
 
@@ -292,18 +316,30 @@ export async function applyFixLoopEscalation({
     }
   };
 
+  // ── blocked is terminal: the same fingerprint already exhausted its
+  // escalation → stay blocked with the prior blocker, no decision-plane
+  // round, no re-escalation (a different fingerprint's 'blocked' record can
+  // never reach here — sameLoop already gates the join).
+  if (sameLoop && priorLane === 'blocked') {
+    routeSummary.escalatedLane = 'blocked';
+    routeSummary.escalateReason = previousRouteSummary.escalateReason ?? null;
+    routeSummary.escalatedRouteFingerprint = priorLoopFingerprint;
+    delete routeSummary.escalatedVerificationDepth;
+    return { action: 'blocked', routeSummary };
+  }
+
   // ── exhausted: the deeper lane already escalated for this fingerprint and
   // the same fingerprint still fails → BLOCKED with the blocker named; never
   // another same-lane retry. escalatedLane is recorded, never promoted to
   // executionMode, so priorLane === currentLane IS the spent-escalation case.
-  const priorLane = previousRouteSummary?.escalatedLane ?? null;
-  if (priorLane && priorLane !== 'blocked') {
+  if (sameLoop) {
     const reason = [
       `blocked: fix-loop-exhausted lane=${priorLane} fixLoopCount=${fixLoopCount}`,
       'blocker=deeper-lane-still-failing (no further same-lane retries — escalate to the human or new evidence)',
     ].join(' ');
     routeSummary.escalatedLane = 'blocked';
     routeSummary.escalateReason = reason;
+    routeSummary.escalatedRouteFingerprint = priorLoopFingerprint;
     delete routeSummary.escalatedVerificationDepth;
     emit({
       kind: 'applied',
@@ -341,9 +377,6 @@ export async function applyFixLoopEscalation({
     } catch {
       batchResult = null;
     }
-    if (!isPlainObject(batchResult)) {
-      batchResult = { status: 'unavailable', fallbackCode: 'adapter-failed', answers: [] };
-    }
   }
 
   const modelLane = batchResult
@@ -379,6 +412,10 @@ export async function applyFixLoopEscalation({
   routeSummary.escalatedLane = lane;
   routeSummary.escalateReason = reason;
   routeSummary.escalatedVerificationDepth = depth;
+  // The escalation record carries THIS route's fingerprint — the next
+  // emission's same-loop join (exhaustion/blocked-terminal/preserve) only
+  // binds a record whose stamped fingerprint still matches.
+  routeSummary.escalatedRouteFingerprint = routeFingerprint;
 
   // Live-symptom hand-off: the escalation destination row is runtime-forensics.
   // While the file is absent the registry degrade applies — playbookLoad:

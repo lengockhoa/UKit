@@ -472,6 +472,11 @@ export async function deriveTaskRoute({
         intentMode,
       },
       previousRouteSummary,
+      // Same-loop join key for the escalation record — the caller supplies it
+      // (the same routeFingerprint the history extractor joins on); absent →
+      // the record is stamped fingerprint-less and can never bind a prior
+      // emission's exhaustion (escalate fresh, never fabricate 'blocked').
+      routeFingerprint,
       config: resolvedRuntimeConfig,
       ask: escalationDecision?.ask
         ?? (escalationClient ? ({ batch }) => escalationClient.requestBatch(batch) : null),
