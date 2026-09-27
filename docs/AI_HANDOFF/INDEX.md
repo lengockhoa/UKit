@@ -4,15 +4,23 @@
 Status values: ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C85 — CLOSED (7/7 approved, pushed through 7ebe3fd3, archived archive/cycle-85/)
+Cycle: C86 — playbook backlog phase 4 (BL-019..BL-026)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C84 | C84 playbook backlog P1+P2 — 9 tasks implemented+approved | - | - | done | - | devin/swe-2 | archive/cycle-84/ |
-|TASK-C85 | C85 playbook backlog P3 (BL-013..018 + advisory fix) — 7 tasks implemented+approved (2 fix rounds) | - | - | done | - | devin/swe-2 | archive/cycle-85/ |
+|TASK-C86-019-BL-019 | Measured reliability → tier selection | - | L | ready | - | - | tasks/TASK-C86-019-BL-019.md |
+|TASK-C86-020-BL-020 | feature-implementation evolution + shared routing/manifest cutover | - | L | ready | - | - | tasks/TASK-C86-020-BL-020.md |
+|TASK-C86-021-BL-021 | refactor playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-021-BL-021.md |
+|TASK-C86-022-BL-022 | performance playbook + unmeasured→investigation discriminator | - | M | ready | - | - | tasks/TASK-C86-022-BL-022.md |
+|TASK-C86-023-BL-023 | runtime-forensics playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-023-BL-023.md |
+|TASK-C86-024-BL-024 | session-pickup playbook + pickup consumers | - | M | ready | - | - | tasks/TASK-C86-024-BL-024.md |
+|TASK-C86-025-BL-025 | verification playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-025-BL-025.md |
+|TASK-C86-026-BL-026 | skill-evaluation playbook end-to-end | - | M | ready | - | - | tasks/TASK-C86-026-BL-026.md |
 
 ## Queued (next cycle)
 
-- BL-019..BL-033 from docs/pstack/c82/UKIT_PLAYBOOK_TASKS.md (roadmap P4–P6), gated on C85's P3 outcomes.
+- BL-027..BL-033 from docs/pstack/c82/UKIT_PLAYBOOK_TASKS.md (roadmap P5–P6):
+  autonomous-run, architecture-decision, migration, release, Agent-VM promotion,
+  release-cluster design, prototype — gated on C86's P4 outcomes.
 
-Updated: 2026-09-28 (C85 closed)
+Updated: 2026-09-28 (C86 planning)

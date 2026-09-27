@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Implement playbook backlog phase 3 — BL-013..BL-018 (session-history extractor, verification map, review decision policy, adaptive cross-check, decision-plane shadow, fix-loop escalation); product code allowed.
+Goal: Implement playbook backlog phase 4 — BL-019..BL-026 (measured-reliability tier selection + 7 playbook end-to-end adopters: feature-implementation, refactor, performance, runtime-forensics, session-pickup, verification, skill-evaluation); product code allowed.
 Base: main
-Phase: done
-Cursor: cycle C85 complete — 7/7 tasks approved (2 fix rounds), pushed through 7ebe3fd3, archived archive/cycle-85/
-Next: next cycle — BL-019..BL-033 (roadmap P4–P6) gated on C85's P3 outcomes on live usage
+Phase: plan
+Cursor: cycle-86 planned — SPEC + PLAN + 8 task files written; validators ran; awaiting independent plan review
+Next: plan review (REVIEW_TARGET_TYPE=plan) → then handoff-implement wave 1 (T-019, T-021, T-023..T-026)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2
