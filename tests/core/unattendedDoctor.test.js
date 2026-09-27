@@ -471,3 +471,108 @@ describe('B3 — placeholder strip before the template .omp/config.yml parse', (
     expect(empty.guard.detail).toBe('guard state: partial (1 deny pattern(s) missing)');
   });
 });
+
+// ---------------------------------------------------------------------------
+// C85 TASK-014 (BL-014) case 4 — a verification recipe that names a harness
+// absent from package.json degrades to a capability-negotiated FALLBACK
+// RECEIPT (the receipt spec is printed verbatim) and a doctor warning row —
+// never a fabricated command, never a blocking failure.
+// ---------------------------------------------------------------------------
+
+import { inspectVerificationRecipe, runDoctor as runDoctorForRecipe } from '../../src/cli/commands/doctor.js';
+
+async function seedVerificationMap(rootDir, map) {
+  const target = path.join(rootDir, '.ukit', 'playbooks', 'verification-map.json');
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  await fs.writeFile(target, typeof map === 'string' ? map : JSON.stringify(map));
+}
+
+const RECIPE_MAP_FIXTURE = {
+  version: 1,
+  playbooks: {
+    'small-feature': {
+      launch: 'l', doctor: 'd', drive: 'dr', expected: 'e',
+      evidence: ['render-observation or IO-case receipt'], cleanup: 'c',
+    },
+  },
+  artifactClasses: {
+    ui: {
+      check: 'render via test:ui',
+      harness: { packageScript: 'test:ui' },
+      fallback: 'receipt class `render-observation` — attest via UKIT_EVIDENCE',
+      evidenceRequired: ['render-observation|io-case'],
+    },
+    cli: {
+      check: 'run via test:cli',
+      harness: { packageScript: 'test:cli' },
+      fallback: 'receipt class `io-case`',
+      evidenceRequired: ['io-case'],
+    },
+  },
+};
+
+describe('verification-map recipe check (case 4 — absent harness)', () => {
+  it('warns on missing harness scripts and returns the fallback receipt spec', async () => {
+    await seedVerificationMap(tmpDir, RECIPE_MAP_FIXTURE);
+    await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({
+      name: 'fixture', scripts: { test: 'vitest', 'test:cli': 'vitest tests/cli' },
+    }));
+
+    const report = await inspectVerificationRecipe({ projectRoot: tmpDir, homeDir: tmpDir });
+
+    expect(report.status).toBe('warn');
+    expect(report.missing).toHaveLength(1);
+    expect(report.missing[0].script).toBe('test:ui');
+    expect(report.missing[0].fallback).toContain('render-observation');
+    // Capability-negotiated: the fallback is a receipt spec, not a runnable command.
+    expect(report.missing[0].fallback).toMatch(/^receipt class/);
+  });
+
+  it('all harnesses present → ok row', async () => {
+    await seedVerificationMap(tmpDir, RECIPE_MAP_FIXTURE);
+    await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({
+      name: 'fixture', scripts: { 'test:ui': 'x', 'test:cli': 'y' },
+    }));
+
+    const report = await inspectVerificationRecipe({ projectRoot: tmpDir, homeDir: tmpDir });
+    expect(report.status).toBe('ok');
+    expect(report.missing).toEqual([]);
+  });
+
+  it('malformed map at every tier → warn row, zero missing entries (fail closed)', async () => {
+    await seedVerificationMap(tmpDir, '{not json');
+    await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({ name: 'x', scripts: {} }));
+
+    const report = await inspectVerificationRecipe({
+      projectRoot: tmpDir,
+      homeDir: tmpDir,
+      builtinPath: path.join(tmpDir, 'absent-builtin.json'),
+    });
+    expect(report.status).toBe('warn');
+    expect(report.missing).toEqual([]);
+    expect(report.reason).toBeTruthy();
+  });
+
+  it('runDoctor prints the advisory row with the fallback spec and never a fabricated command', async () => {
+    await seedVerificationMap(tmpDir, RECIPE_MAP_FIXTURE);
+    await fs.writeFile(path.join(tmpDir, 'package.json'), JSON.stringify({ name: 'x', scripts: {} }));
+
+    const lines = [];
+    const logSpy = vi.spyOn(console, 'log').mockImplementation((line) => { lines.push(String(line)); });
+    try {
+      await runDoctorForRecipe({
+        packageRoot: PACKAGE_ROOT,
+        projectRoot: tmpDir,
+        argv: [],
+        ompPath: MISSING_OMP,
+      });
+    } finally {
+      logSpy.mockRestore();
+      process.exitCode = undefined;
+    }
+
+    const recipeRows = lines.filter((line) => /verification[- ]map|test:ui|render-observation/.test(line));
+    expect(recipeRows.join('\n')).toContain('test:ui');
+    expect(recipeRows.join('\n')).toContain('render-observation');
+  });
+});

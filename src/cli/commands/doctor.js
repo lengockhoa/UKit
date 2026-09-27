@@ -31,6 +31,10 @@ import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencode
 import { buildUserPaths } from '../../core/userPaths.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
+import {
+  inspectVerificationMap,
+  doctorRecipeCheck,
+} from '../../index/verificationMap.js';
 
 import { resolveSeamStages } from '../../core/observability/rollout.js';
 import {
@@ -367,6 +371,53 @@ function flightRecorderJson(flightRecorder) {
   };
 }
 
+
+// TASK-C85-014 (BL-014): recipe-vs-package.json check. A verification recipe
+// whose named harness script is absent degrades to a capability-negotiated
+// fallback RECEIPT — the report returns the receipt spec verbatim and never
+// fabricates a runnable command. Advisory row only: a missing/malformed map
+// or an absent harness warns, it never fails the doctor run.
+export async function inspectVerificationRecipe({ projectRoot, homeDir = null, builtinPath = null } = {}) {
+  const inspection = await inspectVerificationMap({ projectRoot, homeDir, builtinPath });
+  if (!inspection.map) {
+    return {
+      status: 'warn',
+      label: `verification-map recipes: unavailable (${inspection.reason || 'no-map'})`,
+      detail: 'guard and stop gate fall back to pre-map verification behavior',
+      remedy: 'Run ukit install to seed ~/.ukit/playbooks/verification-map.json',
+      missing: [],
+      checked: 0,
+      source: null,
+      reason: inspection.reason || 'no-map',
+    };
+  }
+  let scripts = {};
+  try {
+    const pkg = JSON.parse(await fs.readFile(path.join(projectRoot, 'package.json'), 'utf8'));
+    scripts = pkg?.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : {};
+  } catch {
+    scripts = {};
+  }
+  const check = doctorRecipeCheck({ map: inspection.map, packageJsonScripts: scripts });
+  if (check.missing.length === 0) {
+    return {
+      status: 'ok',
+      label: `verification-map recipes: ${check.checked} harness script(s) present`,
+      missing: [],
+      checked: check.checked,
+      source: inspection.source,
+      reason: null,
+    };
+  }
+  return {
+    status: 'warn',
+    label: `verification-map recipes: ${check.missing.length} harness script(s) absent from package.json`,
+    missing: check.missing,
+    checked: check.checked,
+    source: inspection.source,
+    reason: 'absent-harness',
+  };
+}
 export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir = os.homedir(), ompPath = 'omp' }) {
   const unknownFlags = argv.filter((flag) => !KNOWN_FLAGS.has(flag));
   if (unknownFlags.length > 0) {
@@ -712,6 +763,27 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   // enters `checks` or `projectChecks` and cannot move the exit code.
   printCodexSurfaceSection(await inspectCodexSurface({ projectRoot, packageRoot }));
 
+
+  // TASK-C85-014 (BL-014) — verification-map recipe check. Advisory only:
+  // warn rows never enter the blocking set and never fabricate a command —
+  // a recipe naming an absent harness prints its fallback RECEIPT spec.
+  {
+    const recipe = await inspectVerificationRecipe({ projectRoot, homeDir });
+    console.log('[UKit] Verification-map checks (advisory — does not affect exit code):');
+    const sev = recipe.status === 'warn' ? ' (warning)' : '';
+    console.log(`[UKit]   ${ok(recipe.status === 'ok')}  ${recipe.label}${sev}`);
+    if (recipe.detail) console.log(`[UKit]      detail: ${recipe.detail}`);
+    for (const entry of recipe.missing ?? []) {
+      console.log(`[UKit]      missing: ${entry.artifactClass} → package.json script '${entry.script}'`);
+      if (entry.fallback) console.log(`[UKit]      fallback: ${entry.fallback}`);
+    }
+    if (recipe.remedy && recipe.status === 'warn') {
+      console.log(`[UKit]      remedy: ${recipe.remedy}`);
+    }
+    if (recipe.status === 'warn' && recipe.reason === 'absent-harness') {
+      console.log('[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.');
+    }
+  }
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);
   }

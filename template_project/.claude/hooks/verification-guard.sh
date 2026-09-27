@@ -547,6 +547,91 @@ await observeSmallFeatureDoneCriteria({
   state,
 });
 
+// --- BL-014 (TASK-C85-014): verification-map recipe findings ---------------
+// The guard consults the same verification-map the stop gate consumes: the
+// artifact class of the current change resolves a recipe whose
+// evidenceRequired[] classes become `recipe-evidence` playbook-finding
+// receipts (latest status banked per class). Unclassifiable diffs and
+// missing/malformed maps yield NO recipe → existing behavior unchanged.
+// Findings stay advisory — the guard never hard-blocks.
+const UKIT_INDEX_DIR = path.join(runtimeDir || '.', '..', 'index');
+let verificationMapModulePromise = null;
+function loadVerificationMapModule() {
+  if (!verificationMapModulePromise) {
+    verificationMapModulePromise = (async () => {
+      const modulePath = path.join(UKIT_INDEX_DIR, 'verification-map.mjs');
+      try {
+        await fs.access(modulePath);
+        return await import(pathToFileURL(modulePath).href);
+      } catch {
+        return null;
+      }
+    })();
+  }
+  return verificationMapModulePromise;
+}
+
+async function observeVerificationRecipe({ projectRoot, payload, state }) {
+  const route = state?.routeSummary;
+  const playbookId = route?.playbookId || null;
+  if (!playbookId) return; // no playbook route → no recipe consult at all
+  const mapModule = await loadVerificationMapModule();
+  if (!mapModule) return;
+
+  const gitLines = readGitChangedPaths(projectRoot);
+  if (gitLines === null) return; // no git answer → no classification, no recipe
+  const changedPaths = gitLines.map((line) => line.replace(/^(..)\s+/, ''));
+  const artifactClass = mapModule.classifyArtifactClass(changedPaths);
+  if (!artifactClass) return; // unknown class → pre-map behavior (case 5)
+
+  const map = await mapModule.loadVerificationMap({ projectRoot });
+  if (!map) return; // absent/malformed map → fail closed, no recipe
+  const recipe = await mapModule.recipeForArtifact({ playbookId, artifactClass, map });
+  if (!recipe || !Array.isArray(recipe.evidenceRequired) || recipe.evidenceRequired.length === 0) {
+    return; // recipe resolved but demands nothing (e.g. docs)
+  }
+
+  const ledgerModule = await loadLedgerModule();
+  const ledger = await readSessionLedger(projectRoot, payload, ledgerModule);
+  if (!ledgerModule || typeof ledgerModule.recordLedgerEvent !== 'function') return;
+
+  for (const requiredClass of recipe.evidenceRequired) {
+    const satisfied = mapModule.receiptEvidenceSatisfied(requiredClass, ledger || {});
+    try {
+      await ledgerModule.recordLedgerEvent(
+        {
+          type: 'receipt',
+          receipt: {
+            ts: Date.now(),
+            kind: 'playbook-finding',
+            success: true,
+            class: requiredClass,
+            status: satisfied ? 'satisfied' : 'missing',
+            detail: satisfied
+              ? `recipe ${artifactClass}: receipt class ${requiredClass} satisfied`
+              : `recipe ${artifactClass}: receipt class ${requiredClass} not yet evidenced — check: ${recipe.check || 'run the recipe check'}${recipe.fallback ? `; fallback: ${recipe.fallback}` : ''}`,
+          },
+        },
+        {
+          projectRoot,
+          payload,
+          harness: process.env.UKIT_HARNESS || 'claude',
+          routeState: state,
+          deadlineMs: Math.min(800, Math.max(200, HOOK_DEADLINE_MS - 400)),
+        },
+      );
+    } catch {
+      // Advisory finding — a failed write must never affect the command path.
+    }
+  }
+}
+
+await observeVerificationRecipe({
+  projectRoot: process.env.PROJECT_ROOT || process.cwd(),
+  payload,
+  state,
+});
+
 const primaryCommands = unique((
   routeSummary?.primaryCommands?.length
     ? routeSummary.primaryCommands

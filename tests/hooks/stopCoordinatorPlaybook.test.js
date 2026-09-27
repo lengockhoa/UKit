@@ -369,3 +369,103 @@ describe('bug-fix playbook merge pass', () => {
     expect(playbook).toContain('Reply: what was broken, root cause, fix, how verified');
   });
 });
+
+// ─── C85 TASK-014 (BL-014): recipe evidenceRequired consult ────────────────
+// The stop gate stays the single authority; the resolved verification recipe
+// is an advisory INPUT stamped onto routeSummary by evaluateCompletionPolicy
+// (guard-side coverage lives in verificationGuardPlaybook.test.js). Here the
+// evaluator contract itself is pinned: recipe evidence classes join
+// requiredEvidence, a docs recipe demands nothing (case 3 — no block for
+// missing tests), and an attested receipt satisfies the ui recipe.
+
+const RECIPE_UI_STATE = {
+  requestKey: 'req-recipe-ui',
+  routingContext: { lastExplicitUserPromptText: 'create the settings panel' },
+  routeSummary: {
+    executionMode: 'local-build',
+    playbookId: 'small-feature',
+    executionContract: {
+      completionEvidence: ['write-evidence', 'verification-evidence'],
+    },
+    verificationRecipe: {
+      artifactClass: 'ui',
+      check: 'render via test:ui',
+      fallback: 'receipt class `render-observation`',
+      evidenceRequired: ['render-observation|io-case'],
+    },
+  },
+};
+
+const WRITE_ONLY_LEDGER = {
+  writeAttempted: true,
+  writeSucceeded: true,
+  receipts: [{ ts: 1, kind: 'write', success: true, file: 'src/components/Panel.jsx' }],
+};
+
+describe('verification-map recipe evidence at the completion gate (TASK-C85-014)', () => {
+  it('ui recipe: missing render/IO receipt keeps the gate blocking and names the class', () => {
+    const result = evaluateCompletion({ state: RECIPE_UI_STATE, ledger: WRITE_ONLY_LEDGER });
+
+    expect(result.complete).not.toBe(true);
+    expect(result.missingEvidence).toEqual(
+      expect.arrayContaining(['render-observation|io-case']),
+    );
+    expect(result.reason).toContain('render-observation|io-case');
+  });
+
+  it('ui recipe satisfied by an attested render receipt (either alternative counts)', () => {
+    const ledger = {
+      ...WRITE_ONLY_LEDGER,
+      verificationAttempted: true,
+      verificationSucceeded: true,
+      targetedVerificationSucceeded: true,
+      receipts: [
+        ...WRITE_ONLY_LEDGER.receipts,
+        {
+          ts: 2, kind: 'verification', success: true,
+          command: 'node scripts/render-panel.mjs',
+          evidence: { class: 'io-case', surface: 'node scripts/render-panel.mjs' },
+        },
+      ],
+    };
+    const result = evaluateCompletion({ state: RECIPE_UI_STATE, ledger });
+
+    expect(result.complete).toBe(true);
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('case 3: docs recipe demands no verification evidence — satisfied contract completes', () => {
+    const docsState = {
+      ...RECIPE_UI_STATE,
+      routeSummary: {
+        ...RECIPE_UI_STATE.routeSummary,
+        // A docs-scope route carries the write-only completion contract — the
+        // point of the recipe is that it does NOT add a test-run demand.
+        executionContract: { completionEvidence: ['write-evidence'] },
+        verificationRecipe: {
+          artifactClass: 'docs',
+          check: 'skim rendered prose',
+          fallback: 'receipt class `doc-render`',
+          evidenceRequired: [],
+        },
+      },
+    };
+    const result = evaluateCompletion({ state: docsState, ledger: WRITE_ONLY_LEDGER });
+
+    expect(result.complete).toBe(true);
+    expect(result.missingEvidence).toEqual([]);
+  });
+
+  it('a playbook-finding satisfied receipt also satisfies the recipe class', () => {
+    const ledger = {
+      ...WRITE_ONLY_LEDGER,
+      receipts: [
+        ...WRITE_ONLY_LEDGER.receipts,
+        { ts: 2, kind: 'playbook-finding', success: true, class: 'render-observation|io-case', status: 'satisfied' },
+      ],
+    };
+    const result = evaluateCompletion({ state: RECIPE_UI_STATE, ledger });
+
+    expect(result.missingEvidence).not.toContain('render-observation|io-case');
+  });
+});

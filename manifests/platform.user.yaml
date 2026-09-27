@@ -84,3 +84,17 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  # C85 TASK-014 (BL-014): the verification-map table ships beside the
+  # playbooks — JSON, not markdown, so hook consumers query it via the
+  # verification-map.mjs reader instead of parsing prose.
+  - id: user-playbook-verification-map
+    type: config
+    sourceTemplate: playbooks/verification-map.json
+    targetPath: playbooks/verification-map.json
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
