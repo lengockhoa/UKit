@@ -14,8 +14,13 @@ import {
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
-import { resolvePlaybookRoute } from './playbookRegistry.js';
+import { resolvePlaybookRoute, loadRegistry } from './playbookRegistry.js';
 import { extractHistorySignalsAsync } from './sessionHistoryExtractor.js';
+import { createDecisionClient } from '../decision/client.js';
+import {
+  applyFixLoopEscalation,
+  isFixLoopEscalationDue,
+} from './fixLoopEscalation.js';
 import {
   ROUTE_VERSION,
   ROUTE_CONTRACT_VERSION,
@@ -222,6 +227,13 @@ export async function deriveTaskRoute({
   // bounded history extractor. Absent → historySignals degrades (zeroed struct
   // with degraded:true), never throws, ≤50ms tail read.
   transcriptPath = null,
+  // BL-018: prior emission for the same route — the fix-loop escalation's
+  // exhaustion check reads its escalatedLane. Absent → first emission.
+  previousRouteSummary = null,
+  // BL-018: injected seams for the lane-deepening decision + registry check
+  // ({ask, appendReceipt, runtimeForensicsPresent}); absent → real client +
+  // real registry. decisions.tsv rows are a caller concern on this surface.
+  escalationDecision = null,
   requestKey = null,
   routeFingerprint = null,
 } = {}) {
@@ -426,6 +438,55 @@ export async function deriveTaskRoute({
     delete routeSummary.fastPathKind;
   }
   const approachSelector = routeSummary?.approachSelector ?? null;
+
+  // BL-018 (SPEC FR-006): fix-loop escalation — the same transition the hook
+  // path runs in route-task.mjs. historySignals.fixLoopCount is
+  // fingerprint-joined (same routeFingerprint/requestKey, never session-wide);
+  // at debugLoopThreshold the lane deepens via the laneDeepening/
+  // verificationDepth question, endpoint-down → deterministic fallback
+  // (fallback:tier-bump), deeper-lane exhaustion → BLOCKED. Additive
+  // escalatedLane/escalateReason/escalatedVerificationDepth fields — identical
+  // names on both surfaces.
+  const laneEscalationDue = isFixLoopEscalationDue({
+    historySignals: routeSummary.historySignals,
+    config: resolvedRuntimeConfig,
+  });
+  if (laneEscalationDue) {
+    const escalationClient = escalationDecision?.ask
+      ? null
+      : createDecisionClient({
+          config: resolvedRuntimeConfig,
+          transport: decisionPlaneOptions?.transport,
+          env: decisionPlaneOptions?.env,
+          projectRoot: absoluteRoot,
+          homeDir,
+          now: decisionPlaneOptions?.now,
+        });
+    await applyFixLoopEscalation({
+      routeSummary,
+      routingContext: {
+        promptText: normalizedPrompt,
+        commandText: normalizedCommand,
+        targetFile: normalizedTarget,
+        taskType: inferredTaskType,
+        intentMode,
+      },
+      previousRouteSummary,
+      config: resolvedRuntimeConfig,
+      ask: escalationDecision?.ask
+        ?? (escalationClient ? ({ batch }) => escalationClient.requestBatch(batch) : null),
+      appendReceipt: escalationDecision?.appendReceipt ?? null,
+      runtimeForensicsPresent: escalationDecision?.runtimeForensicsPresent
+        ?? await (async () => {
+          try {
+            const records = await loadRegistry({ projectRoot: absoluteRoot, homeDir });
+            return records.some((record) => record?.frontmatterValid && record?.playbookId === 'runtime-forensics');
+          } catch {
+            return false;
+          }
+        })(),
+    });
+  }
 
   // TASK-004 (SPEC §5 FR-008/FR-009): decision-plane hook. Stage resolves via
   // the shared resolver — absent/malformed → 'off' → zero cost, byte-identical

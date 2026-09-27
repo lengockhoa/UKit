@@ -79,23 +79,22 @@ describe('collectFeedbackEvents', () => {
     expect(result.byKind.rescue).toBe(1);
   });
 
-  it('derives a re-route event for consecutive same-fingerprint entries with different mode', async () => {
-    const fp = 'fp-1';
-    const target = 'src/a.js';
+  it('derives a re-route event for consecutive same-routeFingerprint entries with different mode', async () => {
+    const fp = 'routefp-1';
     // audit is newest-first: index 0 is the later entry
     await writeAudit([
       auditEntry({
         ts: Date.UTC(2026, 8, 20, 1),
         requestKey: 'route-v3:rr2',
-        promptFingerprint: fp,
-        targetFile: target,
+        routeFingerprint: fp,
+        promptFingerprint: 'prompt-same',
         executionMode: 'shared-edit',
       }),
       auditEntry({
         ts: Date.UTC(2026, 8, 20, 0),
         requestKey: 'route-v3:rr1',
-        promptFingerprint: fp,
-        targetFile: target,
+        routeFingerprint: fp,
+        promptFingerprint: 'prompt-same',
         executionMode: 'local-fix',
       }),
     ]);
@@ -103,7 +102,37 @@ describe('collectFeedbackEvents', () => {
     const reroute = result.events.find((e) => e.kind === 're-route');
     expect(reroute).toBeTruthy();
     expect(reroute.detail).toBe('local-fix→shared-edit');
+    expect(reroute.routeFingerprint).toBe(fp);
     expect(result.byKind['re-route']).toBe(1);
+  });
+
+
+  // C85 TASK-C85-018 (BL-018) case 3: the re-route join is routeFingerprint,
+  // not promptFingerprint + targetFile — same prompt retargeted onto a
+  // different route fingerprint is a DIFFERENT symptom, never a re-route and
+  // never counted toward the fix loop.
+  it('does not join re-routes across different routeFingerprints — same prompt, different fingerprint is a different symptom', async () => {
+    await writeAudit([
+      auditEntry({
+        ts: Date.UTC(2026, 8, 20, 1),
+        requestKey: 'route-v3:rrB',
+        routeFingerprint: 'routefp-B',
+        promptFingerprint: 'prompt-same',
+        targetFile: 'src/a.js',
+        executionMode: 'shared-edit',
+      }),
+      auditEntry({
+        ts: Date.UTC(2026, 8, 20, 0),
+        requestKey: 'route-v3:rrA',
+        routeFingerprint: 'routefp-A',
+        promptFingerprint: 'prompt-same',
+        targetFile: 'src/a.js',
+        executionMode: 'local-fix',
+      }),
+    ]);
+    const result = await collectFeedbackEvents(tmpDir);
+    expect(result.events.find((e) => e.kind === 're-route')).toBeUndefined();
+    expect(result.byKind['re-route']).toBe(0);
   });
 
   it('returns zeroed result when telemetry is missing, never throws', async () => {

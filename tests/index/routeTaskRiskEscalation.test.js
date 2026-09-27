@@ -260,3 +260,112 @@ describe('routeTask — escalate= segment (FR-005)', () => {
     ).rejects.toThrow();
   });
 });
+
+// ─── C85 TASK-C85-018 (BL-018): fix-loop escalation — fingerprint join ──────
+// Same-symptom detection joins on routeFingerprint/requestKey via
+// historySignals.fixLoopCount — never session-wide counters. At
+// debugLoopThreshold (default 2) the route deepens: escalatedLane +
+// escalateReason + escalatedVerificationDepth; different fingerprints never
+// trip; threshold-1 stays clean; canonical↔mirror identical.
+
+const FIX_LOOP_CONFIG = {
+  routing: { escalation: { stage: 'default' } },
+  decisionPlane: { enabled: true, stage: 'off' },
+};
+
+function loopSummaryFor(count = 2, executionMode = 'local-fix') {
+  return {
+    executionMode,
+    historySignals: {
+      priorAttemptCount: count,
+      fixLoopCount: count,
+      sameSymptomReask: count > 0,
+      correctionEvents: 0,
+      degraded: false,
+    },
+  };
+}
+
+describe('BL-018 fix-loop escalation (TASK-C85-018)', () => {
+  it('case 1: two same-fingerprint failures → escalate fires + deeper-lane record', async () => {
+    const { applyFixLoopEscalation } = await import(
+      '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs'
+    );
+    const routeSummary = loopSummaryFor(2, 'local-fix');
+    const receipts = [];
+    const result = await applyFixLoopEscalation({
+      routeSummary,
+      config: FIX_LOOP_CONFIG,
+      appendReceipt: (receipt) => receipts.push(receipt),
+    });
+    expect(result.action).toBe('escalate');
+    expect(routeSummary.escalatedLane).toBe('find-cause');
+    expect(routeSummary.escalateReason).toContain('fixLoopCount=2');
+    expect(routeSummary.escalateReason).toContain('fingerprint-joined');
+    expect(receipts[0].decisionKeys).toContain('lane.deepening.v1');
+    expect(receipts[0].decisionKeys).toContain('verification.depth.v1');
+  });
+
+  it('case 3: attempts on different fingerprints never trip — join is per-fingerprint only', async () => {
+    const { applyFixLoopEscalation, isFixLoopEscalationDue } = await import(
+      '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs'
+    );
+    // Session-wide failure noise (priorAttemptCount/correctionEvents high)
+    // with fixLoopCount 0 for THIS routeFingerprint → no escalation.
+    const routeSummary = {
+      executionMode: 'local-fix',
+      historySignals: {
+        priorAttemptCount: 12,
+        fixLoopCount: 0,
+        sameSymptomReask: false,
+        correctionEvents: 7,
+        degraded: false,
+      },
+    };
+    expect(isFixLoopEscalationDue({
+      historySignals: routeSummary.historySignals,
+      config: FIX_LOOP_CONFIG,
+    })).toBe(false);
+    const result = await applyFixLoopEscalation({ routeSummary, config: FIX_LOOP_CONFIG });
+    expect(result.action).toBe('clear');
+    expect(routeSummary.escalatedLane).toBeUndefined();
+  });
+
+  it('case 5: threshold boundary — count 1 clean, count ≥ 2 escalates', async () => {
+    const { applyFixLoopEscalation, isFixLoopEscalationDue } = await import(
+      '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs'
+    );
+    for (const [count, escalates] of [[1, false], [2, true], [4, true]]) {
+      const routeSummary = loopSummaryFor(count, 'local-fix');
+      expect(isFixLoopEscalationDue({
+        historySignals: routeSummary.historySignals,
+        config: FIX_LOOP_CONFIG,
+      })).toBe(escalates);
+      const result = await applyFixLoopEscalation({ routeSummary, config: FIX_LOOP_CONFIG });
+      expect(result.action === 'escalate').toBe(escalates);
+    }
+  });
+
+  it('case 8: canonical ↔ mirror produce identical escalation fields', async () => {
+    const canonical = await import('../../src/index/fixLoopEscalation.js');
+    const mirror = await import(
+      '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs'
+    );
+    const canonicalSummary = loopSummaryFor(2, 'shared-edit');
+    const mirrorSummary = loopSummaryFor(2, 'shared-edit');
+    await canonical.applyFixLoopEscalation({
+      routeSummary: canonicalSummary,
+      config: FIX_LOOP_CONFIG,
+      now: () => 1700000000000,
+    });
+    await mirror.applyFixLoopEscalation({
+      routeSummary: mirrorSummary,
+      config: FIX_LOOP_CONFIG,
+      now: () => 1700000000000,
+    });
+    expect(mirrorSummary.escalatedLane).toBe(canonicalSummary.escalatedLane);
+    expect(mirrorSummary.escalateReason).toBe(canonicalSummary.escalateReason);
+    expect(mirrorSummary.escalatedVerificationDepth)
+      .toBe(canonicalSummary.escalatedVerificationDepth);
+  });
+});

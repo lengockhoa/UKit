@@ -454,7 +454,14 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       },
       escalation: {
         enabled: true,
+        // C85 BL-018: fix-loop repeat counting joins on routeFingerprint/
+        // requestKey (historySignals.fixLoopCount) — never session-wide
+        // counters (GAP M12). At debugLoopThreshold the lane deepens through
+        // the laneDeepening/verificationDepth decision; laneDeepening:false
+        // keeps the tier-bump ladder only. debugLoopThreshold is the shared
+        // threshold for tier-bump AND lane escalation.
         debugLoopThreshold: 2,
+        laneDeepening: true,
         tierOrder: ['lite', 'code', 'smart'],
         cap: 'smart',
       },

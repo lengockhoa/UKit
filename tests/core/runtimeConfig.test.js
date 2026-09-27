@@ -1220,3 +1220,68 @@ describe('crossCheck section (BL-016)', () => {
     expect(validateRuntimeConfig(config).valid).toBe(true);
   });
 });
+
+describe('C85 BL-018 — fix-loop escalation threshold semantics (case 5)', () => {
+  it('ships debugLoopThreshold 2 + laneDeepening on, fingerprint-joined', async () => {
+    const { resolveFixLoopEscalationConfig, isFixLoopEscalationDue } = await import(
+      '../../src/index/fixLoopEscalation.js'
+    );
+    const defaults = buildDefaultRuntimeConfig();
+
+    expect(defaults.orchestration.escalation.debugLoopThreshold).toBe(2);
+    expect(defaults.orchestration.escalation.laneDeepening).toBe(true);
+
+    const settings = resolveFixLoopEscalationConfig(defaults);
+    expect(settings).toEqual({ enabled: true, debugLoopThreshold: 2, laneDeepening: true });
+  });
+
+  it('threshold-1 vs threshold vs threshold+1 — only ≥ threshold trips', async () => {
+    const { isFixLoopEscalationDue } = await import('../../src/index/fixLoopEscalation.js');
+    const config = buildDefaultRuntimeConfig();
+    for (const [count, due] of [[0, false], [1, false], [2, true], [5, true]]) {
+      expect(
+        isFixLoopEscalationDue({
+          historySignals: { fixLoopCount: count, degraded: false },
+          config,
+        }),
+        `fixLoopCount=${count}`,
+      ).toBe(due);
+    }
+  });
+
+  it('a custom debugLoopThreshold rescales the trip point; laneDeepening:false disables only the lane path', async () => {
+    const { resolveFixLoopEscalationConfig, isFixLoopEscalationDue } = await import(
+      '../../src/index/fixLoopEscalation.js'
+    );
+    const custom = {
+      orchestration: { escalation: { debugLoopThreshold: 4 } },
+    };
+    expect(resolveFixLoopEscalationConfig(custom).debugLoopThreshold).toBe(4);
+    expect(isFixLoopEscalationDue({
+      historySignals: { fixLoopCount: 3 },
+      config: custom,
+    })).toBe(false);
+    expect(isFixLoopEscalationDue({
+      historySignals: { fixLoopCount: 4 },
+      config: custom,
+    })).toBe(true);
+
+    const noLane = { orchestration: { escalation: { debugLoopThreshold: 2, laneDeepening: false } } };
+    expect(isFixLoopEscalationDue({
+      historySignals: { fixLoopCount: 9 },
+      config: noLane,
+    })).toBe(false);
+  });
+
+  it('malformed/zero/negative threshold values fall back to the default 2', async () => {
+    const { resolveFixLoopEscalationConfig } = await import('../../src/index/fixLoopEscalation.js');
+    for (const bad of [0, -3, 'two', NaN, null]) {
+      expect(
+        resolveFixLoopEscalationConfig({
+          orchestration: { escalation: { debugLoopThreshold: bad } },
+        }).debugLoopThreshold,
+        `bad=${String(bad)}`,
+      ).toBe(2);
+    }
+  });
+});
