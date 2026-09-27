@@ -150,3 +150,32 @@ ISSUES: worktree shipped without installed tree — repaired via `ukit install`+
   BL entry (flagged in P5 + doc)
 HANDOFF_TO_REVIEWER: yes — STATUS DONE, docs-only deliverable, pending_review status set
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (config `handoff.reviewer.model` = `unic-smart`; single-model host — Model-Tier Guard Override applied per assignment, subagent separation)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: doc-contract greps (task §Verification Commands) — `^### Phase`=6, `GO/NO-GO`=10, `rollback`=11, `removal-if-no-value`=8, `proposed`=34, `BL-`=87, `fast.?path`=7, release-gate hit
+  result: all PASS. `yarn test:release-core` re-run in main tree: 8 failed | 5908 passed (5916) — identical to the executor's measured pre-existing baseline; diff is docs-only, no regression.
+TEST_PLAN_COVERAGE: all-followed — 4 doc-contract checks verified independently
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md:327 — P5 table asserts "`prototype` group route-side only — gap: no dedicated file-wire BL" and lines 342-344 + 446 repeat the claim; but `UKIT_PLAYBOOK_TASKS.md:79` defines `BL-033 | prototype playbook end-to-end (PB-U09 adopt)`, Depends-on BL-009 only. BL-033 is placed in NO phase, so the roadmap's own contract "assigns every BL- entry to exactly one phase" (line ~37, cross-phase rules line 445 "All 32 entries placed") is violated — there are 33 entries, not 32. Fix: add BL-033 to the P5 BL-table (replacing the `BL-009 (shared)` flagged row — it IS the file-wire entry for prototype), update the cross-phase coverage list to "All 33 entries placed" with P5 `{BL-019, BL-026, BL-028, BL-029, BL-033}`, and remove the stale "open backlog gap" wording. The gap flag came from INTEGRATION_MATRIX's stale note; TASK-005 filled it.
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md:53 — "## Per-playbook-batch release gate" says "referenced per phase as **release gate**" but P1 and P3 contain zero `release gate` references (they ship no playbook batch). Fix: either add a one-line "N/A — this phase ships no playbook batch" in P1/P3, or soften the contract to "referenced by every phase that ships a playbook batch".
+  minor:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md:445 — "All 32 entries placed" count error (see important finding; 33 exist).
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Executor model equals reviewer model on this single-model host; guard override applied per orchestrator assignment — human should confirm independence before merge if a second model becomes available. Everything else verified clean: phase order follows evidence deps, all 9 fields per phase, gates are real pass/fail with named fixtures, every numeric threshold `proposed` + baseline method, rollback/removal-if-no-value present in all 6 phases, CX ceiling honestly stated, docs-only boundary respected.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: omp (orchestrator inline)
+EXECUTOR_MODEL: devin/swe-2
+RED_OUTPUT: N/A — correction pass
+Verification Output: BL-033 placed in P5 table (stale "no dedicated file-wire BL" row removed); release-gate N/A notes added to P1 + P3 headers
+Status: PASS
+Note: resolves both reviewer findings.

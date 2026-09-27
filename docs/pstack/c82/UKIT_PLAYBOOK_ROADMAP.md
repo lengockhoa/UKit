@@ -72,6 +72,8 @@ referenced per phase as **release gate**:
 
 ### Phase 1 (P1) — Join/route↔outcome fix: repair the measurement floor and end router split-brain
 
+> Release gate: N/A — P1 ships no playbook files; gate applies from P2 onward.
+
 | BL- | Scope in this phase | Type |
 |---|---|---|
 | BL-003 | Route-audit `skillIds`+`routeFingerprint` schema fix | confirmed-bug-fix |
@@ -194,6 +196,8 @@ referenced per phase as **release gate**:
   wrongly is worse than none.
 
 ### Phase 3 (P3) — Verification map + evidence gate + review policy (incl. adaptive cross-check + history signals)
+
+> Release gate: N/A for P3's core machinery; applies to any playbook file shipped alongside.
 
 | BL- | Scope in this phase | Type |
 |---|---|---|
@@ -324,7 +328,7 @@ referenced per phase as **release gate**:
 | BL-028 | architecture-decision playbook (no-source, UKit-side design) | new-capability |
 | BL-029 | migration playbook (no-source, UKit-side design) | new-capability |
 | BL-019 | Measured reliability → tier selection (role-based model routing) | new-capability |
-| BL-009 (shared) | `prototype` group route-side only — **gap: no dedicated file-wire BL** | flagged |
+| BL-033 | prototype playbook end-to-end (PB-U09 adopt) | new-capability |
 
 - **Hypothesis.** The measurement spine pays for itself: fixture-scored evaluation turns
   "did this change help" from a vibe into a recorded comparison (and supplies the

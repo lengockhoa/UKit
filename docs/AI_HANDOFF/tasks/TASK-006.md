@@ -159,3 +159,25 @@ HANDOFF_TO_REVIEWER: yes — Status set to pending_review in INDEX.md; executor 
   devin/swe-2, reviewer must differ per host capability.
 NEXT: ready for review
 ```
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: task §Verification Commands 1-5 re-run verbatim + `yarn test:release-core` in main tree
+  result: doc-contract greps all PASS (sections 6/6; E-rows 28 ≥15; all 9 case classes; failure-mode + rigor greps hit; confusable=19); release-core 8 fail/5916 — ALL pre-existing CLAUDE.md/AGENTS.md render byte-parity drift (DOC-102/DOC-104), zero touch docs/pstack or this task's files
+TEST_PLAN_COVERAGE: all-followed — all 5 §Test Cases doc-contract checks verified by direct re-run; RED_OUTPUT acceptable (doc deliverable, pre-write `test -f` absence is the documented RED marker)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: docs/pstack/c82/EVAL_MATRIX.md:248 — WS-1 intake cites `settings.json:77` for UserPromptSubmit; that line is the PreToolUse Edit|Write command in shipped files (live .claude/settings.json:127-132; template .claude/settings.json:130). Correct anchor: :130 (template) / :132 (live).
+    - file: docs/pstack/c82/EVAL_MATRIX.md:252 — WS-1 s02 cites `settings.json:130` for PreToolUse Edit|Write; that line is the UserPromptSubmit command (template :77, live :79). The two citations are swapped.
+    - file: docs/pstack/c82/EVAL_MATRIX.md:267 — WS-2 s05 cites `route-task.mjs:1875-1877` for "deterministic tier-bump fallback semantics"; those lines are the M07 decision-shadow comment. The real deterministic fallback consumers are route-task.mjs:1614-1643 (per TASKS BL-018). Wrong code anchor; right mechanism name.
+    - file: docs/pstack/c82/EVAL_MATRIX.md:255 — `unverified` subagent consumption echoes ARCH's term; hostCapabilities.yaml:22 actually says `subagents: { state: unknown }`. Inherited ARCH drift, not a new error — flag for TASK-008/011 to reconcile terminology.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Executor==reviewer model (devin/swe-2) expected on this single-model host per PLAN.md §Model-Tier Guard Override (since C52); independence preserved via subagent separation + fresh re-run — doc-contract commands re-run, DRAFTS step ordinals + ARCH Path cells + TM baselines + ARCH scenario/case labels verified directly; 4 citation-precision defects found that greps can't catch. Release-core failures are a pre-existing repo defect (stale rendered artifacts committed pre-range) — unrelated to this docs-only diff; flag for the wave-boundary pass.
