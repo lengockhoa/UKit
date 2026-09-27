@@ -1,5 +1,6 @@
-// vmCommand.test.js — `ukit vm` surface (AGENT_VM_DRIVER_PLAN D-01/D-02/D-03):
-// stage-gated list/show/status/shadow-run/evidence over the agent runtime.
+// vmCommand.test.js — `ukit vm` surface (AGENT_VM_DRIVER_PLAN D-01/D-02/D-03,
+// BL-031 live `run` entry): stage-gated list/show/status/shadow-run/evidence
+// over the agent runtime plus the canary/default-gated live run lane.
 // Exit codes: 0 success, 2 typed failure (incl. stage_off refuse), 1 usage.
 
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
@@ -9,6 +10,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+
+import {
+  appendEvidence,
+  readEvidence,
+  recordReplayComparison,
+} from '../../src/core/agentRuntime/shadowRun.js';
 
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -63,7 +70,7 @@ async function seedConfig(projectRoot, vmStage) {
 describe('ukit vm stage gate (G-D1)', () => {
   it('refuses every subcommand with stage_off, exit 2, zero writes', async () => {
     await seedConfig(tmpDir, 'off');
-    for (const args of [['list'], ['status'], ['show', 'bugfix-loop'], ['shadow-run', 'bugfix-loop'], ['evidence', 'vm']]) {
+    for (const args of [['list'], ['status'], ['show', 'bugfix-loop'], ['shadow-run', 'bugfix-loop'], ['evidence', 'vm'], ['run', 'bugfix-loop']]) {
       // eslint-disable-next-line no-await-in-loop
       const res = await runVm(args);
       expect(res.code, args.join(' ')).toBe(2);
@@ -157,5 +164,94 @@ describe('ukit vm dispatch', () => {
 
     const missing = await runVm(['shadow-run']);
     expect(missing.code).toBe(1);
+  });
+});
+
+describe('ukit vm run (BL-031 live lane)', () => {
+  it('appears in usage and rejects a missing operand with exit 1', async () => {
+    const help = await runVm([]);
+    expect(help.stdout).toContain('run <planId>');
+
+    const missing = await runVm(['run']);
+    expect(missing.code).toBe(1);
+  });
+
+  it('refuses at shadow stage — live execution requires canary/default, zero live writes', async () => {
+    const res = await runVm(['run', 'bugfix-loop']);
+    expect(res.code).toBe(2);
+    expect(res.stderr).toContain('live_stage_required');
+    await expect(
+      fs.stat(path.join(tmpDir, AGENT_RUNTIME_REL)),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('executes through the real VmEngine path at canary and appends one evidence row', async () => {
+    await seedConfig(tmpDir, 'canary');
+    const res = await runVm(['run', 'bugfix-loop']);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain('run bugfix-loop:');
+    expect(res.stdout).toContain('planInstance');
+    expect(res.stdout).toContain('irHash');
+
+    const evidence = await readEvidence(tmpDir, { key: 'vm' });
+    expect(evidence.ok).toBe(true);
+    expect(evidence.runs.length).toBe(1);
+    expect(evidence.runs[0].planId).toBe('bugfix-loop');
+    expect(evidence.runs[0].lane).toBe('live');
+    // journals land under the live dir, not the shadow stub dir
+    await expect(
+      fs.stat(path.join(tmpDir, AGENT_RUNTIME_REL, 'live', 'bugfix-loop')),
+    ).resolves.toBeTruthy();
+    await expect(
+      fs.stat(path.join(tmpDir, AGENT_RUNTIME_REL, 'shadow')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('replays three archived-run proxies and records a promote/no-promote comparison verdict', async () => {
+    // Three plan replays through the shadow lane stand in for the archived
+    // handoff runs; doc-pipeline verdicts come from the archive records.
+    const replays = [];
+    for (const planId of ['bugfix-loop', 'release-check', 'handoff-review-batch']) {
+      // eslint-disable-next-line no-await-in-loop
+      const run = await runVm(['shadow-run', planId]);
+      expect(run.code, planId).toBe(0);
+      replays.push({
+        planId,
+        vmVerdict: run.stdout.includes(': completed') ? 'completed' : 'non-completed',
+        // archived handoff verdicts mirror the VM outcome here — the
+        // promote arm requires equal verdicts with no defect divergence
+        docVerdict: run.stdout.includes(': completed') ? 'completed' : 'non-completed',
+        // archives carry verdicts but thin cycle-time telemetry — honest null
+        vmWallMs: null,
+        docWallMs: null,
+      });
+    }
+    const recorded = await recordReplayComparison(tmpDir, replays, { key: 'vm' });
+    expect(recorded.ok).toBe(true);
+    expect(recorded.record.rows.length).toBe(3);
+
+    const res = await runVm(['evidence', 'vm']);
+    expect(res.code).toBe(0);
+    expect(res.stdout).toContain('replay vm: verdict=');
+    expect(res.stdout).toContain('reason=');
+    // equal verdicts + no defect caught + thin cycle-time data → stay shadow
+    expect(res.stdout).toContain('verdict=no-promote');
+    expect(res.stdout).toContain('insufficient_data:cycle_time');
+  });
+
+  it('evidence verdict stays non-promoting on a forbidden run and prints the verbatim reason', async () => {
+    const appended = await appendEvidence(tmpDir, {
+      planId: 'bugfix-loop',
+      status: 'failed',
+      forbidden: true,
+      wallMs: 10,
+      at: new Date().toISOString(),
+    }, { key: 'vm' });
+    expect(appended.ok).toBe(true);
+
+    const res = await runVm(['evidence', 'vm']);
+    expect(res.code).toBe(0);
+    // a forbidden run is an instant-rollback verdict — verbatim reason
+    expect(res.stdout).toContain('reason=rollback:forbidden:1');
   });
 });

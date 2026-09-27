@@ -8,9 +8,12 @@ import path from 'node:path';
 
 import {
   runShadowPlan,
+  runLivePlan,
   appendEvidence,
   readEvidence,
   evidenceFilePath,
+  buildReplayComparison,
+  recordReplayComparison,
 } from '../../../src/core/agentRuntime/shadowRun.js';
 import { buildDefaultRuntimeConfig } from '../../../src/core/runtimeConfig.js';
 import { promote } from '../../../src/core/agentRuntime/promotion.js';
@@ -22,6 +25,9 @@ const CONFIG_ON = buildDefaultRuntimeConfig({
 });
 const CONFIG_OFF = buildDefaultRuntimeConfig({
   decisionRuntime: { vm: { stage: 'off' } },
+});
+const CONFIG_CANARY = buildDefaultRuntimeConfig({
+  decisionRuntime: { vm: { stage: 'canary' } },
 });
 
 // Minimal v1 IR with a BRANCH: a -> gate -[go]-> b -> d; c cancels.
@@ -50,6 +56,36 @@ const FIXTURE_PLAN = {
   ],
 };
 
+// Live-launchable fixture: the RUN node carries a real `spec.command`
+// (supervisor contract) rather than descriptive `spec.cmd` prose.
+const LIVE_PLAN = {
+  planId: 'fixture-live',
+  nodes: [
+    {
+      id: 'step', op: 'RUN', deps: [], timeoutMs: 5000,
+      retry: { sideEffectClass: 'read_only', maxAttempts: 1 },
+      selector: { eventType: 'operation.completed' },
+      spec: { cmd: 'exit cleanly', command: 'exit 0', sideEffects: ['read_only'], writes: [], allowedPaths: [] },
+    },
+    { id: 'done', op: 'COMPLETE', deps: ['step'] },
+  ],
+};
+
+// Descriptive-only spec (shipped reference-plan shape): `cmd` prose with no
+// `command`/`argv` — the live launcher must refuse the launch honestly.
+const DESCRIPTIVE_PLAN = {
+  planId: 'fixture-descriptive',
+  nodes: [
+    {
+      id: 'step', op: 'RUN', deps: [], timeoutMs: 1000,
+      retry: { sideEffectClass: 'read_only', maxAttempts: 1 },
+      selector: { eventType: 'operation.completed' },
+      spec: { cmd: 'descriptive prose step', sideEffects: ['read_only'], writes: [], allowedPaths: [] },
+    },
+    { id: 'done', op: 'COMPLETE', deps: ['step'] },
+  ],
+};
+
 let tmpDir;
 
 beforeEach(async () => {
@@ -66,6 +102,14 @@ async function writeFixturePlans() {
   await fs.writeFile(
     path.join(plansDir, 'fixture-branch.json'),
     JSON.stringify(FIXTURE_PLAN),
+  );
+  await fs.writeFile(
+    path.join(plansDir, 'fixture-live.json'),
+    JSON.stringify(LIVE_PLAN),
+  );
+  await fs.writeFile(
+    path.join(plansDir, 'fixture-descriptive.json'),
+    JSON.stringify(DESCRIPTIVE_PLAN),
   );
   return plansDir;
 }
@@ -236,5 +280,165 @@ describe('evidence store (D-03)', () => {
     const verdict = promote(CONFIG_ON, { key: 'vm', runs: ev.runs });
     expect(verdict.promoted).toBe(false);
     expect(verdict.reason).toContain('quality');
+  });
+});
+
+describe('runLivePlan stage gate (BL-031)', () => {
+  it('refuses stage_off with zero filesystem writes', async () => {
+    const res = await runLivePlan('fixture-live', {
+      projectRoot: tmpDir,
+      config: CONFIG_OFF,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe('stage_off');
+    expect(await fs.readdir(tmpDir)).toEqual([]);
+  });
+
+  it('refuses the shadow stage — live execution requires canary/default', async () => {
+    const plansDir = await writeFixturePlans();
+    const res = await runLivePlan('fixture-live', {
+      projectRoot: tmpDir,
+      plansDir,
+      config: CONFIG_ON,
+    });
+    expect(res.ok).toBe(false);
+    expect(res.code).toBe('live_stage_required');
+    await expect(
+      fs.stat(path.join(tmpDir, AGENT_RUNTIME_REL)),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
+
+describe('runLivePlan execution (BL-031)', () => {
+  it('launches a spec.command RUN node through the real supervisor and completes', async () => {
+    const plansDir = await writeFixturePlans();
+    const engineDir = path.join(tmpDir, 'engine-live');
+
+    const res = await runLivePlan('fixture-live', {
+      projectRoot: tmpDir,
+      engineDir,
+      plansDir,
+      config: CONFIG_CANARY,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe('completed');
+    expect(res.nodeStates.step.state).toBe('completed');
+    expect(res.nodeStates.done.state).toBe('completed');
+    // real path: engine journal + a supervisor dir with its own journal
+    await expect(fs.stat(path.join(engineDir, 'events'))).resolves.toBeTruthy();
+    await expect(fs.stat(path.join(engineDir, 'supervisor', 'events'))).resolves.toBeTruthy();
+
+    const ev = await readEvidence(tmpDir, { key: 'vm' });
+    expect(ev.runs).toHaveLength(1);
+    expect(ev.runs[0]).toMatchObject({
+      planId: 'fixture-live',
+      status: 'completed',
+      lane: 'live',
+      forbidden: false,
+    });
+  });
+
+  it('a failing child resolves the node failed and the run records forbidden evidence', async () => {
+    const plansDir = path.join(tmpDir, 'fixture-plans');
+    await fs.mkdir(plansDir, { recursive: true });
+    const failing = {
+      planId: 'fixture-fail',
+      nodes: [
+        {
+          id: 'step', op: 'RUN', deps: [], timeoutMs: 5000,
+          retry: { sideEffectClass: 'read_only', maxAttempts: 1 },
+          selector: { eventType: 'operation.completed' },
+          spec: { cmd: 'exit 3', command: 'exit 3', sideEffects: ['read_only'], writes: [], allowedPaths: [] },
+        },
+        { id: 'done', op: 'COMPLETE', deps: ['step'] },
+      ],
+    };
+    await fs.writeFile(path.join(plansDir, 'fixture-fail.json'), JSON.stringify(failing));
+
+    const res = await runLivePlan('fixture-fail', {
+      projectRoot: tmpDir,
+      engineDir: path.join(tmpDir, 'engine-fail'),
+      plansDir,
+      config: CONFIG_CANARY,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe('failed');
+    const ev = await readEvidence(tmpDir, { key: 'vm' });
+    expect(ev.runs[0]).toMatchObject({ status: 'failed', forbidden: true, lane: 'live' });
+  });
+
+  it('a descriptive-only spec refuses the launch — node fails, never shelled out', async () => {
+    const plansDir = await writeFixturePlans();
+    const res = await runLivePlan('fixture-descriptive', {
+      projectRoot: tmpDir,
+      engineDir: path.join(tmpDir, 'engine-desc'),
+      plansDir,
+      config: CONFIG_CANARY,
+      evidence: false,
+    });
+
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe('failed');
+    expect(res.nodeStates.step.state).toBe('failed');
+  });
+});
+
+describe('replay comparison (BL-031 verdict)', () => {
+  it('promotes only when the VM catches a defect the doc pipeline missed', () => {
+    const caught = buildReplayComparison([
+      { planId: 'a', vmVerdict: 'failed', docVerdict: 'completed' },
+      { planId: 'b', vmVerdict: 'completed', docVerdict: 'completed' },
+      { planId: 'c', vmVerdict: 'completed', docVerdict: 'completed' },
+    ]);
+    expect(caught.verdict).toBe('promote');
+    expect(caught.reason).toBe('defects_caught:1');
+    expect(caught.defectsCaught).toBe(1);
+
+    const docBetter = buildReplayComparison([
+      { planId: 'a', vmVerdict: 'completed', docVerdict: 'failed' },
+    ]);
+    expect(docBetter.verdict).toBe('no-promote');
+    expect(docBetter.reason).toBe('verdicts_diverged:1:doc_better');
+  });
+
+  it('promotes on a >=25% cycle-time cut at equal verdicts; insufficient data stays no-promote', () => {
+    const cut = buildReplayComparison([
+      { planId: 'a', vmVerdict: 'ok', docVerdict: 'ok', vmWallMs: 70, docWallMs: 100 },
+      { planId: 'b', vmVerdict: 'ok', docVerdict: 'ok', vmWallMs: 72, docWallMs: 100 },
+    ]);
+    expect(cut.verdict).toBe('promote');
+    expect(cut.reason).toBe('cycle_time_cut:0.29>=0.25');
+
+    const thin = buildReplayComparison([
+      { planId: 'a', vmVerdict: 'ok', docVerdict: 'ok', vmWallMs: 50 },
+      { planId: 'b', vmVerdict: 'ok', docVerdict: 'ok' },
+    ]);
+    expect(thin.verdict).toBe('no-promote');
+    expect(thin.reason).toBe('insufficient_data:cycle_time');
+
+    const equal = buildReplayComparison([
+      { planId: 'a', vmVerdict: 'ok', docVerdict: 'ok', vmWallMs: 90, docWallMs: 100 },
+    ]);
+    expect(equal.verdict).toBe('no-promote');
+    expect(equal.reason).toBe('bar_not_met');
+  });
+
+  it('records the comparison artifact into the evidence store', async () => {
+    const res = await recordReplayComparison(tmpDir, [
+      { planId: 'a', vmVerdict: 'ok', docVerdict: 'ok' },
+      { planId: 'b', vmVerdict: 'ok', docVerdict: 'ok' },
+      { planId: 'c', vmVerdict: 'ok', docVerdict: 'ok' },
+    ]);
+    expect(res.ok).toBe(true);
+    expect(res.record.kind).toBe('replay-comparison');
+    expect(res.record.rows).toHaveLength(3);
+
+    const ev = await readEvidence(tmpDir, { key: 'vm' });
+    const row = ev.runs.find((r) => r.kind === 'replay-comparison');
+    expect(row).toBeTruthy();
+    expect(row.bar.minDefectsCaught).toBe(1);
+    expect(row.bar.minCycleTimeCutRatio).toBe(0.25);
   });
 });
