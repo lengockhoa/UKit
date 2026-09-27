@@ -45,6 +45,13 @@ const informationalPrompts = [
   ['en: no changes + advisory only', 'no changes needed, advisory only: why does the test crash?'],
   ['en: keep unchanged', 'keep the config unchanged, only advise whether this error needs a fix'],
   ['en: plain should-I question', 'should I fix the hook?'],
+  // Second-wave incident (C85-019b): question ABOUT a defect — no imperative,
+  // Vietnamese status tail without '?', must not mint the bug-fix floor.
+  ['vi: defect status question verbatim', 'Không biết bộ pstack mới đã khắc phục được lỗi này chưa nhỉ'],
+  ['vi: question tail chưa', 'hook này đã fix chưa'],
+  ['vi: question tail không nhỉ', 'lỗi này khắc phục được rồi không nhỉ'],
+  ['en: should-I-fix consult with debug vocabulary', 'should I fix the hook now?'],
+  ['vi: consult with imperative-looking subject', 'chỉ hỏi thôi: hook nào đang khóa stop'],
 ];
 
 const mutatingPrompts = [

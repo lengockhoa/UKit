@@ -3598,31 +3598,49 @@ function isInformationalPrompt({
   const strongQuestion = raw.includes('?')
     || /^(what|how|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(raw)
     || /(là\s+(?:[^\s]+\s+){0,2}gì|thế nào|như thế nào|bao nhiêu|khi nào|bao giờ|ở đâu)/.test(raw);
+  // C85-019: consult-shaped questions overrule subject-matter signal scores.
+  // "should I fix X?", "X chưa nhỉ?", "có nên/có cần sửa không?" mention
+  // mutation vocabulary as SUBJECT — the ask is a decision/answer, not an
+  // order. Tight on purpose: modal-subject inversion restricted to
+  // should/shall (decision asks) — "how do I fix…?" and "bạn có thể sửa…
+  // giúp tôi không?" are work-shaped questions, not consults.
+  const folded = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd');
+  const politeAsk = /\b(?:giup|giuong|ho|dum)\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded)
+    || /\bcho\b[^\n?,;]{0,60}\b(?:khong|không)\s*[?!.]?\s*$/.test(folded);
+  const consultShape = /(?:^|[.!;\n]\s*)(?:should|shall)\s+(?:i|we)\s+(?!(?:i|we)\s)/.test(folded)
+    || /\b(?:co|có)\s+(?:nen|can|phai)\s+/.test(folded)
+    || /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi)\s*[.!?]*\s*$/.test(folded)
+    || (!politeAsk && /\b(?:khong|không)\s*[?.!]?\s*$/.test(folded))
+    || /\bchi\s+(?:hoi|tu\s+van|giai\s+thich|xem)\b/.test(folded);
   if (scores) {
-    if (
+    if (!consultShape && (
       scores.implementSignal
       || scores.reviewSignal
       || scores.debugSignal
       || scores.impactSignal
       || scores.smallFixSignal
       || scores.directTransformSignal
-    ) {
+    )) {
       return false;
     }
-    if (scores.failureSignal && !strongQuestion) {
+    if (scores.failureSignal && !strongQuestion && !consultShape) {
       return false;
     }
   }
+  // C85-019: consult-shape also overrides the vocabulary vetoes — the
+  // mutation/debug/lỗi words are the question's SUBJECT, not the ask.
   const implementWords = /(?<![A-Za-z0-9_])(implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|build|chạy|cài)(?![A-Za-z0-9_])/.test(raw);
-  if (implementWords) return false;
+  if (implementWords && !consultShape) return false;
   const investigationWords = /\b(why|debug|triage|root cause|investigate|tại sao)\b/.test(raw);
-  if (investigationWords) return false;
+  if (investigationWords && !consultShape) return false;
   // \b never matches around 'lỗi' (diacritics are not \w), so test it as a plain
   // substring: an error report is informational only when phrased as a question.
-  if (raw.includes('lỗi') && !strongQuestion) return false;
+  if (raw.includes('lỗi') && !strongQuestion && !consultShape) return false;
   const reviewWords = /\b(review|audit|verify)\b/.test(raw);
-  if (reviewWords) return false;
-  return questionSignal;
+  if (reviewWords && !consultShape) return false;
+  // C85-019: consult shape is itself a question signal (Vietnamese tails like
+  // "chưa"/"rồi" never match the Latin interrogative regex above).
+  return questionSignal || consultShape;
 }
 
 // TASK-C85-019: an explicit no-change/advisory assertion overrides the signal
@@ -3693,6 +3711,60 @@ function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
   const mutationOrder = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
   return !mutationOrder;
 }
+// C85-019: mutation vocabulary ≠ mutation order. The same residue logic the
+// advisory gate uses — quotes, negated clauses, conditionals (nếu/để/cho/if),
+// reported demands (yêu cầu/ép/requires), necessity phrases (cần được/must be),
+// evidence-class names — decides whether ANY surviving verb is an imperative.
+// Used by hasAdvisoryOnlyAssertion (assertion + no order → advisory) and by
+// the question-shape gate below (question + no order → consult, even when the
+// subject vocabulary fires debug/failure/implement signal scores).
+function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
+  const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u0111/g, 'd');
+  const trimmed = folded.trim();
+  if (!trimmed) return false;
+  const residue = trimmed
+    .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
+    .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
+    .replace(/\bgiu\s+nguyen\b[^.,;\n]*/g, ' ')
+    .replace(/\bmuon\s+giu\b[^.,;\n]*/g, ' ')
+    .replace(/\bkhong\s+(?!chi\b)[^.,;\n]*/g, ' ')
+    .replace(/\bdung\s+[^.,;\n]*/g, ' ')
+    .replace(/\b(?:neu|if)\s+[^.,;\n]*/g, ' ')
+    // C85-019b: a "khi <subject> <verb>" when-clause is temporal context —
+    // "khi tôi cài hệ thống này" narrates WHEN something happens; the verb
+    // inside it is never the order.
+    .replace(/\bkhi\s+(?:toi|ta|ban|no|anh|chi|he|she|we)\s+[^.,;\n?]*/g, ' ')
+    .replace(/\b(?:de|cho)\s+[^.,;\n]*/g, ' ')
+    .replace(/\b(?:yeu\s+cau|doi\s+hoi|ep\s+phai|bat\s+buoc|bat\s+phai)\b[^.,;\n]*/g, ' ')
+    .replace(/\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\s+to|have\s+to)\b[^.,;\n]*/g, ' ')
+    .replace(/\b(?:do\s+not|don't|dont|not|never|no)\s+(?!only\b)[^.,;\n]*/g, ' ')
+    .replace(/\b(?:can|nen|phai|duoc)\s+(?:duoc\s+)?(?:sua|cau\s+hinh|thay\s+doi|cap\s+nhat|edit|fix|config)\b[^.,;\n]*/g, ' ')
+    .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
+    .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+    .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
+    .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
+    .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
+    .replace(/\bkeep\s+[^\n.,;]{0,60}\b(?:unchanged|as\s+is|the\s+same|intact)\b[^.,;\n]*/g, ' ')
+    // C85-019b: question-tagged mutation verbs are asks, not orders. English:
+    // "<modal> I/we <verb>" (should I fix). Vietnamese: S-V-order status
+    // questions — "<verb> … (chưa|được không|rồi|nhỉ)?" means "has it been
+    // done", never "do it". EXCLUDED: "… giúp/cho/hộ/dùm tôi không?" — the
+    // 'không' there is a polite request marker, not a status tag, and the
+    // mutation verb is a real order; also EXCLUDED are wh-led modals
+    // ("which files should I update") — a selection ask is a plan, not a
+    // yes/no consult. These strips run LAST so a real imperative
+    // mid-sentence ("sửa file X cho tôi") still survives.
+    .replace(/\b(?<!\b(?:which|what|how)\s[^.,;?]{0,30})(?:should|shall)\s+(?:i|we)\s+[^\n?]*[?]?/g, ' ')
+    .replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*[?]?\s*$/g, ' ')
+    .replace(/^(?!.*\b(?:giup|giuong|cho|ho|dum)\b)[^\n.,;?]{0,80}\b(?:khong|không)\s*[?]?\s*$/g, ' ')
+    .replace(/\b(?:co|có)\s+(?:nen|can|phai)\s+[^\n?]*[?]?/g, ' ');
+  return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
+}
+
 
 function deriveExecutionMode({
   promptText = '',
@@ -3752,25 +3824,27 @@ function deriveExecutionMode({
     || /^(?:lam sao|the nao|nhu the nao|nhu nao|vi sao|tai sao|khi nao|bao gio|bao nhieu|o dau|phai lam gi|lam gi|lam cach nao)\b/.test(foldedPromptText);
   const questionShapedPrompt = /\?\s*$/.test(trimmedPromptText)
     || leadingInterrogative
-    || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText);
+    || /\b(?:la gi|duoc khong)\s*$/.test(foldedPromptText)
+    // C85-019: Vietnamese status/consult tails without a '?' — "… chưa",
+    // "… chưa nhỉ", "… không nhỉ", "… đúng không", "… à". A question about a
+    // defect must not mint the bug-fix floor's write/repro debt (user-reported
+    // lock on "Không biết … chưa nhỉ").
+    || /\b(?:chua|duoc khong|dung khong|khong nhi|khong|nhi)\s*[.!?]*\s*$/.test(foldedPromptText);
   // Implement verbs (Vietnamese included — the English-only scores above cannot see
   // them) mark an action order even when phrased as a question ("ban sua giup toi…?" is
   // an edit order, not a consultation). A leading interrogative overrides them:
   // "Lam sao ma do duoc khi toi cai…?" asks HOW something is done, it does not order
   // the action performed.
   const consultationImplementWords = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|sửa|thêm|tạo|xóa|đổi|thay thế|cập nhật|viết|chạy|cài)(?![A-Za-z0-9_])/.test(trimmedPromptText);
+  // C85-019: question shape + no surviving imperative = consult. The
+  // pre-C85-019 all-zero-scores clause consulted only when NOTHING in the
+  // prompt resembled work — impossible for a question about code. Replacing
+  // it with hasMutationOrder keeps "sửa file cho tôi?" (an order wearing a
+  // question mark) mutating while "lỗi này chưa nhỉ" / "should I fix the
+  // hook?" / "Không biết … đã khắc phục chưa" consult. A targetFile still
+  // vetoes: a named artifact is work, not a question.
   const consultationOnlySignal = questionShapedPrompt
-    && (leadingInterrogative || !consultationImplementWords)
-    && scores.editCertainty === 0
-    && !scores.implementSignal
-    && !scores.reviewSignal
-    && !scores.debugSignal
-    && !scores.failureSignal
-    && !scores.impactSignal
-    && !scores.buildSignal
-    && !scores.directTransformSignal
-    && !scores.smallFixSignal
-    && !scores.sharedRisk
+    && !hasMutationOrder({ promptText, commandText })
     && !targetFile;
   
   if (deliveryOnlySignal || consultationOnlySignal) {

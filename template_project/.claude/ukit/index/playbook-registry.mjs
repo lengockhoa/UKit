@@ -118,7 +118,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // explanation ask, not a verification ask. ARCH §Fast-Path Separation:
     // bug-fix is the second fast path (TASK-009 owns the completion floor).
     fastPath: 'bug-fix',
-    discriminator: (s) => !s.explanationAsk && !s.forensicsSignal && !s.checkFirst,
+    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst,
   },
   {
     workGroup: 'investigation',
@@ -261,16 +261,43 @@ function buildRouteSignals({
   escalationTriggers,
   projectRoot,
 }) {
-  const changeIdx = signalText.search(CHANGE_VERB_RE);
-  const createIdx = signalText.search(CREATE_VERB_RE);
+  // C85-019b: question-tagged mutation verbs are asks, not orders. Strip
+  // interrogative clauses from the verb scan BEFORE computing changeIdx —
+  // "should I fix X?" and "X … chưa?" mention the verb as subject matter,
+  // never as an imperative. A real order ("sửa file X cho tôi?") survives
+  // because no consult pattern consumes its clause.
+  const verbScanText = signalText
+    .replace(/(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+[^\n?]*/g, ' ')
+    .replace(/[^\n.,;?]{0,80}\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|không|khong|rồi|roi|nhỉ|nhi|ạ|a)\s*[?.!]?\s*$/g, ' ')
+    .replace(/\b(?:có|co)\s+(?:nên|nen|cần|can|phải|phai)\s+[^\n?]*/g, ' ');
+  const changeIdx = verbScanText.search(CHANGE_VERB_RE);
+  const createIdx = verbScanText.search(CREATE_VERB_RE);
   const explainIdx = signalText.search(EXPLAIN_ASK_RE);
   const defectIdx = signalText.search(DEFECT_TRIGGER_RE);
   const checkIdx = signalText.search(CHECK_VERB_RE);
   const investigationIdx = signalText.search(INVESTIGATION_TRIGGER_RE);
+  const consultLead = /(?:^|[.!;\n]\s*)(?:should|shall|do|does|did|can|could|would|will|is|are|am)\s+(?:i|we|you)\s+/
+    .test(signalText)
+    || /\b(?:co|có)\s+(?:nên|nen|cần|can|phải|phai)\s+/.test(signalText)
+    || /\b(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|nhỉ|nhi|rồi|roi)\s*[?.!]?\s*$/.test(signalText);
   const firstVerbIdx = [changeIdx, createIdx].filter((i) => i !== -1).sort((a, b) => a - b)[0] ?? -1;
   const explanationAsk = explainIdx !== -1 && (firstVerbIdx === -1 || explainIdx < firstVerbIdx);
-  const changeRequested = firstVerbIdx !== -1 && (explainIdx === -1 || firstVerbIdx < explainIdx);
+  const changeRequested = !consultLead && firstVerbIdx !== -1 && (explainIdx === -1 || firstVerbIdx < explainIdx);
   const checkFirst = checkIdx !== -1 && (defectIdx === -1 || checkIdx < defectIdx);
+  // C85-019: a QUESTION about a defect is not a defect order. The bug-fix floor
+  // demands repro+root-cause receipts — demanding them on a "did it get fixed
+  // yet?" turn forces edits nobody asked for (user-reported lock). Question
+  // shape = '?', a leading/standalone interrogative in English or Vietnamese
+  // (diacritics break \b, so Vietnamese particles test raw substrings), or a
+  // status-check ask ('đã … chưa', '… or not'). Any interrogative shape with
+  // NO change verb before it is a consult, never a fix order; 'fix X' without
+  // a question mark still routes bug-fix.
+  const questionShaped = /\?\s*$/.test(signalText)
+    || /\b(how|why|what|when|which|where|who|is|are|does|do|did|can|could|would|should|will)\b/.test(signalText)
+    || /(?:có|co)\s+(?:phải|phai)\s+/.test(signalText)
+    || /(?:chưa|chua|được không|duoc khong|đúng không|dung khong|không nhỉ|khong nhi|thế nào|the nao|như thế nào|nhu the nao|tại sao|tai sao|là gì|la gi|bao giờ|bao gio|khi nào|khi nao|ở đâu|o dau|không biết|khong biet)/.test(signalText)
+    || /(?:chưa|chua|đúng không|dung khong|không|khong)\s*[?.!]?\s*$/.test(signalText);
+  const questionAsk = questionShaped && !changeRequested;
   return {
     signalText,
     executionMode,
@@ -282,6 +309,7 @@ function buildRouteSignals({
     investigationIdx,
     explanationAsk,
     changeRequested,
+    questionAsk,
     checkFirst,
     changeVerbOrCreate: changeIdx !== -1 || createIdx !== -1,
     contractSignal: CONTRACT_SIGNAL_RE.test(signalText) || /\boauth\b/i.test(signalText),
@@ -448,6 +476,14 @@ export async function resolvePlaybookId({
       .join('\n');
     if (signalText === '') {
       return { playbookId: null, workGroup: null, lane, path: null, fastPath: null, reason: 'no-route-match' };
+    }
+    // C85-019: an informational/advisory turn never carries a playbook — a
+    // consult ("giữ nguyên mã, không tạo thay đổi", "should I fix?") that
+    // happens to mention feature/defect vocabulary must not adopt a workflow
+    // policy demanding receipts for work nobody ordered. Playbooks govern
+    // mutating lanes only.
+    if (executionMode === 'informational') {
+      return { playbookId: null, workGroup: null, lane, path: 'direct', fastPath: 'none', reason: 'informational-route' };
     }
     // Merge caller-supplied triggers with the deterministic derive — a caller
     // that computed none (schema stages off) must not blind the contract
