@@ -72,12 +72,33 @@ const INTERNAL_STATE_RE = /(^|\/)\.ukit\/|(^|\/)(?:skill-router-state|route-cach
  * their status prefix stripped by the caller). Returns one of ARTIFACT_CLASSES
  * or null for "no classifiable signal" (pre-map behavior everywhere downstream).
  */
+
+// `git status --porcelain` C-quotes paths containing spaces/non-ASCII
+// ("src/My Widget.jsx") — the trailing quote must go before the class regexes
+// run or the entry silently misclassifies to null and the recipe lane skips
+// (fail-open). `-z` callers never produce quotes; this is a defensive net for
+// the porcelain form. Octal escapes (\303\244) are not valid JSON — the
+// fallback keeps the inner text, still classified by extension/dir, never
+// dropped.
+function unquotePorcelainPath(entry) {
+  if (entry.length >= 2 && entry.startsWith('"') && entry.endsWith('"')) {
+    const inner = entry.slice(1, -1);
+    try {
+      const parsed = JSON.parse(entry);
+      if (typeof parsed === 'string') return parsed;
+    } catch { /* octal escapes are not valid JSON — keep the inner text */ }
+    return inner;
+  }
+  return entry;
+}
+
 export function classifyArtifactClass(changedPaths = []) {
   const paths = (Array.isArray(changedPaths) ? changedPaths : [])
     .map((entry) => String(entry || '').trim())
     .filter(Boolean)
     // Rename entries carry "old -> new"; the destination is the changed artifact.
     .map((entry) => entry.split(' -> ').pop())
+    .map(unquotePorcelainPath)
     .filter((entry) => !INTERNAL_STATE_RE.test(entry));
   if (paths.length === 0) return null;
   // Lockfile-only diffs carry no verification recipe — they are dependency
@@ -262,16 +283,21 @@ export async function recipeForArtifact({
 
 // ─── Receipt satisfaction ───────────────────────────────────────────────────
 // Shared by the stop gate (execution-ledger.mjs requires evidence) and the
-// guard's advisory findings. A required class token may carry `|` alternatives
+// guard's advisory findings — the ledger carries the same semantics pinned by
+// tests/consistency/receiptSatisfactionParity.test.js (runtime/ cannot import
+// index/ — partial installs break — so parity is enforced by test, not a
+// shared import). A required class token may carry `|` alternatives
 // (`render-observation|io-case` — the ARCH evidence cell verbatim): any ONE
-// alternative satisfies it. A class is satisfied when the ledger carries either
-//   - a receipt whose attested `evidence.class` matches an alternative
-//     (UKIT_EVIDENCE=class=…;surface=…), or
-//   - a `playbook-finding` receipt recording that class — whole token or one
-//     alternative — as status 'satisfied' (the guard's own observations bank,
-//     so the advisory pass and the gate agree on what counts as done).
-// A failed receipt never satisfies: a failed run that happened to attest a
-// class is not proof of the class.
+// alternative satisfies it. A class is satisfied when the ledger carries a
+// receipt whose attested `evidence.class` matches an alternative
+// (UKIT_EVIDENCE=class=…;surface=… — direct proof the guard may not have
+// observed), or when the playbook-finding bank records the class — whole
+// token or one alternative — as status 'satisfied'. Findings are latest-wins:
+// ledger.playbookFindings (latest per class, banked outside the evictable
+// receipt window) governs — a later 'missing' finding revokes an earlier
+// 'satisfied' one, and a satisfied class survives receipt eviction via the
+// bank. A failed attestation never satisfies — a failed run that happened to
+// attest a class is not proof of the class.
 
 export function receiptEvidenceSatisfied(requiredClass, ledger = {}) {
   const token = String(requiredClass || '').trim();
@@ -280,19 +306,45 @@ export function receiptEvidenceSatisfied(requiredClass, ledger = {}) {
     .map((entry) => entry.trim())
     .filter(Boolean);
   if (alternatives.length === 0) return false;
-  const receipts = Array.isArray(ledger?.receipts) ? ledger.receipts : [];
-  return receipts.some((receipt) => {
-    if (receipt?.success === false) return false;
-    const attested = receipt?.evidence?.class;
-    if (typeof attested === 'string' && alternatives.includes(attested.trim())) return true;
-    if (receipt?.kind === 'playbook-finding'
-      && typeof receipt?.class === 'string'
-      && receipt?.status === 'satisfied'
-      && (receipt.class.trim() === token || alternatives.includes(receipt.class.trim()))) {
-      return true;
+  const matchesClass = (value) => {
+    const cls = typeof value === 'string' ? value.trim() : '';
+    return cls === token || alternatives.includes(cls);
+  };
+  // The banked latest-per-class status governs the receipt window; several
+  // banked keys can match one anyOf token, so the newest entry wins. A
+  // playbook-finding receipt folds into the bank regardless of its success
+  // flag — the receipt scan below mirrors that.
+  let bankedTs = -1;
+  let bankedStatus = null;
+  const bank = ledger?.playbookFindings;
+  if (bank && typeof bank === 'object') {
+    for (const [key, entry] of Object.entries(bank)) {
+      if (!matchesClass(key)) continue;
+      const ts = typeof entry?.ts === 'number' ? entry.ts : 0;
+      if (ts >= bankedTs) {
+        bankedTs = ts;
+        bankedStatus = typeof entry?.status === 'string' ? entry.status : null;
+      }
     }
-    return false;
-  });
+  }
+  const receipts = Array.isArray(ledger?.receipts) ? ledger.receipts : [];
+  let attested = false;
+  let scannedStatus = null;
+  for (const receipt of receipts) {
+    if (!receipt || typeof receipt !== 'object') continue;
+    if (receipt.kind === 'playbook-finding') {
+      if (matchesClass(receipt.class) && typeof receipt.status === 'string') {
+        scannedStatus = receipt.status; // chronological — last write wins
+      }
+      continue;
+    }
+    if (receipt.success === false) continue;
+    const cls = receipt?.evidence?.class;
+    if (typeof cls === 'string' && alternatives.includes(cls.trim())) attested = true;
+  }
+  if (attested) return true;
+  const findingStatus = bankedTs >= 0 ? bankedStatus : scannedStatus;
+  return findingStatus === 'satisfied';
 }
 
 // ─── Doctor recipe check ────────────────────────────────────────────────────

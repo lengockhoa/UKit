@@ -187,6 +187,47 @@ describe('receiptEvidenceSatisfied — anyOf + satisfied/failed semantics', () =
       receipts: [{ kind: 'playbook-finding', success: true, class: 'io-case', status: 'satisfied' }],
     })).toBe(true);
   });
+
+  it('the latest finding governs — a missing finding revokes an earlier satisfied', () => {
+    // C85-014 review (fix round): `.some` over receipt history kept a satisfied
+    // finding satisfying forever — a later 'missing' observation could never
+    // revoke it. Receipts fold by class; the LAST status wins.
+    expect(canonical.receiptEvidenceSatisfied('io-case', {
+      receipts: [
+        { kind: 'playbook-finding', success: true, class: 'io-case', status: 'satisfied' },
+        { kind: 'playbook-finding', success: true, class: 'io-case', status: 'missing' },
+      ],
+    })).toBe(false);
+    expect(canonical.receiptEvidenceSatisfied('io-case', {
+      receipts: [
+        { kind: 'playbook-finding', success: true, class: 'io-case', status: 'missing' },
+        { kind: 'playbook-finding', success: true, class: 'io-case', status: 'satisfied' },
+      ],
+    })).toBe(true);
+  });
+
+  it('the banked playbookFindings status is authoritative once its receipt evicts', () => {
+    // The ledger banks latest-per-class statuses outside the evictable receipt
+    // window — the bank must satisfy (and revoke) even with no matching
+    // receipt left in the window.
+    expect(canonical.receiptEvidenceSatisfied('io-case', {
+      receipts: [],
+      playbookFindings: { 'io-case': { status: 'satisfied' } },
+    })).toBe(true);
+    expect(canonical.receiptEvidenceSatisfied('io-case', {
+      receipts: [{ kind: 'playbook-finding', success: true, class: 'io-case', status: 'satisfied' }],
+      playbookFindings: { 'io-case': { status: 'missing' } },
+    })).toBe(false);
+    // An attested evidence.class is direct proof — the guard would not have
+    // banked 'missing' had it observed the attestation, so it still satisfies.
+    expect(canonical.receiptEvidenceSatisfied('io-case', {
+      receipts: [
+        { kind: 'verification', success: true, evidence: { class: 'io-case' } },
+        { kind: 'playbook-finding', success: true, class: 'io-case', status: 'missing' },
+      ],
+      playbookFindings: { 'io-case': { status: 'missing' } },
+    })).toBe(true);
+  });
 });
 
 describe('doctorRecipeCheck — case 4: absent harness → fallback receipt, never fabricated', () => {
@@ -263,6 +304,16 @@ describe('classifyArtifactClass — diff → class', () => {
     expect(canonical.classifyArtifactClass(['src/index/taskRouting.js'])).toBeNull();
     expect(canonical.classifyArtifactClass([])).toBeNull();
     expect(canonical.classifyArtifactClass(null)).toBeNull();
+  });
+
+  it('C-quoted porcelain entries classify on the unquoted path', () => {
+    // C85-014 review (fix round): `git status --porcelain` C-quotes paths with
+    // spaces/non-ASCII — the trailing quote must be stripped before the class
+    // regexes run or the path silently misclassifies to null (recipe skipped).
+    expect(canonical.classifyArtifactClass(['"src/My Widget.jsx"'])).toBe('ui');
+    expect(canonical.classifyArtifactClass(['"app config.yaml"'])).toBe('config');
+    // Quoted rename: "old.jsx" -> "src/New Widget.jsx" — destination wins.
+    expect(canonical.classifyArtifactClass(['"old.jsx" -> "src/New Widget.jsx"'])).toBe('ui');
   });
 });
 
