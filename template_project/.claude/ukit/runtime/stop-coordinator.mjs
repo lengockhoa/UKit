@@ -546,6 +546,117 @@ async function stampVerificationRecipe({ projectRoot }) {
   await writeJsonAtomicLocal(statePath, state);
 }
 
+// ─── Review-policy advisory lane (C85 TASK-015, BL-015) ────────────────────
+// "Is one more verification round needed?" becomes a signal decision at the
+// pre-Stop gate. The lane is advisory: the verdict + namedCheck are recorded
+// on the coordinator output and a `kind:'review-policy'` decision receipt is
+// appended for calibration — the completion gate's own block logic and the
+// merged decision are untouched (single Stop authority preserved).
+let reviewPolicyModulePromise = null;
+function loadReviewPolicyModule() {
+  if (!reviewPolicyModulePromise) {
+    reviewPolicyModulePromise = import(
+      new URL('../index/review-policy.mjs', import.meta.url).href
+    ).catch(() => null);
+  }
+  return reviewPolicyModulePromise;
+}
+
+let ledgerReceiptModulePromise = null;
+function loadLedgerReceiptModule() {
+  if (!ledgerReceiptModulePromise) {
+    ledgerReceiptModulePromise = import(
+      new URL('./execution-ledger.mjs', import.meta.url).href
+    ).catch(() => null);
+  }
+  return ledgerReceiptModulePromise;
+}
+
+/**
+ * Evaluate the review decision policy once per stop when a route record
+ * exists, append the calibration receipt, and stamp reviewRounds +
+ * lastReviewPolicy back onto the route state for the next stop's round
+ * accounting. Returns the decision {action, namedCheck?, signalsHit[],
+ * reviewRounds, ...} or null when there is no route record / the module is
+ * absent (partial install). Never throws — an advisory lane must not wedge
+ * the coordinator.
+ *
+ * `completionKind` ('block'|'advisory'|'complete'|null) is the completion
+ * evaluator's verdict, used only to mark which done criteria are evidenced.
+ */
+export async function evaluateStopReviewPolicy({ projectRoot, completionKind = null } = {}) {
+  try {
+    const policyModule = await loadReviewPolicyModule();
+    if (!policyModule || typeof policyModule.evaluateReviewPolicy !== 'function') return null;
+
+    const statePath = path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
+    let state;
+    try {
+      state = JSON.parse(await fs.readFile(statePath, 'utf8'));
+    } catch {
+      return null; // no route record → nothing to evaluate
+    }
+    const routeSummary = state?.routeSummary;
+    if (!routeSummary || typeof routeSummary !== 'object') return null;
+
+    // A gate-released stop means the contract's evidence landed ('verified');
+    // otherwise the criteria are unproven — the gate still owns the block, the
+    // policy only reports what the next round would have to check.
+    const evidenceSatisfied = completionKind === 'complete';
+    const requiredTokens = [
+      ...(Array.isArray(routeSummary?.executionContract?.completionEvidence)
+        ? routeSummary.executionContract.completionEvidence
+        : []),
+      ...(Array.isArray(routeSummary?.verificationRecipe?.evidenceRequired)
+        ? routeSummary.verificationRecipe.evidenceRequired
+        : []),
+    ].filter((token) => typeof token === 'string' && token.trim());
+    const doneCriteria = [...new Set(requiredTokens)].map((name) => ({
+      name,
+      status: evidenceSatisfied ? 'verified' : 'missing',
+    }));
+
+    const historySignals = routeSummary.historySignals && typeof routeSummary.historySignals === 'object'
+      ? routeSummary.historySignals
+      : {};
+    const round = Number.isFinite(routeSummary.reviewRounds)
+      ? routeSummary.reviewRounds
+      : 0;
+
+    const ledgerModule = await loadLedgerReceiptModule();
+    const appendDecisionReceipt = ledgerModule?.appendDecisionReceipt;
+
+    const decision = policyModule.evaluateReviewPolicy({
+      signals: routeSummary.suspicionSignals ?? {},
+      doneCriteria,
+      evidenceClasses: [],
+      fixLoopCount: Number.isFinite(historySignals.fixLoopCount) ? historySignals.fixLoopCount : 0,
+      round,
+      cap: policyModule.DEFAULT_REVIEW_ROUND_CAP,
+      projectRoot,
+      appendDecisionReceipt,
+    });
+    if (!decision || typeof decision !== 'object') return null;
+
+    // Persist the round counter + last verdict for the next stop (same atomic
+    // write as the recipe stamp). A stale verdict is honest — it is the last
+    // recorded policy decision, keyed by its action.
+    routeSummary.reviewRounds = Number.isFinite(decision.reviewRounds) ? decision.reviewRounds : round;
+    routeSummary.lastReviewPolicy = {
+      action: decision.action,
+      namedCheck: decision.namedCheck ?? null,
+      signalsHit: Array.isArray(decision.signalsHit) ? decision.signalsHit : [],
+      at: new Date().toISOString(),
+    };
+    await writeJsonAtomicLocal(statePath, state);
+
+    return decision;
+  } catch {
+    return null; // advisory lane: never wedge the coordinator
+  }
+}
+
+
 // ─── Handoff-cursor evaluator (in-process, advisory-on-failure) ───────────
 /**
  * Read `.ukit/storage/config.json` → `handoff.fullstack.stopGate*` merged over
@@ -939,7 +1050,6 @@ export async function runStopCoordinator({
     failures.watchdog = error?.message || String(error);
     process.stderr.write(`[ukit-stop-coordinator] task-watchdog evaluator failed: ${failures.watchdog}\n`);
   }
-
   let handoff = null;
   try {
     handoff = await evaluateHandoffCursor({ projectRoot, now, lockBudgetMs });
@@ -949,6 +1059,30 @@ export async function runStopCoordinator({
   }
 
   const merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+
+  // C85 TASK-015 (BL-015): advisory review-policy verdict. The evaluator runs
+  // only when a route record exists; its action + namedCheck are recorded on
+  // the output and a review-policy receipt lands in decisions.tsv. The gate's
+  // own block logic is unchanged — a non-finish verdict only surfaces as a
+  // systemMessage note, never a block.
+  try {
+    const reviewPolicy = await evaluateStopReviewPolicy({
+      projectRoot,
+      completionKind: completion?.kind ?? null,
+    });
+    if (reviewPolicy) {
+      merged.reviewPolicy = reviewPolicy;
+      if (reviewPolicy.action !== 'finish') {
+        const note = `[ukit-stop-coordinator] review policy (advisory): ${reviewPolicy.action}`
+          + (reviewPolicy.namedCheck ? ` — ${reviewPolicy.namedCheck}` : '')
+          + (Array.isArray(reviewPolicy.signalsHit) && reviewPolicy.signalsHit.length
+            ? ` (signals: ${reviewPolicy.signalsHit.join(', ')})` : '');
+        merged.systemMessage = merged.systemMessage
+          ? `${merged.systemMessage}\n${note}`
+          : note;
+      }
+    }
+  } catch { /* advisory verdicts never affect the stop decision */ }
 
   // TASK-005 (FR-005): the coordinator's terminal verdict lands ONE
   // `outcome.observed` record per coordinated stop — the merged evaluator

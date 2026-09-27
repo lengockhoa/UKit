@@ -1795,6 +1795,18 @@ items:
     packs:
       - core
 
+  # C85 TASK-015 (BL-015): deterministic review decision policy evaluator —
+  # consumed by stop-coordinator.mjs at the pre-Stop gate (advisory verdicts).
+  - id: ukit-index-review-policy-script
+    type: config
+    sourceTemplate: .claude/ukit/index/review-policy.mjs
+    targetPath: .claude/ukit/index/review-policy.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-unic-gateway-script
     type: config
     sourceTemplate: .claude/ukit/index/unic-gateway.mjs
