@@ -712,6 +712,103 @@ describe('execution-ledger CLI runs under a symlinked project root', () => {
     expect(JSON.parse(stdout)).toMatchObject({ decision: 'block' });
   });
 
+  // TASK-C85-019 fix B: the find-cause release valve was gated on
+  // `policyMode === 'recommend-only'`, but policyMode derives from the
+  // verification recommendation — any route that resolved targeted commands
+  // lands on auto-run-* and the valve never fires in a real project. The
+  // contract semantic is completionRule: a find-cause turn that produced no
+  // mutation and no failed verification ends clean regardless of policyMode.
+  it('releases a clean find-cause audit even when the route resolved an auto-run verification policy', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-clean-audit-autorun',
+        routingContext: { lastExplicitUserPromptText: 'advise on this error only, do not change code' },
+        routeSummary: {
+          executionMode: 'find-cause',
+          policyMode: 'auto-run-targeted',
+          executionContract: {
+            completionRule: 'never-claim-fixed-without-write-and-verification',
+            completionEvidence: ['write-evidence', 'verification-evidence'],
+          },
+        },
+      }),
+    );
+
+    const stdout = runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-clean-audit-autorun',
+    });
+
+    const parsed = JSON.parse(stdout);
+    expect(parsed.decision).toBeUndefined();
+    expect(parsed.systemMessage).toContain('investigation ended without a mutation');
+  });
+
+  // TASK-C85-019 fix C: a mutating-mode route released by a no-mutation valve is
+  // the anomaly signal for misrouted turns — log one bounded gate-release row to
+  // decisions.tsv carrying mode + missing evidence so the incidents are
+  // measurable. The row is also written when UKIT_GATE_DEBUG=1 is set.
+  it('appends a bounded gate-release row to decisions.tsv when a mutating-mode route is released by a no-mutation valve', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-gate-release-row',
+        routingContext: { lastExplicitUserPromptText: 'advise on this error only, do not change code' },
+        routeSummary: {
+          executionMode: 'find-cause',
+          executionContract: {
+            completionRule: 'never-claim-fixed-without-write-and-verification',
+            completionEvidence: ['write-evidence', 'verification-evidence'],
+          },
+        },
+      }),
+    );
+
+    runLedger(linkedRoot, '--evaluate-stop', {
+      hook_event_name: 'Stop',
+      session_id: 'sess-gate-release-row',
+    });
+
+    const tsvPath = path.join(realRoot, '.ukit/storage/decisions.tsv');
+    expect(fs.existsSync(tsvPath)).toBe(true);
+    const rows = fs.readFileSync(tsvPath, 'utf8').trim().split('\n');
+    const gateRows = rows.filter((row) => row.includes('gate-release'));
+    expect(gateRows.length).toBe(1);
+    expect(gateRows[0]).toContain('find-cause');
+    expect(gateRows[0]).toContain('write-evidence');
+  });
+
+  it('emits the gate-release anomaly line on stderr under UKIT_GATE_DEBUG=1', () => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        requestKey: 'req-gate-debug',
+        sessionId: 'sess-gate-debug',
+        routeSummary: {
+          executionMode: 'find-cause',
+          executionContract: {
+            completionRule: 'never-claim-fixed-without-write-and-verification',
+            completionEvidence: ['write-evidence', 'verification-evidence'],
+          },
+        },
+      }),
+    );
+
+    const result = spawnSync(
+      process.execPath,
+      [path.join(linkedRoot, 'runtime/execution-ledger.mjs'), '--evaluate-stop'],
+      {
+        input: JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-gate-debug' }),
+        env: { ...process.env, CLAUDE_PROJECT_DIR: linkedRoot, UKIT_HARNESS: 'claude-code', UKIT_GATE_DEBUG: '1' },
+        encoding: 'utf8',
+      },
+    );
+
+    expect(result.stderr).toContain('gate-release');
+    expect(result.stderr).toContain('find-cause');
+  });
+
   it('shows the user a message when a non-gated mode stops with unfinished evidence', () => {
     fs.writeFileSync(
       path.join(realRoot, '.claude/ukit/skill-router-state.json'),

@@ -1946,6 +1946,75 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return questionSignal;
   }
 
+  // TASK-C85-019: an explicit no-change/advisory assertion overrides the signal
+  // scores. A report or advisory question carrying fix vocabulary as SUBJECT
+  // MATTER ("không tạo thay đổi", "giữ nguyên mã", "do not change anything",
+  // "chỉ tư vấn") still fires implementSignal/smallFixSignal/failureSignal,
+  // which used to route the turn mutating so the completion gate demanded an
+  // Edit the user explicitly declined. The override fires only when an
+  // assertion phrase is present AND no unambiguous implement order survives
+  // outside the negated/advisory/quoted/report clauses: "sửa file X nhưng giữ
+  // nguyên Y" keeps its mutation lane because 'sửa file X' is outside the
+  // keep-clause, while "hook cần được cấu hình để chỉ yêu cầu bằng chứng sửa
+  // file" is a description of the hook's behavior, not an order. Folded
+  // (diacritic-free) text is matched so both Vietnamese spellings work.
+  // Interrogative-deontic forms ("should I…?", "có cần sửa…?") count as
+  // advisory requests, not orders; a bare "không biết…chưa" uncertainty is NOT
+  // an assertion and stays on the plain question path.
+  function hasAdvisoryOnlyAssertion({ promptText = '', commandText = '' } = {}) {
+    const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u0111/g, 'd');
+    const trimmed = folded.trim();
+    if (!trimmed) return false;
+    const advisoryAssertion = /\b(?:do\s+not|don't|dont)\s+(?:change|edit|fix|modify|alter|touch)\b/
+      .test(trimmed)
+      || /\bno\s+(?:changes?|edits?|updates?|modifications?)\b/.test(trimmed)
+      || /\bkeep\s+[^\n.,;]{0,60}\b(?:unchanged|as\s+is|the\s+same|intact)\b/.test(trimmed)
+      || /\badvisory\s+only\b/.test(trimmed)
+      || /\bonly\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
+      || /\bjust\s+(?:advis|ask|question|answer|explain|consult|report)/.test(trimmed)
+      || /(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b/.test(trimmed)
+      || /\bgiu\s+nguyen\b/.test(trimmed)
+      || /\bmuon\s+giu\b/.test(trimmed)
+      || /\bkhong\s+(?:can\s+|muon\s+|phai\s+)?(?:sua|thay\s+doi|tao\s+thay\s+doi|edit|fix|chinh\s+sua|trien\s+khai|cap\s+nhat)\b/
+        .test(trimmed)
+      || /\bdung\s+(?:sua|thay\s+doi|edit|chinh)\b/.test(trimmed)
+      || /\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi)\b/.test(trimmed)
+      || /\bco\s+(?:can|nen)\s+sua\b/.test(trimmed);
+    if (!advisoryAssertion) return false;
+    // Strip quoted spans and every clause class that can carry mutation
+    // vocabulary without being an order: the advisory/negated assertions
+    // themselves, conditional or purpose clauses (nếu/để/cho/if), reported
+    // demands of another agent (yêu cầu/ép/bắt/requires/forced), passive
+    // necessity descriptions (cần được cấu hình/must be configured), and the
+    // ledger's own evidence-class names. Whatever mutation verb remains after
+    // the strip is an actual implement order and vetoes the advisory route.
+    const residue = trimmed
+      .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
+      .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
+      .replace(/\bgiu\s+nguyen\b[^.,;\n]*/g, ' ')
+      .replace(/\bmuon\s+giu\b[^.,;\n]*/g, ' ')
+      .replace(/\bkhong\s+(?!chi\b)[^.,;\n]*/g, ' ')
+      .replace(/\bdung\s+[^.,;\n]*/g, ' ')
+      .replace(/\b(?:neu|if)\s+[^.,;\n]*/g, ' ')
+      .replace(/\b(?:de|cho)\s+[^.,;\n]*/g, ' ')
+      .replace(/\b(?:yeu\s+cau|doi\s+hoi|ep\s+phai|bat\s+buoc|bat\s+phai)\b[^.,;\n]*/g, ' ')
+      .replace(/\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\s+to|have\s+to)\b[^.,;\n]*/g, ' ')
+      .replace(/\b(?:do\s+not|don't|dont|not|never|no)\s+(?!only\b)[^.,;\n]*/g, ' ')
+      .replace(/\b(?:can|nen|phai|duoc)\s+(?:duoc\s+)?(?:sua|cau\s+hinh|thay\s+doi|cap\s+nhat|edit|fix|config)\b[^.,;\n]*/g, ' ')
+      .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
+      .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
+      .replace(/\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi|can|la)\b[^.,;\n]*/g, ' ')
+      .replace(/\b(?:just|only|simply)\s+(?:advis\w*|asking?|a\s+question|answering?|explaining?|consulting|reporting)\b[^.,;\n]*/g, ' ')
+      .replace(/\badvisory\s+only\b[^.,;\n]*/g, ' ')
+      .replace(/\bkeep\s+[^\n.,;]{0,60}\b(?:unchanged|as\s+is|the\s+same|intact)\b[^.,;\n]*/g, ' ');
+    const mutationOrder = /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
+    return !mutationOrder;
+  }
+
   function deriveExecutionMode({
     promptText = '',
     commandText = '',
@@ -1994,6 +2063,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       && !targetFile;
 
     if (isInformationalPrompt({ promptText, commandText, scores })) {
+      return 'informational';
+    }
+
+    // TASK-C85-019: an explicit no-change/advisory assertion beats every signal
+    // score — the prompt mentions mutation vocabulary as subject matter, not as
+    // an order. Checked before the review/delivery/consultation gates so an
+    // advisory turn never mints write or verification debt; a surviving
+    // imperative outside the negated clause still routes mutating.
+    if (hasAdvisoryOnlyAssertion({ promptText, commandText })) {
       return 'informational';
     }
 
@@ -3231,7 +3309,8 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   const now = Date.now();
   const debounceMs = 10 * 60 * 1000;
   const previousTs = Number(previous?.ts || 0);
-  const informationalNoTargetPrompt = isInformationalPrompt({ promptText, commandText }) && !filePath;
+  const informationalNoTargetPrompt = (isInformationalPrompt({ promptText, commandText })
+    || hasAdvisoryOnlyAssertion({ promptText, commandText })) && !filePath;
   // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
   // mutation-free action and typically matches no skill. It must not inherit the
   // previous request's completion contract — carrying find-cause/map-impact debt

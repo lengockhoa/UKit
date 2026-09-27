@@ -2549,16 +2549,26 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
   // recovery gate — only a no-mutation, recommend-only investigation that has not already
   // observed a failed verification gets this release valve. A route that named an actionable
   // command, or a failing check, has concrete unfinished work and must keep recovering.
+  // TASK-C85-019 fix B: the release criterion is the find-cause contract's
+  // completionRule ('never-claim-fixed-without-write-and-verification' — a FIX
+  // claim needs evidence, a mutation is never mandatory), NOT the verification
+  // policyMode. policyMode derives from the verification recommendation, so any
+  // route that resolved targeted commands lands on auto-run-* and the old
+  // recommend-only check never fired in a real project. An absent rule keeps
+  // the pre-C85-019 states and the canonical find-cause contract on the valve.
+  const findCauseNoMutationContract = mode === 'find-cause'
+    && (routeSummary?.executionContract?.completionRule == null
+      || routeSummary.executionContract.completionRule === 'never-claim-fixed-without-write-and-verification');
   if (
-    mode === 'find-cause'
+    findCauseNoMutationContract
     && playbookId !== BUGFIX_PLAYBOOK_ID
-    && routeSummary.policyMode === 'recommend-only'
     && !effectiveLedger.writeAttempted
     && !effectiveLedger.verificationFailed
   ) {
     return {
       continue: false,
       notify: true,
+      gateRelease: 'find-cause-no-mutation',
       missingEvidence,
       reason: 'UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.',
     };
@@ -2581,6 +2591,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
     return {
       continue: false,
       notify: true,
+      gateRelease: 'map-impact-no-mutation',
       missingEvidence,
       reason: 'UKit impact analysis ended without a mutation. A completed impact map with no warranted change is valid; report the findings and whether a follow-up edit is needed. Do not claim any fix without write and verification evidence.',
     };
@@ -2808,6 +2819,34 @@ async function runEvaluateStop() {
 
   const result = evaluateCompletion({ state, ledger, cwd: projectRoot });
 
+  // TASK-C85-019 fix C: a mutating-mode route released by a no-mutation valve
+  // while evidence is missing is the anomaly signal for misrouted advisory
+  // turns — measure it. One bounded gate-release row lands in decisions.tsv
+  // (mode + missing evidence + prompt hash, never prompt text), and
+  // UKIT_GATE_DEBUG=1 mirrors the same signal on stderr.
+  if (result.gateRelease) {
+    const gateMode = state?.routeSummary?.executionMode
+      || state?.routeSummary?.approachSelector?.executionMode
+      || 'unknown';
+    try {
+      await appendDecisionReceipt(projectRoot, {
+        kind: 'gate-release',
+        boundary: 'completion-gate',
+        stage: 'no-mutation',
+        outcomeClass: gateMode,
+        checkpoint: evidencePromptKey(state) ?? 'no-prompt-hash',
+        decisionKeys: Array.isArray(result.missingEvidence) ? result.missingEvidence : [],
+        agreement: 'released',
+        fallbackCode: result.gateRelease,
+      });
+    } catch { /* advisory */ }
+    if (process.env.UKIT_GATE_DEBUG === '1') {
+      process.stderr.write(
+        `[ukit-completion] gate-release mode=${gateMode} valve=${result.gateRelease} missing=${(result.missingEvidence || []).join(',') || 'none'} prompt=${evidencePromptKey(state) || 'none'}\n`,
+      );
+    }
+  }
+
   // TASK-005 (FR-005): the completion evaluator's terminal verdict emits one
   // `outcome.observed` record per evaluated stop. The verdict maps the gate's
   // own decision shape — a still-blocked stop is BLOCKED, a capped/unfinished
@@ -2969,7 +3008,11 @@ export async function appendDecision(projectRoot, {
 // TASK-C85-015 (BL-015): 'review-policy' receipts carry the review decision
 // evaluator's advisory verdicts (action/namedCheck/signalsHit/round per SPEC §7)
 // — additive kind; the shadow/applied/fallback semantics are unchanged.
-const DECISION_RECEIPT_KINDS = new Set(['shadow', 'applied', 'fallback', 'review-policy']);
+// TASK-C85-019 fix C: 'gate-release' receipts carry the completion gate's
+// no-mutation valve releases — a mutating-mode route let go while evidence is
+// missing is the anomaly signal for misrouted advisory turns, made measurable
+// in decisions.tsv (mode + missingEvidence + prompt hash; never prompt text).
+const DECISION_RECEIPT_KINDS = new Set(['shadow', 'applied', 'fallback', 'review-policy', 'gate-release']);
 const DECISION_RECEIPT_CELL_MAX = 160;
 
 function receiptCell(value) {
