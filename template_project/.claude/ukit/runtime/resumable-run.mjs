@@ -445,7 +445,10 @@ function applyInvalidationCodes(record, codes) {
  * Read the C10 record for a task. Never throws on corrupt state.
  *
  * @returns {Promise<{status:'fresh'|'stale'|'invalid'|'absent', record:object|null,
- *   invalidated?:string[], warnings:string[]}>}
+ *   invalidated?:string[], changed?:string[], warnings:string[]}>}
+ *   `changed` lists the source/index/config snapshot keys that diverged from the
+ *   live fingerprint — the state-verify evidence the session-pickup playbook
+ *   consumes (BL-024). Only present once the fingerprint check ran.
  */
 export async function readResumableRun(projectRoot, {
   taskId,
@@ -500,11 +503,93 @@ export async function readResumableRun(projectRoot, {
       status: 'stale',
       record,
       invalidated,
+      changed,
       warnings: [`source/index fingerprint changed (${changed.join(', ')}); dependent plans invalidated`],
     };
   }
 
-  return { status: 'fresh', record: parsed, warnings: [] };
+  return { status: 'fresh', record: parsed, changed, warnings: [] };
+}
+
+// --- suspend (TASK-C86-024, BL-024, CENSUS PB-U20) ----------------------------
+
+/**
+ * The suspend half of the session-pickup contract: checkpoint progress into a
+ * record the pickup `read` consumes. Same merge semantics as route finalize —
+ * the just-completed phase lands in workflow.completedBlocks, plans and
+ * completed receipts carry forward, and a fresh live fingerprint is stamped so
+ * the next resume starts clean. An omitted taskBoundary preserves the existing
+ * record's boundary; an explicit new one starts a fresh record (a different
+ * logical task). Stage 'off' stays fail-closed — suspending writes nothing.
+ */
+export async function suspendResumableRun(projectRoot, {
+  taskId,
+  taskBoundary = null,
+  phase = 'suspended',
+  nextAction = null,
+  completedBlocks = [],
+  signal,
+  deadlineMs = LOCK_MAX_SLICE_MS,
+} = {}) {
+  const boundaryProvided = typeof taskBoundary === 'string' && taskBoundary.length > 0;
+  const resumed = boundaryProvided
+    ? await readResumableRun(projectRoot, { taskId, taskBoundary })
+    : await readResumableRun(projectRoot, { taskId });
+  const previous = resumed.status === 'fresh' || resumed.status === 'stale'
+    ? resumed.record
+    : null;
+  const boundary = boundaryProvided
+    ? taskBoundary
+    : (previous?.taskBoundary ?? 'suspended');
+
+  const carried = [...(previous?.workflow?.completedBlocks ?? [])];
+  const previousPhase = previous?.workflow?.phase;
+  if (previousPhase && previousPhase !== phase && !carried.includes(previousPhase)) {
+    carried.push(previousPhase);
+  }
+  const checkpoint = Array.isArray(completedBlocks) ? completedBlocks : [];
+  const merged = [...new Set([...carried, ...checkpoint])];
+
+  const fingerprint = await resumableRunSourceFingerprint(projectRoot);
+  const record = {
+    schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+    taskId,
+    taskBoundary: boundary,
+    route: previous?.route ?? {
+      routeVersion: 'suspend-cli',
+      mode: 'suspend',
+      rigor: 'unresolved',
+      contractVersion: 'suspend-cli',
+    },
+    budget: previous?.budget ?? { policyVersion: 'suspend-cli', consumed: 0, remaining: 0 },
+    workflow: {
+      workflowId: previous?.workflow?.workflowId ?? 'session-pickup',
+      workflowVersion: previous?.workflow?.workflowVersion ?? 'v1',
+      phase: String(phase ?? 'suspended'),
+      completedBlocks: merged,
+    },
+    invariants: previous?.invariants ?? [],
+    hypotheses: previous?.hypotheses ?? [],
+    decisions: previous?.decisions ?? [],
+    evidenceRefs: previous?.evidenceRefs ?? [],
+    escalationHistory: previous?.escalationHistory ?? [],
+    unresolvedFailures: previous?.unresolvedFailures ?? [],
+    nextAction: typeof nextAction === 'string' && nextAction !== ''
+      ? nextAction.slice(0, MAX_STRING_LENGTH)
+      : null,
+    sourceSnapshot: { ...(previous?.sourceSnapshot ?? {}), ...fingerprint },
+  };
+
+  const write = await writeResumableRun(projectRoot, record, { signal, deadlineMs });
+  return {
+    ok: write.ok === true,
+    status: write.ok ? 'written' : (write.journaled ? 'journaled' : 'skipped'),
+    reason: write.ok || write.journaled ? null : (write.reason ?? 'unknown'),
+    errors: write.errors,
+    journaled: write.journaled === true,
+    path: write.ok ? write.path : resumableRunPath(projectRoot, taskId),
+    record,
+  };
 }
 
 /**
@@ -584,15 +669,74 @@ export async function resumableRunSourceFingerprint(projectRoot, { indexGenerate
 
 // --- CLI (diagnostics) ---------------------------------------------------------
 
+function parseCliFlags(argv) {
+  const flags = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const match = /^--([\w-]+)$/.exec(argv[i]);
+    if (match) {
+      flags[match[1]] = argv[i + 1] !== undefined ? argv[i + 1] : '';
+      i += 1;
+    }
+  }
+  return flags;
+}
+
 async function main() {
-  const [command, rootArg, taskId] = process.argv.slice(2);
+  const [command, rootArg, taskId, ...rest] = process.argv.slice(2);
   const projectRoot = path.resolve(rootArg || process.cwd());
+  const flags = parseCliFlags(rest);
   if (command === 'read' && taskId) {
-    const result = await readResumableRun(projectRoot, { taskId });
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    // BL-024 (session-pickup): the pickup path's state-verify receipt — compare
+    // the recorded fingerprints against the live index/config so a stale
+    // record reports the divergence instead of being trusted silently.
+    const sourceFingerprint = await resumableRunSourceFingerprint(projectRoot);
+    const result = await readResumableRun(projectRoot, {
+      taskId,
+      taskBoundary: typeof flags.boundary === 'string' && flags.boundary !== ''
+        ? flags.boundary
+        : undefined,
+      sourceFingerprint,
+    });
+    const output = {
+      ...result,
+      stateVerify: {
+        result: result.status === 'fresh' ? 'pass' : 'fail',
+        changed: result.changed ?? [],
+        cursor: result.record
+          ? {
+              phase: result.record.workflow?.phase ?? null,
+              completedBlocks: result.record.workflow?.completedBlocks ?? [],
+              nextAction: result.record.nextAction ?? null,
+            }
+          : null,
+      },
+    };
+    process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
     return;
   }
-  process.stderr.write('usage: resumable-run.mjs read <projectRoot> <taskId>\n');
+  if (command === 'suspend' && taskId) {
+    // BL-024 (PB-U20 suspend half): checkpoint progress into a record the
+    // pickup `read` above consumes — persist + report, never write unlocked.
+    const result = await suspendResumableRun(projectRoot, {
+      taskId,
+      taskBoundary: typeof flags.boundary === 'string' && flags.boundary !== ''
+        ? flags.boundary
+        : null,
+      phase: flags.phase,
+      nextAction: typeof flags.next === 'string' && flags.next !== '' ? flags.next : null,
+      completedBlocks: typeof flags.completed === 'string' && flags.completed !== ''
+        ? flags.completed.split(',').map((entry) => entry.trim()).filter(Boolean)
+        : [],
+    });
+    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    if (!result.ok && !result.journaled) process.exitCode = 3;
+    return;
+  }
+  process.stderr.write(
+    'usage: resumable-run.mjs read <projectRoot> <taskId> [--boundary <id>]\n'
+    + '       resumable-run.mjs suspend <projectRoot> <taskId> [--boundary <id>] '
+    + '[--phase <phase>] [--next <action>] [--completed <a,b,...>]\n',
+  );
   process.exitCode = 2;
 }
 

@@ -4,11 +4,13 @@ import path from 'node:path';
 import os from 'node:os';
 import {
   RESUMABLE_RUN_SCHEMA_VERSION,
+  suspendResumableRun,
   validateResumableRun,
   writeResumableRun,
   readResumableRun,
   invalidateResumableRun,
   resumableRunPath,
+  resumableRunSourceFingerprint,
 } from '../../template_project/.claude/ukit/runtime/resumable-run.mjs';
 import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
 
@@ -280,5 +282,74 @@ describe('fail-closed lock discipline', () => {
     expect(read.status).toBe('fresh');
     expect(read.record.nextAction).toBe('journaled-record');
     await expect(fs.stat(`${target}.journal`)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
+
+// TASK-C86-024 (BL-024, CENSUS PB-U20): the suspend half — an explicit
+// checkpoint writes a record the pickup read consumes verbatim.
+describe('suspendResumableRun (session-pickup suspend half)', () => {
+  it('writes a consumable record with the checkpoint fields the playbook uses', async () => {
+    const result = await suspendResumableRun(projectRoot, {
+      taskId: 'task-suspend',
+      taskBoundary: 'boundary-suspend',
+      phase: 'implement',
+      nextAction: 'run the verification suite',
+      completedBlocks: ['scope', 'plan'],
+    });
+    expect(result.ok).toBe(true);
+    expect(result.status).toBe('written');
+
+    const resumed = await readResumableRun(projectRoot, {
+      taskId: 'task-suspend',
+      taskBoundary: 'boundary-suspend',
+      sourceFingerprint: await resumableRunSourceFingerprint(projectRoot),
+    });
+    expect(resumed.status).toBe('fresh');
+    expect(resumed.changed).toEqual([]);
+    expect(resumed.record.workflow.phase).toBe('implement');
+    expect(resumed.record.workflow.completedBlocks).toEqual(['scope', 'plan']);
+    expect(resumed.record.nextAction).toBe('run the verification suite');
+    expect(resumed.record.taskBoundary).toBe('boundary-suspend');
+  });
+
+  it('merges onto an existing record — prior phase lands in completedBlocks', async () => {
+    const existing = validRecord({
+      taskId: 'task-suspend-merge',
+      nextAction: 'older action',
+    });
+    const seeded = await writeResumableRun(projectRoot, existing);
+    expect(seeded.ok).toBe(true);
+
+    const result = await suspendResumableRun(projectRoot, {
+      taskId: 'task-suspend-merge',
+      phase: 'verify',
+      nextAction: 'rerun the failing spec',
+    });
+    expect(result.ok).toBe(true);
+
+    const resumed = await readResumableRun(projectRoot, { taskId: 'task-suspend-merge' });
+    expect(resumed.status).toBe('fresh');
+    // Same merge semantics as route finalize: the completed phase lands in
+    // completedBlocks; plans and receipts carry forward.
+    expect(resumed.record.workflow.phase).toBe('verify');
+    expect(resumed.record.workflow.completedBlocks)
+      .toEqual(['scope', 'plan', 'implement']);
+    expect(resumed.record.nextAction).toBe('rerun the failing spec');
+    expect(resumed.record.hypotheses).toEqual(['h1: lock contention caused the lost receipt']);
+    expect(resumed.record.taskBoundary).toBe(existing.taskBoundary);
+  });
+
+  it('is fail-closed on stage off — suspending writes nothing', async () => {
+    await writeConfig('off');
+    const result = await suspendResumableRun(projectRoot, {
+      taskId: 'task-suspend-off',
+      phase: 'implement',
+      nextAction: 'never persisted',
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('stage-off');
+    await expect(
+      fs.stat(resumableRunPath(projectRoot, 'task-suspend-off')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
   });
 });

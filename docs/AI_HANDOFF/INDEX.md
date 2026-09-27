@@ -13,7 +13,7 @@ Cycle: C86 — playbook backlog phase 4 (BL-019..BL-026)
 |TASK-C86-021-BL-021 | refactor playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-021-BL-021.md |
 |TASK-C86-022-BL-022 | performance playbook + unmeasured→investigation discriminator | - | M | ready | - | - | tasks/TASK-C86-022-BL-022.md |
 |TASK-C86-023-BL-023 | runtime-forensics playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-023-BL-023.md |
-|TASK-C86-024-BL-024 | session-pickup playbook + pickup consumers | - | M | ready | - | - | tasks/TASK-C86-024-BL-024.md |
+|TASK-C86-024-BL-024 | session-pickup playbook + pickup consumers | - | M | pending_review | C86E024 | - | tasks/TASK-C86-024-BL-024.md |
 |TASK-C86-025-BL-025 | verification playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-025-BL-025.md |
 |TASK-C86-026-BL-026 | skill-evaluation playbook end-to-end | - | M | ready | - | - | tasks/TASK-C86-026-BL-026.md |
 

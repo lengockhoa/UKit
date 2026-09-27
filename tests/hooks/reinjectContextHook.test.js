@@ -1136,6 +1136,109 @@ describe('reinject-context hook', () => {
     expect(output).toContain('h1: the lock timeout lost the receipt');
   });
 
+  it('emits a state-verify line naming the record-vs-worktree fingerprint check on resume', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ continuity: { resumableRun: { stage: 'shadow' } } }),
+      'utf8',
+    );
+    const fingerprint = await resumableRunSourceFingerprint(tmpDir);
+    const write = await writeResumableRun(tmpDir, {
+      schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+      taskId: 'task-resume-verify',
+      taskBoundary: 'boundary-verify',
+      route: { routeVersion: 'rv1', mode: 'local-fix', rigor: 'R1', contractVersion: 'cv1' },
+      budget: { policyVersion: 'pv1', consumed: 0, remaining: 0 },
+      workflow: { workflowId: 'wf', workflowVersion: 'wv1', phase: 'implement', completedBlocks: [] },
+      invariants: [],
+      hypotheses: [],
+      decisions: [],
+      evidenceRefs: [],
+      escalationHistory: [],
+      unresolvedFailures: [],
+      nextAction: 'continue at cursor',
+      sourceSnapshot: fingerprint,
+    }, { config: { continuity: { resumableRun: { stage: 'shadow' } } } });
+    expect(write.ok).toBe(true);
+
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/core/fileOps.js',
+            resumableRun: { taskId: 'task-resume-verify', taskBoundary: 'boundary-verify', stage: 'shadow' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    // TASK-C86-024 (BL-024): the pickup path announces the state-verify receipt
+    // the session-pickup playbook requires before continuing.
+    expect(output).toContain('Resumed state verify: fresh');
+  });
+
+  it('names the changed fingerprint keys when the resumed record is stale', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({ continuity: { resumableRun: { stage: 'shadow' } } }),
+      'utf8',
+    );
+    const write = await writeResumableRun(tmpDir, {
+      schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+      taskId: 'task-resume-stale',
+      taskBoundary: 'boundary-stale',
+      route: { routeVersion: 'rv1', mode: 'local-fix', rigor: 'R1', contractVersion: 'cv1' },
+      budget: { policyVersion: 'pv1', consumed: 0, remaining: 0 },
+      workflow: { workflowId: 'wf', workflowVersion: 'wv1', phase: 'implement', completedBlocks: ['scope'] },
+      invariants: [],
+      hypotheses: [],
+      decisions: [],
+      evidenceRefs: ['receipt:write:src/a.js'],
+      escalationHistory: [],
+      unresolvedFailures: [],
+      nextAction: 'continue at cursor',
+      // Stale snapshot: every live fingerprint key differs on resume.
+      sourceSnapshot: { index: 'snap-old', config: 'snap-old', source: 'snap-old' },
+    }, { config: { continuity: { resumableRun: { stage: 'shadow' } } } });
+    expect(write.ok).toBe(true);
+
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          ts: Date.now(),
+          routeSummary: {
+            line: 'task=non-trivial | targets=src/core/fileOps.js',
+            resumableRun: { taskId: 'task-resume-stale', taskBoundary: 'boundary-stale', stage: 'shadow' },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir);
+
+    // The stale receipt names the divergent keys — reconcile before continue,
+    // never a silent re-do of verified steps.
+    expect(output).toContain('Resumed state verify: stale');
+    expect(output).toContain('index');
+    expect(output).toContain('config');
+    expect(output).toContain('Resumed run phase: implement');
+  });
+
   it('ignores the resumable record when continuity.resumableRun.stage is off', async () => {
     await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
     await fs.writeFile(

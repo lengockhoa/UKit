@@ -100,8 +100,16 @@ async function buildResumableRunLines(projectRoot, state, config) {
     const record = resumed.record;
     if (!record) return [];
     const lines = [];
+    // BL-024 (session-pickup): the state-verify receipt — record-vs-worktree
+    // fingerprint agreement (or the divergent keys) announced before any
+    // resumed plan lines, so a cold pickup never trusts the record silently.
     if (resumed.status === 'stale') {
-      lines.push('- Resumed run: stale — source/index changed since persist; dependent plans were invalidated, completed receipts kept.');
+      const keys = Array.isArray(resumed.changed) && resumed.changed.length > 0
+        ? resumed.changed.join(', ')
+        : 'source/index';
+      lines.push(`- Resumed state verify: stale — recorded fingerprints diverge (${keys}); dependent plans were invalidated, completed receipts kept.`);
+    } else {
+      lines.push('- Resumed state verify: fresh — recorded fingerprints match the live index/config.');
     }
     const phase = String(record.workflow?.phase ?? '').trim();
     if (phase) lines.push(`- Resumed run phase: ${phase}`);
