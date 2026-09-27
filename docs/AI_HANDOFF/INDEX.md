@@ -8,13 +8,13 @@ Cycle: C87 — archived — playbook backlog phases 5–6 (BL-027..BL-033)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C87-027-BL-027 | autonomous-run playbook end-to-end | - | M | approved | C87E027 | devin/swe-2 | archive/cycle-87/TASK-C87-027-BL-027.md |
-|TASK-C87-028-BL-028 | architecture-decision playbook | - | S | approved | C87E028 | devin/swe-2 | archive/cycle-87/TASK-C87-028-BL-028.md |
-|TASK-C87-029-BL-029 | migration playbook | - | S | approved_minor | C87E029 | devin/swe-2 | archive/cycle-87/TASK-C87-029-BL-029.md |
-|TASK-C87-030-BL-030 | release playbook + shared consolidation | - | M | approved | C87E030 | devin/swe-2 | archive/cycle-87/TASK-C87-030-BL-030.md |
-|TASK-C87-031-BL-031 | evidence-gated Agent-VM live promotion (`ukit vm run`) | - | L | approved_minor | C87E031 | devin/swe-2 | archive/cycle-87/TASK-C87-031-BL-031.md |
-|TASK-C87-032-BL-032 | release-cluster unblock contract (RCC-01) | - | S | approved | C87E032 | devin/swe-2 | archive/cycle-87/TASK-C87-032-BL-032.md |
-|TASK-C87-033-BL-033 | prototype playbook end-to-end | - | S | approved_minor | C87E033 | devin/swe-2 | archive/cycle-87/TASK-C87-033-BL-033.md |
+|TASK-C87-027-BL-027 | autonomous-run playbook end-to-end | - | M | done | C87E027 | devin/swe-2 | archive/cycle-87/TASK-C87-027-BL-027.md |
+|TASK-C87-028-BL-028 | architecture-decision playbook | - | S | done | C87E028 | devin/swe-2 | archive/cycle-87/TASK-C87-028-BL-028.md |
+|TASK-C87-029-BL-029 | migration playbook | - | S | done | C87E029 | devin/swe-2 | archive/cycle-87/TASK-C87-029-BL-029.md |
+|TASK-C87-030-BL-030 | release playbook + shared consolidation | - | M | done | C87E030 | devin/swe-2 | archive/cycle-87/TASK-C87-030-BL-030.md |
+|TASK-C87-031-BL-031 | evidence-gated Agent-VM live promotion (`ukit vm run`) | - | L | done | C87E031 | devin/swe-2 | archive/cycle-87/TASK-C87-031-BL-031.md |
+|TASK-C87-032-BL-032 | release-cluster unblock contract (RCC-01) | - | S | done | C87E032 | devin/swe-2 | archive/cycle-87/TASK-C87-032-BL-032.md |
+|TASK-C87-033-BL-033 | prototype playbook end-to-end | - | S | done | C87E033 | devin/swe-2 | archive/cycle-87/TASK-C87-033-BL-033.md |
 
 ## Queued (next cycle)
 
@@ -23,4 +23,4 @@ Cycle: C87 — archived — playbook backlog phases 5–6 (BL-027..BL-033)
   (unblocked by RCC-01, TASK-C87-032), PB-U16 orchestrate, PB-U22 worktree
   cleanup.
 
-Updated: 2026-09-28 (C87 planned — 7 tasks, wave 1: 027/028/029/031/032/033, wave 2: 030)
+Archived statuses flipped to done per ExitPredicate(index:all-done). Updated: 2026-09-28 (C87 complete — 7/7 done, archived archive/cycle-87)
