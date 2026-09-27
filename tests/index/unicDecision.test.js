@@ -376,7 +376,9 @@ describe('route-task decision-plane shadow hook', () => {
     const tsv = await fs.readFile(tsvPath, 'utf8');
     const lines = tsv.trim().split('\n');
     expect(lines[0]).toBe('ts\tphase\tdecision\twhy\tevidence\tresult');
-    expect(lines).toHaveLength(2);
+    // BL-017: one decisions.tsv receipt per question in the batch (all rows
+    // share the batchId inside the evidence cell) — header + >=5 question rows.
+    expect(lines.length).toBeGreaterThanOrEqual(5);
     const row = lines[1].split('\t');
     expect(row[1]).toBe('decision-plane');
     expect(row[2]).toBe('route-shadow');
@@ -419,7 +421,159 @@ describe('route-task decision-plane shadow hook', () => {
       rootDir: workRoot, config, routeSummary,
       spawnImpl: spawnWithScore(5), appendDecisionImpl: async () => {},
     });
+
     expect(disagree.agreement).toBe('disagree');
+  });
+
+  // BL-017 (case 3, endpoint down): a dead unic-decision endpoint must be a
+  // typed failure — 'fallback' receipts are still appended (never silently
+  // lost) and every deterministic route field stays byte-identical to the
+  // stage='off' baseline.
+  it('endpoint down: typed failure receipts + deterministic fallback, route output identical', async () => {
+    const fakeCli = path.join(workRoot, 'dead-cli.mjs');
+    await fs.writeFile(
+      fakeCli,
+      `process.stderr.write('endpoint down\\n');\nprocess.exit(2);\n`,
+      'utf8',
+    );
+    process.env.UKIT_DECISION_CLI_PATH = fakeCli;
+    const input = {
+      rootDir: workRoot,
+      promptText: 'fix the typo in readme',
+      targetFile: 'README.md',
+      adapter: 'claude',
+      commandNamespace: '.claude',
+    };
+
+    const { routeTask } = await loadRouteTaskModule();
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({ routing: {}, decisionPlane: { enabled: true, stage: 'off' } }),
+    );
+    const baseline = await routeTask(input, { deadlineMs: 20_000 });
+
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({ routing: {}, decisionPlane: { enabled: true, stage: 'shadow' } }),
+    );
+    const down = await routeTask(input, { deadlineMs: 20_000 });
+
+    // The deterministic route is authoritative — every field except the
+    // additive decisionPlane receipt equals the stage='off' run.
+    const { decisionPlane: _dp, ...downFields } = down.routeSummary;
+    expect(downFields).toEqual(baseline.routeSummary);
+
+    const receipt = down.routeSummary.decisionPlane;
+    expect(receipt.outcomeClass).toBe('unavailable');
+    expect(receipt.fallbackCode).toBeTruthy();
+
+    // Zero receipts lost silently: every enabled question leaves a typed
+    // 'fallback' row with a shared batchId token.
+    const tsv = await fs.readFile(
+      path.join(workRoot, '.ukit', 'storage', 'decisions.tsv'),
+      'utf8',
+    );
+    const rows = tsv.trim().split('\n').slice(1);
+    expect(rows.length).toBeGreaterThanOrEqual(5);
+    expect(rows.every((line) => line.includes('route-fallback'))).toBe(true);
+    expect(rows.every((line) => line.includes('unavailable'))).toBe(true);
+    const batches = new Set(
+      rows.map((line) => line.match(/batch=(\S+)/)?.[1]).filter(Boolean),
+    );
+    expect(batches.size).toBe(1);
+  });
+
+  // BL-017 (case 4, authority): a shadow answer that disagrees with the
+  // deterministic route can only land on the additive decisionPlane block —
+  // it never rewrites a route field.
+  it('disagreeing shadow: decisionPlane is receipt-only, route fields untouched', async () => {
+    const fakeCli = path.join(workRoot, 'disagree-cli.mjs');
+    await fs.writeFile(
+      fakeCli,
+      [
+        `process.stdout.write(JSON.stringify({`,
+        `  status: 'accepted', checkpoint: 'test/ckpt', latencyClass: 'fast',`,
+        `  answers: [`,
+        `    { decisionKey: 'route.intent-kind.v1', kind: 'choice', value: 'delivery',`,
+        `      probabilities: { delivery: 0.95 }, validationStatus: 'valid', fallbackCode: null },`,
+        `    { decisionKey: 'playbook.select.v1', kind: 'choice', value: 'release',`,
+        `      probabilities: { release: 0.9 }, validationStatus: 'valid', fallbackCode: null },`,
+        `  ],`,
+        `}) + '\\n');`,
+      ].join('\n'),
+      'utf8',
+    );
+    process.env.UKIT_DECISION_CLI_PATH = fakeCli;
+    const input = {
+      rootDir: workRoot,
+      promptText: 'fix the typo in readme',
+      targetFile: 'README.md',
+      adapter: 'claude',
+      commandNamespace: '.claude',
+    };
+
+    const { routeTask } = await loadRouteTaskModule();
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({ routing: {}, decisionPlane: { enabled: true, stage: 'off' } }),
+    );
+    const baseline = await routeTask(input, { deadlineMs: 20_000 });
+
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({ routing: {}, decisionPlane: { enabled: true, stage: 'shadow' } }),
+    );
+    const shadowed = await routeTask(input, { deadlineMs: 20_000 });
+
+    const { decisionPlane: _dp, ...shadowFields } = shadowed.routeSummary;
+    expect(shadowFields).toEqual(baseline.routeSummary);
+    expect(shadowed.routeSummary.decisionPlane.batchId).toBeTruthy();
+    // The adapter picked 'delivery'/'release' for a mutation/fix route —
+    // disagreement is recorded, not obeyed.
+    expect(['disagree', 'mixed']).toContain(shadowed.routeSummary.decisionPlane.agreement);
+  });
+
+  // BL-017 (case 7, latency bound): the adapter deadline is capped at
+  // DECISION_SHADOW_TIMEOUT_CAP_MS (+1s spawn margin) even when config asks
+  // for longer — a slow endpoint always degrades to the deterministic
+  // fallback and the route still completes.
+  it('slow endpoint: timeout cap fires, deterministic fallback used, route unblocked', async () => {
+    const slowCli = path.join(workRoot, 'slow-cli.mjs');
+    await fs.writeFile(
+      slowCli,
+      `setTimeout(() => process.stdout.write('{"status":"accepted","answers":[]}\\n'), 60000);\n`,
+      'utf8',
+    );
+    process.env.UKIT_DECISION_CLI_PATH = slowCli;
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({
+        routing: {},
+        decisionPlane: { enabled: true, stage: 'shadow', timeoutMs: 60000 },
+      }),
+    );
+
+    const { routeTask } = await loadRouteTaskModule();
+    const started = Date.now();
+    const result = await routeTask(
+      {
+        rootDir: workRoot,
+        promptText: 'fix the typo in readme',
+        targetFile: 'README.md',
+        adapter: 'claude',
+        commandNamespace: '.claude',
+      },
+      { deadlineMs: 20_000 },
+    );
+    const elapsed = Date.now() - started;
+
+    const receipt = result.routeSummary.decisionPlane;
+    expect(receipt).toBeTruthy();
+    expect(receipt.outcomeClass).toBe('unavailable');
+    expect(receipt.fallbackCode).toBeTruthy();
+    // The 3s cap (+1s spawn margin) held even though config asked for 60s.
+    expect(elapsed).toBeLessThan(15_000);
+    expect(result.routeSummary.executionMode).toBeTruthy();
   });
 
   // Regression (fix round 1, reviewer finding 2): probabilities are keyed by

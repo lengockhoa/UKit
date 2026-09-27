@@ -165,6 +165,50 @@ describe('route-audit schema (BL-003)', () => {
   });
 });
 
+
+describe('route-audit shadow fields (BL-017)', () => {
+  it('decisionShadow carries the plane stage + all nine family stages incl. the new families', async () => {
+    await createSkill('code-review');
+    // Real installs ship the whole .claude/ukit tree — the resolver imports
+    // lib/index-core + runtime siblings, so fixtures mirror the install
+    // wholesale (route-catalog.mjs lands inside the same copy).
+    await fs.cp(
+      path.resolve(path.dirname(ROUTE_CATALOG_TEMPLATE), '..'),
+      path.join(tmpDir, '.claude', 'ukit'),
+      { recursive: true },
+    );
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify({
+        routing: { routeSchema: { stage: 'default' } },
+        decisionPlane: { enabled: true, stage: 'shadow' },
+      }),
+      'utf8',
+    );
+
+    runHookSync({
+      cwd: tmpDir,
+      input: { prompt: 'review the diff and audit this change' },
+    });
+
+    const entries = await readAuditEntries();
+    expect(entries.length).toBeGreaterThan(0);
+    const decisionShadow = entries[0].decisionShadow;
+    expect(decisionShadow).toBeTruthy();
+    expect(decisionShadow.stage).toBe('shadow');
+    expect(decisionShadow.familyStages).toBeTruthy();
+    for (const family of [
+      'route', 'rigor', 'resume', 'verify',
+      'playbook-select', 'review-trigger', 'cross-check-depth',
+      'laneDeepening', 'verificationDepth',
+    ]) {
+      expect(decisionShadow.familyStages[family]).toBe('shadow');
+    }
+    // Additive field only — the audit row itself keeps its privacy invariant.
+    expect(JSON.stringify(entries[0])).not.toContain('review the diff and audit this change');
+  });
+});
 describe('route-audit ring spill (BL-004)', () => {
   it('the 41st write keeps the ring at cap and spills exactly one row to segments', async () => {
     await createSkill('code-review');

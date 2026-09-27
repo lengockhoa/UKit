@@ -80,8 +80,24 @@ const ROUTE_GOAL_MAX_LENGTH = 240;
 // Decision-shadow families — the deterministic descriptor attached to resolver
 // output (and the question list the helper path's shadow hook batches). Kept
 // next to the stage resolvers so hook and helper resolve the same stage map.
-const DECISION_SHADOW_FAMILIES = ['route', 'rigor', 'resume', 'verify'];
-
+// BL-017 (SPEC FR-005): extended families — playbook-select, review-trigger,
+// cross-check-depth, laneDeepening, verificationDepth. They ship at the
+// inherited decision-plane stage (shadow) via resolveDecisionFamilyStage —
+// no runtimeConfig schema change.
+const DECISION_SHADOW_EXTENDED_FAMILIES = [
+  'playbook-select',
+  'review-trigger',
+  'cross-check-depth',
+  'laneDeepening',
+  'verificationDepth',
+];
+const DECISION_SHADOW_FAMILIES = [
+  'route',
+  'rigor',
+  'resume',
+  'verify',
+  ...DECISION_SHADOW_EXTENDED_FAMILIES,
+];
 // Stage keys treat absence as "off" (MIGRATION_ROLLBACK named-keys table). Unknown or
 // malformed values degrade to "off" — the conservative reading that keeps the route
 // byte-identical to the pre-M01.1 shape.
@@ -161,6 +177,84 @@ export const ROUTE_SHADOW_QUESTIONS = Object.freeze([
     kind: 'choice',
     instruction: 'Verification depth among allowed levels.',
     candidates: ['sanity', 'targeted', 'impact', 'full'],
+  },
+  // BL-017 (SPEC FR-005): the five adopted question families — each a
+  // deterministic candidate set, shipped at the inherited `shadow` stage via
+  // resolveDecisionFamilyStage (no runtimeConfig schema change).
+  {
+    decisionKey: 'playbook.select.v1',
+    family: 'playbook-select',
+    kind: 'choice',
+    instruction: 'Which playbook row should claim this route — a builtin playbookId, or none.',
+    // Built-in playbookId vocabulary (playbook-registry rows whose id is
+    // non-null) + 'none' for unrouted/ambiguous prompts. Deterministic set;
+    // project/user playbooks still resolve via the registry, not this question.
+    candidates: [
+      'small-feature',
+      'feature-implementation',
+      'bug-fix',
+      'investigation',
+      'runtime-forensics',
+      'refactor',
+      'performance',
+      'architecture-decision',
+      'prototype',
+      'migration',
+      'verification',
+      'skill-evaluation',
+      'session-pickup',
+      'autonomous-run',
+      'release',
+      'none',
+    ],
+  },
+  {
+    decisionKey: 'review.trigger.v1',
+    family: 'review-trigger',
+    kind: 'choice',
+    instruction: 'Pre-Stop review-policy action for this route.',
+    // BL-015 five-action enum (evaluateReviewPolicy output vocabulary).
+    candidates: [
+      'finish',
+      'run-targeted-check',
+      'independent-review',
+      'escalate',
+      'inconclusive',
+    ],
+  },
+  {
+    decisionKey: 'crosscheck.depth.v1',
+    family: 'cross-check-depth',
+    kind: 'choice',
+    instruction: 'Adaptive cross-check depth for this route.',
+    // ARCH §Adaptive Cross-Check depth matrix output enum (BL-016).
+    candidates: ['none', 'runnable', 'review-round', 'escalate'],
+  },
+  {
+    decisionKey: 'lane.deepening.v1',
+    family: 'laneDeepening',
+    kind: 'choice',
+    instruction: 'Execution lane after fix-loop escalation deepening.',
+    // ROUTE_EXECUTION_MODES lane vocabulary — BL-018 consumes this question as
+    // the escalation call-out path.
+    candidates: [
+      'tiny-fix',
+      'local-fix',
+      'local-build',
+      'shared-edit',
+      'map-impact',
+      'find-cause',
+      'review-release',
+    ],
+  },
+  {
+    decisionKey: 'verification.depth.v1',
+    family: 'verificationDepth',
+    kind: 'choice',
+    instruction: 'Verification depth for this route.',
+    // ARCH task-contract verificationDepth enum (BL-016 consumer / BL-018
+    // escalation verification lane).
+    candidates: ['none', 'runnable', 'review-round', 'escalate'],
   },
   // NOT wired — recorded per migration-backlog review:
   //   capability.impact.v1 — noul kind; no threshold baseline exists on
