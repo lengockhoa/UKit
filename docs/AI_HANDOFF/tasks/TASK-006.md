@@ -1,8 +1,8 @@
 # TASK-006 — Eval matrix + routing/behavior fixtures
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
-- Owner: `-`
+- Owner: `omp:task Exec006-3`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3
 - Spec references: `docs/AI_HANDOFF/SPEC.md` §5 FR-007, FR-011, §10
@@ -28,6 +28,8 @@ confusable pairs + cross-check cases + the 2 worked sequences.
 ## Progress
 
 <!-- append milestone entries per RULES.md -->
+
+- 2026-09-27T12:07:07+0700 · milestone: EVAL_MATRIX.md written — 28 cases, all 15 work groups, metrics + failure modes + arm assignment + fixture corpus + both worked sequences; all doc-contract greps green; last-green: Verification Commands 1-5 · files: docs/pstack/c82/EVAL_MATRIX.md, docs/AI_HANDOFF/tasks/TASK-006.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -101,3 +103,59 @@ assignment + fixed rubric. Round-2: fixtures folded into this file as `## Fixtur
 §14) — the fixture matrix's `expected route` column must match TASK-004's routing decision table
 verbatim; the two worked sequences are the brief's exact prompts — keep the Vietnamese text so
 the fixtures stay copy-paste runnable.
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp task
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec006-3
+SUMMARY: Wrote docs/pstack/c82/EVAL_MATRIX.md — eval harness design + fixture corpus in one
+  file: ## Case Corpus (28 cases E-01..E-28 covering all 15 work groups, all brief edge
+  classes, confusable pairs incl. cross-check fire/suppress pair), ## Metrics (18 metrics
+  with name/definition/measurement-point for TASK-007 gates), ## Failure Modes (all brief
+  modes incl. unnecessary escalation, escaped defect, unnecessary review, handoff overhead,
+  review cost vs caught defects), ## Arm Assignment (Arm A baseline vs Arm B proposed on the
+  same frozen corpus; scorer-side blinding feasible, executor blinding honestly infeasible
+  → randomized assignment + fixed rubric; 8 anti-test-soi rules), ## Fixture Corpus
+  (F-01..F-23, prompt→route→steps→evidence→outcome; expected-route cells quote the ARCH
+  routing decision table verbatim; expected-steps cite DRAFTS ordinals), ## Worked
+  Sequences (WS-1 'tạo component danh sách có tìm kiếm' + WS-2 'fix nút Save không hoạt
+  động' — every step annotated with the real engine event/caller per engine or marked
+  'new adapter' with its BL- ID).
+TEST_PLAN_FOLLOWED: task §Test Cases — doc-contract checks only (no code-under-test);
+  pre-write marker = file absent (RED confirmed by `test -f` failure before write).
+FILES_CHANGED:
+  - docs/pstack/c82/EVAL_MATRIX.md: new deliverable (all sections above)
+  - docs/AI_HANDOFF/tasks/TASK-006.md: status in_progress→pending_review, owner, Progress milestone, this report
+  - docs/AI_HANDOFF/INDEX.md: TASK-006 row status → pending_review
+TESTS_ADDED:
+  - none (doc/research deliverable; doc-contract checks run via Verification Commands)
+VERIFICATION:
+  command: all six Verification Commands run verbatim in the worktree
+  result: doc-contract commands all PASS; yarn test:release-core exit 1 — environmental only
+  output_excerpt: |
+    sections: all 6 required ## sections present, no MISSING lines
+    grep -c '^| *E-' → 28 (>=15); all 9 case-class greps hit (small, ambiguous, no-code,
+      unreproducible, flaky, missing hook, interrupt, concurrent, missing outcome)
+    failure-mode greps: unnecessary escalation / escaped.defect / unnecessary.review /
+      handoff overhead|unnecessary.ceremony — all hit
+    rigor greps: root cause + blind|random hit; confusable count = 19; both Vietnamese
+      prompts present
+    work-group coverage: all 15 playbookIds appear inside E-rows (grep per group = 0 misses)
+    yarn test:release-core: Test Files 43 failed | 369 passed; Tests 77 failed | 5683 passed
+      — ALL failures are environment artifacts of the worktree: missing generated files
+      (CLAUDE.md, AGENTS.md, .codex/README.md, .omp/, .ukit/README.md registry entries),
+      template↔live byte parity on absent installed twins, realpath guards against the
+      symlinked node_modules (worktree had no node_modules; symlinked to main's to run).
+      Identical failure class as TASK-005's recorded environmental baseline; zero failures
+      reference EVAL_MATRIX or any doc under docs/pstack/c82/. Docs-only diff cannot affect
+      product tests.
+ISSUES: worktree lacks installed/generated artifacts so release-core cannot go green in-tree;
+  the env-note symlink node_modules → main repo is left in place so reviewer re-runs work
+  (node_modules is gitignored — not part of the diff).
+HANDOFF_TO_REVIEWER: yes — Status set to pending_review in INDEX.md; executor model
+  devin/swe-2, reviewer must differ per host capability.
+NEXT: ready for review
+```

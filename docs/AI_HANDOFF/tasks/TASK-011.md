@@ -1,6 +1,6 @@
 # TASK-011 — Integration matrix (playbook × engine × runtime edge)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -27,7 +27,7 @@ map (existing files to modify / new files / deletable files) with real verified 
 
 ## Progress
 
-<!-- append milestone entries per RULES.md -->
+- 2026-09-27T12:13:30+0700 · milestone: matrix-written · last-green: doc-contract greps (exists, sections, cols, enum≥15, BL-≥1) + BL-ID resolution ⊆ UKIT_PLAYBOOK_TASKS + 31-path `[ -e ]` spot check all OK · files: docs/pstack/c82/INTEGRATION_MATRIX.md, docs/AI_HANDOFF/tasks/TASK-011.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -92,3 +92,48 @@ This matrix is the brief's "is it actually used?" proof surface: a playbook coun
 an engine only when the row shows a real route key + caller + trace, not when a file merely
 exists. `SHADOW` = wired but not executed in production; `CONFIG ONLY` = a flag/manifest entry
 with no code path; `INCONCLUSIVE` is a valid, honest cell value — use it rather than guessing.
+
+## Executor Report
+
+STATUS: PARTIAL — deliverable complete and every §Test Cases doc-contract check passes;
+`yarn test:release-core` floor is red at baseline (main repo, same commit, docs-only
+diff on my side): 8 failed / 5908 passed — not caused by this task, but per the iron
+law `DONE` requires fresh PASS output, so PARTIAL is reported honestly.
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task Exec011-3
+SUMMARY: Wrote `docs/pstack/c82/INTEGRATION_MATRIX.md` — a 45-row playbook × engine
+matrix (15 work groups × CC/omp/Codex) on the fixed 12-column FR-012 header, a
+cross-cutting runtime-edge table (13 edges × 3 engines) that exercises all six enum
+values, a `## File Change Map` (26 existing files to modify, 19 new, 1 conditional
+deletion) with every path `[ -e ]`-verified against the worktree, and honest
+`TO BUILD → BL-` wiring cells (all 32 BL- IDs resolvable in UKIT_PLAYBOOK_TASKS).
+TEST_PLAN_FOLLOWED: task §Test Cases — doc-contract checks only; no code-under-test.
+FILES_CHANGED:
+  - docs/pstack/c82/INTEGRATION_MATRIX.md: new deliverable (matrix + edge table + file change map + status enum)
+  - docs/AI_HANDOFF/tasks/TASK-011.md: status flip + milestone + this report
+  - docs/AI_HANDOFF/INDEX.md: TASK-011 → pending_review
+TESTS_ADDED: none (doc deliverable; contract checks are the greps below)
+VERIFICATION:
+  command: test -f docs/pstack/c82/INTEGRATION_MATRIX.md && grep -q '## Matrix' … && grep -q 'installed path' … && grep -cE 'PROVEN LIVE|SOURCE ONLY|CONFIG ONLY|SHADOW|UNSUPPORTED|INCONCLUSIVE' … && grep -c 'BL-' …
+  result: exists=ok, sections=ok, cols=ok, enum=105 (≥15), BL-=114 (≥1)
+  output_excerpt: |
+    exists OK / sections OK / cols OK
+    enum count: 105; BL- count: 114
+    BL resolution: all 32 IDs found in UKIT_PLAYBOOK_TASKS.md (0 unresolved)
+    row widths: all 45 data rows = 12 columns exactly
+    path spot-check: 31/31 map paths exist (all `(new)` rows are template_user/ additions)
+  command: ../../node_modules/.bin/vitest run --exclude tests/integration/packageArtifact.test.js  (worktree has no node_modules — invoked main-repo binary)
+  result: 76 failed | 5684 passed — INFLATED by fresh-worktree environment (no
+    .ukit install surfaces, no local node_modules); compare baseline below.
+  command: yarn test:release-core (main repo @ 456b037b — same product code, docs-only delta)
+  result: 8 failed | 5908 passed — baseline floor is ALREADY red (5 files, e.g.
+    tests/core/observability/rollout.test.js doc-command exit-status assertions);
+    pre-existing, unrelated to a docs-only diff.
+ISSUES: (a) test floor red at baseline — recorded, not caused here; (b) discovered
+  backlog gap: `prototype` group has no dedicated BL file-wire entry (cited BL-009,
+  flagged in matrix Notes); (c) `feature-implementation` row is SHADOW via the shipped
+  predecessor `issue-implementation.md` — rename path documented in change map.
+HANDOFF_TO_REVIEWER: yes — file-based handoff; INDEX row flipped to pending_review.
+NEXT: reviewer to confirm enum semantics (esp. CX SOURCE ONLY vs UNSUPPORTED split);
+then ready for review.
