@@ -65,7 +65,10 @@ const DECISION_TRIGGER_RE = /\b(should we|choose between|which is better|design 
 const PROTOTYPE_TRIGGER_RE = /\b(spike|prototype|try (?:a|out|the)|proof[- ]of[- ]concept|poc\b|experiment with)\b/i;
 const MIGRATION_TRIGGER_RE = /\b(migrat\w*|move (?:the |this |all )?[\w-]*\b|new schema|port (?:the|to)|upgrade (?:the )?(?:schema|data))\b/i;
 const VERIFICATION_TRIGGER_RE = /\b(verify|check|confirm|prove|validate|assert)\b/i;
-const SKILL_EVAL_TRIGGER_RE = /\b(make (?:this|it) a skill|skill[- ]evaluation|did (?:this|the) [\w -]*(?:help|improve)|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill)\b/i;
+const SKILL_EVAL_TRIGGER_RE = /\b(make (?:this|it)(?: [\w-]+)* a skill|(?:convert|turn|extract)[\w -]*skill|skill[- ]evaluation|did (?:this|the) [\w -]*(?:help|improve)|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill)\b/i;
+// BL-026 review fix: skill-authoring asks carry defect vocabulary when they
+// describe turning a past fix into a reusable skill — guards the bug-fix row.
+const SKILL_ASK_RE = SKILL_EVAL_TRIGGER_RE;
 const AUTONOMOUS_TRIGGER_RE = /\b(finish (?:this|the) backlog|bounded (?:long )?goal|finish the (?:task|list|queue))\b/i;
 const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\b/i;
 const HANDOFF_CYCLE_TRIGGER_RE = /\b(handoff|multi[- ]?task cycle|task pipeline|execute the plan|worktree)\b/i;
@@ -119,7 +122,9 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     // explanation ask, not a verification ask. ARCH §Fast-Path Separation:
     // bug-fix is the second fast path (TASK-009 owns the completion floor).
     fastPath: 'bug-fix',
-    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst,
+    // T-026 review fix: a skill-ask that happens to mention a fix ("make this
+    // repeated fix flow a skill") is skill-authoring, not a defect order.
+    discriminator: (s) => !s.explanationAsk && !s.questionAsk && !s.forensicsSignal && !s.checkFirst && !s.skillAsk,
   },
   {
     workGroup: 'investigation',
@@ -195,7 +200,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'skill-evaluation',
     playbookId: 'skill-evaluation',
     lanes: ['local-build', 'review-release'],
-    triggers: [/make (?:this|it) a skill|did (?:this|the|a) [\w -]*(?:help|improve)|skill[- ]evaluation|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill/i],
+    triggers: [/make (?:this|it)(?: [\w-]+)* a skill|(?:convert|turn|extract)[\w -]*skill|did (?:this|the|a) [\w -]*(?:help|improve)|skill[- ]evaluation|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill/i],
     // confusable pair 6: measuring a behavior change, not checking an artifact.
     discriminator: () => true,
   },
@@ -330,6 +335,9 @@ function buildRouteSignals({
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
     dataMove: DATA_MOVE_RE.test(signalText),
     hasResumableRecord: hasResumableRecord(projectRoot),
+    // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
+    // the same sentence ("make this repeated fix flow a skill").
+    skillAsk: SKILL_ASK_RE.test(signalText),
   };
 }
 

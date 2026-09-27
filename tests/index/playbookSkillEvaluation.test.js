@@ -23,12 +23,10 @@ import { fileURLToPath } from 'node:url';
 //  - malformed frontmatter → frontmatterValid: false + registry skip +
 //    playbook-missing degrade.
 //
-// Routing-note (recorded in the task's Discussion): the planner's
-// embellished fixture "make this repeated fix flow a skill" claims the
-// earlier bug-fix row (literal `fix` is a defect trigger) — the shipped
-// skill-evaluation trigger matches the spec-verbatim "make this a skill".
-// Widening the row requires a playbookRegistry edit consolidated under
-// TASK-C86-020/022 this cycle.
+// Routing-note (fixed in the T-026 review round): the planner's embellished
+// fixture "make this repeated fix flow a skill" now resolves
+// skill-evaluation — the bug-fix row yields on a skill-ask signal and the
+// skill-evaluation trigger was widened to cover the verbatim fixture.
 
 import {
   loadRegistry,
@@ -92,6 +90,13 @@ describe('case 1 (happy): authoring fixture routes skill-evaluation and the file
     });
     expect(route.playbookId).toBe('skill-evaluation');
     expect(route.playbookLoad ?? null).toBeNull();
+  });
+
+  it('"make this repeated fix flow a skill" (planner fixture) resolves skill-evaluation — defect vocab must not steal it to bug-fix', async () => {
+    const resolution = await resolvePrompt('make this repeated fix flow a skill');
+    expect(resolution.playbookId).toBe('skill-evaluation');
+    expect(resolution.workGroup).toBe('skill-evaluation');
+    expect(resolution.reason ?? null).toBeNull();
   });
 });
 

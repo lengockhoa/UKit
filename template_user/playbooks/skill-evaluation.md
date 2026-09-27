@@ -32,9 +32,10 @@ Measurement ("did this change help"):
    produced it; deltas across quality, rework, latency, calls.
 8. Record the verdict — `emitExperimentScorecard` with `net-gain`, `neutral`,
    or `negative`, carrying fixture IDs + per-arm scores + the arm assignment.
-   A bare vibe verdict with no scored comparison does not finish — the
-   scorecard rejects it. Promotion = `net-gain` plus maintainer review;
-   `neutral|negative` stays disabled.
+   A bare vibe verdict with no scored comparison does not finish —
+   `emitExperimentScorecard` enforces the verdict enum and fixture/id shape;
+   an unscored claim fails the recorded-evidence bar. Promotion = `net-gain`
+   plus maintainer review; `neutral|negative` stays disabled.
 Machinery: `yarn skill:audit init|status|record` (scaffolds + records only —
 the model run is the pressure check itself); `src/core/experiments/
 deliberation.js` `emitExperimentScorecard` for the verdict contract.
