@@ -128,6 +128,53 @@ describe('collectRouteOutcomes', () => {
   });
 });
 
+describe('collectRouteOutcomes — per-(mode,tier) buckets (BL-019)', () => {
+  it('buckets joined rows under "<mode>|<tier>" alongside byMode/byTaskType', async () => {
+    await writeAudit([
+      auditEntry({ requestKey: 'route-v3:a', executionMode: 'local-fix', modelTier: 'code' }),
+      auditEntry({ requestKey: 'route-v3:b', executionMode: 'local-fix', modelTier: 'code' }),
+      auditEntry({ requestKey: 'route-v3:c', executionMode: 'local-fix', modelTier: 'lite' }),
+      auditEntry({ requestKey: 'route-v3:d', executionMode: 'tiny-fix', modelTier: 'lite' }),
+    ]);
+    await writeLedger('sess-a.json', ledger({ requestKey: 'route-v3:a', writeSucceeded: true }));
+    await writeLedger('sess-b.json', ledger({ requestKey: 'route-v3:b', writeSucceeded: false, writeAttempted: true, verificationSucceeded: false, verificationFailed: true }));
+    await writeLedger('sess-c.json', ledger({ requestKey: 'route-v3:c', writeSucceeded: true }));
+    await writeLedger('sess-d.json', ledger({ requestKey: 'route-v3:d', writeSucceeded: true }));
+
+    const result = await collectRouteOutcomes(tmpDir);
+    expect(result.byModeTier['local-fix|code'].joined).toBe(2);
+    expect(result.byModeTier['local-fix|code'].writeOk).toBe(1);
+    expect(result.byModeTier['local-fix|code'].writeFail).toBe(1);
+    expect(result.byModeTier['local-fix|lite'].joined).toBe(1);
+    expect(result.byModeTier['tiny-fix|lite'].joined).toBe(1);
+    // The additive bucket never replaces the existing mode/task aggregates.
+    expect(result.byMode['local-fix'].joined).toBe(3);
+  });
+
+  it('buckets audit rows without modelTier as (unclassified) and exposes joinedRows for deriveTierStats', async () => {
+    await writeAudit([
+      auditEntry({ requestKey: 'route-v3:a', executionMode: 'local-fix', modelTier: 'code' }),
+      auditEntry({ requestKey: 'route-v3:b', executionMode: 'local-fix' }),
+    ]);
+    await writeLedger('sess-a.json', ledger({ requestKey: 'route-v3:a' }));
+    await writeLedger('sess-b.json', ledger({ requestKey: 'route-v3:b', writeSucceeded: false }));
+
+    const result = await collectRouteOutcomes(tmpDir);
+    expect(result.byModeTier['local-fix|code'].joined).toBe(1);
+    expect(result.byModeTier['local-fix|(unclassified)'].joined).toBe(1);
+    expect(result.joinedRows).toHaveLength(2);
+    const rowA = result.joinedRows.find((row) => row.audit.requestKey === 'route-v3:a');
+    expect(rowA.audit.modelTier).toBe('code');
+    expect(rowA.ledger.writeSucceeded).toBe(true);
+    // deriveTierStats consumes these rows directly — same shape contract.
+    const { deriveTierStats } = await import('../../src/index/tierSelection.js');
+    const stats = deriveTierStats(result.joinedRows);
+    expect(stats.joinedRoutes).toBe(2);
+    expect(stats.byModeTier['local-fix|code']).toEqual({ routes: 1, successes: 1, reliability: 1 });
+    expect(stats.byModeTier['local-fix|(unclassified)']).toBeUndefined();
+  });
+});
+
 describe('collectRouteOutcomes — spilled segments (BL-004)', () => {
   async function writeSegments(entries) {
     await fs.mkdir(cacheDir, { recursive: true });

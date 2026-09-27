@@ -110,4 +110,89 @@ describe('ukit metrics', () => {
     const learningBlock = stdout.split(/learning/i)[1] ?? '';
     expect(learningBlock).toMatch(/n\/a/);
   });
+
+  // BL-019 (SPEC FR-001): the metrics run derives the per-(mode,tier)
+  // reliability table from the joined corpus, writes the tier-map.json cache
+  // artifact, and prints the tier-selection rollup (joined routes, agreement,
+  // cheaper-share, promote/hold + reasons).
+  describe('tier-selection rollup (BL-019)', () => {
+    async function seedJoined(entries) {
+      const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+      const ledgerDir = path.join(cacheDir, 'exec-ledger');
+      await fs.mkdir(ledgerDir, { recursive: true });
+      await fs.writeFile(path.join(cacheDir, 'route-audit.json'), JSON.stringify({ entries }));
+      await Promise.all(entries.map((entry) => fs.writeFile(
+        path.join(ledgerDir, `${entry.requestKey.replace(/[^a-z0-9-]/gi, '_')}.json`),
+        JSON.stringify({
+          requestKey: entry.requestKey,
+          writeAttempted: true,
+          writeSucceeded: entry.writeSucceeded !== false,
+        }),
+      )));
+    }
+
+    function auditRow(requestKey, executionMode, modelTier, writeSucceeded = true) {
+      return { ts: 1, requestKey, executionMode, modelTier, taskType: 'bugfix', writeSucceeded };
+    }
+
+    it('seeds ≥50 joined → promote rollup + tier-map.json artifact', async () => {
+      const entries = [];
+      const modes = [
+        ['tiny-fix', 'lite'], ['local-fix', 'code'], ['local-build', 'code'],
+        ['find-cause', 'code'], ['shared-edit', 'code'],
+        ['map-impact', 'code'], ['review-release', 'smart'],
+      ];
+      let key = 0;
+      for (const [mode, tier] of modes) {
+        for (let i = 0; i < 10; i += 1) entries.push(auditRow(`rk-${key += 1}`, mode, tier));
+      }
+      // local-fix runs on lite too (reliable) — the one cheaper disagreement.
+      for (let i = 0; i < 10; i += 1) entries.push(auditRow(`rk-${key += 1}`, 'local-fix', 'lite'));
+      await seedJoined(entries);
+
+      const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+      expect(stdout).toMatch(/tier-selection/i);
+      expect(stdout).toMatch(/joined.*80|80.*joined/i);
+      expect(stdout).toMatch(/promote/i);
+
+      const { stdout: jsonOut } = await execFileAsync('node', [binPath, 'metrics', '--json'], { cwd: tmpDir });
+      const parsed = JSON.parse(jsonOut);
+      expect(parsed.tierSelection).toBeDefined();
+      expect(parsed.tierSelection.joinedRoutes).toBe(80);
+      expect(parsed.tierSelection.decision).toBe('promote');
+      expect(parsed.tierSelection.agreement).toBeCloseTo(6 / 7, 5);
+
+      const artifact = JSON.parse(await fs.readFile(
+        path.join(tmpDir, '.ukit', 'storage', 'cache', 'tier-map.json'), 'utf8'));
+      expect(artifact.version).toBe(1);
+      expect(artifact.decision).toBe('promote');
+      expect(artifact.byMode['local-fix']).toBe('lite');
+      for (const tier of Object.values(artifact.byMode)) {
+        expect(['lite', 'code', 'smart']).toContain(tier);
+      }
+    });
+
+    it('seeds <50 joined → hold rollup with reason, no promote', async () => {
+      await seedJoined(
+        Array.from({ length: 12 }, (_, i) => auditRow(`rk-${i}`, 'local-fix', 'code')),
+      );
+
+      const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+      expect(stdout).toMatch(/tier-selection/i);
+      expect(stdout).toMatch(/hold/i);
+      expect(stdout).toMatch(/joined<50|below.*50/i);
+
+      const artifact = JSON.parse(await fs.readFile(
+        path.join(tmpDir, '.ukit', 'storage', 'cache', 'tier-map.json'), 'utf8'));
+      expect(artifact.decision).toBe('hold');
+    });
+
+    it('empty corpus → tier-selection n/a, no artifact, exit 0', async () => {
+      const { stdout } = await execFileAsync('node', [binPath, 'metrics'], { cwd: tmpDir });
+      expect(stdout).toMatch(/tier-selection/i);
+      await expect(fs.readFile(
+        path.join(tmpDir, '.ukit', 'storage', 'cache', 'tier-map.json'), 'utf8',
+      )).rejects.toThrow();
+    });
+  });
 });

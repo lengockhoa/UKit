@@ -1,10 +1,19 @@
-// `ukit metrics` — read-only telemetry roll-up (SPEC §6, SI-102).
+// `ukit metrics` — telemetry roll-up (SPEC §6, SI-102).
 // Route outcomes + failure patterns (lazy, degrade to n/a) + v2 memory count.
 // Never exits non-zero on missing telemetry; unknown flag → exit 1.
+// BL-019 (SPEC FR-001): the one deliberate write — the joined corpus derives
+// tier-map.json, the cache artifact the router reads for measured tier picks.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { collectRouteOutcomes } from '../../diagnostics/routeOutcomes.js';
+import { MODEL_TIER_BY_CONTRACT } from '../../core/executionContracts.js';
+import {
+  deriveTierStats,
+  evaluateTierPromotion,
+  buildTierMapArtifact,
+  writeTierMap,
+} from '../../index/tierSelection.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
@@ -71,6 +80,57 @@ function printRouteOutcomes(routeOutcomes) {
   }
   if (Object.keys(routeOutcomes.byMode).length === 0) {
     console.log('  (no route-audit data)');
+  }
+}
+
+// BL-019 (SPEC FR-001 §7): derive the measured tier map from the joined
+// corpus and persist the cache artifact the router reads. Returns the rollup
+// the print/JSON surfaces consume; null when there is no joined data at all
+// (no artifact written — an empty corpus must not clobber a live promote map).
+async function deriveAndWriteTierMap(projectRoot, routeOutcomes) {
+  try {
+    const joinedRows = Array.isArray(routeOutcomes?.joinedRows) ? routeOutcomes.joinedRows : [];
+    if (joinedRows.length === 0) return null;
+    const stats = deriveTierStats(joinedRows);
+    const evaluation = evaluateTierPromotion({ stats, staticMap: MODEL_TIER_BY_CONTRACT });
+    const artifact = buildTierMapArtifact({ stats, staticMap: MODEL_TIER_BY_CONTRACT });
+    await writeTierMap(projectRoot, artifact);
+    return {
+      joinedRoutes: stats.joinedRoutes,
+      agreement: evaluation.agreement,
+      cheaperShare: evaluation.cheaperShare,
+      regressionFree: evaluation.regressionFree,
+      decision: evaluation.decision,
+      reasons: evaluation.reasons,
+      byMode: evaluation.byMode,
+    };
+  } catch (error) {
+    return { error: error?.message ?? String(error) };
+  }
+}
+
+function printTierSelection(tierSelection) {
+  console.log('tier-selection');
+  if (!tierSelection) {
+    console.log('  n/a (no joined route↔outcome data)');
+    return;
+  }
+  if (tierSelection.error) {
+    console.log(`  n/a (${tierSelection.error})`);
+    return;
+  }
+  const reasons = Array.isArray(tierSelection.reasons) && tierSelection.reasons.length > 0
+    ? `  reasons: ${tierSelection.reasons.join(', ')}`
+    : '';
+  console.log(
+    `  joined: ${tierSelection.joinedRoutes}  agreement: ${(tierSelection.agreement * 100).toFixed(1)}%`
+    + `  cheaper-share: ${(tierSelection.cheaperShare * 100).toFixed(1)}%`
+    + `  regression-free: ${tierSelection.regressionFree}`
+    + `  decision: ${tierSelection.decision}${reasons}`,
+  );
+  const picks = Object.entries(tierSelection.byMode ?? {});
+  if (picks.length > 0) {
+    console.log(`  measured: ${picks.map(([mode, tier]) => `${mode}→${tier}`).join('  ')}`);
   }
 }
 
@@ -211,8 +271,10 @@ export async function runMetrics({ projectRoot, argv = [] }) {
   const skillAccuracy = await lazyCollect('../../diagnostics/skillAccuracy.js', 'collectSkillAccuracy', projectRoot);
   const laneStats = await lazyCollect('../../diagnostics/laneStats.js', 'collectLaneStats', projectRoot);
   const learning = await collectLearningSuggestions(projectRoot);
+  // BL-019: derive + persist the measured tier map from the joined corpus.
+  const tierSelection = await deriveAndWriteTierMap(projectRoot, routeOutcomes);
 
-  const rollup = { routeOutcomes, failurePatterns, memory, feedback, skillAccuracy, laneStats, learning };
+  const rollup = { routeOutcomes, failurePatterns, memory, feedback, skillAccuracy, laneStats, learning, tierSelection };
 
   if (argv.includes('--json')) {
     console.log(JSON.stringify(rollup, null, 2));
@@ -228,6 +290,8 @@ export async function runMetrics({ projectRoot, argv = [] }) {
   printSkills(skillAccuracy);
   console.log('');
   printLaneStats(laneStats);
+  console.log('');
+  printTierSelection(tierSelection);
   console.log('');
   printLearning(learning);
   console.log('');

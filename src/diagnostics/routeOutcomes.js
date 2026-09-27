@@ -15,10 +15,13 @@ function zeroedResult(extra = {}) {
     ledgersScanned: 0,
     auditRowsScanned: 0,
     joined: 0,
-    unmatchedAudit: 0,
-    unmatchedLedger: 0,
     byMode: {},
     byTaskType: {},
+    // BL-019 (SPEC FR-001): additive per-(mode,tier) success-rate buckets —
+    // "<mode>|<tier>" keys beside byMode/byTaskType — plus the row-level join
+    // for deriveTierStats (the measured tier map consumes it).
+    byModeTier: {},
+    joinedRows: [],
     joinCoverage: 0,
     ...extra,
   };
@@ -131,13 +134,18 @@ export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } =
       const taskKey = entry.taskType ?? UNCLASSIFIED;
       const modeBucket = result.byMode[modeKey] ??= emptyBucket();
       const taskBucket = result.byTaskType[taskKey] ??= emptyBucket();
+      const modeTierBucket = result.byModeTier[`${modeKey}|${entry.modelTier ?? UNCLASSIFIED}`]
+        ??= emptyBucket();
       modeBucket.routes += 1;
       taskBucket.routes += 1;
+      modeTierBucket.routes += 1;
       const ledger = ledgers.find((candidate) => candidate.requestKey === entry.requestKey);
       if (!ledger) continue;
       result.joined += 1;
+      result.joinedRows.push({ audit: entry, ledger });
       bump(modeBucket, ledger, entry);
       bump(taskBucket, ledger, entry);
+      bump(modeTierBucket, ledger, entry);
     }
 
     result.unmatchedAudit = auditByKey.size - result.joined;

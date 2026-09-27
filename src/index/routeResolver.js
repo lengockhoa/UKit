@@ -90,6 +90,9 @@ const DECISION_SHADOW_EXTENDED_FAMILIES = [
   'cross-check-depth',
   'laneDeepening',
   'verificationDepth',
+  // BL-019 (SPEC FR-001): measured-vs-static tier A/B — same inherited
+  // shadow stage via resolveDecisionFamilyStage, no config schema change.
+  'tier-selection',
 ];
 const DECISION_SHADOW_FAMILIES = [
   'route',
@@ -255,6 +258,16 @@ export const ROUTE_SHADOW_QUESTIONS = Object.freeze([
     // ARCH task-contract verificationDepth enum (BL-016 consumer / BL-018
     // escalation verification lane).
     candidates: ['none', 'runnable', 'review-round', 'escalate'],
+  },
+  // BL-019 (SPEC FR-001): measured-vs-static tier A/B — the shadow model
+  // scores its pick against the effective baseline (measuredTier or the
+  // static modelTier). 'static' is the "keep the deterministic map" option.
+  {
+    decisionKey: 'tier.selection.v1',
+    family: 'tier-selection',
+    kind: 'choice',
+    instruction: 'Model tier for this route under the measured-reliability map.',
+    candidates: ['lite', 'code', 'smart', 'static'],
   },
   // NOT wired — recorded per migration-backlog review:
   //   capability.impact.v1 — noul kind; no threshold baseline exists on

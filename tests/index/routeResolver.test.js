@@ -118,6 +118,7 @@ async function seedHookProject() {
   // BL-013: route-resolver.mjs statically imports the history extractor —
   // without the sibling the resolver import fails and fields degrade to null.
   await copyMirrorFile('.claude/ukit/index/session-history-extractor.mjs');
+  await copyMirrorFile('.claude/ukit/index/tier-selection.mjs');
   await copyMirrorFile('.claude/ukit/index/lib/index-core.mjs');
   // index-core.mjs → runtime/token-utils.mjs → async-lock chain: without the
   // runtime dir the resolver import fails and fields degrade to null.
@@ -382,6 +383,9 @@ describe('BL-017 — new question families registered', () => {
     'cross-check-depth',
     'laneDeepening',
     'verificationDepth',
+    // BL-019 (SPEC FR-001): measured-tier A/B question — same inherited
+    // shadow stage via resolveDecisionFamilyStage.
+    'tier-selection',
   ];
   const NEW_DECISION_KEYS = [
     'playbook.select.v1',
@@ -389,6 +393,7 @@ describe('BL-017 — new question families registered', () => {
     'crosscheck.depth.v1',
     'lane.deepening.v1',
     'verification.depth.v1',
+    'tier.selection.v1',
   ];
 
   it('each new family is registered with a deterministic candidate set (case 2)', () => {
@@ -468,4 +473,89 @@ describe('BL-017 — new question families registered', () => {
       canonicalFields.decisionShadowFields,
     );
   });
+});
+
+describe('BL-019 — measuredTier route emission', () => {
+  async function seedTierMap(doc) {
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(path.join(cacheDir, 'tier-map.json'), JSON.stringify(doc));
+  }
+
+  // byMode covers every lane the fixtures may route to (the canonical
+  // resolver's mode pick varies with prompt phrasing).
+  function tierMapDoc({ decision = 'promote', byMode = {
+    'local-fix': 'lite',
+    'find-cause': 'lite',
+    'local-build': 'lite',
+    'tiny-fix': 'lite',
+  } } = {}) {
+    return {
+      version: 1,
+      derivedAt: new Date().toISOString(),
+      joinedRoutes: 80,
+      agreement: 0.86,
+      decision,
+      byMode,
+    };
+  }
+
+  it('promote map → routeSummary.measuredTier set and modelTier follows the measured map', async () => {
+    await seedTierMap(tierMapDoc());
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix the guard: add a one-line null check to fileOps.js',
+      targetFile: 'src/core/fileOps.js',
+      runtimeConfig: stageOnConfig(),
+    });
+    // The canonical contract gains modelTier only under promotion — additive.
+    expect(route.routeSummary.measuredTier).toBe('lite');
+    expect(route.routeSummary.executionContract?.modelTier).toBe('lite');
+  });
+
+  it('hold map → measuredTier stays null and the static map stays authoritative', async () => {
+    await seedTierMap(tierMapDoc({ decision: 'hold' }));
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix the guard: add a one-line null check to fileOps.js',
+      targetFile: 'src/core/fileOps.js',
+      runtimeConfig: stageOnConfig(),
+    });
+    expect(route.routeSummary.measuredTier).toBeNull();
+    // Hold must never fabricate a tier: no measured pick lands on the route.
+    expect(route.routeSummary.executionContract?.modelTier ?? null).not.toBe('lite');
+  });
+
+  it('no artifact → measuredTier:null on the route, never throws (case 8 regression)', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: 'Fix the guard: add a one-line null check to fileOps.js',
+      targetFile: 'src/core/fileOps.js',
+      runtimeConfig: stageOnConfig(),
+    });
+    expect(route.routeSummary).toHaveProperty('measuredTier', null);
+    expect(route.routeSummary.executionContract?.modelTier ?? null).not.toBe('lite');
+  });
+
+  it('hook route state carries the same measuredTier the helper path emits', async () => {
+    await seedTierMap(tierMapDoc());
+    const row = M03_ROWS[1]; // 'local guard' → local-fix
+    const hookOutput = runHook({
+      prompt: row.prompt,
+      session_id: 'bl019-measured',
+      tool_input: { file_path: row.targetFile },
+    });
+    expect(hookOutput).toContain('[ukit-skill-router]');
+    const state = await readHookState();
+    expect(state.routeSummary?.measuredTier).toBe('lite');
+    expect(state.routeSummary?.executionContract?.modelTier).toBe('lite');
+
+    const helperRoute = await deriveTaskRoute({
+      rootDir: tmpDir,
+      promptText: row.prompt,
+      targetFile: row.targetFile,
+      runtimeConfig: stageOnConfig(),
+    });
+    expect(helperRoute.routeSummary.measuredTier).toBe(state.routeSummary.measuredTier);
+  }, 30000);
 });

@@ -69,6 +69,7 @@ import {
   ROUTE_SHADOW_QUESTIONS,
   deriveRouteFields,
 } from './route-resolver.mjs';
+import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
 import { resolvePlaybookRoute, loadRegistry } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
 import {
@@ -1588,6 +1589,11 @@ function shadowBaselineFor(decisionKey, routeSummary) {
   if (decisionKey === 'lane.deepening.v1') {
     return routeSummary?.executionMode ?? null;
   }
+  // BL-019: the deterministic pick is the effective tier — measuredTier when
+  // the promoted map already owns the route, else the static modelTier.
+  if (decisionKey === 'tier.selection.v1') {
+    return routeSummary?.measuredTier ?? routeSummary?.executionContract?.modelTier ?? null;
+  }
   return null;
 }
 
@@ -1812,6 +1818,40 @@ export async function runRouteDecisionShadow({
     appendDecisionImpl,
     now,
   });
+  // BL-019 (SPEC FR-001): the measured-vs-static A/B row — logged once per
+  // route whenever a derived tier-map.json exists and the tier-selection
+  // family isn't stage-off (inherited shadow stage). The raw map pick is
+  // logged even on 'hold' (the A/B collection is the point); the static tier
+  // is rebuilt from the contract literal so a promoted modelTier can't fake
+  // its own baseline. Bounded cells only — tier names + counts + promotion.
+  if (resolveDecisionFamilyStage(config, 'tier-selection') !== 'off') {
+    try {
+      const tierMap = await loadTierMap(rootDir);
+      if (tierMap) {
+        const staticTier = buildExecutionContract(routeSummary?.executionMode)?.modelTier
+          ?? routeSummary?.executionContract?.modelTier
+          ?? null;
+        const measuredPick = tierMap.byMode?.[routeSummary?.executionMode] ?? null;
+        const append = appendDecisionImpl ?? appendDecisionReceipt;
+        await append(rootDir, {
+          kind: 'shadow',
+          boundary: 'tier-selection',
+          stage,
+          outcomeClass: 'tier-ab',
+          checkpoint: `batch=${batchId} promotion=${tierMap.decision} joined=${tierMap.joinedRoutes} agreement=${(tierMap.agreement ?? 0).toFixed(2)} static=${staticTier ?? 'unknown'} measured=${measuredPick ?? 'none'}`,
+          latencyClass: 'fast',
+          decisionKeys: ['tier.selection.v1'],
+          agreement: staticTier && measuredPick
+            ? (measuredPick === staticTier ? 'agree' : 'disagree')
+            : 'unknown',
+          fallbackCode: measuredPick ? null : 'no-measured-pick',
+          now: now(),
+        });
+      }
+    } catch {
+      // Receipt loss is advisory — never fail the route over telemetry.
+    }
+  }
   return receipt;
 }
 
@@ -2201,6 +2241,12 @@ async function finalizeTaskRoute({
     delete routeSummary.riskEscalation;
   }
   applyRescueBiasToRouteSummary(routeSummary);
+  // BL-019 (SPEC FR-001): fold the persisted measured map into the route —
+  // measuredTier is always emitted (nullable); the authoritative modelTier
+  // follows the map ONLY when tier-map.json says 'promote'. Runs before the
+  // escalation re-derives tierLane so the printed lane reflects the final
+  // tier; never throws (absent/corrupt artifact → static stays).
+  await applyMeasuredTier({ projectRoot: absoluteRoot, routeSummary });
   applyEscalationToRouteSummary(routeSummary, {
     config: escalationConfig,
     targetFile: routingContext.targetFile ?? null,
@@ -5055,6 +5101,9 @@ export function compactRouteSummary(routeSummary = null) {
       escalatedTier: routeSummary.escalatedTier,
       escalationReason: routeSummary.escalationReason ?? null,
     } : {}),
+    // BL-019: the applied measured tier survives compaction — additive so
+    // stage-off/no-map routes keep the pre-BL-019 compact shape.
+    ...(routeSummary.measuredTier != null ? { measuredTier: routeSummary.measuredTier } : {}),
     // BL-018 (SPEC FR-006): the fix-loop escalation fields survive compaction
     // so persisted route state carries the deeper lane — the next emission's
     // exhaustion check and the stop gate read them off this record.
@@ -5177,6 +5226,10 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
       .filter((id) => typeof id === 'string' && id)
       .slice(0, 8),
     executionMode: routeSummary.executionMode ?? null,
+    // BL-019: the effective tier the route ran under — the join buckets
+    // per-(mode,tier) reliability off this column. Telemetry only.
+    modelTier: routeSummary?.executionContract?.modelTier ?? null,
+    measuredTier: routeSummary?.measuredTier ?? null,
     competingMode: routeSummary?.approachSelector?.competingMode ?? null,
     competingScoreGap: routeSummary?.approachSelector?.competingScoreGap ?? null,
     candidateModes: candidateModes.slice(0, 3),

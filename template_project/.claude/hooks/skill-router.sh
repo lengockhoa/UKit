@@ -387,6 +387,26 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return playbookRegistryModule;
   }
 
+  // BL-019 (SPEC FR-001): measured tier module — same lazy pathToFileURL
+  // pattern. A missing module/failure degrades to null so the static map
+  // stays authoritative and routing never blocks on the artifact read.
+  let tierSelectionModule = null;
+  let tierSelectionLoadAttempted = false;
+  async function loadTierSelection() {
+    if (!tierSelectionLoadAttempted) {
+      tierSelectionLoadAttempted = true;
+      try {
+        const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'tier-selection.mjs');
+        if (await pathExists(modulePath)) {
+          tierSelectionModule = await import(pathToFileURL(modulePath).href);
+        }
+      } catch {
+        tierSelectionModule = null;
+      }
+    }
+    return tierSelectionModule;
+  }
+
   // BL-013: session-history extractor — same lazy pathToFileURL pattern as the
   // shared resolver. Async extraction (fsp tail read ≤16KiB) so a stalled mount
   // never parks the event loop under the armed deadline (BUG-C21-04 posture);
@@ -2839,6 +2859,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       // BL-013: bounded history counters survive compaction — identical to the
       // helper's compactRouteSummary; conditional so absent stays byte-identical.
       ...(routeSummary.historySignals ? { historySignals: routeSummary.historySignals } : {}),
+      // BL-019: the applied measured tier survives compaction — additive so
+      // no-map routes keep the pre-BL-019 compact shape (identical to
+      // route-task.mjs compactRouteSummary).
+      ...(routeSummary.measuredTier != null ? { measuredTier: routeSummary.measuredTier } : {}),
       ...(routeSummary.routeVersion !== undefined
         ? {
             routeVersion: routeSummary.routeVersion,
@@ -2894,6 +2918,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         .filter((id) => typeof id === 'string' && id)
         .slice(0, 8),
       executionMode: routeSummary.executionMode || null,
+      // BL-019: the effective tier the route ran under — the join buckets
+      // per-(mode,tier) reliability off this column. Telemetry only.
+      modelTier: routeSummary?.executionContract?.modelTier || null,
+      measuredTier: routeSummary?.measuredTier || null,
       competingMode: routeSummary?.approachSelector?.competingMode || null,
       competingScoreGap: routeSummary?.approachSelector?.competingScoreGap || null,
       candidateModes: candidateModes.slice(0, 3),
@@ -3754,6 +3782,20 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       historySignals: routeHistorySignals,
     });
     mergeResolverFields(routeSummary, finalSharedFields);
+    // BL-019 (SPEC FR-001): fold the persisted measured map into the route —
+    // identical semantics to route-task.mjs finalizeTaskRoute / taskRouting.js
+    // deriveTaskRoute: measuredTier emitted additively; modelTier follows the
+    // map only when tier-map.json says 'promote'. Advisory — every failure
+    // degrades to the static map.
+    try {
+      const tierSelection = await loadTierSelection();
+      if (tierSelection && typeof tierSelection.applyMeasuredTier === 'function') {
+        await tierSelection.applyMeasuredTier({ projectRoot, routeSummary });
+      }
+    } catch {
+      // static map stays authoritative
+    }
+
 
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,

@@ -317,3 +317,92 @@ describe('BL-017 — route shadow coverage + authority', () => {
     expect(median(durations)).toBeLessThan(100);
   }, 120_000);
 });
+
+// BL-019 (SPEC FR-001): once a derived tier-map.json exists, every route
+// shadow pass logs the measured-vs-static A/B as a 'tier-selection' row on
+// decisions.tsv — promotion recorded verbatim; the shadow still never
+// rewrites the deterministic route it was handed.
+describe('BL-019 — tier-selection A/B receipt', () => {
+  const ROUTE_TASK_PATH = path.resolve(
+    path.dirname(new URL(import.meta.url).pathname),
+    '../../template_project/.claude/ukit/index/route-task.mjs',
+  );
+
+  function seedTierMap(doc) {
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    fs.mkdirSync(cacheDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(cacheDir, 'tier-map.json'),
+      JSON.stringify({
+        version: 1,
+        derivedAt: new Date().toISOString(),
+        joinedRoutes: 80,
+        agreement: 0.86,
+        decision: 'promote',
+        byMode: { 'local-fix': 'lite' },
+        ...doc,
+      }),
+    );
+  }
+
+  async function runShadow(routeSummary) {
+    const { runRouteDecisionShadow } = await import(ROUTE_TASK_PATH);
+    const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
+    fs.writeFileSync(
+      fakeCli,
+      `process.stdout.write(JSON.stringify({ status: 'accepted', checkpoint: 'c', latencyClass: 'fast', answers: [] }) + '\\n');\n`,
+      'utf8',
+    );
+    process.env.UKIT_DECISION_CLI_PATH = fakeCli;
+    return runRouteDecisionShadow({
+      rootDir: tmpDir,
+      config: { decisionPlane: { enabled: true, stage: 'shadow' } },
+      routeSummary,
+      routingContext: {},
+    });
+  }
+
+  function readDecisionsTsv() {
+    try {
+      return fs.readFileSync(
+        path.join(tmpDir, '.ukit', 'storage', 'decisions.tsv'),
+        'utf8',
+      );
+    } catch {
+      return '';
+    }
+  }
+
+  it('promoted map → tier-selection row logs static vs measured pick + promotion (case 1)', async () => {
+    seedTierMap();
+    const routeSummary = {
+      executionMode: 'local-fix',
+      measuredTier: 'lite',
+      executionContract: { modelTier: 'lite' },
+    };
+    const before = JSON.stringify(routeSummary);
+    await runShadow(routeSummary);
+
+    const tsv = readDecisionsTsv();
+    expect(tsv).toContain('tier-selection');
+    const row = tsv.split('\n').find((line) => line.includes('tier-selection'));
+    expect(row).toContain('static=code');
+    expect(row).toContain('measured=lite');
+    expect(row).toContain('promotion=promote');
+    expect(row).toMatch(/joined=80/);
+    expect(JSON.stringify(routeSummary)).toBe(before);
+  });
+
+  it('hold map → receipt still logs (thin-data A/B collection), promotion=hold', async () => {
+    seedTierMap({ decision: 'hold', joinedRoutes: 12, agreement: 0.5 });
+    await runShadow({ executionMode: 'local-fix', executionContract: { modelTier: 'code' } });
+    const row = readDecisionsTsv().split('\n').find((line) => line.includes('tier-selection'));
+    expect(row).toBeDefined();
+    expect(row).toContain('promotion=hold');
+  });
+
+  it('no tier-map artifact → no tier-selection row (absent → static)', async () => {
+    await runShadow({ executionMode: 'local-fix', executionContract: { modelTier: 'code' } });
+    expect(readDecisionsTsv()).not.toContain('tier-selection');
+  });
+});

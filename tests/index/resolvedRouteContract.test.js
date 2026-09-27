@@ -67,6 +67,13 @@ const PLAYBOOK_ROUTE_KEYS = [
 const HISTORY_ROUTE_KEYS = [
   'historySignals',
 ];
+// BL-019 (SPEC FR-001): the additive measured-tier field — unconditional on
+// the deriveTaskRoute surface (nullable; null when the tier-map artifact is
+// absent/hold, the measured pick when promoted). Always set by
+// applyMeasuredTier, never staged.
+const TIER_ROUTE_KEYS = [
+  'measuredTier',
+];
 
 const GROUPED_ROUTE_KEYS = [
   'routeVersion',
@@ -412,7 +419,7 @@ describe('deriveTaskRoute — stage flag end to end', () => {
     expect(route.routeSummary.routeVersion).toBeUndefined();
     expect(route.routeSummary.intent).toBeUndefined();
     expect(Object.keys(route.routeSummary).sort()).toEqual(
-      [...LEGACY_ROUTE_SUMMARY_KEYS, ...PLAYBOOK_ROUTE_KEYS, ...HISTORY_ROUTE_KEYS].sort(),
+      [...LEGACY_ROUTE_SUMMARY_KEYS, ...PLAYBOOK_ROUTE_KEYS, ...HISTORY_ROUTE_KEYS, ...TIER_ROUTE_KEYS].sort(),
     );
     // FR-007 degrade contract: an informational ask resolves no playbook but
     // still carries the fields with a logged reason (never an absent field).

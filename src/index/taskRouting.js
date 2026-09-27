@@ -16,6 +16,7 @@ import { runShadowDecisions } from '../decision/shadow.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
 import { resolvePlaybookRoute, loadRegistry } from './playbookRegistry.js';
 import { extractHistorySignalsAsync } from './sessionHistoryExtractor.js';
+import { applyMeasuredTier } from './tierSelection.js';
 import { createDecisionClient } from '../decision/client.js';
 import {
   applyFixLoopEscalation,
@@ -492,6 +493,12 @@ export async function deriveTaskRoute({
         })(),
     });
   }
+
+  // BL-019 (SPEC FR-001): fold the persisted measured map into the route —
+  // measuredTier is always emitted (nullable); the authoritative modelTier
+  // follows the map ONLY when tier-map.json says 'promote'. Absent/corrupt
+  // artifact → static stays; never throws.
+  await applyMeasuredTier({ projectRoot: absoluteRoot, routeSummary });
 
   // TASK-004 (SPEC §5 FR-008/FR-009): decision-plane hook. Stage resolves via
   // the shared resolver — absent/malformed → 'off' → zero cost, byte-identical

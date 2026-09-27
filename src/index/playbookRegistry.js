@@ -361,6 +361,9 @@ function parsePlaybookMeta(raw, filePath) {
     .split(',')
     .map((lane) => lane.trim().replace(/^['"]|['"]$/g, ''))
     .filter(Boolean);
+  if (lanes.length === 0) {
+    return null; // lanes: is required — a playbook with no lane list is malformed
+  }
   const body = raw.slice(fenceIndex + 4).replace(/^\n/, '');
   if (body.trim() === '') {
     return null; // empty body → not a playbook
