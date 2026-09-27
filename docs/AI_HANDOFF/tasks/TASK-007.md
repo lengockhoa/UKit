@@ -188,3 +188,29 @@ ISSUES: `.codex/` is not installed in this worktree (adapter symlinks live on
   confirmed: all 3 new suites failed at module-missing before implementation.
 HANDOFF_TO_REVIEWER: yes — wave 3 pipeline step.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2 (configured reviewer `unic-smart` unbindable on this single-model host; human Model-Tier Guard Override on file)
+EXECUTOR_MODEL: devin/swe-2 (same-model separation via subagent, per standing human override C52-C79)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/index/playbookRegistry.test.js tests/index/playbookRouting.test.js tests/consistency/registryParity.test.js tests/core/userPlaybooks.test.js tests/index/resolvedRouteContract.test.js tests/index/v3RouteCorpus.test.js
+  result: 78 pass / 3 fail — playbookRegistry 14/14, playbookRouting 14/14, registryParity 3/3, v3RouteCorpus 6/6 green; userPlaybooks 2 fail, resolvedRouteContract 1 fail
+  command: yarn test tests/integration/installPipeline.test.js tests/consistency/engineConformance.test.js
+  result: 157 pass / 0 fail
+  command: node bin/ukit playbook list / node .claude/ukit/index/route-task.mjs "how does routing pick a lane" / node scripts/install/sync-installed-mirror.mjs --check
+  result: investigation row present; `playbook: investigation` line printed; mirror clean (267 targets)
+TEST_PLAN_COVERAGE: all-followed — 8/8 cases implemented with real assertions; fixture achieves 13/13 (≥8/13 gate); RED evidence thin (ISSUES states module-missing failures, no pasted output — same accepted form as TASK-003)
+FINDINGS:
+  critical:
+    - file: tests/index/resolvedRouteContract.test.js:407 — re-run fails: routeSummary now emits unconditional `path` + `fastPathKind` (src/index/taskRouting.js:397-398, wave-4 TASK-008 emit) but this test's expected key set was not widened; only the normal-path assertion at line ~390 was updated. Correct: add `path`,`fastPathKind` to LEGACY+PLAYBOOK keys in the no-config assertion or assert their null values.
+    - file: src/index/taskRouting.js:93 — `WORKFLOW_POLICIES['bug-fix']` literal diverges from shipped `template_user/playbooks/bug-fix.md` (wave-4 added the fix-loop escalation sentence to the file only). TASK-007's resolvePlaybook builtinDir tier (src/core/userPlaybooks.js:153-154) prefers the file, so `resolvePlaybook` returns a different policy body than the inline fallback — two divergent builtin policies depending on environment. Fails tests/core/userPlaybooks.test.js:103 + :138 (`toEqual WORKFLOW_POLICIES['bug-fix']`). Correct: sync the literal to the shipped file (or derive builtin fallback from the file) so one bug-fix policy exists.
+  important:
+    - none beyond the criticals — both blockers attribute to wave-4 diffs landing on shared surface TASK-007 created, not to TASK-007's own code
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-007.md — RED_OUTPUT not pasted; ISSUES only states "all 3 new suites failed at module-missing" — acceptable precedent but weak evidence for 3 new files.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: TASK-007's own scope is green and correct — registry resolve order, malformed skip + doctor warn, missing-file degrade, hook↔helper parity, investigation.md verbatim + manifest item, alias, mirror sync all verified on disk. The 3 failing tests are wave-4 (TASK-008 `path`/`fastPathKind` emit; TASK-009 bug-fix.md edit) breaking shared assertions; fix them to unblock this task and wave-4 reviews.

@@ -169,7 +169,9 @@ If the user says "new task", re-route — do not treat the message as the next s
    "might help" is a hypothesis, not a fix; it does not ship.
 4. Verify on the same surface: the original repro now passes. "Inconclusive" or
    wrong-surface is not a pass. A unit test shows branch behavior, not bug absence.
-5. Keep the rejected hypotheses — one line each, why ruled out.
+5. Keep the rejected hypotheses — one line each, why ruled out. When rejections on
+   this same defect cross the fix-loop threshold, stop retrying this lane —
+   escalate to runtime-forensics (live symptom) or a deeper debug/verify lane.
 Reply: what was broken, root cause, fix, how verified — paste failing-then-passing
 repro output verbatim.
 Ask the human only for: irreversible writes, a genuine preference call no experiment settles, or a real dead end. Everything else: do it, report it.`,
@@ -1898,15 +1900,23 @@ async function finalizeTaskRoute({
     // BL-010 (ARCH Task Contract): `path` = direct|handoff; `fastPathKind` is
     // the ARCH `none|small-feature|bug-fix` enum — named Kind because
     // routeSummary.fastPath already carries the FR-004 eligibility object.
-    routeSummary.path = playbookResolution.path;
-    routeSummary.fastPathKind = playbookResolution.fastPath;
+    // Keys land only when a routing-table row claimed the prompt (workGroup
+    // non-null) — identical key-presence to deriveTaskRoute so schema-off /
+    // no-match routes never grow stray keys.
+    if (playbookResolution.workGroup != null) {
+      routeSummary.path = playbookResolution.path;
+      routeSummary.fastPathKind = playbookResolution.fastPath;
+    } else {
+      delete routeSummary.path;
+      delete routeSummary.fastPathKind;
+    }
   } catch {
     routeSummary.playbookId = null;
     routeSummary.workGroup = null;
     routeSummary.playbookReason = 'registry-error';
     routeSummary.playbookLoad = null;
-    routeSummary.path = null;
-    routeSummary.fastPathKind = null;
+    delete routeSummary.path;
+    delete routeSummary.fastPathKind;
   }
   routeSummary.continuationState = advanceContinuationState(
     routeSummary.continuationState,

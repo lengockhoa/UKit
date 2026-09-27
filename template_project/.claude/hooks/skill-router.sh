@@ -421,7 +421,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       // bundle the hook spreads into routeSummary — hook and helper emit the
       // identical playbookId/workGroup. Missing registry degrades to
       // playbookId: null (the state still carries the field for parity).
-      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null, path: null, fastPath: null };
+      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null, path: null, fastPathKind: null };
       try {
         const registry = await loadPlaybookRegistry();
         if (registry && typeof registry.resolvePlaybookRoute === 'function') {
@@ -439,9 +439,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
           playbook.workGroup = resolution.workGroup ?? null;
           playbook.playbookReason = resolution.reason ?? null;
           playbook.playbookLoad = resolution.playbookLoad ?? null;
-          // BL-010: direct/handoff path + the ARCH fast-path enum.
+          // BL-010: direct/handoff path + the ARCH fast-path enum —
+          // `fastPathKind`, never `fastPath`: the spread above must leave the
+          // resolver's FR-004 fastPath eligibility object intact (M03).
           playbook.path = resolution.path ?? null;
-          playbook.fastPath = resolution.fastPath ?? null;
+          playbook.fastPathKind = resolution.fastPath ?? null;
         }
       } catch {
         playbook.playbookReason = 'registry-error';
@@ -486,8 +488,16 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         routeSummary.workGroup = fields.workGroup ?? null;
         // BL-010: route path + ARCH fast-path enum (`fastPathKind` — the
         // `fastPath` key already carries the FR-004 eligibility object).
-        routeSummary.path = fields.path ?? null;
-        routeSummary.fastPathKind = fields.fastPath ?? null;
+        // Keys land only when a routing-table row claimed the prompt
+        // (workGroup non-null) — identical key-presence to the helper's
+        // deriveTaskRoute merge so schema-off/no-match routes stay clean.
+        if (fields.workGroup != null) {
+          routeSummary.path = fields.path ?? null;
+          routeSummary.fastPathKind = fields.fastPathKind ?? null;
+        } else {
+          delete routeSummary.path;
+          delete routeSummary.fastPathKind;
+        }
       }
       if (routeSummary.playbookReason === undefined) {
         routeSummary.playbookReason = fields.playbookReason ?? null;

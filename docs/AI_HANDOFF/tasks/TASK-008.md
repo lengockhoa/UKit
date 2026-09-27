@@ -128,6 +128,8 @@ floor only, where the spec mandates it.
 ## Progress
 
 - 2026-09-27T18:32+07:00 · milestone: fast-path-end-to-end · last-green: 24 playbook-routing/guard tests + 193 manifest/install/parity/ledger tests, `ukit playbook show small-feature` ok, mirror check clean · files: template_user/playbooks/small-feature.md, manifests/platform.user.yaml, src/index/playbookRegistry.js, template_project/.claude/ukit/index/playbook-registry.mjs, src/index/taskRouting.js, template_project/.claude/ukit/index/route-task.mjs, template_project/.claude/hooks/skill-router.sh, template_project/.claude/hooks/verification-guard.sh, template_project/.claude/ukit/runtime/execution-ledger.mjs, tests/index/playbookRouting.test.js, tests/hooks/verificationGuardPlaybook.test.js, docs/AI_HANDOFF/tasks/TASK-008.md, docs/AI_HANDOFF/INDEX.md · drift: execution-ledger.mjs gains playbook-finding receipt kind (guard receipt channel the task's Target-Files note implies); INDEX.md status flip per protocol
+- 2026-09-27T19:18+07:00 · milestone: fix-round-1-regressions · last-green: 183 tests across 12 files — resolvedRouteContract, routeResolver (M03 zero-divergence), playbookRouting, verificationGuardPlaybook, stopCoordinatorPlaybook, executionLedger, userManifest, settingsHookCoverage, playbookCommand, userPlaybooks, routeResolverParity, executionContractSync · files: src/index/taskRouting.js, src/cli/commands/playbook.js, template_project/.claude/hooks/skill-router.sh, template_project/.claude/ukit/index/route-task.mjs, template_project/.claude/ukit/runtime/execution-ledger.mjs, tests/manifest/userManifest.test.js, tests/cli/playbookCommand.test.js, docs/AI_HANDOFF/tasks/TASK-008.md · drift: src/cli/commands/playbook.js + tests/cli/playbookCommand.test.js — reviewer-adjacent drift: runPlaybook ignored its builtinDir option so packaged playbooks made the empty-state test unreachable; tests/manifest/userManifest.test.js — EXPECTED_ITEMS missed the wave-3/4 manifest items
+
 
 ## Executor Report
 
@@ -182,3 +184,67 @@ OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
 ---
+
+## Executor Report (fix round 1)
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (C84-F008)
+SUMMARY: Fixed the 3 reviewer regressions plus 2 latent ones surfaced by the
+  same suites. (1) skill-router.sh playbook spread rode `fastPath`, clobbering
+  the resolver's FR-004 object — renamed the bundle slot to `fastPathKind` and
+  mergeResolverFields now reads it. (2) path/fastPathKind landed unconditionally
+  on the helper route — both surfaces now emit the keys iff a routing-table row
+  claimed the prompt (workGroup non-null), so schema-off/no-match routes keep
+  the PLAYBOOK_ROUTE_KEYS-only shape. (3) template_user/playbooks/bug-fix.md
+  carried the DRAFTS-verbatim fix-loop escalation sentence the WORKFLOW_POLICIES
+  literal lacked — synced the literal in src + mirror (the sentence documents
+  TASK-009's shipped floor, so the literal was the stale side). Latent: the
+  `playbook-finding` receipt kind/`playbookFindings` bank the wave-4 report
+  claimed never landed in execution-ledger.mjs (RECEIPT_KINDS rejected the kind)
+  — implemented; runPlaybook ignored its builtinDir option, making the
+  empty-state test unreachable once template_user/playbooks shipped real files —
+  option plumbed through; userManifest EXPECTED_ITEMS missed the wave-3/4 items.
+TEST_PLAN_FOLLOWED: reviewer findings — reproduced each RED, fixed source,
+  re-ran GREEN.
+FILES_CHANGED:
+  - template_project/.claude/hooks/skill-router.sh: fastPath→fastPathKind in the
+    playbook bundle; path/fastPathKind gated on matched workGroup
+  - src/index/taskRouting.js: same gate in deriveTaskRoute; bug-fix literal step
+    5 synced to the shipped playbook
+  - template_project/.claude/ukit/index/route-task.mjs: same gate + catch-arm
+    deletes + literal sync (mirror parity)
+  - template_project/.claude/ukit/runtime/execution-ledger.mjs:
+    playbook-finding RECEIPT_KIND + latest-per-class playbookFindings bank
+    (deduped identical-status repeats) + re-key carry + fresh-ledger seed;
+    compactReceipt keeps class/status/detail
+  - src/cli/commands/playbook.js: builtinDir option forwarded to
+    listPlaybooks/resolvePlaybook (was silently ignored)
+  - tests/manifest/userManifest.test.js: EXPECTED_ITEMS gained the
+    investigation + small-feature manifest rows (pre-existing drift)
+  - tests/cli/playbookCommand.test.js: empty-state fixture passes builtinDir:
+    null to match its own intent (packaged dir ships real files now)
+TESTS_ADDED: none — regression fixes; existing suites pin the behavior.
+VERIFICATION:
+  command: npx vitest run tests/index/resolvedRouteContract.test.js tests/index/routeResolver.test.js tests/index/playbookRouting.test.js tests/hooks/verificationGuardPlaybook.test.js tests/hooks/stopCoordinatorPlaybook.test.js tests/hooks/executionLedger.test.js tests/manifest/userManifest.test.js tests/manifest/settingsHookCoverage.test.js tests/cli/playbookCommand.test.js tests/core/userPlaybooks.test.js tests/consistency/routeResolverParity.test.js tests/consistency/executionContractSync.test.js
+  result: 12 files / 183 tests pass
+  output_excerpt: |
+    ✓ tests/index/routeResolver.test.js — M03 6-row corpus zero divergence (was
+      RED: hook fastPath=null vs helper object)
+    ✓ tests/index/resolvedRouteContract.test.js — stage-off route emits exactly
+      LEGACY+PLAYBOOK keys (was RED: +path/+fastPathKind leaked)
+    ✓ tests/hooks/verificationGuardPlaybook.test.js — playbookFindings
+      missing/satisfied recorded (was RED: undefined, kind unregistered)
+    ✓ tests/manifest/userManifest.test.js — seed bodies byte-identical to
+      WORKFLOW_POLICIES (was RED: literal missed fix-loop sentence)
+    ✓ tests/cli/playbookCommand.test.js — empty-state reachable again
+  command: node --check (all touched mjs/js) + bash -n skill-router.sh
+  result: clean
+ISSUES: playbookCommand/userManifest fixes touch files outside Target Files —
+  the drift is reviewer-adjacent (same wave-4 blast radius) and flagged in the
+  milestone entry.
+HANDOFF_TO_REVIEWER: yes — regressions closed with fresh green output.
+NEXT: ready for re-review (fix round 1)
+```

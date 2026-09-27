@@ -194,3 +194,25 @@ OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (config `handoff.reviewer.model`=unic-smart unreachable — single-model host; separation via distinct subagent C84-E005 vs reviewer; human override block present on this task file)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/hooks/outcomeEmitters.test.js tests/hooks/recordExecutionModule.test.js tests/core/observability/outcomes.test.js tests/hooks/stopCoordinator.test.js tests/hooks/executionLedger.test.js
+  result: 103 pass / 0 fail (5 files); mirror check "ukit mirror check: clean (267 scoped targets)"; sessionBootEmitParity 5/5 pass (re-run)
+TEST_PLAN_COVERAGE: all-followed — cases 1/4/5 in outcomeEmitters.test.js, 2/3 in recordExecutionModule.test.js, enforcement+count in outcomes.test.js; RED_OUTPUT contains real failing-test evidence (11 failed: buildOutcomeObservedRecord/emitTerminalOutcome not a function, 0 records ≥3)
+FINDINGS:
+  critical:
+    - none
+  important:
+    - none
+  minor:
+    - file: template_project/.claude/ukit/runtime/execution-ledger.mjs:1840-1846 — `lockedRouteState` hoisted and assigned inside the lock but never read; the comment claims the post-commit emitter uses it, but resumable-run emit reads `emittedOutcome`. Remove the dead variable or wire it.
+    - file: template_project/.claude/ukit/runtime/execution-ledger.mjs:1910-1935 — `emittedOutcome` and `value.outcome` are two identical 9-field descriptor literals; use `value = { outcome: emittedOutcome }` so a future field change cannot silently diverge the caller-visible descriptor from the emitted one.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Emission contract verified in code: receipts mint descriptor in-lock and emit post-commit via record-execution.mjs + --record CLI; INTERRUPTED deduped per (verdict,taskId) across re-keys; coordinator emits merged verdict; all paths fire-and-forget. Double-emission per stop (ledger --evaluate-stop + coordinator) is per §Goal's "three terminal points". runEvaluatorChild cwd+CLAUDE_PROJECT_DIR fix verified reasonable.

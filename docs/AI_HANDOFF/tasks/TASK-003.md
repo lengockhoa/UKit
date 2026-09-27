@@ -204,3 +204,29 @@ HANDOFF_TO_REVIEWER: yes — spec-mandated deliverable complete, all
   verification green.
 NEXT: ready for review
 ```
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2
+EXECUTOR_MODEL: devin/swe-2 (same-model override: Model-Tier Guard Override block present, human-approved)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/core/observability/sessionBoot.test.js tests/hooks/observabilityEmit.test.js tests/audit/lifecycle.test.js tests/core/observability/lifecycle.test.js tests/core/memoryLifecycle.test.js
+  result: 32 pass / 0 fail (5 files)
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: exit 0 — clean (267 scoped targets)
+  command: yarn test tests/consistency/projectImportantRuntimeParity.test.js tests/manifest/settingsHookCoverage.test.js tests/hooks/ompHookBridge.test.js
+  result: 168 pass / 0 fail (3 files)
+  command: yarn test tests/consistency/sessionBootEmitParity.test.js
+  result: 5 pass / 0 fail
+TEST_PLAN_COVERAGE: all-followed — cases 1-4 in sessionBoot.test.js (plus 3b/3c extras), case 5 as real-runner chain emits in observabilityEmit.test.js; RED_OUTPUT shows concrete failing counts (3 files/4 tests, modules absent) — acceptable.
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - file: template_project/.claude/hooks/observability-emit.mjs:9 — comment says "Listed FIRST in the chain"; the step is appended LAST in settings.json:160 and HOOK_EVENT_MAP.session_start (:70). Invert the sentence (and the rationale on :12-14) to match actual placement.
+    - file: template_project/.claude/ukit/runtime/observability-emit.mjs:1071 — runHook doc comment repeats "this step sits first in the SessionStart list"; same drift, fix to "last".
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Emit step is last in both chains, advisory, bounded 250ms, never throws; omp bridge stamps hook_event_name='SessionStart' and session_id falls back to transcriptPath. No lint/typecheck script in package.json — verification package complete. Reviewer model differs from config (unic-smart); same-model override block present.

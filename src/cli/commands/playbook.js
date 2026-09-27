@@ -13,7 +13,7 @@ export function printPlaybookHelp() {
   console.log('Resolution precedence: project (.ukit/playbooks) > user (~/.ukit/playbooks) > builtin.');
 }
 
-export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins } = {}) {
+export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins, builtinDir } = {}) {
   const [subcommandRaw, ...rest] = argv;
   const subcommand = (subcommandRaw ?? 'list').toLowerCase();
 
@@ -23,7 +23,7 @@ export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins } 
   }
 
   if (subcommand === 'list') {
-    const rows = await listPlaybooks({ projectRoot, homeDir, builtins });
+    const rows = await listPlaybooks({ projectRoot, homeDir, builtins, builtinDir });
     if (rows.length === 0) {
       console.log('No playbooks found (built-ins: bug-fix, issue-implementation)');
       return;
@@ -40,7 +40,7 @@ export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins } 
     if (!id) {
       throw new Error('Missing playbook id. Usage: ukit playbook show <id>');
     }
-    const playbook = await resolvePlaybook(id, { projectRoot, homeDir, builtins });
+    const playbook = await resolvePlaybook(id, { projectRoot, homeDir, builtins, builtinDir });
     if (playbook === null) {
       throw new Error(`Unknown playbook: ${id}`);
     }

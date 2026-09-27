@@ -79,7 +79,7 @@ describe('runPlaybook', () => {
 
   it('list with no playbooks at all prints the empty-state line naming the builtins', async () => {
     const out = await capture(() =>
-      runPlaybook({ projectRoot, homeDir, argv: ['list'], builtins: {} }),
+      runPlaybook({ projectRoot, homeDir, argv: ['list'], builtins: {}, builtinDir: null }),
     );
 
     expect(out).toContain('No playbooks found (built-ins: bug-fix, issue-implementation)');

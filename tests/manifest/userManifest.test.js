@@ -21,8 +21,17 @@ const EXPECTED_ITEMS = [
     sourceTemplate: 'playbooks/issue-implementation.md',
     targetPath: 'playbooks/issue-implementation.md',
   },
+  {
+    id: 'user-playbook-investigation',
+    sourceTemplate: 'playbooks/investigation.md',
+    targetPath: 'playbooks/investigation.md',
+  },
+  {
+    id: 'user-playbook-small-feature',
+    sourceTemplate: 'playbooks/small-feature.md',
+    targetPath: 'playbooks/small-feature.md',
+  },
 ];
-
 async function readPlaybookSeed(id) {
   const raw = await fs.readFile(resolve(userTemplatesRoot, `playbooks/${id}.md`), 'utf8');
   const match = raw.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);

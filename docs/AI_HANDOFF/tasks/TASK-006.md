@@ -155,3 +155,32 @@ HANDOFF_TO_REVIEWER: yes — file-based handoff; task marked pending_review in I
 NEXT: ready for review
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2 (configured reviewer `unic-smart` unbindable on this single-model host; human Model-Tier Guard Override on file)
+EXECUTOR_MODEL: devin/swe-2 (same-model separation via subagent, per standing human override C52-C79)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: node_modules/.bin/vitest run tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/cli/doctorCommand.test.js tests/cli/hookChainDoctor.test.js tests/core/unattendedDoctor.test.js tests/core/permissionDoctor.test.js
+  result: 116 pass / 3 fail (6 files — all 3 failures in doctorCommand.test.js codex-surface describe)
+TEST_PLAN_COVERAGE: partial — cases 1+4 (manifest contract tests) pass; cases 2+3 (doctor codex surface) fail — implementation absent
+FINDINGS:
+  critical:
+    - file: src/cli/commands/doctor.js — the codex-surface implementation claimed in the Executor Report (inspectCodexDirEntry / inspectCodexSurface / printCodexSurfaceSection + section call) is not in the committed tree. `git show 25ccc66d -- src/cli/commands/doctor.js` contains only the TASK-007 playbook-registry block; grep finds no "Codex surface"/inspectCodex anywhere in src/. `node bin/ukit doctor | grep -i "codex surface"` prints nothing. The three tests added at tests/cli/doctorCommand.test.js:1043-1112 fail on re-run; the claimed 119/119 does not reproduce. The doctor.js edit was lost between the executor's worktree and the wave-3 commit. Correct state: restore the advisory codex-surface section (install state, .codex/agents + .codex/ukit symlink state via lstat, manifest subagents cell, advisory ceiling, never touching exit code) so the committed tests pass; test-plan cases 2+3 then hold.
+  important:
+    - none beyond the critical
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-006.md:126 — FILES_CHANGED entry lists doctor.js codex-surface functions that never landed; report/diff mismatch is what made the lost edit invisible at commit time.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Manifest/README/docs wording changes all present and tests 1+4 green; mirror check clean (267 targets). Only the doctor.js implementation vanished — likely an uncommitted worktree edit at wave-3 commit. Fix = re-apply that block and re-verify.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: omp (orchestrator — recovered doctor.js edit from milestone 64f2a60a; copy-back had missed it)
+EXECUTOR_MODEL: devin/swe-2
+RED_OUTPUT: N/A — recovery; reviewer re-verified absence (3 test fails at doctorCommand.test.js:1043-1112)
+Verification Output: doctor.js restored from milestone tip; tests/cli/doctorCommand.test.js 55/55 pass in main tree
+Status: PASS
+Note: root cause was copy-back ordering — file existed only in milestone commit, not working tree diff.

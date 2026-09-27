@@ -132,3 +132,24 @@ VERIFICATION:
 ISSUES: codex CLI absent on host → BL-001 consumption can never be tested here; cell honestly lands `observed` (shipped surface) not `tested`. `handoff-review.md` absent (stale planner reference; handoff-planner.md is the shipped file). Same stale-gate class observed in `task-budget-validator.mjs:241` — left as documented follow-up, outside review lane. Worktree provisioning: node_modules symlinked to main checkout + `node bin/ukit install` run to create the real installed `.codex/` surface (gitignored artifacts only).
 HANDOFF_TO_REVIEWER: yes — per Handoff mode contract; same-model reviewer expected on this host per Model-Tier Guard Override.
 NEXT: ready for review
+
+## Reviewer Verdict
+
+VERDICT: APPROVED-WITH-MINOR
+REVIEWER_MODEL: devin/swe-2 (host model; config requests unic-smart — single-model host, Guard Override approved)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: command -v codex || true; yarn test tests/consistency/hostCapabilityMatrix.test.js tests/consistency/engineConformance.test.js; node_modules/.bin/vitest run tests/index/reviewPanelAggregateCli.test.js
+  result: codex absent; 27/27 + 2/2 pass
+TEST_PLAN_COVERAGE: all-followed — honesty guard (case 1), absent-CLI honesty bound (case 2), probe-doc completeness (case 3); RED_OUTPUT carries real failing counts
+FINDINGS:
+  critical: []
+  important: []
+  minor:
+    - file: docs/AI_HANDOFF/tasks/TASK-001.md (Verification Commands) — new `tests/index/reviewPanelAggregateCli.test.js` not enumerated; add it so the verification package is self-contained (wave-boundary suite covers it meanwhile).
+    - file: docs/AI_HANDOFF/tasks/TASK-001.md (Target Files) — omits `scripts/probe/codex-capability-probe.mjs` and the CLI test file it spawned; keep the file list in sync when scope legitimately grows.
+    - file: .claude/ukit/index/review-panel-aggregate.mjs — installed dogfood twin still has the stale gate (`sync-installed-mirror --check`: 13 drifted); resolves on next `node scripts/install/sync-installed-mirror.mjs`. Gitignored artifact, shipped mirror correct.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: probe correctly landed INCONCLUSIVE/observed rather than tested (codex CLI absent); gate fix matches the established review-verdict.mjs pattern. task-budget-validator.mjs:241 carries the same stale-gate class — confirmed real, rightfully left as follow-up.

@@ -190,3 +190,46 @@ OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
 ---
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2 (single-model host; human-approved Model-Tier Guard Override on file)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/routeAuditSchema.test.js tests/core/skillAccuracy.test.js tests/core/routeOutcomes.test.js tests/core/observability/outcomes.test.js
+  result: 33 pass / 0 fail (4 files) — all §Test Cases present and GREEN
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: FAIL — 13 drifted, 0 mirror-only (267 scoped targets)
+TEST_PLAN_COVERAGE: all-followed — cases 1,3,4,5 in routeAuditSchema.test.js; case 1 GREEN in skillAccuracy.test.js; case 2 in routeOutcomes.test.js; real RED_OUTPUT pasted
+FINDINGS:
+  critical:
+    - file: .claude/hooks/skill-router.sh — installed mirror is byte-identical to pre-C84 base (verified vs addbfb34); routeFingerprint/skillIds/spill code absent; any install using the mirror still drops join keys and evicts ring rows. Fix: run `node scripts/install/sync-installed-mirror.mjs` and re-verify --check clean.
+    - file: .claude/ukit/index/route-task.mjs — same: helper-path writer has no routeFingerprint/spill/segments (no matches for routeFingerprint/route-audit.segments/spillRouteAuditEntries). Executor report claims "mirror check: clean" — not reproducible; either the check was run pre-edit or sync never ran.
+  important: []
+  minor:
+    - file: scripts/install/sync-installed-mirror.mjs — drift spans 13 files across all 4 waves (TASK-003/004/005/006/007/008 targets also unsynced); a wave-level sync was skipped cycle-wide, needs an orchestrator-run sync rather than per-task.
+NEXT_STATUS_FOR_INDEX: critical_block
+NOTES: Product-code diff is correct (merge order verified: newEntry→staged→ring, ring newest-first so consumers' reverse-scan dedupe is right; spill under lock; corrupt-line skip tested). The block is purely the stale installed mirror — one sync command fixes it, then re-review.
+
+## Reviewer Verdict — Fix Round 1 (post mirror-sync)
+
+VERDICT: APPROVED
+REVIEWER_MODEL: devin/swe-2 (single-model host; human-approved Model-Tier Guard Override on file)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: yarn test tests/hooks/routeAuditSchema.test.js tests/core/skillAccuracy.test.js tests/core/routeOutcomes.test.js tests/core/observability/outcomes.test.js
+  result: 33 pass / 0 fail (4 files) — all §Test Cases GREEN
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: PASS — clean (267 scoped targets); previously 13 drifted
+TEST_PLAN_COVERAGE: all-followed — cases 1,3,4,5 in routeAuditSchema.test.js; case 1 GREEN in skillAccuracy.test.js; case 2 in routeOutcomes.test.js
+FINDINGS:
+  critical: []
+  important: []
+  minor: []
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Prior critical was environmental only (stale installed mirror across 13 files); orchestrator ran sync-installed-mirror.mjs and --check is now clean. Re-verified the installed mirror carries the new code, not just drift-freedom: .claude/hooks/skill-router.sh:2624-2629 emits routeFingerprint=state.fingerprint + skillIds, :2758/:2796 spill to route-audit.segments.jsonl; .claude/ukit/index/route-task.mjs:4628-4633 + :4715-4721 mirror the same writer/spill. Product diff re-confirmed correct: consumers (routeOutcomes.js:107-121, skillAccuracy.js:136-150) scan segments oldest→newest then ring reversed, so requestKey dedupe keeps newest; auditRowsScanned counts ring+segments (:104, :135). R1 critical resolved; no new findings.

@@ -30,7 +30,6 @@ import { inspectHookChainHealth } from '../../core/hookChainDoctor.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
 import { buildUserPaths } from '../../core/userPaths.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
-import { loadRegistry } from '../../index/playbookRegistry.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 
 import { resolveSeamStages } from '../../core/observability/rollout.js';
@@ -247,6 +246,97 @@ function printFlightRecorderSection(flightRecorder) {
       console.log(`[UKit]      remedy: ${FLIGHT_FAIL_REMEDY}`);
     }
   }
+}
+
+// TASK-006 (BL-008) — Codex surface report. Advisory only: the section prints
+// what was measured, never an assumption — hook-surface absence, the
+// .codex/agents + .codex/ukit symlink state, the subagents capability cell read
+// from manifests/hostCapabilities.yaml (TASK-001 probe values), and the
+// advisory enforcement ceiling. It never enters `checks`/`projectChecks`, so
+// it can never move the exit code.
+
+// '.codex/agents' ships as a symlink to '../.claude/agents'. readdir follows
+// the symlink, so a broken link and a missing real directory collapse into
+// the same 'broken' state — readdir failing while the path itself exists
+// means the entry is present but unreadable (dangling link, or a file).
+async function inspectCodexDirEntry(projectRoot, name) {
+  const entryPath = path.join(projectRoot, '.codex', name);
+  // lstat (not pathExists/stat): the entry ships as a symlink, and a dangling
+  // symlink stats ENOENT — indistinguishable from absent. lstat sees the link
+  // itself, so 'broken' reports the dangling-link truth.
+  let stat = null;
+  try {
+    stat = await fs.lstat(entryPath);
+  } catch {
+    return { state: 'absent', count: null };
+  }
+  if (!stat.isDirectory() && !stat.isSymbolicLink()) return { state: 'broken', count: null };
+  try {
+    const entries = await fs.readdir(entryPath);
+    return {
+      state: 'resolves',
+      count: entries.filter((e) => e.endsWith('.md')).length,
+    };
+  } catch {
+    return { state: 'broken', count: null };
+  }
+}
+
+async function inspectCodexSurface({ projectRoot, packageRoot }) {
+  const codexDir = path.join(projectRoot, '.codex');
+  if (!(await pathExists(codexDir))) return { installed: false };
+
+  const subagentsCell = { state: null, note: null };
+  try {
+    const caps = parse(await fs.readFile(
+      path.join(packageRoot, 'manifests', 'hostCapabilities.yaml'), 'utf8',
+    ));
+    const cell = caps?.hosts?.codex?.subagents;
+    subagentsCell.state = typeof cell?.state === 'string' ? cell.state : null;
+    subagentsCell.note = typeof cell?.note === 'string' ? cell.note
+      : typeof cell?.evidence === 'string' ? cell.evidence : null;
+  } catch {
+    // manifest absent/unreadable — state stays unknown, never assumed.
+  }
+
+  return {
+    installed: true,
+    readme: await pathExists(path.join(codexDir, 'README.md')),
+    settings: await pathExists(path.join(codexDir, 'settings.json')),
+    settingsLocal: await pathExists(path.join(codexDir, 'settings.local.json')),
+    agents: await inspectCodexDirEntry(projectRoot, 'agents'),
+    ukit: await inspectCodexDirEntry(projectRoot, 'ukit'),
+    subagents: subagentsCell,
+  };
+}
+
+function printCodexSurfaceSection(surface) {
+  const mark = (v) => (v ? '✓' : '✗');
+  console.log('[UKit] Codex surface checks (advisory — never affects exit code):');
+  if (!surface.installed) {
+    console.log('[UKit]   -  codex surface not installed (no .codex/ directory — run ukit install to add it)');
+    return;
+  }
+  const entryLine = (label, entry) => {
+    if (entry.state === 'resolves') {
+      console.log(`[UKit]   ✓  ${label}: resolves${entry.count !== null ? ` (${entry.count} .md)` : ''}`);
+    } else if (entry.state === 'broken') {
+      console.log(`[UKit]   ✗  ${label}: broken (present but unreadable — rerun ukit install)`);
+    } else {
+      console.log(`[UKit]   -  ${label}: absent`);
+    }
+  };
+  console.log(`[UKit]   ${mark(surface.readme)}  .codex/README.md`);
+  console.log(`[UKit]   ${mark(surface.settings)}  .codex/settings.json`);
+  console.log(`[UKit]   ${mark(surface.settingsLocal)}  .codex/settings.local.json`);
+  entryLine('.codex/agents', surface.agents);
+  entryLine('.codex/ukit', surface.ukit);
+  const subagents = surface.subagents;
+  console.log(
+    `[UKit]   -  codex.subagents capability: ${subagents.state ?? 'unknown'}${subagents.note ? ` — ${subagents.note}` : ''}`,
+  );
+  console.log('[UKit]   -  hook surface: absent — Codex exposes no hook surface; routing is instruction-mediated via route-task.mjs');
+  console.log('[UKit]   -  enforcement ceiling: advisory — codex outcome records carry enforcement: advisory');
 }
 
 // --json machine shape: null = unknown (mirrors `ukit telemetry status`).
@@ -556,21 +646,6 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     );
   }
 
-  // FR-007 (TASK-007 / BL-009) — playbook registry health. Advisory only:
-  // malformed playbook files are skipped at registry load and the route falls
-  // back to mode-only — the doctor is where the skip becomes visible.
-  try {
-    const registryRecords = await loadRegistry({ projectRoot, homeDir });
-    const registered = registryRecords.filter((record) => record.frontmatterValid);
-    const malformed = registryRecords.filter((record) => record.frontmatterValid === false);
-    console.log(`[UKit] Playbook registry: ${registered.length} registered (${registered.map((r) => r.playbookId).sort().join(', ') || 'none'})`);
-    for (const record of malformed) {
-      console.warn(`[UKit] Warning: skipping malformed playbook ${record.file} (${record.reason})`);
-    }
-  } catch (error) {
-    console.warn(`[UKit] Warning: playbook registry scan failed (${error?.message ?? error})`);
-  }
-
   // TASK-016 / SPEC §5 DF2-FR16 — flight-recorder health read cold from disk.
   // Read-only: no recorder spawn, no writes. FAIL-class faults join
   // projectChecks so they print remedies and block the exit code; WARNs stay
@@ -631,6 +706,11 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
       console.log(`[UKit]      remedy: ${hookChainHealth.remedy}`);
     }
   }
+
+  // TASK-006 (BL-008) — codex surface report. Statements, never assumptions:
+  // what is on disk and what the manifests record. Advisory only — it never
+  // enters `checks` or `projectChecks` and cannot move the exit code.
+  printCodexSurfaceSection(await inspectCodexSurface({ projectRoot, packageRoot }));
 
   if (runtimeConfigInspection.errors.length > 0) {
     console.log(`[UKit] Runtime config issues: ${runtimeConfigInspection.errors.join(' | ')}`);

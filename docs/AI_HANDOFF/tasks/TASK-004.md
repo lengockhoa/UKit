@@ -192,3 +192,26 @@ ISSUES: decisionShadowFields renamed to match SPEC §8 output contract (consumed
 HANDOFF_TO_REVIEWER: yes — DONE with fresh green output; pending_review set for INDEX
 NEXT: ready for review
 ```
+
+## Reviewer Verdict
+
+VERDICT: CRITICAL
+REVIEWER_MODEL: devin/swe-2 (configured handoff.reviewer.model=unic-smart; single-model host — override approved per Model-Tier Guard Override block)
+EXECUTOR_MODEL: devin/swe-2
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: npx vitest run tests/index/routeResolver.test.js tests/consistency/routeResolverParity.test.js tests/index/resolvedRouteContract.test.js tests/index/taskRouting.test.js tests/index/v3RouteCorpus.test.js tests/index/routeCatalog.test.js
+  result: 158 pass / 3 fail — FAIL
+  command: npx vitest run tests/consistency/executionContractSync.test.js tests/index/routeTaskAtomicWrites.test.js tests/index/routeTaskRiskEscalation.test.js + node scripts/install/sync-installed-mirror.mjs --check
+  result: 55 pass / 0 fail; mirror check clean (267 targets) — PASS
+TEST_PLAN_COVERAGE: all 5 implemented (M03 corpus, risk-floor, empty-input, fast-path boundary, parity) — but RED_OUTPUT absent from Executor Report and the M03 corpus test now FAILS
+FINDINGS:
+  critical:
+    - template_project/.claude/hooks/skill-router.sh:427-444 — `buildSharedRouteFields` returns `{...fields, ...playbook}` where the playbook spread sets `fastPath` to the BL-010 ARCH enum ('none'/'small-feature'/null), clobbering the resolver's FR-004 fastPath object. mergeResolverFields then writes null (or worse, a bare string) into routeSummary.fastPath — re-introducing the split-brain this task exists to kill (hook state fastPath=null vs helper object; M03 corpus row 'color change' fails). Fix: carry the playbook enum under `fastPathKind` in the playbook bundle (`playbook.fastPathKind = resolution.fastPath`) and have mergeResolverFields write `routeSummary.fastPathKind = fields.fastPathKind`; never reuse the `fastPath` key.
+    - src/index/taskRouting.js:397-401 (mirror route-task.mjs:1897-1902) — `routeSummary.path`/`routeSummary.fastPathKind` are assigned unconditionally, so a schema-stage-off route emits two keys outside LEGACY_ROUTE_SUMMARY_KEYS+PLAYBOOK_ROUTE_KEYS. resolvedRouteContract.test.js:407 fails ('emits no grouped fields when the project has no config'). If unconditional per FR-007 contract, add both keys to PLAYBOOK_ROUTE_KEYS in the test; otherwise gate them.
+    - template_user/playbooks/bug-fix.md:14-16 vs src/index/taskRouting.js WORKFLOW_POLICIES['bug-fix'] — wave-4 added the fix-loop escalation sentence to the packaged builtin playbook file but not to the WORKFLOW_POLICIES literal; resolvePlaybook prefers the file, so routeSummary.workflowPolicy diverges from WORKFLOW_POLICIES['bug-fix'] (taskRouting.test.js:1899 fails). Update the literal to match the file (and check all policy/packaged-playbook pairs for the same drift).
+  important:
+    - Executor Report has no RED_OUTPUT field — §Test Cases required RED evidence ("RED output pasted" is also AC1); re-paste real failing output for the fix submission.
+NOTES: Extraction itself is clean — no inline duplicates, re-export surface preserved, canonical↔mirror export surface identical, byte-parity test green, resolver stage-gating correct, resolver adds ~3ms inside deadline. All three critical findings are wave-4 (TASK-007/008/009) regressions on TASK-004's surface; they violate this task's zero-divergence and byte-identity ACs on the merged tree.
+NEXT_STATUS_FOR_INDEX: critical_block

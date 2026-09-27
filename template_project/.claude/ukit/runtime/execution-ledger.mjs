@@ -491,7 +491,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = receipt[key];
     }
@@ -909,6 +909,9 @@ function carriedEvidenceLedger(fresh, current) {
     // The bug-fix floor bank is monotone request-scoped evidence — a same-prompt
     // re-key must keep it or the gate would re-demand repro receipts mid-request.
     bugFixFloor: current.bugFixFloor || fresh.bugFixFloor || null,
+    // TASK-008: the playbook-finding bank is request-scoped like the floor —
+    // a same-prompt re-key must keep the latest per-class statuses.
+    playbookFindings: current.playbookFindings || fresh.playbookFindings || null,
     verificationFailureCounts: current.verificationFailureCounts || {},
     blocker: current.blocker || null,
     // Journal bookkeeping belongs to the file, not the request: the dedupe memory must
@@ -952,6 +955,9 @@ function freshLedger(payload, routeState, harness) {
     // Bug-fix completion floor bank: monotone, request-scoped, never evicted by
     // the receipt window. null until the first floor receipt lands.
     bugFixFloor: null,
+    // TASK-008 (BL-010): latest-per-class playbook-finding statuses, banked
+    // outside the evictable receipt window.
+    playbookFindings: null,
     sourceSucceeded: false,
     sourceFiles: [],
     writeAttempted: false,
@@ -999,7 +1005,7 @@ const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
 const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run']);
-const RECEIPT_KINDS = new Set(['source', 'write', 'verification']);
+const RECEIPT_KINDS = new Set(['source', 'write', 'verification', 'playbook-finding']);
 
 function journalPathFor(target) {
   return `${target}.journal`;
@@ -1650,6 +1656,36 @@ function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
         };
       }
     }
+  }
+  // TASK-008 (BL-010): advisory playbook-finding receipts — the latest status
+  // per receipt class is banked on `playbookFindings` so consumers never have
+  // to re-fold an evictable receipt window. An identical-status repeat is a
+  // no-op (the window is not flooded); a status change replaces the entry.
+  if (receipt.kind === 'playbook-finding') {
+    const cls = typeof receipt.class === 'string' ? receipt.class : null;
+    if (!cls) {
+      next.receipts = appendReceipt(next.receipts, receipt);
+      next.updatedAt = Date.now();
+      return { ledger: next, value: null };
+    }
+    const prior = ledger?.playbookFindings?.[cls];
+    if (prior && prior.status === receipt.status) {
+      return { ledger: next, value: null };
+    }
+    next.playbookFindings = {
+      ...(ledger?.playbookFindings && typeof ledger.playbookFindings === 'object'
+        ? ledger.playbookFindings
+        : {}),
+      [cls]: {
+        status: receipt.status ?? null,
+        detail: receipt.detail ?? null,
+        file: receipt.file ?? null,
+        ts: receipt.ts ?? Date.now(),
+      },
+    };
+    next.receipts = appendReceipt(next.receipts, receipt);
+    next.updatedAt = Date.now();
+    return { ledger: next, value: null };
   }
   // TASK-009 (BL-011): fold the receipt into the bug-fix floor bank before it
   // enters the (evictable) receipt window. The fold runs on the pre-update
