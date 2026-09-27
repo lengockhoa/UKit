@@ -1,6 +1,6 @@
 # TASK-003 — Live-emit session-boot caller (BL-005)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -105,3 +105,102 @@ OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
 ---
+
+## Progress
+
+- 2026-09-27T15:19:00+0700 · milestone: live-emit landed + verification green · last-green: all §Test Cases pass (sessionBoot 7, observabilityEmit 4, parity 5), verification commands 1-3 all pass (32 + mirror-check clean + 168) · files: src/core/observability/emit/sessionBoot.js, src/core/observability/emit/lifecycle.js, template_project/.claude/ukit/runtime/observability-emit.mjs, template_project/.claude/hooks/observability-emit.mjs, template_project/.claude/settings.json, template_project/.omp/hooks/pre/ukit-bridge.js, manifests/platform.full.yaml, tests/core/observability/sessionBoot.test.js, tests/hooks/observabilityEmit.test.js, tests/consistency/sessionBootEmitParity.test.js, tests/hooks/ompHookBridge.test.js · drift: hooks/observability-emit.mjs = in-proc chain-step wrapper (chain runner resolves steps under .claude/hooks/ — the runtime module itself cannot be the step without breaking projectRoot derivation for later siblings); manifests/platform.full.yaml = hook-observability-emit-module item (required: autoDiscoverTemplates=false ships only manifest-listed files); tests/hooks/ompHookBridge.test.js = re-pinned session_start/advisory tables to the emit-tail contract (mandate-first preserved).
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: C84-E003
+SUMMARY: New parity-locked emit pair src/core/observability/emit/sessionBoot.js ↔
+  template_project/.claude/ukit/runtime/observability-emit.mjs writes a bounded
+  one-shot `execution.started` record (+ emitOutcomeObserved seam for TASK-005)
+  into .ukit/storage/observability/segments/active.jsonl; wired as the trailing
+  in-proc step of the SessionStart chain (settings.json :8 suffix) and omp
+  session_start chain (HOOK_EVENT_MAP), registered advisory, manifest-covered.
+  lifecycle.js gained the shared SEMANTIC_* constants + buildSessionBootRecord/
+  sessionBootRequestKey so both emit paths produce the recorder's own span-root
+  record shape; startLifecycle unchanged.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 5 covered (1-4 in
+  sessionBoot.test.js, case 5 as real-runner chain emits in
+  observabilityEmit.test.js).
+FILES_CHANGED:
+  - src/core/observability/emit/sessionBoot.js: NEW canonical twin —
+    emitSessionBoot/emitOutcomeObserved/resolveEmitStage/loadEmitConfig,
+    bounded (250ms cap) emit→flush through createRecorder.
+  - src/core/observability/emit/lifecycle.js: SEMANTIC_* constants,
+    sessionBootRequestKey(), buildSessionBootRecord() shared with the twin.
+  - template_project/.claude/ukit/runtime/observability-emit.mjs: NEW mirror —
+    self-contained pipeline (fill→validate→sanitize→sampling→bounded append),
+    runHook(ctx) chain step, engine from UKIT_HARNESS.
+  - template_project/.claude/hooks/observability-emit.mjs: NEW thin in-proc
+    chain step delegating runHook.
+  - template_project/.claude/settings.json: emit step appended to SessionStart
+    chain (:8, last — project-important.sh keeps the mandate-first lead).
+  - template_project/.omp/hooks/pre/ukit-bridge.js: session_start gains
+    observability-emit.mjs (tail); ADVISORY_SCRIPTS registration.
+  - manifests/platform.full.yaml: hook-observability-emit-module item.
+  - tests/hooks/ompHookBridge.test.js: re-pinned session_start + advisory table.
+TESTS_ADDED:
+  - tests/core/observability/sessionBoot.test.js: cases 1-4 + emitOutcomeObserved
+  - tests/hooks/observabilityEmit.test.js: case 5 (CC + omp real-runner emits)
+    + wiring asserts
+  - tests/consistency/sessionBootEmitParity.test.js: canonical↔mirror record
+    parity + denied-field parity + dev-mirror byte lane
+RED_OUTPUT: |
+  yarn test tests/core/observability/sessionBoot.test.js tests/hooks/observabilityEmit.test.js tests/consistency/sessionBootEmitParity.test.js
+  → Test Files 3 failed (3) · Tests 4 failed — sessionBoot.js +
+    observability-emit.mjs did not exist; SessionStart chain and
+    HOOK_EVENT_MAP.session_start lacked the emit step. Confirmed failing
+    for the expected reason before implementation.
+VERIFICATION:
+  command: yarn test tests/core/observability/sessionBoot.test.js tests/hooks/observabilityEmit.test.js tests/audit/lifecycle.test.js tests/core/observability/lifecycle.test.js tests/core/memoryLifecycle.test.js
+  result: 32 pass / 0 fail
+  output_excerpt: |
+    Test Files  5 passed (5)
+         Tests  32 passed (32)
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: exit 0
+  output_excerpt: |
+    ukit mirror check: clean (265 scoped targets)
+  command: yarn test tests/consistency/projectImportantRuntimeParity.test.js tests/manifest/settingsHookCoverage.test.js tests/hooks/ompHookBridge.test.js
+  result: 168 pass / 0 fail
+  output_excerpt: |
+    Test Files  3 passed (3)
+         Tests  168 passed (168)
+  Extra verification:
+    - yarn test tests/consistency/sessionBootEmitParity.test.js → 5 pass.
+    - Real-runner smoke on installed mirror: SessionStart payload →
+      execution.started record with engine=omp and engine=claude-code both
+      verified; _state.json active_since_ms stamped.
+    - Adjacent suites green: settingsTimeoutBudget, chainTimeoutSuffixes,
+      hookChainModuleSteps, chainWiringModuleSteps, hookChainConsolidation,
+      templateParity, validateManifest, full tests/manifest/ (253).
+ISSUES: |
+  Design decisions recorded (spec-consistent, flagged for reviewer):
+  1. Stage gate asymmetry: emit surface defaults to 'default' stage (shipped
+     config + runtimeConfig code default); literal 'off' is the kill switch.
+     A caller-supplied config replaces it wholesale. Chosen because test
+     case 2 (fresh temp root) must emit, and the shipped config.json is
+     'default' — resolveStage's fail-safe 'off' would emit nothing on
+     unconfigured callers.
+  2. Emit step placement: LAST in the chain — project-important.sh's
+     mandate-first lead is a pinned contract (TASK-042 tests). The
+     first-position variant broke projectRoot derivation (runner resolves
+     <firstScript>/../.. → .claude/ instead of root for runtime-dir steps).
+  3. Mirror has no seal/rotation lane: oversized active.jsonl → typed
+     'segment_full' drop; total cap flips _state.json disabled. Rationale:
+     porting sealActive would quadruple the file; the recorder's retention
+     owns eviction whenever the ingest path runs.
+  4. payload.request_key = session-boot-<sha256(root\nsessionId)[:24]> —
+     deterministic, recomputable by TASK-005 terminal emitters for the TM §4
+     join. Route requestKey is per-tool-call and cannot be known at boot.
+HANDOFF_TO_REVIEWER: yes — spec-mandated deliverable complete, all
+  verification green.
+NEXT: ready for review
+```

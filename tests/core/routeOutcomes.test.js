@@ -127,3 +127,48 @@ describe('collectRouteOutcomes', () => {
     expect(bucket.stalled).toBe(1);
   });
 });
+
+describe('collectRouteOutcomes — spilled segments (BL-004)', () => {
+  async function writeSegments(entries) {
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(
+      path.join(cacheDir, 'route-audit.segments.jsonl'),
+      entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n',
+    );
+  }
+
+  it('joins audit rows spilled to route-audit.segments.jsonl and keeps coverage >= 0.60', async () => {
+    // 45 routed keys: 40 still in the ring, 5 evicted rows in the segments
+    // sidecar — the eviction must not starve the join.
+    const ring = [];
+    const spilled = [];
+    for (let i = 0; i < 45; i += 1) {
+      (i < 5 ? spilled : ring).push(auditEntry({ requestKey: `route-v3:k${i}` }));
+    }
+    await writeAudit(ring);
+    await writeSegments(spilled);
+    for (let i = 0; i < 45; i += 1) {
+      await writeLedger(`sess-${i}.json`, ledger({ requestKey: `route-v3:k${i}` }));
+    }
+
+    const result = await collectRouteOutcomes(tmpDir);
+    expect(result.auditRowsScanned).toBe(45);
+    expect(result.joined).toBe(45);
+    expect(result.unmatchedAudit).toBe(0);
+    expect(result.joinCoverage).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it('dedupes on requestKey — the ring row (newest) wins over a spilled twin', async () => {
+    await writeAudit([auditEntry({ requestKey: 'route-v3:k1', executionMode: 'local-fix' })]);
+    await writeSegments([
+      auditEntry({ requestKey: 'route-v3:k1', executionMode: 'local-build', rescueMode: 'replan' }),
+    ]);
+    await writeLedger('sess-1.json', ledger({ requestKey: `route-v3:k1` }));
+
+    const result = await collectRouteOutcomes(tmpDir);
+    expect(result.auditRowsScanned).toBe(2);
+    expect(result.joined).toBe(1);
+    expect(result.byMode['local-fix'].joined).toBe(1);
+    expect(result.byMode['local-build']).toBeUndefined();
+  });
+});

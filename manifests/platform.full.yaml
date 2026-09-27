@@ -1381,6 +1381,22 @@ items:
     packs:
       - core
 
+  # TASK-003 (FR-003): in-proc SessionStart/session_start chain step that
+  # writes the session's execution.started record. The module itself is a
+  # one-line delegate — the emit implementation ships inside
+  # ukit-runtime-scripts (.claude/ukit/runtime/observability-emit.mjs).
+  - id: hook-observability-emit-module
+    type: hook
+    sourceTemplate: .claude/hooks/observability-emit.mjs
+    targetPath: .claude/hooks/observability-emit.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-handoff-model-guard
     type: hook
     sourceTemplate: .claude/hooks/handoff-model-guard.sh

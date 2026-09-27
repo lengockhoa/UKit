@@ -5213,11 +5213,15 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     }),
     targetFile: route?.routingContext?.targetFile ?? null,
     taskType: routingContext.taskType ?? null,
+    // BL-003: the ledger-visible join key — execution-ledger.mjs stamps
+    // `routeFingerprint: routeState.fingerprint`, the same routefp-v3 digest
+    // this state's `fingerprint` field carries.
+    routeFingerprint: state?.fingerprint ?? null,
     // FR-202a (TASK-228): active-skill ids for phase-2 skill-accuracy roll-ups.
     // Telemetry only — deliberately excluded from dedupeKey/fingerprint inputs.
     skillIds: (route?.activeSkills ?? state?.activeSkills ?? [])
-      .map((s) => s?.id)
-      .filter(Boolean)
+      .map((s) => (s && typeof s === 'object' ? s.id : s))
+      .filter((id) => typeof id === 'string' && id)
       .slice(0, 8),
     executionMode: routeSummary.executionMode ?? null,
     competingMode: routeSummary?.approachSelector?.competingMode ?? null,
@@ -5296,7 +5300,39 @@ function mergeRouteAuditEntries(staged, parsed, newEntry) {
     seen.add(key);
     merged.push(item);
   }
-  return merged.slice(0, 40);
+  // BL-004: rows past the 40-entry cap are spilled to
+  // route-audit.segments.jsonl (append-only sidecar) instead of being dropped —
+  // consumers read ring + segments with requestKey dedupe.
+  return { entries: merged.slice(0, 40), evicted: merged.slice(40) };
+}
+
+function routeAuditSegmentsPath(filePath) {
+  return path.join(path.dirname(filePath), 'route-audit.segments.jsonl');
+}
+
+async function spillRouteAuditEntries(filePath, evicted) {
+  if (!evicted?.length) return;
+  try {
+    await fs.appendFile(
+      routeAuditSegmentsPath(filePath),
+      evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
+    );
+  } catch {
+    // Spill write failure degrades to the pre-BL-004 drop — the audit merge
+    // itself must never fail on telemetry sidecar I/O.
+  }
+}
+
+function spillRouteAuditEntriesSync(filePath, evicted) {
+  if (!evicted?.length) return;
+  try {
+    fsSync.appendFileSync(
+      routeAuditSegmentsPath(filePath),
+      evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
+    );
+  } catch {
+    // same degrade posture as the async spill above
+  }
 }
 
 function parseRouteAuditSidecar(raw) {
@@ -5391,10 +5427,10 @@ function foldRouteAuditSidecarSync(filePath) {
     } catch {
       parsed = { entries: [] };
     }
+    const { entries: folded, evicted } = mergeRouteAuditEntries(staged, parsed, null);
+    spillRouteAuditEntriesSync(filePath, evicted);
     const tmpPath = `${filePath}.exitfold-${process.pid}`;
-    fsSync.writeFileSync(tmpPath, JSON.stringify({
-      entries: mergeRouteAuditEntries(staged, parsed, null),
-    }));
+    fsSync.writeFileSync(tmpPath, JSON.stringify({ entries: folded }));
     fsSync.renameSync(tmpPath, filePath);
   } finally {
     try {
@@ -5456,9 +5492,9 @@ export async function appendRouteAuditEntry(filePath, entry) {
     }
 
     const parsed = await readJson(filePath, { entries: [] });
-    await writeJsonAtomic(filePath, {
-      entries: mergeRouteAuditEntries(sidecarEntries, parsed, entry),
-    });
+    const { entries: mergedEntries, evicted } = mergeRouteAuditEntries(sidecarEntries, parsed, entry);
+    await spillRouteAuditEntries(filePath, evicted);
+    await writeJsonAtomic(filePath, { entries: mergedEntries });
   });
   if (!result.ok) {
     // Fail-closed on the merge (CX-8): the entry stays staged in the sidecar —

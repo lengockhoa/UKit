@@ -164,3 +164,49 @@ describe('host capability matrix (DOC-202 / FR-003, FR-004)', () => {
     ).toBe(true);
   });
 });
+
+const PROBE_DOC_PATH = 'docs/pstack/c84/codex-capability-probe.md';
+
+describe('codex capability probe (TASK-001 / FR-008, BL-001 + BL-002)', () => {
+  function readProbe() {
+    return fs.readFileSync(abs(PROBE_DOC_PATH), 'utf8');
+  }
+
+  it('probe doc exists, records the codex-cli line, and carries verbatim command output', () => {
+    expect(fs.existsSync(abs(PROBE_DOC_PATH))).toBe(true);
+    const probeText = readProbe();
+    expect(probeText).toMatch(/codex-cli:\s*(absent|present)/);
+    // verbatim command output must be pasted inside a fenced block.
+    expect(probeText).toMatch(/```[\s\S]+?```/);
+  });
+
+  it('probe doc carries one verdict line per probed cell', () => {
+    const probeText = readProbe();
+    const rows = [
+      ...probeText.matchAll(/^\|\s*([^|]+?)\s*\|\s*([A-Z][A-Z-]+)\s*\|/gm),
+    ].map((m) => ({ cell: m[1].trim(), verdict: m[2].trim() }));
+    const cells = rows.map((r) => r.cell);
+    expect(cells).toContain('codex.subagents');
+    expect(cells).toContain('codex.review-lane');
+    for (const r of rows) {
+      expect(['PROVEN', 'INCONCLUSIVE', 'UNSUPPORTED', 'ADVISORY-REACHABLE']).toContain(r.verdict);
+    }
+  });
+
+  it('an absent codex CLI can never produce a tested codex.subagents cell (honesty bound)', () => {
+    const probeText = readProbe();
+    if (!/codex-cli:\s*absent/.test(probeText)) return; // host-dependent: only binds absent hosts
+    expect(loadManifest().hosts.codex.subagents.state).not.toBe('tested');
+  });
+
+  it('every non-unknown codex cell carries evidence or a note (honesty guard)', () => {
+    const missing = [];
+    for (const cap of CAPABILITIES) {
+      const cell = loadManifest().hosts.codex?.[cap];
+      if (!cell || cell.state === 'unknown') continue;
+      const s = typeof cell.evidence === 'string' ? cell.evidence : cell.note;
+      if (typeof s !== 'string' || s.trim() === '') missing.push(`codex.${cap}`);
+    }
+    expect(missing).toEqual([]);
+  });
+});

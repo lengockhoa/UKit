@@ -19,7 +19,7 @@ hosts:
     context-files:           { state: tested,    evidence: tests/integration/installPipeline.test.js }
   codex:
     skills:                  { state: observed,  note: '.codex/skills mirror ships via install; no dedicated codex-skill test' }
-    subagents:               { state: unknown }
+    subagents:               { state: observed,  note: 'c84 probe: .codex/agents symlink ships and resolves to the 6 .claude/agents defs; host consumption unverifiable — no codex CLI on host (docs/pstack/c84/codex-capability-probe.md)' }
     hooks:                   { state: unknown }
     session-start-injection: { state: unknown }
     stop-gate:               { state: unknown }

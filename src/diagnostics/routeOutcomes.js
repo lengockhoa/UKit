@@ -1,5 +1,6 @@
-// Route-outcome join (SPEC §4, SI-102): joins route-audit.json entries to
-// per-request exec-ledger ledgers on requestKey and aggregates outcome stats
+// Route-outcome join (SPEC §4, SI-102): joins route-audit.json entries —
+// plus rows spilled past the ring cap to route-audit.segments.jsonl (BL-004) —
+// to per-request exec-ledger ledgers on requestKey and aggregates outcome stats
 // per executionMode / taskType. Read-only; never throws.
 
 import fs from 'node:fs/promises';
@@ -45,6 +46,29 @@ async function readJson(filePath) {
   }
 }
 
+// BL-004: evicted ring rows spill to this append-only JSONL sidecar — same row
+// shape as ring entries; malformed lines are skipped like parseSidecarLines.
+const SEGMENTS_REL = 'route-audit.segments.jsonl';
+
+async function readJsonLines(filePath) {
+  const rows = [];
+  try {
+    const raw = await fs.readFile(filePath, 'utf8');
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const item = JSON.parse(line);
+        if (item && typeof item === 'object' && !Array.isArray(item)) rows.push(item);
+      } catch {
+        // skip malformed segment lines
+      }
+    }
+  } catch {
+    // missing/unreadable sidecar → no spilled rows
+  }
+  return rows;
+}
+
 function bump(bucket, ledger, auditEntry) {
   bucket.joined += 1;
   if (ledger.writeSucceeded === true) bucket.writeOk += 1;
@@ -61,6 +85,9 @@ function bump(bucket, ledger, auditEntry) {
 export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } = {}) {
   try {
     const cacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache');
+    // BL-004: rows evicted past the 40-entry ring cap spill to the segments
+    // sidecar — they must still reach the join or coverage silently decays.
+    const segmentEntries = await readJsonLines(path.join(cacheDir, SEGMENTS_REL));
     const auditDoc = await readJson(path.join(cacheDir, 'route-audit.json'));
     const auditEntries = Array.isArray(auditDoc?.entries) ? auditDoc.entries : [];
 
@@ -74,10 +101,20 @@ export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } =
 
     const result = zeroedResult();
     result.ledgersScanned = ledgers.length;
-    result.auditRowsScanned = auditEntries.length;
+    result.auditRowsScanned = auditEntries.length + segmentEntries.length;
 
     const auditByKey = new Map();
-    for (const entry of auditEntries) {
+    // Dedupe on requestKey, newest wins — last `set` wins, so scan oldest→
+    // newest: segments are appended oldest→newest (forward), the ring is
+    // stored newest-first (reverse it), and ring rows always post-date
+    // their spilled twins so the ring is scanned last.
+    for (const entry of segmentEntries) {
+      if (entry && typeof entry.requestKey === 'string' && entry.requestKey) {
+        auditByKey.set(entry.requestKey, entry);
+      }
+    }
+    for (let i = auditEntries.length - 1; i >= 0; i -= 1) {
+      const entry = auditEntries[i];
       if (entry && typeof entry.requestKey === 'string' && entry.requestKey) {
         auditByKey.set(entry.requestKey, entry);
       }

@@ -1,6 +1,6 @@
 # TASK-002 — Route-audit schema gap + ring-buffer spill (BL-003 + BL-004)
 
-- Status: `ready`
+- Status: `done`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -87,6 +87,100 @@ SPEC §14 (keeps the 40-row fast read). `routeFingerprint` = the ledger's normal
 intent+scope hash (TM §3: 71 distinct already in ledgers) — implement via the same
 `stableMachineDigest` helper used for `promptFingerprint`, keyed on the normalized
 signal text the ledger uses.
+
+### 2026-09-27 · executor · devin/swe-2
+`routeFingerprint` implemented as `state?.fingerprint` (the shared routefp-v3
+state digest), NOT a fresh `stableMachineDigest` of signal text: evidence —
+`execution-ledger.mjs:929` stamps `routeFingerprint: routeState.fingerprint`,
+and 133 real ledgers carry `routefp-v3:*` values (73 distinct, matching the
+"71 distinct" §14 cites). Audit must carry the SAME digest the ledger stores
+or the join key can never match; verified end-to-end that
+`audit.routeFingerprint === skill-router-state.json fingerprint`. The
+Discussion's `stableMachineDigest`-on-signal-text wording is recorded as a
+mis-specified detail; SPEC §7/§14 join semantics take precedence per handoff
+rules. Segments file is append-only per SPEC §14 (no in-file compaction;
+consumers dedupe on requestKey — same posture as the existing unlocked
+sidecar).
+
+## Progress
+
+- 2026-09-27T15:06+07:00 · milestone: route-audit schema + ring spill · last-green: 20/20 task tests + 47/47 hook regressions + cycle32 3/3 · files: template_project/.claude/hooks/skill-router.sh, template_project/.claude/ukit/index/route-task.mjs, src/diagnostics/routeOutcomes.js, src/diagnostics/skillAccuracy.js, tests/hooks/routeAuditSchema.test.js, tests/core/routeOutcomes.test.js, tests/core/skillAccuracy.test.js · drift: none
+
+## Executor Report
+
+```
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:C84-E002
+SUMMARY: buildRouteAuditEntry emits skillIds (<=8, from state.activeSkills)
+  + routeFingerprint (= state.fingerprint, the ledger's routefp-v3 join key)
+  on both writers; mergeEntries/mergeRouteAuditEntries spill evicted rows to
+  route-audit.segments.jsonl (async + sync exit-fold paths); collectRouteOutcomes
+  + collectSkillAccuracy read ring + segments with requestKey dedupe (newest
+  wins), auditRowsScanned counts both.
+TEST_PLAN_FOLLOWED: task §Test Cases 1-5 — case 1+3+4+5 in
+  tests/hooks/routeAuditSchema.test.js (new); case 1 GREEN extension in
+  tests/core/skillAccuracy.test.js; case 2 in tests/core/routeOutcomes.test.js.
+RED_OUTPUT:
+  FAIL tests/hooks/routeAuditSchema.test.js > audit row carries skillIds —
+    AssertionError: expected false to be true (skillIds absent)
+  FAIL ... > the 41st write ... spills exactly one row —
+    expected +0 to be 1 (segments.length)
+  FAIL ... > 16 concurrent routers append past the cap —
+    expected 40 to be 51 (evicted keys lost)
+  FAIL ... > collectRouteOutcomes skips corrupt lines —
+    expected +0 to be 3 (auditRowsScanned)
+  FAIL tests/core/routeOutcomes.test.js > spilled segments —
+    expected 40 to be 45 (auditRowsScanned/joined)
+  FAIL tests/core/routeOutcomes.test.js > dedupes ring vs segment —
+    expected 1 to be 2
+  FAIL tests/core/skillAccuracy.test.js > skillIds from spilled rows —
+    expected 40 to be 41
+  FAIL tests/core/skillAccuracy.test.js > dedupes ring vs segment —
+    triggers double-counted
+FILES_CHANGED:
+  - template_project/.claude/hooks/skill-router.sh: skillIds+routeFingerprint
+    on audit rows; mergeEntries→{entries,evicted}; spill to
+    route-audit.segments.jsonl on async merge + sync exit-fold
+  - template_project/.claude/ukit/index/route-task.mjs: same merge/spill
+    parity + routeFingerprint + string-id tolerance on skillIds
+  - src/diagnostics/routeOutcomes.js: reads ring+segments, requestKey dedupe
+    (newest wins), auditRowsScanned counts both
+  - src/diagnostics/skillAccuracy.js: same ring+segments read, keyed dedupe
+    (unkeyed rows keep pass-through), auditRowsScanned counts both
+  - tests/hooks/routeAuditSchema.test.js (new): cases 1,3,4,5
+  - tests/core/routeOutcomes.test.js: spill join + coverage + dedupe tests
+  - tests/core/skillAccuracy.test.js: segment join + dedupe tests
+TESTS_ADDED:
+  - tests/hooks/routeAuditSchema.test.js: skillIds+fingerprint schema,
+    40→41 boundary spill, 16-concurrent-append no-loss, corrupt-segment skip
+  - tests/core/routeOutcomes.test.js: 45-key spill join (coverage>=0.60),
+    ring-beats-segment dedupe
+  - tests/core/skillAccuracy.test.js: evicted-row skillIds join, ring+segment
+    dedupe counts once
+VERIFICATION:
+  command: yarn test tests/hooks/routeAuditSchema.test.js tests/core/skillAccuracy.test.js tests/core/routeOutcomes.test.js tests/core/observability/outcomes.test.js
+  result: 30 pass / 0 fail (4 files)
+  output_excerpt: |
+    ✓ tests/core/routeOutcomes.test.js (8 tests)
+    ✓ tests/core/observability/outcomes.test.js (10 tests)
+    ✓ tests/hooks/routeAuditSchema.test.js (4 tests)
+    ✓ tests/core/skillAccuracy.test.js (8 tests)
+    Test Files  4 passed (4) — Tests 30 passed (30)
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: ukit mirror check: clean (263 scoped targets)
+  extra: yarn test tests/hooks/skillRouterHook.test.js
+    tests/hooks/stateConcurrencySweep.test.js → 47/47 pass (no regression)
+  extra: node --test tests/handoff/cycle32/route-audit-skillids.test.mjs → 3/3
+  extra: route-task.mjs e2e smoke → audit row carries skillIds +
+    routeFingerprint === state.fingerprint (routefp-v3:*)
+ISSUES: Discussion's stableMachineDigest suggestion superseded by ledger-
+  parity evidence (recorded in Discussion above). ingest.js adapter keeps
+  ring-only read — out of scope per Target Files; flagged for TASK-005.
+HANDOFF_TO_REVIEWER: yes — task is ready for pending_review
+NEXT: ready for review
+```
 
 ---
 

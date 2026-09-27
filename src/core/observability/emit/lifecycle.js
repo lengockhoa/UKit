@@ -60,8 +60,8 @@
  * No LLM, no daemon, no sync fs on the hot path. The module never throws.
  */
 
+import crypto from 'node:crypto';
 import path from 'node:path';
-
 import { createRecorder } from './recorder.js';
 import { registerCrashCapture } from './crash.js';
 import { resolveStage } from './config.js';
@@ -99,6 +99,73 @@ export function segmentsRoot(projectRoot) {
 
 function isNonEmptyString(value) {
   return typeof value === 'string' && value.length > 0;
+}
+
+// --- FR-003 (BL-005): shared semantic names + record builder --------------
+//
+// The parity-locked pair src/core/observability/emit/sessionBoot.js ↔
+// template_project/.claude/ukit/runtime/observability-emit.mjs emits the
+// same record shape the recorder's startSpan() produces (recorder.js) —
+// these names are the single canonical vocabulary for both emit paths.
+
+export const SEMANTIC_EXECUTION_STARTED = 'execution.started';
+export const SEMANTIC_EXECUTION_COMPLETED = 'execution.completed';
+export const SEMANTIC_EXECUTION_FAILED = 'execution.failed';
+export const SEMANTIC_EXECUTION_BLOCKED = 'execution.blocked';
+export const SEMANTIC_OUTCOME_OBSERVED = 'outcome.observed';
+
+/**
+ * Deterministic session-boot join key. `payload.request_key` on the boot
+ * record is derived (not random) so terminal emitters can recompute the
+ * same key for the session: sha256('<projectRoot>\n<sessionId>'), 24 hex.
+ */
+export function sessionBootRequestKey({ projectRoot, sessionId } = {}) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(`${String(projectRoot ?? '')}\n${String(sessionId ?? '')}`)
+    .digest('hex')
+    .slice(0, 24);
+  return `session-boot-${digest}`;
+}
+
+/**
+ * The ONE session-boot `execution.started` record shape. Same field
+ * ordering contract as the recorder's own span-root emit: fresh
+ * trace/span/execution ids, caller's session/engine stamped in both the
+ * envelope and the payload, wall-clock `ts` echoed inside payload for the
+ * join tooling that never parses envelope timestamps.
+ * Returns null for a missing projectRoot (callers must never fabricate
+ * a storage root) — the emit layer maps that to a typed drop.
+ */
+export function buildSessionBootRecord({
+  projectRoot,
+  engine,
+  sessionId,
+  nowMs = Date.now(),
+} = {}) {
+  if (!isNonEmptyString(projectRoot)) return null;
+  const trace_id = `trace-${crypto.randomUUID()}`;
+  return {
+    semantic_name: SEMANTIC_EXECUTION_STARTED,
+    trace_id,
+    span_id: `span-${crypto.randomUUID()}`,
+    parent_span_id: null,
+    execution_id: `exec-${crypto.randomUUID()}`,
+    session_id: isNonEmptyString(sessionId) ? sessionId : undefined,
+    project_ref: `proj-${crypto
+      .createHash('sha256')
+      .update(String(path.resolve(projectRoot)))
+      .digest('hex')
+      .slice(0, 12)}`,
+    payload: {
+      operation: 'session-boot',
+      duration_ms: null,
+      engine: isNonEmptyString(engine) ? engine : 'unknown',
+      sessionId: isNonEmptyString(sessionId) ? sessionId : 'unknown',
+      ts: new Date(nowMs).toISOString(),
+      request_key: sessionBootRequestKey({ projectRoot, sessionId }),
+    },
+  };
 }
 
 // --- disabled recorder (SPEC §8: missing root → emit→dropped/recorder-disabled)

@@ -21,6 +21,9 @@ import { listLedgerFiles, LEDGER_DIR_REL } from './ledgerFiles.js';
 
 const CACHE_DIR_REL = path.join('.ukit', 'storage', 'cache');
 const AUDIT_REL = path.join(CACHE_DIR_REL, 'route-audit.json');
+// BL-004: rows evicted past the 40-entry ring cap spill to this append-only
+// JSONL sidecar — same row shape; malformed lines skipped like parseSidecarLines.
+const SEGMENTS_REL = path.join(CACHE_DIR_REL, 'route-audit.segments.jsonl');
 const ARTIFACT_REL = path.join('.ukit', 'storage', 'learning', 'skill-accuracy.json');
 const CONFIG_REL = path.join('.ukit', 'storage', 'config.json');
 const MAX_SKILL_IDS = 8;
@@ -60,6 +63,25 @@ async function readJson(filePath) {
   } catch {
     return null;
   }
+}
+
+async function readJsonLines(filePath) {
+  const rows = [];
+  try {
+    const raw = await fs.readFile(filePath, 'utf8');
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue;
+      try {
+        const item = JSON.parse(line);
+        if (item && typeof item === 'object') rows.push(item);
+      } catch {
+        // skip malformed segment lines
+      }
+    }
+  } catch {
+    // missing/unreadable sidecar → no spilled rows
+  }
+  return rows;
 }
 
 // Default true when `learning`/`feedback` is absent (namespace lands in TASK-232).
@@ -106,8 +128,26 @@ export async function collectSkillAccuracy(projectRoot, { limitLedgers = 500 } =
     const auditEntries = Array.isArray(auditDoc?.entries)
       ? auditDoc.entries.filter(isObject)
       : [];
-    result.auditRowsScanned = auditEntries.length;
-
+    // BL-004: rows evicted past the ring cap live in the segments sidecar —
+    // they still carry skillIds and must reach the join.
+    const segmentEntries = (await readJsonLines(path.join(projectRoot, SEGMENTS_REL)))
+      .filter(isObject);
+    result.auditRowsScanned = auditEntries.length + segmentEntries.length;
+    // Dedupe on requestKey (newest wins, per collectRouteOutcomes): last write
+    // wins, so scan oldest→newest — segments append oldest→newest (forward),
+    // the ring stores newest-first (reversed), and ring rows post-date their
+    // spilled twins so the ring is scanned last. Unkeyed rows keep today's
+    // pass-through semantics.
+    const auditByKey = new Map();
+    const unkeyedEntries = [];
+    for (const entry of [...segmentEntries, ...auditEntries.slice().reverse()]) {
+      if (typeof entry.requestKey === 'string' && entry.requestKey) {
+        auditByKey.set(entry.requestKey, entry);
+      } else {
+        unkeyedEntries.push(entry);
+      }
+    }
+    const dedupedEntries = [...auditByKey.values(), ...unkeyedEntries];
     const ledgerDir = path.join(projectRoot, LEDGER_DIR_REL);
     const ledgerNames = await listLedgerFiles(ledgerDir, limitLedgers);
     const ledgerByKey = new Map();
@@ -120,7 +160,7 @@ export async function collectSkillAccuracy(projectRoot, { limitLedgers = 500 } =
       }
     }
 
-    for (const entry of auditEntries) {
+    for (const entry of dedupedEntries) {
       const ids = skillIdsOf(entry);
       if (ids.length === 0) continue;
       const ledger = typeof entry.requestKey === 'string'

@@ -2423,6 +2423,16 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       }),
       targetFile: routingContext.targetFile || null,
       taskType: routingContext.taskType || null,
+      // BL-003: the ledger-visible join key — execution-ledger.mjs stamps
+      // `routeFingerprint: routeState.fingerprint`, the same routefp-v3 digest
+      // this state's `fingerprint` field carries.
+      routeFingerprint: state?.fingerprint || null,
+      // FR-202a parity with route-task.mjs: resolved active-skill ids for the
+      // skill-accuracy roll-ups. Telemetry only — excluded from dedupeKey.
+      skillIds: (state?.activeSkills || [])
+        .map((item) => (item && typeof item === 'object' ? item.id : item))
+        .filter((id) => typeof id === 'string' && id)
+        .slice(0, 8),
       executionMode: routeSummary.executionMode || null,
       competingMode: routeSummary?.approachSelector?.competingMode || null,
       competingScoreGap: routeSummary?.approachSelector?.competingScoreGap || null,
@@ -2538,6 +2548,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // itself instead of silently losing data.
     const sidecarPath = `${filePath}.unlocked.jsonl`;
     const lockPath = `${filePath}.lock`;
+    // BL-004: ring overflow spills here — same directory, read by
+    // routeOutcomes/skillAccuracy alongside the ring.
+    const segmentsPath = path.join(path.dirname(filePath), 'route-audit.segments.jsonl');
 
     function entryDedupeKey(item) {
       return stableMachineDigest({
@@ -2574,7 +2587,23 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         seen.add(key);
         merged.push(item);
       }
-      return merged.slice(0, 40);
+      // BL-004: rows past the 40-entry cap are spilled to
+      // route-audit.segments.jsonl (append-only sidecar) instead of being
+      // dropped — consumers read ring + segments with requestKey dedupe.
+      return { entries: merged.slice(0, 40), evicted: merged.slice(40) };
+    }
+
+    async function spillEvictedEntries(evicted) {
+      if (!evicted?.length) return;
+      try {
+        await fsp.appendFile(
+          segmentsPath,
+          evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
+        );
+      } catch {
+        // Spill write failure degrades to the pre-BL-004 drop — the audit merge
+        // itself must never fail on telemetry sidecar I/O.
+      }
     }
 
     // Synchronous last-chance fold for the self-deadline kill path: process.on('exit')
@@ -2587,6 +2616,18 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // handlers below (event loop is gone; async cannot run). The C21-04 guard
     // intentionally does not match this handle so normal-path sync fs stays
     // forbidden while the exit-fold path is legal by construction.
+    function spillEvictedEntriesSync(evicted) {
+      if (!evicted?.length) return;
+      try {
+        fsSync.appendFileSync(
+          segmentsPath,
+          evicted.map((item) => JSON.stringify(item)).join('\n') + '\n',
+        );
+      } catch {
+        // same degrade posture as the async spill above
+      }
+    }
+
     const fsSync = fs;
     function claimSidecarSync() {
       const claimedPath = `${sidecarPath}.claim-${process.pid}-${Date.now()}`;
@@ -2645,9 +2686,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         try {
           parsed = JSON.parse(fsSync.readFileSync(filePath, 'utf8'));
         } catch {}
+        const { entries: folded, evicted } = mergeEntries(staged, parsed, null);
+        spillEvictedEntriesSync(evicted);
         const tmpPath = `${filePath}.exitfold-${process.pid}`;
         fsSync.writeFileSync(tmpPath, JSON.stringify({
-          entries: mergeEntries(staged, parsed, null),
+          entries: folded,
         }));
         fsSync.renameSync(tmpPath, filePath);
       } finally {
@@ -2693,8 +2736,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         }
       }
 
+      const { entries: mergedEntries, evicted } = mergeEntries(sidecarEntries, parsed, entry);
+      await spillEvictedEntries(evicted);
       await writeJsonFileAtomic(filePath, JSON.stringify({
-        entries: mergeEntries(sidecarEntries, parsed, entry),
+        entries: mergedEntries,
       }));
     }, {
       onUnlocked: async (reason) => {

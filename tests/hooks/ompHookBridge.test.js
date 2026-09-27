@@ -790,6 +790,9 @@ describe('case 10: compaction lane maps both events in settings.json order', () 
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
+      // TASK-003 (FR-003): session-start emit step is the trailing entry —
+      // project-important.sh owns the mandate-first lead.
+      'observability-emit.mjs',
     ]);
   });
 });
@@ -811,8 +814,8 @@ describe('TASK-042: project-important mandate wiring and exact-once compact deli
       'auto-prune-bash.sh',
       'reset-compact-pressure.sh',
       'handoff-resume.sh',
+      'observability-emit.mjs',
     ]);
-    expect(HOOK_EVENT_MAP.session_start[0]).toBe('project-important.sh');
     expect(ADVISORY_SCRIPTS.has('project-important.sh')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('project-important.sh')).toBe(false);
   });
@@ -1041,6 +1044,8 @@ describe('classification tables', () => {
       'verification-guard.sh',
       // TASK-002 (cycle 45): session_stop → session-episode.sh, advisory.
       'session-episode.sh',
+      // TASK-003 (FR-003): session_start → observability-emit.mjs, advisory.
+      'observability-emit.mjs',
     ];
     expect([...FAIL_CLOSED_SCRIPTS].sort()).toEqual(expectedGate.sort());
     expect([...ADVISORY_SCRIPTS].sort()).toEqual(expectedAdvisory.sort());

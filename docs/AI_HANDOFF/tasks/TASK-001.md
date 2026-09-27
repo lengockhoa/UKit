@@ -1,6 +1,6 @@
 # TASK-001 — Codex capability probes: subagent consumption + review-lane reachability (BL-001 + BL-002)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `S`
 - Owner: `-`
 - Reviewer: `-`
@@ -71,6 +71,10 @@ yarn test tests/consistency/hostCapabilityMatrix.test.js tests/consistency/engin
 
 ---
 
+## Progress
+
+- 2026-09-27T15:04:00+07:00 · milestone: probe-green + manifests-flipped · last-green: hostCapabilityMatrix 10/10, engineConformance 13/13, reviewPanelAggregateCli 2/2 · files: manifests/hostCapabilities.yaml, docs/HOST_CAPABILITY_MATRIX.md, docs/pstack/c84/codex-capability-probe.md, tests/consistency/hostCapabilityMatrix.test.js, tests/index/reviewPanelAggregateCli.test.js, template_project/.claude/ukit/index/review-panel-aggregate.mjs, scripts/probe/codex-capability-probe.mjs, docs/AI_HANDOFF/tasks/TASK-001.md · drift: scripts/probe/codex-capability-probe.mjs + tests/index/reviewPanelAggregateCli.test.js not under Target Files — probe script fulfills §Test Cases edge-2 "script records codex-cli" and §Acceptance verbatim-output requirement; CLI test covers the realpath gate defect the probe found in review-panel-aggregate.mjs (same defect class as review-verdict.mjs fix; file is a probe surface, fix required for ADVISORY-REACHABLE verdict)
+
 ## Discussion
 
 ### 2026-09-27 · planner · devin/swe-2
@@ -88,3 +92,43 @@ OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
 ---
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: C84-E001 (feature-implementer)
+SUMMARY: Scripted Codex-surface probe run against a real `ukit install` in the worktree (`scripts/probe/codex-capability-probe.mjs`); evidence doc written with verbatim output; `codex.subagents` flipped `unknown → observed` (shipped-surface definition; consumption honestly named unverifiable — codex CLI absent, never `tested`); review-lane verdict `ADVISORY-REACHABLE` via instruction-mediated Bash over `.codex/ukit` symlink after fixing the real defect the probe exposed — `review-panel-aggregate.mjs` stale literal `argv[1]` isMainModule gate (silent exit 0 under symlinked invocation), fixed with the established realpathSync+basename pattern and covered by a new symlinked-invocation test. `engineConformance.yaml` intentionally unchanged (no conformance cell resolved; `routeParity` correction owned by TASK-006).
+TEST_PLAN_FOLLOWED: task §4 — case 1 (honesty-guard test, hostCapabilityMatrix), case 2 (probe records `codex-cli: absent`; cells land INCONCLUSIVE-class, never tested — bound by new manifest-vs-doc test), case 3 (probe-doc completeness: verbatim fenced output + verdict row per probed cell). Plus RED→GREEN for the gate defect the probe found.
+RED_OUTPUT: |
+  hostCapabilityMatrix: 3 failed (probe doc ENOENT — exists/verdict-lines/absent-CLI-bound), 20 passed baseline.
+  reviewPanelAggregateCli: 2 failed — silent exit 0 under symlinked invocation (no AGREEMENT_MAP, no usage text) before gate fix; 2/2 pass after.
+FILES_CHANGED:
+  - scripts/probe/codex-capability-probe.mjs (new): scripted .codex surface probe (CLI presence, symlink inventory, agents resolution, review-lane invocation via .codex/ukit, instruction-mediation check, per-cell verdicts)
+  - docs/pstack/c84/codex-capability-probe.md (new): method + verbatim output + per-cell verdicts + defect note + limitations
+  - manifests/hostCapabilities.yaml: codex.subagents unknown → observed (note names consumption limitation + evidence doc)
+  - docs/HOST_CAPABILITY_MATRIX.md: subagents row codex unknown → observed (doc-table parity)
+  - template_project/.claude/ukit/index/review-panel-aggregate.mjs: isMainModule gate → realpathSync + basename equality (installed `.claude/` twin synced via sync-installed-mirror.mjs)
+  - tests/consistency/hostCapabilityMatrix.test.js: +4 tests (probe-doc existence/codex-cli line/fenced output, verdict row per probed cell, absent-CLI ⇒ never-tested honesty bound, non-unknown codex cell evidence/note guard)
+  - tests/index/reviewPanelAggregateCli.test.js (new): 2 symlinked-invocation gate tests
+  - docs/AI_HANDOFF/INDEX.md + this file: status pending_review
+TESTS_ADDED:
+  - tests/index/reviewPanelAggregateCli.test.js: symlink main-gate (VERDICT emitted) + usage-error-under-symlink
+  - tests/consistency/hostCapabilityMatrix.test.js: 4 codex-probe guard tests
+VERIFICATION:
+  command: command -v codex || true
+  result: absent (no output — codex CLI not on PATH)
+  command: yarn test tests/consistency/hostCapabilityMatrix.test.js tests/consistency/engineConformance.test.js
+  result: 2 files / 23 tests, all pass
+  output_excerpt: |
+    ✓ tests/consistency/hostCapabilityMatrix.test.js (10 tests) 62ms
+    ✓ tests/consistency/engineConformance.test.js (13 tests) 84ms
+    Test Files  2 passed (2)  Tests  23 passed (23)
+  command: node_modules/.bin/vitest run tests/index/reviewPanelAggregateCli.test.js
+  result: 2/2 pass after gate fix (was 2/2 RED before)
+  command: node scripts/probe/codex-capability-probe.mjs
+  result: codex-cli: absent; subagents INCONCLUSIVE; review-lane ADVISORY-REACHABLE (both scripts ran via .codex/ukit)
+ISSUES: codex CLI absent on host → BL-001 consumption can never be tested here; cell honestly lands `observed` (shipped surface) not `tested`. `handoff-review.md` absent (stale planner reference; handoff-planner.md is the shipped file). Same stale-gate class observed in `task-budget-validator.mjs:241` — left as documented follow-up, outside review lane. Worktree provisioning: node_modules symlinked to main checkout + `node bin/ukit install` run to create the real installed `.codex/` surface (gitignored artifacts only).
+HANDOFF_TO_REVIEWER: yes — per Handoff mode contract; same-model reviewer expected on this host per Model-Tier Guard Override.
+NEXT: ready for review

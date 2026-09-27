@@ -6,7 +6,7 @@ Consistency enforced by `tests/consistency/hostCapabilityMatrix.test.js` — edi
 | Capability | Claude Code | Codex | omp |
 |---|---|---|---|
 | skills | tested | observed | observed |
-| subagents | tested | unknown | tested |
+| subagents | tested | observed | tested |
 | hooks | tested | unknown | tested |
 | session-start-injection | tested | unknown | tested |
 | stop-gate | tested | unknown | tested |

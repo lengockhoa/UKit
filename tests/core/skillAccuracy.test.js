@@ -103,6 +103,49 @@ describe('collectSkillAccuracy', () => {
     expect(JSON.parse(raw).skills.x.triggers).toBe(1);
   });
 
+  async function writeSegments(entries) {
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(
+      path.join(cacheDir, 'route-audit.segments.jsonl'),
+      entries.map((entry) => JSON.stringify(entry)).join('\n') + '\n',
+    );
+  }
+
+  it('joins skillIds from rows spilled to route-audit.segments.jsonl', async () => {
+    // Ring is full (40 rows) and the skill row was evicted to the segments
+    // sidecar — collectSkillAccuracy must still join it (BL-003 + BL-004).
+    await writeAudit([
+      ...Array.from({ length: 40 }, (_, i) => auditEntry({ requestKey: `route-v3:ring-${i}` })),
+    ]);
+    await writeSegments([
+      auditEntry({ requestKey: 'route-v3:evicted', skillIds: ['code-review'], routeFingerprint: 'routefp-v3:x' }),
+    ]);
+    await writeLedger('l1.json', { requestKey: 'route-v3:evicted', writeSucceeded: true });
+
+    const result = await collectSkillAccuracy(tmpDir);
+    expect(result.auditRowsScanned).toBe(41);
+    expect(result.joined).toBeGreaterThanOrEqual(1);
+    expect(result.skills['code-review']).toEqual({
+      triggers: 1, joined: 1, writeOk: 1, writeFail: 0,
+      verifyOk: 0, verifyFail: 0, rescue: 0, accuracy: 1,
+    });
+  });
+
+  it('dedupes ring vs segment rows sharing requestKey — counted once', async () => {
+    await writeAudit([
+      auditEntry({ requestKey: 'route-v3:k1', skillIds: ['x'] }),
+    ]);
+    await writeSegments([
+      auditEntry({ requestKey: 'route-v3:k1', skillIds: ['x'] }),
+    ]);
+    await writeLedger('l1.json', { requestKey: 'route-v3:k1', writeSucceeded: true });
+
+    const result = await collectSkillAccuracy(tmpDir);
+    expect(result.auditRowsScanned).toBe(2);
+    expect(result.joined).toBe(1);
+    expect(result.skills.x.triggers).toBe(1);
+  });
+
   it('never throws on empty project', async () => {
     const result = await collectSkillAccuracy(tmpDir);
     expect(result.skills).toEqual({});
