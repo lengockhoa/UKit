@@ -176,6 +176,7 @@ const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
 const { pathToFileURL } = require('url');
+const { spawn } = require('child_process');
 
 // Wall-clock watchdog. This hook runs on the UserPromptSubmit/PreToolUse hot path but has
 // no host-side process-group kill: when indexed-context resolution hangs (a wedged import,
@@ -427,6 +428,42 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       });
     } catch {
       return null;
+    }
+  }
+
+  // BL-017 (SPEC FR-005): hook-path decision-shadow emission. The decision
+  // plane must see every route, not just helper-path ones — a detached
+  // `route-task.mjs --decision-shadow` child replays the same batched shadow
+  // the helper runs inline and appends decisions.tsv receipts. Fire-and-
+  // forget (`detached` + `unref`, stdio ignored): route output is already
+  // persisted by the caller, the child inherits the 3s adapter cap via
+  // config, and every typed failure degrades to deterministic fallback rows.
+  // Only ever spawned when the resolved plane stage is not 'off'; a spawn
+  // error is advisory — the route stands.
+  function fireRouteDecisionShadow({ decisionShadowFields = null, targetFile = null } = {}) {
+    try {
+      if (!decisionShadowFields || decisionShadowFields.stage === 'off') {
+        return;
+      }
+      const routeTaskPath = process.env.HOOK_DIR
+        ? path.resolve(process.env.HOOK_DIR, '..', 'ukit', 'index', 'route-task.mjs')
+        : path.join(projectRoot, '.claude', 'ukit', 'index', 'route-task.mjs');
+      const args = [
+        routeTaskPath,
+        '--decision-shadow',
+        '--root', projectRoot,
+      ];
+      if (targetFile) {
+        args.push('--target-file', String(targetFile));
+      }
+      const child = spawn(process.execPath, args, {
+        detached: true,
+        stdio: 'ignore',
+        env: process.env,
+      });
+      child.unref();
+    } catch {
+      // Fire-and-forget: a spawn failure must never block or break routing.
     }
   }
 
@@ -3452,12 +3489,14 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // TASK-004: cached summaries written before the resolver shipped (or after
     // a resolver load failure) lack the shared fields — fill only what's
     // missing, never overwrite a cached value.
+    let reusedSharedFields = null;
     if (rescuedRouteSummary) {
-      mergeResolverFields(rescuedRouteSummary, await buildSharedRouteFields({
+      reusedSharedFields = await buildSharedRouteFields({
         routingContext,
         activeSkills: selected,
         historySignals: routeHistorySignals,
-      }), { onlyMissing: true });
+      });
+      mergeResolverFields(rescuedRouteSummary, reusedSharedFields, { onlyMissing: true });
     }
     const reusedState = {
       ...cachedRouteState,
@@ -3480,6 +3519,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       routeSummary: rescuedRouteSummary || {},
       state: reusedState,
     }));
+
+    // BL-017: detached decisions.tsv shadow emission for the reused route —
+    // receipts only; the persisted state above is the authoritative record.
+    fireRouteDecisionShadow({
+      decisionShadowFields: rescuedRouteSummary?.decisionShadow
+        ?? reusedSharedFields?.decisionShadowFields
+        ?? null,
+      targetFile: routingContext.targetFile ?? null,
+    });
 
     process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(reusedState.activeSkills || []).join(', ')}\n`);
     process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(reusedState.routeSummary, reusedState.routingContext)}\n`);
@@ -3539,13 +3587,14 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // TASK-004 (BL-006): shared-resolver fields with full context — the same
     // deriveRouteFields call route-task.mjs/taskRouting.js makes, so the hook
     // state and helper state can no longer diverge.
-    mergeResolverFields(routeSummary, await buildSharedRouteFields({
+    const finalSharedFields = await buildSharedRouteFields({
       routingContext,
       activeSkills: selected,
       contextRecommendation,
       verificationRecommendation,
       historySignals: routeHistorySignals,
-    }));
+    });
+    mergeResolverFields(routeSummary, finalSharedFields);
 
   const fingerprint = buildRouteStateFingerprint({
     activeSkills: selected,
@@ -3581,6 +3630,17 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     routeSummary,
     state: sharedState,
   }));
+
+  // BL-017: detached decisions.tsv shadow emission — fire-and-forget child
+  // replays the batched adapter shadow against the persisted route state.
+  // Spawned only after the state write the child reads; a spawn failure is
+  // advisory and the route output below still emits unchanged.
+  fireRouteDecisionShadow({
+    decisionShadowFields: routeSummary?.decisionShadow
+      ?? finalSharedFields?.decisionShadowFields
+      ?? null,
+    targetFile: routingContext.targetFile ?? null,
+  });
   if (typeof cacheUtils?.writeRecentCacheEntry === 'function') {
     await cacheUtils.writeRecentCacheEntry(routeCachePath, compactRouteCacheState(sharedState), {
       maxEntries: cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES,

@@ -1088,6 +1088,19 @@ async function main() {
   const routeCachePath = path.join(rootDir, '.claude', 'ukit', 'route-cache.json');
   const routeAuditPath = path.join(rootDir, '.ukit', 'storage', 'cache', 'route-audit.json');
   const persistedPreviousState = await readJson(sharedStatePath, {});
+  // BL-017 (SPEC FR-005): detached hook-path shadow pass — skill-router.sh
+  // spawns this fire-and-forget per emitted route. Self-deadline so a wedged
+  // import/read can never leave an orphan (same watchdog posture as the hook).
+  if (args.includes('--decision-shadow')) {
+    setTimeout(() => process.exit(0), DECISION_SHADOW_TIMEOUT_CAP_MS * 3).unref();
+    await runHookPathDecisionShadow({
+      rootDir,
+      statePath: sharedStatePath,
+      targetFile: readFlagValue(args, '--target-file') ?? null,
+    });
+    return;
+  }
+
   const sessionId = normalizeSessionId(readFlagValue(args, '--session-id'));
   const previousStateOwnershipBlocked = hasRouteStateOwner(persistedPreviousState)
     && !isRouteStateCompatible(persistedPreviousState, sessionId);
@@ -1516,6 +1529,11 @@ function probabilityBand(value) {
 
 // Deterministic baselines the shadow answers are compared against. Only fields
 // the deterministic route already computes; null baseline → 'unknown'.
+// BL-017: the adopted families map to the fields the route already resolved —
+// playbook-select → playbookId ('none' when unrouted), laneDeepening →
+// executionMode. The review/cross-check/verification-depth baselines are
+// produced by later wave modules; until then their baseline stays null and
+// receipts record bands + agreement 'unknown' — real data, not fabricated.
 function shadowBaselineFor(decisionKey, routeSummary) {
   if (decisionKey === 'route.intent-kind.v1') return routeSummary?.intent?.kind ?? null;
   if (decisionKey === 'route.rigor.v1') return routeSummary?.execution?.rigor ?? null;
@@ -1529,6 +1547,12 @@ function shadowBaselineFor(decisionKey, routeSummary) {
     return routeSummary?.verificationRecommendation?.depth
       ?? routeSummary?.resolvedVerificationPlan?.depth
       ?? null;
+  }
+  if (decisionKey === 'playbook.select.v1') {
+    return routeSummary?.playbookId ?? 'none';
+  }
+  if (decisionKey === 'lane.deepening.v1') {
+    return routeSummary?.executionMode ?? null;
   }
   return null;
 }
@@ -1546,8 +1570,9 @@ function answerCandidateLabel(answer, question) {
 
 // Fold a CLI batch result into the redacted receipt shape (FR-009):
 // {decisionKeys, probabilityBands, outcomeClass, checkpoint, latencyClass,
-//  fallbackCode, agreement}. Never carries state text, prompts, or secrets.
-function buildDecisionShadowReceipt({ stage, result, routeSummary, questions = [] }) {
+// fallbackCode, agreement, batchId}. Never carries state text, prompts, or
+// secrets.
+function buildDecisionShadowReceipt({ stage, result, routeSummary, questions = [], batchId = null }) {
   const questionByKey = new Map(questions.map((q) => [q.decisionKey, q]));
   const answers = Array.isArray(result?.answers) ? result.answers : [];
   const probabilityBands = {};
@@ -1576,7 +1601,67 @@ function buildDecisionShadowReceipt({ stage, result, routeSummary, questions = [
     latencyClass: result?.latencyClass ?? 'unknown',
     fallbackCode: result?.fallbackCode ?? null,
     agreement,
+    batchId,
   };
+}
+
+// BL-017 (SPEC FR-005): per-question receipt rows — one decisions.tsv append
+// per enabled question in the batch, all sharing `batchId` (carried inside the
+// checkpoint cell: the receipt signature is consumed unchanged). An answered
+// question scores its own agreement against the deterministic baseline; an
+// adapter miss keeps fallbackCode 'no-answer' rather than dropping the row —
+// a silent gap is how coverage numbers go stale. Typed failures ride kind
+// 'fallback' so the deterministic policy visibly stayed in force.
+async function appendPerQuestionShadowReceipts({
+  rootDir,
+  stage,
+  result,
+  routeSummary,
+  questions,
+  batchId,
+  appendDecisionImpl,
+  now,
+}) {
+  const append = appendDecisionImpl ?? appendDecisionReceipt;
+  const answers = Array.isArray(result?.answers) ? result.answers : [];
+  const answerByKey = new Map(
+    answers
+      .filter((a) => a?.decisionKey && a?.validationStatus === 'valid')
+      .map((a) => [a.decisionKey, a]),
+  );
+  const outcomeClass = result?.status ?? 'unavailable';
+  const kind = outcomeClass === 'unavailable' ? 'fallback' : 'shadow';
+  const checkpointCell = `${result?.checkpoint ?? 'no-checkpoint'} batch=${batchId}`;
+  for (const question of questions) {
+    const answer = answerByKey.get(question.decisionKey) ?? null;
+    let agreement = 'unknown';
+    if (answer) {
+      const label = answerCandidateLabel(answer, question);
+      const baseline = shadowBaselineFor(question.decisionKey, routeSummary);
+      if (label !== null && baseline !== null && baseline !== undefined) {
+        agreement = label.toLowerCase() === String(baseline).toLowerCase()
+          ? 'agree'
+          : 'disagree';
+      }
+    }
+    const fallbackCode = result?.fallbackCode ?? (answer ? null : 'no-answer');
+    try {
+      await append(rootDir, {
+        kind,
+        boundary: 'route',
+        stage,
+        outcomeClass,
+        checkpoint: checkpointCell,
+        latencyClass: result?.latencyClass ?? 'unknown',
+        decisionKeys: [question.decisionKey],
+        agreement,
+        fallbackCode,
+        now: now(),
+      });
+    } catch {
+      // Receipt loss is advisory — never fail the route over telemetry.
+    }
+  }
 }
 
 /**
@@ -1611,8 +1696,12 @@ export async function runRouteDecisionShadow({
       : DECISION_SHADOW_TIMEOUT_CAP_MS) + 1000,
     DECISION_SHADOW_TIMEOUT_CAP_MS + 1000,
   );
+  const batchId = `route-shadow-${now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+  // BL-017: historySignals feed laneDeepening/verificationDepth features —
+  // bounded counters only (BL-013 contract: never transcript text).
+  const hist = routeSummary?.historySignals ?? null;
   const batch = {
-    batchId: `route-shadow-${now().toString(36)}`,
+    batchId,
     boundary: 'route',
     deadlineMs: Math.max(500, timeoutMs - 1000),
     statePacket: {
@@ -1622,6 +1711,15 @@ export async function runRouteDecisionShadow({
       targetClass: routingContext.targetFile ? 'file-target' : 'no-target',
       execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
       riskSignals: routeSummary?.riskFloor?.codes ?? [],
+      history: hist
+        ? {
+            priorAttemptCount: Math.max(0, Math.trunc(hist.priorAttemptCount ?? 0) || 0),
+            fixLoopCount: Math.max(0, Math.trunc(hist.fixLoopCount ?? 0) || 0),
+            sameSymptomReask: hist.sameSymptomReask === true,
+            correctionEvents: Math.max(0, Math.trunc(hist.correctionEvents ?? hist.correctionCount ?? 0) || 0),
+            degraded: hist.degraded === true,
+          }
+        : null,
     },
     questions,
   };
@@ -1658,27 +1756,62 @@ export async function runRouteDecisionShadow({
     };
   }
 
-  const receipt = buildDecisionShadowReceipt({ stage, result, routeSummary, questions });
-  // Append-only receipt row (decisions.tsv): codes/bands only via the ledger's
-  // typed receipt writer (statically imported above alongside recordLedgerEvent).
+  const receipt = buildDecisionShadowReceipt({
+    stage,
+    result,
+    routeSummary,
+    questions,
+    batchId,
+  });
+  // BL-017: batched emission — one append-only decisions.tsv row per enabled
+  // question sharing batchId; codes/bands only via the ledger's typed receipt
+  // writer (statically imported above alongside recordLedgerEvent). Receipt
+
+  // append failures stay advisory inside the helper.
+  await appendPerQuestionShadowReceipts({
+    rootDir,
+    stage,
+    result,
+    routeSummary,
+    questions,
+    batchId,
+    appendDecisionImpl,
+    now,
+  });
+  return receipt;
+}
+// BL-017 (SPEC FR-005, hook path): the detached shadow pass skill-router.sh
+// spawns per emitted route (`node route-task.mjs --decision-shadow --root R`).
+// It re-reads the persisted route state + merged config and replays the same
+// stage-gated adapter batch the helper path runs inline — receipts land via
+// appendDecisionReceipt; the deterministic route was already written by the
+// parent so nothing here can rewrite it. Fire-and-forget: swallows every
+// failure (typed fallback rows still land through runRouteDecisionShadow),
+// prints nothing, exits 0.
+async function runHookPathDecisionShadow({
+  rootDir,
+  statePath,
+  targetFile = null,
+} = {}) {
   try {
-    const append = appendDecisionImpl ?? appendDecisionReceipt;
-    await append(rootDir, {
-      kind: 'shadow',
-      boundary: 'route',
-      stage,
-      outcomeClass: receipt.outcomeClass,
-      checkpoint: receipt.checkpoint,
-      latencyClass: receipt.latencyClass,
-      decisionKeys: receipt.decisionKeys,
-      agreement: receipt.agreement,
-      fallbackCode: receipt.fallbackCode,
-      now: now(),
+    const state = await readJson(statePath, null);
+    const routeSummary = state?.routeSummary ?? null;
+    if (!routeSummary || typeof routeSummary !== 'object') return;
+    const config = await readMergedConfig(rootDir);
+    const routingContext = {
+      ...(state?.routingContext ?? {}),
+      targetFile,
+    };
+    await runRouteDecisionShadow({
+      rootDir,
+      config,
+      routeSummary,
+      routingContext,
     });
   } catch {
-    // Receipt loss is advisory — never fail the route over telemetry.
+    // Detached child: a failed shadow pass is observable via decisions.tsv
+    // fallback receipts or absence — never propagated.
   }
-  return receipt;
 }
 
 // --- M04.1 resumable run emit (TASK-007, SPEC §5 FR-013..FR-015) --------------

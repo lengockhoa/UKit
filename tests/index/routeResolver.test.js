@@ -374,3 +374,98 @@ describe('deriveRouteFields — stage gating stays byte-identical when off', () 
     expect(fields.resolved.escalation.triggers).toEqual(fields.escalationTriggers);
   });
 });
+
+describe('BL-017 — new question families registered', () => {
+  const NEW_FAMILIES = [
+    'playbook-select',
+    'review-trigger',
+    'cross-check-depth',
+    'laneDeepening',
+    'verificationDepth',
+  ];
+  const NEW_DECISION_KEYS = [
+    'playbook.select.v1',
+    'review.trigger.v1',
+    'crosscheck.depth.v1',
+    'lane.deepening.v1',
+    'verification.depth.v1',
+  ];
+
+  it('each new family is registered with a deterministic candidate set (case 2)', () => {
+    const byFamily = new Map(
+      routeResolver.ROUTE_SHADOW_QUESTIONS.map((q) => [q.family, q]),
+    );
+    for (const [index, family] of NEW_FAMILIES.entries()) {
+      const question = byFamily.get(family);
+      expect(question, `family ${family} missing`).toBeTruthy();
+      expect(question.decisionKey).toBe(NEW_DECISION_KEYS[index]);
+      expect(Array.isArray(question.candidates)).toBe(true);
+      expect(question.candidates.length).toBeGreaterThanOrEqual(3);
+      expect(
+        question.candidates.every((c) => typeof c === 'string' && c.length > 0),
+      ).toBe(true);
+    }
+    const shadowOn = buildDefaultRuntimeConfig({
+      decisionPlane: { enabled: true, stage: 'shadow' },
+    });
+    const keys = routeResolver
+      .buildShadowDecisionQuestions(shadowOn)
+      .map((q) => q.decisionKey);
+    for (const key of NEW_DECISION_KEYS) {
+      expect(keys).toContain(key);
+    }
+  });
+
+  it('family stage gating: off drops the question, shadow keeps it (case 6)', () => {
+    const config = buildDefaultRuntimeConfig({
+      decisionPlane: {
+        enabled: true,
+        stage: 'shadow',
+        families: { verificationDepth: { stage: 'off' } },
+      },
+    });
+    const keys = routeResolver
+      .buildShadowDecisionQuestions(config)
+      .map((q) => q.decisionKey);
+    expect(keys).not.toContain('verification.depth.v1');
+    expect(keys).toContain('lane.deepening.v1');
+
+    const familyOn = buildDefaultRuntimeConfig({
+      decisionPlane: {
+        enabled: true,
+        stage: 'off',
+        families: { laneDeepening: { stage: 'shadow' } },
+      },
+    });
+    const keysOn = routeResolver
+      .buildShadowDecisionQuestions(familyOn)
+      .map((q) => q.decisionKey);
+    expect(keysOn).toEqual(['lane.deepening.v1']);
+
+    // Stage map exposes every registered family, new ones included.
+    const fields = deriveRouteFields({
+      promptText: 'fix the guard',
+      config: buildDefaultRuntimeConfig({
+        decisionPlane: { enabled: true, stage: 'shadow' },
+      }),
+    });
+    for (const family of NEW_FAMILIES) {
+      expect(fields.decisionShadowFields.familyStages[family]).toBe('shadow');
+    }
+  });
+
+  it('canonical ↔ mirror: identical ROUTE_SHADOW_QUESTIONS + stage defaults (case 8)', async () => {
+    const mirror = await loadMirrorResolver();
+    expect(mirror.ROUTE_SHADOW_QUESTIONS).toEqual(
+      routeResolver.ROUTE_SHADOW_QUESTIONS,
+    );
+    const config = buildDefaultRuntimeConfig({
+      decisionPlane: { enabled: true, stage: 'shadow' },
+    });
+    const canonicalFields = deriveRouteFields({ promptText: 'x', config });
+    const mirrorFields = mirror.deriveRouteFields({ promptText: 'x', config });
+    expect(mirrorFields.decisionShadowFields).toEqual(
+      canonicalFields.decisionShadowFields,
+    );
+  });
+});

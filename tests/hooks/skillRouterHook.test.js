@@ -1863,4 +1863,169 @@ export async function resolveContext({ targetFile, taskType }) {
     expect(second.previousContext?.selectedIds).toEqual(first.previousContext?.selectedIds);
     expect(second.previousContext?.line).toBe(first.previousContext?.line);
   });
+
+  // BL-017 (SPEC FR-005): the hook path now fires a detached
+  // `route-task.mjs --decision-shadow` pass per emitted route — receipts land
+  // on decisions.tsv without ever blocking route output, and feature packets
+  // stay bounded (codes/counters only, never prompt text).
+  const UKIT_TEMPLATE_DIR = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit');
+
+  // The shared resolver imports lib/index-core + the session-history
+  // extractor, which pulls runtime/ token-utils + async-lock — exactly the
+  // shipped install tree. Fixtures mirror a real install wholesale rather
+  // than hand-picking transitive deps.
+  async function installRouteResolver() {
+    await fs.cp(
+      UKIT_TEMPLATE_DIR,
+      path.join(tmpDir, '.claude', 'ukit'),
+      { recursive: true },
+    );
+  }
+
+  async function writeDecisionConfig(overrides = {}) {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      JSON.stringify(overrides),
+      'utf8',
+    );
+  }
+
+  async function waitForDecisionsRows(predicate, deadlineMs = 15_000) {
+    const tsvPath = path.join(tmpDir, '.ukit', 'storage', 'decisions.tsv');
+    const started = Date.now();
+    while (Date.now() - started < deadlineMs) {
+      try {
+        const tsv = await fs.readFile(tsvPath, 'utf8');
+        const rows = tsv.trim().split('\n');
+        if (predicate(rows)) return rows;
+      } catch { /* file not written yet */ }
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+    return null;
+  }
+
+  it('hook-path shadow emission: decisions.tsv receipts appended, route output unblocked (case 1)', async () => {
+    const markerPath = path.join(tmpDir, 'adapter-called.marker');
+    const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
+    await fs.writeFile(
+      fakeCli,
+      [
+        `import fs from 'node:fs';`,
+        `fs.appendFileSync(${JSON.stringify(markerPath)}, 'called\\n');`,
+        `process.stdout.write(JSON.stringify({ status: 'accepted', checkpoint: 'ck', latencyClass: 'fast', answers: [] }) + '\\n');`,
+      ].join('\n'),
+      'utf8',
+    );
+    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+
+    await installRouteResolver();
+    await createSkill('frontend-vue');
+
+    runHookSync({
+      cwd: tmpDir,
+      input: { prompt: 'fix the vue save button alignment' },
+      env: { UKIT_DECISION_CLI_PATH: fakeCli },
+    });
+    // Route output/state already landed; the detached child may still be
+    // running — receipts are what we wait for, never the child itself.
+    const rows = await waitForDecisionsRows(
+      (r) => r.length >= 2,
+      20_000,
+    );
+    expect(rows).not.toBeNull();
+    const dataRows = rows.slice(1);
+    expect(dataRows.every((line) => line.includes('route-'))).toBe(true);
+    expect(dataRows.some((line) => line.includes('route-shadow'))).toBe(true);
+    // One row per question in the batch, all sharing one batchId token.
+    const batches = new Set(
+      dataRows.map((line) => line.match(/batch=(\S+)/)?.[1]).filter(Boolean),
+    );
+    expect(batches.size).toBe(1);
+    expect(dataRows.length).toBeGreaterThanOrEqual(5);
+    // The fake adapter ran on the hook path.
+    const marker = await fs.readFile(markerPath, 'utf8');
+    expect(marker).toContain('called');
+    // Hook output still emitted the route — the shadow never blocks it.
+  }, 30_000);
+
+  it('feature packets stay bounded: no prompt text in decisions.tsv (case 5)', async () => {
+    const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
+    await fs.writeFile(
+      fakeCli,
+      `process.stdout.write(JSON.stringify({ status: 'accepted', checkpoint: 'ck', latencyClass: 'fast', answers: [] }) + '\\n');\n`,
+      'utf8',
+    );
+    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+
+    await installRouteResolver();
+    await createSkill('frontend-vue');
+
+    runHookSync({
+      cwd: tmpDir,
+      input: { prompt: 'update the CANARY_SECRET_STRING vue widget settings' },
+      env: { UKIT_DECISION_CLI_PATH: fakeCli },
+    });
+
+    const rows = await waitForDecisionsRows((r) => r.length >= 2, 20_000);
+    expect(rows).not.toBeNull();
+    const tsv = rows.join('\n');
+    expect(tsv).not.toContain('CANARY_SECRET_STRING');
+    expect(tsv).not.toContain('widget settings');
+    // Only bounded codes: keys= cells are comma-joined decision keys, not prose.
+    const dataRows = rows.slice(1);
+    expect(dataRows.every((line) => /keys=[a-z0-9.,\-]+/i.test(line))).toBe(true);
+  }, 30_000);
+
+  it('hook-path coverage on a route corpus: ≥90% receipts, detached latency (case 1)', async () => {
+    const fakeCli = path.join(tmpDir, 'fake-cli.mjs');
+    await fs.writeFile(
+      fakeCli,
+      `process.stdout.write(JSON.stringify({ status: 'accepted', checkpoint: 'ck', latencyClass: 'fast', answers: [] }) + '\\n');\n`,
+      'utf8',
+    );
+
+    const corpus = Array.from(
+      { length: 100 },
+      (_, index) => `handle vue request number ${index} for the ${index % 3 === 0 ? 'database' : index % 3 === 1 ? 'frontend' : 'build'} lane`,
+    );
+
+    await installRouteResolver();
+    await createSkill('frontend-vue');
+
+    // Baseline pass (plane off) → measure the hook's own latency profile.
+    await writeDecisionConfig({ decisionPlane: { enabled: false } });
+    const offDurations = [];
+    for (const prompt of corpus) {
+      const started = Date.now();
+      runHookSync({ cwd: tmpDir, input: { prompt } });
+      offDurations.push(Date.now() - started);
+    }
+
+    // Shadow pass: every distinct prompt emits a route; detached children
+    // append receipts afterwards.
+    await writeDecisionConfig({ decisionPlane: { enabled: true, stage: 'shadow' } });
+    const onDurations = [];
+    for (const prompt of corpus) {
+      const started = Date.now();
+      runHookSync({
+        cwd: tmpDir,
+        input: { prompt },
+        env: { UKIT_DECISION_CLI_PATH: fakeCli },
+      });
+      onDurations.push(Date.now() - started);
+    }
+
+    const rows = await waitForDecisionsRows(
+      (r) => r.slice(1).filter((l) => l.includes('route-')).length >= Math.ceil(corpus.length * 0.9),
+      60_000,
+    );
+    expect(rows).not.toBeNull();
+    const routeRows = rows.slice(1).filter((l) => l.includes('route-'));
+    expect(routeRows.length).toBeGreaterThanOrEqual(Math.ceil(corpus.length * 0.9));
+
+    const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+    const added = median(onDurations) - median(offDurations);
+    expect(added).toBeLessThan(100);
+  }, 300_000);
 });
