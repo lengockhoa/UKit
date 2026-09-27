@@ -74,7 +74,6 @@ import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
 import {
   applyFixLoopEscalation,
   isFixLoopEscalationDue,
-  isLiveSymptomRoute,
 } from './fix-loop-escalation.mjs';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline now
@@ -1290,10 +1289,19 @@ async function main() {
       // refreshed fixLoopCount may trip, escalate, or exhaust (BLOCKED); the
       // cached summary doubles as the previous emission for exhaustion.
       if (isFixLoopEscalationDue({ historySignals: rescuedRouteSummary.historySignals, config: escalationConfig })) {
+        // Same fingerprint the persisted sharedState carries below — the
+        // escalation record stamps it so the next emission's same-loop join
+        // (exhaustion/blocked-terminal/preserve) binds only this route.
+        const rescuedRouteFingerprint = buildRouteStateFingerprint({
+          ...cachedRouteState,
+          requestKey,
+          routeSummary: rescuedRouteSummary,
+        });
         await applyFixLoopEscalation({
           routeSummary: rescuedRouteSummary,
           routingContext: cachedRouteState.routingContext ?? {},
           previousRouteSummary: cachedRouteState.routeSummary,
+          routeFingerprint: rescuedRouteFingerprint,
           config: escalationConfig,
           ask: ({ batch }) => askFixLoopEscalationDecision({
             rootDir,
@@ -2203,6 +2211,17 @@ async function finalizeTaskRoute({
   // verificationDepth question, endpoint-down → deterministic fallback
   // (fallback:tier-bump), deeper-lane exhaustion → BLOCKED. Runs after the
   // tier-bump application so both fallback surfaces coexist honestly.
+  // Computed now — BEFORE the escalation writes its additive fields — so the
+  // stamped escalatedRouteFingerprint is exactly the fingerprint
+  // createSharedRouteState persists on this emission (the fingerprint payload
+  // excludes the escalation fields, so pre- and post-escalation agree).
+  const routeFingerprint = buildRouteStateFingerprint({
+    activeSkills,
+    routingContext,
+    previousContext: previousContextSnapshot,
+    recentOutput: recentOutputSnapshot,
+    routeSummary,
+  });
   const laneEscalationDue = isFixLoopEscalationDue({
     historySignals: routeSummary.historySignals,
     config: escalationConfig,
@@ -2212,6 +2231,7 @@ async function finalizeTaskRoute({
       routeSummary,
       routingContext,
       previousRouteSummary,
+      routeFingerprint,
       config: escalationConfig,
       ask: escalationDecision?.ask
         ?? (({ batch }) => askFixLoopEscalationDecision({
@@ -4678,21 +4698,17 @@ function buildStructuredRouteFingerprintPayload(route = {}) {
     approachContextPolicy: routeSummary?.approachSelector?.contextPolicy ?? null,
     approachVerificationPolicy: routeSummary?.approachSelector?.verificationPolicy ?? null,
     approachCompletionRule: routeSummary?.approachSelector?.completionRule ?? null,
-    continuationRequired: routeSummary?.continuationState?.required ?? null,
-    continuationReasons: unique(routeSummary?.continuationState?.reasons ?? []),
-    continuationMilestone: routeSummary?.continuationState?.nextMilestone ?? null,
-    continuationRepeatCount: routeSummary?.continuationState?.repeatCount ?? null,
-    continuationStuckRisk: routeSummary?.continuationState?.stuckRisk ?? null,
-    continuationRescueMode: routeSummary?.continuationState?.rescueMode ?? null,
-    delegateHint: routeSummary?.delegateHint ?? null,
-    nextActionType: routeSummary?.nextActionType ?? null,
-    nextActionCommand: routeSummary?.nextActionCommand ?? null,
-    helperHint: routeSummary?.helperHint ?? null,
     completionRule: routeSummary?.executionContract?.completionRule ?? null,
-    completionMissingEvidence: unique(routeSummary?.completionState?.missingEvidence ?? []),
-    primaryCommands: unique(routeSummary?.primaryCommands ?? []),
-    fallbackCommands: unique(routeSummary?.fallbackCommands ?? []),
     preferredOrder: unique(routeSummary?.preferredOrder ?? []),
+    // Fingerprint payload ends here — everything below was REMOVED (C85 fix
+    // round): continuation/next-action/helper/command fields derive from the
+    // LIVE session (prior context, ledger state, previousRouteSummary), so the
+    // same re-asked prompt fingerprinted differently every emission. An
+    // unstable routefp-v3 breaks every downstream join keyed on it —
+    // historySignals.fixLoopCount (BL-013), ledger routeFingerprint joins
+    // (BL-003/004), feedbackEvents re-route joins (BL-018), and the escalation
+    // same-loop key itself. The fingerprint is a "same-symptom" join key, not
+    // a dedupe key — stable request features only.
   };
 }
 
@@ -4880,9 +4896,14 @@ export function compactRouteSummary(routeSummary = null) {
     // BL-018 (SPEC FR-006): the fix-loop escalation fields survive compaction
     // so persisted route state carries the deeper lane — the next emission's
     // exhaustion check and the stop gate read them off this record.
+    // escalatedRouteFingerprint is the same-loop join key: the prior record
+    // only binds when its stamped fingerprint equals the next emission's.
     ...(routeSummary.escalatedLane ? {
       escalatedLane: routeSummary.escalatedLane,
       escalateReason: routeSummary.escalateReason ?? null,
+      ...(routeSummary.escalatedRouteFingerprint != null ? {
+        escalatedRouteFingerprint: routeSummary.escalatedRouteFingerprint,
+      } : {}),
       ...(routeSummary.escalatedVerificationDepth != null ? {
         escalatedVerificationDepth: routeSummary.escalatedVerificationDepth,
       } : {}),

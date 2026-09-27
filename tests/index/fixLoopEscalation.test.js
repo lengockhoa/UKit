@@ -203,6 +203,7 @@ describe('applyFixLoopEscalation — lane deepening', () => {
       ...loopSummary({ fixLoopCount: 2, executionMode: 'find-cause' }),
       escalatedLane: 'find-cause',
       escalateReason: 'fix-loop: fixLoopCount=2 threshold=2',
+      escalatedRouteFingerprint: 'routefp-same-route',
     };
     const receipts = [];
     const askCalled = [];
@@ -210,6 +211,7 @@ describe('applyFixLoopEscalation — lane deepening', () => {
     const result = await applyFixLoopEscalation({
       routeSummary,
       previousRouteSummary,
+      routeFingerprint: 'routefp-same-route',
       config: DEFAULTS_ON,
       ask: async (args) => { askCalled.push(args); return { status: 'accepted', answers: [] }; },
       appendReceipt: (receipt) => receipts.push(receipt),
@@ -225,6 +227,126 @@ describe('applyFixLoopEscalation — lane deepening', () => {
     expect(receipts[0].outcomeClass).toBe('blocked');
   });
 });
+
+  // C85-018 review round 1 (BLOCKING-1): the exhaustion + preserve checks must
+  // join on the fingerprint carried by the escalated-lane record — a previous
+  // summary from a DIFFERENT routeFingerprint can never fabricate this route's
+  // blocked verdict or leak its lane across (SPEC §10 / GAP M12).
+  it('different-fingerprint prior escalatedLane never fabricates blocked — the new fingerprint escalates fresh', async () => {
+    const { applyFixLoopEscalation } = await loadCanonical();
+    const routeSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+    const previousRouteSummary = {
+      ...loopSummary({ fixLoopCount: 2, executionMode: 'find-cause' }),
+      escalatedLane: 'find-cause',
+      escalateReason: 'fix-loop: fixLoopCount=2 threshold=2',
+      escalatedRouteFingerprint: 'routefp-OTHER-route',
+    };
+    const askCalled = [];
+
+    const result = await applyFixLoopEscalation({
+      routeSummary,
+      previousRouteSummary,
+      routeFingerprint: 'routefp-this-route',
+      config: DEFAULTS_ON,
+      ask: async (args) => { askCalled.push(args); return { status: 'unavailable', answers: [] }; },
+    });
+
+    expect(result.action).toBe('escalate');
+    expect(routeSummary.escalatedLane).toBe('find-cause');
+    expect(routeSummary.escalateReason).not.toContain('fix-loop-exhausted');
+    expect(routeSummary.escalatedRouteFingerprint).toBe('routefp-this-route');
+    expect(askCalled).toHaveLength(1);
+  });
+
+  it('different-fingerprint prior escalatedLane never leaks through the preserve path — below-threshold route stays clean', async () => {
+    const { applyFixLoopEscalation } = await loadCanonical();
+    // This fingerprint's loop counter is 0 — only the stale OTHER-fingerprint
+    // previous summary could smuggle a lane onto the record.
+    const routeSummary = loopSummary({ fixLoopCount: 0, executionMode: 'local-fix' });
+    const previousRouteSummary = {
+      ...loopSummary({ fixLoopCount: 3, executionMode: 'find-cause' }),
+      escalatedLane: 'find-cause',
+      escalateReason: 'fix-loop: fixLoopCount=3 threshold=2',
+      escalatedRouteFingerprint: 'routefp-OTHER-route',
+    };
+
+    const result = await applyFixLoopEscalation({
+      routeSummary,
+      previousRouteSummary,
+      routeFingerprint: 'routefp-this-route',
+      config: DEFAULTS_ON,
+    });
+
+    expect(result.action).toBe('clear');
+    expect(routeSummary.escalatedLane).toBeUndefined();
+    expect(routeSummary.escalatedRouteFingerprint).toBeUndefined();
+  });
+
+  it('legacy prior without a carried fingerprint cannot be verified as same-loop → escalates fresh, never blocks', async () => {
+    const { applyFixLoopEscalation } = await loadCanonical();
+    const routeSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+    const previousRouteSummary = {
+      ...loopSummary({ fixLoopCount: 2, executionMode: 'find-cause' }),
+      escalatedLane: 'find-cause',
+      escalateReason: 'fix-loop: fixLoopCount=2 threshold=2',
+      // no escalatedRouteFingerprint — pre-fix-round emission shape
+    };
+
+    const result = await applyFixLoopEscalation({
+      routeSummary,
+      previousRouteSummary,
+      routeFingerprint: 'routefp-this-route',
+      config: DEFAULTS_ON,
+    });
+
+    expect(result.action).toBe('escalate');
+    expect(routeSummary.escalatedLane).toBe('find-cause');
+    expect(routeSummary.escalateReason).not.toContain('fix-loop-exhausted');
+  });
+
+  // C85-018 review round 1 (BLOCKING-2): BLOCKED is terminal — a same-
+  // fingerprint re-ask after exhaustion stays blocked and never fires another
+  // decision-plane batch (no blocked↔escalate flip-flop).
+  it('same-fingerprint blocked stays blocked — terminal, no decision-plane round', async () => {
+    const { applyFixLoopEscalation } = await loadCanonical();
+    const routeSummary = loopSummary({ fixLoopCount: 4, executionMode: 'find-cause' });
+    const blockedReason = 'blocked: fix-loop-exhausted lane=find-cause fixLoopCount=3 blocker=deeper-lane-still-failing';
+    const previousRouteSummary = {
+      ...loopSummary({ fixLoopCount: 3, executionMode: 'find-cause' }),
+      escalatedLane: 'blocked',
+      escalateReason: blockedReason,
+      escalatedRouteFingerprint: 'routefp-same-route',
+    };
+    const askCalled = [];
+    const receipts = [];
+
+    const result = await applyFixLoopEscalation({
+      routeSummary,
+      previousRouteSummary,
+      routeFingerprint: 'routefp-same-route',
+      config: DEFAULTS_ON,
+      ask: async (args) => { askCalled.push(args); return { status: 'accepted', answers: [] }; },
+      appendReceipt: (receipt) => receipts.push(receipt),
+    });
+
+    expect(result.action).toBe('blocked');
+    expect(routeSummary.escalatedLane).toBe('blocked');
+    expect(routeSummary.escalateReason).toBe(blockedReason);
+    expect(routeSummary.escalatedRouteFingerprint).toBe('routefp-same-route');
+    expect(askCalled).toHaveLength(0);
+    expect(receipts).toHaveLength(0);
+  });
+
+  it('compactRouteSummary carries the escalation fingerprint — persisted state scopes the next emission', async () => {
+    const { compactRouteSummary } = await loadRouteTask();
+    const compacted = compactRouteSummary({
+      executionMode: 'find-cause',
+      escalatedLane: 'blocked',
+      escalateReason: 'blocked: fix-loop-exhausted',
+      escalatedRouteFingerprint: 'routefp-v3:abc',
+    });
+    expect(compacted.escalatedRouteFingerprint).toBe('routefp-v3:abc');
+  });
 
 describe('applyFixLoopEscalation — fingerprint join boundary', () => {
   it('case 3 (different fingerprints): failures on other fingerprints never trip the threshold', async () => {
@@ -301,6 +423,8 @@ describe('fix-loop escalation — twin parity (case 8)', () => {
     expect(mirrorSummary.escalateReason).toBe(canonicalSummary.escalateReason);
     expect(mirrorSummary.escalatedVerificationDepth)
       .toBe(canonicalSummary.escalatedVerificationDepth);
+    expect(mirrorSummary.escalatedRouteFingerprint)
+      .toBe(canonicalSummary.escalatedRouteFingerprint);
   });
 });
 
@@ -388,5 +512,73 @@ describe('routeTask — fix-loop escalation end to end', () => {
     );
     expect(result.routeSummary.escalatedLane).toBeUndefined();
     expect(result.routeSummary.escalateReason).toBeUndefined();
+  });
+
+  it('exhaustion probe: same-fingerprint re-ask after escalation → blocked; different-fingerprint record → fresh escalate; blocked is terminal', async () => {
+    await writeProjectFile(
+      '.ukit/storage/config.json',
+      JSON.stringify({
+        routing: { escalation: { stage: 'default' } },
+        decisionPlane: { enabled: true, stage: 'off' },
+      }),
+    );
+    const fingerprint = 'routefp-test-exhaustion';
+    const transcriptPath = await writeLoopingTranscript({ fingerprint, failedAttempts: 3 });
+    const { routeTask } = await loadRouteTask();
+    const input = {
+      rootDir: workRoot,
+      promptText: 'fix the save button',
+      targetFile: 'src/save.js',
+      adapter: 'claude',
+      commandNamespace: '.claude',
+      transcriptPath,
+      routeFingerprint: fingerprint,
+    };
+    // Miss-always cache — a hot-cache hit would return the prior emission
+    // verbatim and bypass the previousRouteSummary seam under test.
+    const coldCache = {
+      cachePath: null,
+      read: async () => null,
+      write: async () => ({}),
+    };
+    const opts = { deadlineMs: 20_000, cache: coldCache };
+
+    // Emission 1: threshold met → escalate; the record carries the fingerprint.
+    const first = await routeTask(input, opts);
+    expect(first.routeSummary.escalatedLane).toBeTruthy();
+    expect(first.routeSummary.escalatedLane).not.toBe('blocked');
+    expect(first.routeSummary.escalatedRouteFingerprint).toBe(first.fingerprint);
+
+    // Emission 2 (same fingerprint still failing): the carried fingerprint
+    // matches → the spent escalation is terminal → BLOCKED, never re-escalate.
+    const exhausted = await routeTask(
+      { ...input, previousRouteSummary: first.routeSummary },
+      opts,
+    );
+    expect(exhausted.routeSummary.escalatedLane).toBe('blocked');
+    expect(exhausted.routeSummary.escalateReason).toContain('fix-loop-exhausted');
+
+    // Emission 3 (a DIFFERENT fingerprint's escalated record): the fingerprint
+    // mismatch means this route never escalated — escalate fresh, not blocked.
+    const foreignRecord = {
+      ...first.routeSummary,
+      escalatedRouteFingerprint: 'routefp-v3:other-route',
+    };
+    const fresh = await routeTask(
+      { ...input, previousRouteSummary: foreignRecord },
+      opts,
+    );
+    expect(fresh.routeSummary.escalatedLane).not.toBe('blocked');
+    expect(fresh.routeSummary.escalateReason).not.toContain('fix-loop-exhausted');
+    expect(fresh.routeSummary.escalatedRouteFingerprint).toBe(fresh.fingerprint);
+
+    // Emission 4 (blocked is terminal): the blocked record re-fed stays
+    // blocked — no flip-flop back into an escalation.
+    const reBlocked = await routeTask(
+      { ...input, previousRouteSummary: exhausted.routeSummary },
+      opts,
+    );
+    expect(reBlocked.routeSummary.escalatedLane).toBe('blocked');
+    expect(reBlocked.routeSummary.escalateReason).toContain('fix-loop-exhausted');
   });
 });
