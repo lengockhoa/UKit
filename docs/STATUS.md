@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-26
-- Updated by: agent-vm phase 2 complete + 3.2.0 shipped + PT-06 pilot done
+- Last meaningful update: 2026-09-28
+- Updated by: playbook backlog BL-013..BL-033 closed (C85/C86/C87 complete)
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,20 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+**2026-09-28 — Playbook backlog BL-013..BL-033 CLOSED (C85+C86+C87).**
+All three handoff-fullstack cycles shipped same-day: C85 6/6 (bounded
+session-history extractor, verification-map table + consumers, review policy,
+cross-check depth, verification-depth lanes, fix-loop escalation); C86 8/8
+(measured-reliability tier selection + 7 playbook adopters, 1 fix round:
+routefp-v3 test-replica sync, manifest seed, skill-ask routing guard,
+SessionStart budget 50→60); C87 7/7 (autonomous-run, architecture-decision,
+migration, release, prototype + wiredShipAsk, RCC-01 release-cluster contract,
+evidence-gated `ukit vm run` live promotion; 0 fix rounds). 16 builtin
+playbooks + 19 manifest seeds on main; INDEX all-done; tip `919e9977`.
+Archives: `archive/cycle-85/`, `cycle-86/`, `cycle-87/`. Open only:
+measure P5/P6 GO criteria on live usage; PB-U release cluster unblocks via
+RCC-01 once `ukit install` seeds everywhere.
 
 **2026-09-26 (v3.2.0) — Agent VM / Language-Compiled Runtime phase 2
 complete.** All six blueprint items (V-01..V-06) executed, reviewed
