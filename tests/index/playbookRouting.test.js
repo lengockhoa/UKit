@@ -41,8 +41,8 @@ const frontmatter = (id, lanes) => `---\nid: ${id}\nlanes: ${lanes}\n---\n`;
 
 async function stageBuiltinPlaybooks(builtinDir) {
   await writePlaybook(builtinDir, 'bug-fix.md', `${frontmatter('bug-fix', '[find-cause]')}bug body\n`);
-  await writePlaybook(builtinDir, 'issue-implementation.md',
-    `${frontmatter('issue-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
+  await writePlaybook(builtinDir, 'feature-implementation.md',
+    `${frontmatter('feature-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
   await writePlaybook(builtinDir, 'investigation.md',
     `${frontmatter('investigation', '[find-cause, map-impact]')}inv body\n`);
   await writePlaybook(builtinDir, 'small-feature.md',

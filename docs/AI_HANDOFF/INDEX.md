@@ -9,7 +9,7 @@ Cycle: C86 — playbook backlog phase 4 (BL-019..BL-026)
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
 |TASK-C86-019-BL-019 | Measured reliability → tier selection | - | L | ready | - | - | tasks/TASK-C86-019-BL-019.md |
-|TASK-C86-020-BL-020 | feature-implementation evolution + shared routing/manifest cutover | - | L | ready | - | - | tasks/TASK-C86-020-BL-020.md |
+|TASK-C86-020-BL-020 | feature-implementation evolution + shared routing/manifest cutover | - | L | pending_review | C86E020 | - | tasks/TASK-C86-020-BL-020.md |
 |TASK-C86-021-BL-021 | refactor playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-021-BL-021.md |
 |TASK-C86-022-BL-022 | performance playbook + unmeasured→investigation discriminator | - | M | ready | - | - | tasks/TASK-C86-022-BL-022.md |
 |TASK-C86-023-BL-023 | runtime-forensics playbook end-to-end | - | S | ready | - | - | tasks/TASK-C86-023-BL-023.md |

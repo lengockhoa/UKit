@@ -17,9 +17,9 @@ const EXPECTED_ITEMS = [
   { id: 'user-playbook-bugfix', sourceTemplate: 'playbooks/bug-fix.md', targetPath: 'playbooks/bug-fix.md' },
   { id: 'user-gateway-decision', sourceTemplate: 'storage/gatewayDecision.json', targetPath: 'storage/gatewayDecision.json' },
   {
-    id: 'user-playbook-issue',
-    sourceTemplate: 'playbooks/issue-implementation.md',
-    targetPath: 'playbooks/issue-implementation.md',
+    id: 'user-playbook-feature-implementation',
+    sourceTemplate: 'playbooks/feature-implementation.md',
+    targetPath: 'playbooks/feature-implementation.md',
   },
   {
     id: 'user-playbook-investigation',
@@ -30,6 +30,36 @@ const EXPECTED_ITEMS = [
     id: 'user-playbook-small-feature',
     sourceTemplate: 'playbooks/small-feature.md',
     targetPath: 'playbooks/small-feature.md',
+  },
+  {
+    id: 'user-playbook-refactor',
+    sourceTemplate: 'playbooks/refactor.md',
+    targetPath: 'playbooks/refactor.md',
+  },
+  {
+    id: 'user-playbook-runtime-forensics',
+    sourceTemplate: 'playbooks/runtime-forensics.md',
+    targetPath: 'playbooks/runtime-forensics.md',
+  },
+  {
+    id: 'user-playbook-session-pickup',
+    sourceTemplate: 'playbooks/session-pickup.md',
+    targetPath: 'playbooks/session-pickup.md',
+  },
+  {
+    id: 'user-playbook-verification',
+    sourceTemplate: 'playbooks/verification.md',
+    targetPath: 'playbooks/verification.md',
+  },
+  {
+    id: 'user-playbook-skill-evaluation',
+    sourceTemplate: 'playbooks/skill-evaluation.md',
+    targetPath: 'playbooks/skill-evaluation.md',
+  },
+  {
+    id: 'user-playbook-verification-map',
+    sourceTemplate: 'playbooks/verification-map.json',
+    targetPath: 'playbooks/verification-map.json',
   },
 ];
 async function readPlaybookSeed(id) {
@@ -81,7 +111,7 @@ describe('manifests/platform.user.yaml', () => {
   });
 
   it('playbook seed bodies are byte-identical to WORKFLOW_POLICIES', async () => {
-    for (const id of ['bug-fix', 'issue-implementation']) {
+    for (const id of ['bug-fix', 'feature-implementation']) {
       const { frontmatter, body } = await readPlaybookSeed(id);
       expect(frontmatter.id).toBe(id);
       expect(body).toBe(WORKFLOW_POLICIES[id]);

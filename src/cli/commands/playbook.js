@@ -25,7 +25,7 @@ export async function runPlaybook({ projectRoot, homeDir, argv = [], builtins, b
   if (subcommand === 'list') {
     const rows = await listPlaybooks({ projectRoot, homeDir, builtins, builtinDir });
     if (rows.length === 0) {
-      console.log('No playbooks found (built-ins: bug-fix, issue-implementation)');
+      console.log('No playbooks found (built-ins: bug-fix, feature-implementation)');
       return;
     }
     console.log('id | source | lanes');

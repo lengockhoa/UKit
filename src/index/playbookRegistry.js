@@ -38,10 +38,11 @@ const PACKAGE_BUILTIN_PLAYBOOK_DIR = path.resolve(
   '..', '..',
   'template_user', 'playbooks',
 );
-// SPEC §14: canonical id `feature-implementation` aliases the shipped
-// `issue-implementation.md` file this cycle — BL-020 owns the rename.
+// SPEC §14 + BL-020: `issue-implementation.md` renamed to
+// `feature-implementation.md`; the old id stays a reverse alias so user-dir
+// installs seeded under the pre-rename filename still resolve the canonical row.
 export const PLAYBOOK_ID_ALIASES = Object.freeze({
-  'feature-implementation': 'issue-implementation',
+  'issue-implementation': 'feature-implementation',
 });
 
 // --- Shared signal vocabulary ------------------------------------------------
@@ -141,7 +142,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'refactor',
     playbookId: 'refactor',
-    lanes: ['shared-edit'],
+    lanes: ['shared-edit', 'map-impact'],
     triggers: [/extract|rename|restructure|refactor|split|migrate all callers/i],
     // confusable pair 7: behavior must not change — no data/contract move.
     discriminator: (s) => !s.dataMove,
@@ -149,7 +150,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'performance',
     playbookId: 'performance',
-    lanes: ['local-build'],
+    lanes: ['local-build', 'find-cause'],
     triggers: [/slow|perf|takes? ~?\d|latency|optimi[sz]e|speed up|\d+ ?(?:ms|s|seconds?|minutes?)\b|baseline/i],
     // measured baseline exists or is step 1 — vague "slow" stays unregistered,
     // and a live/intermittent symptom is runtime-forensics, not performance.
@@ -191,7 +192,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'skill-evaluation',
     playbookId: 'skill-evaluation',
-    lanes: ['local-build'],
+    lanes: ['local-build', 'review-release'],
     triggers: [/make (?:this|it) a skill|did (?:this|the|a) [\w -]*(?:help|improve)|skill[- ]evaluation|(?:new|the) [\w-]*skill (?:improve|help)|score (?:the|a) skill/i],
     // confusable pair 6: measuring a behavior change, not checking an artifact.
     discriminator: () => true,
@@ -199,7 +200,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
   {
     workGroup: 'session-pickup',
     playbookId: 'session-pickup',
-    lanes: ['local-fix'],
+    lanes: ['local-fix', 'local-build'],
     triggers: [/làm tiếp|resume|continue|pick (?:it|this) back up/i],
     // confusable pair 2: a prior resumable record must exist — never
     // fabricate continuity on a fresh goal.
@@ -390,6 +391,9 @@ function registryCandidateDirs({ projectRoot, homeDir, builtinDir } = {}) {
 function inferWorkGroup(playbookId, recordId) {
   return PLAYBOOK_TO_WORKGROUP[playbookId]
     ?? Object.entries(PLAYBOOK_ID_ALIASES).find(([, fileId]) => fileId === recordId)?.[0]
+    // BL-020 reverse alias: a record id that IS an alias (pre-rename user-dir
+    // file) resolves the workGroup through its canonical playbook id.
+    ?? PLAYBOOK_TO_WORKGROUP[PLAYBOOK_ID_ALIASES[recordId]]
     ?? null;
 }
 
@@ -452,9 +456,17 @@ export async function loadRegistry({ projectRoot = null, homeDir = null, builtin
 function findRegistryRecord(records, playbookId) {
   const direct = records.find((r) => r.frontmatterValid && r.playbookId === playbookId);
   if (direct) return direct;
+  // Aliases work both directions (BL-020): canonical → file name, and file
+  // name → canonical when the record itself carries the pre-rename id.
   const aliasId = PLAYBOOK_ID_ALIASES[playbookId];
-  if (!aliasId) return null;
-  return records.find((r) => r.frontmatterValid && r.playbookId === aliasId) ?? null;
+  if (aliasId) {
+    const viaAlias = records.find((r) => r.frontmatterValid && r.playbookId === aliasId);
+    if (viaAlias) return viaAlias;
+  }
+  const reverse = records.find(
+    (r) => r.frontmatterValid && PLAYBOOK_ID_ALIASES[r.playbookId] === playbookId,
+  );
+  return reverse ?? null;
 }
 
 // resolvePlaybookId({promptText, executionMode, intentMode, escalationTriggers,

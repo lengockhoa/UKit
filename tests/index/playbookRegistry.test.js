@@ -59,8 +59,30 @@ describe('routing decision table', () => {
     }
   });
 
-  it('aliases canonical id feature-implementation to issue-implementation.md', () => {
-    expect(PLAYBOOK_ID_ALIASES['feature-implementation']).toBe('issue-implementation');
+  it('keeps issue-implementation as a reverse alias of canonical feature-implementation (BL-020)', async () => {
+    expect(PLAYBOOK_ID_ALIASES['issue-implementation']).toBe('feature-implementation');
+
+    // A user-dir install seeded under the old filename still registers — its
+    // record id is `issue-implementation` and its workGroup follows the alias.
+    await writePlaybook(userPlaybooksDir, 'issue-implementation.md',
+      `${VALID_FRONTMATTER('issue-implementation', '[local-build, shared-edit, map-impact]')}old-body\n`);
+    const records = await loadRegistry({ projectRoot, homeDir, builtinDir });
+    const record = records.find((r) => r.playbookId === 'issue-implementation');
+    expect(record).toBeTruthy();
+    expect(record.frontmatterValid).toBe(true);
+    expect(record.workGroup).toBe('feature-implementation');
+  });
+
+  it('FR-010: routing-table lanes match the ARCH taxonomy verbatim', () => {
+    const lanesFor = (playbookId) =>
+      PLAYBOOK_ROUTING_TABLE.find((row) => row.playbookId === playbookId)?.lanes;
+    expect(lanesFor('feature-implementation')).toEqual(['local-build', 'shared-edit', 'map-impact']);
+    expect(lanesFor('refactor')).toEqual(['shared-edit', 'map-impact']);
+    expect(lanesFor('performance')).toEqual(['local-build', 'find-cause']);
+    expect(lanesFor('skill-evaluation')).toEqual(['local-build', 'review-release']);
+    expect(lanesFor('session-pickup')).toEqual(['local-fix', 'local-build']);
+    expect(lanesFor('verification')).toEqual(['local-fix', 'review-release']);
+    expect(lanesFor('runtime-forensics')).toEqual(['find-cause']);
   });
 });
 
@@ -205,8 +227,8 @@ describe('resolvePlaybookId — registered groups', () => {
   beforeEach(async () => {
     await writePlaybook(builtinPlaybooksDir, 'bug-fix.md',
       `${VALID_FRONTMATTER('bug-fix', '[find-cause]')}bug body\n`);
-    await writePlaybook(builtinPlaybooksDir, 'issue-implementation.md',
-      `${VALID_FRONTMATTER('issue-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
+    await writePlaybook(builtinPlaybooksDir, 'feature-implementation.md',
+      `${VALID_FRONTMATTER('feature-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
     await writePlaybook(builtinPlaybooksDir, 'investigation.md',
       `${VALID_FRONTMATTER('investigation', '[find-cause, map-impact]')}inv body\n`);
     await writePlaybook(userPlaybooksDir, 'small-feature.md',
@@ -255,15 +277,25 @@ describe('resolvePlaybookId — registered groups', () => {
     expect(feature.workGroup).toBe('feature-implementation');
   });
 
-  it('feature-implementation emits the canonical id via the issue-implementation alias', async () => {
+  it('user-dir issue-implementation.md still resolves feature-implementation via the reverse alias (BL-020)', async () => {
+    // Old-name seed from a pre-rename install: the canonical row matches, the
+    // registry carries only the old file, and the alias bridges them without a
+    // playbook-missing degrade. (A builtin dir without the canonical file —
+    // otherwise the direct feature-implementation record legitimately wins.)
+    const emptyBuiltinDir = path.join(tmpDir, 'builtin-empty');
+    await writePlaybook(userPlaybooksDir, 'issue-implementation.md',
+      `${VALID_FRONTMATTER('issue-implementation', '[local-build, shared-edit, map-impact]')}old-body\n`);
     const resolution = await resolvePlaybookId({
       promptText: 'add a reset-all-user-data button to settings',
       executionMode: 'local-build',
       escalationTriggers: ['destructive-action'],
-      projectRoot, homeDir, builtinDir,
+      projectRoot, homeDir, builtinDir: emptyBuiltinDir,
     });
     expect(resolution.playbookId).toBe('feature-implementation');
     expect(resolution.workGroup).toBe('feature-implementation');
+    expect(resolution.source).toBe('user');
+    expect(path.basename(resolution.file)).toBe('issue-implementation.md');
+    expect(resolution.reason ?? null).not.toBe('playbook-missing');
   });
 
   it('the handoff-cycle row resolves a workGroup, never a playbookId', async () => {

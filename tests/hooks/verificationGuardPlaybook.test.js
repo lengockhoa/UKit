@@ -60,8 +60,8 @@ describe('small-feature escalation triggers (case 3)', () => {
       const builtinDir = path.join(tmpDir, 'builtin-esc');
       await writeFile(builtinDir, 'small-feature.md',
         `${frontmatter('small-feature', '[local-fix, local-build]')}sf body\n`);
-      await writeFile(builtinDir, 'issue-implementation.md',
-        `${frontmatter('issue-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
+      await writeFile(builtinDir, 'feature-implementation.md',
+        `${frontmatter('feature-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
 
       const resolution = await resolvePlaybookId({
         promptText: prompt,

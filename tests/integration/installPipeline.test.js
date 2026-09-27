@@ -22,6 +22,9 @@ let tmpDir;
 
 function computeStructuredRouteFingerprint(state) {
   const payload = {
+    // Mirror of buildStructuredRouteFingerprintPayload (route-task.mjs).
+    // C85-018 removed the session-volatile continuation/next-action/helper/
+    // command fields — same request emits a stable join key now.
     skills: (state.activeSkills ?? []).map((item) => item.id),
     adapter: state.routingContext?.adapter ?? null,
     taskType: state.routingContext?.taskType ?? null,
@@ -34,20 +37,7 @@ function computeStructuredRouteFingerprint(state) {
     approachContextPolicy: state.routeSummary?.approachSelector?.contextPolicy ?? null,
     approachVerificationPolicy: state.routeSummary?.approachSelector?.verificationPolicy ?? null,
     approachCompletionRule: state.routeSummary?.approachSelector?.completionRule ?? null,
-    continuationRequired: state.routeSummary?.continuationState?.required ?? null,
-    continuationReasons: [...new Set((state.routeSummary?.continuationState?.reasons ?? []).filter(Boolean))],
-    continuationMilestone: state.routeSummary?.continuationState?.nextMilestone ?? null,
-    continuationRepeatCount: state.routeSummary?.continuationState?.repeatCount ?? null,
-    continuationStuckRisk: state.routeSummary?.continuationState?.stuckRisk ?? null,
-    continuationRescueMode: state.routeSummary?.continuationState?.rescueMode ?? null,
-    delegateHint: state.routeSummary?.delegateHint ?? null,
-    nextActionType: state.routeSummary?.nextActionType ?? null,
-    nextActionCommand: state.routeSummary?.nextActionCommand ?? null,
-    helperHint: state.routeSummary?.helperHint ?? null,
     completionRule: state.routeSummary?.executionContract?.completionRule ?? null,
-    completionMissingEvidence: [...new Set((state.routeSummary?.completionState?.missingEvidence ?? []).filter(Boolean))],
-    primaryCommands: [...new Set((state.routeSummary?.primaryCommands ?? []).filter(Boolean))],
-    fallbackCommands: [...new Set((state.routeSummary?.fallbackCommands ?? []).filter(Boolean))],
     preferredOrder: [...new Set((state.routeSummary?.preferredOrder ?? []).filter(Boolean))],
   };
 

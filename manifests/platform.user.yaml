@@ -52,10 +52,10 @@ items:
     packs:
       - core
 
-  - id: user-playbook-issue
+  - id: user-playbook-feature-implementation
     type: config
-    sourceTemplate: playbooks/issue-implementation.md
-    targetPath: playbooks/issue-implementation.md
+    sourceTemplate: playbooks/feature-implementation.md
+    targetPath: playbooks/feature-implementation.md
     requires: []
     mergeStrategy: skip
     variables: []
@@ -92,6 +92,64 @@ items:
     type: config
     sourceTemplate: playbooks/verification-map.json
     targetPath: playbooks/verification-map.json
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # C86 TASK-020 (FR-009): wave-1 playbook seeds. user-playbook-performance is
+  # NOT seeded here — performance.md ships in TASK-C86-022 (wave 3) and the
+  # install plan throws on a missing sourceTemplate.
+  - id: user-playbook-refactor
+    type: config
+    sourceTemplate: playbooks/refactor.md
+    targetPath: playbooks/refactor.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-runtime-forensics
+    type: config
+    sourceTemplate: playbooks/runtime-forensics.md
+    targetPath: playbooks/runtime-forensics.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-session-pickup
+    type: config
+    sourceTemplate: playbooks/session-pickup.md
+    targetPath: playbooks/session-pickup.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-verification
+    type: config
+    sourceTemplate: playbooks/verification.md
+    targetPath: playbooks/verification.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-skill-evaluation
+    type: config
+    sourceTemplate: playbooks/skill-evaluation.md
+    targetPath: playbooks/skill-evaluation.md
     requires: []
     mergeStrategy: skip
     variables: []

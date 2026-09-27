@@ -46,12 +46,12 @@ describe('runPlaybook', () => {
     const out = await capture(() => runPlaybook({ projectRoot, homeDir, argv: ['list'] }));
 
     expect(out).toContain('bug-fix');
-    expect(out).toContain('issue-implementation');
+    expect(out).toContain('feature-implementation');
     expect(out).toContain('user');
     expect(out).toContain('builtin');
     // user file overrides the builtin row for the same id
     expect(out).toMatch(/bug-fix\s+\|\s+user\s+\|\s+find-cause/);
-    expect(out).toMatch(/issue-implementation\s+\|\s+builtin/);
+    expect(out).toMatch(/feature-implementation\s+\|\s+builtin/);
   });
 
   it('show prints source: user + user body when a user file exists', async () => {
@@ -82,7 +82,7 @@ describe('runPlaybook', () => {
       runPlaybook({ projectRoot, homeDir, argv: ['list'], builtins: {}, builtinDir: null }),
     );
 
-    expect(out).toContain('No playbooks found (built-ins: bug-fix, issue-implementation)');
+    expect(out).toContain('No playbooks found (built-ins: bug-fix, feature-implementation)');
   });
 
   it('--help documents list and show', async () => {

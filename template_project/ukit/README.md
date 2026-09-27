@@ -23,7 +23,7 @@ UKit state lives at two levels:
   `ukit install` and **never overwritten** afterwards — every user item is
   `mergeStrategy: skip`. Per `manifests/platform.user.yaml` the seeds are:
   `README.md`, `storage/config.json`, `playbooks/bug-fix.md`,
-  `playbooks/issue-implementation.md`.
+  `playbooks/feature-implementation.md`.
 
 Precedence (per key / per id):
 

@@ -162,7 +162,7 @@ describe('listPlaybooks', () => {
     const byId = Object.fromEntries(rows.map((row) => [row.id, row]));
 
     expect(byId['bug-fix'].source).toBe('project');
-    expect(byId['issue-implementation'].source).toBe('builtin');
+    expect(byId['feature-implementation'].source).toBe('builtin');
     expect(byId['custom'].source).toBe('user');
     expect(byId['custom'].lanes).toEqual(['local-fix']);
     expect(rows.every((row) => ['builtin', 'user', 'project'].includes(row.source))).toBe(true);

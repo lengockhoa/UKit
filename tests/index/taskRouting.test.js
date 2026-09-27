@@ -1753,13 +1753,13 @@ describe('buildRouteSummary — v3 advisory blocks', () => {
     expect(summary.line).toContain('workflow=bug-fix');
   });
 
-  it('emits the issue-implementation policy on local-build, shared-edit, map-impact', () => {
+  it('emits the feature-implementation policy on local-build, shared-edit, map-impact', () => {
     for (const mode of ['local-build', 'shared-edit', 'map-impact']) {
       const summary = summaryFor(mode);
-      expect(summary.workflowPolicyName).toBe('issue-implementation');
+      expect(summary.workflowPolicyName).toBe('feature-implementation');
       expect(summary.workflowPolicy).toContain('You own this task. Normalize the goal, build, verify.');
       expect(summary.workflowPolicy).toContain('checkable predicate');
-      expect(summary.line).toContain('workflow=issue-implementation');
+      expect(summary.line).toContain('workflow=feature-implementation');
     }
   });
 
