@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Implement the C83 playbook backlog — phase 1 (route↔outcome join fix + registry) then phase 2 vertical slice (small-feature, bug-fix, investigation live on 3 engines); product code allowed.
+Goal: Implement playbook backlog phase 3 — BL-013..BL-018 (session-history extractor, verification map, review decision policy, adaptive cross-check, decision-plane shadow, fix-loop escalation); product code allowed.
 Base: main
-Phase: done
-Cursor: cycle-84 complete — 9/9 tasks approved (1 fix round), pushed through 35f6c7f4, archived archive/cycle-84/
-Next: next cycle — BL-013..033 (roadmap P3–P6) after measuring C84's P1/P2 GO criteria on live usage
+Phase: implement
+Cursor: plan reviewed (Issues Found → both fixed in task files); wave plan w1={013,014} w2={015,017} w3={016} w4={018}
+Next: implement wave 1 — TASK-C85-013 + TASK-C85-014 in worktrees, then copy-back via diff main + git show
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2

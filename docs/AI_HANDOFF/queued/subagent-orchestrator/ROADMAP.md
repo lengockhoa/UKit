@@ -1,6 +1,6 @@
 # Subagent Orchestrator — roadmap chất lượng trước, giảm token lãng phí
 
-> 2026-09-27 · PLAN ONLY · Không thay đổi runtime, không bật flag, không mở `docs/AI_HANDOFF/` cycle. Bản này là chương trình đo lường và tích hợp vào các owner đang có, không phải một router/handoff/evidence store thứ hai. Nguồn ưu tiên: source tại HEAD khi triển khai; các trạng thái dưới đây là ảnh chụp tại lúc khảo sát. Chưa đo provider token/cache hoặc chạy E2E cho đề xuất này.
+> 2026-09-27 · HANDOFF QUEUED / PLAN ONLY · Không thay đổi runtime, không bật flag, không ghi đè cycle C85 đang active. Đây là roadmap thực thi cùng `PLAN.md`, `SPEC.md`, `INDEX.md`, `tasks/SO-001..007.md` trong thư mục này; từng bước, file đích, interface, test và GO/NO-GO đã chốt. AI không tự mở rộng scope ngoài SPEC/task. Nguồn ưu tiên: source tại HEAD khi kích hoạt; trạng thái dưới đây là snapshot khảo sát. Chưa đo provider token/cache hoặc chạy E2E cho đề xuất này.
 
 ## 1. Goal và ranh giới
 
