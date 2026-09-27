@@ -2,7 +2,7 @@ Command: handoff-fullstack
 Goal: Implement playbook backlog phase 3 — BL-013..BL-018 (session-history extractor, verification map, review decision policy, adaptive cross-check, decision-plane shadow, fix-loop escalation); product code allowed.
 Base: main
 Phase: implement
-Cursor: wave 1 merged (013 e37f0333→274ceb89, 014 454e3d7d→a3f032ab, docs 3994e935); mirrors synced 269 targets
-Next: wave 2 — TASK-C85-015 + TASK-C85-017 in worktrees; merge; then w3={016}, w4={018}
+Cursor: waves 1-3 merged (013→274ceb89, 014→a3f032ab, 015→77e0f2fd, 017→1bde7548, 016→d5727b8); mirrors synced 271 targets
+Next: wave 4 — TASK-C85-018 in worktree; merge; then review phase (batches of 2, code-reviewer)
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2
