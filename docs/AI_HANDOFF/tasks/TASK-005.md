@@ -1,6 +1,6 @@
 # TASK-005 — Playbook task backlog (executable)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -28,6 +28,8 @@ router→installer→engine→outcome.
 ## Progress
 
 <!-- append milestone entries per RULES.md -->
+
+- 2026-09-27T11:36+07:00 · milestone: backlog-written · last-green: doc-contract greps (sections, header, type-enum 36, fast-path 3, review-policy 3, cross-check 4, BL 44) + ordering check (32 rows, zero forward Depends-on, investigations precede fix BL-008) · files: docs/pstack/c82/UKIT_PLAYBOOK_TASKS.md, docs/AI_HANDOFF/tasks/TASK-005.md · drift: TASK-005.md Progress/status per contract (declared target file)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -92,3 +94,12 @@ three entries that each touch one layer. Prefix backlog IDs `BL-` so they can't 
 handoff `TASK-` IDs in later cycles. Round-2: separate investigation tasks from confirmed-fix
 tasks is now a hard owner requirement, and every entry must be an end-to-end slice (a natural-
 language request lands usable output), not a library-only change.
+
+## Executor Report
+EXECUTOR_TOOL: omp task
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: Exec005-3
+RED_OUTPUT: confirmed — UKIT_PLAYBOOK_TASKS.md absent pre-write; marker greps failed before implementation
+Verification Output: doc-contract checks all PASS (sections, header, type-enum=36, fast-path=3, review-policy=3, cross-check=4, BL=44, ordering clean: 32 rows, zero forward deps). yarn test:release-core in worktree: environmental failures only (symlinked node_modules realpath guards + missing generated instruction files); pre-existing main baseline failures; zero attributable to docs-only diff. Agent session ended via harness error while awaiting background test run; deliverable committed 4992cd88 and recovered by orchestrator.
+Status: PASS
+Note: recovered post-hoc; deliverable verified present at milestone 4992cd88.
