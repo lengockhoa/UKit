@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Research pstack mechanisms vs UKit current source; produce playbook-catalog spec, gap analysis, roadmap, executable task backlog (docs only, no product code changes).
+Goal: Implement the C83 playbook backlog — phase 1 (route↔outcome join fix + registry) then phase 2 vertical slice (small-feature, bug-fix, investigation live on 3 engines); product code allowed.
 Base: main
-Phase: done
-Cursor: cycle-83 complete — 11/11 tasks approved (fix rounds 2), pushed b44037ce, archived to archive/cycle-83/
-Next: none — implement backlog BL-001.. in a fresh cycle
+Phase: P3
+Cursor: planning done — SPEC.md + PLAN.md + TASK-001..009 written; INDEX/ACTIVE updated; task-budget validator run
+Next: switch to executor model → handoff-implement → wave 1 (TASK-001, TASK-002, TASK-003 in parallel)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2

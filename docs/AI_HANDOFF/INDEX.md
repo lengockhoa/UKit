@@ -5,10 +5,27 @@ Status values (xem RULES.md §Status state machine):
 ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: none — C83 archived to archive/cycle-83/
+Cycle: C84 — C83 playbook backlog implementation (BL-001..012, roadmap P1+P2)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
+|TASK-001|Codex capability probes (BL-001+BL-002)|- |S |ready|none|- |tasks/TASK-001.md|
+|TASK-002|Route-audit schema gap + ring spill (BL-003+BL-004)|- |M |ready|none|- |tasks/TASK-002.md|
+|TASK-003|Live-emit session-boot caller (BL-005)|- |M |ready|none|- |tasks/TASK-003.md|
+|TASK-004|Shared route resolver split-brain fix (BL-006)|- |L |ready|TASK-002|- |tasks/TASK-004.md|
+|TASK-005|outcome.observed terminal emitters (BL-007)|- |M |ready|TASK-003|- |tasks/TASK-005.md|
+|TASK-006|Codex advisory-fallback contract (BL-008)|- |M |ready|TASK-001,TASK-005|- |tasks/TASK-006.md|
+|TASK-007|Playbook registry + playbookId + investigation (BL-009+BL-012)|- |L |ready|TASK-004|- |tasks/TASK-007.md|
+|TASK-008|Small-feature fast path end-to-end (BL-010)|- |M |ready|TASK-007|- |tasks/TASK-008.md|
+|TASK-009|bug-fix merge pass + completion predicate (BL-011)|- |M |ready|TASK-007|- |tasks/TASK-009.md|
+
 |TASK-C83 | C83 pstack→UKit playbook advisor study — 11 docs/spec tasks, all approved (2 fix rounds) | - | - | done | - | devin/swe-2 | archive/cycle-83/ |
+
+## Queued (not tasked this cycle)
+
+- BL-013..BL-033 (roadmap phases P3–P6: history extractor, verification map, review
+  policy, cross-check, decision-plane coverage, fix-loop escalation, tier selection,
+  12 remaining playbooks, autonomous-run, VM promotion, release cluster, prototype) —
+  see `docs/pstack/c82/UKIT_PLAYBOOK_TASKS.md`; gated on C84's P1+P2 GO criteria.
 
 Updated: 2026-09-27

@@ -1,0 +1,119 @@
+# TASK-007 — Playbook registry + `playbookId` route emission + investigation playbook (BL-009 + BL-012)
+
+- Status: `ready`
+- Size: `L`
+- Owner: `-`
+- Reviewer: `-`
+- Parent plan: `docs/AI_HANDOFF/PLAN.md` §3
+- Spec references: `docs/AI_HANDOFF/SPEC.md` FR-007, FR-011, §8 (`resolvePlaybookId`), §14 (table location, alias, manifest-item defaults)
+- Supersedes: `(none)`
+- Superseded by: `(none)`
+
+## Goal
+
+A natural prompt resolves to a playbook with no `/playbook` command. New registry
+module reads `id:`+`lanes:` frontmatter across
+`project .ukit/playbooks` > `~/.ukit/playbooks` > `template_user/playbooks`, owns the
+ARCH §Routing Decision Table (15 rows + discriminators), and the route record gains
+`playbookId`/`workGroup` on both hook and helper paths. Ships `investigation.md` (the
+BL-012 vertical slice) end-to-end: file + manifest item + fixture proof (cited answer,
+`git status` clean). Unknown/malformed → plain mode + logged reason; ≥8/13 fixture
+precision on registered groups.
+
+## Target Files
+
+- `src/index/playbookRegistry.js` (new canonical) + `template_project/.claude/ukit/index/playbook-registry.mjs`
+  (new parity-locked mirror, + installed `.claude/` copy) + resolver call-site in
+  `route-resolver.mjs`/`routeResolver.js` — registry: `loadRegistry`,
+  `resolvePlaybookId`, ARCH §Routing Decision Table data (15 rows + discriminators);
+  resolver merges `playbookId`/`workGroup` into resolved fields at resolve time.
+- `template_project/.claude/ukit/index/route-task.mjs` (+ `.claude/` mirror) +
+  `src/index/taskRouting.js` — `ResolvedTaskRoute` emission gains `playbookId`/`workGroup`;
+  `recordLedgerEvent` rows carry them; `feature-implementation` canonical id aliases
+  `issue-implementation.md` (BL-020 owns rename); `skill-router-state.json` gains the
+  fields via this merge (same emission site).
+- `template_user/playbooks/investigation.md` (new) + `manifests/platform.user.yaml` —
+  file body verbatim from DRAFTS §investigation; `user-playbook-investigation` item in
+  the same commit. Do NOT add items for `small-feature.md` (TASK-008's file).
+
+## Test Cases (REQUIRED — TDD)
+
+| # | Loại | Tên test | Expected | Pre-state / Fixture |
+|---|------|----------|----------|---------------------|
+| 1 | happy | playbook fixture routing | "fix the Save button"→`bug-fix`; "how does the router pick a lane"→`investigation`; "why does Save fail"→`investigation` (confusable pair 4); "implement OAuth login flow"→`feature-implementation`; create-asks w/o triggers→`small-feature`; ≥8/13 on the GAP M01/E-0x fixture across registered groups | 13-prompt fixture (10 playbook + 3 non-playbook) |
+| 2 | edge (degrade) | non-playbook prompts ("summarize this repo", "push to git") | `playbookId: null` + logged reason; `false-block` = 0; no handoff artifacts | 3 non-playbook fixture prompts |
+| 3 | edge (malformed input) | playbook file with unterminated frontmatter / no `id` | file skipped at registry load + `ukit doctor` warning; route degrades to mode-only | temp playbook dir fixture |
+| 4 | edge (missing file) | routed id whose file was deleted | degrade + `playbookLoad: missing` on outcome/audit note; never throws | delete-after-register fixture |
+| 5 | edge (tie/ambiguity) | prompt matching two trigger shapes | discriminator column resolves (e.g. investigation vs bug-fix on "change requested?"); unresolved tie → `null` + reason | crafted ambiguous prompt |
+| 6 | regression | hook path emits `playbookId` where helper does | RED before: hook state never carries the field. GREEN: `skill-router-state.json` + audit row carry `playbookId` identical to helper output | same prompt through both paths |
+| 7 | unit (contract) | investigation playbook contract | file has `id: investigation`, `lanes: [find-cause, map-impact]`, zero-mutation step + `unverified` enum + `Reply:` anchor contract (DRAFTS verbatim) | file on disk |
+| 8 | edge (parity) | canonical↔mirror registry | `registryParity`/routeResolver parity tests pin export surface + routing-table literal | both files on disk |
+
+## Test Files
+
+- `tests/index/playbookRegistry.test.js` (new) — cases 2-5.
+- `tests/index/playbookRouting.test.js` (new) — cases 1, 6, 7 (fixture routing + hook parity).
+- `tests/consistency/registryParity.test.js` (new) — case 8 (or extend
+  `routeResolverParity.test.js`).
+- `tests/integration/installPipeline.test.js` — observe (manifest item must render).
+
+## Verification Commands
+
+```bash
+yarn test tests/index/playbookRegistry.test.js tests/index/playbookRouting.test.js tests/consistency/registryParity.test.js tests/core/userPlaybooks.test.js tests/index/resolvedRouteContract.test.js tests/index/v3RouteCorpus.test.js
+yarn test tests/integration/installPipeline.test.js tests/consistency/engineConformance.test.js
+node bin/ukit playbook list
+node .codex/ukit/index/route-task.mjs "how does routing pick a lane" | grep -i investigation || true
+node scripts/install/sync-installed-mirror.mjs --check
+```
+
+## Acceptance Criteria
+
+- [ ] Mọi test ở §Test Cases PASS (RED output pasted).
+- [ ] `playbookId` precision ≥8/13 on the fixture; non-playbook → `null` + logged
+      reason; `false-block` = 0.
+- [ ] Registry resolve order: project > `~/.ukit` > builtin; malformed file skipped +
+      `ukit doctor` warns.
+- [ ] `investigation.md` ships + installs via manifest; investigation fixture prompt →
+      cited-answer contract (zero mutation verified in test, `git status` clean).
+- [ ] `WORKFLOW_POLICY_BY_MODE` callers still work (`issue-implementation` resolves);
+      `feature-implementation` canonical id aliases the file.
+- [ ] `sync-installed-mirror --check` clean.
+- [ ] Reviewer verdict APPROVED hoặc APPROVED-WITH-MINOR.
+
+## Dependencies
+
+- TASK-004 (consumes `deriveRouteFields` + hook-path emission site)
+
+## Interfaces
+
+- Consumes: TASK-004 `deriveRouteFields` output (adds `playbookId`/`workGroup`);
+  `loadPlaybooks`/`resolvePlaybook` patterns from `src/core/userPlaybooks.js`
+  (registry mirrors its resolve order, cannot import `src/`).
+- Produces: `resolvePlaybookId({promptText, executionMode, intentMode,
+  escalationTriggers, projectRoot, homeDir}) → {playbookId|null, workGroup|null, lane,
+  reason?}`; `PlaybookRecord {playbookId, file, workGroup, lanes[], frontmatterValid}` —
+  consumed by TASK-008 (`fastPath: small-feature` + done criteria) and TASK-009
+  (bug-fix completion predicate reads `playbookId`).
+
+---
+
+## Discussion
+
+### 2026-09-27 · planner · devin/swe-2
+BL-012 merged in (per PLAN §3 + SPEC §14): investigation is the cheapest wiring group —
+file + routing-table row + manifest item — and its BL-012 acceptance (cited answer,
+`git status` clean, `unverified` honesty) is this task's fixture proof. Routing table
+ships all 15 ARCH rows as data; ids emit only when the file is registered (unknown →
+degrade + logged reason). `small-feature.md` itself is TASK-008's file — its routing
+row resolves as soon as that file exists, so this task must tolerate "row present,
+file absent" via the missing-file degrade path (case 4).
+
+---
+
+## Model-Tier Guard Override
+
+OVERRIDE_APPROVED_BY: human
+REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+---
