@@ -471,14 +471,26 @@ function loadVerificationMapModule() {
 
 function readChangedPathsForRecipe(projectRoot) {
   try {
-    const out = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+    // -z NUL-terminates entries verbatim — the C-quoted porcelain form
+    // ("src/My Widget.jsx") would misclassify to null downstream (fix round:
+    // review minor). Rename/copy entries emit two fields under -z: `XY to`
+    // then the bare `from` path — the from field is skipped positionally.
+    const out = spawnSync('git', ['status', '--porcelain=v1', '-z', '--untracked-files=all'], {
       cwd: projectRoot,
       encoding: 'utf8',
       timeout: 800,
       stdio: ['ignore', 'pipe', 'ignore'],
     });
     if (out.error || out.status !== 0) return [];
-    return out.stdout.split('\n').map((line) => line.trim()).filter(Boolean);
+    const fields = out.stdout.split('\0');
+    const entries = [];
+    for (let i = 0; i < fields.length; i += 1) {
+      const field = fields[i];
+      if (!field || !/^.. /.test(field)) continue;
+      entries.push(field); // raw "XY path" — callers strip the status prefix
+      if (/^[RC]/.test(field)) i += 1; // consume the rename/copy source field
+    }
+    return entries;
   } catch {
     return [];
   }

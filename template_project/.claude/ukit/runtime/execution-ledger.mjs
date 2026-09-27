@@ -2286,30 +2286,67 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
     return ledger.sourceSucceeded === true;
   }
   // TASK-C85-014 (BL-014): recipe evidence classes (verification-map.json
-  // artifactClasses.<cls>.evidenceRequired) satisfy by receipt attestation —
-  // an `|` token is anyOf. A receipt whose attested evidence.class matches an
-  // alternative, or a playbook-finding receipt that banked the class
-  // 'satisfied' (the guard's own observation loop), fulfills it. A failed
-  // receipt never does.
-  const alternatives = String(evidence || '')
+  // artifactClasses.<cls>.evidenceRequired) satisfy by receipt attestation /
+  // playbook-finding bank — see receiptEvidenceSatisfied below.
+  return receiptEvidenceSatisfied(evidence, ledger);
+}
+
+// ─── Receipt-class satisfaction (TASK-C85-014 fix round) ────────────────────
+// Semantics identical to receiptEvidenceSatisfied in
+// ukit/index/verification-map.mjs (canonical: src/index/verificationMap.js).
+// A shared leaf is impossible — runtime/ must not static-import index/
+// (partial installs break: the ledger runs with the reader absent) — so parity
+// is enforced by tests/consistency/receiptSatisfactionParity.test.js instead.
+// Any `|` alternative satisfies; the playbook-finding bank is latest-wins (a
+// later 'missing' finding revokes an earlier 'satisfied' one, and a satisfied
+// class survives receipt eviction via the bank). A failed attestation is not
+// proof of the class.
+export function receiptEvidenceSatisfied(requiredClass, ledger = {}) {
+  const token = String(requiredClass || '').trim();
+  const alternatives = token
     .split('|')
     .map((entry) => entry.trim())
     .filter(Boolean);
-  if (alternatives.length > 0 && Array.isArray(ledger?.receipts)) {
-    return ledger.receipts.some((receipt) => {
-      if (receipt?.success === false) return false;
-      const attested = receipt?.evidence?.class;
-      if (typeof attested === 'string' && alternatives.includes(attested.trim())) return true;
-      if (receipt?.kind === 'playbook-finding'
-        && typeof receipt?.class === 'string'
-        && receipt?.status === 'satisfied'
-        && (receipt.class.trim() === evidence.trim() || alternatives.includes(receipt.class.trim()))) {
-        return true;
+  if (alternatives.length === 0) return false;
+  const matchesClass = (value) => {
+    const cls = typeof value === 'string' ? value.trim() : '';
+    return cls === token || alternatives.includes(cls);
+  };
+  // The banked latest-per-class status governs the receipt window; several
+  // banked keys can match one anyOf token, so the newest entry wins. A
+  // playbook-finding receipt folds into the bank regardless of its success
+  // flag — the receipt scan below mirrors that.
+  let bankedTs = -1;
+  let bankedStatus = null;
+  const bank = ledger?.playbookFindings;
+  if (bank && typeof bank === 'object') {
+    for (const [key, entry] of Object.entries(bank)) {
+      if (!matchesClass(key)) continue;
+      const ts = typeof entry?.ts === 'number' ? entry.ts : 0;
+      if (ts >= bankedTs) {
+        bankedTs = ts;
+        bankedStatus = typeof entry?.status === 'string' ? entry.status : null;
       }
-      return false;
-    });
+    }
   }
-  return false;
+  const receipts = Array.isArray(ledger?.receipts) ? ledger.receipts : [];
+  let attested = false;
+  let scannedStatus = null;
+  for (const receipt of receipts) {
+    if (!receipt || typeof receipt !== 'object') continue;
+    if (receipt.kind === 'playbook-finding') {
+      if (matchesClass(receipt.class) && typeof receipt.status === 'string') {
+        scannedStatus = receipt.status; // chronological — last write wins
+      }
+      continue;
+    }
+    if (receipt.success === false) continue;
+    const cls = receipt?.evidence?.class;
+    if (typeof cls === 'string' && alternatives.includes(cls.trim())) attested = true;
+  }
+  if (attested) return true;
+  const findingStatus = bankedTs >= 0 ? bankedStatus : scannedStatus;
+  return findingStatus === 'satisfied';
 }
 
 function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { cwd } = {}) {
