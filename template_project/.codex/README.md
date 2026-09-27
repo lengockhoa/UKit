@@ -80,6 +80,14 @@ For clearly non-code specialist lanes (docs-only, status, task queue), skip the 
 - If verification is needed, prefer `node .codex/ukit/index/verify-context.mjs ...`.
 - **Treat helper commands as internal orchestration.** Run them yourself when needed; never ask end users to run them.
 
+## Enforcement Ceiling + Playbooks (Codex contract)
+
+- Codex exposes **no hook surface** — routing, gates, and playbooks reach you only as instructions in this file. Every playbook-covered ask resolves to either a measured live path or this advisory fallback; nothing here is hard-blocked.
+- Natural prompts route through `node .codex/ukit/index/route-task.mjs "<prompt>"` — the same route record as the other engines, invoked by instruction, not by hook.
+- When a route returns a `playbookId`, read the playbook file `~/.ukit/playbooks/<id>.md` before implementing, and follow its steps.
+- Outcome records for codex-engine runs carry `enforcement: advisory` — the honest marker that nothing was enforced.
+- Honest ceiling: the codex lane caps at **SHADOW/advisory**. Report advisory, never a live-enforcement claim.
+
 ## UKit Shared Runtime
 
 - Shared runtime state lives in `.ukit/storage/`.

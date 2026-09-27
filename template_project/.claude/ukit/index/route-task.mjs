@@ -69,6 +69,7 @@ import {
   ROUTE_SHADOW_QUESTIONS,
   deriveRouteFields,
 } from './route-resolver.mjs';
+import { resolvePlaybookRoute } from './playbook-registry.mjs';
 
 // TASK-004 (BL-006): the derivation primitives this file used to carry inline now
 // live in route-resolver.mjs — the same module skill-router.sh imports, so both
@@ -1759,7 +1760,16 @@ export async function emitResumableRun({
     const status = write.ok
       ? 'written'
       : (write.journaled ? 'journaled' : `skipped-${write.reason ?? 'unknown'}`);
-    const pointer = { taskId, taskBoundary, stage, status };
+    // TASK-007 (BL-009): playbook route fields ride the ledger row so
+    // outcomes/audit can join the routed playbook for this run.
+    const pointer = {
+      taskId,
+      taskBoundary,
+      stage,
+      status,
+      playbookId: routeSummary?.playbookId ?? null,
+      workGroup: routeSummary?.workGroup ?? null,
+    };
     // Ledger pointer event — same fail-closed journal discipline; advisory only.
     try {
       await recordLedgerEvent(
@@ -1867,6 +1877,30 @@ async function finalizeTaskRoute({
     runtimeConfig: escalationConfig,
     resolvedWorkflowPolicy,
   });
+  // TASK-007 (BL-009): playbook resolution rides the same route signals —
+  // the registry degrades to playbookId: null + reason and never blocks the
+  // route. Same merge the hook performs via mergeResolverFields.
+  try {
+    const playbookResolution = await resolvePlaybookRoute({
+      promptText: routingContext.promptText,
+      commandText: routingContext.commandText,
+      targetFile: routingContext.targetFile ?? null,
+      executionMode: routingContext.executionMode ?? null,
+      intentMode: routingContext.intentMode ?? null,
+      escalationTriggers: routeSummary?.escalationTriggers ?? [],
+      projectRoot: absoluteRoot,
+      homeDir: os.homedir(),
+    });
+    routeSummary.playbookId = playbookResolution.playbookId;
+    routeSummary.workGroup = playbookResolution.workGroup;
+    routeSummary.playbookReason = playbookResolution.reason;
+    routeSummary.playbookLoad = playbookResolution.playbookLoad;
+  } catch {
+    routeSummary.playbookId = null;
+    routeSummary.workGroup = null;
+    routeSummary.playbookReason = 'registry-error';
+    routeSummary.playbookLoad = null;
+  }
   routeSummary.continuationState = advanceContinuationState(
     routeSummary.continuationState,
     previousRouteSummary?.continuationState ?? null,
@@ -1987,6 +2021,12 @@ function printRouteState(state) {
   }
   // v3 advisory blocks (SPEC-playbook-todo / SPEC-principle-index / SPEC-model-roles):
   // additive stdout text, byte-stable for unchanged config.
+  // TASK-007 (BL-009): playbook surface — the instruction-mediated load cue
+  // Codex and print consumers read. playbookId only prints when a playbook
+  // resolved; the degrade reason stays machine-side on the route record.
+  if (state.routeSummary?.playbookId) {
+    console.log(`playbook: ${state.routeSummary.playbookId} — read playbooks/${state.routeSummary.playbookId}.md and run its steps verbatim`);
+  }
   if (state.routeSummary?.workflowPolicyName) {
     console.log(`workflow: ${state.routeSummary.workflowPolicyName} — copy steps verbatim into your todo list; skipped steps keep skip:<reason>`);
   }
@@ -4457,6 +4497,13 @@ export function compactRouteSummary(routeSummary = null) {
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,
+    // TASK-007 (BL-009): playbook fields survive compaction so
+    // skill-router-state.json and cached route states carry the identical
+    // playbookId/workGroup the helper emitted.
+    playbookId: routeSummary.playbookId ?? null,
+    workGroup: routeSummary.workGroup ?? null,
+    ...(routeSummary.playbookReason ? { playbookReason: routeSummary.playbookReason } : {}),
+    ...(routeSummary.playbookLoad ? { playbookLoad: routeSummary.playbookLoad } : {}),
     // M04.1 (TASK-007): the resumable-run pointer survives compaction so
     // reinject-context resumes from the same taskId/boundary. Conditional
     // spread — stage-off output stays byte-identical (no key when absent).
@@ -4548,6 +4595,11 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
 
   return {
     ts: Date.now(),
+    // TASK-007 (BL-009): playbook route fields — join key for the playbook
+    // spine (BL-010/011/012 read playbookId off the route row).
+    playbookId: routeSummary.playbookId ?? null,
+    workGroup: routeSummary.workGroup ?? null,
+    playbookLoad: routeSummary.playbookLoad ?? null,
     source: state?.source ?? 'task-route',
     requestKey: state?.requestKey ?? null,
     adapter: routingContext.adapter ?? 'claude',

@@ -15,7 +15,7 @@ Cycle: C84 — C83 playbook backlog implementation (BL-001..012, roadmap P1+P2)
 |TASK-004|Shared route resolver split-brain fix (BL-006)|- |L |pending_review|omp:task C84-E004|- |tasks/TASK-004.md|
 |TASK-005|outcome.observed terminal emitters (BL-007)|- |M |pending_review|omp:task C84-E005|- |tasks/TASK-005.md|
 |TASK-006|Codex advisory-fallback contract (BL-008)|- |M |ready|TASK-001,TASK-005|- |tasks/TASK-006.md|
-|TASK-007|Playbook registry + playbookId + investigation (BL-009+BL-012)|- |L |ready|TASK-004|- |tasks/TASK-007.md|
+|TASK-007|Playbook registry + playbookId + investigation (BL-009+BL-012)|- |L |pending_review|omp:task C84-E007|- |tasks/TASK-007.md|
 |TASK-008|Small-feature fast path end-to-end (BL-010)|- |M |ready|TASK-007|- |tasks/TASK-008.md|
 |TASK-009|bug-fix merge pass + completion predicate (BL-011)|- |M |ready|TASK-007|- |tasks/TASK-009.md|
 

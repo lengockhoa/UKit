@@ -86,6 +86,9 @@ describe('route-resolver.mjs export surface stays locked to the canonical resolv
     'buildShadowDecisionQuestions', 'ROUTE_SHADOW_QUESTIONS',
     // The shared resolver entry point
     'deriveRouteFields',
+    // TASK-007 (BL-009): escalation-trigger projection consumed by the
+    // playbook registry's discriminators.
+    'deriveEscalationTriggers',
   ];
 
   it('exports every shared name the callers consume', async () => {

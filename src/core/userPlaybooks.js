@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { buildUserPaths } from './userPaths.js';
 // Cycle note: taskRouting.js (TASK-007) imports resolvePlaybook from this module,
@@ -7,6 +8,14 @@ import { buildUserPaths } from './userPaths.js';
 // WORKFLOW_POLICY_BY_MODE are only dereferenced inside function bodies at call
 // time — never at module top-level — so the live binding is always initialized.
 import { WORKFLOW_POLICIES, WORKFLOW_POLICY_BY_MODE } from '../index/taskRouting.js';
+
+// TASK-007 (BL-009): playbooks also ship as files under the package's
+// template_user/playbooks — the install pipeline seeds them into ~/.ukit, but
+// a dev checkout or a pre-seed install should resolve them as builtin too.
+const PACKAGE_BUILTIN_PLAYBOOK_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..', '..', 'template_user', 'playbooks',
+);
 
 // Playbook file format (SPEC FR-009): `playbooks/<id>.md` with optional
 // frontmatter `---\nid: <id>\nlanes: [a, b]\n---` followed by the markdown body.
@@ -123,7 +132,7 @@ function isSafePolicyName(policyName) {
 
 export async function resolvePlaybook(
   policyName,
-  { projectRoot, homeDir, builtins = WORKFLOW_POLICIES } = {},
+  { projectRoot, homeDir, builtins = WORKFLOW_POLICIES, builtinDir = PACKAGE_BUILTIN_PLAYBOOK_DIR } = {},
 ) {
   if (!isSafePolicyName(policyName)) {
     return null;
@@ -139,6 +148,11 @@ export async function resolvePlaybook(
     dir: buildUserPaths({ homeDir }).playbooksDir,
     source: 'user',
   });
+  // Packaged template_user files sit between the user tier and the inline
+  // builtin table — a dev checkout resolves them the same as a seeded install.
+  if (builtinDir) {
+    candidates.push({ dir: builtinDir, source: 'builtin' });
+  }
   for (const { dir, source } of candidates) {
     const playbook = await readPlaybookFile(path.join(dir, `${policyName}.md`));
     if (playbook !== null) {
@@ -153,7 +167,7 @@ export async function resolvePlaybook(
 }
 
 export async function listPlaybooks(
-  { projectRoot, homeDir, builtins = WORKFLOW_POLICIES } = {},
+  { projectRoot, homeDir, builtins = WORKFLOW_POLICIES, builtinDir = PACKAGE_BUILTIN_PLAYBOOK_DIR } = {},
 ) {
   // Builtin lanes are derived from the shipped lane→policy map (inverse of
   // WORKFLOW_POLICY_BY_MODE); injected builtins not in that map list no lanes.
@@ -167,6 +181,7 @@ export async function listPlaybooks(
   }
   const userDir = buildUserPaths({ homeDir }).playbooksDir;
   for (const [dir, source] of [
+    [builtinDir || null, 'builtin'],
     [userDir, 'user'],
     [projectRoot ? path.join(projectRoot, '.ukit', 'playbooks') : null, 'project'],
   ]) {
@@ -177,7 +192,7 @@ export async function listPlaybooks(
       merged.set(playbook.id, {
         id: playbook.id,
         source,
-        lanes: playbook.lanes,
+        lanes: playbook.lanes.length > 0 ? playbook.lanes : (builtinLanes[playbook.id] ?? playbook.lanes),
       });
     }
   }

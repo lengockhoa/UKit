@@ -13,15 +13,31 @@ so its cells are `degraded` with a note instead of pretending parity.
 
 ## Route-parity mechanism
 
-All engines route through a single `route-task.mjs`:
+All engines route through a single `route-task.mjs` / shared resolver —
+`routeParity.mechanism: shared-resolver` in the manifest. **Invocation differs
+per host**, so parity of the mechanism is never parity of invocation:
 
 - **claude-code** installs it at `.claude/ukit/index/route-task.mjs`
-  (manifest item `ukit-index-route-task-script`).
+  (manifest item `ukit-index-route-task-script`); hooks invoke it
+  automatically.
 - **codex** symlinks `.codex/ukit → .claude/ukit` (manifest item
-  `multi-codex-ukit-link`), so the same file serves both engines.
+  `multi-codex-ukit-link`), so the same file serves both engines — but Codex
+  has no hook surface. The route is instruction-mediated: `.codex/README.md`
+  directs the model to run `route-task.mjs` itself. Codex route parity is
+  therefore **advisory**, not automatic.
 - **omp**'s bridge (`template_project/.omp/hooks/pre/ukit-bridge.js`) imports
-  `../../../.claude/ukit/runtime/execution-ledger.mjs` and instructs the same helper.
+  `../../../.claude/ukit/runtime/execution-ledger.mjs` and instructs the same
+  helper.
 
+### Codex advisory-fallback contract
+
+On Codex every playbook-covered ask resolves to either a measured live path or
+the advisory fallback — UKit never claims enforcement it lacks:
+
+- a routed `playbookId` resolves to the playbook file `~/.ukit/playbooks/<id>.md`;
+- outcome records carry `enforcement: advisory` (emitted by TASK-005 emitters);
+- the ceiling is **SHADOW/advisory** — no CX cell or surface may claim
+  `PROVEN LIVE`.
 ## Classes
 
 ### host-enforced

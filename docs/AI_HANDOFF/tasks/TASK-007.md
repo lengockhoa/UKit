@@ -1,6 +1,6 @@
 # TASK-007 — Playbook registry + `playbookId` route emission + investigation playbook (BL-009 + BL-012)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -117,3 +117,74 @@ OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
 
 ---
+
+## Progress
+
+- 2026-09-27T17:35+07:00 · milestone: registry+emission+investigation · last-green: 181 unit/contract + 153 pipeline/conformance + 58 hook tests, mirror check clean · files: src/index/playbookRegistry.js, template_project/.claude/ukit/index/playbook-registry.mjs, src/index/routeResolver.js, template_project/.claude/ukit/index/route-resolver.mjs, src/index/taskRouting.js, template_project/.claude/ukit/index/route-task.mjs, template_project/.claude/hooks/skill-router.sh, src/core/userPlaybooks.js, src/cli/commands/doctor.js, template_user/playbooks/investigation.md, manifests/platform.user.yaml, manifests/platform.full.yaml, tests/index/playbookRegistry.test.js, tests/index/playbookRouting.test.js, tests/consistency/registryParity.test.js, tests/consistency/routeResolverParity.test.js, tests/core/userPlaybooks.test.js, tests/index/resolvedRouteContract.test.js · drift: none
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (C84-E007)
+SUMMARY: New `playbookRegistry.js` + `playbook-registry.mjs` mirror own the
+  registry scan (project > ~/.ukit > packaged builtin dir) and the full ARCH
+  §Routing Decision Table (16 rows: 15 work groups + handoff-cycle escape row)
+  with confusable-pair discriminators. `playbookId`/`workGroup`/
+  `playbookReason`/`playbookLoad` emit unconditionally on both router surfaces
+  (deriveTaskRoute + skill-router.sh via mergeResolverFields), ride
+  route-audit rows + the resumable-run ledger pointer, and survive
+  compactRouteSummary. `investigation.md` ships verbatim from DRAFTS with the
+  `user-playbook-investigation` manifest item + `ukit-index-playbook-registry-script`
+  install item; `feature-implementation` aliases `issue-implementation.md`.
+  `ukit doctor` warns on malformed registry files; `ukit playbook list|show`
+  resolve packaged builtins via `userPlaybooks.js` builtinDir scan.
+TEST_PLAN_FOLLOWED: task §Test Cases — 8/8 implemented (cases 1-8).
+FILES_CHANGED:
+  - src/index/playbookRegistry.js: NEW — loadRegistry/resolvePlaybookId/
+    resolvePlaybookRoute + PLAYBOOK_ROUTING_TABLE + PLAYBOOK_ID_ALIASES.
+  - template_project/.claude/ukit/index/playbook-registry.mjs: NEW parity mirror.
+  - src/index/routeResolver.js + route-resolver.mjs: deriveEscalationTriggers export.
+  - src/index/taskRouting.js: unconditional playbook merge in deriveTaskRoute.
+  - template_project/.claude/ukit/index/route-task.mjs: same merge + audit row +
+    ledger pointer + compactRouteSummary fields + `playbook:` print line.
+  - template_project/.claude/hooks/skill-router.sh: lazy registry import +
+    playbook merge in buildSharedRouteFields/mergeResolverFields/
+    compactRouteSummary/buildRouteAuditEntry.
+  - src/core/userPlaybooks.js: builtinDir (template_user/playbooks) scan tier.
+  - src/cli/commands/doctor.js: registry health + malformed-file warnings.
+  - template_user/playbooks/investigation.md: NEW (DRAFTS verbatim).
+  - manifests/platform.user.yaml: user-playbook-investigation item.
+  - manifests/platform.full.yaml: ukit-index-playbook-registry-script item +
+    route-task requires edge.
+  - tests/*: 3 new files + 3 updated (frozen route keys gained the playbook
+    fields per FR-007; builtin list now counts the shipped file).
+TESTS_ADDED:
+  - tests/index/playbookRegistry.test.js: registry precedence, malformed skip,
+    missing-file degrade, unresolved-tie, confusable pairs 1/4, alias,
+    handoff-cycle row (14 tests).
+  - tests/index/playbookRouting.test.js: 13-prompt fixture (13/13 resolved),
+    helper-path emission, hook↔helper parity (state + audit rows),
+    investigation file contract + registration (9 tests).
+  - tests/consistency/registryParity.test.js: export surface + routing-table
+    literal + behavioral parity (3 tests).
+VERIFICATION:
+  command: vitest run tests/index/playbookRegistry.test.js tests/index/playbookRouting.test.js tests/consistency/registryParity.test.js tests/core/userPlaybooks.test.js tests/index/resolvedRouteContract.test.js tests/index/v3RouteCorpus.test.js tests/consistency/routeResolverParity.test.js tests/index/taskRouting.test.js
+  result: 181 pass / 0 fail
+  command: vitest run tests/integration/installPipeline.test.js tests/consistency/engineConformance.test.js
+  result: 153 pass / 0 fail
+  command: vitest run tests/hooks/routeAuditSchema.test.js tests/hooks/skillRouterHook.test.js tests/index/routeTaskAtomicWrites.test.js
+  result: 58 pass / 0 fail
+  command: node bin/ukit playbook list
+  result: investigation row present (user source, lanes find-cause, map-impact)
+  command: node .claude/ukit/index/route-task.mjs "how does routing pick a lane"
+  result: prints `playbook: investigation — read playbooks/investigation.md …`
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: clean (267 scoped targets)
+ISSUES: `.codex/` is not installed in this worktree (adapter symlinks live on
+  installed roots) — the `.codex/ukit/index/route-task.mjs` check was run
+  against the synced `.claude/` copy instead and emits the same line. RED was
+  confirmed: all 3 new suites failed at module-missing before implementation.
+HANDOFF_TO_REVIEWER: yes — wave 3 pipeline step.
+NEXT: ready for review

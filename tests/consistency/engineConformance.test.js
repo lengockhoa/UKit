@@ -113,6 +113,38 @@ function validateManifest(doc) {
     } else if (!fs.existsSync(abs(parity.evidence))) {
       problems.push(`routeParity.evidence file missing: ${parity.evidence}`);
     }
+    // TASK-006 (BL-008): invocation is per-host, never a blanket claim — the
+    // stale `mechanism: shared-mirror` row implied Codex auto-routes like a
+    // hook host. Codex's route is instruction-mediated (advisory).
+    if (parity.invocation !== undefined) {
+      if (!parity.invocation || typeof parity.invocation !== 'object') {
+        problems.push('routeParity.invocation must be a map');
+      } else {
+        for (const host of Object.keys(parity.invocation)) {
+          if (!HOSTS.includes(host)) problems.push(`routeParity.invocation: unknown host ${host}`);
+        }
+        for (const host of HOSTS) {
+          const cell = parity.invocation[host];
+          if (!cell || typeof cell.mode !== 'string' || cell.mode.trim() === '') {
+            problems.push(`routeParity.invocation.${host}: mode must be a non-empty string`);
+          }
+        }
+      }
+    }
+    // TASK-006 (BL-008): optional advisory-fallback contract block. When
+    // present, every field is a non-empty string.
+    const contract = doc.codexAdvisoryContract;
+    if (contract !== undefined) {
+      if (!contract || typeof contract !== 'object') {
+        problems.push('codexAdvisoryContract must be a map');
+      } else {
+        for (const field of ['playbookFile', 'outcomeEnforcement', 'ceiling', 'prohibition']) {
+          if (typeof contract[field] !== 'string' || contract[field].trim() === '') {
+            problems.push(`codexAdvisoryContract.${field} must be a non-empty string`);
+          }
+        }
+      }
+    }
   }
 
   const classes = doc.classes;
@@ -410,5 +442,66 @@ describe('engine conformance contract (M05.2 rescope, FR-001/FR-002)', () => {
     const mismatches = docManifestMismatches(doc, parseDocTables(stale));
     expect(mismatches.some((m) => m.includes('resumable-run-state'))).toBe(true);
     expect(mismatches.some((m) => m.includes('ghost-mechanism'))).toBe(true);
+  });
+
+  // ---- TASK-006 (BL-008) — Codex advisory-fallback contract ----------------
+
+  it('routeParity describes the instruction-mediated codex path, not a shared-mirror auto-route', () => {
+    const doc = loadManifest();
+    expect(doc.routeParity.mechanism).not.toBe('shared-mirror');
+    const invocation = doc.routeParity.invocation;
+    expect(invocation, 'routeParity.invocation map').toBeDefined();
+    expect(invocation.codex.mode).toBe('instruction');
+    expect(invocation.codex.note).toMatch(/\.codex\/README\.md/);
+    for (const host of ['claude-code', 'omp']) {
+      expect(invocation[host].mode).toBe('hook');
+    }
+    expect(validateManifest(doc)).toEqual([]);
+  });
+
+  it('codex advisory contract block carries playbook path, enforcement marker and SHADOW ceiling', () => {
+    const contract = loadManifest().codexAdvisoryContract;
+    expect(contract, 'codexAdvisoryContract').toBeDefined();
+    expect(contract.outcomeEnforcement).toContain('enforcement: advisory');
+    expect(contract.playbookFile).toContain('~/.ukit/playbooks/<id>.md');
+    expect(contract.ceiling).toMatch(/SHADOW/);
+    expect(contract.ceiling).toMatch(/advisory/);
+    expect(contract.prohibition).toContain('PROVEN LIVE');
+  });
+
+  it('README + manifest use the same contract wording, and codex-engine outcomes record advisory', async () => {
+    const readme = fs.readFileSync(
+      abs('template_project/.codex/README.md'),
+      'utf8',
+    );
+    // The wording the contract cites must be load-bearing in the README the
+    // codex host actually reads.
+    expect(readme).toContain('~/.ukit/playbooks/<id>.md');
+    expect(readme).toContain('enforcement: advisory');
+    expect(readme).toMatch(/no hook surface/i);
+    // A README asserting a live-proven ceiling is exactly the claim BL-008
+    // forbids anywhere on the codex surface.
+    expect(readme).not.toContain('PROVEN LIVE');
+    // TASK-005's emit module: a codex-engine outcome record resolves to the
+    // same `advisory` marker the contract names.
+    const { buildOutcomeObservedRecord } = await import(
+      '../../src/core/observability/emit/sessionBoot.js'
+    );
+    const record = buildOutcomeObservedRecord({
+      outcome: { verdict: 'VERIFIED' },
+      payload: { session_id: 'sess-cx' },
+      engine: 'codex',
+      env: {},
+    });
+    expect(record.payload.enforcement).toBe('advisory');
+  });
+
+  it('hostCapabilities manifest records the advisory contract and codex cells stay non-tested', () => {
+    const caps = yaml.parse(fs.readFileSync(abs(CAP_MANIFEST_PATH), 'utf8'));
+    expect(caps.advisoryContract, 'advisoryContract block').toBeDefined();
+    expect(caps.advisoryContract.note).toContain('enforcement: advisory');
+    for (const cap of Object.keys(caps.hosts.codex)) {
+      expect(caps.hosts.codex[cap].state, `codex.${cap}`).not.toBe('enforced');
+    }
   });
 });

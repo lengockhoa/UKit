@@ -174,6 +174,7 @@ INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" STATE_FILE="$STATE_FI
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const os = require('os');
 const { pathToFileURL } = require('url');
 
 // Wall-clock watchdog. This hook runs on the UserPromptSubmit/PreToolUse hot path but has
@@ -365,6 +366,26 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return routeResolverModule;
   }
 
+  // TASK-007 (BL-009): playbook registry — same lazy pathToFileURL pattern as
+  // the shared resolver. Loaded once per hook run; failure degrades to null so
+  // routing never blocks on playbook resolution.
+  let playbookRegistryModule = null;
+  let playbookRegistryLoadAttempted = false;
+  async function loadPlaybookRegistry() {
+    if (!playbookRegistryLoadAttempted) {
+      playbookRegistryLoadAttempted = true;
+      try {
+        const registryPath = path.join(projectRoot, '.claude', 'ukit', 'index', 'playbook-registry.mjs');
+        if (await pathExists(registryPath)) {
+          playbookRegistryModule = await import(pathToFileURL(registryPath).href);
+        }
+      } catch {
+        playbookRegistryModule = null;
+      }
+    }
+    return playbookRegistryModule;
+  }
+
 
   async function buildSharedRouteFields({
     routingContext = {},
@@ -377,7 +398,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       if (!resolver || typeof resolver.deriveRouteFields !== 'function') {
         return null;
       }
-      return resolver.deriveRouteFields({
+      const fields = resolver.deriveRouteFields({
         promptText: routingContext.promptText || '',
         commandText: routingContext.commandText || '',
         targetFile: routingContext.targetFile || null,
@@ -396,6 +417,33 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? null,
         config: runtimeConfig,
       });
+      // TASK-007 (BL-009): playbook resolution merges into the same field
+      // bundle the hook spreads into routeSummary — hook and helper emit the
+      // identical playbookId/workGroup. Missing registry degrades to
+      // playbookId: null (the state still carries the field for parity).
+      const playbook = { playbookId: null, workGroup: null, playbookReason: null, playbookLoad: null };
+      try {
+        const registry = await loadPlaybookRegistry();
+        if (registry && typeof registry.resolvePlaybookRoute === 'function') {
+          const resolution = await registry.resolvePlaybookRoute({
+            promptText: routingContext.promptText || '',
+            commandText: routingContext.commandText || '',
+            targetFile: routingContext.targetFile || null,
+            executionMode: routingContext.executionMode || null,
+            intentMode: routingContext.intentMode || null,
+            escalationTriggers: fields?.escalationTriggers ?? [],
+            projectRoot,
+            homeDir: os.homedir(),
+          });
+          playbook.playbookId = resolution.playbookId ?? null;
+          playbook.workGroup = resolution.workGroup ?? null;
+          playbook.playbookReason = resolution.reason ?? null;
+          playbook.playbookLoad = resolution.playbookLoad ?? null;
+        }
+      } catch {
+        playbook.playbookReason = 'registry-error';
+      }
+      return { ...fields, ...playbook };
     } catch {
       return null; // resolver failure must never break routing
     }
@@ -425,6 +473,20 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       if (fields[key] != null
           && (!onlyMissing || routeSummary[key] === undefined || routeSummary[key] === null)) {
         routeSummary[key] = fields[key];
+      }
+    }
+    // TASK-007 (BL-009): playbook fields always land (null included) so hook
+    // state and helper state carry the identical playbookId/workGroup shape.
+    if (fields.playbookId !== undefined || fields.workGroup !== undefined) {
+      if (!onlyMissing || routeSummary.playbookId === undefined) {
+        routeSummary.playbookId = fields.playbookId ?? null;
+        routeSummary.workGroup = fields.workGroup ?? null;
+      }
+      if (routeSummary.playbookReason === undefined) {
+        routeSummary.playbookReason = fields.playbookReason ?? null;
+      }
+      if (routeSummary.playbookLoad === undefined) {
+        routeSummary.playbookLoad = fields.playbookLoad ?? null;
       }
     }
   }
@@ -2481,6 +2543,12 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       executionScores: routeSummary.executionScores || null,
       approachSelector: routeSummary.approachSelector || null,
       executionContract: routeSummary.executionContract || null,
+      // TASK-007 (BL-009): playbook fields survive compaction — identical
+      // playbookId/workGroup to what route-task.mjs compactRouteSummary emits.
+      playbookId: routeSummary.playbookId ?? null,
+      workGroup: routeSummary.workGroup ?? null,
+      ...(routeSummary.playbookReason ? { playbookReason: routeSummary.playbookReason } : {}),
+      ...(routeSummary.playbookLoad ? { playbookLoad: routeSummary.playbookLoad } : {}),
       completionState: routeSummary.completionState || null,
       continuationState: routeSummary.continuationState || null,
       delegateHint: routeSummary.delegateHint || null,
@@ -2557,7 +2625,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       candidateModes: candidateModes.slice(0, 3),
       nextActionType: routeSummary.nextActionType || null,
       nextMilestone: routeSummary?.continuationState?.nextMilestone || null,
-      repeatCount: routeSummary?.continuationState?.repeatCount || null,
+      // TASK-007 (BL-009): playbook route fields — identical to the helper's
+      // buildRouteAuditEntry; BL-010/011/012 read playbookId off the route row.
+      playbookId: routeSummary.playbookId ?? null,
+      workGroup: routeSummary.workGroup ?? null,
+      playbookLoad: routeSummary.playbookLoad ?? null,
       rescueMode: routeSummary?.continuationState?.rescueMode || null,
       wideningBlocked: routeSummary?.continuationState?.wideningBlocked || null,
     };

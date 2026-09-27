@@ -26,3 +26,6 @@ Consistency enforced by `tests/consistency/hostCapabilityMatrix.test.js` — edi
 - Claude Code rows: `tests/integration/installPipeline.test.js`, `tests/integration/artifactReferenceIntegrity.test.js`, `tests/consistency/{instructionRender,mappingFingerprint}.test.js`, `tests/hooks/{skillRouterHook,reinjectContextHook,stopCoordinator}.test.js`, `tests/core/repairBrokenHooks.test.js`.
 - Codex `tested` rows: `tests/integration/installPipeline.test.js` (asserts `.codex/settings*.json`, `AGENTS.md` artifacts).
 - omp rows: `tests/consistency/ompAgentParity.test.js`, `tests/consistency/ompCommandParity.test.js`, `tests/hooks/ompHookBridge.test.js`.
+- Codex ceiling (TASK-006, BL-008): `advisoryContract` block in the manifest —
+  instruction-mediated routing is the only codex path, outcome records carry
+  `enforcement: advisory`, and no CX cell may claim `PROVEN LIVE`.

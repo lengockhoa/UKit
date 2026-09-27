@@ -1,0 +1,282 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// C84 TASK-007 (BL-009 + BL-012): playbookId route emission end-to-end.
+//  - 13-prompt fixture (10 playbook + 3 non-playbook) — ≥8/13 precision gate;
+//  - hook-vs-helper parity: skill-router-state.json + route-audit carry the
+//    identical playbookId the canonical resolver emits (M03-class regression);
+//  - investigation.md contract: DRAFTS verbatim body, lanes, zero-mutation
+//    contract, `unverified` enum, `Reply:` anchor contract.
+
+import { resolvePlaybookId } from '../../src/index/playbookRegistry.js';
+import { deriveTaskRoute } from '../../src/index/taskRouting.js';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const SKILL_ROUTER_HOOK = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh');
+const MIRROR_INDEX_DIR = path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'index');
+const INVESTIGATION_PLAYBOOK = path.join(REPO_ROOT, 'template_user', 'playbooks', 'investigation.md');
+
+let tmpDir;
+let homeDir;
+let projectRoot;
+
+async function writePlaybook(dir, name, content) {
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, name), content, 'utf8');
+}
+
+const frontmatter = (id, lanes) => `---\nid: ${id}\nlanes: ${lanes}\n---\n`;
+
+async function stageBuiltinPlaybooks(builtinDir) {
+  await writePlaybook(builtinDir, 'bug-fix.md', `${frontmatter('bug-fix', '[find-cause]')}bug body\n`);
+  await writePlaybook(builtinDir, 'issue-implementation.md',
+    `${frontmatter('issue-implementation', '[local-build, shared-edit, map-impact]')}impl body\n`);
+  await writePlaybook(builtinDir, 'investigation.md',
+    `${frontmatter('investigation', '[find-cause, map-impact]')}inv body\n`);
+  await writePlaybook(builtinDir, 'small-feature.md',
+    `${frontmatter('small-feature', '[local-fix, local-build]')}sf body\n`);
+}
+
+beforeEach(async () => {
+  tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-playbook-routing-'));
+  homeDir = path.join(tmpDir, 'home');
+  projectRoot = path.join(tmpDir, 'project');
+});
+
+afterEach(async () => {
+  await fs.rm(tmpDir, { recursive: true, force: true });
+});
+
+// GAP M01 / E-0x fixture — 10 playbook prompts + 3 non-playbook prompts.
+// "Expected" is the ARCH §Routing Decision Table group; `playbookId: null`
+// expectation means the row resolves but the file is unregistered this cycle
+// (degrade path) OR no row matches (non-playbook).
+const FIXTURE = [
+  { name: 'bug-fix defect report', prompt: 'fix the Save button', playbookId: 'bug-fix', workGroup: 'bug-fix' },
+  { name: 'bug-fix reproducible defect (vi)', prompt: 'fix nút Save không hoạt động', playbookId: 'bug-fix', workGroup: 'bug-fix' },
+  { name: 'bug-fix flaky spec (test harness discriminates from forensics)', prompt: 'the checkout spec fails about 1 run in 5', playbookId: 'bug-fix', workGroup: 'bug-fix' },
+  { name: 'investigation how-question', prompt: 'how does the router pick a lane', playbookId: 'investigation', workGroup: 'investigation' },
+  { name: 'investigation confusable pair 4', prompt: 'why does Save fail', playbookId: 'investigation', workGroup: 'investigation' },
+  { name: 'feature-implementation articulated contract', prompt: 'implement OAuth login flow', playbookId: 'feature-implementation', workGroup: 'feature-implementation' },
+  { name: 'feature-implementation escalation trigger', prompt: 'add a reset-all-user-data button to settings', playbookId: 'feature-implementation', workGroup: 'feature-implementation' },
+  { name: 'small-feature single surface', prompt: 'add a copy button to the toast', playbookId: 'small-feature', workGroup: 'small-feature' },
+  { name: 'small-feature confusable pair 1', prompt: 'create a login form', playbookId: 'small-feature', workGroup: 'small-feature' },
+  { name: 'small-feature update ask', prompt: 'update the footer links', playbookId: 'small-feature', workGroup: 'small-feature' },
+  // Non-playbook prompts — no table row must claim them (false-block = 0).
+  { name: 'non-playbook summary', prompt: 'summarize this repo', playbookId: null, workGroup: null },
+  { name: 'non-playbook delivery', prompt: 'push to git', playbookId: null, workGroup: null },
+  { name: 'non-playbook vague', prompt: 'make the list better', playbookId: null, workGroup: null },
+];
+
+describe('playbook fixture routing (GAP M01 / E-0x)', () => {
+  let builtinDir;
+  beforeEach(async () => {
+    builtinDir = path.join(tmpDir, 'builtin-playbooks');
+    await stageBuiltinPlaybooks(builtinDir);
+  });
+
+  it('resolves ≥8/13 expected playbookIds — and reports per-row results', async () => {
+    let correct = 0;
+    const misses = [];
+    for (const row of FIXTURE) {
+      const resolution = await resolvePlaybookId({
+        promptText: row.prompt,
+        executionMode: 'local-fix',
+        escalationTriggers: row.prompt.includes('reset-all-user-data')
+          ? ['destructive-action']
+          : [],
+        projectRoot,
+        homeDir,
+        builtinDir,
+      });
+      if (resolution.playbookId === row.playbookId) {
+        correct += 1;
+      } else {
+        misses.push(`${row.name}: expected ${row.playbookId}, got ${resolution.playbookId} (${resolution.reason ?? 'ok'})`);
+      }
+    }
+    expect(misses, `misses:\n${misses.join('\n')}`).toEqual([]);
+    expect(correct).toBeGreaterThanOrEqual(8);
+  });
+
+  it('workGroup follows the resolved playbookId group', async () => {
+    const builtinDir2 = path.join(tmpDir, 'builtin-playbooks');
+    for (const row of FIXTURE) {
+      const resolution = await resolvePlaybookId({
+        promptText: row.prompt,
+        executionMode: 'local-fix',
+        escalationTriggers: row.prompt.includes('reset-all-user-data')
+          ? ['destructive-action']
+          : [],
+        projectRoot,
+        homeDir,
+        builtinDir: builtinDir2,
+      });
+      expect(resolution.workGroup ?? null, row.name).toBe(row.workGroup);
+    }
+  });
+});
+
+describe('helper path emission (taskRouting.js)', () => {
+  it('deriveTaskRoute emits playbookId/workGroup on routeSummary', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: projectRoot,
+      homeDir,
+      promptText: 'fix the Save button',
+      commandText: '',
+      useIndexedContext: false,
+    });
+    expect(route.routeSummary.playbookId).toBe('bug-fix');
+    expect(route.routeSummary.workGroup).toBe('bug-fix');
+    expect(route.routeSummary.playbookLoad ?? null).toBeNull();
+  });
+
+  it('investigation prompt emits playbookId: investigation', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: projectRoot,
+      homeDir,
+      promptText: 'how does the router pick a lane',
+      commandText: '',
+      useIndexedContext: false,
+    });
+    expect(route.routeSummary.playbookId).toBe('investigation');
+    expect(route.routeSummary.workGroup).toBe('investigation');
+  });
+
+  it('non-playbook prompt emits playbookId: null — false-block 0', async () => {
+    const route = await deriveTaskRoute({
+      rootDir: projectRoot,
+      homeDir,
+      promptText: 'push to git',
+      commandText: '',
+      useIndexedContext: false,
+    });
+    expect(route.routeSummary.playbookId).toBeNull();
+    expect(typeof route.routeSummary.playbookReason).toBe('string');
+  });
+});
+
+describe('hook path emission parity (case 6)', () => {
+  async function stageMirrorIndex(root) {
+    const indexDir = path.join(root, '.claude', 'ukit', 'index');
+    await fs.mkdir(path.join(indexDir, 'lib'), { recursive: true });
+    await fs.mkdir(path.join(root, '.claude', 'skills'), { recursive: true });
+    for (const file of ['route-resolver.mjs', 'playbook-registry.mjs', 'route-catalog.mjs']) {
+      await fs.copyFile(path.join(MIRROR_INDEX_DIR, file), path.join(indexDir, file));
+    }
+    await fs.copyFile(
+      path.join(MIRROR_INDEX_DIR, 'lib', 'index-core.mjs'),
+      path.join(indexDir, 'lib', 'index-core.mjs'),
+    );
+    // index-core.mjs → runtime/token-utils.mjs → async-lock.mjs chain.
+    const runtimeDir = path.join(root, '.claude', 'ukit', 'runtime');
+    await fs.mkdir(runtimeDir, { recursive: true });
+    for (const file of ['token-utils.mjs', 'async-lock.mjs']) {
+      await fs.copyFile(
+        path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', file),
+        path.join(runtimeDir, file),
+      );
+    }
+
+    // The hook routes only when a skill scores > 0.
+    for (const skill of ['debugging-toolkit']) {
+      const skillDir = path.join(root, '.claude', 'skills', skill);
+      await fs.mkdir(skillDir, { recursive: true });
+      await fs.writeFile(path.join(skillDir, 'SKILL.md'), `# ${skill}\n`, 'utf8');
+    }
+    // Registered playbooks at project tier (resolve order top).
+    await writePlaybook(path.join(root, '.ukit', 'playbooks'), 'bug-fix.md',
+      `${frontmatter('bug-fix', '[find-cause]')}bug body\n`);
+    await writePlaybook(path.join(root, '.ukit', 'playbooks'), 'investigation.md',
+      `${frontmatter('investigation', '[find-cause, map-impact]')}inv body\n`);
+  }
+
+  function runHook({ cwd, input }) {
+    return execFileSync(SKILL_ROUTER_HOOK, [], {
+      cwd,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: cwd, UKIT_HOOK_DEADLINE_MS: '15000' },
+      input: JSON.stringify(input),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+  }
+
+  it('skill-router-state.json + route-audit carry the helper-identical playbookId', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project');
+    await stageMirrorIndex(hookRoot);
+    const promptText = 'fix the Save button';
+
+    runHook({ cwd: hookRoot, input: { prompt: promptText } });
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    const audit = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.ukit', 'storage', 'cache', 'route-audit.json'), 'utf8'),
+    );
+
+    const canonical = await resolvePlaybookId({
+      promptText,
+      executionMode: state.routeSummary?.executionMode ?? null,
+      escalationTriggers: [],
+      projectRoot: hookRoot,
+      homeDir,
+      builtinDir: path.join(REPO_ROOT, 'template_user', 'playbooks'),
+    });
+    expect(canonical.playbookId).toBe('bug-fix');
+
+    // The hook surface must carry the identical fields — pre-TASK-007 the hook
+    // emitted no playbookId at all (the split-brain regression this task fixes).
+    expect(state.routeSummary?.playbookId).toBe(canonical.playbookId);
+    expect(state.routeSummary?.workGroup).toBe(canonical.workGroup);
+    const entry = (audit.entries ?? [])[0] ?? {};
+    expect(entry.playbookId).toBe(canonical.playbookId);
+    expect(entry.workGroup).toBe(canonical.workGroup);
+  });
+
+  it('a fix-instrumented investigation prompt emits playbookId: investigation', async () => {
+    const hookRoot = path.join(tmpDir, 'hook-project-2');
+    await stageMirrorIndex(hookRoot);
+    const promptText = 'triage: why does the save button fail';
+
+    runHook({ cwd: hookRoot, input: { prompt: promptText } });
+
+    const state = JSON.parse(
+      await fs.readFile(path.join(hookRoot, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'),
+    );
+    expect(state.routeSummary?.playbookId).toBe('investigation');
+    expect(state.routeSummary?.workGroup).toBe('investigation');
+  });
+});
+
+describe('investigation playbook contract (BL-012)', () => {
+  it('file ships with the DRAFTS frontmatter and zero-mutation contract', async () => {
+    const raw = await fs.readFile(INVESTIGATION_PLAYBOOK, 'utf8');
+    expect(raw.startsWith('---\n')).toBe(true);
+    expect(raw).toContain('id: investigation');
+    expect(raw).toContain('lanes: [find-cause, map-impact]');
+    expect(raw).toContain('git status');
+    expect(raw).toContain('unverified');
+    expect(raw).toContain('Reply:');
+    expect(raw).toContain('`path:symbol`');
+    expect(raw).toContain('Ask the human');
+  });
+
+  it('registers as playbookId investigation through loadRegistry', async () => {
+    const { loadRegistry } = await import('../../src/index/playbookRegistry.js');
+    const records = await loadRegistry({
+      projectRoot: path.join(tmpDir, 'no-project'),
+      homeDir: path.join(tmpDir, 'no-home'),
+      builtinDir: path.join(REPO_ROOT, 'template_user', 'playbooks'),
+    });
+    const record = records.find((r) => r.playbookId === 'investigation');
+    expect(record).toBeTruthy();
+    expect(record.frontmatterValid).toBe(true);
+    expect(record.lanes).toEqual(['find-cause', 'map-impact']);
+    expect(record.workGroup).toBe('investigation');
+  });
+});

@@ -51,6 +51,16 @@ const LEGACY_ROUTE_SUMMARY_KEYS = [
   'modelRolesBlock',
 ];
 
+// TASK-007 (BL-009): playbook route emission — unconditional per FR-007 on the
+// deriveTaskRoute surface; playbookId/workGroup are null on non-playbook
+// routes, playbookReason names the degrade, playbookLoad flags missing files.
+const PLAYBOOK_ROUTE_KEYS = [
+  'playbookId',
+  'workGroup',
+  'playbookReason',
+  'playbookLoad',
+];
+
 const GROUPED_ROUTE_KEYS = [
   'routeVersion',
   'intent',
@@ -394,7 +404,13 @@ describe('deriveTaskRoute — stage flag end to end', () => {
     });
     expect(route.routeSummary.routeVersion).toBeUndefined();
     expect(route.routeSummary.intent).toBeUndefined();
-    expect(Object.keys(route.routeSummary).sort()).toEqual([...LEGACY_ROUTE_SUMMARY_KEYS].sort());
+    expect(Object.keys(route.routeSummary).sort()).toEqual(
+      [...LEGACY_ROUTE_SUMMARY_KEYS, ...PLAYBOOK_ROUTE_KEYS].sort(),
+    );
+    // FR-007 degrade contract: an informational ask resolves no playbook but
+    // still carries the fields with a logged reason (never an absent field).
+    expect(route.routeSummary.playbookId).toBeNull();
+    expect(route.routeSummary.playbookReason).toBeTruthy();
   });
 
   it('emits grouped fields when config sets routing.routeSchema.stage', async () => {

@@ -9,8 +9,24 @@
 # Consistency enforced by: tests/consistency/engineConformance.test.js
 version: 1
 routeParity:
-  mechanism: shared-mirror   # all engines route through the same route-task.mjs
+  mechanism: shared-resolver   # one route-task.mjs/resolver serves all engines
   evidence: tests/consistency/engineConformance.test.js
+  # TASK-006 (BL-008): invocation is per-host — the file being shared never
+  # meant Codex auto-routes. Only hook hosts invoke it automatically; Codex's
+  # route is instruction-mediated (advisory), so no 'shared-mirror' auto-route
+  # claim survives here.
+  invocation:
+    claude-code: { mode: hook,        note: 'hooks invoke route-task.mjs automatically on the routed events' }
+    codex:       { mode: instruction, note: 'no hook surface; .codex/README.md instructs running route-task.mjs manually via the .codex/ukit symlink — advisory path' }
+    omp:         { mode: hook,        note: 'omp pre-hook bridge drives the same routing path' }
+# TASK-006 (BL-008): the Codex advisory-fallback contract. On Codex every
+# playbook-covered ask resolves to a measured live path or this advisory
+# fallback — UKit never claims enforcement it lacks.
+codexAdvisoryContract:
+  playbookFile:        'a routed playbookId resolves to the playbook file ~/.ukit/playbooks/<id>.md'
+  outcomeEnforcement:  'outcome records carry enforcement: advisory (emitted by TASK-005 emitters)'
+  ceiling:             'SHADOW/advisory — Codex caps at advisory; never a live-enforcement claim'
+  prohibition:         'no CX cell or surface may claim PROVEN LIVE'
 classes:
   host-enforced:
     description: hook can hard-block (PreToolUse deny, Stop gate, hook deadlines)

@@ -168,12 +168,15 @@ describe('listPlaybooks', () => {
     expect(rows.every((row) => ['builtin', 'user', 'project'].includes(row.source))).toBe(true);
   });
 
-  it('lists builtins only when no playbook dirs exist', async () => {
+  it('lists packaged builtins when no playbook dirs exist', async () => {
     const rows = await listPlaybooks({
       projectRoot: path.join(tmpDir, 'empty-project'),
       homeDir: path.join(tmpDir, 'empty-home'),
     });
-    expect(rows.length).toBe(Object.keys(WORKFLOW_POLICIES).length);
+    // TASK-007: template_user/playbooks files resolve as builtin — the inline
+    // constant table plus every shipped file (investigation).
+    expect(rows.length).toBeGreaterThanOrEqual(Object.keys(WORKFLOW_POLICIES).length);
     expect(rows.every((row) => row.source === 'builtin')).toBe(true);
+    expect(rows.some((row) => row.id === 'investigation')).toBe(true);
   });
 });

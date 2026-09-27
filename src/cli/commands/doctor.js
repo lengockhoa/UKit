@@ -30,6 +30,7 @@ import { inspectHookChainHealth } from '../../core/hookChainDoctor.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from '../../core/opencodeSteer.js';
 import { buildUserPaths } from '../../core/userPaths.js';
 import { loadPlaybooks } from '../../core/userPlaybooks.js';
+import { loadRegistry } from '../../index/playbookRegistry.js';
 import { userMemoryStats } from '../../core/memory/userMemory.js';
 
 import { resolveSeamStages } from '../../core/observability/rollout.js';
@@ -553,6 +554,21 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
     console.log(
       `[UKit] User layer: present (${userPaths.userRoot}) | config: ${userConfigState} | playbooks: ${userPlaybooks.size} | memory records: ${userStats.total}`,
     );
+  }
+
+  // FR-007 (TASK-007 / BL-009) — playbook registry health. Advisory only:
+  // malformed playbook files are skipped at registry load and the route falls
+  // back to mode-only — the doctor is where the skip becomes visible.
+  try {
+    const registryRecords = await loadRegistry({ projectRoot, homeDir });
+    const registered = registryRecords.filter((record) => record.frontmatterValid);
+    const malformed = registryRecords.filter((record) => record.frontmatterValid === false);
+    console.log(`[UKit] Playbook registry: ${registered.length} registered (${registered.map((r) => r.playbookId).sort().join(', ') || 'none'})`);
+    for (const record of malformed) {
+      console.warn(`[UKit] Warning: skipping malformed playbook ${record.file} (${record.reason})`);
+    }
+  } catch (error) {
+    console.warn(`[UKit] Warning: playbook registry scan failed (${error?.message ?? error})`);
   }
 
   // TASK-016 / SPEC §5 DF2-FR16 — flight-recorder health read cold from disk.

@@ -37,3 +37,13 @@ hosts:
     owner-file-injection:    { state: unknown }
     settings-env:            { state: observed,  note: 'template_project/.omp/config.yml modelRoles reviewed by ompAgentParity' }
     context-files:           { state: observed,  note: 'omp consumes AGENTS.md/CLAUDE.md context layer; no dedicated test' }
+
+# TASK-006 (BL-008): advisory-fallback contract for hosts without a hook
+# surface. Task routing reaches Codex only instruction-mediately — the
+# `.codex/ukit` symlink ships the shared route-task.mjs, but nothing invokes
+# it automatically, so no codex capability cell may rise above what
+# docs/pstack/c84/codex-capability-probe.md measured.
+advisoryContract:
+  ceiling: 'SHADOW/advisory — codex cells stay ≤ observed unless a probe on a host with the codex CLI promotes them; never a live-enforcement claim'
+  outcomeEnforcement: 'codex-engine outcome records carry enforcement: advisory (emitted by TASK-005 emitters)'
+  note: 'codex hook/stop/session-start cells stay unknown; instruction-mediated routing via route-task.mjs is the only path and every outcome record on it carries enforcement: advisory — see manifests/engineConformance.yaml codexAdvisoryContract'

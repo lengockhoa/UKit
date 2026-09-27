@@ -1,6 +1,6 @@
 # TASK-006 — Codex no-hook enforcement fallback contract (BL-008)
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `M`
 - Owner: `-`
 - Reviewer: `-`
@@ -88,11 +88,70 @@ TASK-004/007 waves). If Codex-path ledger records need an `enforcement` stamp be
 TASK-005's emitters, prefer stamping inside `record-execution.mjs`/ledger layer
 (TASK-005 files) — discuss in-thread before widening scope.
 
+### 2026-09-27 · executor · omp / devin/swe-2 (C84-E006)
+- `routeParity.mechanism` renamed `shared-mirror → shared-resolver`; the parity
+  that actually holds is the file/resolver, not the invocation mode. New
+  `routeParity.invocation` map records the per-host truth (hook / instruction /
+  hook) so the stale auto-route implication cannot regress silently.
+- `.codex/` dev mirror: none exists in-repo (`.claude/`+`.omp/` are the only
+  gitignored dev mirrors); the shipped copy is `template_project/.codex/
+  README.md` — edited there. `sync-installed-mirror.mjs` doesn't cover
+  `.codex/` (managed prefixes `.claude/`, `.omp/`); populated the worktree
+  mirror once via the sync tool so `--check` runs clean.
+- Ledger `enforcement` stamp on codex-path records: not widened — TASK-005's
+  `buildOutcomeObservedRecord` already derives `advisory` from engine/env; the
+  contract test pins that derivation against the README/manifest wording.
+
 ---
 
 ## Model-Tier Guard Override
 
 OVERRIDE_APPROVED_BY: human
 REASON: Single-model host (devin/swe-2). Standing human-approved override per PLAN.md Model-Tier Guard Override (C52-C79).
+
+
+## Progress
+
+- 2026-09-27T17:05:00+07:00 · milestone: green+verify · last-green: 119/119 task verification files pass; mirror check clean · files: manifests/engineConformance.yaml, manifests/hostCapabilities.yaml, template_project/.codex/README.md, src/cli/commands/doctor.js, docs/ENGINE_CONFORMANCE.md, docs/HOST_CAPABILITY_MATRIX.md, tests/consistency/engineConformance.test.js, tests/cli/doctorCommand.test.js, docs/AI_HANDOFF/INDEX.md, docs/AI_HANDOFF/tasks/TASK-006.md · drift: docs/ENGINE_CONFORMANCE.md + docs/HOST_CAPABILITY_MATRIX.md are the mandatory human mirrors of the two manifest files (Target Files imply them; consistency tests bind manifest↔doc parity); test files are the task-declared Test Files; INDEX/task file updates per protocol.
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:task (C84-E006)
+SUMMARY: Corrected the stale `routeParity: shared-mirror` auto-route claim into per-host invocation truth (codex = instruction-mediated/advisory); added `codexAdvisoryContract` (engineConformance) + `advisoryContract` (hostCapabilities) blocks citing `~/.ukit/playbooks/<id>.md`, `enforcement: advisory`, SHADOW ceiling, no PROVEN LIVE; `.codex/README.md` gained the "Enforcement Ceiling + Playbooks" contract section; `ukit doctor` prints an advisory Codex surface section (install state, .codex/agents + .codex/ukit symlink state via lstat, manifest subagents cell, advisory ceiling) that never moves the exit code.
+TEST_PLAN_FOLLOWED: task §Test Cases — all 4 cases implemented (1+4 in engineConformance.test.js, 2+3 in doctorCommand.test.js)
+FILES_CHANGED:
+  - manifests/engineConformance.yaml: routeParity mechanism + invocation map + codexAdvisoryContract block
+  - manifests/hostCapabilities.yaml: advisoryContract block (ceiling/outcomeEnforcement/note)
+  - template_project/.codex/README.md: "Enforcement Ceiling + Playbooks (Codex contract)" section
+  - src/cli/commands/doctor.js: inspectCodexDirEntry/inspectCodexSurface/printCodexSurfaceSection + section call
+  - docs/ENGINE_CONFORMANCE.md: route-parity + advisory-fallback contract sections (human mirror)
+  - docs/HOST_CAPABILITY_MATRIX.md: codex ceiling evidence pointer
+  - tests/consistency/engineConformance.test.js: validator rules for invocation/contract + 4 BL-008 tests
+  - tests/cli/doctorCommand.test.js: codex surface describe (3 tests)
+  - docs/AI_HANDOFF/INDEX.md: TASK-006 → pending_review
+TESTS_ADDED:
+  - tests/consistency/engineConformance.test.js: routeParity instruction-mediated codex; advisory contract block fields; README↔manifest wording + codex outcome advisory (buildOutcomeObservedRecord); hostCapabilities advisoryContract
+  - tests/cli/doctorCommand.test.js: advisory ceiling + probe capabilities on installed surface; "codex surface not installed" without .codex/; broken .codex/agents symlink
+VERIFICATION:
+  command: npx vitest run tests/consistency/engineConformance.test.js tests/consistency/hostCapabilityMatrix.test.js tests/cli/doctorCommand.test.js tests/cli/hookChainDoctor.test.js tests/core/unattendedDoctor.test.js tests/core/permissionDoctor.test.js
+  result: 119 pass / 0 fail (6 test files)
+  output_excerpt: |
+    ✓ tests/cli/doctorCommand.test.js (55 tests) 1196ms
+    ✓ tests/core/permissionDoctor.test.js (7 tests) 36ms
+    Test Files  6 passed (6)
+         Tests  119 passed (119)
+  command: node bin/ukit doctor | grep -i codex
+  result: prints "Codex surface checks (advisory — never affects exit code)" + "codex surface not installed (no .codex/ directory — run ukit install to add it)"; exit 0
+  command: node scripts/install/sync-installed-mirror.mjs --check
+  result: "ukit mirror check: clean (266 scoped targets)" — after one sync pass to populate the gitignored worktree mirror (.claude/+.omp/ are absent in fresh worktrees; same procedure TASK-005 used)
+RED_OUTPUT: |
+  vitest run (before implementation): 4 failed in engineConformance.test.js (mechanism still 'shared-mirror', no invocation map, no codexAdvisoryContract, README missing contract wording, no hostCapabilities advisoryContract); 3 failed in doctorCommand.test.js (no Codex surface section in output)
+ISSUES:
+  - none blocking. Notes: `.codex/` has no in-repo dev mirror (not in sync scope — managed prefixes are .claude//.omp/); contract test pins README↔manifest↔emitter wording instead. `yarn test` fails in-worktree (no node_modules) — npx vitest used; same binary resolution as sibling executors.
+HANDOFF_TO_REVIEWER: yes — file-based handoff; task marked pending_review in INDEX.md
+NEXT: ready for review
 
 ---

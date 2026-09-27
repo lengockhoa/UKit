@@ -62,3 +62,14 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  - id: user-playbook-investigation
+    type: config
+    sourceTemplate: playbooks/investigation.md
+    targetPath: playbooks/investigation.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core

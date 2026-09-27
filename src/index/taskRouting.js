@@ -14,6 +14,7 @@ import {
 import { resolveModelRoles, readMergedRuntimeConfig, resolveConfigStage } from '../core/runtimeConfig.js';
 import { runShadowDecisions } from '../decision/shadow.js';
 import { resolvePlaybook } from '../core/userPlaybooks.js';
+import { resolvePlaybookRoute } from './playbookRegistry.js';
 import {
   ROUTE_VERSION,
   ROUTE_CONTRACT_VERSION,
@@ -376,6 +377,23 @@ export async function deriveTaskRoute({
     runtimeConfig: resolvedRuntimeConfig,
     resolvedWorkflowPolicy,
   });
+  // TASK-007 (BL-009): playbook resolution rides the same route signals the
+  // shared resolver just derived — the registry degrades to playbookId: null +
+  // reason and never blocks the route. Merged at resolve time so hook and
+  // helper emit the identical playbookId/workGroup.
+  const playbookResolution = await resolvePlaybookRoute({
+    promptText: normalizedPrompt,
+    commandText: normalizedCommand,
+    targetFile: normalizedTarget,
+    executionMode,
+    escalationTriggers: routeSummary?.escalationTriggers ?? [],
+    projectRoot: absoluteRoot,
+    homeDir,
+  });
+  routeSummary.playbookId = playbookResolution.playbookId;
+  routeSummary.workGroup = playbookResolution.workGroup;
+  routeSummary.playbookReason = playbookResolution.reason;
+  routeSummary.playbookLoad = playbookResolution.playbookLoad;
   const approachSelector = routeSummary?.approachSelector ?? null;
 
   // TASK-004 (SPEC §5 FR-008/FR-009): decision-plane hook. Stage resolves via

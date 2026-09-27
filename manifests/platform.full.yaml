@@ -1762,6 +1762,18 @@ items:
     packs:
       - core
 
+  - id: ukit-index-playbook-registry-script
+    type: config
+    sourceTemplate: .claude/ukit/index/playbook-registry.mjs
+    targetPath: .claude/ukit/index/playbook-registry.mjs
+    requires:
+      - ukit-index-route-resolver-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-unic-gateway-script
     type: config
     sourceTemplate: .claude/ukit/index/unic-gateway.mjs
@@ -1830,6 +1842,7 @@ items:
       - ukit-index-unic-decision-script
       - ukit-index-extract-image-script
       - ukit-index-route-resolver-script
+      - ukit-index-playbook-registry-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

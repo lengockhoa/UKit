@@ -796,6 +796,17 @@ export function resumableTaskBoundary(routingContext = {}) {
     : 'no-prompt';
 }
 
+// TASK-007 (BL-009): the escalation-trigger projection the playbook registry's
+// discriminators consume — the floor-raising risk codes that fired, in
+// ROUTE_RISK_REASON_CODES table order. Extracted so both the resolver and the
+// registry derive the identical trigger set from one riskFloor result.
+export function deriveEscalationTriggers(riskFloor = null) {
+  return Array.isArray(riskFloor?.codes)
+    ? riskFloor.codes.filter((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code))
+    : [];
+}
+
+
 // --- TASK-004 (BL-006): the shared resolver entry point -----------------------
 // One call derives the full deterministic field set both router surfaces emit:
 // the helper path folds it into routeSummary inside buildRouteSummary, the hook
@@ -874,9 +885,7 @@ export function deriveRouteFields({
   // Deterministic escalation triggers: the floor-raising codes that fired.
   // TASK-007's playbook discriminator reads these; history/state-driven
   // escalation stays in the route helpers.
-  const escalationTriggers = riskFloor
-    ? riskFloor.codes.filter((code) => ROUTE_RISK_FLOOR_RAISING_CODES.has(code))
-    : [];
+  const escalationTriggers = deriveEscalationTriggers(riskFloor);
 
   // M01.1 C01 groups — present only when routing.routeSchema.stage != 'off'.
   const executionContract = buildExecutionContract(executionMode);

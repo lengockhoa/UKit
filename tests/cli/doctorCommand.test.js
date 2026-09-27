@@ -1039,3 +1039,75 @@ describe('doctor flight recorder', () => {
     expect(parsed.flight_recorder.last_projection.lag_ms).toBeNull();
   });
 });
+
+// ---- TASK-006 (BL-008) — codex surface report -------------------------------
+// The doctor reports the codex surface truthfully: hook-surface absence,
+// .codex/agents symlink state, the subagents cell read from the manifest, and
+// the advisory ceiling. The whole section is advisory — it never touches the
+// exit code, and a project without .codex/ reports "not installed" cleanly.
+describe('runDoctor codex surface (BL-008)', () => {
+  async function seedCodexSurface({ agentsSymlink = true, ukitSymlink = true } = {}) {
+    await fs.mkdir(path.join(tmpDir, '.codex'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.codex', 'README.md'), '# codex readme\n');
+    await fs.writeFile(path.join(tmpDir, '.codex', 'settings.json'), '{}\n');
+    await fs.writeFile(path.join(tmpDir, '.codex', 'settings.local.json'), '{}\n');
+    // codexInstalled triggers the pre-existing AGENTS.md fallback projectCheck —
+    // seed the wired state so the section under test is the only variable.
+    await fs.writeFile(
+      path.join(tmpDir, 'AGENTS.md'),
+      '# agents\n\n## Project Owner Instructions\n\nSee PROJECT_IMPORTANT.md.\n\n## Unattended Completion Loop\n',
+    );
+    if (agentsSymlink) {
+      await fs.mkdir(path.join(tmpDir, '.claude', 'agents'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmpDir, '.claude', 'agents', 'code-reviewer.md'),
+        '---\nname: code-reviewer\n---\n',
+      );
+      await fs.symlink(
+        path.join('..', '.claude', 'agents'),
+        path.join(tmpDir, '.codex', 'agents'),
+      );
+    }
+    if (ukitSymlink) {
+      await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+      await fs.symlink(
+        path.join('..', '.claude', 'ukit'),
+        path.join(tmpDir, '.codex', 'ukit'),
+      );
+    }
+  }
+
+  it('reports the advisory ceiling and probe-grounded capabilities on an installed surface', async () => {
+    await seedRuntime();
+    await seedCodexSurface();
+    const combined = await captureDoctor([]);
+    expect(combined).toContain('Codex surface checks');
+    expect(combined).toContain('no hook surface');
+    expect(combined).toContain('enforcement: advisory');
+    expect(combined).toMatch(/subagents.*observed/);
+    expect(combined).toMatch(/\.codex\/agents.*resolves/);
+    // honest ceiling — never a live-enforcement claim.
+    expect(combined).not.toContain('PROVEN LIVE');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('reports "codex surface not installed" cleanly when .codex/ is absent', async () => {
+    await seedRuntime();
+    const combined = await captureDoctor([]);
+    expect(combined).toMatch(/codex surface not installed|Codex surface: not installed/i);
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('reports a broken .codex/agents symlink without failing the run', async () => {
+    await seedRuntime();
+    await seedCodexSurface({ agentsSymlink: false });
+    // dangling symlink: present entry, dead target.
+    await fs.symlink(
+      path.join('..', '.claude', 'agents'),
+      path.join(tmpDir, '.codex', 'agents'),
+    );
+    const combined = await captureDoctor([]);
+    expect(combined).toMatch(/\.codex\/agents.*broken/);
+    expect(process.exitCode).toBeUndefined();
+  });
+});
