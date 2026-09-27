@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Implement playbook backlog phase 4 — BL-019..BL-026 (measured-reliability tier selection + 7 playbook end-to-end adopters); product code allowed.
+Goal: Implement playbook backlog phases 5-6 — BL-027..BL-033 (autonomous-run, architecture-decision, migration, release, Agent-VM promotion, release-cluster design, prototype); product code allowed.
 Base: main
-Phase: done
-Cursor: cycle-86 complete — 8/8 approved (1 fix round), archived archive/cycle-86/
-Next: next cycle — BL-027..BL-033 (roadmap P5-P6) after measuring C86's P4 GO criteria on live usage
+Phase: plan
+Cursor: C87 planning done — PLAN.md + SPEC.md + 7 task files written; INDEX/ACTIVE updated; task-budget validator 7/7 ok
+Next: P2.5 plan review (code-reviewer REVIEW_TARGET_TYPE=plan on PLAN.md + SPEC.md) → P3 plan commit → implement waves (wave 1: 027/028/029/031/032/033; wave 2: 030)
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2
