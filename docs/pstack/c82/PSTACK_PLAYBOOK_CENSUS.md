@@ -36,7 +36,7 @@ Field notes:
   there but not necessarily in UKit's three engines (Claude Code / Codex / omp).
 - UKit-side anchors: `template_user/playbooks/{bug-fix,issue-implementation}.md` (the only two
   shipped playbooks), `src/core/userPlaybooks.js` (playbook loader, `ukit playbook list|show`,
-  **no router integration** — GROUND_TRUTH_AUDIT Module Status "Playbooks" row + gap #4),
+  **integration exists but narrow** — router consumes `.ukit/playbooks/*.md` via `resolveWorkflowPolicy` (route-task.mjs:5584) for the 2 builtin policies only; GROUND_TRUTH_AUDIT gap #4 corrected),
   `template_project/.claude/skills/` (skill surfaces cited per row).
 
 ## Census

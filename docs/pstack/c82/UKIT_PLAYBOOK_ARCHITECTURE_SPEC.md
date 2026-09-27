@@ -452,7 +452,8 @@ Field inventory per record:
     ]
   },
   "verifications": [
-    { "verificationId": "vf-01JABDC0", "runId": "run-01JABD55", "class": "review-round", "surface": "subagent:code-reviewer", "predicate": "wired into usage flow + states correct", "result": "fail-then-pass", "outputRef": "decisions.tsv#rv-01JABDC0", "ts": "2026-09-27T11:33:44+07:00" }
+    { "verificationId": "vf-01JABDC0", "runId": "run-01JABD55", "class": "review-round", "surface": "subagent:code-reviewer", "predicate": "wired into usage flow + states correct", "result": "fail", "outputRef": "decisions.tsv#rv-01JABDC0", "ts": "2026-09-27T11:33:44+07:00" },
+    { "verificationId": "vf-01JABDC1", "runId": "run-01JABD55", "class": "review-round", "surface": "subagent:code-reviewer", "predicate": "wired into usage flow + states correct (post-fix recheck)", "result": "pass", "outputRef": "decisions.tsv#rv-01JABDC1", "ts": "2026-09-27T11:47:02+07:00" }
   ],
   "evidence": [
     { "evidenceId": "ev-01JABD90", "runId": "run-01JABD55", "class": "surface-check", "surface": "file:src/pages/ProductsPage.tsx", "claim": "SearchList imported and rendered", "result": "pass", "status": "observed", "engine": "omp", "ts": "2026-09-27T11:36:10+07:00" },
@@ -556,7 +557,7 @@ Field inventory per record:
   "run": {
     "runId": "run-01JAC088", "taskId": "task-20260927-e5f6a7b8", "routeId": "rt-01JAC040",
     "playbookId": "autonomous-run", "state": "IN_PROGRESS", "enforcement": "enforced",
-    "resumeOf": "run-01JAC088",
+    "resumeOf": "run-01JABZ77",
     "startedAt": "2026-09-27T15:00:04+07:00",
     "attempts": [
       { "attemptId": "att-run-01JAC088-1", "summary": "migrated 11/34 callers; session compacted", "toolCallCount": 57, "errorCount": 1, "endedAt": "2026-09-27T15:31:20+07:00" },
@@ -577,7 +578,7 @@ Field inventory per record:
     { "evidenceId": "ev-01JAC0B6", "runId": "run-01JAC088", "class": "state-verify", "surface": "file:.ukit/storage/resumable-run/run-01JAC088.json", "claim": "resumable record loaded", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T15:39:55+07:00" },
     { "evidenceId": "ev-01JAC0C0", "runId": "run-01JAC088", "class": "state-verify", "surface": "bash:grep -rn 'oldLogger(' src/", "claim": "worktree confirms 11 done / 23 remaining — resume at 12", "result": "pass", "status": "observed", "engine": "claude-code", "ts": "2026-09-27T15:40:01+07:00" }
   ],
-  "outcome": { "outcomeId": "oc-01JAC0E4", "runId": "run-01JAC088", "routeFingerprint": "fp-log-migrate", "ledgerKey": "ledger-sess-c3", "verdict": "INTERRUPTED", "evidenceIds": ["ev-01JAC0A1"], "cost": { "latencyMs": 1876000, "rounds": 0 }, "reviewActions": [], "ts": "2026-09-27T15:31:22+07:00" }
+  "outcome": { "outcomeId": "oc-01JAC0E4", "runId": "run-01JAC088", "routeId": "rt-01JAC040", "routeFingerprint": "fp-log-migrate", "ledgerKey": "ledger-sess-c3", "verdict": "INTERRUPTED", "evidenceIds": ["ev-01JAC0A1"], "cost": { "latencyMs": 1876000, "rounds": 0 }, "reviewActions": [], "ts": "2026-09-27T15:31:22+07:00" }
 }
 ```
 

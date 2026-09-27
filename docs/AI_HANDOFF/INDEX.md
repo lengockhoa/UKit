@@ -13,7 +13,7 @@ Cycle: C83 — pstack-mechanisms→UKit advisor study + playbook-catalog expansi
 |TASK-002 | Live telemetry / storage measurement re-run | - | S | pending_review | omp:task Exec002-4 | - | tasks/TASK-002.md |
 |TASK-003 | Gap analysis: 13 mechanisms vs audited state | - | L | pending_review | omp:task Exec003-4 | - | tasks/TASK-003.md |
 |TASK-004 | Playbook architecture spec (15 work groups) | - | L | pending_review | omp:task Exec004-4 | - | tasks/TASK-004.md |
-|TASK-005 | Playbook task backlog (10-field format) | - | M | pending_review | omp:task Exec005-3 | - | tasks/TASK-005.md |
+|TASK-005 | Playbook task backlog (10-field format) | - | M | changes_requested | omp:task Exec005-3 | devin/swe-2 | tasks/TASK-005.md |
 |TASK-006 | Eval matrix + routing/behavior fixtures | - | M | pending_review | omp:task Exec006-3 | - | tasks/TASK-006.md |
 |TASK-007 | Playbook roadmap (6 phases) | - | M | pending_review | omp:task Exec007-3 | - | tasks/TASK-007.md |
 |TASK-008 | Advisor report + risks register + STATUS.md pointer | - | M | pending_review | omp:task Exec008-3 | - | tasks/TASK-008.md |

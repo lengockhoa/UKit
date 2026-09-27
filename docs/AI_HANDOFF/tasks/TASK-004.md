@@ -142,3 +142,34 @@ VERIFICATION:
 ISSUES: residual worktree-vs-main delta (~15 files) is the same missing-install-artifact class — a fresh worktree never ran `ukit install`; no failing test exercises docs/pstack or docs/AI_HANDOFF content. Process notes: spec file was briefly written to the main checkout then moved into the worktree (content unchanged); an earlier report draft overwrote the task file once and was restored from the milestone commit + re-appended.
 HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true (unic-smart, mustDifferFromExecutor)
 NEXT: ready for review; INDEX status = pending_review
+
+## Reviewer Verdict
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: devin/swe-2 (Model-Tier Guard Override: host single model; separation by subagent — PLAN.md §Model-Tier Guard Override, standing since C52)
+EXECUTOR_MODEL: devin/swe-2 (omp:Exec004-4)
+PANEL_MEMBER: solo
+AGREEMENT_MAP: -
+VERIFICATION_RERUN:
+  command: task §Verification Commands (all doc-contract greps) + yarn test:release-core in main tree
+  result: doc greps PASS (0 MISSING sections; states=34; actions=28; scenarios=12; json=5/5 JSON.parse-valid; 15/15 groups; policy phrases + INCONCLUSIVE fallback + 8 confusable pairs with distinct discriminators). test:release-core: 5 files/8 tests FAIL — identical to executor-documented pre-existing main baseline (configDocsSync/contextDocsParity/instructionRender/ownersInventory/rollout docs-render drift); zero failures touch docs/pstack or docs/AI_HANDOFF.
+TEST_PLAN_COVERAGE: all-followed — every §Test Cases check re-run by reviewer and passing.
+FINDINGS:
+  critical: none
+  important:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:559 — Worked record 5 `"resumeOf": "run-01JAC088"` self-points at its own runId; Stable IDs defines resumeOf as a pointer to the PRIOR run record. Self-reference breaks the resume-chain invariant TASK-005/TASK-011 will consume. Correct: omit resumeOf (same-run resume) or split into prior-run + resumed-run records.
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:582 — record 5 `outcome` omits `routeId`, which the OutcomeRecord field inventory (:383) lists as required. Correct: add `"routeId": "rt-01JAC040"`.
+  minor:
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md — stepIds in records use `small-feature-s01` but Stable IDs declares shape `pb-<group>-s<nn>`; playbookIds likewise use bare group names vs declared `pb-<group>`. Pick one shape and align (bare group names are fine — then fix the ID-shape table).
+    - file: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md:476 — record 2 verification `"result": "fail-then-pass"` is outside the declared enum `pass|fail|inconclusive`; represent as two receipts (failed review round + post-fix pass) or add the value to the enum.
+    - file: docs/AI_HANDOFF/tasks/TASK-004.md (Executor Report) — TEST_PLAN_FOLLOWED asserts RED via "confirmed" without pasting the failing pre-write check output; acceptable for doc deliverable but weaker than contract — paste output next round.
+NEXT_STATUS_FOR_INDEX: changes_requested
+NOTES: Spec is otherwise rigorous — real path/line citations verified (route-task.mjs:1875, execution-ledger.mjs:80, runtimeConfig.js:379, review-verdict.mjs:29-31), GAP 13×(wire|fix|reuse) + CENSUS 9/6/8/0 tallies both confirmed against source docs, honest Codex parity (coded-not-wired/unverified marked, not smoothed). Fixes are confined to worked-record 5 + ID-shape alignment; no structural rework needed.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: omp (orchestrator inline — fix agent worktree work lost, reapplied directly)
+EXECUTOR_MODEL: devin/swe-2
+RED_OUTPUT: N/A — correction pass on existing doc; findings re-verified against spec text at lines 559-582,455
+Verification Output: resumeOf now points to prior interrupted run (run-01JABZ77); outcome.routeId added (rt-01JAC040); "fail-then-pass" split into vf-01JABDC0 (fail) + vf-01JABDC1 (pass post-fix recheck)
+Status: PASS
+Note: first fix-agent's edits were lost when worktree was removed before its milestone commit; corrections reapplied inline in main tree.

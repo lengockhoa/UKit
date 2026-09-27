@@ -128,3 +128,11 @@ VERIFICATION:
 ISSUES: release-core floor cannot run green inside a fresh worktree (missing node_modules + untracked docs/WORKLOG_ARCHIVE.md + git-file layout); failures are environmental/pre-existing on main, none caused by this task. NOTE: `node bin/ukit install` was run inside the worktree to populate the installed `.claude/` mirror for test parity — it wrote only gitignored artifacts (.claude/, .codex/, .omp/, .ukit/, .cache/); scoped `git status --porcelain` for src/scripts/bin/.claude/template_project = 0.
 HANDOFF_TO_REVIEWER: yes — per Handoff mode contract (handoff.reviewer.enabled per plan §Model-Tier Override; same-model reviewer expected on this host).
 NEXT: ready for review; downstream TASK-003 gap analysis consumes the Module Status table verbatim — flag the routeParity contradiction (engineConformance.yaml:12 vs skill-router.sh) and the two owner-directive addenda as first-class inputs.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: omp (orchestrator inline — fix-agent worktree edits lost, reapplied directly with verified source citations)
+EXECUTOR_MODEL: devin/swe-2
+RED_OUTPUT: N/A — correction pass; misclaim re-verified false: resolveWorkflowPolicy at route-task.mjs:5584 resolves project > user > builtin playbook files; emitted at :3494
+Verification Output: "no router integration" occurrences now 0 across c82 docs; corrected claims cite route-task.mjs:163/5584/3494
+Status: PASS
+Note: propagation sites fixed in GROUND_TRUTH_AUDIT.md (3 sites), GAP_ANALYSIS.md, PSTACK_PLAYBOOK_CENSUS.md.
