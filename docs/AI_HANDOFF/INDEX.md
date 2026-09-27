@@ -23,4 +23,4 @@ Cycle: C86 — playbook backlog phase 4 (BL-019..BL-026)
   autonomous-run, architecture-decision, migration, release, Agent-VM promotion,
   release-cluster design, prototype — gated on C86's P4 outcomes.
 
-Updated: 2026-09-28 (C86 planning)
+Updated: 2026-09-28 (C86 complete — 8/8 approved, 1 fix round; archived archive/cycle-86)

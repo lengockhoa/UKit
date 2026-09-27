@@ -626,3 +626,10 @@ so no non-header line of a moved entry exists in both files.
   - Fix-loop escalation to deeper lane (fingerprint-scoped same-loop join, blocked terminal, routefp-v3)
   - Advisory routing fix: consultShape + verbScanText + conjunction-bounded clause strips across all four twins — consult/no-change turns never mint write-evidence; imperatives and polite-edit-orders keep mutating lanes
 - Pushed to main through 7ebe3fd3. Mirrors clean (272 targets).
+
+## 2026-09-28 — Cycle C86 complete (BL-019..BL-026)
+
+- Tier selection by measured reliability (tierSelection.js + route wiring + receipt).
+- 7 playbooks end-to-end: feature-implementation (rename issue-implementation), refactor, performance, runtime-forensics, session-pickup, verification, skill-evaluation (+manifest seeds).
+- Fix round: routefp-v3 test-replica sync (C85-018 fields), EXPECTED_ITEMS+performance seed, skill-ask routing guard (SKILL_ASK_RE + widened trigger, both twins), scorecard wording, SessionStart budget 50→60.
+- 8/8 approved (7 minor), 1 fix round. Archived docs/AI_HANDOFF/archive/cycle-86/. Queued: BL-027..033 (P5–P6).
