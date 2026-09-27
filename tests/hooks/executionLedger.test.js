@@ -459,3 +459,84 @@ describe('explicitly-approved broad verification satisfies the routed gate (F-15
     expect(result.missingEvidence).toEqual([]);
   });
 });
+
+// --- TASK-C85-016 (BL-016), case 7: +3 per-pair receipt fields -----------------
+// Outcome records gain `implementer`, `reviewer`, `reviewVerdict` — additive and
+// nullable so old ledgers stay valid. The minted outcome descriptor carries the
+// keys always (null by default); payload-supplied pair identities propagate to
+// the emitted `outcome.observed` record for implementer–reviewer tracking.
+import { buildOutcomeObservedRecord } from '../../template_project/.claude/ukit/runtime/observability-emit.mjs';
+
+describe('BL-016 per-pair receipt fields on outcome records (case 7)', () => {
+  const SESSION = 'sess-bl016';
+  let root;
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-bl016-'));
+    fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
+    fs.writeFileSync(
+      path.join(root, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify({ ...ORDINARY_STATE, sessionId: SESSION }),
+    );
+  });
+
+  afterEach(() => {
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  const recordEdit = (extraPayload = {}) => recordExecutionReceipt({
+    projectRoot: root,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Edit',
+      session_id: SESSION,
+      tool_input: { file_path: 'src/a.js' },
+      tool_output: { output: 'done' },
+      ...extraPayload,
+    },
+    harness: 'claude-code',
+  });
+
+  it('the minted outcome descriptor always carries the three keys, null by default', async () => {
+    const result = await recordEdit();
+
+    expect(result.value?.outcome).toBeTruthy();
+    expect(result.value.outcome).toHaveProperty('implementer', null);
+    expect(result.value.outcome).toHaveProperty('reviewer', null);
+    expect(result.value.outcome).toHaveProperty('reviewVerdict', null);
+  });
+
+  it('payload pair identities propagate through to the emitted outcome record', async () => {
+    const result = await recordEdit({
+      implementer: 'unic-code',
+      reviewer: 'claude-opus-4-6',
+      reviewVerdict: 'APPROVED-WITH-MINOR',
+    });
+
+    expect(result.value?.outcome?.implementer).toBe('unic-code');
+    expect(result.value?.outcome?.reviewer).toBe('claude-opus-4-6');
+    expect(result.value?.outcome?.reviewVerdict).toBe('APPROVED-WITH-MINOR');
+
+    const record = buildOutcomeObservedRecord({
+      outcome: result.value.outcome,
+      projectRoot: root,
+      payload: { session_id: SESSION },
+    });
+    expect(record.payload.implementer).toBe('unic-code');
+    expect(record.payload.reviewer).toBe('claude-opus-4-6');
+    expect(record.payload.reviewVerdict).toBe('APPROVED-WITH-MINOR');
+  });
+
+  it('old descriptors without the keys still emit — nullable, additive', () => {
+    const record = buildOutcomeObservedRecord({
+      outcome: { verdict: 'VERIFIED', source: 'legacy' },
+      projectRoot: root,
+      payload: { session_id: SESSION },
+    });
+
+    expect(record.payload.implementer).toBeNull();
+    expect(record.payload.reviewer).toBeNull();
+    expect(record.payload.reviewVerdict).toBeNull();
+    expect(record.payload.verdict).toBe('VERIFIED');
+  });
+});

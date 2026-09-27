@@ -12,6 +12,7 @@ import {
   SUSPICION_SIGNAL_CATALOGUE,
   DEFAULT_REVIEW_ROUND_CAP,
 } from '../../src/index/reviewPolicy.js';
+import { resolveCrossCheckDepth } from '../../src/index/crossCheckMatrix.js';
 
 // ─── 6-task fixture (ARCH Scenarios 1,2,3,5,7,8) ────────────────────────────
 // Three clean tasks must finish; three seeded suspicions must each fire a
@@ -330,5 +331,91 @@ describe('case 9 — review-round accounting, baseline vs policy', () => {
       expect(clean(task).reviewRounds).toBeGreaterThanOrEqual(1);
     }
     expect(policyClean).toBeLessThan(baselineClean);
+  });
+});
+
+// ─── TASK-C85-016 (BL-016): depth-matrix integration ────────────────────────
+// The escalationDepth slot (forward-declared in T-015) consumes
+// resolveCrossCheckDepth output; the crossCheck sub-record input resolves it
+// inside the evaluator. Depth may only RAISE the action floor.
+
+describe('BL-016 — crossCheck depth input wiring', () => {
+  const CASE_B_CROSSCHECK = {
+    riskFloor: { floor: 'none', codes: [] },
+    implementerReliability: 'needs-oversight',
+    evidenceQuality: 'thin',
+    reviewer: { modelFamily: 'different-family' },
+  };
+
+  it('a review-round depth lifts a seeded unwired-component task to independent-review', () => {
+    const seeded = {
+      doneCriteria: [
+        { name: 'component created', status: 'verified' },
+        { name: 'reachable in usage flow', status: 'missing' },
+      ],
+      signals: { 'unwired-component': true },
+      round: 0,
+      cap: DEFAULT_REVIEW_ROUND_CAP,
+    };
+    const withoutDepth = evaluateReviewPolicy(seeded);
+    const withDepth = evaluateReviewPolicy({
+      ...seeded,
+      escalationDepth: resolveCrossCheckDepth(CASE_B_CROSSCHECK),
+    });
+
+    expect(resolveCrossCheckDepth(CASE_B_CROSSCHECK).depth).toBe('review-round');
+    expect(withoutDepth.action).toBe('run-targeted-check');
+    expect(withDepth.action).toBe('independent-review');
+    expect(withDepth.namedCheck).toBeTruthy();
+  });
+
+  it('an escalate depth overrides every cleaner action and survives the round cap', () => {
+    const decision = evaluateReviewPolicy({
+      ...FIXTURE_TASKS[0].input, // clean task that would otherwise finish
+      round: 4,
+      cap: 2,
+      escalationDepth: resolveCrossCheckDepth({ riskFloor: 'high' }),
+    });
+
+    expect(decision.action).toBe('escalate');
+  });
+
+  it('a shallow depth never suppresses a fired suspicion signal', () => {
+    const decision = evaluateReviewPolicy({
+      doneCriteria: [{ name: 'reachable in usage flow', status: 'missing' }],
+      signals: { 'unwired-component': true },
+      fixLoopCount: 3, // same-fingerprint loop already demands escalate
+      escalationDepth: resolveCrossCheckDepth({
+        riskFloor: 'low',
+        implementerReliability: 'trusted',
+        evidenceQuality: 'strong',
+      }),
+    });
+
+    expect(decision.action).toBe('escalate'); // signal outranks depth 'none'
+  });
+
+  it('the crossCheck sub-record input resolves depth inside the evaluator', () => {
+    const viaSubRecord = evaluateReviewPolicy({
+      ...FIXTURE_TASKS[0].input,
+      crossCheck: { riskFloor: 'high' },
+    });
+    const viaExplicit = evaluateReviewPolicy({
+      ...FIXTURE_TASKS[0].input,
+      escalationDepth: resolveCrossCheckDepth({ riskFloor: 'high' }),
+    });
+
+    expect(viaSubRecord.action).toBe(viaExplicit.action);
+    expect(viaSubRecord.action).toBe('escalate');
+  });
+
+  it('an explicit escalationDepth wins over a crossCheck sub-record', () => {
+    const decision = evaluateReviewPolicy({
+      ...FIXTURE_TASKS[0].input,
+      crossCheck: { riskFloor: 'high' },
+      escalationDepth: 'none',
+    });
+
+    expect(decision.action).toBe('finish');
   });
 });

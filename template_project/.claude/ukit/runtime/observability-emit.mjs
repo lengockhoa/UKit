@@ -1049,6 +1049,12 @@ export function buildOutcomeObservedRecord({
     evidenceIds: outcomeStringList(safe.evidenceIds, 32),
     cost: outcomeCost(safe.cost),
     reviewActions: outcomeStringList(safe.reviewActions, 32),
+    // TASK-C85-016 (BL-016): per-pair tracking — nullable, additive. The
+    // join key for implementer↔reviewer outcome-rate measurement
+    // (ARCH §Adaptive Cross-Check calibration).
+    implementer: isNonEmptyString(safe.implementer) ? safe.implementer.slice(0, 96) : null,
+    reviewer: isNonEmptyString(safe.reviewer) ? safe.reviewer.slice(0, 96) : null,
+    reviewVerdict: isNonEmptyString(safe.reviewVerdict) ? safe.reviewVerdict.slice(0, 96) : null,
     enforcement: OUTCOME_ENFORCEMENTS.has(safe.enforcement)
       ? safe.enforcement
       : deriveEnforcement({ engine: engineName, env }),

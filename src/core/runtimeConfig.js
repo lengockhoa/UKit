@@ -226,6 +226,73 @@ function pushStageError(errors, node, label) {
   }
 }
 
+// C85 BL-016 (SPEC FR-004): the closed verification-depth enum the crossCheck
+// overrides may tighten/loosen within — kept here (not imported from
+// src/index/crossCheckMatrix.js) so core never depends on the index layer.
+// The parity test pins this set against the matrix module's CROSS_CHECK_DEPTHS.
+export const VALID_CROSS_CHECK_DEPTHS = new Set(['none', 'runnable', 'review-round', 'escalate']);
+
+// The only keys a bound leaf may carry; every other key inside crossCheck is
+// rejected so a later milestone cannot smuggle an unbounded knob through the
+// maintainer config.
+const CROSS_CHECK_BOUND_KEYS = new Set(['depth', 'minDepth', 'maxDepth']);
+const CROSS_CHECK_SECTION_KEYS = new Set(['enabled', 'byRole', 'byModel']);
+
+// Validates one crossCheck bound leaf or project map. A node carrying any of
+// depth/minDepth/maxDepth IS a bound leaf — its remaining keys must be bound
+// keys too, and every depth value must be in the enum. Otherwise the node is
+// treated as a {project|'*' → bound} map and each value is re-validated.
+function validateCrossCheckBound(errors, node, label) {
+  if (!isPlainObject(node)) {
+    errors.push(`${label} must be an object.`);
+    return;
+  }
+  const carriesBoundKey = Object.keys(node).some((key) => CROSS_CHECK_BOUND_KEYS.has(key));
+  if (carriesBoundKey) {
+    for (const [key, value] of Object.entries(node)) {
+      if (!CROSS_CHECK_BOUND_KEYS.has(key)) {
+        errors.push(`crossCheck.${label}.${key} is not a supported override key (expected depth, minDepth, maxDepth).`);
+      } else if (!VALID_CROSS_CHECK_DEPTHS.has(value)) {
+        errors.push(`crossCheck.${label}.${key} must be one of: ${[...VALID_CROSS_CHECK_DEPTHS].join(', ')}.`);
+      }
+    }
+    return;
+  }
+  for (const [project, leaf] of Object.entries(node)) {
+    validateCrossCheckBound(errors, leaf, `${label}.${project}`);
+  }
+}
+
+// crossCheck section: maintainer-level bounded overrides, shipped ON.
+// Optional-present like routing.* — absent → valid (pre-C85 configs); present
+// → only the reserved keys, enum-constrained depth bounds, no freeform knobs.
+function validateCrossCheck(errors, crossCheck) {
+  if (crossCheck === undefined) return;
+  if (!isPlainObject(crossCheck)) {
+    errors.push('crossCheck must be an object.');
+    return;
+  }
+  for (const key of Object.keys(crossCheck)) {
+    if (!CROSS_CHECK_SECTION_KEYS.has(key)) {
+      errors.push(`crossCheck.${key} is not a supported key (expected enabled, byRole, byModel).`);
+    }
+  }
+  if (crossCheck.enabled !== undefined) {
+    pushBooleanError(errors, crossCheck.enabled, 'crossCheck.enabled');
+  }
+  for (const mapKey of ['byRole', 'byModel']) {
+    const map = crossCheck[mapKey];
+    if (map === undefined) continue;
+    if (!isPlainObject(map)) {
+      errors.push(`crossCheck.${mapKey} must be an object.`);
+      continue;
+    }
+    for (const [name, entry] of Object.entries(map)) {
+      validateCrossCheckBound(errors, entry, `${mapKey}.${name}`);
+    }
+  }
+}
+
 export function buildDefaultRuntimeConfig(overrides = {}) {
   const safeOverrides = isPlainObject(overrides) ? overrides : {};
 
@@ -308,6 +375,17 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       rigor: { stage: 'default' },
       fastPath: { stage: 'default' },
       escalation: { stage: 'default' },
+    },
+    // C85 BL-016 (SPEC FR-004): adaptive cross-check depth overrides.
+    // Maintainer-level config only — no user-facing settings. Bounded
+    // {role|model}×{project} overrides may tighten/loosen the resolved
+    // verification depth within the closed enum (none | runnable |
+    // review-round | escalate); the depth matrix stays the resolver.
+    // Absent/empty maps mean "matrix defaults apply" — the feature ships ON.
+    crossCheck: {
+      enabled: true,
+      byRole: {},
+      byModel: {},
     },
     // C52 M07: `unic-decision` is the owner's local non-LLM Lava/JEV model in
     // UNIC Provider. Its OpenAI-compatible API is transport only, not proof of
@@ -687,6 +765,10 @@ export function validateRuntimeConfig(config) {
       errors.push('router.defaultModel must be a non-empty string.');
     }
   }
+
+  // C85 BL-016: crossCheck bounded overrides — optional-present, schema
+  // bounded to the closed depth enum (VALID_CROSS_CHECK_DEPTHS).
+  validateCrossCheck(errors, config.crossCheck);
 
   // routing.* stage keys are optional-present and additive-namespaced: absent → valid
   // (pre-M01.1 configs); present → each known stage key must hold a reserved stage.

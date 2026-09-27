@@ -1801,6 +1801,21 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/review-policy.mjs
     targetPath: .claude/ukit/index/review-policy.mjs
+    requires:
+      - ukit-index-cross-check-matrix-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # C85 TASK-016 (BL-016): adaptive cross-check depth matrix — resolves
+  # change-risk × implementer-reliability × evidence-quality →
+  # none|runnable|review-round|escalate for the policy's escalationDepth slot.
+  - id: ukit-index-cross-check-matrix-script
+    type: config
+    sourceTemplate: .claude/ukit/index/cross-check-matrix.mjs
+    targetPath: .claude/ukit/index/cross-check-matrix.mjs
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
