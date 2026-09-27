@@ -309,12 +309,11 @@ describe('case 7 (regression): a fresh bounded goal stays autonomous-run-eligibl
       projectRoot,
       homeDir,
     });
-    // The autonomous-run row resolves its workGroup; the file ships in a later
-    // backlog row, so playbookLoad: missing is the honest degrade.
+    // The autonomous-run file ships (C87 TASK-C87-027, BL-027) — the bounded
+    // goal resolves the real playbook, never session-pickup.
     expect(resolution.workGroup).toBe('autonomous-run');
-    expect(resolution.playbookId).toBeNull();
-    expect(resolution.reason).toBe('playbook-missing');
-    expect(resolution.playbookLoad).toBe('missing');
+    expect(resolution.playbookId).toBe('autonomous-run');
+    expect(resolution.playbookLoad).toBeNull();
   });
 
   it('even with a record present, the bounded goal is never session-pickup', async () => {

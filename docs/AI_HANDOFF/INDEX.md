@@ -8,7 +8,7 @@ Cycle: C87 — playbook backlog phases 5–6 (BL-027..BL-033)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C87-027-BL-027 | autonomous-run playbook end-to-end | - | M | ready | - | - | tasks/TASK-C87-027-BL-027.md |
+|TASK-C87-027-BL-027 | autonomous-run playbook end-to-end | - | M | pending_review | C87E027 | - | tasks/TASK-C87-027-BL-027.md |
 |TASK-C87-028-BL-028 | architecture-decision playbook | - | S | ready | - | - | tasks/TASK-C87-028-BL-028.md |
 |TASK-C87-029-BL-029 | migration playbook | - | S | ready | - | - | tasks/TASK-C87-029-BL-029.md |
 |TASK-C87-030-BL-030 | release playbook + shared consolidation | - | M | ready | - | - | tasks/TASK-C87-030-BL-030.md |
