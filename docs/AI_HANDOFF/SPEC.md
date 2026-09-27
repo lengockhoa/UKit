@@ -20,6 +20,23 @@ exactly what work that implies — plus three owner-mandated additions:
 - **Adaptive cross-check** — verification *depth* decided per change-risk × implementer-reliability ×
   evidence-quality, configurable per role/model × project; the rigor dimension of the review policy.
 
+Round-2 owner brief expands scope further (binding owner decisions): UKit's playbook catalog grows
+from the 2 existing playbooks (`template_user/playbooks/bug-fix.md`,
+`template_user/playbooks/issue-implementation.md` — `id:`/`lanes:` frontmatter format) to coverage
+of **15 work groups**: small-feature, feature-implementation, bug-fix, investigation, refactor,
+performance, runtime-forensics, architecture-decision, prototype, migration, verification,
+skill-evaluation, session-pickup, autonomous-run, release. Two groups merge into one physical
+playbook file ONLY with evidence of same trigger/sequence/finish-predicate; merged files keep
+per-group coverage + fixtures. Routing stays natural-language — no forced `/playbook` commands.
+Simple requests complete fast (small-feature fast path; no auto architect/arena/multi-reviewer)
+but may still get ONE targeted cross-check round — model quality is a signal, not a fixed verdict
+by name. Success is defined as: correct route → correct sequence → usable output → surface
+verification → joined outcome — never playbook count or config ON. Engine parity must be honest:
+a playbook is "supported" on an engine only with a real execution path + live test; fallbacks
+documented. Reuse existing lanes/router/ledger/Agent-VM/hooks/decision-plane — do not rebuild UKit.
+Playbooks must be actually USED (router selects, installer ships, engine reads, outcome recorded)
+or the implementation counts as failed.
+
 This cycle produces **docs only**. No product code, no default changes, no flag flips, no publish.
 
 ## 2. Goals
@@ -27,12 +44,17 @@ This cycle produces **docs only**. No product code, no default changes, no flag 
 - A ground-truth audit of UKit's current runtime path whose every claim is anchored to
   `path:symbol` or a pasted command+output, classified per module and per engine
   (Claude Code / Codex / omp).
+- A census of all 23 pstack playbooks (PB-U01..U23, `docs/pstack/uKit_pstack_Master_v6.md`
+  §14937+) with a per-playbook adopt/merge/defer/drop decision and Cursor-dependency fallbacks.
 - A gap analysis of the 10 candidate mechanisms + the 3 owner additions (13 rows), each ending in an
   explicit reuse/fix/wire/replace/drop decision with a falsifying experiment.
-- A unified architecture spec (IDs, task contract, state machine, evidence schema, done criteria,
-  rigor selection, 3-engine parity, safety boundary, fast-path separation, review decision policy,
-  adaptive cross-check matrix, anti-bloat).
-- A phased roadmap with measurable gates, an executable backlog, and an eval/test-matrix design.
+- A unified playbook architecture spec for the 15 work groups: taxonomy, data contracts, state
+  machine, routing decision table, runtime wiring path, failure modes, verification map, review
+  decision policy, adaptive cross-check, routing taxonomy, fast-path separation.
+- File-ready drafts for all 15 playbook files, a routing/behavior fixture corpus with 2 worked
+  sequences, and a playbook×engine integration matrix with honest per-cell status.
+- A phased roadmap with measurable gates, an executable backlog, an eval/test-matrix design,
+  and a risks/open-questions register.
 - A consolidated advisor report + `docs/pstack/STATUS.md` pointer update.
 
 ## 3. Non-goals
@@ -52,7 +74,7 @@ This cycle produces **docs only**. No product code, no default changes, no flag 
 - Owner reads `ADVISOR_REPORT.md` → sees per-mechanism decision + phase plan + backlog → picks a
   phase to fund. Unhappy path: a mechanism marked `unverified` in audit → gap analysis MUST carry
   it as `unverified` and its backlog entry is an *investigation* task, not a fix task.
-- Future planner imports `TASK_BACKLOG.md` → each entry is already in executable format
+- Future planner imports `UKIT_PLAYBOOK_TASKS.md` → each entry is already in executable format
   (§5 format) → drops straight into a later handoff cycle.
 - Evaluator runs `EVAL_MATRIX.md` → has concrete cases, metrics and arm-assignment rules → can
   build the eval harness without re-deriving the design.
@@ -84,16 +106,22 @@ This cycle produces **docs only**. No product code, no default changes, no flag 
   minimal design sketch, cost estimate, failure modes, falsifying experiment. Additionally, each
   routing-relevant row (fast path, review policy, cross-check, mechanism 1 intake/playbook) must
   explicitly answer: **does UKit today conflate the direct/fast path with the handoff pipeline?**
-- FR-004: `docs/pstack/c82/UNIFIED_ARCH_SPEC.md` contains: stable IDs (task/run/session/route/attempt);
-  task contract; module boundaries (router, decision-plane, Agent-VM, adapter, verification,
-  ledger, observability, memory, self-improve); state machine including
-  `INCONCLUSIVE | BLOCKED | FAILED | VERIFIED | INTERRUPTED` + resume; evidence schema; done
-  criteria split (sync pre-reply vs background post-session); rigor selection by risk; honest
+- FR-004: `docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md` contains: stable IDs
+  (task/run/session/route/attempt); task contract; module boundaries (router, decision-plane,
+  Agent-VM, adapter, verification, ledger, observability, memory, self-improve); state machine
+  including `INCONCLUSIVE | BLOCKED | FAILED | VERIFIED | INTERRUPTED` + resume; evidence schema;
+  done criteria split (sync pre-reply vs background post-session); rigor selection by risk; honest
   3-engine parity incl. missing-hook fallbacks; safety boundary (model proposes within
-  code-allowed set; authorization deterministic); anti-bloat rule; **plus four mandated sections:**
-  - **(a) Fast-path separation** — small-feature fast path vs bug-fix fast path: different
+  code-allowed set; authorization deterministic); anti-bloat rule; **plus the round-2 catalog
+  sections:**
+  - **(a) Target taxonomy** — the 15 work groups (small-feature, feature-implementation, bug-fix,
+    investigation, refactor, performance, runtime-forensics, architecture-decision, prototype,
+    migration, verification, skill-evaluation, session-pickup, autonomous-run, release) with
+    per-group trigger summary and an explicit merge table: two groups share one physical file only
+    with evidence of same trigger/sequence/finish-predicate.
+  - **(b) Fast-path separation** — small-feature fast path vs bug-fix fast path: different
     done-criteria (bug fix proves old failure gone; feature proves new behavior appears and works).
-  - **(b) Review decision policy** — evaluated at important checkpoints and before declaring done:
+  - **(c) Review decision policy** — evaluated at important checkpoints and before declaring done:
     minimum inputs (original request, inferred done-criteria, diff, file scope, tool/test output,
     behavioral evidence, agent-stated assumptions, fix-retry history, model×task-type track record
     once joined outcome data exists); finite action outputs `Finish | Run targeted check |
@@ -110,7 +138,7 @@ This cycle produces **docs only**. No product code, no default changes, no flag 
     scenarios**, each with observed signals, decision, named next check, stop rationale — including
     both a simple task needing a cross-check and an apparently-complex task where evidence is
     already sufficient to stop.
-  - **(c) Adaptive cross-check** — the verification-depth dimension of (b). Two independent
+  - **(d) Adaptive cross-check** — the verification-depth dimension of (c). Two independent
     decisions: implementation depth (small work uses fast path, no spec/long architecture process)
     and verification depth (an extra cross-check round may apply even on fast path when the
     implementing model has low measured reliability, the task lacks real-run evidence, or the
@@ -131,7 +159,7 @@ This cycle produces **docs only**. No product code, no default changes, no flag 
     with **≥3 illustrated cases** — (a) small task by trusted model + good checks; (b) small task
     by model needing oversight; (c) high-risk task even by strong model — each naming who checks,
     what, and the end condition.
-  - **(d) Routing taxonomy — handoff is NOT the universal path** — a section distinguishing
+  - **(e) Routing taxonomy — handoff is NOT the universal path** — a section distinguishing
     `direct/fast path` from `handoff pipeline` triggers: simple end-user operations (small asks,
     trivial edits, one-off actions) run directly in-session — no handoff ceremony, no task files,
     no worktree; handoff-fullstack is reserved for work that genuinely needs it (multi-task
@@ -139,35 +167,96 @@ This cycle produces **docs only**. No product code, no default changes, no flag 
     identified+reviewed root cause (not symptom-patching) and a failing-before→passing-after
     proof; features require working-slice evidence. Verification depth then scales with risk per
     the adaptive cross-check matrix — handoff is a routing decision, not a verification quality bar.
-- FR-005: `docs/pstack/c82/PHASED_ROADMAP.md` has exactly 5 phases in brief order
-  (measurement foundation → task contract + minimal playbooks → verification map + evidence gate →
-  review/eval/hillclimb → autonomous run + release verification). Each phase: hypothesis, scope,
-  smallest experiment, measurable acceptance, GO/NO-GO gate, rollback, per-engine impact, cost
-  estimate. Fast path, review policy + cross-check, and routing-taxonomy work get explicit phase
-  placement. Every threshold marked `proposed` with a stated baseline-measurement method — no
-  arbitrary numbers.
-- FR-006: `docs/pstack/c82/TASK_BACKLOG.md` entries use the fixed format (ID | title | type
-  [confirmed-bug-fix | foundation-fix | investigation | new-capability] | spec-ref |
-  depends-on | acceptance | size). Confirmed-bug/foundation fixes are a separate section from new
-  capabilities; where root cause is unproven the entry is `investigation` and precedes any fix
-  entry; entries prefer end-to-end slices; ≥1 entry covers fast-path design + eval criteria
-  (including the routing-taxonomy/handoff-trigger definition); ≥1 entry covers review-policy
-  design (signals + calibration + scenario table); ≥1 entry covers adaptive cross-check (policy
-  matrix + per-role/model×project config schema + outcome tracking).
-- FR-007: `docs/pstack/c82/EVAL_MATRIX.md` covers: small+risky case per first playbooks, ambiguous
-  prompts, no-code tasks, unreproducible bugs, flaky tests, missing hooks, interrupted sessions,
-  concurrent runs, missing outcomes; baseline-vs-proposed comparison; metrics (correct completion,
-  done-claims lacking evidence, route-outcome join by engine, false blocks, latency, tokens,
-  storage, resume success); **measured failure modes: "unnecessary escalation to heavy workflow"
-  (fast path), unnecessary review loops, missed defects, false blocks, review cost vs caught
-  defects, escaped-defect rate, unnecessary-review rate (review policy + cross-check)**;
-  anti-test-soi rules; blind arm assignment where feasible. Simple-ops cases must measure that
-  they do NOT receive handoff overhead (latency, cost, unnecessary-ceremony metric); bug-fix cases
-  must measure that even on the fast path they produce identified root cause +
-  failing-before→passing-after regression evidence.
-- FR-008: `docs/pstack/c82/ADVISOR_REPORT.md` consolidates per-mechanism decisions + phase plan +
-  backlog summary into a readable report; `docs/pstack/STATUS.md` gains a dated C83 pointer block.
-  No other existing pstack file is modified.
+  - **(f) Playbook data contracts** — record schemas for task/run/attempt/playbook/step/route/
+    verification/evidence/outcome, each with a real JSON example; ≥5 complete worked records:
+    small-component pass, small-component review, bug-fix repro before/after, read-only
+    investigation, interrupted+resumed run. Minimal fast-path record vs extended record contrasted.
+  - **(g) Routing decision table** — work-group → lane → playbook mapping with **confusable pairs**
+    (e.g. small-feature vs feature-implementation, babysit-style session-pickup vs autonomous-run)
+    each with a disambiguating rule.
+  - **(h) Runtime wiring path** — discovery → install → route → load → execute → verify → ledger →
+    metrics, named per engine, built from audited real paths (FR-001) plus explicitly marked gaps.
+  - **(i) Failure modes** — unknown playbook, missing file, invalid frontmatter, missing lane,
+    version mismatch, stale mirror, route-to-no-caller playbook — each with defined behavior.
+  - **(j) Verification map** — per playbook: launch / doctor / drive / expected / evidence /
+    cleanup recipe, keyed into the integration matrix (FR-012).
+- FR-005: `docs/pstack/c82/UKIT_PLAYBOOK_ROADMAP.md` has exactly 6 phases in brief order:
+  (1) join/route↔outcome fix; (2) vertical slice — small-feature + bug-fix + investigation on all
+  3 engines; (3) verification map + evidence gate + review policy; (4) expansion —
+  refactor/feature-implementation/performance/session-pickup; (5) eval/hillclimb/
+  architecture-decision/prototype/migration; (6) autonomous-run + release. Each phase: hypothesis,
+  baseline, smallest slice, GO/NO-GO gate, metrics, cost, per-engine parity, rollback, and a
+  removal-if-no-value criterion. Per-playbook-batch release gate: real install tree → natural
+  prompt per engine → observe route/steps/output/evidence → re-run post-update for mirror drift.
+  Every threshold marked `proposed` with a stated baseline-measurement method — no arbitrary
+  numbers. Fast path, review policy + cross-check, and routing-taxonomy work get explicit
+  placement.
+- FR-006: `docs/pstack/c82/UKIT_PLAYBOOK_TASKS.md` entries use a fixed 10-field format:
+  `ID | Title | Type [confirmed-bug-fix | foundation-fix | investigation | new-capability] |
+  Spec-ref | Depends-on | Target files | Acceptance | Verification | Size` — the 10th field is a
+  cost/latency note folded into Acceptance. Confirmed-bug/foundation fixes are a separate section
+  from new capabilities; where root cause is unproven the entry is `investigation` and precedes
+  any fix entry; entries are end-to-end slices (a real user request lands usable output), never
+  library-only layers; ≥1 entry covers fast-path design + eval criteria (including the
+  routing-taxonomy/handoff-trigger definition); ≥1 entry covers review-policy design (signals +
+  calibration + scenario table); ≥1 entry covers adaptive cross-check (policy matrix +
+  per-role/model×project config schema + outcome tracking); ≥1 entry per adopted playbook group
+  wiring it router→installer→engine→outcome.
+- FR-007: `docs/pstack/c82/EVAL_MATRIX.md` covers the brief's 15 test cases (one per work group
+  plus confusable-pair and cross-check cases): small+risky feature, ambiguous prompts, no-code
+  tasks, unreproducible bugs, flaky tests, missing hooks, interrupted sessions, concurrent runs,
+  missing outcomes, plus per-work-group routing cases; baseline-vs-proposed comparison on the
+  same fixture; metrics (correct completion, done-claims lacking evidence, route-outcome join by
+  engine, false blocks, latency, tokens, storage, resume success); **measured failure modes:
+  "unnecessary escalation to heavy workflow" (fast path), unnecessary review loops, missed
+  defects, false blocks, review cost vs caught defects, escaped-defect rate, unnecessary-review
+  rate (review policy + cross-check)**; anti-test-soi rules; blind arm assignment where feasible
+  (A/B blind). NO implementation-mirroring tests — cases assert user-visible outcomes, not
+  internal call shapes. Simple-ops cases must measure that they do NOT receive handoff overhead
+  (latency, cost, unnecessary-ceremony metric); bug-fix cases must measure that even on the fast
+  path they produce identified root cause + failing-before→passing-after regression evidence.
+  **The same file carries `## Fixture Corpus` (FR-011)** — fixtures and cases share the routing
+  table so they ship together.
+- FR-008: `docs/pstack/c82/ADVISOR_REPORT.md` consolidates per-mechanism and per-playbook-group
+  decisions + phase plan + backlog summary into a readable report, **ending with a
+  `## Risks and Open Questions` section (FR-013)**; `docs/pstack/STATUS.md` gains a dated C83
+  pointer block. No other existing pstack file is modified.
+- FR-009: `docs/pstack/c82/PSTACK_PLAYBOOK_CENSUS.md` inventories all 23 pstack playbooks
+  (PB-U01..U23, `docs/pstack/uKit_pstack_Master_v6.md` line 14937+ — corpus access date + source
+  version/commit recorded) with fixed columns: ID | purpose | trigger/example | mandatory sequence |
+  finish condition | evidence expected | cost | when-not-to-use | UKit equivalent |
+  decision (`adopt | merge | defer | drop`) + reason. Cursor-specific dependencies flagged with
+  fallbacks. Every playbook maps to ≥1 of the 15 work groups; every work group has ≥1 covering
+  playbook or an explicit `no-source` gap note.
+- FR-010: `docs/pstack/c82/UKIT_PLAYBOOK_DRAFTS.md` holds file-ready drafts for all 15 work-group
+  playbooks in the `template_user/playbooks/*.md` format (frontmatter `id:` + `lanes:`): purpose +
+  ownership line, triggers + exclusions, ordered steps, skippable steps with reason annotation,
+  redirect conditions, stop/pause conditions, evidence required, `Reply:` contract. Merged files
+  (allowed only with same trigger/sequence/finish-predicate evidence) keep per-group coverage +
+  fixtures noted.
+- FR-011: `docs/pstack/c82/EVAL_MATRIX.md` `## Fixture Corpus` is the routing/behavior fixture
+  corpus (a section inside EVAL_MATRIX, not a separate file): a prompt → route → expected-steps →
+  evidence → expected-outcome matrix covering every work group, including confusable pairs and
+  cross-check-trigger cases. Plus **two worked sequences** — `tạo component danh sách có tìm
+  kiếm` (small-feature) and `fix nút Save không hoạt động` (bug-fix) — each step annotated with
+  the real engine event/caller that fires it, or marked `new adapter to build`.
+- FR-012: `docs/pstack/c82/INTEGRATION_MATRIX.md` is the playbook × engine × runtime-edge matrix.
+  Fixed columns: `playbook_id | source path | manifest/install item | installed path |
+  registry/route key | trigger example | lane IDs | consumer/caller | engine capability/fallback |
+  runtime trace/evidence | verification command | status`. Status enum exactly:
+  `PROVEN LIVE | SOURCE ONLY | CONFIG ONLY | SHADOW | UNSUPPORTED | INCONCLUSIVE`; every `TO BUILD`
+  cell carries a `BL-` task ID from UKIT_PLAYBOOK_TASKS. Also a file-level change map: existing
+  files to modify / new files / deletable files — all with real verified paths.
+- FR-013: `docs/pstack/c82/ADVISOR_REPORT.md` `## Risks and Open Questions` section lists every
+  claim that could not be verified from this repo (pstack-corpus staleness, Cursor-only
+  dependencies, engine gaps, mirror-drift risk, decision-model calibration limits) each with the
+  specific experiment or observation that would resolve it.
+
+Owner economics mandate (binding): the overarching objective is **speed + saved cost + good
+quality**. Every mechanism, playbook, and verification step in the spec/roadmap must be justified
+against its latency/token/cost overhead, not adopted for capability alone. Fast-path economics and
+review-policy cost-vs-caught-defect tradeoffs are first-class acceptance concerns — every
+deliverable that proposes ceremony must state what it buys per unit of cost.
 
 ## 6. Fullstack scope
 
@@ -201,15 +290,17 @@ adoption (including the "does UKit conflate direct path with handoff pipeline?" 
 matrix measures them.
 
 ### Integration
-Doc dependencies only: GAP_ANALYSIS consumes audit+measurement; ARCH_SPEC consumes gap decisions;
-BACKLOG + EVAL_MATRIX consume arch spec; ROADMAP consumes backlog + eval matrix; ADVISOR_REPORT
-consumes all.
+Doc dependencies only: GAP_ANALYSIS + PSTACK_PLAYBOOK_CENSUS consume audit+measurement;
+ARCHITECTURE_SPEC consumes gap decisions + census mappings; DRAFTS + TASKS consume arch spec +
+census; EVAL_MATRIX (+Fixture Corpus) + INTEGRATION_MATRIX consume arch spec + drafts + tasks;
+ROADMAP consumes tasks + eval matrix + integration matrix; ADVISOR_REPORT (+Risks) consumes all.
 ### Security and permissions
 Deliverables must not leak secrets: audit quotes config only after redacting credential-shaped
 values; safety boundary sections keep authorization deterministic (non-model) in both the runtime
 boundary and the review policy (model ranks within a finite allowed set only).
 ### Performance
-N/A — docs. Cost estimates appear in gap analysis + roadmap + eval metrics.
+N/A — docs. Cost estimates appear in gap analysis + roadmap + eval metrics; every ceremony
+proposed must carry its latency/token/cost justification (owner economics mandate).
 ### Observability / logging
 FR-002 measures the existing observability pipeline; no changes.
 ### Deployment and rollback
@@ -218,8 +309,11 @@ Docs only; rollback = revert the doc commit. Roadmap phases each carry a rollbac
 ## 7. Data model
 
 New docs under `docs/pstack/c82/` (new dir — marked `(new)`):
-`GROUND_TRUTH_AUDIT.md`, `TELEMETRY_MEASUREMENT.md`, `GAP_ANALYSIS.md`, `UNIFIED_ARCH_SPEC.md`,
-`TASK_BACKLOG.md`, `EVAL_MATRIX.md`, `PHASED_ROADMAP.md`, `ADVISOR_REPORT.md`.
+`GROUND_TRUTH_AUDIT.md`, `TELEMETRY_MEASUREMENT.md`, `GAP_ANALYSIS.md`,
+`PSTACK_PLAYBOOK_CENSUS.md`, `UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md`, `UKIT_PLAYBOOK_DRAFTS.md`,
+`INTEGRATION_MATRIX.md`, `UKIT_PLAYBOOK_TASKS.md`, `EVAL_MATRIX.md`, `UKIT_PLAYBOOK_ROADMAP.md`,
+`ADVISOR_REPORT.md` — 11 files; the fixture corpus (FR-011) lives as a section inside
+`EVAL_MATRIX.md` and the risks register (FR-013) as a section inside `ADVISOR_REPORT.md`.
 Modified: `docs/pstack/STATUS.md` (one dated block only). No other writes outside
 `docs/AI_HANDOFF/`.
 
@@ -242,6 +336,17 @@ N/A — docs.
 - No independent reviewer available for cross-check → runnable behavioral checks + stated limit;
   self-re-read is not independent review (FR-004c).
 - Review policy environment cannot verify → `Inconclusive` action stating the limit honestly.
+- Two work groups share a trigger/sequence/finish-predicate → merge is ALLOWED into one physical
+  playbook file, but the merged file keeps per-group coverage + fixtures; without that evidence
+  they stay separate (FR-004a, FR-010).
+- pstack playbook depends on a Cursor-only surface → census row names the dependency + the
+  fallback; never silently port (FR-009).
+- Playbook with no real execution path on an engine → integration matrix cell is
+  `UNSUPPORTED`/`SHADOW`/`INCONCLUSIVE`, never claimed supported (FR-012).
+- A work group with no pstack source playbook → census records `no-source` gap; draft is written
+  from the owner brief + UKit conventions (FR-009/FR-010).
+- New mechanism costs more than it saves → roadmap `removal-if-no-value` criterion applies; cheap-
+  but-wrong is worse than absent (owner economics mandate).
 
 ## 11. Test matrix
 
@@ -250,16 +355,30 @@ N/A — docs.
 | doc contract | each deliverable: required section markers present, evidence anchors ≥ floor, forbidden patterns absent (arbitrary thresholds, blank `unverified`) | N/A — doc/research deliverables verified by Verification Commands (grep/file-existence) + `yarn test:release-core` floor per RULES §test-selection; repo has no lint/typecheck script |
 
 ## 12. Acceptance criteria
-
-- [ ] All 8 deliverables exist under `docs/pstack/c82/` + STATUS.md block.
+- [ ] All 11 deliverable files exist under `docs/pstack/c82/` + STATUS.md block.
 - [ ] `grep -cE 'running-real|coded-not-wired|config-only|docs-only|unverified' docs/pstack/c82/GROUND_TRUTH_AUDIT.md` ≥ 9 (one per path segment).
 - [ ] GAP_ANALYSIS decision column covers all 13 mechanism rows.
-- [ ] Arch spec contains fast-path separation, review decision policy (5 finite actions + ≥10
-      scenarios), adaptive cross-check (matrix + ≥3 cases), and routing-taxonomy
-      (direct path vs handoff triggers) sections.
-- [ ] Roadmap has 5 `### Phase` blocks each containing `GO/NO-GO` and `proposed` thresholds.
+- [ ] PSTACK_PLAYBOOK_CENSUS covers all 23 PB-U playbooks, each with adopt/merge/defer/drop + reason; corpus access date/commit recorded.
+- [ ] ADVISOR_REPORT summarizes all 13 mechanism + 23 census decisions and ends with a
+      `## Risks and Open Questions` section where every entry names a resolving experiment.
+- [ ] Arch spec contains: 15-group taxonomy + merge table, fast-path separation, review decision
+      policy (5 finite actions + ≥10 scenarios), adaptive cross-check (matrix + ≥3 cases),
+      routing-taxonomy (direct path vs handoff triggers), data contracts with ≥5 worked JSON
+      records, routing decision table with confusable pairs, runtime wiring path, failure modes,
+      verification map.
+- [ ] UKIT_PLAYBOOK_DRAFTS has ≥1 draft per work group (15), each with `id:`/`lanes:` frontmatter +
+      `Reply:` contract.
+- [ ] EVAL_MATRIX `## Fixture Corpus` covers all 15 work groups + confusable pairs + both worked
+      sequences with real engine events or `new adapter` markers.
+- [ ] INTEGRATION_MATRIX rows use the fixed column list and status enum; every `TO BUILD` cell
+      cites a `BL-` ID; file-level change map names real paths.
+- [ ] Roadmap has 6 `### Phase` blocks each containing `GO/NO-GO`, `proposed` thresholds,
+      `rollback`, `removal-if-no-value`, and the per-playbook-batch release gate.
 - [ ] Eval matrix contains `unnecessary escalation`, `escaped-defect`, `unnecessary-review` modes,
-      all 9 required case classes, and a simple-ops-no-handoff-overhead metric.
+      ≥15 test cases, baseline-vs-proposed on same fixture, simple-ops-no-handoff-overhead
+      metric, and a no-implementation-mirroring rule.
+- [ ] Every roadmap/backlog entry proposing ceremony states its latency/token/cost justification
+      (owner economics mandate).
 - [ ] No diff under `src/`, `scripts/`, `.claude/`, `template_project/`, `bin/` (`git status`).
 - [ ] `yarn test:release-core` green at cycle end.
 
@@ -271,10 +390,17 @@ N/A — docs only.
 
 | Question | Chosen default | Rationale |
 |----------|----------------|-----------|
-| Where do deliverables live? | `docs/pstack/c82/` new subdir | Brief allows planner placement; flat corpus already has 20+ files — a dated cycle dir keeps 8 related docs grouped and linkable from STATUS.md. |
+| Where do deliverables live? | `docs/pstack/c82/` new subdir | Brief allows planner placement; flat corpus already has 20+ files — a dated cycle dir keeps the 11 related docs grouped and linkable from STATUS.md. |
 | Audit machine data thin — still measure? | Yes; report what the machine actually holds | FR-002 treats empty storage as the honest measurement, not a reason to re-cite baselines. |
 | Fast path — separate mechanism row or folded into M01? | Separate row + dedicated arch-spec section | Owner requirement: fast-path verification differs from bug-fix (new behavior appears vs old failure gone); folding would blur the distinct done-criteria. |
 | Review decision policy — new mechanism or part of pstack mechanism (5)? | Separate row; cross-referenced to mechanism 5 | The gap is in *trigger* logic (when to verify), not review execution; merging would hide that. |
+| Census source of truth | Local corpus `docs/pstack/uKit_pstack_Master_v6.md` PB-U01..U23 (line 14937+) | The brief asks for "pstack access date/commit"; the vendored corpus IS UKit's copy of pstack — record its mtime/git info as the access record; no external pstack checkout exists in this repo. |
+| Playbook draft file format | `template_user/playbooks/*.md` convention: frontmatter `id:` + `lanes:`, ownership line, numbered steps, `Reply:` contract | Matches the 2 existing shipped playbooks (bug-fix, issue-implementation) — reuse the real format, not an invented schema. |
+| 15 work groups list | Fixed by owner brief §1: small-feature, feature-implementation, bug-fix, investigation, refactor, performance, runtime-forensics, architecture-decision, prototype, migration, verification, skill-evaluation, session-pickup, autonomous-run, release | Non-negotiable owner decision. |
+| Backlog field format | 10 fields: ID, Title, Type, Spec-ref, Depends-on, Target files, Acceptance, Verification, Size, + cost/latency note folded into Acceptance | Brief §10 mandates a "fixed 10-field format" without enumerating it; this set extends the round-1 7-field format with the fields the brief's slices need (target files, verification command, economics note). |
+| Fixtures + worked sequences | `## Fixture Corpus` section inside `EVAL_MATRIX.md` (not a separate file) | Both consume the same routing table + playbook drafts; folding keeps TASK-006 inside the validator's target-file budget. |
+| Roadmap phase count | 6 phases (owner brief §9 order replaces round-1's 5) | Owner brief enumerates 6 phase groups; round-1's 5-phase order superseded. |
+| Risks register | `## Risks and Open Questions` section inside `ADVISOR_REPORT.md` (not a separate file) | Folding keeps TASK-008 at 2 target files — inside the validator's maxTargetFiles=3 — while FR-013's content requirement is unchanged. |
 | Adaptive cross-check — part of review policy or separate row? | Separate row, specified as the review policy's rigor dimension | Owner frames two independent decisions (implementation depth vs verification depth); separate row keeps the matrix + config schema visible. |
 | Backlog before or after roadmap? | Backlog (TASK-005) before roadmap (TASK-007) | Roadmap phases need concrete entries to size experiments and GO/NO-GO gates. |
 | Thresholds in roadmap | Marked `proposed` + baseline method | Brief forbids arbitrary numbers. |

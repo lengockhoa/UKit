@@ -1,6 +1,6 @@
 # TASK-001 — Ground-truth audit: production call-path trace + module status
 
-- Status: `ready`
+- Status: `pending_review`
 - Size: `L`
 - Owner: `-`
 - Reviewer: `-`
@@ -27,7 +27,7 @@ every module as `running-real | coded-not-wired | config-only | docs-only | unve
 ## Progress
 
 <!-- append milestone entries per RULES.md -->
-
+- 2026-09-27 · milestone: audit-doc-written · last-green: doc-contract greps (sections + enum≥9 + anchors≥9 + per-engine) · files: docs/pstack/c82/GROUND_TRUTH_AUDIT.md · drift: none
 ## Test Cases (REQUIRED — TDD)
 
 Doc/research deliverable — no code-under-test; tests are doc-contract checks run via Verification Commands.
@@ -88,3 +88,43 @@ feeds the gap analysis correctly.
 ---
 
 <!-- Phase 3 executor append `## Executor Report` below this line. -->
+
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:feature-implementer (Exec001-4)
+SUMMARY: Traced UKit's production call path end-to-end across the three engines (Claude Code via `.claude/settings.json` hook chains, omp via `.omp/hooks/pre/ukit-bridge.js`, Codex instruction-only) and wrote `docs/pstack/c82/GROUND_TRUTH_AUDIT.md` with a 25-row per-engine Module Status table (5-value enum), call-path trace with `path:symbol` anchors, per-engine findings, engine-neutral gaps, and a redacted config snapshot. Key ground-truth findings: (1) router split-brain — `skill-router.sh` (auto hook path) never invokes `route-task.mjs` (helper path), so rigor/fastPath/resumable/decision-shadow emissions exist only on the instruction-mediated path; (2) `startLifecycle` (src/core/observability/emit/lifecycle.js:199) has zero production callers — live telemetry flush never arms; (3) `src/core/agentRuntime/*` live lane and `src/decision/{runtimeDecide,runtimeScheduler,runtimeFilter,lease}.js` are coded-not-wired (shadow/fixture consumers only); (4) Codex has no hook/stop surface — ledger, gate, guards all coded-not-wired there (`engineConformance.yaml` degraded cells). Also appended an "Owner directives" addendum section covering the two mid-flight owner directives (everything-ON-by-default promotion map; UKit-as-decision-maker gap list with the deterministic safety-boundary anchors).
+TEST_PLAN_FOLLOWED: task §Test Cases — doc-contract checks executed via Verification Commands (doc deliverable; RED step per below)
+RED_OUTPUT: N/A — new doc. Pre-check evidence the deliverable did not exist: `git show HEAD^:docs/pstack/c82/GROUND_TRUTH_AUDIT.md` → `fatal: path ... exists on disk, but not in 'HEAD^'`; base commit f158c829 has no `docs/pstack/c82/` dir.
+FILES_CHANGED:
+  - docs/pstack/c82/GROUND_TRUTH_AUDIT.md: new deliverable (Call-Path Trace / Module Status / Per-Engine Findings / engine-neutral gaps / config snapshot / owner-directives addendum)
+  - docs/AI_HANDOFF/tasks/TASK-001.md: Progress milestone entry + this report
+TESTS_ADDED: none — doc/research deliverable per §Test Files N/A
+VERIFICATION:
+  command: |
+    test -f docs/pstack/c82/GROUND_TRUTH_AUDIT.md
+    grep -q '## Call-Path Trace' / '## Module Status' / -iE 'per.?engine' docs/pstack/c82/GROUND_TRUTH_AUDIT.md
+    grep -cE 'running-real|coded-not-wired|config-only|docs-only|unverified' → 42 (>=9)
+    grep -cE 'src/|scripts/|\.claude/|\.ukit/storage/' → 58 (>=9)
+    grep -c 'Claude Code' → 11; 'Codex' → 26; 'omp' → 41 (all >=1)
+    grep -niE 'presumably|likely' → 0 hits; empty status cells → 0 (`\|\s*\|` count 0)
+    enum distinctness: running-real 29, coded-not-wired 16, config-only 3, docs-only 5, unverified 6 (all 5 values used)
+    git status --porcelain -- src scripts bin .claude template_project → 0
+    yarn test:release-core  → vitest not found in worktree (no node_modules; worktrees don't carry them)
+    equivalent: ../../node_modules/.bin/vitest run --exclude tests/integration/packageArtifact.test.js
+  result: all doc-contract greps PASS; suite run (post `node bin/ukit install` in worktree): 5867 pass / 13 fail / 5 skipped (412 files)
+  output_excerpt: |
+    Test Files  8 failed | 404 passed (412)
+    Tests  13 failed | 5867 passed | 5 skipped (5880)
+    Failure attribution (verified): 7 identical failures reproduce on the main working tree at the same
+    commit f158c829 (configDocsSync ×2, contextDocsParity, instructionRender ×3, ownersInventory,
+    rollout npm-parity lane ×1 — observed by running the same files under /Volumes/.../UKit with its
+    own node_modules); remaining 5 are worktree-environmental — untracked generated file
+    docs/WORKLOG_ARCHIVE.md absent in fresh worktree (liveStateDocs ×2, docContracts, docRegistry ×1)
+    plus rollout.test.js 'hook suite unaffected' spawn case (worktree git-file layout, no .git/hooks).
+    Zero failures attributable to this change: the diff touches only docs/.
+ISSUES: release-core floor cannot run green inside a fresh worktree (missing node_modules + untracked docs/WORKLOG_ARCHIVE.md + git-file layout); failures are environmental/pre-existing on main, none caused by this task. NOTE: `node bin/ukit install` was run inside the worktree to populate the installed `.claude/` mirror for test parity — it wrote only gitignored artifacts (.claude/, .codex/, .omp/, .ukit/, .cache/); scoped `git status --porcelain` for src/scripts/bin/.claude/template_project = 0.
+HANDOFF_TO_REVIEWER: yes — per Handoff mode contract (handoff.reviewer.enabled per plan §Model-Tier Override; same-model reviewer expected on this host).
+NEXT: ready for review; downstream TASK-003 gap analysis consumes the Module Status table verbatim — flag the routeParity contradiction (engineConformance.yaml:12 vs skill-router.sh) and the two owner-directive addenda as first-class inputs.

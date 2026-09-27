@@ -74,7 +74,7 @@ yarn test:release-core
   `docs/pstack/c82/TELEMETRY_MEASUREMENT.md` `## Results` — exact section names from TASK-001/002.
 - Produces: `docs/pstack/c82/GAP_ANALYSIS.md` `## Mechanism Rows` — 13 `### M<nn>: <name>` blocks,
   each with `Decision: reuse|fix|wire|replace|drop` line — consumed verbatim by TASK-004 (arch
-  spec), TASK-005 (backlog), TASK-007 (roadmap).
+  spec), TASK-005 (backlog), TASK-007 (roadmap), TASK-011 (integration matrix).
 
 ---
 
@@ -84,6 +84,12 @@ yarn test:release-core
 Row numbering: M01–M10 = the 10 brief mechanisms in brief order; M11 = small-feature fast path;
 M12 = review decision policy; M13 = adaptive cross-check. Keep `### M` heading prefix so the
 contract check `grep -c '^### M'` is stable.
+
+Round-2 note: the mechanism-level rows here stay 13 (M01–M13); the *playbook-level* 23-row
+inventory lives in TASK-009's `PSTACK_PLAYBOOK_CENSUS.md`, which runs in the same wave — do not
+consume it here, and do not duplicate its per-playbook adopt/merge/defer/drop decisions. Owner
+economics mandate applies: each row's cost estimate must name the latency/token overhead the
+mechanism would add, not just implementation effort.
 
 ---
 
