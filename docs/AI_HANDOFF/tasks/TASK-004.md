@@ -1,7 +1,6 @@
 # TASK-004 — Playbook architecture spec (15 work groups)
 
-- Status: `ready`
-- Size: `L`
+- Status: `in_progress`
 - Owner: `-`
 - Reviewer: `-`
 - Parent plan: `docs/AI_HANDOFF/PLAN.md` §2, §3
@@ -30,6 +29,8 @@ and the verification map.
 ## Progress
 
 <!-- append milestone entries per RULES.md -->
+
+- 2026-09-27T11:05+07:00 · milestone: spec-drafted · last-green: all doc-contract greps pass (34 state hits, 28 action hits, 12 scenarios, 5 JSON records, 15/15 groups) · files: docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -107,3 +108,37 @@ each JSON example must be *complete* (all required record fields), not illustrat
 verification map is the contract TASK-011's status column answers to. If this task exceeds the
 budget validator, a documented dismissal is acceptable OR split drafts into TASK-010 — the spec
 itself must stay one file.
+## Executor Report
+
+STATUS: DONE
+EXECUTOR_TOOL: omp
+EXECUTOR_MODEL: devin/swe-2
+EXECUTOR_SUBAGENT: omp:Exec004-4 (feature-implementer, worktree `.worktrees/task-004`)
+SUMMARY: Wrote `docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md` — the unified playbook architecture spec binding all core sections (stable IDs, task contract, module boundaries, state machine with INCONCLUSIVE/BLOCKED/FAILED/VERIFIED/INTERRUPTED + resume, evidence schema, sync/background done criteria, rigor by risk, honest 3-engine parity, deterministic safety boundary, anti-bloat) plus all ten mandated sections (a)-(j): 15-group taxonomy + merge table (15 groups -> 15 files, no cross-group merge earned; intra-file PB-U merges listed), fast-path separation (small-feature vs bug-fix done-criteria), review decision policy (5 finite actions, 8-signal suspicion catalogue, calibration plan, 12 scenarios), adaptive cross-check matrix (risk x reliability x evidence, 3 illustrated cases, per-model x project config), routing taxonomy (direct vs handoff trigger boundary + bug-fix root-cause/fix-proof floor + session-history inputs), data contracts (9 record types, 5 complete worked JSON bundles, minimal-vs-extended contrast), routing decision table (15 rows + 8 confusable pairs with discriminators), runtime wiring per engine (every edge GTA-anchored or TO BUILD), failure modes, verification map keyed to TASK-011.
+TEST_PLAN_FOLLOWED: task §4 doc-contract checks — doc/research deliverable, no code-under-test (RED = pre-write checks failing on absent file; confirmed)
+FILES_CHANGED:
+  - docs/pstack/c82/UKIT_PLAYBOOK_ARCHITECTURE_SPEC.md: new deliverable (77.5KB, all sections)
+  - docs/AI_HANDOFF/tasks/TASK-004.md: status in_progress, progress milestone, this report
+  - docs/AI_HANDOFF/INDEX.md: TASK-004 -> pending_review
+TESTS_ADDED:
+  - N/A — doc deliverable verified by Verification Commands
+VERIFICATION:
+  command: section/phrase/count greps from the task Verification Commands
+  result: PASS — 0 MISSING sections; policy phrases OK (fast-path, review decision policy, adaptive cross-check, "handoff pipeline is not universal" + trigger boundary); 34 state hits (>=5); 28 action hits (>=5); 12 `#### Scenario` (>=10); 5 ```json blocks (>=5, all JSON.parse-valid); 15/15 work groups present; 8 confusable pairs each with distinct discriminator values; 8 cross-check keyword hits (>=3)
+  output_excerpt: |
+    === sections done ===  (no MISSING lines)
+    policy phrases OK
+    === states: 34
+    === actions: 28
+    === scenarios: 12
+    === json: 5   (blocks 1-5 valid)
+    === groups: groups done  (no MISSING GROUP lines)
+  command: yarn test:release-core
+  result: docs-only diff (docs/pstack/c82/ + docs/AI_HANDOFF/) — suite result is environmental in a fresh worktree. Measured: worktree without install artifacts 43 files/77 tests fail → after linking node_modules + .claude/* + .codex + .omp from the main checkout: 20 files/25 tests fail; main-checkout baseline at the same commit fails 5 files/8 tests pre-existing (configDocsSync, contextDocsParity, instructionRender, ownersInventory, rollout — rollout fails on pre-existing `yarn docs:render:check` DRIFT in CLAUDE.md/AGENTS.md on main, unrelated to this doc). Spot-check proof of the environmental class: tests/hooks/skillRouterHook.test.js went 44/45 → 45/45 once `.claude/hooks` was linkable. Zero failing test reads docs/pstack or docs/AI_HANDOFF content.
+  output_excerpt: |
+    worktree final: Test Files 20 failed | 392 passed (412); Tests 25 failed | 5756 passed | 2 skipped
+    main baseline:  Test Files 5 failed | 407 passed (412); Tests 8 failed | 5908 passed
+    rollout.test.js fails on both checkouts (yarn docs:render:check → DRIFT CLAUDE.md / DRIFT AGENTS.md on main)
+ISSUES: residual worktree-vs-main delta (~15 files) is the same missing-install-artifact class — a fresh worktree never ran `ukit install`; no failing test exercises docs/pstack or docs/AI_HANDOFF content. Process notes: spec file was briefly written to the main checkout then moved into the worktree (content unchanged); an earlier report draft overwrote the task file once and was restored from the milestone commit + re-appended.
+HANDOFF_TO_REVIEWER: yes — handoff.reviewer.enabled=true (unic-smart, mustDifferFromExecutor)
+NEXT: ready for review; INDEX status = pending_review
