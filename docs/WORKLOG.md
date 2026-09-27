@@ -633,3 +633,9 @@ so no non-header line of a moved entry exists in both files.
 - 7 playbooks end-to-end: feature-implementation (rename issue-implementation), refactor, performance, runtime-forensics, session-pickup, verification, skill-evaluation (+manifest seeds).
 - Fix round: routefp-v3 test-replica sync (C85-018 fields), EXPECTED_ITEMS+performance seed, skill-ask routing guard (SKILL_ASK_RE + widened trigger, both twins), scorecard wording, SessionStart budget 50→60.
 - 8/8 approved (7 minor), 1 fix round. Archived docs/AI_HANDOFF/archive/cycle-86/. Queued: BL-027..033 (P5–P6).
+
+## 2026-09-28 — Cycle C87 complete (BL-027..BL-033) — BACKLOG CLOSED
+
+- 7 playbooks/entries: autonomous-run, architecture-decision, migration, release (maintainer lane, FR-004 core-test chain), prototype (+wiredShipAsk signal), RCC-01 release-cluster contract, evidence-gated Agent-VM `ukit vm run` live promotion.
+- Consolidation: registry lane alignment ARCH 8/10/14, 5 manifest seeds (19 items), install/userLayer/userManifest fallout synced.
+- 7/7 approved (4 minor), 0 fix rounds. Archived archive/cycle-87/. BL-013..BL-033 done — playbook backlog closed.

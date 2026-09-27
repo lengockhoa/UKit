@@ -1,7 +1,5 @@
 # Active Handoff Cycle
 
-Cycle: C87   Date: 2026-09-28   Base: main
-Goal: Implement playbook backlog phases 5-6 — BL-027..BL-033 (autonomous-run, architecture-decision, migration, release, Agent-VM promotion, release-cluster design, prototype); product code allowed.
-Spec: docs/AI_HANDOFF/SPEC.md
-Tasks: 7 total
-Status: planning_done — ready for executor
+Cycle: none (C87 complete — backlog BL-013..BL-033 fully implemented)
+Date: 2026-09-28
+Status: all-backlog-done — next: measure P5/P6 GO criteria on live usage; deferred PB-U release cluster activates via RELEASE_CLUSTER_CONTRACT.md (RCC-01) after `ukit install` seeds 16 playbooks.
