@@ -132,7 +132,7 @@ export const PLAYBOOK_ROUTING_TABLE = Object.freeze([
     workGroup: 'runtime-forensics',
     playbookId: 'runtime-forensics',
     lanes: ['find-cause'],
-    triggers: [/hangs?|leaks?|sometimes|intermittent|flaky|occasionally|about \d+ in \d+|in 5\b|cpuprofile|heap|dropped.*artifact/i],
+    triggers: [/\bhangs?\b|\bleaks?\b|sometimes|intermittent|flaky|occasionally|about \d+ in \d+|\bin 5\b|cpuprofile|\bheap\b|dropped.*artifact/i],
     // confusable pair 3: no deterministic repro — a named test-harness
     // failure IS a repro and stays bug-fix.
     discriminator: (s) => !s.testHarness,
@@ -360,8 +360,10 @@ function parsePlaybookMeta(raw, filePath) {
     .split(',')
     .map((lane) => lane.trim().replace(/^['"]|['"]$/g, ''))
     .filter(Boolean);
+  // `lanes:` is REQUIRED for registry files — absent or empty means the file
+  // declares no lane ownership and is malformed, not "any lane".
   if (lanes.length === 0) {
-    return null; // lanes: is required — a playbook with no lane list is malformed
+    return null;
   }
   const body = raw.slice(fenceIndex + 4).replace(/^\n/, '');
   if (body.trim() === '') {
