@@ -331,3 +331,68 @@ describe('mutateMemory restore — no-op + dedupe semantics (FR-001)', () => {
     expect(after.map((r) => r.text)).not.toContain('r-two-dup');
   });
 });
+
+// W3-F6: patternCandidates on the legacy project file grew without bound —
+// resolved entries were never evicted. On write, candidates are pruned by
+// age (resolved older than memory.archiveAfterDays drop) then capped at
+// memory.maxPatternCandidates, evicting resolved-before-pending, oldest first.
+describe('legacy patternCandidates pruning (W3-F6)', () => {
+  const projectFile = () =>
+    path.join(buildRuntimePaths(projectRoot).projectsDir, 'demo.json');
+  const now = Date.now();
+  const DAY = 24 * 60 * 60 * 1000;
+
+  async function seedLegacy(candidates, maxPatternCandidates = 3) {
+    await writeConfig({
+      memoryV2: { enabled: false },
+      memory: { maxPatternCandidates, archiveAfterDays: 30 },
+    });
+    await fs.mkdir(buildRuntimePaths(projectRoot).projectsDir, { recursive: true });
+    await fs.writeFile(projectFile(), JSON.stringify({
+      id: 'demo', name: 'demo', conventions: [], sessions: [],
+      patternCandidates: candidates,
+    }));
+  }
+
+  it('cap evicts resolved-before-pending oldest-first; aged resolved drop (W3-F6)', async () => {
+    const { proposePatternCandidate } = await import('../../src/core/memory/store.js');
+    await seedLegacy([
+      { id: 'pc_old_res', text: 'ancient resolved', status: 'approved', detectedAt: now - 40 * DAY },
+      { id: 'pc_old_pen', text: 'ancient pending', status: 'pending', detectedAt: now - 40 * DAY },
+      { id: 'pc_res1', text: 'res1', status: 'rejected', detectedAt: now - 10 * DAY },
+      { id: 'pc_res2', text: 'res2', status: 'approved', detectedAt: now - 9 * DAY },
+      { id: 'pc_pen1', text: 'pen1', status: 'pending', detectedAt: now - 8 * DAY },
+    ]);
+
+    const entry = await proposePatternCandidate(projectRoot, 'demo', { text: 'fresh rule' });
+
+    const saved = JSON.parse(await fs.readFile(projectFile(), 'utf8'));
+    const ids = saved.patternCandidates.map((c) => c.id);
+    expect(ids).toHaveLength(3);
+    expect(ids).not.toContain('pc_old_res');
+    expect(ids).not.toContain('pc_res1');
+    expect(ids).not.toContain('pc_res2');
+    // Pending entries outlive resolved ones under the cap.
+    expect(ids).toContain('pc_old_pen');
+    expect(ids).toContain('pc_pen1');
+    expect(ids).toContain(entry.id);
+  });
+
+  it('runProjectHygiene prunes candidates too', async () => {
+    const { runProjectHygiene } = await import('../../src/core/memory/store.js');
+    await seedLegacy([
+      { id: 'pc_a', text: 'a', status: 'approved', detectedAt: now - 100 * DAY },
+      { id: 'pc_b', text: 'b', status: 'rejected', detectedAt: now - 5 * DAY },
+      { id: 'pc_c', text: 'c', status: 'pending', detectedAt: now - 4 * DAY },
+      { id: 'pc_d', text: 'd', status: 'approved', detectedAt: now - 3 * DAY },
+    ], 2);
+
+    await runProjectHygiene(projectRoot, 'demo');
+
+    const saved = JSON.parse(await fs.readFile(projectFile(), 'utf8'));
+    const ids = saved.patternCandidates.map((c) => c.id);
+    expect(ids).toHaveLength(2);
+    expect(ids).toContain('pc_c'); // pending outlives resolved under the cap
+    expect(ids).toContain('pc_d');
+  });
+});

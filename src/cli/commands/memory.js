@@ -247,19 +247,30 @@ async function runMemoryV2(projectRoot, homeDir, args) {
         counts[entry.action] = (counts[entry.action] ?? 0) + 1;
       }
       const countText = Object.entries(counts).map(([a, n]) => `${a}=${n}`).join(' ') || 'none';
-      console.log(`[UKit] migrate dry-run: ${countText} (migrated=${result.migrated} skipped=${result.skipped})`);
+      console.log(`[UKit] migrate dry-run: ${countText} (migrated=${result.migrated} skipped=${result.skipped} corrupt=${result.corruptFiles ?? 0})`);
+      if (result.corruptFiles > 0) {
+        console.warn(`[UKit] ${result.corruptFiles} corrupt legacy file(s) skipped: ${result.corrupt.join(', ')}`);
+      }
       for (const entry of result.plan) {
         console.log(`[UKit]   ${entry.action} ${entry.id} (${entry.source}) — ${entry.reason}`);
       }
       return;
     }
 
+    if (result.corruptFiles > 0) {
+      console.warn(
+        `[UKit] ${result.corruptFiles} corrupt legacy file(s) NOT migrated: ${result.corrupt.join(', ')}`
+        + ' — migration marker withheld; repair or remove them and re-run.',
+      );
+    }
     if (result.migrated === 0) {
-      console.log('[UKit] Nothing to migrate (marker present or no legacy memory).');
+      console.log(result.corruptFiles > 0
+        ? '[UKit] Nothing migratable yet — corrupt legacy files remain (see above).'
+        : '[UKit] Nothing to migrate (marker present or no legacy memory).');
       return;
     }
     console.log(`[UKit] Migrated ${result.migrated} record(s) to v2.`);
-    console.log(`[UKit] Backup: ${result.backupDir ?? 'none'} — marker: ${result.markerPath}`);
+    console.log(`[UKit] Backup: ${result.backupDir ?? 'none'} — marker: ${result.corruptFiles > 0 ? 'withheld (corrupt files remain)' : result.markerPath}`);
     const stats = await v2Stats(projectRoot, { homeDir });
     console.log(`[UKit] v2 store: ${stats.total} record(s) — ${JSON.stringify(stats.byType)}`);
     return;
@@ -487,8 +498,17 @@ async function runMemoryPromote(projectRoot, homeDir, args) {
   let existing = '';
   try {
     existing = await fs.readFile(memoryMdPath, 'utf8');
-  } catch {
-    existing = '';
+  } catch (error) {
+    // C90-11: ENOENT is the only safe fallback — any other read failure
+    // (EACCES, EIO, EISDIR…) means MEMORY.md exists but is unreadable, and
+    // proceeding would overwrite it with a fresh block, destroying the
+    // user's content. Abort with the original error.
+    if (error?.code !== 'ENOENT') {
+      throw new Error(
+        `memory promote: cannot read ${memoryMdPath} (${error?.code ?? error})`
+        + ' — fix permissions or remove the file before promoting.',
+      );
+    }
   }
 
   const outsideIds = externallyReferencedIds(existing);

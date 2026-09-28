@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { buildRuntimePaths } from '../runtimePaths.js';
-import { readJsonIfExists, writeJson } from '../fileOps.js';
+import { readJsonIfExists, writeJson, withFileLock } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 import { runHygiene } from './hygiene.js';
 import { redactWritePayload } from './writeGuard.js';
@@ -534,6 +534,7 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
   const hygieneConfig = {
     archiveAfterDays: memoryConfig.archiveAfterDays,
     maxSessionsKept: memoryConfig.maxSessions,
+    maxPatternCandidates: memoryConfig.maxPatternCandidates,
     ...(memoryConfig.redactSecrets === false ? { redactPatterns: [] } : {}),
   };
 
@@ -543,11 +544,42 @@ async function persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projec
   return hygienicMemory;
 }
 
+// W2-B1: the whole read → mutate → persist chain on <id>.json (plus the
+// <id>.archive.json append inside persist) runs under withFileLock — the
+// same serialization mutateRecordStore gives the v2 doc. Without it two
+// writers (learn + approve, parallel hooks) read the same snapshot and the
+// last write silently eats the other's mutation.
+//
+// `mutate(memory)` returns:
+//   - { result }             → persist, resolve with result;
+//   - { skip: true, result } → skip the write, resolve with result;
+//   - falsy / no `result`    → persist, resolve with the persisted (hygienic) memory.
+// A lock-wait timeout THROWS (mutateRecordStore convention): returning the
+// computed entry as if persisted would tell callers a dropped write landed.
+async function mutateProjectMemory(projectRoot, runtimePaths, projectId, mutate) {
+  const filePath = projectMemoryPath(runtimePaths, projectId);
+  const outcome = await withFileLock(filePath, async () => {
+    const existing = await readMemoryJson(filePath);
+    const memory = { id: projectId, conventions: [], patternCandidates: [], ...existing };
+    const mutation = await mutate(memory);
+    const skip = mutation?.skip === true;
+    const explicitResult = mutation != null && typeof mutation === 'object' && 'result' in mutation;
+    const result = explicitResult ? mutation.result : mutation;
+    if (skip) return result;
+    const persisted = await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
+    return explicitResult ? result : persisted;
+  });
+  if (outcome === undefined) {
+    throw new Error(`mutateProjectMemory: lock wait expired for ${filePath} — mutation skipped`);
+  }
+  return outcome;
+}
+
 export async function runProjectHygiene(projectRoot, projectId) {
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
-  return persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
+  return mutateProjectMemory(projectRoot, runtimePaths, projectId, () => ({}));
 }
+
 
 function patternCandidateFromRecord(record) {
   const isLearningCandidate = record.provenance === 'learning-candidate';
@@ -678,45 +710,46 @@ export async function proposePatternCandidate(projectRoot, projectId, candidate,
     const entry = await proposePatternCandidateV2(projectRoot, projectId, candidate, { homeDir });
     // Mirror into the legacy project file (hygiene + conventions) so the
     // untouched-on-disk legacy format stays read-compatible.
-    const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
-    const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
-    if (!patternCandidates.some((existing) => existing.id === entry.id)) {
+    await mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+      const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+      if (patternCandidates.some((existing) => existing.id === entry.id)) {
+        return { skip: true, result: entry };
+      }
       memory.patternCandidates = [...patternCandidates, entry];
-      await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
-    }
+      return { result: entry };
+    });
     return entry;
   }
-
-  const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
 
   const normalizedText = normalizePatternText(candidate?.text);
   if (!normalizedText) {
     throw new Error('proposePatternCandidate requires candidate.text');
   }
 
-  const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
-  const existingPending = patternCandidates.find(
-    (entry) => entry.status === 'pending'
-      && (normalizePatternText(entry.text) === normalizedText
-        || (candidate?.signature && entry.signature === candidate.signature)),
-  );
-  if (existingPending) {
-    return existingPending;
-  }
+  return mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+    const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+    const existingPending = patternCandidates.find(
+      (entry) => entry.status === 'pending'
+        && (normalizePatternText(entry.text) === normalizedText
+          || (candidate?.signature && entry.signature === candidate.signature)),
+    );
+    if (existingPending) {
+      return { skip: true, result: existingPending };
+    }
 
-  const entry = {
-    id: `pc_${crypto.randomBytes(6).toString('hex')}`,
-    text: candidate.text,
-    category: candidate?.category ?? null,
-    detectedFrom: candidate?.detectedFrom ?? null,
-    detectedAt: Date.now(),
-    status: 'pending',
-  };
-  if (candidate?.signature) entry.signature = candidate.signature;
+    const entry = {
+      id: `pc_${crypto.randomBytes(6).toString('hex')}`,
+      text: candidate.text,
+      category: candidate?.category ?? null,
+      detectedFrom: candidate?.detectedFrom ?? null,
+      detectedAt: Date.now(),
+      status: 'pending',
+    };
+    if (candidate?.signature) entry.signature = candidate.signature;
 
-  memory.patternCandidates = [...patternCandidates, entry];
-  await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
-  return entry;
+    memory.patternCandidates = [...patternCandidates, entry];
+    return { result: entry };
+  });
 }
 
 export async function listPendingPatternCandidates(projectRoot, projectId, { homeDir } = {}) {
@@ -739,46 +772,48 @@ export async function resolvePatternCandidate(projectRoot, projectId, candidateI
   if (await v2Active(projectRoot, { homeDir })) {
     const resolved = await resolvePatternCandidateV2(projectRoot, projectId, candidateId, decision, { homeDir });
     // Mirror the resolution into the legacy project file.
-    const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
-    const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
-    const target = patternCandidates.find((entry) => entry.id === candidateId);
-    if (target) {
-      target.status = resolved.status;
+    await mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+      const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+      const target = patternCandidates.find((entry) => entry.id === candidateId);
+      if (target) {
+        target.status = resolved.status;
+        if (decision === 'approve') {
+          const conventions = Array.isArray(memory.conventions) ? memory.conventions : [];
+          if (!conventions.includes(target.text)) {
+            memory.conventions = [...conventions, target.text];
+          }
+        }
+        return {};
+      }
       if (decision === 'approve') {
         const conventions = Array.isArray(memory.conventions) ? memory.conventions : [];
-        if (!conventions.includes(target.text)) {
-          memory.conventions = [...conventions, target.text];
+        if (!conventions.includes(resolved.text)) {
+          memory.conventions = [...conventions, resolved.text];
+          return {};
         }
       }
-      await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
-    } else if (decision === 'approve') {
-      const conventions = Array.isArray(memory.conventions) ? memory.conventions : [];
-      if (!conventions.includes(resolved.text)) {
-        memory.conventions = [...conventions, resolved.text];
-        await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
-      }
-    }
+      return { skip: true };
+    });
     return resolved;
   }
 
-  const { filePath, memory } = await readProjectMemoryForId(runtimePaths, projectId);
-
-  const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
-  const target = patternCandidates.find((entry) => entry.id === candidateId);
-  if (!target) {
-    throw new Error(`Pattern candidate not found: ${candidateId}`);
-  }
-
-  target.status = decision === 'approve' ? 'approved' : 'rejected';
-  if (decision === 'approve') {
-    const conventions = Array.isArray(memory.conventions) ? memory.conventions : [];
-    if (!conventions.includes(target.text)) {
-      memory.conventions = [...conventions, target.text];
+  return mutateProjectMemory(projectRoot, runtimePaths, projectId, (memory) => {
+    const patternCandidates = Array.isArray(memory.patternCandidates) ? memory.patternCandidates : [];
+    const target = patternCandidates.find((entry) => entry.id === candidateId);
+    if (!target) {
+      throw new Error(`Pattern candidate not found: ${candidateId}`);
     }
-  }
 
-  await persistProjectMemoryWithHygiene(projectRoot, runtimePaths, projectId, filePath, memory);
-  return target;
+    target.status = decision === 'approve' ? 'approved' : 'rejected';
+    if (decision === 'approve') {
+      const conventions = Array.isArray(memory.conventions) ? memory.conventions : [];
+      if (!conventions.includes(target.text)) {
+        memory.conventions = [...conventions, target.text];
+      }
+    }
+
+    return { result: target };
+  });
 }
 
 export async function countMemoryItems(projectRoot, { homeDir } = {}) {

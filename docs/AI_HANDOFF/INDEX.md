@@ -31,7 +31,7 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C91-005 | compact-pressure sessionless bucket + reset gate + sync-IO hooks | - | M | pending_review | Exec-C91-005 | - | tasks/TASK-C91-005.md |
 |TASK-C91-006 | runtime mirror hardening (compression/token-utils/freshness/telemetry) | - | M | ready | - | - | tasks/TASK-C91-006.md |
 |TASK-C91-007 | index git hooks: worktree dir, deadline, atomic writes | - | M | ready | - | - | tasks/TASK-C91-007.md |
-|TASK-C91-008 | memory data-loss: migrate marker, promote read-err, store lock | - | M | ready | - | - | tasks/TASK-C91-008.md |
+|TASK-C91-008 | memory data-loss: migrate marker, promote read-err, store lock | - | M | pending_review | Exec-C91-008 | - | tasks/TASK-C91-008.md |
 |TASK-C91-009 | learning lane: ratchet, apply-mode, denied-target, tmp entropy | - | M | ready | - | - | tasks/TASK-C91-009.md |
 |TASK-C91-010 | agentRuntime: journal-fail spawn gate + opId traversal | - | M | ready | - | - | tasks/TASK-C91-010.md |
 |TASK-C91-011 | decision client + unic-decision: body deadline, retry budget | - | M | ready | - | - | tasks/TASK-C91-011.md |

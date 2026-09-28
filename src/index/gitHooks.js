@@ -1,14 +1,15 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { escapeRegExp } from '../core/fileOps.js';
+import { escapeRegExp, writeFileAtomic, withFileLock } from '../core/fileOps.js';
 
 const HOOK_NAMES = ['post-commit', 'post-merge', 'post-checkout'];
 const BEGIN = '# UKit index auto-refresh (begin)';
 const END = '# UKit index auto-refresh (end)';
 
 export async function installIndexRefreshHooks({ projectRoot }) {
-  const hooksDir = path.join(projectRoot, '.git', 'hooks');
+  const hooksDir = resolveHooksDir(projectRoot);
   await ensureHooksDir(hooksDir);
 
   let installed = 0;
@@ -16,19 +17,24 @@ export async function installIndexRefreshHooks({ projectRoot }) {
 
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(hooksDir, hookName);
-    const existing = await readTextOrEmpty(hookPath);
-    const base = existing || '#!/bin/sh\n';
+    // C90-20: serialize the read-modify-write — two ukit processes touching the
+    // same hook file interleave without a lock, and writeFileAtomic's tmp+rename
+    // guarantees a crash mid-write never publishes a torn hook to git.
+    const result = await withFileLock(hookPath, async () => {
+      const existing = await readTextOrEmpty(hookPath);
+      const base = existing || '#!/bin/sh\n';
 
-    if (hasCompleteManagedBlock(base)) {
-      unchanged += 1;
-      continue;
-    }
+      if (hasCompleteManagedBlock(base)) return 'unchanged';
 
-    const cleanedBase = removeManagedBlockFragments(base);
-    const next = `${cleanedBase.trimEnd()}\n\n${buildManagedBlock()}\n`;
-    await fs.writeFile(hookPath, next, { mode: 0o755 });
-    await fs.chmod(hookPath, 0o755);
-    installed += 1;
+      const cleanedBase = removeManagedBlockFragments(base);
+      const next = `${cleanedBase.trimEnd()}\n\n${buildManagedBlock()}\n`;
+      await writeFileAtomic(hookPath, next);
+      await fs.chmod(hookPath, 0o755);
+      return 'installed';
+    });
+
+    if (result === 'installed') installed += 1;
+    else unchanged += 1; // includes lock-wait-expired (dropped mutation, journaled)
   }
 
   return {
@@ -39,7 +45,7 @@ export async function installIndexRefreshHooks({ projectRoot }) {
 }
 
 export async function removeIndexRefreshHooks({ projectRoot }) {
-  const hooksDir = path.join(projectRoot, '.git', 'hooks');
+  const hooksDir = resolveHooksDir(projectRoot);
   await ensureHooksDir(hooksDir);
 
   let removed = 0;
@@ -47,17 +53,19 @@ export async function removeIndexRefreshHooks({ projectRoot }) {
 
   for (const hookName of HOOK_NAMES) {
     const hookPath = path.join(hooksDir, hookName);
-    const existing = await readTextOrEmpty(hookPath);
-    if (!existing || !hasCompleteManagedBlock(existing)) {
-      unchanged += 1;
-      continue;
-    }
+    const result = await withFileLock(hookPath, async () => {
+      const existing = await readTextOrEmpty(hookPath);
+      if (!existing || !hasCompleteManagedBlock(existing)) return 'unchanged';
 
-    const next = removeManagedBlock(existing);
-    const cleaned = next.trim().length === 0 ? '#!/bin/sh\n' : `${next.trimEnd()}\n`;
-    await fs.writeFile(hookPath, cleaned, { mode: 0o755 });
-    await fs.chmod(hookPath, 0o755);
-    removed += 1;
+      const next = removeManagedBlock(existing);
+      const cleaned = next.trim().length === 0 ? '#!/bin/sh\n' : `${next.trimEnd()}\n`;
+      await writeFileAtomic(hookPath, cleaned);
+      await fs.chmod(hookPath, 0o755);
+      return 'removed';
+    });
+
+    if (result === 'removed') removed += 1;
+    else unchanged += 1;
   }
 
   return {
@@ -73,7 +81,16 @@ function buildManagedBlock() {
     'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
     'SCRIPT="$ROOT/.claude/ukit/index/refresh-index.mjs"',
     '[ -f "$SCRIPT" ] || exit 0',
-    'node "$SCRIPT" >/dev/null 2>&1 || true',
+    // C90-17: never run the rebuild synchronously inside a git operation — the
+    // refresh is backgrounded (`&`) and armed with the same UKIT_HOOK_DEADLINE_MS
+    // convention other UKit hooks use. The sleeper kills the node child if it
+    // wedges (stalled mount, pathological enumeration); the env var also reaches
+    // the child so a deadline-aware script can exit cleanly first.
+    'UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-30000}"',
+    'export UKIT_HOOK_DEADLINE_MS',
+    'node "$SCRIPT" >/dev/null 2>&1 &',
+    'UKIT_REFRESH_PID=$!',
+    '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
     END,
   ].join('\n');
 }
@@ -111,6 +128,32 @@ function removeManagedBlockFragments(content) {
   }
 
   return kept.join('\n').replace(/\n{3,}/g, '\n\n');
+}
+
+/**
+ * C90-03: resolve the hooks dir through git, never from `.git` layout — linked
+ * worktrees have a `.git` FILE and `core.hooksPath` relocates the dir entirely.
+ * `git rev-parse --git-path hooks` honors both. Output may be relative (resolved
+ * against the cwd we spawned in = projectRoot) or absolute. Falls back to the
+ * classic `<root>/.git/hooks` when git isn't usable in this root, preserving
+ * the pre-C90 behavior for stub fixtures.
+ */
+function resolveHooksDir(projectRoot) {
+  try {
+    const result = spawnSync('git', ['rev-parse', '--git-path', 'hooks'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      timeout: 5000,
+      maxBuffer: 64 * 1024,
+    });
+    const resolved = (result.stdout ?? '').trim();
+    if (!result.error && result.status === 0 && resolved) {
+      return path.isAbsolute(resolved) ? resolved : path.resolve(projectRoot, resolved);
+    }
+  } catch {
+    // git unavailable — fall through to the legacy path
+  }
+  return path.join(projectRoot, '.git', 'hooks');
 }
 
 async function ensureHooksDir(hooksDir) {

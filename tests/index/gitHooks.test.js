@@ -3,6 +3,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
+import { spawnSync } from 'node:child_process';
+
 import { installIndexRefreshHooks, removeIndexRefreshHooks } from '../../src/index/gitHooks.js';
 
 let tmpDir;
@@ -93,4 +95,102 @@ describe('index git hooks', () => {
     expect(content).toContain('echo "custom"');
     expect(content).not.toContain('UKit index auto-refresh');
   });
+
+  it('generates a bounded, backgrounded refresh block', async () => {
+    await installIndexRefreshHooks({ projectRoot: tmpDir });
+
+    const content = await fs.readFile(path.join(tmpDir, '.git', 'hooks', 'post-commit'), 'utf8');
+    const block = content
+      .split('# UKit index auto-refresh (begin)')[1]
+      .split('# UKit index auto-refresh (end)')[0];
+
+    // C90-17: the rebuild must not run synchronously inside git commit — the
+    // node call is backgrounded (`&`) and a hard deadline (same
+    // UKIT_HOOK_DEADLINE_MS convention as other UKit hooks) kills it if wedged.
+    expect(block).toMatch(/node "\$SCRIPT"[^\n]*&/);
+    expect(block).toContain('UKIT_HOOK_DEADLINE_MS');
+    expect(block).toMatch(/kill/);
+  });
+
+  it('serializes concurrent install/remove so the hook file is never torn', async () => {
+    const hookPath = path.join(tmpDir, '.git', 'hooks', 'post-commit');
+    await fs.writeFile(hookPath, '#!/bin/sh\necho "custom"\n', 'utf8');
+
+    // C90-20: overlapping ukit processes must serialize the read-modify-write —
+    // whatever interleaving wins, the published file stays parseable and any
+    // managed block stays complete (begin/end markers balanced).
+    await Promise.all([
+      installIndexRefreshHooks({ projectRoot: tmpDir }),
+      installIndexRefreshHooks({ projectRoot: tmpDir }),
+      removeIndexRefreshHooks({ projectRoot: tmpDir }),
+      installIndexRefreshHooks({ projectRoot: tmpDir }),
+    ]);
+
+    const content = await fs.readFile(hookPath, 'utf8');
+    const begins = (content.match(/UKit index auto-refresh \(begin\)/g) ?? []).length;
+    const ends = (content.match(/UKit index auto-refresh \(end\)/g) ?? []).length;
+    expect(begins).toBe(ends);
+    expect(content.length).toBeGreaterThan(0);
+
+    if (process.platform !== 'win32') {
+      const check = spawnSync('sh', ['-n', hookPath], { encoding: 'utf8' });
+      expect(check.status).toBe(0);
+    }
+  });
+
+  it('installs and removes hooks inside a linked worktree', async () => {
+    // C90-03: a linked worktree's `.git` is a FILE (`gitdir: <main>/.git/
+    // worktrees/<name>`), so `<root>/.git/hooks` does not exist — resolution
+    // must go through `git rev-parse --git-path hooks`.
+    const mainRepo = path.join(tmpDir, 'main-repo');
+    await fs.mkdir(mainRepo, { recursive: true });
+    git(mainRepo, ['init', '-q']);
+    git(mainRepo, ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'init', '--allow-empty']);
+    const linked = path.join(tmpDir, 'linked');
+    git(mainRepo, ['worktree', 'add', linked, '-q']);
+
+    const result = await installIndexRefreshHooks({ projectRoot: linked });
+    expect(result.installed).toBe(3);
+
+    // Hooks land in the MAIN repo's git dir, not under the worktree.
+    const realHooksDir = path.join(mainRepo, '.git', 'hooks');
+    const content = await fs.readFile(path.join(realHooksDir, 'post-commit'), 'utf8');
+    expect(content).toContain('# UKit index auto-refresh (begin)');
+    expect(content).toContain('refresh-index.mjs');
+
+    const removed = await removeIndexRefreshHooks({ projectRoot: linked });
+    expect(removed.removed).toBe(3);
+    const after = await fs.readFile(path.join(realHooksDir, 'post-commit'), 'utf8');
+    expect(after).not.toContain('UKit index auto-refresh');
+  });
+
+  it('installs hooks into core.hooksPath when configured', async () => {
+    // C90-03 boundary: `core.hooksPath` relocates the hooks dir entirely —
+    // `--git-path hooks` returns it (relative to the repo root) and hooks must
+    // land there, not in `.git/hooks`.
+    const repo = path.join(tmpDir, 'hooks-path-repo');
+    await fs.mkdir(repo, { recursive: true });
+    git(repo, ['init', '-q']);
+    const customHooks = path.join(repo, 'custom-hooks');
+    await fs.mkdir(customHooks, { recursive: true });
+    git(repo, ['config', 'core.hooksPath', 'custom-hooks']);
+
+    const result = await installIndexRefreshHooks({ projectRoot: repo });
+    expect(result.installed).toBe(3);
+
+    const content = await fs.readFile(path.join(customHooks, 'post-commit'), 'utf8');
+    expect(content).toContain('# UKit index auto-refresh (begin)');
+    await expect(fs.stat(path.join(repo, '.git', 'hooks', 'post-commit'))).rejects.toThrow();
+
+    const removed = await removeIndexRefreshHooks({ projectRoot: repo });
+    expect(removed.removed).toBe(3);
+  });
 });
+
+function git(cwd, args) {
+  const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  if (result.error || result.status !== 0) {
+    throw new Error(`git ${args.join(' ')} failed: ${result.stderr ?? result.error}`);
+  }
+  return result.stdout.trim();
+}

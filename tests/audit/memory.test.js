@@ -168,10 +168,15 @@ describe('case 3 / D3: migration over corrupt legacy files', () => {
     const result = await runMigration(tmpDir);
     expect(result.migrated).toBe(2);
     expect(result.skipped).toBeGreaterThanOrEqual(1);
+    expect(result.corruptFiles).toBe(1);
+    expect(result.corrupt).toContain('bad.json');
 
     const records = await loadRecords(tmpDir);
     expect(records.map((r) => r.project_id).sort()).toEqual(['good1', 'good2']);
-    expect(await pathExists(markerPath())).toBe(true);
+    // C90-02: while ANY legacy file stays corrupt the marker is withheld —
+    // needsMigration stays true so the file is never silently abandoned.
+    expect(await pathExists(markerPath())).toBe(false);
+    expect(await needsMigration(tmpDir)).toBe(true);
   });
 
   it('a store whose only legacy file is corrupt still reports the skip', async () => {
@@ -183,6 +188,8 @@ describe('case 3 / D3: migration over corrupt legacy files', () => {
     const result = await runMigration(tmpDir);
     expect(result.migrated).toBe(0);
     expect(result.skipped).toBeGreaterThanOrEqual(1);
+    expect(result.corruptFiles).toBe(1);
+    expect(await pathExists(markerPath())).toBe(false);
   });
 });
 

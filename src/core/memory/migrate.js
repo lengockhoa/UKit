@@ -145,14 +145,17 @@ export async function needsMigration(projectRoot) {
 
 /**
  * runMigration(projectRoot, { dryRun?, homeDir? } = {})
- * → { migrated, skipped, plan, markerPath, backupDir }
+ * → { migrated, skipped, plan, markerPath, backupDir, corruptFiles, corrupt }
  * No-op when the marker exists or no legacy files exist. dryRun returns the
  * full per-record plan ({id, source, action, reason}) and writes nothing.
+ * `corruptFiles`/`corrupt` surface unreadable legacy sources; the marker is
+ * written only when corruptFiles === 0 — otherwise needsMigration stays true
+ * and the corrupt remainder is never silently abandoned.
  */
 export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}) {
   const paths = buildRuntimePaths(projectRoot);
   const markerPath = path.join(paths.memoryV2Dir, MARKER_NAME);
-  const empty = { migrated: 0, skipped: 0, plan: [], markerPath, backupDir: null };
+  const empty = { migrated: 0, skipped: 0, plan: [], markerPath, backupDir: null, corruptFiles: 0, corrupt: [] };
 
   if (await pathExists(markerPath)) return empty;
 
@@ -185,24 +188,31 @@ export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}
     resolveProjectId: (legacyId) => resolvedIds.get(legacyId) ?? null,
   });
 
+  const corruptFiles = sources.corruptFiles;
+  const corrupt = [...sources.corrupt];
   if (dryRun) {
-    return { migrated: records.length, skipped, plan, markerPath, backupDir: null };
+    return { migrated: records.length, skipped, plan, markerPath, backupDir: null, corruptFiles, corrupt };
   }
 
-  // Backup-first: copy legacy memory dir (excluding v2 + prior backups) before writing.
-  const backupDir = path.join(paths.memoryRoot, `v1-backup-${Date.now()}`);
-  const entries = await fs.readdir(paths.memoryRoot, { withFileTypes: true });
-  for (const entry of entries) {
-    if (entry.name === 'v2' || entry.name.startsWith('v1-backup-')) continue;
-    const src = path.join(paths.memoryRoot, entry.name);
-    const dest = path.join(backupDir, entry.name);
-    if (entry.isDirectory()) {
-      await copyDirRecursive(src, dest);
-    } else if (entry.isFile()) {
-      await fs.mkdir(backupDir, { recursive: true });
-      await fs.copyFile(src, dest);
+  // Backup-first only when there are records to merge — a corrupt-only rerun
+  // would otherwise pile up empty v1-backup dirs on every lazy retry.
+  let backupDir = null;
+  if (records.length > 0) {
+    backupDir = path.join(paths.memoryRoot, `v1-backup-${Date.now()}`);
+    const entries = await fs.readdir(paths.memoryRoot, { withFileTypes: true });
+    for (const entry of entries) {
+      if (entry.name === 'v2' || entry.name.startsWith('v1-backup-')) continue;
+      const src = path.join(paths.memoryRoot, entry.name);
+      const dest = path.join(backupDir, entry.name);
+      if (entry.isDirectory()) {
+        await copyDirRecursive(src, dest);
+      } else if (entry.isFile()) {
+        await fs.mkdir(backupDir, { recursive: true });
+        await fs.copyFile(src, dest);
+      }
     }
   }
+
 
   // Merge into the existing store through mutateMemory's restore op — the
   // single guarded write entry. Tombstone precedence lives there, so a
@@ -228,11 +238,21 @@ export async function runMigration(projectRoot, { dryRun = false, homeDir } = {}
     skipped,
     byType: records.reduce((acc, r) => ({ ...acc, [r.type]: (acc[r.type] ?? 0) + 1 }), {}),
   };
-  await writeJson(markerPath, {
-    migratedAt: Date.now(),
-    counts,
-    backupDir,
-  });
+  // C90-02: the marker is written ONLY when no corrupt legacy file remains.
+  // Writing it while a file is unreadable would flip needsMigration to false
+  // and silently abandon that file's data forever.
+  if (corruptFiles === 0) {
+    await writeJson(markerPath, {
+      migratedAt: Date.now(),
+      counts,
+      backupDir,
+    });
+  } else {
+    console.warn(
+      `[UKit] migration skipped ${corruptFiles} corrupt legacy file(s): ${corrupt.join(', ')}`
+      + ' — marker NOT written; repair or remove them and migrate again.',
+    );
+  }
 
-  return { migrated, skipped, plan, markerPath, backupDir };
+  return { migrated, skipped, plan, markerPath, backupDir, corruptFiles, corrupt };
 }

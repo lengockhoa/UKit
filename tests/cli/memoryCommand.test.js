@@ -499,10 +499,14 @@ describe('runMemory', () => {
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
       output.push(args.join(' '));
     });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation((...args) => {
+      output.push(args.join(' '));
+    });
     try {
       await fn();
     } finally {
       logSpy.mockRestore();
+      warnSpy.mockRestore();
     }
     return output.join('\n');
   }
@@ -602,8 +606,55 @@ describe('runMemory', () => {
 
     expect((await getRecord(tmpDir, record.id)).status).toBe('stale');
   });
+  it('v2 migrate reports corrupt legacy files and writes no marker (C90-02)', async () => {
+    const corruptPath = path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'broken.json');
+    await fs.writeFile(corruptPath, '{ broken');
+
+    const combined = await captureOutput(
+      () => runMemory({ projectRoot: tmpDir, homeDir, argv: ['v2', 'migrate'] }),
+    );
+    expect(combined).toMatch(/corrupt/i);
+    expect(combined).toContain('broken.json');
+    await expect(
+      fs.access(path.join(tmpDir, '.ukit', 'storage', 'memory', 'v2', 'migrated-from-v1.json')),
+    ).rejects.toThrow();
+  });
+
+  it('promote aborts on non-ENOENT MEMORY.md read errors and leaves the file untouched (C90-11)', async () => {
+    const memoryMdPath = path.join(tmpDir, 'docs', 'MEMORY.md');
+    await fs.mkdir(path.dirname(memoryMdPath), { recursive: true });
+    await fs.writeFile(memoryMdPath, '# Memory\n\nhand-written\n');
+    await fs.chmod(memoryMdPath, 0o000);
+    try {
+      let readable = false;
+      try {
+        await fs.readFile(memoryMdPath, 'utf8');
+        readable = true;
+      } catch { /* expected EACCES */ }
+      if (readable) return; // root / permissive ACLs make chmod-000 vacuous
+
+      await expect(
+        runMemory({ projectRoot: tmpDir, homeDir, argv: ['promote'] }),
+      ).rejects.toThrow(/MEMORY\.md|EACCES/i);
+    } finally {
+      await fs.chmod(memoryMdPath, 0o644);
+    }
+    expect(await fs.readFile(memoryMdPath, 'utf8')).toBe('# Memory\n\nhand-written\n');
+  });
+
+  it('promote creates MEMORY.md when absent (ENOENT → empty base)', async () => {
+    const memoryMdPath = path.join(tmpDir, 'docs', 'MEMORY.md');
+    await expect(fs.access(memoryMdPath)).rejects.toThrow();
+
+    await runMemory({ projectRoot: tmpDir, homeDir, argv: ['promote'] });
+
+    const content = await fs.readFile(memoryMdPath, 'utf8');
+    expect(content).toContain('ukit-learned:start');
+    expect(content).toContain('ukit-learned:end');
+  });
 
   // ---- `ukit memory learn` (TASK-230, SPEC §6 FR-204) ----
+
 
   const patternsArtifactPath = () => path.join(tmpDir, '.ukit', 'storage', 'cache', 'failure-patterns.json');
 

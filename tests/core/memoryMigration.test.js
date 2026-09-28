@@ -174,6 +174,51 @@ describe('memory v1 → v2 migration (SPEC §4)', () => {
     // still migratable afterwards
     expect(await needsMigration(tmpDir)).toBe(true);
   });
+  it('corrupt legacy files block the marker; a repaired file migrates on re-run (C90-02)', async () => {
+    await seedLegacyCorpus();
+    const corruptPath = path.join(memDir(), 'projects', 'corrupt-proj.json');
+    await fs.writeFile(corruptPath, '{ not json');
+
+    // One corrupt file must never let the marker declare the migration done —
+    // the marker would silently drop every legacy file still on disk.
+    const first = await runMigration(tmpDir);
+    expect(first.corruptFiles).toBe(1);
+    expect(first.corrupt).toContain('corrupt-proj.json');
+    expect(await pathExists(markerPath())).toBe(false);
+    expect(await needsMigration(tmpDir)).toBe(true);
+
+    // The valid half still merged — migration is best-effort, not atomic.
+    const records = await loadRecords(tmpDir);
+    expect(records.some((r) => r.project_id === 'p1')).toBe(true);
+
+    // Repair the corrupt file, re-run: it migrates and the marker lands.
+    await writeJson('.ukit/storage/memory/projects/corrupt-proj.json', {
+      id: 'corrupt-proj', name: 'CP', conventions: ['recovered'], sessions: [],
+    });
+    const second = await runMigration(tmpDir);
+    expect(second.corruptFiles).toBe(0);
+    expect(await pathExists(markerPath())).toBe(true);
+    expect(await needsMigration(tmpDir)).toBe(false);
+    const after = await loadRecords(tmpDir);
+    expect(after.some((r) => r.project_id === 'corrupt-proj')).toBe(true);
+  });
+
+  it('corrupt-only legacy dir reports corruptFiles and writes no marker, no backup', async () => {
+    await fs.mkdir(path.join(memDir(), 'projects'), { recursive: true });
+    await fs.writeFile(path.join(memDir(), 'projects', 'dead.json'), '{ nope');
+
+    const dry = await runMigration(tmpDir, { dryRun: true });
+    expect(dry.corruptFiles).toBe(1);
+    expect(dry.migrated).toBe(0);
+
+    const result = await runMigration(tmpDir);
+    expect(result.corruptFiles).toBe(1);
+    expect(result.migrated).toBe(0);
+    expect(await pathExists(markerPath())).toBe(false);
+    // No backup dir for a run that produced zero records.
+    const entries = await fs.readdir(memDir());
+    expect(entries.filter((n) => n.startsWith('v1-backup-'))).toHaveLength(0);
+  });
 
   it('runtimePaths exposes memoryV2Dir and memoryV2RecordsPath', () => {
     const p = buildRuntimePaths(tmpDir);

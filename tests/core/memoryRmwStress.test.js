@@ -208,3 +208,67 @@ describe('guarded RMW stress (M04-J1a)', () => {
     expect(doc.generation).toBe(1 + persisted);
   }, 30_000);
 });
+
+// W2-B1 — the legacy <id>.json / <id>.archive.json RMW chain must serialize
+// under withFileLock exactly like mutateRecordStore does for the v2 doc:
+// concurrent propose/approve used to read the same snapshot and
+// last-writer-wins, silently dropping each other's mutations.
+describe('legacy project-file RMW (W2-B1)', () => {
+  const projectFile = () =>
+    path.join(buildRuntimePaths(projectRoot).projectsDir, 'demo.json');
+
+  async function seedLegacyProject({ candidates = 0 } = {}) {
+    const configPath = buildRuntimePaths(projectRoot).configPath;
+    await fs.mkdir(path.dirname(configPath), { recursive: true });
+    await fs.writeFile(configPath, JSON.stringify({ memoryV2: { enabled: false } }));
+    const bulk = Array.from({ length: candidates }, (_, i) =>
+      `- bulk entry ${i} `.padEnd(256, 'x'));
+    await fs.mkdir(buildRuntimePaths(projectRoot).projectsDir, { recursive: true });
+    await fs.writeFile(projectFile(), JSON.stringify({
+      id: 'demo', name: 'demo', conventions: [], decisions: bulk,
+      patternCandidates: [], sessions: [],
+    }));
+  }
+
+  it('parallel propose + approve on the same project file — both mutations persist', async () => {
+    const { proposePatternCandidate, resolvePatternCandidate } =
+      await import('../../src/core/memory/store.js');
+    // A big file widens the read window so a missing lock visibly loses a write.
+    await seedLegacyProject({ candidates: 200 });
+    const first = await proposePatternCandidate(
+      projectRoot, 'demo', { text: 'always pin deps', signature: 'sig-pin' },
+    );
+
+    // In-process overlap: approve races a second propose on the same file.
+    const [approved, second] = await Promise.all([
+      resolvePatternCandidate(projectRoot, 'demo', first.id, 'approve'),
+      proposePatternCandidate(projectRoot, 'demo', { text: 'run lint first' }),
+    ]);
+
+    const saved = JSON.parse(await fs.readFile(projectFile(), 'utf8'));
+    const ids = (saved.patternCandidates ?? []).map((c) => c.id);
+    expect(ids).toContain(first.id);
+    expect(ids).toContain(second.id);
+    const firstSaved = saved.patternCandidates.find((c) => c.id === first.id);
+    expect(firstSaved.status).toBe('approved');
+    expect(saved.conventions).toContain(firstSaved.text);
+    expect(approved.status).toBe('approved');
+  });
+
+  it('N concurrent proposes on one project file — zero lost candidates', async () => {
+    const { proposePatternCandidate } = await import('../../src/core/memory/store.js');
+    await seedLegacyProject({ candidates: 200 });
+
+    const entries = await Promise.all(
+      Array.from({ length: 6 }, (_, i) =>
+        proposePatternCandidate(projectRoot, 'demo', { text: `parallel rule ${i}` })),
+    );
+
+    const saved = JSON.parse(await fs.readFile(projectFile(), 'utf8'));
+    const ids = new Set((saved.patternCandidates ?? []).map((c) => c.id));
+    expect(ids.size).toBe(6);
+    for (const entry of entries) expect(ids.has(entry.id)).toBe(true);
+    // The bulk fixture must survive — no clobbering rewrite.
+    expect(saved.decisions).toHaveLength(200);
+  });
+});
