@@ -724,4 +724,52 @@ describe('TASK-003 F-4: journal-full still advances the continuation counter', (
     expect(ledger.continuationCount).toBe(1);
     expect(fs.existsSync(`${ledgerFile}.continuations.json`)).toBe(false);
   });
+
+  it('edge:concurrent — two continuations ticking the same sidecar both persist (W3-LED1)', { timeout: 20_000 }, async () => {
+    const { incrementContinuation, readExecutionLedger } =
+      await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const ledgerFile = ledgerFileFor(SESSION);
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fillJournal(ledgerFile);
+    holdLock(ledgerFile); // main lock busy → every tick takes the sidecar path
+
+    const payload = { session_id: SESSION };
+    // Two racing ticks on the same sidecar: an unlocked read-merge-write lets
+    // the second overwrite the first (lost tick). Under the sidecar lock both
+    // must land.
+    const [first, second] = await Promise.all([
+      incrementContinuation(realRoot, payload, null, 'req-1', null, { deadlineMs: 60 }),
+      incrementContinuation(realRoot, payload, null, 'req-1', null, { deadlineMs: 60 }),
+    ]);
+
+    expect(first.counted).toBe(true);
+    expect(second.counted).toBe(true);
+    const merged = await readExecutionLedger(realRoot, payload);
+    expect(merged.continuationCount).toBe(2);
+  });
+
+  it('regression: the sidecar RMW fails closed under a foreign sidecar lock — no unlocked write', { timeout: 20_000 }, async () => {
+    const { incrementContinuation, readExecutionLedger } =
+      await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const ledgerFile = ledgerFileFor(SESSION);
+    fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
+    fillJournal(ledgerFile);
+    holdLock(ledgerFile); // main lock busy → tick takes the sidecar path
+
+    const payload = { session_id: SESSION };
+
+    // A racing holder has the sidecar RMW mid-flight: a second tick must fail
+    // closed instead of clobbering the holder's read-merge-write window.
+    const sidecarFile = `${ledgerFile}.continuations.json`;
+    holdLock(sidecarFile);
+    const second = await incrementContinuation(realRoot, payload, null, 'req-1', null, { deadlineMs: 60 });
+    expect(second.counted).toBeFalsy();
+    expect(second.rejected).toBe(true);
+
+    // The holder's own tick landed and survives — the rejected write never
+    // touched the sidecar.
+    releaseLock(sidecarFile);
+    const merged = await readExecutionLedger(realRoot, payload);
+    expect(merged?.continuationCount ?? 0).toBe(0);
+  });
 });

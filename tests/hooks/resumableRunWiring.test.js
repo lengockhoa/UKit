@@ -204,6 +204,67 @@ describe('TASK-007: route finalize emits the resumable run record', () => {
     expect(resumed.record.workflow.completedBlocks).toEqual(['scope']);
   });
 });
+describe('TASK-C91-023: journal drain+rm holds the journal lock (W3-RR1)', () => {
+  function baseRecord(taskId, updatedAt) {
+    return {
+      schemaVersion: RESUMABLE_RUN_SCHEMA_VERSION,
+      taskId,
+      taskBoundary: 'boundary-race',
+      route: { routeVersion: 'rv1', mode: 'local-fix', rigor: 'R1', contractVersion: 'cv1' },
+      budget: { policyVersion: 'pv1', consumed: 10, remaining: 90 },
+      workflow: { workflowId: 'wf', workflowVersion: 'wv1', phase: 'implement', completedBlocks: [] },
+      invariants: [],
+      hypotheses: [],
+      decisions: [],
+      evidenceRefs: [],
+      escalationHistory: [],
+      unresolvedFailures: [],
+      nextAction: null,
+      sourceSnapshot: {},
+      updatedAt,
+    };
+  }
+
+  it('a checkpoint appended between drain and rm survives — the journal is never removed under a foreign journal lock', async () => {
+    const target = resumableRunPath(workRoot, 'task-race');
+    const journalFile = `${target}.journal`;
+    await fs.mkdir(path.dirname(target), { recursive: true });
+
+    // A busy writer journaled its checkpoint instead of losing it.
+    await fs.writeFile(
+      journalFile,
+      `${JSON.stringify({ v: 1, ts: Date.now(), record: baseRecord('task-race', 100) })}\n`,
+      'utf8',
+    );
+
+    // A concurrent appendRunJournal holds the journal lock while the next write
+    // drains: the drain must serialize behind it — and must NEVER rm a journal
+    // it did not lock (a line appended between drain and rm would be silently
+    // deleted otherwise).
+    await holdLock(journalFile);
+    const write = await writeResumableRun(workRoot, baseRecord('task-race', 200), {
+      config: { continuity: { resumableRun: { stage: 'shadow' } } },
+    });
+    expect(write.ok).toBe(true);
+    // Journal survives: the newly appended line (and every other entry) still
+    // re-applies on the next lock instead of being lost.
+    await expect(fs.access(journalFile)).resolves.toBeUndefined();
+
+    // After the concurrent append finishes, the next lock drains normally and
+    // the journaled checkpoint lands — newest updatedAt wins.
+    await releaseLock(journalFile);
+    const drain = await writeResumableRun(workRoot, baseRecord('task-race', 50), {
+      config: { continuity: { resumableRun: { stage: 'shadow' } } },
+    });
+    expect(drain.ok).toBe(true);
+
+    const persisted = await readPersistedRecord('task-race');
+    // Newest updatedAt wins: the journaled checkpoint (100) beat the
+    // lower-stamped incoming write (50) — proof it survived the earlier rm.
+    expect(persisted.updatedAt).toBe(100);
+    await expect(fs.access(journalFile)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
 
 describe('TASK-007: execution-ledger resumable-run journal event', () => {
   it('commits a resumable-run event onto the ledger when the lock is free', async () => {

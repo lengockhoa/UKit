@@ -153,7 +153,7 @@ async function main() {
       ? hookPayload.session_id.trim()
       : undefined,
   };
-  const state = await loadFreshRouteState(projectRoot);
+  const state = await loadFreshRouteState(projectRoot, sessionConfig.sessionId);
   const compressEnabled = shouldCompress(config);
   const header = '=== PROJECT CONTEXT (post-compaction) ===';
   const footer = '=== END ===';
@@ -375,13 +375,34 @@ async function loadRuntimeConfig(projectRoot) {
   return deepMerge(defaultRuntimeConfig(), raw && typeof raw === 'object' ? raw : {});
 }
 
-async function loadFreshRouteState(projectRoot) {
+// W3-RI1: route state is session-scoped — its top-level `sessionId` is the
+// owner stamp both writers (skill-router.sh and route-task.mjs) persist.
+// Comparing it before reinjecting matters: session A's compaction must never
+// adopt session B's lane/plans as its own. Fail conservative (planner note):
+// a state whose stored sessionId is absent or different is not reinjected for
+// a sessioned caller; a sessionless payload (legacy/unknown harness) compares
+// against nothing and is left to the same equality — ownerless↔ownerless only.
+async function loadFreshRouteState(projectRoot, sessionId) {
   const statePath = path.join(projectRoot, '.claude', 'ukit', 'skill-router-state.json');
   const state = await readJson(statePath, {});
   if (typeof state?.ts === 'number' && (Date.now() - state.ts) > STATE_TTL_MS) {
     return {};
   }
-  return state && typeof state === 'object' ? state : {};
+  if (!state || typeof state !== 'object') return {};
+  const ownerId = typeof state.sessionId === 'string' && state.sessionId.trim()
+    ? state.sessionId.trim()
+    : null;
+  if (ownerId !== (sessionId ?? null)) {
+    try {
+      process.stderr.write(
+        `[UKit] reinject-context: skipped shared route state owned by a different session (owner=${ownerId ?? 'none'}).\n`,
+      );
+    } catch {
+      // diagnostics are best-effort
+    }
+    return {};
+  }
+  return state;
 }
 
 function unique(values) {

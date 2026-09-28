@@ -352,6 +352,37 @@ async function drainRunJournal(target) {
   }
   return records;
 }
+// W3-RR1: the journal's drain→rm window is one locked section under the SAME
+// journal-local lock appendRunJournal serializes on — a checkpoint appended
+// between the drain and the rm was silently deleted. `update` runs while the
+// record lock is already held; `applied: true` means it landed the target
+// write, so the journal can be consumed. When the journal lock itself is
+// contended the update still runs (the record lock serializes this section),
+// but the journal is kept: an in-flight append has not been observed and the
+// next holder re-merges idempotently. Lock order is record→journal only;
+// appenders never hold the journal while waiting on the record lock, so this
+// cannot deadlock.
+async function runJournalUpdate(target, update) {
+  const journalPath = runJournalPathFor(target);
+  const lockedOutcome = await withAsyncLock(
+    journalPath,
+    { deadlineMs: RUN_JOURNAL_LOCK_BUDGET_MS },
+    async () => {
+      const result = await update();
+      if (result?.applied === true) {
+        try {
+          await fs.rm(journalPath, { force: true });
+        } catch {
+          // a leftover journal re-applies idempotently on the next lock
+        }
+      }
+      return result;
+    },
+  );
+  if (lockedOutcome?.ok === true) return lockedOutcome.value;
+  return update();
+}
+
 
 function recordTimestamp(record) {
   return Number.isFinite(record?.updatedAt) ? record.updatedAt : 0;
@@ -397,17 +428,17 @@ export async function writeResumableRun(projectRoot, record, {
     // Reconcile first: journaled snapshots from earlier busy writes are
     // candidates alongside the incoming record; the newest updatedAt wins and
     // lands in ONE atomic write. The journal is removed only after the write
-    // lands, so a crash mid-section leaves the records re-appliable.
-    const journaled = await drainRunJournal(target);
-    const candidates = [...journaled, stamped];
-    const winner = candidates.reduce((a, b) => (recordTimestamp(b) >= recordTimestamp(a) ? b : a));
-    await writeJsonAtomic(target, winner);
-    try {
-      await fs.rm(runJournalPathFor(target), { force: true });
-    } catch {
-      // a leftover journal re-applies idempotently on the next lock
-    }
-    return winner;
+    // lands, so a crash mid-section leaves the records re-appliable — and the
+    // drain+rm runs under the journal lock (W3-RR1) so an append racing the
+    // rm can never lose a checkpoint.
+    const result = await runJournalUpdate(target, async () => {
+      const journaled = await drainRunJournal(target);
+      const candidates = [...journaled, stamped];
+      const winner = candidates.reduce((a, b) => (recordTimestamp(b) >= recordTimestamp(a) ? b : a));
+      await writeJsonAtomic(target, winner);
+      return { applied: true, value: winner };
+    });
+    return result.value;
   });
 
   if (outcome?.ok === true) {
@@ -606,27 +637,26 @@ export async function invalidateResumableRun(projectRoot, taskId, codes, {
 
   const outcome = await withAsyncLock(target, { signal, deadlineMs }, async () => {
     // Reconcile the journal first so invalidation applies to the newest known
-    // state, not a superseded on-disk record.
-    const journaled = await drainRunJournal(target);
-    let parsed;
-    try {
-      parsed = JSON.parse(await fs.readFile(target, 'utf8'));
-    } catch (error) {
-      if (error?.code !== 'ENOENT') return { ok: false, reason: 'invalid' };
-      parsed = null;
-    }
-    const candidates = [...journaled, ...(parsed ? [parsed] : [])];
-    if (candidates.length === 0) return { ok: false, reason: 'absent' };
-    const base = candidates.reduce((a, b) => (recordTimestamp(b) >= recordTimestamp(a) ? b : a));
-    const { record, invalidated } = applyInvalidationCodes(base, codeList);
-    record.updatedAt = Date.now();
-    await writeJsonAtomic(target, record);
-    try {
-      await fs.rm(runJournalPathFor(target), { force: true });
-    } catch {
-      // leftover journal re-applies idempotently on the next lock
-    }
-    return { ok: true, invalidated };
+    // state, not a superseded on-disk record. The drain+rm runs under the
+    // journal lock (W3-RR1) — same convention as the write path.
+    const result = await runJournalUpdate(target, async () => {
+      const journaled = await drainRunJournal(target);
+      let parsed;
+      try {
+        parsed = JSON.parse(await fs.readFile(target, 'utf8'));
+      } catch (error) {
+        if (error?.code !== 'ENOENT') return { applied: false, value: { ok: false, reason: 'invalid' } };
+        parsed = null;
+      }
+      const candidates = [...journaled, ...(parsed ? [parsed] : [])];
+      if (candidates.length === 0) return { applied: false, value: { ok: false, reason: 'absent' } };
+      const base = candidates.reduce((a, b) => (recordTimestamp(b) >= recordTimestamp(a) ? b : a));
+      const { record, invalidated } = applyInvalidationCodes(base, codeList);
+      record.updatedAt = Date.now();
+      await writeJsonAtomic(target, record);
+      return { applied: true, value: { ok: true, invalidated } };
+    });
+    return result.value;
   });
 
   if (outcome?.ok === true) return outcome.value;

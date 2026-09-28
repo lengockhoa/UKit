@@ -20,9 +20,10 @@ const REINJECT_CONTEXT_HOOK = path.join(
 
 let tmpDir;
 
-function runHookSync(cwd, extraEnv = {}) {
+function runHookSync(cwd, extraEnv = {}, input = '') {
   return execFileSync(REINJECT_CONTEXT_HOOK, [], {
     cwd,
+    input,
     env: {
       ...process.env,
       ...extraEnv,
@@ -1421,5 +1422,69 @@ describe('reinject-context hook', () => {
 
     expect(output).not.toContain('postgresql note');
     expect(output).not.toContain('Previous context');
+  });
+
+  it('regression (W3-RI1): never reinjects another session\'s route state — sessionId is compared, not ignored', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    // Session B's fresh route state on disk; session A compacts and must NOT
+    // adopt B's lane/plans (W3-RI1).
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          sessionId: 'sess-B',
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'simple',
+            promptText: 'session-b lane marker',
+            lastExplicitUserPromptText: 'session-b lane marker',
+          },
+          routeSummary: {
+            line: 'task=simple | targets=src/b.js',
+            continuationState: {
+              required: true,
+              reasons: ['b-only-reason'],
+              doneLanguageBlocked: true,
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir, {}, JSON.stringify({ session_id: 'sess-A' }));
+
+    expect(output).toContain('=== PROJECT CONTEXT (post-compaction) ===');
+    expect(output).not.toContain('Current lane:');
+    expect(output).not.toContain('b-only-reason');
+    expect(output).not.toContain('Continuation required: yes | reasons=b-only-reason');
+  });
+
+  it('reinjects route state when the stored sessionId matches the compacting session', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'ukit', 'skill-router-state.json'),
+      JSON.stringify(
+        {
+          sessionId: 'sess-A',
+          ts: Date.now(),
+          routingContext: {
+            taskType: 'simple',
+            promptText: 'own lane',
+            lastExplicitUserPromptText: 'own lane',
+          },
+          routeSummary: { line: 'task=simple | targets=src/a.js' },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    const output = runHookSync(tmpDir, {}, JSON.stringify({ session_id: 'sess-A' }));
+
+    expect(output).toContain('Current lane: simple');
   });
 });

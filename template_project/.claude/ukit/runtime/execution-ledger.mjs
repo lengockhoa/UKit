@@ -1086,33 +1086,48 @@ async function mergeContinuationSidecar(ledger, target) {
 // Reads the merged ledger view (main file + existing sidecar) so consecutive ticks
 // accumulate even while the main lock stays busy. Returns { ok } — a sidecar write
 // failure means the tick is genuinely lost and the caller reports the rejection.
-async function bumpContinuationSidecar(target, event) {
-  try {
-    const base = (await mergeContinuationSidecar(await readJson(target, null), target)) || {};
-    const applied = event.type === 'notified'
-      ? { ...base, notified: true, updatedAt: Date.now() }
-      : applyContinuationToLedger(base, event);
-    // The merge gate requires sidecarAt > ledgerAt. A notified tick inherits the
-    // base stamp unchanged, so it must be bumped past the base it was computed
-    // from — otherwise the tick is invisible to every evaluator and the cap's
-    // final notice loops forever while contention persists. The +1 floor also
-    // covers a continuation landing in the same millisecond as the base stamp.
-    const baseAt = Number(base.lastContinuationAt) || 0;
-    const stampedAt = Math.max(Number(applied.lastContinuationAt) || 0, baseAt + 1);
-    await writeJsonAtomic(continuationSidecarPathFor(target), {
-      requestKey: event?.requestKey ?? applied.requestKey ?? applied.continuationRequestKey ?? null,
-      promptKey: event?.promptKey ?? applied.promptKey ?? null,
-      continuationCount: Number(applied.continuationCount) || 0,
-      noProgressCount: Number(applied.noProgressCount) || 0,
-      lastProgressDigest: applied.lastProgressDigest ?? null,
-      notified: applied.notified === true,
-      lastContinuationAt: stampedAt,
-      updatedAt: Date.now(),
-    });
-    return { ok: true };
-  } catch {
-    return { ok: false };
-  }
+// W3-LED1: the RMW runs under a sidecar-local lock — two racing continuations
+// must both tick, not clobber each other's read-merge-write. The main ledger
+// lock stays unavailable here (that is why this path runs), so the sidecar
+// lock is the ONLY lock taken: lock order sidecar-alone can never deadlock
+// with the main→journal order. A busy sidecar lock fails closed — the tick is
+// reported rejected rather than written unlocked over a holder's mid-flight
+// merge — and the caller reports the rejection.
+async function bumpContinuationSidecar(target, event, { signal, deadlineMs } = {}) {
+  const sidecarPath = continuationSidecarPathFor(target);
+  const outcome = await withAsyncLock(
+    sidecarPath,
+    { signal, deadlineMs: deadlineMs ?? LOCK_MAX_SLICE_MS },
+    async () => {
+      try {
+        const base = (await mergeContinuationSidecar(await readJson(target, null), target)) || {};
+        const applied = event.type === 'notified'
+          ? { ...base, notified: true, updatedAt: Date.now() }
+          : applyContinuationToLedger(base, event);
+        // The merge gate requires sidecarAt > ledgerAt. A notified tick inherits the
+        // base stamp unchanged, so it must be bumped past the base it was computed
+        // from — otherwise the tick is invisible to every evaluator and the cap's
+        // final notice loops forever while contention persists. The +1 floor also
+        // covers a continuation landing in the same millisecond as the base stamp.
+        const baseAt = Number(base.lastContinuationAt) || 0;
+        const stampedAt = Math.max(Number(applied.lastContinuationAt) || 0, baseAt + 1);
+        await writeJsonAtomic(sidecarPath, {
+          requestKey: event?.requestKey ?? applied.requestKey ?? applied.continuationRequestKey ?? null,
+          promptKey: event?.promptKey ?? applied.promptKey ?? null,
+          continuationCount: Number(applied.continuationCount) || 0,
+          noProgressCount: Number(applied.noProgressCount) || 0,
+          lastProgressDigest: applied.lastProgressDigest ?? null,
+          notified: applied.notified === true,
+          lastContinuationAt: stampedAt,
+          updatedAt: Date.now(),
+        });
+        return { ok: true };
+      } catch {
+        return { ok: false };
+      }
+    },
+  );
+  return outcome.ok === true ? outcome.value : { ok: false };
 }
 
 function newEventId() {
@@ -1998,9 +2013,27 @@ export async function recordLedgerEvent(event, {
     if (drained.commit) await drained.commit();
     // The continuation sidecar was already merged into `current` (and therefore into
     // the ledger just written): its ticks are now durable state, so the sidecar is
-    // retired. A tick landing between the read and this rm is lost — same accepted
-    // window as the journal drain — but the breaker still advances.
-    try { await fs.rm(continuationSidecarPathFor(target), { force: true }); } catch {}
+    // retired. W3-LED1: the retire runs under the sidecar-local lock and re-merges
+    // a tick that landed between the ledger read and the write — removing the
+    // sidecar unlocked deleted a durable tick outright. A busy sidecar lock skips
+    // the retire entirely: the file re-merges idempotently on the next read
+    // (merge gate sidecarAt > ledgerAt, notified OR-ed) and the next commit retires it.
+    try {
+      await withAsyncLock(
+        continuationSidecarPathFor(target),
+        { signal, deadlineMs: deadlineMs ?? LOCK_MAX_SLICE_MS },
+        async () => {
+          const base = await readJson(target, null);
+          const remerged = await mergeContinuationSidecar(base, target);
+          if (remerged && remerged !== base) {
+            await writeJsonAtomic(target, remerged);
+          }
+          try { await fs.rm(continuationSidecarPathFor(target), { force: true }); } catch {}
+        },
+      );
+    } catch {
+      // retire is best-effort post-commit; the sidecar re-merges idempotently
+    }
     return { committed: true, eventId, value, drained: drained.applied, quarantined: drained.quarantined };
   });
   if (outcome.ok) {
