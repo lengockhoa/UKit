@@ -139,4 +139,82 @@ describe('queryCodeIndex artifact robustness', () => {
     const strCorrupt = await resolveContext({ rootDir: tmpDir, targetFile: 'src/core/strCorrupt.js', intent: 'fix typo' });
     expect(strCorrupt.styleFiles).toEqual([]);
   });
+
+  it('skips files.json entries with non-string filePath instead of throwing', async () => {
+    await writeArtifact('files.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: null },
+        { filePath: 42 },
+        { filePath: 'src/core/nullGuard.js' },
+      ],
+    });
+    await writeArtifact('symbols.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/nullGuard.js', name: 'nullGuard', type: 'callable', line: 3, signature: 'function nullGuard(value)' },
+      ],
+    });
+
+    const results = await queryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 });
+
+    expect(results.map((entry) => entry.filePath)).toEqual(['src/core/nullGuard.js']);
+  });
+
+  it('skips imports.json edges with non-string from/to and keeps resolving valid edges', async () => {
+    await writeArtifact('files.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { filePath: 'src/core/nullGuard.js' },
+        { filePath: 'src/app/importer.js' },
+      ],
+    });
+    await writeArtifact('symbols.json', { schemaVersion: INDEX_SCHEMA_VERSION, items: [] });
+    await writeArtifact('imports.json', {
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [
+        { to: 42, from: null },
+        { from: 'src/app/consumer.js', to: 42 },
+        { from: 42, to: './nullGuard.js' },
+        { from: 42, to: '/src/core/nullGuard.js' },
+        { from: 'src/app/importer.js', to: '../core/nullGuard.js' },
+      ],
+    });
+
+    const results = await queryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 });
+
+    const filePaths = results.map((entry) => entry.filePath);
+    expect(filePaths).toContain('src/core/nullGuard.js');
+    expect(filePaths).toContain('src/app/importer.js');
+    expect(filePaths).not.toContain(42);
+  });
+
+  it('invalidates cached query results for roots whose path contains control characters', async () => {
+    const exoticRoot = `${tmpDir}${'\n'}tail`;
+    const exoticIndexDir = path.join(exoticRoot, '.cache', 'index');
+    await fs.mkdir(exoticIndexDir, { recursive: true });
+    await fs.writeFile(path.join(exoticIndexDir, 'files.json'), JSON.stringify({
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [{ filePath: 'src/alpha/zebra.js' }],
+    }));
+    await fs.writeFile(path.join(exoticIndexDir, 'symbols.json'), JSON.stringify({
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [],
+    }));
+
+    const first = await queryCodeIndex({ rootDir: exoticRoot, query: 'zebra', limit: 5 });
+    expect(first.map((entry) => entry.filePath)).toEqual(['src/alpha/zebra.js']);
+
+    await fs.writeFile(path.join(exoticIndexDir, 'files.json'), JSON.stringify({
+      schemaVersion: INDEX_SCHEMA_VERSION,
+      items: [{ filePath: 'src/beta/yak.js' }],
+    }));
+    clearIndexArtifactCache(exoticRoot);
+
+    const rebuilt = await queryCodeIndex({ rootDir: exoticRoot, query: 'zebra', limit: 5 });
+    expect(rebuilt).toEqual([]);
+
+    await fs.rm(exoticRoot, { recursive: true, force: true });
+  });
+
 });

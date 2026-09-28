@@ -111,11 +111,17 @@ export function resolveImportSpecifier({
   indexedFileSet,
   aliasContext,
 }) {
-  if (!specifier?.trim()) {
+  if (typeof specifier !== 'string' || !specifier.trim()) {
     return null;
   }
 
   if (specifier.startsWith('.')) {
+    // A relative specifier cannot be resolved without the importing file, so a
+    // malformed (non-string) edge.from must skip the edge instead of throwing
+    // inside path.posix.dirname.
+    if (typeof fromFilePath !== 'string') {
+      return null;
+    }
     const fromDir = path.posix.dirname(fromFilePath);
     const base = path.posix.normalize(path.posix.join(fromDir, specifier));
     return resolveCandidateBase(base, indexedFileSet);

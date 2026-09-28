@@ -67,7 +67,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
     for (const file of safeItems(files)) {
       const filePath = file.filePath;
-      if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) {
+      if (typeof filePath !== 'string' || !filePath || isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) {
         continue;
       }
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });
@@ -566,7 +566,7 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
   const importersByTarget = new Map();
 
   for (const edge of imports) {
-    if (!edge?.from || !edge?.to) {
+    if (typeof edge?.from !== 'string' || typeof edge?.to !== 'string' || !edge.from || !edge.to) {
       continue;
     }
 
@@ -700,6 +700,12 @@ function ensureArtifact(artifact) {
   };
 }
 
+// The cache keys matched against this escaped value are produced by
+// JSON.stringify, which escapes control characters (\n, \b, \u00XX, lone
+// surrogates) on top of backslash/quote. Hand-escaping only \\ and \" means a
+// rootDir containing control characters never matches its own cache keys, so
+// clearIndexArtifactCache leaves stale results behind. Reuse JSON.stringify
+// itself and strip the surrounding quotes to stay in lockstep.
 function escapeJsonString(value) {
-  return String(value).replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return JSON.stringify(String(value)).slice(1, -1);
 }
