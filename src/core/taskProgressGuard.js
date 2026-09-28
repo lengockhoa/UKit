@@ -188,13 +188,23 @@ export function checkMilestoneProgress({
   }
 
   if (Number.isFinite(newestTs)) {
-    const limitMs = 2 * milestoneIntervalMin * 60 * 1000;
+    const intervalMs = milestoneIntervalMin * 60 * 1000;
+    const limitMs = 2 * intervalMs;
     const ageMs = now - newestTs;
     // Boundary: ageMs === limitMs is still OK; ageMs > limitMs is stale.
     if (ageMs > limitMs) {
       violations.push({
         type: 'stale-milestone',
         detail: `newest entry is ${Math.round(ageMs / 60000)} min old; threshold is ${2 * milestoneIntervalMin} min`,
+      });
+    }
+    // W2-C7: a timestamp in the future would yield negative age and silently
+    // never fire staleness. Rule: >1 interval in the future counts as
+    // stale-milestone (same vocabulary); <=1 interval is tolerated clock skew.
+    if (newestTs - now > intervalMs) {
+      violations.push({
+        type: 'stale-milestone',
+        detail: `newest entry is ${Math.round((newestTs - now) / 60000)} min in the future; allowed skew is ${milestoneIntervalMin} min`,
       });
     }
   }

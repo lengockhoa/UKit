@@ -68,7 +68,7 @@ function failureCommands(ledger) {
 
 async function writeArtifact(filePath, result) {
   const dir = path.dirname(filePath);
-  const tmp = path.join(dir, `.failure-patterns-${process.pid}.tmp`);
+  const tmp = path.join(dir, `.failure-patterns-${process.pid}-${Math.random().toString(16).slice(2)}.tmp`);
   try {
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(tmp, JSON.stringify(result, null, 2));

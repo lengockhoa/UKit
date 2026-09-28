@@ -193,4 +193,47 @@ describe('checkMilestoneProgress', () => {
       expect.objectContaining({ type: 'stale-milestone' }),
     );
   });
+
+  it('future timestamp >1 interval ahead is flagged, not silently fresh (C91-025)', () => {
+    // W2-C7: newestTs in the future yields negative age, which without a clamp
+    // never fires staleness. Rule: >1 milestone interval in the future counts
+    // as stale-milestone.
+    const md = mkTask([
+      '- 2026-09-12T10:40+07:00 · milestone: green · last-green: x 1/1 · files: src/a.js · drift: none',
+    ]);
+    const r = checkMilestoneProgress({ markdown: md, now: NOW });
+    expect(r.ok).toBe(false);
+    expect(r.violations).toContainEqual(
+      expect.objectContaining({ type: 'stale-milestone' }),
+    );
+  });
+
+  it('past vs future symmetry: now-30min stale, now+30min not treated as fresh (C91-025)', () => {
+    const past = mkTask([
+      '- 2026-09-12T10:00+07:00 · milestone: green · last-green: x 1/1 · files: src/a.js · drift: none',
+    ]);
+    const pastResult = checkMilestoneProgress({ markdown: past, now: NOW });
+    expect(pastResult.ok).toBe(false);
+    expect(pastResult.violations).toContainEqual(
+      expect.objectContaining({ type: 'stale-milestone' }),
+    );
+
+    const future = mkTask([
+      '- 2026-09-12T11:00+07:00 · milestone: green · last-green: x 1/1 · files: src/a.js · drift: none',
+    ]);
+    const futureResult = checkMilestoneProgress({ markdown: future, now: NOW });
+    expect(futureResult.ok).toBe(false);
+    expect(futureResult.violations).toContainEqual(
+      expect.objectContaining({ type: 'stale-milestone' }),
+    );
+  });
+
+  it('future timestamp inside one interval is tolerated clock skew (C91-025)', () => {
+    const md = mkTask([
+      '- 2026-09-12T10:32+07:00 · milestone: green · last-green: x 1/1 · files: src/a.js · drift: none',
+    ]);
+    const r = checkMilestoneProgress({ markdown: md, now: NOW });
+    expect(r.ok).toBe(true);
+  });
+
 });
