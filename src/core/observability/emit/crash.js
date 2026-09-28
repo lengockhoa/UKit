@@ -279,7 +279,9 @@ export function registerCrashCapture({ root, writerId, bootId, now } = {}) {
 
   function writeRecord(record, name) {
     const target = path.join(dir, name);
-    const tmpPath = `${target}.tmp-${process.pid}`;
+    // C90-15 / TASK-C91-015: per-call entropy — pid alone lets a stale
+    // `.tmp-<pid>` or a second write to the same target collide mid-publish.
+    const tmpPath = `${target}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
     try {
       fs.writeFileSync(tmpPath, `${JSON.stringify(record)}\n`, 'utf8');
       fs.renameSync(tmpPath, target);

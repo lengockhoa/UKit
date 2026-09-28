@@ -47,18 +47,33 @@ export function resolveStage(config = null) {
 const SAMPLING_RATE_KEYS = new Set(['low', 'normal', 'high', 'critical']);
 const MAX_POLICY_VERSION_CHARS = 128;
 
-// Process-wide latch: a recorder boot is a process, so "once per boot" is a
-// module-level one-shot — the same granularity resolveStage operates at.
+// Process-wide latches: a recorder boot is a process, so "once per boot" is
+// module-level — the same granularity resolveStage operates at. The REPORT
+// latch is separate from the SEEN latch (TASK-C91-015, W3-OB2): consumers
+// like sessionBoot.js create a fresh recorder per emit, so a per-recorder
+// `config_invalid_reported` flag re-reported the aggregate every time.
 let samplingConfigInvalidSeen = false;
+let samplingConfigInvalidReportedFlag = false;
 
 export function samplingConfigInvalid() {
   return samplingConfigInvalidSeen;
 }
 
-// Test/secondary-consumer hook: the flag is a boot-scoped observation, not
-// stateful policy — clearing it re-arms the one-shot report.
+/** True when the CONFIG_INVALID aggregate was already queued in this process. */
+export function samplingConfigInvalidReported() {
+  return samplingConfigInvalidReportedFlag;
+}
+
+/** Mark the CONFIG_INVALID aggregate as emitted — call before queueing it. */
+export function markSamplingConfigInvalidReported() {
+  samplingConfigInvalidReportedFlag = true;
+}
+
+// Test/secondary-consumer hook: the flags are boot-scoped observations, not
+// stateful policy — clearing them re-arms the one-shot report.
 export function resetSamplingConfigInvalid() {
   samplingConfigInvalidSeen = false;
+  samplingConfigInvalidReportedFlag = false;
 }
 
 export function resolveSampling(config = null) {

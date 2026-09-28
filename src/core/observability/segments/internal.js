@@ -182,25 +182,38 @@ const STATE_DEFAULTS = Object.freeze({
   active_since_ms: null,
 });
 
-/** Best-effort state read; corrupt/missing state degrades to defaults. */
+/** Best-effort state read; a missing file is "no state yet", corrupt is closed. */
 export async function readState(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
   try {
     const raw = await withTimeout(fs.promises.readFile(path.join(root, STATE_FILE), 'utf8'), timeoutMs);
     const parsed = JSON.parse(raw);
-    return { ...STATE_DEFAULTS, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
-  } catch {
-    return { ...STATE_DEFAULTS };
+    // TASK-C91-015 (W3-OB3): fail closed on unreadable/invalid state — a
+    // torn _state.json that defaults to disabled:false would keep the
+    // total-size gate open through corruption. ENOENT alone is the open
+    // default; anything else (or a non-object payload) is disabled:true
+    // until a clean write re-enables the store.
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...STATE_DEFAULTS, disabled: true };
+    }
+    return { ...STATE_DEFAULTS, ...parsed };
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { ...STATE_DEFAULTS };
+    return { ...STATE_DEFAULTS, disabled: true };
   }
 }
 
 export async function writeState(root, state, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
+  // TASK-C91-015 (W3-OB3): atomic publish — tmp sibling + rename so a
+  // crash mid-write leaves the previous _state.json (or none), never a
+  // torn file that readState must fail closed on.
+  const statePath = path.join(root, STATE_FILE);
+  const tmpPath = `${statePath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {
-    await withTimeout(
-      fs.promises.writeFile(path.join(root, STATE_FILE), JSON.stringify(state, null, 2)),
-      timeoutMs,
-    );
+    await withTimeout(fs.promises.writeFile(tmpPath, JSON.stringify(state, null, 2)), timeoutMs);
+    await withTimeout(fs.promises.rename(tmpPath, statePath), timeoutMs);
     return true;
   } catch {
+    try { await fs.promises.unlink(tmpPath); } catch { /* best-effort */ }
     return false;
   }
 }

@@ -249,7 +249,9 @@ function sanitizeValue(value, ctx, depth) {
     let kept = 0;
     for (const [k, v] of Object.entries(value)) {
       if (kept >= MAX_OBJECT_KEYS) break;
-      if (DENIED_PAYLOAD_FIELDS.has(k)) continue;
+      // TASK-C91-015 (W3-OB1): the denylist is case-insensitive — 'Prompt'
+      // and 'AUTHORIZATION' leak the same data as their lowercase forms.
+      if (DENIED_PAYLOAD_FIELDS.has(k.toLowerCase())) continue;
       const key = sanitizeKey(k, ctx);
       if (key === null) continue;
       const sv = sanitizeValue(v, ctx, depth + 1);
@@ -473,6 +475,10 @@ const MAX_POLICY_VERSION_CHARS = 128;
 const SAMPLING_BUCKETS = 10000;
 const SAMPLING_SEED = 0;
 let samplingConfigInvalidSeen = false;
+// TASK-C91-015 (W3-OB2): the CONFIG_INVALID report latch is process-level —
+// emitOne re-creates its per-call `state`, so a `state.configInvalidReported`
+// flag re-reported the aggregate on every emit in the same process.
+let samplingConfigInvalidReported = false;
 
 function resolveSampling(config = null) {
   const node = isPlainObject(config) ? config.observability : undefined;
@@ -663,20 +669,33 @@ async function readState(root, timeoutMs) {
   try {
     const raw = await withTimeout(fs.promises.readFile(path.join(root, STATE_FILE), 'utf8'), timeoutMs);
     const parsed = JSON.parse(raw);
-    return { ...STATE_DEFAULTS, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
-  } catch {
-    return { ...STATE_DEFAULTS };
+    // TASK-C91-015 (W3-OB3): a torn/corrupt state file must fail CLOSED —
+    // defaulting to `disabled:false` would keep the total-size gate open
+    // through corruption. Only ENOENT means "no state yet" (open); every
+    // other failure and every non-object payload is disabled:true until a
+    // clean write re-enables the store.
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ...STATE_DEFAULTS, disabled: true };
+    }
+    return { ...STATE_DEFAULTS, ...parsed };
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return { ...STATE_DEFAULTS };
+    return { ...STATE_DEFAULTS, disabled: true };
   }
 }
 
 async function writeState(root, state, timeoutMs) {
+  // TASK-C91-015 (W3-OB3): atomic publish — tmp sibling + rename, same
+  // convention as segments/internal.js writeState, so a crash mid-write
+  // leaves the previous _state.json (or none), never a torn file.
+  const statePath = path.join(root, STATE_FILE);
+  const tmpPath = `${statePath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {
-    await withTimeout(
-      fs.promises.writeFile(path.join(root, STATE_FILE), JSON.stringify(state, null, 2)),
-      timeoutMs,
-    );
+    await withTimeout(fs.promises.writeFile(tmpPath, JSON.stringify(state, null, 2)), timeoutMs);
+    await withTimeout(fs.promises.rename(tmpPath, statePath), timeoutMs);
     return true;
   } catch {
+    try { await fs.promises.unlink(tmpPath); } catch { /* best-effort */ }
     return false;
   }
 }
@@ -876,8 +895,8 @@ async function emitOne({ projectRoot, config, record, deps, deadlineMs }) {
       }
       return fail('sampled-out');
     }
-    if (samplingConfigInvalidSeen && !state.configInvalidReported) {
-      state.configInvalidReported = true;
+    if (samplingConfigInvalidSeen && !samplingConfigInvalidReported) {
+      samplingConfigInvalidReported = true;
       const aggregate = fillEnvelope({
         semantic_name: 'telemetry.dropped',
         payload: { reason_code: 'CONFIG_INVALID', dropped_count: 1 },

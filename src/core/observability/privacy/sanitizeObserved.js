@@ -67,7 +67,9 @@ function sanitizeValue(value, ctx, depth) {
     let kept = 0;
     for (const [k, v] of Object.entries(value)) {
       if (kept >= MAX_OBJECT_KEYS) break;
-      if (DENIED_PAYLOAD_FIELDS.has(k)) continue;
+      // TASK-C91-015 (W3-OB1): denylist matching is case-insensitive —
+      // 'Prompt'/'AUTHORIZATION' carry the same data as lowercase keys.
+      if (DENIED_PAYLOAD_FIELDS.has(k.toLowerCase())) continue;
       const key = sanitizeKey(k, ctx);
       if (key === null) continue;
       const sv = sanitizeValue(v, ctx, depth + 1);

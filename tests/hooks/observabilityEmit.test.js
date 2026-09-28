@@ -5,7 +5,7 @@
 // step `.claude/hooks/observability-emit.mjs` →
 // `.claude/ukit/runtime/observability-emit.mjs`.
 
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,6 +13,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 import { HOOK_EVENT_MAP } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
+import * as MIRROR from '../../template_project/.claude/ukit/runtime/observability-emit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RUNNER = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
@@ -27,6 +28,12 @@ afterEach(() => {
     fs.rmSync(tmpRoots.pop(), { recursive: true, force: true });
   }
 });
+
+function tmp() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-obs-emit-'));
+  tmpRoots.push(dir);
+  return dir;
+}
 
 // A fixture project: the real hook step + real runtime emit module copied
 // under <tmp>/.claude so the runner's projectRoot derivation lands on <tmp>.
@@ -122,5 +129,105 @@ describe('observability emit chain wiring (FR-003)', () => {
     const started = records.find((r) => r.semantic_name === 'execution.started');
     expect(started).toBeTruthy();
     expect(started.payload.engine).toBe('omp');
+  });
+});
+
+// TASK-C91-015 — emit-module hardening, exercised in-process against the
+// template mirror (the runtime code the installed twin replicates):
+//   W3-OB1  denied payload fields match case-insensitively (Prompt /
+//           AUTHORIZATION can never bypass the denylist).
+//   W3-OB3  corrupt _state.json fails the size-cap gate CLOSED, and every
+//           state write is a tmp-file + rename (no torn _state.json).
+//   W3-OB2  a malformed sampling config reports CONFIG_INVALID once per
+//           process — repeated emits share the process-level latch, not a
+//           per-record flag.
+describe('observability emit hardening (TASK-C91-015)', () => {
+  it('W3-OB1: mixed-case denied fields are stripped from the payload', async () => {
+    const root = tmp();
+    const written = [];
+    const res = await MIRROR.emitOutcomeObserved({
+      projectRoot: root,
+      record: { payload: { operation: 'task', Prompt: 'LEAK-ME', AUTHORIZATION: 'Bearer sekrit' } },
+      deps: { writer: async (r) => { written.push(r); return { ok: true }; } },
+    });
+    expect(res.status).toBe('written');
+    expect(written.length).toBe(1);
+    expect(written[0].payload.operation).toBe('task');
+    expect(written[0].payload.Prompt).toBeUndefined();
+    expect(written[0].payload.AUTHORIZATION).toBeUndefined();
+  });
+
+  it('W3-OB3: corrupt _state.json keeps the cap gate closed; a clean state file re-enables', async () => {
+    const root = tmp();
+    const segDir = path.join(root, '.ukit', 'storage', 'observability', 'segments');
+    fs.mkdirSync(segDir, { recursive: true });
+    fs.writeFileSync(path.join(segDir, '_state.json'), '{invalid', 'utf8');
+
+    const dropped = await MIRROR.emitOutcomeObserved({
+      projectRoot: root,
+      record: { payload: { operation: 'corrupt-state' } },
+    });
+    expect(dropped.status).toBe('dropped');
+    expect(dropped.reason).toBe('disabled');
+    expect(fs.existsSync(path.join(segDir, 'active.jsonl'))).toBe(false);
+
+    // Fail-closed is transient: a valid state file re-opens the gate.
+    fs.writeFileSync(path.join(segDir, '_state.json'), JSON.stringify({ disabled: false }), 'utf8');
+    const healed = await MIRROR.emitOutcomeObserved({
+      projectRoot: root,
+      record: { payload: { operation: 'healed' } },
+    });
+    expect(healed.status).toBe('written');
+  });
+
+  it('W3-OB3: _state.json writes are atomic — tmp file renamed over the target', async () => {
+    const root = tmp();
+    const segDir = path.join(root, '.ukit', 'storage', 'observability', 'segments');
+    const statePath = path.join(segDir, '_state.json');
+    const writeFileSpy = vi.spyOn(fs.promises, 'writeFile');
+    const renameSpy = vi.spyOn(fs.promises, 'rename');
+    try {
+      const res = await MIRROR.emitOutcomeObserved({
+        projectRoot: root,
+        record: { payload: { operation: 'atomic-state' } },
+      });
+      expect(res.status).toBe('written');
+      // No direct write to the state path — the write must hit a tmp sibling…
+      const directStateWrites = writeFileSpy.mock.calls.filter(
+        (c) => String(c[0]) === statePath,
+      );
+      expect(directStateWrites.length).toBe(0);
+      // …which is then renamed over _state.json.
+      const renames = renameSpy.mock.calls.map((c) => [String(c[0]), String(c[1])]);
+      const stateRenames = renames.filter(([, to]) => to === statePath);
+      expect(stateRenames.length).toBeGreaterThanOrEqual(1);
+      expect(stateRenames.every(([from]) => /_state\.json\.tmp-/.test(from))).toBe(true);
+      // No tmp litter and the published file parses.
+      expect(fs.readdirSync(segDir).some((n) => n.includes('.tmp-'))).toBe(false);
+      JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    } finally {
+      writeFileSpy.mockRestore();
+      renameSpy.mockRestore();
+    }
+  });
+
+  it('W3-OB2: N emits under a malformed sampling config report CONFIG_INVALID once per process', async () => {
+    const root = tmp();
+    const badConfig = { observability: { stage: 'default', sampling: { rates: 'nope' } } };
+    for (let i = 0; i < 3; i++) {
+      const res = await MIRROR.emitOutcomeObserved({
+        projectRoot: root,
+        config: badConfig,
+        record: { payload: { operation: `op-${i}` } },
+      });
+      expect(res.status).toBe('written');
+    }
+    const records = activeRecords(root);
+    const outcomeCount = records.filter((r) => r.semantic_name === 'outcome.observed').length;
+    const aggregates = records.filter((r) => r.semantic_name === 'telemetry.dropped');
+    expect(outcomeCount).toBe(3);
+    expect(aggregates.length).toBe(1);
+    expect(aggregates[0].payload.reason_code).toBe('CONFIG_INVALID');
+    expect(aggregates[0].payload.dropped_count).toBe(1);
   });
 });

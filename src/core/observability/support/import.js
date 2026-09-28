@@ -262,9 +262,22 @@ async function readBundleDir(dir) {
     // ignored — a support dir may hold user files; only manifest-listed
     // members are verified below.
     if (!dent.isFile() || !isSafeEntryName(dent.name)) continue;
+    const memberPath = path.join(dir, dent.name);
+    // W2-B4 (TASK-C91-015): stat before read — a bundle member past the
+    // entry cap is rejected on its declared size, not after its bytes are
+    // already in memory.
+    let st;
+    try {
+      st = await fs.promises.stat(memberPath);
+    } catch (err) {
+      return fail(ioReason(err));
+    }
+    if (st.size > IMPORT_LIMITS.MAX_ENTRY_BYTES) {
+      return fail('entry_too_large', { name: dent.name, bytes: st.size });
+    }
     let buf;
     try {
-      buf = await fs.promises.readFile(path.join(dir, dent.name));
+      buf = await fs.promises.readFile(memberPath);
     } catch (err) {
       return fail(ioReason(err));
     }
@@ -342,6 +355,11 @@ export async function validateSupportBundle(input = {}) {
   let provenance;
   let isDir = false;
   if (hasBuffer) {
+    // W2-B4 (TASK-C91-015): stdin/pipe-fed bundles arrive as buffers — cap
+    // them at the same total bound before unzip work begins.
+    if (input.buffer.length > IMPORT_LIMITS.MAX_TOTAL_BYTES) {
+      return fail('bundle_too_large', { bytes: input.buffer.length });
+    }
     const parsed = unzip(input.buffer);
     if (!parsed.ok) return parsed;
     entries = parsed.entries;
@@ -360,11 +378,19 @@ export async function validateSupportBundle(input = {}) {
       if (!read.ok) return read;
       entries = read.entries;
     } else if (st.isFile()) {
+      // W2-B4 (TASK-C91-015): bound the archive read by its declared size —
+      // an over-cap file is rejected on lstat, not after an unbounded read.
+      if (st.size > IMPORT_LIMITS.MAX_TOTAL_BYTES) {
+        return fail('bundle_too_large', { bytes: st.size });
+      }
       let buf;
       try {
         buf = await fs.promises.readFile(input.path);
       } catch (err) {
         return fail(ioReason(err));
+      }
+      if (buf.length > IMPORT_LIMITS.MAX_TOTAL_BYTES) {
+        return fail('bundle_too_large', { bytes: buf.length });
       }
       const parsed = unzip(buf);
       if (!parsed.ok) return parsed;

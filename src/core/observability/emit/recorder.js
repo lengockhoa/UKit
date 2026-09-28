@@ -53,7 +53,13 @@ import { sanitizeObserved } from '../privacy/sanitizeObserved.js';
 import { SEMANTIC_REGISTRY } from '../schema/registry.js';
 import { SCHEMA_VERSION } from '../schema/constants.js';
 import { appendRecord } from '../segments/retention.js';
-import { resolveStage, resolveSampling, samplingConfigInvalid } from './config.js';
+import {
+  resolveStage,
+  resolveSampling,
+  samplingConfigInvalid,
+  samplingConfigInvalidReported,
+  markSamplingConfigInvalidReported,
+} from './config.js';
 
 const DEFAULT_QUEUE_SIZE = 1024;
 const SAMPLING_BUCKETS = 10000;
@@ -138,7 +144,6 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
     invalid_spans: 0,
     dropped_sampled: 0,
     pending_sampled: 0,
-    config_invalid_reported: false,
     flushes: 0,
     last_flush: null,
     last_error: null,
@@ -376,13 +381,16 @@ export function createRecorder({ root, config, queueSize, writer, clock, samplin
         state.pending_sampled = 0;
       }
     }
-    if (samplingConfigInvalid() && !state.config_invalid_reported) {
-      if (queueSelfRecord({
+    // TASK-C91-015 (W3-OB2): the report latch lives in config.js at process
+    // scope — sessionBoot.js creates one recorder per emit, so a per-recorder
+    // flag re-reported CONFIG_INVALID on every emit. Mirror parity: claim
+    // before queueing (the mirror sets its flag before the bounded write).
+    if (samplingConfigInvalid() && !samplingConfigInvalidReported()) {
+      markSamplingConfigInvalidReported();
+      queueSelfRecord({
         semantic_name: 'telemetry.dropped',
         payload: { reason_code: 'CONFIG_INVALID', dropped_count: 1 },
-      }, policyAtFlush)) {
-        state.config_invalid_reported = true;
-      }
+      }, policyAtFlush);
     }
     const run = pump(deadlineMs);
     state.pumping = run;
