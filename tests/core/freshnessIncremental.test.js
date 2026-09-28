@@ -161,6 +161,25 @@ describe('non-git live-stat invariant (C26)', () => {
     const inc = await computeIdentity(tmpDir, { incremental: true });
     expect(inc.overlayHash).toBe(full.overlayHash);
   });
+
+  it('saturated dirty set never justifies reusing an unlisted path — victim edit detected (C92-F-05)', async () => {
+    // dirty.json as a saturating notifyEdit merge left it: saturated:true and
+    // 'zzz-victim.js' dropped from paths entirely.
+    await fs.writeFile(path.join(tmpDir, 'a.txt'), 'aaa\n');
+    await fs.writeFile(path.join(tmpDir, 'zzz-victim.js'), 'v0\n');
+    await writeFilesManifest(['a.txt', 'zzz-victim.js']);
+    await writeDirtyJson(['a.txt'], { saturated: true });
+    const before = await computeIdentity(tmpDir, { incremental: true });
+    await writeSnapshot(tmpDir, before);
+    expect(before.overlayEntries['zzz-victim.js']).toBeDefined();
+    // Editing a path missing from a saturated dirty set must still invalidate.
+    await fs.writeFile(path.join(tmpDir, 'zzz-victim.js'), 'v1-different-length\n');
+    const guard = await guardLevel(tmpDir);
+    expect(guard.stale).toBe(true);
+    expect(guard.identity.overlayEntries['zzz-victim.js']).not.toBe(
+      before.overlayEntries['zzz-victim.js'],
+    );
+  });
 });
 
 describe('legacy read-compat', () => {

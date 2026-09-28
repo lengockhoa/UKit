@@ -6,7 +6,10 @@ import { getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION } from '../../index/
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
 const GIT_TIMEOUT_MS = 3000;
-const NON_GIT_MANIFEST_CAP = 2000;
+// In-flight fs.stat bound for the non-git manifest overlay: coverage is the
+// whole manifest (every indexed path contributes to identity), but stat calls
+// run in bounded batches so in-flight I/O never scales with tree size.
+const MANIFEST_STAT_BATCH = 64;
 const LEVELS = ['L0', 'L1', 'L2', 'L3', 'L4'];
 const SNAPSHOT_FILE = 'freshness.json';
 const DIRTY_FILE = 'dirty.json';
@@ -113,9 +116,13 @@ async function overlayEntriesGit(rootDir, statusOutput, extraPaths = []) {
   return entries;
 }
 
-// Non-git fallback: hash LIVE mtimes for index-covered files (files.json),
-// capped at NON_GIT_MANIFEST_CAP entries. Stored mtimeMs from files.json is
-// stale by definition — only live fs.stat detects post-index edits.
+// Non-git fallback: hash LIVE mtimes for every index-covered path in
+// files.json. Stored mtimeMs from files.json is stale by definition — only a
+// live fs.stat detects post-index edits, and there is no cheaper signal
+// (directory mtimes do not propagate on content writes), so coverage cannot
+// be capped without losing tail edits. Work is bounded by the manifest itself
+// — an index-built artifact — and stat batches are capped at
+// MANIFEST_STAT_BATCH in-flight calls.
 // Incremental mode: only when dirty-set tracking is active (dirty.json exists,
 // not saturated) AND a prior snapshot carries overlayEntries — reuse stored
 // entries for paths proven unchanged by the dirty set; live-stat dirty,
@@ -131,7 +138,7 @@ async function overlayEntriesManifest(rootDir, { incremental, snapshot, dirty } 
   }
   const manifestPaths = [];
   const seen = new Set();
-  for (const item of items.slice(0, NON_GIT_MANIFEST_CAP)) {
+  for (const item of items) {
     const rel = typeof item?.filePath === 'string' ? item.filePath : null;
     if (!rel || seen.has(rel)) continue;
     seen.add(rel);
@@ -145,14 +152,20 @@ async function overlayEntriesManifest(rootDir, { incremental, snapshot, dirty } 
   const canReuse = incremental === true && stored !== null && dirtyPaths !== null;
 
   const entries = {};
-  for (const rel of manifestPaths) {
-    // Reuse only when dirty tracking proves the path unchanged and a stored
-    // entry exists; otherwise stat live (never trust files.json mtimeMs).
-    if (canReuse && !dirtyPaths.has(rel) && typeof stored[rel] === 'string') {
-      entries[rel] = stored[rel];
-      continue;
+  // Bounded-batch live stat: every manifest path contributes to the hash.
+  for (let i = 0; i < manifestPaths.length; i += MANIFEST_STAT_BATCH) {
+    const batch = manifestPaths.slice(i, i + MANIFEST_STAT_BATCH);
+    const values = await Promise.all(batch.map(async (rel) => {
+      // Reuse only when dirty tracking proves the path unchanged and a stored
+      // entry exists; otherwise stat live (never trust files.json mtimeMs).
+      if (canReuse && !dirtyPaths.has(rel) && typeof stored[rel] === 'string') {
+        return stored[rel];
+      }
+      return statEntry(rootDir, rel);
+    }));
+    for (let j = 0; j < batch.length; j += 1) {
+      entries[batch[j]] = values[j];
     }
-    entries[rel] = await statEntry(rootDir, rel);
   }
   // Dirty paths outside the manifest still affect identity (stat live);
   // index-internal artifacts are skipped.

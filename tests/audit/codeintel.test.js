@@ -251,9 +251,11 @@ describe('defect regressions (case 5)', () => {
     const drained = await drainDirty(tmpDir);
     expect(drained).toEqual({ paths: [], saturated: true });
 
+    // The marker is latched on disk (C92-F-05): a drain does not launder it,
+    // and a merge that stays under DIRTY_MAX_PATHS keeps it set.
     await notifyEdit(tmpDir, ['src/a.js']);
     const drained2 = await drainDirty(tmpDir);
-    expect(drained2).toEqual({ paths: ['src/a.js'], saturated: false });
+    expect(drained2).toEqual({ paths: ['src/a.js'], saturated: true });
   });
 
   it('D8: packetToText renders packet.memory entries (analogy lane output)', () => {

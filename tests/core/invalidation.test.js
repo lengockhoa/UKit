@@ -120,4 +120,40 @@ describe('saturation', () => {
     expect(file.paths.length).toBe(DIRTY_MAX_PATHS);
     expect(await readDirty(tmpDir)).toEqual(file.paths);
   });
+  it('saturated is latched across merges — a follow-up notifyEdit must not clear it (C92-F-05)', async () => {
+    // 5000 paths sorted + 'zzz-victim.js' forces the victim past DIRTY_MAX_PATHS.
+    const bulk = Array.from({ length: DIRTY_MAX_PATHS }, (_, i) => `src/a${String(i).padStart(7, '0')}.js`);
+    await notifyEdit(tmpDir, [...bulk, 'zzz-victim.js']);
+    let file = await readDirtyFile();
+    expect(file.saturated).toBe(true);
+    expect(file.paths).not.toContain('zzz-victim.js');
+
+    // Any later merge keeps the incomplete-set marker, even when the merged
+    // size stays exactly at DIRTY_MAX_PATHS: a re-edit of an already-listed
+    // path adds nothing, so size alone cannot explain saturated.
+    await notifyEdit(tmpDir, ['src/a0000000.js']);
+    file = await readDirtyFile();
+    expect(file.saturated).toBe(true);
+    expect(file.paths).not.toContain('zzz-victim.js');
+  });
+
+  it('drainDirty does not launder the marker — saturated:true stays on disk (C92-F-05)', async () => {
+    const bulk = Array.from({ length: DIRTY_MAX_PATHS + 1 }, (_, i) => `src/d${String(i).padStart(7, '0')}.js`);
+    await notifyEdit(tmpDir, bulk);
+    expect((await readDirtyFile()).saturated).toBe(true);
+
+    const drained = await drainDirty(tmpDir);
+    expect(drained.saturated).toBe(true);
+    // The returned batch is consumed, but the set remains incomplete until a
+    // full rebuild — the record must keep saying so.
+    const file = await readDirtyFile();
+    expect(file.saturated).toBe(true);
+    expect(file.paths).toEqual([]);
+
+    // The latch survives the next merge too — the record can only leave
+    // saturated state through a full rebuild, not another drain or merge.
+    await notifyEdit(tmpDir, ['src/only.js']);
+    expect((await readDirtyFile()).saturated).toBe(true);
+  });
 });
+

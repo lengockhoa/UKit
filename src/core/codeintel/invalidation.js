@@ -94,7 +94,10 @@ export async function notifyEdit(projectRoot, relPaths) {
     const current = await readDirtyData(projectRoot);
     const merged = new Set(current.paths);
     for (const p of incoming) merged.add(p);
-    const saturated = merged.size > DIRTY_MAX_PATHS;
+    // `saturated` is latched: the truncated tail was already discarded, so a
+    // merge that lands back under DIRTY_MAX_PATHS is still incomplete. The
+    // marker clears only when a full rebuild rewrites the record.
+    const saturated = current.saturated || merged.size > DIRTY_MAX_PATHS;
     const paths = [...merged].sort().slice(0, DIRTY_MAX_PATHS);
     await writeDirtyData(projectRoot, paths, saturated);
     return paths;
@@ -141,14 +144,19 @@ export async function readDirty(projectRoot) {
 /**
  * Return the accumulated dirty set and clear the file (index-refresh lane).
  * `saturated` is surfaced so callers can treat a saturated set as full
- * invalidation — a saturated drain with few/no paths is NOT a clean state.
+ * invalidation — a saturated drain with few/no paths is NOT a clean state,
+ * and the marker stays latched on disk until a full rebuild clears it.
  * @returns {Promise<{ paths: string[], saturated: boolean }>}
  */
 export async function drainDirty(projectRoot) {
   const { paths, saturated } = await readDirtyData(projectRoot);
   if (paths.length === 0 && !saturated) return { paths: [], saturated: false };
   try {
-    await writeDirtyData(projectRoot, [], false);
+    // Preserve the saturated marker on disk: the consumer (`readDirtySet` in
+    // freshness.js) must keep seeing "this set is incomplete" — laundered to
+    // saturated:false it would justify reusing entries for dropped paths. Only
+    // a full rebuild rewrites the record as clean.
+    await writeDirtyData(projectRoot, [], saturated);
   } catch {
     // never throw — drained set is still returned
   }
