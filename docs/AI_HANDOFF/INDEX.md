@@ -18,9 +18,9 @@ Cycle: C89 — active — queued blueprint subagent-orchestrator promoted (SO-00
 |TASK-C88-008 | open-pr playbook + seeds/registry-map/dispatch | - | L | done | C88E008 | devin/swe-2 | archive/cycle-88/TASK-C88-008.md |
 |TASK-C89-001 | baseline + owner/capability freeze (SO-001) | C89E001 | M | pending_review | - | - | tasks/TASK-C89-001.md |
 |TASK-C89-002 | token + child-run provenance telemetry (SO-002) | C89E002 | M | pending_review | - | - | tasks/TASK-C89-002.md |
-|TASK-C89-{t} | task contract + bounded result refs (SO-003) | - | L | ready | - | - | tasks/TASK-C89-003.md |
-|TASK-C89-{t} | host capability matrix + safe disclosure (SO-004) | - | M | ready | - | - | tasks/TASK-C89-004.md |
-|TASK-C89-{t} | typed delegation advice in shadow (SO-005) | - | M | ready | - | - | tasks/TASK-C89-005.md |
+|TASK-C89-003 | task contract + bounded result refs (SO-003) | - | L | pending_review | C89E003 | - | tasks/TASK-C89-003.md |
+|TASK-C89-004 | host capability matrix + safe disclosure (SO-004) | - | M | pending_review | C89E004 | - | tasks/TASK-C89-004.md |
+|TASK-C89-005 | typed delegation advice in shadow (SO-005) | - | M | pending_review | C89E005 | - | tasks/TASK-C89-005.md |
 |TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | ready | - | - | tasks/TASK-C89-006.md |
 |TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | ready | - | - | tasks/TASK-C89-007.md |
 |TASK-C89-008 | stop-gate write-evidence demand on advisory/no-change turns (hotfix) | - | M | pending_review | devin/swe-2 | - | tasks/TASK-C89-008.md |
