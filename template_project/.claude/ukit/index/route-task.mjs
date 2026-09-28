@@ -5426,6 +5426,21 @@ export function compactRouteSummary(routeSummary = null) {
     nextActionType: routeSummary.nextActionType ?? null,
     nextActionCommand: routeSummary.nextActionCommand ?? null,
     helperHint: routeSummary.helperHint ?? null,
+    // TASK-004 (BL-006) shared-resolver fields — identical to what
+    // skill-router.sh persists (identical block documented there) and to what
+    // route-task.mjs / taskRouting.js routeSummary emits on the helper path.
+    // C92-A-01: riskFloor is the safety-critical one — without it a rescued
+    // high-risk route re-runs fix-loop escalation at 'runnable' depth with
+    // riskSignals: [] (fail-open on the verification gate). Unconditional
+    // null/[] defaults keep the persisted shape identical to the hook writer.
+    rigor: routeSummary.rigor ?? null,
+    fastPath: routeSummary.fastPath ?? null,
+    riskFloor: routeSummary.riskFloor ?? null,
+    resumable: routeSummary.resumable ?? null,
+    decisionShadow: routeSummary.decisionShadow ?? null,
+    escalationTriggers: Array.isArray(routeSummary.escalationTriggers)
+      ? routeSummary.escalationTriggers
+      : [],
     // TASK-007 (BL-009): playbook fields survive compaction so
     // skill-router-state.json and cached route states carry the identical
     // playbookId/workGroup the helper emitted. BL-010 adds the direct/handoff

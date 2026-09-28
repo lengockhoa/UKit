@@ -582,3 +582,144 @@ describe('routeTask — fix-loop escalation end to end', () => {
     expect(reBlocked.routeSummary.escalateReason).toContain('fix-loop-exhausted');
   });
 });
+// ─── C92 TASK-C92-008: persisted shared-resolver fields + malformed ask ────
+// C92-A-01: compactRouteSummary is the whitelist that shapes BOTH persisted
+// writers (skill-router-state.json via createSharedRouteState, route-cache.json
+// via compactRouteCacheState → writeRecentCacheEntry). It dropped all six
+// shared-resolver fields; the hook writer (skill-router.sh) persisted them, so
+// the helper-only engines (Codex/omp) lost riskFloor on every route — a
+// fail-open on the verification gate (re-emitted high-risk routes degraded to
+// 'runnable' depth with empty riskSignals). C92-D-01: the canonical module
+// lacked the mirror's malformed-batchResult normalization — ask() returning a
+// non-plain-object (undefined/null) crashed on `batchResult.status` or stamped
+// a degraded decision '(deterministic)' instead of '(fallback:tier-bump)'.
+
+describe('C92-A-01 compactRouteSummary — shared-resolver fields survive persistence', () => {
+  it('case 3: all six shared-resolver fields survive compaction with hook-identical semantics', async () => {
+    const { compactRouteSummary } = await loadRouteTask();
+    const routeSummary = loopSummary({
+      fixLoopCount: 2,
+      executionMode: 'local-fix',
+      extra: {
+        rigor: 'R3',
+        fastPath: { eligible: false, suppressed: [], reasons: [], stage: 'default' },
+        riskFloor: { floor: 'high-risk', codes: ['security-sensitive', 'shared-impact'] },
+        resumable: { stage: 'default', taskBoundary: 'abc123' },
+        decisionShadow: { stage: 'default', familyStages: { route: 'default' } },
+        escalationTriggers: ['security-sensitive', 'shared-impact'],
+      },
+    });
+    const compacted = compactRouteSummary(routeSummary);
+    // The hook writer (skill-router.sh) persists exactly this shape — the
+    // compacted state must carry the identical field values.
+    expect(compacted.rigor).toBe('R3');
+    expect(compacted.fastPath).toEqual({ eligible: false, suppressed: [], reasons: [], stage: 'default' });
+    expect(compacted.riskFloor).toEqual({ floor: 'high-risk', codes: ['security-sensitive', 'shared-impact'] });
+    expect(compacted.resumable).toEqual({ stage: 'default', taskBoundary: 'abc123' });
+    expect(compacted.decisionShadow).toEqual({ stage: 'default', familyStages: { route: 'default' } });
+    expect(compacted.escalationTriggers).toEqual(['security-sensitive', 'shared-impact']);
+  });
+
+  it('case 3: absent fields emit the hook defaults (null / []) — identical persisted shape', async () => {
+    const { compactRouteSummary } = await loadRouteTask();
+    const compacted = compactRouteSummary(loopSummary({ fixLoopCount: 0 }));
+    expect(compacted.rigor).toBeNull();
+    expect(compacted.fastPath).toBeNull();
+    expect(compacted.riskFloor).toBeNull();
+    expect(compacted.resumable).toBeNull();
+    expect(compacted.decisionShadow).toBeNull();
+    expect(compacted.escalationTriggers).toEqual([]);
+  });
+
+  it('case 3: non-array escalationTriggers normalize to [] — identical to the hook writer', async () => {
+    const { compactRouteSummary } = await loadRouteTask();
+    const compacted = compactRouteSummary(loopSummary({
+      fixLoopCount: 0,
+      extra: { escalationTriggers: 'malformed' },
+    }));
+    expect(compacted.escalationTriggers).toEqual([]);
+  });
+});
+
+describe('C92-D-01 malformed/rejecting ask — canonical matches the shipped mirror', () => {
+  it('case 7 (regression): ask resolving undefined degrades to fallback:tier-bump instead of throwing', async () => {
+    const canonical = await loadCanonical();
+    const mirror = await loadMirror();
+    const canonicalSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+    const mirrorSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+
+    const canonicalResult = await canonical.applyFixLoopEscalation({
+      routeSummary: canonicalSummary,
+      config: DEFAULTS_ON,
+      ask: async () => undefined,
+      now: () => 1700000000000,
+    });
+    const mirrorResult = await mirror.applyFixLoopEscalation({
+      routeSummary: mirrorSummary,
+      config: DEFAULTS_ON,
+      ask: async () => undefined,
+      now: () => 1700000000000,
+    });
+
+    expect(canonicalResult.action).toBe('escalate');
+    expect(canonicalResult.action).toBe(mirrorResult.action);
+    expect(canonicalSummary.escalateReason).toContain('fallback:tier-bump');
+    expect(canonicalSummary.escalateReason).toBe(mirrorSummary.escalateReason);
+    expect(canonicalSummary.escalatedLane).toBe(mirrorSummary.escalatedLane);
+    expect(canonicalSummary.escalatedVerificationDepth)
+      .toBe(mirrorSummary.escalatedVerificationDepth);
+  });
+
+  it('case 7: ask resolving null also degrades to fallback:tier-bump — never (deterministic)', async () => {
+    const canonical = await loadCanonical();
+    const mirror = await loadMirror();
+    const canonicalSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+    const mirrorSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+
+    await canonical.applyFixLoopEscalation({
+      routeSummary: canonicalSummary,
+      config: DEFAULTS_ON,
+      ask: async () => null,
+      now: () => 1700000000000,
+    });
+    await mirror.applyFixLoopEscalation({
+      routeSummary: mirrorSummary,
+      config: DEFAULTS_ON,
+      ask: async () => null,
+      now: () => 1700000000000,
+    });
+
+    expect(canonicalSummary.escalateReason).toContain('fallback:tier-bump');
+    expect(canonicalSummary.escalateReason).not.toContain('(deterministic)');
+    expect(canonicalSummary.escalateReason).toBe(mirrorSummary.escalateReason);
+  });
+
+  it('case 8: a rejecting ask is recorded as endpoint-down (fallback:tier-bump), not (deterministic)', async () => {
+    const canonical = await loadCanonical();
+    const mirror = await loadMirror();
+    const canonicalSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+    const mirrorSummary = loopSummary({ fixLoopCount: 2, executionMode: 'local-fix' });
+
+    await canonical.applyFixLoopEscalation({
+      routeSummary: canonicalSummary,
+      config: DEFAULTS_ON,
+      ask: async () => { throw new Error('endpoint down'); },
+      now: () => 1700000000000,
+    });
+    await mirror.applyFixLoopEscalation({
+      routeSummary: mirrorSummary,
+      config: DEFAULTS_ON,
+      ask: async () => { throw new Error('endpoint down'); },
+      now: () => 1700000000000,
+    });
+
+    // A degraded decision plane must not be recorded as a healthy
+    // deterministic decision — the audit trail names the fallback.
+    expect(canonicalSummary.escalateReason).toContain('fallback:tier-bump');
+    expect(canonicalSummary.escalateReason).not.toContain('(deterministic)');
+    expect(canonicalSummary.escalateReason).toBe(mirrorSummary.escalateReason);
+    expect(canonicalSummary.escalatedLane).toBe(mirrorSummary.escalatedLane);
+    expect(canonicalSummary.escalatedVerificationDepth)
+      .toBe(mirrorSummary.escalatedVerificationDepth);
+  });
+});

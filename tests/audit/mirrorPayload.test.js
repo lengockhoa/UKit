@@ -187,6 +187,27 @@ describe('.mjs twin output equivalence with src/ (test-plan case 1)', () => {
         }
       }
       expect(mirrorSummary).toEqual(srcSummary);
+
+      // C92-A-01: the toEqual above pushes BOTH sides through the same lossy
+      // compactRouteSummary — a symmetric drop is invisible by construction.
+      // Pin the six shared-resolver fields against the UNCOMPACTED src
+      // summary so the persisted (compacted) mirror can never hide a dropped
+      // field again. emission is additive-nullable on the live route, so the
+      // compacted side must hold the identical value — including null.
+      const uncompactedSrc = srcRoute.routeSummary ?? {};
+      for (const key of [
+        'rigor',
+        'fastPath',
+        'riskFloor',
+        'resumable',
+        'decisionShadow',
+        'escalationTriggers',
+      ]) {
+        expect(
+          mirrorSummary[key],
+          `persisted routeSummary.${key} diverged from the uncompacted src route`,
+        ).toEqual(uncompactedSrc[key] ?? (key === 'escalationTriggers' ? [] : null));
+      }
     } finally {
       if (previousHome === undefined) delete process.env.HOME;
       else process.env.HOME = previousHome;

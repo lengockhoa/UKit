@@ -3,6 +3,9 @@
 // Emitted only when routing.rigor.stage != 'off'; stage 'off' (absent or
 // malformed) keeps the route byte-identical to the pre-change baseline.
 import { describe, it, expect } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 
 import {
   buildRouteSummary,
@@ -112,5 +115,67 @@ describe('limits= route-line segment (FR-003)', () => {
       expect(summary.line).not.toContain('limits=');
       expect(summary).toEqual(baseline);
     }
+  });
+});
+// ─── C92 TASK-C92-008 (case 6): compactRouteSummary gained six persisted
+// fields (rigor/fastPath/riskFloor/resumable/decisionShadow/escalationTriggers)
+// — the state-size guards must still hold: route-cache.json keeps its
+// entry-cap ring + compact single-line JSON, and the added fields stay intact
+// inside surviving entries.
+describe('C92-A-01 persisted-state caps with the six shared-resolver fields', () => {
+  it('a full cache ring still caps at maxEntries and keeps the fields — eviction unchanged', async () => {
+    const { compactRouteSummary } = await import(
+      '../../template_project/.claude/ukit/index/route-task.mjs'
+    );
+    const cacheUtils = await import(
+      '../../template_project/.claude/ukit/index/cache-utils.mjs'
+    );
+    const cachePath = path.join(
+      await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-route-cache-')),
+      'route-cache.json',
+    );
+
+    // 40 writes into a ring whose cap is DEFAULT_RECENT_CACHE_MAX_ENTRIES —
+    // every entry carries all six fields at fully-populated size. The entry
+    // shape is compactRouteCacheState's output — the shared state minus the
+    // per-write source/ts keys.
+    for (let i = 0; i < 40; i += 1) {
+      const { source: _source, ts: _ts, ...cacheState } = {
+        requestKey: `route-v3:req-${i}`,
+        fingerprint: `routefp-v3:req-${i}`,
+        ts: 1700000000000 + i,
+        source: 'task-route',
+        activeSkills: [],
+        routingContext: { adapter: 'codex' },
+        routeSummary: compactRouteSummary({
+          executionMode: 'local-fix',
+          rigor: 'R3',
+          fastPath: { eligible: false, suppressed: [], reasons: [], stage: 'default' },
+          riskFloor: { floor: 'high-risk', codes: ['security-sensitive', 'shared-impact'] },
+          resumable: { stage: 'default', taskBoundary: `boundary-${i}` },
+          decisionShadow: { stage: 'default', familyStages: { route: 'default' } },
+          escalationTriggers: ['security-sensitive', 'shared-impact'],
+        }),
+      };
+      await cacheUtils.writeRecentCacheEntry(
+        cachePath,
+        cacheState,
+        { maxEntries: cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES },
+      );
+    }
+
+    const document = await cacheUtils.readRecentCache(cachePath);
+    expect(document.entries).toHaveLength(cacheUtils.DEFAULT_RECENT_CACHE_MAX_ENTRIES);
+    // Ring order unchanged: most-recent requestKey first, oldest evicted.
+    expect(document.entries[0].requestKey).toBe('route-v3:req-39');
+    expect(document.entries.map((entry) => entry.requestKey)).not.toContain('route-v3:req-0');
+    for (const entry of document.entries) {
+      expect(entry.routeSummary.riskFloor)
+        .toEqual({ floor: 'high-risk', codes: ['security-sensitive', 'shared-impact'] });
+    }
+    // Cache files stay single-line compact JSON (locked contract).
+    const raw = await fs.readFile(cachePath, 'utf8');
+    expect(raw).not.toContain('\n');
+    await fs.rm(path.dirname(cachePath), { recursive: true, force: true });
   });
 });

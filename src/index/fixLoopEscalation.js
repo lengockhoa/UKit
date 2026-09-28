@@ -377,6 +377,9 @@ export async function applyFixLoopEscalation({
     } catch {
       batchResult = null;
     }
+    if (!isPlainObject(batchResult)) {
+      batchResult = { status: 'unavailable', fallbackCode: 'adapter-failed', answers: [] };
+    }
   }
 
   const modelLane = batchResult
