@@ -4,12 +4,12 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
-import { buildCodeIndex, getIndexArtifactGeneratedAt, isIndexStale } from '../../src/index/buildIndex.js';
+import { buildCodeIndex, getIndexArtifactGeneratedAt, inspectIndexStaleness, isIndexStale } from '../../src/index/buildIndex.js';
 import { queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
 import { resolveContext } from '../../src/index/resolveContext.js';
 import { triageBug } from '../../src/bug/triageBug.js';
 import * as queryIndexModule from '../../src/index/queryIndex.js';
-import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
+import { INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 
 let tmpDir;
 
@@ -143,6 +143,9 @@ describe('code index pipeline', () => {
         .map(([filePath]) => String(filePath))
         .filter((filePath) => filePath.includes(`${path.sep}.cache${path.sep}index${path.sep}`))
         .map((filePath) => path.basename(filePath))
+        // The build lock's owner file lives under the index dir; only the
+        // JSON artifacts are index reads.
+        .filter((name) => name.endsWith('.json'))
         .sort();
 
       expect(artifactReads).toEqual(['files.json']);
@@ -215,6 +218,9 @@ describe('code index pipeline', () => {
           .map(([filePath]) => String(filePath))
           .filter((filePath) => filePath.includes(`${path.sep}.cache${path.sep}index${path.sep}`))
           .map((filePath) => path.basename(filePath))
+          // The build lock's owner file lives under the index dir; only the
+          // JSON artifacts are index reads.
+          .filter((name) => name.endsWith('.json'))
           .sort();
 
         expect(artifactReads).toEqual(['files.json', 'hotspots.json']);
@@ -2915,5 +2921,250 @@ describe('refresh discovery snapshot reuse', () => {
     } finally {
       await fs.rm(repoDir, { recursive: true, force: true });
     }
+  });
+});
+
+// ── TASK-C92-007: artifact integrity — build lock, count-mismatch diagnostic,
+// schema mismatch staleness ─────────────────────────────────────────────────
+// Three audit findings (C92-B-01/B-02/B-03): concurrent builders could publish
+// a torn artifact set, meta.artifactItemCounts disagreements silently disabled
+// incremental refresh forever, and an old-schema artifact set was served as
+// fresh while outline: quietly vanished.
+
+const INDEX_ARTIFACT_NAMES = [
+  INDEX_ARTIFACTS.files,
+  INDEX_ARTIFACTS.symbols,
+  INDEX_ARTIFACTS.imports,
+  INDEX_ARTIFACTS.calls,
+  INDEX_ARTIFACTS.testsMap,
+  INDEX_ARTIFACTS.hotspots,
+  INDEX_ARTIFACTS.archetypes,
+  INDEX_ARTIFACTS.relations,
+  INDEX_ARTIFACTS.analogs,
+];
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function rewriteArtifactSchemaVersions(rootDir, schemaVersion) {
+  const indexDir = path.join(rootDir, '.cache', 'index');
+  for (const name of await fs.readdir(indexDir)) {
+    if (!name.endsWith('.json')) {
+      continue;
+    }
+    const artifactPath = path.join(indexDir, name);
+    const artifact = JSON.parse(await fs.readFile(artifactPath, 'utf8'));
+    artifact.schemaVersion = schemaVersion;
+    await fs.writeFile(artifactPath, JSON.stringify(artifact, null, 2));
+  }
+}
+
+async function expectArtifactItemCountsMatch(rootDir) {
+  const meta = await readIndexArtifact(rootDir, INDEX_ARTIFACTS.meta);
+  for (const [artifactName, recorded] of Object.entries(meta.artifactItemCounts)) {
+    const artifact = await readIndexArtifact(rootDir, artifactName);
+    expect(artifact.items.length, `${artifactName} item count`).toBe(recorded);
+  }
+}
+
+describe('index artifact integrity (C92-B)', () => {
+  it('publishes a self-consistent artifact set whose meta counts match the real lengths', async () => {
+    const summary = await buildCodeIndex({ rootDir: tmpDir });
+    expect(summary.mode).toBe('full');
+
+    const artifacts = {};
+    for (const name of INDEX_ARTIFACT_NAMES) {
+      artifacts[name] = await readIndexArtifact(tmpDir, name);
+    }
+    artifacts[INDEX_ARTIFACTS.meta] = await readIndexArtifact(tmpDir, INDEX_ARTIFACTS.meta);
+
+    const generatedAtValues = new Set(
+      Object.values(artifacts).map((artifact) => artifact.generatedAt),
+    );
+    expect(generatedAtValues.size).toBe(1);
+    await expectArtifactItemCountsMatch(tmpDir);
+
+    // A freshly written, schema-current index must not report itself stale.
+    expect(await isIndexStale({ rootDir: tmpDir })).toBe(false);
+  });
+
+  it('serializes overlapping builders so they cannot publish a mixed artifact set', async () => {
+    // A builds from a snapshot taken BEFORE B's new file exists, so A's write
+    // set is {meta} while B's is the full set — the auditor's torn-publish
+    // repro (meta.files=4 vs actual files=5). A's meta write is stalled until
+    // B has fully finished, so without a build lock the stale meta lands last.
+    await buildCodeIndex({ rootDir: tmpDir });
+    const { snapshot } = await inspectIndexStaleness({ rootDir: tmpDir });
+    expect(snapshot).not.toBeNull();
+
+    let bDone = false;
+    const originalWriteFile = fs.writeFile;
+    const writeFileSpy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, ...rest) => {
+      if (
+        String(target).includes(`${path.sep}.cache${path.sep}index${path.sep}`)
+        && String(target).includes('.tmp-')
+        && /"files\.json":\s*4/.test(String(data))
+      ) {
+        // This is builder A's meta.json publish — hold it until B is done.
+        // Bounded so a serialized B (still waiting on the build lock) cannot
+        // deadlock the test: the stall expires and A finishes first.
+        const waited = Date.now();
+        while (!bDone && Date.now() - waited < 1500) {
+          await sleep(10);
+        }
+      }
+      return originalWriteFile(target, data, ...rest);
+    });
+
+    try {
+      const buildA = buildCodeIndex({ rootDir: tmpDir, discoverySnapshot: snapshot });
+      await sleep(50); // let A start (post-fix: acquire the lock) before B
+      const buildB = buildCodeIndex({ rootDir: tmpDir })
+        .then((summary) => { bDone = true; return summary; });
+      await fs.writeFile(path.join(tmpDir, 'src/core/mod4.js'), 'export function mod4() {\n  return 4;\n}\n');
+      const [summaryA, summaryB] = await Promise.all([buildA, buildB]);
+      expect(summaryA).toBeTruthy();
+      expect(summaryB).toBeTruthy();
+    } finally {
+      writeFileSpy.mockRestore();
+    }
+
+    // Whichever generation won, the on-disk set must be internally consistent:
+    // meta's recorded counts equal the real artifact lengths — never a torn
+    // mix like files.json=5 against meta saying 4.
+    await expectArtifactItemCountsMatch(tmpDir);
+
+    // And the surviving set is a live index: an unchanged hint must merge
+    // incrementally rather than fall back forever.
+    const repair = await buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/core/fileOps.js'] });
+    expect(repair.mode).toBe('incremental');
+  });
+
+  it('releases the build lock when a builder dies mid-publish and reclaims stale locks', async () => {
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    const lockDir = path.join(indexDir, 'index-build.lock');
+
+    // Pre-seed a stale lock dir stamped by a long-dead pid: the next build
+    // must reclaim it instead of wedging.
+    await fs.mkdir(lockDir, { recursive: true });
+    await fs.writeFile(path.join(lockDir, 'owner'), `${JSON.stringify({ pid: 4194303, token: 'dead-owner', ts: 0, pstart: 1 })}\n`);
+    const old = new Date(Date.now() - 120_000);
+    await fs.utimes(lockDir, old, old);
+
+    // First builder throws mid-publish: its lock must be released by the
+    // finally path so the next builder is not blocked by the crash.
+    const originalRename = fs.rename;
+    const renameSpy = vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+      if (String(from).includes('.tmp-') && String(from).includes(`${path.sep}.cache${path.sep}index${path.sep}`)) {
+        const error = new Error('simulated publish crash');
+        error.code = 'EACCES';
+        throw error;
+      }
+      return originalRename(from, to);
+    });
+    let crashed;
+    try {
+      await buildCodeIndex({ rootDir: tmpDir });
+    } catch (error) {
+      crashed = error;
+    } finally {
+      renameSpy.mockRestore();
+    }
+    expect(crashed).toBeTruthy();
+    expect(crashed.code).toBe('EACCES');
+
+    // The crashed builder released its lock, and the dead owner's stale lock
+    // was reclaimed: this build completes instead of hanging or failing.
+    const summary = await buildCodeIndex({ rootDir: tmpDir });
+    expect(summary.mode).toBe('full');
+    await expectArtifactItemCountsMatch(tmpDir);
+
+    // No lock residue remains after a clean build.
+    await expect(fs.stat(lockDir)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('reports a meta.artifactItemCounts mismatch instead of silently disabling incremental refresh', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+
+    // Corrupt the recorded count the way a torn publish leaves it: recorded N-1
+    // while the real artifact holds N.
+    const metaPath = path.join(tmpDir, '.cache', 'index', INDEX_ARTIFACTS.meta);
+    const filesArtifact = await readIndexArtifact(tmpDir, INDEX_ARTIFACTS.files);
+    const meta = await readIndexArtifact(tmpDir, INDEX_ARTIFACTS.meta);
+    meta.artifactItemCounts[INDEX_ARTIFACTS.files] = filesArtifact.items.length - 1;
+    await fs.writeFile(metaPath, JSON.stringify(meta, null, 2));
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let summary;
+    let warnCalls;
+    try {
+      summary = await buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/core/applyPlan.js'] });
+      // mockRestore clears call history, so snapshot the calls first.
+      warnCalls = warnSpy.mock.calls;
+    } finally {
+      warnSpy.mockRestore();
+    }
+
+    expect(summary.mode).toBe('full');
+    // The diagnostic names the corruption — on the summary and on stderr.
+    expect(summary.incrementalFallbackReason).toContain('artifact-item-counts-mismatch');
+    expect(summary.incrementalFallbackReason).toContain('files.json');
+    expect(warnCalls.some(([first]) => String(first).includes('artifactItemCounts'))).toBe(true);
+
+    // The full rebuild repaired the counts, so incremental refresh works again.
+    const next = await buildCodeIndex({ rootDir: tmpDir, changedFiles: ['src/core/fileOps.js'] });
+    expect(next.mode).toBe('incremental');
+  });
+
+  it('treats a legitimately empty counted artifact as healthy, not corruption', async () => {
+    const emptyDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-index-empty-'));
+    try {
+      await fs.writeFile(path.join(emptyDir, 'README.md'), '# empty\n');
+      await buildCodeIndex({ rootDir: emptyDir });
+
+      const meta = await readIndexArtifact(emptyDir, INDEX_ARTIFACTS.meta);
+      expect(meta.artifactItemCounts[INDEX_ARTIFACTS.symbols]).toBe(0);
+      expect(meta.artifactItemCounts[INDEX_ARTIFACTS.imports]).toBe(0);
+      expect(meta.artifactItemCounts[INDEX_ARTIFACTS.calls]).toBe(0);
+
+      const summary = await buildCodeIndex({ rootDir: emptyDir, changedFiles: ['README.md'] });
+      expect(summary.mode).toBe('incremental');
+    } finally {
+      await fs.rm(emptyDir, { recursive: true, force: true });
+    }
+  });
+
+  it('reports a downgraded-schema index as stale instead of serving it as fresh', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+    expect(await isIndexStale({ rootDir: tmpDir })).toBe(false);
+
+    // The auditor's repro: rewrite every artifact to the previous schema
+    // version. Staleness must see the mismatch and the next build repairs it.
+    await rewriteArtifactSchemaVersions(tmpDir, INDEX_SCHEMA_VERSION - 1);
+
+    expect(await isIndexStale({ rootDir: tmpDir })).toBe(true);
+    const staleness = await inspectIndexStaleness({ rootDir: tmpDir });
+    expect(staleness.stale).toBe(true);
+
+    const summary = await buildCodeIndex({ rootDir: tmpDir, discoverySnapshot: staleness.snapshot });
+    expect(summary.mode).toBe('full');
+    const meta = await readIndexArtifact(tmpDir, INDEX_ARTIFACTS.meta);
+    expect(meta.schemaVersion).toBe(INDEX_SCHEMA_VERSION);
+    expect(await isIndexStale({ rootDir: tmpDir })).toBe(false);
+  });
+
+  it('reports a newer-schema index (package downgrade) as stale too', async () => {
+    await buildCodeIndex({ rootDir: tmpDir });
+    await rewriteArtifactSchemaVersions(tmpDir, INDEX_SCHEMA_VERSION + 1);
+
+    // `!==`, not `<`: a newer on-disk schema is just as unusable as an older
+    // one — a stale check that only caught downgrades would pass it.
+    expect(await isIndexStale({ rootDir: tmpDir })).toBe(true);
+
+    const summary = await buildCodeIndex({ rootDir: tmpDir });
+    expect(summary.mode).toBe('full');
+    const meta = await readIndexArtifact(tmpDir, INDEX_ARTIFACTS.meta);
+    expect(meta.schemaVersion).toBe(INDEX_SCHEMA_VERSION);
   });
 });

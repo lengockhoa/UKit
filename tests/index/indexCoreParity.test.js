@@ -554,3 +554,128 @@ describe('index-core mirror parity: shape-corrupt item-row fields', () => {
     expect(Array.isArray(report.suspectFiles)).toBe(true);
   });
 });
+
+// Artifact-integrity parity (TASK-C92-007, case 9) — the mirror must carry the
+// same three fixes as src/index/buildIndex.js: the build lock, the
+// count-mismatch diagnostic, and the schema-mismatch staleness verdict.
+describe('index-core mirror parity: artifact integrity (C92-B)', () => {
+  const FIXTURE = {
+    'src/core/alpha.js': 'export function alphaOne() {\n  return 1;\n}\n',
+    'src/core/beta.js': 'export function betaOne() {\n  return 2;\n}\n',
+  };
+
+  async function seedFixture(rootDir) {
+    for (const [relativePath, content] of Object.entries(FIXTURE)) {
+      const absolutePath = path.join(rootDir, relativePath);
+      await fs.mkdir(path.dirname(absolutePath), { recursive: true });
+      await fs.writeFile(absolutePath, content);
+    }
+  }
+
+  async function readArtifact(rootDir, name) {
+    return JSON.parse(await fs.readFile(path.join(rootDir, '.cache', 'index', name), 'utf8'));
+  }
+
+  async function rewriteSchemaVersions(rootDir, schemaVersion) {
+    const indexDir = path.join(rootDir, '.cache', 'index');
+    for (const name of await fs.readdir(indexDir)) {
+      if (!name.endsWith('.json')) continue;
+      const artifactPath = path.join(indexDir, name);
+      const artifact = JSON.parse(await fs.readFile(artifactPath, 'utf8'));
+      artifact.schemaVersion = schemaVersion;
+      await fs.writeFile(artifactPath, JSON.stringify(artifact, null, 2));
+    }
+  }
+
+  it('reports schema-mismatched indexes stale in both directions, like src', async () => {
+    const { isIndexStale: srcIsIndexStale } = await import('../../src/index/buildIndex.js');
+    const { isIndexStale: runtimeIsIndexStale } = await import(
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
+    );
+
+    for (const [label, buildCodeIndex, isIndexStale] of [
+      ['src', srcBuildCodeIndex, srcIsIndexStale],
+      ['runtime', runtimeBuildCodeIndex, runtimeIsIndexStale],
+    ]) {
+      const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-schema-'));
+      try {
+        await seedFixture(repoDir);
+        await buildCodeIndex({ rootDir: repoDir });
+        expect(await isIndexStale({ rootDir: repoDir }), `${label} fresh`).toBe(false);
+
+        for (const version of [runtimeIndexSchemaVersion - 1, runtimeIndexSchemaVersion + 1]) {
+          await rewriteSchemaVersions(repoDir, version);
+          expect(await isIndexStale({ rootDir: repoDir }), `${label} schema ${version}`).toBe(true);
+          await buildCodeIndex({ rootDir: repoDir });
+          const meta = await readArtifact(repoDir, 'meta.json');
+          expect(meta.schemaVersion, `${label} repaired to current schema`).toBe(runtimeIndexSchemaVersion);
+        }
+      } finally {
+        await fs.rm(repoDir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('names the artifactItemCounts mismatch on the mirror full-rebuild summary too', async () => {
+    const { buildCodeIndex: runtimeBuild, INDEX_ARTIFACTS: artifacts } = await import(
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
+    );
+    const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-counts-'));
+    try {
+      await seedFixture(repoDir);
+      await runtimeBuild({ rootDir: repoDir });
+
+      const metaPath = path.join(repoDir, '.cache', 'index', 'meta.json');
+      const meta = await readArtifact(repoDir, 'meta.json');
+      const files = await readArtifact(repoDir, 'files.json');
+      meta.artifactItemCounts[artifacts.files] = files.items.length - 1;
+      await fs.writeFile(metaPath, JSON.stringify(meta, null, 2));
+
+      const summary = await runtimeBuild({ rootDir: repoDir, changedFiles: ['src/core/alpha.js'] });
+      expect(summary.mode).toBe('full');
+      expect(summary.incrementalFallbackReason).toContain('artifact-item-counts-mismatch');
+      expect(summary.incrementalFallbackReason).toContain('files.json');
+
+      const next = await runtimeBuild({ rootDir: repoDir, changedFiles: ['src/core/beta.js'] });
+      expect(next.mode).toBe('incremental');
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+
+  it('serializes mirror builds behind the same index-build lock as src', async () => {
+    const { buildCodeIndex: runtimeBuild } = await import(
+      '../../template_project/.claude/ukit/index/lib/index-core.mjs'
+    );
+    const repoDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-parity-lock-'));
+    try {
+      await seedFixture(repoDir);
+      const indexDir = path.join(repoDir, '.cache', 'index');
+      const lockDir = path.join(indexDir, 'index-build.lock');
+
+      // Stale lock dir from a dead pid must not wedge the mirror build.
+      await fs.mkdir(lockDir, { recursive: true });
+      await fs.writeFile(path.join(lockDir, 'owner'), `${JSON.stringify({ pid: 4194303, token: 'dead-owner', ts: 0, pstart: 1 })}\n`);
+      const old = new Date(Date.now() - 120_000);
+      await fs.utimes(lockDir, old, old);
+
+      const summary = await runtimeBuild({ rootDir: repoDir });
+      expect(summary.mode).toBe('full');
+      await expect(fs.stat(lockDir)).rejects.toMatchObject({ code: 'ENOENT' });
+
+      // ensureIndexFresh holds the same lock and must not self-deadlock when
+      // it drives the locked builder. A schema downgrade forces the stale
+      // path so ensureIndexFresh actually rebuilds inside its own hold.
+      await rewriteSchemaVersions(repoDir, runtimeIndexSchemaVersion - 1);
+      const { ensureIndexFresh } = await import(
+        '../../template_project/.claude/ukit/index/lib/index-core.mjs'
+      );
+      const refreshedAtMs = await ensureIndexFresh({ rootDir: repoDir });
+      expect(Number.isFinite(refreshedAtMs)).toBe(true);
+      const meta = await readArtifact(repoDir, 'meta.json');
+      expect(meta.schemaVersion).toBe(runtimeIndexSchemaVersion);
+    } finally {
+      await fs.rm(repoDir, { recursive: true, force: true });
+    }
+  });
+});

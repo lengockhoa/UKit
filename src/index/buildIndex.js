@@ -3,6 +3,12 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 
+// Cross-process build serialization (C92-B-01): the same withAsyncLock
+// protocol ensureIndexFresh uses in the installed index-core mirror, so every
+// buildCodeIndex caller — CLI, git hook, install — serializes without needing
+// its own call-site lock.
+import { withAsyncLock } from '../../template_project/.claude/ukit/runtime/async-lock.mjs';
+
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath, normalizeRelative } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContextState, resolveImportSpecifier } from './importResolution.js';
 import { clearIndexArtifactCache } from './queryIndex.js';
@@ -105,6 +111,23 @@ export class IndexDiscoveryTimeoutError extends Error {
   }
 }
 
+/**
+ * Fail-closed lock timeout (C92-B-01): a contended index-build lock that stays
+ * held past INDEX_BUILD_LOCK_WAIT_MS means another builder is still publishing
+ * (or a dead holder's lock could not be reclaimed). Building unlocked would
+ * interleave tmp+rename writes into a torn artifact set, so the caller gets a
+ * typed failure instead of a race.
+ */
+export class IndexBuildLockTimeoutError extends Error {
+  constructor({ waitedMs, lockPath }) {
+    super(`Index build lock ${lockPath} was still held after ${waitedMs}ms; refusing to publish unlocked.`);
+    this.name = 'IndexBuildLockTimeoutError';
+    this.code = 'INDEX_BUILD_LOCK_TIMEOUT';
+    this.waitedMs = waitedMs;
+    this.lockPath = lockPath;
+  }
+}
+
 const EXCLUDED_DIR_NAMES = new Set([
   'node_modules',
   '.git',
@@ -142,7 +165,56 @@ const CALL_IGNORE_WORDS = new Set([
   'if', 'for', 'while', 'switch', 'catch', 'function', 'return', 'typeof',
 ]);
 
+export const INDEX_BUILD_LOCK_NAME = 'index-build';
+
+/**
+ * How long a builder waits for a build already in flight before failing
+ * closed. Must comfortably cover a worst-case build of a large repo — the
+ * wait replaces what used to be a silent interleaved publish, so an overly
+ * short budget would trade torn artifacts for spurious timeouts.
+ */
+export const INDEX_BUILD_LOCK_WAIT_MS = 60_000;
+
+/**
+ * C92-B-01: every buildCodeIndex entry point publishes under the shared
+ * `index-build` lock. Per-artifact tmp+rename was never the problem — two
+ * builders with ASYMMETRIC write sets interleaved their renames, so a reader
+ * (or the next incremental merge) could consume meta.json from build A and
+ * files.json from build B. The lock lives inside the builder because the
+ * callers (refresh-index.mjs, build-index.mjs, indexTools, install) were all
+ * unlocked; ensureIndexFresh's own lock on the same path stays compatible —
+ * it drives buildCodeIndexInner directly while it holds the lock.
+ * Fail-closed: a lock that cannot be acquired inside the wait budget throws
+ * IndexBuildLockTimeoutError instead of publishing unlocked.
+ */
 export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = null, discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
+  // A signal aborted before we even look at the lock must classify exactly
+  // like a discovery cancellation: callers/tests rely on the typed
+  // IndexDiscoveryTimeoutError(aborted) and on no artifact directory ever
+  // appearing for a build that never started.
+  if (signal?.aborted) {
+    throw new IndexDiscoveryTimeoutError({ deadlineMs, phase: 'build', elapsedMs: 0, aborted: true });
+  }
+  const absoluteRoot = path.resolve(rootDir);
+  const lockBase = path.join(getIndexDir(absoluteRoot), INDEX_BUILD_LOCK_NAME);
+  const outcome = await withAsyncLock(
+    lockBase,
+    { signal, deadlineMs: INDEX_BUILD_LOCK_WAIT_MS },
+    () => buildCodeIndexInner({ rootDir: absoluteRoot, changedFiles, discoverySnapshot, signal, deadlineMs }),
+  );
+  if (outcome?.ok === true) {
+    return outcome.value;
+  }
+  if (outcome?.reason === 'aborted') {
+    throw new IndexCancelledError({ phase: 'build-lock' });
+  }
+  throw new IndexBuildLockTimeoutError({
+    waitedMs: outcome?.waitedMs ?? INDEX_BUILD_LOCK_WAIT_MS,
+    lockPath: `${lockBase}.lock`,
+  });
+}
+
+async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = null, discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
@@ -153,11 +225,22 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
   // full path below — correctness wins over the optimization, and incremental
   // output must stay equivalent to a clean full rebuild.
   const changedHintPlan = normalizeChangedFileHints(changedFiles);
-  if (changedHintPlan) {
-    const incremental = changedHintPlan.ok
-      ? await tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths: changedHintPlan.paths, signal })
-      : null;
-    if (incremental) {
+  let incrementalFallbackReason = changedHintPlan && !changedHintPlan.ok
+    ? 'unsafe-changed-file-hints'
+    : null;
+  if (changedHintPlan?.ok) {
+    const incremental = await tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths: changedHintPlan.paths, signal });
+    if (incremental?.rejected) {
+      // C92-B-02: a rejected merge is no longer silent. The reason lands on the
+      // build summary, and corruption-class rejections are also warned so the
+      // CLI callers that ignore the summary still surface it.
+      incrementalFallbackReason = incremental.detail
+        ? `${incremental.rejected} (${incremental.detail})`
+        : incremental.rejected;
+      if (incremental.detail) {
+        console.warn(`[index] incremental refresh rejected: meta.artifactItemCounts ${incremental.rejected} (${incremental.detail}) — falling back to full rebuild`);
+      }
+    } else if (incremental) {
       return incremental;
     }
   }
@@ -531,6 +614,11 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
     reusedAnalogs: canReuseAnalogs,
     preservedRuntimeCaches,
     mode: 'full',
+    // C92-B-02: when changed-file hints were offered but the incremental merge
+    // refused them, this names the rejection (e.g.
+    // 'artifact-item-counts-mismatch (files.json: recorded 4, actual 5)') so
+    // the fallback is diagnosable instead of silently returning 'full' forever.
+    incrementalFallbackReason,
     parsedFiles: filesToParse.slice(),
     removedFiles: [],
   };
@@ -654,20 +742,11 @@ function isValidCoveredItems(items, fileRecords, keyFn) {
 }
 
 /**
- * Item shapes alone cannot detect a schema-current artifact whose `items` array
- * lost entries: every surviving entry still looks valid, yet the merge would
- * reuse it verbatim and publish an artifact missing the unchanged files. Each
- * required artifact therefore records its item count in meta, and the count must
- * match the array actually loaded — a mismatch (or a pre-count meta) falls back
- * to full discovery.
+ * C92-B-02: every rejection from tryIncrementalIndexUpdate carries a reason
+ * (and, for integrity failures, a detail string) instead of a bare null, so a
+ * torn or corrupted artifact set lands on the build summary as
+ * incrementalFallbackReason rather than silently forcing 'full' forever.
  */
-function artifactItemCountsMatch(metaArtifact, counts) {
-  const recorded = metaArtifact?.artifactItemCounts;
-  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) {
-    return false;
-  }
-  return Object.entries(counts).every(([name, count]) => Number(recorded[name]) === count);
-}
 
 /**
  * Stat every hinted path and classify it as an upsert, a removal, or — for
@@ -801,7 +880,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     [INDEX_ARTIFACTS.calls]: callsArtifact?.items?.length ?? -1,
     [INDEX_ARTIFACTS.relations]: relationsArtifact?.items?.length ?? -1,
   };
-  const previousArtifactsUsable = [
+  const previousArtifactsSchemaAndShapeUsable = [
     metaArtifact,
     filesArtifact,
     symbolsArtifact,
@@ -816,16 +895,29 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     && isValidCoveredItems(importsArtifact.items, filesArtifact.items, (item) => item.from)
     && isValidCoveredItems(callsArtifact.items, filesArtifact.items, (item) => item.filePath)
     && isValidCoveredItems(relationsArtifact.items, filesArtifact.items, (item) => item.filePath)
-    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles)
-    && artifactItemCountsMatch(metaArtifact, artifactItemCounts);
-  if (!previousArtifactsUsable) {
-    return null;
+    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles);
+  if (!previousArtifactsSchemaAndShapeUsable) {
+    return { rejected: 'previous-artifacts-unusable' };
+  }
+  // C92-B-02: the count gate used to fold silently into the same null as every
+  // other unusability, so a torn publish permanently disabled incremental
+  // refresh with no diagnostic. Name the artifacts that disagree with meta.
+  const recordedCounts = metaArtifact?.artifactItemCounts;
+  const countsRecorded = recordedCounts && typeof recordedCounts === 'object' && !Array.isArray(recordedCounts);
+  const countMismatchDetail = !countsRecorded
+    ? 'artifactItemCounts missing from meta.json'
+    : Object.entries(artifactItemCounts)
+        .filter(([name, actual]) => Number(recordedCounts[name]) !== actual)
+        .map(([name, actual]) => `${name}: recorded ${recordedCounts[name] ?? 'missing'}, actual ${actual}`)
+        .join(', ');
+  if (!countsRecorded || countMismatchDetail) {
+    return { rejected: 'artifact-item-counts-mismatch', detail: countMismatchDetail };
   }
 
   const previousRecordsByPath = new Map(filesArtifact.items.map((item) => [item.filePath, item]));
   const hintUpdates = await resolveChangedHintUpdates(absoluteRoot, changedPaths, previousRecordsByPath);
   if (!hintUpdates) {
-    return null;
+    return { rejected: 'changed-hints-unresolvable' };
   }
 
   // Merge the hint outcome into one sorted record set — the same shape and
@@ -894,7 +986,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     }
   }, signal, 'stat-style'));
   if (styleEntries.some((entry) => entry?.statError)) {
-    return null;
+    return { rejected: 'style-stat-unresolvable' };
   }
   const styleFilePaths = styleEntries.filter(Boolean).map((entry) => normalizeRelative(absoluteRoot, entry.absolutePath));
 
@@ -2869,7 +2961,12 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
     || Number.isNaN(maxAgeMs)
     || maxAgeMs < 0
     || (now - effectiveGeneratedAtMs) >= maxAgeMs
-    || !metaArtifact?.sourceFingerprint;
+    || !metaArtifact?.sourceFingerprint
+    // C92-B-03: an artifact set written under a different INDEX_SCHEMA_VERSION
+    // — older OR newer — is not fresh. `!==` covers the package-downgrade
+    // direction too; serving the old schema made `outline:` silently vanish
+    // while ranking kept answering.
+    || metaArtifact?.schemaVersion !== INDEX_SCHEMA_VERSION;
 
   // Legacy boolean callers (query-index, triage, verify-context) stop here and
   // let buildCodeIndex do its own discovery when a rebuild is needed.

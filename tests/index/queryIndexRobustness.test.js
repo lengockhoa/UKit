@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
-import { clearIndexArtifactCache, queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
+import { clearIndexArtifactCache, getFileOutline, queryAnalog, queryCodeIndex } from '../../src/index/queryIndex.js';
 import { clearRelatedTestArtifactCache, loadRelatedTestArtifacts } from '../../src/index/relatedTests.js';
 import { triageBug } from '../../src/bug/triageBug.js';
 import { resolveContext } from '../../src/index/resolveContext.js';
@@ -215,6 +215,54 @@ describe('queryCodeIndex artifact robustness', () => {
     expect(rebuilt).toEqual([]);
 
     await fs.rm(exoticRoot, { recursive: true, force: true });
+  });
+
+  // C92-B-03 consumer symmetry (case 8): getFileOutline already refuses
+  // schema-mismatched symbols.json; queryCodeIndex must apply the same
+  // contract instead of happily ranking an old-schema artifact set while the
+  // outline silently disappears (the audit's "healthy query, missing outline"
+  // repro).
+  it('refuses schema-mismatched artifacts in both queryCodeIndex and getFileOutline', async () => {
+    await seedWellFormedIndex();
+
+    // Sanity: both consumers answer on the schema-current set.
+    expect((await queryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 })).length).toBeGreaterThan(0);
+    expect((await getFileOutline({ rootDir: tmpDir, filePath: 'src/core/nullGuard.js' })).length).toBeGreaterThan(0);
+
+    // Downgrade every artifact in place — the set a newer-schema reader faces
+    // after a package upgrade.
+    for (const name of await fs.readdir(indexDir)) {
+      if (!name.endsWith('.json')) continue;
+      const artifactPath = path.join(indexDir, name);
+      const artifact = JSON.parse(await fs.readFile(artifactPath, 'utf8'));
+      artifact.schemaVersion = INDEX_SCHEMA_VERSION - 1;
+      await fs.writeFile(artifactPath, JSON.stringify(artifact));
+    }
+    clearIndexArtifactCache(tmpDir);
+
+    const results = await queryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 });
+    const outline = await getFileOutline({ rootDir: tmpDir, filePath: 'src/core/nullGuard.js' });
+
+    // Both refuse together: queryCodeIndex never scores artifacts whose schema
+    // getFileOutline would reject.
+    expect(results).toEqual([]);
+    expect(outline).toEqual([]);
+  });
+
+  it('refuses newer-schema artifacts the same way (package downgrade direction)', async () => {
+    await seedWellFormedIndex();
+
+    for (const name of await fs.readdir(indexDir)) {
+      if (!name.endsWith('.json')) continue;
+      const artifactPath = path.join(indexDir, name);
+      const artifact = JSON.parse(await fs.readFile(artifactPath, 'utf8'));
+      artifact.schemaVersion = INDEX_SCHEMA_VERSION + 1;
+      await fs.writeFile(artifactPath, JSON.stringify(artifact));
+    }
+    clearIndexArtifactCache(tmpDir);
+
+    expect(await queryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 })).toEqual([]);
+    expect(await getFileOutline({ rootDir: tmpDir, filePath: 'src/core/nullGuard.js' })).toEqual([]);
   });
 
 });

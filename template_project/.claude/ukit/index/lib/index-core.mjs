@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { withFileLock } from '../../runtime/token-utils.mjs';
+import { withAsyncLock } from '../../runtime/async-lock.mjs';
 
 // One wall-clock ceiling for the WHOLE discovery phase: both `git ls-files`
 // enumerations AND the non-git fallback walk share this single budget. Every
@@ -25,6 +26,23 @@ export class IndexDiscoveryTimeoutError extends Error {
     this.phase = phase;
     this.elapsedMs = elapsedMs;
     this.aborted = aborted;
+  }
+}
+
+/**
+ * Fail-closed lock timeout (C92-B-01): a contended index-build lock that stays
+ * held past INDEX_BUILD_LOCK_WAIT_MS means another builder is still publishing
+ * (or a dead holder's lock could not be reclaimed). Building unlocked would
+ * interleave tmp+rename writes into a torn artifact set, so the caller gets a
+ * typed failure instead of a race.
+ */
+export class IndexBuildLockTimeoutError extends Error {
+  constructor({ waitedMs, lockPath }) {
+    super(`Index build lock ${lockPath} was still held after ${waitedMs}ms; refusing to publish unlocked.`);
+    this.name = 'IndexBuildLockTimeoutError';
+    this.code = 'INDEX_BUILD_LOCK_TIMEOUT';
+    this.waitedMs = waitedMs;
+    this.lockPath = lockPath;
   }
 }
 
@@ -211,7 +229,56 @@ const VIETNAMESE_TOKEN_ALIASES = new Map([
 // snapshots from a different version instead of trusting unknown fields.
 export const DISCOVERY_SNAPSHOT_VERSION = 1;
 
+export const INDEX_BUILD_LOCK_NAME = 'index-build';
+
+/**
+ * How long a builder waits for a build already in flight before failing
+ * closed. Must comfortably cover a worst-case build of a large repo — the
+ * wait replaces what used to be a silent interleaved publish, so an overly
+ * short budget would trade torn artifacts for spurious timeouts.
+ */
+export const INDEX_BUILD_LOCK_WAIT_MS = 60_000;
+
+/**
+ * C92-B-01: every buildCodeIndex entry point publishes under the shared
+ * `index-build` lock (the same path ensureIndexFresh locks). Per-artifact
+ * tmp+rename was never the problem — two builders with ASYMMETRIC write sets
+ * interleaved their renames, so a reader could consume meta.json from build A
+ * and files.json from build B. The lock lives inside the builder because the
+ * callers (refresh-index.mjs, build-index.mjs, git hooks) were all unlocked;
+ * ensureIndexFresh drives buildCodeIndexInner directly while it already
+ * holds the lock, so its outer hold cannot self-deadlock.
+ * Fail-closed: a lock that cannot be acquired inside the wait budget throws
+ * IndexBuildLockTimeoutError instead of publishing unlocked.
+ */
 export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = null, discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
+  // A signal aborted before we even look at the lock must classify exactly
+  // like a discovery cancellation: callers rely on the typed
+  // IndexDiscoveryTimeoutError(aborted) and on no artifact directory ever
+  // appearing for a build that never started.
+  if (signal?.aborted) {
+    throw new IndexDiscoveryTimeoutError({ deadlineMs, phase: 'build', elapsedMs: 0, aborted: true });
+  }
+  const absoluteRoot = path.resolve(rootDir);
+  const lockBase = path.join(getIndexDir(absoluteRoot), INDEX_BUILD_LOCK_NAME);
+  const outcome = await withAsyncLock(
+    lockBase,
+    { signal, deadlineMs: INDEX_BUILD_LOCK_WAIT_MS },
+    () => buildCodeIndexInner({ rootDir: absoluteRoot, changedFiles, discoverySnapshot, signal, deadlineMs }),
+  );
+  if (outcome?.ok === true) {
+    return outcome.value;
+  }
+  if (outcome?.reason === 'aborted') {
+    throw new IndexCancelledError({ phase: 'build-lock' });
+  }
+  throw new IndexBuildLockTimeoutError({
+    waitedMs: outcome?.waitedMs ?? INDEX_BUILD_LOCK_WAIT_MS,
+    lockPath: `${lockBase}.lock`,
+  });
+}
+
+async function buildCodeIndexInner({ rootDir = process.cwd(), changedFiles = null, discoverySnapshot = null, signal = null, deadlineMs = DEFAULT_DISCOVERY_DEADLINE_MS } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const indexDir = getIndexDir(absoluteRoot);
 
@@ -222,11 +289,22 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
   // wins over the optimization, and incremental output must stay equivalent to
   // a clean full rebuild.
   const changedHintPlan = normalizeChangedFileHints(changedFiles);
-  if (changedHintPlan) {
-    const incremental = changedHintPlan.ok
-      ? await tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths: changedHintPlan.paths, signal })
-      : null;
-    if (incremental) {
+  let incrementalFallbackReason = changedHintPlan && !changedHintPlan.ok
+    ? 'unsafe-changed-file-hints'
+    : null;
+  if (changedHintPlan?.ok) {
+    const incremental = await tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths: changedHintPlan.paths, signal });
+    if (incremental?.rejected) {
+      // C92-B-02: a rejected merge is no longer silent. The reason lands on the
+      // build summary, and corruption-class rejections are also warned so the
+      // CLI callers that ignore the summary still surface it.
+      incrementalFallbackReason = incremental.detail
+        ? `${incremental.rejected} (${incremental.detail})`
+        : incremental.rejected;
+      if (incremental.detail) {
+        console.warn(`[index] incremental refresh rejected: meta.artifactItemCounts ${incremental.rejected} (${incremental.detail}) — falling back to full rebuild`);
+      }
+    } else if (incremental) {
       return incremental;
     }
   }
@@ -538,6 +616,11 @@ export async function buildCodeIndex({ rootDir = process.cwd(), changedFiles = n
     reusedAnalogs: canReuseAnalogs,
     preservedRuntimeCaches,
     mode: 'full',
+    // C92-B-02: when changed-file hints were offered but the incremental merge
+    // refused them, this names the rejection (e.g.
+    // 'artifact-item-counts-mismatch (files.json: recorded 4, actual 5)') so
+    // the fallback is diagnosable instead of silently returning 'full' forever.
+    incrementalFallbackReason,
     parsedFiles: filesToParse.slice(),
     removedFiles: [],
   };
@@ -658,19 +741,10 @@ function isValidCoveredItems(items, fileRecords, keyFn) {
   });
 }
 
-// Item shapes alone cannot detect a schema-current artifact whose `items` array
-// lost entries: every surviving entry still looks valid, yet the merge would
-// reuse it verbatim and publish an artifact missing the unchanged files. Each
-// required artifact therefore records its item count in meta, and the count must
-// match the array actually loaded — a mismatch (or a pre-count meta) falls back
-// to full discovery.
-function artifactItemCountsMatch(metaArtifact, counts) {
-  const recorded = metaArtifact?.artifactItemCounts;
-  if (!recorded || typeof recorded !== 'object' || Array.isArray(recorded)) {
-    return false;
-  }
-  return Object.entries(counts).every(([name, count]) => Number(recorded[name]) === count);
-}
+// C92-B-02: every rejection from tryIncrementalIndexUpdate carries a reason
+// (and, for integrity failures, a detail string) instead of a bare null, so a
+// torn or corrupted artifact set lands on the build summary as
+// incrementalFallbackReason rather than silently forcing 'full' forever.
 
 // Stat every hinted path and classify it as an upsert, a removal, or — for
 // extensions discovery never indexes — a no-op. Returns null when a hint
@@ -802,7 +876,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     [INDEX_ARTIFACTS.calls]: callsArtifact?.items?.length ?? -1,
     [INDEX_ARTIFACTS.relations]: relationsArtifact?.items?.length ?? -1,
   };
-  const previousArtifactsUsable = [
+  const previousArtifactsSchemaAndShapeUsable = [
     metaArtifact,
     filesArtifact,
     symbolsArtifact,
@@ -817,16 +891,29 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     && isValidCoveredItems(importsArtifact.items, filesArtifact.items, (item) => item.from)
     && isValidCoveredItems(callsArtifact.items, filesArtifact.items, (item) => item.filePath)
     && isValidCoveredItems(relationsArtifact.items, filesArtifact.items, (item) => item.filePath)
-    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles)
-    && artifactItemCountsMatch(metaArtifact, artifactItemCounts);
-  if (!previousArtifactsUsable) {
-    return null;
+    && Array.isArray(relationsArtifact?.sourceSnapshot?.styleFiles);
+  if (!previousArtifactsSchemaAndShapeUsable) {
+    return { rejected: 'previous-artifacts-unusable' };
+  }
+  // C92-B-02: the count gate used to fold silently into the same null as every
+  // other unusability, so a torn publish permanently disabled incremental
+  // refresh with no diagnostic. Name the artifacts that disagree with meta.
+  const recordedCounts = metaArtifact?.artifactItemCounts;
+  const countsRecorded = recordedCounts && typeof recordedCounts === 'object' && !Array.isArray(recordedCounts);
+  const countMismatchDetail = !countsRecorded
+    ? 'artifactItemCounts missing from meta.json'
+    : Object.entries(artifactItemCounts)
+        .filter(([name, actual]) => Number(recordedCounts[name]) !== actual)
+        .map(([name, actual]) => `${name}: recorded ${recordedCounts[name] ?? 'missing'}, actual ${actual}`)
+        .join(', ');
+  if (!countsRecorded || countMismatchDetail) {
+    return { rejected: 'artifact-item-counts-mismatch', detail: countMismatchDetail };
   }
 
   const previousRecordsByPath = new Map(filesArtifact.items.map((item) => [item.filePath, item]));
   const hintUpdates = await resolveChangedHintUpdates(absoluteRoot, changedPaths, previousRecordsByPath);
   if (!hintUpdates) {
-    return null;
+    return { rejected: 'changed-hints-unresolvable' };
   }
 
   // Merge the hint outcome into one sorted record set — the same shape and
@@ -895,7 +982,7 @@ async function tryIncrementalIndexUpdate({ absoluteRoot, indexDir, changedPaths,
     }
   }, signal, 'stat-style'));
   if (styleEntries.some((entry) => entry?.statError)) {
-    return null;
+    return { rejected: 'style-stat-unresolvable' };
   }
   const styleFilePaths = styleEntries.filter(Boolean).map((entry) => normalizeRelative(absoluteRoot, entry.absolutePath));
 
@@ -1376,6 +1463,16 @@ function ensureArtifact(artifact) {
       ? artifact.items.filter((entry) => entry && typeof entry === 'object')
       : [],
   };
+}
+
+// C92-B-03 consumer symmetry: an artifact written under a different
+// INDEX_SCHEMA_VERSION (older OR newer — a package downgrade leaves newer
+// artifacts on disk) is treated as absent, exactly like getFileOutline's
+// schema gate on symbols.json. Without it, queryCodeIndex scores the
+// mismatched set and looks healthy while outline: silently disappears.
+function safeSchemaArtifact(artifact) {
+  const normalized = ensureArtifact(artifact);
+  return normalized.schemaVersion === INDEX_SCHEMA_VERSION ? normalized : { items: [] };
 }
 
 function escapeJsonString(value) {
@@ -2939,8 +3036,10 @@ async function loadQuerySearchBundle(rootDir) {
         readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols),
       ])
         .then(([files, symbols]) => {
-          const safeFiles = ensureArtifact(files);
-          const safeSymbols = ensureArtifact(symbols);
+          // C92-B-03: same schema contract getFileOutline applies — a mismatched
+          // artifact reads as empty instead of feeding ranking.
+          const safeFiles = safeSchemaArtifact(files);
+          const safeSymbols = safeSchemaArtifact(symbols);
           const symbolMap = groupBy(safeItems(safeSymbols), (item) => item.filePath);
           return {
             files: safeFiles,
@@ -2972,11 +3071,11 @@ async function loadQuerySupportBundle(rootDir) {
           readArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes),
         ]))
         .then(async ([files, imports, testsMap, hotspots, archetypes]) => {
-          const safeFiles = ensureArtifact(files);
-          const safeImports = ensureArtifact(imports);
-          const safeTestsMap = ensureArtifact(testsMap);
-          const safeHotspots = ensureArtifact(hotspots);
-          const safeArchetypes = ensureArtifact(archetypes);
+          const safeFiles = safeSchemaArtifact(files);
+          const safeImports = safeSchemaArtifact(imports);
+          const safeTestsMap = safeSchemaArtifact(testsMap);
+          const safeHotspots = safeSchemaArtifact(hotspots);
+          const safeArchetypes = safeSchemaArtifact(archetypes);
           const indexedFileSet = new Set(safeItems(safeFiles).map((item) => item.filePath));
           const importAliasContext = importsNeedAliasContext(safeItems(safeImports))
             ? await loadImportAliasContext({ rootDir: absoluteRoot })
@@ -4495,7 +4594,12 @@ async function evaluateIndexStaleness({ rootDir, maxAgeMs, now, generatedAtMs, e
     || Number.isNaN(maxAgeMs)
     || maxAgeMs < 0
     || (now - effectiveGeneratedAtMs) >= maxAgeMs
-    || !metaArtifact?.sourceFingerprint;
+    || !metaArtifact?.sourceFingerprint
+    // C92-B-03: an artifact set written under a different INDEX_SCHEMA_VERSION
+    // — older OR newer — is not fresh. `!==` covers the package-downgrade
+    // direction too; serving the old schema made `outline:` silently vanish
+    // while ranking kept answering.
+    || metaArtifact?.schemaVersion !== INDEX_SCHEMA_VERSION;
 
   // Legacy boolean callers (query-index, triage, verify-context) stop here and
   // let buildCodeIndex do its own discovery when a rebuild is needed.
@@ -4578,7 +4682,10 @@ export async function ensureIndexFresh({
     return lastRefreshMs;
   }
 
-  const lockPath = `${getIndexDir(absoluteRoot)}/index-build.lock`;
+  // Shares the builder's lock: buildCodeIndex acquires `<base>.lock` for
+  // base `index-build`, so this must name the same base — and drives the
+  // unwrapped inner builder since this critical section already holds it.
+  const lockPath = `${getIndexDir(absoluteRoot)}/${INDEX_BUILD_LOCK_NAME}`;
   const result = await withFileLock(lockPath, async () => {
     const lockedRefreshMs = await getIndexArtifactGeneratedAt({ rootDir: absoluteRoot });
     const lockedStale = lockedRefreshMs === null
@@ -4592,7 +4699,7 @@ export async function ensureIndexFresh({
     if (!lockedStale) {
       return { refreshed: false, generatedAtMs: lockedRefreshMs };
     }
-    const summary = await buildCodeIndex({ rootDir: absoluteRoot, ...discoveryOptions, discoverySnapshot });
+    const summary = await buildCodeIndexInner({ rootDir: absoluteRoot, ...discoveryOptions, discoverySnapshot });
     return { refreshed: true, summary, generatedAtMs: summary?.generatedAtMs ?? Date.now() };
   });
 

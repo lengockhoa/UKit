@@ -34,6 +34,16 @@ function safeItems(artifact) {
   return artifact.items.filter((entry) => entry && typeof entry === 'object');
 }
 
+// C92-B-03 consumer symmetry: an artifact written under a different
+// INDEX_SCHEMA_VERSION (older OR newer — a package downgrade leaves newer
+// artifacts on disk) is treated as absent, exactly like getFileOutline's
+// schema gate on symbols.json. Without it, queryCodeIndex scores the
+// mismatched set and looks healthy while outline: silently disappears.
+function safeSchemaArtifact(artifact) {
+  const normalized = ensureArtifact(artifact);
+  return normalized.schemaVersion === INDEX_SCHEMA_VERSION ? normalized : { items: [] };
+}
+
 export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5 } = {}) {
   const normalizedQuery = String(query ?? '').trim();
   if (!normalizedQuery) {
@@ -235,8 +245,10 @@ async function loadQuerySearchBundle(rootDir) {
         readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols),
       ])
         .then(([files, symbols]) => {
-          const safeFiles = ensureArtifact(files);
-          const safeSymbols = ensureArtifact(symbols);
+          // C92-B-03: same schema contract getFileOutline applies — a mismatched
+          // artifact reads as empty instead of feeding ranking.
+          const safeFiles = safeSchemaArtifact(files);
+          const safeSymbols = safeSchemaArtifact(symbols);
           const symbolMap = groupBy(safeItems(safeSymbols), (item) => item.filePath);
           return {
             files: safeFiles,
@@ -269,11 +281,11 @@ async function loadQuerySupportBundle(rootDir) {
           readArtifact(absoluteRoot, INDEX_ARTIFACTS.archetypes),
         ]))
         .then(([files, imports, testsMap, hotspots, archetypes]) => {
-          const safeFiles = ensureArtifact(files);
-          const safeImports = ensureArtifact(imports);
-          const safeTestsMap = ensureArtifact(testsMap);
-          const safeHotspots = ensureArtifact(hotspots);
-          const safeArchetypes = ensureArtifact(archetypes);
+          const safeFiles = safeSchemaArtifact(files);
+          const safeImports = safeSchemaArtifact(imports);
+          const safeTestsMap = safeSchemaArtifact(testsMap);
+          const safeHotspots = safeSchemaArtifact(hotspots);
+          const safeArchetypes = safeSchemaArtifact(archetypes);
           const indexedFileSet = new Set(safeItems(safeFiles).map((item) => item.filePath));
           const aliasContextPromise = importsNeedAliasContext(safeItems(safeImports))
             ? loadImportAliasContext({ rootDir: absoluteRoot })
