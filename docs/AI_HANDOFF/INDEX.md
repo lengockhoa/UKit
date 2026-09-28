@@ -32,37 +32,37 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C91-006 | runtime mirror hardening (compression/token-utils/freshness/telemetry) | - | M | pending_review | Exec-C91-006 | - | tasks/TASK-C91-006.md |
 |TASK-C91-007 | index git hooks: worktree dir, deadline, atomic writes | - | M | pending_review | Exec-C91-007 | - | tasks/TASK-C91-007.md |
 |TASK-C91-008 | memory data-loss: migrate marker, promote read-err, store lock | - | M | pending_review | Exec-C91-008 | - | tasks/TASK-C91-008.md |
-|TASK-C91-009 | learning lane: ratchet, apply-mode, denied-target, tmp entropy | - | M | ready | - | - | tasks/TASK-C91-009.md |
-|TASK-C91-010 | agentRuntime: journal-fail spawn gate + opId traversal | - | M | ready | - | - | tasks/TASK-C91-010.md |
-|TASK-C91-011 | decision client + unic-decision: body deadline, retry budget | - | M | ready | - | - | tasks/TASK-C91-011.md |
-|TASK-C91-012 | install/update/uninstall data-loss fixes | - | L | ready | - | - | tasks/TASK-C91-012.md |
-|TASK-C91-013 | doctor robustness: corrupt-config crash + WORKLOG off-by-one | - | S | ready | - | - | tasks/TASK-C91-013.md |
-|TASK-C91-014 | telemetry ingest lock + export traversal + progress-guard | - | M | ready | - | - | tasks/TASK-C91-014.md |
-|TASK-C91-015 | observability emit: case denylist, atomic state, stdin cap | - | M | ready | - | - | tasks/TASK-C91-015.md |
-|TASK-C91-016 | worktree tooling: prune, cwd identity, worktree index | - | M | ready | - | - | tasks/TASK-C91-016.md |
-|TASK-C91-017 | review/verdict chain fail-closed + verify-context autonomy | - | M | ready | - | - | tasks/TASK-C91-017.md |
-|TASK-C91-018 | spec/settings guards: reset-auto-permissions, stale-spec, registry | - | M | ready | - | - | tasks/TASK-C91-018.md |
-|TASK-C91-019 | index src robustness: null filePath, edge endpoints, cache key | - | S | ready | - | - | tasks/TASK-C91-019.md |
-|TASK-C91-020 | index CLI mirrors: C80 await-guard backport + flag parse | - | M | ready | - | - | tasks/TASK-C91-020.md |
-|TASK-C91-021 | decision-plane CLIs: sidecar proto-pollution, gateway host | - | M | ready | - | - | tasks/TASK-C91-021.md |
-|TASK-C91-022 | routing: api/ floor, fastPath veto, probe cache, skill:audit | - | M | ready | - | - | tasks/TASK-C91-022.md |
-|TASK-C91-023 | runtime CLIs: journal-drain race, reinject sessionId, ledger lock | - | M | ready | - | - | tasks/TASK-C91-023.md |
-|TASK-C91-024 | diffPlan/uninstall/applyPlan data-loss fixes | - | M | ready | - | - | tasks/TASK-C91-024.md |
-|TASK-C91-025 | diagnostics tmp entropy + progress-guard future ts | - | S | ready | - | - | tasks/TASK-C91-025.md |
-|TASK-C91-026 | vm bare-exit + thumbnail --cols clamp | - | S | ready | - | - | tasks/TASK-C91-026.md |
-|TASK-C92-001 | agentRuntime supervisor: pgid kill target, spawn race | - | M | ready | - | - | tasks/TASK-C92-001.md |
-|TASK-C92-002 | install pipeline data loss: adapter-deselect prune + repair | - | L | ready | - | - | tasks/TASK-C92-002.md |
-|TASK-C92-003 | compact advisory never fires: threshold clamp | - | M | ready | - | - | tasks/TASK-C92-003.md |
-|TASK-C92-004 | codeintel freshness: non-git manifest cap | - | M | ready | - | - | tasks/TASK-C92-004.md |
-|TASK-C92-005 | codeintel compiler: unguarded out-of-tree reads | - | M | ready | - | - | tasks/TASK-C92-005.md |
-|TASK-C92-006 | codeintel retrieval: path gate disabled by half-stale index | - | L | ready | - | - | tasks/TASK-C92-006.md |
-|TASK-C92-007 | index artifact integrity: one-sided build lock | - | M | ready | - | - | tasks/TASK-C92-007.md |
-|TASK-C92-008 | fix-loop escalation fails open: persisted report | - | M | ready | - | - | tasks/TASK-C92-008.md |
-|TASK-C92-009 | worktree sweep: stalled git status aborts sweep | - | M | ready | - | - | tasks/TASK-C92-009.md |
-|TASK-C92-010 | read-only commands mint project identity | - | M | ready | - | - | tasks/TASK-C92-010.md |
-|TASK-C92-011 | Safe Patch post-edit gate diffs against new file | - | M | ready | - | - | tasks/TASK-C92-011.md |
-|TASK-C92-012 | telemetry durability: corrupt history.json | - | M | ready | - | - | tasks/TASK-C92-012.md |
-|TASK-C92-013 | ukit code: --flag=value silently re-parsed | - | M | ready | - | - | tasks/TASK-C92-013.md |
+|TASK-C91-009 | learning lane: ratchet, apply-mode, denied-target, tmp entropy | - | M | pending_review | - | - | tasks/TASK-C91-009.md |
+|TASK-C91-010 | agentRuntime: journal-fail spawn gate + opId traversal | - | M | pending_review | - | - | tasks/TASK-C91-010.md |
+|TASK-C91-011 | decision client + unic-decision: body deadline, retry budget | - | M | pending_review | - | - | tasks/TASK-C91-011.md |
+|TASK-C91-012 | install/update/uninstall data-loss fixes | - | L | pending_review | - | - | tasks/TASK-C91-012.md |
+|TASK-C91-013 | doctor robustness: corrupt-config crash + WORKLOG off-by-one | - | S | pending_review | - | - | tasks/TASK-C91-013.md |
+|TASK-C91-014 | telemetry ingest lock + export traversal + progress-guard | - | M | pending_review | - | - | tasks/TASK-C91-014.md |
+|TASK-C91-015 | observability emit: case denylist, atomic state, stdin cap | - | M | pending_review | - | - | tasks/TASK-C91-015.md |
+|TASK-C91-016 | worktree tooling: prune, cwd identity, worktree index | - | M | pending_review | - | - | tasks/TASK-C91-016.md |
+|TASK-C91-017 | review/verdict chain fail-closed + verify-context autonomy | - | M | pending_review | - | - | tasks/TASK-C91-017.md |
+|TASK-C91-018 | spec/settings guards: reset-auto-permissions, stale-spec, registry | - | M | pending_review | - | - | tasks/TASK-C91-018.md |
+|TASK-C91-019 | index src robustness: null filePath, edge endpoints, cache key | - | S | pending_review | - | - | tasks/TASK-C91-019.md |
+|TASK-C91-020 | index CLI mirrors: C80 await-guard backport + flag parse | - | M | pending_review | - | - | tasks/TASK-C91-020.md |
+|TASK-C91-021 | decision-plane CLIs: sidecar proto-pollution, gateway host | - | M | pending_review | - | - | tasks/TASK-C91-021.md |
+|TASK-C91-022 | routing: api/ floor, fastPath veto, probe cache, skill:audit | - | M | pending_review | - | - | tasks/TASK-C91-022.md |
+|TASK-C91-023 | runtime CLIs: journal-drain race, reinject sessionId, ledger lock | - | M | pending_review | - | - | tasks/TASK-C91-023.md |
+|TASK-C91-024 | diffPlan/uninstall/applyPlan data-loss fixes | - | M | pending_review | - | - | tasks/TASK-C91-024.md |
+|TASK-C91-025 | diagnostics tmp entropy + progress-guard future ts | - | S | pending_review | - | - | tasks/TASK-C91-025.md |
+|TASK-C91-026 | vm bare-exit + thumbnail --cols clamp | - | S | pending_review | - | - | tasks/TASK-C91-026.md |
+|TASK-C92-001 | agentRuntime supervisor: pgid kill target, spawn race | - | M | pending_review | - | - | tasks/TASK-C92-001.md |
+|TASK-C92-002 | install pipeline data loss: adapter-deselect prune + repair | - | L | pending_review | - | - | tasks/TASK-C92-002.md |
+|TASK-C92-003 | compact advisory never fires: threshold clamp | - | M | pending_review | - | - | tasks/TASK-C92-003.md |
+|TASK-C92-004 | codeintel freshness: non-git manifest cap | - | M | pending_review | - | - | tasks/TASK-C92-004.md |
+|TASK-C92-005 | codeintel compiler: unguarded out-of-tree reads | - | M | pending_review | - | - | tasks/TASK-C92-005.md |
+|TASK-C92-006 | codeintel retrieval: path gate disabled by half-stale index | - | L | pending_review | - | - | tasks/TASK-C92-006.md |
+|TASK-C92-007 | index artifact integrity: one-sided build lock | - | M | pending_review | - | - | tasks/TASK-C92-007.md |
+|TASK-C92-008 | fix-loop escalation fails open: persisted report | - | M | pending_review | - | - | tasks/TASK-C92-008.md |
+|TASK-C92-009 | worktree sweep: stalled git status aborts sweep | - | M | pending_review | - | - | tasks/TASK-C92-009.md |
+|TASK-C92-010 | read-only commands mint project identity | - | M | pending_review | - | - | tasks/TASK-C92-010.md |
+|TASK-C92-011 | Safe Patch post-edit gate diffs against new file | - | M | pending_review | - | - | tasks/TASK-C92-011.md |
+|TASK-C92-012 | telemetry durability: corrupt history.json | - | M | pending_review | - | - | tasks/TASK-C92-012.md |
+|TASK-C92-013 | ukit code: --flag=value silently re-parsed | - | M | in_progress | ExecC92013 | - | tasks/TASK-C92-013.md |
 
 ## Queued (next cycle)
 
@@ -71,5 +71,5 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
   experiments — deferred; open only after TASK-C89-007 supplies evidence.
 - Measure roadmap GO criteria on live usage.
 
-Updated: 2026-09-28 (C91+C92 resumed — 8 pending_review (batches 1-4 committed), 18 ready C91, 13 ready C92; C92 deps auto-serialized on shared target files).
+Updated: 2026-09-29 (C91+C92 — all 39 tasks executed PASS; review phase next. C92-013 still in flight).
 

@@ -1,8 +1,8 @@
 Command: handoff-fullstack
 Goal: Finish ALL pending handoff tasks (C91 26 + C92 13), then clean docs — zero pending tasks.
 Base: main
-Phase: I3
-Cursor: wave 1 batch 5 — TASK-C91-010 PASS copied back (milestone commits recovered via git checkout); TASK-C91-011 running
-Next: when C91-011 lands, copy back + commit; then spawn batches of 2: C91-009+012, 013+014, 015+016, 017+018, 019+020, 021+022, 023+024, 025+026, C92-011+C92-001, then C92 dep chain
+Phase: I4
+Cursor: 38/39 tasks PASS + committed; TASK-C92-013 in flight; INDEX.md synced (37 pending_review + 1 in_progress + 001..008 pending_review from earlier)
+Next: on C92-013 completion — copy back, commit, mark pending_review; then Phase 4 review: batch code-reviewer agents (max 2 parallel), model must differ from executor (devin/swe-2 — use reviewer default), re-run each task's Verification Commands, append verdicts, then R4.5 fix loop
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2
