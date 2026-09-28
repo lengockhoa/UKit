@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Implement the deferred CENSUS playbook set — PB-U04 hillclimb, PB-U13 babysit, PB-U14 shipping, PB-U16 orchestrate, PB-U17 autopilot-full, PB-U18 autopilot-stack, PB-U22 worktree-cleanup, PB-U23 open-PR — all gated on RCC-01 contract + safety boundaries; product code allowed.
+Goal: Execute queued blueprint subagent-orchestrator (SO-001..007): telemetry provenance, task contracts + bounded result refs, host capability matrix, typed delegation shadow, context manifest, golden eval + rollout verdict. Source: docs/AI_HANDOFF/queued/subagent-orchestrator/{ROADMAP,PLAN,SPEC,INDEX}.md + tasks/SO-*.md — revalidate against HEAD at activation per INDEX caveat; product code allowed.
 Base: main
-Phase: implement
-Cursor: cycle-88 planned — 8 tasks ready (wave 1: T-001..007 · wave 2: T-008 consolidation); SPEC.md + PLAN.md written; task-budget-validator 8/8 ok
-Next: executor runs wave 1 (TASK-C88-001..007 parallel) → wave 2 (TASK-C88-008) → per-task review → done
-ExitPredicate: all(index:all-done, git:clean)
+Phase: plan-done
+Cursor: cycle-89 planned — queued blueprint subagent-orchestrator revalidated at HEAD 64a16913 and promoted to tasks/TASK-C89-001..007 (all ready); PLAN.md + SPEC.md written; INDEX.md rows added
+Next: run /ukit:handoff-implement — waves: w0=001 → w1=002 → w2=003 → w3={004,005} → w4=006 → w5=007
+ExitPredicate: all(index:all-done, git:clean, queue:empty)
 QuietScans: 0/2

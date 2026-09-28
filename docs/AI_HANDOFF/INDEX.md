@@ -4,7 +4,7 @@
 Status values: ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C88 — archived — deferred CENSUS playbook set (PB-U04/13/14/16/17/18/22/23, sub-playbooks on existing work groups)
+Cycle: C89 — active — queued blueprint subagent-orchestrator promoted (SO-001..007 → TASK-C89-001..007); C88 archived (deferred CENSUS playbook set done)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
@@ -16,10 +16,18 @@ Cycle: C88 — archived — deferred CENSUS playbook set (PB-U04/13/14/16/17/18/
 |TASK-C88-006 | autopilot-stack sub-playbook (release) | - | S | done | C88E006 | devin/swe-2 | archive/cycle-88/TASK-C88-006.md |
 |TASK-C88-007 | worktree-cleanup playbook + gated sweep script | - | M | done | C88E007 | devin/swe-2 | archive/cycle-88/TASK-C88-007.md |
 |TASK-C88-008 | open-pr playbook + seeds/registry-map/dispatch | - | L | done | C88E008 | devin/swe-2 | archive/cycle-88/TASK-C88-008.md |
+|TASK-C89-001 | baseline + owner/capability freeze (SO-001) | - | M | ready | - | - | tasks/TASK-C89-001.md |
+|TASK-C89-002 | token + child-run provenance telemetry (SO-002) | - | M | ready | - | - | tasks/TASK-C89-002.md |
+|TASK-C89-003 | task contract + bounded result refs (SO-003) | - | L | ready | - | - | tasks/TASK-C89-003.md |
+|TASK-C89-004 | host capability matrix + safe disclosure (SO-004) | - | M | ready | - | - | tasks/TASK-C89-004.md |
+|TASK-C89-005 | typed delegation advice in shadow (SO-005) | - | M | ready | - | - | tasks/TASK-C89-005.md |
+|TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | ready | - | - | tasks/TASK-C89-006.md |
+|TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | ready | - | - | tasks/TASK-C89-007.md |
 
 ## Queued (next cycle)
 
-- queued/subagent-orchestrator blueprint (SO-001..007) → cycle C89 next;
-  then measure roadmap GO criteria on live usage.
+- SO-008 adaptive budgets/model routing + SO-009 prompt-cache/fork/semantic
+  experiments — deferred; open only after TASK-C89-007 supplies evidence.
+- Measure roadmap GO criteria on live usage.
 
-Updated: 2026-09-28 (C88 complete — 8/8 done, archived archive/cycle-88). Queue blueprint remaining: queued/subagent-orchestrator (SO-001..007)
+Updated: 2026-09-28 (C89 activated — queued/subagent-orchestrator promoted, 7 tasks ready; waves per task Dependencies). Blueprint deferred: SO-008/SO-009.
