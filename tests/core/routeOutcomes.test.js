@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { collectRouteOutcomes } from '../../src/diagnostics/routeOutcomes.js';
+import { collectRouteOutcomes, SEGMENTS_MAX_BYTES } from '../../src/diagnostics/routeOutcomes.js';
 
 let tmpDir;
 let cacheDir;
@@ -217,5 +217,96 @@ describe('collectRouteOutcomes — spilled segments (BL-004)', () => {
     expect(result.joined).toBe(1);
     expect(result.byMode['local-fix'].joined).toBe(1);
     expect(result.byMode['local-build']).toBeUndefined();
+  });
+});
+
+describe('collectRouteOutcomes — bounded segments read (C92-H-05)', () => {
+  const segmentsPath = () => path.join(cacheDir, 'route-audit.segments.jsonl');
+
+  async function writeSegmentsRaw(body) {
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(segmentsPath(), body);
+  }
+
+  // Rows sized so the file clearly exceeds the SEGMENTS_MAX_BYTES tail cap.
+  function bigRow(index) {
+    return auditEntry({
+      requestKey: `route-v3:big-${index}`,
+      ts: Date.UTC(2026, 0, 1) + index * 1000,
+      note: 'x'.repeat(900),
+    });
+  }
+
+  it('regression: a sidecar past the byte cap reads only a bounded tail slice', async () => {
+    // ~1.35 MB — far past SEGMENTS_MAX_BYTES; an unbounded slurp scans all 1200.
+    const rowCount = 1200;
+    const lines = Array.from({ length: rowCount }, (_, i) => JSON.stringify(bigRow(i)));
+    await writeSegmentsRaw(`${lines.join('\n')}\n`);
+    expect((await fs.stat(segmentsPath())).size).toBeGreaterThan(SEGMENTS_MAX_BYTES);
+    await writeAudit([]);
+
+    const result = await collectRouteOutcomes(tmpDir);
+
+    // Bounded: scanned rows ≈ cap ÷ row size, never the whole file.
+    expect(result.auditRowsScanned).toBeGreaterThan(0);
+    expect(result.auditRowsScanned).toBeLessThan(rowCount);
+    expect(result.auditRowsScanned).toBeLessThanOrEqual(Math.ceil(SEGMENTS_MAX_BYTES / 950) + 1);
+    // Tail-anchored: the newest row survives the bound.
+    expect(result.byMode['local-fix'].routes).toBe(result.auditRowsScanned);
+  });
+
+  it('keeps the most recent rows, not the oldest (tail-anchored)', async () => {
+    // 1000 rows with monotonic timestamps; oldest/newest carry distinct
+    // taskTypes so a head-anchored read is observably wrong.
+    const rowCount = 1000;
+    const lines = Array.from({ length: rowCount }, (_, i) => JSON.stringify(bigRow(i)));
+    lines[0] = JSON.stringify(bigRow(0));
+    await writeSegmentsRaw(`${lines.join('\n')}\n`);
+    // Rewrite first/last markers via distinct taskType on specific rows.
+    const rows = lines.map((l) => JSON.parse(l));
+    rows[0].taskType = 'oldest-only';
+    rows[rowCount - 1].taskType = 'newest-only';
+    await writeSegmentsRaw(`${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
+    await writeAudit([]);
+
+    const result = await collectRouteOutcomes(tmpDir);
+
+    expect(result.auditRowsScanned).toBeLessThan(rowCount);
+    expect(result.byTaskType['newest-only']?.routes).toBe(1);
+    expect(result.byTaskType['oldest-only']).toBeUndefined();
+  });
+
+  it('a small sidecar is fully consumed — identical metrics under the cap', async () => {
+    const spilled = Array.from({ length: 10 }, (_, i) =>
+      auditEntry({ requestKey: `route-v3:s${i}` }));
+    await writeSegmentsRaw(spilled.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+    await writeAudit([]);
+    for (let i = 0; i < 10; i += 1) {
+      await writeLedger(`sess-s${i}.json`, ledger({ requestKey: `route-v3:s${i}` }));
+    }
+
+    const result = await collectRouteOutcomes(tmpDir);
+    expect(result.auditRowsScanned).toBe(10);
+    expect(result.joined).toBe(10);
+    expect(result.unmatchedAudit).toBe(0);
+  });
+
+  it('tolerates a truncated final line — valid rows joined, fragment skipped', async () => {
+    const spilled = Array.from({ length: 10 }, (_, i) =>
+      auditEntry({ requestKey: `route-v3:t${i}` }));
+    const last = JSON.stringify(auditEntry({ requestKey: 'route-v3:cut' }));
+    await writeSegmentsRaw(
+      spilled.map((entry) => JSON.stringify(entry)).join('\n')
+        + `\n${last.slice(0, last.length - 20)}`, // mid-append truncation, no newline
+    );
+    await writeAudit([]);
+    for (let i = 0; i < 10; i += 1) {
+      await writeLedger(`sess-t${i}.json`, ledger({ requestKey: `route-v3:t${i}` }));
+    }
+
+    const result = await collectRouteOutcomes(tmpDir);
+    expect(result.error).toBeUndefined();
+    expect(result.auditRowsScanned).toBe(10);
+    expect(result.joined).toBe(10);
   });
 });

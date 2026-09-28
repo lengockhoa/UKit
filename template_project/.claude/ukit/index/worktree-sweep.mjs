@@ -19,15 +19,20 @@
  *   skip-locked        — porcelain `locked` flag (a human locked it)
  *   skip-detached-head — detached HEAD (nothing merges into anything)
  *   skip-dirty         — `git -C <wt> status --porcelain` non-empty or
- *                        unreadable (unknown state is never removable)
+ *                        unreadable (unknown state is never removable);
+ *                        `reason=` on the verdict line names which case it was
  *   skip-active        — resumable-run records present (.ukit/storage/runs/)
  *                        OR docs/AI_HANDOFF/RUN.md phase not done/blocked,
  *                        OR the branch has commits not merged into default
  *
  * CLI: node worktree-sweep.mjs [--apply] [--root <dir>]
  * exit 0 on a successful report/apply (even when nothing is removable);
- * non-zero only on invocation error (bad flag, not-a-repo, git spawn
- * failure). A failed `worktree remove` is reported per-entry, not fatal.
+ * non-zero only on invocation or repo-level errors (bad flag, not-a-repo,
+ * a git spawn failure/timeout on a root call such as `worktree list`).
+ * A failed or timed-out per-worktree call is NOT an invocation error —
+ * it degrades that entry to skip-dirty with a `reason=` on its verdict
+ * line and the sweep continues (C92-D-02). A failed `worktree remove`
+ * is reported per-entry, not fatal.
  */
 
 import fs from 'node:fs';
@@ -46,13 +51,17 @@ function fail(msg) {
   process.exit(1);
 }
 
-function git(root, args) {
+// `degrade` marks a per-worktree call whose spawn error or timeout must not
+// abort the sweep: the caller gets the errored result back and degrades that
+// entry (C92-D-02 — one worktree on a wedged volume is not an invocation
+// error). Calls without it are repo-level and stay fatal on spawn errors.
+function git(root, args, { degrade = false } = {}) {
   const res = spawnSync('git', ['-C', root, ...args], {
     encoding: 'utf8',
     timeout: GIT_CALL_TIMEOUT_MS,
     killSignal: 'SIGKILL',
   });
-  if (res.error) {
+  if (res.error && !degrade) {
     fail(`git ${args[0]} failed to run: ${res.error.message ?? res.error}`);
   }
   return res;
@@ -143,11 +152,19 @@ if (defaultBranch) {
 }
 
 // --- classify ---------------------------------------------------------------
-function isDirty(wtPath) {
-  const res = git(wtPath, ['status', '--porcelain']);
-  // Unreadable status → treat as dirty: unknown state is never removable.
-  if (res.status !== 0) return true;
-  return res.stdout.trim().length > 0;
+// Readability check, not just dirtiness: returns the reason to print whenever
+// the status is non-clean — actual uncommitted work, a non-zero exit, or a
+// spawn error/timeout on that worktree (degraded, never fatal: C92-D-02).
+// Unknown state is never removable.
+function dirtyState(wtPath) {
+  const res = git(wtPath, ['status', '--porcelain'], { degrade: true });
+  if (res.error) return { dirty: true, reason: `status check failed: ${res.error.message ?? res.error}` };
+  if (res.status !== 0) {
+    const detail = (res.stderr || '').split('\n')[0].trim();
+    return { dirty: true, reason: `status check failed (exit ${res.status})${detail ? `: ${detail}` : ''}` };
+  }
+  if (res.stdout.trim().length > 0) return { dirty: true, reason: 'uncommitted changes' };
+  return { dirty: false };
 }
 
 function hasActiveRun(wtPath) {
@@ -171,27 +188,29 @@ function hasActiveRun(wtPath) {
 }
 
 function classify(wt) {
-  if (wt.locked) return 'skip-locked';
+  const verdict = (v, reason) => ({ verdict: v, reason });
+  if (wt.locked) return verdict('skip-locked');
   if (wt.prunable || !fs.existsSync(wt.path)) {
     // Stale: the checkout directory is already gone — clean by definition.
-    return 'safe';
+    return verdict('safe');
   }
-  if (wt.detached || !wt.branch) return 'skip-detached-head';
-  if (isDirty(wt.path)) return 'skip-dirty';
-  if (hasActiveRun(wt.path)) return 'skip-active';
+  if (wt.detached || !wt.branch) return verdict('skip-detached-head');
+  const status = dirtyState(wt.path);
+  if (status.dirty) return verdict('skip-dirty', status.reason);
+  if (hasActiveRun(wt.path)) return verdict('skip-active');
   const branchExists = git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${wt.branch}`]).status === 0;
-  if (!branchExists) return 'safe'; // stale: branch gone/unborn, and clean
+  if (!branchExists) return verdict('safe'); // stale: branch gone/unborn, and clean
   if (mergedSet.has(wt.branch)) {
     // `git branch --merged` lists tip-merged branches; zero commits ahead is
     // implied — a merged tip IS zero-ahead. Double-check cheaply.
     const ahead = git(root, ['rev-list', '--count', `${defaultBranch}..${wt.branch}`]);
-    if (ahead.status === 0 && Number(ahead.stdout.trim()) === 0) return 'safe';
+    if (ahead.status === 0 && Number(ahead.stdout.trim()) === 0) return verdict('safe');
   }
-  return 'skip-active'; // branch carries unmerged work — a run may resume it
+  return verdict('skip-active'); // branch carries unmerged work — a run may resume it
 }
 
 // --- report + apply ---------------------------------------------------------
-const results = candidates.map((wt) => ({ ...wt, verdict: classify(wt) }));
+const results = candidates.map((wt) => ({ ...wt, ...classify(wt) }));
 
 const mode = apply ? 'apply' : 'dry-run';
 console.log(`worktree-sweep (${mode}) — root: ${root}`);
@@ -201,6 +220,7 @@ if (results.length === 0) {
 }
 for (const r of results) {
   let line = `${r.path}  branch=${r.branch ?? '(none)'}  verdict=${r.verdict}`;
+  if (r.reason) line += `  reason=${r.reason}`;
   if (apply && r.verdict === 'safe') {
     // W3-01: a stale entry (porcelain `prunable` or missing dir) has no tree
     // left for `git worktree remove`, which fails outright on older git
