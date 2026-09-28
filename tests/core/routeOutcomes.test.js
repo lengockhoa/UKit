@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { collectRouteOutcomes, SEGMENTS_MAX_BYTES } from '../../src/diagnostics/routeOutcomes.js';
+import { collectRouteOutcomes } from '../../src/diagnostics/routeOutcomes.js';
 
 let tmpDir;
 let cacheDir;
@@ -220,6 +220,10 @@ describe('collectRouteOutcomes — spilled segments (BL-004)', () => {
   });
 });
 
+// C92-H-05: documented bound contract — readers consume at most the newest
+// 256 KiB tail of route-audit.segments.jsonl (same cap as retriever lanes).
+const SEGMENTS_TAIL_CAP_BYTES = 256 * 1024;
+
 describe('collectRouteOutcomes — bounded segments read (C92-H-05)', () => {
   const segmentsPath = () => path.join(cacheDir, 'route-audit.segments.jsonl');
 
@@ -228,7 +232,7 @@ describe('collectRouteOutcomes — bounded segments read (C92-H-05)', () => {
     await fs.writeFile(segmentsPath(), body);
   }
 
-  // Rows sized so the file clearly exceeds the SEGMENTS_MAX_BYTES tail cap.
+  // Rows sized so the file clearly exceeds the SEGMENTS_TAIL_CAP_BYTES tail cap.
   function bigRow(index) {
     return auditEntry({
       requestKey: `route-v3:big-${index}`,
@@ -238,11 +242,11 @@ describe('collectRouteOutcomes — bounded segments read (C92-H-05)', () => {
   }
 
   it('regression: a sidecar past the byte cap reads only a bounded tail slice', async () => {
-    // ~1.35 MB — far past SEGMENTS_MAX_BYTES; an unbounded slurp scans all 1200.
+    // ~1.2 MB — far past SEGMENTS_TAIL_CAP_BYTES; an unbounded slurp scans all 1200.
     const rowCount = 1200;
     const lines = Array.from({ length: rowCount }, (_, i) => JSON.stringify(bigRow(i)));
     await writeSegmentsRaw(`${lines.join('\n')}\n`);
-    expect((await fs.stat(segmentsPath())).size).toBeGreaterThan(SEGMENTS_MAX_BYTES);
+    expect((await fs.stat(segmentsPath())).size).toBeGreaterThan(SEGMENTS_TAIL_CAP_BYTES);
     await writeAudit([]);
 
     const result = await collectRouteOutcomes(tmpDir);
@@ -250,8 +254,8 @@ describe('collectRouteOutcomes — bounded segments read (C92-H-05)', () => {
     // Bounded: scanned rows ≈ cap ÷ row size, never the whole file.
     expect(result.auditRowsScanned).toBeGreaterThan(0);
     expect(result.auditRowsScanned).toBeLessThan(rowCount);
-    expect(result.auditRowsScanned).toBeLessThanOrEqual(Math.ceil(SEGMENTS_MAX_BYTES / 950) + 1);
-    // Tail-anchored: the newest row survives the bound.
+    expect(result.auditRowsScanned).toBeLessThanOrEqual(Math.ceil(SEGMENTS_TAIL_CAP_BYTES / 950) + 1);
+    // Every retained row lands in the join buckets.
     expect(result.byMode['local-fix'].routes).toBe(result.auditRowsScanned);
   });
 
@@ -259,11 +263,7 @@ describe('collectRouteOutcomes — bounded segments read (C92-H-05)', () => {
     // 1000 rows with monotonic timestamps; oldest/newest carry distinct
     // taskTypes so a head-anchored read is observably wrong.
     const rowCount = 1000;
-    const lines = Array.from({ length: rowCount }, (_, i) => JSON.stringify(bigRow(i)));
-    lines[0] = JSON.stringify(bigRow(0));
-    await writeSegmentsRaw(`${lines.join('\n')}\n`);
-    // Rewrite first/last markers via distinct taskType on specific rows.
-    const rows = lines.map((l) => JSON.parse(l));
+    const rows = Array.from({ length: rowCount }, (_, i) => bigRow(i));
     rows[0].taskType = 'oldest-only';
     rows[rowCount - 1].taskType = 'newest-only';
     await writeSegmentsRaw(`${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);

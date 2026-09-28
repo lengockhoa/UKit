@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { writeFileAtomic } from '../core/fileOps.js';
 
 const TEMPLATE_FILES = [
   'pressure-scenario-template.md',
@@ -78,7 +79,7 @@ export async function recordAuditEntry({ rootDir = process.cwd(), skillName, ent
   };
 
   history.push(record);
-  await fs.writeFile(historyPath, `${JSON.stringify(history, null, 2)}\n`, 'utf8');
+  await writeFileAtomic(historyPath, `${JSON.stringify(history, null, 2)}\n`);
 
   return record;
 }
@@ -102,14 +103,38 @@ export async function statusSkillAudit({ rootDir = process.cwd(), skillName } = 
 }
 
 async function readHistory(historyPath) {
-  const raw = await fs.readFile(historyPath, 'utf8').catch(() => null);
-  if (!raw) {
-    return [];
+  // C92-H-04: "absent" and "unreadable" are NOT the same. Only ENOENT yields a
+  // fresh array — any other failure to read or parse an existing history must
+  // fail loudly, or recordAuditEntry would overwrite the whole audit trail
+  // with a single row and report it as success.
+  let raw;
+  try {
+    raw = await fs.readFile(historyPath, 'utf8');
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return [];
+    }
+    const wrapped = new Error(
+      `cannot read skill-audit history at ${historyPath}: ${error?.message ?? error}. ` +
+      'Fix the file permissions or remove it to start a fresh audit trail.',
+      { cause: error },
+    );
+    wrapped.code = 'ERR_SKILL_AUDIT_HISTORY_UNREADABLE';
+    throw wrapped;
   }
   try {
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
+    if (!Array.isArray(parsed)) {
+      throw new Error(`expected a JSON array at the top level, got ${Array.isArray(parsed) ? 'array' : typeof parsed}`);
+    }
+    return parsed;
+  } catch (error) {
+    const wrapped = new Error(
+      `malformed skill-audit history at ${historyPath}: ${error?.message ?? error}. ` +
+      'The file was left untouched — repair or remove it before recording a new entry.',
+      { cause: error },
+    );
+    wrapped.code = 'ERR_SKILL_AUDIT_HISTORY_MALFORMED';
+    throw wrapped;
   }
 }

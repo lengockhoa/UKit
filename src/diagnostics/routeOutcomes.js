@@ -53,17 +53,50 @@ async function readJson(filePath) {
 // shape as ring entries; malformed lines are skipped like parseSidecarLines.
 const SEGMENTS_REL = 'route-audit.segments.jsonl';
 
+// C92-H-05: the sidecar is append-only with no writer-side cap, so the readers
+// bound consumption instead — at most the newest SEGMENTS_MAX_BYTES tail. Same
+// 256 KiB as RETRIEVER_LANES_MAX_BYTES (src/core/codeintel/retriever.js:273),
+// the sibling JSONL budget. A mid-slice read starts on a partial line — the
+// first fragment is dropped, mirroring the truncated-tail tolerance below.
+// Keeping the tail (not the head) is load-bearing: a head-anchored read would
+// report year-old routing accuracy as current.
+export const SEGMENTS_MAX_BYTES = 256 * 1024;
+
 async function readJsonLines(filePath) {
   const rows = [];
   try {
-    const raw = await fs.readFile(filePath, 'utf8');
-    for (const line of raw.split('\n')) {
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile() || stat.size <= 0) {
+      return rows;
+    }
+    let raw;
+    if (stat.size <= SEGMENTS_MAX_BYTES) {
+      raw = await fs.readFile(filePath, 'utf8');
+    } else {
+      // Tail-anchored read: newest bytes only, so cost stays flat no matter
+      // how old the sidecar gets.
+      const handle = await fs.open(filePath, 'r');
+      let bytesRead = 0;
+      const buffer = Buffer.allocUnsafe(SEGMENTS_MAX_BYTES);
+      try {
+        ({ bytesRead } = await handle.read(buffer, 0, SEGMENTS_MAX_BYTES, stat.size - SEGMENTS_MAX_BYTES));
+      } finally {
+        await handle.close().catch(() => {});
+      }
+      raw = buffer.toString('utf8', 0, bytesRead);
+    }
+    const lines = raw.split('\n');
+    if (stat.size > SEGMENTS_MAX_BYTES) {
+      // First line of a byte-offset slice is a fragment — always drop it.
+      lines.shift();
+    }
+    for (const line of lines) {
       if (!line.trim()) continue;
       try {
         const item = JSON.parse(line);
         if (item && typeof item === 'object' && !Array.isArray(item)) rows.push(item);
       } catch {
-        // skip malformed segment lines
+        // skip malformed segment lines (incl. a truncated tail mid-append)
       }
     }
   } catch {
@@ -123,9 +156,14 @@ export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } =
       }
     }
     const ledgerKeys = new Set();
+    // C92-H-05: keyed Map replaces the per-row ledgers.find — O(ledgers) once
+    // instead of O(rows × ledgers) inside the join loop (mirrors
+    // skillAccuracy.js's ledgerByKey).
+    const ledgerByKey = new Map();
     for (const ledger of ledgers) {
       if (ledger && typeof ledger.requestKey === 'string' && ledger.requestKey) {
         ledgerKeys.add(ledger.requestKey);
+        ledgerByKey.set(ledger.requestKey, ledger);
       }
     }
 
@@ -139,7 +177,7 @@ export async function collectRouteOutcomes(projectRoot, { limitLedgers = 500 } =
       modeBucket.routes += 1;
       taskBucket.routes += 1;
       modeTierBucket.routes += 1;
-      const ledger = ledgers.find((candidate) => candidate.requestKey === entry.requestKey);
+      const ledger = ledgerByKey.get(entry.requestKey);
       if (!ledger) continue;
       result.joined += 1;
       result.joinedRows.push({ audit: entry, ledger });

@@ -152,3 +152,89 @@ describe('collectSkillAccuracy', () => {
     expect(result.joined).toBe(0);
   });
 });
+
+// C92-H-05: documented bound contract — readers consume at most the newest
+// 256 KiB tail of route-audit.segments.jsonl (same cap as retriever lanes).
+const SEGMENTS_TAIL_CAP_BYTES = 256 * 1024;
+
+describe('collectSkillAccuracy — bounded segments read (C92-H-05)', () => {
+  const segmentsPath = () => path.join(cacheDir, 'route-audit.segments.jsonl');
+
+  async function writeSegmentsRaw(body) {
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(segmentsPath(), body);
+  }
+
+  // Rows sized so the file clearly exceeds the SEGMENTS_TAIL_CAP_BYTES tail cap.
+  function bigRow(index) {
+    return auditEntry({
+      requestKey: `route-v3:big-${index}`,
+      ts: Date.UTC(2026, 0, 1) + index * 1000,
+      skillIds: ['bounded-skill'],
+      note: 'x'.repeat(900),
+    });
+  }
+
+  it('regression: a sidecar past the byte cap reads only a bounded tail slice', async () => {
+    const rowCount = 1200;
+    const lines = Array.from({ length: rowCount }, (_, i) => JSON.stringify(bigRow(i)));
+    await writeSegmentsRaw(`${lines.join('\n')}\n`);
+    expect((await fs.stat(segmentsPath())).size).toBeGreaterThan(SEGMENTS_TAIL_CAP_BYTES);
+    await writeAudit([]);
+
+    const result = await collectSkillAccuracy(tmpDir);
+
+    expect(result.error).toBeUndefined();
+    expect(result.auditRowsScanned).toBeGreaterThan(0);
+    expect(result.auditRowsScanned).toBeLessThan(rowCount);
+    expect(result.auditRowsScanned).toBeLessThanOrEqual(Math.ceil(SEGMENTS_TAIL_CAP_BYTES / 950) + 1);
+    expect(result.skills['bounded-skill'].triggers).toBe(result.auditRowsScanned);
+  });
+
+  it('keeps the most recent rows, not the oldest (tail-anchored)', async () => {
+    const rowCount = 1000;
+    const rows = Array.from({ length: rowCount }, (_, i) => bigRow(i));
+    rows[0].skillIds = ['oldest-only'];
+    rows[rowCount - 1].skillIds = ['newest-only'];
+    await writeSegmentsRaw(`${rows.map((r) => JSON.stringify(r)).join('\n')}\n`);
+    await writeAudit([]);
+
+    const result = await collectSkillAccuracy(tmpDir);
+
+    expect(result.auditRowsScanned).toBeLessThan(rowCount);
+    expect(result.skills['newest-only']?.triggers).toBe(1);
+    expect(result.skills['oldest-only']).toBeUndefined();
+  });
+
+  it('a small sidecar is fully consumed — identical metrics under the cap', async () => {
+    const spilled = Array.from({ length: 10 }, (_, i) =>
+      auditEntry({ requestKey: `route-v3:s${i}`, skillIds: ['small-file'] }));
+    await writeSegmentsRaw(spilled.map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+    await writeAudit([]);
+    for (let i = 0; i < 10; i += 1) {
+      await writeLedger(`sess-s${i}.json`, { requestKey: `route-v3:s${i}`, writeSucceeded: true });
+    }
+
+    const result = await collectSkillAccuracy(tmpDir);
+    expect(result.auditRowsScanned).toBe(10);
+    expect(result.skills['small-file'].triggers).toBe(10);
+    expect(result.skills['small-file'].joined).toBe(10);
+  });
+
+  it('tolerates a truncated final line — valid rows joined, fragment skipped', async () => {
+    const spilled = Array.from({ length: 10 }, (_, i) =>
+      auditEntry({ requestKey: `route-v3:t${i}`, skillIds: ['trunc-tail'] }));
+    const last = JSON.stringify(auditEntry({ requestKey: 'route-v3:cut', skillIds: ['cut'] }));
+    await writeSegmentsRaw(
+      spilled.map((entry) => JSON.stringify(entry)).join('\n')
+        + `\n${last.slice(0, last.length - 20)}`,
+    );
+    await writeAudit([]);
+
+    const result = await collectSkillAccuracy(tmpDir);
+    expect(result.error).toBeUndefined();
+    expect(result.auditRowsScanned).toBe(10);
+    expect(result.skills['trunc-tail'].triggers).toBe(10);
+    expect(result.skills.cut).toBeUndefined();
+  });
+});

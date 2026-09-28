@@ -24,6 +24,13 @@ const AUDIT_REL = path.join(CACHE_DIR_REL, 'route-audit.json');
 // BL-004: rows evicted past the 40-entry ring cap spill to this append-only
 // JSONL sidecar — same row shape; malformed lines skipped like parseSidecarLines.
 const SEGMENTS_REL = path.join(CACHE_DIR_REL, 'route-audit.segments.jsonl');
+
+// C92-H-05: the sidecar is append-only with no writer-side cap, so the readers
+// bound consumption instead — at most the newest SEGMENTS_MAX_BYTES tail. Same
+// 256 KiB as RETRIEVER_LANES_MAX_BYTES (src/core/codeintel/retriever.js:273) and
+// routeOutcomes.js's SEGMENTS_MAX_BYTES. Tail-anchored (newest rows kept): a
+// head-anchored read would report year-old trigger accuracy as current.
+export const SEGMENTS_MAX_BYTES = 256 * 1024;
 const ARTIFACT_REL = path.join('.ukit', 'storage', 'learning', 'skill-accuracy.json');
 const CONFIG_REL = path.join('.ukit', 'storage', 'config.json');
 const MAX_SKILL_IDS = 8;
@@ -68,14 +75,38 @@ async function readJson(filePath) {
 async function readJsonLines(filePath) {
   const rows = [];
   try {
-    const raw = await fs.readFile(filePath, 'utf8');
-    for (const line of raw.split('\n')) {
+    const stat = await fs.stat(filePath);
+    if (!stat.isFile() || stat.size <= 0) {
+      return rows;
+    }
+    let raw;
+    if (stat.size <= SEGMENTS_MAX_BYTES) {
+      raw = await fs.readFile(filePath, 'utf8');
+    } else {
+      // Tail-anchored read: newest bytes only, so cost stays flat no matter
+      // how old the sidecar gets.
+      const handle = await fs.open(filePath, 'r');
+      let bytesRead = 0;
+      const buffer = Buffer.allocUnsafe(SEGMENTS_MAX_BYTES);
+      try {
+        ({ bytesRead } = await handle.read(buffer, 0, SEGMENTS_MAX_BYTES, stat.size - SEGMENTS_MAX_BYTES));
+      } finally {
+        await handle.close().catch(() => {});
+      }
+      raw = buffer.toString('utf8', 0, bytesRead);
+    }
+    const lines = raw.split('\n');
+    if (stat.size > SEGMENTS_MAX_BYTES) {
+      // First line of a byte-offset slice is a fragment — always drop it.
+      lines.shift();
+    }
+    for (const line of lines) {
       if (!line.trim()) continue;
       try {
         const item = JSON.parse(line);
         if (item && typeof item === 'object') rows.push(item);
       } catch {
-        // skip malformed segment lines
+        // skip malformed segment lines (incl. a truncated tail mid-append)
       }
     }
   } catch {
