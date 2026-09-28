@@ -1,6 +1,41 @@
 import path from 'node:path';
 import { ensureDir, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
 
+// FR-015 (W2-C2): install.json is the project's install ledger — a corrupt
+// file must never read as "not installed" (data loss: reinstall would wipe the
+// tracked-file manifest and orphan managed files) and never surface as a bare
+// SyntaxError. Every read site wraps parse failures in a typed error; real fs
+// failures (EACCES, EISDIR, …) keep their own codes.
+export class InstallMetadataError extends Error {
+  constructor(message, code = 'install_metadata_corrupt', { cause } = {}) {
+    super(message);
+    this.name = 'InstallMetadataError';
+    this.code = code;
+    if (cause !== undefined) this.cause = cause;
+  }
+}
+
+/**
+ * `readJsonIfExists` + typed parse failures: absent → null (first install),
+ * corrupt JSON → InstallMetadataError naming the file. Non-parse errors keep
+ * their fs codes so callers can still distinguish EACCES/EIO from corruption.
+ */
+export async function readInstallMetadata(installMetaPath) {
+  try {
+    return await readJsonIfExists(installMetaPath);
+  } catch (error) {
+    if (error instanceof SyntaxError) {
+      throw new InstallMetadataError(
+        `Install metadata is corrupt: ${installMetaPath} is not valid JSON (${error.message}). `
+        + 'Remove it to reinstall cleanly, or restore it from a backup — UKit will not overwrite it.',
+        'install_metadata_corrupt',
+        { cause: error },
+      );
+    }
+    throw error;
+  }
+}
+
 function normalizeTrackedRelativePath(relativePath) {
   if (typeof relativePath !== 'string') {
     return null;
@@ -43,7 +78,7 @@ export async function writeInstallMetadata({
     // uninstall). The read→merge→write runs under withFileLock (C79-12):
     // concurrent installs used to read the same pre-state and last-writer-wins
     // the merge, silently losing tracked-file entries.
-    const previousData = await readJsonIfExists(installMetaPath);
+    const previousData = await readInstallMetadata(installMetaPath);
     const previousFiles = previousData?.tool === 'ukit' && Array.isArray(previousData?.files)
       ? previousData.files
       : [];
@@ -147,7 +182,7 @@ export async function removeTrackedPathsFromMetadata({
   }
 
   const removeResult = await withFileLock(installMetaPath, async () => {
-    const metadata = await readJsonIfExists(installMetaPath);
+    const metadata = await readInstallMetadata(installMetaPath);
     if (!metadata || metadata.tool !== 'ukit' || !Array.isArray(metadata.files)) {
       return 'noop';
     }

@@ -39,11 +39,16 @@ vi.mock('../../src/core/observability/support/provision.js', () => ({
 vi.mock('../../src/core/fileOps.js', () => ({
   pathExists: vi.fn().mockResolvedValue(true),
   removeFileOrLinkOnly: vi.fn().mockResolvedValue(false),
+  readJsonIfExists: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock('../../src/core/metadata.js', () => ({
-  removeTrackedPathsFromMetadata: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('../../src/core/metadata.js', async (importOriginal) => {
+  const original = await importOriginal();
+  return {
+    ...original,
+    removeTrackedPathsFromMetadata: vi.fn().mockResolvedValue(undefined),
+  };
+});
 
 import { runInstall } from '../../src/cli/commands/install.js';
 import { buildCodeIndex } from '../../src/index/buildIndex.js';
@@ -207,6 +212,29 @@ describe('runInstall support-folder provisioning (TASK-010)', () => {
   });
 });
 });
+
+describe('install CLI error surface (W2-C2)', () => {
+  // A corrupt install.json must reach the operator as a typed, named error —
+  // bin/ukit prints `[UKit] <message>` — never a bare SyntaxError crash.
+  it('corrupt install.json surfaces as InstallMetadataError from runInstall', async () => {
+    const { readJsonIfExists } = await import('../../src/core/fileOps.js');
+    readJsonIfExists.mockRejectedValueOnce(new SyntaxError('Unexpected token i in JSON at position 1'));
+
+    // Deselect adapters so pruneDeselectedAdapters reads install.json.
+    await expect(
+      runInstall({
+        packageRoot: '/pkg',
+        projectRoot: '/proj',
+        packageVersion: '1.4.0',
+        argv: ['--tools=claude'],
+      }),
+    ).rejects.toMatchObject({
+      name: 'InstallMetadataError',
+      code: 'install_metadata_corrupt',
+    });
+  });
+});
+
 
 // TASK-002 (M06-02) — the packaged runtime config the installer ships must
 // leave the memory store functional on a fresh install: memoryV2.enabled is

@@ -10,12 +10,12 @@ import { buildInstallPlan } from './buildPlan.js';
 import { diffInstallPlan } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
-import { writeInstallMetadata, writeCliLocator } from './metadata.js';
+import { writeInstallMetadata, writeCliLocator, readInstallMetadata } from './metadata.js';
 import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js';
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
-import { cleanupEmptyParents, readJsonIfExists, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
+import { cleanupEmptyParents, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
 import { buildUserPaths } from './userPaths.js';
@@ -333,7 +333,10 @@ export async function runInstallPipeline({
   // cleanupLegacyPaths() is only safe to run on reinstalls: on a fresh install
   // there are no legacy UKit files to migrate, so running it risks deleting user
   // files that happen to share a legacy path name (e.g. .claude/skills/delivery.md).
-  const installMetaData = await readJsonIfExists(pathConfig.installMetaPath);
+  // FR-015 (W2-C2): a corrupt install.json is fatal and typed — treating it as
+  // "not installed" would re-scaffold over a real UKit project and lose the
+  // tracked-file manifest the uninstall path depends on.
+  const installMetaData = await readInstallMetadata(pathConfig.installMetaPath);
   const isReinstall = Boolean(installMetaData?.tool === 'ukit');
 
   // SPEC FR-004/§security — a leftover opencode.json is a user file: detect and

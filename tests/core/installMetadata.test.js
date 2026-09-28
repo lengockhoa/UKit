@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { writeInstallMetadata, removeTrackedPathsFromMetadata } from '../../src/core/metadata.js';
+import { writeInstallMetadata, removeTrackedPathsFromMetadata, readInstallMetadata, InstallMetadataError } from '../../src/core/metadata.js';
 
 // TASK-010 — BUG C79-12 / FR-012: writeInstallMetadata and
 // removeTrackedPathsFromMetadata performed an unlocked cross-process
@@ -144,18 +144,77 @@ describe('install metadata serialization (TASK-010 / C79-12)', () => {
     expect(fs.existsSync(installMetaPath)).toBe(false); // skipped — not written unlocked
   });
 
-  it('edge: corrupt prior install.json surfaces the readJsonIfExists contract (throws)', async () => {
+  it('edge: corrupt prior install.json surfaces a typed corrupt-metadata error (W2-C2)', async () => {
     const { projectRoot, installMetaPath } = makeRoot('corrupt-');
     fs.mkdirSync(path.dirname(installMetaPath), { recursive: true });
     fs.writeFileSync(installMetaPath, 'not-json{{', 'utf8');
 
-    // readJsonIfExists only swallows ENOENT; a SyntaxError propagates. This is
-    // the pre-existing contract — the fix moves the read under the lock but
-    // must not swallow parse errors into a silent wipe.
+    // A corrupted install.json must surface as a typed, named error — never a
+    // bare SyntaxError — and the merge read must never wipe tracked state.
     await expect(
       writeInstallMetadata(writeArgs(projectRoot, installMetaPath, ['.claude/commands/a.md'])),
-    ).rejects.toThrow(SyntaxError);
+    ).rejects.toMatchObject({
+      name: 'InstallMetadataError',
+      code: 'install_metadata_corrupt',
+    });
     // The lock is released even when the critical section throws.
     expect(fs.existsSync(`${installMetaPath}.lock`)).toBe(false);
+    // The corrupt file is left untouched for the operator to inspect.
+    expect(fs.readFileSync(installMetaPath, 'utf8')).toBe('not-json{{');
+  });
+
+  it('edge: corrupt install.json types removeTrackedPathsFromMetadata the same way', async () => {
+    const { projectRoot, installMetaPath } = makeRoot('corrupt-remove-');
+    fs.mkdirSync(path.dirname(installMetaPath), { recursive: true });
+    fs.writeFileSync(installMetaPath, '{invalid', 'utf8');
+
+    await expect(
+      removeTrackedPathsFromMetadata({
+        installMetaPath,
+        projectRoot,
+        removeRelativePaths: ['.claude/commands/old.md'],
+      }),
+    ).rejects.toMatchObject({
+      name: 'InstallMetadataError',
+      code: 'install_metadata_corrupt',
+    });
+    expect(fs.existsSync(`${installMetaPath}.lock`)).toBe(false);
+  });
+});
+
+describe('readInstallMetadata (W2-C2)', () => {
+  it('returns null when install.json is absent — first-install path preserved', async () => {
+    const { installMetaPath } = makeRoot('absent-');
+    await expect(readInstallMetadata(installMetaPath)).resolves.toBeNull();
+  });
+
+  it('throws InstallMetadataError naming the file when JSON is corrupt', async () => {
+    const { installMetaPath } = makeRoot('corrupt-read-');
+    fs.mkdirSync(path.dirname(installMetaPath), { recursive: true });
+    fs.writeFileSync(installMetaPath, '{invalid', 'utf8');
+
+    await expect(readInstallMetadata(installMetaPath)).rejects.toMatchObject({
+      name: 'InstallMetadataError',
+      code: 'install_metadata_corrupt',
+    });
+    await expect(readInstallMetadata(installMetaPath)).rejects.toThrow(installMetaPath);
+  });
+
+  it('returns the parsed document for a valid install.json', async () => {
+    const { installMetaPath } = makeRoot('valid-read-');
+    fs.mkdirSync(path.dirname(installMetaPath), { recursive: true });
+    fs.writeFileSync(installMetaPath, JSON.stringify({ tool: 'ukit', files: [] }), 'utf8');
+
+    await expect(readInstallMetadata(installMetaPath)).resolves.toMatchObject({ tool: 'ukit' });
+  });
+
+  it('does not relabel non-parse fs failures as corruption', async () => {
+    const { installMetaPath } = makeRoot('isdir-');
+    // A directory where install.json belongs: readFile throws EISDIR — an fs
+    // failure, not corrupt JSON, so it must keep its own code.
+    fs.mkdirSync(installMetaPath, { recursive: true });
+
+    await expect(readInstallMetadata(installMetaPath)).rejects.toMatchObject({ code: 'EISDIR' });
+    await expect(readInstallMetadata(installMetaPath)).rejects.not.toBeInstanceOf(InstallMetadataError);
   });
 });

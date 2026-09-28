@@ -6,8 +6,8 @@ import { resolveDecisionApiKey, resolveDecisionBaseUrl } from '../../core/gatewa
 import { buildCodeIndex, buildDerivedIndexArtifacts } from '../../index/buildIndex.js';
 import { installIndexRefreshHooks } from '../../index/gitHooks.js';
 import fs from 'node:fs/promises';
-import { pathExists, readJsonIfExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
-import { removeTrackedPathsFromMetadata } from '../../core/metadata.js';
+import { pathExists, removeFileOrLinkOnly } from '../../core/fileOps.js';
+import { readInstallMetadata, removeTrackedPathsFromMetadata } from '../../core/metadata.js';
 import { provisionSupportDir } from '../../core/observability/support/provision.js';
 import {
   ADAPTER_BY_KEY,
@@ -72,7 +72,7 @@ function isSameOrDescendantPath(candidatePath, parentPath) {
 
 async function loadTrackedManagedPathSet(projectRoot) {
   const installMetaPath = path.join(projectRoot, '.claude', 'ukit', '.ukit', 'install.json');
-  const installMeta = await readJsonIfExists(installMetaPath);
+  const installMeta = await readInstallMetadata(installMetaPath);
   if (installMeta?.tool !== 'ukit' || !Array.isArray(installMeta.files)) {
     return null;
   }

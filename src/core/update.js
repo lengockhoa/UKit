@@ -8,7 +8,11 @@ export const UKIT_PACKAGE_NAME = '@ngockhoale/ukit';
 // `ukit update` refreshes such a project automatically; it must never scaffold a
 // directory that merely happens to be the shell's cwd (install writes .claude/,
 // CLAUDE.md and edits .gitignore — an unwanted surprise in, say, a home directory).
-const INSTALLED_MARKERS = ['.ukit', '.claude', 'CLAUDE.md', 'AGENTS.md', '.codex'];
+// FR-015 (W2-C1): only UKit-specific state counts — the install metadata/state
+// tree (.claude/ukit/) or the storage root (.ukit/). A plain Claude Code repo
+// carries .claude/ + CLAUDE.md without ever having been installed, so those
+// generic engine files are deliberately NOT markers.
+const INSTALLED_MARKERS = ['.ukit', '.claude/ukit'];
 
 // BUG-C21-12 (SPEC FR-005): spawnSync defaults to NO timeout, so a wedged npm
 // (network partition, hung credential helper) would block the CLI forever.

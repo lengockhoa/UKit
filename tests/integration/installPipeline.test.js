@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { runInstallPipeline } from '../../src/core/runInstallPipeline.js';
+import { runInstallAfterUpdate } from '../../src/core/update.js';
 import { uninstallUkit } from '../../src/core/uninstall.js';
 import { runStatus } from '../../src/cli/commands/status.js';
 import { fileExists } from '../helpers.js';
@@ -7521,5 +7522,60 @@ describe('PROJECT_IMPORTANT.md seed-once semantics (TASK-040)', { timeout: 60_00
     });
 
     expect(await fileExists(path.join(tmpDir, SEED_PATH))).toBe(false);
+  });
+});
+
+// TASK-C91-012 — FR-015 (W2-C1/W2-C2): `ukit update` must not treat a plain
+// Claude Code repo as installed, and a corrupt install.json must surface a
+// typed error instead of a raw SyntaxError crash.
+describe('update markers + corrupt install.json (W2-C1/W2-C2)', () => {
+  it('regression: post-update install never scaffolds a plain Claude Code repo', () => {
+    // A repo that uses Claude Code but was never `ukit install`ed: .claude/ +
+    // CLAUDE.md + AGENTS.md + .codex are NOT UKit-specific.
+    fs.mkdir(path.join(tmpDir, '.claude'), { recursive: true });
+    fs.writeFile(path.join(tmpDir, 'CLAUDE.md'), '# my project');
+    fs.writeFile(path.join(tmpDir, 'AGENTS.md'), '# agents');
+    fs.mkdir(path.join(tmpDir, '.codex'), { recursive: true });
+
+    const spawnSync = vi.fn();
+    const result = runInstallAfterUpdate({ projectRoot: tmpDir, spawnSync });
+
+    expect(result).toEqual({ ran: false, reason: 'not-a-ukit-project' });
+    expect(spawnSync).not.toHaveBeenCalled();
+  });
+
+  it('edge: corrupt install.json aborts the pipeline with a typed error, nothing written', async () => {
+    const metaDir = path.join(tmpDir, '.claude', 'ukit', '.ukit');
+    await fs.mkdir(metaDir, { recursive: true });
+    await fs.writeFile(path.join(metaDir, 'install.json'), '{invalid', 'utf8');
+
+    await expect(
+      runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: false,
+      }),
+    ).rejects.toMatchObject({
+      name: 'InstallMetadataError',
+      code: 'install_metadata_corrupt',
+    });
+
+    // The metadata read is the pipeline's first act — a half-applied plan would
+    // have scaffolded CLAUDE.md before the write phase.
+    expect(await fileExists(path.join(tmpDir, 'CLAUDE.md'))).toBe(false);
+  });
+
+  it('edge: corrupt install.json aborts `ukit diff` (dry-run pipeline) the same way', async () => {
+    const metaDir = path.join(tmpDir, '.claude', 'ukit', '.ukit');
+    await fs.mkdir(metaDir, { recursive: true });
+    await fs.writeFile(path.join(metaDir, 'install.json'), '{invalid', 'utf8');
+
+    await expect(
+      runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: true,
+      }),
+    ).rejects.toMatchObject({ code: 'install_metadata_corrupt' });
   });
 });

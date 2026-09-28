@@ -87,13 +87,28 @@ describe('auto-install after update', () => {
       expect(hasUkitInstalled(sandbox)).toBe(false);
     });
 
-    it.each(['.ukit', '.claude', '.codex'])('is true when %s/ exists', (marker) => {
-      fs.mkdirSync(path.join(sandbox, marker));
+    // FR-015 (W2-C1): only UKit-specific state marks a project as installed.
+    // A plain Claude Code repo (.claude/ + CLAUDE.md) or a Codex setup must
+    // never be mistaken for a UKit install — `ukit update` would otherwise
+    // scaffold into a directory UKit never touched.
+    it.each(['.ukit', '.claude/ukit'])('is true when %s exists', (marker) => {
+      fs.mkdirSync(path.join(sandbox, marker), { recursive: true });
       expect(hasUkitInstalled(sandbox)).toBe(true);
     });
 
-    it.each(['CLAUDE.md', 'AGENTS.md'])('is true when %s exists', (marker) => {
+    it.each(['.claude', '.codex'])('is false when only %s/ exists', (marker) => {
+      fs.mkdirSync(path.join(sandbox, marker));
+      expect(hasUkitInstalled(sandbox)).toBe(false);
+    });
+
+    it.each(['CLAUDE.md', 'AGENTS.md'])('is false when only %s exists', (marker) => {
       fs.writeFileSync(path.join(sandbox, marker), '');
+      expect(hasUkitInstalled(sandbox)).toBe(false);
+    });
+
+    it('is true when install.json exists (metadata without storage root)', () => {
+      fs.mkdirSync(path.join(sandbox, '.claude', 'ukit', '.ukit'), { recursive: true });
+      fs.writeFileSync(path.join(sandbox, '.claude', 'ukit', '.ukit', 'install.json'), '{}');
       expect(hasUkitInstalled(sandbox)).toBe(true);
     });
   });
