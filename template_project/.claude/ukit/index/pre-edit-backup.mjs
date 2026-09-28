@@ -64,6 +64,10 @@ async function backupIfNeeded({ projectRoot, payload }) {
   await fs.copyFile(resolved.absolute, rollbackPath);
   const manifestPath = path.join(backupRoot, 'manifest.jsonl');
   const entry = {
+    // C92-D-03: explicit row typing — post-edit-verify consumes a baseline by
+    // manifest order, so readers must be able to tell a pre-edit backup row
+    // from a post-edit audit row without inferring it from field presence.
+    event: 'pre-edit',
     file: resolved.relative,
     beforeHash: profile.sha256,
     profile: publicTextProfile(profile),

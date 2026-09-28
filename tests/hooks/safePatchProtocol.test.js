@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
@@ -417,5 +418,217 @@ it('stale-spec guard switches to advisory (exit 0) when safePatch.advisoryOnly=t
     await expect(fs.access(path.join(backupsRoot, '2000-01-01'))).rejects.toThrow();
     await expect(fs.access(path.join(backupsRoot, 'not-a-date'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(backupsRoot, today, 'manifest.jsonl'))).resolves.toBeUndefined();
+  });
+});
+
+// ── C92-D-03 · a consumed pre-edit backup must never be reused as baseline ──
+describe('post-edit delta gate never diffs against a stale backup (C92-D-03)', () => {
+  const sha256 = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
+  const makeLines = (count, label, offset = 0) =>
+    Array.from({ length: count }, (_, index) => `${label} ${offset + index}`).join('\n') + '\n';
+  const editPayload = (filePath) => ({
+    tool_name: 'Edit',
+    tool_input: { file_path: filePath, old_string: 'x', new_string: 'y' },
+  });
+  const runPreEdit = (filePath) =>
+    runNode(PRE_EDIT_BACKUP, [], { input: JSON.stringify(editPayload(filePath)) });
+  const runPostJson = (filePath) =>
+    runNodeResult(POST_EDIT_VERIFY, ['--json'], { input: JSON.stringify(editPayload(filePath)) });
+  const todaysManifestPath = () =>
+    path.join(tmpDir, '.ukit', 'storage', 'backups', new Date().toISOString().slice(0, 10), 'manifest.jsonl');
+  const readManifestRows = async (manifestPath = todaysManifestPath()) =>
+    (await fs.readFile(manifestPath, 'utf8')).trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+
+  it('one backup, one edit: delta reports only the lines this edit changed', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, 'lib', 'big.js');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, makeLines(900, 'const v'), 'utf8');
+    runPreEdit('lib/big.js');
+    const afterText = makeLines(900, 'const v').replace('const v 0', 'const changed = 0;');
+    await fs.writeFile(target, afterText, 'utf8');
+
+    const result = runPostJson('lib/big.js');
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.status).toBe('ok');
+    expect(parsed.delta.hunkCount).toBe(1);
+    expect(parsed.delta.changedLines).toBe(2); // one line removed + one added
+  });
+
+  it('a consumed backup is never reused — the auditor 4-step repro (C92-D-03)', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, 'lib', 'big.js');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    const v1 = makeLines(900, 'line');
+    await fs.writeFile(target, v1, 'utf8');
+
+    // Step 1: strict (900 lines > 800) → backup taken; capture the blob path it prints.
+    const backupOut = runPreEdit('lib/big.js');
+    const staleBlob = backupOut.match(/backup=(\S+)/)?.[1];
+    expect(staleBlob).toBeTruthy();
+
+    // Step 2: edit 1 deletes the first 200 lines → 700 lines, real delta = 200.
+    const v2 = makeLines(700, 'line', 200);
+    await fs.writeFile(target, v2, 'utf8');
+    const post1 = JSON.parse(runPostJson('lib/big.js').stdout);
+    expect(post1.status).toBe('ok');
+    expect(post1.delta.changedLines).toBe(200);
+
+    // Step 3: pre-edit-backup for edit 2 correctly skips (700 lines is not strict).
+    const skippedBackup = runPreEdit('lib/big.js');
+    expect(skippedBackup).not.toContain('backup=');
+
+    // Step 4: edit 2 appends 110 lines → 810 (large-file again). True delta = 110;
+    // with no fresh baseline the gate must report "no baseline" — it must never
+    // diff against the step-1 blob nor point the user at it.
+    await fs.writeFile(target, v2 + makeLines(110, 'added', 0).trimEnd() + '\n', 'utf8');
+    const post2 = runPostJson('lib/big.js');
+    expect(post2.status).toBe(0);
+    const parsed2 = JSON.parse(post2.stdout);
+    if (parsed2.status === 'ok') {
+      expect(parsed2.delta.changedLines).toBeLessThanOrEqual(120);
+    } else {
+      expect(parsed2.status).toBe('skipped');
+    }
+    expect(`${post2.stderr}\n${post2.stdout}`).not.toContain(staleBlob);
+  });
+
+  it('missing baseline is reported as no-backup, never as a stale diff or crash', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, 'lib', 'big.js');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, makeLines(810, 'line'), 'utf8');
+    // Edit lands with an empty manifest for the path — the gate has nothing to
+    // diff against and must not fabricate one.
+    const result = runPostJson('lib/big.js');
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.status).toBe('skipped');
+    expect(parsed.reason).toBe('no-backup');
+
+    // A manifest row whose blob is gone is the same "no baseline" case, not a
+    // crash (today fs.readFile ENOENT escapes as exit 1).
+    const manifestPath = todaysManifestPath();
+    await fs.mkdir(path.dirname(manifestPath), { recursive: true });
+    await fs.writeFile(
+      manifestPath,
+      `${JSON.stringify({ file: 'lib/big.js', rollbackPath: '.ukit/storage/backups/files/gone-before' })}\n`,
+      'utf8',
+    );
+    const missing = runPostJson('lib/big.js');
+    expect(missing.status).toBe(0);
+    expect(JSON.parse(missing.stdout).status).toBe('skipped');
+  });
+
+  it('a BLOCKED message names only the blob taken immediately before that edit', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const beforeText = Array.from({ length: 140 }, (_, index) => `const value${index} = ${index};`).join('\n') + '\n';
+    const { payload } = await prepareBackedUpSharedRiskFile(relativePath, beforeText);
+
+    const afterText = Array.from({ length: 140 }, (_, index) => `const replacement${index} = ${index + 1};`).join('\n') + '\n';
+    await fs.writeFile(path.join(tmpDir, relativePath), afterText, 'utf8');
+
+    const result = runNodeResult(POST_EDIT_VERIFY, [], { input: JSON.stringify(payload) });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('delta budget');
+    const rollbackRef = result.stderr.match(/restore from (\S+)/)?.[1]?.replace(/\.$/, '');
+    expect(rollbackRef).toBeTruthy();
+    const blob = await fs.readFile(path.join(tmpDir, rollbackRef));
+    expect(blob.equals(Buffer.from(beforeText, 'utf8'))).toBe(true);
+    expect(sha256(blob)).toBe(sha256(Buffer.from(beforeText, 'utf8')));
+  });
+
+  it('two successive strict edits each consume their own backup baseline', async () => {
+    const relativePath = '.claude/ukit/index/route-task.mjs';
+    const beforeText = Array.from({ length: 140 }, (_, index) => `const value${index} = ${index};`).join('\n') + '\n';
+    await prepareBackedUpSharedRiskFile(relativePath, beforeText);
+    const payload = editPayload(relativePath);
+
+    // Edit 1: full rewrite, over budget → blocked, but its audit row still lands.
+    const after1 = Array.from({ length: 140 }, (_, index) => `const first${index} = ${index};`).join('\n') + '\n';
+    await fs.writeFile(path.join(tmpDir, relativePath), after1, 'utf8');
+    expect(runPostJson(relativePath).status).toBe(2);
+
+    // Edit 2: pre-edit-backup snapshots the post-edit-1 content; post-edit must
+    // diff against THAT state — distinct beforeHash, distinct audit row.
+    runPreEdit(relativePath);
+    const after2 = after1.replace('const first0 = 0;', 'const second0 = 0;');
+    await fs.writeFile(path.join(tmpDir, relativePath), after2, 'utf8');
+    const post2 = runPostJson(relativePath);
+    expect(post2.status).toBe(0);
+    const parsed2 = JSON.parse(post2.stdout);
+    expect(parsed2.status).toBe('ok');
+    expect(parsed2.delta.hunkCount).toBe(1);
+    expect(parsed2.beforeHash).toBe(sha256(Buffer.from(after1, 'utf8')));
+
+    const rows = await readManifestRows();
+    const postRows = rows.filter((row) => row.event === 'post-edit' && row.file === relativePath);
+    expect(postRows).toHaveLength(2);
+    expect(postRows[0].beforeHash).toBe(sha256(Buffer.from(beforeText, 'utf8')));
+    expect(postRows[1].beforeHash).toBe(sha256(Buffer.from(after1, 'utf8')));
+  });
+
+  it('a newer manifest date does not resurrect a consumed entry in an older manifest', async () => {
+    await installSafePatchRuntime();
+    const target = path.join(tmpDir, 'lib', 'big.js');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, makeLines(810, 'line'), 'utf8');
+    const backupsRoot = path.join(tmpDir, '.ukit', 'storage', 'backups');
+
+    // Day 1: the pre/post pair from an earlier edit (pre row already consumed).
+    const day1 = path.join(backupsRoot, '2020-01-01');
+    await fs.mkdir(path.join(day1, 'files'), { recursive: true });
+    const day1Blob = path.join(day1, 'files', 'stale-before');
+    await fs.writeFile(day1Blob, makeLines(850, 'ancient'), 'utf8');
+    await fs.writeFile(
+      path.join(day1, 'manifest.jsonl'),
+      [
+        { file: 'lib/big.js', beforeHash: sha256(await fs.readFile(day1Blob)), rollbackPath: '.ukit/storage/backups/2020-01-01/files/stale-before', timestamp: '2020-01-01T00:00:00.000Z' },
+        { event: 'post-edit', file: 'lib/big.js', afterHash: 'x'.repeat(64), timestamp: '2020-01-01T00:00:01.000Z', status: 'ok' },
+        '',
+      ].map((row) => (typeof row === 'string' ? row : JSON.stringify(row))).join('\n'),
+      'utf8',
+    );
+
+    // Day 2 exists but holds only an unrelated path — the matcher must not fall
+    // back across the day boundary to the consumed day-1 row.
+    const day2 = path.join(backupsRoot, '2020-01-02');
+    await fs.mkdir(day2, { recursive: true });
+    await fs.writeFile(
+      path.join(day2, 'manifest.jsonl'),
+      `${JSON.stringify({ file: 'lib/other.js', rollbackPath: '.ukit/storage/backups/2020-01-02/files/other-before' })}\n`,
+      'utf8',
+    );
+
+    const result = runPostJson('lib/big.js');
+    expect(result.status).toBe(0);
+    const parsed = JSON.parse(result.stdout);
+    expect(parsed.status).toBe('skipped');
+  });
+
+  it('two strict files edited in one turn keep per-path baselines with no cross-match', async () => {
+    const fileA = '.claude/ukit/index/route-task.mjs';
+    const fileB = '.claude/ukit/index/route-other.mjs';
+    const textA = Array.from({ length: 140 }, (_, index) => `const a${index} = ${index};`).join('\n') + '\n';
+    const textB = Array.from({ length: 140 }, (_, index) => `const b${index} = ${index};`).join('\n') + '\n';
+    await prepareBackedUpSharedRiskFile(fileA, textA);
+    const { payload } = await prepareBackedUpSharedRiskFile(fileB, textB);
+    void payload;
+
+    const afterA = textA.replace('const a0 = 0;', 'const a0x = 0;');
+    const afterB = textB.replace('const b0 = 0;', 'const b0x = 0;');
+    await fs.writeFile(path.join(tmpDir, fileA), afterA, 'utf8');
+    await fs.writeFile(path.join(tmpDir, fileB), afterB, 'utf8');
+
+    const postA = JSON.parse(runPostJson(fileA).stdout);
+    expect(postA.status).toBe('ok');
+    expect(postA.beforeHash).toBe(sha256(Buffer.from(textA, 'utf8')));
+    expect(postA.delta.hunkCount).toBe(1);
+
+    const postB = JSON.parse(runPostJson(fileB).stdout);
+    expect(postB.status).toBe('ok');
+    expect(postB.beforeHash).toBe(sha256(Buffer.from(textB, 'utf8')));
+    expect(postB.delta.hunkCount).toBe(1);
   });
 });

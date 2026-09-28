@@ -74,15 +74,27 @@ async function readJsonl(filePath) {
     .filter(Boolean);
 }
 
+// C92-D-03: a pre-edit manifest row is never rewritten once a post-edit pass
+// consumes it, so "the last row with a rollbackPath and no afterHash" keeps
+// matching every later edit of the same path — the delta gate then diffs
+// against a two-generations-old blob and its BLOCKED remediation points at a
+// restore target that discards landed work. Manifest ORDER is the consumption
+// marker instead: scan newest → oldest and decide from the FIRST row seen for
+// this path. If that row is a post-edit audit row (or carries no usable
+// rollbackPath), the backup for it was already consumed — there is no baseline
+// for this edit, and no older row may be resurrected.
 async function findLatestBackup(projectRoot, relativePath) {
   const backupsRoot = path.join(projectRoot, '.ukit', 'storage', 'backups');
   for (const manifestPath of await listManifestPaths(backupsRoot)) {
     const entries = await readJsonl(manifestPath);
     for (let index = entries.length - 1; index >= 0; index -= 1) {
       const entry = entries[index];
-      if (entry.file === relativePath && entry.rollbackPath && !entry.afterHash) {
-        return { entry, manifestPath };
+      if (entry.file !== relativePath) continue;
+      const isPostEditRow = entry.event === 'post-edit' || Boolean(entry.afterHash);
+      if (isPostEditRow || !entry.rollbackPath) {
+        return { consumed: true, manifestPath };
       }
+      return { entry, manifestPath };
     }
   }
   return null;
@@ -171,11 +183,20 @@ export async function verifyPostEdit({ projectRoot = process.cwd(), payload = {}
   if (!(await pathExists(resolved.absolute))) return { status: 'skipped', reason: 'missing-after', file: resolved.relative };
 
   const latest = await findLatestBackup(projectRoot, resolved.relative);
-  if (!latest) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
+  // Consumed (or absent) baseline → there is nothing truthful to diff against.
+  // Skipping is deliberate: a fabricated delta is strictly worse than no gate.
+  if (!latest || latest.consumed) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
 
   const rollbackPath = path.resolve(projectRoot, latest.entry.rollbackPath);
-  const beforeBuffer = await fs.readFile(rollbackPath);
+  const beforeBuffer = await fs.readFile(rollbackPath).catch(() => null);
+  if (!beforeBuffer) return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
   const beforeProfile = analyzeTextBuffer(beforeBuffer);
+  // Self-validating baseline: when the producer recorded beforeHash, the blob
+  // must hash to exactly that value. A mismatch means the blob is stale or
+  // corrupt — treat it as missing rather than diff against wrong content.
+  if (latest.entry.beforeHash && beforeProfile.sha256 !== latest.entry.beforeHash) {
+    return { status: 'skipped', reason: 'no-backup', file: resolved.relative };
+  }
   const afterProfile = await analyzeTextFile(resolved.absolute);
   const risk = classifySafePatchRisk(resolved.relative, afterProfile, config);
   const delta = beforeProfile.utf8Valid && afterProfile.utf8Valid
