@@ -5,8 +5,12 @@
  *
  * Enumerate → classify → gate → remove only classified-safe entries. Dry-run
  * is the default and mutates nothing; `--apply` runs `git worktree remove`
- * exclusively on entries classified `safe`. Never a blanket sweep — every
- * skipped entry keeps a named verdict.
+ * exclusively on entries classified `safe` — stale entries (`prunable` /
+ * missing dir) go through `git worktree prune` instead, since `remove` has
+ * no tree to detach (older git exits 128 there). The worktree containing this
+ * process's cwd/--root is excluded by resolved-path identity, never by
+ * porcelain record position. Never a blanket sweep — every skipped entry
+ * keeps a named verdict.
  *
  * Classification (in priority order, first match wins):
  *   safe   — prunable/stale worktree (missing dir or unborn branch) that is
@@ -93,10 +97,29 @@ for (const line of list.stdout.split('\n')) {
 }
 if (cur) worktrees.push(cur);
 
-// The main worktree is always the first record — it is the checkout running
-// this sweep and is never a removal candidate.
-const main = worktrees.shift();
-const candidates = worktrees;
+// Removal candidates are excluded by resolved-path identity, never by list
+// position (W3-06): the old positional `worktrees.shift()` only protected the
+// FIRST porcelain record. Invoked from inside a linked worktree (or with a
+// --root pointing at one), the caller's own worktree stayed in the removal
+// set and `git worktree remove` happily deleted the process's cwd.
+// The main worktree is record 0 — kept for the default-branch fallback but
+// also excluded below by path identity.
+const main = worktrees[0] ?? null;
+const realPath = (p) => {
+  try { return fs.realpathSync(p); } catch { return path.resolve(p); }
+};
+const mainPath = main ? realPath(main.path) : null;
+// A worktree is "self" when its root contains this process's cwd or the
+// resolved --root (usually the same path). Containment, not equality — the
+// sweep may be invoked from any subdirectory of the worktree.
+const selfRoots = [root, process.cwd()].map((p) => realPath(p) + path.sep);
+const isSelfWorktree = (wtPath) => {
+  const wt = realPath(wtPath) + path.sep;
+  return selfRoots.some((self) => self.startsWith(wt));
+};
+const candidates = worktrees.filter(
+  (wt) => realPath(wt.path) !== mainPath && !isSelfWorktree(wt.path),
+);
 
 // Default branch: prefer remote HEAD, then local main/master, then the main
 // worktree's own checked-out branch.
@@ -179,12 +202,27 @@ if (results.length === 0) {
 for (const r of results) {
   let line = `${r.path}  branch=${r.branch ?? '(none)'}  verdict=${r.verdict}`;
   if (apply && r.verdict === 'safe') {
-    const rm = spawnSync('git', ['-C', root, 'worktree', 'remove', r.path], {
-      encoding: 'utf8',
-      timeout: GIT_CALL_TIMEOUT_MS,
-      killSignal: 'SIGKILL',
-    });
-    if (rm.status === 0) line += '  removed';
+    // W3-01: a stale entry (porcelain `prunable` or missing dir) has no tree
+    // left for `git worktree remove`, which fails outright on older git
+    // (exit 128, "fatal: '<path>' does not exist"). Drop the admin record via
+    // `git worktree prune` instead; `--expire=now` bypasses the default
+    // gc.worktreePruneExpire window. Prune skips locked worktrees — but a
+    // locked entry never reaches 'safe' anyway.
+    const stale = r.prunable || !fs.existsSync(r.path);
+    const rm = stale
+      ? spawnSync('git', ['-C', root, 'worktree', 'prune', '--expire=now'], {
+          encoding: 'utf8',
+          timeout: GIT_CALL_TIMEOUT_MS,
+          killSignal: 'SIGKILL',
+        })
+      : spawnSync('git', ['-C', root, 'worktree', 'remove', r.path], {
+          encoding: 'utf8',
+          timeout: GIT_CALL_TIMEOUT_MS,
+          killSignal: 'SIGKILL',
+        });
+    const stillRegistered = stale
+      && git(root, ['worktree', 'list', '--porcelain']).stdout.includes(`worktree ${r.path}\n`);
+    if (rm.status === 0 && !stillRegistered) line += '  removed';
     else line += `  remove-failed: ${(rm.stderr || rm.error?.message || '').trim() || 'unknown error'}`;
   }
   console.log(line);

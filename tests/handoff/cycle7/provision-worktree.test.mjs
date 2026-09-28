@@ -264,6 +264,66 @@ check('8d: .claude copy never overwrites a git-tracked file, even if the main mi
 });
 
 // ---------------------------------------------------------------------------
+// Regression (W3-02): the git-TRACKED guard must probe the DESTINATION
+// worktree's index, not the main tree's. Main's `.gitignore` makes its drifted
+// dev-mirror file untracked, while the worktree branch carries a committed
+// `.claude/` file main's index has never seen — clobbering it loses committed
+// work on that branch.
+check('8e: .claude copy consults the destination worktree index, not main\'s', () => {
+  const mainRepo = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-prov-wtidx-main-'));
+  const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 'test', GIT_AUTHOR_EMAIL: 'test@test', GIT_COMMITTER_NAME: 'test', GIT_COMMITTER_EMAIL: 'test@test' };
+  function git(args, cwd) {
+    const res = spawnSync('git', args, { cwd, encoding: 'utf8', env: gitEnv });
+    assert.equal(res.status, 0, `git ${args.join(' ')} failed: ${res.stderr}`);
+    return res;
+  }
+  git(['init', '-b', 'main'], mainRepo);
+  // Nothing under .claude is tracked on the main branch — the whole tree is a
+  // gitignored dev mirror, same as the real UKit repo.
+  fs.writeFileSync(path.join(mainRepo, '.gitignore'), 'node_modules/\n.cache/\n.claude/\n.ukit/\n');
+  fs.writeFileSync(path.join(mainRepo, 'package.json'), JSON.stringify({ name: 'main', dependencies: {} }));
+  git(['add', '.gitignore', 'package.json'], mainRepo);
+  git(['commit', '-m', 'init'], mainRepo);
+
+  // Main's untracked, gitignored dev mirror — the copy source.
+  fs.mkdirSync(path.join(mainRepo, 'node_modules', '.bin'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, 'node_modules', 'marker.txt'), 'x');
+  fs.mkdirSync(path.join(mainRepo, '.claude', 'hooks'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.claude', 'hooks', 'skill-router.sh'), '#!/bin/bash\necho ok\n');
+  fs.mkdirSync(path.join(mainRepo, '.claude', 'commands', 'ukit'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.claude', 'commands', 'ukit', 'local-only.md'), 'MAIN-UNTRACKED-DRIFT\n');
+  fs.mkdirSync(path.join(mainRepo, '.ukit', 'storage'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.ukit', 'storage', 'config.json'), '{}');
+  fs.mkdirSync(path.join(mainRepo, '.cache', 'index'), { recursive: true });
+  fs.writeFileSync(path.join(mainRepo, '.cache', 'index', 'meta.json'), '{}');
+
+  const branch = 'handoff/prov-test-wtidx';
+  const wtPath = path.join(mainRepo, '..', `${path.basename(mainRepo)}-wt`);
+  try {
+    git(['worktree', 'add', '-b', branch, wtPath], mainRepo);
+    // The worktree branch tracks a .claude file main's index does not have.
+    fs.mkdirSync(path.join(wtPath, '.claude', 'commands', 'ukit'), { recursive: true });
+    fs.writeFileSync(path.join(wtPath, '.claude', 'commands', 'ukit', 'local-only.md'), 'WT-TRACKED-CONTENT\n');
+    git(['add', '-f', '.claude/commands/ukit/local-only.md'], wtPath);
+    git(['commit', '-m', 'wt tracked claude file'], wtPath);
+
+    const prov = runProv(wtPath, mainRepo);
+    assert.equal(prov.status, 0, `stderr=${prov.stderr}`);
+
+    assert.equal(
+      fs.readFileSync(path.join(wtPath, '.claude', 'commands', 'ukit', 'local-only.md'), 'utf8'),
+      'WT-TRACKED-CONTENT\n',
+      'a file tracked in the worktree index must not be clobbered by main\'s untracked mirror',
+    );
+    assert.ok(fs.existsSync(path.join(wtPath, '.claude', 'hooks', 'skill-router.sh')), 'hooks must still be provisioned');
+  } finally {
+    spawnSync('git', ['worktree', 'remove', '--force', wtPath], { cwd: mainRepo, encoding: 'utf8' });
+    fs.rmSync(wtPath, { recursive: true, force: true });
+    fs.rmSync(mainRepo, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
 check('8b: copied hooks keep mode 755', () => {
   const hooks = fs.readdirSync(path.join(wt1, '.claude', 'hooks')).filter((h) => h.endsWith('.sh'));
   assert.ok(hooks.length >= 2, 'fixture hooks expected');

@@ -123,12 +123,16 @@ function excludeNodeModulesFromGit(root) {
   }
 }
 
-// The `.claude` copy must never clobber a git-TRACKED file (today exactly
-// `.claude/commands/ukit/handoff-fullstack.md` — owned by TASK-005). A fresh
-// worktree already has that file checked out by `git worktree add`; if the
-// gitignored dev mirror in mainRoot has locally drifted from the committed
-// copy, an unconditional recursive copy would silently overwrite the
-// worktree's tracked file with main's unreviewed local state.
+// The `.claude` copy must never clobber a file that is git-TRACKED **in the
+// worktree being populated** (today exactly `.claude/commands/ukit/
+// handoff-fullstack.md` — owned by TASK-005). A fresh worktree already has
+// that file checked out by `git worktree add`; if the gitignored dev mirror
+// in mainRoot has locally drifted from the committed copy, an unconditional
+// recursive copy would silently overwrite the worktree's tracked file with
+// main's unreviewed local state. W3-02: the probe must run against the
+// DESTINATION worktree's index (`git -C <wtPath> ls-files`), not the main
+// tree's — a file tracked only on the worktree's branch is invisible to the
+// main index and would be clobbered.
 function trackedClaudeFiles(root) {
   try {
     const res = gitProbe(['ls-files', '--', '.claude'], root);
@@ -183,10 +187,11 @@ if (!fs.existsSync(srcClaude)) {
 } else {
   // Always (re)copy: a fresh worktree may already carry a partial, git-tracked
   // .claude/ (e.g. commands), which must not make us skip the hooks/scripts.
-  // Never overwrite a git-tracked file under .claude/ (e.g.
-  // handoff-fullstack.md) — leave whatever `git worktree add` already
-  // checked out for it alone.
-  const trackedInClaude = trackedClaudeFiles(mainRoot);
+  // Never overwrite a file tracked in the WORKTREE's index (e.g.
+  // handoff-fullstack.md, or a file committed only on the worktree's branch)
+  // — leave whatever `git worktree add` already checked out for it alone.
+  // W3-02: probe wtPath, not mainRoot — each linked worktree has its own index.
+  const trackedInClaude = trackedClaudeFiles(wtPath);
   fs.cpSync(srcClaude, dstClaude, {
     recursive: true,
     filter: (src) => {

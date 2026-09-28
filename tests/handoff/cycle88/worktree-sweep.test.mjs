@@ -35,8 +35,8 @@ function git(dir, args) {
   return res.stdout;
 }
 
-function sweep(args) {
-  return spawnSync('node', [SWEEP, ...args], { encoding: 'utf8', timeout: 30000 });
+function sweep(args, cwd) {
+  return spawnSync('node', [SWEEP, ...args], { encoding: 'utf8', timeout: 30000, ...(cwd ? { cwd } : {}) });
 }
 
 before(() => {
@@ -103,6 +103,44 @@ test('case 3 — --apply removes only safe entries, skips stay on disk', () => {
   assert.ok(fs.existsSync(wtDirty), 'dirty worktree must be untouched');
   assert.ok(fs.existsSync(path.join(wtDirty, 'scratch.txt')), 'uncommitted work was lost');
   assert.ok(fs.existsSync(wtActive), 'active-run worktree must be untouched');
+});
+
+test('case 6 — stale worktree (dir deleted out-of-band) is pruned, not remove-failed', () => {
+  // W3-01: a linked worktree whose directory was deleted out-of-band is
+  // `prunable`. `git worktree remove` on a missing tree exits non-zero
+  // ("fatal: '<path>' does not exist"), so the sweep must use
+  // `git worktree prune` to drop the admin entry.
+  const wtStale = path.join(tmp, 'wt-stale');
+  git(repo, ['worktree', 'add', wtStale, '-b', 'wt-stale']);
+  fs.rmSync(wtStale, { recursive: true, force: true });
+
+  const res = sweep(['--root', repo, '--apply']);
+  assert.equal(res.status, 0, `--apply failed: ${res.stderr}`);
+  assert.match(res.stdout, /wt-stale.*\bsafe\b/, `stale worktree must classify safe:\n${res.stdout}`);
+  assert.match(res.stdout, /wt-stale.*removed/, `stale worktree must be pruned, not remove-failed:\n${res.stdout}`);
+  const listed = git(repo, ['worktree', 'list', '--porcelain']);
+  assert.ok(!listed.includes('wt-stale'), `admin entry still registered after sweep:\n${listed}`);
+});
+
+test('case 7 — sweep invoked from inside a linked worktree never selects its own cwd worktree', () => {
+  // W3-06: the positional `worktrees.shift()` only protected the FIRST
+  // porcelain record (the main worktree). When the sweep runs from inside a
+  // linked worktree, that worktree must be excluded by resolved-path identity
+  // (it contains process.cwd()), not by list position.
+  const wtSelf = path.join(tmp, 'wt-self');
+  git(repo, ['worktree', 'add', wtSelf, '-b', 'wt-self']);
+  try {
+    const res = sweep(['--apply'], wtSelf); // no --root: root = cwd inside the worktree
+    assert.equal(res.status, 0, `sweep from linked worktree failed: ${res.stderr}`);
+    assert.ok(
+      !/wt-self.*\bsafe\b/.test(res.stdout),
+      `own cwd worktree must never be a removal candidate:\n${res.stdout}`,
+    );
+    assert.ok(fs.existsSync(wtSelf), 'sweep deleted the worktree it was running in');
+  } finally {
+    spawnSync('git', ['-C', repo, 'worktree', 'remove', '--force', wtSelf], { encoding: 'utf8', timeout: 15000 });
+    spawnSync('git', ['-C', repo, 'worktree', 'prune'], { encoding: 'utf8', timeout: 15000 });
+  }
 });
 
 test('case 4 — empty: a repo with no extra worktrees reports, never errors', () => {
