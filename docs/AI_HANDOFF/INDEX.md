@@ -4,7 +4,7 @@
 Status values: ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C89 — archived — active — queued blueprint subagent-orchestrator promoted (SO-001..007 → TASK-C89-001..007); C88 archived (deferred CENSUS playbook set done)
+Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 addendum); C89/C88 archived (all done)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
@@ -24,13 +24,41 @@ Cycle: C89 — archived — active — queued blueprint subagent-orchestrator pr
 |TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | done | C89E006 | devin/swe-2 | archive/cycle-89/TASK-C89-006.md |
 |TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | done | C89E007 | devin/swe-2 | archive/cycle-89/TASK-C89-007.md |
 |TASK-C89-008 | stop-gate write-evidence demand on advisory/no-change turns (hotfix) | - | M | done | devin/swe-2 | devin/swe-2 | archive/cycle-89/TASK-C89-008.md |
+|TASK-C91-001 | deny-gate input hardening (block-dangerous, hook-input, safe-patch) | - | M | ready | - | - | tasks/TASK-C91-001.md |
+|TASK-C91-002 | auto-allow-bash wrapper + basename denylist | - | M | ready | - | - | tasks/TASK-C91-002.md |
+|TASK-C91-003 | sensitive-data-guard quote-splice bypass | - | M | ready | - | - | tasks/TASK-C91-003.md |
+|TASK-C91-004 | handoff-model-guard: Cxx task ids + non-forgeable override | - | M | ready | - | - | tasks/TASK-C91-004.md |
+|TASK-C91-005 | compact-pressure sessionless bucket + reset gate + sync-IO hooks | - | M | ready | - | - | tasks/TASK-C91-005.md |
+|TASK-C91-006 | runtime mirror hardening (compression/token-utils/freshness/telemetry) | - | M | ready | - | - | tasks/TASK-C91-006.md |
+|TASK-C91-007 | index git hooks: worktree dir, deadline, atomic writes | - | M | ready | - | - | tasks/TASK-C91-007.md |
+|TASK-C91-008 | memory data-loss: migrate marker, promote read-err, store lock | - | M | ready | - | - | tasks/TASK-C91-008.md |
+|TASK-C91-009 | learning lane: ratchet, apply-mode, denied-target, tmp entropy | - | M | ready | - | - | tasks/TASK-C91-009.md |
+|TASK-C91-010 | agentRuntime: journal-fail spawn gate + opId traversal | - | M | ready | - | - | tasks/TASK-C91-010.md |
+|TASK-C91-011 | decision client + unic-decision: body deadline, retry budget | - | M | ready | - | - | tasks/TASK-C91-011.md |
+|TASK-C91-012 | install/update/uninstall data-loss fixes | - | L | ready | - | - | tasks/TASK-C91-012.md |
+|TASK-C91-013 | doctor robustness: corrupt-config crash + WORKLOG off-by-one | - | S | ready | - | - | tasks/TASK-C91-013.md |
+|TASK-C91-014 | telemetry ingest lock + export traversal + progress-guard | - | M | ready | - | - | tasks/TASK-C91-014.md |
+|TASK-C91-015 | observability emit: case denylist, atomic state, stdin cap | - | M | ready | - | - | tasks/TASK-C91-015.md |
+|TASK-C91-016 | worktree tooling: prune, cwd identity, worktree index | - | M | ready | - | - | tasks/TASK-C91-016.md |
+|TASK-C91-017 | review/verdict chain fail-closed + verify-context autonomy | - | M | ready | - | - | tasks/TASK-C91-017.md |
+|TASK-C91-018 | spec/settings guards: reset-auto-permissions, stale-spec, registry | - | M | ready | - | - | tasks/TASK-C91-018.md |
+|TASK-C91-019 | index src robustness: null filePath, edge endpoints, cache key | - | S | ready | - | - | tasks/TASK-C91-019.md |
+|TASK-C91-020 | index CLI mirrors: C80 await-guard backport + flag parse | - | M | ready | - | - | tasks/TASK-C91-020.md |
+|TASK-C91-021 | decision-plane CLIs: sidecar proto-pollution, gateway host | - | M | ready | - | - | tasks/TASK-C91-021.md |
+|TASK-C91-022 | routing: api/ floor, fastPath veto, probe cache, skill:audit | - | M | ready | - | - | tasks/TASK-C91-022.md |
+|TASK-C91-023 | runtime CLIs: journal-drain race, reinject sessionId, ledger lock | - | M | ready | - | - | tasks/TASK-C91-023.md |
+|TASK-C91-024 | diffPlan/uninstall/applyPlan data-loss fixes | - | M | ready | - | - | tasks/TASK-C91-024.md |
+|TASK-C91-025 | diagnostics tmp entropy + progress-guard future ts | - | S | ready | - | - | tasks/TASK-C91-025.md |
+|TASK-C91-026 | vm bare-exit + thumbnail --cols clamp | - | S | ready | - | - | tasks/TASK-C91-026.md |
 
 ## Queued (next cycle)
 
-(empty — queue blueprint consumed; SO-008/009 stay deferred on evidence)
-
+- Sweep the unaudited files from REPORT-C91 coverage note: route-task.mjs bulk,
+  buildIndex.mjs, resolve-context.mjs, cross-check-matrix.mjs, src/context/,
+  src/bug/, bin/ukit, src/cli/{index,adapters,deadline}.js.
 - SO-008 adaptive budgets/model routing + SO-009 prompt-cache/fork/semantic
   experiments — deferred; open only after TASK-C89-007 supplies evidence.
 - Measure roadmap GO criteria on live usage.
 
-Updated: 2026-09-28 (C89 activated — queued/subagent-orchestrator promoted, 7 tasks ready; waves per task Dependencies). Blueprint deferred: SO-008/SO-009.
+Updated: 2026-09-28 (C91 activated — 26 bugfix tasks ready, all wave 1 / Dependencies: none; bug IDs traced per task Spec references).
+
