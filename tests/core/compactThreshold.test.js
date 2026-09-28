@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, beforeEach, afterEach, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { compactContextBlock } from '../../src/core/compact/index.js';
 import { estimateTokenCount } from '../../src/core/token/index.js';
 import {
@@ -8,7 +11,9 @@ import {
   registerOutputPressure,
   registerPromptPressure,
   registerThresholdCompactPlan,
+  resolveCompactPhase,
   resolveThresholdCompactBudget,
+  updateCompactPressureFromPrompt,
 } from '../../src/core/compact/threshold.js';
 
 describe('compact threshold planning', () => {
@@ -403,5 +408,127 @@ describe('compact threshold planning', () => {
   it('explicit config tokenThreshold overrides new default', async () => {
     const thresholds = await buildCompactThresholds({ compact: { tokenThreshold: 600 } });
     expect(thresholds.softThreshold).toBe(600);
+  });
+});
+
+// ── C92-H-01 / C92-H-02 — negotiated-cap clamps ─────────────────────────────
+// Every default install ships compact.tokenThreshold:150000 + hardCapTokens:500000 and
+// context-capacity negotiates a ~100k cap for a verified 200k model. Before the fix both
+// advisory thresholds sat ABOVE the cap, so the advisory never fired.
+describe('compact thresholds under negotiated capacity (C92-H-01/H-02)', () => {
+  let tmpDir;
+
+  async function seedCapacityRecord(model = 'claude-sonnet-4-5-20250929') {
+    const recordPath = path.join(tmpDir, '.ukit', 'storage', 'cache', 'context-capacity.json');
+    await fs.mkdir(path.dirname(recordPath), { recursive: true });
+    await fs.writeFile(recordPath, JSON.stringify({ model }), 'utf8');
+  }
+
+  beforeEach(async () => {
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-c92-threshold-'));
+    vi.stubEnv('UKIT_CONTEXT_WINDOW_TOKENS', '');
+  });
+
+  afterEach(async () => {
+    vi.unstubAllEnvs();
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it('keeps shipped thresholds when nothing was negotiated', async () => {
+    const thresholds = await buildCompactThresholds({
+      projectRoot: tmpDir,
+      compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 },
+    });
+    expect(thresholds.softThreshold).toBe(150_000);
+    expect(thresholds.hardThreshold).toBe(240_000);
+    expect(thresholds.hardCapTokens).toBe(500_000);
+  });
+
+  it('clamps an explicit tokenThreshold under the negotiated cap (C92-H-01)', async () => {
+    await seedCapacityRecord();
+    const thresholds = await buildCompactThresholds({
+      projectRoot: tmpDir,
+      compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 },
+    });
+    expect(thresholds.hardCapTokens).toBe(100_000);
+    expect(thresholds.softThreshold).toBeLessThan(thresholds.hardCapTokens);
+    expect(thresholds.hardThreshold).toBeLessThanOrEqual(thresholds.hardCapTokens);
+    expect(await resolveCompactPhase(100_000, thresholds)).not.toBe('monitor');
+  });
+
+  it('escalates at the negotiated cap boundary, never past it', async () => {
+    await seedCapacityRecord();
+    const config = { projectRoot: tmpDir, compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } };
+    const thresholds = await buildCompactThresholds(config);
+    expect(await resolveCompactPhase(thresholds.hardCapTokens, thresholds)).toBe('hard');
+    const below = await resolveCompactPhase(thresholds.hardCapTokens - 1, thresholds);
+    expect(below).not.toBe('hard');
+  });
+
+  it('ignores a stale pressure record that pins thresholds above the cap (C92-H-02)', async () => {
+    await seedCapacityRecord();
+    const config = {
+      projectRoot: tmpDir,
+      sessionId: 'sess-1',
+      compact: { hardCapTokens: 500_000 },
+    };
+    const stale = {
+      v: 2,
+      sessions: {
+        'sess-1': {
+          softThreshold: 150_000,
+          hardThreshold: 240_000,
+          estimatedTotalTokens: 117_000,
+          updatedAt: Date.now(),
+        },
+      },
+    };
+
+    const state = await buildCompactPressureState(stale, config);
+    // Derived from the negotiated 100k cap, not the stale 150k/240k pair.
+    expect(state.softThreshold).toBeLessThanOrEqual(30_000);
+    expect(state.hardThreshold).toBeLessThanOrEqual(100_000);
+    expect(state.phase).toBe('hard');
+
+    const fresh = await buildCompactPressureState({
+      v: 2,
+      sessions: { 'sess-1': { estimatedTotalTokens: 117_000, updatedAt: Date.now() } },
+    }, config);
+    expect(state.softThreshold).toBe(fresh.softThreshold);
+    expect(state.hardThreshold).toBe(fresh.hardThreshold);
+    expect(state.phase).toBe(fresh.phase);
+  });
+
+  it('self-heals the persisted record so a second pass agrees with the first', async () => {
+    await seedCapacityRecord();
+    const config = {
+      projectRoot: tmpDir,
+      sessionId: 'sess-1',
+      compact: { hardCapTokens: 500_000 },
+    };
+    const pressurePath = path.join(tmpDir, '.ukit', 'storage', 'cache', 'compact-pressure.json');
+    await fs.mkdir(path.dirname(pressurePath), { recursive: true });
+    await fs.writeFile(pressurePath, JSON.stringify({
+      v: 2,
+      sessions: {
+        'sess-1': {
+          softThreshold: 150_000,
+          hardThreshold: 240_000,
+          sessionTokens: 117_000,
+          updatedAt: 1,
+        },
+      },
+    }), 'utf8');
+
+    await updateCompactPressureFromPrompt(tmpDir, { promptText: 'continue the task', sessionId: 'sess-1' }, config);
+
+    const onDisk = JSON.parse(await fs.readFile(pressurePath, 'utf8'));
+    const healed = onDisk.sessions['sess-1'];
+    expect(healed.softThreshold).toBeLessThanOrEqual(30_000);
+    expect(healed.hardThreshold).toBeLessThanOrEqual(100_000);
+
+    const secondPass = await buildCompactPressureState(onDisk, config);
+    expect(secondPass.softThreshold).toBe(healed.softThreshold);
+    expect(secondPass.hardThreshold).toBe(healed.hardThreshold);
   });
 });

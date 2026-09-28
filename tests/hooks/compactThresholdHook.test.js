@@ -130,4 +130,59 @@ describe('compact-threshold hook prompt mode', () => {
     expect(out.missing).toBe(0);
     expect(out.empty).toBe(0);
   });
+
+  it('fires the hard advisory before the negotiated hard cap, not above it (C92-H-01)', async () => {
+    // Shipped defaults + a negotiated capacity record: the negotiated cap is 100k,
+    // and a session already at ~127k est must surface the hard advisory. Before the
+    // fix the explicit 150k tokenThreshold kept phase=soft/monitor well past the cap.
+    await seedConfig(tmpDir, { compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } });
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(
+      path.join(cacheDir, 'context-capacity.json'),
+      JSON.stringify({ model: 'claude-sonnet-4-5-20250929' }),
+      'utf8',
+    );
+    await fs.writeFile(
+      path.join(cacheDir, 'compact-pressure.json'),
+      JSON.stringify({
+        v: 2,
+        sessions: {
+          _sessionless: {
+            sessionTokens: 100_000,
+            phase: 'monitor',
+            updatedAt: Date.now(),
+          },
+        },
+      }),
+      'utf8',
+    );
+
+    const output = runPromptMode(tmpDir, { promptText: 'continue the task' });
+    expect(output).toMatch(/\[ukit-skill-router\] Context pressure: hard/);
+  });
+
+  it('stays silent at the same pressure when no capacity was negotiated', async () => {
+    await seedConfig(tmpDir, { compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } });
+    const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+    await fs.mkdir(cacheDir, { recursive: true });
+    await fs.writeFile(
+      path.join(cacheDir, 'compact-pressure.json'),
+      JSON.stringify({
+        v: 2,
+        sessions: {
+          _sessionless: {
+            sessionTokens: 100_000,
+            phase: 'monitor',
+            updatedAt: Date.now(),
+          },
+        },
+      }),
+      'utf8',
+    );
+
+    const output = runPromptMode(tmpDir, { promptText: 'continue the task' });
+    expect(output).not.toContain('Context pressure');
+  });
+
 });

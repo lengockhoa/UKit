@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import {
   buildCompactThresholds as srcBuildCompactThresholds,
   buildCompactPressureState as srcBuildCompactPressureState,
@@ -118,4 +121,56 @@ describe('compact runtime parity', () => {
     expect(runtimeResult.sessionTokens).toBe(srcResult.sessionTokens);
     expect(runtimeResult.sessionTokens).toBe(12345);
   });
+
+  it('clamped thresholds and stale-record handling agree across src and runtime (C92-H-01/H-02)', async () => {
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-c92-parity-'));
+    try {
+      vi.stubEnv('UKIT_CONTEXT_WINDOW_TOKENS', '');
+      const cacheDir = path.join(tmpDir, '.ukit', 'storage', 'cache');
+      await fs.mkdir(cacheDir, { recursive: true });
+      await fs.writeFile(
+        path.join(cacheDir, 'context-capacity.json'),
+        JSON.stringify({ model: 'claude-sonnet-4-5-20250929' }),
+        'utf8',
+      );
+
+      const shipped = { projectRoot: tmpDir, compact: { tokenThreshold: 150_000, hardCapTokens: 500_000 } };
+      const srcThresholds = await srcBuildCompactThresholds(shipped);
+      const runtimeThresholds = await runtimeBuildCompactThresholds(shipped);
+      expect(runtimeThresholds).toMatchObject({
+        softThreshold: srcThresholds.softThreshold,
+        hardThreshold: srcThresholds.hardThreshold,
+        hardCapTokens: srcThresholds.hardCapTokens,
+      });
+      expect(srcThresholds.softThreshold).toBeLessThan(srcThresholds.hardCapTokens);
+      expect(srcThresholds.hardThreshold).toBeLessThanOrEqual(srcThresholds.hardCapTokens);
+
+      const stale = {
+        v: 2,
+        sessions: {
+          'sess-1': {
+            softThreshold: 150_000,
+            hardThreshold: 240_000,
+            estimatedTotalTokens: 117_000,
+            updatedAt: Date.now(),
+          },
+        },
+      };
+      const noExplicit = {
+        projectRoot: tmpDir,
+        sessionId: 'sess-1',
+        compact: { hardCapTokens: 500_000 },
+      };
+      const srcState = await srcBuildCompactPressureState(stale, noExplicit);
+      const runtimeState = await runtimeBuildCompactPressureState(stale, noExplicit);
+      expect(runtimeState.softThreshold).toBe(srcState.softThreshold);
+      expect(runtimeState.hardThreshold).toBe(srcState.hardThreshold);
+      expect(runtimeState.phase).toBe(srcState.phase);
+      expect(srcState.phase).toBe('hard');
+    } finally {
+      vi.unstubAllEnvs();
+      await fs.rm(tmpDir, { recursive: true, force: true });
+    }
+  });
+
 });

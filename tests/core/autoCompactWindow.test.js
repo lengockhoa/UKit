@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { compactContextBlock } from '../../src/core/compact/index.js';
+import { compressLine, estimateTokenCount } from '../../src/core/token/index.js';
 import { renderTemplateString } from '../../src/render/renderTemplate.js';
 import { loadShippedCompactBudget } from '../../src/core/compact/contextBudget.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from '../../src/core/gatewayResilienceEnv.js';
@@ -90,5 +92,67 @@ describe('auto-compact window vs hard cap', () => {
     expect(entry.slice(0, entry.indexOf('- id: claude-settings-local'))).toMatch(
       /overwrite_with_backup/,
     );
+  });
+});
+
+// ── C92-H-03 — compactContextBlock must never silently drop forced anchors ──
+// Hard-phase compaction runs at ~190 tokens of budget against six anchors; when the
+// anchors cannot fit, the old code dropped the tail anchors (memory-bridge and
+// ask-before-drop — the user-safety lines) and still reported 'forced-anchors'.
+describe('compactContextBlock forced-anchor honesty (C92-H-03)', () => {
+  const realHardBudget = { maxTokens: 190, maxLines: 8 };
+  const verboseAnchor = (label) => `- ${label}: ${'word '.repeat(160)}`;
+  // Same shape and order buildThresholdCompactPlan passes: guardrail anchors
+  // (ask-before-drop, memory-bridge) lead so they are never the tail casualty.
+  const anchors = [
+    verboseAnchor('Threshold compact'),
+    '- Ask-before-drop: if older decisions, rules, or unresolved failures still matter, confirm with the user before removing them.',
+    verboseAnchor('Memory bridge'),
+    verboseAnchor('Recent routed lane'),
+    verboseAnchor('Previous context'),
+    verboseAnchor('Recent command output'),
+  ];
+
+  it('never emits forced-anchors with anchors missing (C92-H-03)', () => {
+    const result = compactContextBlock(['filler one', 'filler two'], {
+      ...realHardBudget,
+      anchorLines: anchors,
+      maxAnchors: 6,
+    });
+
+    // Presence is judged the same way compactContextBlock's own anchor contract
+    // judges it: the compressed form of the line must appear in the block.
+    const missing = anchors.filter(
+      (anchor) => !result.text.toLowerCase().includes(compressLine(anchor).toLowerCase()),
+    );
+    if (result.validationMode === 'forced-anchors') {
+      expect(missing).toEqual([]);
+    } else {
+      // The shortfall must be reported to the caller, not hidden. Anchors are
+      // stored trimmed by the resolver, so compare trimmed forms.
+      expect(result.missingAnchors).toBeInstanceOf(Array);
+      const reported = result.missingAnchors.map((line) => line.trim());
+      for (const line of missing) {
+        expect(reported).toContain(line.trim());
+      }
+    }
+    // The guardrail anchor must survive: it is the only line that tells the model to
+    // ask the user before dropping context.
+    expect(result.text).toContain('Ask-before-drop');
+    expect(estimateTokenCount(result.text)).toBeLessThanOrEqual(190 * 2);
+  });
+
+  it('reports the shortfall when a single anchor exceeds the whole budget', () => {
+    const huge = `- Lone anchor: ${'word '.repeat(1000)}`;
+    const result = compactContextBlock(['small line'], {
+      ...realHardBudget,
+      anchorLines: [huge],
+      maxAnchors: 1,
+    });
+
+    if (!result.text.includes(compressLine(huge))) {
+      expect(result.validationMode).not.toBe('forced-anchors');
+      expect(result.missingAnchors.map((line) => line.trim())).toContain(huge.trim());
+    }
   });
 });

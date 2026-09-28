@@ -826,7 +826,7 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     }
   });
 
-  it('operator tokenThreshold still wins over the negotiated soft phase', async () => {
+  it('operator tokenThreshold is honoured but the derived hard phase is clamped to the negotiated cap', async () => {
     const compact = { tokenThreshold: 80_000, hardCapTokens: 500_000 };
     const root = makeRoot({
       record: { tokens: 200_000, source: 'model', confidence: 'verified', model: 'claude-sonnet-4-5' },
@@ -834,8 +834,12 @@ describe('negotiated capacity flows into the shared compact threshold/gate path 
     });
     try {
       const thresholds = await compactModule.buildCompactThresholds({ projectRoot: root, compact });
+      // The explicit value stays the soft phase input, but the derived hard phase can
+      // never sit above the negotiated cap it precedes — otherwise the advisory is
+      // unreachable (C92-H-01: 128k hard over a 100k cap means the gate blocks tools
+      // before the advisory ever fires).
       expect(thresholds.softThreshold).toBe(80_000);
-      expect(thresholds.hardThreshold).toBe(128_000);
+      expect(thresholds.hardThreshold).toBe(100_000);
       // The negotiated capacity still bounds the absolute cap.
       expect(thresholds.hardCapTokens).toBe(100_000);
     } finally {

@@ -283,9 +283,17 @@ export function compactContextBlock(
           forceFirstCount: (header ? 1 : 0) + normalizedAnchorLines.length,
         },
       ).join('\n').trim();
-      validationMode = 'forced-anchors';
+      // 'forced-anchors' means every anchor is present — verify it. When the block
+      // budget cannot hold them all, the mode must report the shortfall instead of
+      // claiming an anchor-complete block that silently dropped the tail anchors
+      // (C92-H-03: the dropped tail used to be memory-bridge + ask-before-drop).
+      validationMode = findMissingAnchors(text, normalizedAnchorLines).length === 0
+        ? 'forced-anchors'
+        : 'anchor-shortfall';
     }
   }
+
+  const missingAnchors = findMissingAnchors(text, normalizedAnchorLines);
 
   return {
     text,
@@ -294,6 +302,7 @@ export function compactContextBlock(
     savedTokens: Math.max(0, estimateTokenCount(beforeText) - estimateTokenCount(text)),
     validationMode,
     anchorCount: normalizedAnchorLines.length,
+    missingAnchors,
   };
 }
 

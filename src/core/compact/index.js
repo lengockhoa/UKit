@@ -101,12 +101,19 @@ export function compactContextBlock(
           forceFirstCount: (header ? 1 : 0) + normalizedAnchorLines.length,
         },
       ).join('\n').trim();
-      validationMode = 'forced-anchors';
+      // 'forced-anchors' means every anchor is present — verify it. When the block
+      // budget cannot hold them all, the mode must report the shortfall instead of
+      // claiming an anchor-complete block that silently dropped the tail anchors
+      // (C92-H-03: the dropped tail used to be memory-bridge + ask-before-drop).
+      validationMode = findMissingAnchors(text, normalizedAnchorLines).length === 0
+        ? 'forced-anchors'
+        : 'anchor-shortfall';
     }
   }
 
   const tokensBefore = estimateTokenCount(rawText);
   const tokensAfter = estimateTokenCount(text);
+  const missingAnchors = findMissingAnchors(text, normalizedAnchorLines);
 
   return {
     text,
@@ -115,6 +122,7 @@ export function compactContextBlock(
     savedTokens: Math.max(0, tokensBefore - tokensAfter),
     validationMode,
     anchorCount: normalizedAnchorLines.length,
+    missingAnchors,
   };
 }
 
@@ -167,6 +175,7 @@ function buildCompactedContextLines(
   const seen = new Set();
   let usedTokens = 0;
   let nonEmptyCount = 0;
+  let forcedRemaining = forceFirstCount;
 
   for (const line of sourceLines) {
     const compressed = compressLine(line);
@@ -180,12 +189,18 @@ function buildCompactedContextLines(
     }
 
     const tokens = estimateTokenCount(compressed);
-    const forceLine = nonEmptyCount < forceFirstCount;
+    // Forced lines (header + anchors) are the first `forceFirstCount` distinct
+    // non-empty source lines: they bypass the line cap and the soft token budget —
+    // dropping a forced anchor would silently break the anchor contract this
+    // function exists to enforce. The quota is consumed on the candidate itself,
+    // whether or not it fits, so a dropped forced anchor never slides its slot
+    // onto a following content line.
+    const forceLine = forcedRemaining > 0;
+    if (forceLine) {
+      forcedRemaining -= 1;
+    }
     const wouldExceedLines = nonEmptyCount >= maxLines;
 
-    // Forced lines (header + anchors) are guaranteed placement: they bypass the
-    // line cap — dropping a forced anchor would silently break the anchor
-    // contract this function exists to enforce.
     if ((!forceLine && wouldExceedLines) || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
       break;
     }
@@ -195,8 +210,11 @@ function buildCompactedContextLines(
       : compressed;
     const selectedTokens = estimateTokenCount(selectedLine);
 
+    // A forced line whose remaining slice of hardTokenCap is empty used to break
+    // the loop, dropping every anchor after it. Keep going so later anchors still
+    // get their chance — the caller reports whichever anchors never landed.
     if (!selectedLine) {
-      break;
+      continue;
     }
 
     selected.push(selectedLine);
@@ -204,7 +222,6 @@ function buildCompactedContextLines(
     usedTokens += selectedTokens;
     nonEmptyCount += 1;
   }
-
   if (selected.length === 0) {
     return compressMarkdownLines(sourceLines, {
       maxTokens,

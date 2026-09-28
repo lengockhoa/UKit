@@ -497,13 +497,18 @@ export async function buildCompactThresholds(config = {}) {
   const hardCapTokens = negotiated
     ? Math.max(1, Math.min(shippedHardCap, negotiated.capTokens))
     : shippedHardCap;
-  // An explicit operator tokenThreshold is honored as-is; otherwise the advisory phase is
-  // derived from the cap it precedes, so a soft phase can never sit above the cap (150k of
-  // advisory over a negotiated 100k cap would simply never fire).
+  // An explicit operator tokenThreshold is honoured but still clamped under the
+  // negotiated cap: an advisory soft/hard pair sitting at or above hardCapTokens can
+  // never fire, because context-hardcap-gate.sh already refuses tools at the cap
+  // (C92-H-01 — on a default install tokenThreshold is the shipped 150k default, not a
+  // real operator choice, so this is correcting a number, not overriding intent).
   const softThreshold = explicitSoftThreshold > 0
-    ? Math.max(1, explicitSoftThreshold)
+    ? Math.max(1, Math.min(explicitSoftThreshold, hardCapTokens - 1))
     : Math.max(1, Math.round(hardCapTokens * SOFT_TO_CAP_RATIO));
-  const hardThreshold = Math.max(softThreshold + 1, Math.round(softThreshold * 1.6));
+  const hardThreshold = Math.min(
+    hardCapTokens,
+    Math.max(softThreshold + 1, Math.round(softThreshold * 1.6)),
+  );
   const baselineTokens = Math.max(120, Math.min(18_000, Math.round(softThreshold * 0.18)));
 
   return {
@@ -846,11 +851,22 @@ export async function buildCompactPressureState(rawState = null, config = {}) {
   const rawSoftThreshold = finiteNumber(rawState?.softThreshold, 0);
   const rawHardThreshold = finiteNumber(rawState?.hardThreshold, 0);
   if (!finiteNumber(config?.compact?.tokenThreshold, 0) && rawSoftThreshold > 0) {
-    thresholds.softThreshold = rawSoftThreshold;
-    thresholds.hardThreshold = rawHardThreshold > rawSoftThreshold
-      ? rawHardThreshold
-      : Math.max(rawSoftThreshold + 1, Math.round(rawSoftThreshold * 1.6));
-    thresholds.baselineTokens = Math.max(120, Math.min(18_000, Math.round(thresholds.softThreshold * 0.18)));
+    // A persisted pair is only honoured while it still sits inside the negotiated cap.
+    // The record outlives capacity negotiation: an install that ran before the record
+    // existed, or before the model was verified, carries thresholds tuned for the
+    // shipped 500k ceiling — restoring them re-pins the advisory ABOVE the live
+    // hardCapTokens forever (C92-H-02). Falling through keeps the freshly derived
+    // pair, which is also what the rewritten record persists, so the file self-heals.
+    if (rawSoftThreshold < thresholds.hardCapTokens) {
+      thresholds.softThreshold = rawSoftThreshold;
+      thresholds.hardThreshold = Math.min(
+        thresholds.hardCapTokens,
+        rawHardThreshold > rawSoftThreshold
+          ? rawHardThreshold
+          : Math.max(rawSoftThreshold + 1, Math.round(rawSoftThreshold * 1.6)),
+      );
+      thresholds.baselineTokens = Math.max(120, Math.min(18_000, Math.round(thresholds.softThreshold * 0.18)));
+    }
   }
   const recentPrompts = (Array.isArray(rawState?.recentPrompts) ? rawState.recentPrompts : [])
     .map((entry) => normalizePromptEntry(entry))
@@ -1196,13 +1212,17 @@ export async function buildThresholdCompactPlan({
   const compacted = compactContextBlock(rawLines, {
     maxTokens: budget.maxTokens,
     maxLines: budget.maxLines,
+    // Guardrail anchors are listed FIRST: under hard pressure the block budget may
+    // not fit every anchor, and the lines that protect the user (ask-before-drop)
+    // and the session (memory bridge) are the ones that must never be the tail
+    // casualty (C92-H-03).
     anchorLines: [
       thresholdLine,
+      askBeforeDropLine,
+      memoryBridgeLine,
       routeLine,
       previousLine,
       outputLine,
-      memoryBridgeLine,
-      askBeforeDropLine,
     ].filter(Boolean),
     maxAnchors: 6,
   });
@@ -1219,6 +1239,7 @@ export async function buildThresholdCompactPlan({
     tokensBefore: compacted.tokensBefore,
     tokensAfter: compacted.tokensAfter,
     savedTokens: compacted.savedTokens,
+    missingAnchors: compacted.missingAnchors ?? [],
   };
 }
 
