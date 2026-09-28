@@ -639,3 +639,9 @@ so no non-header line of a moved entry exists in both files.
 - 7 playbooks/entries: autonomous-run, architecture-decision, migration, release (maintainer lane, FR-004 core-test chain), prototype (+wiredShipAsk signal), RCC-01 release-cluster contract, evidence-gated Agent-VM `ukit vm run` live promotion.
 - Consolidation: registry lane alignment ARCH 8/10/14, 5 manifest seeds (19 items), install/userLayer/userManifest fallout synced.
 - 7/7 approved (4 minor), 0 fix rounds. Archived archive/cycle-87/. BL-013..BL-033 done — playbook backlog closed.
+
+## 2026-09-28 — Cycle C88 complete (deferred CENSUS cluster)
+
+- 8 sub-playbooks on existing work-groups (no new routing rows): hillclimb, babysit, shipping, orchestrate, autopilot-full, autopilot-stack, worktree-cleanup (+gated sweep script), open-pr.
+- Consolidation: SUB_PLAYBOOK_WORKGROUP map (both twins), 8 manifest seeds (27 items), 4 group-lead dispatch lines, RCC-01 land-authorization honored throughout.
+- 8/8 approved (3 minor), 0 fix rounds. Archived archive/cycle-88/. CENSUS backlog fully scheduled.
