@@ -5,6 +5,8 @@ import os from 'node:os';
 import { PassThrough } from 'node:stream';
 import readline from 'node:readline/promises';
 import { pruneDeselectedAdapters } from '../../src/cli/commands/install.js';
+import { diffInstallPlan } from '../../src/core/diffPlan.js';
+import { applyDiffResults } from '../../src/core/applyPlan.js';
 
 let tmpDir;
 
@@ -385,5 +387,79 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     }
 
     await expect(fs.readFile(opencodePath, 'utf8')).resolves.toBe(before);
+  });
+});
+
+// TASK-C91-024 (W2-C4/W2-C6) — only ENOENT means "absent". Any other stat/read
+// error must never surface as `create`: an EACCES-existing target classified as
+// create would be atomically overwritten with no .bak (W2-C4) and a skip-target
+// `wx` create would crash mid-install (W2-C6). The outcome must instead be a
+// conflict/error row that apply refuses to write.
+describe('diffInstallPlan — unreadable targets are never "create" (W2-C4/W2-C6)', () => {
+  const isRoot = process.getuid?.() === 0;
+  const canDenyWithChmod = process.platform !== 'win32' && !isRoot;
+
+  function planEntry(overrides = {}) {
+    return {
+      id: 'managed.md',
+      targetPath: path.join(tmpDir, 'managed.md'),
+      renderedContent: '# managed\n',
+      mergeStrategy: 'overwrite_with_backup',
+      type: 'file',
+      requires: [],
+      ...overrides,
+    };
+  }
+
+  it('EACCES on an existing target file produces conflict, never create (W2-C4)', async () => {
+    if (!canDenyWithChmod) return;
+    const target = path.join(tmpDir, 'managed.md');
+    await fs.writeFile(target, '# user owned\n');
+    await fs.chmod(target, 0o000);
+    try {
+      const [result] = await diffInstallPlan({ entries: [planEntry()] });
+      expect(['conflict', 'error']).toContain(result.action);
+
+      // Apply must not touch the file — no overwrite, no .bak-less rename.
+      const { writes } = await applyDiffResults([result], { projectRoot: tmpDir });
+      expect(writes).toEqual([]);
+    } finally {
+      await fs.chmod(target, 0o644).catch(() => {});
+    }
+    expect(await fs.readFile(target, 'utf8')).toBe('# user owned\n');
+  });
+
+  it('lstat EACCES on a skip entry produces a non-create action, never a `wx` overwrite attempt (W2-C6)', async () => {
+    if (!canDenyWithChmod) return;
+    const lockedDir = path.join(tmpDir, 'locked');
+    await fs.mkdir(lockedDir);
+    const target = path.join(lockedDir, 'seed.md');
+    await fs.writeFile(target, '# keep me\n');
+    await fs.chmod(lockedDir, 0o000);
+    try {
+      const [result] = await diffInstallPlan({
+        entries: [planEntry({ targetPath: target, mergeStrategy: 'skip' })],
+      });
+      expect(['conflict', 'error']).toContain(result.action);
+
+      // Whatever action was chosen, apply must neither write nor crash the
+      // install for it — it is not a create/update action.
+      const { writes } = await applyDiffResults([result], { projectRoot: tmpDir });
+      expect(writes).toEqual([]);
+    } finally {
+      await fs.chmod(lockedDir, 0o755).catch(() => {});
+    }
+    expect(await fs.readFile(target, 'utf8')).toBe('# keep me\n');
+  });
+
+  it('ENOTDIR through a file-shaped parent is also never create', async () => {
+    const fileParent = path.join(tmpDir, 'a-file');
+    await fs.writeFile(fileParent, 'x\n');
+    const target = path.join(fileParent, 'managed.md');
+    const [result] = await diffInstallPlan({ entries: [planEntry({ targetPath: target })] });
+    expect(result.action).not.toBe('create');
+    const { writes } = await applyDiffResults([result], { projectRoot: tmpDir });
+    expect(writes).toEqual([]);
+    expect(await fs.readFile(fileParent, 'utf8')).toBe('x\n');
   });
 });

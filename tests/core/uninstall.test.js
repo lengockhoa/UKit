@@ -995,3 +995,58 @@ describe('uninstallUkit — PROJECT_IMPORTANT.md preservation (TASK-045)', () =>
     expect(await exists('PROJECT_IMPORTANT.md.ukit-backup')).toBe(false);
   });
 });
+// TASK-C91-024 (W2-C5) — the legacy fallback (install.json without a `files`
+// list) is a MIXED list: file-shaped managed paths plus a few directories
+// (.ukit/, .claude/ukit/mcp, the state dir). Marking every entry recursive let
+// `removeLinkOrDir` rm -rf a user directory sitting at a file-shaped path.
+// recursive removal is now reserved for entries that are *declared* dirs AND
+// confirmed real directories at runtime — never file-shaped paths.
+describe('uninstallUkit — legacy fallback recursive guard (W2-C5)', () => {
+  async function markLegacyInstall() {
+    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ tool: 'ukit', version: '0.0.0' }));
+  }
+
+  it('refuses recursive removal of a real directory at a file-shaped fallback path', async () => {
+    await markLegacyInstall();
+    // CLAUDE.md is a file-shaped fallback entry; a user turned it into a dir.
+    await createFile('CLAUDE.md/notes.md');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('CLAUDE.md/notes.md')).toBe(true);
+  });
+
+  it('still removes real directory entries (.ukit/) recursively', async () => {
+    await markLegacyInstall();
+    await createFile('.ukit/storage/nested/deep.json');
+    await createFile('CLAUDE.md');
+
+    await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(await exists('.ukit')).toBe(false);
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
+  it('removes a symlinked .ukit entry without deleting the link target contents', async () => {
+    const externalDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-uninstall-ext-'));
+    try {
+      await markLegacyInstall();
+      await fs.writeFile(path.join(externalDir, 'precious.txt'), 'keep');
+      await fs.symlink(externalDir, path.join(tmpDir, '.ukit'));
+      await createFile('AGENTS.md');
+
+      await uninstallUkit({ projectRoot: tmpDir });
+
+      // The symlink itself goes, the external content must survive.
+      expect(await exists('.ukit')).toBe(false);
+      await expect(fs.readFile(path.join(externalDir, 'precious.txt'), 'utf8'))
+        .resolves.toBe('keep');
+      expect(await exists('AGENTS.md')).toBe(false);
+    } finally {
+      await fs.rm(path.join(tmpDir, '.ukit'), { force: true });
+      await fs.rm(externalDir, { recursive: true, force: true });
+    }
+  });
+});

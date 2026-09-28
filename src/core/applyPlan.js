@@ -203,8 +203,18 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
       }
       throw writeError;
     }
+    // W2-C8: the content write already committed (atomic rename / wx create), so a
+    // chmod failure here must NOT abort the install — the same error-tolerance
+    // policy as write-fallback warns. The file exists with correct content at
+    // default mode; skipping the entry would misreport a committed write.
     if (typeof entry.mode === 'number') {
-      await fs.chmod(entry.targetPath, entry.mode);
+      try {
+        await fs.chmod(entry.targetPath, entry.mode);
+      } catch (chmodError) {
+        console.warn(
+          `[UKit] Warning: chmod ${entry.mode.toString(8)} failed for ${entry.targetPath} — ${chmodError?.code ?? chmodError?.message ?? chmodError}. File content was written; adjust permissions manually if needed.`,
+        );
+      }
     }
     writes.push({
       id: entry.id,

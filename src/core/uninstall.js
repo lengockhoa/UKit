@@ -245,14 +245,19 @@ async function hasSymlinkedParent(projectRoot, absolutePath) {
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
+//
+// W2-C5: the list is SHAPE-annotated. `dirPaths` are entries that were always
+// directories in legacy installs; `filePaths` are file/symlink entries. Only a
+// dirPaths entry that lstat confirms is a real directory gets recursive
+// removal — a file-shaped path must NEVER be rm -rf'd, because a user
+// directory planted at e.g. CLAUDE.md is user content, not a managed dir.
 function buildFallbackPaths(projectRoot) {
   const stateDir = path.join(projectRoot, '.claude', 'ukit', '.ukit');
   return {
-    regularPaths: [
+    filePaths: [
       path.join(projectRoot, 'CLAUDE.md'),
       path.join(projectRoot, 'AGENTS.md'),
       path.join(projectRoot, '.claude', 'commands', 'ukit.md'),
-      path.join(projectRoot, '.claude', 'ukit', 'mcp'),
       path.join(projectRoot, '.claude', 'ukit', 'scripts', 'setup-mcp.sh'),
       path.join(projectRoot, '.claude', 'ukit', '.env.example'),
       path.join(projectRoot, '.claude', 'ukit', 'permission-usage.json'),
@@ -274,6 +279,10 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.omp', 'agents', 'handoff-planner.md'),
       path.join(projectRoot, '.omp', 'agents', 'ukit-small-task-maintainer.md'),
       path.join(projectRoot, '.omp', 'agents', 'ukit-vision-analyst.md'),
+    ],
+    dirPaths: [
+      // legacy MCP venv — a real directory in old installs (contained .venv/)
+      path.join(projectRoot, '.claude', 'ukit', 'mcp'),
       path.join(projectRoot, '.ukit'),
       stateDir,
     ],
@@ -285,6 +294,36 @@ function buildFallbackPaths(projectRoot) {
       path.join(projectRoot, '.codex', 'ukit'),
     ],
   };
+}
+
+// W2-C5: `recursive: true` is earned, not assumed — only for a declared
+// dir-shaped entry that lstat currently confirms is a real directory.
+// Files, symlinks-to-anything, FIFOs, and vanished paths all fall back to
+// removeFileOrLinkOnly semantics (non-recursive), so a user directory sitting
+// at a file-shaped fallback path is refused instead of rm -rf'd.
+async function classifyLegacyFallbackPaths(filePaths, dirPaths) {
+  const regularPaths = [];
+  const add = async (abs, declaredDir) => {
+    if (!declaredDir) {
+      regularPaths.push({ abs, recursive: false });
+      return;
+    }
+    let stat;
+    try {
+      stat = await fs.lstat(abs);
+    } catch {
+      stat = null; // missing or inaccessible — non-recursive unlink attempt is safe
+    }
+    const realDir = Boolean(stat?.isDirectory() && !stat.isSymbolicLink());
+    regularPaths.push({ abs, recursive: realDir });
+  };
+  for (const abs of filePaths) {
+    await add(abs, false);
+  }
+  for (const abs of dirPaths) {
+    await add(abs, true);
+  }
+  return regularPaths;
 }
 
 export async function uninstallUkit({ projectRoot, dryRun = false }) {
@@ -377,9 +416,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     // These are user-created content (mergeStrategy: skip) — deleting them
     // would cause data loss. Users must remove them manually if desired.
     const fallback = buildFallbackPaths(projectRoot);
-    // Legacy installs have no per-file ownership metadata; the hardcoded list
-    // keeps its historical recursive semantics (.ukit/, state dir are dirs).
-    regularPaths = fallback.regularPaths.map((abs) => ({ abs, recursive: true }));
+    // W2-C5: recursive removal is reserved for declared dir entries that lstat
+    // confirms are real directories. File-shaped entries always go through the
+    // non-recursive remover so a user dir at a file path is refused.
+    regularPaths = await classifyLegacyFallbackPaths(fallback.filePaths, fallback.dirPaths);
     linkPaths = fallback.linkPaths;
   }
 

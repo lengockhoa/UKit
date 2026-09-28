@@ -5,15 +5,32 @@ import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
 
 const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
 
-async function readFileOrNull(filePath, encoding = 'utf8') {
+// Read errors split in two: ENOENT is the ONLY state that means "absent" (→ a
+// 'create' plan). Every other error — EACCES, EISDIR, EIO, ENOTDIR — means the
+// target may exist but cannot be compared. Collapsing those into `null` would
+// look identical to "missing" and the apply step would either overwrite the
+// live file atomically with no .bak (W2-C4) or crash mid-install on a 'wx'
+// create (W2-C6). Unreadable targets get a non-write action instead.
+async function readFileOrStatus(filePath, encoding = 'utf8') {
   try {
     if (encoding === null) {
-      return await fs.readFile(filePath);
+      return { status: 'ok', content: await fs.readFile(filePath) };
     }
-    return await fs.readFile(filePath, encoding);
-  } catch {
-    return null;
+    return { status: 'ok', content: await fs.readFile(filePath, encoding) };
+  } catch (error) {
+    if (error?.code === 'ENOENT') {
+      return { status: 'missing' };
+    }
+    return { status: 'unreadable', error };
   }
+}
+
+function conflictResult(entry, error) {
+  const code = error?.code ?? 'unknown';
+  console.warn(
+    `[UKit] Warning: cannot read ${entry.targetPath} (${code}) — leaving it untouched instead of treating it as absent. Fix permissions or remove it manually.`,
+  );
+  return { ...entry, exists: true, action: 'conflict', existingContent: null };
 }
 
 async function checkLinkStatus(targetPath, linkTarget) {
@@ -201,33 +218,41 @@ function resolveFileAction(entry, existingContent) {
 
 // A `mergeStrategy: skip` target must never be classified as "missing" just because it
 // cannot be READ — a directory, broken symlink, FIFO/device, or unreadable (EACCES) file
-// at the seed path all mean "exists, do not touch". readFileOrNull would turn every one
-// of those into null → 'create' → an overwrite attempt. Existence for skip entries is
-// decided by lstat (no symlink follow, no device open — reading a FIFO would hang).
+// at the seed path all mean "exists, do not touch". An lstat that fails for a reason
+// OTHER than ENOENT (W2-C6: EACCES on a parent, ELOOP, ENOTDIR) proves nothing at all —
+// treating it as "absent" would send a 'create' action to apply, whose exclusive 'wx'
+// write then crashes mid-install on a target that may have been there all along.
+// Existence for skip entries is decided by lstat (no symlink follow, no device open —
+// reading a FIFO would hang).
 async function resolveSkipEntryAction(entry) {
   let stat;
   try {
     stat = await fs.lstat(entry.targetPath);
-  } catch {
-    // ENOENT (or a stat failure we cannot distinguish from it) is the only state that
-    // means "seed me"; the apply step still uses an exclusive 'wx' create for the race.
-    return { ...entry, exists: false, action: 'create', existingContent: null };
+  } catch (statError) {
+    if (statError?.code === 'ENOENT') {
+      // Truly absent — seed it. The apply step still uses an exclusive 'wx'
+      // create so a target appearing between diff and apply is not clobbered.
+      return { ...entry, exists: false, action: 'create', existingContent: null };
+    }
+    return conflictResult(entry, statError);
   }
 
   // Only a regular, readable file can prove byte-equality for an 'unchanged' verdict.
   // Anything else — directory, symlink (valid or broken), FIFO, socket, device, or a
   // file we cannot read — is simply 'skip': present, owner-owned, hands off.
-  let existingContent = null;
-  if (stat.isFile() && !stat.isSymbolicLink()) {
-    existingContent = await readFileOrNull(
-      entry.targetPath,
-      Buffer.isBuffer(entry.renderedContent) ? null : 'utf8',
-    );
-  }
-  if (existingContent === null) {
+  if (!stat.isFile() || stat.isSymbolicLink()) {
     return { ...entry, exists: true, action: 'skip', existingContent: null };
   }
-  return resolveFileAction(entry, existingContent);
+  const read = await readFileOrStatus(
+    entry.targetPath,
+    Buffer.isBuffer(entry.renderedContent) ? null : 'utf8',
+  );
+  if (read.status !== 'ok') {
+    // 'missing' here means it vanished between lstat and read; 'unreadable'
+    // means present-but-inaccessible. Either way: owner territory, skip it.
+    return { ...entry, exists: read.status === 'unreadable', action: 'skip', existingContent: null };
+  }
+  return resolveFileAction(entry, read.content);
 }
 
 export async function diffInstallPlan(plan) {
@@ -243,11 +268,14 @@ export async function diffInstallPlan(plan) {
         return resolveSkipEntryAction(entry);
       }
 
-      const existingContent = await readFileOrNull(
+      const read = await readFileOrStatus(
         entry.targetPath,
         Buffer.isBuffer(entry.renderedContent) ? null : 'utf8',
       );
-      return resolveFileAction(entry, existingContent);
+      if (read.status === 'unreadable') {
+        return conflictResult(entry, read.error);
+      }
+      return resolveFileAction(entry, read.status === 'ok' ? read.content : null);
     }),
   );
 

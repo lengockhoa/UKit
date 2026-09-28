@@ -201,3 +201,41 @@ describe('uninstall preserves user memory data (TASK-002)', () => {
     }
   });
 });
+// TASK-C91-024 (W2-C5) — CLI-level guard check: legacy metadata (no `files`
+// list) routes file-shaped fallback paths through non-recursive removal, so a
+// user directory at a file-shaped path is never rm -rf'd.
+describe('runUninstall — legacy fallback never rm -rf file-shaped paths (W2-C5)', () => {
+  it('keeps a real directory planted at a file-shaped fallback path', async () => {
+    const { uninstallUkit: realUninstall } = await vi.importActual(
+      '../../src/core/uninstall.js',
+    );
+    const fs = await import('node:fs/promises');
+    const os = await import('node:os');
+    const path = await import('node:path');
+
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-uninstall-w2c5-'));
+    try {
+      // Legacy-format metadata: valid tool marker, no files manifest.
+      const metaDir = path.join(root, '.claude', 'ukit', '.ukit');
+      await fs.mkdir(metaDir, { recursive: true });
+      await fs.writeFile(
+        path.join(metaDir, 'install.json'),
+        JSON.stringify({ tool: 'ukit', version: '0.0.0' }),
+      );
+      // A real user directory planted at the file-shaped 'CLAUDE.md' entry.
+      await fs.mkdir(path.join(root, 'CLAUDE.md'));
+      await fs.writeFile(path.join(root, 'CLAUDE.md', 'mine.md'), 'user content');
+      // A real file at another file-shaped entry — still removed.
+      await fs.writeFile(path.join(root, 'AGENTS.md'), 'managed');
+
+      const result = await realUninstall({ projectRoot: root });
+
+      expect(result.wasInstalled).toBe(true);
+      await expect(fs.readFile(path.join(root, 'CLAUDE.md', 'mine.md'), 'utf8'))
+        .resolves.toBe('user content');
+      await expect(fs.access(path.join(root, 'AGENTS.md'))).rejects.toThrow();
+    } finally {
+      await fs.rm(root, { recursive: true, force: true });
+    }
+  });
+});
