@@ -14,6 +14,7 @@ import { TypeScriptSemanticProvider } from '../../src/core/codeintel/semanticPro
 import { runDiagnostics } from '../../src/core/codeintel/diagnostics.js';
 import { routeTask } from '../../src/core/codeintel/router.js';
 import { summarizeFile } from '../../src/core/codeintel/summaries.js';
+import { compileContext } from '../../src/core/codeintel/compiler.js';
 import { findAnalogies } from '../../src/core/codeintel/analogy.js';
 import { drainDirty, notifyEdit } from '../../src/core/codeintel/invalidation.js';
 import { createPacket, packetToText } from '../../src/core/codeintel/packet.js';
@@ -299,5 +300,27 @@ describe('defect regressions (case 5)', () => {
     });
     const history = await readOutputHistory(tmpDir);
     expect(history.entries).toHaveLength(1);
+  });
+
+  it('D11 (C92-F-03): out-of-tree file contents can never reach the packet', async () => {
+    const outer = path.join(tmpDir, 'outer');
+    const proj = path.join(outer, 'proj');
+    await fs.mkdir(proj, { recursive: true });
+    await fs.writeFile(path.join(outer, 'OUTSIDE_SECRET.txt'), 'TOP-SECRET-CONTENT-LINE-1\nline2\n');
+    // Retriever-gate-down state: an escaping path reachable via files+symbols.
+    await writeIndexArtifact(proj, 'files.json', { items: [fileItem('../OUTSIDE_SECRET.txt')] });
+    await writeIndexArtifact(proj, 'symbols.json', {
+      items: [{ filePath: '../OUTSIDE_SECRET.txt', name: 'gadget', type: 'function', line: 1 }],
+    });
+
+    const packet = await compileContext(proj, 'gadget', { read: true });
+    const text = packetToText(packet);
+    expect(text).not.toContain('TOP-SECRET-CONTENT-LINE-1');
+    expect(JSON.stringify(packet)).not.toContain('TOP-SECRET-CONTENT-LINE-1');
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ what: '../OUTSIDE_SECRET.txt', why: 'out-of-tree' }),
+      ]),
+    );
   });
 });

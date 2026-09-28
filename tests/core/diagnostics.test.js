@@ -57,11 +57,66 @@ describe('runDiagnostics', () => {
 
   it('emits a warning diagnostic (never hangs, never throws) when the spawn times out', async () => {
     await writeFile('src/ok.js', 'export const x = 1;\n');
-    const fakeSpawn = () => ({ status: null, signal: 'SIGTERM', error: Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }), stderr: '', stdout: '' });
-    const diags = await runDiagnostics(tmpDir, ['src/ok.js'], { timeoutMs: 1, _spawn: fakeSpawn });
+    const fakeExec = () => Promise.reject(
+      Object.assign(new Error('timed out'), { killed: true, signal: 'SIGTERM', stderr: '', stdout: '' }),
+    );
+    // timeoutMs is a TOTAL deadline now — 500ms leaves room for the check's
+    // own timeout path to surface instead of the deadline cutoff.
+    const diags = await runDiagnostics(tmpDir, ['src/ok.js'], { timeoutMs: 500, _exec: fakeExec });
     expect(diags.length).toBe(1);
     expect(diags[0].severity).toBe('warning');
     expect(diags[0].file).toBe('src/ok.js');
+    expect(diags[0].message).toContain('timed out');
+  });
+
+  it('honours a TOTAL deadline and yields the event loop (C92-F-06)', async () => {
+    for (let i = 0; i < 50; i += 1) {
+      await writeFile(`src/d${i}.js`, 'export const x = 1;\n');
+    }
+    // Checks that outrun the budget and refuse to die on their own — only the
+    // total deadline can cut the run short.
+    const slowExec = () => new Promise((_, reject) => {
+      const t = setTimeout(() => reject(
+        Object.assign(new Error('killed'), { killed: true, signal: 'SIGTERM', stderr: '', stdout: '' }),
+      ), 10_000);
+      t.unref?.();
+    });
+
+    let ticks = 0;
+    const interval = setInterval(() => { ticks += 1; }, 10);
+    const started = Date.now();
+    let diags;
+    try {
+      diags = await runDiagnostics(
+        tmpDir,
+        Array.from({ length: 50 }, (_, i) => `src/d${i}.js`),
+        { timeoutMs: 150, _exec: slowExec },
+      );
+    } finally {
+      clearInterval(interval);
+    }
+    const elapsed = Date.now() - started;
+
+    // Total deadline, not 50 × timeoutMs: every file reports (timeout for the
+    // in-flight checks, skipped for the ones that never started) and the run
+    // ends within the total budget plus slack.
+    expect(diags).toHaveLength(50);
+    expect(diags.every((d) => d.severity === 'warning')).toBe(true);
+    expect(diags.some((d) => d.source === 'deadline')).toBe(true);
+    expect(elapsed).toBeLessThan(2150);
+    // The event loop stays alive while checks run (spawnSync blocked it).
+    expect(ticks).toBeGreaterThan(3);
+  });
+
+  it('empty dirty set returns no diagnostics and spawns nothing (edge:empty)', async () => {
+    let spawned = 0;
+    const counting = async () => {
+      spawned += 1;
+      return { stdout: '', stderr: '' };
+    };
+    expect(await runDiagnostics(tmpDir, [], { _exec: counting })).toEqual([]);
+    expect(await runDiagnostics(tmpDir, ['docs/a.md', 'img/b.png'], { _exec: counting })).toEqual([]);
+    expect(spawned).toBe(0);
   });
 
   it('skips non-js/json extensions and missing files silently', async () => {

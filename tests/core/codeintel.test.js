@@ -8,6 +8,7 @@ import { scanManifest } from '../../src/core/codeintel/manifest.js';
 import { retrieve } from '../../src/core/codeintel/retriever.js';
 import { compileContext } from '../../src/core/codeintel/compiler.js';
 import { validatePacket } from '../../src/core/codeintel/packet.js';
+import { computeIdentity, writeSnapshot } from '../../src/core/codeintel/freshness.js';
 import {
   registerProvider,
   listProviders,
@@ -524,5 +525,131 @@ describe('compileContext', () => {
     expect(explore.omitted.some((o) => o.what === 'analogy-lane')).toBe(false);
     expect(validatePacket(targeted).ok).toBe(true);
     expect(validatePacket(explore).ok).toBe(true);
+  });
+
+  it('in-tree excerpt still attached on the read lane (happy path)', async () => {
+    await seedCompilerFixture(tmpDir);
+
+    const packet = await compileContext(tmpDir, 'where is alphaFn?', { mode: 'targeted', read: true });
+    const item = packet.evidence.find((e) => e.path === 'src/alpha.js');
+    expect(item).toBeTruthy();
+    expect(item.excerpt).toContain('export function alphaFn() { return 1; }');
+    expect(packet.budget.used).toBeLessThanOrEqual(packet.budget.requested);
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('out-of-tree evidence path is refused — no secret in packet, refusal in omitted (C92-F-03)', async () => {
+    const outer = path.join(tmpDir, 'outer');
+    const proj = path.join(outer, 'proj');
+    await fs.mkdir(path.join(proj, 'src'), { recursive: true });
+    await fs.writeFile(path.join(outer, 'OUTSIDE_SECRET.txt'), 'TOP-SECRET-CONTENT-LINE-1\nline2\n');
+    await writeIndexArtifact(proj, 'files.json', {
+      items: [{ filePath: '../OUTSIDE_SECRET.txt', ext: '.txt', mtimeMs: 1, size: 10 }],
+    });
+    await writeIndexArtifact(proj, 'symbols.json', {
+      items: [{ filePath: '../OUTSIDE_SECRET.txt', name: 'gadget', type: 'function', line: 1 }],
+    });
+
+    const packet = await compileContext(proj, 'gadget', { read: true });
+    expect(JSON.stringify(packet)).not.toContain('TOP-SECRET-CONTENT-LINE-1');
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ what: '../OUTSIDE_SECRET.txt', why: 'out-of-tree' }),
+      ]),
+    );
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('absolute evidence path is refused and recorded in omitted', async () => {
+    await writeIndexArtifact(tmpDir, 'files.json', {
+      items: [{ filePath: '/etc/hosts', ext: '.txt', mtimeMs: 1, size: 10 }],
+    });
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [{ filePath: '/etc/hosts', name: 'gadget', type: 'function', line: 1 }],
+    });
+
+    const packet = await compileContext(tmpDir, 'gadget', { read: true });
+    expect(JSON.stringify(packet.evidence)).not.toContain('localhost');
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ what: '/etc/hosts', why: 'out-of-tree' }),
+      ]),
+    );
+  });
+
+  it('configHash drift reports the real repair level L4 — never stale+L0 (C92-F-02)', async () => {
+    await seedCompilerFixture(tmpDir);
+    const identity = await computeIdentity(tmpDir);
+    // Simulate post-snapshot config drift: configHash differs → repairLevel L4.
+    // The snapshot's own identity differs too so the packet is genuinely stale.
+    await writeSnapshot(tmpDir, {
+      ...identity,
+      identity: `${identity.identity}-stale`,
+      configHash: `${identity.configHash}-drift`,
+    });
+
+    const packet = await compileContext(tmpDir, 'where is alpha?');
+    expect(packet.freshness.stale).toBe(true);
+    expect(packet.freshness.level).toBe('L4');
+    expect(packet.next_actions.join(' ')).toContain('repair level L4');
+    // The old contract violation: stale:true can never co-occur with level:'L0'.
+    expect(!(packet.freshness.stale === true && packet.freshness.level === 'L0')).toBe(true);
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('fresh index reports L0 with stale:false and no refresh next_action', async () => {
+    await seedCompilerFixture(tmpDir);
+    await writeSnapshot(tmpDir, await computeIdentity(tmpDir));
+
+    const packet = await compileContext(tmpDir, 'where is alpha?');
+    expect(packet.freshness.stale).toBe(false);
+    expect(packet.freshness.level).toBe('L0');
+    expect(packet.next_actions.join(' ')).not.toContain('ukit index refresh');
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('peek mode records every dropped anchor in omitted (C92-F-07)', async () => {
+    await seedCompilerFixture(tmpDir);
+
+    const packet = await compileContext(tmpDir, 'src/alpha.js', { mode: 'peek' });
+    expect(packet.task_type).toBe('peek');
+    expect(packet.anchors).toEqual([]);
+    const named = packet.omitted.filter((o) => o && o.what === 'src/alpha.js');
+    expect(named.length).toBeGreaterThan(0);
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
+  it('excerpt reads are bounded by what survives the budget (C92-F-11)', async () => {
+    const files = [];
+    for (let i = 0; i < 20; i += 1) {
+      const rel = `src/rf${String(i).padStart(2, '0')}.js`;
+      await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+      // ~1900 chars → ~475-token excerpt; budget 600 keeps 1 excerpted item.
+      await fs.writeFile(path.join(tmpDir, rel), `export const rf${i} = 0;\n` + 'x'.repeat(1900));
+      files.push({ filePath: rel, ext: '.js', mtimeMs: 1, size: 10 });
+    }
+    await writeIndexArtifact(tmpDir, 'files.json', { items: files });
+    await writeIndexArtifact(tmpDir, 'symbols.json', { items: [] });
+
+    let excerptReads = 0;
+    const orig = fs.readFile;
+    fs.readFile = function (p, ...rest) {
+      if (/src[\\/]rf\d+\.js$/.test(String(p))) excerptReads += 1;
+      return orig.call(this, p, ...rest);
+    };
+    let packet;
+    try {
+      packet = await compileContext(tmpDir, 'js', { mode: 'targeted', read: true, budget: 600 });
+    } finally {
+      fs.readFile = orig;
+    }
+
+    // Small documented bound: survivors + one overflow probe — never the full
+    // 20-candidate list.
+    expect(excerptReads).toBeGreaterThan(0);
+    expect(excerptReads).toBeLessThanOrEqual(5);
+    const withExcerpt = packet.evidence.filter((e) => typeof e.excerpt === 'string' && e.excerpt.length > 0);
+    expect(withExcerpt.length).toBeGreaterThan(0);
+    expect(validatePacket(packet).ok).toBe(true);
   });
 });

@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -7,9 +8,19 @@ import path from 'node:path';
 // skipped silently. Never throws: missing files, spawn failures and timeouts
 // degrade to a `severity:'warning'` entry or are skipped — the caller always
 // gets a (possibly empty) normalized diagnostics list.
+//
+// C92-F-06: `timeoutMs` is a TOTAL deadline for the run, not a per-file budget.
+// Checks run on async execFile (spawnSync blocked the event loop for the whole
+// run, so no caller-side timer could fire). A file whose check loses the
+// deadline race is reported {source:'deadline'}, as is a checkable file the
+// deadline never let start — a silently short run is the same class of bug as
+// the old clamp.
 
 const SYNTAX_EXTENSIONS = new Set(['.js', '.mjs', '.cjs']);
 const MAX_DIAGNOSTICS = 50;
+const TIMED_OUT = Symbol('timed-out');
+
+const execFileAsync = promisify(execFile);
 
 function parseCheckLine(stderr) {
   const lines = String(stderr ?? '')
@@ -50,66 +61,124 @@ async function checkJson(rootDir, relPath) {
   }
 }
 
-async function checkSyntax(rootDir, relPath, timeoutMs, spawn) {
+async function checkSyntax(rootDir, relPath, timeoutMs, exec) {
   const absPath = path.join(rootDir, relPath);
   try {
     await fs.access(absPath);
   } catch {
     return null; // missing file → skip
   }
-  let result;
   try {
-    result = spawn(process.execPath, ['--check', absPath], {
+    await exec(process.execPath, ['--check', absPath], {
       timeout: timeoutMs,
       encoding: 'utf8',
       maxBuffer: 1024 * 1024,
     });
+    return null; // exit 0 → clean
   } catch (error) {
-    return { file: relPath, severity: 'warning', message: `spawn failed: ${error?.message ?? error}`, source: 'syntax' };
+    if (!error || typeof error !== 'object') {
+      return { file: relPath, severity: 'warning', message: 'spawn failed: no result', source: 'syntax' };
+    }
+    // maxBuffer overflow is a spawn failure, not a timeout — execFile kills
+    // with SIGTERM for both, so check the buffer code first.
+    const hitBuffer = error.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER' || error.code === 'ENOBUFS';
+    const timedOut = !hitBuffer && (error.killed === true || error.signal === 'SIGTERM' || error.code === 'ETIMEDOUT');
+    if (timedOut) {
+      return { file: relPath, severity: 'warning', message: `syntax check timed out after ${timeoutMs}ms`, source: 'syntax' };
+    }
+    if (typeof error.code !== 'number') {
+      // spawn failure (ENOENT, EACCES, …) — no syntax verdict.
+      return { file: relPath, severity: 'warning', message: `spawn failed: ${error.message ?? String(error)}`, source: 'syntax' };
+    }
+    const { message, line } = parseCheckLine(error.stderr || error.stdout);
+    const diag = { file: relPath, severity: 'error', message, source: 'syntax' };
+    if (line !== null) diag.line = line;
+    return diag;
   }
-  if (!result || typeof result !== 'object') {
-    return { file: relPath, severity: 'warning', message: 'spawn failed: no result', source: 'syntax' };
-  }
-  const timedOut = result.signal === 'SIGTERM' || result.error?.code === 'ETIMEDOUT';
-  if (timedOut) {
-    return { file: relPath, severity: 'warning', message: `syntax check timed out after ${timeoutMs}ms`, source: 'syntax' };
-  }
-  if (result.error) {
-    return { file: relPath, severity: 'warning', message: `spawn failed: ${result.error.message}`, source: 'syntax' };
-  }
-  if (result.status === 0) return null;
-  const { message, line } = parseCheckLine(result.stderr || result.stdout);
-  const diag = { file: relPath, severity: 'error', message, source: 'syntax' };
-  if (line !== null) diag.line = line;
-  return diag;
+}
+
+function delay(ms) {
+  return new Promise((resolve) => {
+    const t = setTimeout(resolve, ms);
+    // Never pin the process if the race resolves first.
+    t.unref?.();
+  });
+}
+
+function checkable(relPath) {
+  const ext = path.posix.extname(relPath.replace(/\\/g, '/')).toLowerCase();
+  return ext === '.json' || SYNTAX_EXTENSIONS.has(ext) ? ext : null;
 }
 
 /**
- * runDiagnostics(projectRoot, relPaths, { timeoutMs?, maxFiles? })
- *   → [{ file, severity:'error'|'warning', message, line?, source:'syntax'|'json' }]
+ * runDiagnostics(projectRoot, relPaths, { timeoutMs?, maxFiles?, _exec? })
+ *   → [{ file, severity:'error'|'warning', message, line?,
+ *        source:'syntax'|'json'|'deadline' }]
  *
- * Deterministic order (input order preserved); capped at `maxFiles` inputs and
- * MAX_DIAGNOSTICS total entries. `_spawn` is a test seam for timeout injection.
+ * `timeoutMs` bounds the WHOLE run as a total deadline (C92-F-06), never
+ * per-file — worst case is timeoutMs plus one in-flight check, not
+ * maxFiles × timeoutMs. Files the deadline never let start are reported
+ * {source:'deadline'} so a truncated run is visible, and a check that loses
+ * its deadline race reports the same. Deterministic order (input order
+ * preserved); capped at `maxFiles` inputs and MAX_DIAGNOSTICS entries.
+ * `_exec` is a test seam: promisified execFile shape — (file, args, opts) →
+ * Promise<{stdout, stderr}> — and must honor opts.timeout.
  */
 export async function runDiagnostics(projectRoot, relPaths, {
   timeoutMs = 8000,
   maxFiles = 50,
-  _spawn = spawnSync,
+  _exec = execFileAsync,
 } = {}) {
   const rootDir = path.resolve(projectRoot ?? process.cwd());
   const diagnostics = [];
   const inputs = (Array.isArray(relPaths) ? relPaths : [])
     .filter((p) => typeof p === 'string' && p.length > 0)
     .slice(0, Math.max(0, maxFiles));
+  const deadline = Date.now() + Math.max(0, timeoutMs);
 
   for (const relPath of inputs) {
     if (diagnostics.length >= MAX_DIAGNOSTICS) break;
-    const ext = path.posix.extname(relPath.replace(/\\/g, '/')).toLowerCase();
-    let diag = null;
+    const ext = checkable(relPath);
+    if (!ext) continue; // unchecked extensions stay silent — no entry at all
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) {
+      diagnostics.push({
+        file: relPath,
+        severity: 'warning',
+        message: 'skipped: total diagnostics budget exhausted',
+        source: 'deadline',
+      });
+      continue;
+    }
+    let check;
     if (ext === '.json') {
-      diag = await checkJson(rootDir, relPath);
-    } else if (SYNTAX_EXTENSIONS.has(ext)) {
-      diag = await checkSyntax(rootDir, relPath, timeoutMs, _spawn);
+      check = checkJson(rootDir, relPath);
+    } else {
+      // The slice of the total budget left for this file — the last file in
+      // a nearly-spent budget cannot overrun the deadline on its own.
+      check = checkSyntax(rootDir, relPath, remaining, _exec);
+    }
+    check.catch(() => {}); // late rejection after a lost race must never be unhandled
+    let diag;
+    try {
+      diag = await Promise.race([check, delay(remaining).then(() => TIMED_OUT)]);
+    } catch (error) {
+      // Contract: never throws — an internal check failure degrades to a
+      // warning entry rather than propagating.
+      diag = {
+        file: relPath,
+        severity: 'warning',
+        message: `check failed: ${error?.message ?? String(error)}`,
+        source: ext === '.json' ? 'json' : 'syntax',
+      };
+    }
+    if (diag === TIMED_OUT) {
+      diag = {
+        file: relPath,
+        severity: 'warning',
+        message: 'check cut off at total diagnostics deadline',
+        source: 'deadline',
+      };
     }
     if (diag) diagnostics.push(diag);
   }

@@ -11,11 +11,13 @@ import { runDiagnostics } from './diagnostics.js';
 import { findAnalogies } from './analogy.js';
 import { summarizeFile } from './summaries.js';
 import { createEdge } from './providers.js';
+import { resolveProjectRelativePath } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
 // Context Compiler v1 (SPEC §5–§8) — the peek→expand→read detail ladder.
 //
-// Pipeline: routeTask (unless mode forced) → guardLevel (L0 freshness guard)
+// Pipeline: routeTask (unless mode forced) → guardLevel (freshness guard —
+// reports the real repair level, repairs nothing itself)
 // → retrieve → budget-fitted evidence selection (lowest-confidence first out,
 // drops recorded in `omitted`) → validatePacket.
 //
@@ -89,8 +91,12 @@ function fitToBudget({ evidence, anchors, relations }, budgetTokens, dropped) {
 }
 
 async function readExcerpt(rootDir, relPath) {
+  // C92-F-03: containment guard identical to summaries.js readHead —
+  // absolute paths and `..` escapes must never reach fs.readFile.
+  const abs = resolveProjectRelativePath(rootDir, relPath);
+  if (!abs) return null;
   try {
-    const content = await fs.readFile(path.join(rootDir, relPath), 'utf8');
+    const content = await fs.readFile(abs, 'utf8');
     const lines = content.split('\n').slice(0, EXCERPT_MAX_LINES);
     return lines.join('\n').slice(0, EXCERPT_MAX_CHARS);
   } catch {
@@ -145,10 +151,14 @@ export async function compileContext(projectRoot, task, options = {}) {
   // `read` step of the ladder: L2 excerpts when routed depth >= 2 or --read.
   const wantRead = opts.read === true || routed.depth >= 2;
 
-  // L0 freshness guard — never throws; staleness is reported, not repaired here.
+  // Freshness guard — never throws; staleness is reported, never repaired
+  // here. C92-F-02: maxLevel 'L4' so recommendedLevel is the REAL repair level
+  // (same call-site contract as indexTools.js doctor) — the old 'L0' clamp made
+  // clampLevel rewrite an L4 verdict to 'L0', yielding the impossible
+  // {stale:true, level:'L0'} pair and a "repair level L0" next_action.
   let guard = null;
   try {
-    guard = await guardLevel(rootDir, { maxLevel: 'L0' });
+    guard = await guardLevel(rootDir, { maxLevel: 'L4' });
   } catch {
     guard = null;
   }
@@ -169,7 +179,7 @@ export async function compileContext(projectRoot, task, options = {}) {
     stale,
   };
   if (stale) {
-    packet.next_actions.push(`ukit index refresh — snapshot stale (repair level ${guard?.recommendedLevel ?? 'L2'})`);
+    packet.next_actions.push(`ukit index refresh — snapshot stale (repair level ${guard.recommendedLevel})`);
   }
 
   // `none` mode: valid packet, empty evidence, reason recorded — never fabricate.
@@ -313,16 +323,39 @@ export async function compileContext(projectRoot, task, options = {}) {
     }
   }
 
-  // L2 read lane: attach excerpts to the top candidates only.
+  // Selection bookkeeping: `dropped` collects every packet-visible omission —
+  // read-lane refusals (out-of-tree paths), budget drops, and lane-suppressed
+  // anchors/relations. It lands verbatim in `packet.omitted` below.
+  const dropped = [];
+
+  // L2 read lane: attach excerpts to the top candidates only — reads are
+  // budget-gated so a candidate that cannot survive fitToBudget is never
+  // opened (C92-F-11). `reserved` mirrors the evidence budget: the item's own
+  // token cost when it can be carried bare, plus the excerpt once read. A
+  // dropped candidate's cost does NOT accumulate, matching fit()'s kept-only
+  // accounting. Read bound = (items that fit bare, in order) + one overflow
+  // probe — never the full candidate list.
   if (wantRead && level !== 'L0') {
+    let reserved = 0;
     for (const item of candidates) {
-      if (!item.path) continue;
+      // Defence in depth behind the retriever (C92-F-03): every escaping
+      // path is refused AND accounted for, even when the budget is spent.
+      if (item.path && !resolveProjectRelativePath(rootDir, item.path)) {
+        dropped.push({ what: item.path, why: 'out-of-tree' });
+        continue;
+      }
+      const bare = estimateTokens(item);
+      if (reserved + bare > requested) continue; // cannot fit even bare — fit drops it
+      if (!item.path) {
+        reserved += bare;
+        continue;
+      }
       const excerpt = await readExcerpt(rootDir, item.path);
       if (excerpt) item.excerpt = excerpt;
+      reserved += estimateTokens(item);
     }
   }
 
-  const dropped = [];
   const expandLanes = level !== 'L0';
   const fitted = fitToBudget(
     {
@@ -341,6 +374,12 @@ export async function compileContext(projectRoot, task, options = {}) {
     }
   }
   if (!expandLanes) {
+    // C92-F-07: peek suppresses BOTH lanes — anchors get the same `omitted`
+    // bookkeeping relations already had, so a peek packet is distinguishable
+    // from "the retriever found no anchors".
+    for (const anchor of result.anchors ?? []) {
+      dropped.push({ what: anchor?.path ?? 'anchor', why: 'budget' });
+    }
     for (const rel of result.relations ?? []) {
       dropped.push({ what: `${rel.from}→${rel.to}`, why: 'budget' });
     }
