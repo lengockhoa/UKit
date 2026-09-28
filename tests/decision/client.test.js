@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -295,6 +296,116 @@ describe('requestBatch', () => {
     const result = await client.requestBatch(batch);
     expect(result.status).toBe('invalid');
     expect(result.fallbackCode).toBe('malformed-question');
+  });
+});
+
+describe('requestBatch — deadline + retry budget (TASK-C91-011)', () => {
+  it('bounds a stalled response body by the deadline once headers arrived', async () => {
+    const transport = async () => ({
+      ok: true,
+      status: 200,
+      // Headers resolve but the body stream never completes.
+      text: () => new Promise(() => {}),
+    });
+    const client = makeClient({ transport });
+    const verdict = await Promise.race([
+      client.requestBatch({ ...makeBatch(), deadlineMs: 60 }),
+      new Promise((r) => setTimeout(() => r('HUNG'), 1000)),
+    ]);
+    expect(verdict).not.toBe('HUNG');
+    expect(verdict.status).toBe('timeout');
+    expect(verdict.fallbackCode).toBe('deadline-exceeded');
+  });
+
+  it('charges retries against the cumulative caller budget, not a fresh deadline', async () => {
+    let transportCalls = 0;
+    const transport = async (url, init) => {
+      transportCalls += 1;
+      if (transportCalls === 1) {
+        await new Promise((r) => setTimeout(r, 80));
+        throw new Error('ECONNRESET');
+      }
+      await new Promise((r) => setTimeout(r, 80));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [{ finish_reason: 'tool_calls', message: { tool_calls: [] } }],
+        }),
+      };
+    };
+    const client = makeClient({ transport });
+    const t0 = Date.now();
+    const result = await client.requestBatch({ ...makeBatch(), deadlineMs: 100 });
+    const elapsed = Date.now() - t0;
+    expect(transportCalls).toBe(2);
+    // Old code re-armed the full deadline per attempt → >=160ms + body read.
+    expect(elapsed).toBeLessThan(150);
+    expect(result.status).toBe('timeout');
+    expect(result.fallbackCode).toBe('deadline-exceeded');
+  });
+
+  it('fingerprints the bytes actually sent after a checkpoint fallback', async () => {
+    const bodies = [];
+    const transport = async (url, init) => {
+      bodies.push(init.body);
+      if (bodies.length === 1) {
+        return {
+          ok: false,
+          status: 400,
+          clone() {
+            return {
+              text: async () => JSON.stringify({
+                error: { code: 'model_not_found', message: 'no such model' },
+              }),
+            };
+          },
+        };
+      }
+      return okResponse([toolCall('route.intent-kind.v1', { value: 'fix' })]);
+    };
+    const client = makeClient({ transport });
+    const result = await client.requestBatch(makeBatch());
+    expect(result.status).toBe('accepted');
+    expect(bodies).toHaveLength(2);
+    const sentFingerprint = createHash('sha256')
+      .update(bodies[1])
+      .digest('hex')
+      .slice(0, 16);
+    const staleFingerprint = createHash('sha256')
+      .update(bodies[0])
+      .digest('hex')
+      .slice(0, 16);
+    expect(sentFingerprint).not.toBe(staleFingerprint);
+    expect(result.requestFingerprint).toBe(sentFingerprint);
+  });
+
+  it('joins multi-frame SSE tool_call deltas into one completion', async () => {
+    const frames = [
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"route.intent-kind.v1","arguments":"{\\"val"}}]}}]}',
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ue\\":\\"fix\\"}"}}]}}]}',
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}',
+      'data: [DONE]',
+      '',
+    ].join('\n');
+    const transport = async () => ({ ok: true, status: 200, text: async () => frames });
+    const client = makeClient({ transport });
+    const result = await client.requestBatch(makeBatch());
+    expect(result.status).toBe('accepted');
+    expect(result.answers[0]).toMatchObject({ value: 'fix', validationStatus: 'valid' });
+  });
+
+  it('returns malformed-response for SSE frames that cannot join — no hang', async () => {
+    const frames = [
+      'data: not-json-at-all',
+      'data: [DONE]',
+      '',
+    ].join('\n');
+    const transport = async () => ({ ok: true, status: 200, text: async () => frames });
+    const client = makeClient({ transport });
+    const result = await client.requestBatch(makeBatch());
+    expect(result.status).toBe('invalid');
+    expect(result.fallbackCode).toBe('malformed-response');
   });
 });
 

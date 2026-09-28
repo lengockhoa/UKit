@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { runDecision } from '../../src/cli/commands/decision.js';
 
 const execFileAsync = promisify(execFile);
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -74,5 +75,39 @@ describe('ukit decision', () => {
 
   it('rejects an unknown scheme', async () => {
     await expect(run(['--key', 'k', '--scheme', 'bearer'])).rejects.toMatchObject({ code: 1 });
+  });
+});
+
+describe('ukit decision — flag values + tmp write (TASK-C91-011)', () => {
+  it('--key --status errors instead of storing the flag as the key', async () => {
+    // Seed a lane file; a flag-eating parser would overwrite the key with
+    // the literal string '--status'.
+    await run(['--key', 'real-key-0123']);
+    const before = await fs.readFile(lanePath(), 'utf8');
+
+    await expect(run(['--key', '--status'])).rejects.toMatchObject({ code: 1 });
+    expect(await fs.readFile(lanePath(), 'utf8')).toBe(before);
+  });
+
+  it('--base-url --status errors instead of storing the flag as the URL', async () => {
+    await expect(run(['--base-url', '--status'])).rejects.toMatchObject({ code: 1 });
+    await expect(fs.stat(lanePath())).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('a trailing value-flag with no value errors instead of silently ignoring it', async () => {
+    await expect(run(['--key'])).rejects.toMatchObject({ code: 1 });
+    await expect(fs.stat(lanePath())).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('concurrent writes in the same process never collide on the tmp name', async () => {
+    const calls = await Promise.allSettled([
+      runDecision({ projectRoot: tmpDir, homeDir: tmpDir, argv: ['--key', 'k1-000000'] }),
+      runDecision({ projectRoot: tmpDir, homeDir: tmpDir, argv: ['--key', 'k2-000000'] }),
+    ]);
+    const failures = calls.filter((c) => c.status === 'rejected');
+    expect(failures).toHaveLength(0);
+    // Whichever write landed last, the lane file is a well-formed gateway file.
+    const lane = await readLane();
+    expect(['k1-000000', 'k2-000000']).toContain(lane.UKIT_DECISION_API_KEY);
   });
 });

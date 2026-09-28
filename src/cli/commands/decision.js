@@ -51,11 +51,25 @@ function printUsage(stream = console.log) {
 
 function parseArgs(argv) {
   const out = { setUnic: false, clear: false, status: false };
+  // Value-taking flags must not swallow the NEXT flag: `--key --status` used
+  // to write the literal string '--status' into gatewayDecision.json.
+  const takeValue = (i, flag) => {
+    const value = argv[i + 1];
+    if (value === undefined || value.startsWith('-')) {
+      return { error: `${flag} requires a value` };
+    }
+    return { value };
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--base-url') out.baseUrl = argv[++i];
-    else if (a === '--key') out.key = argv[++i];
-    else if (a === '--scheme') out.scheme = argv[++i];
+    if (a === '--base-url' || a === '--key' || a === '--scheme') {
+      const taken = takeValue(i, a);
+      if (taken.error) return { error: taken.error };
+      if (a === '--base-url') out.baseUrl = taken.value;
+      else if (a === '--key') out.key = taken.value;
+      else out.scheme = taken.value;
+      i += 1;
+    }
     else if (a === '--set-unic') out.setUnic = true;
     else if (a === '--clear') out.clear = true;
     else if (a === '--status') out.status = true;
@@ -74,7 +88,7 @@ async function readGatewayFile(filePath) {
 
 async function writeGatewayFile(filePath, json) {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
-  const tmp = `${filePath}.tmp-${process.pid}`;
+  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   await fs.writeFile(tmp, JSON.stringify(json, null, 2) + '\n', { mode: 0o600 });
   await fs.rename(tmp, filePath);
 }

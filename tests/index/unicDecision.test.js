@@ -7,6 +7,7 @@
 // redacted decisions.tsv receipt row when a shadow batch is attempted.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -623,5 +624,169 @@ describe('unic-decision.mjs main-gate — symlinked invocation', () => {
     });
     expect(run.status).toBe(1);
     expect(run.stderr).toContain('unic-decision:');
+  });
+});
+
+describe('unic-decision.mjs requestBatch — deadline + retry budget (TASK-C91-011)', () => {
+  const env = {
+    UKIT_DECISION_BASE_URL: 'https://unic.example.test',
+    UKIT_DECISION_API_KEY: 'tok',
+  };
+  const batch = () => ({
+    batchId: 'b1',
+    statePacket: { stateVersion: 1, taskClass: 'fix' },
+    questions: QUESTIONS,
+  });
+  const textResponse = (text) => ({ ok: true, status: 200, text: async () => text });
+  const config = {
+    decisionPlane: {
+      enabled: true,
+      checkpoints: {
+        default: 'laya-multilingual',
+        english: 'laya-en',
+        unknownLanguage: 'laya-auto',
+      },
+    },
+  };
+
+  it('bounds a stalled response body by the deadline once headers arrived', async () => {
+    const { requestBatch } = await loadCliModule();
+    const transport = async () => ({
+      ok: true,
+      status: 200,
+      // Headers resolve but the body stream never completes.
+      text: () => new Promise(() => {}),
+    });
+    const verdict = await Promise.race([
+      requestBatch(
+        { ...batch(), deadlineMs: 60 },
+        { transport, env, projectRoot: workRoot, homeDir },
+      ),
+      new Promise((r) => setTimeout(() => r('HUNG'), 1000)),
+    ]);
+    expect(verdict).not.toBe('HUNG');
+    expect(verdict.status).toBe('timeout');
+    expect(verdict.fallbackCode).toBe('deadline-exceeded');
+  });
+
+  it('charges retries against the cumulative caller budget, not a fresh deadline', async () => {
+    const { requestBatch } = await loadCliModule();
+    let transportCalls = 0;
+    const transport = async () => {
+      transportCalls += 1;
+      if (transportCalls === 1) {
+        await new Promise((r) => setTimeout(r, 80));
+        return { ok: false, status: 500, text: async () => '{}' };
+      }
+      await new Promise((r) => setTimeout(r, 80));
+      return textResponse(JSON.stringify(okResponse([])));
+    };
+    const t0 = Date.now();
+    const result = await requestBatch(
+      { ...batch(), deadlineMs: 100 },
+      { transport, env, projectRoot: workRoot, homeDir },
+    );
+    const elapsed = Date.now() - t0;
+    expect(transportCalls).toBe(2);
+    // Old code re-armed the full deadline per attempt → >=160ms + body read.
+    expect(elapsed).toBeLessThan(150);
+    expect(result.status).toBe('timeout');
+    expect(result.fallbackCode).toBe('deadline-exceeded');
+  });
+
+  it('fingerprints the bytes actually sent after a checkpoint fallback', async () => {
+    const { requestBatch } = await loadCliModule();
+    const bodies = [];
+    const transport = async (url, init) => {
+      bodies.push(init.body);
+      if (bodies.length === 1) {
+        return {
+          ok: false,
+          status: 400,
+          clone() {
+            return {
+              text: async () => JSON.stringify({
+                error: { code: 'model_not_found', message: 'no such model' },
+              }),
+            };
+          },
+        };
+      }
+      return textResponse(JSON.stringify(okResponse([
+        toolCall('route.intent-kind.v1', { value: 'mutation' }),
+        toolCall('route.rigor.v1', { value: 2 }),
+      ])));
+    };
+    const result = await requestBatch(batch(), {
+      transport, env, config, projectRoot: workRoot, homeDir,
+    });
+    expect(result.status).toBe('accepted');
+    expect(bodies).toHaveLength(2);
+    const sentFingerprint = createHash('sha256')
+      .update(bodies[1])
+      .digest('hex')
+      .slice(0, 16);
+    const staleFingerprint = createHash('sha256')
+      .update(bodies[0])
+      .digest('hex')
+      .slice(0, 16);
+    expect(sentFingerprint).not.toBe(staleFingerprint);
+    expect(result.requestFingerprint).toBe(sentFingerprint);
+  });
+
+  it('joins multi-frame SSE tool_call deltas into one completion', async () => {
+    const { requestBatch } = await loadCliModule();
+    const frames = [
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"route.intent-kind.v1","arguments":"{\\"val"}}]}}]}',
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ue\\":\\"mutation\\"}"}}]}}]}',
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_2","type":"function","function":{"name":"route.rigor.v1","arguments":"{\\"value\\":2}"}}]},"finish_reason":"tool_calls"}]}',
+      'data: [DONE]',
+      '',
+    ].join('\n');
+    const transport = async () => textResponse(frames);
+    const result = await requestBatch(batch(), {
+      transport, env, projectRoot: workRoot, homeDir,
+    });
+    expect(result.status).toBe('accepted');
+    const intent = result.answers.find((a) => a.decisionKey === 'route.intent-kind.v1');
+    expect(intent).toMatchObject({ value: 'mutation', validationStatus: 'valid' });
+  });
+
+  it('returns malformed-response for SSE frames that cannot join — no hang', async () => {
+    const { requestBatch } = await loadCliModule();
+    const frames = 'data: not-json-at-all\ndata: [DONE]\n';
+    const transport = async () => textResponse(frames);
+    const result = await requestBatch(batch(), {
+      transport, env, projectRoot: workRoot, homeDir,
+    });
+    expect(result.status).toBe('invalid');
+    expect(result.fallbackCode).toBe('malformed-response');
+  });
+
+  it('health probe cancels the response body so the keep-alive socket is freed', async () => {
+    const { runHealthProbe } = await loadCliModule();
+    let cancelled = false;
+    const transport = async () => ({
+      ok: true,
+      status: 200,
+      body: { cancel: async () => { cancelled = true; } },
+      text: async () => '{}',
+    });
+    const result = await runHealthProbe({
+      transport, env, projectRoot: workRoot, homeDir,
+    });
+    expect(result.status).toBe('ok');
+    expect(cancelled).toBe(true);
+  });
+
+  it('rejects stdin batches over the byte cap without accumulating them', async () => {
+    const overLimit = 'x'.repeat(1.5 * 1024 * 1024);
+    const run = runCli([], {
+      input: overLimit,
+      env: { UKIT_TEST_ROOT: workRoot, HOME: homeDir, USERPROFILE: homeDir },
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('exceeds');
+    expect(run.stderr).not.toContain('expected a batch JSON');
   });
 });
