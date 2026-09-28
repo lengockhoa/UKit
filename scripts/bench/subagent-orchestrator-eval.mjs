@@ -53,7 +53,7 @@ import {
   QUALITY_SCORE_FLOOR,
 } from '../../src/core/agentRuntime/evaluation.js';
 import { UNKNOWN } from './decision-runtime-metrics.mjs';
-import { promote, promotionCriteriaFor, PROMOTION_STAGE_ORDER } from '../../src/core/agentRuntime/promotion.js';
+import { promote, PROMOTION_STAGE_ORDER } from '../../src/core/agentRuntime/promotion.js';
 import { readEvidence } from '../../src/core/agentRuntime/shadowRun.js';
 import { inspectRuntimeConfig } from '../../src/core/runtimeConfig.js';
 

@@ -129,6 +129,7 @@ const SEMANTIC_PRIVACY = Object.freeze({
   'outcome.observed': 'internal',
   'anomaly.detected': 'internal',
   'telemetry.crashed': 'internal',
+  'subagent.usage': 'internal',
 });
 const SEMANTIC_NAMES = new Set(Object.keys(SEMANTIC_PRIVACY));
 

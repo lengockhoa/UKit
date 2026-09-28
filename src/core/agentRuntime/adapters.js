@@ -772,7 +772,12 @@ export async function ingestResultEnvelope({
   const v = validateResultEnvelope(envelope);
   if (!v.valid) return { ok: false, code: 'invalid_envelope', errors: v.errors };
 
-  const refs = [...envelope.evidenceRefs, ...envelope.artifactRefs];
+  // Review fix (C89 R1): claim-level evidenceRefs were schema-validated but
+  // never resolved — a 'complete' envelope with all claim evidence missing
+  // would still report complete. Resolve every declared ref through the same
+  // bounded loop; failures land in unresolvedRefs and downgrade status.
+  const claimRefs = (envelope.claims ?? []).flatMap((claim) => claim.evidenceRefs ?? []);
+  const refs = [...envelope.evidenceRefs, ...envelope.artifactRefs, ...claimRefs];
   const resolvedRefs = [];
   const unresolvedRefs = [...envelope.unresolved];
   for (const ref of refs.slice(0, MAX_ENVELOPE_REFS)) {

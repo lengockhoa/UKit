@@ -351,6 +351,32 @@ describe('ingestResultEnvelope', () => {
     }
   });
 
+  it('claim-level evidenceRefs are resolved too — missing claim evidence downgrades complete→partial', async () => {
+    const res = await ingestResultEnvelope({
+      config: enabledConfig,
+      runRoot: dir,
+      caller,
+      envelope: {
+        version: 1,
+        status: 'complete',
+        summary: 'claims done',
+        claims: [
+          {
+            statement: 'fix shipped',
+            evidenceRefs: [{ path: path.join(dir, 'never-written.md'), sha256: '0'.repeat(64), runId: 'run-a' }],
+          },
+        ],
+        evidenceRefs: [],
+        artifactRefs: [],
+        unresolved: [],
+        provenance: { producer: 'child' },
+      },
+    });
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe('partial');
+    expect(res.unresolvedRefs.length).toBeGreaterThan(0);
+  });
+
   it('envelope refs carrying an escape path are never read', async () => {
     const res = await ingestResultEnvelope({
       config: enabledConfig,
