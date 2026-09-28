@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.1 - 2026-09-28
+
+Republish of 3.4.0 — npm staged-version E409 limbo (same content, version bump only).
+
 ## 3.4.0 - 2026-09-28
 
 **Playbook system + subagent orchestrator.** Handoff cycles C84–C89 shipped the
