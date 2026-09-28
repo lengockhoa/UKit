@@ -32,6 +32,8 @@ import path from 'node:path';
 
 import { withFileLock } from '../fileOps.js';
 
+import { writeRunArtifact } from './artifacts.js';
+
 import {
   CONTRACT_VERSION,
   OPERATION_STATES,
@@ -664,4 +666,82 @@ export async function resolveRunArtifact(ref, { runRoot, caller } = {}) {
   const out = { bytes, sha256 };
   if (ref.truncated === true) out.truncated = true;
   return out;
+}
+
+// --- C89-006: context-manifest persistence (SPEC §7) ------------------------
+// `persistContextManifestRef` lands a built ContextManifest inside the
+// existing journal + artifact machinery: the full manifest goes to the run
+// directory as a checksummed artifact (original retrievable through
+// `resolveRunArtifact` for authorized callers) and a compact `context.manifest`
+// event records only the ref + selection counts in safePayload — item
+// bodies never ride the journal, so secrets stay behind the ref boundary.
+
+const CONTEXT_MANIFEST_EVENT = 'context.manifest';
+const CONTEXT_MANIFEST_PRODUCER = 'ukit-context-manifest';
+const MANIFEST_NAME_RE = /[^A-Za-z0-9._-]/g;
+
+/**
+ * Persist a ContextManifest as a run artifact and journal a compact
+ * `context.manifest` event against `operationId`.
+ *
+ * Commit order: artifact first, then the event — a crash between them leaves
+ * an orphaned artifact (harmless), never an event pointing at a missing
+ * original.
+ *
+ * @param {string} dir store root (same layout as appendEvent)
+ * @param {object} args `{manifest, operationId, runId?, eventId?, now?}`
+ * @returns {Promise<{seq:number, manifestRef:object}>}
+ * @throws {EventStoreError} 'malformed_manifest' before any I/O; journal
+ *   errors propagate typed from appendEvent.
+ */
+export async function persistContextManifestRef(dir, {
+  manifest,
+  operationId,
+  runId,
+  eventId,
+  now,
+} = {}) {
+  const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+  if (!isPlain(manifest) || manifest.version !== 1 || !Array.isArray(manifest.items)
+    || typeof operationId !== 'string' || operationId === '') {
+    throw new EventStoreError('malformed_manifest', 'manifest must be a v1 ContextManifest');
+  }
+  const effectiveRunId = isNonEmptyString(runId)
+    ? runId
+    : (isNonEmptyString(manifest.runId) ? manifest.runId : operationId);
+
+  const bytes = Buffer.from(JSON.stringify(manifest), 'utf8');
+  const name = `context-manifest-${operationId.replace(MANIFEST_NAME_RE, '_')}.json`;
+  const artRef = await writeRunArtifact(dir, name, bytes);
+  // Tag the ref for this run so cross-run resolution is denied at the
+  // resolveRunArtifact boundary (never read, never leaked).
+  const manifestRef = { ...artRef, runId: effectiveRunId, version: 1 };
+
+  const cursor = await loadCursor(dir, operationId);
+  const event = {
+    eventId: isNonEmptyString(eventId)
+      ? eventId
+      : `ctx-manifest-${operationId}-${crypto.randomUUID()}`,
+    operationId,
+    seq: cursor.lastSeq + 1,
+    eventType: CONTEXT_MANIFEST_EVENT,
+    observedAt: typeof now === 'function' ? now() : new Date().toISOString(),
+    producerVersion: CONTEXT_MANIFEST_PRODUCER,
+    contractVersion: CONTRACT_VERSION,
+    privacyClass: 'internal',
+    artifactRefs: [artRef.path],
+    safePayload: {
+      runId: effectiveRunId,
+      mode: isNonEmptyString(manifest.mode) ? manifest.mode : 'unknown',
+      policyVersion: isNonEmptyString(manifest.policyVersion)
+        ? manifest.policyVersion : 'unknown',
+      itemCount: manifest.items.length,
+      includedCount: manifest.items.filter((i) => i && i.included === true).length,
+      excludedCount: manifest.items.filter((i) => i && i.included !== true).length,
+      tokensUsed: Number.isInteger(manifest.tokensUsed) ? manifest.tokensUsed : null,
+      manifestRef,
+    },
+  };
+  const { seq } = await appendEvent(dir, event);
+  return { seq, manifestRef };
 }

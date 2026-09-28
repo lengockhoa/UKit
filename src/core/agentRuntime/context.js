@@ -1,4 +1,5 @@
-// Bounded runtime-context compiler (G5 / TASK-002).
+// Bounded runtime-context compiler (G5 / TASK-002) + subagent context
+// manifest builder (C89-006 / SPEC §7).
 // Pure module: no I/O, no runtimeConfig reads, no adapter/gate imports.
 // Compiles goal / verified state / evidence / memory records into a frozen
 // BoundedContext under a hard byte budget that includes framing and
@@ -10,7 +11,9 @@
 // ineligible records are excluded (omitted with the policy reason), and
 // eligible-but-unverified records are labeled 'unverified' and quoted —
 // never injected as instruction.
+import crypto from 'node:crypto';
 
+import { validateTaskContract } from './contract.js';
 import { eligible } from '../memory/policy.js';
 
 const STALE_MS = 15 * 60 * 1000; // default freshness window for evidence
@@ -145,5 +148,346 @@ export function compileRuntimeContext({
       included: Object.freeze(included),
       omitted: Object.freeze(omitted),
     }),
+  };
+}
+
+// --- C89-006: subagent ContextManifest (SPEC §7, FR-05) ---------------------
+// `buildSubagentContext` selects isolated/curated context for a delegated
+// role from caller-supplied candidates and emits a traceable manifest:
+// every include/exclude carries reason + provenance + a deterministic token
+// estimate, required contract fields are never dropped by size pressure,
+// sensitive/secret refs are redacted before any retrieval runs, exact
+// duplicates collapse while keeping lineage (sourceRefs), and a requested
+// `fork` is honestly labeled `fork_unavailable` until a host probe proves
+// real state inheritance — a summary copy is never a fork.
+//
+// The builder stays pure: it performs no fs/config/adapter access itself.
+// Optional original verification is injected through `resolveOriginal`
+// (wired to eventStore.resolveRunArtifact by callers that need it);
+// persistence is eventStore.persistContextManifestRef, not this module.
+
+const MANIFEST_VERSION = 1;
+export const CONTEXT_MANIFEST_POLICY_VERSION = 'context-selection.v1';
+
+// Deterministic local estimator (chars/4, min 1) — matches the codebase
+// convention without importing the I/O-bearing token module.
+function estimateTokens(value) {
+  const text = String(value ?? '');
+  if (!text) return 0;
+  return Math.max(1, Math.ceil(text.length / 4));
+}
+
+const isNonEmptyStr = (v) => typeof v === 'string' && v.length > 0;
+const isPlainRec = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+// Fingerprint an item's content exactly (SPEC §7: exact dedupe only first —
+// semantic pruning is deferred). Items with no content fall back to the ref.
+function fingerprintOf(ref, text) {
+  const payload = text != null && text !== '' ? text : `<no-content:${ref}>`;
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+const KNOWN_MODES = Object.freeze(['isolated', 'curated', 'fork']);
+
+function forkCellStatus(hostCapabilities) {
+  return hostCapabilities?.capabilities?.fork?.status ?? null;
+}
+
+/**
+ * Assemble a subagent ContextManifest (SPEC §7).
+ *
+ * @param {object} args
+ * @param {object} args.taskContract TaskContract v1 (validateTaskContract
+ *   enforced at this boundary — a malformed contract gets no context).
+ * @param {string} args.role child role; defaults to taskContract.role.
+ * @param {string} [args.mode] 'isolated'|'curated'|'fork'; defaults to
+ *   taskContract.contextMode then 'curated'. 'fork' resolves
+ *   'fork_unavailable' unless hostCapabilities proves real inheritance.
+ * @param {Array<object>} [args.candidates] parent state/evidence/memory
+ *   candidates. Fields: ref, content|text, required, kind, audience,
+ *   sensitivity ('sensitive' → redacted), provenance, observedAt, ttlMs,
+ *   memoryRecord (routed through memory/policy eligible()), artifactRef
+ *   (resolved via resolveOriginal when supplied).
+ * @param {object} [args.hostCapabilities] probeSubagentCapabilities result.
+ * @param {object} [args.policyContext] {projectId, projectAliases,
+ *   includeUser} for memory eligible().
+ * @param {Function} [args.resolveOriginal] async (artifactRef) →
+ *   {ok:true,sha256?}|{status:'unavailable',reason} — injected resolver;
+ *   availability checks run AFTER sensitivity eligibility so secrets are
+ *   never fetched.
+ * @param {number} [args.budgetTokens] advisory cap: optional items that do
+ *   not fit are excluded 'over_budget'; required items are never dropped —
+ *   an exceedance flips manifest.overBudget instead (quality > budget).
+ * @param {string} [args.runId] parent run id; defaults taskContract.id.
+ * @param {number} [args.now] clock for staleness checks.
+ * @returns {Promise<{ok:true, mode:'isolated'|'curated'|'fork_unavailable'|'fork',
+ *   manifest:object, contextRefs:string[]}|{ok:false, code:string, errors?:string[]}>}
+ */
+export async function buildSubagentContext({
+  taskContract,
+  role,
+  mode,
+  candidates,
+  hostCapabilities,
+  policyContext = {},
+  resolveOriginal = null,
+  budgetTokens = null,
+  runId,
+  now,
+} = {}) {
+  if (taskContract === undefined || taskContract === null) {
+    return { ok: false, code: 'malformed_input' };
+  }
+  const contractVerdict = validateTaskContract(taskContract);
+  if (!contractVerdict.valid) {
+    return { ok: false, code: 'invalid_contract', errors: contractVerdict.errors };
+  }
+  if (candidates != null && !Array.isArray(candidates)) {
+    return { ok: false, code: 'malformed_input' };
+  }
+
+  const effectiveRole = isNonEmptyStr(role) ? role : taskContract.role;
+  const requestedMode = mode ?? taskContract.contextMode ?? 'curated';
+  if (!KNOWN_MODES.includes(requestedMode)) {
+    return { ok: false, code: 'malformed_input' };
+  }
+
+  // Fork honesty (SPEC §7): a real fork exists only where a host probe proves
+  // state inheritance; everything else is the curated fallback labeled
+  // 'fork_unavailable' — copying a short summary is never labeled fork.
+  const effectiveMode = requestedMode === 'fork'
+    ? (forkCellStatus(hostCapabilities) === 'supported' ? 'fork' : 'fork_unavailable')
+    : requestedMode;
+
+  const effectiveRunId = isNonEmptyStr(runId) ? runId : taskContract.id;
+  const nowMs = typeof now === 'number' ? now : Date.now();
+  const budget = Number.isInteger(budgetTokens) && budgetTokens >= 0
+    ? budgetTokens
+    : null;
+
+  const items = [];
+  const pushItem = (entry) => {
+    items.push(Object.freeze(entry));
+    return entry;
+  };
+  const exclude = (ref, reason, extra = {}) =>
+    pushItem({
+      ref,
+      included: false,
+      reason,
+      tokenEstimate: estimateTokens(extra.text ?? ref),
+      provenance: extra.provenance ?? 'unknown',
+      ...(extra.detail != null ? { detail: extra.detail } : {}),
+    });
+
+  // Required contract-derived items first: objective / scope / constraints /
+  // expectedOutput / stopConditions / evidenceRequirement / knownFacts are
+  // the acceptance boundary and are never droppable by size pressure.
+  const contractItem = (ref, text, provenance = 'task-contract') =>
+    pushItem({
+      ref,
+      included: true,
+      reason: 'required_contract',
+      tokenEstimate: estimateTokens(text),
+      provenance,
+      fingerprint: fingerprintOf(ref, text),
+    });
+
+  contractItem('contract:objective', taskContract.objective);
+  for (const [i, p] of (taskContract.scope?.include ?? []).entries()) {
+    contractItem(`contract:scope-include:${i}`, `scope include: ${p}`);
+  }
+  for (const [i, p] of (taskContract.scope?.exclude ?? []).entries()) {
+    contractItem(`contract:scope-exclude:${i}`, `scope exclude: ${p}`);
+  }
+  (taskContract.constraints ?? []).forEach((c, i) => {
+    contractItem(`contract:constraint:${i}`, `constraint: ${c}`);
+  });
+  contractItem('contract:expected-output', taskContract.expectedOutput);
+  if (taskContract.evidenceRequirement != null) {
+    contractItem('contract:evidence-requirement', taskContract.evidenceRequirement);
+  }
+  (taskContract.stopConditions ?? []).forEach((s, i) => {
+    contractItem(`contract:stop-condition:${i}`, `stop: ${s}`);
+  });
+  (taskContract.knownFacts ?? []).forEach((f, i) => {
+    contractItem(`contract:known-fact:${i}`, f.statement, f.source);
+  });
+
+  const memContext = {
+    projectId: isNonEmptyStr(policyContext.projectId) ? policyContext.projectId : null,
+    projectAliases: Array.isArray(policyContext.projectAliases)
+      ? policyContext.projectAliases
+      : undefined,
+    includeUser: policyContext.includeUser === true,
+    now: nowMs,
+  };
+
+  const seenFingerprints = new Map(); // fingerprint → first ref (lineage)
+  let tokensUsed = items.reduce((n, i) => n + i.tokenEstimate, 0);
+  let overBudget = budget != null && tokensUsed > budget;
+
+  for (const [idx, cand] of (candidates ?? []).entries()) {
+    const ref = isNonEmptyStr(cand?.ref) ? cand.ref : `candidate:${idx}`;
+    const provenance = isNonEmptyStr(cand?.provenance)
+      ? cand.provenance
+      : isNonEmptyStr(cand?.source) ? cand.source : 'unknown';
+    const text = typeof cand?.content === 'string' ? cand.content
+      : typeof cand?.text === 'string' ? cand.text : null;
+    const tokenEstimate = estimateTokens(text ?? ref);
+
+    if (!isPlainRec(cand) || !isNonEmptyStr(cand.ref)) {
+      exclude(ref, 'malformed_candidate', { text, provenance });
+      continue;
+    }
+    // Secrets never reach the child — redact before any original resolution
+    // so the resolver never fetches bytes it must not see.
+    if (cand.sensitivity === 'sensitive' || cand.artifactRef?.sensitivity === 'sensitive') {
+      exclude(ref, 'redacted', { text, provenance });
+      continue;
+    }
+    if (cand.memoryRecord != null) {
+      const verdict = eligible(cand.memoryRecord, memContext);
+      if (!verdict.ok) {
+        exclude(ref, verdict.reason, { text, provenance });
+        continue;
+      }
+    }
+    // Cross-run refs are out of scope for this child — deny before resolve.
+    if (isNonEmptyStr(cand.artifactRef?.runId) && cand.artifactRef.runId !== effectiveRunId) {
+      exclude(ref, 'cross_run', { text, provenance });
+      continue;
+    }
+    // Verify the original when a resolver is wired: a missing or
+    // checksum-changed original is marked invalid, never presented as
+    // current, and never silently omitted.
+    if (typeof resolveOriginal === 'function' && isPlainRec(cand.artifactRef)) {
+      let resolved = null;
+      try {
+        resolved = await resolveOriginal(cand.artifactRef);
+      } catch {
+        resolved = null;
+      }
+      if (resolved == null || resolved.status === 'unavailable') {
+        const reason = resolved?.reason;
+        const marked = reason === 'checksum_mismatch' || reason === 'bytes_mismatch'
+          ? 'stale_original'
+          : 'original_unavailable';
+        exclude(ref, marked, { text, provenance, detail: reason ?? 'unresolved' });
+        continue;
+      }
+    }
+    if (typeof cand.observedAt === 'number') {
+      const ttl = typeof cand.ttlMs === 'number' ? cand.ttlMs : STALE_MS;
+      if (nowMs - cand.observedAt > ttl) {
+        exclude(ref, 'stale', { text, provenance });
+        continue;
+      }
+    }
+    if (cand.audience != null) {
+      const aud = Array.isArray(cand.audience) ? cand.audience : [cand.audience];
+      if (!aud.includes(effectiveRole)) {
+        exclude(ref, 'audience_mismatch', { text, provenance });
+        continue;
+      }
+    }
+    // Isolated lanes (SPEC §6 reviewer default) receive requirements / diffs /
+    // tests / evidence — implementer narrative is out by construction.
+    if (effectiveMode === 'isolated' && cand.kind === 'narrative' && cand.required !== true) {
+      exclude(ref, 'isolated_excludes_narrative', { text, provenance });
+      continue;
+    }
+
+    const fingerprint = fingerprintOf(ref, text);
+
+    if (cand.required === true) {
+      pushItem({
+        ref,
+        included: true,
+        reason: 'required',
+        tokenEstimate,
+        provenance,
+        fingerprint,
+      });
+      tokensUsed += tokenEstimate;
+      if (budget != null && tokensUsed > budget) overBudget = true;
+      seenFingerprints.set(fingerprint, ref);
+      continue;
+    }
+
+    // Unknown relevance preserves the item (SPEC §7): the default action is
+    // include, so ambiguous candidates are carried with provenance intact.
+    const prior = seenFingerprints.get(fingerprint);
+    if (prior != null) {
+      // Exact-duplicate collapse — lineage kept on both sides.
+      const kept = items.find((i) => i.ref === prior);
+      const merged = {
+        ...kept,
+        sourceRefs: Object.freeze([...(kept.sourceRefs ?? []), ref]),
+      };
+      items[items.indexOf(kept)] = Object.freeze(merged);
+      exclude(ref, 'duplicate', { text, provenance, detail: `of:${prior}` });
+      continue;
+    }
+    if (budget != null && tokensUsed + tokenEstimate > budget) {
+      exclude(ref, 'over_budget', { text, provenance });
+      continue;
+    }
+    const entry = {
+      ref,
+      included: true,
+      reason: 'relevant',
+      tokenEstimate,
+      provenance,
+      fingerprint,
+    };
+    if (cand.memoryRecord != null
+      && cand.memoryRecord.verified !== true
+      && cand.memoryRecord.trust_tier !== 'verified') {
+      entry.label = 'unverified';
+    }
+    pushItem(entry);
+    seenFingerprints.set(fingerprint, ref);
+    tokensUsed += tokenEstimate;
+  }
+
+  const contextRefs = Object.freeze(
+    items.filter((i) => i.included).map((i) => i.ref),
+  );
+  const excludedCandidates = Object.freeze(
+    items.filter((i) => !i.included).map((i) => i.ref),
+  );
+
+  // Source fingerprint: deterministic over what was fed in — requested mode,
+  // run binding, and the candidate ref set — so manifests can be compared
+  // across identical inputs without trusting a regenerated build.
+  const sourceFingerprint = crypto.createHash('sha256').update(JSON.stringify({
+    runId: effectiveRunId,
+    requestedMode,
+    refs: (candidates ?? []).map((c, i) =>
+      isNonEmptyStr(c?.ref) ? c.ref : `candidate:${i}`),
+  })).digest('hex');
+
+  const manifest = {
+    version: MANIFEST_VERSION,
+    runId: effectiveRunId,
+    mode: effectiveMode,
+    policyVersion: CONTEXT_MANIFEST_POLICY_VERSION,
+    // No shipped host exposes prompt-assembly control — the manifest is an
+    // advisory selection, never a claim about the child's actual prompt.
+    enforcement: 'advisory',
+    items: Object.freeze(items),
+    excludedCandidates,
+    tokensUsed,
+    overBudget,
+    sourceFingerprint,
+  };
+  if (effectiveMode !== requestedMode) manifest.requestedMode = requestedMode;
+
+  return {
+    ok: true,
+    mode: effectiveMode,
+    manifest: Object.freeze(manifest),
+    contextRefs,
   };
 }
