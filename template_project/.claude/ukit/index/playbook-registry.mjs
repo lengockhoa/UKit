@@ -17,7 +17,6 @@
 // Parity is locked by tests/consistency/registryParity.test.js.
 
 import fs from 'node:fs/promises';
-import fsSync from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,12 +76,14 @@ const AUTONOMOUS_TRIGGER_RE = /\b(finish (?:this|the) backlog|bounded (?:long )?
 const RELEASE_TRIGGER_RE = /\b(publish|ship it|release|bump (?:the )?version|deploy|cut a release|tag (?:the )?release)\b/i;
 const HANDOFF_CYCLE_TRIGGER_RE = /\b(handoff|multi[- ]?task cycle|task pipeline|execute the plan|worktree)\b/i;
 
-// session-pickup discriminator needs the resumable-record check.
-function hasResumableRecord(projectRoot) {
+// session-pickup discriminator needs the resumable-record check. ASYNC scan
+// (W3-PB2): the resolve path runs inside hook processes where a sync
+// readdirSync parks the event loop and can starve the hook self-deadline.
+async function hasResumableRecord(projectRoot) {
   if (!projectRoot) return false;
   try {
     const runsDir = path.join(projectRoot, '.ukit', 'storage', 'runs');
-    const entries = fsSync.readdirSync(runsDir, { withFileTypes: true });
+    const entries = await fs.readdir(runsDir, { withFileTypes: true });
     return entries.some((entry) => entry.isFile() && entry.name.endsWith('.json'));
   } catch {
     return false;
@@ -288,7 +289,7 @@ function matchFirst(text, regexes) {
   return -1;
 }
 
-function buildRouteSignals({
+async function buildRouteSignals({
   signalText,
   executionMode,
   escalationTriggers,
@@ -357,7 +358,7 @@ function buildRouteSignals({
     testHarness: TEST_HARNESS_RE.test(signalText),
     measurable: /\d/.test(signalText) || MEASURABLE_RE.test(signalText),
     dataMove: DATA_MOVE_RE.test(signalText),
-    hasResumableRecord: hasResumableRecord(projectRoot),
+    hasResumableRecord: await hasResumableRecord(projectRoot),
     // BL-026 review fix: ask to convert/author a skill — beats defect verbs in
     // the same sentence ("make this repeated fix flow a skill").
     skillAsk: SKILL_ASK_RE.test(signalText),
@@ -375,14 +376,17 @@ const MEASURABLE_RE = /\b(latency|baseline|benchmark|profile|cpu|memory|heap|tak
 // REQUIRED — a registry file without them is malformed (FR-007), where the
 // workflow-policy loader tolerates filename-stem ids.
 function parsePlaybookMeta(raw, filePath) {
-  if (!raw.startsWith('---\n')) {
+  // W3-PB1: normalize CRLF before fence matching — a Windows-authored
+  // frontmatter block is still frontmatter, not malformed.
+  const text = String(raw).replace(/\r\n/g, '\n');
+  if (!text.startsWith('---\n')) {
     return null;
   }
-  const fenceIndex = raw.indexOf('\n---', 3);
+  const fenceIndex = text.indexOf('\n---', 3);
   if (fenceIndex === -1) {
     return null; // unterminated frontmatter
   }
-  const metaText = raw.slice(4, fenceIndex);
+  const metaText = text.slice(4, fenceIndex);
   const meta = {};
   for (const line of metaText.split('\n')) {
     const match = line.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
@@ -407,7 +411,7 @@ function parsePlaybookMeta(raw, filePath) {
   if (lanes.length === 0) {
     return null;
   }
-  const body = raw.slice(fenceIndex + 4).replace(/^\n/, '');
+  const body = text.slice(fenceIndex + 4).replace(/^\n/, '');
   if (body.trim() === '') {
     return null; // empty body → not a playbook
   }
@@ -552,7 +556,7 @@ export async function resolvePlaybookId({
       ...(Array.isArray(escalationTriggers) ? escalationTriggers : []),
       ...deriveEscalationTriggers(floor),
     ])];
-    const signals = buildRouteSignals({
+    const signals = await buildRouteSignals({
       signalText,
       executionMode,
       escalationTriggers: mergedTriggers,

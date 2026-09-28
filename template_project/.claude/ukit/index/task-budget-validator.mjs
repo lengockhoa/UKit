@@ -27,6 +27,12 @@ const VERIFICATION_MINUTE_TABLE = Object.freeze({
   'node scripts/release/verify-release.mjs': 2,
 });
 
+// W3-05: `yarn test` / `yarn vitest run` with NO file args runs the entire
+// suite — the single most expensive verification command a task can carry.
+// Estimating it at 0 let verification-heavy tasks slip maxVerificationMinutes;
+// floor it at the release-core cost.
+const WHOLE_SUITE_MINUTES = 3;
+
 export function estimateVerificationMinutes(commands) {
   if (!Array.isArray(commands)) return 0;
   let total = 0;
@@ -46,7 +52,7 @@ export function estimateVerificationMinutes(commands) {
       const runIdx = tokens.indexOf('run');
       const tail = runIdx >= 0 ? tokens.slice(runIdx + 1) : tokens.slice(2);
       const fileArgs = tail.filter((t) => !t.startsWith('-') && t.length > 0);
-      total += fileArgs.length * 0.5;
+      total += fileArgs.length === 0 ? WHOLE_SUITE_MINUTES : fileArgs.length * 0.5;
       continue;
     }
     total += 1;

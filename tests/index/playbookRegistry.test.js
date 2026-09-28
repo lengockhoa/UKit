@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
@@ -348,5 +349,46 @@ describe('SUB_PLAYBOOK_WORKGROUP (C88 FR-009)', () => {
     const record = records.find((r) => r.playbookId === 'totally-custom');
     expect(record).toBeTruthy();
     expect(record.workGroup).toBeNull();
+  });
+});
+
+describe('C91-018 (W3-PB1/PB2): frontmatter robustness + async hook path', () => {
+  it('case 5 (payload): CRLF frontmatter registers instead of being flagged malformed', async () => {
+    const crlf = '---\r\nid: bug-fix\r\nlanes: [find-cause]\r\n---\r\nwindows-authored body\r\n';
+    await writePlaybook(userPlaybooksDir, 'bug-fix.md', crlf);
+    const records = await loadRegistry({ projectRoot, homeDir, builtinDir });
+    const record = records.find((r) => r.playbookId === 'bug-fix');
+    expect(record).toBeTruthy();
+    expect(record.frontmatterValid).toBe(true);
+    expect(record.lanes).toEqual(['find-cause']);
+    expect(record.workGroup).toBe('bug-fix');
+  });
+
+  it('case 2 (regression): route resolution never calls sync readdirSync — async scan only', async () => {
+    // Seed a resumable run record so the session-pickup discriminator has to
+    // scan .ukit/storage/runs — a sync readdirSync there would block the hook
+    // event loop (W3-PB2).
+    const runsDir = path.join(projectRoot, '.ukit', 'storage', 'runs');
+    await fs.mkdir(runsDir, { recursive: true });
+    await fs.writeFile(path.join(runsDir, 'run-1.json'), '{"taskId":"T-1"}\n', 'utf8');
+    await writePlaybook(builtinPlaybooksDir, 'session-pickup.md',
+      `${VALID_FRONTMATTER('session-pickup', '[local-fix, local-build]')}resume body\n`);
+
+    const spy = vi.spyOn(fsSync, 'readdirSync');
+    try {
+      const resolution = await resolvePlaybookId({
+        promptText: 'làm tiếp',
+        executionMode: 'local-fix',
+        escalationTriggers: [],
+        projectRoot,
+        homeDir,
+        builtinDir,
+      });
+      expect(resolution.playbookId).toBe('session-pickup');
+      expect(resolution.workGroup).toBe('session-pickup');
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

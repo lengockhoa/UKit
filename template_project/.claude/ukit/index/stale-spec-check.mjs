@@ -85,6 +85,11 @@ function formatRisk(risk) {
   return risk.labels.length > 0 ? risk.labels.join(',') : 'low';
 }
 
+function getReplaceAll(payload = {}) {
+  const value = payload.tool_input?.replace_all ?? payload.replace_all;
+  return value === true || value === 'true';
+}
+
 export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {} } = {}) {
   const config = await readRuntimeSafePatchConfig(projectRoot);
   if (config.enabled === false) {
@@ -167,16 +172,21 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
   }
 
   const occurrence = countOccurrences(profile.text, oldString);
-  if (occurrence.count === 1) {
+  if (occurrence.count === 1 || (occurrence.count > 1 && getReplaceAll(payload))) {
+    // W3-04: replace_all:true is an explicit whole-file replace of every match —
+    // a multi-match old_string is the contract, not ambiguity.
+    const replaceAll = occurrence.count > 1;
     return {
       status: 'ok',
-      specStatus: 'exact',
+      specStatus: replaceAll ? 'replace-all' : 'exact',
       file: resolved.relative,
       risk,
       profile: publicTextProfile(profile),
       line: lineNumberForIndex(profile.text, occurrence.indexes[0]),
+      ...(replaceAll ? { matchCount: occurrence.count } : {}),
     };
   }
+
 
   const code = occurrence.count === 0 ? 'stale-spec' : 'ambiguous-spec';
   const message = occurrence.count === 0
@@ -238,7 +248,7 @@ async function main() {
   if (args.json) {
     process.stdout.write(`${JSON.stringify(result)}\n`);
   } else if (result.status === 'ok') {
-    process.stdout.write(`[ukit-safe-patch] spec=exact file=${result.file} line=${result.line} risk=${formatRisk(result.risk)}\n`);
+    process.stdout.write(`[ukit-safe-patch] spec=${result.specStatus || 'exact'} file=${result.file} line=${result.line} risk=${formatRisk(result.risk)}${result.matchCount ? ` matches=${result.matchCount}` : ''}\n`);
   } else if (result.status === 'warn') {
     process.stderr.write(`[ukit-safe-patch] ${result.message}\n`);
   }

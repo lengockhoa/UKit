@@ -255,9 +255,11 @@ describe('estimateVerificationMinutes — `yarn test <files>` alias (B2)', () =>
     expect(estimateVerificationMinutesTwin(commands)).toBe(2.5);
   });
 
-  it('case 2 — yarn test with zero file args contributes 0, not the 1-minute fallback', () => {
-    expect(estimateVerificationMinutes(['yarn test'])).toBe(0);
-    expect(estimateVerificationMinutesTwin(['yarn test'])).toBe(0);
+  it('case 2 — bare `yarn test` runs the whole suite and estimates > 0 (W3-05)', () => {
+    // Zero file args = full vitest suite, not "no work": a 0 estimate let
+    // verification-heavy tasks slip the maxVerificationMinutes budget.
+    expect(estimateVerificationMinutes(['yarn test'])).toBeGreaterThan(0);
+    expect(estimateVerificationMinutesTwin(['yarn test'])).toBe(estimateVerificationMinutes(['yarn test']));
   });
 
   it('case 3 — unrelated runners keep their 1-minute fallback', () => {
