@@ -332,6 +332,50 @@ describe('deriveRouteFields — fast-path eligibility boundary', () => {
   });
 });
 
+// C91-022 (W3-TR1/TR2): mid-path api/ segments earn the public-contract floor,
+// and the fast-path shared-impact veto consults the same target that earned the
+// "local" check (primaryTargets[0] when no explicit targetFile is known).
+describe('deriveRouteFields — api floor + fast-path veto consistency', () => {
+  const config = stageOnConfig();
+
+  it('a mid-path api/ segment earns the public-contract floor', () => {
+    const fields = deriveRouteFields({
+      promptText: 'rename the handler',
+      targetFile: 'src/v2/api/users.js',
+      executionMode: 'local-fix',
+      config,
+    });
+    expect(fields.riskFloor.floor).toBe('high-risk');
+    expect(fields.riskFloor.codes).toContain('public-contract');
+  });
+
+  it('a shared-impact primaryTarget trips the same veto that grants locality', () => {
+    const fields = deriveRouteFields({
+      promptText: 'rename the label',
+      targetFile: null,
+      executionMode: 'tiny-fix',
+      verificationRecommendation: { commands: ['npm test -- tests/x.test.js'] },
+      contextPreview: { primaryTargets: ['.claude/hooks/skill-router.sh'] },
+      config,
+    });
+    expect(fields.fastPath.eligible).toBe(false);
+    expect(fields.fastPath.suppressed).toEqual([]);
+  });
+
+  it('a local primaryTarget still fast-paths (unchanged)', () => {
+    const fields = deriveRouteFields({
+      promptText: 'rename the label',
+      targetFile: null,
+      executionMode: 'tiny-fix',
+      verificationRecommendation: { commands: ['npm test -- tests/x.test.js'] },
+      contextPreview: { primaryTargets: ['src/pages/AdminHome.js'] },
+      config,
+    });
+    expect(fields.fastPath.eligible).toBe(true);
+    expect(fields.fastPath.suppressed).toEqual(['design', 'smart', 'subagents', 'broad-verify']);
+  });
+});
+
 describe('deriveRouteFields — stage gating stays byte-identical when off', () => {
   const allOffConfig = () => ({
     ...buildDefaultRuntimeConfig(),

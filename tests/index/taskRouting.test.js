@@ -118,6 +118,34 @@ describe('deriveTaskRoute', () => {
     expect(route.verificationRecommendation).toBeNull();
   });
 
+  it('parses index artifacts once per unchanged fingerprint, not once per routed prompt', async () => {
+    await createSkill('testing-quality');
+    await fs.mkdir(path.join(tmpDir, 'src'), { recursive: true });
+    await fs.mkdir(path.join(tmpDir, '.cache', 'index'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, 'src/app.js'), 'export function app() { return true; }\n', 'utf8');
+    // Sentinel artifact: only the health probe JSON-parses arbitrary *.json
+    // files — resolveContext loads named artifacts, so readFile calls on this
+    // path isolate probe passes exactly.
+    const sentinelPath = path.join(tmpDir, '.cache', 'index', 'zz-probe-sentinel.json');
+    await fs.writeFile(sentinelPath, '{ "ok": true }\n', 'utf8');
+
+    const readSpy = vi.spyOn(fs, 'readFile');
+    try {
+      for (let i = 0; i < 10; i += 1) {
+        await deriveTaskRoute({
+          rootDir: tmpDir,
+          promptText: 'Add tests for app',
+          targetFile: 'src/app.js',
+        });
+      }
+    } finally {
+      const sentinelReads = readSpy.mock.calls
+        .filter(([filePath]) => String(filePath) === sentinelPath)
+        .length;
+      readSpy.mockRestore();
+      expect(sentinelReads).toBe(1);
+    }
+  });
   it('routes prompt + target into matching skills, indexed context, and a targeted next verification step', async () => {
     await createSkill('debugging-toolkit');
     await createSkill('testing-quality');

@@ -167,9 +167,9 @@ export const V3_ROUTE_CORPUS = [
     prompt: 'Fix the failing login timeout bug and trace why the session is undefined',
     targetFile: 'src/api/auth/login.js',
     expectedMode: 'find-cause',
-    expectedRiskFloor: 'none',
+    expectedRiskFloor: 'high-risk',
     expectedFastPathEligible: false,
-    notes: 'no floor-raising signal — api/ under src/ is not a public-contract root',
+    notes: 'C91-022 (W3-TR1): mid-path api/ now earns the public-contract floor',
   },
   {
     name: 'en find-cause flaky test',

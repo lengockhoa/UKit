@@ -2452,6 +2452,29 @@ function normalizeRelativeFile(rootDir, rawFilePath) {
   return trimmed.replace(/^\.\/+/, '').replaceAll('\\', '/');
 }
 
+// C91-022 (W3-TR3): the probe stays a health check but must not re-parse ~23MB
+// of index artifacts on every routed prompt. Results are cached per index-dir
+// fingerprint (entry names + mtime + size of each *.json artifact), so an
+// unchanged index costs O(#files) stats and zero parses; any artifact change
+// shifts the fingerprint and re-probes. The cache is bounded so long-running
+// hosts probing many roots never grow it without limit.
+const INDEX_PROBE_CACHE_MAX = 64;
+const indexProbeCache = new Map();
+
+async function fingerprintIndexDir(indexDir, entries) {
+  const jsonEntries = entries.filter((entry) => entry.endsWith('.json')).sort();
+  const parts = [];
+  for (const entry of jsonEntries) {
+    try {
+      const stat = await fs.stat(path.join(indexDir, entry));
+      parts.push(`${entry}:${stat.mtimeMs}:${stat.size}`);
+    } catch {
+      parts.push(`${entry}:missing`);
+    }
+  }
+  return parts.join('|');
+}
+
 async function findUnreadableIndexArtifact(rootDir) {
   const indexDir = path.join(rootDir, '.cache', 'index');
   let entries;
@@ -2461,6 +2484,13 @@ async function findUnreadableIndexArtifact(rootDir) {
     return null;
   }
 
+  const fingerprint = await fingerprintIndexDir(indexDir, entries);
+  const cacheKey = `${indexDir}\0${fingerprint}`;
+  if (indexProbeCache.has(cacheKey)) {
+    return indexProbeCache.get(cacheKey);
+  }
+
+  let unreadable = null;
   for (const entry of entries) {
     if (!entry.endsWith('.json')) {
       continue;
@@ -2469,11 +2499,16 @@ async function findUnreadableIndexArtifact(rootDir) {
     try {
       JSON.parse(await fs.readFile(path.join(indexDir, entry), 'utf8'));
     } catch (error) {
-      return new Error(`${entry}: ${error?.message ?? String(error)}`);
+      unreadable = new Error(`${entry}: ${error?.message ?? String(error)}`);
+      break;
     }
   }
 
-  return null;
+  if (indexProbeCache.size >= INDEX_PROBE_CACHE_MAX) {
+    indexProbeCache.clear();
+  }
+  indexProbeCache.set(cacheKey, unreadable);
+  return unreadable;
 }
 
 async function pathExists(filePath) {

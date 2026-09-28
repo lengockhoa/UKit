@@ -7,7 +7,21 @@ const TEMPLATE_FILES = [
   'trigger-accuracy-template.md',
 ];
 
+// C91-022 (W3-skill): skillName becomes a path segment — reject traversal and
+// separators before path.join so `../../x` can never escape docs/skill-audits.
+function isValidSkillName(skillName) {
+  return typeof skillName === 'string'
+    && skillName.trim().length > 0
+    && skillName !== '.'
+    && !skillName.includes('..')
+    && !skillName.includes('/')
+    && !skillName.includes('\\');
+}
+
 export function getAuditDir(rootDir, skillName) {
+  if (!isValidSkillName(skillName)) {
+    throw new Error(`invalid skill name: ${JSON.stringify(skillName)} — expected a plain directory name without path separators or ".."`);
+  }
   return path.join(rootDir, 'docs', 'skill-audits', skillName);
 }
 

@@ -456,7 +456,7 @@ export function deriveRiskFloor({
     codes.push('shared-impact');
   }
   if (
-    /(^|\/)(package\.json|manifests\/|.*\.d\.ts$|(^|\/)api\/|openapi|swagger)/i.test(target)
+    /(^|\/)(package\.json|manifests\/|.*\.d\.ts$|api\/|openapi|swagger)/i.test(target)
     || /\b(public api|breaking change|api contract|semver)\b/i.test(signalText)
   ) {
     codes.push('public-contract');
@@ -561,14 +561,19 @@ export function deriveFastPath({
     return null;
   }
   const reasons = (riskFloor.codes ?? []).filter((code) => FAST_PATH_REASON_CODES.has(code));
-  const hasLocalTarget = Boolean(targetFile) || contextPreview?.primaryTargets?.length === 1;
+  // C91-022 (W3-TR2): the shared-impact veto must consult the same target that
+  // granted locality — the explicit targetFile, else the single primaryTarget.
+  const localTarget = targetFile || (contextPreview?.primaryTargets?.length === 1
+    ? contextPreview.primaryTargets[0]
+    : null);
+  const hasLocalTarget = Boolean(localTarget);
   const hasBoundedVerification = (verificationRecommendation?.commands?.length ?? 0) > 0
     || buildExecutionContract(executionMode)?.verificationPolicy === 'minimal-or-targeted';
   const eligible = FAST_PATH_MODES.has(executionMode)
     && hasLocalTarget
     && riskFloor.floor === 'none'
     && hasBoundedVerification
-    && !isSharedImpactFile(targetFile);
+    && !isSharedImpactFile(localTarget);
   return {
     eligible,
     suppressed: eligible ? [...FAST_PATH_SUPPRESSED] : [],

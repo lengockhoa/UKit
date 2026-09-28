@@ -70,6 +70,42 @@ describe('initSkillAudit', () => {
     expect(status.latest.phase).toBe('RED');
   });
 });
+describe('skillName sanitization (C91-022)', () => {
+  it.each([
+    '../../escape',
+    '..',
+    '../x',
+    'nested/skill',
+    'back\\slash',
+    '.',
+    '   ',
+  ])('rejects %s without writing outside the audits dir', async (skillName) => {
+    await expect(
+      initSkillAudit({ rootDir: tmpDir, skillName }),
+    ).rejects.toThrow(/invalid skill name/i);
+
+    // The audits dir was never created for a rejected name.
+    await expect(
+      fs.stat(path.join(tmpDir, 'docs', 'skill-audits')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    // And nothing escaped to tmpDir/docs itself.
+    await expect(fs.stat(path.join(tmpDir, 'docs'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('recordAuditEntry rejects traversal before any write', async () => {
+    await expect(
+      recordAuditEntry({ rootDir: tmpDir, skillName: '../x', entry: { phase: 'RED' } }),
+    ).rejects.toThrow(/invalid skill name/i);
+    await expect(
+      fs.stat(path.join(tmpDir, 'docs')),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it('initSkillAudit still accepts a normal kebab-case name', async () => {
+    const result = await initSkillAudit({ rootDir: tmpDir, skillName: 'my-skill' });
+    expect(result.auditDir).toBe(path.join(tmpDir, 'docs', 'skill-audits', 'my-skill'));
+  });
+});
 
 describe('recordAuditEntry / statusSkillAudit round-trip', () => {
   it('appends entries and reports the latest plus open rationalizations', async () => {

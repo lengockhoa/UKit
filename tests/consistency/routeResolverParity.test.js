@@ -184,6 +184,22 @@ describe('route-resolver.mjs derives identical fields (behavioral parity)', () =
       lastExplicitUserPromptText: 'update this shared hook',
       config: stageOnConfig,
     },
+    {
+      // C91-022 (W3-TR1): mid-path api/ segment earns the public-contract floor.
+      promptText: 'rename the handler',
+      targetFile: 'src/v2/api/users.js',
+      executionMode: 'local-fix',
+      config: stageOnConfig,
+    },
+    {
+      // C91-022 (W3-TR2): shared-impact primaryTargets[0] must trip the same
+      // veto that grants locality when no explicit targetFile is known.
+      promptText: 'rename the label',
+      executionMode: 'tiny-fix',
+      verificationRecommendation: { commands: ['npm test -- tests/x.test.js'] },
+      contextPreview: { primaryTargets: ['.claude/hooks/skill-router.sh'] },
+      config: stageOnConfig,
+    },
     { promptText: 'fix the guard', config: buildDefaultRuntimeConfig() },
   ];
 
