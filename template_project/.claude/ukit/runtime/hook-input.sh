@@ -233,26 +233,61 @@ const matchBrace = (s, open) => {
   }
   return -1;
 };
-// Find `"key"` used as an object key inside region [lo, hi); returns the index
-// of its `:` or -1. A bare `"key"` inside a string value cannot produce this
-// shape (its quotes are escaped), and non-key uses lack the `:` — both are
-// skipped by scanning forward.
+// Index of the closer matching the `{`/`[` at `open` (string-aware, mixed
+// brackets), or -1 when unclosed/mismatched. A strict mismatch also aborts:
+// depth bookkeeping past it would be meaningless.
+const matchEnclosure = (s, open) => {
+  const stack = [];
+  for (let i = open; i < s.length; i += 1) {
+    const c = s[i];
+    if (c === '"') {
+      const end = scanStringEnd(s, i);
+      if (end === -1) return -1;
+      i = end;
+      continue;
+    }
+    if (c === '{' || c === '[') { stack.push(c); continue; }
+    if (c === '}' || c === ']') {
+      const top = stack.pop();
+      if ((c === '}' && top !== '{') || (c === ']' && top !== '[')) return -1;
+      if (stack.length === 0) return i;
+    }
+  }
+  return -1;
+};
+// BUG-C90-14 (FR-002): find `"key"` at THIS object's depth inside [lo, hi) —
+// the region bounds are the parent object's braces, so every candidate here is
+// top-level by construction. A same-named key inside a NESTED value (object or
+// array) must be skipped structurally, never matched: the previous flat
+// indexOf scan let `{"nested":{"command":"echo hi"},"command":"rm -rf /"}`
+// salvage "echo hi" instead of the real outer field (fail-open on the deny
+// gates). Returns the index of the key's `:` or -1.
 const findKey = (s, key, lo, hi) => {
   const needle = `"${key}"`;
-  let pos = s.indexOf(needle, lo);
-  while (pos !== -1 && pos < hi) {
-    const colon = skipWs(s, pos + needle.length);
-    if (colon < hi && colon < s.length && s[colon] === ':') {
-      const prev = pos - 1;
-      const pc = prev >= 0 ? s[prev] : '';
-      if (prev < 0 || pc === '{' || pc === ',' || isWs(pc)) return colon;
+  for (let i = lo; i < hi; i += 1) {
+    const c = s[i];
+    if (c === '"') {
+      if (s.startsWith(needle, i)) {
+        const colon = skipWs(s, i + needle.length);
+        if (colon < hi && s[colon] === ':') return colon;
+      }
+      const end = scanStringEnd(s, i);
+      if (end === -1) return -1; // truncated string — nothing provable beyond
+      i = end;
+      continue;
     }
-    pos = s.indexOf(needle, pos + 1);
+    if (c === '{' || c === '[') {
+      const close = matchEnclosure(s, i);
+      if (close === -1 || close >= hi) return -1;
+      i = close;
+    }
   }
   return -1;
 };
 
-let regionLo = 0;
+// The scan region is INSIDE the current object: [lo, hi) bounds the braces, so
+// start after the opening `{` (data[0] === '{' is guaranteed above).
+let regionLo = 1;
 let regionHi = data.length;
 for (let k = 0; k < dotted.length; k += 1) {
   const colon = findKey(data, dotted[k], regionLo, regionHi);

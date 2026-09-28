@@ -128,6 +128,14 @@ const HAS_FORCE_RE = new RegExp(`(^|${SP})--force|(^|${SP})-[a-zA-Z]*f`, 'm');
 
 const basename = (token) => token.split('/').pop();
 
+// BUG-C90-04 (FR-001): a shell word is formed AFTER quote removal and
+// backslash escapes, so `r''m`, `r""m`, `r'm'`, `\rm` are all the single word
+// `rm`. Whitespace-splitting the raw text leaves those splices inside token[0]
+// and the literal 'rm' comparison below would silently pass them. Minimal
+// normalization only (strip ' " \, then basename) — this is not a shell
+// parser; every other token keeps its raw bytes.
+const normalizeExecWord = (token) => basename(token.replace(/['"\\]/g, ''));
+
 // ukit_canonical_path parity: realpath -m semantics — resolve the deepest
 // existing ancestor, append the lexical remainder; unresolvable -> '' (the
 // caller fails closed, never silently allows). UKIT_REALPATH_MISSING=1 (set by
@@ -196,7 +204,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   // its output cannot reach a shell — `echo "rm -rf /" | bash` executes the
   // quoted text, so it must never be scrubbed.
   const head = (command.trimStart().split(/\s+/)[0] || '');
-  const cmdHead = basename(head);
+  const cmdHead = normalizeExecWord(head);
   let scan = command;
   if (SAFE_TEXT_HEADS.has(cmdHead) && !PIPE_TO_SHELL_RE.test(command)) {
     scan = command.replace(/'[^']*'/g, "'Q'").replace(/"[^"]*"/g, '"Q"');
@@ -220,7 +228,7 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
     const segment = rawSegment;
     if (!segment) continue;
     const tokens = segment.trimStart().split(/\s+/).filter(Boolean);
-    if (basename(tokens[0] || '') !== 'rm') continue;
+    if (normalizeExecWord(tokens[0] || '') !== 'rm') continue;
 
     // flags: leading -x tokens until `--` or the first non-flag word.
     let hasR = false;

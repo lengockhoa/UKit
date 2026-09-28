@@ -91,6 +91,40 @@ describe('block-dangerous.sh', () => {
     expect(result.status).toBe(0);
   });
 
+  it('still allows a plain ls -la (no dangerous words)', () => {
+    const result = runHook('ls -la');
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('');
+    expect(result.stderr).not.toMatch(/BLOCKED/);
+  });
+
+  // ---------------------------------------------------------------------------
+  // BUG-C90-04 (FR-001): shell word-0 quote/backslash splices — `r''m`, `r""m`,
+  // `\rm` — all form the single shell word `rm`. The literal token comparison
+  // must normalize quotes/escapes before comparing, or the deny gate is a
+  // fail-open on exactly the destructive command it exists to stop.
+  // ---------------------------------------------------------------------------
+  it.each([
+    ["empty-quote splice r''m", "r''m -rf /tmp/x"],
+    ['empty-quote splice r""m', 'r""m -rf /tmp/x'],
+    ['backslash-splice \\rm', '\\rm -rf /tmp/x'],
+    ['interior backslash r\\m', 'r\\m -rf /tmp/x'],
+    ["splice as a later segment", "ls -la; r''m -rf /tmp/x"],
+  ])('blocks quote/escape-spliced rm word-0: %s', (_name, command) => {
+    const result = runHook(command);
+    expect(result.status).toBe(0);
+    // Denied either by the dangerous-pattern table (\rm still contains the
+    // literal "rm -rf /" substring) or by the normalized rm segment analysis.
+    expect(result.stderr).toMatch(/BLOCKED/);
+  });
+
+  it('still allows a quote-spliced rm targeting an allowlisted dir', () => {
+    const result = runHook("r''m -rf node_modules");
+    expect(result.status).toBe(0);
+    expect(result.stdout.trim()).toBe('');
+    expect(result.stderr).not.toMatch(/BLOCKED/);
+  });
+
   it('allows rm -rf of an allowlisted safe cleanup directory with a ./ prefix (./dist)', () => {
     const result = runHook('rm -rf ./dist');
     expect(result.status).toBe(0);
@@ -345,5 +379,18 @@ describe('block-dangerous.sh — truncated payload salvage (TASK-003)', () => {
     const line = report.stdout.split('\n').find((l) => l.trim().startsWith('{'));
     const dec = line ? JSON.parse(line) : null;
     expect(dec?.hookSpecificOutput?.permissionDecision).toBe('deny');
+  });
+
+  it('nested same-named key must not shadow tool_input.command (BUG-C90-14)', () => {
+    // Truncated payload: a nested object's `"command":"echo hi"` appears BEFORE
+    // the real top-level tool_input.command. Salvage must find the top-level
+    // field, not the first same-named key — else the gate scans `echo hi` and
+    // passes the dangerous command through.
+    const input = truncatedInput(
+      '{"tool_name":"Bash","tool_input":{"nested":{"command":"echo hi"},"command":"rm -rf /"}',
+    );
+    const result = runRaw(input);
+    expect(result.status).toBe(0);
+    expect(decision(result)?.hookSpecificOutput?.permissionDecision).toBe('deny');
   });
 });

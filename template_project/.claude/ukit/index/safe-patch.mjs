@@ -54,7 +54,10 @@ export async function applySafePatch({ projectRoot = process.cwd(), filePath, an
     throw new Error('Patch old text is outside the bounded anchor window.');
   }
 
-  const nextText = beforeProfile.text.replace(oldForProfile, newForProfile);
+  // BUG-C90-01 (FR-003): the string form of .replace treats $-sequences in the
+  // replacement as patterns ($&, $', $`, $1, $<name>) — a function replacer
+  // returns the new text verbatim, so `${x}`/`$&` land literally in the file.
+  const nextText = beforeProfile.text.replace(oldForProfile, () => newForProfile);
   await writeTextWithProfile(resolved.absolute, nextText, beforeProfile);
   const afterProfile = await analyzeTextFile(resolved.absolute);
 

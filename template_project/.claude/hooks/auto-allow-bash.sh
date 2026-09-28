@@ -107,7 +107,16 @@ fi
 
 BIN_BASENAME=$(basename "$BIN")
 
-if [[ "$BIN" =~ ^(rm|sudo|dd|mkfs|shutdown|reboot|halt|poweroff|chown|killall|pkill)$ ]]; then
+if [[ "$BIN_BASENAME" =~ ^(rm|sudo|dd|mkfs|shutdown|reboot|halt|poweroff|chown|killall|pkill)$ ]]; then
+  exit 0
+fi
+
+# W2-D02: wrapper executables launch an arbitrary operand (a command string or
+# another binary), so minting Bash(<wrapper>:*) allows anything they can run.
+# They are NOT in the token-skip list above: skipping would resolve BIN to the
+# operand token (`timeout 30 ls` → BIN=30, `ssh host ls` → BIN=host) and mint a
+# nonsense wildcard rule. Deny outright and fall back to the permission prompt.
+if [[ "$BIN_BASENAME" =~ ^(eval|nice|timeout|xargs|ssh|su|chroot|docker|sudo|doas|watch|stdbuf|noglob)$ ]]; then
   exit 0
 fi
 

@@ -135,6 +135,29 @@ describe('safe patch protocol helpers', () => {
     expect(afterText).not.toMatch(/[^\r]\n/);
   });
 
+  it('safe-patch writes newString containing $-sequences verbatim (BUG-C90-01)', async () => {
+    const filePath = path.join(tmpDir, 'snippet.js');
+    const beforeText = 'const marker = "BEFORE";\nconst rest = 1;\n';
+    await fs.writeFile(filePath, beforeText, 'utf8');
+
+    // Every $-sequence String.replace treats specially: $& (match), $' (after),
+    // $` (before), $1 (group — empty here), plus a bare ${x} template fragment.
+    // The patch tool must write them all literally, not pattern-substitute.
+    const literal = `const re = "$&$'$\`$1\${x}";`;
+    runNode(SAFE_PATCH, [
+      '--file', 'snippet.js',
+      '--anchor', 'marker',
+      '--old', '"BEFORE"',
+      '--new', literal,
+      '--json',
+    ]);
+
+    const after = await fs.readFile(filePath, 'utf8');
+    expect(after).toContain(literal);
+    expect(after).not.toContain('BEFORE');
+    expect(after).toContain('const rest = 1;');
+  });
+
   it('anchor-search reports unique, ambiguous, and missing anchors without trusting line numbers', async () => {
     await fs.writeFile(
       path.join(tmpDir, 'app.js'),

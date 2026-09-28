@@ -235,6 +235,103 @@ describe('auto-allow-bash hook', () => {
     expect(settingsExists).toBe(false);
   });
 
+  // C91-002 W2-D01: the denylist must test the resolved basename, not the raw
+  // BIN token — `/bin/rm`, `./rm`, and `/usr/bin/sudo` used to slip past the
+  // `rm|sudo|…` check and mint persistent wildcard allow rules.
+  it('does not auto-allow path-qualified denied binaries', async () => {
+    for (const command of [
+      '/bin/rm -rf dist',
+      './rm file.txt',
+      '/usr/bin/sudo ls',
+    ]) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+    }
+
+    const settingsExists = await pathExists(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settingsExists).toBe(false);
+  });
+
+  // C91-002 W2-D02: wrapper executables launch an arbitrary operand, so a
+  // `Bash(<wrapper>:*)` rule would allow anything they can run. Skipping them
+  // like `time|command|env` is also wrong — the operand is not a local binary
+  // (`timeout 30 ls` would mint `Bash(30:*)`, `ssh host ls` → `Bash(host:*)`).
+  // They must be denied outright so nothing is minted at all.
+  it('does not mint rules for wrapper executables or their operands', async () => {
+    for (const command of [
+      'eval "ls -la"',
+      'nice -n 5 ls',
+      'timeout 30 ls',
+      'xargs rm',
+      'ssh host ls',
+      'su root -c ls',
+      'chroot /tmp/jail ls',
+      'docker run image',
+      'sudo ls',
+      'doas ls',
+      'watch ls',
+      'stdbuf -oL ls',
+      'noglob ls',
+    ]) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+    }
+
+    const settingsExists = await pathExists(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settingsExists).toBe(false);
+  });
+
+  it('still auto-allows a path-qualified allowed local script', async () => {
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: './deploy.sh' },
+      }),
+    });
+
+    const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settings.permissions.allow).toContain('Bash(./deploy.sh:*)');
+  });
+
+  it('stays allow-neutral for empty and assignment-only commands', async () => {
+    for (const command of ['', 'FOO=bar BAR=baz']) {
+      const result = runHookResult(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+      expect(result.status).toBe(0);
+    }
+
+    const settingsExists = await pathExists(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settingsExists).toBe(false);
+  });
+
   it('enforces max managed rule cap with LRU pruning', async () => {
     const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
     const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');

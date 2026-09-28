@@ -506,4 +506,26 @@ describe('hook-input.sh — ukit_salvage_tool_field (TASK-003)', () => {
     expect(r.rc).toBe(0);
     expect(r.value.trim()).toBe('Edit');
   });
+
+  it('finds the top-level key inside tool_input, not a nested same-named key (BUG-C90-14)', () => {
+    // The nested `"command":"echo hi"` is at a DEEPER depth inside tool_input
+    // than the real field; a flat indexOf scan would shadow the dangerous
+    // outer value with the benign inner one (fail-open on the deny gate).
+    const r = salvage(
+      '{"tool_input":{"nested":{"command":"echo hi"},"command":"rm -rf /"},"pad":"x',
+      'tool_input.command',
+    );
+    expect(r.rc).toBe(0);
+    expect(r.value.trim()).toBe('rm -rf /');
+  });
+
+  it('skips a same-named nested key inside an array value at the parent depth', () => {
+    // Depth-aware scan must also skip `[...]` enclosures, not just `{...}`.
+    const r = salvage(
+      '{"tool_input":{"list":[{"command":"echo hi"}],"command":"rm -rf /"},"pad":"x',
+      'tool_input.command',
+    );
+    expect(r.rc).toBe(0);
+    expect(r.value.trim()).toBe('rm -rf /');
+  });
 });
