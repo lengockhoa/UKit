@@ -190,6 +190,25 @@ export const DECISION_REGISTRY = Object.freeze([
     leasePolicy: 'none',
   },
   {
+    decisionKey: 'route.delegation-role.v1',
+    schemaVersion: 1,
+    family: 'route',
+    owner: 'taskRouting',
+    kind: 'choice',
+    // C89 TASK-005 (SPEC §6 FR-04): owner-bounded role pick inside the typed
+    // delegation advice shadow — the model may only answer from the
+    // deterministic shortlist the route already derived.
+    description: 'Delegation role for a delegated lane: retriever | reasoner | reviewer.',
+    candidatePolicy: 'owner-shortlist',
+    hardConstraints: ['lane-eligibility', 'risk-floor'],
+    probabilityPolicy: 'raw-label',
+    fallbackPolicy: 'deterministic-route',
+    telemetryClass: 'decision',
+    rolloutStage: 'off',
+    cacheSensitivity: 'none',
+    leasePolicy: 'none',
+  },
+  {
     decisionKey: 'route.rigor.v1',
     schemaVersion: 1,
     family: 'rigor',

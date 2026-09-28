@@ -1057,6 +1057,9 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     // BL-018: caller-injected seams — the in-process entry accepts a prior
     // emission (exhaustion check) and a stubbed decision/registrar for tests.
     escalationDecision: normalizedInput.escalationDecision ?? null,
+    // C89 TASK-005: typed delegation-advice consult seam (same {ask,
+    // appendReceipt, override} contract as src deriveTaskRoute).
+    roleAdviceDecision: normalizedInput.roleAdviceDecision ?? null,
     sessionId: normalizedInput.sessionId ?? null,
     indexGeneratedAtMs,
     historySignals,
@@ -1857,13 +1860,13 @@ export async function runRouteDecisionShadow({
   return receipt;
 }
 
-// BL-018 (SPEC FR-006): the fix-loop escalation's `ask` seam — one bounded
-// laneDeepening/verificationDepth batch through the same installed CLI the
-// shadow pass spawns. Unlike the shadow, the ESCALATION consumes the typed
-// answer (the deterministic policy already decided to escalate; the model
-// only picks the deeper lane). Every failure degrades to a typed
-// 'unavailable' result → deterministic fallback, never a throw.
-async function askFixLoopEscalationDecision({
+// BL-018 (SPEC FR-006): the bounded-question `ask` seam — one batch through
+// the installed unic-decision CLI (the same adapter the shadow pass spawns).
+// Shared by the fix-loop escalation (answer consumed) and the C89-005
+// role-advice consult (answer recorded as suggest-only shadow). Every failure
+// degrades to a typed 'unavailable' result → deterministic fallback, never a
+// throw.
+async function askUnicDecisionBatch({
   rootDir = process.cwd(),
   config = null,
   batch = null,
@@ -2101,6 +2104,10 @@ async function finalizeTaskRoute({
   // BL-018: injected decision/registrar seams — hook callers leave both null
   // (real adapter + real registry); tests stub them for deterministic lanes.
   escalationDecision = null,
+  // C89 TASK-005: injected seam for the typed delegation-advice consult
+  // ({ask, appendReceipt, override}); absent → the real unic-decision CLI
+  // spawn when the decision plane is enabled, else a typed local outcome.
+  roleAdviceDecision = null,
   useIndexedContext = true,
   previousContextSnapshot = null,
   recentOutputSnapshot = null,
@@ -2282,7 +2289,7 @@ async function finalizeTaskRoute({
       routeFingerprint,
       config: escalationConfig,
       ask: escalationDecision?.ask
-        ?? (({ batch }) => askFixLoopEscalationDecision({
+        ?? (({ batch }) => askUnicDecisionBatch({
           rootDir: absoluteRoot,
           config: escalationConfig,
           batch,
@@ -2328,6 +2335,34 @@ async function finalizeTaskRoute({
   });
   if (decisionShadow) {
     routeSummary.decisionPlane = decisionShadow;
+  }
+  // C89 TASK-005 (SPEC §6 FR-04): typed delegation advice consult — the
+  // optional unic-decision round only ever answers the owner-bounded role
+  // question through the installed CLI; the deterministic fields the route
+  // already carries stay authoritative, every failure records a typed
+  // advice.model outcome, and the decisions.tsv row lands via
+  // appendDecisionReceipt (never silent).
+  if (routeSummary?.delegationAdvice) {
+    try {
+      const roleAdviceAsk = roleAdviceDecision?.ask
+        ?? (resolveDecisionPlaneStage(escalationConfig) !== 'off'
+          ? (({ batch }) => askUnicDecisionBatch({
+              rootDir: absoluteRoot,
+              config: escalationConfig,
+              batch,
+            }))
+          : null);
+      await applyRoleAdviceConsult({
+        routeSummary,
+        config: escalationConfig,
+        ask: roleAdviceAsk,
+        appendReceipt: roleAdviceDecision?.appendReceipt
+          ?? ((receipt) => appendDecisionReceipt(absoluteRoot, receipt)),
+        override: roleAdviceDecision?.override ?? null,
+      });
+    } catch {
+      // Advisory consult — never fail or mutate the route over a shadow ask.
+    }
   }
   // M04.1 (TASK-007): stage-gated resumable-run emit. 'off' → null and nothing
   // else happens (byte-identical route); any other stage → the C10 record is
@@ -3312,6 +3347,265 @@ function deriveDelegationRecommendation({
 
   return null;
 }
+// --- C89 TASK-005 (SPEC §6 FR-04, §11): typed delegation advice (shadow) ------
+// Lockstep mirror of src/index/taskRouting.js — wraps the single route owner
+// (deriveDelegationRecommendation above); never a second router, never a
+// spawn path. Gated on `subagentOrchestrator.roleAdvice.stage`
+// ('off'/malformed → null, zero cost); any other stage emits the typed
+// advisory struct. The optional unic-decision consult
+// (applyRoleAdviceConsult) only ever answers an owner-bounded enum question;
+// deterministic fields stay authoritative and every failure records a typed
+// outcome on advice.model — never silent.
+const DELEGATION_ADVICE_POLICY_VERSION = 'role-advice.v1';
+const DELEGATION_ADVICE_DECISION_KEY = 'route.delegation-role.v1';
+// SPEC §6 initial role vocabulary — maps onto existing frontmatter agents,
+// no new agent file (retriever/reviewer reserved for role-bearing lanes;
+// C89-006 consumes role+contextMode only as advisory unless host-verified).
+const DELEGATION_ADVICE_ROLES = Object.freeze(['retriever', 'reasoner', 'reviewer']);
+const DELEGATION_ADVICE_CONTEXT_MODES = Object.freeze(['isolated', 'curated']);
+
+// Delegation hint → {role, contextMode, reasonCode}. The owner hints all carry
+// reasoning work; the noisy debug lane needs isolation from the noisy loop,
+// the plan/feature lanes need the curated indexed bundle.
+const DELEGATION_HINT_ROLES = Object.freeze({
+  'ukit-small-task-maintainer': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'small-task-maintenance' },
+  'subagent-driven-development': { role: 'reasoner', contextMode: 'curated', reasonCode: 'planned-batch-execution' },
+  'bug-debugger': { role: 'reasoner', contextMode: 'isolated', reasonCode: 'noisy-debug-loop' },
+  'feature-implementer': { role: 'reasoner', contextMode: 'curated', reasonCode: 'broad-implementation-lane' },
+});
+
+// Mirror of runtimeConfig.js resolveSubagentOrchestratorStage — resolves
+// `subagentOrchestrator.<key>.stage`; absent/malformed config or a bad key
+// resolves 'off' so a bad config can never promote a slice.
+function resolveSubagentOrchestratorStage(config = null, key = 'telemetry') {
+  if (typeof key !== 'string' || key.trim() === '') return 'off';
+  const node = config?.subagentOrchestrator?.[key];
+  const stage = node?.stage;
+  return ROUTE_SCHEMA_STAGES.has(stage) ? stage : 'off';
+}
+
+/**
+ * Typed delegation advice (SPEC §6 FR-04). Reads the deterministic
+ * `deriveDelegationRecommendation` verdict and annotates it as the typed
+ * shadow receipt {delegate, role, contextMode, confidence, reasonCodes,
+ * policyVersion, enforcement} — plus the audit fields hint/stage.
+ *
+ * `enforcement` is 'advisory' on every shipped host: this lane never spawns
+ * and C89-006 owns the host-capability check that could one day mark a lane
+ * 'enforced'. Trivial work resolves local by the deterministic fast path —
+ * the same `null` the owner returns, typed.
+ *
+ * @returns {object|null} null when the roleAdvice stage is off/malformed.
+ */
+export function deriveTypedDelegationAdvice({
+  activeSkills = [],
+  routingContext = {},
+  contextRecommendation = null,
+  verificationRecommendation = null,
+  autonomyLevel = 'balanced',
+  riskFloor = null,
+  config = null,
+} = {}) {
+  const stage = resolveSubagentOrchestratorStage(config, 'roleAdvice');
+  if (stage === 'off') {
+    return null;
+  }
+
+  const recommendation = deriveDelegationRecommendation({
+    activeSkills,
+    routingContext,
+    contextRecommendation,
+    verificationRecommendation,
+    autonomyLevel,
+  });
+
+  const hint = recommendation?.hint ?? null;
+  const reasonCodes = [];
+  if (routingContext.taskType === 'trivial') {
+    reasonCodes.push('trivial-fast-path');
+  } else if (hint && DELEGATION_HINT_ROLES[hint]) {
+    reasonCodes.push(DELEGATION_HINT_ROLES[hint].reasonCode);
+  } else if (recommendation) {
+    reasonCodes.push('owner-recommendation');
+  } else {
+    reasonCodes.push('no-delegation-signal');
+  }
+  if (riskFloor?.floor === 'high-risk') {
+    reasonCodes.push('risk-floor-high-risk');
+  }
+
+  const delegate = hint !== null;
+  let role = null;
+  let contextMode = null;
+  if (delegate) {
+    if (routingContext.executionMode === 'review-release') {
+      // SPEC §6: reviewer lanes default isolated — the reviewer receives the
+      // task requirements/diff/tests/evidence, not implementer narrative.
+      role = 'reviewer';
+      contextMode = 'isolated';
+      reasonCodes.push('review-release-lane');
+    } else {
+      const mapped = DELEGATION_HINT_ROLES[hint] ?? { role: 'reasoner', contextMode: 'curated' };
+      role = mapped.role;
+      contextMode = mapped.contextMode;
+    }
+  }
+
+  const confidence = routingContext.taskType === 'trivial'
+    ? 0.95
+    : delegate ? 0.9 : 0.6;
+
+  return {
+    delegate,
+    role,
+    contextMode,
+    confidence,
+    reasonCodes,
+    policyVersion: DELEGATION_ADVICE_POLICY_VERSION,
+    enforcement: 'advisory',
+    stage,
+    hint,
+  };
+}
+
+function delegationRiskFloorSignals(routeSummary) {
+  const codes = routeSummary?.riskFloor?.codes;
+  return Array.isArray(codes) ? codes : [];
+}
+
+/**
+ * Optional bounded consult + recorded override for the typed advice (SPEC §6).
+ * The unic-decision question is one owner-bounded choice over the role
+ * shortlist — enum-only, redacted, never tools/spawn. Any auth rejection,
+ * timeout, invalid or off-shortlist answer lands on `advice.model` as a typed
+ * outcome; the deterministic fields are never rewritten and no receipt write
+ * is silent (appendReceipt seam fires whenever a consult ran).
+ *
+ * The main-agent override is recorded verbatim (role + reason) when the role
+ * is in the enum — stored for the later accepting lane; it never mutates the
+ * deterministic advice. The hard risk floor is deterministic state on the
+ * advice itself, so conflicting model noise can never flip a local route.
+ *
+ * Returns true when the route was annotated (a consult ran or an override was
+ * recorded); false when no advice exists or the consult never ran.
+ */
+export async function applyRoleAdviceConsult({
+  routeSummary = null,
+  config = null,
+  ask = null,
+  appendReceipt = null,
+  override = null,
+  now = () => Date.now(),
+} = {}) {
+  const advice = routeSummary?.delegationAdvice;
+  if (!advice || typeof advice !== 'object') {
+    return false;
+  }
+
+  if (override && typeof override === 'object'
+    && DELEGATION_ADVICE_ROLES.includes(override.role)
+    && typeof override.reason === 'string' && override.reason.trim()) {
+    advice.override = { role: override.role, reason: override.reason.trim() };
+  }
+
+  const emit = (receipt) => {
+    if (typeof appendReceipt !== 'function') return;
+    try {
+      const pending = appendReceipt(receipt);
+      if (pending?.catch) pending.catch(() => {});
+    } catch {
+      // Receipt loss is advisory — the typed advice stands regardless.
+    }
+  };
+
+  // Local routes never consult — there is no role to suggest and the
+  // deterministic fast path needs no shadow annotation.
+  if (advice.delegate !== true || typeof advice.role !== 'string') {
+    return true;
+  }
+
+  // An explicit ask seam is the consult consent; the ambient path only builds
+  // a client when the decision plane itself is enabled, so a role-advice-only
+  // config never triggers endpoint work.
+  const explicitAsk = typeof ask === 'function';
+  if (!explicitAsk && resolveDecisionPlaneStage(config) === 'off') {
+    return true;
+  }
+
+  // Owner-bounded shortlist: the model may only answer inside the
+  // deterministic candidate set — a singleton when the owner has one role.
+  const candidates = [advice.role];
+  const batch = {
+    batchId: `role-advice-${now().toString(36)}`,
+    boundary: 'role-advice',
+    deadlineMs: Math.max(
+      500,
+      Number.isFinite(config?.decisionPlane?.timeoutMs) ? config.decisionPlane.timeoutMs : 2000,
+    ),
+    statePacket: {
+      stateVersion: 1,
+      taskClass: routeSummary?.routingContext?.taskType ?? 'unknown',
+      execution: routeSummary?.executionMode ? { mode: routeSummary.executionMode } : {},
+      riskSignals: delegationRiskFloorSignals(routeSummary),
+    },
+    questions: [
+      {
+        decisionKey: DELEGATION_ADVICE_DECISION_KEY,
+        kind: 'choice',
+        instruction: 'Pick the delegation role from the owner-bounded shortlist.',
+        candidates,
+      },
+    ],
+  };
+
+  let result = null;
+  try {
+    result = await ask({ batch });
+  } catch {
+    result = null;
+  }
+  if (!result) {
+    result = { status: 'unavailable', fallbackCode: 'ask-failed', answers: [] };
+  }
+
+  // Fold the typed outcome: only a valid in-shortlist answer becomes a
+  // suggestion; everything else keeps suggestedRole null with a fallback code.
+  const answers = Array.isArray(result.answers) ? result.answers : [];
+  let suggestedRole = null;
+  for (const answer of answers) {
+    if (answer?.decisionKey !== DELEGATION_ADVICE_DECISION_KEY) continue;
+    if (answer?.validationStatus !== 'valid') continue;
+    const value = typeof answer?.value === 'string' ? answer.value.trim() : null;
+    if (value && candidates.includes(value)) {
+      suggestedRole = value;
+    }
+  }
+  const outcomeClass = typeof result.status === 'string' ? result.status : 'unavailable';
+  advice.model = {
+    status: outcomeClass,
+    suggestedRole,
+    agreement: suggestedRole === null
+      ? 'unknown'
+      : suggestedRole === advice.role ? 'agree' : 'disagree',
+    fallbackCode: result.fallbackCode
+      ?? (suggestedRole === null && outcomeClass === 'accepted' ? 'off-shortlist' : null),
+  };
+
+  emit({
+    kind: outcomeClass === 'unavailable' ? 'fallback' : 'shadow',
+    boundary: 'role-advice',
+    stage: advice.stage,
+    outcomeClass,
+    checkpoint: `role-advice batch=${batch.batchId}`,
+    latencyClass: result.latencyClass ?? 'unknown',
+    decisionKeys: [DELEGATION_ADVICE_DECISION_KEY],
+    agreement: advice.model.agreement,
+    fallbackCode: advice.model.fallbackCode,
+    now: now(),
+  });
+  return true;
+}
+
 
 function buildRouteSummary({
   activeSkills = [],
@@ -3413,6 +3707,18 @@ function buildRouteSummary({
   const riskFloor = routeFields.riskFloor;
   const fastPath = routeFields.fastPath;
   const resolvedRouteFields = routeFields.resolved;
+  // C89 TASK-005 (SPEC §6/§11): typed delegation advice shadow — additive,
+  // gated on subagentOrchestrator.roleAdvice.stage ('off' → null, route
+  // byte-identical). Wraps the deterministic owner verdict; never spawns.
+  const delegationAdvice = deriveTypedDelegationAdvice({
+    activeSkills,
+    routingContext,
+    contextRecommendation,
+    verificationRecommendation,
+    autonomyLevel,
+    riskFloor,
+    config: runtimeConfig,
+  });
   const riskSegment = formatRiskFloorSegment(riskFloor);
   // FR-003 (M01.2' limits fragment): the rigor advisory — emitted whenever
   // rigor.stage is on, independent of fastPath/escalation. Stage off → no
@@ -3528,6 +3834,10 @@ function buildRouteSummary({
       ...(routingContext.visionModel ? { visionModel: routingContext.visionModel } : {}),
       ...(routingContext.visionAdvisory ? { visionAdvisory: routingContext.visionAdvisory } : {}),
     } : {}),
+    // C89 TASK-005 additive field — typed delegation advice shadow; present
+    // only when subagentOrchestrator.roleAdvice.stage != 'off' (conditional
+    // spread keeps the stage-off route byte-identical).
+    ...(delegationAdvice ? { delegationAdvice } : {}),
     line: line || 'task=unknown',
   };
 }
@@ -5170,6 +5480,10 @@ export function compactRouteSummary(routeSummary = null) {
     // persisted route state keeps the redacted outcome. Conditional spread —
     // stage-off output stays byte-identical (no key emitted when absent).
     ...(routeSummary.decisionPlane ? { decisionPlane: routeSummary.decisionPlane } : {}),
+    // C89 TASK-005: the typed delegation advice survives compaction so
+    // persisted route state keeps the shadow verdict. Conditional spread —
+    // stage-off output stays byte-identical (no key emitted when absent).
+    ...(routeSummary.delegationAdvice ? { delegationAdvice: routeSummary.delegationAdvice } : {}),
     // BL-013: bounded history counters survive compaction so persisted route
     // state + cached routes keep the identical struct. Conditional spread —
     // absent keeps output byte-identical.

@@ -17,6 +17,7 @@ const EXPECTED_KEYS = [
   'preflight.verification-depth.v1',
   'preflight.lease.v1',
   'route.intent-kind.v1',
+  'route.delegation-role.v1',
   'route.rigor.v1',
   'capability.impact.v1',
   'verify.depth.v1',
@@ -68,7 +69,7 @@ describe('initial catalog', () => {
 
   it('listDecisions filters by family and stage', () => {
     expect(listDecisions({ family: 'route' }).map((e) => e.decisionKey))
-      .toEqual(['route.intent-kind.v1']);
+      .toEqual(['route.intent-kind.v1', 'route.delegation-role.v1']);
     expect(listDecisions({ stage: 'off' }).length).toBe(DECISION_REGISTRY.length);
     expect(listDecisions({ stage: 'default' })).toEqual([]);
     expect(listDecisions()).toEqual(DECISION_REGISTRY);
