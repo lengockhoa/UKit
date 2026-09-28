@@ -310,13 +310,28 @@ export function createSupervisor(opts = {}) {
       op.seq += 1;
       const event = makeEvent(op, 'operation.transition', { from, to, ...extra }, artifactRefs);
       await append(runtimeDir, event);
-      await writeOperationState(runtimeDir, op.id, {
-        state: to,
-        fencingEpoch,
-        ownerEpoch,
-      });
+      await writeOperationState(runtimeDir, op.id, stateRecord(op, to));
       return event;
     });
+  }
+
+  /**
+   * Full-overwrite state-cache record (C92-E-03). recovery.js fences restart
+   * reconciliation on `pid`/`processStartTime`/`spawned`/`exitStatus` — every
+   * write must re-carry them or a later transition silently drops the launch
+   * metadata (writeOperationState overwrites wholesale). `undefined` fields
+   * are dropped by JSON.stringify, so pre-spawn records omit pid honestly.
+   */
+  function stateRecord(op, to) {
+    return {
+      state: to,
+      fencingEpoch,
+      ownerEpoch,
+      pid: op.pgid ?? undefined,
+      processStartTime: op.processStartTime ?? undefined,
+      spawned: op.proc != null,
+      exitStatus: Number.isInteger(op.exitInfo?.code) ? op.exitInfo.code : undefined,
+    };
   }
 
   function emitObservation(op, cls) {
@@ -338,6 +353,14 @@ export function createSupervisor(opts = {}) {
     // Revalidate ownership: if we believe the child already exited, do not
     // signal a possibly-recycled pgid we no longer own.
     if (op.exited || signal === 0) {
+      return;
+    }
+    // C92-E-01: target only a real owned process group. `-null` evaluates to
+    // -0, which process.kill accepts as group 0 — OUR OWN process group. A
+    // pre-spawn cancel or close() hits exactly that window (pgid set at
+    // spawn+assignment only), so a missing/invalid pgid must skip, never
+    // signal.
+    if (!Number.isInteger(op.pgid) || op.pgid <= 0) {
       return;
     }
     try {
@@ -368,11 +391,7 @@ export function createSupervisor(opts = {}) {
             reason: op.cancelReason ?? 'killed',
           }, op.artifactRefs);
           await append(runtimeDir, event);
-          await writeOperationState(runtimeDir, op.id, {
-            state: 'cancelled',
-            fencingEpoch,
-            ownerEpoch,
-          });
+          await writeOperationState(runtimeDir, op.id, stateRecord(op, 'cancelled'));
           closeOpSpans(op, 'failed', {
             errorCode: reasonCodeForFailure({ cancelReason: op.cancelReason ?? 'cancel_requested' }),
             exitCode: op.exitInfo?.code,
@@ -484,7 +503,7 @@ export function createSupervisor(opts = {}) {
     op.seq += 1;
     const event = makeEvent(op, 'operation.transition', { from, to, ...extra }, op.artifactRefs);
     await append(runtimeDir, event);
-    await writeOperationState(runtimeDir, op.id, { state: to, fencingEpoch, ownerEpoch });
+    await writeOperationState(runtimeDir, op.id, stateRecord(op, to));
     // DF2-FR07: terminal transition committed — close tool + execution
     // spans with the same outcome. Cancelled is a failed run with a
     // USER_CANCELLED/TOOL_TIMEOUT code, never a silent open span.
@@ -576,6 +595,7 @@ export function createSupervisor(opts = {}) {
         chainError: null,
         proc: null,
         pgid: null,
+        processStartTime: null,
         exited: false,
         finalized: false,
         cancelRequested: false,
@@ -634,8 +654,13 @@ export function createSupervisor(opts = {}) {
           cwd: spec.cwd,
         });
       } catch (err) {
-        await transition(op, 'failed', {
+        // C92-E-02: spawn threw while 'starting' → land terminal. A cancel
+        // already claimed this op (cancel_pending) → 'cancelled', else the
+        // 'failed' edge added to TRANSITIONS for exactly this throw path.
+        const to = op.cancelRequested ? 'cancelled' : 'failed';
+        await transition(op, to, {
           error: { code: 'spawn_failed', message: String(err?.message ?? err) },
+          ...(to === 'cancelled' ? { reason: op.cancelReason ?? 'killed' } : {}),
         });
         if (telemetry) {
           const code = reasonCodeForFailure({ code: 'spawn_failed', errno: err?.code });
@@ -655,6 +680,7 @@ export function createSupervisor(opts = {}) {
 
       op.proc = proc;
       op.pgid = proc.pid;
+      op.processStartTime = nowMs();
       op.lastOutputAt = nowMs();
 
       // C80-23: attach exit/error listeners BEFORE any other work — a fast-
@@ -682,7 +708,16 @@ export function createSupervisor(opts = {}) {
         }
       }
 
-      await transition(op, 'running', { pid: proc.pid ?? null });
+      // C92-E-01: a cancel that landed before spawn (killGroup saw pgid
+      // null and skipped) must not leave the just-spawned child running —
+      // reap its group now that ownership is proven, and never commit the
+      // 'running' edge (cancel_pending → running is not a legal edge; the
+      // op resolves terminal via exit/backstop as 'cancelled').
+      if (op.cancelRequested) {
+        killGroup(op, SIGKILL);
+      } else {
+        await transition(op, 'running', { pid: proc.pid ?? null });
+      }
       if (!op.exited) scheduleTick(op);
 
       return {

@@ -6,8 +6,9 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
-import { deriveOperationState, readJournal } from '../../../src/core/agentRuntime/eventStore.js';
+import { appendEvent, deriveOperationState, readJournal } from '../../../src/core/agentRuntime/eventStore.js';
 import { isTerminal } from '../../../src/core/agentRuntime/contract.js';
+import { reconcileOwnedOperations } from '../../../src/core/agentRuntime/recovery.js';
 
 const PRODUCER = 'supervisor-test';
 
@@ -84,7 +85,7 @@ describe('supervisor (TASK-003)', () => {
       const sup = createSupervisor({
         runtimeDir,
         config: { enabled: true },
-        limits: { pollIntervalMs: 20 },
+        limits: { pollIntervalMs: 60_000 },
       });
       const handle = await sup.start(
         { operationId: 'op-fast', command: 'echo ok', sideEffectClass: 'read_only', attempt: 1 },
@@ -289,7 +290,7 @@ describe('supervisor (TASK-003)', () => {
       const sup = createSupervisor({
         runtimeDir,
         config: { enabled: true },
-        limits: { pollIntervalMs: 20 },
+        limits: { pollIntervalMs: 60_000 },
         artifactDeps: {
           writeImpl: async () => {
             const err = new Error('no space');
@@ -395,6 +396,272 @@ describe('supervisor (TASK-003)', () => {
     } finally {
       await fs.rm(runtimeDir, { recursive: true, force: true });
       await fs.rm(path.join(runtimeDir, '..', escaped), { force: true });
+    }
+  });
+});
+
+describe('C92 regressions — kill target, spawn-fail edge, launch metadata', () => {
+  it('cancel of a running op signals the owned group (-pgid), never target 0', async () => {
+    const runtimeDir = await tmpdir();
+    const spawnImpl = fakeSpawn();
+    const killCalls = [];
+    try {
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+        limits: { pollIntervalMs: 60_000, killGraceMs: 30 },
+      });
+      const handle = await sup.start(
+        { operationId: 'op-killgroup', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      expect(handle.state).toBe('running');
+      const pgid = spawnImpl.calls[0].proc.pid;
+
+      const res = await sup.cancel('op-killgroup');
+      expect(res).toEqual({ ok: true });
+
+      const term = killCalls.find((c) => c.signal === 'SIGTERM');
+      expect(term).toBeTruthy();
+      expect(term.target).toBe(-pgid);
+      expect(killCalls.some((c) => c.target === 0 || Object.is(c.target, -0))).toBe(false);
+
+      spawnImpl.calls[0].proc.emit('exit', 143, 'SIGTERM');
+      expect(await waitForTerminal(runtimeDir, 'op-killgroup')).toBe('cancelled');
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('cancel in the pre-spawn window never targets pgid 0 (C92-E-01)', async () => {
+    const runtimeDir = await tmpdir();
+    const spawnImpl = fakeSpawn();
+    const killCalls = [];
+    try {
+      // Hold the 'starting' journal append so op.state === 'starting' AND
+      // op.pgid === null while cancel() runs — the deterministic window.
+      let releaseStart;
+      const startingGate = new Promise((resolve) => { releaseStart = resolve; });
+      const appendEventImpl = async (dir, event) => {
+        if (event.eventType === 'operation.transition' && event.safePayload?.to === 'starting') {
+          await startingGate;
+        }
+        return appendEvent(dir, event);
+      };
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+        appendEventImpl,
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+      });
+
+      const startP = sup.start(
+        { operationId: 'op-prespawn', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      await Promise.resolve(); // start() commits 'starting' and suspends on the gate
+
+      const res = await sup.cancel('op-prespawn');
+      expect(res).toEqual({ ok: true });
+      // C92-E-01: no call path may reach killImpl with 0/-0 — that would
+      // signal the supervisor's OWN process group.
+      expect(killCalls.some((c) => c.target === 0 || Object.is(c.target, -0))).toBe(false);
+
+      releaseStart();
+      await startP;
+      // A child spawned after the cancel must still be reaped — by ITS OWN
+      // group id, not by group 0.
+      const pgid = spawnImpl.calls[0].proc.pid;
+      spawnImpl.calls[0].proc.emit('exit', 137, 'SIGKILL');
+      expect(await waitForTerminal(runtimeDir, 'op-prespawn')).toBe('cancelled');
+      expect(killCalls.some((c) => c.signal === 'SIGKILL' && c.target === -pgid)).toBe(true);
+      expect(killCalls.some((c) => c.target === 0 || Object.is(c.target, -0))).toBe(false);
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('spawnImpl throwing lands the op in terminal failed (C92-E-02)', async () => {
+    const runtimeDir = await tmpdir();
+    const killCalls = [];
+    try {
+      // Default spawnImpl IS the production failure mode: Node throws
+      // ERR_INVALID_ARG_VALUE synchronously on a NUL-bearing argv element.
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+      });
+      const res = await sup.start(
+        { operationId: 'op-spawnfail', argv: ['/bin/echo', 'bad\0arg'], sideEffectClass: 'read_only', attempt: 1 },
+        {},
+      );
+      expect(res).toEqual({ ok: false, code: 'spawn_failed' });
+
+      const events = await collectEvents(runtimeDir, 'op-spawnfail');
+      const tos = events.filter((e) => e.eventType === 'operation.transition').map((e) => e.safePayload.to);
+      expect(tos).toEqual(['starting', 'failed']);
+
+      const rec = JSON.parse(await fs.readFile(path.join(runtimeDir, 'state', 'op-spawnfail.json'), 'utf8'));
+      expect(rec.state).toBe('failed');
+      expect(isTerminal(rec.state)).toBe(true);
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('close() after a spawn failure kills nothing (C92-E-02)', async () => {
+    const runtimeDir = await tmpdir();
+    const killCalls = [];
+    try {
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+      });
+      const res = await sup.start(
+        { operationId: 'op-closefail', argv: ['/bin/echo', 'bad\0arg'], sideEffectClass: 'read_only', attempt: 1 },
+        {},
+      );
+      expect(res).toEqual({ ok: false, code: 'spawn_failed' });
+      await sup.close();
+      // Op is terminal → close() sees no live child → zero kill calls.
+      expect(killCalls).toHaveLength(0);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('persisted running record carries pid + processStartTime and reconciles as alive_owned (C92-E-03)', async () => {
+    const runtimeDir = await tmpdir();
+    try {
+      // Real detached child so the launch metadata is genuinely produced.
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        limits: { pollIntervalMs: 60_000 },
+      });
+      const handle = await sup.start(
+        { operationId: 'op-live-meta', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      expect(handle.state).toBe('running');
+
+      const rec = JSON.parse(await fs.readFile(path.join(runtimeDir, 'state', 'op-live-meta.json'), 'utf8'));
+      expect(rec.state).toBe('running');
+      expect(rec.pid).toBe(handle.pid);
+      expect(Number.isFinite(rec.processStartTime)).toBe(true);
+
+      // Fresh owner, process table proves the recorded pid alive.
+      const report = await reconcileOwnedOperations({
+        runtimeDir,
+        processTable: { [handle.pid]: { alive: true, startTime: rec.processStartTime } },
+        fencingEpoch: 5,
+        launchDisabled: false,
+      });
+      const r = report.results.find((x) => x.operationId === 'op-live-meta');
+      expect(r.code).not.toBe('exited_unconfirmed');
+      expect(r.resolution).toBe('resumed');
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('terminal transition does not clobber launch metadata; exitStatus lands (C92-E-03)', async () => {
+    const runtimeDir = await tmpdir();
+    const spawnImpl = fakeSpawn();
+    try {
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+        killImpl: () => {},
+        limits: { pollIntervalMs: 60_000 },
+      });
+      const handle = await sup.start(
+        { operationId: 'op-meta', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      const running = JSON.parse(await fs.readFile(path.join(runtimeDir, 'state', 'op-meta.json'), 'utf8'));
+      expect(running.state).toBe('running');
+      expect(running.pid).toBe(handle.pid);
+      expect(Number.isFinite(running.processStartTime)).toBe(true);
+
+      spawnImpl.calls[0].proc.emit('exit', 0, null);
+      expect(await waitForTerminal(runtimeDir, 'op-meta')).toBe('completed');
+      // close() drains the op chain — the terminal state-file write (which
+      // lands after the journal append inside the same enqueued step) is
+      // flushed before we read it.
+      await sup.close();
+
+      const done = JSON.parse(await fs.readFile(path.join(runtimeDir, 'state', 'op-meta.json'), 'utf8'));
+      expect(done.state).toBe('completed');
+      // writeOperationState is a full overwrite — launch fields must survive.
+      expect(done.pid).toBe(handle.pid);
+      expect(done.processStartTime).toBe(running.processStartTime);
+      expect(done.exitStatus).toBe(0);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('two ops, one failing to spawn — survivor is cancelled on its own pgid (C92-E-01+E-02)', async () => {
+    const runtimeDir = await tmpdir();
+    const killCalls = [];
+    try {
+      const inner = fakeSpawn();
+      const spawnImpl = (argv, opts) => {
+        if (argv.some((a) => String(a).includes('\0'))) {
+          const err = new Error("The argument 'args[1]' must be a string without null bytes.");
+          err.code = 'ERR_INVALID_ARG_VALUE';
+          throw err;
+        }
+        return inner(argv, opts);
+      };
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+        limits: { pollIntervalMs: 60_000, killGraceMs: 30 },
+      });
+
+      const a = await sup.start(
+        { operationId: 'op-a', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      expect(a.state).toBe('running');
+      const b = await sup.start(
+        { operationId: 'op-b', argv: ['/bin/echo', 'bad\0arg'], sideEffectClass: 'read_only', attempt: 1 },
+        {},
+      );
+      expect(b).toEqual({ ok: false, code: 'spawn_failed' });
+
+      const bEvents = await collectEvents(runtimeDir, 'op-b');
+      const bTos = bEvents.filter((e) => e.eventType === 'operation.transition').map((e) => e.safePayload.to);
+      expect(bTos).toEqual(['starting', 'failed']);
+      // A failed-spawn op contributes no kill call — it owns nothing.
+      expect(killCalls).toHaveLength(0);
+
+      const res = await sup.cancel('op-a');
+      expect(res).toEqual({ ok: true });
+      const pgidA = inner.calls[0].proc.pid;
+      inner.calls[0].proc.emit('exit', 143, 'SIGTERM');
+      expect(await waitForTerminal(runtimeDir, 'op-a')).toBe('cancelled');
+      await sup.close();
+
+      // Every kill targets the survivor's own group; nothing else exists.
+      expect(killCalls.length).toBeGreaterThan(0);
+      for (const c of killCalls) expect(c.target).toBe(-pgidA);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
     }
   });
 });

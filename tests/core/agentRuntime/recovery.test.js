@@ -3,6 +3,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 
 import { CONTRACT_VERSION, validateRetry } from '../../../src/core/agentRuntime/contract.js';
 import {
@@ -12,6 +13,7 @@ import {
   deriveOperationState,
 } from '../../../src/core/agentRuntime/eventStore.js';
 import { reconcileOwnedOperations } from '../../../src/core/agentRuntime/recovery.js';
+import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
 
 let dir;
 beforeEach(async () => {
@@ -250,5 +252,40 @@ describe('no unsafe replay — G2-FR06', () => {
     for (const r of report.results) expect(r.resolution).toBe('recovery_required');
     expect(spawned).toBe(0);
     expect(killed).toBe(0);
+  });
+});
+
+describe('writer→reader integration — supervisor-persisted launch metadata (C92-E-03)', () => {
+  it('a real supervisor running record reconciles as resumed/alive_owned, not exited_unconfirmed', async () => {
+    const proc = new EventEmitter();
+    proc.pid = 8123;
+    proc.stdout = new EventEmitter();
+    proc.stderr = new EventEmitter();
+
+    const sup = createSupervisor({
+      runtimeDir: dir,
+      config: { enabled: true },
+      spawnImpl: () => proc,
+      killImpl: () => {},
+      limits: { pollIntervalMs: 60_000 },
+    });
+    const handle = await sup.start(
+      { operationId: 'op-live', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+      {},
+    );
+    expect(handle.state).toBe('running');
+
+    const rec = JSON.parse(await fs.readFile(path.join(dir, 'state', 'op-live.json'), 'utf8'));
+    expect(rec.pid).toBe(8123);
+    expect(Number.isFinite(rec.processStartTime)).toBe(true);
+
+    // Fresh owner + process table that proves the recorded pid alive.
+    const report = await reconcileOwnedOperations(ctx({
+      processTable: { 8123: { alive: true, startTime: rec.processStartTime } },
+    }));
+    const r = report.results.find((x) => x.operationId === 'op-live');
+    expect(r.resolution).toBe('resumed');
+    expect(r.code).toBe('alive_owned');
+    await sup.close();
   });
 });

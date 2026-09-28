@@ -116,6 +116,16 @@ describe('validateTransition', () => {
     expect(validateTransition('queued', 'running', CTX).ok).toBe(false);
     expect(validateTransition('starting', 'completed', CTX).ok).toBe(false);
   });
+  it('starting → failed is legal (spawn-throw recovery, C92-E-02); cancel-before-spawn routes via cancel_pending', () => {
+    // A spawnImpl throw while 'starting' must reach the failed terminal —
+    // without this edge the op strands non-terminal (journal says only
+    // 'starting') and close() treats it as a live child.
+    expect(validateTransition('starting', 'failed', CTX)).toEqual({ ok: true });
+    // Cancel-before-spawn stays on the documented route starting →
+    // cancel_pending → cancelled; a direct 'cancelled' edge is not legal.
+    expect(validateTransition('starting', 'cancel_pending', CTX)).toEqual({ ok: true });
+    expect(validateTransition('starting', 'cancelled', CTX).ok).toBe(false);
+  });
 
   it('rejects unknown states', () => {
     expect(validateTransition('bogus', 'running', CTX)).toEqual({ ok: false, code: 'unknown_state' });

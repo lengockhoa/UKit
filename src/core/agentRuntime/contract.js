@@ -30,10 +30,14 @@ const STATE_SET = new Set(OPERATION_STATES);
 /**
  * Legal edges. `recovery_required` is reachable from every non-terminal state
  * and resolves to exactly one terminal state — it never re-enters `running`.
+ * `starting → failed` is the spawn-throw recovery edge (C92-E-02): a
+ * synchronous spawnImpl throw must be able to land the op terminal, or it
+ * strands non-terminally. Cancel before spawn does NOT get a direct edge —
+ * it routes `starting → cancel_pending → cancelled`.
  */
 const TRANSITIONS = Object.freeze({
   queued: new Set(['starting', 'recovery_required']),
-  starting: new Set(['running', 'cancel_pending', 'recovery_required']),
+  starting: new Set(['running', 'cancel_pending', 'failed', 'recovery_required']),
   running: new Set(['completed', 'failed', 'cancel_pending', 'retry_pending', 'recovery_required']),
   cancel_pending: new Set(['cancelled', 'recovery_required']),
   retry_pending: new Set(['running', 'cancel_pending', 'recovery_required']),
