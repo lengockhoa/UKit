@@ -22,7 +22,7 @@ Cycle: C89 — active — queued blueprint subagent-orchestrator promoted (SO-00
 |TASK-C89-004 | host capability matrix + safe disclosure (SO-004) | - | M | pending_review | C89E004 | - | tasks/TASK-C89-004.md |
 |TASK-C89-005 | typed delegation advice in shadow (SO-005) | - | M | pending_review | C89E005 | - | tasks/TASK-C89-005.md |
 |TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | pending_review | C89E006 | - | tasks/TASK-C89-006.md |
-|TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | ready | - | - | tasks/TASK-C89-007.md |
+|TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | pending_review | C89E007 | - | tasks/TASK-C89-007.md |
 |TASK-C89-008 | stop-gate write-evidence demand on advisory/no-change turns (hotfix) | - | M | pending_review | devin/swe-2 | - | tasks/TASK-C89-008.md |
 
 ## Queued (next cycle)

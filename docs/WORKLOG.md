@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-09-28 — C89-007 golden eval + rollout verdict (final wave)
+
+- `scripts/bench/subagent-orchestrator-eval.mjs`: pure `evaluateSubagentOrchestrator` replays frozen-corpus runs per arm and gates through the existing `computeGateComparison` per task class — `evaluation.js` needed no extension. Verdict GO/NO_GO/INCOMPARABLE; NO_GO beats INCOMPARABLE beats GO; critical defect is an independent blocker — savings never overrides quality.
+- Provenance: savings via corpus `computeSavings` (provider-only both sides, unknown never reported as zero); T-002→T-001 casing gap reconciled in `normalizeUsageSource` (RESOURCE_SOURCES UPPER_SNAKE ↔ corpus lower-kebab). VM lane consumes `readEvidence` + `promote()` verbatim; replay-comparison artifacts excluded from sampled runs.
+- Live verdict: INCOMPARABLE — zero scored fixture runs, zero VM evidence records; stage unchanged (operator chooses rollout); SO-008/009 stay deferred pending real evidence. Verdict doc: `docs/AI_HANDOFF/benchmark/subagent-orchestrator-verdict.md` (generated, reproducible via CLI).
+
 ## 2026-09-28 — C89-004 host capability truth + safe disclosure
 
 - `probeSubagentCapabilities(host,opts)` in `agentRuntime/adapters.js`: 9 SPEC §12 capabilities × 4 lanes (3 engines + owned-vm), statuses supported/advisory/unsupported/unverified. Shared `probeRunnerPrimitives` extracted from `probeHostAdapter` (behavior identical); `supported` only via owned journal (completionSignal) or `liveHostE2E`+evidenceRef; `advisory`/`unsupported` are fixed bounds evidence never promotes. Ambiguous env → host:null, all unverified/unsupported, never a guessed lane.
