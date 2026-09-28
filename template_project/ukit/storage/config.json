@@ -428,6 +428,20 @@
       "stage": "default"
     }
   },
+  "subagentOrchestrator": {
+    "telemetry": {
+      "stage": "off"
+    },
+    "referenceHandoff": {
+      "stage": "off"
+    },
+    "roleAdvice": {
+      "stage": "off"
+    },
+    "contextSelection": {
+      "stage": "off"
+    }
+  },
   "safePatch": {
     "enabled": true,
     "strictSharedRisk": true,

@@ -15,6 +15,7 @@ import { PRIVACY_CLASSES } from './constants.js';
 
 const V1 = '1';
 const V1_1 = '1.1';
+const V1_2 = '1.2';
 
 export const SEMANTIC_REGISTRY = Object.freeze({
   'execution.started': {
@@ -208,6 +209,15 @@ export const SEMANTIC_REGISTRY = Object.freeze({
     privacy_class: 'internal',
     retention_hint: 'retain',
     introduced_version: V1_1,
+    deprecated: null,
+  },
+  // --- schema v1.2 additions (TASK-C89-002, SPEC §3 FR-01, append-only) ---
+  'subagent.usage': {
+    definition: 'One child/subagent run emitted typed usage provenance. Payload carries fingerprint-deduped prompt components with measured bytes and ESTIMATED tokens, provider usage as a typed {value,source} resource, and the observed parent run ref — unknown stays UNKNOWN/null, never 0, never prompt text.',
+    unit: 'event',
+    privacy_class: 'internal',
+    retention_hint: 'retain',
+    introduced_version: V1_2,
     deprecated: null,
   },
 });

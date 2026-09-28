@@ -11,7 +11,7 @@
  * redaction rules change so downstream readers can detect stale records.
  */
 
-export const REDACTION_VERSION = 'df-redact-5';
+export const REDACTION_VERSION = 'df-redact-6';
 
 /**
  * Envelope fields permitted on a persisted record (DF-FR01) plus the
@@ -179,6 +179,15 @@ export const ALLOWED_SUPPORT_PAYLOAD_FIELDS = new Set([
   'digest',
   'policy_version',
   'rate',
+  // TASK-C89-002 (SPEC §3 FR-01): subagent.usage provenance payload — the
+  // fingerprint-deduped component rows, measured byte counts, typed token
+  // estimates, the observed parent run ref and the telemetry-completeness
+  // marker. Metadata only; component text itself is never emitted.
+  'components',
+  'bytes',
+  'tokens',
+  'parent_run_ref',
+  'telemetry_complete',
 ]);
 
 // --- size caps (prototype defaults per SPEC §14; freeze after measurement) ---

@@ -50,7 +50,8 @@
         "retrieval.query",
         "outcome.observed",
         "anomaly.detected",
-        "telemetry.crashed"
+        "telemetry.crashed",
+        "subagent.usage"
       ]
     },
     "schema_version": { "type": "integer", "const": 1 },

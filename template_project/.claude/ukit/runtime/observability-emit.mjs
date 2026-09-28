@@ -144,7 +144,7 @@ const RESOURCE_SEMANTICS = new Set(['model.completed', 'model.failed']);
 
 // --- frozen privacy contract (mirror of privacy/allowlist.js) ------------
 
-const REDACTION_VERSION = 'df-redact-5';
+const REDACTION_VERSION = 'df-redact-6';
 const ALLOWED_FIELDS = ENVELOPE_FIELDS;
 const DENIED_PAYLOAD_FIELDS = new Set([
   'error_detail', 'feedback', 'comment', 'note_text', 'prompt', 'prompt_text',

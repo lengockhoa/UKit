@@ -37,6 +37,7 @@ import { sanitizeForSupport } from '../observability/privacy/sanitizeForSupport.
 import { MAX_SUPPORT_STRING_CHARS } from '../observability/privacy/allowlist.js';
 import { redactString } from '../observability/privacy/redaction.js';
 import { scanText } from '../sensitiveValueScanner.js';
+import { resolveConfigStage } from '../runtimeConfig.js';
 
 /** Monotonic nanoseconds — BigInt where available (process.hrtime). */
 export function nowNs() {
@@ -108,6 +109,10 @@ export function resolveTelemetry({ recorder, projectRoot, config, env, clock } =
     recorder: rec,
     agent_id,
     nowNs: clock && typeof clock.nowNs === 'function' ? clock.nowNs.bind(clock) : nowNs,
+    // TASK-C89-002 (SPEC §11): subagentOrchestrator.telemetry is opt-in —
+    // 'off' or absent means recordSubagentUsage is a typed no-op and the
+    // emit path is never touched, preserving route/prompt/Stop parity.
+    subagentTelemetryStage: resolveConfigStage(config, 'subagentOrchestrator.telemetry.stage'),
   };
 }
 
@@ -146,6 +151,9 @@ export function makeSpanContext(parent) {
  * floor. Never throws — a throwing recorder returns a typed drop.
  */
 export function emitSpanRecord(telemetry, ctx, semanticName, payload) {
+  if (telemetry == null || ctx == null || typeof telemetry.recorder?.emit !== 'function') {
+    return { status: 'dropped', reason: 'recorder-disabled' };
+  }
   try {
     return telemetry.recorder.emit({
       semantic_name: semanticName,
@@ -211,6 +219,119 @@ export function typedResource(resource) {
   if (value === null) return { resource: { value: null, source: 'UNKNOWN' }, complete: false };
   if (source && source !== 'UNKNOWN') return { resource: { value, source }, complete: true };
   return { resource: { value, source: 'ESTIMATED' }, complete: true };
+}
+
+// --- TASK-C89-002 subagent usage provenance (SPEC §3 FR-01, §11) -----------
+// `recordSubagentUsage` is observation-only: it emits one 'subagent.usage'
+// span record describing a child run's prompt composition and usage
+// provenance. It never fabricates: bytes are locally measured facts,
+// tokens are deterministic ESTIMATED unless a caller types them, provider
+// usage survives only via typedResource's PROVIDER rule, and unknown
+// lineage/usage stays UNKNOWN/null — never 0, never a guessed id.
+// The emit is gated on subagentOrchestrator.telemetry.stage (off = the
+// lane never touches the recorder — zero-cost typed drop).
+
+/** Deterministic token estimate: ceil(bytes / 4), the repo's TOKEN_CHAR_RATIO
+ *  convention (codeintel/compiler.js). Always labeled ESTIMATED. */
+export function estimateSubagentTokens(bytes) {
+  return Number.isFinite(bytes) && bytes >= 0 ? Math.ceil(bytes / 4) : null;
+}
+
+function sha256Hex(input) {
+  return crypto.createHash('sha256').update(input).digest('hex');
+}
+
+// Normalize one prompt component into a content-free metadata row:
+// {ref, fingerprint, bytes, tokens{value,source}, count}. `text` is hashed
+// and measured, then discarded — raw prompt bodies never enter the payload.
+function componentRow(component) {
+  if (!isPlainObject(component)) return null;
+  const ref = isNonEmptyString(component.ref)
+    ? component.ref
+    : `sha256:component-${sha256Hex(JSON.stringify(component)).slice(0, 16)}`;
+  const text = typeof component.text === 'string' ? component.text : null;
+  const bytes = Number.isFinite(component.bytes) && component.bytes >= 0
+    ? component.bytes
+    : (text !== null ? Buffer.byteLength(text, 'utf8') : null);
+  // The fingerprint binds ref + content so a re-read of the same bytes
+  // dedupes while an edited same-path file cannot pretend to be the same
+  // component. Content hash covers text; absent text it covers bytes only.
+  const contentKey = text !== null ? `text:${sha256Hex(text)}` : `bytes:${bytes}`;
+  const fingerprint = `sha256:${sha256Hex(`${ref}\n${contentKey}`).slice(0, 24)}`;
+  let tokens;
+  if (component.tokens !== undefined) {
+    tokens = typedResource(component.tokens).resource;
+  } else if (bytes !== null) {
+    tokens = { value: estimateSubagentTokens(bytes), source: 'ESTIMATED' };
+  } else {
+    tokens = { value: null, source: 'UNKNOWN' };
+  }
+  return { ref, fingerprint, bytes, tokens, count: 1 };
+}
+
+// Exact dedupe by fingerprint (SPEC §3: exact dedupe only; semantic pruning
+// is deferred). A repeated identical read increments `count` once per extra
+// occurrence and keeps a single row.
+function dedupeComponents(components) {
+  const rows = [];
+  const byFingerprint = new Map();
+  for (const raw of Array.isArray(components) ? components : []) {
+    const row = componentRow(raw);
+    if (row === null) continue;
+    const seen = byFingerprint.get(row.fingerprint);
+    if (seen) {
+      seen.count += 1;
+      continue;
+    }
+    byFingerprint.set(row.fingerprint, row);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * Emit one 'subagent.usage' provenance record for a child run.
+ *
+ *   recordSubagentUsage(telemetry, ctx, {components, parentRunId, usage})
+ *     → recorder emit result ({status:'accepted'|...}) or a typed drop.
+ *
+ * `ctx` should come from makeSpanContext(parent) when the parent span was
+ * observed — that is what links child lineage; a fabricated parent id is
+ * never synthesized. `parentRunId` is the caller's observed parent run
+ * identifier (execution_ref family); absent → parent_run_ref: null.
+ *
+ * Stage gate: subagentOrchestrator.telemetry.stage must resolve to
+ * shadow/canary/default; 'off'/absent/garbage returns
+ * {status:'dropped',reason:'stage_off'} without touching the recorder.
+ */
+export function recordSubagentUsage(telemetry, ctx, { components, parentRunId, usage } = {}) {
+  if (telemetry == null) {
+    return { status: 'dropped', reason: 'recorder-disabled' };
+  }
+  if ((telemetry.subagentTelemetryStage ?? 'off') === 'off') {
+    return { status: 'dropped', reason: 'stage_off' };
+  }
+  const rows = dedupeComponents(components);
+  const instanceCount = rows.reduce((n, row) => n + row.count, 0);
+  // Aggregate token estimate is ESTIMATED only when every component's
+  // estimate is numeric; a single unknown component keeps the aggregate
+  // honestly UNKNOWN rather than silently summing a partial.
+  const tokens = rows.length > 0 && rows.every((row) => typeof row.tokens.value === 'number')
+    ? {
+        value: rows.reduce((n, row) => n + row.tokens.value * row.count, 0),
+        source: 'ESTIMATED',
+      }
+    : { value: null, source: 'UNKNOWN' };
+  const { resource, complete } = typedResource(usage);
+  return emitSpanRecord(telemetry, ctx, 'subagent.usage', {
+    kind: 'child-run',
+    parent_run_ref: isNonEmptyString(parentRunId) ? parentRunId : null,
+    components: rows,
+    count: instanceCount,
+    tokens,
+    resource,
+    telemetry_complete: complete,
+  });
 }
 
 // --- V-06 trace excerpt for support bundles --------------------------------

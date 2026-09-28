@@ -217,6 +217,17 @@ export function resolveDecisionRuntimeStage(config = null, key = 'vm') {
   return resolveConfigStage(config, `decisionRuntime.${key}.stage`);
 }
 
+// C89 TASK-002 (SPEC §11): subagentOrchestrator family stage resolver —
+// resolves `subagentOrchestrator.<key>.stage` for one pinned family flag
+// ('telemetry', 'referenceHandoff', 'roleAdvice', 'contextSelection').
+// Same grammar and semantics as resolveDecisionRuntimeStage: absent config,
+// absent family, non-string key, or malformed stage all resolve 'off' — a
+// bad config can never promote a subagentOrchestrator slice.
+export function resolveSubagentOrchestratorStage(config = null, key = 'telemetry') {
+  if (typeof key !== 'string' || key.trim() === '') return 'off';
+  return resolveConfigStage(config, `subagentOrchestrator.${key}.stage`);
+}
+
 // Pushes a stage-enum error when `node.stage` is present but not reserved.
 // Absent stage is valid (absence = 'off'); a non-object node is reported by
 // the caller's own "must be an object" check.
@@ -584,6 +595,19 @@ export function buildDefaultRuntimeConfig(overrides = {}) {
       diagnostics: { stage: 'default' },
     },
 
+    // C89 TASK-002 (SPEC §11): subagentOrchestrator family — pinned keys
+    // `telemetry` (child-run usage provenance records), `referenceHandoff`
+    // (contract/result-envelope handoff), `roleAdvice` (typed delegation
+    // shadow) and `contextSelection` (context manifest). All ship 'off':
+    // telemetry is opt-in shadow observation and the other three gates are
+    // behavior changes — a bad or absent value can never promote a slice.
+    subagentOrchestrator: {
+      telemetry: { stage: 'off' },
+      referenceHandoff: { stage: 'off' },
+      roleAdvice: { stage: 'off' },
+      contextSelection: { stage: 'off' },
+    },
+
     // C52 M06 experiments (SPEC §5 FR-021–FR-023). 3.3.0 zero-config: enabled;
     // each experiment still runs only where a caller invokes it and never
     // auto-promotes its own result.
@@ -914,6 +938,26 @@ export function validateRuntimeConfig(config) {
           errors.push(`decisionRuntime.${key} must be an object.`);
         } else {
           pushStageError(errors, stageKey, `decisionRuntime.${key}`);
+        }
+      }
+    }
+  }
+
+  // C89 TASK-002 (SPEC §11) subagentOrchestrator — optional-present; one
+  // stage key per pinned slice (subagentOrchestrator.telemetry,
+  // .referenceHandoff, .roleAdvice, .contextSelection). Absent → valid;
+  // malformed stage → error + resolver falls back to 'off'.
+  if (config.subagentOrchestrator !== undefined) {
+    if (!isPlainObject(config.subagentOrchestrator)) {
+      errors.push('subagentOrchestrator must be an object.');
+    } else {
+      for (const key of ['telemetry', 'referenceHandoff', 'roleAdvice', 'contextSelection']) {
+        const stageKey = config.subagentOrchestrator[key];
+        if (stageKey === undefined) continue;
+        if (!isPlainObject(stageKey)) {
+          errors.push(`subagentOrchestrator.${key} must be an object.`);
+        } else {
+          pushStageError(errors, stageKey, `subagentOrchestrator.${key}`);
         }
       }
     }
