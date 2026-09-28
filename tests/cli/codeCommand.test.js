@@ -5,7 +5,7 @@ import os from 'node:os';
 
 import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 import { validatePacket } from '../../src/core/codeintel/packet.js';
-import { runCode, printCodeHelp } from '../../src/cli/commands/code.js';
+import { runCode, printCodeHelp, extractFlag } from '../../src/cli/commands/code.js';
 
 let tmpDir;
 
@@ -208,6 +208,168 @@ describe('runCode impact --depth / context --diagnostics (TASK-206)', () => {
       expect(validatePacket(packet).ok).toBe(true);
       expect(packet.next_actions.some((n) => n && n.kind === 'stale')).toBe(true);
       expect(packet.next_actions.some((n) => n && n.kind === 'diagnostic' && n.file === 'src/broken.js')).toBe(true);
+    } finally {
+      log.restore();
+    }
+  });
+});
+
+describe('runCode --flag=value parsing (TASK-C92-013)', () => {
+  it('peek --lines 1-5 keeps the space-separated form working', async () => {
+    await seedIndex(tmpDir);
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['peek', '--lines', '1-5', 'src/cli/index.js'] });
+      const out = log.output();
+      expect(out).toContain('## Context Packet');
+      expect(out).toContain('task_type: peek');
+      expect(out).toContain('## Outline (src/cli/index.js)');
+      expect(out).toContain('--lines 1-5 accepted');
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('peek --lines=1-5 names the real file, not the flag token (C92-G-02)', async () => {
+    await seedIndex(tmpDir);
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['peek', '--lines=1-5', 'src/cli/index.js'] });
+      const out = log.output();
+      expect(out).toContain('## Context Packet');
+      expect(out).toContain('task_type: peek');
+      expect(out).toContain('## Outline (src/cli/index.js)');
+      expect(out).toContain('--lines 1-5 accepted');
+      expect(out).not.toContain('--lines=1-5');
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('search --limit=2 caps evidence at 2 and drops the rest as limit-omitted (C92-G-02)', async () => {
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.mkdir(indexDir, { recursive: true });
+    const seededFiles = ['src/a.js', 'src/b.js', 'src/c.js'];
+    await fs.writeFile(
+      path.join(indexDir, 'files.json'),
+      JSON.stringify({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        items: seededFiles.map((filePath) => ({ filePath, mtimeMs: 1, size: 10 })),
+      }),
+    );
+    await fs.writeFile(
+      path.join(indexDir, 'symbols.json'),
+      JSON.stringify({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        items: seededFiles.map((filePath) => ({ filePath, name: 'sharedFn', type: 'function', line: 1 })),
+      }),
+    );
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['search', '--limit=2', 'sharedFn', '--json'] });
+      const packet = JSON.parse(log.output());
+      expect(packet.evidence.length).toBe(2);
+      expect(packet.omitted.some((o) => o.why === 'limit')).toBe(true);
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('context --mode=targeted --budget=123 honours both values (C92-G-02)', async () => {
+    const log = captureLog();
+    try {
+      // 'xyzzy plugh' carries no router keywords, so a swallowed flag pair would
+      // leave the routed 'explore' fallback in task_type instead of 'targeted'.
+      await runCode({ projectRoot: tmpDir, argv: ['context', '--mode=targeted', '--budget=123', 'xyzzy plugh', '--json'] });
+      const packet = JSON.parse(log.output());
+      expect(packet.task_type).toBe('targeted');
+      expect(packet.budget.requested).toBe(123);
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('impact --depth=1 keeps the 1-hop lane instead of the default multi-hop (C92-G-02)', async () => {
+    await seedIndex(tmpDir);
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    // chain: consumer.js imports cli/index.js; top.js imports consumer.js
+    await fs.writeFile(
+      path.join(indexDir, 'imports.json'),
+      JSON.stringify({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        items: [
+          { from: 'src/consumer.js', to: './cli/index.js', kind: 'import' },
+          { from: 'src/top.js', to: './consumer.js', kind: 'import' },
+        ],
+      }),
+    );
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['impact', 'src/cli/index.js', '--depth=1', '--json'] });
+      const packet = JSON.parse(log.output());
+      // 1-hop impact lane: relations read {from: dependent, to: anchor}, so the
+      // dependents sit in `from` and only the direct importer is listed.
+      const dependents = packet.relations.map((r) => r.from);
+      expect(dependents).toContain('src/consumer.js');
+      expect(JSON.stringify(packet.relations)).not.toContain('src/top.js');
+    } finally {
+      log.restore();
+    }
+  });
+
+  it('peek --lines= with an empty value exits non-zero naming --lines', async () => {
+    await expect(
+      runCode({ projectRoot: tmpDir, argv: ['peek', '--lines=', 'src/cli/index.js'] }),
+    ).rejects.toThrow('Missing value for --lines.');
+  });
+
+  it('extractFlag keeps the full --flag=a=b value (splits on the first = only)', () => {
+    expect(extractFlag(['--mode=a=b'], '--mode')).toEqual({ value: 'a=b', rest: [] });
+  });
+
+  it('extractFlag rejects --mode=--budget the same as the space form', () => {
+    expect(() => extractFlag(['--mode=--budget'], '--mode')).toThrow('Missing value for --mode.');
+  });
+
+  it('peek --foo=bar exits non-zero naming the unknown option', async () => {
+    await expect(
+      runCode({ projectRoot: tmpDir, argv: ['peek', '--foo=bar', 'src/cli/index.js'] }),
+    ).rejects.toThrow('Unknown option: --foo');
+  });
+
+  it('duplicate flag: first occurrence wins and the leftover is rejected as unknown', async () => {
+    const parsed = extractFlag(['--lines', '1-5', '--lines=9-10'], '--lines');
+    expect(parsed.value).toBe('1-5');
+    expect(parsed.rest).toEqual(['--lines=9-10']);
+    await expect(
+      runCode({ projectRoot: tmpDir, argv: ['peek', '--lines', '1-5', '--lines=9-10', 'src/cli/index.js'] }),
+    ).rejects.toThrow('Unknown option: --lines');
+  });
+
+  it('peek treats a positional path containing = as a path, not a flag', async () => {
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.mkdir(indexDir, { recursive: true });
+    await fs.writeFile(
+      path.join(indexDir, 'files.json'),
+      JSON.stringify({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        items: [{ filePath: 'src/a=b.js', mtimeMs: 1, size: 10 }],
+      }),
+    );
+    await fs.writeFile(
+      path.join(indexDir, 'symbols.json'),
+      JSON.stringify({
+        schemaVersion: INDEX_SCHEMA_VERSION,
+        items: [{ filePath: 'src/a=b.js', name: 'eqFn', type: 'function', line: 3 }],
+      }),
+    );
+    const log = captureLog();
+    try {
+      await runCode({ projectRoot: tmpDir, argv: ['peek', 'src/a=b.js'] });
+      const out = log.output();
+      expect(out).toContain('task_type: peek');
+      expect(out).toContain('## Outline (src/a=b.js)');
+      expect(out).toContain('eqFn');
     } finally {
       log.restore();
     }

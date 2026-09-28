@@ -9,19 +9,38 @@ import { IndexFileSyntaxProvider } from '../../core/codeintel/providers.js';
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
 const SUBCOMMANDS = new Set(['peek', 'search', 'context', 'impact']);
 
-function extractFlag(args, flag) {
-  const index = args.indexOf(flag);
+export function extractFlag(args, flag) {
+  // Both forms are accepted, mirroring indexArgs.js: `--flag value` and
+  // `--flag=value` (first `=` separates, so `a=b` values survive whole).
+  const spaceIndex = args.indexOf(flag);
+  const equalsIndex = args.findIndex((arg) => arg.startsWith(`${flag}=`));
+  const index = spaceIndex < 0 ? equalsIndex
+    : equalsIndex < 0 ? spaceIndex
+      : Math.min(spaceIndex, equalsIndex);
   if (index < 0) return { value: null, rest: args };
-  const value = args[index + 1];
+  const isEqualsForm = args[index].startsWith(`${flag}=`);
+  const value = isEqualsForm ? args[index].slice(flag.length + 1) : args[index + 1];
   // A missing value — or the next flag swallowed as the value — used to pass
   // silently (e.g. `--mode --budget 5` set mode='--budget' and dropped --budget).
-  if (typeof value !== 'string' || value.startsWith('--')) {
+  // The `=` form shares the contract: `--mode=` and `--mode=--budget` are errors.
+  if (typeof value !== 'string' || value === '' || value.startsWith('--')) {
     throw new Error(`Missing value for ${flag}.`);
   }
   return {
     value,
-    rest: [...args.slice(0, index), ...args.slice(index + 2)],
+    rest: isEqualsForm
+      ? [...args.slice(0, index), ...args.slice(index + 1)]
+      : [...args.slice(0, index), ...args.slice(index + 2)],
   };
+}
+
+// First occurrence wins; a later duplicate stays in `rest` and is rejected by
+// assertNoUnknownOptions — deterministic, never silently half-applied.
+function assertNoUnknownOptions(args) {
+  const unknown = args.find((arg) => arg.startsWith('--'));
+  if (unknown) {
+    throw new Error(`Unknown option: ${unknown.split('=', 1)[0]}`);
+  }
 }
 
 function hasFlag(args, flag) {
@@ -89,6 +108,7 @@ export async function runCode({ projectRoot, argv = [] }) {
 
   if (subcommand === 'peek') {
     const { value: lines, rest: args } = extractFlag(withoutJson, '--lines');
+    assertNoUnknownOptions(args);
     const filePath = args[0];
     if (!filePath) {
       console.error('[UKit] Missing file path. Usage: ukit code peek <path> [--lines a-b] [--json]');
@@ -112,6 +132,7 @@ export async function runCode({ projectRoot, argv = [] }) {
   if (subcommand === 'search') {
     const { value: limitArg, rest: args } = extractFlag(withoutJson, '--limit');
     const limit = parsePositiveInt(limitArg, 20);
+    assertNoUnknownOptions(args);
     const query = args.join(' ').trim();
     if (!query) {
       console.error('[UKit] Missing query. Usage: ukit code search "<query>" [--limit n] [--json]');
@@ -138,6 +159,7 @@ export async function runCode({ projectRoot, argv = [] }) {
     const budget = budgetArg !== null ? parsePositiveInt(budgetArg, null) : undefined;
     const diagnostics = hasFlag(afterBudget, '--diagnostics');
     const args = afterBudget.filter((arg) => arg !== '--diagnostics');
+    assertNoUnknownOptions(args);
     const task = args.join(' ').trim();
     if (!task) {
       console.error('[UKit] Missing task. Usage: ukit code context "<task>" [--mode m] [--budget n] [--diagnostics] [--json]');
@@ -156,6 +178,7 @@ export async function runCode({ projectRoot, argv = [] }) {
   // subcommand === 'impact'
   const { value: depthArg, rest: impactArgs } = extractFlag(withoutJson, '--depth');
   const depth = depthArg !== null ? parsePositiveInt(depthArg, null) : undefined;
+  assertNoUnknownOptions(impactArgs);
   const target = impactArgs[0];
   if (!target) {
     console.error('[UKit] Missing target. Usage: ukit code impact <path|symbol> [--depth N] [--json]');
@@ -185,4 +208,5 @@ export function printCodeHelp() {
   console.log('  --budget <n>        Override routed token budget');
   console.log('  --depth <N>         Impact-mode hop depth (clamped 1..codeIntel.impact.maxDepth)');
   console.log('  --diagnostics       Include post-edit diagnostics in next_actions');
+  console.log('  Every value flag also accepts the --flag=value form.');
 }

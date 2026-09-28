@@ -62,7 +62,7 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C92-010 | read-only commands mint project identity | - | M | pending_review | - | - | tasks/TASK-C92-010.md |
 |TASK-C92-011 | Safe Patch post-edit gate diffs against new file | - | M | pending_review | - | - | tasks/TASK-C92-011.md |
 |TASK-C92-012 | telemetry durability: corrupt history.json | - | M | pending_review | - | - | tasks/TASK-C92-012.md |
-|TASK-C92-013 | ukit code: --flag=value silently re-parsed | - | M | in_progress | ExecC92013 | - | tasks/TASK-C92-013.md |
+|TASK-C92-013 | ukit code: --flag=value silently re-parsed | - | M | pending_review | ExecC92013 | - | tasks/TASK-C92-013.md |
 
 ## Queued (next cycle)
 
