@@ -2,6 +2,44 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.0 - 2026-09-28
+
+**Playbook system + subagent orchestrator.** Handoff cycles C84–C89 shipped the
+full playbook backlog and the queued orchestrator blueprint:
+
+- **24 playbooks shipped to `template_user/playbooks/`** — bug-fix, investigation,
+  small-feature, feature-implementation (renamed from issue-implementation),
+  refactor, performance, runtime-forensics, session-pickup, verification,
+  skill-evaluation, autonomous-run, architecture-decision, migration, release,
+  prototype + sub-playbooks (hillclimb, babysit, shipping, orchestrate,
+  autopilot-full, autopilot-stack, worktree-cleanup, open-pr) mapped onto
+  existing work-groups via `SUB_PLAYBOOK_WORKGROUP`. `ukit playbook show|list`
+  and `ukit playbook doctor` report all of them; manifest seeds keep installs
+  current.
+- **Routing + measurement**: shared `routeResolver`/`playbookRegistry` twins
+  (byte-parity enforced), session-history extractor, verification-map table +
+  consumers, review-policy decision plane, cross-check depth, fix-loop
+  escalation (`debugLoopThreshold`), measured-reliability tier selection,
+  advisory-turn stop escape (waiting/no-change turns never mint write debt).
+- **`ukit vm run`**: evidence-gated live lane for the Agent VM — real
+  VmEngine+supervisor execution gated behind `decisionRuntime.vm` stages
+  (off→shadow refuse; canary/default required), `lane:'live'` evidence records.
+- **Subagent orchestrator (SO-001..007)**: frozen baseline corpus, `subagent.usage`
+  provenance telemetry (off-default, typed resource provenance, never invented
+  usage), TaskContract/ResultEnvelope validators + bounded artifact refs with
+  claim-level resolution, `probeSubagentCapabilities` host matrix (enforced /
+  advisory / unsupported), typed delegation advice in shadow, context manifest
+  builders (isolated/curated, `fork_unavailable` honest label), golden eval +
+  rollout verdict harness (INCOMPARABLE when evidence < 9-run floor).
+- **Release-cluster contract (RCC-01)**: `docs/pstack/c82/RELEASE_CLUSTER_CONTRACT.md`
+  — `gh`/git-over-Bash fallbacks for every release step + the land-authorization
+  boundary (irreversible writes always ask; Codex gate is advisory).
+- **`worktree-sweep.mjs`**: safety-gated stale-worktree reclamation
+  (enumerate → classify → no-uncommitted/no-active-run gates → remove safe only).
+
+Note: `npm pack` budgets raised once for the wave (packed 3.03MB, unpacked
+9.88MB — attributed in `tests/integration/packageArtifact.test.js`).
+
 ## 3.3.3 - 2026-09-27
 
 Republish of 3.3.2 — npm staged-version E409 limbo (same content, version bump only).
