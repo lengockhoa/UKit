@@ -307,6 +307,69 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
     const result = runHook(bashPayload('printenv PATH'), { projectRoot: tempRoot });
     expect(result.status).toBe(0);
   });
+
+
+  // W2-D03 regression: quote-splice / substitution / loop-indirection evasions.
+  // The shell removes quote characters mid-word (".e"nv -> .env), expands
+  // $(…)/backtick bodies, and iterates literal lists — the scanner must
+  // normalise the same way or every one of these reaches RC=0.
+  it('blocks protected files hidden by intra-word quote splicing', () => {
+    for (const command of [
+      'cat ".e"nv',
+      "cat .e''nv",
+      'cat ".""e""n"v',
+      'cat ".env.local"',
+      "cat './secrets/id_rsa'",
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('blocks dump verbs hiding inside $(…) and backtick substitution bodies', () => {
+    for (const command of [
+      'echo $(cat .env)',
+      'echo `cat .env`',
+      'x=$(cat ~/.ssh/id_rsa); echo done',
+      'cat $(echo a; cat .env)',
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('blocks protected files produced by substitution as dump-verb arguments', () => {
+    for (const command of ['cat $(echo .env)', 'cat $(printf %s .env.local)']) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('blocks loop and read-redirect indirection over protected files', () => {
+    for (const command of [
+      'for f in .env; do cat "$f"; done',
+      'for f in a.txt .env.local; do echo "$f"; done',
+      'while read line < .env; do echo "$line"; done',
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('still allows benign quoting, parameter expansion and substitutions', () => {
+    for (const command of [
+      'cat README.md',
+      'echo ${EDITOR}',
+      'echo $(date +%H)',
+      'echo "$(pwd)"',
+      "echo '$(cat .env)'",
+      'for f in src/*.ts; do wc -l "$f"; done',
+      'cat docs/.env.example',
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected allow for: ${command}`).toBe(0);
+    }
+  });
 });
 
 describe('sensitive-data-guard.sh — config and failure modes', () => {

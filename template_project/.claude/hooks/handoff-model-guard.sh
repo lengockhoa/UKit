@@ -161,6 +161,42 @@ function isPlaceholderValue(value) {
   if (!raw || /^[<(]/.test(raw)) return true;
   return ['-','--','tbd','todo','n/a','na','none','unknown','pending'].includes(raw.toLowerCase());
 }
+  // W2-D07 fix: `OVERRIDE_APPROVED_BY: human` was plain text inside gated files —
+  // self-authorizable by the gated model. The in-file `## Model-Tier Guard Override`
+  // declaration stays (it is the audit trail), but it only counts when a marker file
+  // `.ukit/storage/tier-override` — created by the human/operator OUTSIDE the gated
+  // paths — exists and scopes this target:
+  //   `all`           → every target in this cycle
+  //   `plan`          → plan-level checks (PLANNER_MODEL gate)
+  //   `TASK-<id>`     → that task only (e.g. TASK-C91-001, TASK-042)
+  // One scope token per line; `#` comments allowed. Empty/scopeless marker = no
+  // override (fail closed). UKIT_TIER_OVERRIDE and other env vars are NOT anchors —
+  // tool-run env is agent-settable; the marker is a distinct filesystem action.
+  const overrideScopeSet = async () => {
+    const text = await readTextSafe(path.join(projectRoot, '.ukit/storage/tier-override'));
+    const scopes = new Set();
+    for (const line of text.split(/\r?\n/)) {
+      const t = line.trim();
+      if (!t || t.startsWith('#')) continue;
+      for (const tok of t.split(/\s+/)) {
+        const m = tok.toUpperCase().match(/^(ALL|PLAN|TASK-(?:C\d+-)?\d+)$/);
+        if (m) scopes.add(m[1]);
+      }
+    }
+    return scopes;
+  };
+  const declaresOverride = (text) =>
+    /## Model-Tier Guard Override/.test(text) && /OVERRIDE_APPROVED_BY:\s*human/i.test(text);
+  const planHasHumanOverride = async (text) => {
+    if (!declaresOverride(text)) return false;
+    const s = await overrideScopeSet();
+    return s.has('ALL') || s.has('PLAN');
+  };
+  const taskHasHumanOverride = async (text, taskId) => {
+    if (!declaresOverride(text)) return false;
+    const s = await overrideScopeSet();
+    return s.has('ALL') || s.has(String(taskId).toUpperCase());
+  };
 
 if (toolName === 'Write' || toolName === 'Edit') {
   const filePath = String(input.file_path || '');
@@ -168,7 +204,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
 
   const relPath = path.relative(projectRoot, filePath).replace(/\\/g, '/');
   const isPlan = relPath === 'docs/AI_HANDOFF/PLAN.md';
-  const taskMatch = relPath.match(/^docs\/AI_HANDOFF\/tasks\/(TASK-\d+)\.md$/);
+  const taskMatch = relPath.match(/^docs\/AI_HANDOFF\/tasks\/(TASK-(?:C\d+-)?\d+)\.md$/);
   if (!isPlan && !taskMatch) process.exit(0);
 
   const fileExists = await pathExists(filePath);
@@ -189,15 +225,9 @@ if (toolName === 'Write' || toolName === 'Edit') {
   const newVisible = stripHtmlComments(newContent);
   const currentVisible = stripHtmlComments(currentContent);
 
-  // A documented, human-approved override closes the tier contract for this
-  // cycle — e.g. a gateway with no smart-tier model where the human approved
-  // planning on the available tier. Same semantics as the push-time check.
-  const planHasHumanOverride = (text) =>
-    /## Model-Tier Guard Override/.test(text) && /OVERRIDE_APPROVED_BY:\s*human/i.test(text);
-
   if (isPlan && /## Planner Report/.test(newVisible)) {
     const plannerModel = extractField(newVisible, 'PLANNER_MODEL');
-    if (!planHasHumanOverride(newVisible)) {
+    if (!(await planHasHumanOverride(newVisible))) {
       if (!plannerModel || /^unknown$/i.test(plannerModel)) {
         block('PLANNER_MODEL missing/unknown in PLAN.md. Planning must run via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) and self-report its model.');
       }
@@ -221,7 +251,7 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const planContent = (await pathExists(planPath)) ? await readTextSafe(planPath) : '';
       const planVisible = stripHtmlComments(planContent);
       const plannerModel = extractField(planVisible, 'PLANNER_MODEL');
-      if (!planHasHumanOverride(planVisible) && (!plannerModel || tierOf(plannerModel) !== 'smart')) {
+      if (!(await planHasHumanOverride(planVisible)) && (!plannerModel || tierOf(plannerModel) !== 'smart')) {
         block(`Cannot create ${taskId}.md — PLAN.md has no valid smart-tier PLANNER_MODEL yet. Run planning via Agent tool subagent_type: "handoff-planner" (opus/unic-smart) first.`);
       }
 
@@ -297,7 +327,8 @@ if (toolName === 'Write' || toolName === 'Edit') {
       const executorModel = extractField(currentVisible, 'EXECUTOR_MODEL') || extractField(newVisible, 'EXECUTOR_MODEL');
       const reviewerModel = extractField(newVisible, 'REVIEWER_MODEL');
       const planContentForReview = (await pathExists(planPath)) ? await readTextSafe(planPath) : '';
-      const reviewOverride = planHasHumanOverride(stripHtmlComments(planContentForReview));
+      const reviewOverride = await taskHasHumanOverride(newVisible, taskId)
+        || await planHasHumanOverride(stripHtmlComments(planContentForReview));
       if (isPlaceholderValue(reviewerModel) || /^unknown$/i.test(reviewerModel)) {
         if (!isFreshTaskFile) {
           block(`${taskId}: REVIEWER_MODEL missing/placeholder. Review must run via Agent tool subagent_type: "code-reviewer" (opus/unic-smart) and self-report its model.`);
@@ -345,7 +376,7 @@ if (toolName === 'Bash') {
   const indexPath = path.join(projectRoot, 'docs/AI_HANDOFF/INDEX.md');
   if (!(await pathExists(activePath)) || !(await pathExists(indexPath))) process.exit(0); // no handoff cycle here
 
-  const taskIds = [...(await fsp.readFile(indexPath, 'utf8')).matchAll(/TASK-\d+/g)]
+  const taskIds = [...(await fsp.readFile(indexPath, 'utf8')).matchAll(/TASK-(?:C\d+-)?\d+/g)]
     .map((m) => m[0])
     .filter((v, i, a) => a.indexOf(v) === i);
 
@@ -356,11 +387,10 @@ if (toolName === 'Bash') {
     const text = stripHtmlComments(await fsp.readFile(taskPath, 'utf8'));
     if (!text.includes('## Reviewer Verdict')) continue; // not yet reviewed, not this push's concern
 
-    // A documented, human-approved exception (e.g. an opus-tier executor escalation left no
-    // second opus identity free to review it) is a closed, one-time decision — it must not
-    // re-block every future unrelated push forever just because the task file still contains
-    // the exempted model string.
-    if (/## Model-Tier Guard Override/.test(text) && /OVERRIDE_APPROVED_BY:\s*human/i.test(text)) continue;
+    // A declared + externally-evidenced human override (see planHasHumanOverride above)
+    // is a closed decision — it must not re-block every future unrelated push forever
+    // just because the task file still contains the exempted model string.
+    if (await taskHasHumanOverride(text, taskId)) continue;
 
     const executorModel = extractField(text, 'EXECUTOR_MODEL');
     const reviewerModel = extractField(text, 'REVIEWER_MODEL');

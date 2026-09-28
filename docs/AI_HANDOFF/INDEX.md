@@ -26,7 +26,7 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C89-008 | stop-gate write-evidence demand on advisory/no-change turns (hotfix) | - | M | done | devin/swe-2 | devin/swe-2 | archive/cycle-89/TASK-C89-008.md |
 |TASK-C91-001 | deny-gate input hardening (block-dangerous, hook-input, safe-patch) | - | M | ready | - | - | tasks/TASK-C91-001.md |
 |TASK-C91-002 | auto-allow-bash wrapper + basename denylist | - | M | pending_review | Exec-C91-002 | - | tasks/TASK-C91-002.md |
-|TASK-C91-003 | sensitive-data-guard quote-splice bypass | - | M | ready | - | - | tasks/TASK-C91-003.md |
+|TASK-C91-003 | sensitive-data-guard quote-splice bypass | - | M | pending_review | Exec-C91-003 | - | tasks/TASK-C91-003.md |
 |TASK-C91-004 | handoff-model-guard: Cxx task ids + non-forgeable override | - | M | ready | - | - | tasks/TASK-C91-004.md |
 |TASK-C91-005 | compact-pressure sessionless bucket + reset gate + sync-IO hooks | - | M | ready | - | - | tasks/TASK-C91-005.md |
 |TASK-C91-006 | runtime mirror hardening (compression/token-utils/freshness/telemetry) | - | M | ready | - | - | tasks/TASK-C91-006.md |

@@ -298,6 +298,51 @@ describe('sensitive-data-guard.mjs — direct CLI mode', () => {
 });
 
 // ---------------------------------------------------------------------------
+// W2-D03 (TASK-C91-003): quote-splice / substitution / loop-indirection
+// evasions. The .mjs owns the scan (the .sh is staging + exec), so the
+// regression corpus is pinned here through runHook AND the CLI lane.
+// ---------------------------------------------------------------------------
+describe('sensitive-data-guard.mjs — W2-D03 bash evasion regression', () => {
+  const evasions = [
+    'cat ".e"nv',
+    "cat .e''nv",
+    'cat ".env.local"',
+    'echo $(cat .env)',
+    'echo `cat .env`',
+    'cat $(echo .env)',
+    'for f in .env; do cat "$f"; done',
+    'while read line < .env; do echo "$line"; done',
+  ];
+
+  it('runHook denies every evasion shape with code 2', async () => {
+    for (const command of evasions) {
+      const r = await runModule(bashPayload(command), { projectRoot: tempRoot });
+      expect(r.code, `expected deny for: ${command}`).toBe(2);
+    }
+  });
+
+  it('CLI mode denies the same shapes (exit 2)', () => {
+    for (const command of evasions) {
+      const r = runCli(bashPayload(command), { projectRoot: tempRoot });
+      expect(r.status, `expected deny for: ${command}`).toBe(2);
+    }
+  });
+
+  it('still allows benign quoting, parameter expansion and substitutions', async () => {
+    for (const command of [
+      'cat README.md',
+      'echo ${EDITOR}',
+      'echo $(date +%H)',
+      "echo '$(cat .env)'",
+      'for f in src/*.ts; do wc -l "$f"; done',
+    ]) {
+      const r = await runModule(bashPayload(command), { projectRoot: tempRoot });
+      expect(r.code, `expected allow for: ${command}`).toBe(0);
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Case 6: salvageField unit matrix — complete string, escaped quotes, missing
 // field, truncated mid-string, closed quote without boundary proof.
 // ---------------------------------------------------------------------------

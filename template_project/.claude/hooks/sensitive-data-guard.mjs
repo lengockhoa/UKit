@@ -220,14 +220,115 @@ async function evaluate({ rawInput, projectRoot, env }) {
     'base64', 'od', 'hexdump', 'bat', 'grep', 'egrep', 'fgrep', 'rg', 'awk', 'sed',
   ]);
 
-  const scanBashShapes = (command) => {
+  // W2-D03: token normalisation must mirror what the shell does to a word
+  // before the dump verb sees it — quote characters are removed MID-WORD
+  // (`cat ".e"nv` is literally `cat .env`), backticks delimit substitution,
+  // and an unquoted backslash escapes the next char (`.e\nv` -> `.env`). The
+  // old edge-strip left every splice a free bypass to RC=0.
+  const stripQuotes = (token) => String(token ?? '').replace(/["'`\\]/g, '');
+  // Classification view of a token: spliced quotes gone, plus the edge
+  // punctuation a protected name can hide behind — `$(` openers, closing
+  // `)`/`}`, redirects already split out, list separators.
+  const cleanPathToken = (token) => stripQuotes(token).replace(/^[(${]+/, '').replace(/[)},:;]+$/, '');
+
+  // W2-D03: `$(…)` and backtick bodies are scanned recursively (bounded by
+  // MAX_SUBST_DEPTH so a hostile nest cannot eat the hook deadline). The
+  // extractor is quote-mode aware: '$(…)' is literal text in bash and must
+  // NOT expand here, while "$(…)" still expands like the real shell.
+  const MAX_SUBST_DEPTH = 8;
+  const extractSubstBodies = (text) => {
+    const bodies = [];
+    // Scan src[pos..] under a quote mode: null = unquoted, '"' = inside
+    // double quotes (substitutions still expand). Single quotes freeze
+    // everything to the next '. Returns the index after the terminator
+    // (or src.length). An unterminated quote consumes the rest — the shell
+    // would reject the command anyway.
+    const scan = (src, pos, mode) => {
+      let i = pos;
+      while (i < src.length) {
+        const ch = src[i];
+        if (ch === '\\') { i += 2; continue; }
+        if (mode === '"') {
+          if (ch === '"') return i + 1;
+        } else if (ch === "'") {
+          const end = src.indexOf("'", i + 1);
+          i = end === -1 ? src.length : end + 1;
+          continue;
+        } else if (ch === '"') {
+          i = scan(src, i + 1, '"');
+          continue;
+        }
+        if (ch === '`') {
+          const end = src.indexOf('`', i + 1);
+          if (end === -1) return src.length;
+          bodies.push(src.slice(i + 1, end));
+          i = end + 1;
+          continue;
+        }
+        if (ch === '$' && src[i + 1] === '(') {
+          let d = 1;
+          let j = i + 2;
+          while (j < src.length && d > 0) {
+            const b = src[j];
+            if (b === '\\') { j += 2; continue; }
+            if (b === "'") {
+              const e = src.indexOf("'", j + 1);
+              j = e === -1 ? src.length : e + 1;
+              continue;
+            }
+            if (b === '"') { j = scan(src, j + 1, '"'); continue; }
+            if (b === '`') {
+              const e = src.indexOf('`', j + 1);
+              if (e === -1) { j = src.length; break; }
+              bodies.push(src.slice(j + 1, e));
+              j = e + 1;
+              continue;
+            }
+            if (b === '$' && src[j + 1] === '(') { d += 1; j += 2; continue; }
+            if (b === '(') { d += 1; j += 1; continue; }
+            if (b === ')') { d -= 1; j += 1; continue; }
+            j += 1;
+          }
+          bodies.push(src.slice(i + 2, d === 0 ? j - 1 : src.length));
+          i = j;
+          continue;
+        }
+        i += 1;
+      }
+      return i;
+    };
+    scan(text, 0, null);
+    return bodies;
+  };
+
+  const scanBashShapes = (command, depth = 0) => {
     const found = [];
+    // Substitution bodies are extracted BEFORE segment splitting — a `;`
+    // inside `$(…)` belongs to the substitution, not the top level. Each body
+    // is scanned recursively AND its words are classified directly: `cat
+    // $(echo .env)` produces the file via substitution, a route no segment
+    // split can see.
+    if (depth < MAX_SUBST_DEPTH) {
+      for (const body of extractSubstBodies(command)) {
+        for (const inner of scanBashShapes(body, depth + 1)) found.push(inner);
+        for (const rawTok of body.split(/\s+/)) {
+          const cleaned = cleanPathToken(rawTok);
+          const kind = classifySecretFile(cleaned);
+          if (kind && !pathAllowed(cleaned)) {
+            found.push({ label: `${kind} referenced in command substitution`, value: cleaned, isPath: true });
+          }
+        }
+      }
+    }
     const segments = command.split(/\|\||&&|;|\||\n/);
     for (const rawSegment of segments) {
       const segment = rawSegment.trim();
       if (!segment) continue;
-      const tokens = segment.split(/\s+/);
-      const head = tokens[0].replace(/^["']+|["']+$/g, '');
+      // `<`/`>` split too: `cat<.env` and `read x < .env` hide the file
+      // behind a redirect operator that whitespace splitting cannot see.
+      const tokens = segment.split(/[\s<>]+/).map(stripQuotes).filter(Boolean);
+      if (!tokens.length) continue;
+      const head = cleanPathToken(tokens[0]);
 
       if ((head === 'env' || head === 'printenv' || head === 'history') && tokens.length === 1) {
         found.push({ label: `bare \`${head}\` dumps environment/history (may contain tokens)`, value: segment });
@@ -258,8 +359,16 @@ async function evaluate({ rawInput, projectRoot, env }) {
         ['flock', 1],
         ['docker', 2], ['podman', 2], ['nerdctl', 2], ['ctr', 2],
         ['kubectl', 2], ['machinectl', 2],
+        // W2-D03: shell keywords are transparent to the verb check — `do cat
+        // .env` or `then cat .env` runs cat exactly like a wrapper does. The
+        // loop heads (for/select/read/done) are NOT here: they own their word
+        // list and get the dedicated LOOP_HEADS check below.
+        ['do', 0], ['then', 0], ['else', 0], ['elif', 0],
+        ['if', 0], ['while', 0], ['until', 0], ['!', 0],
       ]);
-      const unquote = (t) => String(t || '').replace(/^["']+|["']+$/g, '');
+      // Tokens are already fully dequoted at split time; keep the helper for
+      // the basename probes so an unsplit operand still normalises.
+      const unquote = stripQuotes;
       const isVerbToken = (t) => DUMP_VERBS.has(unquote(t).replace(/^.*\//, ''));
       const wrapperPositionals = (t) => WRAPPER_POSITIONALS.get(unquote(t).replace(/^.*\//, ''));
       const isAssignToken = (t) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(t);
@@ -309,15 +418,35 @@ async function evaluate({ rawInput, projectRoot, env }) {
         }
         break;
       }
-      const effectiveHead = unquote(tokens[headIdx] ?? '');
+      const effectiveHead = cleanPathToken(tokens[headIdx] ?? '');
       const headBase = effectiveHead.replace(/^.*\//, '');
 
       if (DUMP_VERBS.has(headBase)) {
         for (const token of tokens.slice(headIdx + 1)) {
-          const cleaned = token.replace(/^["']+|["',:]+$/g, '');
+          const cleaned = cleanPathToken(token);
           const kind = classifySecretFile(cleaned);
           if (kind && !pathAllowed(cleaned)) {
             found.push({ label: `${effectiveHead} reads ${kind}`, value: cleaned, isPath: true });
+          }
+        }
+      }
+
+      // W2-D03: loop/read indirection — `for f in .env; do cat "$f"; done`
+      // reads the file even though no protected token sits in a dump-verb
+      // arg slot. Flag a protected literal in the `in` list (or the words
+      // after the loop head) instead of tracking variables; `read`/`done`
+      // carry the redirect target `while read x < .env` / `done < .env`.
+      const LOOP_HEADS = new Set(['for', 'select', 'read', 'done']);
+      if (LOOP_HEADS.has(headBase)) {
+        const inIdx = headBase === 'for' || headBase === 'select'
+          ? tokens.indexOf('in', headIdx + 1)
+          : -1;
+        const listStart = inIdx === -1 ? headIdx + 1 : inIdx + 1;
+        for (const token of tokens.slice(listStart)) {
+          const cleaned = cleanPathToken(token);
+          const kind = classifySecretFile(cleaned);
+          if (kind && !pathAllowed(cleaned)) {
+            found.push({ label: `${headBase} list references ${kind}`, value: cleaned, isPath: true });
           }
         }
       }
@@ -336,7 +465,16 @@ async function evaluate({ rawInput, projectRoot, env }) {
         found.push({ label: 'URL with embedded credentials (user:pass@host)', value: segment });
       }
     }
-    return found;
+    // A protected file reachable through two routes (substitution body token
+    // AND a dump-verb slot in the same command) reports once — same verdict,
+    // less noise.
+    const seenPathValues = new Set();
+    return found.filter((finding) => {
+      if (!finding.isPath) return true;
+      if (seenPathValues.has(finding.value)) return false;
+      seenPathValues.add(finding.value);
+      return true;
+    });
   };
 
   // --- channel wiring ---

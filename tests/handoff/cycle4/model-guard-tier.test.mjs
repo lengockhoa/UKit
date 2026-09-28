@@ -264,7 +264,9 @@ function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
   console.error('Test 15 PASS: git push blocked by a bad REVIEWER_MODEL on a reviewed task');
 }
 
-// --- Test 16: regression — a documented human-approved override skips that task's check ---
+// --- Test 16: regression — declared override + external .ukit/storage/tier-override marker skips that task's check ---
+// (W2-D07, TASK-C91-004: in-file text alone no longer authorizes — the gated model
+//  can write it itself. The marker file under .ukit/storage/ is the trust anchor.)
 {
   const cwd = makeTmpRoot();
   writeHandoffFixture(cwd, {
@@ -272,9 +274,11 @@ function writeHandoffFixture(cwd, { taskId = 'TASK-950', taskBody }) {
       '## Executor Report\nEXECUTOR_MODEL: claude-opus-5\n\n## Reviewer Verdict\nREVIEWER_MODEL: claude-sonnet-5\n\n' +
       '## Model-Tier Guard Override (orchestrator, human-approved)\n\nOVERRIDE_APPROVED_BY: human (repo owner), via explicit choice prompt\nOVERRIDE_DATE: 2026-08-03\nOVERRIDE_SCOPE: this git push only\n',
   });
+  fs.mkdirSync(path.join(cwd, '.ukit/storage'), { recursive: true });
+  fs.writeFileSync(path.join(cwd, '.ukit/storage/tier-override'), 'TASK-950\n');
   const result = runHook(TEMPLATE_HOOK, bashPushPayload('git push origin main'), cwd);
-  assert.equal(result.status, 0, `Test 16 FAIL: expected exit 0 with a documented human override, got ${result.status}\nstderr: ${result.stderr}`);
-  console.error('Test 16 PASS: documented human-approved override skips a closed exception, does not re-block forever');
+  assert.equal(result.status, 0, `Test 16 FAIL: expected exit 0 with a declared + externally-evidenced override, got ${result.status}\nstderr: ${result.stderr}`);
+  console.error('Test 16 PASS: declared override + scoped tier-override marker skips a closed exception, does not re-block forever');
 }
 
 // --- Test 17: edge — a non-push git command is ignored even with a bad task on record ---
