@@ -359,7 +359,11 @@ function validModelAnswer(result, decisionKey) {
  * deterministic rule again on any adapter failure (outcomeClass 'unavailable').
  */
 export async function runSidecarDecision({ decision, context = {}, rootDir, homeDir, config } = {}) {
-  const spec = SIDECAR_DECISIONS[decision];
+  // Own-property lookup (W3-SD1): `SIDECAR_DECISIONS[name]` would also resolve
+  // inherited Object.prototype members ('toString', 'constructor', ...), which
+  // are truthy and would bypass the allowlist into `spec.decide`/`spec.question`
+  // dereferences on a non-spec value — crashing inside the never-throws guard.
+  const spec = Object.hasOwn(SIDECAR_DECISIONS, decision) ? SIDECAR_DECISIONS[decision] : null;
   if (!spec) {
     return {
       decision: decision ?? null,
@@ -379,7 +383,7 @@ export async function runSidecarDecision({ decision, context = {}, rootDir, home
   try {
     deterministic = spec.decide(ctx);
   } catch {
-    deterministic = spec.question.candidates[0];
+    deterministic = spec.question?.candidates?.[0] ?? null;
   }
   const base = {
     decision,
@@ -461,12 +465,27 @@ function readFlagValue(argv, flag) {
   return value && !value.startsWith('--') ? value : null;
 }
 
+// W3-UD6: stdin must not accumulate unboundedly — a held pipe writing forever
+// would grow memory without limit. Bytes beyond the cap are still drained
+// (so the writer finishes and we exit promptly) but never appended; the CLI
+// then rejects with the byte-limit message. Mirrors unic-decision.mjs.
+const MAX_STDIN_BYTES = 1024 * 1024;
+
 function readStdin() {
   return new Promise((resolve, reject) => {
     let data = '';
+    let overLimit = false;
     process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { data += chunk; });
-    process.stdin.on('end', () => resolve(data));
+    process.stdin.on('data', (chunk) => {
+      if (overLimit) return;
+      if (Buffer.byteLength(data, 'utf8') + Buffer.byteLength(chunk, 'utf8') > MAX_STDIN_BYTES) {
+        overLimit = true;
+        data = '';
+        return;
+      }
+      data += chunk;
+    });
+    process.stdin.on('end', () => resolve(overLimit ? null : data));
     process.stdin.on('error', reject);
   });
 }
@@ -518,6 +537,12 @@ async function main() {
   }
 
   const raw = await readStdin();
+  if (raw === null) {
+    process.stderr.write(
+      `sidecar-decision: stdin context exceeds the ${MAX_STDIN_BYTES}-byte limit\n`,
+    );
+    return 1;
+  }
   let input = {};
   if (raw.trim().length > 0) {
     try {
@@ -535,8 +560,12 @@ async function main() {
     }
   }
 
+  // Only absent keys are usage errors. Proto-polluted names ('toString',
+  // 'constructor', ...) resolve non-null here, but runSidecarDecision's
+  // own-property allowlist still rejects them into the typed invalid-decision
+  // fallback — exit 0, never throws.
   const decision = readFlagValue(args, '--decision') ?? input.decision;
-  if (typeof decision !== 'string' || !SIDECAR_DECISIONS[decision]) {
+  if (typeof decision !== 'string' || SIDECAR_DECISIONS[decision] == null) {
     process.stderr.write(
       `sidecar-decision: unknown or missing decision; expected one of: `
         + `${Object.keys(SIDECAR_DECISIONS).join(', ')}\n`,
@@ -548,15 +577,19 @@ async function main() {
   try {
     printResult(await runSidecarDecision({ decision, context, rootDir, homeDir }));
   } catch (error) {
-    // Last-resort never-throws guard: emit the deterministic rule answer.
-    const spec = SIDECAR_DECISIONS[decision];
-    let deterministic = spec.question.candidates[0];
+    // Last-resort never-throws guard: emit the deterministic rule answer. The
+    // optional chains keep this fallback non-throwing even if spec resolution
+    // yielded a non-spec value (proto-polluted names are already rejected
+    // upstream by the own-property check, so a null spec can't reach here —
+    // this is belt-and-braces for the never-throws contract).
+    const spec = Object.hasOwn(SIDECAR_DECISIONS, decision) ? SIDECAR_DECISIONS[decision] : null;
+    let deterministic = spec?.question?.candidates?.[0] ?? null;
     try {
-      deterministic = spec.decide(isPlainObject(context) ? context : {});
+      if (spec) deterministic = spec.decide(isPlainObject(context) ? context : {});
     } catch { /* keep first candidate */ }
     printResult({
       decision,
-      decisionKey: spec.decisionKey,
+      decisionKey: spec?.decisionKey ?? null,
       stage: 'unknown',
       answer: deterministic,
       deterministic,

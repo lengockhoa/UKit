@@ -3,7 +3,8 @@
  * unic-gateway.mjs (TASK-003, narrowed by TASK-007; alias-availability contract flipped 2026-09-11)
  *
  * Detects whether THIS Claude Code session's own outbound endpoint is pointed at the UNIC gateway
- * — i.e. `ANTHROPIC_BASE_URL` contains "unicjsc.com" — so the vision lane can pin `unic-vision`.
+ * — i.e. the `ANTHROPIC_BASE_URL` hostname is `unicjsc.com` or a `*.unicjsc.com` subdomain — so the
+ * vision lane can pin `unic-vision`.
  * The Codex model catalog can CONFIRM the alias (listing it) but its silence never denies it:
  * it is another tool's config and says nothing about what the gateway resolves server-side for
  * this session (live dispatch STATUS: OK on a machine whose catalog omits the alias, 2026-09-11).
@@ -53,7 +54,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const UNIC_TOKEN = 'unicjsc.com';
+const UNIC_HOST = 'unicjsc.com';
 const VISION_MODEL_ALIAS = 'unic-vision';
 
 // RESOLVED 2026-08-22 against a real omp v17.4.2 install -- both omp-specific probes that
@@ -104,9 +105,30 @@ function resolveRootDir(overrideRoot) {
   return process.cwd();
 }
 
+// Host-exact match (W3-UG1): the token must be the URL's hostname — `unicjsc.com` itself or a
+// subdomain like `anthropic.unicjsc.com`. A bare `includes()` substring check also matched spoofed
+// superdomains (`unicjsc.com.evil.example`), path segments (`localhost:8080/unicjsc.com`), and
+// userinfo (`unicjsc.com@evil.example`) — none of which route traffic to the gateway.
+function urlPointsAtUnicGateway(value) {
+  if (typeof value !== 'string' || !value.trim()) return false;
+  const hostname = (() => {
+    try {
+      return new URL(value).hostname;
+    } catch {
+      // Tolerate scheme-less hosts (`anthropic.unicjsc.com`); the retry with an https://
+      // prefix still validates that the token sits in the hostname position.
+      try {
+        return new URL(`https://${value.trim()}`).hostname;
+      } catch {
+        return null;
+      }
+    }
+  })();
+  return hostname === UNIC_HOST || hostname?.endsWith(`.${UNIC_HOST}`) === true;
+}
+
 function probeEnvVar(name) {
-  const value = process.env[name];
-  return typeof value === 'string' && value.includes(UNIC_TOKEN);
+  return urlPointsAtUnicGateway(process.env[name]);
 }
 
 // Key-scoped: only the ANTHROPIC_BASE_URL entry of the env block decides Claude Code's own
@@ -116,8 +138,7 @@ function probeClaudeSettings(filePath) {
   const json = safeReadJson(filePath);
   const envBlock = json && typeof json === 'object' ? json.env : null;
   if (!envBlock || typeof envBlock !== 'object') return false;
-  const value = envBlock.ANTHROPIC_BASE_URL;
-  return typeof value === 'string' && value.includes(UNIC_TOKEN);
+  return urlPointsAtUnicGateway(envBlock.ANTHROPIC_BASE_URL);
 }
 
 // Narrow anchored regex probe (no YAML parsing) for the omp config file's `baseUrl` key. A
@@ -186,11 +207,15 @@ export function detectUnicGateway(options = {}) {
   const unicMode = sources.length > 0;
   const source = sources[0] ?? null;
 
-  let catalogInfo = { checked: false, aliasAvailable: false };
+  // Silence ≠ denial (W3-UG2): checkCodexVisionAlias already maps a missing/malformed catalog to
+  // "unverified → lane stays available". A probe that throws before answering is transport
+  // silence too — it carries no positive unavailability evidence, so it must keep the same
+  // aliasAvailable: true (not a false denial, which was the pre-W3-UG2 bug).
+  let catalogInfo = { checked: false, catalogListed: null, aliasAvailable: true };
   try {
     catalogInfo = checkCodexVisionAlias(path.join(homeDir, '.codex', 'model-catalog.json'));
   } catch {
-    catalogInfo = { checked: false, aliasAvailable: false };
+    catalogInfo = { checked: false, catalogListed: null, aliasAvailable: true };
   }
 
   const result = {

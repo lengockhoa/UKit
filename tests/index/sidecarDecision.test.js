@@ -391,6 +391,58 @@ describe('sidecar-decision.mjs malformed input', () => {
     }
   });
 });
+
+describe('sidecar-decision.mjs proto-pollution + stdin bound (W3-SD1/W3-UD6)', () => {
+  // `--decision toString` resolves to Object.prototype.toString (truthy) under a
+  // plain `SIDECAR_DECISIONS[name]` check, so the allowlist admits it; then the
+  // last-resort catch dereferences `spec.question` off a function and throws
+  // inside the never-throws guard. Proto-polluted names must instead land on the
+  // typed invalid-decision fallback (exit 0, never throws).
+  const PROTO_NAMES = ['toString', 'constructor', '__proto__', 'hasOwnProperty'];
+  for (const name of PROTO_NAMES) {
+    it(`--decision ${name} → typed invalid fallback, exit 0, never throws`, () => {
+      const run = runCli(['--root', workRoot, '--decision', name], {
+        input: '{}', env: cliEnv(),
+      });
+      expect(run.status).toBe(0);
+      const out = JSON.parse(run.stdout);
+      expect(out.outcomeClass).toBe('invalid');
+      expect(out.fallbackCode).toBe('unknown-decision');
+      expect(out.source).toBe('none');
+      expect(out.answer).toBeNull();
+    });
+  }
+
+  it('stdin {"decision":"constructor"} → typed invalid fallback, exit 0', () => {
+    const run = runCli(['--root', workRoot], {
+      input: '{"decision":"constructor"}', env: cliEnv(),
+    });
+    expect(run.status).toBe(0);
+    const out = JSON.parse(run.stdout);
+    expect(out.outcomeClass).toBe('invalid');
+    expect(out.fallbackCode).toBe('unknown-decision');
+  });
+
+  it('module API: proto names resolve to the invalid-decision result', async () => {
+    const cli = await loadCliModule();
+    for (const name of PROTO_NAMES) {
+      const out = await cli.runSidecarDecision({
+        decision: name, context: {}, rootDir: workRoot, homeDir,
+        config: { decisionPlane: { families: { workflow: { stage: 'off' } } } },
+      });
+      expect(out.outcomeClass).toBe('invalid');
+      expect(out.fallbackCode).toBe('unknown-decision');
+    }
+  });
+
+  it('stdin over the byte cap → exit 1 with the limit message, no accumulation', () => {
+    const run = runCli(['--root', workRoot, '--decision', 'fast-vs-slow-lane'], {
+      input: 'x'.repeat(1.5 * 1024 * 1024), env: cliEnv(),
+    });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('exceeds the 1048576-byte limit');
+  });
+});
 describe('sidecar-decision.mjs main-gate — symlinked invocation', () => {
   // Installed mirrors reach the CLI through a symlinked directory
   // (.codex/ukit -> ../.claude/ukit): argv[1] carries the symlink path while
