@@ -24,7 +24,7 @@ const rootDir = getRootDir(args);
 const limitArg = readFlagValue(args, '--limit');
 const limit = Number.parseInt(limitArg ?? '5', 10);
 const showOutline = !args.includes('--no-outline');
-const query = collectPositionalArgs(args, ['--root', '--limit']);
+const query = collectPositionalArgs(args, ['--no-outline']);
 
 if (!query) {
   console.error('Usage: node .claude/ukit/index/query-index.mjs "<error|symbol|path>"');
@@ -167,23 +167,30 @@ function getRootDir(argv) {
 
 function readFlagValue(argv, flag) {
   const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
+  if (exact >= 0 && argv[exact + 1] && !argv[exact + 1].startsWith('--')) {
+    return argv[exact + 1];
+  }
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }
 
-function collectPositionalArgs(argv, flagsWithValues = []) {
+function collectPositionalArgs(argv, booleanFlags = []) {
   return argv
-    .filter((arg, index) => !isFlagOrValue(argv, index, flagsWithValues))
+    .filter((arg, index) => !isFlagOrValue(argv, index, booleanFlags))
     .join(' ')
     .trim();
 }
 
-function isFlagOrValue(argv, index, flagsWithValues = []) {
+function isFlagOrValue(argv, index, booleanFlags = []) {
   const arg = argv[index];
   if (!arg.startsWith('--')) {
     const prev = argv[index - 1];
-    return Boolean(prev && flagsWithValues.includes(prev));
+    // A bare token following a `--flag` is that flag's value — the previous
+    // parser let unknown flags (e.g. `--foo bar`) leak `bar` into the query.
+    // Boolean flags (`--no-outline`) and `--flag=value` forms consume nothing.
+    if (!prev || !prev.startsWith('--')) return false;
+    if (booleanFlags.includes(prev) || prev.includes('=')) return false;
+    return true;
   }
   return true;
 }
