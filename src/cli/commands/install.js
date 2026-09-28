@@ -211,8 +211,16 @@ export async function pruneDeselectedAdapters({
         continue;
       }
 
+      // C92-G-01: iterate the install.json-tracked subset only. A managed-path
+      // name is adapter-owned, not file-owned — an untracked file at a managed
+      // path (e.g. `.codex/settings.local.json`, a `mergeStrategy: skip` seed
+      // that was never written, so never tracked) is user content, and
+      // unlinking it is unrecoverable data loss.
+      const untrackedManagedPaths = adapter.managedPaths.filter(
+        (relativePath) => !existingManagedPaths.includes(relativePath),
+      );
       let removedCount = 0;
-      for (const relativePath of adapter.managedPaths) {
+      for (const relativePath of existingManagedPaths) {
         const absolutePath = path.join(projectRoot, relativePath);
         const removed = await removeFileOrLinkOnly(absolutePath);
         if (removed) {
@@ -231,6 +239,14 @@ export async function pruneDeselectedAdapters({
             projectRoot,
             removeRelativePaths: [relativePath],
           });
+        }
+      }
+
+      for (const relativePath of untrackedManagedPaths) {
+        if (await pathExists(path.join(projectRoot, relativePath))) {
+          console.log(
+            `[UKit] Keeping ${relativePath} — not recorded in install.json, so it is treated as user content.`,
+          );
         }
       }
 
@@ -315,6 +331,15 @@ export async function runInstall({ packageRoot, projectRoot, packageVersion, arg
   } else {
     console.log(
       `[UKit] Summary: create=${create}, update=${update}, unchanged=${unchanged}, skip=${skip} (user files, not overwritten)`,
+    );
+  }
+
+  // C92-C-02: pruned obsolete managed paths (e.g. a pack skill whose heuristic
+  // flipped off) are backed up under .claude/ukit/.ukit/backups before unlink —
+  // and the count is reported, never silent.
+  if ((result.prune?.removed ?? 0) > 0) {
+    console.log(
+      `[UKit] Pruned ${result.prune.removed} obsolete managed path(s) — backups under .claude/ukit/.ukit/backups/.`,
     );
   }
 

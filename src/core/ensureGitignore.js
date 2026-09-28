@@ -73,7 +73,12 @@ function parseGitignore(content) {
  * The block spans `[startIdx, endIdx]` inclusive. The search for the closing
  * marker is bounded by the NEXT start marker, so an excision can never run past
  * a second block. If no end marker exists inside that bound the block is
- * "unterminated" and ends just before the next start marker (or at EOF).
+ * "unterminated" (C92-C-01) and its excision boundary stops at the contiguous
+ * run of canonical entries following the start marker — a `.gitignore` has no
+ * marker where a deleted `# /UKit` should end, so only exact canonical-entry
+ * lines provably written by UKit are managed. Everything else — blank lines,
+ * user comments, stale or custom rules — is user content and is never spliced
+ * out.
  *
  * @param {string[]} lines `\r`-free lines from {@link parseGitignore}
  * @param {number} [from]
@@ -94,7 +99,19 @@ function locateBlock(lines, from = 0) {
   }
 
   const terminated = endIdx !== -1;
-  return { startIdx, endIdx: terminated ? endIdx : bound - 1, terminated };
+  if (terminated) {
+    return { startIdx, endIdx, terminated };
+  }
+
+  // Unterminated: own only the contiguous canonical-entry run right after the
+  // start marker. The canonical block is regenerated in full anyway, so this
+  // run is information-free; stopping at the first non-entry line is what keeps
+  // arbitrary user rules below the header safe (C92-C-01).
+  let lastManaged = startIdx;
+  while (lastManaged + 1 < bound && UKIT_ENTRIES.includes(lines[lastManaged + 1])) {
+    lastManaged += 1;
+  }
+  return { startIdx, endIdx: lastManaged, terminated };
 }
 
 export async function ensureGitignore(projectRoot) {

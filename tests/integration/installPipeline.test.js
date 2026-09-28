@@ -63,6 +63,10 @@ function pathConfig() {
     templatesRoot: path.join(PACKAGE_ROOT, 'template_project'),
     manifestPath: path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'),
     installMetaPath: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json'),
+    // Mirrors buildPathConfig (src/core/paths.js): production always supplies a
+    // backup root, so the suite exercises overwrite_with_backup and the
+    // C92-C-02 prune-backup lane rather than the refusal fallback.
+    backupRoot: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'backups'),
   };
 }
 
@@ -4350,6 +4354,60 @@ syncBuiltinESMExports();
     const trackedPaths = (updatedMetadata.files || []).map((entry) => (typeof entry === 'string' ? entry : entry?.p));
     expect(trackedPaths).not.toContain('.claude/ukit/.env.example');
   });
+
+  it('backs up and reports pack-gated skill files pruned when a heuristic pack flips off (C92-C-02)', async () => {
+    // Audit repro: the backend-api pack is keyed on `src/api` alone, so a plain
+    // rename flips it off and the obsolete-path prune unlinks the skill file.
+    // Before the fix that unlink was silent and wrote no .bak.
+    const pc = {
+      ...pathConfig(),
+      backupRoot: path.join(tmpDir, '.claude', 'ukit', '.ukit', 'backups'),
+    };
+    await fs.mkdir(path.join(tmpDir, 'src', 'api'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({ name: 'prune-probe', version: '1.0.0' }, null, 2),
+      'utf8',
+    );
+    const homeDir = path.join(tmpDir, 'home');
+
+    const first = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+      homeDir,
+    });
+    expect(first.stackContext.detectedPacks).toContain('backend-api');
+
+    const skillPath = path.join(tmpDir, '.claude', 'skills', 'backend-api', 'SKILL.md');
+    expect(await fileExists(skillPath)).toBe(true);
+    await fs.appendFile(skillPath, '\n# TEAM CUSTOMIZATION\n', 'utf8');
+
+    await fs.rename(path.join(tmpDir, 'src', 'api'), path.join(tmpDir, 'src', 'routes'));
+
+    const second = await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pc,
+      dryRun: false,
+      homeDir,
+    });
+    expect(second.stackContext.detectedPacks).not.toContain('backend-api');
+    expect(await fileExists(skillPath)).toBe(false);
+
+    // The customized content must land in a timestamped .bak — same discipline
+    // as every overwrite_with_backup write.
+    const backups = (await fs.readdir(pc.backupRoot, { recursive: true }).catch(() => []))
+      .map(String)
+      .filter((name) => name.includes('.claude/skills/backend-api/SKILL.md'));
+    expect(backups.length).toBeGreaterThanOrEqual(1);
+    const backupContent = await fs.readFile(path.join(pc.backupRoot, backups[0]), 'utf8');
+    expect(backupContent).toContain('# TEAM CUSTOMIZATION');
+
+    // And the removal must be surfaced — a silently unlinked file fails.
+    expect(second.prune?.removed ?? 0).toBeGreaterThanOrEqual(1);
+    expect(second.prune?.paths ?? []).toContain('.claude/skills/backend-api/SKILL.md');
+  });
+
 
   it('auto-routes installed frontend-vue, backend-api, and postgres skills from natural prompt + target signals', async () => {
     await fs.writeFile(

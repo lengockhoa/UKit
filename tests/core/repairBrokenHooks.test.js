@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -214,6 +214,56 @@ describe('repairBrokenHooks', () => {
     await repairBrokenHooks({ projectRoot, homeDir });
 
     expect((await readSettings(settingsPath)).hooks.PreToolUse).toHaveLength(1);
+  });
+
+  it('writes user settings atomically (C92-C-05) — no direct writeFile onto settings.json', async () => {
+    // C92-C-05: ~/.claude/settings.json is a user-global file shared by every
+    // Claude Code session; a truncate-then-write leaves a zero-length or partial
+    // file observable between the two syscalls. The write must go through the
+    // atomic tmp+rename path: no fs.writeFile call may target settings.json,
+    // and a rename must publish it. The .ukit-backup restore point is unchanged.
+    const badPath = path.join(homeDir, '.claude', 'hooks', 'bad.sh');
+    await fs.writeFile(badPath, BROKEN_HOOK, 'utf8');
+    const settingsPath = path.join(homeDir, '.claude', 'settings.json');
+    await writeSettings(settingsPath, {
+      hooks: { PreToolUse: [{ matcher: '', hooks: [{ command: `bash "${badPath}"` }] }] },
+    });
+
+    const realWriteFile = fs.writeFile;
+    const writeSpy = vi.spyOn(fs, 'writeFile').mockImplementation((...args) =>
+      realWriteFile(...args));
+    const realRename = fs.rename;
+    const renameSpy = vi.spyOn(fs, 'rename').mockImplementation((...args) =>
+      realRename(...args));
+
+    try {
+      const result = await repairBrokenHooks({ projectRoot, homeDir });
+      expect(result.files).toContain(settingsPath);
+
+      // No direct write onto the live settings path.
+      const directWrites = writeSpy.mock.calls
+        .map(([target]) => String(target))
+        .filter((target) => target === settingsPath);
+      expect(directWrites).toEqual([]);
+
+      // Atomic publish: a rename landed on settings.json from a tmp sibling.
+      const publishRenames = renameSpy.mock.calls
+        .map(([from, to]) => [String(from), String(to)])
+        .filter(([, to]) => to === settingsPath);
+      expect(publishRenames.length).toBeGreaterThan(0);
+      expect(publishRenames[0][0]).toContain('.tmp-');
+
+      // No tmp debris left behind in the user dir.
+      const dirEntries = await fs.readdir(path.dirname(settingsPath));
+      expect(dirEntries.filter((name) => name.includes('.tmp-'))).toEqual([]);
+
+      // The *.ukit-backup restore point still carries the original contents.
+      const backup = JSON.parse(await fs.readFile(`${settingsPath}.ukit-backup`, 'utf8'));
+      expect(backup.hooks.PreToolUse[0].hooks).toHaveLength(1);
+    } finally {
+      writeSpy.mockRestore();
+      renameSpy.mockRestore();
+    }
   });
 });
 

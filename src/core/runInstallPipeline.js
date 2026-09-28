@@ -15,7 +15,7 @@ import { cleanupLegacyPaths, migrateLegacyRuntimeRoot } from './migrateLegacy.js
 import { ensureGitignore } from './ensureGitignore.js';
 import { repairBrokenHooks } from './repairBrokenHooks.js';
 import { applyGatewayResilienceEnv } from './gatewayResilienceEnv.js';
-import { cleanupEmptyParents, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
+import { cleanupEmptyParents, copyFileSafe, removeFileOrLinkOnly, resolveProjectRelativePath, writeJson } from './fileOps.js';
 import { findOpencodeArtifacts, opencodeSteerMessage } from './opencodeSteer.js';
 import { loadRuntimeConfig } from './runtimeConfig.js';
 import { buildUserPaths } from './userPaths.js';
@@ -188,14 +188,16 @@ async function pruneObsoleteManagedPaths({
   projectRoot,
   managedRelativePaths,
   managedLinkRelativePaths = [],
+  backupRoot,
 }) {
+  const prune = { removed: 0, paths: [] };
   if (installMetaData?.tool !== 'ukit') {
-    return 0;
+    return prune;
   }
 
   const previousFiles = Array.isArray(installMetaData?.files) ? installMetaData.files : [];
   if (previousFiles.length === 0) {
-    return 0;
+    return prune;
   }
 
   const activePathSet = new Set(
@@ -210,7 +212,6 @@ async function pruneObsoleteManagedPaths({
   );
   const activeLinkPaths = [...activeLinkPathSet];
 
-  let removedCount = 0;
   for (const entry of previousFiles) {
     const relativePath = normalizeRelativePath(typeof entry === 'string' ? entry : entry?.p);
     if (!relativePath || activePathSet.has(relativePath) || !shouldAutoPruneObsoletePath(relativePath)) {
@@ -225,29 +226,64 @@ async function pruneObsoleteManagedPaths({
       continue;
     }
 
+    let stat;
+    try {
+      stat = await fs.lstat(absolutePath);
+    } catch {
+      // Already gone — nothing to prune and nothing to warn about.
+      continue;
+    }
+
+    if (stat.isDirectory() && !stat.isSymbolicLink()) {
+      // removeFileOrLinkOnly refuses real directories. A path recorded as managed that is
+      // now a real directory means the user replaced it — say so instead of silently
+      // leaving it behind, matching the link-update warning in applyPlan.js.
+      console.warn(
+        `[UKit] Warning: skipping obsolete path ${absolutePath} — exists as a real directory (possible user content). Remove it manually if intended.`,
+      );
+      continue;
+    }
+
+    // C92-C-02: this is the only deletion lane for .claude/skills/** — every
+    // write lane for the same files goes through overwrite_with_backup, so a
+    // prune must produce the same restore point before unlinking. When no
+    // backup can be written (no backupRoot configured, or the copy failed),
+    // refuse the unlink and warn: a stale-but-alive file beats an
+    // unrecoverable deletion. Symlinks carry no content to preserve.
+    if (!stat.isSymbolicLink()) {
+      if (!backupRoot) {
+        console.warn(
+          `[UKit] Warning: skipping obsolete path ${relativePath} — no backup root configured, refusing to delete a managed file without a restore point.`,
+        );
+        continue;
+      }
+      try {
+        await copyFileSafe(
+          absolutePath,
+          path.join(backupRoot, `${relativePath}.${Date.now()}.bak`),
+        );
+      } catch (backupError) {
+        console.warn(
+          `[UKit] Warning: skipping obsolete path ${relativePath} — backup failed (${backupError?.message ?? backupError}).`,
+        );
+        continue;
+      }
+    }
+
     const removed = await removeFileOrLinkOnly(absolutePath);
     if (removed) {
-      removedCount += 1;
+      prune.removed += 1;
+      prune.paths.push(relativePath);
       await cleanupEmptyParents(absolutePath, projectRoot);
       continue;
     }
 
-    // removeFileOrLinkOnly refuses real directories. A path recorded as managed that is
-    // now a real directory means the user replaced it — say so instead of silently
-    // leaving it behind, matching the link-update warning in applyPlan.js.
-    try {
-      const stat = await fs.lstat(absolutePath);
-      if (stat.isDirectory() && !stat.isSymbolicLink()) {
-        console.warn(
-          `[UKit] Warning: skipping obsolete path ${absolutePath} — exists as a real directory (possible user content). Remove it manually if intended.`,
-        );
-      }
-    } catch {
-      // Already gone — nothing to prune and nothing to warn about.
-    }
+    console.warn(
+      `[UKit] Warning: could not prune obsolete path ${absolutePath}. Remove it manually if intended.`,
+    );
   }
 
-  return removedCount;
+  return prune;
 }
 // SPEC FR-004 — user-layer seeding pass. Runs after the project plan/diff (and
 // after the project apply on real installs): seeds ~/.ukit/ from
@@ -454,11 +490,16 @@ export async function runInstallPipeline({
       projectRoot: pathConfig.projectRoot,
     });
 
-    await pruneObsoleteManagedPaths({
+    // C92-C-02: the obsolete-path prune is the only deletion lane for
+    // .claude/skills/** — it must carry the same backup discipline as
+    // overwrite_with_backup, and its result is surfaced to the caller so the
+    // install summary reports it instead of silently swallowing unlinks.
+    const pruneResult = await pruneObsoleteManagedPaths({
       installMetaData,
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths,
       managedLinkRelativePaths,
+      backupRoot: pathConfig.backupRoot,
     });
 
     // Adjust summary to reflect entries that were skipped for safety
@@ -506,6 +547,7 @@ export async function runInstallPipeline({
       hookRepair,
       gatewayResilience,
       userLayer,
+      prune: pruneResult,
     };
   }
 
@@ -530,5 +572,6 @@ export async function runInstallPipeline({
     hookRepair: { removals: [], files: [] },
     gatewayResilience: { customGateway: false, reason: 'dry-run' },
     userLayer,
+    prune: { removed: 0, paths: [] },
   };
 }

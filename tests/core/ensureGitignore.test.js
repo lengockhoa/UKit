@@ -619,6 +619,75 @@ describe('ensureGitignore — damaged block repair', () => {
       expect(await readGitignore()).toBe(afterFirst);
     });
   });
+
+  describe('C92-C-01 — unterminated block must not excise user rules', () => {
+    it('user rules below an unterminated UKit block survive regeneration', async () => {
+      // Audit fixture B: start marker + a couple of canonical entries, then a
+      // hand-written rules section — and no `# /UKit` anywhere.
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        [
+          'node_modules/',
+          '',
+          '# UKit generated (do not edit)',
+          '/.claude/',
+          '/.ukit/',
+          '',
+          '# my team rules — added by hand',
+          'coverage/',
+          '.env.local',
+          'dist/',
+          '',
+        ].join('\n'),
+      );
+
+      const changed = await ensureGitignore(tmpDir);
+      expect(changed).toBe(true);
+
+      const lines = splitLines(await readGitignore());
+      for (const userLine of ['coverage/', '.env.local', 'dist/', '# my team rules — added by hand']) {
+        expect(lines, `expected "${userLine}" to survive`).toContain(userLine);
+      }
+      expect(markerCounts(lines.join('\n'))).toEqual({ start: 1, end: 1 });
+    });
+
+    it('user rules immediately after the bare start marker survive', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        '# UKit generated (do not edit)\ncoverage/\n.env.local\n',
+      );
+
+      await ensureGitignore(tmpDir);
+      const lines = splitLines(await readGitignore());
+      expect(lines).toContain('coverage/');
+      expect(lines).toContain('.env.local');
+      expect(markerCounts(lines.join('\n'))).toEqual({ start: 1, end: 1 });
+    });
+
+    it('a terminated block above user rules still loses no user line (audit fixture C)', async () => {
+      await fs.writeFile(
+        path.join(tmpDir, '.gitignore'),
+        '# UKit generated (do not edit)\nSTALE-ENTRY\n# /UKit\ncoverage/\n.env.local\n',
+      );
+
+      await ensureGitignore(tmpDir);
+      const lines = splitLines(await readGitignore());
+      expect(lines).toContain('coverage/');
+      expect(lines).toContain('.env.local');
+      expect(lines).not.toContain('STALE-ENTRY');
+    });
+
+    it('a file with only user rules keeps every line and gains the canonical block', async () => {
+      await fs.writeFile(path.join(tmpDir, '.gitignore'), 'node_modules/\n');
+
+      expect(await ensureGitignore(tmpDir)).toBe(true);
+      const lines = splitLines(await readGitignore());
+      expect(lines).toContain('node_modules/');
+      expect(markerCounts(lines.join('\n'))).toEqual({ start: 1, end: 1 });
+      expect(lines).toContain('/.ukit/');
+    });
+  });
+
 });
 
 describe('removeGitignoreBlock', () => {

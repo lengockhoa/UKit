@@ -278,6 +278,76 @@ describe('pruneDeselectedAdapters — removal safety', () => {
     }
   });
 
+
+  // TASK-C92-002 — C92-G-01: the removal loop must iterate the tracked-path–
+  // filtered `existingManagedPaths`, not the raw `adapter.managedPaths`. The
+  // bug's canonical victim is `.codex/settings.local.json` — a `mergeStrategy:
+  // skip` user file that UKit never writes, so it is never in install.json.
+  it('untracked user file at a managed path survives the prune (C92-G-01)', async () => {
+    const trackedSettings = path.join(tmpDir, '.codex', 'settings.json');
+    const trackedReadme = path.join(tmpDir, '.codex', 'README.md');
+    const untrackedLocal = path.join(tmpDir, '.codex', 'settings.local.json');
+    await fs.mkdir(path.dirname(trackedSettings), { recursive: true });
+    await fs.writeFile(trackedSettings, JSON.stringify({ fastMode: true }));
+    await fs.writeFile(trackedReadme, '# codex');
+    await fs.writeFile(untrackedLocal, JSON.stringify({ telemetry: false }));
+    await writeInstallMetadata([
+      { p: '.codex/settings.json', t: 'config' },
+      { p: '.codex/README.md', t: 'config' },
+    ]);
+
+    const line = createLineMock();
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+    try {
+      await pruneDeselectedAdapters({
+        projectRoot: tmpDir,
+        optionalToolKeys: ['omp'],
+        io: yesIO(),
+        createInterface: () => line,
+      });
+
+      // The untracked user file must still be there — the loop never reaches it.
+      await expect(fs.lstat(untrackedLocal)).resolves.toBeDefined();
+      await expect(fs.lstat(trackedSettings)).rejects.toThrow();
+      await expect(fs.lstat(trackedReadme)).rejects.toThrow();
+      expect(logSpy).toHaveBeenCalledWith('[UKit] Removed 2 OpenAI Codex path(s).');
+
+      // install.json must not gain or lose entries for the surviving user file.
+      const metadata = JSON.parse(
+        await fs.readFile(path.join(tmpDir, '.claude/ukit/.ukit/install.json'), 'utf8'),
+      );
+      expect(metadata.files).toEqual([]);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  // A managed-path name is adapter-owned, not file-owned: a user symlink placed
+  // at a managed path (never written by applyPlan — a `mergeStrategy: skip` /
+  // EEXIST-skip create) is not tracked in install.json and must not be unlinked.
+  it('an applyPlan-skipped managed path is not unlinked during deselect prune', async () => {
+    const userTarget = path.join(tmpDir, '.codex', 'agents-target');
+    const userLink = path.join(tmpDir, '.codex', 'agents');
+    const trackedReadme = path.join(tmpDir, '.codex', 'README.md');
+    await fs.mkdir(userTarget, { recursive: true });
+    await fs.writeFile(trackedReadme, '# codex');
+    await fs.symlink(userTarget, userLink, process.platform === 'win32' ? 'junction' : 'dir');
+    await writeInstallMetadata([{ p: '.codex/README.md', t: 'config' }]);
+
+    const line = createLineMock();
+    await pruneDeselectedAdapters({
+      projectRoot: tmpDir,
+      optionalToolKeys: ['omp'],
+      io: yesIO(),
+      createInterface: () => line,
+    });
+
+    const stat = await fs.lstat(userLink);
+    expect(stat.isSymbolicLink()).toBe(true);
+    await expect(fs.lstat(trackedReadme)).rejects.toThrow();
+  });
+
   // BUG-C21-13: readline `question()` never settles on stdin EOF — a stream that
   // ends without a pending newline left `runInstall` idle forever. On EOF the
   // prompt must resolve as the default answer (decline → retain) instead of hanging.
