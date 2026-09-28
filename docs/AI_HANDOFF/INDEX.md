@@ -18,7 +18,7 @@ Cycle: C89 — active — queued blueprint subagent-orchestrator promoted (SO-00
 |TASK-C88-008 | open-pr playbook + seeds/registry-map/dispatch | - | L | done | C88E008 | devin/swe-2 | archive/cycle-88/TASK-C88-008.md |
 |TASK-C89-001 | baseline + owner/capability freeze (SO-001) | C89E001 | M | approved | - | devin/swe-2 | tasks/TASK-C89-001.md |
 |TASK-C89-002 | token + child-run provenance telemetry (SO-002) | C89E002 | M | approved_minor | - | devin/swe-2 | tasks/TASK-C89-002.md |
-|TASK-C89-003 | task contract + bounded result refs (SO-003) | - | L | changes_requested | C89E003 | devin/swe-2 | tasks/TASK-C89-003.md |
+|TASK-C89-003 | task contract + bounded result refs (SO-003) | - | L | approved | C89E003 | devin/swe-2 | tasks/TASK-C89-003.md |
 |TASK-C89-004 | host capability matrix + safe disclosure (SO-004) | - | M | approved_minor | C89E004 | devin/swe-2 | tasks/TASK-C89-004.md |
 |TASK-C89-005 | typed delegation advice in shadow (SO-005) | - | M | approved_minor | C89E005 | devin/swe-2 | tasks/TASK-C89-005.md |
 |TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | approved | C89E006 | devin/swe-2 | tasks/TASK-C89-006.md |
