@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-09-28 — C89-004 host capability truth + safe disclosure
+
+- `probeSubagentCapabilities(host,opts)` in `agentRuntime/adapters.js`: 9 SPEC §12 capabilities × 4 lanes (3 engines + owned-vm), statuses supported/advisory/unsupported/unverified. Shared `probeRunnerPrimitives` extracted from `probeHostAdapter` (behavior identical); `supported` only via owned journal (completionSignal) or `liveHostE2E`+evidenceRef; `advisory`/`unsupported` are fixed bounds evidence never promotes. Ambiguous env → host:null, all unverified/unsupported, never a guessed lane.
+- Truth table published in the SAME manifest: `manifests/hostCapabilities.yaml` `subagentOrchestration` + `docs/HOST_CAPABILITY_MATRIX.md` § Subagent orchestration; consistency test extended (schema + doc-mirror + honesty bound vs probe defaults + codex ≤ advisory ceiling).
+- Owned-vm spawn `supported` via `runLivePlan` evidence (shadowRun.test.js real supervisor launch); engine-lane spawn stays `unverified` until live host E2E declared.
+
 ## 2026-09-27 — 3.3.0 zero-config self-improvement (resumed after session cutoff)
 
 - Resumed a cut-off session: working tree already carried the full 3.3.0 implementation (self-improve cycle, CLI locator, stage defaults flipped on). This session: updated 8 stale test pins to the new defaults, wrote 28 new tests (tunedOverlay clamp/merge/cooldown, episodes resolve/write/backfill dedupe, trigger locator + spawn contract), fixed a stale mirror comment in tunedOverlay.js, synced repo `.ukit/storage/config.json` via `ukit install`, refreshed docs/PROJECT_DESCRIPTION.md (was already rewritten in the prior session).

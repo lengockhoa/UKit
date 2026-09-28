@@ -2021,7 +2021,20 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         .test(trimmed)
       || /\bdung\s+(?:sua|thay\s+doi|edit|chinh)\b/.test(trimmed)
       || /\bchi\s+(?:tu\s+van|hoi|giai\s+thich|xem|la\s+cau\s+hoi)\b/.test(trimmed)
-      || /\bco\s+(?:can|nen)\s+sua\b/.test(trimmed);
+      || /\bco\s+(?:can|nen)\s+sua\b/.test(trimmed)
+      // C89-008 (user-reported 9-stop loop): a waiting/no-change turn asserts
+      // the answer is advisory — "đang chờ kết quả test QAS, không có gì cần
+      // sửa" — but matches none of the shapes above and is not question-shaped,
+      // so it escaped every informational gate and the stop hook demanded an
+      // Edit the honest turn could never produce. 'không có gì' needs its own
+      // trigger — the generic 'không (cần) sửa' pattern cannot skip the 'có
+      // gì' gap.
+      || /\bkhong\s+co\s+gi\s+(?:can|phai|de|dang|con)\s+(?:sua|thay\s+doi|lam|chinh|edit|fix)\b/.test(trimmed)
+      || /\bnothing\s+(?:to\s+(?:fix|edit|change|update|modify|do)|needs?\s+(?:fixing|editing|changing|updating))\b/.test(trimmed)
+      || /\bdang\s+(?:cho|doi)\b/.test(trimmed)
+      || /\b(?:waiting|awaiting)\s+(?:for|on)\b/.test(trimmed)
+      || /\bchua\s+(?:can|nen|phai)\s+(?:sua|thay\s+doi|lam|chinh|edit|fix)\b/.test(trimmed)
+      || /\b(?:cho|doi)\s+(?:ket\s+qua|bao\s+cao|feedback|phe\s+duyet|duyet|phien\s+ban|ci|test|qas|review|build|deploy|approval|xong)\b/.test(trimmed);
     if (!advisoryAssertion) return false;
     // Strip quoted spans and every clause class that can carry mutation
     // vocabulary without being an order: the advisory/negated assertions
@@ -2035,6 +2048,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
     // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
     const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
+    // C89-008: WAIT_TAIL ends a waiting-clause strip before any coordinating
+    // conjunction ('và/and/nhưng/rồi/then/later/sau đó') followed by anything
+    // up to a mutation verb, or at punctuation/EOS — "đang chờ kết quả nhưng
+    // sửa file này" keeps 'sửa file này' as a surviving order.
+    const WAIT_TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and|nhung|roi|then|later|sau\\s+do)\\s+[^.,;\\n]*?\\b(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
     const residue = trimmed
       .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
       .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
@@ -2042,6 +2060,17 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       .replace(new RegExp(`\\bmuon\\s+giu\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bkhong\\s+(?!chi\\b)${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bdung\\s+${TAIL}`, 'g'), ' ')
+      // C89-008: a waiting clause narrates what the TURN waits on, not what
+      // the request orders — verbs inside it ("chờ sửa xong", "waiting for
+      // the fix") belong to the wait, not to the implement order.
+      .replace(new RegExp(`\\bdang\\s+(?:cho|doi)\\b${WAIT_TAIL}`, 'g'), ' ')
+      .replace(new RegExp(`\\b(?:waiting|awaiting)\\s+(?:for|on)\\b${WAIT_TAIL}`, 'g'), ' ')
+      .replace(new RegExp(`\\b(?:cho|doi)\\s+(?:ket\\s+qua|bao\\s+cao|feedback|phe\\s+duyet|duyet|phien\\s+ban|ci|test|qas|review|build|deploy|approval|xong)\\b${WAIT_TAIL}`, 'g'), ' ')
+      .replace(new RegExp(`\\bnothing\\s+(?:to|needs?)\\b${TAIL}`, 'g'), ' ')
+      // 'chưa cần/nên/phải sửa' defers the change — same class as 'không cần
+      // sửa' but 'chưa' is not covered by the 'không' strip above. WAIT_TAIL
+      // bounds it so '…nhưng sửa phần này' keeps the surviving order.
+      .replace(new RegExp(`\\bchua\\s+(?:can|nen|phai)\\s+${WAIT_TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:de|cho)\\s+${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:yeu\\s+cau|doi\\s+hoi|ep\\s+phai|bat\\s+buoc|bat\\s+phai)\\b${TAIL}`, 'g'), ' ')
@@ -2077,6 +2106,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
     // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
     const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
+    // C89-008: WAIT_TAIL ends a waiting-clause strip before a coordinating
+    // conjunction ('và/and/nhưng/rồi/then/later/sau đó') followed by anything
+    // up to a mutation verb, or at punctuation/EOS.
+    const WAIT_TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and|nhung|roi|then|later|sau\\s+do)\\s+[^.,;\\n]*?\\b(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
     const residue = trimmed
       .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
       .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
@@ -2084,6 +2117,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       .replace(new RegExp(`\\bmuon\\s+giu\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bkhong\\s+(?!chi\\b)${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bdung\\s+${TAIL}`, 'g'), ' ')
+      // C89-008: a waiting clause narrates what the TURN waits on, not what
+      // the request orders — verbs inside it belong to the wait.
+      .replace(new RegExp(`\\bdang\\s+(?:cho|doi)\\b${WAIT_TAIL}`, 'g'), ' ')
+      .replace(new RegExp(`\\b(?:waiting|awaiting)\\s+(?:for|on)\\b${WAIT_TAIL}`, 'g'), ' ')
+      .replace(new RegExp(`\\b(?:cho|doi)\\s+(?:ket\\s+qua|bao\\s+cao|feedback|phe\\s+duyet|duyet|phien\\s+ban|ci|test|qas|review|build|deploy|approval|xong)\\b${WAIT_TAIL}`, 'g'), ' ')
+      .replace(new RegExp(`\\bnothing\\s+(?:to|needs?)\\b${TAIL}`, 'g'), ' ')
+      // 'chưa cần/nên/phải sửa' defers the change — WAIT_TAIL bounds it so a
+      // '…nhưng sửa phần này' order survives.
+      .replace(new RegExp(`\\bchua\\s+(?:can|nen|phai)\\s+${WAIT_TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
       // C85-019b: a "khi <subject> <verb>" when-clause is temporal context —
       // "khi tôi cài hệ thống này" narrates WHEN something happens; the verb

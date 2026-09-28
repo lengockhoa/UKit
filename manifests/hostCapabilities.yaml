@@ -47,3 +47,60 @@ advisoryContract:
   ceiling: 'SHADOW/advisory — codex cells stay ≤ observed unless a probe on a host with the codex CLI promotes them; never a live-enforcement claim'
   outcomeEnforcement: 'codex-engine outcome records carry enforcement: advisory (emitted by TASK-005 emitters)'
   note: 'codex hook/stop/session-start cells stay unknown; instruction-mediated routing via route-task.mjs is the only path and every outcome record on it carries enforcement: advisory — see manifests/engineConformance.yaml codexAdvisoryContract'
+
+# TASK-C89-004 (SPEC §8 FR-06, §12): subagent-orchestration truth table —
+# what each lane can actually do for a delegated child before lazy
+# disclosure/tool scoping/fork is promised. Same manifest, second family;
+# statuses are the probe vocabulary of probeSubagentCapabilities in
+# src/core/agentRuntime/adapters.js:
+#   supported   — UKit owns the mechanism or cited live evidence proves it
+#   advisory    — a surface exists but UKit cannot bound host consumption
+#   unsupported — the capability does not exist on this lane (no host API)
+#   unverified  — reachable in principle, unproven here (fixture-only or no
+#                 declared live evidence); the only promotable class
+# 'supported' cells require evidenceRef; all others require a note.
+# The manifest records accumulated evidence; a bare runtime probe emits the
+# same cells at default ('unverified' until live evidence is declared).
+subagentOrchestration:
+  probe: 'src/core/agentRuntime/adapters.js probeSubagentCapabilities'
+  lanes:
+    claude-code:
+      spawn:            { status: unverified,  note: 'owned runner spawns via createSupervisor primitives on every lane; live host E2E not declared in-repo — never promoted from primitive presence' }
+      toolFiltering:    { status: advisory,    note: 'agent frontmatter tool lists are host-interpreted hints; UKit cannot bound the child tool surface' }
+      skillCatalog:     { status: advisory,    note: 'skill surface is host-scoped; per-child catalog subsetting is not a host API' }
+      agentCatalog:     { status: advisory,    note: 'host picks a named subagent from the shipped catalog; catalog contents are not subsettable' }
+      writeScope:       { status: advisory,    note: 'artifactDir bounds runner-owned artifact writes; arbitrary child fs writes are not scoped by UKit' }
+      modelBind:        { status: advisory,    note: 'agent frontmatter/modelRoles nominate a model; per-spawn binding is host-discretionary' }
+      fork:             { status: unsupported, note: 'no host state-inheritance API; SPEC §12 fork_unavailable stands' }
+      usageCache:       { status: advisory,    note: 'subagent.usage provenance is observation-only; host provider usage/cache is not readable by UKit' }
+      completionSignal: { status: supported,   evidenceRef: tests/core/agentRuntime/hostAdapters.test.js }
+    codex:
+      spawn:            { status: unverified,  note: 'same owned-runner primitives; live host E2E not declared in-repo' }
+      toolFiltering:    { status: unsupported, note: 'no host tool-filtering API; deny rules are advisory text only (engineConformance codex host-enforced: degraded)' }
+      skillCatalog:     { status: advisory,    note: '.codex/skills mirror ships via install; host consumption unverifiable without codex CLI (docs/pstack/c84/codex-capability-probe.md)' }
+      agentCatalog:     { status: advisory,    note: '.codex/agents symlink resolves to the 6 .claude/agents defs; host consumption INCONCLUSIVE per C84 probe' }
+      writeScope:       { status: unsupported, note: 'no host write-scope API exposed to UKit' }
+      modelBind:        { status: unsupported, note: 'no host model-binding API exposed to UKit' }
+      fork:             { status: unsupported, note: 'no host state-inheritance API; SPEC §12 fork_unavailable stands' }
+      usageCache:       { status: unsupported, note: 'no provider usage/cache surface readable by UKit' }
+      completionSignal: { status: supported,   evidenceRef: tests/core/agentRuntime/hostAdapters.test.js }
+    omp:
+      spawn:            { status: unverified,  note: 'same owned-runner primitives; live host E2E not declared in-repo' }
+      toolFiltering:    { status: advisory,    note: 'omp agent frontmatter is host-interpreted; UKit cannot bound the child tool surface' }
+      skillCatalog:     { status: advisory,    note: 'omp reads .claude/skills via the claude discovery provider; per-child subsetting is not a host API' }
+      agentCatalog:     { status: advisory,    note: 'omp subagent dispatch uses the shipped agent defs; catalog contents are not subsettable' }
+      writeScope:       { status: advisory,    note: 'artifactDir bounds runner-owned artifact writes; arbitrary child fs writes are not scoped by UKit' }
+      modelBind:        { status: advisory,    note: '.omp/config.yml modelRoles nominate tiers; per-spawn binding is host-discretionary' }
+      fork:             { status: unsupported, note: 'no host state-inheritance API; SPEC §12 fork_unavailable stands' }
+      usageCache:       { status: advisory,    note: 'subagent.usage provenance is observation-only; host provider usage/cache is not readable by UKit' }
+      completionSignal: { status: supported,   evidenceRef: tests/core/agentRuntime/hostAdapters.test.js }
+    owned-vm:
+      spawn:            { status: supported,   evidenceRef: tests/core/agentRuntime/shadowRun.test.js, note: 'runLivePlan launches spec.command RUN nodes through the real supervisor; lane gated at decisionRuntime.vm canary/default (src/cli/commands/vm.js)' }
+      toolFiltering:    { status: unsupported, note: 'owned child is a bare subprocess — no tool schema to filter' }
+      skillCatalog:     { status: unsupported, note: 'bare subprocess has no skill catalog to subset' }
+      agentCatalog:     { status: unsupported, note: 'bare subprocess has no agent catalog to subset' }
+      writeScope:       { status: advisory,    note: 'artifactDir bounds runner-owned artifact writes; subprocess fs writes are not sandboxed' }
+      modelBind:        { status: unsupported, note: 'subprocess child has no model surface to bind' }
+      fork:             { status: unsupported, note: 'no state-inheritance surface; supervisor starts a fresh process, never a parent-context fork' }
+      usageCache:       { status: unsupported, note: 'no provider usage/cache surface for a subprocess child' }
+      completionSignal: { status: supported,   evidenceRef: tests/core/agentRuntime/shadowRun.test.js }

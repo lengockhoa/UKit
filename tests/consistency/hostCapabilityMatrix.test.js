@@ -165,6 +165,188 @@ describe('host capability matrix (DOC-202 / FR-003, FR-004)', () => {
   });
 });
 
+// --- TASK-C89-004 (SPEC §8 FR-06, §12): subagent-orchestration truth table ---
+// A second capability family inside the SAME manifest — never a second
+// matrix. Statuses are the probe vocabulary (probeSubagentCapabilities in
+// src/core/agentRuntime/adapters.js): supported|advisory|unsupported|
+// unverified. Lanes: the 3 engines + owned-vm (UKit-owned runner/VM lane).
+const SUBAGENT_CAPS = [
+  'spawn',
+  'toolFiltering',
+  'skillCatalog',
+  'agentCatalog',
+  'writeScope',
+  'modelBind',
+  'fork',
+  'usageCache',
+  'completionSignal',
+];
+const SUBAGENT_LANES = ['claude-code', 'codex', 'omp', 'owned-vm'];
+const SUBAGENT_STATUSES = ['supported', 'advisory', 'unsupported', 'unverified'];
+
+function validateSubagentOrchestration(doc) {
+  const problems = [];
+  const section = doc.subagentOrchestration;
+  if (!section || typeof section !== 'object') {
+    return ['subagentOrchestration section missing'];
+  }
+  const lanes = section.lanes;
+  if (!lanes || typeof lanes !== 'object') return ['subagentOrchestration.lanes missing'];
+  for (const key of Object.keys(lanes)) {
+    if (!SUBAGENT_LANES.includes(key)) {
+      problems.push(`subagentOrchestration: unknown lane: ${key}`);
+    }
+  }
+  for (const lane of SUBAGENT_LANES) {
+    const caps = lanes[lane];
+    if (!caps || typeof caps !== 'object') {
+      problems.push(`subagentOrchestration.${lane}: capabilities map missing`);
+      continue;
+    }
+    for (const key of Object.keys(caps)) {
+      if (!SUBAGENT_CAPS.includes(key)) {
+        problems.push(`subagentOrchestration.${lane}: unknown capability ${key}`);
+      }
+    }
+    for (const cap of SUBAGENT_CAPS) {
+      const cell = caps[cap];
+      if (!cell || typeof cell !== 'object') {
+        problems.push(`subagentOrchestration.${lane}.${cap}: cell missing`);
+        continue;
+      }
+      if (!SUBAGENT_STATUSES.includes(cell.status)) {
+        problems.push(
+          `subagentOrchestration.${lane}.${cap}: invalid status ${JSON.stringify(cell.status)}`,
+        );
+        continue;
+      }
+      // 'supported' requires an evidenceRef; every other status must name
+      // why not — an unexplained cell is a silent claim.
+      if (cell.status === 'supported') {
+        if (typeof cell.evidenceRef !== 'string' || cell.evidenceRef.trim() === '') {
+          problems.push(`subagentOrchestration.${lane}.${cap}: supported requires evidenceRef`);
+        }
+      } else if (typeof cell.note !== 'string' || cell.note.trim() === '') {
+        problems.push(`subagentOrchestration.${lane}.${cap}: non-supported requires a note`);
+      }
+    }
+  }
+  return problems;
+}
+
+// Parse the subagent-orchestration doc table: rows
+// "| <cap> | <status> | <status> | <status> | <status> |" under a 4-lane
+// header (Claude Code | Codex | omp | Owned VM).
+function parseSubagentDocTable(docText) {
+  const rows = {};
+  for (const line of docText.split('\n')) {
+    const m = line.match(/^\|\s*`?([A-Za-z]+)`?\s*\|(.*)\|\s*$/);
+    if (!m) continue;
+    const cap = m[1];
+    if (!SUBAGENT_CAPS.includes(cap)) continue;
+    const cells = m[2].split('|').map((c) => c.trim().replace(/`/g, '').split(/\s/)[0]);
+    if (cells.length !== SUBAGENT_LANES.length) continue;
+    rows[cap] = cells;
+  }
+  return rows;
+}
+
+describe('subagent orchestration truth table (TASK-C89-004 / FR-06, SPEC §12)', () => {
+  it('manifest carries 4 lanes x 9 capabilities with valid statuses and notes/evidence', () => {
+    expect(validateSubagentOrchestration(loadManifest())).toEqual([]);
+  });
+
+  it('doc truth table matches the manifest cell-for-cell', () => {
+    const lanes = loadManifest().subagentOrchestration.lanes;
+    const rows = parseSubagentDocTable(fs.readFileSync(abs(DOC_PATH), 'utf8'));
+    const mismatches = [];
+    for (const cap of SUBAGENT_CAPS) {
+      if (!rows[cap]) {
+        mismatches.push(`doc missing subagent row: ${cap}`);
+        continue;
+      }
+      SUBAGENT_LANES.forEach((lane, i) => {
+        const want = lanes[lane][cap].status;
+        if (rows[cap][i] !== want) {
+          mismatches.push(`${cap}/${lane}: doc=${rows[cap][i]} manifest=${want}`);
+        }
+      });
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('manifest never claims beyond probeSubagentCapabilities defaults (honesty bound)', async () => {
+    const { probeSubagentCapabilities } = await import(
+      '../../src/core/agentRuntime/adapters.js'
+    );
+    const lanes = loadManifest().subagentOrchestration.lanes;
+    const mismatches = [];
+    for (const lane of SUBAGENT_LANES) {
+      const probed = probeSubagentCapabilities(lane, { platform: 'linux' });
+      for (const cap of SUBAGENT_CAPS) {
+        const d = probed.capabilities[cap].status;
+        const m = lanes[lane][cap].status;
+        // Probe 'unsupported' is static truth — the manifest may never
+        // publish a friendlier word for a capability that does not exist.
+        if (d === 'unsupported' && m !== 'unsupported') {
+          mismatches.push(`${lane}.${cap}: manifest=${m} but probe=${d}`);
+        }
+        // Probe 'supported' is owned-by-construction — the manifest may
+        // never publish a weaker status for it.
+        if (d === 'supported' && m !== 'supported') {
+          mismatches.push(`${lane}.${cap}: manifest=${m} but probe=${d}`);
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
+
+  it('codex lane stays ≤ advisory — never supported on host-exposed controls', () => {
+    const lanes = loadManifest().subagentOrchestration.lanes;
+    const hostControls = [
+      'toolFiltering',
+      'skillCatalog',
+      'agentCatalog',
+      'writeScope',
+      'modelBind',
+      'fork',
+      'usageCache',
+    ];
+    for (const cap of hostControls) {
+      expect(lanes.codex[cap].status, `codex.${cap}`).not.toBe('supported');
+    }
+    // Fork is absent on every lane at HEAD — no host state-inheritance API.
+    for (const lane of SUBAGENT_LANES) {
+      expect(lanes[lane].fork.status).toBe('unsupported');
+    }
+  });
+
+  it('edge: invalid status / missing cell / unexplained cell are rejected with lane+cap named', () => {
+    const doc = loadManifest();
+    const bad = structuredClone(doc);
+    bad.subagentOrchestration.lanes.omp.fork = { status: 'maybe' };
+    expect(
+      validateSubagentOrchestration(bad).some(
+        (p) => p.includes('omp') && p.includes('fork'),
+      ),
+    ).toBe(true);
+    const missing = structuredClone(doc);
+    delete missing.subagentOrchestration.lanes['owned-vm'].spawn;
+    expect(
+      validateSubagentOrchestration(missing).some(
+        (p) => p.includes('owned-vm') && p.includes('spawn'),
+      ),
+    ).toBe(true);
+    const silent = structuredClone(doc);
+    silent.subagentOrchestration.lanes.codex.modelBind = { status: 'unsupported' };
+    expect(
+      validateSubagentOrchestration(silent).some(
+        (p) => p.includes('codex.modelBind') && p.includes('note'),
+      ),
+    ).toBe(true);
+  });
+});
+
 const PROBE_DOC_PATH = 'docs/pstack/c84/codex-capability-probe.md';
 
 describe('codex capability probe (TASK-001 / FR-008, BL-001 + BL-002)', () => {

@@ -29,3 +29,57 @@ Consistency enforced by `tests/consistency/hostCapabilityMatrix.test.js` — edi
 - Codex ceiling (TASK-006, BL-008): `advisoryContract` block in the manifest —
   instruction-mediated routing is the only codex path, outcome records carry
   `enforcement: advisory`, and no CX cell may claim `PROVEN LIVE`.
+
+## Subagent orchestration (TASK-C89-004 / SPEC §12)
+
+Per-lane truth table for delegated-child control — what a host (or the
+owned VM lane) can actually do before UKit promises lazy disclosure, tool
+scoping, model binding, or a real fork. Mirrors
+`manifests/hostCapabilities.yaml` → `subagentOrchestration`; probe owner is
+`probeSubagentCapabilities` in `src/core/agentRuntime/adapters.js`.
+
+| Capability | Claude Code | Codex | omp | Owned VM |
+|---|---|---|---|---|
+| spawn | unverified | unverified | unverified | supported |
+| toolFiltering | advisory | unsupported | advisory | unsupported |
+| skillCatalog | advisory | advisory | advisory | unsupported |
+| agentCatalog | advisory | advisory | advisory | unsupported |
+| writeScope | advisory | unsupported | advisory | advisory |
+| modelBind | advisory | unsupported | advisory | unsupported |
+| fork | unsupported | unsupported | unsupported | unsupported |
+| usageCache | advisory | unsupported | advisory | unsupported |
+| completionSignal | supported | supported | supported | supported |
+
+Status legend (probe vocabulary — distinct from the install table above):
+
+- **supported** — UKit owns the mechanism (durable completion journal via
+  `eventStore`, evidenced by real-subprocess tests) or cited live evidence
+  proves it. A `supported` cell always carries an `evidenceRef`.
+- **advisory** — a surface exists (frontmatter tool lists, skill/agent
+  catalog mirrors, `modelRoles`, `artifactDir` scoping) but UKit cannot
+  bound how the host consumes it. Fixed bound: evidence does not promote
+  advisory cells.
+- **unsupported** — the capability does not exist on this lane: no host
+  API. Evidence can never fabricate one (no fake filtering/fork/model
+  switch — FR-06).
+- **unverified** — reachable in principle but unproven here (fixture-only
+  or no declared live E2E); the only promotable class. `spawn` on engine
+  lanes promotes only via `opts.liveHostE2E` + a per-cell evidenceRef —
+  the same bar `probeHostAdapter` enforces.
+
+Notes:
+
+- **spawn** is the owned-runner subprocess primitive — identical on every
+  engine lane and `unverified` until live host E2E is declared. On
+  `owned-vm` it is `supported`: `runLivePlan` (`ukit vm run` live lane,
+  gated at `decisionRuntime.vm` canary/default) launches real
+  `createSupervisor` children — evidence
+  `tests/core/agentRuntime/shadowRun.test.js`.
+- **completionSignal** is `eventStore-journal` on every lane
+  (`OWNED_COMPLETION_API`) — no engine exposes a host-owned durable
+  completion API, and none is claimed.
+- **fork** is `unsupported` on every lane: no host state-inheritance API
+  exists at HEAD; SPEC §7 `fork_unavailable` is the honest mode.
+- Codex never rises above **advisory** on host-exposed controls — the C84
+  probe ceiling (`docs/pstack/c84/codex-capability-probe.md`, codex CLI
+  absent); instruction-mediated routing only.
