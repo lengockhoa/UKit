@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { promises as fs } from 'node:fs';
+import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -13,8 +14,10 @@ import {
   recoverContinuations,
   writeOperationState,
   deriveOperationState,
+  resolveRunArtifact,
   EventStoreError,
 } from '../../../src/core/agentRuntime/eventStore.js';
+import { writeRunArtifact } from '../../../src/core/agentRuntime/artifacts.js';
 
 let dir;
 beforeEach(async () => {
@@ -272,5 +275,114 @@ describe('migrateJournal v0→v1', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+// --- TASK-C89-003: bounded result refs + resolveRunArtifact (SPEC §5) ------
+// Refs are scoped to one run root, canonicalized, checksum-verified, and
+// authorized per caller. A missing/truncated/corrupt original resolves typed
+// 'unavailable' — never silent bytes, never a false 'complete' upstream.
+
+const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const caller = { runId: 'run-a', role: 'owner' };
+
+describe('resolveRunArtifact', () => {
+  it('integration: full report → run artifact → ref resolves to same bytes+sha256', async () => {
+    const report = Buffer.from('# evidence\n' + 'r'.repeat(20_000), 'utf8');
+    const ref = await writeRunArtifact(dir, 'op-1.report.md', report);
+    const resolved = await resolveRunArtifact(
+      { ...ref, runId: 'run-a' },
+      { runRoot: dir, caller },
+    );
+    expect(Buffer.from(resolved.bytes).equals(report)).toBe(true);
+    expect(resolved.sha256).toBe(sha256(report));
+  });
+
+  it.each([
+    ['relative escape', '../outside.bin'],
+    ['absolute escape', null], // replaced below by an outside path
+  ])('rejects a ref that escapes the run root (%s)', async (_label, refPath) => {
+    const outside = path.join(dir, '..', `outside-${process.pid}.bin`);
+    const p = refPath ?? outside;
+    const resolved = await resolveRunArtifact(
+      { path: p, sha256: '0'.repeat(64), runId: 'run-a' },
+      { runRoot: dir, caller },
+    );
+    expect(resolved.status).toBe('unavailable');
+    expect(resolved.reason).toBe('path_escape');
+    expect(resolved.bytes).toBeUndefined();
+  });
+
+  it('rejects a cross-run ref for a different runId — no read', async () => {
+    const ref = await writeRunArtifact(dir, 'op-9.bin', Buffer.from('data'));
+    const resolved = await resolveRunArtifact(
+      { ...ref, runId: 'run-b' },
+      { runRoot: dir, caller },
+    );
+    expect(resolved.status).toBe('unavailable');
+    expect(resolved.reason).toBe('cross_run');
+  });
+
+  it('rejects a ref with no caller authorization', async () => {
+    const ref = await writeRunArtifact(dir, 'op-9.bin', Buffer.from('data'));
+    for (const badCaller of [undefined, {}, { runId: null }]) {
+      const resolved = await resolveRunArtifact(
+        { ...ref, runId: 'run-a' },
+        { runRoot: dir, caller: badCaller },
+      );
+      expect(resolved.status).toBe('unavailable');
+      expect(resolved.reason).toBe('unauthorized');
+    }
+  });
+
+  it('checksum mismatch → typed unavailable, never corrupt bytes', async () => {
+    const ref = await writeRunArtifact(dir, 'op-2.bin', Buffer.from('original'));
+    await fs.writeFile(ref.path, 'tampered'); // same length, different bytes → checksum mismatch
+    const resolved = await resolveRunArtifact(
+      { ...ref, runId: 'run-a' },
+      { runRoot: dir, caller },
+    );
+    expect(resolved.status).toBe('unavailable');
+    expect(resolved.reason).toBe('checksum_mismatch');
+  });
+
+  it('missing file → unavailable missing; ref without sha256 → malformed_ref', async () => {
+    const missing = await resolveRunArtifact(
+      { path: path.join(dir, 'gone.bin'), sha256: '0'.repeat(64), runId: 'run-a' },
+      { runRoot: dir, caller },
+    );
+    expect(missing).toMatchObject({ status: 'unavailable', reason: 'missing' });
+
+    const ref = await writeRunArtifact(dir, 'op-3.bin', Buffer.from('x'));
+    const noHash = await resolveRunArtifact(
+      { path: ref.path, runId: 'run-a' },
+      { runRoot: dir, caller },
+    );
+    expect(noHash).toMatchObject({ status: 'unavailable', reason: 'malformed_ref' });
+  });
+
+  it('sensitive ref resolves for its owner run only — redacted otherwise', async () => {
+    const ref = await writeRunArtifact(dir, 'op-4.env', Buffer.from('SECRET_KEY=abc'));
+    const sensitive = { ...ref, runId: 'run-a', sensitivity: 'sensitive' };
+
+    const ownerRead = await resolveRunArtifact(sensitive, { runRoot: dir, caller });
+    expect(Buffer.from(ownerRead.bytes).toString()).toBe('SECRET_KEY=abc');
+
+    const reviewer = await resolveRunArtifact(sensitive, {
+      runRoot: dir,
+      caller: { runId: 'run-a', role: 'reviewer' },
+    });
+    expect(reviewer).toMatchObject({ status: 'unavailable', reason: 'redacted' });
+  });
+
+  it('regression: append/read of legacy events is byte-stable with refs present', async () => {
+    const ref = await writeRunArtifact(dir, 'op-1.report.md', Buffer.from('x'));
+    await appendEvent(dir, validEvent({
+      seq: 1,
+      artifactRefs: [{ ...ref, runId: 'run-a' }],
+    }));
+    const events = await readAll(readJournal(dir, 'op-1'));
+    expect(events).toHaveLength(1);
+    expect(events[0].artifactRefs[0].sha256).toBe(ref.sha256);
   });
 });

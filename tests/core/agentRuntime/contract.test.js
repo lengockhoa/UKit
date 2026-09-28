@@ -9,6 +9,8 @@ import {
   validateRetry,
   validateEventOrder,
   isTerminal,
+  validateTaskContract,
+  validateResultEnvelope,
 } from '../../../src/core/agentRuntime/contract.js';
 
 const CTX = { fencingEpoch: 3, ownerEpoch: 3 };
@@ -278,5 +280,187 @@ describe('validateRetry', () => {
   it('rejects invalid attempt numbers', () => {
     expect(validateRetry('pure', 0, policy).ok).toBe(false);
     expect(validateRetry('pure', 'x', policy).ok).toBe(false);
+  });
+});
+
+// --- TASK-C89-003: TaskContract v1 / ResultEnvelope v1 (SPEC §4–5) --------
+// These validators return the frozen `{valid, errors[]}` contract — distinct
+// from the `{ok, code}` state-machine validators above.
+
+const VALID_CONTRACT = {
+  version: 1,
+  id: 'task-1',
+  objective: 'summarize the evidence report',
+  scope: { include: ['src/**'], exclude: [] },
+  constraints: ['no network access'],
+  expectedOutput: 'result-envelope',
+  role: 'retriever',
+};
+
+describe('validateTaskContract', () => {
+  it('accepts a minimal valid contract', () => {
+    const r = validateTaskContract(VALID_CONTRACT);
+    expect(r.valid).toBe(true);
+    expect(r.errors).toEqual([]);
+  });
+
+  it('accepts optional fields incl. provenance-keyed knownFacts', () => {
+    const r = validateTaskContract({
+      ...VALID_CONTRACT,
+      knownFacts: [{ statement: 'baseline at HEAD x', source: 'user' }],
+      evidenceRequirement: 'artifact-refs',
+      contextMode: 'curated',
+      capabilities: ['read'],
+      writeScope: { include: ['src/**'], exclude: ['secrets/**'] },
+      budgetClass: 'small',
+      stopConditions: ['budget exhausted'],
+    });
+    expect(r.valid).toBe(true);
+    expect(r.errors).toEqual([]);
+  });
+
+  it.each([null, undefined, 'x', 3, [], true])(
+    'rejects non-object input %p',
+    (v) => {
+      const r = validateTaskContract(v);
+      expect(r.valid).toBe(false);
+      expect(r.errors.length).toBeGreaterThan(0);
+    },
+  );
+
+  it.each([0, 2, '1'])('rejects version %p (envelope schema is v1)', (v) => {
+    const r = validateTaskContract({ ...VALID_CONTRACT, version: v });
+    expect(r.valid).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/version/);
+  });
+
+  it.each(['id', 'objective', 'scope', 'constraints', 'expectedOutput', 'role'])(
+    'rejects when required field %s is missing',
+    (field) => {
+      const contract = { ...VALID_CONTRACT };
+      delete contract[field];
+      const r = validateTaskContract(contract);
+      expect(r.valid).toBe(false);
+      expect(r.errors.join(' ')).toContain(field);
+    },
+  );
+
+  it('rejects an unknown top-level key (closed v1 schema)', () => {
+    const r = validateTaskContract({ ...VALID_CONTRACT, extraField: true });
+    expect(r.valid).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/extraField|unknown/i);
+  });
+
+  it('rejects non-enum role and contextMode outside v1 modes', () => {
+    expect(validateTaskContract({ ...VALID_CONTRACT, role: 'god' }).valid).toBe(false);
+    expect(validateTaskContract({ ...VALID_CONTRACT, contextMode: 'fork' }).valid).toBe(false);
+    expect(validateTaskContract({ ...VALID_CONTRACT, contextMode: 'fork_unavailable' }).valid).toBe(true);
+  });
+
+  it('rejects scope.include/exclude entries that are not strings', () => {
+    expect(
+      validateTaskContract({ ...VALID_CONTRACT, scope: { include: [1] } }).valid,
+    ).toBe(false);
+    expect(
+      validateTaskContract({ ...VALID_CONTRACT, scope: 'src' }).valid,
+    ).toBe(false);
+  });
+
+  it('rejects knownFacts without per-fact provenance source', () => {
+    const r = validateTaskContract({
+      ...VALID_CONTRACT,
+      knownFacts: [{ statement: 'externally supplied' }],
+    });
+    expect(r.valid).toBe(false);
+    expect(r.errors.join(' ')).toMatch(/knownFacts/);
+  });
+});
+
+const VALID_ENVELOPE = {
+  version: 1,
+  status: 'partial',
+  summary: 'covered 2 of 3 files',
+  claims: [
+    { statement: 'a.ts is the owner', evidenceRefs: [{ path: 'a.txt', sha256: 'a'.repeat(64), runId: 'run-1' }] },
+  ],
+  evidenceRefs: [],
+  artifactRefs: [],
+  unresolved: [{ reason: 'missing_input' }],
+  provenance: { producer: 'subagent' },
+};
+
+describe('validateResultEnvelope', () => {
+  it('accepts a valid envelope for every status in the v1 enum', () => {
+    for (const status of [
+      'complete', 'partial', 'blocked', 'needs_context',
+      'needs_capability', 'needs_delegation', 'needs_review', 'failed',
+    ]) {
+      const r = validateResultEnvelope({ ...VALID_ENVELOPE, status });
+      expect(r.valid).toBe(true);
+      expect(r.errors).toEqual([]);
+    }
+  });
+
+  it.each([null, undefined, 'x', 3, []])('rejects non-object input %p', (v) => {
+    expect(validateResultEnvelope(v).valid).toBe(false);
+  });
+
+  it('rejects unknown status and wrong version', () => {
+    expect(
+      validateResultEnvelope({ ...VALID_ENVELOPE, status: 'done' }).valid,
+    ).toBe(false);
+    expect(
+      validateResultEnvelope({ ...VALID_ENVELOPE, version: 2 }).valid,
+    ).toBe(false);
+  });
+
+  it.each(['status', 'summary', 'claims', 'evidenceRefs', 'artifactRefs', 'unresolved', 'provenance'])(
+    'rejects when required field %s is missing',
+    (field) => {
+      const env = { ...VALID_ENVELOPE };
+      delete env[field];
+      const r = validateResultEnvelope(env);
+      expect(r.valid).toBe(false);
+      expect(r.errors.join(' ')).toContain(field);
+    },
+  );
+
+  it('rejects a claim missing statement or evidenceRefs array', () => {
+    expect(
+      validateResultEnvelope({
+        ...VALID_ENVELOPE,
+        claims: [{ evidenceRefs: [] }],
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateResultEnvelope({
+        ...VALID_ENVELOPE,
+        claims: [{ statement: 'x', evidenceRefs: 'a.txt' }],
+      }).valid,
+    ).toBe(false);
+  });
+
+  it('rejects evidenceRefs without path or sha256', () => {
+    expect(
+      validateResultEnvelope({
+        ...VALID_ENVELOPE,
+        evidenceRefs: [{ runId: 'run-1' }],
+      }).valid,
+    ).toBe(false);
+    expect(
+      validateResultEnvelope({
+        ...VALID_ENVELOPE,
+        evidenceRefs: [{ path: 'a.txt', sha256: 'a'.repeat(64), runId: 'run-1' }],
+      }).valid,
+    ).toBe(true);
+  });
+
+  it('rejects unresolved entries without a string reason', () => {
+    expect(
+      validateResultEnvelope({ ...VALID_ENVELOPE, unresolved: [{}] }).valid,
+    ).toBe(false);
+    expect(
+      validateResultEnvelope({ ...VALID_ENVELOPE, unresolved: 'oops' }).valid,
+    ).toBe(false);
   });
 });

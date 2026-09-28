@@ -46,9 +46,13 @@ import { spawn } from 'node:child_process';
 
 import {
   validateSemanticEvent,
+  validateTaskContract,
+  validateResultEnvelope,
   CONTRACT_VERSION,
   MAX_SAFE_PAYLOAD_BYTES,
 } from './contract.js';
+import { resolveConfigStage } from '../runtimeConfig.js';
+import { resolveRunArtifact } from './eventStore.js';
 import {
   makeSpanContext,
   emitSpanRecord,
@@ -509,4 +513,85 @@ export function listHostAdapters(opts = {}) {
   const out = {};
   for (const name of HOST_NAMES) out[name] = probeHostAdapter(name, opts);
   return out;
+}
+
+// --- C89-003: ResultEnvelope ingestion on the owned runner (SPEC §5, §11) --
+// `subagentOrchestrator.referenceHandoff.stage` gates the whole lane: 'off'
+// (or absent/malformed config) is a typed no-op — no fs access, no schema
+// work, the legacy stdout/stderr surface is byte-identical. When enabled the
+// runner accepts a child's compact ResultEnvelope, verifies every evidence/
+// artifact ref through `resolveRunArtifact` inside the run root, and returns
+// the compact control result. An envelope that claims 'complete' while any
+// of its evidence is missing, corrupt, truncated, or out-of-scope downgrades
+// to 'partial' — false completeness is never served.
+
+const REFERENCE_HANDOFF_FLAG = 'subagentOrchestrator.referenceHandoff.stage';
+/** Cap on refs resolved per envelope — ingestion work stays bounded. */
+const MAX_ENVELOPE_REFS = 64;
+
+/**
+ * Ingest one child ResultEnvelope on the owned runner.
+ *
+ * @param {object} args
+ * @param {object} [args.config] runtime config (stage gate)
+ * @param {string} args.runRoot run directory the refs are scoped to
+ * @param {object} args.caller `{runId, role?}` — resolution authorization
+ * @param {object} [args.contract] TaskContract the child ran under; when
+ *   present it is validated before the envelope is even looked at
+ * @param {object} args.envelope ResultEnvelope v1
+ * @returns {Promise<{ok:false, code:string, errors?:string[]}
+ *          |{ok:true, status:string, summary:string, claims:object[],
+ *            resolvedRefs:object[], unresolvedRefs:object[],
+ *            provenance:object}>}
+ */
+export async function ingestResultEnvelope({
+  config = null,
+  runRoot,
+  caller,
+  contract,
+  envelope,
+} = {}) {
+  if (resolveConfigStage(config, REFERENCE_HANDOFF_FLAG) === 'off') {
+    return { ok: false, code: 'reference_handoff_off' };
+  }
+  if (contract !== undefined) {
+    const v = validateTaskContract(contract);
+    if (!v.valid) return { ok: false, code: 'invalid_contract', errors: v.errors };
+  }
+  const v = validateResultEnvelope(envelope);
+  if (!v.valid) return { ok: false, code: 'invalid_envelope', errors: v.errors };
+
+  const refs = [...envelope.evidenceRefs, ...envelope.artifactRefs];
+  const resolvedRefs = [];
+  const unresolvedRefs = [...envelope.unresolved];
+  for (const ref of refs.slice(0, MAX_ENVELOPE_REFS)) {
+    const resolved = await resolveRunArtifact(ref, { runRoot, caller });
+    if (resolved.status === 'unavailable') {
+      unresolvedRefs.push({ ref, reason: resolved.reason });
+    } else {
+      resolvedRefs.push({ ref, verified: true, sha256: resolved.sha256 });
+      if (resolved.truncated === true) {
+        unresolvedRefs.push({ ref, reason: 'truncated' });
+      }
+    }
+  }
+  for (const ref of refs.slice(MAX_ENVELOPE_REFS)) {
+    unresolvedRefs.push({ ref, reason: 'ref_cap_exceeded' });
+  }
+
+  // Never upgrade a child's own status; 'complete' downgrades to 'partial'
+  // the moment any declared evidence fails to resolve verified.
+  const status = envelope.status === 'complete' && unresolvedRefs.length > 0
+    ? 'partial'
+    : envelope.status;
+
+  return {
+    ok: true,
+    status,
+    summary: envelope.summary,
+    claims: envelope.claims,
+    resolvedRefs,
+    unresolvedRefs,
+    provenance: envelope.provenance,
+  };
 }

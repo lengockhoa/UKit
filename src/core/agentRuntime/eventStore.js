@@ -27,6 +27,7 @@
  */
 
 import { promises as fs } from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 
 import { withFileLock } from '../fileOps.js';
@@ -568,4 +569,99 @@ export async function migrateJournal(fromDir, outDir, opts = {}) {
     await writeFileAtomic(path.join(outDir, name), body);
   }
   return { migrated: outputs.reduce((n, o) => n + (o.body ? o.body.trimEnd().split('\n').length : 0), 0) };
+}
+
+// --- C89-003: bounded run-artifact resolution (SPEC §5) --------------------
+// `resolveRunArtifact` is the ONLY path that turns an envelope/journal ref
+// back into bytes. Authorization and honesty rules:
+//   - caller must name the run it is entitled to (`caller.runId`); a ref
+//     tagged for another runId resolves `cross_run` and is never read;
+//   - `sensitivity:'sensitive'` refs resolve only for `caller.role:'owner'`
+//     (support/reviewer lanes get `redacted` — the ref may be named but the
+//     content never leaks);
+//   - the lexical path AND the physical realpath must stay inside runRoot —
+//     `..`, absolute escapes, and symlinks out of the run dir all resolve
+//     `path_escape` before a byte is read;
+//   - `sha256` is mandatory on the ref: without it the bytes are
+//     unverifiable, so the ref is `malformed_ref` rather than trusted;
+//   - success returns `{bytes, sha256}` (frozen signature); every failure is
+//     `{status:'unavailable', reason}` — typed, never a throw for ordinary
+//     missing/corrupt evidence so the caller can mark the result `partial`.
+
+const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
+
+const isNonEmptyString = (v) => typeof v === 'string' && v.length > 0;
+const isPlainRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+const unavailable = (reason) => ({ status: 'unavailable', reason });
+
+/**
+ * Resolve a bounded run-artifact ref for an authorized caller.
+ *
+ * @param {object} ref `{path, sha256, bytes?, runId?, truncated?, sensitivity?}`
+ * @param {object} scope `{runRoot, caller:{runId, role?}}`
+ * @returns {Promise<{bytes:Uint8Array, sha256:string, truncated?:boolean}
+ *           |{status:'unavailable', reason:string}>}
+ */
+export async function resolveRunArtifact(ref, { runRoot, caller } = {}) {
+  if (!isPlainRecord(caller) || !isNonEmptyString(caller.runId)) {
+    return unavailable('unauthorized');
+  }
+  if (!isPlainRecord(ref) || !isNonEmptyString(ref.path)) {
+    return unavailable('malformed_ref');
+  }
+  if (isNonEmptyString(ref.runId) && ref.runId !== caller.runId) {
+    return unavailable('cross_run');
+  }
+  if (ref.sensitivity === 'sensitive' && caller.role !== 'owner') {
+    return unavailable('redacted');
+  }
+  if (!SHA256_HEX_RE.test(ref.sha256)) {
+    return unavailable('malformed_ref');
+  }
+  if (typeof runRoot !== 'string' || runRoot === '') {
+    return unavailable('unavailable');
+  }
+  const root = path.resolve(runRoot);
+  const resolved = path.isAbsolute(ref.path)
+    ? path.resolve(ref.path)
+    : path.resolve(root, ref.path);
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) {
+    return unavailable('path_escape');
+  }
+  let real;
+  try {
+    // realpath BOTH sides: tmp dirs and CI roots can themselves be reached
+    // through symlinks (/var → /private/var on macOS), so compare physical
+    // paths — this is also what catches a symlink inside the run dir
+    // pointing outside it.
+    const [realResolved, realRoot] = await Promise.all([
+      fs.realpath(resolved),
+      fs.realpath(root),
+    ]);
+    real = realResolved;
+    if (real !== realRoot && !real.startsWith(realRoot + path.sep)) {
+      return unavailable('path_escape');
+    }
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return unavailable('missing');
+    return unavailable('unreadable');
+  }
+  let bytes;
+  try {
+    bytes = await fs.readFile(real);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return unavailable('missing');
+    return unavailable('unreadable');
+  }
+  if (Number.isInteger(ref.bytes) && ref.bytes !== bytes.length) {
+    return unavailable('bytes_mismatch');
+  }
+  const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+  if (sha256 !== ref.sha256) {
+    return unavailable('checksum_mismatch');
+  }
+  const out = { bytes, sha256 };
+  if (ref.truncated === true) out.truncated = true;
+  return out;
 }

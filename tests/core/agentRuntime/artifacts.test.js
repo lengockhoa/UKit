@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import {
   createArtifactWriter,
+  writeRunArtifact,
   ArtifactError,
 } from '../../../src/core/agentRuntime/artifacts.js';
 
@@ -174,5 +175,60 @@ describe('createArtifactWriter', () => {
       expect(r.truncated).toBe(false);
       expect(r.sha256).toBe(sha256(Buffer.alloc(0)));
     }
+  });
+});
+
+// --- TASK-C89-003: writeRunArtifact (SPEC §5) -------------------------------
+// Atomic, bounded write of a run artifact (e.g. full child report) inside the
+// run directory — the checksummed original an envelope's evidenceRefs point
+// at. Distinct from the stream writer above: one caller-supplied buffer, one
+// file, commit via tmp + fsync + rename.
+
+describe('writeRunArtifact', () => {
+  it('persists bytes and returns a checksummed ref', async () => {
+    const report = Buffer.from('# report\n' + 'x'.repeat(20_000), 'utf8');
+    const ref = await writeRunArtifact(dir, 'op-1.report.md', report);
+
+    expect(ref.bytes).toBe(report.length);
+    expect(ref.truncated).toBe(false);
+    expect(ref.sha256).toBe(sha256(report));
+    expect((await readFile(ref.path)).equals(report)).toBe(true);
+    // committed under the run dir, basename matches the requested name
+    expect(path.basename(ref.path)).toBe('op-1.report.md');
+    expect(path.dirname(ref.path)).toBe(dir);
+  });
+
+  it.each(['../outside.txt', 'a/b.txt', '/abs/name.txt', 'a\\b.txt', '', '..'])(
+    'rejects an escaping or malformed artifact name %p',
+    async (name) => {
+      await expect(
+        writeRunArtifact(dir, name, Buffer.from('x')),
+      ).rejects.toMatchObject({ name: 'ArtifactError' });
+      const entries = await fs.readdir(dir).catch(() => []);
+      expect(entries).toEqual([]);
+    },
+  );
+
+  it('rejects oversized content with a typed error and leaves nothing on disk', async () => {
+    await expect(
+      writeRunArtifact(dir, 'big.bin', Buffer.alloc(100), { maxBytes: 10 }),
+    ).rejects.toMatchObject({ name: 'ArtifactError' });
+    const entries = await fs.readdir(dir).catch(() => []);
+    expect(entries).toEqual([]);
+  });
+
+  it('write failure leaves no committed artifact or temp file', async () => {
+    const deps = {
+      writeImpl: async () => {
+        const err = new Error('no space');
+        err.code = 'ENOSPC';
+        throw err;
+      },
+    };
+    await expect(
+      writeRunArtifact(dir, 'x.bin', Buffer.from('payload'), { deps }),
+    ).rejects.toMatchObject({ name: 'ArtifactError' });
+    const entries = await fs.readdir(dir).catch(() => []);
+    expect(entries).toEqual([]);
   });
 });

@@ -190,3 +190,92 @@ export function createArtifactWriter(dir, limits = {}, deps = {}) {
 
   return { open };
 }
+
+// --- C89-003: single-artifact commit (SPEC §5) ------------------------------
+// `createArtifactWriter` streams child stdout/stderr; `writeRunArtifact`
+// commits ONE caller-supplied buffer (e.g. a full child report) as a
+// checksummed original inside the run directory — the file an envelope's
+// evidenceRefs point at. Commit is atomic (temp + fsync + rename) and every
+// failure leaves nothing behind.
+
+const ARTIFACT_NAME_RE = /^[A-Za-z0-9._-]{1,200}$/;
+
+// Real FileHandle exposes .sync(), not .fsync(); tolerate both.
+const defaultSyncImpl = async (handle) => {
+  if (handle && typeof handle.sync === 'function') return handle.sync();
+  if (handle && typeof handle.fsync === 'function') return handle.fsync();
+  return undefined;
+};
+
+/**
+ * Persist `bytes` as `<dir>/<name>` and return a checksummed ref:
+ * `{path, sha256, bytes, truncated:false, stream:null}`. `name` must be a
+ * plain basename — any path component or traversal rejects typed before a
+ * single byte touches disk.
+ *
+ * @param {string} dir run artifact directory
+ * @param {string} name basename-only file name
+ * @param {Buffer|Uint8Array|string} bytes content to persist
+ * @param {object} [opts] `{maxBytes, deps:{mkdirImpl,openImpl,writeImpl,fsyncImpl,closeImpl,renameImpl,unlinkImpl}}`
+ * @returns {Promise<object>} artifact ref (same shape family as stream refs)
+ */
+export async function writeRunArtifact(dir, name, bytes, opts = {}) {
+  if (
+    typeof dir !== 'string' || dir === ''
+    || typeof name !== 'string'
+    || !ARTIFACT_NAME_RE.test(name)
+    || name === '.' || name === '..'
+    || path.basename(name) !== name
+  ) {
+    throw new ArtifactError(
+      'invalid_artifact_name',
+      `artifact name must be a basename: ${String(name)}`,
+    );
+  }
+  const maxBytes = Number.isInteger(opts.maxBytes) && opts.maxBytes >= 0
+    ? opts.maxBytes
+    : DEFAULT_LIMITS.maxOutputBytes;
+  const buf = Buffer.isBuffer(bytes)
+    ? bytes
+    : Buffer.from(bytes === undefined || bytes === null ? '' : bytes);
+  if (buf.length > maxBytes) {
+    throw new ArtifactError(
+      'artifact_too_large',
+      `artifact ${name} is ${buf.length} bytes (cap ${maxBytes})`,
+    );
+  }
+  const d = {
+    mkdirImpl: opts.deps?.mkdirImpl ?? ((p) => fs.mkdir(p, { recursive: true })),
+    openImpl: opts.deps?.openImpl ?? ((p) => fs.open(p, 'w')),
+    writeImpl: opts.deps?.writeImpl ?? ((h, b) => h.write(b)),
+    fsyncImpl: opts.deps?.fsyncImpl ?? defaultSyncImpl,
+    closeImpl: opts.deps?.closeImpl ?? ((h) => h.close()),
+    renameImpl: opts.deps?.renameImpl ?? ((a, b) => fs.rename(a, b)),
+    unlinkImpl: opts.deps?.unlinkImpl ?? ((p) => fs.unlink(p)),
+  };
+
+  const finalPath = path.join(dir, name);
+  const tmpPath = path.join(dir, `.${name}.${crypto.randomUUID()}.tmp`);
+  let handle;
+  try {
+    await d.mkdirImpl(dir);
+    handle = await d.openImpl(tmpPath);
+    if (buf.length > 0) await d.writeImpl(handle, buf);
+    await d.fsyncImpl(handle);
+    await d.closeImpl(handle);
+    handle = undefined;
+    await d.renameImpl(tmpPath, finalPath);
+  } catch (err) {
+    if (handle) {
+      try { await d.closeImpl(handle); } catch { /* error already in flight */ }
+    }
+    try { await d.unlinkImpl(tmpPath); } catch { /* nothing landed */ }
+    throw toArtifactError(err);
+  }
+  return {
+    path: finalPath,
+    sha256: crypto.createHash('sha256').update(buf).digest('hex'),
+    bytes: buf.length,
+    truncated: false,
+  };
+}

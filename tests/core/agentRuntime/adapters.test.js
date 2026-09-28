@@ -1,10 +1,15 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { Readable } from 'node:stream';
 
 import {
   adaptOutput,
+  ingestResultEnvelope,
   TOOL_PROFILES,
 } from '../../../src/core/agentRuntime/adapters.js';
+import { writeRunArtifact } from '../../../src/core/agentRuntime/artifacts.js';
 import {
   validateSemanticEvent,
   MAX_SAFE_PAYLOAD_BYTES,
@@ -229,5 +234,137 @@ describe('adaptOutput bounds', () => {
       expect(JSON.stringify(e.safePayload)).not.toContain(secret);
       expect(e.safePayload.tailDigest ?? '').not.toContain(secret);
     }
+  });
+});
+
+// --- TASK-C89-003: ingestResultEnvelope (SPEC §5, §11) ----------------------
+// Optional envelope ingestion on the owned runner — gated on
+// `subagentOrchestrator.referenceHandoff.stage`. When enabled it returns the
+// compact control result with evidence refs resolved+verified; a 'complete'
+// envelope whose evidence is unreachable/corrupt downgrades to 'partial',
+// never sails through as complete on false evidence.
+
+describe('ingestResultEnvelope', () => {
+  let dir;
+  const caller = { runId: 'run-a', role: 'owner' };
+  const enabledConfig = {
+    subagentOrchestrator: { referenceHandoff: { stage: 'shadow' } },
+  };
+
+  beforeEach(async () => {
+    dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-ingest-'));
+  });
+  afterEach(async () => {
+    await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  it('stage off → typed skip, no fs access, legacy surface unchanged', async () => {
+    const res = await ingestResultEnvelope({
+      config: { subagentOrchestrator: { referenceHandoff: { stage: 'off' } } },
+      runRoot: dir,
+      caller,
+      envelope: { garbage: true },
+    });
+    expect(res).toEqual({ ok: false, code: 'reference_handoff_off' });
+    expect(await fs.readdir(dir)).toEqual([]);
+    // absent config resolves 'off' identically
+    const resAbsent = await ingestResultEnvelope({ runRoot: dir, caller });
+    expect(resAbsent).toEqual({ ok: false, code: 'reference_handoff_off' });
+  });
+
+  it('invalid contract / malformed envelope → typed reject, no spawn', async () => {
+    const badContract = await ingestResultEnvelope({
+      config: enabledConfig, runRoot: dir, caller,
+      contract: { version: 1 },
+      envelope: { version: 1, status: 'complete' },
+    });
+    expect(badContract.ok).toBe(false);
+    expect(badContract.code).toBe('invalid_contract');
+    expect(badContract.errors.length).toBeGreaterThan(0);
+
+    const badEnvelope = await ingestResultEnvelope({
+      config: enabledConfig, runRoot: dir, caller,
+      contract: undefined, // no contract → contract check skipped
+      envelope: { version: 1, status: 'done' },
+    });
+    expect(badEnvelope.ok).toBe(false);
+    expect(badEnvelope.code).toBe('invalid_envelope');
+  });
+
+  it('complete envelope with resolvable evidence refs stays complete', async () => {
+    const report = Buffer.from('evidence body');
+    const ref = await writeRunArtifact(dir, 'op-1.report.md', report);
+    const res = await ingestResultEnvelope({
+      config: enabledConfig,
+      runRoot: dir,
+      caller,
+      envelope: {
+        version: 1,
+        status: 'complete',
+        summary: 'all done',
+        claims: [],
+        evidenceRefs: [{ ...ref, runId: 'run-a' }],
+        artifactRefs: [],
+        unresolved: [],
+        provenance: { producer: 'child' },
+      },
+    });
+    expect(res.ok).toBe(true);
+    expect(res.status).toBe('complete');
+    expect(res.summary).toBe('all done');
+    expect(res.resolvedRefs).toHaveLength(1);
+    expect(res.resolvedRefs[0].verified).toBe(true);
+  });
+
+  it('complete envelope with corrupt/missing/cross-run evidence → partial, never false complete', async () => {
+    const ref = await writeRunArtifact(dir, 'op-2.report.md', Buffer.from('orig'));
+    await fs.writeFile(ref.path, 'tampered'); // checksum no longer matches
+    const foreign = await writeRunArtifact(dir, 'op-3.bin', Buffer.from('x'));
+
+    for (const badRef of [
+      { ...ref, runId: 'run-a' },                    // corrupt → checksum_mismatch
+      { path: path.join(dir, 'gone.bin'), sha256: '0'.repeat(64), runId: 'run-a' }, // missing
+      { ...foreign, runId: 'run-b' },                // cross-run
+    ]) {
+      const res = await ingestResultEnvelope({
+        config: enabledConfig,
+        runRoot: dir,
+        caller,
+        envelope: {
+          version: 1,
+          status: 'complete',
+          summary: 'claims done',
+          claims: [],
+          evidenceRefs: [badRef],
+          artifactRefs: [],
+          unresolved: [],
+          provenance: { producer: 'child' },
+        },
+      });
+      expect(res.ok).toBe(true);
+      expect(res.status).toBe('partial');
+      expect(res.status).not.toBe('complete');
+      expect(res.unresolvedRefs.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('envelope refs carrying an escape path are never read', async () => {
+    const res = await ingestResultEnvelope({
+      config: enabledConfig,
+      runRoot: dir,
+      caller,
+      envelope: {
+        version: 1,
+        status: 'complete',
+        summary: 's',
+        claims: [],
+        evidenceRefs: [{ path: '../escape.bin', sha256: '0'.repeat(64), runId: 'run-a' }],
+        artifactRefs: [],
+        unresolved: [],
+        provenance: { producer: 'child' },
+      },
+    });
+    expect(res.status).toBe('partial');
+    expect(res.unresolvedRefs[0].reason).toBe('path_escape');
   });
 });
