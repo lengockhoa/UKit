@@ -1,9 +1,10 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 
 import { computeTuningSuggestions } from '../../src/learning/tuning.js';
+import { writeTunedDocument } from '../../src/learning/tunedOverlay.js';
 
 const CACHE_DIR = path.join('.ukit', 'storage', 'cache');
 const LEARNING_DIR = path.join('.ukit', 'storage', 'learning');
@@ -163,5 +164,78 @@ describe('computeTuningSuggestions (TASK-232)', () => {
 
     expect(result.suggestions).toEqual([]);
     expect(result.skipped.some((s) => /disabled|off/i.test(s.reason))).toBe(true);
+  });
+});
+
+describe('TASK-C91-009 — overlay ratchet + tmp entropy', () => {
+  // W3-F2: `suggested` must be computed from the effective (overlay-applied)
+  // value. With the raw baseline the second pass emits the same suggestion and
+  // applyTuning short-circuits on `overrides[key] === value` — ratchet dead.
+  it('recomputes suggested from the applied overlay so the ratchet keeps moving', async () => {
+    await writeLaneEvents({ events: 60 });
+    await writeConfig({ vector: 0.6 }, 2);
+
+    const first = await computeTuningSuggestions(tmpDir);
+    const firstVec = first.suggestions.find(
+      (s) => s.target === 'codeIntel.retriever.weights.vector',
+    );
+    expect(firstVec).toBeDefined();
+    expect(firstVec.current).toBe(0.6);
+    expect(firstVec.suggested).toBe(0.5);
+
+    // Simulate the auto-apply persisting the step into tuned.json.
+    await writeTunedDocument(tmpDir, {
+      overrides: { 'codeIntel.retriever.weights.vector': firstVec.suggested },
+      lastAppliedAt: { 'codeIntel.retriever.weights.vector': 1 },
+      history: [],
+    });
+
+    const second = await computeTuningSuggestions(tmpDir);
+    const secondVec = second.suggestions.find(
+      (s) => s.target === 'codeIntel.retriever.weights.vector',
+    );
+    expect(secondVec).toBeDefined();
+    expect(secondVec.current).toBe(0.5);
+    expect(secondVec.suggested).toBe(0.4);
+  });
+
+  // C90-15: two artifact writes in one process must not share a tmp name —
+  // a pid-only name lets a concurrent write truncate the other's tmp file.
+  it('uses per-call entropy in the suggestions tmp name', async () => {
+    const tmpNames = new Set();
+    const realWrite = fs.writeFile;
+    const spy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, opts) => {
+      const name = String(target);
+      if (name.includes('.suggestions-')) tmpNames.add(name);
+      return realWrite(target, data, opts);
+    });
+    try {
+      await Promise.all([
+        computeTuningSuggestions(tmpDir),
+        computeTuningSuggestions(tmpDir),
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(tmpNames.size).toBe(2);
+  });
+
+  it('writeTunedDocument uses per-call entropy in the tuned.json tmp name', async () => {
+    const tmpNames = new Set();
+    const realWrite = fs.writeFile;
+    const spy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, opts) => {
+      const name = String(target);
+      if (name.includes('tuned.json.tmp-')) tmpNames.add(name);
+      return realWrite(target, data, opts);
+    });
+    try {
+      await Promise.all([
+        writeTunedDocument(tmpDir, { overrides: {}, lastAppliedAt: {}, history: [] }),
+        writeTunedDocument(tmpDir, { overrides: {}, lastAppliedAt: {}, history: [] }),
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(tmpNames.size).toBe(2);
   });
 });

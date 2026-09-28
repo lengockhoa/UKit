@@ -175,6 +175,42 @@ describe('proposeCodeFixTasks', () => {
     expect(res.created).toBe(0);
     expect(res.results[0].reason).toBe('ineligible');
   });
+
+  // W3-F4: syntactic variants of a denied target must not slip past the
+  // denylist — the patterns still land on protected lanes.
+  it('rejects denylist targets hidden behind ./, .. and case variants', async () => {
+    const variants = [
+      ['./src/decision/engine.js'],
+      ['src/../src/decision/engine.js'],
+      ['.claude/../src/core/agentRuntime/x.js'],
+      ['src\\decision\\engine.js'],
+    ];
+    // Case-folded filesystems make SRC/DECISION/... the same denied file.
+    if (process.platform === 'win32' || process.platform === 'darwin') {
+      variants.push(['SRC/DECISION/ENGINE.JS']);
+    }
+    for (const files of variants) {
+      await seedPatterns([timeoutPattern({ files })]);
+      const res = await proposeCodeFixTasks(tmpDir, { dryRun: true });
+      expect(res.results[0]).toMatchObject({ status: 'skipped', reason: 'denied-target' });
+    }
+  });
+
+  // W3-F1: SIGNATURE_FIELD_RE excluded ','/'}' and never consumed the emitted
+  // backtick wrapper, so signatures with commas were truncated during the scan
+  // and never matched the full signature → duplicate AUTO files forever.
+  it('dedupes signatures containing commas via the emitted field', async () => {
+    const signature = 'hook pre-command, retry loop';
+    await seedPatterns([timeoutPattern({ signature })]);
+    const first = await proposeCodeFixTasks(tmpDir, { dryRun: false });
+    expect(first.results[0].status).toBe('proposed');
+
+    await seedPatterns([timeoutPattern({ signature })]);
+    const second = await proposeCodeFixTasks(tmpDir, { dryRun: false });
+    expect(second.results[0].status).toBe('duplicate');
+    expect(second.created).toBe(0);
+    expect(await listAutoFiles()).toEqual(['AUTO-001.md']);
+  });
 });
 
 describe('runSelfImprove codeProposals step', () => {

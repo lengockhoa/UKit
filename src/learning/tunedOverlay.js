@@ -67,7 +67,7 @@ export async function readTunedDocument(projectRoot) {
 
 export async function writeTunedDocument(projectRoot, doc) {
   const filePath = path.join(projectRoot, TUNED_REL);
-  const tmp = `${filePath}.tmp-${process.pid}`;
+  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   try {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     await fs.writeFile(tmp, `${JSON.stringify({ ...doc, version: TUNED_VERSION }, null, 2)}\n`);
@@ -79,13 +79,24 @@ export async function writeTunedDocument(projectRoot, doc) {
   }
 }
 
-// Resolves the effective apply mode from a raw (pre-default) config object:
-// absent → 'auto' (the shipped default).
-export function resolveApplyMode(rawConfig) {
+// Resolves the effective apply mode from raw (pre-default) config objects:
+// absent → 'auto' (the shipped default). When the user-level layer is passed,
+// the more restrictive mode wins so a user opt-out ('manual'|'off'|disabled)
+// can never be overridden back to auto-apply by project config.
+const APPLY_MODE_RANK = { off: 0, manual: 1, auto: 2 };
+export function resolveApplyMode(rawConfig, userConfig) {
   const tuning = rawConfig?.learning?.tuning;
-  if (tuning?.enabled === false) return 'off';
-  const mode = tuning?.applyMode;
-  return mode === 'manual' || mode === 'off' || mode === 'auto' ? mode : 'auto';
+  const enabled = tuning?.enabled !== false
+    && (!userConfig || userConfig?.learning?.tuning?.enabled !== false);
+  if (!enabled) return 'off';
+  const modeOf = (cfg) => {
+    const mode = cfg?.learning?.tuning?.applyMode;
+    return mode === 'manual' || mode === 'off' || mode === 'auto' ? mode : 'auto';
+  };
+  const mode = modeOf(rawConfig);
+  if (userConfig === undefined) return mode;
+  const userMode = modeOf(userConfig);
+  return APPLY_MODE_RANK[userMode] < APPLY_MODE_RANK[mode] ? userMode : mode;
 }
 
 // Returns a copy of `config` with `overrides` set at their dotted paths.

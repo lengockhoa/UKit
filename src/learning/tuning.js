@@ -24,6 +24,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
+import { mergeTunedOverlay } from './tunedOverlay.js';
+
 const LEARNING_DIR_REL = path.join('.ukit', 'storage', 'learning');
 const SUGGESTIONS_REL = path.join(LEARNING_DIR_REL, 'suggestions.json');
 const FEEDBACK_EVENTS_REL = path.join(LEARNING_DIR_REL, 'feedback-events.json');
@@ -63,7 +65,7 @@ async function readJson(filePath) {
 
 async function writeArtifact(filePath, result) {
   const dir = path.dirname(filePath);
-  const tmp = path.join(dir, `.suggestions-${process.pid}.tmp`);
+  const tmp = path.join(dir, `.suggestions-${process.pid}-${Math.random().toString(16).slice(2)}.tmp`);
   try {
     await fs.mkdir(dir, { recursive: true });
     await fs.writeFile(tmp, JSON.stringify(result, null, 2));
@@ -197,10 +199,14 @@ export async function computeTuningSuggestions(projectRoot) {
       result.skipped.push({ target: 'skills.*', reason: 'no skill-accuracy.json artifact' });
     }
 
-    const weights = isObject(config?.codeIntel?.retriever?.weights)
-      ? config.codeIntel.retriever.weights
+    // W3-F2: suggestions must ratchet off the effective (overlay-applied)
+    // value — merging tuned.json mirrors what inspectRuntimeConfig feeds the
+    // runtime. In non-'auto' modes mergeTunedOverlay returns the raw config.
+    const effectiveConfig = await mergeTunedOverlay(projectRoot, config ?? {});
+    const weights = isObject(effectiveConfig?.codeIntel?.retriever?.weights)
+      ? effectiveConfig.codeIntel.retriever.weights
       : DEFAULT_WEIGHTS;
-    const debugLoopThreshold = config?.orchestration?.escalation?.debugLoopThreshold;
+    const debugLoopThreshold = effectiveConfig?.orchestration?.escalation?.debugLoopThreshold;
 
     laneWeightSuggestions(laneStats, weights, result.suggestions, result.skipped);
     escalationSuggestion(feedbackEvents, debugLoopThreshold, result.suggestions, result.skipped);

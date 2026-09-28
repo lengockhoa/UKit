@@ -28,7 +28,7 @@ const TASKS_DIR_REL = path.join('docs', 'AI_HANDOFF', 'tasks');
 const ARCHIVE_DIR_REL = path.join('docs', 'AI_HANDOFF', 'archive');
 const ARTIFACT_REL = path.join('.ukit', 'storage', 'cache', 'failure-patterns.json');
 const PLAN_REL = 'docs/plans/SELF_IMPROVE_CODE_LANE.md';
-const SIGNATURE_FIELD_RE = /signature["']?\s*:\s*["'`]?([^\n"'`,}]+)/gi;
+const SIGNATURE_FIELD_RE = /signature["']?\s*:\s*(?:`([^`\n]*)`|"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)')/gi;
 const MIN_SESSIONS = 2;
 const AUTO_NAME_RE = /^AUTO-(\d+)\.md$/;
 
@@ -94,11 +94,19 @@ export function mapPatternToFixTarget(pattern) {
   return null;
 }
 
+// W3-F4: strip ./ and resolve ../ so syntactic variants can't slip past the
+// denylist. On case-insensitive filesystems (win32/darwin) a case variant
+// names the same denied file, so the patterns are folded there — Linux keeps
+// case-sensitive matching (denylist semantics unchanged, planner note).
+const DENY_TARGET_RES = (process.platform === 'win32' || process.platform === 'darwin')
+  ? DENIED_TARGET_RES.map((re) => (re.ignoreCase ? re : new RegExp(re.source, `${re.flags}i`)))
+  : DENIED_TARGET_RES;
+
 function normalizeTargets(pattern) {
   const files = Array.isArray(pattern?.files)
     ? pattern.files.filter((f) => typeof f === 'string' && f.trim())
     : [];
-  return files.map((f) => f.replace(/\\/g, '/'));
+  return files.map((f) => path.posix.normalize(f.replace(/\\/g, '/')));
 }
 
 async function loadPatterns(projectRoot) {
@@ -157,8 +165,19 @@ async function scanHandoffDirs(projectRoot) {
       }
       SIGNATURE_FIELD_RE.lastIndex = 0;
       for (const match of text.matchAll(SIGNATURE_FIELD_RE)) {
-        const sig = match[1].trim();
-        if (sig) signatures.add(sig);
+        const raw = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+        if (!raw) continue;
+        // JSON "…" captures may carry escapes; decode so the scanned signature
+        // equals the raw pattern.signature stored in the evidence block.
+        let sig = raw;
+        if (match[2] !== undefined) {
+          try {
+            sig = JSON.parse(`"${match[2]}"`);
+          } catch {
+            // keep raw
+          }
+        }
+        signatures.add(sig);
       }
     }
   }
@@ -300,7 +319,7 @@ export async function proposeCodeFixTasks(projectRoot, {
       entry.fixClass = fixClass.id;
 
       const targets = normalizeTargets(pattern);
-      if (targets.some((f) => DENIED_TARGET_RES.some((re) => re.test(f)))) {
+      if (targets.some((f) => DENY_TARGET_RES.some((re) => re.test(f)))) {
         entry.reason = 'denied-target';
         continue;
       }

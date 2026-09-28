@@ -1,7 +1,7 @@
 // D-04: self-improve `vmShadow` step — one shadow-run per reference plan after
 // diagnostics when decisionRuntime.vm stage ≥ 'shadow'; 'off' → skipped with
 // zero agent-runtime writes; driver failure → status 'error', never throws.
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -128,5 +128,91 @@ describe('selfImprove vmShadow step', () => {
     expect(step.ran).toBe(0);
     expect(step.failed).toBe(listPlanIds().length);
     expect(step.runs.every((r) => r.code === 'driver_threw')).toBe(true);
+  });
+});
+
+describe('selfImprove tuning gate + stamp (TASK-C91-009)', () => {
+  const STAMP_REL_PATH = path.join('.ukit', 'storage', 'learning', 'self-improve.json');
+
+  async function writeUserConfig(value) {
+    const dir = path.join(homeDir, '.ukit', 'storage');
+    await fs.mkdir(dir, { recursive: true });
+    await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify(value));
+  }
+
+  function tuningStep(result) {
+    expect(result.status).toBe('ran');
+    const step = result.steps.find((s) => s.name === 'tuning');
+    expect(step).toBeDefined();
+    return step;
+  }
+
+  // W3-F3: resolveApplyMode used to see only the project layer, so a
+  // user-level opt-out was silently ignored.
+  it('lets a user-level applyMode opt-out win over project config', async () => {
+    await writeConfig({ learning: { tuning: { applyMode: 'auto' } } });
+    await writeUserConfig({ learning: { tuning: { applyMode: 'manual' } } });
+    expect(
+      tuningStep(await runSelfImprove(tmpDir, { force: true, homeDir })).mode,
+    ).toBe('manual');
+
+    await writeUserConfig({ learning: { tuning: { applyMode: 'off' } } });
+    expect(
+      tuningStep(await runSelfImprove(tmpDir, { force: true, homeDir })).mode,
+    ).toBe('off');
+  });
+
+  // W3-F5: a stamp dated in the future (clock skew / hand-edit) froze the lane
+  // forever — `now - lastRunAt` stays negative, always < minIntervalMs.
+  it('does not freeze on a future lastRunAt stamp', async () => {
+    const stampPath = path.join(tmpDir, STAMP_REL_PATH);
+    await fs.mkdir(path.dirname(stampPath), { recursive: true });
+    await fs.writeFile(stampPath, JSON.stringify({
+      lastRunAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    }));
+    const result = await runSelfImprove(tmpDir, { homeDir });
+    expect(result.status).toBe('ran');
+  });
+
+  // W3-F7: the swallowed writeJsonAtomic failure hid that the stamp never
+  // updated, so every trigger re-ran the full pass.
+  it('surfaces a stamp write failure as a failed step', async () => {
+    const realWrite = fs.writeFile;
+    const spy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, opts) => {
+      if (String(target).includes('self-improve.json.tmp-')) {
+        const error = new Error('ENOSPC: no space left on device');
+        error.code = 'ENOSPC';
+        throw error;
+      }
+      return realWrite(target, data, opts);
+    });
+    try {
+      const result = await runSelfImprove(tmpDir, { force: true, homeDir });
+      expect(result.status).toBe('ran');
+      const stamp = result.steps.find((s) => s.name === 'stamp');
+      expect(stamp).toBeDefined();
+      expect(stamp.status).toBe('failed');
+      expect(stamp.reason).toContain('ENOSPC');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  // C90-15: pid-only tmp names collide when the pass runs twice in a process.
+  it('uses per-call entropy in the stamp tmp name', async () => {
+    const tmpNames = new Set();
+    const realWrite = fs.writeFile;
+    const spy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, opts) => {
+      const name = String(target);
+      if (name.includes('self-improve.json.tmp-')) tmpNames.add(name);
+      return realWrite(target, data, opts);
+    });
+    try {
+      await runSelfImprove(tmpDir, { force: true, homeDir });
+      await runSelfImprove(tmpDir, { force: true, homeDir });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(tmpNames.size).toBe(2);
   });
 });

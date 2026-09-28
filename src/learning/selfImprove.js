@@ -37,6 +37,7 @@ import path from 'node:path';
 import { inspectRuntimeConfig, resolveDecisionRuntimeStage } from '../core/runtimeConfig.js';
 import { withFileLock } from '../core/fileOps.js';
 import { detectProjectContext } from '../context/detectProjectContext.js';
+import { buildUserPaths } from '../core/userPaths.js';
 import { backfillEpisodes } from '../core/memory/episodes.js';
 import { mineFailurePatterns } from '../diagnostics/failurePatterns.js';
 import { collectFeedbackEvents } from '../diagnostics/feedbackEvents.js';
@@ -68,13 +69,27 @@ async function readJson(filePath) {
 }
 
 async function writeJsonAtomic(filePath, value) {
-  const tmp = `${filePath}.tmp-${process.pid}`;
+  const tmp = `${filePath}.tmp-${process.pid}-${Math.random().toString(16).slice(2)}`;
   try {
     await fs.mkdir(path.dirname(filePath), { recursive: true });
     await fs.writeFile(tmp, `${JSON.stringify(value, null, 2)}\n`);
     await fs.rename(tmp, filePath);
-  } catch {
+    return null;
+  } catch (error) {
     await fs.rm(tmp, { force: true }).catch(() => {});
+    return error?.message ?? String(error);
+  }
+}
+
+// W3-F3: read the user-level config layer raw so its tuning opt-out can
+// override project config (resolveApplyMode treats user 'manual'|'off'|disabled
+// as the more restrictive mode that wins).
+async function readUserRawConfig(homeDir) {
+  const configPath = buildUserPaths({ homeDir }).configPath;
+  try {
+    return JSON.parse(await fs.readFile(configPath, 'utf8'));
+  } catch {
+    return null;
   }
 }
 
@@ -167,7 +182,11 @@ export async function runSelfImprove(projectRoot, {
     }
     const stamp = await readJson(stampPath);
     const lastRunAt = Date.parse(stamp?.lastRunAt ?? '');
-    if (!force && Number.isFinite(lastRunAt) && now - lastRunAt < minIntervalMs) {
+    // W3-F5: a future lastRunAt (clock skew, hand-edit) would keep
+    // `now - lastRunAt` negative forever — treat it as stale so the pass
+    // re-stamps the clock-corrected value.
+    const stampIsFuture = Number.isFinite(lastRunAt) && lastRunAt > now;
+    if (!force && Number.isFinite(lastRunAt) && !stampIsFuture && now - lastRunAt < minIntervalMs) {
       return { status: 'skipped', reason: 'min_interval' };
     }
 
@@ -227,7 +246,7 @@ export async function runSelfImprove(projectRoot, {
       }));
       steps.push(await step('tuning', async () => {
         const result = await computeTuningSuggestions(root);
-        const mode = resolveApplyMode(rawConfig ?? {});
+        const mode = resolveApplyMode(rawConfig ?? {}, await readUserRawConfig(homeDir));
         const applied = mode === 'auto' ? await applyTuning(root, result.suggestions, { now }) : [];
         return { status: 'ok', mode, suggestions: result.suggestions.length, applied };
       }));
@@ -256,10 +275,15 @@ export async function runSelfImprove(projectRoot, {
         };
       }));
 
-      await writeJsonAtomic(stampPath, {
+      const stampError = await writeJsonAtomic(stampPath, {
         lastRunAt: new Date(now).toISOString(),
         steps,
       });
+      // W3-F7: surface the failure — a swallowed stamp write leaves lastRunAt
+      // stale and the next trigger re-runs the full pass invisibly.
+      if (stampError !== null) {
+        steps.push({ name: 'stamp', status: 'failed', reason: stampError });
+      }
       return steps;
     }, { maxWaitMs: 500 });
 
