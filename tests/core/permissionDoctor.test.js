@@ -140,3 +140,53 @@ describe('preserved bash.patterns audit', () => {
     expect(check.severity).toBeUndefined();
   });
 });
+
+// FR-025 / W2-C3 — the doctor exists to diagnose corrupt configs; a corrupt
+// read is a finding, never a thrown SyntaxError that kills `ukit doctor`.
+describe('corrupt-config findings (FR-025)', () => {
+  it('corrupt .claude/settings.json is reported as a finding, not a crash', async () => {
+    await writeRuntimeConfig('unattended');
+    await writeOmpConfig(canonicalOmpYaml());
+    await fs.mkdir(path.join(tmpDir, '.claude'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.claude', 'settings.json'), '{claude settings,,,');
+
+    const report = await inspectPermissions({ projectRoot: tmpDir });
+
+    const check = findCheck(report, 'claude settings.json parses');
+    expect(check).toBeDefined();
+    expect(check.failed).toBe(true);
+    expect(check.remediationClass).toBe('owner-action');
+    expect(report.failures).toContain('corrupt-claude-settings');
+  });
+
+  it('corrupt .ukit/storage/config.json is reported as a finding, not a crash', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      '{orchestration,,,',
+    );
+    await writeOmpConfig(canonicalOmpYaml());
+
+    const report = await inspectPermissions({ projectRoot: tmpDir });
+
+    const check = findCheck(report, 'runtime config.json parses');
+    expect(check).toBeDefined();
+    expect(check.failed).toBe(true);
+    expect(check.remediationClass).toBe('owner-action');
+    expect(report.failures).toContain('corrupt-runtime-config');
+  });
+
+  it('healthy config.json + settings.json keep the findings green', async () => {
+    await writeRuntimeConfig('unattended');
+    await writeOmpConfig(canonicalOmpYaml());
+    await fs.mkdir(path.join(tmpDir, '.claude'), { recursive: true });
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'settings.json'),
+      JSON.stringify({ permissions: { deny: ['Bash(rm -rf /*)'], allow: [], ask: [] } }),
+    );
+
+    const report = await inspectPermissions({ projectRoot: tmpDir });
+    expect(findCheck(report, 'runtime config.json parses').failed).toBe(false);
+    expect(findCheck(report, 'claude settings.json parses').failed).toBe(false);
+  });
+});

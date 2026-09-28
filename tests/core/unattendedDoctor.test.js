@@ -111,11 +111,11 @@ function checkByLabel(report, label) {
 }
 
 describe('inspectUnattendedMode', () => {
-  it('case 1: healthy post-009 fixture passes all 7 checks', async () => {
+  it('case 1: healthy post-009 fixture passes all 8 checks', async () => {
     await seedHealthyFixture();
     const report = await inspectUnattendedMode({ projectRoot: tmpDir, ompPath: MISSING_OMP });
 
-    expect(report.checks).toHaveLength(7);
+    expect(report.checks).toHaveLength(8);
     for (const check of report.checks) {
       if (check.applicable === false) continue;
       expect(check.passed, `${check.label}: ${check.detail ?? ''}`).toBe(true);
@@ -124,6 +124,21 @@ describe('inspectUnattendedMode', () => {
     expect(report.summary.effectiveApprovalMode).toBe('yolo');
     expect(report.summary.promptPolicyCount).toBe(0);
     expect(report.summary.guardState).toBe('enabled');
+  });
+
+  it('case 1b (FR-025/W2-C3): corrupt config.json is a finding, not a crash', async () => {
+    await seedHealthyFixture();
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'config.json'), '{corrupt json,,,');
+
+    const report = await inspectUnattendedMode({ projectRoot: tmpDir, ompPath: MISSING_OMP });
+
+    const parseCheck = checkByLabel(report, 'runtime config.json parses');
+    expect(parseCheck).toBeDefined();
+    expect(parseCheck.passed).toBe(false);
+    expect(parseCheck.remediationClass).toBe('owner-action');
+    // The corrupt file must not masquerade as a healthy default config.
+    const modeCheck = checkByLabel(report, '`permissionMode` declared');
+    expect(modeCheck.detail).not.toBe('unattended (default)');
   });
 
   it('case 2: eval: prompt fails eval/bash-policy and zero-prompt checks as install-repairable', async () => {

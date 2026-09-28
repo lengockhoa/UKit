@@ -1111,3 +1111,55 @@ describe('runDoctor codex surface (BL-008)', () => {
     expect(process.exitCode).toBeUndefined();
   });
 });
+
+// ---- FR-025 (W2-A02 + W2-C3) — doctor robustness --------------------------
+
+describe('FR-025 doctor robustness', () => {
+  it('W2-A02: a POSIX 600-line WORKLOG with trailing newline passes', async () => {
+    await seedRuntime();
+    await fs.writeFile(
+      path.join(tmpDir, 'docs', 'WORKLOG.md'),
+      `${'# worklog\n'}${'- entry\n'.repeat(599)}`,
+    );
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('docs/WORKLOG.md under budget (600/600 lines)');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('W2-A02: a 601-line WORKLOG still fails the budget', async () => {
+    await seedRuntime();
+    await fs.writeFile(
+      path.join(tmpDir, 'docs', 'WORKLOG.md'),
+      `${'# worklog\n'}${'- entry\n'.repeat(600)}`,
+    );
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('docs/WORKLOG.md under budget (601/600 lines)');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('W2-C3: corrupt config.json exits with findings, not a stack trace', async () => {
+    await seedRuntime();
+    await fs.writeFile(
+      path.join(tmpDir, '.ukit', 'storage', 'config.json'),
+      '{corrupt json,,,',
+    );
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('runtime config.json parses');
+    expect(process.exitCode).toBe(1);
+  });
+
+  it('W2-C3: corrupt .claude/settings.json exits with findings, not a stack trace', async () => {
+    await seedRuntime();
+    await fs.writeFile(
+      path.join(tmpDir, '.claude', 'settings.json'),
+      '{claude settings,,,',
+    );
+
+    const combined = await captureDoctor();
+    expect(combined).toContain('claude settings.json parses');
+    expect(process.exitCode).toBe(1);
+  });
+});

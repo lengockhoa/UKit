@@ -498,7 +498,10 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   let worklogLineCount = 0;
   try {
     const content = await fs.readFile(path.join(projectRoot, 'docs', 'WORKLOG.md'), 'utf8');
-    worklogLineCount = content.split('\n').length;
+    // FR-025 / W2-A02 — POSIX line counting: a trailing '\n' terminates the last
+    // line, it does not start a new one. `split('\n').length` off-by-ones every
+    // well-formed file; strip one terminator first (600-line file → 600, not 601).
+    worklogLineCount = content === '' ? 0 : content.replace(/\n$/, '').split('\n').length;
   } catch {
     // file may not exist
   }

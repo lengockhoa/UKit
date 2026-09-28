@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
-import { pathExists, readJsonIfExists } from './fileOps.js';
+import { pathExists } from './fileOps.js';
 import { VALID_PERMISSION_MODES } from './runtimeConfig.js';
 
 // TASK-011 / SPEC §8 — unattended-mode doctor checks (FR-007).
@@ -69,11 +69,27 @@ async function readTemplateDenyMatches() {
   }
 }
 
+// FR-025 / W2-C3 — a corrupt `.ukit/storage/config.json` is exactly what doctor
+// exists to diagnose: readJsonIfExists would throw the SyntaxError and kill the
+// run, so the surface read is tolerant and the parse error becomes a finding.
+async function readRuntimeConfigSurface(projectRoot) {
+  const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
+  try {
+    return { exists: true, parsed: JSON.parse(await fs.readFile(configPath, 'utf8')), parseError: null };
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { exists: false, parsed: null, parseError: null };
+    return { exists: true, parsed: null, parseError: error?.message ?? String(error) };
+  }
+}
+
 export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
-  const runtimeConfig = await readJsonIfExists(
-    path.join(projectRoot, '.ukit', 'storage', 'config.json'),
-  );
-  const permissionModeRaw = runtimeConfig?.orchestration?.permissionMode;
+  const runtimeConfigSurface = await readRuntimeConfigSurface(projectRoot);
+  const runtimeConfig = runtimeConfigSurface.parseError ? null : runtimeConfigSurface.parsed;
+  // A corrupt file hides its permissionMode; only a parsed (or absent) config may
+  // report the 'unattended (default)' detail — corruption must never masquerade.
+  const permissionModeRaw = runtimeConfigSurface.parseError
+    ? '<unreadable: corrupt config.json>'
+    : runtimeConfig?.orchestration?.permissionMode;
   const permissionModeValid = permissionModeRaw === undefined
     || VALID_PERMISSION_MODES.has(permissionModeRaw);
   const permissionMode = permissionModeRaw === undefined ? 'unattended' : permissionModeRaw;
@@ -146,6 +162,21 @@ export async function inspectUnattendedMode({ projectRoot, ompPath = 'omp' }) {
   });
 
   const checks = [
+    // 0 — runtime config.json parses (FR-025/W2-C3): a corrupt file is an
+    // owner-action finding, never a crash, and never silently treated as defaults.
+    check(
+      'runtime config.json parses',
+      !runtimeConfigSurface.parseError,
+      'owner-action',
+      'Fix or remove .ukit/storage/config.json — invalid JSON hides the declared permissionMode.',
+      {
+        detail: runtimeConfigSurface.parseError
+          ? `corrupt: ${runtimeConfigSurface.parseError}`
+          : runtimeConfigSurface.exists
+            ? 'parsed'
+            : 'absent (defaults apply)',
+      },
+    ),
     // 1 — permissionMode declared
     check(
       '`permissionMode` declared',

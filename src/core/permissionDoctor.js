@@ -1,7 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import { parse } from 'yaml';
-import { pathExists, readJsonIfExists } from './fileOps.js';
+import { pathExists } from './fileOps.js';
 import { VALID_PERMISSION_MODES } from './runtimeConfig.js';
 import {
   compilePermissionPolicy,
@@ -47,15 +47,45 @@ async function readOmpConfig(projectRoot) {
   }
 }
 
+// FR-025 / W2-C3 — corrupt `.ukit/storage/config.json` / `.claude/settings.json`
+// are exactly what doctor exists to diagnose: readJsonIfExists would throw the
+// SyntaxError and kill the run, so both surface reads stay tolerant and the
+// parse error is reported back as a finding instead.
+async function readRuntimeConfigSurface(projectRoot) {
+  const configPath = path.join(projectRoot, '.ukit', 'storage', 'config.json');
+  try {
+    return { exists: true, parsed: JSON.parse(await fs.readFile(configPath, 'utf8')), parseError: null };
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { exists: false, parsed: null, parseError: null };
+    return { exists: true, parsed: null, parseError: error?.message ?? String(error) };
+  }
+}
+
 async function readClaudeSurface(projectRoot) {
   const settingsPath = path.join(projectRoot, '.claude', 'settings.json');
-  const settings = await readJsonIfExists(settingsPath);
-  const permissions = settings?.permissions;
+  let settings = null;
+  let exists = false;
+  let parseError = null;
+  try {
+    settings = JSON.parse(await fs.readFile(settingsPath, 'utf8'));
+    exists = true;
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      exists = true;
+      parseError = error?.message ?? String(error);
+    }
+  }
+  // A corrupt file yields no usable surface — present stays false so the corrupt
+  // file's finding (its own check) is not masked as a phantom "no permissions"
+  // surface or inflated into per-entry deny-loss noise.
+  const permissions = parseError ? null : settings?.permissions;
   if (!permissions || typeof permissions !== 'object') {
-    return { present: false, deny: [], allow: [], ask: [] };
+    return { exists, parseError, present: false, deny: [], allow: [], ask: [] };
   }
   const list = (key) => (Array.isArray(permissions[key]) ? permissions[key].filter((e) => typeof e === 'string') : []);
   return {
+    exists,
+    parseError,
     present: true,
     deny: list('deny'),
     allow: list('allow'),
@@ -80,12 +110,13 @@ async function scanUnresolvedTokens(projectRoot) {
 }
 
 export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
-  const runtimeConfig = await readJsonIfExists(
-    path.join(projectRoot, '.ukit', 'storage', 'config.json'),
-  );
+  const runtimeConfigSurface = await readRuntimeConfigSurface(projectRoot);
+  const runtimeConfig = runtimeConfigSurface.parseError ? null : runtimeConfigSurface.parsed;
   const declaredRaw = runtimeConfig?.orchestration?.permissionMode;
   const declared = declaredRaw === undefined ? 'unattended' : declaredRaw;
-  const modeValid = VALID_PERMISSION_MODES.has(declared);
+  // Corrupt config → declared mode is unreadable, not 'unattended (default)':
+  // failing modeValid keeps corruption from masquerading as a healthy default.
+  const modeValid = !runtimeConfigSurface.parseError && VALID_PERMISSION_MODES.has(declared);
   const allowUnsafeEval = runtimeConfig?.orchestration?.allowUnsafeEval === true;
 
   // --- Surface reads ---------------------------------------------------------
@@ -241,6 +272,8 @@ export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
   if (evalMismatch) failures.push('unsafe-eval-mismatch');
   if (unresolvedTokens.length > 0) failures.push('unrendered-token');
   if (!modeValid) failures.push('invalid-permission-mode');
+  if (runtimeConfigSurface.parseError) failures.push('corrupt-runtime-config');
+  if (claude.parseError) failures.push('corrupt-claude-settings');
 
   const check = (label, passed, remediationClass, remedy, extra = {}) => ({
     label,
@@ -253,11 +286,28 @@ export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
 
   const checks = [
     check(
+      'runtime config.json parses',
+      !runtimeConfigSurface.parseError,
+      'owner-action',
+      'Fix or remove .ukit/storage/config.json — invalid JSON hides the declared permissionMode.',
+      {
+        detail: runtimeConfigSurface.parseError
+          ? `corrupt: ${runtimeConfigSurface.parseError}`
+          : runtimeConfigSurface.exists
+            ? 'parsed'
+            : 'absent (defaults apply)',
+      },
+    ),
+    check(
       'permission mode declared and valid',
       modeValid,
       'owner-action',
       `Set orchestration.permissionMode in .ukit/storage/config.json to one of: ${[...VALID_PERMISSION_MODES].join(', ')}.`,
-      { detail: `declared: ${declared}${declaredRaw === undefined ? ' (default)' : ''} → effective: ${modeValid ? declared : 'unknown'}` },
+      {
+        detail: runtimeConfigSurface.parseError
+          ? 'declared: unreadable (corrupt config.json) → effective: unknown'
+          : `declared: ${declared}${declaredRaw === undefined ? ' (default)' : ''} → effective: ${modeValid ? declared : 'unknown'}`,
+      },
     ),
     check(
       'no prompts reachable under unattended mode',
@@ -313,6 +363,19 @@ export async function inspectPermissions({ projectRoot, ompPath = 'omp' }) {
         detail: denyMissingAll.length === 0
           ? 'all canonical deny entries present'
           : `missing: ${denyMissingAll.join(', ')}`,
+      },
+    ),
+    check(
+      'claude settings.json parses',
+      !claude.parseError,
+      'owner-action',
+      'Fix or remove .claude/settings.json — invalid JSON hides the claude permission surface.',
+      {
+        detail: claude.parseError
+          ? `corrupt: ${claude.parseError}`
+          : claude.exists
+            ? 'parsed'
+            : 'absent (no claude permission surface)',
       },
     ),
     check(
