@@ -358,7 +358,14 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   buildTraceExcerpt + exportSupportBundle + export-run CLI) measured
     //   packed 2,774,582 (11,582 over 2,763,000). Raise only the packed
     //   ceiling once to measured delta plus ~1% headroom for the wave.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(2_804_000);
+    // + C84–C89 backlog waves (16→27 playbooks incl. sub-playbook set + manifest
+    //   seeds, session-history-extractor.mjs, fix-loop-escalation.mjs,
+    //   tier-selection.mjs, review-policy.mjs, verification-map.json, resumable-run/
+    //   reinject-context, worktree-sweep.mjs, ukit vm run + promotion evidence,
+    //   subagent telemetry + contract/artifacts/context-manifest machinery,
+    //   delegation advice, eval + corpus bench scripts): measured packed
+    //   3,030,938 (226,938 over 2,804,000). Raise once with ~2% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_090_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -462,7 +469,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + AGENT_VM_RUNTIME V-wave: the same merged tree measured unpacked
     //   9,017,328 (40,328 over 8,977,000) — V-03/V-04/V-05 modules plus the
     //   V-06 bundle/excerpt surfaces. Raise once with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(9_108_000);
+    // + C84–C89 backlog waves (same wave attribution as the packed raise above):
+    //   measured unpacked 9,877,983 (769,983 over 9,108,000). Raise once with
+    //   ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(9_980_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
