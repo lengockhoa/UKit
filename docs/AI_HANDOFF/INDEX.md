@@ -4,7 +4,7 @@
 Status values: ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C89 — active — queued blueprint subagent-orchestrator promoted (SO-001..007 → TASK-C89-001..007); C88 archived (deferred CENSUS playbook set done)
+Cycle: C89 — archived — active — queued blueprint subagent-orchestrator promoted (SO-001..007 → TASK-C89-001..007); C88 archived (deferred CENSUS playbook set done)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
@@ -16,16 +16,18 @@ Cycle: C89 — active — queued blueprint subagent-orchestrator promoted (SO-00
 |TASK-C88-006 | autopilot-stack sub-playbook (release) | - | S | done | C88E006 | devin/swe-2 | archive/cycle-88/TASK-C88-006.md |
 |TASK-C88-007 | worktree-cleanup playbook + gated sweep script | - | M | done | C88E007 | devin/swe-2 | archive/cycle-88/TASK-C88-007.md |
 |TASK-C88-008 | open-pr playbook + seeds/registry-map/dispatch | - | L | done | C88E008 | devin/swe-2 | archive/cycle-88/TASK-C88-008.md |
-|TASK-C89-001 | baseline + owner/capability freeze (SO-001) | C89E001 | M | approved | - | devin/swe-2 | tasks/TASK-C89-001.md |
-|TASK-C89-002 | token + child-run provenance telemetry (SO-002) | C89E002 | M | approved_minor | - | devin/swe-2 | tasks/TASK-C89-002.md |
-|TASK-C89-003 | task contract + bounded result refs (SO-003) | - | L | approved | C89E003 | devin/swe-2 | tasks/TASK-C89-003.md |
-|TASK-C89-004 | host capability matrix + safe disclosure (SO-004) | - | M | approved_minor | C89E004 | devin/swe-2 | tasks/TASK-C89-004.md |
-|TASK-C89-005 | typed delegation advice in shadow (SO-005) | - | M | approved_minor | C89E005 | devin/swe-2 | tasks/TASK-C89-005.md |
-|TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | approved | C89E006 | devin/swe-2 | tasks/TASK-C89-006.md |
-|TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | approved_minor | C89E007 | devin/swe-2 | tasks/TASK-C89-007.md |
-|TASK-C89-008 | stop-gate write-evidence demand on advisory/no-change turns (hotfix) | - | M | approved_minor | devin/swe-2 | devin/swe-2 | tasks/TASK-C89-008.md |
+|TASK-C89-001 | baseline + owner/capability freeze (SO-001) | C89E001 | M | done | - | devin/swe-2 | archive/cycle-89/TASK-C89-001.md |
+|TASK-C89-002 | token + child-run provenance telemetry (SO-002) | C89E002 | M | done | - | devin/swe-2 | archive/cycle-89/TASK-C89-002.md |
+|TASK-C89-003 | task contract + bounded result refs (SO-003) | - | L | done | C89E003 | devin/swe-2 | archive/cycle-89/TASK-C89-003.md |
+|TASK-C89-004 | host capability matrix + safe disclosure (SO-004) | - | M | done | C89E004 | devin/swe-2 | archive/cycle-89/TASK-C89-004.md |
+|TASK-C89-005 | typed delegation advice in shadow (SO-005) | - | M | done | C89E005 | devin/swe-2 | archive/cycle-89/TASK-C89-005.md |
+|TASK-C89-006 | context manifest + isolated/curated modes (SO-006) | - | L | done | C89E006 | devin/swe-2 | archive/cycle-89/TASK-C89-006.md |
+|TASK-C89-007 | golden eval + rollout verdict (SO-007) | - | L | done | C89E007 | devin/swe-2 | archive/cycle-89/TASK-C89-007.md |
+|TASK-C89-008 | stop-gate write-evidence demand on advisory/no-change turns (hotfix) | - | M | done | devin/swe-2 | devin/swe-2 | archive/cycle-89/TASK-C89-008.md |
 
 ## Queued (next cycle)
+
+(empty — queue blueprint consumed; SO-008/009 stay deferred on evidence)
 
 - SO-008 adaptive budgets/model routing + SO-009 prompt-cache/fork/semantic
   experiments — deferred; open only after TASK-C89-007 supplies evidence.

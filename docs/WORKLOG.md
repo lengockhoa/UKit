@@ -657,3 +657,9 @@ so no non-header line of a moved entry exists in both files.
 - 8 sub-playbooks on existing work-groups (no new routing rows): hillclimb, babysit, shipping, orchestrate, autopilot-full, autopilot-stack, worktree-cleanup (+gated sweep script), open-pr.
 - Consolidation: SUB_PLAYBOOK_WORKGROUP map (both twins), 8 manifest seeds (27 items), 4 group-lead dispatch lines, RCC-01 land-authorization honored throughout.
 - 8/8 approved (3 minor), 0 fix rounds. Archived archive/cycle-88/. CENSUS backlog fully scheduled.
+
+## 2026-09-28 — Cycle C89 complete (subagent-orchestrator blueprint + hotfix)
+
+- SO-001..007 promoted to TASK-C89-001..007: frozen baseline corpus, provenance telemetry (subagent.usage, off-default), TaskContract/ResultEnvelope + bounded artifact refs (incl. claim-level resolution — fix round), host capability matrix (probeSubagentCapabilities), typed delegation advice (shadow), context manifest builders (isolated/curated), golden eval + INCOMPARABLE rollout verdict (evidence < 9-run floor).
+- Hotfix T-008: advisory/waiting turns classify informational — stop-gate no longer demands write evidence on no-change turns (user-reported 9× block).
+- 8/8 approved (4 minor), 1 fix round. Archived archive/cycle-89/; blueprint consumed → archive/blueprints/subagent-orchestrator/.
