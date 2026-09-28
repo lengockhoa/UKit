@@ -215,3 +215,38 @@ describe('session-episode.sh hook budget degrade (TASK-002)', () => {
     expect(env).not.toContain(secret);
   });
 });
+
+// W2-D06 — no blocking sync section inside the deadline-armed block: when the
+// `ukit memory episode` child outlives the hook deadline, the unref'd timer
+// must fire (killing the hook on time) rather than wait for a wedged
+// spawnSync/readFileSync to return. A slow-but-normal child discriminates:
+// sync IO parks the event loop past the deadline, async IO lets it fire.
+describe('session-episode.sh deadline fires under a slow child (W2-D06)', () => {
+  it('the hook deadline preempts a slow `ukit memory episode` child', () => {
+    writeConfig(JSON.stringify({ learning: { episodes: { autoWrite: true } } }));
+    const binDir = path.join(tmpRoot, 'fakebin');
+    fs.mkdirSync(binDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(binDir, 'ukit'),
+      [
+        '#!/bin/bash',
+        'if [ "$1" = "--version" ]; then exit 0; fi',
+        // Slower than the armed deadline but well under the harness timeout.
+        'sleep 6',
+        'exit 0',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const started = Date.now();
+    const result = runHook('{"session_id":"s1","hook_event_name":"SessionEnd"}', {
+      PATH: `${binDir}:${process.env.PATH}`,
+      UKIT_HOOK_DEADLINE_MS: '800',
+    });
+    const elapsed = Date.now() - started;
+    expect(result.status).toBe(0);
+    // Deadline (800ms) fires while the 6s child is still running — the bound
+    // must sit below the child's own 4s timeout so a blocking spawnSync fails.
+    expect(elapsed).toBeLessThan(2_000);
+  }, 15_000);
+});

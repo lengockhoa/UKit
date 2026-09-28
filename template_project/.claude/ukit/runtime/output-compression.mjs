@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
@@ -331,6 +332,7 @@ function buildRecoveryFileName({
   summary = '',
   profile = 'generic',
   exitCode = null,
+  contentHash = '',
 } = {}) {
   const slug = sanitizeFileComponent(String(command).split(/\s+/).slice(0, 3).join('-'), {
     fallback: sanitizeFileComponent(profile, { fallback: 'output', maxLength: 16 }),
@@ -341,6 +343,10 @@ function buildRecoveryFileName({
     summary: String(summary ?? '').trim(),
     profile: String(profile ?? 'generic').trim(),
     exitCode: Number.isFinite(Number(exitCode)) ? Number(exitCode) : null,
+    // C90-05: bind the name to the bytes it stores. The older inputs let two
+    // compressions of the same command compressing to the same summary (the
+    // normal retry loop) collide at the tee dir and overwrite each other.
+    contentHash: String(contentHash ?? ''),
   }).split(':').at(-1)?.replace(/[^a-z0-9_-]/gi, '-').slice(0, 16) || 'recovery';
   return `${slug}-${fingerprint}.log`;
 }
@@ -527,6 +533,11 @@ async function persistRawOutput(projectRoot, {
     summary,
     profile,
     exitCode,
+    contentHash: crypto.createHash('sha256')
+      .update(String(stdout ?? ''))
+      .update('\0')
+      .update(String(stderr ?? ''))
+      .digest('hex'),
   });
   const absolutePath = path.join(teeCacheDir, fileName);
   const rawOutputText = buildRawOutputText({

@@ -93,9 +93,78 @@ export function telemetryDirFor(projectRoot) {
   return path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-latency');
 }
 
+// --- session-file lock (C90-19) ----------------------------------------------
+// Synchronous variant of the `<file>.lock` convention async-lock.mjs owns for
+// the async twins (mkdir is atomic, so exactly one process wins; `owner` stamps
+// pid+token so stale reclaim is validated). The telemetry writers are all
+// short-lived, fully-sync hook processes — the async lock would need an event
+// loop these callers deliberately avoid — so the sync copy stays minimal:
+// bounded spin, stale reclaim when the recorded pid is provably gone, and a
+// fail-closed return (a missed budget drops the row — telemetry is advisory).
+const TEL_LOCK_STALE_MS = 10_000;
+const TEL_LOCK_BUDGET_MS = 300;
+
+function isLockOwnerAlive(lockPath) {
+  try {
+    const owner = JSON.parse(fs.readFileSync(path.join(lockPath, 'owner'), 'utf8'));
+    if (!Number.isInteger(owner?.pid) || owner.pid <= 0) return false;
+    process.kill(owner.pid, 0);
+    return true;
+  } catch (error) {
+    // EPERM: the process exists but belongs to another user — still alive.
+    return error?.code === 'EPERM';
+  }
+}
+
+function withTelemetryFileLock(filePath, fn) {
+  const lockPath = `${filePath}.lock`;
+  const deadline = Date.now() + TEL_LOCK_BUDGET_MS;
+  let held = false;
+  while (!held && Date.now() < deadline) {
+    try {
+      fs.mkdirSync(lockPath);
+      held = true;
+      try {
+        fs.writeFileSync(
+          path.join(lockPath, 'owner'),
+          `${JSON.stringify({ pid: process.pid, token: `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`, ts: Date.now() })}\n`,
+        );
+      } catch {
+        // Owner stamp is advisory (stale reclaim degrades to the mtime
+        // threshold); failing to write it must not drop the held lock.
+      }
+    } catch (error) {
+      if (!error || error.code !== 'EEXIST') return undefined;
+      try {
+        const stat = fs.statSync(lockPath);
+        if (Date.now() - stat.mtimeMs > TEL_LOCK_STALE_MS && !isLockOwnerAlive(lockPath)) {
+          fs.rmSync(lockPath, { recursive: true, force: true });
+          continue;
+        }
+      } catch {
+        // stat raced away — fall through to the bounded spin
+      }
+      const spinUntil = Date.now() + 5;
+      while (Date.now() < spinUntil) { /* bounded spin — sync callers only */ }
+    }
+  }
+  if (!held) return undefined;
+  try {
+    return fn();
+  } finally {
+    try {
+      fs.rmSync(lockPath, { recursive: true, force: true });
+    } catch {
+      // Leftover lock self-heals via the stale threshold above.
+    }
+  }
+}
+
 // Bounded work on THIS session's file only: stat, at most one read of a file
 // already capped at maxBytes, one rewrite of the kept half. Directory growth is
 // bounded separately by the sampled sweepTelemetryDir below (BUG-C21-10).
+// C90-19: the rewrite is tmp+rename — the pre-fix in-place writeFileSync on the
+// live file could expose a torn file or lose an interleaved append.
 function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
   let size = 0;
   try {
@@ -116,7 +185,17 @@ function rotateIfNeeded(filePath, incomingBytes, maxBytes) {
       keep.unshift(lines[i]);
       kept += lineBytes;
     }
-    fs.writeFileSync(filePath, keep.length ? `${keep.join('\n')}\n` : '', 'utf8');
+    const tmpPath = `${filePath}.rot-${process.pid}-${Math.random().toString(16).slice(2)}`;
+    try {
+      fs.writeFileSync(tmpPath, keep.length ? `${keep.join('\n')}\n` : '', 'utf8');
+      fs.renameSync(tmpPath, filePath);
+    } catch (renameError) {
+      try { fs.rmSync(tmpPath, { force: true }); } catch { /* best effort */ }
+      if (renameError?.code !== 'EXDEV') throw renameError;
+      // EXDEV: tmp and destination on different mounts — same copy-over
+      // fallback token-utils writeJson carries.
+      fs.writeFileSync(filePath, keep.length ? `${keep.join('\n')}\n` : '', 'utf8');
+    }
   } catch {
     // Rotation failed; drop this row rather than grow past the cap.
   }
@@ -230,12 +309,18 @@ export function appendTelemetryRow(projectRoot, sessionId, row, options = {}) {
     fs.mkdirSync(dir, { recursive: true });
     const filePath = path.join(dir, `${safeName(sessionId)}.jsonl`);
     const line = `${JSON.stringify(row)}\n`;
-    rotateIfNeeded(filePath, Buffer.byteLength(line, 'utf8'), capBytes(options.maxBytes));
-    fs.appendFileSync(filePath, line, 'utf8');
-    // Sampled bounded dir sweep (BUG-C21-10): advisory — a sweep failure must
-    // never alter the row this call just appended.
-    try { maybeSweepTelemetryDir(dir); } catch (error) { noteSweepFailure(error); }
-    return true;
+    // C90-19: rotation and the append run under the session-file lock — an
+    // unlocked append landing between the rotator's readFileSync and its
+    // rename was the lost-row window. Lock budget expiry drops the row
+    // (telemetry is advisory, never a blocker).
+    return withTelemetryFileLock(filePath, () => {
+      rotateIfNeeded(filePath, Buffer.byteLength(line, 'utf8'), capBytes(options.maxBytes));
+      fs.appendFileSync(filePath, line, 'utf8');
+      // Sampled bounded dir sweep (BUG-C21-10): advisory — a sweep failure must
+      // never alter the row this call just appended.
+      try { maybeSweepTelemetryDir(dir); } catch (error) { noteSweepFailure(error); }
+      return true;
+    }) === true;
   } catch {
     // Advisory: an unwritable or corrupt telemetry target must never alter a
     // hook's verdict, output, or exit status.

@@ -2,7 +2,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync, execFileSync } from 'node:child_process';
+import { spawnSync, execFileSync, execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { pathToFileURL } from 'node:url';
+
+const execFileAsync = promisify(execFile);
 
 const ROOT = process.cwd();
 const RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime');
@@ -200,6 +204,92 @@ describe('hook-telemetry.mjs — shared versioned append API', () => {
     const rows = readRawRows(root, 'tel-symlink-1');
     expect(rows).toHaveLength(1);
     expect(rows[0].hook).toBe('guard.sh');
+  });
+
+  // C90-19: rotation must rewrite via tmp+rename UNDER the session-file lock
+  // that serializes appends. The pre-fix truncate+write on the live file lost
+  // any row appended between rotateIfNeeded's readFileSync and writeFileSync.
+  it('rotation under concurrent append loses no row: surviving rows are a contiguous suffix per writer', async () => {
+    vi.stubEnv('UKIT_TELEMETRY_SWEEP_PROBABILITY', '0');
+    const root = makeRoot();
+    const moduleUrl = pathToFileURL(TELEMETRY_MJS).href;
+    const writers = [0, 1, 2, 3];
+    const rowsPerWriter = 40;
+
+    await Promise.all(writers.map((writer) => execFileAsync(process.execPath, [
+      '-e',
+      [
+        `import { recordHookTiming } from ${JSON.stringify(moduleUrl)};`,
+        'const root = process.env.TEL_ROOT;',
+        'const writer = Number(process.env.TEL_WRITER);',
+        'const count = Number(process.env.TEL_COUNT);',
+        `for (let i = 0; i < count; i += 1) {`,
+        '  recordHookTiming({',
+        `    sessionId: 'rotate-race',`,
+        '    hook: `w${writer}-${i}`,',
+        '    elapsedMs: i,',
+        `    outcome: 'ok',`,
+        '    projectRoot: root,',
+        '    maxBytes: 1536,',
+        '  });',
+        '}',
+      ].join('\n'),
+    ], {
+      env: { ...process.env, TEL_ROOT: root, TEL_WRITER: String(writer), TEL_COUNT: String(rowsPerWriter) },
+    })));
+
+    const lines = fs.readFileSync(path.join(latencyDir(root), 'rotate-race.jsonl'), 'utf8')
+      .split('\n').filter(Boolean);
+    // Every surviving line parses as a whole row — no torn/truncated lines
+    // from a mid-rotation append interleaving with a live-file rewrite.
+    const rows = lines.map((line) => JSON.parse(line));
+
+    for (const writer of writers) {
+      const seen = rows
+        .map((row) => /^w(\d+)-(\d+)$/.exec(String(row.hook ?? '')))
+        .filter(Boolean)
+        .filter((match) => Number(match[1]) === writer)
+        .map((match) => Number(match[2]));
+      if (seen.length === 0) continue; // writer fully pruned by rotation
+      const expected = Array.from(
+        { length: rowsPerWriter - Math.min(...seen) },
+        (_, i) => Math.min(...seen) + i,
+      );
+      // A hole — a lost append while newer rows survived — is exactly the
+      // race signature; a pruned prefix (contiguous suffix) is legitimate.
+      expect(seen).toEqual(expected);
+    }
+    expect(rows.length).toBeGreaterThan(0);
+  });
+
+  it('reclaims a stale session-file lock owned by a dead pid and still appends', async () => {
+    vi.stubEnv('UKIT_TELEMETRY_SWEEP_PROBABILITY', '0');
+    const telemetry = await import(`${TELEMETRY_MJS}`);
+    const root = makeRoot();
+    const filePath = path.join(latencyDir(root), 'stale-lock.jsonl');
+    const lockPath = `${filePath}.lock`;
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.mkdirSync(lockPath);
+    fs.writeFileSync(
+      path.join(lockPath, 'owner'),
+      `${JSON.stringify({ pid: 999999, token: 'dead-foreign-token', ts: Date.now() - 60_000 })}\n`,
+    );
+    const old = new Date(Date.now() - 60_000);
+    fs.utimesSync(lockPath, old, old);
+
+    expect(
+      telemetry.recordHookTiming({
+        sessionId: 'stale-lock',
+        hook: 'post-reclaim.sh',
+        elapsedMs: 1,
+        outcome: 'ok',
+        projectRoot: root,
+      }),
+    ).toBe(true);
+    expect(fs.existsSync(lockPath)).toBe(false);
+    const rows = readRawRows(root, 'stale-lock');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].hook).toBe('post-reclaim.sh');
   });
 });
 

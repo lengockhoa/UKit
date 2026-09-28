@@ -702,11 +702,11 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     });
   }
 
-  function runMirror(cwd) {
+  function runMirror(cwd, input = buildPayload()) {
     return execFileSync(process.execPath, [MIRROR_SCRIPT], {
       cwd,
       env: { ...process.env, CLAUDE_PROJECT_DIR: cwd },
-      input: buildPayload(),
+      input,
       encoding: 'utf8',
       stdio: ['pipe', 'pipe', 'pipe'],
     });
@@ -797,5 +797,51 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     expect(entries[0]?.rawSaved).toBe(false);
     expect(entries[0]?.rawPath).toBe('');
     expect(entries[0]?.rawBytes).toBe(0);
+  });
+
+  // case 4 — C90-05 regression: the recovery filename must bind to the raw
+  // bytes it stores. Identical command/profile/exitCode AND identical summary
+  // (the differing DEBUG lines are dropped by compression, exactly like the
+  // src dedupe case above) used to collide on `<slug>-<fingerprint>.log`, so
+  // the second writeFile overwrote the first and both history hints served
+  // the newest bytes.
+  it('keeps distinct recovery files when identical commands produce different output', async () => {
+    const projectRoot = path.join(tmpDir, 'mirror-distinct');
+    await writeMirrorConfig(projectRoot);
+
+    // Only noise lines differ — the compressed summary is byte-identical for
+    // both runs, so pre-fix the fingerprint inputs (command+summary+profile+
+    // exitCode) collide and the second run overwrites the first's .log.
+    const important = [
+      'stderr | tests/auth/login.test.js > login flow > should reject invalid token',
+      'Error: invalid token',
+      ' FAIL  tests/auth/login.test.js > login flow > should reject invalid token',
+      'AssertionError: expected 401 to be 403',
+      '      Tests  1 failed | 42 passed (43)',
+    ].join('\n');
+    const pad = `\n${Array.from({ length: 200 }, () => 'total 9999').join('\n')}`;
+    const stdoutA = `${important}\nDEBUG marker-alpha payload bytes=18230${pad}`;
+    const stdoutB = `${important}\nDEBUG marker-beta payload bytes=18231${pad}`;
+
+    const outA = runMirror(projectRoot, buildPayload({ stdout: stdoutA }));
+    // The identical summary means run B would dedupe onto run A's history
+    // entry and never reach persistRawOutput — the real-world collision is a
+    // concurrent/reset history (two parallel hooks both miss the lookup),
+    // modeled deterministically by dropping the history file.
+    await fs.rm(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), { force: true });
+    const outB = runMirror(projectRoot, buildPayload({ stdout: stdoutB }));
+
+    const teeDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
+    const logFiles = (await fs.readdir(teeDir)).filter((name) => name.endsWith('.log'));
+    expect(logFiles).toHaveLength(2);
+
+    const hintRe = /Full output: (\S+\.log)/;
+    const pathA = path.join(projectRoot, outA.match(hintRe)?.[1] ?? 'missing-a');
+    const pathB = path.join(projectRoot, outB.match(hintRe)?.[1] ?? 'missing-b');
+    expect(pathA).not.toBe(pathB);
+    // Each hinted file must serve the bytes produced by ITS run, not the
+    // last writer's bytes under a colliding name.
+    expect(await fs.readFile(pathA, 'utf8')).toContain('marker-alpha');
+    expect(await fs.readFile(pathB, 'utf8')).toContain('marker-beta');
   });
 });

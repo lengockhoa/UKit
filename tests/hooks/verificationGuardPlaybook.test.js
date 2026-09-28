@@ -122,10 +122,10 @@ describe('verification-guard playbook-finding receipts (case 5)', () => {
     }, null, 2));
   }
 
-  function runGuard(root) {
+  function runGuard(root, extraEnv = {}) {
     return spawnSync(GUARD_HOOK, [], {
       cwd: root,
-      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000' },
+      env: { ...process.env, CLAUDE_PROJECT_DIR: root, UKIT_HOOK_DEADLINE_MS: '15000', ...extraEnv },
       input: JSON.stringify({ tool_input: { command: 'git status' } }),
       encoding: 'utf8',
     });
@@ -209,6 +209,42 @@ describe('verification-guard playbook-finding receipts (case 5)', () => {
       (ledger.receipts ?? []).filter((r) => r.kind === 'playbook-finding'),
     ).toEqual([]);
   });
+
+  // W2-D06 — the git read inside the small-feature observer must not park the
+  // event loop inside the deadline-armed block. A fake `git` that ignores
+  // SIGTERM proves the deadline timer preempts instead of waiting on the
+  // child's own timeout ladder.
+  it('deadline preempts a wedged `git status` — no sync IO inside the armed block', async () => {
+    const execLedgerDir = await stageGuardProject(tmpDir);
+    await writeSmallFeatureState(tmpDir);
+    seedGitRepo(tmpDir);
+    await fs.writeFile(path.join(execLedgerDir, 'default.json'), JSON.stringify({
+      sessionKey: 'default',
+      writeAttempted: true,
+      verificationAttempted: false,
+    }));
+    // Fake git shadows PATH only for the hook invocation (the repo above was
+    // seeded with the real git). Ignoring SIGTERM defeats the child's own
+    // timeout, so only the armed deadline can end the run.
+    const fakeBin = path.join(tmpDir, 'fakebin');
+    await fs.mkdir(fakeBin);
+    await fs.writeFile(
+      path.join(fakeBin, 'git'),
+      '#!/bin/bash\ntrap "" TERM\nsleep 10\n',
+      { mode: 0o755 },
+    );
+
+    const started = Date.now();
+    const result = runGuard(tmpDir, {
+      PATH: `${fakeBin}:${process.env.PATH}`,
+      UKIT_HOOK_DEADLINE_MS: '800',
+    });
+    const elapsed = Date.now() - started;
+
+    expect(result.status).toBe(0);
+    expect(elapsed).toBeLessThan(5_000);
+    expect(result.stdout).toContain('exceeded its');
+  }, 15_000);
 });
 
 // ─── C85 TASK-014 (BL-014): verification-map recipe consumption ────────────

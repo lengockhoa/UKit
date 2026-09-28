@@ -181,4 +181,30 @@ describe('resolveRecordFreshness', () => {
     const res2 = await resolveRecordFreshness(record({ evidence: entries.slice(0, 1) }), { projectRoot: tmp });
     expect(res2.state).toBe('unknown');
   });
+
+  it('11. in-project symlink to an outside target → unknown/locator-unverifiable, never stat/read the target', async (t) => {
+    if (process.platform === 'win32') return t.skip('symlink fixture is POSIX-only');
+    const outside = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-outside-'));
+    const outsideFile = path.join(outside, 'passwd-like');
+    await fsp.writeFile(outsideFile, 'root:x:0:0');
+    try {
+      await fsp.symlink(outsideFile, path.join(tmp, 'escape'));
+      const statSpy = vi.spyOn(fsp, 'stat');
+      const readSpy = vi.spyOn(fsp, 'readFile');
+      for (const fingerprint of ['fs:1:1', `sha1:${'0'.repeat(40)}`]) {
+        statSpy.mockClear();
+        readSpy.mockClear();
+        const res = await resolveRecordFreshness(
+          record({ evidence: [{ kind: 'file', locator: 'escape', observed_at: 1, fingerprint }] }),
+          { projectRoot: tmp },
+        );
+        expect(res).toEqual({ state: 'unknown', detail: 'locator-unverifiable' });
+        for (const call of [...statSpy.mock.calls, ...readSpy.mock.calls]) {
+          expect(String(call[0])).not.toBe(outsideFile);
+        }
+      }
+    } finally {
+      await fsp.rm(outside, { recursive: true, force: true });
+    }
+  });
 });

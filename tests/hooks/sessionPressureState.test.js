@@ -2,8 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
-import { execFileSync as execFileSyncSrc } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import {
   readCompactPressureState,
   updateCompactPressureFromPrompt,
@@ -32,12 +31,37 @@ async function writeRawPressure(value) {
   await fs.writeFile(filePath, JSON.stringify(value, null, 2) + '\n', 'utf8');
 }
 
-function runResetHook(input) {
-  execFileSync(RESET_HOOK, [], {
+
+// Producer that writes a complete SessionStart payload but never sends EOF —
+// the hook's staged-input bound (UKIT_HOOK_STAGE_MS) must cut the wait.
+function runResetHookHeldStdin(payload, holdMs = 15_000) {
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const child = spawn(RESET_HOOK, [], {
+      cwd: tmpDir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => { stdout += d; });
+    child.stderr.on('data', (d) => { stderr += d; });
+    child.stdin.on('error', () => {});
+    try { child.stdin.write(payload); } catch {}
+    const holder = setTimeout(() => { try { child.stdin.end(); } catch {} }, holdMs);
+    child.on('close', (code) => {
+      clearTimeout(holder);
+      resolve({ code, elapsedMs: Date.now() - started, stdout, stderr });
+    });
+  });
+}
+function runResetHook(input, extraEnv = {}) {
+  return execFileSync(RESET_HOOK, [], {
     cwd: tmpDir,
-    env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+    env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, ...extraEnv },
     input,
     stdio: ['pipe', 'pipe', 'pipe'],
+    encoding: 'utf8',
   });
 }
 
@@ -240,4 +264,139 @@ describe('session-scoped compact-pressure (P1: SessionStart must not wipe siblin
 
     expect(JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'))).toEqual(owner);
   }, 10_000);
+
+  it('a lock held past the wait bound skips the mutation — no unlocked write (W2-D04)', async () => {
+    await writeRawPressure({
+      v: 2,
+      updatedAt: Date.now(),
+      sessions: {
+        'session-a': { updatedAt: Date.now(), sessionTokens: 111 },
+        'session-b': { updatedAt: Date.now(), sessionTokens: 222 },
+      },
+    });
+    const lockPath = `${await pressurePath()}.lock`;
+    await fs.mkdir(lockPath);
+    await fs.writeFile(path.join(lockPath, 'owner'), JSON.stringify({
+      pid: process.pid, token: 'held-lock-token', ts: Date.now(),
+    }));
+    // Fresh mtime: the stale-reclaim path must not fire, so the hook waits the
+    // full 5s bound and then must NOT fall through to an unlocked mutation.
+
+    const stdout = runResetHook(JSON.stringify({ session_id: 'session-b' }));
+
+    // Fail closed: session-b survives the reset attempt, session-a is untouched,
+    // and the held lock is left exactly as the owner wrote it.
+    const raw = await readRawPressure();
+    expect(raw.sessions['session-a'].sessionTokens).toBe(111);
+    expect(raw.sessions['session-b'].sessionTokens).toBe(222);
+    expect(JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'))).toEqual({
+      pid: process.pid, token: 'held-lock-token', ts: expect.any(Number),
+    });
+    expect(stdout).toContain('UKit reset-compact-pressure:');
+  }, 15_000);
+
+  it('UKIT_PRESSURE_RESET_FORCE=1 keeps the unlocked escape hatch explicit', async () => {
+    await writeRawPressure({
+      v: 2,
+      updatedAt: Date.now(),
+      sessions: { 'session-b': { updatedAt: Date.now(), sessionTokens: 222 } },
+    });
+    const lockPath = `${await pressurePath()}.lock`;
+    await fs.mkdir(lockPath);
+    await fs.writeFile(path.join(lockPath, 'owner'), JSON.stringify({
+      pid: process.pid, token: 'held-lock-token', ts: Date.now(),
+    }));
+
+    runResetHook(JSON.stringify({ session_id: 'session-b' }), {
+      UKIT_PRESSURE_RESET_FORCE: '1',
+    });
+
+    const raw = await readRawPressure();
+    expect(raw.sessions['session-b']).toBeUndefined();
+  }, 15_000);
+
+  it('a producer that holds the pipe open is cut by the staging bound (W2-D05)', async () => {
+    await writeRawPressure({
+      v: 2,
+      updatedAt: Date.now(),
+      sessions: { 'session-a': { updatedAt: Date.now(), sessionTokens: 555 } },
+    });
+
+    const result = await runResetHookHeldStdin(
+      JSON.stringify({ session_id: 'session-a' }),
+    );
+
+    expect(result.code).toBe(0);
+    // Staging bound (default 2s) must beat the producer's 15s hold; the old
+    // direct stdin read blocked on EOF forever. A payload that cannot be proven
+    // complete is degraded: the reset is announced and skipped (fail closed),
+    // matching the shared hook-input.sh posture.
+    expect(result.elapsedMs).toBeLessThan(12_000);
+    expect(result.stdout).toContain('UKit reset-compact-pressure:');
+    const raw = await readRawPressure();
+    expect(raw.sessions['session-a'].sessionTokens).toBe(555);
+  }, 20_000);
+});
+
+describe('sessionless writes get a dedicated bucket (C90-16)', () => {
+  it('a sessionless prompt never mutates a sibling session record', async () => {
+    const now = Date.now();
+    await writeRawPressure({
+      v: 2,
+      updatedAt: now,
+      sessions: {
+        'session-a': { updatedAt: now, sessionTokens: 1000, estimatedTotalTokens: 1000 },
+        'session-b': { updatedAt: now + 1, sessionTokens: 2000, estimatedTotalTokens: 2000 },
+      },
+    });
+
+    // No sessionId on the payload/config — the writer used to pick the NEWEST
+    // sibling record (session-b) and accumulate this session's tokens on it.
+    await updateCompactPressureFromPrompt(tmpDir, { promptText: 'sessionless work' });
+
+    const raw = await readRawPressure();
+    expect(raw.sessions['session-a']).toEqual({
+      updatedAt: now, sessionTokens: 1000, estimatedTotalTokens: 1000,
+    });
+    expect(raw.sessions['session-b']).toEqual({
+      updatedAt: now + 1, sessionTokens: 2000, estimatedTotalTokens: 2000,
+    });
+    expect(raw.sessions._sessionless).toBeTruthy();
+    expect(raw.sessions._sessionless.sessionTokens).toBeGreaterThan(0);
+  });
+
+  it('mirror runtime sends sessionless writes to the same bucket', async () => {
+    const now = Date.now();
+    await writeRawPressure({
+      v: 2,
+      updatedAt: now,
+      sessions: {
+        'session-a': { updatedAt: now, sessionTokens: 1000 },
+      },
+    });
+
+    await mirrorUpdateCompactPressureFromPrompt(tmpDir, { promptText: 'sessionless work' });
+
+    const raw = await readRawPressure();
+    expect(raw.sessions['session-a']).toEqual({ updatedAt: now, sessionTokens: 1000 });
+    expect(raw.sessions._sessionless?.sessionTokens).toBeGreaterThan(0);
+  });
+
+  it('a sessioned write after sessionless writes lands on its own session', async () => {
+    await updateCompactPressureFromPrompt(tmpDir, { promptText: 'sessionless first' });
+    await updateCompactPressureFromPrompt(tmpDir, {
+      promptText: 'owned session prompt',
+      sessionId: 'session-owned',
+    });
+
+    const raw = await readRawPressure();
+    const expectedOwned = Math.ceil('owned session prompt'.length / 4);
+    const expectedSessionless = Math.ceil('sessionless first'.length / 4);
+    expect(raw.sessions['session-owned'].sessionTokens).toBe(expectedOwned);
+    expect(raw.sessions._sessionless.sessionTokens).toBe(expectedSessionless);
+
+    // Sessionless reads still resolve a coherent newest record for display.
+    const state = await readCompactPressureState(tmpDir, {});
+    expect(state.sessionTokens).toBe(expectedOwned);
+  });
 });

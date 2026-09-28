@@ -24,13 +24,17 @@ CONFIG_FILE="$PROJECT_ROOT/.ukit/storage/config.json"
 __ukit_ep_gate="$(node -e '
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || "", 10) || 2000;
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
-const fs = require("fs");
-try {
-  const config = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-  process.stdout.write(config?.learning?.episodes?.autoWrite === true ? "1" : "0");
-} catch {
-  process.stdout.write("0");
-}
+// W2-D06: async read so a wedged filesystem cannot park the deadline above.
+require("fs").promises.readFile(process.argv[1], "utf8")
+  .then((raw) => {
+    try {
+      const config = JSON.parse(raw);
+      process.stdout.write(config?.learning?.episodes?.autoWrite === true ? "1" : "0");
+    } catch {
+      process.stdout.write("0");
+    }
+  })
+  .catch(() => process.stdout.write("0"));
 ' "$CONFIG_FILE" 2>/dev/null)" || __ukit_ep_gate="0"
 if [ "$__ukit_ep_gate" != "1" ]; then
   exit 0
@@ -89,34 +93,66 @@ const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || ""
 setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
 const fs = require("fs");
-const { spawnSync } = require("child_process");
+const fsp = fs.promises;
+const { spawn } = require("child_process");
 
 const inputFile = process.argv[1];
 const configPath = process.argv[2];
 const projectRoot = process.argv[3];
 
-function readJson(filePath) {
+// W2-D06: every filesystem and child-process wait inside the armed block is
+// async — a wedged sync read/spawnSync used to park the event loop so the
+// deadline above could never fire.
+async function readJson(filePath) {
   try {
-    return JSON.parse(fs.readFileSync(filePath, "utf8"));
+    return JSON.parse(await fsp.readFile(filePath, "utf8"));
   } catch {
     return null;
   }
 }
 
-let payload = {};
-try {
-  const raw = fs.readFileSync(inputFile, "utf8");
-  payload = JSON.parse(raw || "{}") || {};
-} catch {}
-
-const config = readJson(configPath) || {};
-if (config?.learning?.episodes?.autoWrite !== true) process.exit(0);
-
-const sessionId = typeof payload.session_id === "string" && payload.session_id.trim()
-  ? payload.session_id.trim()
-  : null;
+// Bounded child: resolves on close; the timeout hard-kills so a hung `ukit`
+// can never hold the hook — and even that timeout is only a backstop for the
+// armed deadline, which is now free to preempt any residual wait.
+function runBounded(cmd, args, { timeout, cwd, env, shell } = {}) {
+  return new Promise((resolve) => {
+    let child;
+    try {
+      child = spawn(cmd, args, {
+        stdio: "ignore",
+        timeout,
+        killSignal: "SIGKILL",
+        ...(shell ? { shell: true } : {}),
+        ...(cwd ? { cwd } : {}),
+        ...(env ? { env } : {}),
+      });
+    } catch {
+      resolve({ ok: false });
+      return;
+    }
+    let timedOut = false;
+    child.on("error", () => resolve({ ok: false }));
+    child.on("close", (code, signal) => {
+      resolve({ ok: !timedOut && code === 0 && !signal });
+    });
+    child.on("timeout", () => { timedOut = true; });
+  });
+}
 
 (async () => {
+  let payload = {};
+  try {
+    const raw = await fsp.readFile(inputFile, "utf8");
+    payload = JSON.parse(raw || "{}") || {};
+  } catch {}
+
+  const config = (await readJson(configPath)) || {};
+  if (config?.learning?.episodes?.autoWrite !== true) process.exit(0);
+
+  const sessionId = typeof payload.session_id === "string" && payload.session_id.trim()
+    ? payload.session_id.trim()
+    : null;
+
   // 3.3.0: prefer the absolute node + CLI recorded by `ukit install`
   // (.ukit/storage/cli.json, validated by resolveCliLocator) — GUI-launched
   // hosts often lack nvm/volta on PATH, which made the bare `ukit` spawn fail
@@ -130,14 +166,10 @@ const sessionId = typeof payload.session_id === "string" && payload.session_id.t
     ? { cmd: located.node, pre: [located.bin], shell: false }
     : { cmd: "ukit", pre: [], shell: true };
 
-  const probe = spawnSync(cli.cmd, [...cli.pre, "--version"], {
-    shell: cli.shell, stdio: "ignore", timeout: 2000,
-  });
-  if (probe.error || probe.status === null || probe.status === undefined) return;
+  const probe = await runBounded(cli.cmd, [...cli.pre, "--version"], { timeout: 2000 });
+  if (!probe.ok) return;
 
-  spawnSync(cli.cmd, [...cli.pre, "memory", "episode"], {
-    shell: cli.shell,
-    stdio: "ignore",
+  await runBounded(cli.cmd, [...cli.pre, "memory", "episode"], {
     timeout: 4000,
     cwd: projectRoot,
     env: sessionId

@@ -595,10 +595,18 @@ export async function recordCompaction(projectRoot, entry, { maxEntries = DEFAUL
   }
 
   const runtimePaths = buildRuntimePaths(projectRoot);
-  const history = normalizeCompactHistoryDocument(await readJson(runtimePaths.compactHistoryPath, null), { maxEntries });
-  const nextDocument = normalizeCompactHistoryDocument({
-    entries: [normalizedEntry, ...history.entries],
-  }, { maxEntries });
-  await writeJson(runtimePaths.compactHistoryPath, nextDocument);
-  return normalizedEntry;
+  // C90-06: lock the read-modify-write like the src twin
+  // (src/core/compact/index.js recordCompaction → appendCompactHistory) —
+  // concurrent hook processes each prepended to a stale snapshot and
+  // last-write-wins silently dropped one entry. The same lock protocol the
+  // prompt-cache RMW above uses; fail-closed (a skipped write is journaled,
+  // matching the history file's advisory-cache posture).
+  return withFileLock(runtimePaths.compactHistoryPath, async () => {
+    const history = normalizeCompactHistoryDocument(await readJson(runtimePaths.compactHistoryPath, null), { maxEntries });
+    const nextDocument = normalizeCompactHistoryDocument({
+      entries: [normalizedEntry, ...history.entries],
+    }, { maxEntries });
+    await writeJson(runtimePaths.compactHistoryPath, nextDocument);
+    return normalizedEntry;
+  });
 }

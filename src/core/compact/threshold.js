@@ -607,6 +607,9 @@ export function resolveThresholdCompactBudget({
 // this shape (raw JSON readers) still see a coherent state.
 // Mirrors template_project/.claude/ukit/runtime/compact-threshold.mjs — keep in lockstep.
 const PRESSURE_SESSIONS_MAX = 8;
+// C90-16: sessionless writers (omp tool events without session_id/transcript)
+// accumulate here — never on the newest sibling's record.
+const SESSIONLESS_PRESSURE_BUCKET = '_sessionless';
 
 function normalizeSessionId(value) {
   const id = typeof value === 'string' ? value.trim() : '';
@@ -627,11 +630,19 @@ function readPressureDocument(raw) {
   return raw && typeof raw === 'object' ? { default: raw } : {};
 }
 
-function pickPressureSession(sessions, sessionId) {
+function pickPressureSession(sessions, sessionId, { forWrite = false } = {}) {
   if (sessionId) {
     // A session id that has no record yet starts clean — it must not inherit another
     // session's totals, and the other way round nothing here touches that session.
     return { id: sessionId, record: sessions[sessionId] ?? null };
+  }
+  if (forWrite) {
+    // C90-16: a writer without a session id must never accumulate onto the
+    // newest sibling's record — cross-session pressure corruption survives a
+    // SessionStart reset and wedges that session's hard-cap gate. Sessionless
+    // mutations accumulate on a dedicated bucket instead, even when the
+    // document holds no records yet.
+    return { id: SESSIONLESS_PRESSURE_BUCKET, record: sessions[SESSIONLESS_PRESSURE_BUCKET] ?? null };
   }
   const entries = Object.entries(sessions);
   if (!entries.length) {
@@ -1057,7 +1068,7 @@ async function mutateCompactPressureState(projectRoot, mutator, config = {}) {
   const runtimePaths = buildRuntimePaths(projectRoot);
   return withFileLock(runtimePaths.compactPressurePath, async () => {
     const sessions = readPressureDocument(await readJsonIfExists(runtimePaths.compactPressurePath));
-    const { id, record } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId));
+    const { id, record } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId), { forWrite: true });
     const current = await buildCompactPressureState(record, config);
     const next = await mutator(current);
     const normalized = await buildCompactPressureState(next, config);
@@ -1071,7 +1082,7 @@ export async function writeCompactPressureState(projectRoot, state, config = {})
   const runtimePaths = buildRuntimePaths(projectRoot);
   return withFileLock(runtimePaths.compactPressurePath, async () => {
     const sessions = readPressureDocument(await readJsonIfExists(runtimePaths.compactPressurePath));
-    const { id } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId));
+    const { id } = pickPressureSession(sessions, normalizeSessionId(config?.sessionId), { forWrite: true });
     const normalized = await buildCompactPressureState(state, config);
     sessions[id] = { ...normalized, updatedAt: Date.now() };
     await writeJson(runtimePaths.compactPressurePath, projectPressureDocument(sessions));

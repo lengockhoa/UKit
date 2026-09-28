@@ -156,6 +156,45 @@ describe('memory-freshness parity — mirror ≡ src on shared matrix', () => {
     expect(res).toEqual({ state: 'stale', detail: 'file-missing' });
   });
 
+  it('C90-07 symlink defense — an in-project symlink to an outside target is unverifiable on BOTH resolvers', async (t) => {
+    if (process.platform === 'win32') return t.skip('symlink fixture is POSIX-only');
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-outside-'));
+    const outsideFile = path.join(outside, 'passwd-like');
+    await fs.writeFile(outsideFile, 'root:x:0:0');
+    try {
+      await fs.symlink(outsideFile, path.join(tmp, 'escape'));
+      const escaped = baseRecord({
+        evidence: [{ kind: 'file', locator: 'escape', observed_at: 1, fingerprint: 'fs:1:1' }],
+      });
+      const escapedSha = baseRecord({
+        evidence: [{ kind: 'file', locator: 'escape', observed_at: 1, fingerprint: 'sha1:0'.padEnd(41, '0') }],
+      });
+      for (const rec of [escaped, escapedSha]) {
+        const src = await srcFreshness.resolveRecordFreshness(rec, { projectRoot: tmp });
+        const mirror = await mirrorFreshness.resolveRecordFreshness(rec, { projectRoot: tmp });
+        expect(mirror).toEqual(src);
+        expect(mirror).toEqual({ state: 'unknown', detail: 'locator-unverifiable' });
+      }
+      // Positive control: a symlink that stays INSIDE projectRoot resolves
+      // normally — the defense is containment, not a blanket symlink refusal.
+      // projectRoot itself may sit behind a symlink (macOS /var → /private/var),
+      // so the containment check runs against the realpath'd root here.
+      const realTmp = await fs.realpath(tmp);
+      const inside = await writeTmp('real.js', 'stable');
+      await fs.symlink(inside, path.join(tmp, 'link.js'));
+      const fp = await srcFreshness.fileFingerprint(inside);
+      const linked = baseRecord({
+        evidence: [{ kind: 'file', locator: 'link.js', observed_at: 1, fingerprint: fp }],
+      });
+      const src = await srcFreshness.resolveRecordFreshness(linked, { projectRoot: realTmp });
+      const mirror = await mirrorFreshness.resolveRecordFreshness(linked, { projectRoot: realTmp });
+      expect(mirror).toEqual(src);
+      expect(mirror.state).toBe('fresh');
+    } finally {
+      await fs.rm(outside, { recursive: true, force: true });
+    }
+  });
+
   it('mirror is self-contained — no src/ import', async () => {
     const source = await fs.readFile(
       path.join(PACKAGE_ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'memory-freshness.mjs'),

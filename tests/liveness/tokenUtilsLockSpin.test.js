@@ -5,6 +5,7 @@ import path from 'node:path';
 
 import {
   readPromptCacheEntry,
+  recordCompaction,
   writePromptCacheEntry,
   withFileLock,
 } from '../../template_project/.claude/ukit/runtime/token-utils.mjs';
@@ -160,5 +161,38 @@ describe('TASK-003 twin prompt-cache locked RMW + touch guard', () => {
     await expect(readPromptCacheEntry(dir, 'twin:absent', { touch: true })).resolves.toBeNull();
     expect(fs.existsSync(promptCachePathFor(dir))).toBe(false);
     expect(fs.existsSync(`${promptCachePathFor(dir)}.lock`)).toBe(false);
+  });
+});
+
+// TASK-C91-006 (C90-06): the runtime mirror's recordCompaction performed an
+// UNLOCKED read-modify-write of compact-history.json while its src twin
+// (src/core/compact/index.js recordCompaction → appendCompactHistory) holds
+// withFileLock. Two concurrent hook processes each prepended to a stale
+// snapshot and last-write-wins silently dropped one entry.
+function compactHistoryPathFor(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'compact-history.json');
+}
+
+describe('C90-06 recordCompaction locked read-modify-write', () => {
+  it('two concurrent recordCompaction calls converge — both entries survive', async () => {
+    const dir = mkTmp('compact-rmw');
+    fs.mkdirSync(path.dirname(compactHistoryPathFor(dir)), { recursive: true });
+
+    const restore = stallNextTmpWrite();
+    try {
+      await Promise.all([
+        recordCompaction(dir, {
+          source: 'writer-a', timestamp: 1, tokensBefore: 100, tokensAfter: 10, savedTokens: 90,
+        }),
+        recordCompaction(dir, {
+          source: 'writer-b', timestamp: 2, tokensBefore: 100, tokensAfter: 20, savedTokens: 80,
+        }),
+      ]);
+    } finally {
+      restore();
+    }
+
+    const doc = JSON.parse(fs.readFileSync(compactHistoryPathFor(dir), 'utf8'));
+    expect(doc.entries.map((entry) => entry.source).sort()).toEqual(['writer-a', 'writer-b']);
   });
 });

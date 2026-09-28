@@ -88,7 +88,7 @@ setTimeout(() => {
 const fs = require('fs').promises;
 const path = require('path');
 const { pathToFileURL } = require('url');
-const { execFileSync } = require('child_process');
+const { execFile } = require('child_process');
 
 async function readJson(filePath, fallback = null) {
   try {
@@ -432,18 +432,29 @@ const NEW_SOURCE_FILE_RE = /\.(jsx?|tsx?|mjs|cjs|vue|svelte|css|scss|sass|less|h
 
 // `git status --porcelain` positions: untracked entries start '??', index-staged
 // adds start 'A'. Both are "component-create" candidates for the wiring check.
-function readGitChangedPaths(projectRoot) {
-  try {
-    const out = execFileSync('git', ['status', '--porcelain', '--untracked-files=all'], {
-      cwd: projectRoot,
-      encoding: 'utf8',
-      timeout: 1500,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    return out.split('\n').map((line) => line.trim()).filter(Boolean);
-  } catch {
-    return null;
-  }
+// W2-D06: async execFile — a wedged git (slow index lock, network fs) must not
+// park the event loop inside the armed deadline block the way execFileSync did.
+// SIGKILL keeps the child bound hard even for a TERM-ignoring process.
+async function readGitChangedPaths(projectRoot) {
+  return new Promise((resolve) => {
+    try {
+      execFile('git', ['status', '--porcelain', '--untracked-files=all'], {
+        cwd: projectRoot,
+        encoding: 'utf8',
+        timeout: 1500,
+        killSignal: 'SIGKILL',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }, (error, stdout) => {
+        if (error) {
+          resolve(null);
+          return;
+        }
+        resolve(String(stdout).split('\n').map((line) => line.trim()).filter(Boolean));
+      });
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 async function readSessionLedger(projectRoot, payload, ledgerModule) {
@@ -470,7 +481,7 @@ async function observeSmallFeatureDoneCriteria({ projectRoot, payload, state }) 
   }
   const ledgerModule = await loadLedgerModule();
   const ledger = await readSessionLedger(projectRoot, payload, ledgerModule);
-  const gitLines = readGitChangedPaths(projectRoot);
+  const gitLines = await readGitChangedPaths(projectRoot);
   const newSourceFiles = gitLines === null ? [] : gitLines
     .filter((line) => (line.startsWith('??') || line.startsWith('A')) && NEW_SOURCE_FILE_RE.test(line))
     .map((line) => line.replace(/^(..)\s+/, ''))
@@ -578,7 +589,7 @@ async function observeVerificationRecipe({ projectRoot, payload, state }) {
   const mapModule = await loadVerificationMapModule();
   if (!mapModule) return;
 
-  const gitLines = readGitChangedPaths(projectRoot);
+  const gitLines = await readGitChangedPaths(projectRoot);
   if (gitLines === null) return; // no git answer → no classification, no recipe
   const changedPaths = gitLines.map((line) => line.replace(/^(..)\s+/, ''));
   const artifactClass = mapModule.classifyArtifactClass(changedPaths);
