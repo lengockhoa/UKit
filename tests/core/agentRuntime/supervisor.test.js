@@ -348,4 +348,53 @@ describe('supervisor (TASK-003)', () => {
       await fs.rm(runtimeDir, { recursive: true, force: true });
     }
   });
+
+  it('starting journal append failure → start() rejects, spawn never released (C90-08)', async () => {
+    const runtimeDir = await tmpdir();
+    const spawnImpl = fakeSpawn();
+    try {
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+        appendEventImpl: async () => {
+          const err = new Error('journal write failed');
+          err.code = 'EIO';
+          throw err;
+        },
+      });
+      await expect(sup.start(
+        { operationId: 'op-journal-fail', command: 'echo ok', sideEffectClass: 'read_only', attempt: 1 },
+        {},
+      )).rejects.toThrow('journal write failed');
+      // The side effect must never be released without a durable start record.
+      expect(spawnImpl.calls).toHaveLength(0);
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('traversal operationId → start() rejects typed invalid_operation_id, nothing escapes (W2-B2)', async () => {
+    const runtimeDir = await tmpdir();
+    const spawnImpl = fakeSpawn();
+    const escaped = `c91-escape-${process.pid}.jsonl`;
+    try {
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+      });
+      await expect(sup.start(
+        { operationId: `../../${escaped.replace(/\.jsonl$/, '')}`, command: 'echo ok', sideEffectClass: 'read_only', attempt: 1 },
+        {},
+      )).rejects.toMatchObject({ code: 'invalid_operation_id' });
+      expect(spawnImpl.calls).toHaveLength(0);
+      await expect(fs.stat(path.join(runtimeDir, '..', escaped))).rejects.toMatchObject({ code: 'ENOENT' });
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(path.join(runtimeDir, '..', escaped), { force: true });
+    }
+  });
 });

@@ -593,11 +593,24 @@ export function createSupervisor(opts = {}) {
       op.telemetryCtx = ctx;
       operations.set(op.id, op);
 
+      // C90-08: the 'starting' append is the durable start record — if the
+      // journal chain failed, the enqueue's catch has already swallowed the
+      // throw into op.chainError, so it must be checked HERE, before spawn
+      // releases a side effect with no proof-of-start on disk.
       await transition(op, 'starting', {
         attempt: spec.attempt,
         sideEffectClass: spec.sideEffectClass,
         ...(hostLane ? { host: hostLane.name } : {}),
       });
+      if (op.chainError) {
+        const startErr = op.chainError;
+        operations.delete(op.id);
+        endExecutionSpan(ctx, 'failed', {
+          operation: spec.operationId,
+          error_code: reasonCodeForFailure({ code: startErr?.code }),
+        });
+        throw startErr;
+      }
 
       let proc;
       // DF2-FR07: the owned child process IS this run's tool invocation —

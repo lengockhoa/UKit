@@ -386,3 +386,82 @@ describe('resolveRunArtifact', () => {
     expect(events[0].artifactRefs[0].sha256).toBe(ref.sha256);
   });
 });
+
+// --- TASK-C91-010: operationId path safety + bounded artifact reads --------
+// W2-B2: operationId joins verbatim into events/<id>.jsonl / state/<id>.json —
+// `../..`, separators, and `..` segments must reject before any path math so
+// no journal/state file can land outside the store on either write or
+// read-back. W2-B3: resolveRunArtifact stats before readFile so an oversized
+// artifact is refused without paying the allocation.
+
+describe('operationId path safety (W2-B2)', () => {
+  it('rejects traversal operationIds on write and read-back paths', async () => {
+    const ids = ['../escaped', '../../escaped', 'a/b', '..', 'a..b', 'a\\b', 'a b', 'a\nb'];
+    for (const id of ids) {
+      await expect(
+        appendEvent(dir, validEvent({ operationId: id, seq: 1 })),
+      ).rejects.toMatchObject({ code: 'invalid_operation_id' });
+      await expect(
+        writeOperationState(dir, id, { state: 'running' }),
+      ).rejects.toMatchObject({ code: 'invalid_operation_id' });
+      await expect(readAll(readJournal(dir, id))).rejects.toMatchObject({
+        code: 'invalid_operation_id',
+      });
+    }
+    // Nothing may be created inside or outside the store for those ids.
+    const insideEvents = await fs.readdir(path.join(dir, 'events')).catch(() => []);
+    expect(insideEvents).toEqual([]);
+    const insideState = await fs.readdir(path.join(dir, 'state')).catch(() => []);
+    expect(insideState).toEqual([]);
+    const escaped = await fs.readdir(dir).catch(() => []);
+    expect(escaped.filter((f) => f.startsWith('escaped'))).toEqual([]);
+  });
+
+  it('keeps colon-bearing engine operationIds working (<pi>:<node>)', async () => {
+    await appendEvent(dir, validEvent({ operationId: 'pi-1:node-a', seq: 1 }));
+    const events = await readAll(readJournal(dir, 'pi-1:node-a'));
+    expect(events.map((e) => e.seq)).toEqual([1]);
+    await writeOperationState(dir, 'pi-1:node-a', { state: 'running' });
+    const state = await fs.readFile(
+      path.join(dir, 'state', 'pi-1:node-a.json'),
+      'utf8',
+    );
+    expect(JSON.parse(state).state).toBe('running');
+  });
+});
+
+describe('resolveRunArtifact size bound (W2-B3)', () => {
+  it('refuses an artifact over the byte cap via stat before reading', async () => {
+    const body = Buffer.from('x'.repeat(256));
+    const ref = await writeRunArtifact(dir, 'op-big.bin', body);
+    const resolved = await resolveRunArtifact(
+      { ...ref, runId: 'run-a' },
+      { runRoot: dir, caller, maxBytes: 16 },
+    );
+    expect(resolved).toMatchObject({ status: 'unavailable', reason: 'too_large' });
+    expect(resolved.bytes).toBeUndefined();
+  });
+
+  it('a ref declaring a different on-disk size is still refused', async () => {
+    const ref = await writeRunArtifact(dir, 'op-size.bin', Buffer.from('abc'));
+    const resolved = await resolveRunArtifact(
+      { ...ref, bytes: 2, runId: 'run-a' },
+      { runRoot: dir, caller },
+    );
+    expect(resolved).toMatchObject({ status: 'unavailable', reason: 'bytes_mismatch' });
+  });
+});
+
+describe('concurrent state writes (C90-15)', () => {
+  it('parallel writeOperationState calls both resolve; no tmp litter remains', async () => {
+    await Promise.all([
+      writeOperationState(dir, 'op-conc', { state: 'starting' }),
+      writeOperationState(dir, 'op-conc', { state: 'running' }),
+    ]);
+    const stateDir = path.join(dir, 'state');
+    const files = await fs.readdir(stateDir);
+    expect(files).toEqual(['op-conc.json']);
+    const raw = await fs.readFile(path.join(stateDir, 'op-conc.json'), 'utf8');
+    expect(['starting', 'running']).toContain(JSON.parse(raw).state);
+  });
+});

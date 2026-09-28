@@ -127,16 +127,27 @@ export async function reconcileOwnedOperations(ctx) {
 
   const results = [];
   for (const operationId of await listOperationIds(runtimeDir)) {
-    results.push(await reconcileOne({
-      runtimeDir,
-      operationId,
-      processTable,
-      fencingEpoch,
-      ownerEpoch: undefined,
-      launchDisabled,
-      ctxOwnerEpoch: ctx?.ownerEpoch,
-      now,
-    }));
+    try {
+      results.push(await reconcileOne({
+        runtimeDir,
+        operationId,
+        processTable,
+        fencingEpoch,
+        ownerEpoch: undefined,
+        launchDisabled,
+        ctxOwnerEpoch: ctx?.ownerEpoch,
+        now,
+      }));
+    } catch (err) {
+      // W2-B2 follow-on: ids are enumerated from on-disk filenames — a stale
+      // entry the store now rejects (e.g. a legacy `..` name) must not abort
+      // the whole reconcile; record it skipped and move on.
+      results.push({
+        operationId,
+        resolution: 'skipped',
+        code: typeof err?.code === 'string' ? err.code : 'reconcile_error',
+      });
+    }
   }
   return { results };
 }

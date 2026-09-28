@@ -54,10 +54,30 @@ const STATE_DIR = 'state';
 const CONTINUATIONS_FILE = 'continuations.jsonl';
 const CONSUMPTIONS_FILE = 'consumptions.jsonl';
 
-const journalPath = (dir, operationId) =>
-  path.join(dir, JOURNAL_DIR, `${operationId}.jsonl`);
-const statePath = (dir, operationId) =>
-  path.join(dir, STATE_DIR, `${operationId}.json`);
+// W2-B2: operationId becomes a filename via path.join — anything outside a
+// strict filename charset, or containing a `..` segment (even 'a..b'), can
+// write or read a journal/state file OUTSIDE the store. Reject typed before
+// any path math. `:` is kept: engine opIds are `<planInstanceId>:<nodeId>`
+// (vmEngine/shadowRun) and it is not a path separator on any shipped host.
+const OPERATION_ID_RE = /^[A-Za-z0-9._:-]+$/;
+
+const isValidOperationId = (id) =>
+  typeof id === 'string' && OPERATION_ID_RE.test(id) && !id.includes('..');
+
+function assertOperationId(id) {
+  if (!isValidOperationId(id)) {
+    throw new EventStoreError('invalid_operation_id', `unsafe operationId ${JSON.stringify(id)}`);
+  }
+}
+
+const journalPath = (dir, operationId) => {
+  assertOperationId(operationId);
+  return path.join(dir, JOURNAL_DIR, `${operationId}.jsonl`);
+};
+const statePath = (dir, operationId) => {
+  assertOperationId(operationId);
+  return path.join(dir, STATE_DIR, `${operationId}.json`);
+};
 
 async function pathExists(p) {
   try {
@@ -70,7 +90,10 @@ async function pathExists(p) {
 
 /** Atomic write: temp file + fsync + rename (SPEC §6 migration/state windows). */
 async function writeFileAtomic(target, data) {
-  const tmp = `${target}.tmp-${process.pid}`;
+  // C90-15: pid-only tmp names collide between concurrent writers in one
+  // process (second rename ENOENTs the first writer's tmp). Per-call UUID
+  // makes each atomic write private.
+  const tmp = `${target}.tmp-${process.pid}-${crypto.randomUUID()}`;
   const handle = await fs.open(tmp, 'w');
   try {
     await handle.writeFile(data, 'utf8');
@@ -595,17 +618,23 @@ const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 const isNonEmptyString = (v) => typeof v === 'string' && v.length > 0;
 const isPlainRecord = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
+// W2-B3: artifacts are bounded at write time (~4 MiB) but the READ side was
+// unbounded — a stale/crafted ref named any in-root file and readFile
+// allocated the whole thing. Stat before read and refuse over the cap.
+const DEFAULT_MAX_RESOLVE_BYTES = 64 * 1024 * 1024;
+
 const unavailable = (reason) => ({ status: 'unavailable', reason });
 
 /**
  * Resolve a bounded run-artifact ref for an authorized caller.
  *
  * @param {object} ref `{path, sha256, bytes?, runId?, truncated?, sensitivity?}`
- * @param {object} scope `{runRoot, caller:{runId, role?}}`
+ * @param {object} scope `{runRoot, caller:{runId, role?}, maxBytes?}` —
+ *   `maxBytes` bounds the read (default 64 MiB); over-cap → `too_large`
  * @returns {Promise<{bytes:Uint8Array, sha256:string, truncated?:boolean}
  *           |{status:'unavailable', reason:string}>}
  */
-export async function resolveRunArtifact(ref, { runRoot, caller } = {}) {
+export async function resolveRunArtifact(ref, { runRoot, caller, maxBytes } = {}) {
   if (!isPlainRecord(caller) || !isNonEmptyString(caller.runId)) {
     return unavailable('unauthorized');
   }
@@ -648,6 +677,22 @@ export async function resolveRunArtifact(ref, { runRoot, caller } = {}) {
   } catch (err) {
     if (err && err.code === 'ENOENT') return unavailable('missing');
     return unavailable('unreadable');
+  }
+  // W2-B3: size-check BEFORE the read — stat is cheap, readFile of a
+  // multi-GB stale/crafted target is not. `isFile` also short-circuits
+  // directories that would otherwise hit readFile's EISDIR as 'unreadable'.
+  const cap = Number.isInteger(maxBytes) && maxBytes >= 0 ? maxBytes : DEFAULT_MAX_RESOLVE_BYTES;
+  let stat;
+  try {
+    stat = await fs.stat(real);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return unavailable('missing');
+    return unavailable('unreadable');
+  }
+  if (!stat.isFile()) return unavailable('unreadable');
+  if (stat.size > cap) return unavailable('too_large');
+  if (Number.isInteger(ref.bytes) && ref.bytes !== stat.size) {
+    return unavailable('bytes_mismatch');
   }
   let bytes;
   try {
