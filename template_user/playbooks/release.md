@@ -16,6 +16,12 @@ If the user says "new task", re-route — do not treat the message as the next s
 6. If parity fails or publish never ran, say "not shipped" and name the exact
    missing step — git-only or GitHub-only is not a release; stopping early is a
    named miss, never a quiet success.
+Sub-playbooks: `open-pr` when finished local work needs packaging into a
+review-ready PR; `babysit` when an already-open PR must be driven to
+merge-ready; `shipping` when a stack of ready changes must be verified and
+landed; `autopilot-full` when independent changes should each ship as their
+own verified PR; `autopilot-stack` when ordered layers build a stacked-PR
+series.
 Reply: the version, the three probe outputs verbatim, and shipped | not shipped with
 the exact missing step.
 Ask the human only for: irreversible writes, a genuine preference call no experiment

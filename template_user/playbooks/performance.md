@@ -24,6 +24,8 @@ step.
    commands copy-pasteable for the next run.
 One run proves one delta — repeated hillclimb passes beyond the stated margin
 are a follow-on run, not part of this one.
+Sub-playbooks: `hillclimb` when the ask is a sustained metric program with a
+target and an iteration budget; a single measured issue stays here.
 Reply: the before/after numbers, the harness + commands that produced them,
 the hot path found, and the change made.
 Ask the human only for: irreversible changes, a cost/complexity preference

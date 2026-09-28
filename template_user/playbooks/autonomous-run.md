@@ -35,6 +35,8 @@ Machinery: `resumable-run.mjs suspend|read` for checkpoints, the milestone
 Progress-entry format for the phase ledger, `stop-coordinator.mjs` as the ONE
 Stop evaluator. On Codex (no hook surface) run the same commands manually —
 enforcement stays advisory, never a live claim.
+Sub-playbooks: `orchestrate` when the ask is a standing multi-workstream
+program needing a coordinator; a single bounded goal stays here.
 Reply: the finish predicate, per-segment verification evidence, and the
 terminal state — verified finish or Escalate with the named blocker.
 Ask the human only for: irreversible writes, a genuine preference call no

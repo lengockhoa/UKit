@@ -262,6 +262,22 @@ const PLAYBOOK_TO_WORKGROUP = Object.freeze(Object.fromEntries(
     .map((row) => [row.playbookId, row.workGroup]),
 ));
 
+// C88 FR-009: sub-playbooks are file-level records on an existing work
+// group's row — they ship no routing-table row of their own (SPEC §3), so
+// this map is the bridge from record id to host workGroup. Record hygiene
+// only: `loadRegistry` would otherwise emit `workGroup: null` for these
+// files; routing never resolves them as targets.
+export const SUB_PLAYBOOK_WORKGROUP = Object.freeze({
+  hillclimb: 'performance',
+  babysit: 'release',
+  shipping: 'release',
+  orchestrate: 'autonomous-run',
+  'autopilot-full': 'release',
+  'autopilot-stack': 'release',
+  'worktree-cleanup': 'session-pickup',
+  'open-pr': 'release',
+});
+
 const PERFORMANCE_ROW = PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === 'performance');
 const INVESTIGATION_ROW = PLAYBOOK_ROUTING_TABLE.find((row) => row.workGroup === 'investigation');
 
@@ -419,6 +435,9 @@ function inferWorkGroup(playbookId, recordId) {
     // BL-020 reverse alias: a record id that IS an alias (pre-rename user-dir
     // file) resolves the workGroup through its canonical playbook id.
     ?? PLAYBOOK_TO_WORKGROUP[PLAYBOOK_ID_ALIASES[recordId]]
+    // C88 FR-009: sub-playbook records (no routing row) resolve their host
+    // work-group through the frozen map.
+    ?? SUB_PLAYBOOK_WORKGROUP[recordId]
     ?? null;
 }
 

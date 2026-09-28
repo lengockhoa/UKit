@@ -223,3 +223,94 @@ items:
     enabledByDefault: true
     packs:
       - core
+
+  # C88 FR-010: eight sub-playbook seeds (hillclimb, babysit, shipping,
+  # orchestrate, autopilot-full, autopilot-stack, worktree-cleanup, open-pr) —
+  # same config/skip/core shape as every user-playbook-* item above.
+  - id: user-playbook-hillclimb
+    type: config
+    sourceTemplate: playbooks/hillclimb.md
+    targetPath: playbooks/hillclimb.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-babysit
+    type: config
+    sourceTemplate: playbooks/babysit.md
+    targetPath: playbooks/babysit.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-shipping
+    type: config
+    sourceTemplate: playbooks/shipping.md
+    targetPath: playbooks/shipping.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-orchestrate
+    type: config
+    sourceTemplate: playbooks/orchestrate.md
+    targetPath: playbooks/orchestrate.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-autopilot-full
+    type: config
+    sourceTemplate: playbooks/autopilot-full.md
+    targetPath: playbooks/autopilot-full.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-autopilot-stack
+    type: config
+    sourceTemplate: playbooks/autopilot-stack.md
+    targetPath: playbooks/autopilot-stack.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-worktree-cleanup
+    type: config
+    sourceTemplate: playbooks/worktree-cleanup.md
+    targetPath: playbooks/worktree-cleanup.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: user-playbook-open-pr
+    type: config
+    sourceTemplate: playbooks/open-pr.md
+    targetPath: playbooks/open-pr.md
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core

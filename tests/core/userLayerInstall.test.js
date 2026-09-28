@@ -50,8 +50,9 @@ describe('user-layer install seeding (TASK-003)', { timeout: 60_000 }, () => {
     expect(await fileExists(path.join(userRoot, 'README.md'))).toBe(true);
     expect(await fileExists(path.join(userRoot, 'playbooks', 'bug-fix.md'))).toBe(true);
     expect(await fileExists(path.join(userRoot, 'playbooks', 'feature-implementation.md'))).toBe(true);
-    // BL-020/FR-009 + C87 FR-008: the playbook files seed through the user
-    // manifest — the wave-1 set plus the five new C87 playbooks.
+    // BL-020/FR-009 + C87 FR-008 + C88 FR-010: the playbook files seed through
+    // the user manifest — the wave-1 set, the five C87 playbooks, and the
+    // eight C88 sub-playbooks.
     for (const seeded of [
       'refactor.md',
       'runtime-forensics.md',
@@ -63,6 +64,14 @@ describe('user-layer install seeding (TASK-003)', { timeout: 60_000 }, () => {
       'migration.md',
       'release.md',
       'prototype.md',
+      'hillclimb.md',
+      'babysit.md',
+      'shipping.md',
+      'orchestrate.md',
+      'autopilot-full.md',
+      'autopilot-stack.md',
+      'worktree-cleanup.md',
+      'open-pr.md',
     ]) {
       expect(await fileExists(path.join(userRoot, 'playbooks', seeded)),
         `missing seeded playbook ${seeded}`).toBe(true);

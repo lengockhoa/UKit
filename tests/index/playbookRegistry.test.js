@@ -14,6 +14,7 @@ import {
   resolvePlaybookId,
   PLAYBOOK_ROUTING_TABLE,
   PLAYBOOK_ID_ALIASES,
+  SUB_PLAYBOOK_WORKGROUP,
 } from '../../src/index/playbookRegistry.js';
 
 let tmpDir;
@@ -312,5 +313,40 @@ describe('resolvePlaybookId — registered groups', () => {
     });
     expect(resolution.playbookId).toBeNull();
     expect(resolution.workGroup).toBe('handoff-cycle');
+  });
+});
+
+describe('SUB_PLAYBOOK_WORKGROUP (C88 FR-009)', () => {
+  it('the frozen map names all eight sub-playbooks and their host work-groups', () => {
+    expect(Object.isFrozen(SUB_PLAYBOOK_WORKGROUP)).toBe(true);
+    expect(SUB_PLAYBOOK_WORKGROUP).toEqual({
+      hillclimb: 'performance',
+      babysit: 'release',
+      shipping: 'release',
+      orchestrate: 'autonomous-run',
+      'autopilot-full': 'release',
+      'autopilot-stack': 'release',
+      'worktree-cleanup': 'session-pickup',
+      'open-pr': 'release',
+    });
+  });
+
+  it('a user-dir sub-playbook record resolves its host workGroup through the map', async () => {
+    await writePlaybook(userPlaybooksDir, 'open-pr.md',
+      `${VALID_FRONTMATTER('open-pr', '[review-release]')}body\n`);
+    const records = await loadRegistry({ projectRoot, homeDir, builtinDir });
+    const record = records.find((r) => r.playbookId === 'open-pr');
+    expect(record).toBeTruthy();
+    expect(record.frontmatterValid).toBe(true);
+    expect(record.workGroup).toBe('release');
+  });
+
+  it('unmapped ids still resolve workGroup: null — the map never claims a non-sub-playbook', async () => {
+    await writePlaybook(userPlaybooksDir, 'totally-custom.md',
+      `${VALID_FRONTMATTER('totally-custom', '[local-fix]')}body\n`);
+    const records = await loadRegistry({ projectRoot, homeDir, builtinDir });
+    const record = records.find((r) => r.playbookId === 'totally-custom');
+    expect(record).toBeTruthy();
+    expect(record.workGroup).toBeNull();
   });
 });

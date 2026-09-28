@@ -23,6 +23,8 @@ Suspend (interruption, deliberate pause, session end):
 Machinery: `resumable-run.mjs read|suspend`; stage `off` writes nothing and the
 pickup record is advisory context. On Codex (no hook surface) run the same
 commands manually — enforcement stays advisory, never a live claim.
+Sub-playbooks: `worktree-cleanup` when the session tail is reclaiming the
+stale worktrees past sessions spawned — the gated sweep, not a resume.
 Reply: for resume — the cursor you verified and the evidence the worktree agrees;
 for suspend — the record written and the sufficiency check.
 Ask the human only for: irreversible writes, a genuine preference call no experiment

@@ -19,6 +19,7 @@ describe('playbook-registry.mjs export surface stays locked to the canonical reg
   const SHARED_EXPORTS = [
     'PLAYBOOK_ID_ALIASES',
     'PLAYBOOK_ROUTING_TABLE',
+    'SUB_PLAYBOOK_WORKGROUP',
     'loadRegistry',
     'resolvePlaybookId',
     'resolvePlaybookRoute',
@@ -53,6 +54,8 @@ describe('playbook-registry.mjs routing decision table stays locked', () => {
         .toBe(canonRow.discriminator.toString());
     }
     expect(mirror.PLAYBOOK_ID_ALIASES).toEqual(canonical.PLAYBOOK_ID_ALIASES);
+    // C88 FR-009: the sub-playbook work-group map is parity-locked too.
+    expect(mirror.SUB_PLAYBOOK_WORKGROUP).toEqual(canonical.SUB_PLAYBOOK_WORKGROUP);
   });
 });
 

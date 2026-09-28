@@ -91,6 +91,46 @@ const EXPECTED_ITEMS = [
     sourceTemplate: 'playbooks/prototype.md',
     targetPath: 'playbooks/prototype.md',
   },
+  {
+    id: 'user-playbook-hillclimb',
+    sourceTemplate: 'playbooks/hillclimb.md',
+    targetPath: 'playbooks/hillclimb.md',
+  },
+  {
+    id: 'user-playbook-babysit',
+    sourceTemplate: 'playbooks/babysit.md',
+    targetPath: 'playbooks/babysit.md',
+  },
+  {
+    id: 'user-playbook-shipping',
+    sourceTemplate: 'playbooks/shipping.md',
+    targetPath: 'playbooks/shipping.md',
+  },
+  {
+    id: 'user-playbook-orchestrate',
+    sourceTemplate: 'playbooks/orchestrate.md',
+    targetPath: 'playbooks/orchestrate.md',
+  },
+  {
+    id: 'user-playbook-autopilot-full',
+    sourceTemplate: 'playbooks/autopilot-full.md',
+    targetPath: 'playbooks/autopilot-full.md',
+  },
+  {
+    id: 'user-playbook-autopilot-stack',
+    sourceTemplate: 'playbooks/autopilot-stack.md',
+    targetPath: 'playbooks/autopilot-stack.md',
+  },
+  {
+    id: 'user-playbook-worktree-cleanup',
+    sourceTemplate: 'playbooks/worktree-cleanup.md',
+    targetPath: 'playbooks/worktree-cleanup.md',
+  },
+  {
+    id: 'user-playbook-open-pr',
+    sourceTemplate: 'playbooks/open-pr.md',
+    targetPath: 'playbooks/open-pr.md',
+  },
 ];
 async function readPlaybookSeed(id) {
   const raw = await fs.readFile(resolve(userTemplatesRoot, `playbooks/${id}.md`), 'utf8');
