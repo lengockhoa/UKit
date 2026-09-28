@@ -1,5 +1,7 @@
 # Active Handoff Cycle
 
-Cycle: none (C87 complete — backlog BL-013..BL-033 fully implemented)
-Date: 2026-09-28
-Status: all-backlog-done — next: measure P5/P6 GO criteria on live usage; deferred PB-U release cluster activates via RELEASE_CLUSTER_CONTRACT.md (RCC-01) after `ukit install` seeds 16 playbooks.
+Cycle: C88   Date: 2026-09-28   Base: main
+Goal: Implement the deferred CENSUS playbook set — PB-U04 hillclimb, PB-U13 babysit, PB-U14 shipping, PB-U16 orchestrate, PB-U17 autopilot-full, PB-U18 autopilot-stack, PB-U22 worktree-cleanup, PB-U23 open-PR — as sub-playbooks on the existing 15-row routing table, gated on RCC-01.
+Spec: docs/AI_HANDOFF/SPEC.md
+Tasks: 8 total
+Status: planning_done — ready for executor

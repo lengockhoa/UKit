@@ -4,23 +4,22 @@
 Status values: ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded
 -->
 
-Cycle: C87 — archived — playbook backlog phases 5–6 (BL-027..BL-033)
+Cycle: C88 — deferred CENSUS playbook set (PB-U04/13/14/16/17/18/22/23, sub-playbooks on existing work groups)
 
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
-|TASK-C87-027-BL-027 | autonomous-run playbook end-to-end | - | M | done | C87E027 | devin/swe-2 | archive/cycle-87/TASK-C87-027-BL-027.md |
-|TASK-C87-028-BL-028 | architecture-decision playbook | - | S | done | C87E028 | devin/swe-2 | archive/cycle-87/TASK-C87-028-BL-028.md |
-|TASK-C87-029-BL-029 | migration playbook | - | S | done | C87E029 | devin/swe-2 | archive/cycle-87/TASK-C87-029-BL-029.md |
-|TASK-C87-030-BL-030 | release playbook + shared consolidation | - | M | done | C87E030 | devin/swe-2 | archive/cycle-87/TASK-C87-030-BL-030.md |
-|TASK-C87-031-BL-031 | evidence-gated Agent-VM live promotion (`ukit vm run`) | - | L | done | C87E031 | devin/swe-2 | archive/cycle-87/TASK-C87-031-BL-031.md |
-|TASK-C87-032-BL-032 | release-cluster unblock contract (RCC-01) | - | S | done | C87E032 | devin/swe-2 | archive/cycle-87/TASK-C87-032-BL-032.md |
-|TASK-C87-033-BL-033 | prototype playbook end-to-end | - | S | done | C87E033 | devin/swe-2 | archive/cycle-87/TASK-C87-033-BL-033.md |
+|TASK-C88-001 | hillclimb sub-playbook (performance) | - | S | ready | - | - | tasks/TASK-C88-001.md |
+|TASK-C88-002 | babysit sub-playbook (release) | - | S | ready | - | - | tasks/TASK-C88-002.md |
+|TASK-C88-003 | shipping sub-playbook (release) | - | S | ready | - | - | tasks/TASK-C88-003.md |
+|TASK-C88-004 | orchestrate sub-playbook (autonomous-run) | - | S | ready | - | - | tasks/TASK-C88-004.md |
+|TASK-C88-005 | autopilot-full sub-playbook (release) | - | S | ready | - | - | tasks/TASK-C88-005.md |
+|TASK-C88-006 | autopilot-stack sub-playbook (release) | - | S | ready | - | - | tasks/TASK-C88-006.md |
+|TASK-C88-007 | worktree-cleanup playbook + gated sweep script | - | M | ready | - | - | tasks/TASK-C88-007.md |
+|TASK-C88-008 | open-pr playbook + seeds/registry-map/dispatch | - | L | ready | - | - | tasks/TASK-C88-008.md |
 
 ## Queued (next cycle)
 
-- none — BL-001..BL-033 complete after C87. Deferred census sources remain
-  captured-not-scheduled: PB-U04 hillclimb, PB-U13/14/17/18/23 release cluster
-  (unblocked by RCC-01, TASK-C87-032), PB-U16 orchestrate, PB-U22 worktree
-  cleanup.
+- none — all deferred CENSUS rows are scheduled by this cycle. After C88:
+  measure roadmap P5/P6 GO criteria on live usage.
 
-Archived statuses flipped to done per ExitPredicate(index:all-done). Updated: 2026-09-28 (C87 complete — 7/7 done, archived archive/cycle-87)
+Updated: 2026-09-28 (C88 planned — 8/8 ready; wave 1 = T-001..007, wave 2 = T-008 consolidation)
