@@ -47,6 +47,8 @@ dependency is durable local persistence, so they map to
 | outcome.observed | filesystem-guarantees |
 | anomaly.detected | filesystem-guarantees |
 | telemetry.crashed | filesystem-guarantees |
+| telemetry.crashed | filesystem-guarantees |
+| subagent.usage | subagent-usage-events |
 
 ## Field → capability cells
 
@@ -103,6 +105,11 @@ dependency is durable local persistence, so they map to
 | payload.cohort_key | anomaly.detected | observed | observed | tested | file-fileops |
 | payload.codes | telemetry.crashed | observed | observed | tested | file-fileops |
 | payload.digest | telemetry.crashed | observed | observed | tested | file-fileops |
+| payload.components | subagent.usage | observed | observed | tested | file-telemetry-subagent |
+| payload.bytes | subagent.usage | observed | observed | tested | file-telemetry-subagent |
+| payload.tokens | subagent.usage | observed | observed | tested | file-telemetry-subagent |
+| payload.parent_run_ref | subagent.usage | observed | observed | tested | file-telemetry-subagent |
+| payload.telemetry_complete | subagent.usage | observed | observed | tested | file-telemetry-subagent |
 
 ## Explicit unknowns carried verbatim (SPEC §7)
 

@@ -112,6 +112,18 @@ capabilities:
         chain (pre/ukit-bridge.js spawns session-episode.sh). Bridge is
         UKit-side; omp hook registration is config-evidenced, not
         live-probed end-to-end — observed, not tested.
+  subagent-usage-events:
+    claude-code: observed
+    codex: observed
+    omp: tested
+    evidence: [file-telemetry-subagent, file-observability-emit, probe-omp-tool-events]
+    notes:
+      claude-code: Installed emitter + allowlist/registry rows on disk; live
+        engine lane unverified on this host (only omp runs here).
+      codex: Same installed evidence; codex subagent dispatch is at most
+        advisory (hostCapabilities) — observed bound is honest.
+      omp: recordSubagentUsage invoked on live task runs during C89
+        (parent_run_ref + component rows emitted through the recorder).
   filesystem-guarantees:
     claude-code: observed
     codex: observed
@@ -133,6 +145,12 @@ capabilities:
         tmp+rename atomicity verified by fileOps tests. Network-FS
         guarantees unknown — tested applies to local FS only.
 evidence:
+  file-telemetry-subagent:
+    kind: file
+    detail: src/core/agentRuntime/telemetry.js:309 recordSubagentUsage — child-run usage provenance emitter (components/bytes/tokens/parent_run_ref)
+  file-observability-emit:
+    kind: file
+    detail: template_project/.claude/ukit/runtime/observability-emit.mjs SEMANTIC_PRIVACY['subagent.usage'] + registry.js v1.2 row (installed mirror)
   file-claude-settings:
     kind: file
     detail: template_project/.claude/settings.json — hook event map + timeouts
