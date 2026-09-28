@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Fix the confirmed bug-sweep findings (C90 report + C91 addendum, ~85 bugs) — highs first.
+Goal: Finish ALL pending handoff tasks (C91 26 + C92 13), then clean docs — zero pending tasks.
 Base: main
-Phase: blocked
-Cursor: wave 1 batch 1 committed (TASK-C91-001, TASK-C91-002 @71b96af1); batch 2 executors stopped before any edit — user directive: bug-sweep + handoff-tasks only, NO implementation
-Next: user-directed — do NOT resume implement. New work: C92 read-only bug sweep of the unaudited surface, output = REPORT-C92 + TASK-C92-xxx handoff tasks. Resume implement only on an explicit /ukit:handoff-fullstack re-invocation.
+Phase: I3
+Cursor: resume — INDEX synced (8 pending_review, 31 ready), C92 folded in, conflicts serialized
+Next: wave 1 batch 1 — execute TASK-C91-009 (worktree task-c91-010 has partial WIP) + TASK-C91-011; worktrees .worktrees/task-*; copy-back per 3c; commit per wave
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2
