@@ -39,6 +39,7 @@ import {
 import { maybeRefreshSupport } from '../../core/observability/support/schedule.js';
 import { resolveSupportDir, SUPPORT_DIR_NAME } from '../../core/observability/support/paths.js';
 import { validateSupportBundle } from '../../core/observability/support/import.js';
+import { isValidOperationId } from '../../core/agentRuntime/eventStore.js';
 import { runEvaluation } from '../../core/observability/evaluation/runner.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
@@ -380,6 +381,16 @@ async function exportSupportCommand({ projectRoot, config }) {
  * writes by contract (SPEC G7-FR04).
  */
 async function exportRunCommand({ projectRoot, config, operationId }) {
+  // W2-A03: the operand becomes a journal/state filename inside
+  // agent-runtime. Validate it against the ONE canonical eventStore rule
+  // before any path/bundle work — a traversal opId is a usage error, not a
+  // degraded bundle.
+  if (!isValidOperationId(operationId)) {
+    console.error('[UKit] export-run: invalid_operation_id');
+    printUsage();
+    process.exitCode = 1;
+    return;
+  }
   const { exportSupportBundle } = await import('../../core/agentRuntime/diagnostics.js');
   const runtimeDir = path.join(projectRoot, '.ukit', 'storage', 'agent-runtime');
   let res;
@@ -454,8 +465,14 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
   const args = Array.isArray(argv) ? argv : [];
   const sub = (args[0] ?? '').toLowerCase();
 
-  if (args.length === 0 || HELP_FLAGS.has(sub)) {
+  if (HELP_FLAGS.has(sub)) {
     printUsage();
+    return;
+  }
+  if (args.length === 0) {
+    // W2-A04: no subcommand is a usage error, not a no-op success.
+    printUsage();
+    process.exitCode = 1;
     return;
   }
   if (!SUBCOMMANDS.has(sub)) {

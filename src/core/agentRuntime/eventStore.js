@@ -59,9 +59,11 @@ const CONSUMPTIONS_FILE = 'consumptions.jsonl';
 // write or read a journal/state file OUTSIDE the store. Reject typed before
 // any path math. `:` is kept: engine opIds are `<planInstanceId>:<nodeId>`
 // (vmEngine/shadowRun) and it is not a path separator on any shipped host.
+// Exported (W2-A03): this is the ONE canonical opId rule — CLI surfaces
+// (telemetry export-run) must validate with it, never re-derive a copy.
 const OPERATION_ID_RE = /^[A-Za-z0-9._:-]+$/;
 
-const isValidOperationId = (id) =>
+export const isValidOperationId = (id) =>
   typeof id === 'string' && OPERATION_ID_RE.test(id) && !id.includes('..');
 
 function assertOperationId(id) {

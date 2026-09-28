@@ -17,9 +17,10 @@
 //                   → adaptContextItems
 //
 //   ingestStoredTelemetry({ projectRoot, recorder, deadlineMs?, sources?, now? })
-//     → Promise<{ ok, status:'complete'|'partial'|'degraded',
+//     → Promise<{ ok:true, status:'complete'|'partial'|'degraded',
 //                  coverage: { <source>: { read, emitted, rejected, skipped, reason? } },
-//                  last_cursors }>
+//                  last_cursors }
+//             | { ok:false, reason:'invalid_args'|'ingest_lock_timeout' }>
 //
 // Counters: `read` rows consumed by the adapter lane; `emitted` records
 // accepted (or queued-at-full-queue) by recorder.emit; `rejected` covers
@@ -45,6 +46,7 @@ import { adaptDecisionReceipts } from './decisionAdapter.js';
 import { adaptContextItems } from './contextAdapter.js';
 import { createAdapterContext, isPlainObject } from './common.js';
 import { listLedgerFiles } from '../../../diagnostics/ledgerFiles.js';
+import { withFileLock } from '../../fileOps.js';
 
 const STORAGE_REL = path.join('.ukit', 'storage');
 const CACHE_REL = path.join(STORAGE_REL, 'cache');
@@ -362,6 +364,32 @@ export async function ingestStoredTelemetry({
     return { ok: false, reason: 'invalid_args' };
   }
 
+  // C90-10: the whole loadCursors → emit → saveCursors transaction runs
+  // under the per-cursor-file withFileLock. Two overlapping collectors used
+  // to read the same cursor snapshot and double-emit every row, then
+  // last-writer-wins the cursor file. An expired lock wait fails closed:
+  // the collect is dropped (journaled by fileOps), never run unlocked.
+  const cursorFile = path.join(projectRoot, CURSOR_REL);
+  let result;
+  try {
+    result = await withFileLock(cursorFile, () =>
+      ingestOnce({ projectRoot, recorder, deadlineMs, sources, now, limitLedgers }));
+  } catch (error) {
+    // Lock protocol itself failed (e.g. EACCES making the lock dir) —
+    // typed failure, never an unlocked run.
+    return { ok: false, reason: error?.code ?? 'ingest_lock_error' };
+  }
+  return result === undefined ? { ok: false, reason: 'ingest_lock_timeout' } : result;
+}
+
+async function ingestOnce({
+  projectRoot,
+  recorder,
+  deadlineMs,
+  sources,
+  now,
+  limitLedgers,
+}) {
   const nowFn = typeof now === 'function' ? now : () => Date.now();
   const start = nowFn();
   const deadline = Number.isFinite(deadlineMs) ? start + deadlineMs : null;

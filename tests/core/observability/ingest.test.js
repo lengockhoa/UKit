@@ -439,3 +439,69 @@ describe('ingestStoredTelemetry — recorder stage off', () => {
     expect(second.coverage.hook_latency.emitted).toBe(0);
   });
 });
+
+// --- test 7: overlapping collectors serialize on the cursor lock (C90-10) -----
+
+// Plant a live-holder lock on the cursor file: owned by THIS pid (provably
+// alive, so a contender never stale-reclaims it) with a fresh stamp. Unlocked
+// pre-fix runs ignore it entirely and both read the same empty cursor → each
+// row emits twice. The fix serializes load→emit→save under this lock; the
+// loser waits for the planted holder to step aside, then re-reads the cursor
+// the winner committed and emits only the delta (nothing).
+function holdCursorLock(root) {
+  const lockDir = `${path.join(root, CURSOR_FILE)}.lock`;
+  fs.mkdirSync(lockDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(lockDir, 'owner'),
+    `${JSON.stringify({ pid: process.pid, token: 'test-holder', ts: Date.now() })}\n`,
+    'utf8',
+  );
+}
+function releaseCursorLock(root) {
+  fs.rmSync(`${path.join(root, CURSOR_FILE)}.lock`, { recursive: true, force: true });
+}
+
+describe('ingestStoredTelemetry — overlapping collectors (C90-10)', () => {
+  it('two overlapping runs emit each stored row exactly once and converge on one cursor', async () => {
+    const root = tmp();
+    seedAll(root);
+    holdCursorLock(root);
+
+    const { recorder: recorderA, emitted: emittedA } = capturingRecorder();
+    const { recorder: recorderB, emitted: emittedB } = capturingRecorder();
+    const runA = ingestStoredTelemetry({ projectRoot: root, recorder: recorderA });
+    const runB = ingestStoredTelemetry({ projectRoot: root, recorder: recorderB });
+
+    // Both runs are queued on (or racing past) the planted lock before the
+    // holder steps aside — the overlap, not the seeding, is under test.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    releaseCursorLock(root);
+    const [a, b] = await Promise.all([runA, runB]);
+
+    expect(a.ok).toBe(true);
+    expect(b.ok).toBe(true);
+    // Lock-wait expiry is far away — neither run may be the dropped collect.
+    expect(a.reason ?? '').not.toBe('ingest_lock_timeout');
+    expect(b.reason ?? '').not.toBe('ingest_lock_timeout');
+
+    // Serialized: one run sees the raw fixtures, the other re-reads the
+    // committed cursor and sees zero new rows. A lost transaction emits
+    // every row twice (total 12).
+    const winner = a.coverage.hook_latency.emitted === 2 ? a : b;
+    const loser = winner === a ? b : a;
+    expect(winner.coverage.hook_latency.emitted).toBe(2);
+    expect(winner.coverage.routes.emitted).toBe(1);
+    expect(winner.coverage.decisions.emitted).toBe(1);
+    expect(winner.coverage.context.emitted).toBe(2);
+    for (const key of ['hook_latency', 'routes', 'decisions', 'context']) {
+      expect(loser.coverage[key].emitted).toBe(0);
+    }
+    expect(emittedA().length + emittedB().length).toBe(6);
+
+    // The persisted cursor is the winner's — the loser committed no stale
+    // snapshot over it.
+    const stored = JSON.parse(fs.readFileSync(path.join(root, CURSOR_FILE), 'utf8'));
+    expect(stored.sources).toEqual(winner.last_cursors.sources);
+    expect(loser.last_cursors.sources).toEqual(winner.last_cursors.sources);
+  }, 30_000);
+});

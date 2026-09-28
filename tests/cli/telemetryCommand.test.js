@@ -382,6 +382,54 @@ describe('ukit telemetry export-support / import', () => {
   });
 });
 
+describe('ukit telemetry export-run', () => {
+  // W2-A03: the operand becomes a journal/state filename inside
+  // agent-runtime — a traversal opId must be rejected as a usage error
+  // (exit 1) before any path math, and must never produce a bundle. The
+  // charset is the eventStore rule (TASK-C91-010): ^[A-Za-z0-9._:-]+$
+  // with `..` denied.
+  it.each([
+    '../..',
+    '../../etc/passwd',
+    'a..b',
+    'a/b',
+    'a\\b',
+    'a b',
+    'op;id',
+  ])('rejects unsafe operationId %s with usage + exit 1 and writes no bundle', async (bad) => {
+    const r = await runTelemetry(['export-run', bad]);
+    expect(r.code).toBe(1);
+    expect(r.stdout + r.stderr).toMatch(/usage/i);
+    expect(r.stdout + r.stderr).toMatch(/invalid_operation_id/);
+    expect(r.stdout + r.stderr).not.toMatch(/export-run: written/);
+    // Nothing was bundled anywhere under the support root.
+    const supportRoot = path.join(homeDir, 'Documents', 'UKit Support');
+    if (fsSync.existsSync(supportRoot)) {
+      for (const proj of await fs.readdir(supportRoot)) {
+        const kids = await fs.readdir(path.join(supportRoot, proj));
+        expect(kids.filter((k) => k.startsWith('run-'))).toEqual([]);
+      }
+    }
+  });
+
+  it('export-run without an operand prints usage and exits 1', async () => {
+    const r = await runTelemetry(['export-run']);
+    expect(r.code).toBe(1);
+    expect(r.stdout + r.stderr).toMatch(/usage/i);
+  });
+
+  it('a well-formed operationId reaches the bundle lane', async () => {
+    const documents = path.join(homeDir, 'Documents');
+    await fs.mkdir(documents, { recursive: true });
+    const r = await runTelemetry(['export-run', 'plan-1:node-2']);
+    // No journal exists for this id — the lane may write an
+    // all-missing bundle or skip it; either way the operand was accepted
+    // (never the invalid_operation_id usage rejection).
+    expect(r.code).not.toBe(1);
+    expect(r.stdout + r.stderr).not.toMatch(/invalid_operation_id/);
+  });
+});
+
 describe('ukit telemetry evaluate', () => {
   // Row 8 (TASK-014): the evaluator lane is provider-gated — with no
   // observability.evaluator config it reports skipped/no-provider and
@@ -423,6 +471,18 @@ describe('ukit telemetry dispatch', () => {
   it('unknown subcommand prints usage and exits 1', async () => {
     const r = await runTelemetry(['bogus']);
     expect(r.code).toBe(1);
+    expect(r.stdout + r.stderr).toMatch(/usage/i);
+  });
+
+  it('bare ukit telemetry prints usage and exits non-zero (W2-A04)', async () => {
+    const r = await runTelemetry([]);
+    expect(r.code).toBe(1);
+    expect(r.stdout + r.stderr).toMatch(/usage/i);
+  });
+
+  it('ukit telemetry --help still exits 0 with usage', async () => {
+    const r = await runTelemetry(['--help']);
+    expect(r.code).toBe(0);
     expect(r.stdout + r.stderr).toMatch(/usage/i);
   });
 
