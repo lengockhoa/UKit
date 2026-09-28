@@ -87,9 +87,39 @@ describe('aggregatePanelVerdicts', () => {
     expect(aggregatePanelVerdictsTwin([a, b])).toEqual(res);
   });
 
-  it('handles an empty panel without throwing', () => {
+  it('a lone CHANGES-REQUESTED blocks approval (W3-AGG1)', () => {
+    const res = aggregatePanelVerdicts([APPROVED_SMART, verdictBlock({ member: 'code', verdict: 'CHANGES-REQUESTED' })]);
+    expect(res.verdict).toBe('changes_requested');
+    expect(aggregatePanelVerdictsTwin([APPROVED_SMART, verdictBlock({ member: 'code', verdict: 'CHANGES-REQUESTED' })])).toEqual(res);
+  });
+
+  it('zero parseable blocks fails closed, never approved_minor (W3-AGG2)', () => {
+    const res = aggregatePanelVerdicts([MALFORMED, MALFORMED]);
+    expect(res.verdict).toBe('changes_requested');
+    expect(res.unparsed.length).toBe(2);
+    expect(aggregatePanelVerdictsTwin([MALFORMED, MALFORMED])).toEqual(res);
+  });
+
+  it('non-canonical finding formats still classify criticals (W3-AGG3)', () => {
+    const loose = [
+      '## Reviewer Verdict',
+      'MEMBER: sloppy',
+      'VERDICT: APPROVED',
+      'FINDINGS:',
+      'Critical: auth bypass in src/session.js',
+      '* IMPORTANT: missing rate limit on login',
+      'minor:',
+      '- naming nit in src/x.js',
+    ].join('\n');
+    const res = aggregatePanelVerdicts([loose]);
+    expect(res.verdict).toBe('changes_requested');
+    expect(res.highSignal.length).toBeGreaterThan(0);
+    expect(aggregatePanelVerdictsTwin([loose])).toEqual(res);
+  });
+
+  it('fails closed on an empty panel — zero parseable blocks is never a minor approval', () => {
     const res = aggregatePanelVerdicts([]);
-    expect(res.verdict).toBe('approved_minor');
+    expect(res.verdict).toBe('changes_requested');
     expect(res.agreementMap).toEqual([]);
     expect(res.unparsed).toEqual([]);
     expect(aggregatePanelVerdictsTwin([])).toEqual(res);

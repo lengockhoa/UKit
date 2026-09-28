@@ -137,16 +137,20 @@ function stableBatchId(findings) {
  */
 export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
   const usedIds = new Set();
+  // Sanitize the FULL finding set — MAX_FINDINGS is a display/transport bound
+  // for the batch, not a verdict bound. The deterministic verdict and the
+  // truncation clamp both run on `fullFindings` (W3-RV1).
   const sanitized = (Array.isArray(findings) ? findings : [])
-    .slice(0, MAX_FINDINGS)
     .map((raw, index) => sanitizeFinding(raw, index, usedIds));
+  const batchFindings = sanitized.slice(0, MAX_FINDINGS);
+  const truncated = sanitized.length > batchFindings.length;
 
   const verdictDecisionKey = mode === 'panel'
     ? REVIEW_VERDICT_KEYS.panel
     : REVIEW_VERDICT_KEYS.solo;
 
   const counts = { critical: 0, important: 0, minor: 0, unknown: 0 };
-  for (const f of sanitized) counts[f.severity] += 1;
+  for (const f of batchFindings) counts[f.severity] += 1;
 
   const verdictQuestion = {
     decisionKey: verdictDecisionKey,
@@ -165,7 +169,7 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
   // One bucket question per finding. The shared registered key cannot repeat
   // in one batch (name-based reconciliation), so each wire name carries
   // `#<findingId>`; parseVerdictAnswer splits it back off.
-  const bucketQuestions = sanitized.map((f) => ({
+  const bucketQuestions = batchFindings.map((f) => ({
     decisionKey: `${REVIEW_VERDICT_KEYS.bucket}#${f.id}`,
     schemaVersion: 1,
     family: 'review',
@@ -183,20 +187,28 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
   const statePacket = {
     kind: 'review-verdict',
     mode: mode === 'panel' ? 'panel' : 'solo',
-    findingCount: sanitized.length,
+    findingCount: batchFindings.length,
     severityCounts: counts,
-    findings: sanitized,
+    findings: batchFindings,
   };
 
   const batch = {
     batchVersion: 1,
-    batchId: stableBatchId(sanitized),
+    batchId: stableBatchId(batchFindings),
     boundary: 'review-verdict',
     questions,
     statePacket,
   };
 
-  return { questions, statePacket, batch, findings: sanitized, verdictDecisionKey };
+  return {
+    questions,
+    statePacket,
+    batch,
+    findings: batchFindings,
+    fullFindings: sanitized,
+    truncated,
+    verdictDecisionKey,
+  };
 }
 
 /**
@@ -285,6 +297,10 @@ export function parseVerdictAnswer(result, { findings = [] } = {}) {
         verdict = answer.value;
         verdictStatus = 'valid';
       } else {
+        // The pair stays consistent: an invalid answer for the verdict key
+        // clears any earlier valid verdict — never leave a stale APPROVED
+        // standing behind verdictStatus 'invalid' (W3-RV2).
+        verdict = null;
         verdictStatus = 'invalid';
       }
       continue;

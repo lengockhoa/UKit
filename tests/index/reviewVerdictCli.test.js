@@ -290,3 +290,57 @@ describe('review-verdict.mjs main-gate — symlinked invocation', () => {
     expect(out.verdict).toBe('CHANGES-REQUESTED');
   });
 });
+
+// TASK-C91-017 (W3-RV1/RV2/UD6): verdict must be computed on the full
+// finding set before MAX_FINDINGS truncation; an invalid verdict answer must
+// not leave a stale approved pair; stdin is bounded.
+describe('review-verdict.mjs — fail-closed beyond display bounds', () => {
+  it('a critical finding past MAX_FINDINGS still forces CHANGES-REQUESTED', async () => {
+    const cli = await loadCliModule();
+    const findings = Array.from({ length: cli.MAX_FINDINGS }, (_, i) => ({
+      id: `F${i + 1}`, severity: 'minor', claim: `nit ${i + 1}`,
+    }));
+    findings.push({ id: 'F25', severity: 'critical', claim: 'auth bypass' });
+    const run = runCli(['--root', workRoot], {
+      input: JSON.stringify({ findings }),
+    });
+    expect(run.status).toBe(0);
+    const out = JSON.parse(run.stdout);
+    expect(out.verdict).toBe('CHANGES-REQUESTED');
+    // Display truncation still applies to the emitted finding set/buckets.
+    expect(out.buckets.length).toBe(cli.MAX_FINDINGS);
+  });
+
+  it('verdict/verdictStatus stay paired: a trailing invalid verdict answer resets the valid one', async () => {
+    const cli = await loadCliModule();
+    const src = await loadSrcModule();
+    for (const mod of [cli, src]) {
+      const folded = mod.parseVerdictAnswer(
+        {
+          status: 'partial',
+          answers: [
+            { decisionKey: 'review.verdict.v1', kind: 'choice', value: 'APPROVED', validationStatus: 'valid' },
+            { decisionKey: 'review.verdict.v1', kind: 'choice', value: 'bogus', validationStatus: 'invalid' },
+          ],
+        },
+        { findings: [FINDINGS[0]] },
+      );
+      // An invalid verdict answer must clear the stale valid one — a
+      // verdictStatus:'invalid' paired with verdict 'APPROVED' would
+      // publish a stale approval.
+      expect(folded.verdictStatus).toBe('invalid');
+      expect(folded.verdict).toBeNull();
+    }
+  });
+
+  it('stdin bound: oversized input degrades to the fallback verdict, exit 0', () => {
+    const run = runCli(['--root', workRoot], {
+      input: `[${'"x",'.repeat(3 * 1024 * 1024)}"y"]`,
+    });
+    expect(run.status).toBe(0);
+    expect(run.stderr).toContain('review-verdict:');
+    const out = JSON.parse(run.stdout);
+    expect(out.outcomeClass).toBe('invalid-input');
+    expect(out.verdict).toBe('CHANGES-REQUESTED');
+  });
+});

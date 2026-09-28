@@ -24,7 +24,7 @@ const rootDir = getRootDir(args);
 const targetFile = readFlagValue(args, '--target');
 const taskType = readFlagValue(args, '--type');
 const autonomyLevel = readFlagValue(args, '--autonomy') ?? 'balanced';
-const intent = collectPositionalArgs(args, ['--root', '--target', '--type']);
+const intent = collectPositionalArgs(args, ['--root', '--target', '--type', '--autonomy']);
 const effectiveIntent = deriveHelperIntent({ intent, targetFile });
 
 if (!intent && !targetFile) {
@@ -354,6 +354,7 @@ function buildRequestKey({
   intent = '',
   targetFile = null,
   taskType = null,
+  autonomyLevel = 'balanced',
 } = {}) {
   return buildCompactMachineKey('verify-v1', {
     indexGeneratedAtMs,
@@ -361,6 +362,9 @@ function buildRequestKey({
     intent: String(intent || '').trim(),
     targetFile: String(targetFile || '').trim(),
     taskType: String(taskType || '').trim(),
+    // Autonomy steers the execution policy — the cached plan must not bleed
+    // a free-run policy into a conservative invocation (W3-VC2).
+    autonomyLevel: String(autonomyLevel || 'balanced').trim(),
   });
 }
 
@@ -687,7 +691,10 @@ function getRootDir(argv) {
 
 function readFlagValue(argv, flag) {
   const exact = argv.indexOf(flag);
-  if (exact >= 0 && argv[exact + 1]) return argv[exact + 1];
+  // A `--flag` token is never a value for the previous flag (W3-VC3).
+  if (exact >= 0 && argv[exact + 1] && !argv[exact + 1].startsWith('--')) {
+    return argv[exact + 1];
+  }
   const withEquals = argv.find((item) => item.startsWith(`${flag}=`));
   return withEquals ? withEquals.slice(flag.length + 1) : null;
 }

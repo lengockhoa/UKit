@@ -72,3 +72,68 @@ describe('review-panel-aggregate.mjs main-gate — symlinked invocation', () => 
     expect(run.stderr).toContain('usage: review-panel-aggregate.mjs');
   });
 });
+
+// TASK-C91-017 (W3-AGG1/AGG2/AGG3): fail-closed aggregation — a lone
+// CHANGES-REQUESTED blocks approval, zero parseable blocks can never read
+// as approved_minor, and non-canonical finding indentation/formatting still
+// classifies criticals.
+describe('review-panel-aggregate.mjs — fail-closed quorum and parsing', () => {
+  async function runWithTask(content) {
+    const taskFile = path.join(workRoot, 'TASK-probe.md');
+    await fs.writeFile(taskFile, content, 'utf8');
+    return spawnSync(process.execPath, [CLI_PATH, taskFile], {
+      encoding: 'utf8',
+      cwd: repoRoot,
+      timeout: 15_000,
+    });
+  }
+
+  it('a single CHANGES-REQUESTED verdict blocks approval', async () => {
+    const run = await runWithTask([
+      '# task',
+      '## Reviewer Verdict',
+      'MEMBER: solo-reviewer',
+      'VERDICT: CHANGES-REQUESTED',
+      '',
+    ].join('\n'));
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: changes_requested');
+  });
+
+  it('all blocks unparseable → changes_requested, never approved_minor', async () => {
+    const run = await runWithTask([
+      '# task',
+      '## Reviewer Verdict',
+      'no fields here — garbage block',
+      '## Reviewer Verdict',
+      'more unparseable prose',
+      '',
+    ].join('\n'));
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: changes_requested');
+  });
+
+  it('non-canonical finding formats still classify criticals', async () => {
+    const run = await runWithTask([
+      '# task',
+      '## Reviewer Verdict',
+      'MEMBER: sloppy-reviewer',
+      'VERDICT: APPROVED',
+      'FINDINGS:',
+      'Critical: auth bypass in src/session.js',
+      '* IMPORTANT: missing rate limit on login',
+      'minor:',
+      '- naming nit in src/x.js',
+      '',
+    ].join('\n'));
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: changes_requested');
+  });
+
+  it('three-member approve panel still yields approved (regression)', async () => {
+    const block = (member) => `## Reviewer Verdict\nMEMBER: ${member}\nVERDICT: APPROVED\n`;
+    const run = await runWithTask(`# task\n${block('a')}${block('b')}${block('c')}`);
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: approved');
+  });
+});

@@ -148,16 +148,20 @@ function stableBatchId(findings) {
 
 export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
   const usedIds = new Set();
+  // Sanitize the FULL finding set — MAX_FINDINGS is a display/transport bound
+  // for the batch, not a verdict bound. The deterministic verdict and the
+  // truncation clamp both run on `fullFindings` (W3-RV1).
   const sanitized = (Array.isArray(findings) ? findings : [])
-    .slice(0, MAX_FINDINGS)
     .map((raw, index) => sanitizeFinding(raw, index, usedIds));
+  const batchFindings = sanitized.slice(0, MAX_FINDINGS);
+  const truncated = sanitized.length > batchFindings.length;
 
   const verdictDecisionKey = mode === 'panel'
     ? REVIEW_VERDICT_KEYS.panel
     : REVIEW_VERDICT_KEYS.solo;
 
   const counts = { critical: 0, important: 0, minor: 0, unknown: 0 };
-  for (const f of sanitized) counts[f.severity] += 1;
+  for (const f of batchFindings) counts[f.severity] += 1;
 
   const verdictQuestion = {
     decisionKey: verdictDecisionKey,
@@ -173,7 +177,7 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
     hardConstraintRefs: ['verdict-vocabulary'],
   };
 
-  const bucketQuestions = sanitized.map((f) => ({
+  const bucketQuestions = batchFindings.map((f) => ({
     decisionKey: `${REVIEW_VERDICT_KEYS.bucket}#${f.id}`,
     schemaVersion: 1,
     family: 'review',
@@ -189,20 +193,28 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
   const statePacket = {
     kind: 'review-verdict',
     mode: mode === 'panel' ? 'panel' : 'solo',
-    findingCount: sanitized.length,
+    findingCount: batchFindings.length,
     severityCounts: counts,
-    findings: sanitized,
+    findings: batchFindings,
   };
 
   const batch = {
     batchVersion: 1,
-    batchId: stableBatchId(sanitized),
+    batchId: stableBatchId(batchFindings),
     boundary: 'review-verdict',
     questions,
     statePacket,
   };
 
-  return { questions, statePacket, batch, findings: sanitized, verdictDecisionKey };
+  return {
+    questions,
+    statePacket,
+    batch,
+    findings: batchFindings,
+    fullFindings: sanitized,
+    truncated,
+    verdictDecisionKey,
+  };
 }
 
 // Deterministic fallback — the documented off-stage rule and the
@@ -264,6 +276,10 @@ export function parseVerdictAnswer(result, { findings = [] } = {}) {
         verdict = answer.value;
         verdictStatus = 'valid';
       } else {
+        // The pair stays consistent: an invalid answer for the verdict key
+        // clears any earlier valid verdict — never leave a stale APPROVED
+        // standing behind verdictStatus 'invalid' (W3-RV2).
+        verdict = null;
         verdictStatus = 'invalid';
       }
       continue;
@@ -361,12 +377,15 @@ function emitVerdict({ mode, stage, outcomeClass, verdict, verdictStatus,
   };
 }
 
-function deterministicResult({ mode, stage, outcomeClass, findings, batchId, fallbackCode }) {
+function deterministicResult({ mode, stage, outcomeClass, findings, batchId, fallbackCode, verdictOverride }) {
   return emitVerdict({
     mode,
     stage,
     outcomeClass,
-    verdict: deriveDeterministicVerdict(findings),
+    // `verdictOverride` carries the verdict computed on the FULL finding set
+    // when `findings` is the display-truncated list (W3-RV1); absent it, the
+    // deterministic rule is derived from `findings` directly.
+    verdict: verdictOverride ?? deriveDeterministicVerdict(findings),
     verdictStatus: 'deterministic',
     verdictSource: 'deterministic',
     buckets: findings.map((f) => ({
@@ -379,9 +398,27 @@ function deterministicResult({ mode, stage, outcomeClass, findings, batchId, fal
   });
 }
 
+const VERDICT_SEVERITY_RANK = {
+  APPROVED: 0,
+  'APPROVED-WITH-MINOR': 1,
+  'CHANGES-REQUESTED': 2,
+  CRITICAL: 3,
+};
+
 function foldBatchResult(result, built, mode, stage) {
   const folded = parseVerdictAnswer(result, { findings: built.findings });
   const modelVerdict = folded.verdict;
+  // W3-RV1: the batch may be display-truncated at MAX_FINDINGS — the model
+  // verdict was computed on `built.findings` only, so when truncation
+  // occurred it must never be weaker than the deterministic verdict over the
+  // full finding set (a critical the model never saw still blocks approval).
+  const fullVerdict = deriveDeterministicVerdict(
+    built.fullFindings ?? built.findings,
+  );
+  const clamped = built.truncated
+    && modelVerdict !== null
+    && (VERDICT_SEVERITY_RANK[fullVerdict] ?? 0)
+       > (VERDICT_SEVERITY_RANK[modelVerdict] ?? 0);
   // Parse-level classes (accepted/partial/invalid/abstained) pass through;
   // every transport/gateway class surfaces as 'unavailable' — the fallback
   // code carries the finer-grained reason for receipts.
@@ -391,16 +428,18 @@ function foldBatchResult(result, built, mode, stage) {
     mode,
     stage,
     outcomeClass,
-    verdict: modelVerdict ?? deriveDeterministicVerdict(built.findings),
+    verdict: clamped ? fullVerdict : (modelVerdict ?? fullVerdict),
     verdictStatus: modelVerdict === null
       ? `fallback:${folded.verdictStatus}`
-      : folded.verdictStatus,
-    verdictSource: modelVerdict === null ? 'deterministic' : 'model',
+      : (clamped ? 'clamp:truncated-findings' : folded.verdictStatus),
+    verdictSource: modelVerdict === null || clamped ? 'deterministic' : 'model',
     buckets: folded.buckets,
     batchId: built.batch.batchId,
-    fallbackCode: modelVerdict === null
-      ? (result?.fallbackCode ?? folded.status)
-      : null,
+    fallbackCode: clamped
+      ? 'truncated-findings'
+      : (modelVerdict === null
+          ? (result?.fallbackCode ?? folded.status)
+          : null),
   });
 }
 
@@ -420,9 +459,12 @@ export async function runReviewVerdict({ findings, mode = 'solo', config,
       mode: normalizedMode,
       stage,
       outcomeClass: 'skipped',
+      // The authoritative verdict runs on the FULL sanitized finding set —
+      // MAX_FINDINGS truncates the emitted/batch surface only (W3-RV1).
       findings: built.findings,
       batchId: built.batch.batchId,
       fallbackCode: 'stage-off',
+      verdictOverride: deriveDeterministicVerdict(built.fullFindings),
     });
   }
 
@@ -464,13 +506,37 @@ function readFlagValue(argv, flag) {
   return value && !value.startsWith('--') ? value : null;
 }
 
+// stdin is bounded (W3-UD6): findings input is a review artifact, never
+// megabytes — unbounded reads let a poisoned/miswired pipe pin the process.
+const MAX_STDIN_BYTES = 8 * 1024 * 1024;
+
 function readStdin() {
   return new Promise((resolve, reject) => {
     let data = '';
+    let bytes = 0;
+    let done = false;
+    const fail = (error) => {
+      if (done) return;
+      done = true;
+      process.stdin.destroy();
+      reject(error);
+    };
     process.stdin.setEncoding('utf8');
-    process.stdin.on('data', (chunk) => { data += chunk; });
-    process.stdin.on('end', () => resolve(data));
-    process.stdin.on('error', reject);
+    process.stdin.on('data', (chunk) => {
+      if (done) return;
+      data += chunk;
+      bytes += Buffer.byteLength(chunk, 'utf8');
+      if (bytes > MAX_STDIN_BYTES) {
+        fail(new Error(`stdin exceeds ${MAX_STDIN_BYTES} bytes`));
+      }
+    });
+    process.stdin.on('end', () => {
+      if (!done) {
+        done = true;
+        resolve(data);
+      }
+    });
+    process.stdin.on('error', fail);
   });
 }
 
@@ -529,7 +595,15 @@ async function main() {
       return 1;
     }
   } else {
-    raw = await readStdin();
+    try {
+      raw = await readStdin();
+    } catch (error) {
+      // Bound/read failures degrade to the same conservative fallback as
+      // malformed JSON — never a crash, never APPROVED.
+      process.stderr.write(`review-verdict: ${error?.message ?? error}; emitting fallback verdict\n`);
+      printResult(invalidInputResult(mode, 'stdin-unusable'));
+      return 0;
+    }
   }
 
   let parsed;

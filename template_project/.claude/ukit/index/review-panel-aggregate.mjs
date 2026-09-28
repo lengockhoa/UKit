@@ -41,17 +41,26 @@ export function parseVerdictBlock(text) {
     const rest = src.slice(findingsMatch.index + findingsMatch[0].length);
     let severity = null;
     for (const line of rest.split('\n')) {
-      if (/^\S/.test(line)) break; // next top-level field ends FINDINGS
-      const sev = line.match(/^\s{2}(critical|important|minor)\s*:/);
+      if (line.trim() === '') continue;
+      // Non-canonical layouts are tolerated: severity headers may carry any
+      // indentation or capitalization, and inline text after the colon
+      // (e.g. `Critical: auth bypass`) still counts as a finding.
+      const sev = line.match(/^\s*(critical|important|minor)\s*:\s*(.*)$/i);
       if (sev) {
-        severity = sev[1];
+        severity = sev[1].toLowerCase();
+        const inline = sev[2].trim();
+        if (inline !== '' && inline !== '-' && inline.toLowerCase() !== 'none') {
+          findings[severity].push(inline);
+        }
         continue;
       }
-      const item = line.match(/^\s{4}-\s+(.+?)\s*$/);
+      const item = line.match(/^\s*[-*]\s+(.+?)\s*$/);
       if (item && severity) {
         const text2 = item[1];
         if (text2 !== 'none' && text2 !== '-') findings[severity].push(text2);
+        continue;
       }
+      if (/^\S/.test(line)) break; // next top-level field ends FINDINGS
     }
   }
 
@@ -106,7 +115,7 @@ export function aggregatePanelVerdicts(verdicts) {
     parsed.some((p) => p.verdict === 'CRITICAL') || parsed.some((p) => p.findings.critical.length > 0);
 
   let verdict;
-  if (hasCritical || changeRequests >= 2) verdict = 'changes_requested';
+  if (hasCritical || changeRequests >= 1 || parsed.length === 0) verdict = 'changes_requested';
   else if (approvals >= 2) verdict = 'approved';
   else verdict = 'approved_minor';
 
