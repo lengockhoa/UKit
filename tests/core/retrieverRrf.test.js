@@ -5,6 +5,7 @@ import os from 'node:os';
 
 import { INDEX_SCHEMA_VERSION } from '../../src/index/paths.js';
 import { retrieve } from '../../src/core/codeintel/retriever.js';
+import { registerProvider, resetProvidersForTest } from '../../src/core/codeintel/providers.js';
 
 let tmpDir;
 
@@ -56,6 +57,118 @@ async function seedRankedFixture(rootDir, { withSymbols = true, fillerCount = 30
     : [];
   await writeIndexArtifact(rootDir, 'symbols.json', { items: symbols });
 }
+describe('retrieve — path gate (C92-F-04)', () => {
+  beforeEach(() => {
+    resetProvidersForTest();
+  });
+
+  afterEach(() => {
+    resetProvidersForTest();
+  });
+
+  // Case 1 (happy): a complete index gates every lane on files.json membership.
+  it('symbol hits are gated on files.json membership; out-of-universe paths are rejected', async () => {
+    await writeIndexArtifact(tmpDir, 'files.json', {
+      items: [fileItem('src/in.js'), fileItem('src/also.js')],
+    });
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [
+        { name: 'gadget', filePath: 'src/in.js', kind: 'function', line: 1 },
+        // A stale symbol row for a path the index no longer lists must never
+        // reach the anchors — the allow-list is files.json, not symbols.json.
+        { name: 'gadget', filePath: 'src/outside.js', kind: 'function', line: 2 },
+      ],
+    });
+
+    const result = await retrieve(tmpDir, 'gadget', { weights: { vector: 0, semantic: 0 } });
+    const paths = result.anchors.map((a) => a.path);
+    expect(paths).toContain('src/in.js');
+    expect(paths).not.toContain('src/outside.js');
+  });
+
+  // Case 2 (C92-F-04): schema-stale files.json + current symbols.json must not
+  // silently open the path gate — fail closed with an omitted entry.
+  it('half-stale index (files.json at old schema) refuses to widen the path gate', async () => {
+    const indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.mkdir(indexDir, { recursive: true });
+    await fs.writeFile(
+      path.join(indexDir, 'files.json'),
+      JSON.stringify({ schemaVersion: INDEX_SCHEMA_VERSION - 1, items: [] }),
+    );
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [{ name: 'gadget', filePath: '../OUTSIDE_SECRET.txt', kind: 'function', line: 1 }],
+    });
+
+    const result = await retrieve(tmpDir, 'gadget');
+    expect(result.anchors).toEqual([]);
+    expect(result.omitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ what: 'files.json' }),
+      ]),
+    );
+  });
+
+  // Case 3 (edge): files.json absent entirely — same fail-closed contract.
+  it('absent files.json with a current symbols.json also refuses', async () => {
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [{ name: 'gadget', filePath: '../OUTSIDE_SECRET.txt', kind: 'function', line: 1 }],
+    });
+
+    const result = await retrieve(tmpDir, 'gadget');
+    expect(result.anchors).toEqual([]);
+    expect(result.omitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ what: 'files.json' }),
+      ]),
+    );
+  });
+
+  // Case 4 (edge): with a readable but EMPTY files.json the universe is empty,
+  // and every lane applies the identical containment rule — nothing escapes.
+  it('empty files.json universe rejects every lane hit identically', async () => {
+    await writeIndexArtifact(tmpDir, 'files.json', { items: [] });
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [{ name: 'gadget', filePath: 'src/a.js', kind: 'function', line: 1 }],
+    });
+    registerProvider({
+      name: 'forced-semantic-c92f04',
+      capabilities: () => ({ defs: true, refs: false, types: false }),
+      resolve: async () => [
+        { to: 'src/inside.js:1', kind: 'semantic' },
+        { to: 'src/outside.js:2', kind: 'semantic' },
+      ],
+    });
+
+    const result = await retrieve(tmpDir, 'gadget');
+    expect(result.anchors).toEqual([]);
+  });
+
+  // Case 5 (C92-F-08): the dead "enrichment" loop is gone — provider.symbols is
+  // never invoked on the retrieve() path just to discard its result.
+  it('retrieve() performs no throwaway provider enrichment calls', async () => {
+    const { IndexFileSyntaxProvider } = await import('../../src/core/codeintel/providers.js');
+    const original = IndexFileSyntaxProvider.prototype.symbols;
+    let calls = 0;
+    IndexFileSyntaxProvider.prototype.symbols = async function countSymbols(...args) {
+      calls += 1;
+      return original.apply(this, args);
+    };
+    try {
+      await writeIndexArtifact(tmpDir, 'files.json', {
+        items: [fileItem('src/a.js')],
+      });
+      await writeIndexArtifact(tmpDir, 'symbols.json', {
+        items: [{ name: 'gadget', filePath: 'src/a.js', kind: 'function', line: 1 }],
+      });
+
+      const result = await retrieve(tmpDir, 'gadget');
+      expect(result.anchors.some((a) => a.path === 'src/a.js')).toBe(true);
+      expect(calls).toBe(0);
+    } finally {
+      IndexFileSyntaxProvider.prototype.symbols = original;
+    }
+  });
+});
 
 describe('retrieve — RRF hybrid merge', () => {
   it('rrf: file bm25#1 + symbol#3 outranks file exact#1-only-ish per Σ w/(60+rank)', async () => {

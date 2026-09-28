@@ -9,9 +9,19 @@ import { createEdge } from './providers.js';
 // no deps — real embeddings plug in later through the injectable `loader`
 // seam (config.codeIntel.embedding.provider === 'auto'), degrading to the
 // hashed provider on ANY failure. Never throws.
+// C92-F-10: corpus doc vectors are cached on the provider instance (bounded —
+// EMBED_CACHE_MAX docs) and scoring streams docs one at a time, so a query no
+// longer re-embeds the corpus or holds every vector live at once. Retrievals
+// share one provider per (rootDir, embedding config) via retriever.js
+// embeddingProviderFor, which is what lets this cache pay off across calls.
 
 const DEFAULT_DIMENSIONS = 256;
 const DEFAULT_LIMIT = 20;
+// Doc-vector cache bound (C92-F-10): ~2 KiB per cached 256-dim vector, so the
+// cap keeps the cache near ~8 MiB per provider instance. On overflow the cache
+// resets (doc texts are content-addressed, so eviction can only cost a
+// re-embed — never a wrong score).
+const EMBED_CACHE_MAX = 4096;
 
 function fnv1a(str) {
   let h = 0x811c9dc5;
@@ -97,6 +107,19 @@ export class HashedEmbeddingProvider {
     this._embedFn = typeof embedFn === 'function' ? embedFn : null;
   }
 
+  // Doc-vector cache: docText → vector. Doc texts are content-addressed, so a
+  // stale key can never alias onto different content; index churn only costs a
+  // re-embed of the changed doc text.
+  async #embedDoc(text) {
+    if (!this._docVec) this._docVec = new Map();
+    const cached = this._docVec.get(text);
+    if (cached) return cached;
+    const vec = await this.embed(text);
+    if (this._docVec.size >= EMBED_CACHE_MAX) this._docVec.clear();
+    this._docVec.set(text, vec);
+    return vec;
+  }
+
   async available() {
     return true;
   }
@@ -139,10 +162,13 @@ export class HashedEmbeddingProvider {
         docs.set(sym.filePath, `${docs.get(sym.filePath) ?? sym.filePath} ${sym.name}`);
       }
       const snapshot = ctx?.snapshot ?? null;
-      const scored = await Promise.all([...docs.entries()].map(async ([filePath, docText]) => ({
-        filePath,
-        score: cosineSimilarity(queryVec, await this.embed(docText)),
-      })));
+      // C92-F-10: score docs one at a time (cached vectors reused; at most one
+      // embed is ever in flight) rather than Promise.all over the corpus, which
+      // kept every 256-float vector live simultaneously.
+      const scored = [];
+      for (const [filePath, docText] of docs) {
+        scored.push({ filePath, score: cosineSimilarity(queryVec, await this.#embedDoc(docText)) });
+      }
       return scored
         .filter((entry) => entry.score > 0)
         .sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath))

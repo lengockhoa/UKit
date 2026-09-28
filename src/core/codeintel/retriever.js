@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { withFileLock } from '../fileOps.js';
 import { getArtifactPath, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, normalizeRelative } from '../../index/paths.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
-import { createEdge, getSemanticProvider, IndexFileSyntaxProvider } from './providers.js';
+import { createEdge, getSemanticProvider } from './providers.js';
 import { createSemanticProvider } from './semanticProvider.js';
 import { createEmbeddingProvider } from './vectorProvider.js';
 
@@ -14,6 +14,13 @@ import { createEmbeddingProvider } from './vectorProvider.js';
 // codeIntel.retriever.weights). merge:'concat' preserves the exact C26
 // sequential ordering as an escape hatch. A missing/failing lane is skipped
 // and the reason lands in `omitted` — never fatal, never fabricated anchors.
+// C92-F-04: `fileSet` is the path allow-list built from files.json, and every
+// lane applies the same rule — a path is accepted iff fileSet.has(path). An
+// UNREADABLE files.json (missing or schema-mismatched) makes the gate
+// unavailable: retrieve() refuses and names the artifact in `omitted` instead
+// of treating an empty allow-list as "allow everything" (fail closed, not
+// fail open). A readable-but-empty files.json is a genuinely empty universe —
+// also closed — which is distinguishable via the `omitted` entries.
 
 const DEFAULT_LIMIT = 20;
 const DEFAULT_BM25 = { k1: 1.2, b: 0.75 };
@@ -123,7 +130,7 @@ function symbolLane(symbolItems, normalizedQuery, fileSet) {
   for (const sym of symbolItems) {
     if (!sym?.name || !sym?.filePath || seen.has(sym.filePath)) continue;
     if (sym.name === normalizedQuery || sym.name.toLowerCase() === normalizedQuery.toLowerCase()) {
-      if (fileSet.size === 0 || fileSet.has(sym.filePath)) {
+      if (fileSet.has(sym.filePath)) {
         seen.add(sym.filePath);
         lane.push(laneEntry(
           sym.filePath,
@@ -136,7 +143,7 @@ function symbolLane(symbolItems, normalizedQuery, fileSet) {
   return lane;
 }
 
-function bm25Lane(fileItems, symbolItems, queryTokens, bm25) {
+function bm25Lane(fileItems, symbolItems, queryTokens, bm25, fileSet) {
   if (queryTokens.length === 0) return null;
   const docs = new Map();
   for (const item of fileItems) {
@@ -144,7 +151,9 @@ function bm25Lane(fileItems, symbolItems, queryTokens, bm25) {
     docs.set(item.filePath, tokenize(item.filePath));
   }
   for (const sym of symbolItems) {
-    if (!sym?.filePath) continue;
+    // C92-F-04: symbol rows for paths outside the files.json universe must
+    // not create emit-table docs — the gate is fileSet.has(path) for all lanes.
+    if (!sym?.filePath || !fileSet.has(sym.filePath)) continue;
     const doc = docs.get(sym.filePath) ?? [];
     doc.push(...tokenize(sym.name));
     docs.set(sym.filePath, doc);
@@ -189,7 +198,7 @@ async function semanticLane(rootDir, normalizedQuery, config, fileSet, snapshotI
     if (!target) continue;
     const rel = path.isAbsolute(target) ? normalizeRelative(rootDir, target) : target;
     if (seen.has(rel)) continue;
-    if (fileSet.size > 0 && !fileSet.has(rel)) continue;
+    if (!fileSet.has(rel)) continue;
     seen.add(rel);
     lane.push(laneEntry(rel, `semantic ${edge.kind ?? 'match'} for "${normalizedQuery}"`));
   }
@@ -199,7 +208,7 @@ async function semanticLane(rootDir, normalizedQuery, config, fileSet, snapshotI
 // Vector lane (SPEC §2/§3): dep-free hashed embedding provider; mirrors the
 // semantic lane. Edges' `to` carries "file:0" — reduce to a ranked file list.
 async function vectorLane(rootDir, normalizedQuery, config, fileSet, snapshotId) {
-  const provider = createEmbeddingProvider({ projectRoot: rootDir, config });
+  const provider = embeddingProviderFor(rootDir, config);
   if (!provider || provider.name === 'null' || typeof provider.resolve !== 'function') {
     return { lane: null, why: 'unavailable' };
   }
@@ -222,11 +231,35 @@ async function vectorLane(rootDir, normalizedQuery, config, fileSet, snapshotId)
     if (!target) continue;
     const rel = path.isAbsolute(target) ? normalizeRelative(rootDir, target) : target;
     if (seen.has(rel)) continue;
-    if (fileSet.size > 0 && !fileSet.has(rel)) continue;
+    if (!fileSet.has(rel)) continue;
     seen.add(rel);
     lane.push(laneEntry(rel, `vector ${edge.kind ?? 'match'} for "${normalizedQuery}"`));
   }
   return { lane, why: lane.length === 0 ? 'no-match' : null };
+}
+
+// C92-F-10: reuse the embedding provider across retrieve() calls for the same
+// (projectRoot, embedding config) so its doc-vector cache survives between
+// queries — a fresh provider per call re-embeds the whole corpus every time.
+// Bounded: insertion-ordered LRU over at most PROVIDER_CACHE_MAX instances.
+const PROVIDER_CACHE_MAX = 16;
+const embeddingProviders = new Map();
+
+function embeddingProviderFor(rootDir, config) {
+  const embedding = config?.codeIntel?.embedding;
+  const key = `${rootDir}\n${embedding?.provider ?? 'hashed'}\n${embedding?.dimensions ?? 'default'}`;
+  let provider = embeddingProviders.get(key);
+  if (provider) {
+    embeddingProviders.delete(key);
+    embeddingProviders.set(key, provider);
+    return provider;
+  }
+  provider = createEmbeddingProvider({ projectRoot: rootDir, config });
+  embeddingProviders.set(key, provider);
+  if (embeddingProviders.size > PROVIDER_CACHE_MAX) {
+    embeddingProviders.delete(embeddingProviders.keys().next().value);
+  }
+  return provider;
 }
 
 function rrfMerge(lanes, weights, rrfK) {
@@ -361,6 +394,17 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
     return { anchors: [], evidence: [], relations: [], omitted };
   }
 
+  // C92-F-04 (fail closed): files.json is the path allow-list. When it is
+  // missing or schema-mismatched the gate is UNAVAILABLE, and an empty
+  // allow-list must not be read as "allow everything" — refuse the retrieval
+  // and name the unusable artifact so callers can distinguish a complete
+  // result from a degraded one.
+  if (!filesArtifact) {
+    omitted.push({ what: INDEX_ARTIFACTS.files, why: 'index-unavailable' });
+    omitted.push({ what: 'retrieval', why: 'path-gate-unavailable' });
+    return { anchors: [], evidence: [], relations: [], omitted };
+  }
+
   const fileItems = filesArtifact?.items ?? [];
   const symbolItems = symbolsArtifact?.items ?? [];
   const fileSet = new Set(fileItems.map((f) => f.filePath));
@@ -374,26 +418,15 @@ export async function retrieve(projectRoot, query, { mode = 'search', limit, sna
   const exact = exactLane(fileItems, normalizedQuery, queryBase);
   if (exact.length > 0) lanes.set('exact', exact);
 
-  // Lane 2 — symbol-name match via the syntax provider (index-file fallback).
-  const provider = new IndexFileSyntaxProvider({ rootDir });
+  // Lane 2 — symbol-name match against the symbols.json universe.
   if (!symbolsArtifact) {
     omitted.push({ what: 'symbol-lane', why: 'index-missing' });
   }
   const symbol = symbolLane(symbolItems, normalizedQuery, fileSet);
   if (symbol.length > 0) lanes.set('symbol', symbol);
-  // Enrich anchors with provider symbols when the lane matched (best-effort).
-  for (const entry of symbol) {
-    try {
-      if (provider.supports(entry.path)) {
-        await provider.symbols(entry.path);
-      }
-    } catch {
-      // Provider enrichment is best-effort; anchors already stand.
-    }
-  }
 
   // Lane 3 — BM25-lite over file/symbol tokens.
-  const bm25 = bm25Lane(fileItems, symbolItems, queryTokens, defaults.bm25);
+  const bm25 = bm25Lane(fileItems, symbolItems, queryTokens, defaults.bm25, fileSet);
   if (bm25 === null) {
     if (exact.length === 0 && symbol.length === 0) {
       omitted.push({ what: 'bm25-lane', why: 'empty-query-tokens' });

@@ -106,6 +106,31 @@ it('early return on missing index writes no telemetry', async () => {
   const stat = await fs.stat(telemetryPath(tmpDir)).catch(() => null);
   expect(stat).toBeNull();
 });
+// C92-F-04 — half-stale index: files.json at an old schemaVersion must be
+// named in `omitted` so the caller can tell a degraded retrieval from a
+// complete one; no anchors and no lane telemetry are produced.
+it('half-stale files.json is named in omitted and emits no anchors', async () => {
+  const indexDir = path.join(tmpDir, '.cache', 'index');
+  await fs.mkdir(indexDir, { recursive: true });
+  await fs.writeFile(
+    path.join(indexDir, 'files.json'),
+    JSON.stringify({ schemaVersion: INDEX_SCHEMA_VERSION - 1, items: [] }),
+  );
+  await writeIndexArtifact(tmpDir, 'symbols.json', {
+    items: [{ name: 'gadget', filePath: 'src/a.js', kind: 'function', line: 1 }],
+  });
+
+  const result = await retrieve(tmpDir, 'gadget');
+  expect(result.anchors).toEqual([]);
+  expect(result.omitted).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ what: 'files.json' }),
+    ]),
+  );
+
+  // The retrieval refused — no lane telemetry is written for it.
+  expect(await readTelemetryLines(tmpDir)).toEqual([]);
+});
 
 // TASK-011 / C79-14 — concurrent retriever-lane writers used to race
 // stat→read→truncate→append unlocked: an append landing between a sibling's

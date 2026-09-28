@@ -35,7 +35,13 @@ const TRIVIAL_RE = /\b(typo|label|rename|spacing|toggle|whitespace|comment fix|s
 const ERROR_RE = /\b(error|exception|stack ?trace|bug|crash|failing|fails|failure|regression|TypeError|ReferenceError|SyntaxError|ENOENT|segfault)\b/i;
 const EXPLORE_RE = /\b(where|how does|how do|find|explore|understand|what does|which file|locate|handled)\b/i;
 const DEEP_FLOW_RE = /\b(refactor|migrate|migration|flow|end[- ]?to[- ]?end|trace|across|pipeline|lifecycle)\b/i;
-const ANALOGY_RE = /\b(similar to|analogy|like\b|same as|pattern|equivalent)\b/i;
+// C92-F-09: bare `like\b` matched the most common English filler verb ("I
+// would like to…"), misrouting everyday prompts to analogy. Keep only
+// comparative uses: quantifier + like ("something/anything like X") and
+// behaviour-verb + like ("behaves/looks/works like X"). "like <determiner>"
+// is deliberately excluded — "I'd like the docs updated" is a polite request,
+// not a similarity probe.
+const ANALOGY_RE = /\b(similar to|analogy|same as|pattern|equivalent)\b|\b(?:something|anything|nothing) like\b|\b(?:looks?|behav(?:e|es)|acts?|works?|performs?|functions?|feels?) like\b/i;
 const PATH_RE = /(?:[\w.-]+\/)+[\w.-]+|[\w.-]+\.(?:js|ts|mjs|cjs|jsx|tsx|py|rb|go|rs|java|md|json|yml|yaml|css|html|sh)\b/gi;
 
 // English slash-words that look like paths to PATH_RE but never are —
@@ -90,22 +96,26 @@ function decide(prompt, { hasError = false, filesHinted } = {}) {
     return { mode: 'impact', reasons };
   }
 
-  // Rule 5 — open-ended exploration wording.
+  // Rule 5 — analogy / pattern-search wording (C92-F-09): similarity intent is
+  // the more specific signal, so it wins over generic explore/find wording and
+  // over cross-cutting deep_flow wording. The regex no longer matches a bare
+  // verb "like" — only comparative idioms ("similar to", "same as", "something
+  // like X", "behaves like X").
+  if (ANALOGY_RE.test(prompt)) {
+    reasons.push('similar-to / analogy pattern-search wording');
+    return { mode: 'analogy', reasons };
+  }
+
+  // Rule 6 — open-ended exploration wording.
   if (EXPLORE_RE.test(prompt)) {
     reasons.push('open-ended where/how/find/explore wording');
     return { mode: 'explore', reasons };
   }
 
-  // Rule 6 — cross-cutting refactor/migrate/flow wording.
+  // Rule 7 — cross-cutting refactor/migrate/flow wording.
   if (DEEP_FLOW_RE.test(prompt)) {
     reasons.push('cross-cutting refactor/migrate/flow wording');
     return { mode: 'deep_flow', reasons };
-  }
-
-  // Rule 7 — analogy / pattern search wording.
-  if (ANALOGY_RE.test(prompt)) {
-    reasons.push('similar-to / analogy pattern-search wording');
-    return { mode: 'analogy', reasons };
   }
 
   // Rule 8 — fallback: single-file verb (single hinted file or lone path mention).

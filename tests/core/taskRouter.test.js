@@ -64,4 +64,32 @@ describe('task router v1 (SPEC §6)', () => {
     expect(result.mode).toBe('targeted');
     expect(result.budget).toBe(4321);
   });
+  // C92-F-09: "like" as a filler verb/preposition is not a similarity signal.
+  it('"like" as an ordinary verb does not route to analogy', () => {
+    for (const prompt of [
+      'I would like to add a retry helper',
+      'we like the current behaviour, keep it',
+      'Id like you to document the runtime',
+    ]) {
+      const result = routeTask({ prompt });
+      expect(result.mode).not.toBe('analogy');
+    }
+    const polite = routeTask({ prompt: 'I would like to add a retry helper' });
+    expect(polite.mode).toBe('explore');
+  });
+
+  // Explicit similarity wording must still reach the analogy lane — narrowing
+  // "like" must not narrow "similar to" / "same as" / real analogies.
+  it('explicit similarity wording still routes to analogy', () => {
+    for (const prompt of [
+      'find something similar to the retriever',
+      'same as the memory lane',
+      'show me something like the retriever',
+      'behaves like the old parser',
+    ]) {
+      const result = routeTask({ prompt });
+      expect(result.mode).toBe('analogy');
+      expect(result.budget).toBe(4000); // DEFAULT_BUDGETS.analogy
+    }
+  });
 });

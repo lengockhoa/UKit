@@ -138,4 +138,63 @@ describe('HashedEmbeddingProvider.resolve', () => {
     const provider = new HashedEmbeddingProvider({ projectRoot: tmpDir });
     expect(await provider.resolve('q', {})).toEqual([]);
   });
+
+  // C92-F-10: the corpus must not be re-embedded on every query — doc vectors
+  // are cached on the provider instance, so an identical second query adds
+  // ~zero corpus embeds.
+  it('caches corpus embeddings on the instance — a repeated query embeds ~nothing new', async () => {
+    const items = [];
+    for (let i = 0; i < 200; i += 1) items.push(fileItem(`src/mod${i}.js`));
+    await writeIndexArtifact(tmpDir, 'files.json', { items });
+    await writeIndexArtifact(tmpDir, 'symbols.json', {
+      items: [{ name: 'needleSym', filePath: 'src/mod7.js', kind: 'function', line: 1 }],
+    });
+
+    const embedCalls = [];
+    const provider = new HashedEmbeddingProvider({
+      projectRoot: tmpDir,
+      embedFn: async (text) => {
+        embedCalls.push(text);
+        return hashVectorize(text);
+      },
+    });
+
+    const first = await provider.resolve('needleSym');
+    expect(Array.isArray(first)).toBe(true);
+    const afterFirst = embedCalls.length;
+    expect(afterFirst).toBeGreaterThan(0); // query + one embed per corpus doc
+
+    const second = await provider.resolve('needleSym');
+    const afterSecond = embedCalls.length - afterFirst;
+    expect(second.map((e) => e.to)).toEqual(first.map((e) => e.to));
+    // At most the query vector itself is re-embedded; all ~200 corpus docs are
+    // served from the instance cache.
+    expect(afterSecond).toBeLessThanOrEqual(1);
+  });
+
+  // C92-F-10 edge: scoring is streamed — embed calls never overlap, so the
+  // whole corpus's vectors are never live at once.
+  it('streams corpus scoring — at most one embed in flight at any time', async () => {
+    const items = [];
+    for (let i = 0; i < 200; i += 1) items.push(fileItem(`src/mod${i}.js`));
+    await writeIndexArtifact(tmpDir, 'files.json', { items });
+    await writeIndexArtifact(tmpDir, 'symbols.json', { items: [] });
+
+    let inFlight = 0;
+    let peakInFlight = 0;
+    const provider = new HashedEmbeddingProvider({
+      projectRoot: tmpDir,
+      embedFn: async (text) => {
+        inFlight += 1;
+        peakInFlight = Math.max(peakInFlight, inFlight);
+        await Promise.resolve(); // yield so concurrent embeds would overlap here
+        const vec = hashVectorize(text);
+        inFlight -= 1;
+        return vec;
+      },
+    });
+
+    await provider.resolve('query');
+    expect(peakInFlight).toBeLessThanOrEqual(1);
+  });
 });
