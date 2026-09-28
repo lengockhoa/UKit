@@ -234,8 +234,14 @@ export async function runVm({ projectRoot, argv = [] }) {
   const args = Array.isArray(argv) ? argv : [];
   const sub = (args[0] ?? '').toLowerCase();
 
-  if (args.length === 0 || HELP_FLAGS.has(sub)) {
+  if (HELP_FLAGS.has(sub)) {
     printUsage();
+    return;
+  }
+  if (args.length === 0) {
+    // W2-A04: no subcommand is a usage error, not a no-op success.
+    printUsage();
+    process.exitCode = 1;
     return;
   }
   if (!SUBCOMMANDS.has(sub)) {

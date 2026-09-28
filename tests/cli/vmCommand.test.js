@@ -148,10 +148,12 @@ describe('ukit vm shadow-run (D-02)', () => {
 
 describe('ukit vm dispatch', () => {
   it('prints usage on no args / help flags', async () => {
-    for (const args of [[], ['--help'], ['help']]) {
+    // W2-A04 (C91-026): bare `ukit vm` is a usage error, not a no-op success —
+    // same convention as telemetry. Explicit help flags still exit 0.
+    for (const [args, code] of [[[], 1], [['--help'], 0], [['help'], 0]]) {
       // eslint-disable-next-line no-await-in-loop
       const res = await runVm(args);
-      expect(res.code).toBe(0);
+      expect(res.code).toBe(code);
       expect(res.stdout).toContain('ukit vm');
       expect(res.stdout).toContain('shadow-run');
     }

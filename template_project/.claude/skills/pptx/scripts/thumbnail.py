@@ -53,6 +53,7 @@ from pptx import Presentation
 # Constants
 THUMBNAIL_WIDTH = 300  # Fixed thumbnail width in pixels
 CONVERSION_DPI = 100  # DPI for PDF to image conversion
+MIN_COLS = 3  # Minimum number of columns
 MAX_COLS = 6  # Maximum number of columns
 DEFAULT_COLS = 5  # Default number of columns
 JPEG_QUALITY = 95  # JPEG compression quality
@@ -89,7 +90,11 @@ def main():
 
     args = parser.parse_args()
 
-    # Validate columns
+    # Validate columns — C90-13: reject below-range values as a clean option
+    # error at argv time so the range(…, cols*(cols+1)) ValueError path in
+    # create_grids() is unreachable.
+    if args.cols < MIN_COLS:
+        parser.error(f"--cols must be between {MIN_COLS} and {MAX_COLS} (got {args.cols})")
     cols = min(args.cols, MAX_COLS)
     if args.cols > MAX_COLS:
         print(f"Warning: Columns limited to {MAX_COLS} (requested {args.cols})")
