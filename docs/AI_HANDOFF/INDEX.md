@@ -14,7 +14,7 @@ Cycle: C88 — deferred CENSUS playbook set (PB-U04/13/14/16/17/18/22/23, sub-pl
 |TASK-C88-004 | orchestrate sub-playbook (autonomous-run) | - | S | pending_review | C88E004 | - | tasks/TASK-C88-004.md |
 |TASK-C88-005 | autopilot-full sub-playbook (release) | - | S | ready | - | - | tasks/TASK-C88-005.md |
 |TASK-C88-006 | autopilot-stack sub-playbook (release) | - | S | ready | - | - | tasks/TASK-C88-006.md |
-|TASK-C88-007 | worktree-cleanup playbook + gated sweep script | - | M | ready | - | - | tasks/TASK-C88-007.md |
+|TASK-C88-007 | worktree-cleanup playbook + gated sweep script | - | M | pending_review | C88E007 | - | tasks/TASK-C88-007.md |
 |TASK-C88-008 | open-pr playbook + seeds/registry-map/dispatch | - | L | ready | - | - | tasks/TASK-C88-008.md |
 
 ## Queued (next cycle)

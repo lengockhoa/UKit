@@ -1615,6 +1615,18 @@ items:
     packs:
       - core
 
+  - id: ukit-index-worktree-sweep-script
+    type: config
+    sourceTemplate: .claude/ukit/index/worktree-sweep.mjs
+    targetPath: .claude/ukit/index/worktree-sweep.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-stale-spec-check-script
     type: config
     sourceTemplate: .claude/ukit/index/stale-spec-check.mjs
