@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-09-28 — C90 full-project bug sweep (read-only audit)
+
+- Re-audited the entire codebase for real execution-path bugs after the C78/C79/C80 fix cycles. 20 new confirmed/high-confidence bugs, each with root cause + evidence, in `docs/AI_HANDOFF/REPORT-C90-bug-sweep.md`. Highlights: `safe-patch.mjs` `$`-substitution corrupts patch output (C90-01); `block-dangerous` quote-concat bypass `r''m -rf` (C90-04); hook-input salvage flat key-scan returns wrong nested field → deny gates fail open on truncated payloads (C90-14); `handoff-model-guard` `TASK-\d+` regex never matches `TASK-Cxx-NNN` → push gate inert (C90-12); `memory promote` wipes docs/MEMORY.md on non-ENOENT read error (C90-11); template↔installed drift (C90-06/07/18); generated git hook runs full index rebuild synchronously with no timeout (C90-17).
+- Method: 2 waves × 6 slice scouts + orchestrator verification of every claim; rejected candidates recorded in the report.
+
 ## 2026-09-28 — C89-007 golden eval + rollout verdict (final wave)
 
 - `scripts/bench/subagent-orchestrator-eval.mjs`: pure `evaluateSubagentOrchestrator` replays frozen-corpus runs per arm and gates through the existing `computeGateComparison` per task class — `evaluation.js` needed no extension. Verdict GO/NO_GO/INCOMPARABLE; NO_GO beats INCOMPARABLE beats GO; critical defect is an independent blocker — savings never overrides quality.

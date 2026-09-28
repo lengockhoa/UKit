@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Execute queued blueprint subagent-orchestrator (SO-001..007) + advisory-turn stop-gate hotfix; empty the queue.
+Goal: Full-project re-audit for real execution-path bugs (>=20 if evidence supports); read-only, no fixes.
 Base: main
 Phase: done
-Cursor: cycle-89 complete — 8/8 approved (1 fix round), blueprint consumed to archive/blueprints/, queue empty
-Next: measure C85-C89 GO criteria on live usage; SO-008/009 stay deferred pending eval evidence
-ExitPredicate: all(index:all-done, git:clean, file-exists:docs/AI_HANDOFF/archive/blueprints/subagent-orchestrator/PLAN.md)
-QuietScans: 2/2
+Cursor: cycle-90 complete — 20 bugs confirmed in REPORT-C90-bug-sweep.md; audit was read-only so no tasks queued
+Next: triage REPORT-C90 into fix tasks (queue the highs first: C90-01, C90-04, C90-08, C90-11, C90-12, C90-14)
+ExitPredicate: all(file-exists:docs/AI_HANDOFF/REPORT-C90-bug-sweep.md, git:clean)
+QuietScans: 1/2
