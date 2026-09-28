@@ -5,6 +5,12 @@ import os from 'node:os';
 import { runMemory } from '../../src/cli/commands/memory.js';
 import { listMemoryItems, proposePatternCandidate } from '../../src/core/memory/store.js';
 import { getRecord, queryRecords } from '../../src/core/memory/storeV2.js';
+import { resolveProjectIdentity } from '../../src/core/memory/projectIdentity.js';
+
+// Mints the registry entry `ukit install` creates (M01-05). Needed by tests
+// asserting repo-bound memory reads: C92-C-03 made read commands mint
+// implicitly — fixtures now opt in explicitly, matching a post-install project.
+const mintIdentity = () => resolveProjectIdentity(tmpDir, { homeDir });
 
 let tmpDir;
 let homeDir;
@@ -114,6 +120,7 @@ describe('runMemory', () => {
   });
 
   it('searches memory by content', async () => {
+    await mintIdentity();
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
       output.push(args.join(' '));
@@ -153,6 +160,7 @@ describe('runMemory', () => {
   });
 
   it('recalls a compact previous-context block for a task', async () => {
+    await mintIdentity();
     const output = [];
     const logSpy = vi.spyOn(console, 'log').mockImplementation((...args) => {
       output.push(args.join(' '));
@@ -172,6 +180,7 @@ describe('runMemory', () => {
   });
 
   it('compacts long memory recall snippets while preserving anchor decisions and actions', async () => {
+    await mintIdentity();
     await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'memory', 'projects', 'demo-project.json'), JSON.stringify({
       id: 'demo-project',
       name: 'demo-project',
@@ -233,6 +242,20 @@ describe('runMemory', () => {
     await expect(
       runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql status flow'] }),
     ).rejects.toThrow('Memory recall is disabled');
+  });
+
+  it('C92-C-03: recall is read-only — it must not create the project registry', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    try {
+      await runMemory({ projectRoot: tmpDir, homeDir, argv: ['recall', 'postgresql status flow'] });
+    } finally {
+      logSpy.mockRestore();
+    }
+    // identity resolution runs under the sandboxed homeDir — a mint here would
+    // create <home>/.ukit/storage/projects/registry.json (the auditor's repro).
+    await expect(
+      fs.stat(path.join(homeDir, '.ukit', 'storage', 'projects', 'registry.json')),
+    ).rejects.toThrow();
   });
 
   it('does not recall unrelated project memory into the current project', async () => {
@@ -742,6 +765,7 @@ describe('runMemory', () => {
   // ---- TASK-004 (M05-01, FR-007): MemoryHit provenance on CLI output ----
 
   it('search prints id — snippet [tag] (kind:locator) for evidenced v2 records', async () => {
+    await mintIdentity();
     const { addRecord } = await import('../../src/core/memory/storeV2.js');
     const { fileFingerprint } = await import('../../src/core/memory/memoryFreshness.js');
 

@@ -123,6 +123,58 @@ afterEach(async () => {
   await fs.rm(tmpDir, { recursive: true, force: true });
 });
 
+const REGISTRY_REL = path.join('.ukit', 'storage', 'projects', 'registry.json');
+
+// C92-C-03 — `ukit status` is documented read-only but used to mint a project
+// identity into the global registry (and bind the project's basename as an
+// alias). buildStatusReport reads os.homedir(), so HOME is stubbed.
+describe('runStatus — read-only registry contract', () => {
+  it('does not create or modify the project registry', async () => {
+    const homeDir = path.join(tmpDir, 'home');
+    await fs.mkdir(homeDir, { recursive: true });
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(homeDir);
+    try {
+      await captureStatus();
+    } finally {
+      homedirSpy.mockRestore();
+    }
+    await expect(fs.stat(path.join(homeDir, REGISTRY_REL))).rejects.toThrow();
+    await expect(fs.stat(path.join(homeDir, '.ukit'))).rejects.toThrow();
+  });
+
+  it('still reports the project name when an identity already exists', async () => {
+    const homeDir = path.join(tmpDir, 'home');
+    const realRoot = await fs.realpath(tmpDir);
+    await fs.mkdir(path.join(homeDir, '.ukit', 'storage', 'projects'), { recursive: true });
+    const registry = {
+      schemaVersion: 1,
+      projects: {
+        prj_aaaaaaaaaaaaaaaa: {
+          roots: [realRoot],
+          gitCommonDirs: [],
+          aliases: ['demo-project'],
+          createdAt: '2026-01-01T00:00:00.000Z',
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      },
+      aliasIndex: { 'demo-project': ['prj_aaaaaaaaaaaaaaaa'] },
+    };
+    const regPath = path.join(homeDir, REGISTRY_REL);
+    await fs.writeFile(regPath, JSON.stringify(registry, null, 2));
+    const before = await fs.readFile(regPath, 'utf8');
+
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(homeDir);
+    let output;
+    try {
+      output = await captureStatus();
+    } finally {
+      homedirSpy.mockRestore();
+    }
+    expect(output).toContain('Project:        demo-project');
+    expect(await fs.readFile(regPath, 'utf8')).toBe(before);
+  });
+});
+
 describe('runStatus', () => {
   it('prints a runtime summary from shared ukit storage', async () => {
     const output = [];

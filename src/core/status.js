@@ -138,6 +138,8 @@ export async function buildStatusReport(projectRoot) {
     throw new Error('Shared UKit runtime not found. Run `ukit install` first.');
   }
 
+  // C92-C-03: read-only — detectProjectContext defaults to mint:false, so this
+  // reports an existing identity but never creates/modifies the registry.
   const projectContext = await detectProjectContext(projectRoot);
   const config = await loadRuntimeConfig(projectRoot);
   const compactHistory = normalizeCompactEntries(await readStatusJson(runtimePaths.compactHistoryPath));

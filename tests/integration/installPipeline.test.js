@@ -7451,6 +7451,131 @@ export async function getIndexArtifactGeneratedAt() {
     expect(combined).not.toContain('Antigravity');
   });
 });
+describe('project identity registry — C92-C-03/C-04', { timeout: 60_000 }, () => {
+  const registryPath = (homeDir) =>
+    path.join(homeDir, '.ukit', 'storage', 'projects', 'registry.json');
+  const pcFor = (root) => ({
+    ...pathConfig(),
+    projectRoot: root,
+    installMetaPath: path.join(root, '.claude', 'ukit', '.ukit', 'install.json'),
+    backupRoot: path.join(root, '.claude', 'ukit', '.ukit', 'backups'),
+  });
+
+  it('case 1: a real install still mints and re-resolves the same identity', async () => {
+    const homeDir = path.join(tmpDir, 'install-home');
+    // os.homedir stubbed to a third dir so a regressed pipeline can never leak
+    // the mint into the real home registry (C92-C-04 trap).
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(path.join(tmpDir, 'env-home'));
+    try {
+      await runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: false,
+        homeDir,
+      });
+    } finally {
+      homedirSpy.mockRestore();
+    }
+
+
+    const first = JSON.parse(await fs.readFile(registryPath(homeDir), 'utf8'));
+    const realRoot = await fs.realpath(tmpDir);
+    const idsFirst = Object.keys(first.projects);
+    expect(idsFirst).toHaveLength(1);
+    expect(first.projects[idsFirst[0]].roots).toContain(realRoot);
+
+    await runInstallPipeline({
+      packageVersion: '0.1.0-test',
+      pathConfig: pathConfig(),
+      dryRun: false,
+      homeDir,
+    });
+
+    const second = JSON.parse(await fs.readFile(registryPath(homeDir), 'utf8'));
+    expect(Object.keys(second.projects)).toEqual(idsFirst);
+  });
+
+  it('case 2: dryRun (ukit diff) writes nothing to the user layer', async () => {
+    const homeDir = path.join(tmpDir, 'diff-home');
+    // C92-C-04 guard: without stubbing os.homedir, a "no writes" assertion on
+    // homeDir alone passes vacuously while the mint lands in the real home.
+    const defaultHome = path.join(tmpDir, 'diff-default-home');
+    await fs.mkdir(homeDir, { recursive: true });
+
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(defaultHome);
+    try {
+      await runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: true,
+        homeDir,
+      });
+    } finally {
+      homedirSpy.mockRestore();
+    }
+
+    // Auditor's repro: registry.json was the only file created in the whole
+    // sandboxed home tree — assert the tree itself never appears.
+    await expect(fs.stat(registryPath(homeDir))).rejects.toThrow();
+    await expect(fs.stat(path.join(homeDir, '.ukit'))).rejects.toThrow();
+    await expect(fs.stat(registryPath(defaultHome))).rejects.toThrow();
+    await expect(fs.stat(path.join(defaultHome, '.ukit'))).rejects.toThrow();
+  });
+
+  it('case 6: homeDir isolates the identity write away from os.homedir()', async () => {
+    const paramHome = path.join(tmpDir, 'param-home');
+    const envHome = path.join(tmpDir, 'env-home');
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(envHome);
+    try {
+      await runInstallPipeline({
+        packageVersion: '0.1.0-test',
+        pathConfig: pathConfig(),
+        dryRun: false,
+        homeDir: paramHome,
+      });
+    } finally {
+      homedirSpy.mockRestore();
+    }
+
+    await expect(fs.stat(registryPath(paramHome))).resolves.toBeDefined();
+    await expect(fs.stat(registryPath(envHome))).rejects.toThrow();
+  });
+
+  it('case 8: two installs racing one registry do not lose an entry', async () => {
+    const homeDir = path.join(tmpDir, 'race-home');
+    const rootA = path.join(tmpDir, 'race-a');
+    const rootB = path.join(tmpDir, 'race-b');
+    await fs.mkdir(rootA, { recursive: true });
+    await fs.mkdir(rootB, { recursive: true });
+
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(path.join(tmpDir, 'race-env-home'));
+    try {
+      await Promise.all([
+        runInstallPipeline({
+          packageVersion: '0.1.0-test',
+          pathConfig: pcFor(rootA),
+          dryRun: false,
+          homeDir,
+        }),
+        runInstallPipeline({
+          packageVersion: '0.1.0-test',
+          pathConfig: pcFor(rootB),
+          dryRun: false,
+          homeDir,
+        }),
+      ]);
+    } finally {
+      homedirSpy.mockRestore();
+    }
+
+    const registry = JSON.parse(await fs.readFile(registryPath(homeDir), 'utf8'));
+    const roots = Object.values(registry.projects).flatMap((p) => p.roots ?? []);
+    expect(roots).toEqual(
+      expect.arrayContaining([await fs.realpath(rootA), await fs.realpath(rootB)]),
+    );
+  });
+});
+
 
 describe('PROJECT_IMPORTANT.md seed-once semantics (TASK-040)', { timeout: 60_000 }, () => {
   const SEED_PATH = 'PROJECT_IMPORTANT.md';

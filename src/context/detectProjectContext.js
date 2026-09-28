@@ -11,7 +11,7 @@ function inferProjectName(projectRoot, packageJson) {
   return path.basename(projectRoot);
 }
 
-export async function detectProjectContext(projectRoot, { homeDir } = {}) {
+export async function detectProjectContext(projectRoot, { homeDir, mint = false } = {}) {
   const packageJsonPath = path.join(projectRoot, 'package.json');
   // A corrupt package.json must degrade to basename naming, not crash the
   // status/memory CLIs with a raw SyntaxError.
@@ -19,8 +19,13 @@ export async function detectProjectContext(projectRoot, { homeDir } = {}) {
 
   // Identity resolution must never break context detection: any resolver
   // failure degrades to `id: null` (SPEC §10 — deny-by-default downstream).
-  const identity = await resolveProjectIdentity(projectRoot, { homeDir })
+  // C92-C-03: `mint` defaults to false (fail-closed). Read-only commands
+  // (`ukit diff`, `ukit status`, `ukit memory list/recall`, `ukit self-improve`)
+  // must never create/modify ~/.ukit/storage/projects/registry.json or bind a
+  // generic alias — only `ukit install` opts in via `mint: !dryRun`.
+  const identity = await resolveProjectIdentity(projectRoot, { homeDir, mint })
     .catch(() => null);
+
 
   return {
     project: {

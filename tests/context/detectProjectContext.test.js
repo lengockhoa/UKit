@@ -1,13 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { detectProjectContext } from '../../src/context/detectProjectContext.js';
+import { resolveProjectIdentity } from '../../src/core/memory/projectIdentity.js';
 
 let tmpDir;
+let homeDir;
 
 beforeEach(async () => {
   tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-ctx-'));
+  homeDir = path.join(tmpDir, 'home');
 });
 
 afterEach(async () => {
@@ -117,6 +120,57 @@ describe('detectProjectContext — package manager inference', () => {
     expect(ctx.runtime.packageManager).toBe('bun');
   });
 });
+describe('detectProjectContext — identity read-only contract (C92-C-03/C-04)', () => {
+  const registryPath = () =>
+    path.join(homeDir, '.ukit', 'storage', 'projects', 'registry.json');
+
+  it('case 2/5: resolves read-only by default — no registry write, no alias binding', async () => {
+    // Auditor's repro: a read from a generic subdirectory claims its basename
+    // as an alias today. Read-only by contract → nothing under the sandboxed
+    // home may be created.
+    const subdir = path.join(tmpDir, 'repo', 'src');
+    await fs.mkdir(subdir, { recursive: true });
+
+    const ctx = await detectProjectContext(subdir, { homeDir });
+    expect(ctx.project.id).toBeNull();
+    await expect(fs.stat(registryPath())).rejects.toThrow();
+    await expect(fs.stat(path.join(homeDir, '.ukit'))).rejects.toThrow();
+  });
+
+  it('case 4: reports an existing registry identity without rewriting the registry', async () => {
+    const minted = await resolveProjectIdentity(tmpDir, { homeDir, mint: true });
+    expect(minted.projectId).toMatch(/^prj_/);
+    const before = await fs.readFile(registryPath(), 'utf8');
+
+    const ctx = await detectProjectContext(tmpDir, { homeDir });
+    expect(ctx.project.id).toBe(minted.projectId);
+    expect(await fs.readFile(registryPath(), 'utf8')).toBe(before);
+  });
+
+  it('case 6: forwards homeDir so an opt-in mint stays inside the sandboxed home', async () => {
+    const envHome = path.join(tmpDir, 'env-home');
+    const homedirSpy = vi.spyOn(os, 'homedir').mockReturnValue(envHome);
+    try {
+      const ctx = await detectProjectContext(tmpDir, { homeDir, mint: true });
+      expect(ctx.project.id).toMatch(/^prj_[0-9a-f]{16}$/);
+    } finally {
+      homedirSpy.mockRestore();
+    }
+
+    await expect(fs.stat(registryPath())).resolves.toBeDefined();
+    await expect(
+      fs.stat(path.join(envHome, '.ukit', 'storage', 'projects', 'registry.json')),
+    ).rejects.toThrow();
+  });
+
+  it('case 1 shape: mint: true still mints a stable id across calls (install opt-in)', async () => {
+    const first = await detectProjectContext(tmpDir, { homeDir, mint: true });
+    const second = await detectProjectContext(tmpDir, { homeDir, mint: true });
+    expect(first.project.id).toMatch(/^prj_[0-9a-f]{16}$/);
+    expect(second.project.id).toBe(first.project.id);
+  });
+});
+
 
 describe('detectProjectContext — runtime info', () => {
   it('includes os platform', async () => {

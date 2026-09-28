@@ -390,7 +390,10 @@ export async function runInstallPipeline({
 
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stackContext = await detectStack(pathConfig.projectRoot);
-  const projectContext = await detectProjectContext(pathConfig.projectRoot);
+  // C92-C-03/C-04: mint only on a real install (ukit diff runs this pipeline
+  // with dryRun: true) and thread homeDir so sandboxed callers never touch the
+  // caller's real home registry.
+  const projectContext = await detectProjectContext(pathConfig.projectRoot, { homeDir, mint: !dryRun });
   const providerContext = await detectProviders(pathConfig.projectRoot);
   // FR-004 — feeds the omp.evalApproval render variable. Missing/invalid config
   // degrades to defaults (allowUnsafeEval: false) inside loadRuntimeConfig, so
