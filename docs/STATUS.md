@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-28
-- Updated by: playbook backlog BL-013..BL-033 closed (C85/C86/C87 complete)
+- Last meaningful update: 2026-09-29
+- Updated by: v3.4.3 shipped — C91–C93 bug-sweep (42 fixes) + output "Tee log:" label fix
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,17 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+**2026-09-29 — v3.4.3 shipped; C91–C93 bug-sweep complete (42 fixes).**
+C91 (26) + C92 (13) + C93 (3) closed the confirmed-bug backlog: deny-gate
+bypasses (quote/splice/IFS, compact operands), install/uninstall data-loss
+paths (typed InstallMetadataError, corrupt-ledger refusal), agentRuntime
+supervision (pgid kill, cancel_pending, dead recovery branch), index/codeintel
+integrity+freshness, telemetry durability, routing floors, model-tier guard
+override anchor. npm staged-E409 burned 3.4.2/3.4.4 → settled on 3.4.3
+(parity verified). Follow-up fix `8e63f9bf`: recovery hint renamed
+`Full output:` → `Tee log:` (omp artifact:// misread). Open only:
+SO-008/SO-009 (evidence-gated on C89-007), GO criteria measurement.
 
 **2026-09-28 — Playbook backlog BL-013..BL-033 CLOSED (C85+C86+C87).**
 All three handoff-fullstack cycles shipped same-day: C85 6/6 (bounded
