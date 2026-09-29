@@ -2,6 +2,25 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.2 - 2026-09-29
+
+**Bug-sweep cycles C91–C93 — 42 fixes.** Handoff cycles C91 (26), C92 (13) and
+C93 (3) closed the confirmed-bug backlog across deny-gates, install/uninstall
+data-loss paths, agent-runtime supervision, index integrity, codeintel
+freshness, telemetry durability, routing floors, and runtime CLI locking.
+
+- Deny gates: quote/splice/IFS bypasses and compact `-c`/`eval` operand
+  recursion in the PreToolUse guards (templateHooks + audit tests).
+- Install/uninstall: typed `InstallMetadataError` on corrupt `install.json`
+  (doctor), uninstall refuses corrupt/unreadable ledger instead of silently
+  proceeding, plus other destructive-path hardening.
+- agentRuntime: supervisor pgid kill-target fix, `cancel_pending` edge,
+  dead `recovery.js` cancelled-branch removal.
+- Index/codeintel: integrity checks, freshness/retrieval guards.
+- Handoff machinery: model-tier guard override anchor (task-file declaration +
+  `.ukit/storage/tier-override` marker), Release Policy mirror restored into
+  root `CLAUDE.md`/`AGENTS.md`.
+
 ## 3.4.1 - 2026-09-28
 
 Republish of 3.4.0 — npm staged-version E409 limbo (same content, version bump only).
