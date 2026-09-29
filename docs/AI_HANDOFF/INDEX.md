@@ -55,7 +55,7 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C92-003 | compact advisory never fires: threshold clamp | - | M | pending_review | - | - | tasks/TASK-C92-003.md |
 |TASK-C92-004 | codeintel freshness: non-git manifest cap | - | M | pending_review | - | - | tasks/TASK-C92-004.md |
 |TASK-C92-005 | codeintel compiler: unguarded out-of-tree reads | - | M | pending_review | - | - | tasks/TASK-C92-005.md |
-|TASK-C92-006 | codeintel retrieval: path gate disabled by half-stale index | - | L | pending_review | - | - | tasks/TASK-C92-006.md |
+|TASK-C92-006 | codeintel retrieval: path gate disabled by half-stale index | - | L | approved_minor | unic/bao-opus | 2026-09-29 | tasks/TASK-C92-006.md |
 |TASK-C92-007 | index artifact integrity: one-sided build lock | - | M | pending_review | - | - | tasks/TASK-C92-007.md |
 |TASK-C92-008 | fix-loop escalation fails open: persisted report | - | M | pending_review | - | - | tasks/TASK-C92-008.md |
 |TASK-C92-009 | worktree sweep: stalled git status aborts sweep | - | M | pending_review | - | - | tasks/TASK-C92-009.md |

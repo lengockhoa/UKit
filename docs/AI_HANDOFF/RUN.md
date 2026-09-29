@@ -1,8 +1,8 @@
 Command: handoff-fullstack
 Goal: Finish ALL pending handoff tasks (C91 26 + C92 13), then clean docs — zero pending tasks.
 Base: main
-Phase: R2
-Cursor: implementation complete — 39/39 PASS committed (waves 1-2); review batches starting
-Next: code-reviewer per task, 2 parallel: C91-001+002, 003+004, 005+006, 007+008, 009+010, 011+012, 013+014, 015+016, 017+018, 019+020, 021+022, 023+024, 025+026, then C92-001..013 pairs; verdicts appended to task files; R4.5 fix loop on changes_requested; R5 push; Phase F docs+archive
+Phase: R4.5
+Cursor: reviews so far — approved: C91-001/002/004/005(r2)/006/010/011; fixed round1: C91-003, 007, 008, 009 (need re-review); rate-limit killed RevC91012/13/14/15/16/17 — respawning
+Next: re-review C91-003+007+008+009; review C91-012..026 then C92-001..013 pairs (max 2-3 parallel); then R5 push; Phase F docs+archive
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2

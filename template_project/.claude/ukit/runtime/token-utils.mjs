@@ -370,11 +370,13 @@ function buildCompactedContextLines(
     forceFirstCount = 0,
   } = {},
 ) {
+  const hardTokenCap = Math.max(maxTokens, Math.ceil(maxTokens * 2));
   const sourceLines = Array.isArray(lines) ? lines : [];
   const selected = [];
   const seen = new Set();
   let usedTokens = 0;
   let nonEmptyCount = 0;
+  let forcedRemaining = forceFirstCount;
 
   for (const line of sourceLines) {
     const compressed = compressLine(line);
@@ -388,20 +390,37 @@ function buildCompactedContextLines(
     }
 
     const tokens = estimateTokenCount(compressed);
-    const forceLine = nonEmptyCount < forceFirstCount;
-    const wouldOverflow = selected.length > 0 && (usedTokens + tokens) > maxTokens;
+    // Forced lines (header + anchors) are the first `forceFirstCount` distinct
+    // non-empty source lines: they bypass the line cap and the soft token budget —
+    // dropping a forced anchor would silently break the anchor contract this
+    // function exists to enforce. The quota is consumed on the candidate itself,
+    // whether or not it fits, so a dropped forced anchor never slides its slot
+    // onto a following content line.
+    const forceLine = forcedRemaining > 0;
+    if (forceLine) {
+      forcedRemaining -= 1;
+    }
     const wouldExceedLines = nonEmptyCount >= maxLines;
 
-    if (!forceLine && (wouldOverflow || wouldExceedLines)) {
-      break;
-    }
-    if (forceLine && wouldExceedLines) {
+    if ((!forceLine && wouldExceedLines) || (!forceLine && selected.length > 0 && (usedTokens + tokens) > maxTokens)) {
       break;
     }
 
-    selected.push(compressed);
+    const selectedLine = forceLine && (usedTokens + tokens) > hardTokenCap
+      ? truncateToTokenBudget(compressed, hardTokenCap - usedTokens)
+      : compressed;
+    const selectedTokens = estimateTokenCount(selectedLine);
+
+    // A forced line whose remaining slice of hardTokenCap is empty used to break
+    // the loop, dropping every anchor after it. Keep going so later anchors still
+    // get their chance — the caller reports whichever anchors never landed.
+    if (!selectedLine) {
+      continue;
+    }
+
+    selected.push(selectedLine);
     seen.add(dedupeKey);
-    usedTokens += tokens;
+    usedTokens += selectedTokens;
     nonEmptyCount += 1;
   }
 
@@ -418,6 +437,13 @@ function findMissingAnchors(text, anchorLines) {
     const compressed = compressLine(line).toLowerCase();
     return compressed && !normalizedText.includes(compressed);
   });
+}
+
+function truncateToTokenBudget(line, maxTokens) {
+  if (maxTokens <= 0) return '';
+  const maxChars = Math.max(1, (maxTokens * 4) - 4);
+  const value = String(line ?? '');
+  return value.length <= maxChars ? value : `${value.slice(0, Math.max(1, maxChars - 1)).trimEnd()}…`;
 }
 
 function normalizePromptCacheEntry(entry) {

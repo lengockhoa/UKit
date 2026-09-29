@@ -34,7 +34,12 @@ describe('compact threshold planning', () => {
   });
 
   it('derives a soft threshold and a 60% higher hard threshold', async () => {
+    // No projectRoot would read this repo's ambient context-capacity.json and
+    // clamp the pair under the negotiated 100k cap — pin an isolated root so
+    // the shipped-tuning path is deterministic (same pattern as the shipped
+    // fallback case below).
     expect(await buildCompactThresholds({
+      projectRoot: '/nonexistent-ukit-test-root',
       compact: {
         tokenThreshold: 100_000,
       },

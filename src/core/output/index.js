@@ -1081,7 +1081,12 @@ export function compressToolOutput({
         maxLines,
         forceFirstCount: Math.min(1 + anchorLines.length, 5),
       }).join('\n').trim();
-      validationMode = 'forced-anchors';
+      // Same contract as compactContextBlock: 'forced-anchors' must mean every
+      // anchor is present — re-validate and report the shortfall instead of
+      // claiming an anchor-complete summary that dropped the tail anchors.
+      validationMode = findMissingAnchors(summary, anchorLines).length === 0
+        ? 'forced-anchors'
+        : 'anchor-shortfall';
     }
   }
 

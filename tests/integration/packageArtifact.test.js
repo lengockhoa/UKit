@@ -472,7 +472,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C84–C89 backlog waves (same wave attribution as the packed raise above):
     //   measured unpacked 9,877,983 (769,983 over 9,108,000). Raise once with
     //   ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(9_980_000);
+    // + C91+C92 bug-fix wave (39 handoff tasks): measured unpacked 10,025,802
+    //   (45,802 over 9,980,000). Raise once with ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_130_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
