@@ -322,6 +322,15 @@ describe('sensitive-data-guard.mjs — W2-D03 bash evasion regression', () => {
     'cat${IFS}.env',
     'cat$IFS.env',
     'X="a b" cat .env',
+    // R4.5 fix round 3: compact -c/eval command strings — no literal
+    // whitespace or quote marks inside the operand, so the old gate skipped
+    // the inner scan entirely while the shell still read the file.
+    "bash -c 'cat<.env'",
+    "bash -c 'cat${IFS}.env'",
+    'bash -c cat\\ .env',
+    "eval 'cat<.env'",
+    "eval 'cat${IFS}.env'",
+    'eval cat\\ .env',
   ];
 
   it('runHook denies every evasion shape with code 2', async () => {

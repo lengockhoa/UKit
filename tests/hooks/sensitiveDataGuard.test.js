@@ -400,6 +400,27 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
     }
   });
 
+  // R4.5 fix-round-3 regression (critical finding): a shell -c / eval operand
+  // was only scanned when it carried literal whitespace or quote marks, so
+  // compact inner commands (redirect / ${IFS} / escaped space) bypassed.
+  it('denies compact command strings inside -c and eval operands', () => {
+    for (const command of [
+      "bash -c 'cat<.env'",
+      "sh -c 'cat<.env'",
+      "bash -c 'cat${IFS}.env'",
+      'bash -c cat\\ .env',
+      "bash -c 'cat\\ .env'",
+      "eval 'cat<.env'",
+      "eval 'cat${IFS}.env'",
+      'eval cat\\ .env',
+      "eval 'cat\\ .env'",
+      "su root -c 'cat<.env'",
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
   it('still allows benign quoting, parameter expansion and substitutions', () => {
     for (const command of [
       'cat README.md',

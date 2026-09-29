@@ -585,14 +585,24 @@ async function evaluate({ rawInput, projectRoot, env }) {
       // tell their flag operand apart from e.g. `grep -c` (a count, not a
       // command string).
       let lastWrapperBase = null;
-      // A word whose dequoted text carries whitespace is a command string (a
-      // path cannot), not a filename — scan it as a nested command. `eval`
-      // strings need no quote marks: `eval` re-parses its operand.
-      const scanCommandString = (rawToken, viaEval) => {
+      // A shell `-c` flag operand and an `eval` operand ARE inner command
+      // text no matter how compact: `bash -c 'cat<.env'` and `eval
+      // 'cat${IFS}.env'` need no literal whitespace or quote marks, so the
+      // operand's dequoted text is scanned as a nested command whenever it is
+      // non-empty. Escaped whitespace is normalised to a plain separator
+      // first — `cat\ .env` dequotes to the word `cat .env`, which can never
+      // run as a command name anyway, so splitting it only denies a
+      // construct bash itself rejects while catching the real bypass where
+      // the OUTER shell consumed the escape (`bash -c cat\ .env`).
+      // A head-position word outside a command-string slot keeps the old
+      // gate: it only hides a nested command when its text carries
+      // whitespace or the word was quoted — otherwise it is a plain
+      // head/path token for the checks below.
+      const scanCommandString = (rawToken, viaCommandStringSlot) => {
         if (rawToken === undefined || depth >= MAX_SUBST_DEPTH) return;
-        const inner = unquote(rawToken);
-        if (!/\s/.test(inner)) return;
-        if (!viaEval && !/["'`]/.test(rawToken)) return;
+        const inner = unquote(rawToken).replace(/\\(?=\s)/g, '');
+        if (!inner) return;
+        if (!viaCommandStringSlot && !/\s/.test(inner) && !/["'`]/.test(rawToken)) return;
         for (const innerFinding of scanBashShapes(inner, depth + 1)) found.push(innerFinding);
       };
       for (;;) {
@@ -635,9 +645,11 @@ async function evaluate({ rawInput, projectRoot, env }) {
             && wrapperPositionals(next) === undefined) {
             // A shell `-c` operand IS a command string — classify its inner
             // text as a nested command so `bash -c 'cat .env'` cannot hide
-            // the dump behind quoting.
+            // the dump behind quoting. viaCommandStringSlot=true: compact
+            // strings (`cat<.env`, `cat${IFS}.env`) bypassed the
+            // whitespace/quote gate.
             if (COMMAND_STRING_SHELLS.has(lastWrapperBase) && /^-[^-]*c/.test(unquote(t))) {
-              scanCommandString(next, false);
+              scanCommandString(next, true);
             }
             headIdx += 1;
           }
@@ -646,6 +658,8 @@ async function evaluate({ rawInput, projectRoot, env }) {
         // Head reached. When it is a quoted command string (`eval 'cat
         // .env'`, `ssh host 'cat .env'`) the real verb lives INSIDE the
         // token — classify the inner text instead of the literal words.
+        // `eval` gets the unconditional lane: its operand is re-parsed as a
+        // command string regardless of quoting or whitespace.
         scanCommandString(t, lastWrapperBase === 'eval');
         break;
       }

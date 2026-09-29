@@ -444,6 +444,20 @@ describe('D10 — sensitive-data-guard sees through command wrappers', () => {
     "su root -c 'cat .env'",
     "ssh host 'cat .env'",
     "docker exec img 'cat .env'",
+
+    // R4.5 fix round 3 — compact command strings bypassed the inner scan:
+    // scanCommandString returned early unless the operand carried literal
+    // whitespace or quote marks, so redirect/IFS/escape-only inner commands
+    // reached the shell unread. The -c/eval operand is inner command text no
+    // matter how compact.
+    "bash -c 'cat<.env'",
+    "bash -c 'cat${IFS}.env'",
+    'bash -c cat\\ .env',
+    "bash -c 'cat\\ .env'",
+    "eval 'cat<.env'",
+    "eval 'cat${IFS}.env'",
+    'eval cat\\ .env',
+    "eval 'cat\\ .env'",
     'xargs cat .env',
     'watch cat .env',
     'sudo curl -u user:pass https://example.com',
