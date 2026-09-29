@@ -24,10 +24,17 @@ export async function installIndexRefreshHooks({ projectRoot }) {
       const existing = await readTextOrEmpty(hookPath);
       const base = existing || '#!/bin/sh\n';
 
-      if (hasCompleteManagedBlock(base)) return 'unchanged';
+      // C91-007 review fix: a COMPLETE block is only 'unchanged' when its content
+      // matches the current generated block byte-for-byte. Pre-C90-17 installs
+      // produced a complete but synchronous, deadline-free block — marker-only
+      // detection would keep counting it 'unchanged' forever and the deadline
+      // fix would never reach exactly the users who already installed.
+      const existingBlock = extractManagedBlock(base);
+      const wanted = buildManagedBlock();
+      if (existingBlock === wanted) return 'unchanged';
 
       const cleanedBase = removeManagedBlockFragments(base);
-      const next = `${cleanedBase.trimEnd()}\n\n${buildManagedBlock()}\n`;
+      const next = `${cleanedBase.trimEnd()}\n\n${wanted}\n`;
       await writeFileAtomic(hookPath, next);
       await fs.chmod(hookPath, 0o755);
       return 'installed';
@@ -86,13 +93,33 @@ function buildManagedBlock() {
     // convention other UKit hooks use. The sleeper kills the node child if it
     // wedges (stalled mount, pathological enumeration); the env var also reaches
     // the child so a deadline-aware script can exit cleanly first.
-    'UKIT_HOOK_DEADLINE_MS="${UKIT_HOOK_DEADLINE_MS:-30000}"',
+    // Non-numeric or empty env values are sanitized to the default (same
+    // ''|*[!0-9]* guard as completion-gate.sh) — otherwise `sleep $((...))`
+    // aborts the killer subshell and the refresh runs unbounded.
+    'case "$UKIT_HOOK_DEADLINE_MS" in \'\'|*[!0-9]*) UKIT_HOOK_DEADLINE_MS=30000 ;; esac',
     'export UKIT_HOOK_DEADLINE_MS',
     'node "$SCRIPT" >/dev/null 2>&1 &',
     'UKIT_REFRESH_PID=$!',
-    '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
+    // The killer sleeps past the deadline before signaling, so the PID was
+    // captured before the delay — a recycled PID is only at risk in the narrow
+    // window after node exits, and `kill -0` closes most of it (kills the
+    // signal if our child is already gone; a recycled PID reused in-window is
+    // a documented theoretical residual).
+    '( sleep $((UKIT_HOOK_DEADLINE_MS / 1000 + 1)) 2>/dev/null; kill -0 "$UKIT_REFRESH_PID" 2>/dev/null && kill -9 "$UKIT_REFRESH_PID" 2>/dev/null ) </dev/null >/dev/null 2>&1 &',
     END,
   ].join('\n');
+}
+
+/**
+ * Extract the complete managed block (BEGIN..END inclusive), or null when the
+ * block is absent, partial, or the markers are misordered.
+ */
+function extractManagedBlock(content) {
+  const beginIndex = content.indexOf(BEGIN);
+  if (beginIndex < 0) return null;
+  const endIndex = content.indexOf(END, beginIndex + BEGIN.length);
+  if (endIndex < 0) return null;
+  return content.slice(beginIndex, endIndex + END.length);
 }
 
 function hasCompleteManagedBlock(content) {
@@ -163,7 +190,7 @@ async function ensureHooksDir(hooksDir) {
       throw new Error();
     }
   } catch {
-    throw new Error('No .git/hooks directory found. Run this inside a git project.');
+    throw new Error(`No git hooks directory found at ${hooksDir}. Run this inside a git project.`);
   }
 }
 

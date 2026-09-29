@@ -45,6 +45,40 @@ describe('index git hooks', () => {
     expect(count).toBe(1);
   });
 
+  it('replaces a complete pre-fix hook block on upgrade instead of counting it unchanged', async () => {
+    // C91-007 review fix: a hook block installed by the pre-C90-17 version is
+    // COMPLETE (both markers present) but synchronous and deadline-free. A
+    // marker-only completeness check counts it 'unchanged', so ukit install /
+    // upgrade never delivers the deadline fix to existing users. Install must
+    // compare the whole managed block and rewrite stale content.
+    const staleBlock = [
+      '# UKit index auto-refresh (begin)',
+      'ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0',
+      'SCRIPT="$ROOT/.claude/ukit/index/refresh-index.mjs"',
+      '[ -f "$SCRIPT" ] || exit 0',
+      'node "$SCRIPT" >/dev/null 2>&1 || true',
+      '# UKit index auto-refresh (end)',
+    ].join('\n');
+
+    for (const hookName of ['post-commit', 'post-merge', 'post-checkout']) {
+      await fs.writeFile(
+        path.join(tmpDir, '.git', 'hooks', hookName),
+        `#!/bin/sh\n\n${staleBlock}\n`,
+        'utf8',
+      );
+    }
+
+    const result = await installIndexRefreshHooks({ projectRoot: tmpDir });
+
+    expect(result.installed).toBe(3);
+    expect(result.unchanged).toBe(0);
+
+    const content = await fs.readFile(path.join(tmpDir, '.git', 'hooks', 'post-commit'), 'utf8');
+    expect(content).toContain('UKIT_HOOK_DEADLINE_MS');
+    expect(content).toMatch(/node "\$SCRIPT"[^\n]*&/);
+    expect((content.match(/UKit index auto-refresh \(begin\)/g) ?? []).length).toBe(1);
+  });
+
   it('repairs a partial managed block instead of appending a duplicate', async () => {
     const hookPath = path.join(tmpDir, '.git', 'hooks', 'post-commit');
     await fs.writeFile(
