@@ -2,6 +2,10 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.3 - 2026-09-29
+
+Republish of 3.4.2 — npm staged-version E409 limbo (same content, version bump only).
+
 ## 3.4.2 - 2026-09-29
 
 **Bug-sweep cycles C91–C93 — 42 fixes.** Handoff cycles C91 (26), C92 (13) and
