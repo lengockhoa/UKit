@@ -432,7 +432,16 @@ describe('D10 — sensitive-data-guard sees through command wrappers', () => {
     'env FOO=1 cat .env',
     'nice -n 10 cat .env',
     "bash -c 'cat .env'",
-    "eval 'cat .env'",
+    // R4.5 fix round 2 — raw-token split kept `'cat .env'` as ONE word, so a
+    // shell `-c` operand / eval operand hid the dump verb inside a quoted
+    // command string. The inner text must be classified as a nested command.
+    'bash -c "cat .env"',
+    "sh -c 'cat .env'",
+    "bash -lc 'cat .env'",
+    "sudo bash -c 'cat .env'",
+    "su root -c 'cat .env'",
+    "ssh host 'cat .env'",
+    "docker exec img 'cat .env'",
     'xargs cat .env',
     'watch cat .env',
     'sudo curl -u user:pass https://example.com',
@@ -467,6 +476,9 @@ describe('D10 — sensitive-data-guard sees through command wrappers', () => {
     'sudo echo hi',
     'ls -la',
     'cat README.md',
+    // R4.5 fix round 2 — a benign inner command string stays allowed.
+    "bash -c 'echo hi'",
+    "eval 'echo done'",
   ])('still allows: %s', async (command) => {
     const verdict = await runSensitiveModule({
       hook_event_name: 'PreToolUse',

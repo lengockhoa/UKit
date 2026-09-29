@@ -564,6 +564,15 @@ async function evaluate({ rawInput, projectRoot, env }) {
         ['do', 0], ['then', 0], ['else', 0], ['elif', 0],
         ['if', 0], ['while', 0], ['until', 0], ['!', 0],
       ]);
+      // Shells whose `-c` flag (also inside a cluster like `-lc`) introduces
+      // a command STRING: `bash -c 'cat .env'` hands the whole inner command
+      // to a child shell, so the operand's dequoted text is scanned as a
+      // nested command rather than classified as a path. `eval` (and remote
+      // wrappers such as `ssh`) carry the command string in the operand
+      // slot instead — that lane is handled at head resolution below.
+      const COMMAND_STRING_SHELLS = new Set([
+        'bash', 'sh', 'zsh', 'dash', 'ksh', 'su', 'sg', 'runuser',
+      ]);
       // Predicates dequote once: tokens are raw, and bash resolves `-n`/`X=v`
       // the same whether or not the word carried quotes.
       const isVerbToken = (t) => DUMP_VERBS.has(unquote(t).replace(/^.*\//, ''));
@@ -572,6 +581,20 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const isFlagToken = (t) => /^-[^-]?|--/.test(unquote(t));
       let headIdx = 0;
       let wrapperPositionalPending = 0;
+      // The wrapper most recently entered in this chain — `bash -c` / `su -c`
+      // tell their flag operand apart from e.g. `grep -c` (a count, not a
+      // command string).
+      let lastWrapperBase = null;
+      // A word whose dequoted text carries whitespace is a command string (a
+      // path cannot), not a filename — scan it as a nested command. `eval`
+      // strings need no quote marks: `eval` re-parses its operand.
+      const scanCommandString = (rawToken, viaEval) => {
+        if (rawToken === undefined || depth >= MAX_SUBST_DEPTH) return;
+        const inner = unquote(rawToken);
+        if (!/\s/.test(inner)) return;
+        if (!viaEval && !/["'`]/.test(rawToken)) return;
+        for (const innerFinding of scanBashShapes(inner, depth + 1)) found.push(innerFinding);
+      };
       for (;;) {
         const t = tokens[headIdx];
         if (t === undefined) break;
@@ -590,6 +613,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
         const positionalCount = wrapperPositionals(t);
         if (positionalCount !== undefined) {
           wrapperPositionalPending = positionalCount;
+          lastWrapperBase = unquote(t).replace(/^.*\//, '');
           // `docker compose <sub> <svc> <cmd>` carries one extra operand (the
           // service) beyond the flat two — `compose` is a sub-CLI, not a
           // subcommand like `exec`.
@@ -609,10 +633,20 @@ async function evaluate({ rawInput, projectRoot, env }) {
             && !isAssignToken(next)
             && !isVerbToken(next)
             && wrapperPositionals(next) === undefined) {
+            // A shell `-c` operand IS a command string — classify its inner
+            // text as a nested command so `bash -c 'cat .env'` cannot hide
+            // the dump behind quoting.
+            if (COMMAND_STRING_SHELLS.has(lastWrapperBase) && /^-[^-]*c/.test(unquote(t))) {
+              scanCommandString(next, false);
+            }
             headIdx += 1;
           }
           continue;
         }
+        // Head reached. When it is a quoted command string (`eval 'cat
+        // .env'`, `ssh host 'cat .env'`) the real verb lives INSIDE the
+        // token — classify the inner text instead of the literal words.
+        scanCommandString(t, lastWrapperBase === 'eval');
         break;
       }
       const effectiveHead = cleanPathToken(tokens[headIdx] ?? '');
