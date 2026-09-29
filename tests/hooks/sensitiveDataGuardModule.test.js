@@ -312,6 +312,16 @@ describe('sensitive-data-guard.mjs — W2-D03 bash evasion regression', () => {
     'cat $(echo .env)',
     'for f in .env; do cat "$f"; done',
     'while read line < .env; do echo "$line"; done',
+    // R4.5 fix round 1: quoted Windows path keeps its backslashes; mid-word
+    // substitution/backtick splices; ${IFS} word-split and quoted assignment.
+    "cat 'C:\\secrets\\.env'",
+    'cat "C:\\secrets\\.env"',
+    'cat .env$(:)',
+    'cat .env$()',
+    'cat .env`:`',
+    'cat${IFS}.env',
+    'cat$IFS.env',
+    'X="a b" cat .env',
   ];
 
   it('runHook denies every evasion shape with code 2', async () => {
@@ -335,6 +345,9 @@ describe('sensitive-data-guard.mjs — W2-D03 bash evasion regression', () => {
       'echo $(date +%H)',
       "echo '$(cat .env)'",
       'for f in src/*.ts; do wc -l "$f"; done',
+      'cat docs/.env.example',
+      'cat -n src/index.js',
+      "cat 'file with space.txt'",
     ]) {
       const r = await runModule(bashPayload(command), { projectRoot: tempRoot });
       expect(r.code, `expected allow for: ${command}`).toBe(0);

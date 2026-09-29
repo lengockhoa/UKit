@@ -1187,6 +1187,7 @@ export function validateRuntimeConfig(config) {
     pushPositiveNumberError(errors, config.memory.maxSessions, 'memory.maxSessions');
     pushPositiveNumberError(errors, config.memory.maxArchivedSessions, 'memory.maxArchivedSessions');
     pushPositiveNumberError(errors, config.memory.maxPatternCandidates, 'memory.maxPatternCandidates');
+    pushBooleanError(errors, config.memory.redactSecrets, 'memory.redactSecrets');
   }
 
   if (!isPlainObject(config.validation)) {

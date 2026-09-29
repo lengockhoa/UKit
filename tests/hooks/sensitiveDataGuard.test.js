@@ -356,6 +356,50 @@ describe('sensitive-data-guard.sh — bash command scanning (PreToolUse Bash)', 
     }
   });
 
+  // R4.5 fix-round-1 regression (reviewer verdict on W2-D03):
+  it('keeps backslashes literal inside quotes — quoted Windows paths still classify', () => {
+    // bash keeps `\` literal inside quotes: 'C:\secrets\.env' is a literal
+    // Windows/git-bash path to a protected file, not an escape sequence.
+    for (const command of [
+      "cat 'C:\\secrets\\.env'",
+      'cat "C:\\secrets\\.env"',
+      "cat 'a b/.env'",
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('blocks substitution spans spliced mid-word onto a protected name', () => {
+    // The shell expands $(:)/$()/'`:`' to the empty string, so `.env$(:)` IS
+    // .env. An edge-only trim left the opener inside the token and missed it.
+    for (const command of [
+      'cat .env$(:)',
+      'cat .env$()',
+      'cat .env`:`',
+      'cat .env`echo `',
+      'cat ".env"$(:)',
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
+  it('splits words the way the shell does — ${IFS} splice and quoted assignment space', () => {
+    // `cat${IFS}.env` word-splits to `cat` + `.env`; `X="a b" cat .env` keeps
+    // the quoted space inside the assignment word so cat resolves as head.
+    for (const command of [
+      'cat${IFS}.env',
+      'cat${IFS:- }.env',
+      'cat$IFS.env',
+      'X="a b" cat .env',
+      "X='a b' cat .env.local",
+    ]) {
+      const result = runHook(bashPayload(command), { projectRoot: tempRoot });
+      expect(result.status, `expected block for: ${command}`).toBe(2);
+    }
+  });
+
   it('still allows benign quoting, parameter expansion and substitutions', () => {
     for (const command of [
       'cat README.md',

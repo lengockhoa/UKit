@@ -221,15 +221,204 @@ async function evaluate({ rawInput, projectRoot, env }) {
   ]);
 
   // W2-D03: token normalisation must mirror what the shell does to a word
-  // before the dump verb sees it — quote characters are removed MID-WORD
-  // (`cat ".e"nv` is literally `cat .env`), backticks delimit substitution,
-  // and an unquoted backslash escapes the next char (`.e\nv` -> `.env`). The
-  // old edge-strip left every splice a free bypass to RC=0.
-  const stripQuotes = (token) => String(token ?? '').replace(/["'`\\]/g, '');
-  // Classification view of a token: spliced quotes gone, plus the edge
-  // punctuation a protected name can hide behind — `$(` openers, closing
-  // `)`/`}`, redirects already split out, list separators.
-  const cleanPathToken = (token) => stripQuotes(token).replace(/^[(${]+/, '').replace(/[)},:;]+$/, '');
+  // before the dump verb sees it. Quote modes are tracked so a QUOTED
+  // backslash stays literal — bash keeps `\` inside quotes, so `'C:\x\.env'`
+  // (Windows/git-bash path) must still classify to `.env` — while an unquoted
+  // `.e\nv` still folds to `.env`. Backticks survive dequoting: they delimit
+  // substitutions, which removeSubstSpans below cuts out of the class view.
+  const DQ_ESCAPABLE = '"$`\\\n';
+  const stripQuotes = (token) => {
+    const src = String(token ?? '');
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === "'") {
+        // Single quotes: fully literal to the next '. Unterminated consumes
+        // the rest (bash would reject; classify the pessimistic view).
+        const end = src.indexOf("'", i + 1);
+        out += src.slice(i + 1, end === -1 ? src.length : end);
+        i = end === -1 ? src.length : end + 1;
+        continue;
+      }
+      if (ch === '"') {
+        // Double quotes: `\` escapes only before " $ ` \ newline; it is
+        // literal otherwise — `"C:\x"` must keep its backslash.
+        i += 1;
+        while (i < src.length && src[i] !== '"') {
+          if (src[i] === '\\' && i + 1 < src.length && DQ_ESCAPABLE.includes(src[i + 1])) {
+            out += src[i + 1];
+            i += 2;
+            continue;
+          }
+          out += src[i];
+          i += 1;
+        }
+        i += 1;
+        continue;
+      }
+      if (ch === '\\') {
+        // Unquoted escape: drops the backslash, keeps the next char.
+        i += 1;
+        if (i < src.length) {
+          out += src[i];
+          i += 1;
+        }
+        continue;
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  };
+  // Substitution spans contribute their EXPANSION, which the scanner cannot
+  // know — classify the word with the span removed (fail-closed: `.env$(:)`,
+  // `.env$()` and `.env`:` splice onto a protected name exactly like the
+  // shell's empty expansion). `$(`/`${` spans are balanced so an inner `)`/`}`
+  // cannot truncate early; an unterminated span consumes the rest. The span's
+  // own body was already scanned by extractSubstBodies, so nothing hides in
+  // the removed text. Unbraced `$name`/`$1`/`$$` refs drop the same way —
+  // `$f.env` is `${f}.env` to the shell.
+  const removeSubstSpans = (token) => {
+    const src = String(token ?? '');
+    let out = '';
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === '$' && (src[i + 1] === '(' || src[i + 1] === '{')) {
+        const open = src[i + 1];
+        const close = open === '(' ? ')' : '}';
+        let depth = 1;
+        let j = i + 2;
+        while (j < src.length && depth > 0) {
+          const b = src[j];
+          if (b === '\\') { j += 2; continue; }
+          if (b === open) depth += 1;
+          if (b === close) depth -= 1;
+          j += 1;
+        }
+        i = j; // unterminated: j === src.length consumes the rest
+        continue;
+      }
+      if (ch === '`') {
+        const end = src.indexOf('`', i + 1);
+        i = end === -1 ? src.length : end + 1;
+        continue;
+      }
+      if (ch === '$') {
+        const name = /^\$[A-Za-z_][A-Za-z0-9_]*|^\$[?@$*#!0-9-]/.exec(src.slice(i));
+        if (name) {
+          i += name[0].length;
+          continue;
+        }
+      }
+      out += ch;
+      i += 1;
+    }
+    return out;
+  };
+  // Classification view of a token: real shell dequote, substitution spans
+  // gone, plus the edge punctuation a protected name can hide behind —
+  // redirects are already split out, list separators trimmed at the edges.
+  const cleanPathToken = (token) =>
+    removeSubstSpans(stripQuotes(token)).replace(/^[(${]+/, '').replace(/[)},:;]+$/, '');
+  // Unquoted ${IFS}/$IFS expansions word-split exactly like whitespace —
+  // `cat${IFS}.env` IS `cat .env` to the shell. Quoted ${IFS} stays inside the
+  // word (a quoted expansion does not split).
+  const IFS_PREFIX = /^\$\{IFS[^}]*\}|^\$IFS(?![A-Za-z0-9_])/;
+  // Quote/IFS/substitution-aware word split. Tokens come back RAW (quotes and
+  // backslashes kept): `X="a b" cat .env` must not hand `"b"` the head slot,
+  // and keeping the quote chars lets stripQuotes re-parse modes correctly.
+  // Substitution spans are appended verbatim so interior spaces cannot split
+  // a word mid-span — extractSubstBodies already scanned their content.
+  const splitShellWords = (segment) => {
+    const src = String(segment ?? '');
+    const tokens = [];
+    let cur = '';
+    let has = false;
+    const flush = () => {
+      if (has) tokens.push(cur);
+      cur = '';
+      has = false;
+    };
+    let i = 0;
+    while (i < src.length) {
+      const ch = src[i];
+      if (ch === "'") {
+        const end = src.indexOf("'", i + 1);
+        cur += src.slice(i, end === -1 ? src.length : end + 1);
+        i = end === -1 ? src.length : end + 1;
+        has = true;
+        continue;
+      }
+      if (ch === '"') {
+        const start = i;
+        i += 1;
+        while (i < src.length && src[i] !== '"') {
+          if (src[i] === '\\' && i + 1 < src.length && DQ_ESCAPABLE.includes(src[i + 1])) {
+            i += 2;
+            continue;
+          }
+          i += 1;
+        }
+        i += 1;
+        cur += src.slice(start, i);
+        has = true;
+        continue;
+      }
+      if (ch === '\\') {
+        cur += src.slice(i, Math.min(i + 2, src.length));
+        i = Math.min(i + 2, src.length);
+        has = true;
+        continue;
+      }
+      if (ch === '<' || ch === '>' || /\s/.test(ch)) {
+        flush();
+        i += 1;
+        continue;
+      }
+      if (ch === '$') {
+        const ifs = IFS_PREFIX.exec(src.slice(i));
+        if (ifs) {
+          // ${IFS}/$IFS is a separator itself — flush, skip the expansion,
+          // keep scanning (it never contributes literal text to a word).
+          flush();
+          i += ifs[0].length;
+          continue;
+        }
+        if (src[i + 1] === '(' || src[i + 1] === '{') {
+          const open = src[i + 1];
+          const close = open === '(' ? ')' : '}';
+          const start = i;
+          let depth = 1;
+          let j = i + 2;
+          while (j < src.length && depth > 0) {
+            const b = src[j];
+            if (b === '\\') { j += 2; continue; }
+            if (b === open) depth += 1;
+            if (b === close) depth -= 1;
+            j += 1;
+          }
+          cur += src.slice(start, j);
+          i = j;
+          has = true;
+          continue;
+        }
+      }
+      if (ch === '`') {
+        const end = src.indexOf('`', i + 1);
+        cur += src.slice(i, end === -1 ? src.length : end + 1);
+        i = end === -1 ? src.length : end + 1;
+        has = true;
+        continue;
+      }
+      cur += ch;
+      i += 1;
+      has = true;
+    }
+    flush();
+    return tokens;
+  };
 
   // W2-D03: `$(…)` and backtick bodies are scanned recursively (bounded by
   // MAX_SUBST_DEPTH so a hostile nest cannot eat the hook deadline). The
@@ -311,7 +500,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
     if (depth < MAX_SUBST_DEPTH) {
       for (const body of extractSubstBodies(command)) {
         for (const inner of scanBashShapes(body, depth + 1)) found.push(inner);
-        for (const rawTok of body.split(/\s+/)) {
+        for (const rawTok of splitShellWords(body)) {
           const cleaned = cleanPathToken(rawTok);
           const kind = classifySecretFile(cleaned);
           if (kind && !pathAllowed(cleaned)) {
@@ -324,17 +513,26 @@ async function evaluate({ rawInput, projectRoot, env }) {
     for (const rawSegment of segments) {
       const segment = rawSegment.trim();
       if (!segment) continue;
-      // `<`/`>` split too: `cat<.env` and `read x < .env` hide the file
-      // behind a redirect operator that whitespace splitting cannot see.
-      const tokens = segment.split(/[\s<>]+/).map(stripQuotes).filter(Boolean);
+      // Shell word semantics: whitespace AND `<`/`>` split words, quoted runs
+      // (`"a b"`), escapes and `${IFS}` separators behave like the shell —
+      // `cat<.env` splits on the redirect and `X="a b" cat .env` keeps the
+      // quoted space inside the assignment word. Tokens stay RAW here —
+      // cleanPathToken/unquote dequote once downstream; dequoting twice would
+      // eat a legit quoted backslash (`'C:\x\.env'` -> `C:x.env` -> miss).
+      // Words that dequote to nothing (`''`) drop so they never land in a
+      // head/arg slot, matching the pre-split filter(Boolean) behavior.
+      const tokens = splitShellWords(segment).filter((t) => stripQuotes(t) !== '');
       if (!tokens.length) continue;
       const head = cleanPathToken(tokens[0]);
+      // Tokens are RAW — quote chars are still on them so downstream helpers
+      // dequote once. Every literal comparison goes through unquote.
+      const unquote = stripQuotes;
 
       if ((head === 'env' || head === 'printenv' || head === 'history') && tokens.length === 1) {
         found.push({ label: `bare \`${head}\` dumps environment/history (may contain tokens)`, value: segment });
         continue;
       }
-      if (head === 'export' && (tokens[1] === '-p' || tokens[1] === '--print')) {
+      if (head === 'export' && (unquote(tokens[1]) === '-p' || unquote(tokens[1]) === '--print')) {
         found.push({ label: 'bare `export -p` dumps all environment variables', value: segment });
         continue;
       }
@@ -366,19 +564,18 @@ async function evaluate({ rawInput, projectRoot, env }) {
         ['do', 0], ['then', 0], ['else', 0], ['elif', 0],
         ['if', 0], ['while', 0], ['until', 0], ['!', 0],
       ]);
-      // Tokens are already fully dequoted at split time; keep the helper for
-      // the basename probes so an unsplit operand still normalises.
-      const unquote = stripQuotes;
+      // Predicates dequote once: tokens are raw, and bash resolves `-n`/`X=v`
+      // the same whether or not the word carried quotes.
       const isVerbToken = (t) => DUMP_VERBS.has(unquote(t).replace(/^.*\//, ''));
       const wrapperPositionals = (t) => WRAPPER_POSITIONALS.get(unquote(t).replace(/^.*\//, ''));
-      const isAssignToken = (t) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(t);
-      const isFlagToken = (t) => /^-[^-]?|--/.test(t);
+      const isAssignToken = (t) => /^[A-Za-z_][A-Za-z0-9_]*=/.test(unquote(t));
+      const isFlagToken = (t) => /^-[^-]?|--/.test(unquote(t));
       let headIdx = 0;
       let wrapperPositionalPending = 0;
       for (;;) {
         const t = tokens[headIdx];
         if (t === undefined) break;
-        if (t === '--') { headIdx += 1; break; }
+        if (unquote(t) === '--') { headIdx += 1; break; }
         if (isAssignToken(t)) { headIdx += 1; continue; }
         if (wrapperPositionalPending > 0 && !isVerbToken(t) && !isFlagToken(t)) {
           // The wrapper's own operand (user/host/duration/image/service), then
@@ -439,7 +636,7 @@ async function evaluate({ rawInput, projectRoot, env }) {
       const LOOP_HEADS = new Set(['for', 'select', 'read', 'done']);
       if (LOOP_HEADS.has(headBase)) {
         const inIdx = headBase === 'for' || headBase === 'select'
-          ? tokens.indexOf('in', headIdx + 1)
+          ? tokens.findIndex((t, idx) => idx > headIdx && unquote(t) === 'in')
           : -1;
         const listStart = inIdx === -1 ? headIdx + 1 : inIdx + 1;
         for (const token of tokens.slice(listStart)) {

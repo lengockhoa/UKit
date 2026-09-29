@@ -603,6 +603,28 @@ describe('memory defaults (TASK-004)', () => {
     expect(validation.valid).toBe(true);
     expect(validation.errors.some((error) => error.includes('autoCapture'))).toBe(false);
   });
+
+  it('rejects a non-boolean memory.redactSecrets (regression: check dropped by C91-008)', () => {
+    const config = buildDefaultRuntimeConfig({ memory: { redactSecrets: 'yes' } });
+
+    const validation = validateRuntimeConfig(config);
+
+    expect(validation.valid).toBe(false);
+    expect(validation.errors).toContain('memory.redactSecrets must be boolean.');
+  });
+
+  it('still accepts boolean memory.redactSecrets alongside maxPatternCandidates', () => {
+    for (const redactSecrets of [true, false]) {
+      const config = buildDefaultRuntimeConfig({
+        memory: { redactSecrets, maxPatternCandidates: 25 },
+      });
+
+      const validation = validateRuntimeConfig(config);
+
+      expect(validation.valid).toBe(true);
+      expect(validation.errors.filter((error) => error.startsWith('memory.'))).toEqual([]);
+    }
+  });
 });
 
 describe('codeIntel SPEC §10 config blocks (TASK-206)', () => {
