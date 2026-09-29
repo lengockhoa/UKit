@@ -3,12 +3,12 @@ import path from 'node:path';
 import {
   cleanupEmptyParents,
   copyFileRawExclusive,
-  readJsonIfExists,
   removeFileOrLinkOnly,
   removeLinkOrDir,
   removeLinkOnly,
   resolveProjectRelativePath,
 } from './fileOps.js';
+import { readInstallMetadata } from './metadata.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
 
@@ -333,12 +333,12 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // An attacker (or confused user) could forge the file to trigger uninstall of
   // the hardcoded managed paths. Requiring 'tool: ukit' ensures the file was
   // written by the UKit installer, not created manually.
-  let installData;
-  try {
-    installData = await readJsonIfExists(installMetaPath);
-  } catch {
-    return { removed: 0, attempted: 0, wasInstalled: false };
-  }
+  // FR-002 (TASK-C93-002): corruption is NOT absence. A malformed ledger rejects
+  // with InstallMetadataError and non-parse fs errors (EISDIR, EACCES, …)
+  // propagate — neither may fall through to the no-install result, which would
+  // report a clean uninstall while orphaning every managed file. Absent file
+  // alone still maps to null → wasInstalled:false.
+  const installData = await readInstallMetadata(installMetaPath);
   if (!installData || installData.tool !== 'ukit') {
     return { removed: 0, attempted: 0, wasInstalled: false };
   }

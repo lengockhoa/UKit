@@ -112,18 +112,6 @@ describe('uninstallUkit — install guard', () => {
     expect(await exists('CLAUDE.md')).toBe(true);
   });
 
-  it('P0-2: rejects forged empty install.json', async () => {
-    const full = path.join(tmpDir, '.claude/ukit/.ukit/install.json');
-    await fs.mkdir(path.dirname(full), { recursive: true });
-    await fs.writeFile(full, '');
-    await createFile('CLAUDE.md');
-
-    const result = await uninstallUkit({ projectRoot: tmpDir });
-
-    expect(result.wasInstalled).toBe(false);
-    expect(await exists('CLAUDE.md')).toBe(true);
-  });
-
   it('proceeds when install.json is valid UKit metadata', async () => {
     await markAsInstalled();
     await createFile('CLAUDE.md');
@@ -1048,5 +1036,100 @@ describe('uninstallUkit — legacy fallback recursive guard (W2-C5)', () => {
       await fs.rm(path.join(tmpDir, '.ukit'), { force: true });
       await fs.rm(externalDir, { recursive: true, force: true });
     }
+  });
+});
+
+// TASK-C93-002 (FR-002) — the install ledger is the ownership record; a corrupt
+// file must never read as "not installed" (that would report a clean uninstall
+// while orphaning every managed file, and a later reinstall would wipe the
+// manifest). `readInstallMetadata` already separates the cases: absent → null,
+// malformed JSON → typed InstallMetadataError, non-parse fs errors keep their
+// own codes (EISDIR, EACCES, …). Uninstall must refuse BEFORE any deletion in
+// both dry-run and real mode.
+describe('uninstallUkit — corrupt install ledger (FR-002)', () => {
+  const installMetaRel = '.claude/ukit/.ukit/install.json';
+
+  async function writeCorruptLedger(content = '{ not valid json') {
+    const full = path.join(tmpDir, installMetaRel);
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, content);
+  }
+
+  it('dry run lists owned path but preserves it; real uninstall removes it', async () => {
+    await markAsInstalled([{ p: 'CLAUDE.md', t: 'config' }]);
+    const claudeAbs = await createFile('CLAUDE.md');
+
+    const dry = await uninstallUkit({ projectRoot: tmpDir, dryRun: true });
+    expect(dry.wasInstalled).toBe(true);
+    expect(dry.wouldRemove).toContain(claudeAbs);
+    expect(await exists('CLAUDE.md')).toBe(true);
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+    expect(result.wasInstalled).toBe(true);
+    expect(await exists('CLAUDE.md')).toBe(false);
+  });
+
+  it('rejects malformed install.json as InstallMetadataError in dry-run and real modes', async () => {
+    await writeCorruptLedger();
+    await createFile('CLAUDE.md');
+
+    for (const dryRun of [true, false]) {
+      await expect(uninstallUkit({ projectRoot: tmpDir, dryRun })).rejects.toMatchObject({
+        name: 'InstallMetadataError',
+        code: 'install_metadata_corrupt',
+      });
+    }
+
+    // Must abort before any deletion — managed file untouched in both modes.
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('rejects an empty install.json as corrupt (empty file is not a missing file)', async () => {
+    await writeCorruptLedger('');
+    await createFile('CLAUDE.md');
+
+    await expect(uninstallUkit({ projectRoot: tmpDir })).rejects.toMatchObject({
+      name: 'InstallMetadataError',
+      code: 'install_metadata_corrupt',
+    });
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('corruption error names install.json and never reports a false no-install', async () => {
+    await writeCorruptLedger('{"tool":"ukit",');
+
+    await expect(uninstallUkit({ projectRoot: tmpDir })).rejects.toThrowError(/install\.json/);
+  });
+
+  it('missing ledger still yields the no-install result and touches nothing', async () => {
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result).toMatchObject({ removed: 0, attempted: 0, wasInstalled: false });
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('foreign-tool ledger still yields the no-install result and touches nothing', async () => {
+    const full = path.join(tmpDir, installMetaRel);
+    await fs.mkdir(path.dirname(full), { recursive: true });
+    await fs.writeFile(full, JSON.stringify({ tool: 'other' }));
+    await createFile('CLAUDE.md');
+
+    const result = await uninstallUkit({ projectRoot: tmpDir });
+
+    expect(result).toMatchObject({ removed: 0, attempted: 0, wasInstalled: false });
+    expect(await exists('CLAUDE.md')).toBe(true);
+  });
+
+  it('propagates non-parse I/O errors unchanged (EISDIR)', async () => {
+    const full = path.join(tmpDir, installMetaRel);
+    await fs.mkdir(full, { recursive: true }); // install.json IS a directory
+    await createFile('CLAUDE.md');
+
+    await expect(uninstallUkit({ projectRoot: tmpDir })).rejects.toMatchObject({
+      code: 'EISDIR',
+    });
+    expect(await exists('CLAUDE.md')).toBe(true);
   });
 });

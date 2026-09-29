@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { runDoctor } from '../../src/cli/commands/doctor.js';
+import { InstallMetadataError } from '../../src/core/metadata.js';
 import { addUserRecord } from '../../src/core/memory/userMemory.js';
 
 const PACKAGE_ROOT = path.resolve(
@@ -1161,5 +1162,83 @@ describe('FR-025 doctor robustness', () => {
     const combined = await captureDoctor();
     expect(combined).toContain('claude settings.json parses');
     expect(process.exitCode).toBe(1);
+  });
+});
+
+// TASK-C93-001 — install.json is the install ledger: corrupt JSON must surface
+// as a typed InstallMetadataError (never a bare SyntaxError), while missing
+// ledgers and real I/O failures keep their existing contracts.
+describe('runDoctor install ledger', () => {
+  const ledgerPath = () => path.join(tmpDir, '.claude', 'ukit', '.ukit', 'install.json');
+
+  it('a valid ledger still drives codex tracked-file inspection', async () => {
+    await seedRuntime();
+    await fs.writeFile(
+      ledgerPath(),
+      JSON.stringify({
+        tool: 'ukit',
+        files: ['.codex/README.md', { p: '.codex/settings.json' }, { p: '.codex/settings.local.json' }],
+      }),
+    );
+    await fs.mkdir(path.join(tmpDir, '.codex'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.codex', 'README.md'), '# codex\n');
+    await fs.writeFile(path.join(tmpDir, '.codex', 'settings.json'), '{}\n');
+    await fs.writeFile(path.join(tmpDir, '.codex', 'settings.local.json'), '{}\n');
+    await fs.writeFile(
+      path.join(tmpDir, 'AGENTS.md'),
+      '## Project Owner Instructions\n\nSee PROJECT_IMPORTANT.md\n\n## Unattended Completion Loop\n',
+    );
+
+    const combined = await captureDoctor();
+
+    expect(combined).toContain('✓  .codex/README.md');
+    expect(combined).toContain('✓  .codex/settings.json');
+    expect(combined).toContain('✓  .codex/settings.local.json');
+    expect(combined).toContain('Codex fallback present');
+    expect(combined).toContain('All checks passed.');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('a corrupt ledger rejects with InstallMetadataError naming install.json', async () => {
+    await seedRuntime();
+    await fs.writeFile(ledgerPath(), '{');
+
+    let thrown;
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(InstallMetadataError);
+    expect(thrown.code).toBe('install_metadata_corrupt');
+    expect(thrown.message).toContain('install.json');
+  });
+
+  it('a missing ledger completes diagnostics without a typed corruption error', async () => {
+    await seedRuntime();
+    await fs.rm(ledgerPath());
+
+    const combined = await captureDoctor();
+
+    expect(combined).toContain('All checks passed.');
+    expect(process.exitCode).toBeUndefined();
+  });
+
+  it('an unreadable ledger propagates the original fs error, not typed corruption', async () => {
+    await seedRuntime();
+    await fs.rm(ledgerPath());
+    await fs.mkdir(ledgerPath());
+
+    let thrown;
+    try {
+      await runDoctor({ packageRoot: PACKAGE_ROOT, projectRoot: tmpDir, argv: [] });
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeDefined();
+    expect(thrown).not.toBeInstanceOf(InstallMetadataError);
+    expect(thrown.code).toBe('EISDIR');
   });
 });

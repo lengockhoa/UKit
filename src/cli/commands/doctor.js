@@ -2,7 +2,8 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import { parse } from 'yaml';
-import { pathExists, readJsonIfExists } from '../../core/fileOps.js';
+import { pathExists } from '../../core/fileOps.js';
+import { readInstallMetadata } from '../../core/metadata.js';
 import { buildPathConfig } from '../../core/paths.js';
 import { buildRuntimePaths } from '../../core/runtimePaths.js';
 import { inspectRuntimeConfig } from '../../core/runtimeConfig.js';
@@ -484,7 +485,7 @@ export async function runDoctor({ packageRoot, projectRoot, argv = [], homeDir =
   const manifest = await loadManifest(pathConfig.manifestPath);
   const stack = await detectStack(projectRoot);
   const providers = await detectProviders(projectRoot);
-  const installMeta = await readJsonIfExists(pathConfig.installMetaPath);
+  const installMeta = await readInstallMetadata(pathConfig.installMetaPath);
   const runtimeConfigInspection = await inspectRuntimeConfig(projectRoot, { homeDir });
 
   const trackedPaths = Array.isArray(installMeta?.files)
