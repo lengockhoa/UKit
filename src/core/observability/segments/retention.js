@@ -57,6 +57,7 @@ import {
   nowOf,
   policyOf,
   readState,
+  STATE_READ_FAILED,
   resolveRoot,
   sanitizeNameComponent,
   sha256Buffer,
@@ -477,6 +478,16 @@ export async function enforceRetention(root, policy) {
   }
 
   const disabled = usage > p.maxTotalBytes;
+  if (state[STATE_READ_FAILED]) {
+    // The read failed: `state` is synthesized (fail-closed disabled:true +
+    // zeroed counters), never facts — persisting it would turn a transient
+    // read error into a permanent shutdown and wipe expired_segments. A
+    // real cap breach is enforced independently of the failed read, so a
+    // bare {disabled:true} is still committed; everything else heals on the
+    // next successful read.
+    if (disabled) await writeState(resolved.root, { disabled: true }, timeoutMs);
+    return { ok: true, expired, disabled };
+  }
   state.expired_segments = (state.expired_segments || 0) + expired;
   if (disabled) state.disabled = true;
   await writeState(resolved.root, state, timeoutMs);

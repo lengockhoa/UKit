@@ -665,6 +665,11 @@ async function withTimeout(promise, ms) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+// Marks a readState result synthesized from a FAILED read (corrupt file,
+// transient EACCES/IO_TIMEOUT, non-object payload) — in-memory only, never
+// persisted (parity with segments/internal.js STATE_READ_FAILED).
+const STATE_READ_FAILED = Symbol('ukit.observability.stateReadFailed');
+
 async function readState(root, timeoutMs) {
   try {
     const raw = await withTimeout(fs.promises.readFile(path.join(root, STATE_FILE), 'utf8'), timeoutMs);
@@ -673,21 +678,25 @@ async function readState(root, timeoutMs) {
     // defaulting to `disabled:false` would keep the total-size gate open
     // through corruption. Only ENOENT means "no state yet" (open); every
     // other failure and every non-object payload is disabled:true until a
-    // clean write re-enables the store.
+    // clean write re-enables the store. The synthesized state is MARKED so
+    // it is never persisted back as durable disabled:true.
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { ...STATE_DEFAULTS, disabled: true };
+      return { ...STATE_DEFAULTS, disabled: true, [STATE_READ_FAILED]: true };
     }
     return { ...STATE_DEFAULTS, ...parsed };
   } catch (err) {
     if (err && err.code === 'ENOENT') return { ...STATE_DEFAULTS };
-    return { ...STATE_DEFAULTS, disabled: true };
+    return { ...STATE_DEFAULTS, disabled: true, [STATE_READ_FAILED]: true };
   }
 }
 
 async function writeState(root, state, timeoutMs) {
   // TASK-C91-015 (W3-OB3): atomic publish — tmp sibling + rename, same
   // convention as segments/internal.js writeState, so a crash mid-write
-  // leaves the previous _state.json (or none), never a torn file.
+  // leaves the previous _state.json (or none), never a torn file. A state
+  // synthesized from a failed read is never published — persisting it
+  // would turn a transient I/O error into permanent disabled:true.
+  if (state && state[STATE_READ_FAILED]) return false;
   const statePath = path.join(root, STATE_FILE);
   const tmpPath = `${statePath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {

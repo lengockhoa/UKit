@@ -177,6 +177,73 @@ describe('W3-OB3: _state.json read fails closed, writes are atomic (canonical)',
       renameSpy.mockRestore();
     }
   });
+
+  // TASK-C91-015 review r1: fail-closed is an in-memory verdict only. A
+  // transient read error (EACCES / IO_TIMEOUT) inside enforceRetention must
+  // never persist its synthesized disabled:true — the store stays open once
+  // the error clears.
+  it('a transient state-read failure never persists disabled:true', async () => {
+    const root = tmp();
+    // resolveRoot realpaths the segment dir (macOS /var → /private/var) —
+    // the injected failure must match the resolved path, not the tmp alias.
+    const statePath = path.join(fs.realpathSync(root), STATE_FILE);
+    await writeState(root, { ...STATE_DEFAULTS_FOR_TEST, expired_segments: 7 });
+
+    const origRead = fs.promises.readFile.bind(fs.promises);
+    let stateReads = 0;
+    // Second read of _state.json — the one inside enforceRetention — fails
+    // transiently; every other readFile (including the first readState in
+    // appendRecord) behaves normally.
+    const readSpy = vi.spyOn(fs.promises, 'readFile').mockImplementation((file, ...rest) => {
+      if (String(file) === statePath) {
+        stateReads += 1;
+        if (stateReads === 2) {
+          return Promise.reject(Object.assign(new Error('transient deny'), { code: 'EACCES' }));
+        }
+      }
+      return origRead(file, ...rest);
+    });
+    let res;
+    try {
+      res = await appendRecord(root, mkRecord());
+    } finally {
+      readSpy.mockRestore();
+    }
+    expect(res.ok).toBe(true);
+    const persisted = JSON.parse(fs.readFileSync(statePath, 'utf8'));
+    expect(persisted.disabled).toBe(false);
+    // The store self-heals: the next append under a clean read is open.
+    const heal = await appendRecord(root, mkRecord());
+    expect(heal.ok).toBe(true);
+  });
+
+  it('a real cap breach during a failed read still persists disabled:true', async () => {
+    const root = tmp();
+    const statePath = path.join(fs.realpathSync(root), STATE_FILE);
+    // Pre-seed the active segment over a tiny cap — enforced, not derived.
+    fs.writeFileSync(path.join(root, 'active.jsonl'), 'x'.repeat(2048), 'utf8');
+
+    const origRead = fs.promises.readFile.bind(fs.promises);
+    let stateReads = 0;
+    const readSpy = vi.spyOn(fs.promises, 'readFile').mockImplementation((file, ...rest) => {
+      if (String(file) === statePath) {
+        stateReads += 1;
+        if (stateReads === 2) {
+          return Promise.reject(Object.assign(new Error('transient timeout'), { code: 'IO_TIMEOUT' }));
+        }
+      }
+      return origRead(file, ...rest);
+    });
+    let res;
+    try {
+      res = await appendRecord(root, mkRecord(), { maxTotalBytes: 1024, maxSegmentBytes: 64 * 1024 * 1024 });
+    } finally {
+      readSpy.mockRestore();
+    }
+    expect(res.ok).toBe(false);
+    expect(res.reason).toBe('disabled');
+    expect(JSON.parse(fs.readFileSync(statePath, 'utf8')).disabled).toBe(true);
+  });
 });
 
 const STATE_DEFAULTS_FOR_TEST = {

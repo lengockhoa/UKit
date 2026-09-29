@@ -182,6 +182,15 @@ const STATE_DEFAULTS = Object.freeze({
   active_since_ms: null,
 });
 
+/**
+ * Marks a readState result synthesized from a FAILED read (corrupt file,
+ * transient EACCES/IO_TIMEOUT, non-object payload). Symbols never serialize,
+ * so the marker is in-memory only. Fail-closed gating still reads the flag
+ * via `state.disabled`; writeState refuses to persist marked state — a
+ * transient read error must never be committed as durable `disabled:true`.
+ */
+export const STATE_READ_FAILED = Symbol('ukit.observability.stateReadFailed');
+
 /** Best-effort state read; a missing file is "no state yet", corrupt is closed. */
 export async function readState(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
   try {
@@ -191,21 +200,26 @@ export async function readState(root, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
     // torn _state.json that defaults to disabled:false would keep the
     // total-size gate open through corruption. ENOENT alone is the open
     // default; anything else (or a non-object payload) is disabled:true
-    // until a clean write re-enables the store.
+    // until a clean write re-enables the store. The state is MARKED
+    // (STATE_READ_FAILED) so it is never persisted back — it synthesizes
+    // values, not facts.
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      return { ...STATE_DEFAULTS, disabled: true };
+      return { ...STATE_DEFAULTS, disabled: true, [STATE_READ_FAILED]: true };
     }
     return { ...STATE_DEFAULTS, ...parsed };
   } catch (err) {
     if (err && err.code === 'ENOENT') return { ...STATE_DEFAULTS };
-    return { ...STATE_DEFAULTS, disabled: true };
+    return { ...STATE_DEFAULTS, disabled: true, [STATE_READ_FAILED]: true };
   }
 }
 
 export async function writeState(root, state, timeoutMs = DEFAULT_IO_TIMEOUT_MS) {
   // TASK-C91-015 (W3-OB3): atomic publish — tmp sibling + rename so a
   // crash mid-write leaves the previous _state.json (or none), never a
-  // torn file that readState must fail closed on.
+  // torn file that readState must fail closed on. A state synthesized from
+  // a failed read is never published: persisting it would turn a transient
+  // I/O error into permanent disabled:true that never heals.
+  if (state && state[STATE_READ_FAILED]) return false;
   const statePath = path.join(root, STATE_FILE);
   const tmpPath = `${statePath}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   try {
@@ -217,6 +231,7 @@ export async function writeState(root, state, timeoutMs = DEFAULT_IO_TIMEOUT_MS)
     return false;
   }
 }
+
 
 export function sanitizeNameComponent(value) {
   const s = typeof value === 'string' && value.length > 0 ? value : 'unknown';
