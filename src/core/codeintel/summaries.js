@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import { getSyntaxProvider, IndexFileSyntaxProvider } from './providers.js';
-import { resolveProjectRelativePath } from '../fileOps.js';
+import { resolveProjectPathReal } from '../fileOps.js';
 
 // Deterministic extractive summaries (SPEC §7/§8, CI-304) — the L3 detail tier.
 // No model calls, no clock/random, no new deps. File reads are bounded to the
@@ -18,7 +18,9 @@ const DECL_RE = /^\s*(?:export\s+default\s+|export\s+)?(?:async\s+)?(?:function\
 
 async function readHead(rootDir, relPath) {
   try {
-    const abs = resolveProjectRelativePath(rootDir, relPath);
+    // Post-realpath containment: a symlinked path that passes the lexical
+    // check but resolves outside the root must never reach fs.readFile.
+    const abs = await resolveProjectPathReal(rootDir, relPath);
     if (!abs) return null;
     const content = await fs.readFile(abs, 'utf8');
     return { content, lines: content.split('\n').slice(0, MAX_READ_LINES), bytes: Buffer.byteLength(content, 'utf8') };
@@ -54,7 +56,6 @@ function docblockFirstSentence(lines, endIndex = lines.length) {
       }
     }
     const text = block.join(' ').replace(/\s+/g, ' ').trim();
-    if (!text) return null;
     const m = text.match(/^.+?[.!?](?:\s|$)/);
     return (m ? m[0] : text).trim();
   }

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { resolveProjectRelativePath } from '../fileOps.js';
+import { resolveProjectPathReal } from '../fileOps.js';
 
 // Post-edit diagnostics (SPEC §7 — CI-206). Cheap checks over dirty paths:
 // `node --check` for .js/.mjs/.cjs, `JSON.parse` for .json. Everything else is
@@ -11,9 +11,10 @@ import { resolveProjectRelativePath } from '../fileOps.js';
 // gets a (possibly empty) normalized diagnostics list.
 //
 // Dirty-set entries are untrusted input (dirty.json can be tampered with):
-// any entry that escapes the project root ('../x', absolute) is refused with
-// the same resolveProjectRelativePath guard compiler.js/summaries.js use,
-// and the refusal is reported {source:'guard'} rather than silently dropped.
+// any entry that escapes the project root ('../x', absolute, or a symlink /
+// symlinked directory resolving outside the realpath'd root) is refused with
+// the resolveProjectPathReal guard, and the refusal is reported
+// {source:'guard'} rather than silently dropped.
 //
 // C92-F-06: `timeoutMs` is a TOTAL deadline for the run, not a per-file budget.
 // Checks run on async execFile (spawnSync blocked the event loop for the whole
@@ -44,12 +45,10 @@ function parseCheckLine(stderr) {
   };
 }
 
-async function checkJson(rootDir, relPath) {
-  const abs = resolveProjectRelativePath(rootDir, relPath);
-  if (!abs) return null; // escapes project root — refused upstream as 'guard'
+async function checkJson(absPath, relPath) {
   let content;
   try {
-    content = await fs.readFile(abs, 'utf8');
+    content = await fs.readFile(absPath, 'utf8');
   } catch {
     return null; // missing file → skip
   }
@@ -69,9 +68,7 @@ async function checkJson(rootDir, relPath) {
   }
 }
 
-async function checkSyntax(rootDir, relPath, timeoutMs, exec) {
-  const absPath = resolveProjectRelativePath(rootDir, relPath);
-  if (!absPath) return null; // escapes project root — refused upstream as 'guard'
+async function checkSyntax(absPath, relPath, timeoutMs, exec) {
   try {
     await fs.access(absPath);
   } catch {
@@ -149,10 +146,14 @@ export async function runDiagnostics(projectRoot, relPaths, {
     if (diagnostics.length >= MAX_DIAGNOSTICS) break;
     const ext = checkable(relPath);
     if (!ext) continue; // unchecked extensions stay silent — no entry at all
-    if (!resolveProjectRelativePath(rootDir, relPath)) {
-      // Tampered dirty.json entry ('../x.json', '/abs') — never read outside
-      // the project root, and report the refusal so a hostile/dirty entry is
-      // visible rather than silently dropped.
+    // Resolve containment post-realpath: a dirty entry that is a symlink (or
+    // resolves through a symlinked directory) to outside content passes the
+    // lexical check yet reads out-of-tree bytes — refuse it here.
+    const resolved = await resolveProjectPathReal(rootDir, relPath);
+    if (!resolved) {
+      // Tampered dirty.json entry ('../x.json', '/abs', symlink escape) —
+      // never read outside the project root, and report the refusal so a
+      // hostile/dirty entry is visible rather than silently dropped.
       diagnostics.push({
         file: relPath,
         severity: 'warning',
@@ -173,11 +174,11 @@ export async function runDiagnostics(projectRoot, relPaths, {
     }
     let check;
     if (ext === '.json') {
-      check = checkJson(rootDir, relPath);
+      check = checkJson(resolved, relPath);
     } else {
       // The slice of the total budget left for this file — the last file in
       // a nearly-spent budget cannot overrun the deadline on its own.
-      check = checkSyntax(rootDir, relPath, remaining, _exec);
+      check = checkSyntax(resolved, relPath, remaining, _exec);
     }
     check.catch(() => {}); // late rejection after a lost race must never be unhandled
     let diag;

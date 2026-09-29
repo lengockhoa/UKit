@@ -11,7 +11,7 @@ import { runDiagnostics } from './diagnostics.js';
 import { findAnalogies } from './analogy.js';
 import { summarizeFile } from './summaries.js';
 import { createEdge } from './providers.js';
-import { resolveProjectRelativePath } from '../fileOps.js';
+import { resolveProjectPathReal } from '../fileOps.js';
 import { loadRuntimeConfig } from '../runtimeConfig.js';
 
 // Context Compiler v1 (SPEC §5–§8) — the peek→expand→read detail ladder.
@@ -91,9 +91,12 @@ function fitToBudget({ evidence, anchors, relations }, budgetTokens, dropped) {
 }
 
 async function readExcerpt(rootDir, relPath) {
-  // C92-F-03: containment guard identical to summaries.js readHead —
-  // absolute paths and `..` escapes must never reach fs.readFile.
-  const abs = resolveProjectRelativePath(rootDir, relPath);
+  // C92-F-03 (+symlink follow-up): containment guard identical to
+  // summaries.js readHead — absolute paths, `..` escapes, and entries that
+  // resolve outside the realpath'd root through a symlink must never reach
+  // fs.readFile. The resolved path is opened so the read hits exactly what
+  // was containment-checked.
+  const abs = await resolveProjectPathReal(rootDir, relPath);
   if (!abs) return null;
   try {
     const content = await fs.readFile(abs, 'utf8');
@@ -339,8 +342,9 @@ export async function compileContext(projectRoot, task, options = {}) {
     let reserved = 0;
     for (const item of candidates) {
       // Defence in depth behind the retriever (C92-F-03): every escaping
-      // path is refused AND accounted for, even when the budget is spent.
-      if (item.path && !resolveProjectRelativePath(rootDir, item.path)) {
+      // path is refused AND accounted for, even when the budget is spent —
+      // post-realpath, so symlinked evidence entries cannot slip through.
+      if (item.path && !(await resolveProjectPathReal(rootDir, item.path))) {
         dropped.push({ what: item.path, why: 'out-of-tree' });
         continue;
       }

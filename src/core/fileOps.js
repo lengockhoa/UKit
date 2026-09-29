@@ -99,6 +99,67 @@ export function resolveProjectRelativePath(projectRoot, relPath) {
   return absolute;
 }
 
+/**
+ * resolveProjectPathReal(projectRoot, relPath) → resolved absolute path or null.
+ *
+ * Same lexical gate as resolveProjectRelativePath, then a post-resolution
+ * containment check: realpath BOTH the project root and the candidate so a
+ * project-local symlink — or a path resolving through a symlinked directory —
+ * that points outside the root is refused. The lexical check alone lets
+ * fs.readFile silently follow the link (C92-F-03 follow-up / dirty-set guard).
+ *
+ * A candidate whose leaf does not exist is still resolved: realpath walks to
+ * the nearest existing ancestor and the unresolved tail is re-attached
+ * lexically (ENOENT/ENOTDIR only — a missing leaf under a symlinked parent is
+ * still caught). Any other resolution failure (ELOOP, EACCES, …) is a refusal,
+ * never a pass. Returns the RESOLVED path so callers read exactly what was
+ * containment-checked.
+ */
+export async function resolveProjectPathReal(projectRoot, relPath) {
+  const absolute = resolveProjectRelativePath(projectRoot, relPath);
+  if (!absolute) return null;
+
+  let realRoot;
+  try {
+    realRoot = await fs.realpath(path.resolve(projectRoot));
+  } catch {
+    return null; // cannot pin the root — nothing is provably inside it
+  }
+
+  let real;
+  try {
+    real = await fs.realpath(absolute);
+  } catch (error) {
+    if (error?.code !== 'ENOENT' && error?.code !== 'ENOTDIR') {
+      return null;
+    }
+    const parts = [];
+    let cursor = absolute;
+    let resolvedAncestor = null;
+    while (true) {
+      const parent = path.dirname(cursor);
+      parts.unshift(path.basename(cursor));
+      if (parent === cursor) return null; // walked past the fs root — refuse
+      cursor = parent;
+      try {
+        resolvedAncestor = await fs.realpath(cursor);
+        break;
+      } catch (inner) {
+        if (inner?.code !== 'ENOENT' && inner?.code !== 'ENOTDIR') {
+          return null;
+        }
+      }
+    }
+    real = path.join(resolvedAncestor, ...parts);
+  }
+
+  const relative = path.relative(realRoot, real);
+  if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) {
+    return null;
+  }
+  return real;
+}
+
 export async function ensureDir(dirPath) {
   await fs.mkdir(dirPath, { recursive: true });
 }
