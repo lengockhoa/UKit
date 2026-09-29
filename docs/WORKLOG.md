@@ -229,3 +229,8 @@ so no non-header line of a moved entry exists in both files.
 - TASK-C93-003: removed provably dead `recovery.js` cancelled-branch (Number.isInteger guard ⊃ 'cancelled' impossible); 3 characterization tests.
 - Planner dropped two audit residuals already fixed in source (route-cache riskFloor whitelist, unguarded parser set) — verified fresh, no delta. SO-008/009 + GO criteria remain evidence-gated (TASK-C89-007 runs 8<9).
 - 3/3 approved_minor (unic/bao-opus). Archived archive/cycle-93/.
+
+## 2026-09-29 — fix(output-compression): "Full output:" → "Tee log:" hint
+
+- omp agents misread the `- Full output: .ukit/…` recovery hint as an `artifact://` pointer → "ID must be numeric" errors. Renamed emit label in `src/core/output/index.js` + `template_project/.claude/ukit/runtime/output-compression.mjs` (+ installed `.claude` twin, byte-identical).
+- Dedupe filter accepts both labels for back-compat. Tests: 132/132 green (outputCompression, outputCompressionHook, statusCommand, payloadDocs, templateHooks). Commit 8e63f9bf.
