@@ -205,8 +205,15 @@ export async function repairBrokenHooks({ projectRoot, homeDir = os.homedir() } 
     // (zero-length or partial) file observable to a concurrent session; publish
     // the repaired settings through the same atomic tmp+rename helper the rest
     // of the pipeline uses.
-    await writeFileAtomic(settingsPath, `${JSON.stringify(settings, null, 2)}\n`);
-
+    // Fix round 1: when settings.json is a symlink (dotfiles setups link it
+    // into a repo checkout), writeFileAtomic's rename would REPLACE the link
+    // with a regular file — severing the link and leaving the target's broken
+    // hook unrepaired. Write through to the link target instead.
+    const linkStat = await fs.lstat(settingsPath);
+    const writePath = linkStat.isSymbolicLink()
+      ? await fs.realpath(settingsPath)
+      : settingsPath;
+    await writeFileAtomic(writePath, `${JSON.stringify(settings, null, 2)}\n`);
     files.push(settingsPath);
     removals.push(...found.map((entry) => ({ ...entry, settingsPath })));
   }

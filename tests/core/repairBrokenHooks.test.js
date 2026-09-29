@@ -288,9 +288,10 @@ describe('repairBrokenHooks', () => {
     expect(result.removals).toHaveLength(1);
     // The link itself must survive — a rename onto it would have replaced it.
     expect((await fs.lstat(settingsPath)).isSymbolicLink()).toBe(true);
-    // The repair landed on the link TARGET.
+    // The repair landed on the link TARGET (the emptied event key may be
+    // dropped entirely — same shape as the project-settings case above).
     const repaired = await readSettings(targetPath);
-    expect(repaired.hooks.PreToolUse[0].hooks).toHaveLength(0);
+    expect(repaired.hooks.PreToolUse ?? []).toHaveLength(0);
   });
 });
 
