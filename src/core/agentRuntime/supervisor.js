@@ -654,10 +654,14 @@ export function createSupervisor(opts = {}) {
           cwd: spec.cwd,
         });
       } catch (err) {
-        // C92-E-02: spawn threw while 'starting' → land terminal. A cancel
-        // already claimed this op (cancel_pending) → 'cancelled', else the
-        // 'failed' edge added to TRANSITIONS for exactly this throw path.
-        const to = op.cancelRequested ? 'cancelled' : 'failed';
+        // C92-E-02: spawn threw while 'starting' → land terminal. The
+        // target edge is derived from op.state — never from
+        // cancelRequested, which close() sets on ANY non-terminal op:
+        // 'starting → cancelled' is illegal and silently strands the op.
+        // A cancel-claimed op is already 'cancel_pending' (performCancel
+        // and close() both take that edge first) → 'cancelled' is legal;
+        // anything else routes the throw through 'starting → failed'.
+        const to = op.state === 'cancel_pending' ? 'cancelled' : 'failed';
         await transition(op, to, {
           error: { code: 'spawn_failed', message: String(err?.message ?? err) },
           ...(to === 'cancelled' ? { reason: op.cancelReason ?? 'killed' } : {}),
@@ -800,6 +804,10 @@ export function createSupervisor(opts = {}) {
     /**
      * Reap in-flight owned children and drain journals with a bounded wait
      * on the REAL clock — the injected clock may never advance on its own.
+     * Every close-kill claims the op via the legal `cancel_pending` edge
+     * (R4.5 C92-E-02): without it a 'starting'/'running' op would need an
+     * illegal direct `→ cancelled` edge on exit, which `transition`/
+     * `finalizeExit` reject and strand the op non-terminal.
      */
     async close() {
       closed = true;
@@ -808,6 +816,8 @@ export function createSupervisor(opts = {}) {
         op.timers.clear();
         if (!op.exited && !isTerminal(op.state)) {
           op.cancelRequested = true;
+          op.cancelReason ??= 'supervisor_close';
+          transition(op, 'cancel_pending', { reason: op.cancelReason });
           killGroup(op, SIGKILL);
         }
       }

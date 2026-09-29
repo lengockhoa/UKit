@@ -265,6 +265,33 @@ describe('repairBrokenHooks', () => {
       renameSpy.mockRestore();
     }
   });
+
+  it('writes through a symlinked settings.json instead of replacing the link (C92-C-05 fix r1)', async () => {
+    // Dotfiles setups symlink ~/.claude/settings.json into a repo checkout.
+    // writeFileAtomic publishes via rename; publishing onto the LINK path would
+    // replace the symlink with a regular file — severing the link and leaving
+    // the real target's broken hook unrepaired.
+    const badPath = path.join(homeDir, '.claude', 'hooks', 'bad.sh');
+    await fs.writeFile(badPath, BROKEN_HOOK, 'utf8');
+
+    const dotfilesDir = path.join(tmpDir, 'dotfiles', 'claude');
+    await fs.mkdir(dotfilesDir, { recursive: true });
+    const targetPath = path.join(dotfilesDir, 'settings.json');
+    await writeSettings(targetPath, {
+      hooks: { PreToolUse: [{ matcher: '', hooks: [{ command: `bash "${badPath}"` }] }] },
+    });
+    const settingsPath = path.join(homeDir, '.claude', 'settings.json');
+    await fs.symlink(targetPath, settingsPath);
+
+    const result = await repairBrokenHooks({ projectRoot, homeDir });
+
+    expect(result.removals).toHaveLength(1);
+    // The link itself must survive — a rename onto it would have replaced it.
+    expect((await fs.lstat(settingsPath)).isSymbolicLink()).toBe(true);
+    // The repair landed on the link TARGET.
+    const repaired = await readSettings(targetPath);
+    expect(repaired.hooks.PreToolUse[0].hooks).toHaveLength(0);
+  });
 });
 
 describe('formatRepairReport', () => {

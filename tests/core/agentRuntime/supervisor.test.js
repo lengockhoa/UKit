@@ -32,6 +32,22 @@ async function waitForTerminal(runtimeDir, operationId, timeoutMs = 15_000) {
   }
 }
 
+/** Poll the persisted state file until it reports a terminal state. */
+async function waitForStateFile(runtimeDir, operationId, timeoutMs = 15_000) {
+  const file = path.join(runtimeDir, 'state', `${operationId}.json`);
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      const rec = JSON.parse(await fs.readFile(file, 'utf8'));
+      if (rec.state && isTerminal(rec.state)) return rec;
+    } catch {
+      // File not yet written — keep polling.
+    }
+    if (Date.now() > deadline) throw new Error(`timed out waiting terminal state file for ${operationId}`);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 /** Fake clock: manual now + collectable timers; fire() awaits callbacks. */
 function fakeClock(startNow = 1_000_000) {
   const timers = new Map();
@@ -533,6 +549,117 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       await sup.close();
       // Op is terminal → close() sees no live child → zero kill calls.
       expect(killCalls).toHaveLength(0);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('close() during the pre-spawn window lands a spawn throw terminal cancelled (C92-E-02 close window)', async () => {
+    const runtimeDir = await tmpdir();
+    const killCalls = [];
+    try {
+      // Same gate as the cancel() window test: hold the 'starting' journal
+      // append so close() runs while op.state === 'starting' AND
+      // op.pgid === null — the deterministic window the reviewer flagged.
+      let releaseStart;
+      const startingGate = new Promise((resolve) => { releaseStart = resolve; });
+      const appendEventImpl = async (dir, event) => {
+        if (event.eventType === 'operation.transition' && event.safePayload?.to === 'starting') {
+          await startingGate;
+        }
+        return appendEvent(dir, event);
+      };
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl: () => {
+          const err = new Error("The argument 'args[1]' must be a string without null bytes.");
+          err.code = 'ERR_INVALID_ARG_VALUE';
+          throw err;
+        },
+        appendEventImpl,
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+      });
+
+      const startP = sup.start(
+        { operationId: 'op-closethrow', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      await Promise.resolve(); // start() commits 'starting' and suspends on the gate
+
+      const closeP = sup.close();
+      releaseStart();
+
+      // close() must claim the op via starting → cancel_pending, so the
+      // spawn throw resolves through the legal cancel_pending → cancelled
+      // edge instead of being rejected as illegal starting → cancelled.
+      expect(await startP).toEqual({ ok: false, code: 'spawn_failed' });
+      await closeP;
+
+      const events = await collectEvents(runtimeDir, 'op-closethrow');
+      const tos = events.filter((e) => e.eventType === 'operation.transition').map((e) => e.safePayload.to);
+      expect(tos).toEqual(['starting', 'cancel_pending', 'cancelled']);
+
+      const rec = await waitForStateFile(runtimeDir, 'op-closethrow');
+      expect(rec.state).toBe('cancelled');
+      // The spawn threw — nothing was ever owned, so nothing may be signalled.
+      expect(killCalls).toHaveLength(0);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('close() during the pre-spawn window reaps a successful spawn on its own pgid (C92-E-02 close window)', async () => {
+    const runtimeDir = await tmpdir();
+    const spawnImpl = fakeSpawn();
+    const killCalls = [];
+    try {
+      let releaseStart;
+      const startingGate = new Promise((resolve) => { releaseStart = resolve; });
+      const appendEventImpl = async (dir, event) => {
+        if (event.eventType === 'operation.transition' && event.safePayload?.to === 'starting') {
+          await startingGate;
+        }
+        return appendEvent(dir, event);
+      };
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { enabled: true },
+        spawnImpl,
+        appendEventImpl,
+        killImpl: (signal, target) => killCalls.push({ signal, target }),
+        limits: { pollIntervalMs: 60_000 },
+      });
+
+      const startP = sup.start(
+        { operationId: 'op-closespawn', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 },
+        {},
+      );
+      await Promise.resolve(); // start() commits 'starting' and suspends on the gate
+
+      const closeP = sup.close();
+      releaseStart();
+      const handle = await startP;
+
+      // close() claimed the op cancel_pending — the 'running' edge is never
+      // committed — and the child spawned in the gap is reaped by its REAL
+      // group id on the post-spawn path.
+      expect(handle.state).toBe('cancel_pending');
+      const pgid = spawnImpl.calls[0].proc.pid;
+      expect(killCalls).toEqual([{ signal: 'SIGKILL', target: -pgid }]);
+
+      spawnImpl.calls[0].proc.emit('exit', 137, 'SIGKILL');
+      expect(await waitForTerminal(runtimeDir, 'op-closespawn')).toBe('cancelled');
+      await closeP;
+
+      const events = await collectEvents(runtimeDir, 'op-closespawn');
+      const tos = events.filter((e) => e.eventType === 'operation.transition').map((e) => e.safePayload.to);
+      expect(tos).toEqual(['starting', 'cancel_pending', 'cancelled']);
+
+      const rec = await waitForStateFile(runtimeDir, 'op-closespawn');
+      expect(rec.state).toBe('cancelled');
+      expect(rec.pid).toBe(pgid);
+      expect(killCalls.some((c) => c.target === 0 || Object.is(c.target, -0))).toBe(false);
     } finally {
       await fs.rm(runtimeDir, { recursive: true, force: true });
     }
