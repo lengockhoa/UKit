@@ -132,6 +132,51 @@ describe('runDiagnostics', () => {
     const diags = await runDiagnostics(tmpDir, ['src/a.js', 'src/b.mjs', 'data/ok.json']);
     expect(diags).toEqual([]);
   });
+
+  it('refuses dirty-set entries that escape the project root (guard)', async () => {
+    // Tampered dirty.json: a '../' entry and an absolute entry. The out-of-tree
+    // file itself is malformed so the old unguarded read would surface its
+    // parse error — a guard diagnostic must appear instead, and no 'json' or
+    // 'syntax' verdict may ever be produced for it.
+    const escapePath = path.join(tmpDir, '..', `ukit-escape-${process.pid}.json`);
+    await fs.writeFile(escapePath, '{ "a": ');
+    try {
+      const counting = async () => ({ stdout: '', stderr: '' });
+      const diags = await runDiagnostics(tmpDir, [
+        `../ukit-escape-${process.pid}.json`,
+        escapePath, // absolute → refused even though it exists
+      ], { _exec: counting });
+      expect(diags).toHaveLength(2);
+      for (const d of diags) {
+        expect(d.severity).toBe('warning');
+        expect(d.source).toBe('guard');
+        expect(d.message).toContain('project root');
+      }
+    } finally {
+      await fs.rm(escapePath, { force: true });
+    }
+  });
+
+  it('still checks legitimate in-tree dirty-set entries after the guard', async () => {
+    await writeFile('src/broken.js', 'function (\n');
+    await writeFile('data/bad.json', '{ "a": ');
+    let spawned = 0;
+    const counting = async () => {
+      spawned += 1;
+      throw Object.assign(new Error('spawn'), { code: 'ENOENT' });
+    };
+    const diags = await runDiagnostics(
+      tmpDir,
+      ['src/broken.js', 'data/bad.json'],
+      { _exec: counting },
+    );
+    // Legit entries reach their checks: .js spawns a syntax check, .json is
+    // read + parsed — both surface real diagnostics, none are 'guard' refusals.
+    expect(spawned).toBe(1);
+    expect(diags).toHaveLength(2);
+    expect(diags[0]).toMatchObject({ file: 'src/broken.js', source: 'syntax' });
+    expect(diags[1]).toMatchObject({ file: 'data/bad.json', source: 'json', severity: 'error' });
+  });
 });
 
 describe('compileContext diagnostics next_actions', () => {
@@ -168,5 +213,26 @@ describe('compileContext diagnostics next_actions', () => {
     const packet = await compileContext(tmpDir, 'fix broken', { diagnostics: false });
     const objects = packet.next_actions.filter((n) => n && typeof n === 'object');
     expect(objects).toEqual([]);
+  });
+
+  it('never lets a tampered dirty.json entry read outside the root into next_actions', async () => {
+    // Out-of-tree malformed JSON: unguarded reads surfaced ITS parse error
+    // (and file existence) inside packet.next_actions.
+    const escapePath = path.join(tmpDir, '..', `ukit-escape-${process.pid}.json`);
+    await fs.writeFile(escapePath, '{ "a": ');
+    try {
+      await writeDirty([`../ukit-escape-${process.pid}.json`]);
+      const packet = await compileContext(tmpDir, 'fix dirty', { diagnostics: true });
+      expect(validatePacket(packet).ok).toBe(true);
+      const diags = packet.next_actions.filter(
+        (n) => n && typeof n === 'object' && n.kind === 'diagnostic',
+      );
+      expect(diags).toHaveLength(1);
+      expect(diags[0].message).toContain('project root');
+      // No out-of-tree JSON parse verdict can appear.
+      expect(diags[0].message).not.toContain('position');
+    } finally {
+      await fs.rm(escapePath, { force: true });
+    }
   });
 });

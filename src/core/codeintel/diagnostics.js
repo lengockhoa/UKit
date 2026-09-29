@@ -2,12 +2,18 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { resolveProjectRelativePath } from '../fileOps.js';
 
 // Post-edit diagnostics (SPEC §7 — CI-206). Cheap checks over dirty paths:
 // `node --check` for .js/.mjs/.cjs, `JSON.parse` for .json. Everything else is
 // skipped silently. Never throws: missing files, spawn failures and timeouts
 // degrade to a `severity:'warning'` entry or are skipped — the caller always
 // gets a (possibly empty) normalized diagnostics list.
+//
+// Dirty-set entries are untrusted input (dirty.json can be tampered with):
+// any entry that escapes the project root ('../x', absolute) is refused with
+// the same resolveProjectRelativePath guard compiler.js/summaries.js use,
+// and the refusal is reported {source:'guard'} rather than silently dropped.
 //
 // C92-F-06: `timeoutMs` is a TOTAL deadline for the run, not a per-file budget.
 // Checks run on async execFile (spawnSync blocked the event loop for the whole
@@ -39,9 +45,11 @@ function parseCheckLine(stderr) {
 }
 
 async function checkJson(rootDir, relPath) {
+  const abs = resolveProjectRelativePath(rootDir, relPath);
+  if (!abs) return null; // escapes project root — refused upstream as 'guard'
   let content;
   try {
-    content = await fs.readFile(path.join(rootDir, relPath), 'utf8');
+    content = await fs.readFile(abs, 'utf8');
   } catch {
     return null; // missing file → skip
   }
@@ -62,7 +70,8 @@ async function checkJson(rootDir, relPath) {
 }
 
 async function checkSyntax(rootDir, relPath, timeoutMs, exec) {
-  const absPath = path.join(rootDir, relPath);
+  const absPath = resolveProjectRelativePath(rootDir, relPath);
+  if (!absPath) return null; // escapes project root — refused upstream as 'guard'
   try {
     await fs.access(absPath);
   } catch {
@@ -113,7 +122,7 @@ function checkable(relPath) {
 /**
  * runDiagnostics(projectRoot, relPaths, { timeoutMs?, maxFiles?, _exec? })
  *   → [{ file, severity:'error'|'warning', message, line?,
- *        source:'syntax'|'json'|'deadline' }]
+ *        source:'syntax'|'json'|'deadline'|'guard' }]
  *
  * `timeoutMs` bounds the WHOLE run as a total deadline (C92-F-06), never
  * per-file — worst case is timeoutMs plus one in-flight check, not
@@ -140,6 +149,18 @@ export async function runDiagnostics(projectRoot, relPaths, {
     if (diagnostics.length >= MAX_DIAGNOSTICS) break;
     const ext = checkable(relPath);
     if (!ext) continue; // unchecked extensions stay silent — no entry at all
+    if (!resolveProjectRelativePath(rootDir, relPath)) {
+      // Tampered dirty.json entry ('../x.json', '/abs') — never read outside
+      // the project root, and report the refusal so a hostile/dirty entry is
+      // visible rather than silently dropped.
+      diagnostics.push({
+        file: relPath,
+        severity: 'warning',
+        message: 'refused: path escapes project root',
+        source: 'guard',
+      });
+      continue;
+    }
     const remaining = deadline - Date.now();
     if (remaining <= 0) {
       diagnostics.push({
