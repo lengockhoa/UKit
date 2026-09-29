@@ -1,8 +1,8 @@
 Command: handoff-fullstack
-Goal: Finish ALL pending handoff tasks (C91 26 + C92 13), then clean docs — zero pending tasks.
+Goal: Implement all remaining pending work — queued items and carried-over hardening residuals — leaving zero pending tasks.
 Base: main
-Phase: done
-Cursor: complete — 39/39 tasks approved, pushed to main; cycle-91 archived; INDEX/ACTIVE reset; old cycles folded
-Next: none
+Phase: P2
+Cursor: P1 summary done (lite); planner agent writing SPEC/PLAN/tasks for 5 residual items; SO-008/009 + GO criteria recorded out-of-scope (evidence gate unmet)
+Next: P2.5 independent plan review when Planner93 returns
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+QuietScans: 0/2
