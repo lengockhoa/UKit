@@ -221,3 +221,11 @@ so no non-header line of a moved entry exists in both files.
 - Same-model review caveat: omp gateway binds all agents to devin/swe-2; unic-smart unbindable — recorded as minor in every verdict; operator-seeded .ukit/storage/tier-override (scope all) authorized push.
 - Review/fix rounds: 7 tasks needed fixes (C91-003 ×3 rounds, 005, 007, 008, 009, 015, 019; C92-001, 002, 003, 005) — all closed. Incidental wins: packageArtifact cap raise, Release Policy mirror restore.
 - Archived to archive/cycle-91/; cycles 79-87 folded into HISTORY (3-folder cap). Backlog empty.
+
+## 2026-09-29 — Cycle C93 complete (residual hardening)
+
+- TASK-C93-001: `ukit doctor` corrupt `install.json` → typed InstallMetadataError instead of raw SyntaxError (108 tests).
+- TASK-C93-002: uninstall refuses corrupt/unreadable ledger (wasInstalled:false + reject; 80 tests; stale forged-empty test deleted — empty file is corrupt per spec).
+- TASK-C93-003: removed provably dead `recovery.js` cancelled-branch (Number.isInteger guard ⊃ 'cancelled' impossible); 3 characterization tests.
+- Planner dropped two audit residuals already fixed in source (route-cache riskFloor whitelist, unguarded parser set) — verified fresh, no delta. SO-008/009 + GO criteria remain evidence-gated (TASK-C89-007 runs 8<9).
+- 3/3 approved_minor (unic/bao-opus). Archived archive/cycle-93/.
