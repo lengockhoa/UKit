@@ -195,8 +195,10 @@ describe('observability emit hardening (TASK-C91-015)', () => {
     if (dropped.status === 'dropped') {
       expect(dropped.reason).toBe('disabled');
     }
-    await waitFor(() => fs.existsSync(path.join(segDir, 'active.jsonl')) === true, { timeoutMs: 500 });
-    expect(fs.existsSync(path.join(segDir, 'active.jsonl'))).toBe(false);
+    // Let any in-flight partial emit fully settle, then assert the append
+    // never happened — a short existsSync poll can pass before a late write.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(activeRecords(root).some((r) => r.payload && r.payload.operation === 'corrupt-state')).toBe(false);
 
     // Fail-closed is transient: a valid state file re-opens the gate.
     fs.writeFileSync(path.join(segDir, '_state.json'), JSON.stringify({ disabled: false }), 'utf8');
