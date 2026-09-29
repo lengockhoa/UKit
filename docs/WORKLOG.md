@@ -214,3 +214,10 @@ so no non-header line of a moved entry exists in both files.
 - SO-001..007 promoted to TASK-C89-001..007: frozen baseline corpus, provenance telemetry (subagent.usage, off-default), TaskContract/ResultEnvelope + bounded artifact refs (incl. claim-level resolution — fix round), host capability matrix (probeSubagentCapabilities), typed delegation advice (shadow), context manifest builders (isolated/curated), golden eval + INCOMPARABLE rollout verdict (evidence < 9-run floor).
 - Hotfix T-008: advisory/waiting turns classify informational — stop-gate no longer demands write evidence on no-change turns (user-reported 9× block).
 - 8/8 approved (4 minor), 1 fix round. Archived archive/cycle-89/; blueprint consumed → archive/blueprints/subagent-orchestrator/.
+
+## 2026-09-29 — Cycle C91+C92 complete (bug-sweep fix wave, 39 tasks)
+
+- TASK-C91-001..026 + TASK-C92-001..013: 39/39 implemented (TDD), reviewed, approved — ~118 CONFIRMED bugs fixed across deny-gates (quote/splice/IFS/compact-operand bypasses), install/uninstall data-loss paths, agentRuntime supervisor (pgid kill target, cancel_pending edge), index integrity, codeintel freshness/retrieval guards, telemetry durability, routing floors, runtime CLI locking, model-tier guard override anchor.
+- Same-model review caveat: omp gateway binds all agents to devin/swe-2; unic-smart unbindable — recorded as minor in every verdict; operator-seeded .ukit/storage/tier-override (scope all) authorized push.
+- Review/fix rounds: 7 tasks needed fixes (C91-003 ×3 rounds, 005, 007, 008, 009, 015, 019; C92-001, 002, 003, 005) — all closed. Incidental wins: packageArtifact cap raise, Release Policy mirror restore.
+- Archived to archive/cycle-91/; cycles 79-87 folded into HISTORY (3-folder cap). Backlog empty.

@@ -11,3 +11,11 @@ Older cycles folded per RULES.md "Clear Handoff" (>3 entries → delete oldest, 
 - C41 (2026-09-21): omp permission posture parity with Claude Code (routine commands allow; destructive deny+recovery).
 - blueprints moved into archive/blueprints/ (queued/ restored as live empty dir) 2026-09-25 (C77 cleanup): ukit-memory W0-W6, decision-first-runtime DR-00..10, data-foundation DF-00..13 — all consumed by cycles C55-C76 under different TASK IDs. Retained as spec-of-record, no longer live queue.
 - C78 (archive folded 2026-09-27): pre-C81 handoff cycle — records recoverable from git history.
+- 2026-09-29: folded archive/cycle-79 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-81 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-82-agent-vm-phase2 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-83 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-84 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-85 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-86 into HISTORY (content in git history)
+- 2026-09-29: folded archive/cycle-87 into HISTORY (content in git history)
