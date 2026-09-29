@@ -379,9 +379,10 @@ function buildRawOutputText({ command = '', stdout = '', stderr = '', exitCode =
 
 function buildRecoveryHintSummary(summary, rawPath, { tokensBefore = 0 } = {}) {
   // TASK-003 fix round 1: a failed tee persist returns rawPath='' — never emit a
-  // dangling `- Full output: ` hint that points at nothing.
+  // dangling `- Tee log: ` hint that points at nothing. Label avoids "Full output:"
+  // because agents misread a path-shaped hint as an artifact:// pointer (omp).
   if (!rawPath) return null;
-  const recoveryLine = `- Full output: ${rawPath}`;
+  const recoveryLine = `- Tee log: ${rawPath}`;
   const summaryLines = String(summary ?? '')
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -1252,7 +1253,7 @@ function normalizeOutputSummaryForDedupe(summary) {
     .split(/\r?\n/)
     .map((line) => String(line ?? '').trim())
     .filter((line) => line
-      && !/^- Full output:\s+/i.test(line)
+      && !/^- (?:Full output|Tee log):\s+/i.test(line)
       && !/^-\s*FAIL(?:ED)?\b/i.test(line)
       && !/^-\s*PASS\b/i.test(line)
       && !/^-\s*(?:Test Files|Tests|Duration|Start at)\b/i.test(line))

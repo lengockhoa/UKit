@@ -347,7 +347,7 @@ describe('output compression', () => {
       maxTokens: 90,
     });
 
-    expect(result.summary).toContain('Full output: .ukit/storage/cache/tee/');
+    expect(result.summary).toContain('Tee log: .ukit/storage/cache/tee/');
     expect(result.rawSaved).toBe(true);
   });
 
@@ -371,7 +371,7 @@ describe('output compression', () => {
       maxTokens: 120,
     });
 
-    expect(result.summary).toContain('Full output: .ukit/storage/cache/tee/');
+    expect(result.summary).toContain('Tee log: .ukit/storage/cache/tee/');
 
     const outputHistory = JSON.parse(
       await fs.readFile(path.join(projectRoot, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
@@ -610,7 +610,7 @@ describe('output compression — unwritable tee storage (TASK-003)', () => {
   });
 
   // fix-round-1 regression (reviewer verdict): when the tee persist fails,
-  // rawPath='' must NOT leave a dangling `- Full output: ` line in the summary.
+  // rawPath='' must NOT leave a dangling `- Tee log: ` line in the summary.
   it('does not append a dangling Full-output hint when the tee persist fails', async () => {
     const projectRoot = path.join(tmpDir, 'blocked-tee-hint');
     const teeCacheDir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'tee');
@@ -636,7 +636,7 @@ describe('output compression — unwritable tee storage (TASK-003)', () => {
 
     expect(result.rawSaved).toBe(false);
     expect(result.rawPath).toBe('');
-    expect(result.summary).not.toMatch(/Full output:/i);
+    expect(result.summary).not.toMatch(/(?:Full output|Tee log):/i);
     expect(result.summary).toContain('AssertionError: expected 401 to be 403');
   });
 
@@ -736,7 +736,7 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     const output = runMirror(projectRoot);
 
     expect(output).toContain('AssertionError: expected 401 to be 403');
-    expect(output).toContain('Full output: .ukit/storage/cache/tee/');
+    expect(output).toContain('Tee log: .ukit/storage/cache/tee/');
 
     const entries = await readHistoryEntries(projectRoot);
     expect(entries).toHaveLength(1);
@@ -757,7 +757,7 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     const output = runMirror(projectRoot);
 
     expect(output).toContain('AssertionError: expected 401 to be 403');
-    expect(output).not.toMatch(/Full output:/i);
+    expect(output).not.toMatch(/(?:Full output|Tee log):/i);
 
     const entries = await readHistoryEntries(projectRoot);
     expect(entries).toHaveLength(1);
@@ -790,7 +790,7 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     }
 
     expect(output).toContain('AssertionError: expected 401 to be 403');
-    expect(output).not.toMatch(/Full output:/i);
+    expect(output).not.toMatch(/(?:Full output|Tee log):/i);
 
     const entries = await readHistoryEntries(projectRoot);
     expect(entries).toHaveLength(1);
@@ -835,7 +835,7 @@ describe('output compression — runtime mirror unwritable tee (TASK-004)', () =
     const logFiles = (await fs.readdir(teeDir)).filter((name) => name.endsWith('.log'));
     expect(logFiles).toHaveLength(2);
 
-    const hintRe = /Full output: (\S+\.log)/;
+    const hintRe = /Tee log: (\S+\.log)/;
     const pathA = path.join(projectRoot, outA.match(hintRe)?.[1] ?? 'missing-a');
     const pathB = path.join(projectRoot, outB.match(hintRe)?.[1] ?? 'missing-b');
     expect(pathA).not.toBe(pathB);

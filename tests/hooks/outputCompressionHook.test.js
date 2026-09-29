@@ -142,7 +142,7 @@ describe('compress-output hook', () => {
     });
 
     const output = runHook({ cwd: tmpDir, input: payload });
-    expect(output).toContain('Full output: .ukit/storage/cache/tee/');
+    expect(output).toContain('Tee log: .ukit/storage/cache/tee/');
 
     const outputHistory = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
@@ -186,7 +186,7 @@ describe('compress-output hook', () => {
     const output = runHook({ cwd: tmpDir, input: payload });
 
     expect(output).toContain('AssertionError: expected 401 to be 403');
-    expect(output).not.toMatch(/Full output:/i);
+    expect(output).not.toMatch(/(?:Full output|Tee log):/i);
 
     const outputHistory = JSON.parse(
       await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'output-history.json'), 'utf8'),
