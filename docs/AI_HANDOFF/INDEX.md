@@ -9,7 +9,7 @@ Cycle: — (none active)
 |ID|Title|Priority|Size|Status|Owner|Reviewer|File|
 |---|---|---|---|---|---|---|---|
 
-|TASK-C92-DONE | C91+C92 bug-sweep wave (26+13 fix tasks) — archived to cycle-91 | - | - | done | - | - | archive/cycle-91/ |
+|TASK-C92-999 | C91+C92 bug-sweep wave (26+13 fix tasks) — archived to cycle-91 | - | - | done | - | - | archive/cycle-91/ |
 ## Queued (next cycle)
 
 - SO-008 adaptive budgets/model routing + SO-009 prompt-cache/fork/semantic
