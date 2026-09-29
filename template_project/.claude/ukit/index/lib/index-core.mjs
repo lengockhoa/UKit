@@ -1296,7 +1296,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
     const directScores = new Map();
     for (const file of safeItems(files)) {
       const filePath = file.filePath;
-      if (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) continue;
+      if (typeof filePath !== 'string' || !filePath || (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles)) continue;
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });
       const { score, reasons } = scoreDirectFileMatch({
         queryDescriptor,
@@ -1475,8 +1475,14 @@ function safeSchemaArtifact(artifact) {
   return normalized.schemaVersion === INDEX_SCHEMA_VERSION ? normalized : { items: [] };
 }
 
+// The cache keys matched against this escaped value are produced by
+// JSON.stringify, which escapes control characters (\n, \b, \u00XX, lone
+// surrogates) on top of backslash/quote. Hand-escaping only \\ and \" means a
+// rootDir containing control characters never matches its own cache keys, so
+// clearIndexArtifactCache leaves stale results behind. Reuse JSON.stringify
+// itself and strip the surrounding quotes to stay in lockstep.
 function escapeJsonString(value) {
-  return String(value).replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return JSON.stringify(String(value)).slice(1, -1);
 }
 
 // ── Context Resolver ──
@@ -3498,7 +3504,7 @@ function buildResolvedImportGraphs(rootDir, imports, indexedFileSet, importAlias
   const importersByTarget = new Map();
 
   for (const edge of imports) {
-    if (!edge?.from || !edge?.to) continue;
+    if (typeof edge?.from !== 'string' || typeof edge?.to !== 'string' || !edge.from || !edge.to) continue;
 
     const target = resolveImportSpecifier({
       rootDir,
@@ -3624,9 +3630,13 @@ function resolveImportSpecifier({
   indexedFileSet,
   aliasContext,
 }) {
-  if (!specifier?.trim()) return null;
+  if (typeof specifier !== 'string' || !specifier.trim()) return null;
 
   if (specifier.startsWith('.')) {
+    // A relative specifier cannot be resolved without the importing file, so a
+    // malformed (non-string) edge.from must skip the edge instead of throwing
+    // inside path.posix.dirname.
+    if (typeof fromFilePath !== 'string') return null;
     const fromDir = path.posix.dirname(fromFilePath);
     const base = path.posix.normalize(path.posix.join(fromDir, specifier));
     return resolveCandidateBase(base, indexedFileSet);

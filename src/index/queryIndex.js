@@ -77,7 +77,7 @@ export async function queryCodeIndex({ rootDir = process.cwd(), query, limit = 5
 
     for (const file of safeItems(files)) {
       const filePath = file.filePath;
-      if (typeof filePath !== 'string' || !filePath || isLikelyTestFilePath(filePath) && !includeLikelyTestFiles) {
+      if (typeof filePath !== 'string' || !filePath || (isLikelyTestFilePath(filePath) && !includeLikelyTestFiles)) {
         continue;
       }
       const searchDescriptor = searchDescriptorsByFile.get(filePath) ?? createFileSearchDescriptor({ filePath, symbols: [] });

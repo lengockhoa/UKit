@@ -17,6 +17,7 @@ import {
   extractScriptContent as runtimeExtractScriptContent,
   buildCodeIndex as runtimeBuildCodeIndex,
   getFileOutline as runtimeGetFileOutline,
+  queryCodeIndex as runtimeQueryCodeIndex,
   queryAnalog as runtimeQueryAnalog,
   resolveContext as runtimeResolveContext,
   triageBug as runtimeTriageBug,
@@ -677,5 +678,109 @@ describe('index-core mirror parity: artifact integrity (C92-B)', () => {
     } finally {
       await fs.rm(repoDir, { recursive: true, force: true });
     }
+  });
+});
+// Query-robustness parity (TASK-C91-019 fix round 1) — the installed mirror
+// executes `ukit index query`, so it must carry the same corrupt-artifact
+// guards as src/index/queryIndex.js + importResolution.js: non-string
+// files.json filePath rows must not reach isLikelyTestFilePath's
+// .toLowerCase(), malformed imports.json edges (non-string from/to) must be
+// skipped before resolveImportSpecifier's .trim()/.dirname(), and
+// escapeJsonString must match the JSON.stringify cache-key producer so a
+// control-char rootDir invalidates its own cache entries.
+describe('index-core mirror parity: corrupt index artifacts (C91-019)', () => {
+  let indexDir;
+
+  async function writeArtifact(name, value) {
+    await fs.writeFile(path.join(indexDir, name), JSON.stringify(value));
+  }
+
+  beforeEach(async () => {
+    indexDir = path.join(tmpDir, '.cache', 'index');
+    await fs.mkdir(indexDir, { recursive: true });
+  });
+
+  afterEach(() => {
+    runtimeClearIndexArtifactCache();
+  });
+
+  it('runtime queryCodeIndex skips files.json entries with non-string filePath instead of throwing', async () => {
+    await writeArtifact(runtimeIndexArtifacts.files, {
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [
+        { filePath: null },
+        { filePath: 42 },
+        { filePath: 'src/core/nullGuard.js' },
+      ],
+    });
+    await writeArtifact(runtimeIndexArtifacts.symbols, {
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [
+        { filePath: 'src/core/nullGuard.js', name: 'nullGuard', type: 'callable', line: 3, signature: 'function nullGuard(value)' },
+      ],
+    });
+
+    const results = await runtimeQueryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 });
+
+    expect(results.map((entry) => entry.filePath)).toEqual(['src/core/nullGuard.js']);
+  });
+
+  it('runtime queryCodeIndex skips imports.json edges with non-string from/to and keeps resolving valid edges', async () => {
+    await writeArtifact(runtimeIndexArtifacts.files, {
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [
+        { filePath: 'src/core/nullGuard.js' },
+        { filePath: 'src/app/importer.js' },
+      ],
+    });
+    await writeArtifact(runtimeIndexArtifacts.symbols, {
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [],
+    });
+    await writeArtifact(runtimeIndexArtifacts.imports, {
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [
+        { to: 42, from: null },
+        { from: 'src/app/consumer.js', to: 42 },
+        { from: 42, to: './nullGuard.js' },
+        { from: 42, to: '/src/core/nullGuard.js' },
+        { from: 'src/app/importer.js', to: '../core/nullGuard.js' },
+      ],
+    });
+
+    const results = await runtimeQueryCodeIndex({ rootDir: tmpDir, query: 'nullGuard', limit: 5 });
+
+    const filePaths = results.map((entry) => entry.filePath);
+    expect(filePaths).toContain('src/core/nullGuard.js');
+    expect(filePaths).toContain('src/app/importer.js');
+    expect(filePaths).not.toContain(42);
+  });
+
+  it('runtime clearIndexArtifactCache invalidates cached results for roots whose path contains control characters', async () => {
+    const exoticRoot = `${tmpDir}${'\n'}tail`;
+    const exoticIndexDir = path.join(exoticRoot, '.cache', 'index');
+    await fs.mkdir(exoticIndexDir, { recursive: true });
+    await fs.writeFile(path.join(exoticIndexDir, runtimeIndexArtifacts.files), JSON.stringify({
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [{ filePath: 'src/alpha/zebra.js' }],
+    }));
+    await fs.writeFile(path.join(exoticIndexDir, runtimeIndexArtifacts.symbols), JSON.stringify({
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [],
+    }));
+
+    const first = await runtimeQueryCodeIndex({ rootDir: exoticRoot, query: 'zebra', limit: 5 });
+    expect(first.map((entry) => entry.filePath)).toEqual(['src/alpha/zebra.js']);
+
+    await fs.writeFile(path.join(exoticIndexDir, runtimeIndexArtifacts.files), JSON.stringify({
+      schemaVersion: runtimeIndexSchemaVersion,
+      items: [{ filePath: 'src/beta/yak.js' }],
+    }));
+    runtimeClearIndexArtifactCache(exoticRoot);
+
+    const rebuilt = await runtimeQueryCodeIndex({ rootDir: exoticRoot, query: 'zebra', limit: 5 });
+    expect(rebuilt).toEqual([]);
+
+    await fs.rm(exoticRoot, { recursive: true, force: true });
   });
 });
