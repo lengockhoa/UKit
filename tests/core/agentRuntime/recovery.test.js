@@ -210,6 +210,60 @@ describe('SPEC §5 crash windows — reconcileOwnedOperations', () => {
       try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already reaped */ }
     }
   });
+
+  it.each([[1], [-1]])('nonzero integer exitStatus %i → single failed transition, never cancelled', async (code) => {
+    const opId = `op-fail-${code}`;
+    await appendEvent(dir, transition(opId, 1, 'queued', 'starting'));
+    await appendEvent(dir, transition(opId, 2, 'starting', 'running'));
+    await writeOperationState(dir, opId, {
+      state: 'running', pid: 5150, processStartTime: 7, exitStatus: code,
+    });
+
+    const report = await reconcileOwnedOperations(ctx());
+    const r = report.results.find((x) => x.operationId === opId);
+    expect(r.resolution).toBe('terminal_appended');
+    const events = await readAll(opId);
+    expect(events).toHaveLength(3);
+    expect(events[2].safePayload.to).toBe('failed');
+  });
+
+  it("string 'cancelled' exitStatus is not a recorded exit code → recovery_required, no terminal append", async () => {
+    await appendEvent(dir, transition('op-str', 1, 'queued', 'starting'));
+    await appendEvent(dir, transition('op-str', 2, 'starting', 'running'));
+    await writeOperationState(dir, 'op-str', {
+      state: 'running', pid: 6161, processStartTime: 9, exitStatus: 'cancelled',
+    });
+
+    const report = await reconcileOwnedOperations(ctx());
+    const r = report.results.find((x) => x.operationId === 'op-str');
+    expect(r.resolution).toBe('recovery_required');
+    expect(r.code).toBe('exited_unconfirmed');
+    expect((await deriveOperationState(dir, 'op-str')).state).toBe('recovery_required');
+  });
+
+  it('live owned PID wins over stale recorded exitStatus → resumed, no terminal append', async () => {
+    const child = spawn('sleep', ['5'], { detached: true });
+    try {
+      await appendEvent(dir, transition('op-stale', 1, 'queued', 'starting'));
+      await appendEvent(dir, transition('op-stale', 2, 'starting', 'running'));
+      const startTime = Date.now();
+      await writeOperationState(dir, 'op-stale', {
+        state: 'running', pid: child.pid, processStartTime: startTime,
+        exitStatus: 0, leaseEpoch: 5,
+      });
+
+      const report = await reconcileOwnedOperations(ctx({
+        processTable: { [child.pid]: { alive: true, startTime } },
+      }));
+
+      const r = report.results.find((x) => x.operationId === 'op-stale');
+      expect(r.resolution).toBe('resumed');
+      expect((await deriveOperationState(dir, 'op-stale')).state).toBe('running');
+      expect(await readAll('op-stale')).toHaveLength(2);
+    } finally {
+      try { process.kill(-child.pid, 'SIGKILL'); } catch { /* already reaped */ }
+    }
+  });
 });
 
 describe('no unsafe replay — G2-FR06', () => {

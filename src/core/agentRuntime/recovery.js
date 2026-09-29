@@ -260,11 +260,7 @@ async function reconcileOne({
 
   // --- no live owned process ------------------------------------------------
   if (Number.isInteger(stateRec?.exitStatus)) {
-    const to = stateRec.exitStatus === 'cancelled'
-      ? 'cancelled'
-      : stateRec.exitStatus === 0
-        ? 'completed'
-        : 'failed';
+    const to = stateRec.exitStatus === 0 ? 'completed' : 'failed';
     return persistTerminal(effectiveState, to, 'exited_unconfirmed');
   }
   // Gone without outcome (or still starting): ambiguous — recovery_required,
