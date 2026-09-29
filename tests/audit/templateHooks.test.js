@@ -435,6 +435,8 @@ describe('D10 — sensitive-data-guard sees through command wrappers', () => {
     // R4.5 fix round 2 — raw-token split kept `'cat .env'` as ONE word, so a
     // shell `-c` operand / eval operand hid the dump verb inside a quoted
     // command string. The inner text must be classified as a nested command.
+    "eval 'cat .env'",
+    "eval 'cat ~/.ssh/id_rsa'",
     'bash -c "cat .env"',
     "sh -c 'cat .env'",
     "bash -lc 'cat .env'",
