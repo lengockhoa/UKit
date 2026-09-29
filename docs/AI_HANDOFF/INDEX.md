@@ -10,9 +10,9 @@ Cycle: C93 — residual hardening
 |---|---|---|---|---|---|---|---|
 
 |TASK-C92-999 | C91+C92 bug-sweep wave (26+13 fix tasks) — archived to cycle-91 | - | - | done | - | - | archive/cycle-91/ |
-| TASK-C93-001 | Doctor typed install-ledger errors | high | S | pending_review | Exec93001 | - | tasks/TASK-C93-001.md |
-| TASK-C93-002 | Uninstall refuses corrupt install ledger | high | S | pending_review | - | - | tasks/TASK-C93-002.md |
-| TASK-C93-003 | Remove impossible recovery cancellation branch | normal | S | pending_review | - | - | tasks/TASK-C93-003.md |
+| TASK-C93-001 | Doctor typed install-ledger errors | high | S | approved_minor | Exec93001 | unic/bao-opus | tasks/TASK-C93-001.md |
+| TASK-C93-002 | Uninstall refuses corrupt install ledger | high | S | approved_minor | - | unic/bao-opus | tasks/TASK-C93-002.md |
+| TASK-C93-003 | Remove impossible recovery cancellation branch | normal | S | approved_minor | - | unic/bao-opus | tasks/TASK-C93-003.md |
 
 ## Queued (evidence-gated; not ready tasks)
 
