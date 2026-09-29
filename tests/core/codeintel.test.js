@@ -577,6 +577,32 @@ describe('compileContext', () => {
     );
   });
 
+  it('evidence path resolving outside through a symlink is refused and recorded in omitted', async () => {
+    // Same hole as the dirty-set guard: an in-tree symlink entry passes the
+    // lexical guard, but readExcerpt must never follow it out of the root.
+    const outer = path.join(tmpDir, 'outer');
+    const proj = path.join(outer, 'proj');
+    await fs.mkdir(path.join(proj, 'src'), { recursive: true });
+    const secret = path.join(outer, 'SECRET.txt');
+    await fs.writeFile(secret, 'TOP-SECRET-CONTENT-LINE-1\nline2\n');
+    await fs.symlink(secret, path.join(proj, 'secret-link.txt'));
+    await writeIndexArtifact(proj, 'files.json', {
+      items: [{ filePath: 'secret-link.txt', ext: '.txt', mtimeMs: 1, size: 10 }],
+    });
+    await writeIndexArtifact(proj, 'symbols.json', {
+      items: [{ filePath: 'secret-link.txt', name: 'gadget', type: 'function', line: 1 }],
+    });
+
+    const packet = await compileContext(proj, 'gadget', { read: true });
+    expect(JSON.stringify(packet)).not.toContain('TOP-SECRET-CONTENT-LINE-1');
+    expect(packet.omitted).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ what: 'secret-link.txt', why: 'out-of-tree' }),
+      ]),
+    );
+    expect(validatePacket(packet).ok).toBe(true);
+  });
+
   it('configHash drift reports the real repair level L4 — never stale+L0 (C92-F-02)', async () => {
     await seedCompilerFixture(tmpDir);
     const identity = await computeIdentity(tmpDir);

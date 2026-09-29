@@ -38,7 +38,7 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C91-012 | install/update/uninstall data-loss fixes | - | L | pending_review | - | - | tasks/TASK-C91-012.md |
 |TASK-C91-013 | doctor robustness: corrupt-config crash + WORKLOG off-by-one | - | S | pending_review | - | - | tasks/TASK-C91-013.md |
 |TASK-C91-014 | telemetry ingest lock + export traversal + progress-guard | - | M | pending_review | - | - | tasks/TASK-C91-014.md |
-|TASK-C91-015 | observability emit: case denylist, atomic state, stdin cap | - | M | pending_review | - | - | tasks/TASK-C91-015.md |
+|TASK-C91-015 | observability emit: case denylist, atomic state, stdin cap | - | M | changes_requested | - | unic/bao-opus | tasks/TASK-C91-015.md |
 |TASK-C91-016 | worktree tooling: prune, cwd identity, worktree index | - | M | pending_review | - | - | tasks/TASK-C91-016.md |
 |TASK-C91-017 | review/verdict chain fail-closed + verify-context autonomy | - | M | pending_review | - | - | tasks/TASK-C91-017.md |
 |TASK-C91-018 | spec/settings guards: reset-auto-permissions, stale-spec, registry | - | M | pending_review | - | - | tasks/TASK-C91-018.md |
@@ -50,9 +50,9 @@ Cycle: C91 — active — fix confirmed bug-sweep findings (C90 report + C91 add
 |TASK-C91-024 | diffPlan/uninstall/applyPlan data-loss fixes | - | M | pending_review | - | - | tasks/TASK-C91-024.md |
 |TASK-C91-025 | diagnostics tmp entropy + progress-guard future ts | - | S | pending_review | - | - | tasks/TASK-C91-025.md |
 |TASK-C91-026 | vm bare-exit + thumbnail --cols clamp | - | S | pending_review | - | - | tasks/TASK-C91-026.md |
-|TASK-C92-001 | agentRuntime supervisor: pgid kill target, spawn race | - | M | pending_review | - | - | tasks/TASK-C92-001.md |
-|TASK-C92-002 | install pipeline data loss: adapter-deselect prune + repair | - | L | pending_review | - | - | tasks/TASK-C92-002.md |
-|TASK-C92-003 | compact advisory never fires: threshold clamp | - | M | pending_review | - | - | tasks/TASK-C92-003.md |
+|TASK-C92-001 | agentRuntime supervisor: pgid kill target, spawn race | - | M | approved_minor | - | unic/bao-opus | tasks/TASK-C92-001.md |
+|TASK-C92-002 | install pipeline data loss: adapter-deselect prune + repair | - | L | approved | - | unic/bao-opus | tasks/TASK-C92-002.md |
+|TASK-C92-003 | compact advisory never fires: threshold clamp | - | M | approved | - | unic/bao-opus | tasks/TASK-C92-003.md |
 |TASK-C92-004 | codeintel freshness: non-git manifest cap | - | M | pending_review | - | - | tasks/TASK-C92-004.md |
 |TASK-C92-005 | codeintel compiler: unguarded out-of-tree reads | - | M | pending_review | - | - | tasks/TASK-C92-005.md |
 |TASK-C92-006 | codeintel retrieval: path gate disabled by half-stale index | - | L | approved_minor | unic/bao-opus | 2026-09-29 | tasks/TASK-C92-006.md |

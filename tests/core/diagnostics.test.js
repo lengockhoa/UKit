@@ -177,6 +177,71 @@ describe('runDiagnostics', () => {
     expect(diags[0]).toMatchObject({ file: 'src/broken.js', source: 'syntax' });
     expect(diags[1]).toMatchObject({ file: 'data/bad.json', source: 'json', severity: 'error' });
   });
+
+  it('refuses entries that resolve outside the root through a symlink', async () => {
+    // Lexical containment is not enough: a dirty-set entry that is a symlink
+    // to outside content — or a path resolving through a symlinked directory —
+    // passes resolveProjectRelativePath yet reads out-of-tree bytes.
+    const outer = path.join(tmpDir, 'outside');
+    await fs.mkdir(outer, { recursive: true });
+    await fs.writeFile(path.join(outer, 'evil.json'), '{ "outside": '); // malformed on purpose
+    await fs.writeFile(path.join(outer, 'evil.js'), 'function (\n');
+    await fs.symlink(path.join(outer, 'evil.json'), path.join(tmpDir, 'link-out.json'));
+    await fs.symlink(outer, path.join(tmpDir, 'link-dir'), 'dir');
+    let spawned = 0;
+    const counting = async () => {
+      spawned += 1;
+      return { stdout: '', stderr: '' };
+    };
+
+    const diags = await runDiagnostics(tmpDir, ['link-out.json', 'link-dir/evil.js'], { _exec: counting });
+
+    expect(diags).toHaveLength(2);
+    for (const d of diags) {
+      expect(d.severity).toBe('warning');
+      expect(d.source).toBe('guard');
+      expect(d.message).toContain('project root');
+    }
+    expect(spawned).toBe(0); // the outside .js check was never spawned
+  });
+
+  it('checks in-tree symlinks normally — only out-of-tree escapes are refused', async () => {
+    await writeFile('real/bad.json', '{ "x": ');
+    await fs.symlink(path.join(tmpDir, 'real'), path.join(tmpDir, 'link-real'), 'dir');
+
+    const diags = await runDiagnostics(tmpDir, ['link-real/bad.json']);
+
+    expect(diags).toHaveLength(1);
+    expect(diags[0].file).toBe('link-real/bad.json');
+    expect(diags[0].source).toBe('json');
+    expect(diags[0].severity).toBe('error');
+  });
+});
+
+describe('compileContext diagnostics next_actions', () => {
+  it('never lets a symlinked dirty entry read outside the root into next_actions', async () => {
+    // Packet-level proof of the symlink escape: the outside file is malformed
+    // JSON, so an unguarded read would surface ITS parse error (and file
+    // existence) inside packet.next_actions.
+    const escapePath = path.join(tmpDir, '..', `ukit-symlink-escape-${process.pid}.json`);
+    await fs.writeFile(escapePath, '{ "outside": ');
+    await fs.symlink(escapePath, path.join(tmpDir, 'link-out.json'));
+    try {
+      await writeDirty(['link-out.json']);
+      const packet = await compileContext(tmpDir, 'fix dirty', { diagnostics: true });
+      expect(validatePacket(packet).ok).toBe(true);
+      const diags = packet.next_actions.filter(
+        (n) => n && typeof n === 'object' && n.kind === 'diagnostic',
+      );
+      expect(diags).toHaveLength(1);
+      expect(diags[0].file).toBe('link-out.json');
+      expect(diags[0].source).toBe('guard');
+      // No out-of-tree JSON parse verdict can appear.
+      expect(diags[0].message).not.toContain('position');
+    } finally {
+      await fs.rm(escapePath, { force: true });
+    }
+  });
 });
 
 describe('compileContext diagnostics next_actions', () => {

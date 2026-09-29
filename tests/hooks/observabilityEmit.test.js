@@ -178,7 +178,7 @@ describe('observability emit hardening (TASK-C91-015)', () => {
   });
 
 
-  it('W3-OB3: corrupt _state.json keeps the cap gate closed; a clean state file re-enables', async () => {
+  it('W3-OB3: corrupt _state.json keeps the cap gate closed; a clean state file re-enables', { timeout: 20000 }, async () => {
     const root = tmp();
     const segDir = path.join(root, '.ukit', 'storage', 'observability', 'segments');
     fs.mkdirSync(segDir, { recursive: true });
@@ -195,9 +195,9 @@ describe('observability emit hardening (TASK-C91-015)', () => {
     if (dropped.status === 'dropped') {
       expect(dropped.reason).toBe('disabled');
     }
-    // Let any in-flight partial emit fully settle, then assert the append
-    // never happened — a short existsSync poll can pass before a late write.
-    await new Promise((r) => setTimeout(r, 1500));
+    // Settle past the emit I/O deadline (5s) so a 'partial' verdict cannot
+    // still be in flight, then assert the append never happened.
+    await new Promise((r) => setTimeout(r, 6000));
     expect(activeRecords(root).some((r) => r.payload && r.payload.operation === 'corrupt-state')).toBe(false);
 
     // Fail-closed is transient: a valid state file re-opens the gate.
@@ -211,6 +211,8 @@ describe('observability emit hardening (TASK-C91-015)', () => {
       activeRecords(root).some((r) => r.payload && r.payload.operation === 'healed'),
     );
     expect(activeRecords(root).some((r) => r.payload && r.payload.operation === 'healed')).toBe(true);
+    // The corrupt-state emit must not have landed even after the heal.
+    expect(activeRecords(root).some((r) => r.payload && r.payload.operation === 'corrupt-state')).toBe(false);
   });
 
   it('W3-OB3: _state.json writes are atomic — tmp file renamed over the target', async () => {
