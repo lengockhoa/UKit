@@ -11,7 +11,8 @@
 // Usage:
 //   node .claude/ukit/index/review-panel-aggregate.mjs <TASK-xxx.md> [TASK-xxx.md...]
 //
-// Reads every `## Reviewer Verdict` block from the given task files, then prints:
+// Reads the latest review round's `## Reviewer Verdict` blocks from the given
+// task files (re-review appends ` (round N)`; superseded rounds don't vote), then prints:
 //   AGREEMENT_MAP: finding → member, member   (one line per finding)
 //   HIGH_SIGNAL:   finding → member, member   (≥2 members or any critical)
 //   UNPARSED:      <file>#verdict[<i>]         (blocks with no VERDICT line)
@@ -49,15 +50,20 @@ export function parseVerdictBlock(text) {
       if (sev) {
         severity = sev[1].toLowerCase();
         const inline = sev[2].trim();
-        if (inline !== '' && inline !== '-' && inline.toLowerCase() !== 'none') {
+        // Placeholders — `none`, `(none)`, `-`, `(none — reason)` — are not
+        // findings; `critical: (none)` must not fabricate a critical.
+        const lc = inline.toLowerCase();
+        if (inline !== '' && lc !== '-' && lc !== 'none' && !lc.startsWith('(none')) {
           findings[severity].push(inline);
         }
         continue;
       }
       const item = line.match(/^\s*[-*]\s+(.+?)\s*$/);
       if (item && severity) {
-        const text2 = item[1];
-        if (text2 !== 'none' && text2 !== '-') findings[severity].push(text2);
+        // Same placeholder set for bullets — `- (none)` under `critical:` must
+        // not fabricate a critical.
+        const text2 = item[1].toLowerCase();
+        if (text2 !== 'none' && text2 !== '-' && !text2.startsWith('(none')) findings[severity].push(item[1]);
         continue;
       }
       if (/^\S/.test(line)) break; // next top-level field ends FINDINGS
@@ -124,19 +130,26 @@ export function aggregatePanelVerdicts(verdicts) {
 
 // CLI-only helpers below (not part of the canonical module).
 
-// Extract every `## Reviewer Verdict` block from a task file. A block runs from
-// its heading to the next `## ` heading or EOF.
+// Extract the latest review round's `## Reviewer Verdict` blocks from a task
+// file. A block runs from its heading to the next `## ` heading or EOF.
+// Re-reviews after a fix round append `## Reviewer Verdict (round N)`; a bare
+// heading is round 1, or inherits the highest explicit round seen so far — a
+// trailing bare heading is never silently dropped (fail closed). Verdicts from
+// superseded rounds do not vote.
 function extractVerdictBlocks(markdown) {
-  const blocks = [];
-  const re = /^##\s+Reviewer Verdict\s*$/gm;
+  const entries = [];
+  const re = /^##\s+Reviewer Verdict(?:\s*\(\s*[rR]ound\s+(\d+)\s*\))?\s*$/gm;
   let m;
+  let latest = 1;
   while ((m = re.exec(markdown)) !== null) {
     const start = m.index;
     const rest = markdown.slice(start + m[0].length);
     const next = rest.search(/^##\s+/m);
-    blocks.push(next === -1 ? rest : rest.slice(0, next));
+    const round = m[1] ? Number(m[1]) : latest;
+    if (round > latest) latest = round;
+    entries.push({ round, block: next === -1 ? rest : rest.slice(0, next) });
   }
-  return blocks;
+  return entries.filter((e) => e.round === latest).map((e) => e.block);
 }
 
 function main() {

@@ -129,7 +129,10 @@ node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-xx
 
 The script emits an Agreement Map (finding → set of panel members reporting it) and a
 consensus verdict (`approved` when ≥2 members approve and no critical;
-`changes_requested` when ≥1 critical or ≥2 request changes; else `approved_minor`).
+`changes_requested` on ≥1 critical verdict/finding, ≥1 member requesting
+changes, or zero parseable verdict blocks — it fails closed; else
+`approved_minor`). Only the latest review round counts: `## Reviewer Verdict
+(round N)` blocks supersede earlier rounds.
 `consensus≥2 identical findings = high signal` — a finding reported by two or more
 members is high-signal. The consensus verdict, not any single member's vote, drives
 `NEXT_STATUS_FOR_INDEX`.

@@ -57,15 +57,20 @@ export function parseVerdictBlock(text) {
       if (sev) {
         severity = sev[1].toLowerCase();
         const inline = sev[2].trim();
-        if (inline !== '' && inline !== '-' && inline.toLowerCase() !== 'none') {
+        // Placeholders — `none`, `(none)`, `-`, `(none — reason)` — are not
+        // findings; `critical: (none)` must not fabricate a critical.
+        const lc = inline.toLowerCase();
+        if (inline !== '' && lc !== '-' && lc !== 'none' && !lc.startsWith('(none')) {
           findings[severity].push(inline);
         }
         continue;
       }
       const item = line.match(/^\s*[-*]\s+(.+?)\s*$/);
       if (item && severity) {
-        const text2 = item[1];
-        if (text2 !== 'none' && text2 !== '-') findings[severity].push(text2);
+        // Same placeholder set for bullets — `- (none)` under `critical:` must
+        // not fabricate a critical.
+        const text2 = item[1].toLowerCase();
+        if (text2 !== 'none' && text2 !== '-' && !text2.startsWith('(none')) findings[severity].push(item[1]);
         continue;
       }
       if (/^\S/.test(line)) break; // next top-level field ends FINDINGS

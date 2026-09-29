@@ -137,3 +137,75 @@ describe('review-panel-aggregate.mjs — fail-closed quorum and parsing', () => 
     expect(run.stdout).toContain('VERDICT: approved');
   });
 });
+
+// TASK-C91-017 fix round 1 (reviewer verdict): a task file re-reviewed after a
+// fix round carries `## Reviewer Verdict (round N)` headings — superseded
+// rounds must not vote, and a `- (none)` placeholder bullet under `critical:`
+// must not fabricate a critical finding.
+describe('review-panel-aggregate.mjs — verdict rounds and placeholder bullets', () => {
+  async function runWithTask(content) {
+    const taskFile = path.join(workRoot, 'TASK-rounds.md');
+    await fs.writeFile(taskFile, content, 'utf8');
+    return spawnSync(process.execPath, [CLI_PATH, taskFile], {
+      encoding: 'utf8',
+      cwd: repoRoot,
+      timeout: 15_000,
+    });
+  }
+
+  it('round-1 CHANGES-REQUESTED superseded by round-2 APPROVED is ignored', async () => {
+    const run = await runWithTask([
+      '# task',
+      '## Reviewer Verdict',
+      'MEMBER: solo',
+      'VERDICT: CHANGES-REQUESTED',
+      '## Reviewer Verdict (round 2)',
+      'MEMBER: solo',
+      'VERDICT: APPROVED',
+      '',
+    ].join('\n'));
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: approved_minor');
+    expect(run.stdout).not.toContain('VERDICT: changes_requested');
+  });
+
+  it('sole round-2 block still counts — suffix must not make the verdict invisible', async () => {
+    const run = await runWithTask([
+      '# task',
+      '## Reviewer Verdict (round 2)',
+      'MEMBER: solo',
+      'VERDICT: APPROVED',
+      '',
+    ].join('\n'));
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: approved_minor');
+    expect(run.stdout).toContain('UNPARSED: (none)');
+  });
+
+  it('multi-member panel inside the latest round still aggregates', async () => {
+    const block = (member) => `## Reviewer Verdict (round 2)\nMEMBER: ${member}\nVERDICT: APPROVED\n`;
+    const run = await runWithTask(
+      `# task\n## Reviewer Verdict\nMEMBER: solo\nVERDICT: CHANGES-REQUESTED\n${block('a')}${block('b')}`,
+    );
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: approved');
+  });
+
+  it('- (none) under critical is a placeholder, not a critical finding', async () => {
+    const run = await runWithTask([
+      '# task',
+      '## Reviewer Verdict',
+      'MEMBER: solo',
+      'VERDICT: APPROVED',
+      'FINDINGS:',
+      '  critical:',
+      '    - (none)',
+      '  minor:',
+      '    - naming nit in src/x.js',
+      '',
+    ].join('\n'));
+    expect(run.status).toBe(0);
+    expect(run.stdout).toContain('VERDICT: approved_minor');
+    expect(run.stdout).not.toContain('(none) →');
+  });
+});
