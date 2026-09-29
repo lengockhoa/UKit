@@ -25,8 +25,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
-  await fs.rm(homeDir, { recursive: true, force: true });
+  // maxRetries absorbs transient ENOTEMPTY when late writes land between rm's
+  // unlink and rmdir passes under parallel load.
+  await fs.rm(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await fs.rm(homeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 const TASKS_DIR = path.join('docs', 'AI_HANDOFF', 'tasks');
@@ -214,12 +216,20 @@ describe('proposeCodeFixTasks', () => {
 });
 
 describe('runSelfImprove codeProposals step', () => {
+  // `decisionRuntime.vm.stage:'off'` is pinned by default — the shipped
+  // zero-config default is 'shadow', which would run the real agent-VM shadow
+  // driver per plan on every runSelfImprove pass (~seconds) and leave
+  // agent-runtime/shadow dirs racing the teardown rm.
   async function writeConfig(value) {
     const dir = path.join(tmpDir, '.ukit', 'storage');
     await fs.mkdir(dir, { recursive: true });
-    await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify(value));
+    await fs.writeFile(path.join(dir, 'config.json'), JSON.stringify({
+      decisionRuntime: { vm: { stage: 'off' } },
+      ...value,
+    }));
   }
   it('writes AUTO tasks on a real pass when enabled (default)', async () => {
+    await writeConfig({});
     await seedLedgers();
     const res = await runSelfImprove(tmpDir, {
       force: true, homeDir, codeProposalsOpts: { dryRun: false },

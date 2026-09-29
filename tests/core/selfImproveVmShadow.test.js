@@ -18,8 +18,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
-  await fs.rm(homeDir, { recursive: true, force: true });
+  // maxRetries absorbs transient ENOTEMPTY when async stamp/shadow writes land
+  // between rm's unlink and rmdir passes under parallel load.
+  await fs.rm(tmpDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+  await fs.rm(homeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 async function writeConfig(value) {
@@ -148,14 +150,19 @@ describe('selfImprove tuning gate + stamp (TASK-C91-009)', () => {
   }
 
   // W3-F3: resolveApplyMode used to see only the project layer, so a
-  // user-level opt-out was silently ignored.
-  it('lets a user-level applyMode opt-out win over project config', async () => {
-    await writeConfig({ learning: { tuning: { applyMode: 'auto' } } });
+  // user-level opt-out was silently ignored. `decisionRuntime.vm.stage:'off'`
+  // skips the vmShadow step (shipped default is 'shadow' — a real run per
+  // plan); these tests exercise the tuning step, not the shadow lane.
+  it('lets a user-level manual opt-out win over project auto config', async () => {
+    await writeConfig({ decisionRuntime: { vm: { stage: 'off' } }, learning: { tuning: { applyMode: 'auto' } } });
     await writeUserConfig({ learning: { tuning: { applyMode: 'manual' } } });
     expect(
       tuningStep(await runSelfImprove(tmpDir, { force: true, homeDir })).mode,
     ).toBe('manual');
+  });
 
+  it('lets a user-level off opt-out win over project auto config', async () => {
+    await writeConfig({ decisionRuntime: { vm: { stage: 'off' } }, learning: { tuning: { applyMode: 'auto' } } });
     await writeUserConfig({ learning: { tuning: { applyMode: 'off' } } });
     expect(
       tuningStep(await runSelfImprove(tmpDir, { force: true, homeDir })).mode,
@@ -165,6 +172,7 @@ describe('selfImprove tuning gate + stamp (TASK-C91-009)', () => {
   // W3-F5: a stamp dated in the future (clock skew / hand-edit) froze the lane
   // forever — `now - lastRunAt` stays negative, always < minIntervalMs.
   it('does not freeze on a future lastRunAt stamp', async () => {
+    await writeConfig({ decisionRuntime: { vm: { stage: 'off' } } });
     const stampPath = path.join(tmpDir, STAMP_REL_PATH);
     await fs.mkdir(path.dirname(stampPath), { recursive: true });
     await fs.writeFile(stampPath, JSON.stringify({
@@ -177,6 +185,7 @@ describe('selfImprove tuning gate + stamp (TASK-C91-009)', () => {
   // W3-F7: the swallowed writeJsonAtomic failure hid that the stamp never
   // updated, so every trigger re-ran the full pass.
   it('surfaces a stamp write failure as a failed step', async () => {
+    await writeConfig({ decisionRuntime: { vm: { stage: 'off' } } });
     const realWrite = fs.writeFile;
     const spy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, opts) => {
       if (String(target).includes('self-improve.json.tmp-')) {
@@ -199,7 +208,9 @@ describe('selfImprove tuning gate + stamp (TASK-C91-009)', () => {
   });
 
   // C90-15: pid-only tmp names collide when the pass runs twice in a process.
+  // Two full passes are inherent to this check — keep a higher timeout.
   it('uses per-call entropy in the stamp tmp name', async () => {
+    await writeConfig({ decisionRuntime: { vm: { stage: 'off' } } });
     const tmpNames = new Set();
     const realWrite = fs.writeFile;
     const spy = vi.spyOn(fs, 'writeFile').mockImplementation(async (target, data, opts) => {
@@ -214,5 +225,5 @@ describe('selfImprove tuning gate + stamp (TASK-C91-009)', () => {
       spy.mockRestore();
     }
     expect(tmpNames.size).toBe(2);
-  });
+  }, 20000);
 });
