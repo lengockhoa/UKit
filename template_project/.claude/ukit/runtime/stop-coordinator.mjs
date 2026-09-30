@@ -1170,10 +1170,18 @@ async function main() {
   if (merged.decision === 'block') {
     // One JSON line: the single decision, its provenance, and — when an advisory
     // lane failed or has news — the verbatim note. undefined fields are omitted.
+    //
+    // `reason` is fed to the MODEL as the continuation prompt — Claude Code does
+    // NOT display it to the user. Only `systemMessage` is user-visible, so a
+    // blocked stop must surface its reason there too: without it the turn just
+    // "stops and restarts" with no explanation, which reads as the agent
+    // stalling and forces the user to type "continue".
+    const firstLine = String(merged.reason || '').split('\n', 1)[0] || 'reason unavailable';
+    const blockNote = `[UKit] Stop blocked — ${merged.policyOwner}: ${firstLine}`;
     writeDecisionLine({
       decision: 'block',
       reason: merged.reason,
-      systemMessage: merged.systemMessage,
+      systemMessage: merged.systemMessage ? `${blockNote}\n${merged.systemMessage}` : blockNote,
       policyOwner: merged.policyOwner,
     });
     return;
