@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-29
-- Updated by: v3.4.3 shipped — C91–C93 bug-sweep (42 fixes) + output "Tee log:" label fix
+- Last meaningful update: 2026-09-30
+- Updated by: v3.4.6 published — stop-hook blocks now emit a user-visible systemMessage
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,13 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+**2026-09-30 — v3.4.6 published.** `stop-coordinator.mjs` block decisions now
+carry `systemMessage` (`[UKit] Stop blocked — <policyOwner>: <reason first
+line>`) so a refused stop shows its reason in the transcript instead of
+looking like a silent stall. npm staged-E409 burned 3.4.4/3.4.5 → settled on
+3.4.6 (parity verified). Mirror copies (`.claude/` + `template_project/`)
+identical; 20/20 liveness tests pass.
 
 **2026-09-29 — v3.4.3 shipped; C91–C93 bug-sweep complete (42 fixes).**
 C91 (26) + C92 (13) + C93 (3) closed the confirmed-bug backlog: deny-gate

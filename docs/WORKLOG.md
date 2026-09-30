@@ -1,5 +1,20 @@
 # Worklog
 
+## 2026-09-30 — v3.4.6: stop-hook blocks now user-visible
+
+- User report: Claude Code kept "đứng" mid-task — silent stalls. Root cause:
+  the Stop gate (completion-gate.sh → stop-coordinator.mjs) emitted
+  `{"decision":"block","reason":...}` where `reason` is model-facing only —
+  Claude Code never displays it. A refused stop looked like a hang.
+- Fix: block decisions now also emit `systemMessage` = `[UKit] Stop blocked —
+  <policyOwner>: <reason first line>` (the one hook field Claude Code shows the
+  user). Edited in `main()` emission only; merge logic and `reason` untouched.
+- Mirrored identical in `.claude/ukit/runtime/` + `template_project/.claude/ukit/runtime/`.
+- Verify: node --check both copies; live CLI smoke produced a real block JSON
+  with the new systemMessage; 20/20 hangScenarios tests green.
+- Release: npm staged-E409 burned 3.4.4 + 3.4.5 (both visible in versions but
+  never tagged); 3.4.6 published, `latest`=3.4.6, parity verified.
+
 ## 2026-09-28 — C90 full-project bug sweep (read-only audit)
 
 - Re-audited the entire codebase for real execution-path bugs after the C78/C79/C80 fix cycles. 20 new confirmed/high-confidence bugs, each with root cause + evidence, in `docs/AI_HANDOFF/REPORT-C90-bug-sweep.md`. Highlights: `safe-patch.mjs` `$`-substitution corrupts patch output (C90-01); `block-dangerous` quote-concat bypass `r''m -rf` (C90-04); hook-input salvage flat key-scan returns wrong nested field → deny gates fail open on truncated payloads (C90-14); `handoff-model-guard` `TASK-\d+` regex never matches `TASK-Cxx-NNN` → push gate inert (C90-12); `memory promote` wipes docs/MEMORY.md on non-ENOENT read error (C90-11); template↔installed drift (C90-06/07/18); generated git hook runs full index rebuild synchronously with no timeout (C90-17).
