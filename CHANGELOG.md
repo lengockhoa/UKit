@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.6 - 2026-09-30
+
+Republish of 3.4.4 — npm staged-version E409 limbo (same content, version bump only; 3.4.5 hit the same wall).
+
+## 3.4.4 - 2026-09-30
+
+**Stop-hook blocks are now user-visible.** When the Stop gate refuses a
+premature stop (missing completion evidence, mid-flight handoff run, watchdog
+budget), Claude Code previously received only the model-facing `reason` — the
+turn looked like a silent stall and users had to type "continue" blindly.
+Every blocked stop now also emits a `systemMessage` shown in the transcript:
+`[UKit] Stop blocked — <policyOwner>: <reason first line>`.
+
 ## 3.4.3 - 2026-09-29
 
 Republish of 3.4.2 — npm staged-version E409 limbo (same content, version bump only).
