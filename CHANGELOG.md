@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.10 - 2026-10-01
+
+**sensitive-data-guard reads .env placeholders.** `classifySecretFile` now
+exempts every dotenv name carrying a distributable marker
+(`example|examples|sample|template|dist`) — `.env.example.local`,
+`.env.production.example`, `.env.sample`, `.env.dist`, `.env.template`
+alongside the old `.env.example` — for Read/Grep and Bash lanes alike.
+Real env files (`.env`, `.env.local`, `.env.production`) stay blocked.
+
 ## 3.4.8 - 2026-10-01
 
 (3.4.7 and 3.4.9 were lost to npm staged-version E409 limbo; 3.4.8 landed and its `latest` tag was assigned via `npm dist-tag`.)
