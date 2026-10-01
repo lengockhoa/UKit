@@ -2157,6 +2157,32 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
   }
 
+  // USER-REPORTED (2026-10-01): "chỉ lên plan cho tôi" / "just plan it" asks
+  // for a plan and nothing more — the deliverable is a document in the reply,
+  // not a mutation. mutationOrder=false alone does NOT cover these: they name
+  // files and future work, so the router lands them on local-build/local-fix,
+  // mints write debt, and the gate forces an implement the user never asked
+  // for. Plan-only = explicit plan-request signal AND no surviving mutation
+  // order ("lên plan rồi sửa luôn" is an implement request, not plan-only).
+  function isPlanOnlyRequest({ promptText = '', commandText = '' } = {}) {
+    const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u0111/g, 'd');
+    const trimmed = folded.trim();
+    if (!trimmed) return false;
+    const planSignal =
+      /\b(?:chi|just|only)\s+(?:len|lap|vach|lam)\b[^.,;\n]{0,40}\b(?:plan|ke\s+hoach|phuong\s+an|lo\s+trinh|roadmap|blueprint)\b/.test(trimmed)
+      || /\b(?:len|lap|vach|de\s+xuat|draft)\s+(?:ke\s+hoach|plan|phuong\s+an|lo\s+trinh|roadmap)\b/.test(trimmed)
+      || /\b(?:plan|planning)\s+(?:only|first|mode)\b/.test(trimmed)
+      || /\b(?:ke\s+hoach|plan|phuong\s+an|lo\s+trinh|roadmap)\b[^.,;\n]{0,40}\b(?:khong|chua|khong\s+can)\s+(?:implement|code|thuc\s+hien|thuc\s+thi|sua|lam|build|viet)\b/.test(trimmed)
+      || (/\b(?:khong|chua|dung)\s+(?:implement|code|thuc\s+hien|thuc\s+thi|sua|lam|viet\s+code)\b/.test(trimmed)
+        && /\b(?:plan|ke\s+hoach|phuong\s+an|roadmap)\b/.test(trimmed));
+    if (!planSignal) return false;
+    return !hasMutationOrder({ promptText, commandText });
+  }
+
   function deriveExecutionMode({
     promptText = '',
     commandText = '',
@@ -2844,7 +2870,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       ...(typeof routingContext.mutationOrder === 'boolean'
         ? { mutationOrder: routingContext.mutationOrder }
         : {}),
-    };
+      ...(typeof routingContext.planOnly === 'boolean'
+        ? { planOnly: routingContext.planOnly }
+        : {}),
   }
 
   function compactHelpers({
@@ -3518,6 +3546,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       // mutation so the Stop gate can release a misrouted write-debt instead
       // of looping "make an Edit" on an answer-only question.
       mutationOrder: promptText.trim() ? hasMutationOrder({ promptText, commandText }) : null,
+      planOnly: promptText.trim() ? isPlanOnlyRequest({ promptText, commandText }) : null,
     };
     const previousContext = await buildPreviousContextSnapshot({
       projectRoot,
@@ -3615,6 +3644,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // Was this prompt a real mutation order? The Stop gate reads this to
     // release read-only stops that were misrouted into a write-debt mode.
     mutationOrder: hasMutationOrder({ promptText, commandText }),
+    // User-requested default-answer posture: a prompt that only wants a
+    // plan/answer releases the gate even on a mutating route.
+    planOnly: isPlanOnlyRequest({ promptText, commandText }),
   };
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: selected,

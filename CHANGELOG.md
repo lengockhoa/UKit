@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.11 - 2026-10-01
+
+**Gate posture is answer-first; only explicit change orders mint work debt.**
+The router now stamps `routingContext.planOnly` (new `isPlanOnlyRequest` —
+"chỉ lên plan", "plan thôi", "just plan it", "plan … không implement") next to
+`mutationOrder`. The completion gate's `no-mutation-order` valve covers both:
+when a prompt ordered no mutation or asked only for a plan/answer, missing
+`write-evidence` AND `verification-evidence` release loud instead of forcing
+an Edit loop. A prompt that does order a change — or a turn that already
+attempted an edit — keeps the normal gate. To implement a reviewed plan:
+"implement", "sửa", "làm luôn", or `execute this plan`.
+
 ## 3.4.10 - 2026-10-01
 
 **sensitive-data-guard reads .env placeholders.** `classifySecretFile` now

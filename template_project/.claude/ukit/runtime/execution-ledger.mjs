@@ -326,12 +326,15 @@ function hasUnfinishedCompletion(state = {}, ledger = {}) {
   if (!IMPLEMENT_MODES.has(mode)) return false;
   const required = requiredEvidence(state);
   if (required.length === 0) return false;
-  // Read-only prompts misrouted into a mutating mode stamp
-  // routingContext.mutationOrder === false; their write-debt is a misroute, not
-  // unfinished work (see evaluateCompletion's 'no-mutation-order' valve).
-  const effectiveRequired = state?.routingContext?.mutationOrder === false
-    && ledger?.writeAttempted !== true
-    ? required.filter((item) => item !== 'write-evidence')
+  // USER-REPORTED (2026-10-01): default posture is answer/plan/review — a
+  // prompt that never ordered a mutation, or an explicit plan-only request,
+  // must not mint unfinished write/verification debt even when it was
+  // misrouted into a mutating mode (see evaluateCompletion's
+  // 'no-mutation-order' valve). A real edit attempt keeps the debt.
+  const readOnlyPrompt = state?.routingContext?.mutationOrder === false
+    || state?.routingContext?.planOnly === true;
+  const effectiveRequired = readOnlyPrompt && ledger?.writeAttempted !== true
+    ? required.filter((item) => item !== 'write-evidence' && item !== 'verification-evidence')
     : required;
   const unfinished = effectiveRequired.some((item) => !evidenceSatisfied(item, ledger, state));
   if (unfinished) return true;
@@ -2637,30 +2640,29 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
     };
   }
 
-  // USER-REPORTED (2026-10-01): a read-only question can still be routed into a
-  // mutating mode (find-cause/local-fix) when the prompt mentions mutation or
-  // failure vocabulary as SUBJECT matter ("nút Excel gọi hàm nào?", "find the
-  // function that runs on click") — the router's question-shape heuristics
-  // miss it, and the gate then demands a write the turn can never honestly
-  // produce: Stop → "make an Edit" → AskUserQuestion → Stop. The router now
-  // stamps routingContext.mutationOrder (hasMutationOrder on the raw prompt);
-  // `false` means the request never ordered a mutation, so write-debt is a
-  // misroute, not unfinished work. `null`/absent keeps the pre-stamp
-  // conservative path (no release) — only a positively-computed false opens
-  // the valve, and only when no mutation was actually attempted (a real edit
-  // keeps the normal gate regardless of prompt wording).
-  const mutationOrder = state?.routingContext?.mutationOrder;
+  // USER-REPORTED (2026-10-01): the default posture is answer/plan/review —
+  // "chỉ lên plan", "trả lời cho tôi", "xem lại plan" carry no mutation order
+  // and the turn's deliverable is the reply itself. Two stamped signals cover
+  // it: routingContext.mutationOrder === false (no imperative verb survived
+  // the clause strips) or routingContext.planOnly === true (explicit
+  // plan-request wording). When either holds, write-evidence AND
+  // verification-evidence debt from a misrouted mutating lane are
+  // misroutes, not unfinished work — release loud so the stop names why it
+  // is allowed. `null`/absent stays conservative; an actual edit attempt
+  // (writeAttempted) keeps the normal gate regardless of prompt wording.
+  const readOnlyPrompt = state?.routingContext?.mutationOrder === false
+    || state?.routingContext?.planOnly === true;
   if (
-    mutationOrder === false
-    && missingEvidence.includes('write-evidence')
+    readOnlyPrompt
     && !effectiveLedger.writeAttempted
+    && missingEvidence.some((item) => item === 'write-evidence' || item === 'verification-evidence')
   ) {
     return {
       continue: false,
       notify: true,
       gateRelease: 'no-mutation-order',
       missingEvidence,
-      reason: 'UKit completion gate released a read-only stop: this prompt ordered no mutation, so missing write-evidence is a misroute, not unfinished work. If an edit IS needed, re-send the task as an explicit change request.',
+      reason: 'UKit completion gate released a read-only stop: this prompt asked for an answer or a plan, not a change, so missing write/verification evidence is a misroute, not unfinished work. To implement, re-send the task as an explicit change request ("implement", "sửa", "làm luôn", "execute this plan").',
     };
   }
 
