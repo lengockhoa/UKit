@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.8 - 2026-10-01
+
+(3.4.7 and 3.4.9 were lost to npm staged-version E409 limbo; 3.4.8 landed and its `latest` tag was assigned via `npm dist-tag`.)
+
+
+**Completion gate no longer demands an edit for read-only questions.** The
+skill router now stamps `routingContext.mutationOrder` (was the prompt a real
+mutation order?) and the Stop gate releases with a loud reason when a
+no-mutation prompt was misrouted into a write-debt mode — ending the
+Stop → "make an Edit" → AskUserQuestion → Stop loop on questions like
+"nút Excel gọi hàm nào?". A real edit attempt keeps the normal gate.
+
 ## 3.4.6 - 2026-09-30
 
 Republish of 3.4.4 — npm staged-version E409 limbo (same content, version bump only; 3.4.5 hit the same wall).

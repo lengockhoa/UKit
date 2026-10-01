@@ -2837,6 +2837,13 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       taskType: routingContext.taskType || null,
       intentMode: routingContext.intentMode || null,
       executionMode: routingContext.executionMode || null,
+      // The ONLY signal the Stop gate needs: was this prompt an actual mutation
+      // order? A misrouted "find the function that runs on click" question
+      // mints write-evidence debt the turn can never satisfy — the gate reads
+      // this flag to release read-only stops loud instead of demanding an edit.
+      ...(typeof routingContext.mutationOrder === 'boolean'
+        ? { mutationOrder: routingContext.mutationOrder }
+        : {}),
     };
   }
 
@@ -3507,6 +3514,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       contextIntent: '',
       taskType: '',
       ...((informationalNoTargetPrompt || deliveryOnlyNoRoute) ? { executionMode: 'informational' } : {}),
+      // Read-only/carried contexts: stamp whether THIS prompt ordered a
+      // mutation so the Stop gate can release a misrouted write-debt instead
+      // of looping "make an Edit" on an answer-only question.
+      mutationOrder: promptText.trim() ? hasMutationOrder({ promptText, commandText }) : null,
     };
     const previousContext = await buildPreviousContextSnapshot({
       projectRoot,
@@ -3601,6 +3612,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     executionScores,
     executionCandidates,
     executionMode,
+    // Was this prompt a real mutation order? The Stop gate reads this to
+    // release read-only stops that were misrouted into a write-debt mode.
+    mutationOrder: hasMutationOrder({ promptText, commandText }),
   };
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: selected,

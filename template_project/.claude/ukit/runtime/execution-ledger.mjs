@@ -326,7 +326,14 @@ function hasUnfinishedCompletion(state = {}, ledger = {}) {
   if (!IMPLEMENT_MODES.has(mode)) return false;
   const required = requiredEvidence(state);
   if (required.length === 0) return false;
-  const unfinished = required.some((item) => !evidenceSatisfied(item, ledger, state));
+  // Read-only prompts misrouted into a mutating mode stamp
+  // routingContext.mutationOrder === false; their write-debt is a misroute, not
+  // unfinished work (see evaluateCompletion's 'no-mutation-order' valve).
+  const effectiveRequired = state?.routingContext?.mutationOrder === false
+    && ledger?.writeAttempted !== true
+    ? required.filter((item) => item !== 'write-evidence')
+    : required;
+  const unfinished = effectiveRequired.some((item) => !evidenceSatisfied(item, ledger, state));
   if (unfinished) return true;
   // TASK-009 (BL-011): a bug-fix route is also unfinished while its floor is
   // missing — the generic evidence alone never releases a bug fix.
@@ -2627,6 +2634,33 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
       gateRelease: 'map-impact-no-mutation',
       missingEvidence,
       reason: 'UKit impact analysis ended without a mutation. A completed impact map with no warranted change is valid; report the findings and whether a follow-up edit is needed. Do not claim any fix without write and verification evidence.',
+    };
+  }
+
+  // USER-REPORTED (2026-10-01): a read-only question can still be routed into a
+  // mutating mode (find-cause/local-fix) when the prompt mentions mutation or
+  // failure vocabulary as SUBJECT matter ("nút Excel gọi hàm nào?", "find the
+  // function that runs on click") — the router's question-shape heuristics
+  // miss it, and the gate then demands a write the turn can never honestly
+  // produce: Stop → "make an Edit" → AskUserQuestion → Stop. The router now
+  // stamps routingContext.mutationOrder (hasMutationOrder on the raw prompt);
+  // `false` means the request never ordered a mutation, so write-debt is a
+  // misroute, not unfinished work. `null`/absent keeps the pre-stamp
+  // conservative path (no release) — only a positively-computed false opens
+  // the valve, and only when no mutation was actually attempted (a real edit
+  // keeps the normal gate regardless of prompt wording).
+  const mutationOrder = state?.routingContext?.mutationOrder;
+  if (
+    mutationOrder === false
+    && missingEvidence.includes('write-evidence')
+    && !effectiveLedger.writeAttempted
+  ) {
+    return {
+      continue: false,
+      notify: true,
+      gateRelease: 'no-mutation-order',
+      missingEvidence,
+      reason: 'UKit completion gate released a read-only stop: this prompt ordered no mutation, so missing write-evidence is a misroute, not unfinished work. If an edit IS needed, re-send the task as an explicit change request.',
     };
   }
 
