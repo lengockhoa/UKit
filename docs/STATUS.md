@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-09-30
-- Updated by: v3.4.6 published — stop-hook blocks now emit a user-visible systemMessage
+- Last meaningful update: 2026-10-01
+- Updated by: v3.4.8 published — completion gate releases read-only misrouted stops (mutationOrder valve)
 - Status confidence: high
 - Stale after: 72h
 

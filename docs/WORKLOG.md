@@ -1,5 +1,28 @@
 # Worklog
 
+## 2026-10-01 — v3.4.8: completion gate releases read-only misrouted stops
+
+- User report: the gate demanded an Edit for a pure lookup question ("nút
+  Excel gọi exportExcelMonat() rồi backend nào?") — Stop → "make an Edit" →
+  AskUserQuestion → Stop loop; agent had to ask permission not to edit.
+- Root cause: the router's question-shape heuristics (isInformationalPrompt /
+  hasAdvisoryOnlyAssertion / consultationOnlySignal) miss read-only questions
+  phrased with mutation/failure vocabulary as SUBJECT; the route lands on
+  local-fix/find-cause and mints write-evidence debt no honest turn produces.
+- Fix: router stamps `routingContext.mutationOrder` (hasMutationOrder on the
+  raw prompt) at both routingContext write sites + persists it via
+  compactRoutingContext. `evaluateCompletion` releases loudly
+  (`gateRelease: 'no-mutation-order'`, user-visible reason) when
+  mutationOrder===false + write-evidence missing + no write attempted;
+  `hasUnfinishedCompletion` mirrors the valve for resume-intent continuity.
+- Safety: absent/null flag keeps pre-stamp conservative path; a real edit
+  attempt (writeAttempted) keeps the normal gate.
+- Verify: 167 ledger/routing tests green (incl. fixed regression where the
+  valve initially clobbered `if (unfinished) return true`); live
+  evaluateCompletion smoke: mo=false releases, mo=true/absent still block.
+- Release: E409 limbo burned 3.4.7 and 3.4.9; 3.4.8 published, `latest`
+  re-tagged via `npm dist-tag add`; parity verified. Commit 1966faf0.
+
 ## 2026-09-30 — v3.4.6: stop-hook blocks now user-visible
 
 - User report: Claude Code kept "đứng" mid-task — silent stalls. Root cause:
