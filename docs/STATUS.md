@@ -2,7 +2,7 @@
 
 ## Freshness
 - Last meaningful update: 2026-10-01
-- Updated by: v3.4.8 published — completion gate releases read-only misrouted stops (mutationOrder valve)
+- Updated by: v3.4.11 published — answer-first gate posture (planOnly + no-mutation-order valve); v3.4.10 .env placeholder exemption
 - Status confidence: high
 - Stale after: 72h
 

@@ -1,5 +1,21 @@
 # Worklog
 
+## 2026-10-01 — v3.4.10/.11: .env placeholders + answer-first gate posture
+
+- v3.4.10: `sensitive-data-guard.mjs` `classifySecretFile` exempts every
+  `.env*` name carrying a distributable marker (example/examples/sample/
+  template/dist) — Read/Grep/Bash lanes. Real `.env*` stays blocked.
+  Tests: 67/67 green.
+- v3.4.11: gate defaulted to implement-forcing on any mutating-mode route —
+  a "chỉ lên plan" / lookup question minted write debt the answer could
+  never produce (Stop→Edit loop). Router stamps
+  `routingContext.mutationOrder` + `planOnly` (new `isPlanOnlyRequest`,
+  both routingContext sites + compactRoutingContext); `evaluateCompletion`
+  releases loud (`no-mutation-order`) when the prompt ordered no mutation
+  and no edit was attempted; `hasUnfinishedCompletion` mirrors it.
+  265 tests green; commit 478f027c. E409 limbo burned 3.4.7/3.4.9/3.4.11
+  staged-first — `latest` re-tagged via `npm dist-tag` where needed.
+
 ## 2026-10-01 — v3.4.8: completion gate releases read-only misrouted stops
 
 - User report: the gate demanded an Edit for a pure lookup question ("nút
