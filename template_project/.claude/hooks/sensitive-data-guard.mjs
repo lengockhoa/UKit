@@ -201,7 +201,14 @@ async function evaluate({ rawInput, projectRoot, env }) {
     const rawBase = normalized.split('/').pop();
     if (!rawBase) return null;
     const base = rawBase.toLowerCase();
-    if (base.endsWith('.env.example')) return null;
+    // .env* placeholders that carry no secrets by convention: any dotenv file
+    // whose basename marks it a non-secret distributable — .env.example,
+    // .env.example.local, .env.examples, .env.sample, .env.dist,
+    // .env.template, .env.dev.example. The marker must appear after the
+    // '.env' prefix so a real env file can never dodge by containing the word
+    // earlier (there is nothing before '.env' in the basename anyway — the
+    // check is anchored on the dotenv name itself).
+    if (/^\.env[._-]?.*\b(example|examples|sample|template|dist)\b/i.test(base)) return null;
     if (base === '.env' || base.startsWith('.env.')) return 'dotenv/secret env file';
     if (base.endsWith('.pub') || base.endsWith('.public')) return null;
     if (/^id_(rsa|dsa|ecdsa|ed25519)(\.|$)/.test(base)) return 'SSH private key';

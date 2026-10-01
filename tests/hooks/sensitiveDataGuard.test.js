@@ -178,9 +178,26 @@ describe('sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep)',
     }
   });
 
-  it('allows reading .env.example', () => {
-    const result = runHook(readPayload('/project/.env.example'), { projectRoot: tempRoot });
-    expect(result.status).toBe(0);
+  it('allows reading .env placeholder variants (example/sample/template/dist)', () => {
+    for (const file of [
+      '/project/.env.example',
+      '/project/.env.example.local',
+      '/project/.env.sample',
+      '/project/.env.template',
+      '/project/.env.dist',
+      '/project/.env.production.example',
+      '/project/config/.env.dev.example',
+    ]) {
+      const result = runHook(readPayload(file), { projectRoot: tempRoot });
+      expect(result.status, `expected allow for ${file}`).toBe(0);
+    }
+  });
+
+  it('still blocks real .env files', () => {
+    for (const file of ['/project/.env', '/project/.env.local', '/project/.env.production']) {
+      const result = runHook(readPayload(file), { projectRoot: tempRoot });
+      expect(result.status, `expected block for ${file}`).toBe(2);
+    }
   });
 
   it('allows reading a public SSH key', () => {
