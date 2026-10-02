@@ -201,6 +201,12 @@ export const HANDOFF_CURSOR_DEFAULTS = Object.freeze({
   // gate releases instead of trapping the session in an unstoppable loop — same
   // liveness shape as the ledger's noProgressCount breaker.
   maxStalledBlocks: 12,
+  // 'session' (default): the gate only bounces a stop when THIS session is the one
+  // driving the run (its transcript shows a handoff-fullstack invocation or a
+  // resume injection). A fresh session that merely shares the repo with a stale
+  // RUN.md — e.g. one opened just to plan something else — is never hijacked.
+  // 'project': legacy behaviour, any session in the repo is bounced.
+  scope: 'session',
 });
 
 // ─── Redaction ────────────────────────────────────────────────────────────
@@ -636,7 +642,17 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
       : 0;
 
     const ledgerModule = await loadLedgerReceiptModule();
-    const appendDecisionReceipt = ledgerModule?.appendDecisionReceipt;
+    // The policy fires its calibration receipt without awaiting it; collect the promises so
+    // the receipt is on disk before this evaluator returns (a loaded host otherwise leaves
+    // the write racing the next reader).
+    const pendingReceipts = [];
+    const appendDecisionReceipt = typeof ledgerModule?.appendDecisionReceipt === 'function'
+      ? (...args) => {
+        const written = ledgerModule.appendDecisionReceipt(...args);
+        pendingReceipts.push(Promise.resolve(written).catch(() => {}));
+        return written;
+      }
+      : undefined;
 
     const decision = policyModule.evaluateReviewPolicy({
       signals: routeSummary.suspicionSignals ?? {},
@@ -648,6 +664,7 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
       projectRoot,
       appendDecisionReceipt,
     });
+    await Promise.all(pendingReceipts);
     if (!decision || typeof decision !== 'object') return null;
 
     // Persist the round counter + last verdict for the next stop (same atomic
@@ -686,6 +703,9 @@ async function loadHandoffGateConfig(projectRoot) {
       maxStalledBlocks: Number.isFinite(gate?.stopGateMaxStalledBlocks)
         ? Math.max(1, gate.stopGateMaxStalledBlocks)
         : HANDOFF_CURSOR_DEFAULTS.maxStalledBlocks,
+      scope: gate?.stopGateScope === 'project' || gate?.stopGateScope === 'session'
+        ? gate.stopGateScope
+        : HANDOFF_CURSOR_DEFAULTS.scope,
     };
   } catch {
     return { ...HANDOFF_CURSOR_DEFAULTS };
@@ -835,6 +855,81 @@ function formatPredicateState(result) {
   return result.terms.map((t) => `${t.term}=${t.pass ? 'pass' : `FAIL (${t.detail})`}`).join(', ');
 }
 
+// ─── Session ownership (does THIS session drive the run?) ─────────────────
+// Structured evidence that a session itself started or resumed a handoff-fullstack
+// run. Raw-text matching is NOT enough: the marker strings appear in tool output,
+// bash commands and source files any session may read, so only these shapes count:
+//   - a real user turn carrying the slash-command tag for handoff-fullstack
+//   - a Skill tool call naming handoff-fullstack
+//   - a SessionStart hook attachment carrying the resume injection
+const HANDOFF_COMMAND_TAG = /<command-name>\/?(?:ukit:)?handoff-fullstack\b/;
+const HANDOFF_RESUME_BANNER = 'UKIT HANDOFF RESUME \u2014 an unfinished handoff-fullstack run';
+const OWNERSHIP_SCAN_BUDGET_MS = 1200;
+const OWNERSHIP_SCAN_MAX_BYTES = 64 * 1024 * 1024;
+
+function textOfUserTurn(content) {
+  if (typeof content === 'string') return content;
+  if (!Array.isArray(content)) return '';
+  // tool_result blocks are tool output, never the user's own words.
+  return content.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n');
+}
+
+function entryShowsHandoffRun(entry) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (entry.type === 'user' && entry.message && entry.message.role === 'user') {
+    return HANDOFF_COMMAND_TAG.test(textOfUserTurn(entry.message.content));
+  }
+  if (entry.type === 'assistant' && Array.isArray(entry.message?.content)) {
+    return entry.message.content.some((b) => b && b.type === 'tool_use' && b.name === 'Skill'
+      && /^(?:ukit:)?handoff-fullstack$/.test(String(b.input?.skill ?? '')));
+  }
+  if (entry.type === 'attachment' && entry.attachment && entry.attachment.hookEvent === 'SessionStart') {
+    const a = entry.attachment;
+    return [a.content, a.stdout, a.text].some((v) => typeof v === 'string' && v.includes(HANDOFF_RESUME_BANNER));
+  }
+  return false;
+}
+
+/**
+ * Stream the session transcript (JSONL) for structured handoff-run evidence.
+ * Returns true (found), false (whole transcript scanned, none found) or null
+ * (unknown: no path, unreadable, or scan budget/size cap hit). Callers treat
+ * null as "cannot prove this session is not the owner" and keep the legacy
+ * blocking behaviour — a real run must never be released by a lost read.
+ */
+export async function transcriptShowsHandoffRun(transcriptPath, {
+  budgetMs = OWNERSHIP_SCAN_BUDGET_MS,
+  maxBytes = OWNERSHIP_SCAN_MAX_BYTES,
+} = {}) {
+  if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) return null;
+  let handle;
+  try {
+    handle = await fs.open(transcriptPath, 'r');
+    const deadline = Date.now() + budgetMs;
+    const chunk = Buffer.allocUnsafe(1024 * 1024);
+    let carry = '';
+    let total = 0;
+    const scanLine = (line) => {
+      // Cheap prefilter: skip JSON.parse for lines that cannot be evidence.
+      if (!line.includes('handoff-fullstack') && !line.includes('HANDOFF RESUME')) return false;
+      try { return entryShowsHandoffRun(JSON.parse(line)); } catch { return false; }
+    };
+    for (;;) {
+      const { bytesRead } = await handle.read(chunk, 0, chunk.length, null);
+      if (!bytesRead) return scanLine(carry);
+      total += bytesRead;
+      const lines = (carry + chunk.toString('utf8', 0, bytesRead)).split('\n');
+      carry = lines.pop() ?? '';
+      for (const line of lines) if (scanLine(line)) return true;
+      if (total >= maxBytes || Date.now() > deadline) return null;
+    }
+  } catch {
+    return null;
+  } finally {
+    try { await handle?.close(); } catch {}
+  }
+}
+
 /**
  * Mutate `.ukit/storage/cache/stop-coordinator/state.json`'s `handoff` slot:
  * { signature, count }. Same signature as last time → count+1; a moved cursor
@@ -900,7 +995,7 @@ async function bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs }) {
  *
  * Advisory lane: EVERY failure path returns { kind: 'none' }, never throws.
  */
-export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS } = {}) {
+export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null } = {}) {
   const gate = await loadHandoffGateConfig(projectRoot);
   if (!gate.enabled) return { kind: 'none' };
 
@@ -917,8 +1012,16 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
   if (!phase || terminal === 'blocked') {
     return { kind: 'none' };
   }
+  if (terminal === 'done' && !exitPredicate) return { kind: 'none' }; // legacy phase-only release
+
+  // Session scope: a run owned by another session (or abandoned) must not
+  // hijack an unrelated session. Only a positive "scanned the whole transcript,
+  // no handoff evidence" releases; unknown (null) keeps the block.
+  if (gate.scope === 'session' && await transcriptShowsHandoffRun(transcriptPath) === false) {
+    return { kind: 'none' };
+  }
+
   if (terminal === 'done') {
-    if (!exitPredicate) return { kind: 'none' }; // legacy phase-only release
     let predicate;
     try {
       predicate = await evaluateExitPredicate(projectRoot, exitPredicate);
@@ -1064,7 +1167,12 @@ export async function runStopCoordinator({
   }
   let handoff = null;
   try {
-    handoff = await evaluateHandoffCursor({ projectRoot, now, lockBudgetMs });
+    handoff = await evaluateHandoffCursor({
+      projectRoot,
+      now,
+      lockBudgetMs,
+      transcriptPath: typeof payload?.transcript_path === 'string' ? payload.transcript_path : null,
+    });
   } catch (error) {
     failures.handoff = error?.message || String(error);
     process.stderr.write(`[ukit-stop-coordinator] handoff-cursor evaluator failed: ${failures.handoff}\n`);

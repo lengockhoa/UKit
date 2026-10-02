@@ -25,6 +25,9 @@ function frozenHistoryViolations({ changed, historyText, archiveCycleDirs }) {
   const deletedCycles = new Map();
 
   for (const { status, path: relPath } of changed) {
+    // Rotation appends its one-line summary to the archive HISTORY.md — the sanctioned edit.
+    if (status === 'M' && relPath === 'docs/AI_HANDOFF/archive/HISTORY.md') continue;
+
     if (status !== 'D') {
       violations.push(`${status} ${relPath}`);
       continue;
@@ -42,7 +45,9 @@ function frozenHistoryViolations({ changed, historyText, archiveCycleDirs }) {
   }
 
   for (const [cycle, paths] of deletedCycles) {
-    const row = new RegExp(`^\\| 0*${cycle.replace('cycle-', '')} \\|`, 'm');
+    const n = cycle.replace('cycle-', '');
+    // Either a table row (`| 039 | …`) or a rotation bullet (`- … folded archive/cycle-88 …`).
+    const row = new RegExp(`^\\| 0*${n} \\||folded archive/${cycle}\\b`, 'm');
     if (!row.test(historyText)) {
       violations.push(`D ${cycle} — no HISTORY.md row (${paths[0]})`);
     }
@@ -209,7 +214,7 @@ describe('omp docs + package metadata', () => {
     expect(
       frozenHistoryViolations({
         changed,
-        historyText: read('docs/AI_HANDOFF/HISTORY.md'),
+        historyText: read('docs/AI_HANDOFF/archive/HISTORY.md'),
         archiveCycleDirs,
       }),
     ).toEqual([]);

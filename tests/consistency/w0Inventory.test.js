@@ -14,24 +14,24 @@ const abs = (p) => path.join(root, p);
 
 const W0_ARTIFACTS = [
   // TASK-001 — inventory + governance
-  'docs/AI_HANDOFF/inventory/w0-owners-inventory.md',
-  'docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml',
-  'docs/AI_HANDOFF/inventory/w0-df-capability-matrix.md',
-  'docs/AI_HANDOFF/inventory/w0-threat-model.md',
-  'docs/AI_HANDOFF/inventory/w0-adr-evidence-boundaries.md',
-  'docs/AI_HANDOFF/inventory/w0-glossary.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-owners-inventory.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-df-capabilities.yaml',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-df-capability-matrix.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-threat-model.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-adr-evidence-boundaries.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-glossary.md',
   // TASK-002 — metrics + corpus + baseline
   'docs/AI_HANDOFF/benchmark/w0-metric-definitions.md',
-  'docs/AI_HANDOFF/inventory/w0-baseline-report.md',
-  'docs/AI_HANDOFF/inventory/w0-baseline-report.json',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-baseline-report.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-baseline-report.json',
   'tests/fixtures/observability/golden/cases.json',
 ];
 
 const ENGINES = ['claude-code', 'codex', 'omp'];
 const CELL_STATES = ['tested', 'observed', 'unknown', 'unsupported'];
 
-const CAP_YAML = 'docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml';
-const BASELINE_JSON = 'docs/AI_HANDOFF/inventory/w0-baseline-report.json';
+const CAP_YAML = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-df-capabilities.yaml';
+const BASELINE_JSON = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-baseline-report.json';
 const METRIC_DEFS = 'docs/AI_HANDOFF/benchmark/w0-metric-definitions.md';
 
 // Intra-doc relative links: [text](relpath) — skip http(s)/mailto/anchors.

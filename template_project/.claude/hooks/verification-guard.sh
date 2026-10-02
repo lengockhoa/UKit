@@ -433,7 +433,7 @@ const NEW_SOURCE_FILE_RE = /\.(jsx?|tsx?|mjs|cjs|vue|svelte|css|scss|sass|less|h
 // `git status --porcelain` positions: untracked entries start '??', index-staged
 // adds start 'A'. Both are "component-create" candidates for the wiring check.
 // W2-D06: async execFile — a wedged git (slow index lock, network fs) must not
-// park the event loop inside the armed deadline block the way execFileSync did.
+// park the event loop inside the armed deadline block the way a synchronous exec did.
 // SIGKILL keeps the child bound hard even for a TERM-ignoring process.
 async function readGitChangedPaths(projectRoot) {
   return new Promise((resolve) => {

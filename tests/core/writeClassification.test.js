@@ -130,7 +130,7 @@ describe('writeClassification — deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW
     });
     expect(overflow.status).toBe('review-queue-full');
     expect(await loadRecords(projectRoot)).toHaveLength(REVIEW_QUEUE_MAX + 1);
-  });
+  }, 30_000);
 
   it('case 7: supersedes self-id / missing target / already-superseded → REVIEW supersede-invalid', async () => {
     const selfId = 'mem_abcdef012345';

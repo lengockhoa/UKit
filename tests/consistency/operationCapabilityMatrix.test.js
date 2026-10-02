@@ -6,8 +6,8 @@ import yaml from 'yaml';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
-const MANIFEST_PATH = 'docs/AI_HANDOFF/inventory/operation-capabilities.yaml';
-const DOC_PATH = 'docs/AI_HANDOFF/inventory/operation-capability-matrix.md';
+const MANIFEST_PATH = 'docs/AI_HANDOFF/archive/cycle-91/inventory/operation-capabilities.yaml';
+const DOC_PATH = 'docs/AI_HANDOFF/archive/cycle-91/inventory/operation-capability-matrix.md';
 
 const HOSTS = ['claude-code', 'codex', 'omp'];
 const CAPABILITIES = [

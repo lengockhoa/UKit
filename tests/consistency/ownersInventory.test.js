@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
-const INVENTORY_PATH = 'docs/AI_HANDOFF/inventory/owners-inventory.md';
-const BASELINE_PATH = 'docs/AI_HANDOFF/inventory/baseline-reconciliation.md';
+const INVENTORY_PATH = 'docs/AI_HANDOFF/archive/cycle-91/inventory/owners-inventory.md';
+const BASELINE_PATH = 'docs/AI_HANDOFF/archive/cycle-91/inventory/baseline-reconciliation.md';
 
 // The 8 owner areas pinned by SPEC §5 FR-001 / TASK-001. `owner` is the required
 // owner path that must exist in the repo at write time.
@@ -110,7 +110,10 @@ function validateBaseline(text) {
 
   if (fields.version) {
     const pkgVersion = JSON.parse(fs.readFileSync(abs('package.json'), 'utf8')).version;
-    if (fields.version !== pkgVersion) {
+    // The record is frozen in the archive while package.json keeps bumping patches, so the
+    // honest pin is the same major.minor line, not exact equality.
+    const line = (v) => v.split('.').slice(0, 2).join('.');
+    if (line(fields.version) !== line(pkgVersion)) {
       problems.push(`version drift: doc=${fields.version} package.json=${pkgVersion}`);
     }
   }
@@ -122,8 +125,8 @@ function validateBaseline(text) {
     problems.push('C55 close-out not recorded (archive/cycle-55/ not cited)');
   } else {
     const dirExists = fs.existsSync(abs('docs/AI_HANDOFF/archive/cycle-55'));
-    const historyRow = /\|\s*0*55\s*\|/m.test(
-      fs.readFileSync(abs('docs/AI_HANDOFF/HISTORY.md'), 'utf8'),
+    const historyRow = /\|\s*0*55\s*\||^- C55\b/m.test(
+      fs.readFileSync(abs('docs/AI_HANDOFF/archive/HISTORY.md'), 'utf8'),
     );
     if (!dirExists && !historyRow) {
       problems.push('C55 record missing: no archive dir and no HISTORY.md row');

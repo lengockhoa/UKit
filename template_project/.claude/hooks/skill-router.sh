@@ -2873,6 +2873,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       ...(typeof routingContext.planOnly === 'boolean'
         ? { planOnly: routingContext.planOnly }
         : {}),
+    };
   }
 
   function compactHelpers({

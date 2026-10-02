@@ -195,9 +195,10 @@ async function withLock(lockPath, fn) {
 // this hook waiting on EOF.
 const inputFile = process.argv[2];
 (async () => {
-  const payload = (() => {
+  // Async on purpose — a sync read on a stalled mount would park the deadline timer.
+  const payload = await (async () => {
     try {
-      const raw = require("fs").readFileSync(inputFile, "utf8");
+      const raw = await fsp.readFile(inputFile, "utf8");
       return JSON.parse(raw || "{}");
     } catch {
       return {};

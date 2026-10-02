@@ -34,7 +34,7 @@ const out = [];
 const say = (line = '') => { out.push(line); console.log(line); };
 
 function commandOnPath(cmd) {
-  const r = spawnSync('sh', ['-c', `command -v ${cmd}`], { encoding: 'utf8' });
+  const r = spawnSync('sh', ['-c', `command -v ${cmd}`], { encoding: 'utf8', timeout: 5000 });
   return r.status === 0 ? r.stdout.trim() : null;
 }
 

@@ -1,4 +1,4 @@
-// TASK-004 (C55 W0): doc-test for docs/AI_HANDOFF/inventory/policy-definitions.md.
+// TASK-004 (C55 W0): doc-test for docs/AI_HANDOFF/archive/cycle-91/inventory/policy-definitions.md.
 // Fails if any of the 7 locked policy keys is missing a definition/default/
 // rationale/evidence field, if an evidence field is empty/TBD instead of the
 // explicit `pending-W1`, or if an evidence pointer names a metric id that does
@@ -11,11 +11,11 @@ import { describe, expect, it } from 'vitest';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const POLICY_PATH = path.join(
   REPO_ROOT,
-  'docs/AI_HANDOFF/inventory/policy-definitions.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/policy-definitions.md',
 );
 const BASELINE_PATH = path.join(
   REPO_ROOT,
-  'docs/AI_HANDOFF/inventory/baseline-report.json',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/baseline-report.json',
 );
 
 const REQUIRED_KEYS = [

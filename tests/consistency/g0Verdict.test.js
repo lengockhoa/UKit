@@ -7,8 +7,10 @@ import yaml from 'yaml';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const abs = (p) => path.join(root, p);
-const VERDICT_PATH = 'docs/AI_HANDOFF/inventory/g0-verdict.md';
-const MANIFEST_PATH = 'docs/AI_HANDOFF/inventory/operation-capabilities.yaml';
+const LEGACY_INVENTORY_PREFIX = 'docs/AI_HANDOFF/inventory/';
+const ARCHIVED_INVENTORY_PREFIX = 'docs/AI_HANDOFF/archive/cycle-91/inventory/';
+const VERDICT_PATH = 'docs/AI_HANDOFF/archive/cycle-91/inventory/g0-verdict.md';
+const MANIFEST_PATH = 'docs/AI_HANDOFF/archive/cycle-91/inventory/operation-capabilities.yaml';
 
 // The 4 blueprint decision records adjudicated at G0 (SPEC §5 FR-007).
 const DR_IDS = ['DR-03', 'DR-04', 'DR-06', 'DR-09'];
@@ -113,7 +115,10 @@ function validateVerdict(text) {
     if (refs.length === 0) {
       problems.push(`${id}: no evidence refs`);
     }
-    for (const ref of refs) {
+    for (const rawRef of refs) {
+      // The cycle's inventory was archived (cycle-91 close-out); the frozen verdict still cites
+      // the pre-archive location, so resolve that prefix to where the files live now.
+      const ref = rawRef.replace(LEGACY_INVENTORY_PREFIX, ARCHIVED_INVENTORY_PREFIX);
       if (path.isAbsolute(ref) || ref.includes('..')) {
         problems.push(`${id}: evidence ref is not a repo-relative path: ${ref}`);
         continue;
@@ -157,7 +162,7 @@ describe('g0 verdict doc (C56 / FR-007, FR-008)', () => {
       '`docs/AI_HANDOFF/inventory/NOPE.md`',
     );
     const problems = validateVerdict(broken);
-    expect(problems.some((p) => p.includes('DR-03') && p.includes('docs/AI_HANDOFF/inventory/NOPE.md'))).toBe(true);
+    expect(problems.some((p) => p.includes('DR-03') && p.includes('inventory/NOPE.md'))).toBe(true);
   });
 
   it('edge: doc missing a DR row is rejected, naming the missing DR id', () => {

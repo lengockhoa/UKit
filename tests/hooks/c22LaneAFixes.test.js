@@ -213,11 +213,27 @@ describe('BUG-C22-02: handoff-resume has no sync fs inside its deadline window',
     ].join('\n'));
     const result = await runHook(hookPath, {
       env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '2000' },
-      stdin: '{"source":"startup"}',
+      stdin: '{"source":"compact"}',
     });
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('UKIT HANDOFF RESUME');
+  });
+  it('fresh startup session gets an informational note, not a resume order', async () => {
+    const { dir, hookPath } = stageHookTree('handoff-resume.sh');
+    const projectRoot = path.join(dir, 'proj');
+    const runDir = path.join(projectRoot, 'docs', 'AI_HANDOFF');
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(path.join(runDir, 'RUN.md'), [
+      'Goal: cycle goal', 'Base: main', 'Phase: implement', 'Cursor: TASK-001', 'Next: do it', '',
+    ].join('\n'));
+    const result = await runHook(hookPath, {
+      env: { CLAUDE_PROJECT_DIR: projectRoot, UKIT_HOOK_DEADLINE_MS: '2000' },
+      stdin: '{"source":"startup"}',
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain('UKIT HANDOFF RESUME');
+    expect(result.stdout).toContain('earlier session');
   });
 });
 

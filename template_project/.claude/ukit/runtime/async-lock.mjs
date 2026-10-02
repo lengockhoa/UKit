@@ -451,6 +451,7 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   // they get the fixed cleanup reserve instead of the acquisition slice.
   const releaseRetry = (op) => withTransientFsRetry(op, { deadlineMs: LOCK_RESERVE_MS });
 
+  let parentFailed = false;
   while (true) {
     // Abort wins over every other condition, checked once per iteration: an abort
     // landing mid-sweep/mid-op must still surface the typed aborted outcome — the
@@ -467,7 +468,9 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
     try {
       // The lock parent must exist before the atomic acquire — a first-ever run in a
       // fresh project would otherwise fail mkdir with ENOENT.
+      parentFailed = true;
       await retry(() => fs.mkdir(path.dirname(lockPath), { recursive: true }));
+      parentFailed = false;
       await retry(() => fs.mkdir(lockPath)); // atomic acquire — EEXIST means another holder exists
       inProcessLockHolders.set(lockPath, ownerToken);
       try {
@@ -503,7 +506,10 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
       if (signal?.aborted) {
         return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
       }
-      if (error?.code !== 'EEXIST') throw error;
+      // EEXIST from the PARENT mkdir means a regular file squats on the directory path —
+      // a broken store, not a lock holder. Waiting out the budget for it would burn the
+      // whole acquisition slice and then report 'busy'; surface the real error instead.
+      if (error?.code !== 'EEXIST' || parentFailed) throw error;
     }
 
     // Someone holds the lock. Reclaim it only after the stale threshold AND only when

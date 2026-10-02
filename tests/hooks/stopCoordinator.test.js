@@ -583,6 +583,83 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     expect(result.reason).toContain('HANDOFF FULLSTACK COMPLETE');
   });
 
+  describe('session scope (stale RUN.md must not hijack unrelated sessions)', () => {
+    async function writeTranscript(lines) {
+      const file = path.join(sandbox, 'transcript.jsonl');
+      await fsp.writeFile(file, `${lines.map((l) => JSON.stringify(l)).join('\n')}\n`, 'utf8');
+      return file;
+    }
+
+    it('releases when the transcript has no handoff-fullstack evidence', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+      const transcriptPath = await writeTranscript([
+        { type: 'user', message: { content: 'lap plan cho tinh nang moi' } },
+      ]);
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
+    });
+
+    it('still blocks when the session invoked /ukit:handoff-fullstack', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+      const transcriptPath = await writeTranscript([
+        { type: 'user', message: { role: 'user', content: '<command-name>/ukit:handoff-fullstack</command-name>' } },
+      ]);
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+    });
+
+    it('still blocks when the session called the handoff-fullstack skill', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+      const transcriptPath = await writeTranscript([
+        { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Skill', input: { skill: 'ukit:handoff-fullstack' } }] } },
+      ]);
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+    });
+
+    it('does NOT count marker strings that only appear in tool output or bash commands', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+      const transcriptPath = await writeTranscript([
+        { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: 'UKIT HANDOFF RESUME \u2014 an unfinished handoff-fullstack run <command-name>/ukit:handoff-fullstack' }] } },
+        { type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', name: 'Bash', input: { command: 'cat .claude/commands/ukit/handoff-fullstack.md' } }] } },
+        { type: 'attachment', attachment: { type: 'hook_success', hookEvent: 'PostToolUse', content: 'UKIT HANDOFF RESUME \u2014 an unfinished handoff-fullstack run' } },
+      ]);
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
+    });
+
+    it('still blocks when the session received the resume injection', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+      const transcriptPath = await writeTranscript([
+        { type: 'attachment', attachment: { type: 'hook_success', hookEvent: 'SessionStart', content: 'UKIT HANDOFF RESUME \u2014 an unfinished handoff-fullstack run was found on disk.' } },
+      ]);
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+    });
+
+    it('fails closed (blocks) when the transcript is unreadable', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+
+      const result = await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath: path.join(sandbox, 'missing.jsonl') });
+      expect(result.kind).toBe('block');
+    });
+
+    it('stopGateScope=project restores the legacy repo-wide block', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+      await writeConfig({ stopGateScope: 'project' });
+      const transcriptPath = await writeTranscript([{ type: 'user', message: { content: 'plan only' } }]);
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+    });
+  });
+
   it('matrix: Phase done releases', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'done', Next: '-' });

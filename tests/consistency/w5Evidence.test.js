@@ -9,7 +9,7 @@ import { REPLAY_LIMITATIONS } from '../../src/core/observability/evaluation/repl
 import { createOptimizationStore } from '../../src/core/observability/evaluation/optimizationKnowledge.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const DOC_PATH = path.join(repoRoot, 'docs/AI_HANDOFF/inventory/w5-evaluation-evidence.md');
+const DOC_PATH = path.join(repoRoot, 'docs/AI_HANDOFF/archive/cycle-91/inventory/w5-evaluation-evidence.md');
 const EVAL_DIR = path.join(repoRoot, 'src/core/observability/evaluation');
 const ANALYTICS_DIR = path.join(repoRoot, 'src/core/observability/analytics');
 const TESTS_DIR = path.join(repoRoot, 'tests/core/observability');

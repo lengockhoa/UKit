@@ -2,6 +2,39 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.12 - 2026-10-02
+
+**Handoff Stop gate is session-scoped — a stale `RUN.md` no longer hijacks unrelated sessions.**
+Before, any session in a repo was bounced with "CONTINUE IMMEDIATELY" whenever
+`docs/AI_HANDOFF/RUN.md` carried a live `Phase:` (or a `done` whose ExitPredicate
+failed, e.g. `git:clean` on a dirty tree) — even a fresh session opened only to plan.
+`evaluateHandoffCursor` now takes the session `transcriptPath` and enforces the
+gate only when that session itself drives the run, proven by STRUCTURED transcript
+evidence (a real user turn with the `/ukit:handoff-fullstack` tag, a `Skill` call for
+it, or a SessionStart attachment carrying the resume banner). Marker strings in tool
+output, bash commands or source files do not count. An unreadable/oversized
+transcript keeps the legacy block (a real run is never released by a lost read).
+The omp bridge passes the transcript path too.
+
+- `handoff-resume.sh`: `startup`/`clear` sessions get an informational note (ignore
+  unless asked; `/ukit:handoff-fullstack` to continue, `/ukit:handoff-clear` to
+  discard) instead of a resume order; `compact`/`resume` still resume automatically.
+- New config `handoff.fullstack.stopGateScope`: `"session"` (default) | `"project"`
+  (legacy repo-wide gate).
+- `reset-compact-pressure.sh`: staged-payload read is async (was a sync
+  `readFileSync` inside the hook deadline window; fixes BUG-C22-03 test).
+- `async-lock.mjs`: an `EEXIST` from the lock's PARENT-directory mkdir (a regular file
+  squatting on the store path) is a hard error, not lock contention — it used to spin
+  out the whole acquisition budget and hang crash-path hooks (`reinject-context`,
+  `output-compression`) for ~15 s instead of failing fast with a systemMessage.
+- `skill-router.sh`: restored a missing `};` (v3.4.11 syntax error that silently
+  disabled the whole router).
+- Hook-deadline conventions: no sync-fs mention in `verification-guard.sh`/
+  `observability-emit.mjs`, explicit timeout on the codex probe's `spawnSync`.
+- Test/doc hygiene: tests follow the cycle-91 inventory archive move; baseline
+  reconciliation pins the major.minor line instead of exact patch; decision-coverage
+  allowlist covers `deriveTypedDelegationAdvice`.
+
 ## 3.4.11 - 2026-10-01
 
 **Gate posture is answer-first; only explicit change orders mint work debt.**

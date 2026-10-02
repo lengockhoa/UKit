@@ -1,4 +1,4 @@
-// TASK-001 (C55 W0): doc-test for docs/AI_HANDOFF/inventory/memory-io-inventory.md.
+// TASK-001 (C55 W0): doc-test for docs/AI_HANDOFF/archive/cycle-91/inventory/memory-io-inventory.md.
 // Fails if the reader/writer inventory table drifts from the required path list,
 // grows an orphan src/core/memory module, or ships TBD/empty cells.
 
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 const INVENTORY_PATH = path.join(
   REPO_ROOT,
-  'docs/AI_HANDOFF/inventory/memory-io-inventory.md',
+  'docs/AI_HANDOFF/archive/cycle-91/inventory/memory-io-inventory.md',
 );
 
 const EXPECTED_COLUMNS = [

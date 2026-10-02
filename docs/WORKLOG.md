@@ -1,5 +1,22 @@
 # Worklog
 
+## 2026-10-02 — v3.4.12: session-scoped handoff Stop gate
+
+- Report: a fresh planning-only session was forced by the Stop hook to continue
+  `docs/AI_HANDOFF/RUN.md` ("CONTINUE IMMEDIATELY"). Gate was repo-wide.
+- Fix: `evaluateHandoffCursor` takes the session `transcriptPath`; enforces only when
+  STRUCTURED transcript evidence shows this session drives the run (handoff-fullstack
+  command tag in a user turn, `Skill` tool_use, SessionStart resume-banner attachment).
+  Unknown/unreadable transcript → legacy block (fail-closed). Config
+  `handoff.fullstack.stopGateScope` = `session` (default) | `project`. omp bridge passes
+  the path; `handoff-resume.sh` startup/clear = informational note only.
+- Also fixed: skill-router.sh missing `};` (router dead since 3.4.11), async-lock parent
+  `EEXIST` spin (15 s hang on crash paths), reset-compact-pressure async read, deadline
+  convention nits, decision-coverage allowlist, tests following the cycle-91 inventory
+  archive move.
+- Verification: full suite green except `rollout.test.js` (runs release:verify inside
+  vitest — environment-bound).
+
 ## 2026-10-01 — v3.4.10/.11: .env placeholders + answer-first gate posture
 
 - v3.4.10: `sensitive-data-guard.mjs` `classifySecretFile` exempts every

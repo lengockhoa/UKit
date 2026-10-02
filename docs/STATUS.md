@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-10-01
-- Updated by: v3.4.11 published — answer-first gate posture (planOnly + no-mutation-order valve); v3.4.10 .env placeholder exemption
+- Last meaningful update: 2026-10-02
+- Updated by: v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
 - Status confidence: high
 - Stale after: 72h
 

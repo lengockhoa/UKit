@@ -88,5 +88,15 @@
     "key": "taskRouting.js:resolveRouteStage",
     "reason": "deterministic",
     "owner": "src/index/taskRouting.js"
+  },
+  {
+    "key": "route-task.mjs:deriveTypedDelegationAdvice",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "taskRouting.js:deriveTypedDelegationAdvice",
+    "reason": "deterministic",
+    "owner": "src/index/taskRouting.js"
   }
 ]

@@ -1056,7 +1056,12 @@ export async function runSessionStop(
   let handoff = null;
   if (coordinator) {
     try {
-      handoff = await coordinator.evaluateHandoffCursor({ projectRoot, now, lockBudgetMs });
+      handoff = await coordinator.evaluateHandoffCursor({
+        projectRoot,
+        now,
+        lockBudgetMs,
+        transcriptPath: typeof payload.transcript_path === 'string' ? payload.transcript_path : null,
+      });
     } catch (error) {
       pi.logger?.warn?.(`[UKit] handoff-cursor evaluator failed (advisory lane): ${error?.message || error}`);
     }

@@ -170,6 +170,20 @@ async function emitOrdinaryResume(payload, source) {
   const cursor = field('Cursor');
   const next = field('Next');
 
+  // A brand-new session (startup / clear) did not start this run and may be about
+  // something else entirely (e.g. planning). Tell it the run exists, but do NOT
+  // order a resume and do NOT use the resume marker the Stop gate treats as proof
+  // that the session owns the run. Resume stays automatic for compact / resume.
+  if (source === 'startup' || source === 'clear') {
+    process.stdout.write([
+      'UKit note: docs/AI_HANDOFF/RUN.md has an unfinished handoff-fullstack run '
+        + `(Phase: ${phase}; Next: ${next || 'not recorded'}).`,
+      'It belongs to an earlier session. Ignore it unless the user asks to continue it; their current request comes first.',
+      'To pick it up the user can run /ukit:handoff-fullstack; to discard it, /ukit:handoff-clear.',
+    ].join('\n') + '\n');
+    process.exit(0);
+  }
+
   const out = [
     'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.',
     `  Goal:   ${goal || '(not recorded)'}`,

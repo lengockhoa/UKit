@@ -17,8 +17,8 @@ import yaml from 'yaml';
 //     chain.test.js segment-hash invariance proof.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CONTRACT = 'docs/AI_HANDOFF/inventory/w3-measurement-contract.md';
-const CAP_YAML = 'docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml';
+const CONTRACT = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w3-measurement-contract.md';
+const CAP_YAML = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-df-capabilities.yaml';
 
 const ENGINES = new Set(['claude-code', 'codex', 'omp']);
 const CELL_STATES = ['tested', 'observed', 'unsupported', 'unknown'];

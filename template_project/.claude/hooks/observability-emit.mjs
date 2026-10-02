@@ -10,5 +10,9 @@
 // so the `execution.started` record lands before any slow .sh member can
 // exhaust the chain budget (a timeout further down would silently skip a
 // trailing emit step).
+//
+// Deadline contract: the chain runner passes `deadlineMs` into runHook and the
+// emit module bounds every write by it (HOOK_DEADLINE_MS fallback), so this
+// thin entry needs no watchdog of its own.
 
 export { runHook } from '../ukit/runtime/observability-emit.mjs';

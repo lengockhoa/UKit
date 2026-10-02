@@ -14,8 +14,8 @@ import yaml from 'yaml';
 //   * zero overclaim language; explicit unknowns are carried, not resolved.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CONTRACT = 'docs/AI_HANDOFF/inventory/w2-durability-contract.md';
-const CAP_YAML = 'docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml';
+const CONTRACT = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w2-durability-contract.md';
+const CAP_YAML = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-df-capabilities.yaml';
 const FAULTS = 'tests/core/observability/faults.test.js';
 
 const ENGINES = new Set(['claude-code', 'codex', 'omp']);

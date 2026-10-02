@@ -13,8 +13,8 @@ import { SEMANTIC_REGISTRY } from '../../src/core/observability/schema/registry.
 // never rendered as 0, N/A, empty, or upgraded to observed/tested.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const TAXONOMY = 'docs/AI_HANDOFF/inventory/w1-field-taxonomy.md';
-const CAP_YAML = 'docs/AI_HANDOFF/inventory/w0-df-capabilities.yaml';
+const TAXONOMY = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w1-field-taxonomy.md';
+const CAP_YAML = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w0-df-capabilities.yaml';
 
 const ENGINES = ['claude-code', 'codex', 'omp'];
 const CELL_STATES = ['tested', 'observed', 'unsupported', 'unknown'];

@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 //     network primitive — not a promise.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const CONTRACT = 'docs/AI_HANDOFF/inventory/w4-support-contract.md';
+const CONTRACT = 'docs/AI_HANDOFF/archive/cycle-91/inventory/w4-support-contract.md';
 const SUPPORT_DIR = 'src/core/observability/support';
 
 const SUPPORT_FILES = [
