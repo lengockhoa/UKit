@@ -21,6 +21,10 @@
   and removed before final release verification. Independent re-review APPROVED;
   250 focused tests passed. Final npm dry-run: 724 entries, packed 3,097,874 bytes.
   Actual Codex-host command expansion was not live-tested (native fixtures pass).
+- Final full verifier passed: 480 core files / 7098 tests, artifact smoke 19/19,
+  doc contracts 24/24. Git main + `v3.4.13` pushed, GitHub Release published,
+  npm publish succeeded; npm latest 3.4.13 and post-publish verifier passed after
+  registry propagation. Release complete.
 
 ## 2026-10-02 — v3.4.12: session-scoped handoff Stop gate
 
