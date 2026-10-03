@@ -18,8 +18,8 @@ That archive is frozen history; the sections below are the only live state.
 ### 2026-10-03 — v3.4.13: handoff-create planning-only (shipping)
 
 - `/ukit:handoff-create` = plan/queue only; Stop gate + resume hook follow the session's latest structured handoff intent (`handoff-intent.mjs`); fullstack completion gate unchanged. Details: CHANGELOG 3.4.13.
-- Verification: 201/201 targeted tests + full `UKIT_ROLLOUT_NESTED=1 yarn release:verify` passed; publish dry-run succeeded. Independent final review in flight; its worktree must be removed before final doc contracts recheck.
-- Next: fix verified review findings → final docs check → commit/tag/push → GitHub Release → npm publish → post-publish registry/git/GitHub parity. Not shipped yet; npm remains 3.4.12.
+- Verification: 201/201 targeted tests + full `UKIT_ROLLOUT_NESTED=1 yarn release:verify` passed; publish dry-run succeeded. Final independent review found native omp transcript ownership missing + create overwrite of ready tasks in live RUN; both accepted, `boundary-fix` implementing regressions. Checkpoint `3aeef616` is not released.
+- Next: apply boundary-fix patch → independent re-review → secure/remove agent worktrees → rerun full verification → commit/tag/push → GitHub Release → npm publish → post-publish registry/git/GitHub parity. Not shipped yet; npm remains 3.4.12.
 
 **2026-09-30 — v3.4.6 published.** `stop-coordinator.mjs` block decisions now
 carry `systemMessage` (`[UKit] Stop blocked — <policyOwner>: <reason first
