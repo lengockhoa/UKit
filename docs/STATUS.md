@@ -18,8 +18,8 @@ That archive is frozen history; the sections below are the only live state.
 ### 2026-10-04 — v3.4.13: handoff-create planning-only (shipping)
 
 - `/ukit:handoff-create` = plan/queue only; Stop gate + resume hook follow the session's latest structured handoff intent (`handoff-intent.mjs`); fullstack completion gate unchanged. Details: CHANGELOG 3.4.13.
-- Final review APPROVED after both findings fixed (native omp/Codex envelopes + preserve live run in queued planning root); 250 focused tests passed independently. Worktrees secured/removed; full release verifier rerunning after final fixes.
-- Next: full verification result → commit/tag/push → GitHub Release → npm publish → post-publish registry/git/GitHub parity. Not shipped yet; npm remains 3.4.12. Cancel fallback `435671b8` on completion.
+- Final review APPROVED; 250 focused tests + full verifier passed (480 core files, 7098 tests; artifact 19/19; docs 24/24). Worktrees secured/removed. Git main/tag `v3.4.13` pushed; GitHub Release created; npm publish accepted `3.4.13` and is processing.
+- Next: confirm registry propagation + post-publish parity, then completion docs sync/push and cancel fallback `435671b8`. Initial parity check still returned npm 3.4.12; release not complete until latest is 3.4.13.
 
 **2026-09-30 — v3.4.6 published.** `stop-coordinator.mjs` block decisions now
 carry `systemMessage` (`[UKit] Stop blocked — <policyOwner>: <reason first
