@@ -201,6 +201,9 @@ describe('advisor-plan route entry (TASK-C94-005)', () => {
     ['en: replan from advisor feedback', 'Replan from the advisor feedback we just received'],
     ['en: roadmap reference to plan', 'Use this roadmap reference document to plan the work'],
     ['en: plan any task on request', 'Plan this task for me, planning only, do not implement'],
+    ['en: plan this task with a colon order', 'plan this task for me: add dark mode'],
+    ['vi: plan a named task', 'lập kế hoạch cho task thêm dark mode'],
+    ['vi: no diacritics plan a named task', 'lap ke hoach cho task them dark mode'],
     ['vi: diacritics tu van', 'Lập kế hoạch theo tài liệu tư vấn của advisor này'],
     ['vi: diacritics replan', 'Lên lại kế hoạch dựa trên tài liệu tham khảo mới'],
     ['vi: no diacritics', 'lap ke hoach theo tai lieu tu van cua advisor'],
@@ -225,6 +228,10 @@ describe('advisor-plan route entry (TASK-C94-005)', () => {
     ['replan the SQL index', 'replan the SQL index on the orders table'],
     ['vi: bug fix', 'sửa lỗi crash khi đăng nhập'],
     ['plain status question', 'what is next on the project status'],
+    ['implement a feature', 'add dark mode'],
+    ['implement a feature with the word plan', 'implement the dark mode toggle in the settings plan page'],
+    ['vi: sprint plan', 'lập kế hoạch sprint tuần sau'],
+    ['vi: implement a task', 'thêm dark mode cho task manager'],
   ];
 
   it.each(shouldNotRoute)('does not route %s to advisor-plan', (_label, prompt) => {

@@ -1,10 +1,11 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 
-import { classifyAdvisorRequest, buildRouteSummary } from '../../src/index/taskRouting.js';
+import { classifyAdvisorRequest, buildRouteSummary, deriveTaskRoute } from '../../src/index/taskRouting.js';
 import * as routeTask from '../../template_project/.claude/ukit/index/route-task.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
@@ -12,6 +13,9 @@ const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'sk
 const ROUTE_CATALOG = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-catalog.mjs');
 const ROUTE_TASK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
 const SRC = path.join(PROJECT_ROOT, 'src', 'index', 'taskRouting.js');
+const SKILL_NAMES = fsSync.readdirSync(path.join(PROJECT_ROOT, 'template_project', '.claude', 'skills'), { withFileTypes: true })
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 
 // Shared fixture table: [prompt, expected]. Every copy of the classifier must agree.
 const CASES = [
@@ -45,6 +49,24 @@ const CASES = [
   ['fix the advisor plan loader crash', null],
   ['sửa lỗi nút tư vấn trên trang chủ', null],
   ['lập kế hoạch sprint tuần sau', null],
+  // realistic advisor hand-offs (FIX-B defect 1): plan-making verbs and the
+  // handoff-create command are not implementation orders
+  ['đây là ý kiến của advisor, hãy tạo plan', 'advisor'],
+  ['brainstormed spec with advisor, please plan it', 'advisor'],
+  ['/ukit:handoff-create docs/plans/roadmap.md theo ý kiến advisor', 'advisor'],
+  ['/ukit:handoff-fullstack đây là spec tôi đã thống nhất với advisor', 'advisor'],
+  ['plan this task for me: add dark mode', 'advisor'],
+  ['lập kế hoạch cho task thêm dark mode', 'advisor'],
+  // "có vấn đề" (has a problem) is not "cố vấn" (advisor) (FIX-B defect 3)
+  ['Kế hoạch này có vấn đề gì không?', null],
+  ['Test trong spec có vấn đề, sửa giúp tôi', null],
+  ['tài liệu README có vấn đề về format, chỉnh lại', null],
+  ['tai lieu README co van de ve format, chinh lai', null],
+  // implementation orders that merely mention plan/spec/doc/advisor (FIX-B defect 4)
+  ['implement the plan from the spec in docs/SPEC.md', null],
+  ['Implement the login page using the design doc as reference', null],
+  ['Update the reference docs for the REST API', null],
+  ['add retry to the advisor service and update docs', null],
   // empty
   ['', null],
 ];
@@ -133,4 +155,103 @@ describe('classifyAdvisorRequest copy parity', () => {
       expect(state.routingContext?.advisorIntent ?? null, prompt).toBe(expected);
     }
   }, 60000);
+});
+
+// FIX-B defect 1: a classified advisor hand-off always loads advisor-plan, in the
+// first of the two active-skill slots, through every routing copy.
+describe('advisor-plan force-include', () => {
+  const tmpDirs = [];
+  const HANDOFFS = [
+    'đây là ý kiến của advisor, hãy tạo plan',
+    'brainstormed spec with advisor, please plan it',
+    '/ukit:handoff-create docs/plans/roadmap.md theo ý kiến advisor',
+    '/ukit:handoff-fullstack đây là spec tôi đã thống nhất với advisor',
+  ];
+
+  async function makeProject() {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-advisor-force-'));
+    tmpDirs.push(dir);
+    // Every shipped skill dir, so the advisor hand-off competes with the real catalog.
+    for (const skill of SKILL_NAMES) {
+      await fs.mkdir(path.join(dir, '.claude', 'skills', skill), { recursive: true });
+      await fs.writeFile(path.join(dir, '.claude', 'skills', skill, 'SKILL.md'), `# ${skill}\n`, 'utf8');
+    }
+    await fs.mkdir(path.join(dir, '.claude', 'ukit', 'index'), { recursive: true });
+    await fs.copyFile(ROUTE_CATALOG, path.join(dir, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+    return dir;
+  }
+
+  afterEach(async () => {
+    await Promise.all(tmpDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+  });
+
+  it.each(HANDOFFS)('src deriveTaskRoute activates advisor-plan first for %j', async (prompt) => {
+    const dir = await makeProject();
+    const route = await deriveTaskRoute({ rootDir: dir, promptText: prompt, homeDir: dir });
+    const ids = route.activeSkills.map((skill) => skill.id);
+    expect(ids[0]).toBe('advisor-plan');
+    expect(ids.length).toBeLessThanOrEqual(2);
+  });
+
+  it.each(HANDOFFS)('route-task.mjs routeTask activates advisor-plan first for %j', async (prompt) => {
+    const dir = await makeProject();
+    const previousHome = process.env.HOME;
+    process.env.HOME = dir;
+    try {
+      const state = await routeTask.routeTask({ rootDir: dir, promptText: prompt, commandNamespace: '.claude' });
+      const ids = state.activeSkills.map((skill) => skill.id);
+      expect(ids[0]).toBe('advisor-plan');
+      expect(ids.length).toBeLessThanOrEqual(2);
+    } finally {
+      process.env.HOME = previousHome;
+    }
+  }, 30000);
+
+  it('keeps a second slot for the best-scoring other route and never exceeds two', async () => {
+    const dir = await makeProject();
+    const route = await deriveTaskRoute({
+      rootDir: dir,
+      promptText: 'Turn this advisor roadmap document into a plan and update the docs and readme',
+      homeDir: dir,
+    });
+    const ids = route.activeSkills.map((skill) => skill.id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe('advisor-plan');
+  });
+
+  it('does not force advisor-plan for a near-miss', async () => {
+    const dir = await makeProject();
+    const route = await deriveTaskRoute({ rootDir: dir, promptText: 'Update the reference docs for the REST API', homeDir: dir });
+    expect(route.activeSkills.map((skill) => skill.id)).not.toContain('advisor-plan');
+  });
+
+  it('skill-router.sh persists advisor-plan as an active skill for realistic hand-offs', async () => {
+    for (const prompt of HANDOFFS) {
+      const dir = await makeProject();
+      execFileSync(HOOK, [], {
+        cwd: dir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+        input: JSON.stringify({ prompt }),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      const state = JSON.parse(await fs.readFile(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+      const ids = state.activeSkills.map((skill) => skill.id);
+      expect(ids[0], prompt).toBe('advisor-plan');
+      expect(ids.length, prompt).toBeLessThanOrEqual(2);
+    }
+  }, 90000);
+
+  it('skill-router.sh does not force advisor-plan for a near-miss', async () => {
+    const dir = await makeProject();
+    execFileSync(HOOK, [], {
+      cwd: dir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+      input: JSON.stringify({ prompt: 'Update the reference docs for the REST API' }),
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const state = JSON.parse(await fs.readFile(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+    expect((state.activeSkills ?? []).map((skill) => skill.id)).not.toContain('advisor-plan');
+  }, 30000);
 });

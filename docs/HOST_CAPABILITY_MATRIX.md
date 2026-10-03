@@ -98,15 +98,24 @@ status legend above are unchanged. Per host:
   check).
 - **omp** — enforced for tools the bridge maps (`apply_patch` / `ast_edit` →
   `Edit`, path-bearing mutators); shell paths the bridge cannot map are best
-  effort.
+  effort. For `apply_patch` the guard reads the targets from the patch body
+  itself (`input.input` / `input.patch` / `input.diff`): `*** Add|Update|Delete
+  File:` and `*** Move to:` headers plus unified-diff `diff --git` / `---` / `+++`
+  headers are each classified like a direct path, and a patch-like body with no
+  parseable path is denied.
 - **Codex** — advisory only. Codex has no pre-tool hooks, so the scope is
   instruction-mediated (AGENTS/command prose plus the skill) and is never
   claimed as enforced.
 
 Limits that apply on every enforcing host: the shell check is a regex, not a
-parser (writes via `node -e`, `python -c`, `git -C <dir> commit`, … are an
-accepted gap, and a `>` or the word `install` inside an argument can block a
-harmless command); a missing or unreadable transcript fails open silently, and
+parser. Covered: output redirects (including fd-numbered `1>f`, `3>f`, `&>f`, `>&f`;
+`2>&1`, `>&2` and `/dev/null` stay allowed), `tee`, `sed -i`, `perl -i`, `touch`,
+`patch`, `curl -o/-O/--output`, `awk -i inplace`, `cp|mv|rm|install|...`, package-manager
+installs, and `git` mutators including with global options (`git -c k=v commit`,
+`git --no-pager commit`, `git -C dir commit`). Accepted gap, not blocked: writes via
+interpreter one-liners (`node -e`, `python -c`, `ruby -e`, `perl -e` without `-i`),
+`git` aliases, `mkdir`, `eval`/`bash -c` indirection, and commands assembled from
+variables. A `>` or the word `install` inside an argument can block a harmless command; a missing or unreadable transcript fails open silently, and
 an inconclusive intent scan (transcript beyond the 32 MiB window with no recent
 `handoff-create` entry) fails open with a systemMessage. The tier-override
 marker never bypasses scope. Disable per project with

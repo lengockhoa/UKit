@@ -186,6 +186,91 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
     }
   });
 
+  it('9 defect: patch-body-only tool inputs are checked in create intent', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const mk = (body) => `*** Begin Patch\n${body}\n*** End Patch`;
+    const blocked = [
+      { input: mk('*** Update File: src/a.js\n@@\n-a\n+b') },
+      { patch: mk('*** Update File: src/a.js\n@@\n-a\n+b') },
+      { input: mk('*** Add File: docs/ok.md\n+x\n*** Add File: src/new.js\n+y') },
+      { input: mk('*** Update File: docs/ok.md\n*** Move to: src/moved.js\n@@\n-a\n+b') },
+      { input: mk('*** Delete File: package.json') },
+      { patch: 'diff --git a/src/a.js b/src/a.js\n--- a/src/a.js\n+++ b/src/a.js\n@@ -1 +1 @@\n-a\n+b\n' },
+      { patch: '--- a/docs/ok.md\n+++ b/src/a.js\n@@ -1 +1 @@\n-a\n+b\n' },
+      { input: '*** Begin Patch\n*** End Patch' }, // patch-like, no parseable path
+      { path: 'docs/ok.md', patch: mk('*** Update File: src/a.js\n@@\n-a\n+b') },
+    ];
+    for (const ti of blocked) {
+      const r = runHook({ input: { session_id: 's1', transcript_path: t, tool_name: 'Edit', tool_input: ti } });
+      expect({ ti, status: r.status }).toEqual({ ti, status: 2 });
+      expect(r.stderr).toContain('handoff-create is planning-only');
+    }
+    const allowed = [
+      { input: mk('*** Update File: docs/notes/a.md\n@@\n-a\n+b') },
+      { patch: mk('*** Add File: tests/foo/a.test.js\n+x') },
+      { patch: '--- a/docs/ok.md\n+++ b/docs/ok.md\n@@ -1 +1 @@\n-a\n+b\n' },
+      { patch: '--- /dev/null\n+++ b/docs/new.md\n@@ -0,0 +1 @@\n+b\n' },
+      { input: 'just some text, not a patch' },
+    ];
+    for (const ti of allowed) {
+      const r = runHook({ input: { session_id: 's1', transcript_path: t, tool_name: 'Edit', tool_input: ti } });
+      expect({ ti, status: r.status, stderr: r.stderr }).toEqual({ ti, status: 0, stderr: '' });
+    }
+  });
+
+  it('10 defect: fd-numbered redirects are writes; fd duplication and /dev/null stay benign', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of ['echo x 1>src/a.js', 'echo x 2>src/a.js', 'exec 3>src/a.js', 'echo x 1>>src/a.js', 'echo x &>src/a.js', 'echo x >&src/a.js', 'echo x 2>&1 >src/a.js']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+    for (const cmd of ['ls 1>/dev/null', 'ls 2>/dev/null', 'ls >/dev/null 2>&1', 'node -v 2>&1', 'echo hi >&2', 'echo hi 1>&2', 'ls &>/dev/null', 'ls >&/dev/null', 'cmd 3>&-']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('11 defect: touch / patch / curl -o / awk -i inplace / git global options are writes', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of [
+      'touch src/a.js', 'ls && touch src/a.js', 'patch -p1 < docs/x.diff', 'curl -o src/a.js http://x', 'curl -sLO http://x/a.js',
+      'curl --output src/a.js http://x', 'awk -i inplace 1 src/a.js', 'gawk -i inplace 1 src/a.js',
+      'git -c k=v commit -m x', 'git --no-pager commit -m x', 'git -C sub commit -m x', 'git --git-dir=x/.git push',
+    ]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+    for (const cmd of [
+      'curl -s http://x', 'curl -sS -X POST http://x', 'git -c core.pager=cat log', 'git --no-pager log', 'git --no-pager diff',
+      'git -C sub status', "awk '{print $1}' docs/a.md", 'cat docs/touch.md', 'ls docs/patch-notes', 'grep -rn touch docs',
+      'git log --grep patch', 'echo touch patch',
+    ]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('12 defect: project dir symlink alias vs real path does not block an allowed docs write', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const alias = path.join(os.tmpdir(), `ukit-c94-alias-${process.pid}-${Date.now()}`);
+    fs.symlinkSync(tmpDir, alias);
+    try {
+      const cases = [
+        { project: alias, file: path.join(tmpDir, 'docs/notes/a.md'), status: 0 },
+        { project: tmpDir, file: path.join(alias, 'docs/notes/a.md'), status: 0 },
+        { project: alias, file: path.join(alias, 'docs/notes/a.md'), status: 0 },
+        { project: alias, file: path.join(tmpDir, 'src/x.js'), status: 2 },
+        { project: tmpDir, file: path.join(alias, 'src/x.js'), status: 2 },
+      ];
+      for (const c of cases) {
+        const r = runHook({ input: editPayload(c.file, t), env: { CLAUDE_PROJECT_DIR: c.project } });
+        expect({ ...c, got: r.status, stderr: r.stderr }).toMatchObject({ ...c, got: c.status });
+      }
+    } finally {
+      fs.rmSync(alias, { force: true });
+    }
+  });
+
   it('8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked', () => {
     const target = path.join(tmpDir, 'src/x.js');
     const create = writeTranscript([CREATE_ENTRY]);

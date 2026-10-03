@@ -2190,11 +2190,21 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       || /\b(?:revise|rework|redo|rewrite)\s+(?:(?:the|this|my|our|that)\s+)?(?:plan|roadmap)\b/.test(text)) {
       return 'replan';
     }
+    // An explicit "plan this task" order stands on its own; the document kinds below
+    // are gated so an implementation order that merely mentions a plan, spec, doc or
+    // advisor ("implement the plan from the spec") stays null. Plan-making verbs
+    // ("create a plan", "handoff-create") are not implementation orders.
+    if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
+      || /\blap\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|tinh\s+nang|yeu\s+cau)\b/.test(text)) {
+      return 'advisor';
+    }
+    const orderText = text
+      .replace(/\bhandoff-create\b/g, ' handoff ')
+      .replace(/\b(?:create|build|make|write|draft|produce|generate|tao|viet|soan|lap)\s+(?:(?:a|an|the|me|my|our|one|new|detailed|full|giup|cho|toi|ra)\s+){0,3}(?:plans?|roadmaps?|blueprints?|specs?|ke\s+hoach|phuong\s+an|lo\s+trinh)\b/g, ' ');
+    if (hasMutationOrder({ promptText: orderText })) return null;
     if ((/\badvisors?\b/.test(text) && (hasPlan || hasDoc || /\bhandoff-create\b/.test(text)))
-      || (/\b(?:tu|co)\s+van\b/.test(text) && (hasPlan || /\btai\s+lieu\b|\bhandoff-create\b/.test(text)))
-      || (/\bhandoff-create\b/.test(text) && (hasPlan || hasDoc))
-      || /\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
-      || /\blap\s+ke\s+hoach\s+cho\s+(?:task|viec|yeu\s+cau)\s+nay\b/.test(text)) {
+      || (/\b(?:tu|co)\s+van\b(?!\s+de\b)/.test(text) && (hasPlan || /\btai\s+lieu\b|\bhandoff-create\b/.test(text)))
+      || (/\bhandoff-create\b/.test(text) && (hasPlan || hasDoc))) {
       return 'advisor';
     }
     if (/\breference\s+(?:docs?|documents?|roadmaps?|plans?|specs?|material|brief)\b/.test(text)
@@ -3544,6 +3554,18 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   const keptActive = active.filter((entry) => shouldKeepRouteEntryForIntent(entry, intentMode));
   active.length = 0;
   active.push(...keptActive);
+  // FR-004: a classified advisor/reference/replan hand-off always loads
+  // advisor-plan, even when no catalog signal fired. It takes the FIRST of the
+  // two active-skill slots; the best-scoring other route fills the second.
+  const advisorIntent = classifyAdvisorRequest({ promptText, commandText });
+  const advisorCatalogEntry = advisorIntent
+    ? catalog.find((entry) => entry.id === 'advisor-plan')
+    : null;
+  if (advisorCatalogEntry && await existsSkill(projectRoot, advisorCatalogEntry.path)) {
+    const forcedAdvisor = active.find((entry) => entry.id === 'advisor-plan')
+      ?? scoreSkillRouteEntry(advisorCatalogEntry, routeSignals);
+    active.splice(0, active.length, forcedAdvisor, ...active.filter((entry) => entry.id !== 'advisor-plan'));
+  }
 
   const now = Date.now();
   const debounceMs = 10 * 60 * 1000;
@@ -3601,9 +3623,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       // of looping "make an Edit" on an answer-only question.
       mutationOrder: promptText.trim() ? hasMutationOrder({ promptText, commandText }) : null,
       planOnly: promptText.trim() ? isPlanOnlyRequest({ promptText, commandText }) : null,
-      ...(promptText.trim() && classifyAdvisorRequest({ promptText, commandText })
-        ? { advisorIntent: classifyAdvisorRequest({ promptText, commandText }) }
-        : {}),
+      ...(promptText.trim() && advisorIntent ? { advisorIntent } : {}),
     };
     const previousContext = await buildPreviousContextSnapshot({
       projectRoot,
@@ -3647,6 +3667,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   }
 
   active.sort((a, b) => b.score - a.score || a.order - b.order);
+  // The forced advisor-plan keeps slot one whatever its raw score.
+  if (advisorIntent) {
+    active.sort((a, b) => Number(b.id === 'advisor-plan') - Number(a.id === 'advisor-plan'));
+  }
   const selected = active.slice(0, 2);
   const selectedIds = selected.map((entry) => entry.id);
   const contextIntent = deriveContextIntent({
@@ -3704,9 +3728,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // User-requested default-answer posture: a prompt that only wants a
     // plan/answer releases the gate even on a mutating route.
     planOnly: isPlanOnlyRequest({ promptText, commandText }),
-    ...(classifyAdvisorRequest({ promptText, commandText })
-      ? { advisorIntent: classifyAdvisorRequest({ promptText, commandText }) }
-      : {}),
+    ...(advisorIntent ? { advisorIntent } : {}),
   };
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: selected,

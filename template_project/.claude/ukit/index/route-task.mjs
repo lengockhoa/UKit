@@ -2754,9 +2754,21 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
     .filter((entry) => entry.score > 0)
     .filter((entry) => shouldKeepRouteEntryForIntent(entry, intentMode))
     .sort((a, b) => b.score - a.score || a.order - b.order);
+  // FR-004: a classified advisor/reference/replan hand-off always loads
+  // advisor-plan, even when no catalog signal fired. It takes the FIRST of the
+  // MAX_ACTIVE_ROUTE_SKILLS slots; the best-scoring other route fills the second.
+  const advisorCatalogEntry = classifyAdvisorRequest({ promptText, commandText })
+    ? ROUTE_CATALOG.find((entry) => entry.id === 'advisor-plan')
+    : null;
+  const candidates = advisorCatalogEntry
+    ? [
+        scoreSkillRouteEntry(advisorCatalogEntry, routeSignals),
+        ...scoredEntries.filter((entry) => entry.id !== 'advisor-plan'),
+      ]
+    : scoredEntries;
   const active = [];
 
-  for (const entry of scoredEntries) {
+  for (const entry of candidates) {
     if (await pathExists(path.join(rootDir, entry.path))) {
       active.push(entry);
       if (active.length >= MAX_ACTIVE_ROUTE_SKILLS) {
@@ -4136,11 +4148,21 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
     || /\b(?:revise|rework|redo|rewrite)\s+(?:(?:the|this|my|our|that)\s+)?(?:plan|roadmap)\b/.test(text)) {
     return 'replan';
   }
+  // An explicit "plan this task" order stands on its own; the document kinds below
+  // are gated so an implementation order that merely mentions a plan, spec, doc or
+  // advisor ("implement the plan from the spec") stays null. Plan-making verbs
+  // ("create a plan", "handoff-create") are not implementation orders.
+  if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
+    || /\blap\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|tinh\s+nang|yeu\s+cau)\b/.test(text)) {
+    return 'advisor';
+  }
+  const orderText = text
+    .replace(/\bhandoff-create\b/g, ' handoff ')
+    .replace(/\b(?:create|build|make|write|draft|produce|generate|tao|viet|soan|lap)\s+(?:(?:a|an|the|me|my|our|one|new|detailed|full|giup|cho|toi|ra)\s+){0,3}(?:plans?|roadmaps?|blueprints?|specs?|ke\s+hoach|phuong\s+an|lo\s+trinh)\b/g, ' ');
+  if (hasMutationOrder({ promptText: orderText })) return null;
   if ((/\badvisors?\b/.test(text) && (hasPlan || hasDoc || /\bhandoff-create\b/.test(text)))
-    || (/\b(?:tu|co)\s+van\b/.test(text) && (hasPlan || /\btai\s+lieu\b|\bhandoff-create\b/.test(text)))
-    || (/\bhandoff-create\b/.test(text) && (hasPlan || hasDoc))
-    || /\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
-    || /\blap\s+ke\s+hoach\s+cho\s+(?:task|viec|yeu\s+cau)\s+nay\b/.test(text)) {
+    || (/\b(?:tu|co)\s+van\b(?!\s+de\b)/.test(text) && (hasPlan || /\btai\s+lieu\b|\bhandoff-create\b/.test(text)))
+    || (/\bhandoff-create\b/.test(text) && (hasPlan || hasDoc))) {
     return 'advisor';
   }
   if (/\breference\s+(?:docs?|documents?|roadmaps?|plans?|specs?|material|brief)\b/.test(text)

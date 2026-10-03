@@ -63,14 +63,22 @@ root; the planner writes nothing outside it and never launches an executor.
 ### Write scope — documentation and tests only
 
 This command may add or update **documentation** (`docs/**`, root `README*.md` /
-`CHANGELOG.md`) and **tests**/testing files only. It must **never** edit source, config,
+`CHANGELOG.md`) and **tests**/testing files only. Inside `docs/` the guard still denies
+script extensions (`docs/**/*.{sh,js,mjs,cjs,ts,py}`), any path with a hidden segment
+(`docs/.x/...`) and extensions outside the doc allowlist (`.md .mdx .txt .json .yaml .yml
+.png .svg`; e.g. `.html` is denied) — plan those as prose or a `.md` file instead. Under
+`tests/` the guard likewise denies shell/runtime extensions (`.sh .ps1 .cmd ...`) and hidden segments. It must **never** edit source, config,
 hooks, `package.json`, skills, commands, agents, or `AGENTS.md` / `CLAUDE.md` — those are
 executable instructions for future sessions. There is no GREEN step and no escalation into
 implementation: urgency, hook friction or "just one line" do not widen the scope; changing
 source takes another command from the human.
 
 Guard strength per host: **Claude Code** and **omp** enforce this through the PreToolUse
-chain (omp via its bridge; unmapped shell paths are best effort). **Codex** has no pre-tool
+chain (omp via its bridge; unmapped shell paths are best effort). The guard checks the target
+path of Write/Edit/MultiEdit/NotebookEdit and the file headers inside an `apply_patch` /
+unified-diff body (`*** Add|Update|Delete File:`, `*** Move to:`, `diff --git`, `---`/`+++`);
+a patch-like body with no parseable path is denied. Shell commands are a regex check, not a
+parser: `node -e`, `python -c` and similar interpreter one-liners are an accepted gap. **Codex** has no pre-tool
 hooks, so the rule is advisory there — instruction-mediated only. Codex also has no per-phase
 model selection: never claim a guard blocked anything, or that a different model ran a phase.
 
@@ -95,7 +103,10 @@ the document into a LEDGER, a bounded task set and a queue, and never implements
 - **Queue threshold:** at most 10 tasks in total: all active (`ready`). More than 10: the
   first 10 by dependency order are active and the rest become queued blueprints under
   `docs/AI_HANDOFF/queued/<slug>/` whose `HANDOFF.md` header carries
-  `QueueIntent: deliberate-future` (see `docs/AI_HANDOFF/queued/README.md`).
+  `QueueIntent: deliberate-future`. Queue contract: the header also carries `QueueOrder: <int>`
+  (drain order, lowest first), `QueueDrain: separate-backlog` and `QueueSource: <R-IDs/epics>`;
+  `/ukit:handoff-fullstack` reports such a blueprint as `Backlog: <slug>`, never folds it into
+  the current cycle, and drains it only when the human names the slug (one blueprint per invocation).
 
 Model split on Claude Code: haiku/`unic-lite` gathers, opus/`unic-smart` decides, and
 sonnet/`unic-code` implements later; omp maps these to `@smol`/`@slow`/`@default`.

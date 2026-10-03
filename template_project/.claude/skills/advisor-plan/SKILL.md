@@ -64,6 +64,8 @@ Drafting code or running tasks is **never** done in the create or plan session. 
 | omp | `@smol` gather, `@default` code, `@slow` plan, via `modelRoles` | enforced through the bridge for mapped tools; unmapped shell paths are best effort |
 | Codex | no per-phase model selection is available; one session model does every phase | Codex has no pre-tool hooks, so this is instruction-mediated only - advisory, not enforced |
 
+**Recognition**: this skill is activated by the router's deterministic VN/EN advisor classifier (`classifyAdvisorRequest`) and its route-catalog entry. `unic-decision` is not consulted for advisor recognition - its `route.intent-kind.v1` has no advisor/plan value and a new label would need a retrained model - so never claim a decision-plane verdict for it; wiring unic-decision in is a queued follow-up.
+
 On Codex follow every rule above by instruction. Do not claim a guard blocked anything and do not claim a different model ran a phase.
 
 ## Rationalization counters

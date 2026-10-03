@@ -306,12 +306,16 @@ async function classifyTarget(filePath, projectDir) {
   try {
     const abs = path.resolve(projectDir, filePath); // collapses `..`
     const rootReal = await fsp.realpath(projectDir);
-    const lexRel = path.relative(path.resolve(projectDir), abs).replace(/\\/g, '/');
-    const realRel = path.relative(rootReal, await resolveReal(abs)).replace(/\\/g, '/');
+    const relTo = (root, p) => path.relative(root, p).replace(/\\/g, '/');
     const outside = (r) => r === '..' || r.startsWith('../') || path.isAbsolute(r);
-    if (outside(realRel) || outside(lexRel)) return { block: true, cls: SCOPE_DENY_CLASSES_OUTSIDE, rel: realRel };
+    // The resolved path decides "outside". The project dir may itself be a symlink alias
+    // (/var vs /private/var) of the path the host reports, so the lexical spelling only adds
+    // a deny-class check when it sits under either spelling of the root.
+    const realRel = relTo(rootReal, await resolveReal(abs));
+    if (outside(realRel)) return { block: true, cls: SCOPE_DENY_CLASSES_OUTSIDE, rel: realRel };
+    const lexRels = [relTo(path.resolve(projectDir), abs), relTo(rootReal, abs)].filter((r) => !outside(r));
     // Deny wins if either the lexical or the symlink-resolved path is a deny class.
-    for (const rel of [lexRel, realRel]) {
+    for (const rel of [...lexRels, realRel]) {
       const cls = classifyScopePath(rel);
       if (cls.startsWith('deny-') || cls === 'unknown') return { block: true, cls, rel };
     }
@@ -321,23 +325,59 @@ async function classifyTarget(filePath, projectDir) {
   }
 }
 
+// git global options that may precede the subcommand (`git -c k=v commit`, `git -C dir commit`).
+const GIT_GLOBALS = String.raw`(?:(?:-c|-C)\s+\S+\s+|--(?:no-pager|paginate|bare|no-optional-locks|literal-pathspecs|no-replace-objects)\s+|--(?:git-dir|work-tree|namespace)(?:=|\s+)\S+\s+|-p\s+|-P\s+)*`;
+// Command position (start, or after `;` `&` `|` `(` `{` or a newline, past sudo/xargs/env/...):
+// keeps `touch`/`patch` as an argument (`grep touch docs`, `cat docs/touch.md`) from matching.
+const CMD_POS = String.raw`(?:^|[;&|\n({]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec)\s+)*`;
 const SHELL_WRITE_PATTERNS = [
   /\btee\b/, /\bsed\s+-i/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
-  /\bgit\s+(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b/,
+  new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`),
   /\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\b/,
   /\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b/,
+  new RegExp(String.raw`${CMD_POS}(?:touch|patch)\s`),
+  new RegExp(String.raw`${CMD_POS}curl\s(?:[^;&|\n]*\s)?(?:-[sSfLvkiI#]*[oO]\b|--(?:output|remote-name|output-dir)\b)`),
+  new RegExp(String.raw`${CMD_POS}[gm]?awk\s(?:[^;&|\n]*\s)?-i\s*inplace\b`),
 ];
 function shellWriteHit(command) {
-  // Redirect to anything but /dev/null (`2>&1`, `>&2` excluded by the regex shape).
-  for (const m of command.matchAll(/(^|[^0-9>])&?>{1,2}\s*([^&\s]\S*)/g)) {
+  // Redirect (optionally fd-numbered: `1>f`, `3>f`, `&>f`, `>&f`) to anything but /dev/null.
+  // fd duplication (`2>&1`, `>&2`, `>&-`) is excluded by the `(?!&)` target shape.
+  for (const m of command.matchAll(/(^|[^>])&?>{1,2}\s*(?:&(?![0-9-]))?((?!&)\S+)/g)) {
     if (m[2] !== '/dev/null') return true;
   }
   return SHELL_WRITE_PATTERNS.some((re) => re.test(command));
 }
 
+// Paths a patch body carries: apply_patch (`*** Add|Update|Delete File:`, `*** Move to:`) and
+// unified diffs (`diff --git`, `---`/`+++` headers). `unparseable` = the body looks like a
+// patch but yields no path, so the guard cannot say what it writes.
+function patchTargets(input) {
+  const paths = [];
+  let unparseable = false;
+  for (const key of ['input', 'patch', 'diff']) {
+    const body = input?.[key];
+    if (typeof body !== 'string') continue;
+    const lines = body.split(/\r?\n/);
+    const found = [];
+    for (const line of lines) {
+      let m = line.match(/^\*\*\*\s+(?:(?:Add|Update|Delete)\s+File|Move\s+to):\s*(.+?)\s*$/);
+      if (!m) m = line.match(/^diff --git\s+(?:"?a\/)?(\S+)\s+"?b\/(\S+?)"?\s*$/);
+      if (m) { found.push(...m.slice(1).filter(Boolean)); continue; }
+      m = line.match(/^(?:---|\+\+\+)\s+(?:[ab]\/)?([^\t]+?)\s*(?:\t.*)?$/);
+      if (m && m[1] !== '/dev/null') found.push(m[1]);
+    }
+    const looksLikePatch = /^\s*\*\*\* Begin Patch/.test(body)
+      || lines.some((l) => /^diff --git /.test(l))
+      || (lines.some((l) => /^--- \S/.test(l)) && lines.some((l) => /^\+\+\+ \S/.test(l)));
+    if (looksLikePatch && found.length === 0) unparseable = true;
+    paths.push(...found);
+  }
+  return { paths, unparseable };
+}
+
 // createScopeVerdict({toolName, filePath, filePaths, command, projectDir, intent})
 //   -> {block:boolean, cls:string, reason?:string}
-async function createScopeVerdict({ toolName: tool, filePath, filePaths, command, projectDir, intent }) {
+async function createScopeVerdict({ toolName: tool, filePath, filePaths, command, projectDir, intent, patchUnparseable }) {
   if (intent !== 'create') return { block: false, cls: 'not-create' };
   const alt = 'Write docs/tests only, or run /ukit:handoff-fullstack (or start a new session) to change source.';
   if (tool === 'Bash') {
@@ -346,6 +386,13 @@ async function createScopeVerdict({ toolName: tool, filePath, filePaths, command
       block: true,
       cls: 'shell-write',
       reason: `handoff-create is planning-only: shell-write command is not allowed here (conservative write-pattern check). Use Write/Edit for allowed docs/tests paths, or run /ukit:handoff-fullstack (or start a new session) to change source.`,
+    };
+  }
+  if (patchUnparseable) {
+    return {
+      block: true,
+      cls: 'unparseable-patch',
+      reason: `handoff-create is planning-only: the patch body names no parseable target path, so its write scope cannot be checked. ${alt}`,
     };
   }
   for (const target of [filePath, ...(filePaths || [])]) {
@@ -374,12 +421,13 @@ async function createScopeGate() {
   const isBash = toolName === 'Bash';
   const command = isBash ? String(input.command || '') : '';
   const filePath = String(input.file_path || input.notebook_path || input.path || '');
-  const filePaths = Array.isArray(input.paths) ? input.paths.filter((p) => typeof p === 'string') : [];
-  if (isBash ? !shellWriteHit(command) : !(filePath || filePaths.length)) return '';
+  const patch = isBash ? { paths: [], unparseable: false } : patchTargets(input);
+  const filePaths = [...(Array.isArray(input.paths) ? input.paths.filter((p) => typeof p === 'string') : []), ...patch.paths];
+  if (isBash ? !shellWriteHit(command) : !(filePath || filePaths.length || patch.unparseable)) return '';
 
   // Only deny/unknown classes (or a write-ish command) pay for the transcript scan.
   if (!isBash) {
-    let denied = false;
+    let denied = patch.unparseable;
     for (const target of [filePath, ...filePaths]) {
       if (target && (await classifyTarget(target, projectRoot)).block) { denied = true; break; }
     }
@@ -399,7 +447,7 @@ async function createScopeGate() {
   if (!scan.known) {
     return 'UKit handoff create-scope guard: the session-intent scan was inconclusive (transcript larger than the 32 MiB scan window, scan timed out, or intent module unavailable); this write proceeded without the create write-scope check.';
   }
-  const verdict = await createScopeVerdict({ toolName, filePath, filePaths, command, projectDir: projectRoot, intent: scan.intent });
+  const verdict = await createScopeVerdict({ toolName, filePath, filePaths, command, projectDir: projectRoot, intent: scan.intent, patchUnparseable: patch.unparseable });
   if (verdict.block) block(verdict.reason);
   return '';
 }

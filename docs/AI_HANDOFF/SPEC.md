@@ -192,9 +192,13 @@ malformed or any other value = enabled.
 Outside project root / symlink escaping → block.
 
 ### 7.2 Shell write-ish regex set (Bash, create intent)
-Redirect `(^|[^0-9&>])>{1,2}\s*[^&\s]` excluding `/dev/null`; `\btee\b`; `\bsed\s+-i`; `\bperl\s+-[a-z]*i`;
+Redirect `(^|[^>])&?>{1,2}\s*(?:&(?![0-9-]))?((?!&)\S+)` (fd-numbered `1>f`/`3>f`, `&>f`, `>&f` included; `2>&1`, `>&2`, `>&-` excluded by the `(?!&)` target) excluding a `/dev/null` target; `\btee\b`; `\bsed\s+-i`; `\bperl\s+-[a-z]*i`;
 `\bapply_patch\b`; `\bgit\s+(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`;
-`\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\b`; `\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b`.
+`\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\b`; `\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b`;
+command-position `touch`/`patch`, `curl -o|-O|--output`, `awk -i inplace`; the `git` pattern accepts global options before the
+subcommand (`-c k=v`, `-C dir`, `--no-pager`, `--git-dir`). Patch-body tool inputs (`input.input|patch|diff`) contribute their
+`*** Add|Update|Delete File:` / `*** Move to:` / unified-diff header paths to the checked path list; a patch-like body with no
+parseable path is denied.
 Allowed read-only commands pass untouched (`ls`, `cat`, `grep`, `git status|diff|log|symbolic-ref`, `node <read-only validator>`).
 
 ### 7.3 Ledger row (FR-002) and queue header (FR-003) — formats in FR text; templates in `advisor-plan/REFERENCE.md`.

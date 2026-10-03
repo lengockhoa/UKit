@@ -166,4 +166,10 @@ describe('advisor-plan skill', () => {
     expect(ref).toMatch(/related GitHub projects/i);
     expect(skill.split('\n')[2]).not.toMatch(/replanning unrelated/i);
   });
+  it('states honestly how it is recognised (deterministic classifier, not unic-decision)', () => {
+    const skill = read('SKILL.md');
+    expect(skill).toMatch(/Recognition[^\n]*classifyAdvisorRequest/);
+    expect(skill).toMatch(/unic-decision[^\n]*is not consulted/);
+    expect(skill).toMatch(/never claim a decision-plane verdict/);
+  });
 });
