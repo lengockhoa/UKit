@@ -60,6 +60,46 @@ root; the planner writes nothing outside it and never launches an executor.
   ownership, resumes a live run, or sweeps a queued blueprint in once the run is closed.
 - To abandon a paused run first: `/ukit:handoff-clear`.
 
+### Write scope — documentation and tests only
+
+This command may add or update **documentation** (`docs/**`, root `README*.md` /
+`CHANGELOG.md`) and **tests**/testing files only. It must **never** edit source, config,
+hooks, `package.json`, skills, commands, agents, or `AGENTS.md` / `CLAUDE.md` — those are
+executable instructions for future sessions. There is no GREEN step and no escalation into
+implementation: urgency, hook friction or "just one line" do not widen the scope; changing
+source takes another command from the human.
+
+Guard strength per host: **Claude Code** and **omp** enforce this through the PreToolUse
+chain (omp via its bridge; unmapped shell paths are best effort). **Codex** has no pre-tool
+hooks, so the rule is advisory there — instruction-mediated only. Codex also has no per-phase
+model selection: never claim a guard blocked anything, or that a different model ran a phase.
+
+### Advisor intake — large advisor / reference / replan documents
+
+When the router flags advisor, reference-document or replan intent (or the human asks to plan
+any task on request), load the `advisor-plan` skill; it adds no new slash command. It turns
+the document into a LEDGER, a bounded task set and a queue, and never implements:
+
+- **Phase A — gather (lite tier):** chunk the document, extract candidate requirements, and
+  collect feasibility evidence from the **current source** (index-first) plus `git log`,
+  `git diff` and `git status` of the touched areas. Gatherers decide nothing.
+- **Phase B — decide (smart tier):** write the LEDGER at `${OUTPUT_ROOT}LEDGER.md` — every
+  requirement gets exactly one disposition (`feasible`/`adapted`/`deferred`/`blocker`); the
+  footer reads `Coverage: N/N rows dispositioned`; note that
+  disposition coverage is not implementation coverage. Draft 2-3 candidate plans, score them, pick the best and record
+  the rejected ones in `PLAN.md`. Every task carries detailed TDD test cases (happy, edge,
+  error with expected results) that prove it works.
+- **Phase C — review:** the independent plan review in Step 2.5.
+- **Phase D — implement (code tier, separate phase):** never in this session; it runs later
+  under `/ukit:handoff-fullstack` or `/ukit:handoff-implement`.
+- **Queue threshold:** at most 10 tasks in total: all active (`ready`). More than 10: the
+  first 10 by dependency order are active and the rest become queued blueprints under
+  `docs/AI_HANDOFF/queued/<slug>/` whose `HANDOFF.md` header carries
+  `QueueIntent: deliberate-future` (see `docs/AI_HANDOFF/queued/README.md`).
+
+Model split on Claude Code: haiku/`unic-lite` gathers, opus/`unic-smart` decides, and
+sonnet/`unic-code` implements later; omp maps these to `@smol`/`@slow`/`@default`.
+
 ---
 
 ## Question Policy — this is the one phase that may ask

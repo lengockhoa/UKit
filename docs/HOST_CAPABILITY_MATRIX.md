@@ -83,3 +83,31 @@ Notes:
 - Codex never rises above **advisory** on host-exposed controls — the C84
   probe ceiling (`docs/pstack/c84/codex-capability-probe.md`, codex CLI
   absent); instruction-mediated routing only.
+
+## Create write-scope guard (C94)
+
+While a session's latest recognized handoff intent is `create`
+(`/ukit:handoff-create`, planning-only), `handoff-model-guard.sh` blocks writes
+to source/config/hook/agent/skill/command/`AGENTS.md` paths and conservative
+shell write patterns (SPEC §7.1/§7.2 of the C94 handoff). Docs and test files
+stay writable. This is a prose note, not a capability row: the table and the
+status legend above are unchanged. Per host:
+
+- **Claude Code** — enforced through the PreToolUse `Edit|Write` and `Bash`
+  chains that already run the guard (direct tools plus the conservative shell
+  check).
+- **omp** — enforced for tools the bridge maps (`apply_patch` / `ast_edit` →
+  `Edit`, path-bearing mutators); shell paths the bridge cannot map are best
+  effort.
+- **Codex** — advisory only. Codex has no pre-tool hooks, so the scope is
+  instruction-mediated (AGENTS/command prose plus the skill) and is never
+  claimed as enforced.
+
+Limits that apply on every enforcing host: the shell check is a regex, not a
+parser (writes via `node -e`, `python -c`, `git -C <dir> commit`, … are an
+accepted gap, and a `>` or the word `install` inside an argument can block a
+harmless command); a missing or unreadable transcript fails open silently, and
+an inconclusive intent scan (transcript beyond the 32 MiB window with no recent
+`handoff-create` entry) fails open with a systemMessage. The tier-override
+marker never bypasses scope. Disable per project with
+`handoff.createScopeGuard=false` in `.ukit/storage/config.json`.

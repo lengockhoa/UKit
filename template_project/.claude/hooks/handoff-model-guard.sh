@@ -70,18 +70,54 @@ INPUT="$(cat "$UKIT_INPUT_FILE")"
 PROJECT_ROOT="${CLAUDE_PROJECT_DIR:-$PWD}"
 
 # Fast path — skip the node spawn (~70ms) when this hook provably has nothing to say.
-# The two branches below only ever act on (a) Edit/Write under docs/AI_HANDOFF/, or
-# (b) a Bash `git push`. If neither marker appears anywhere in the raw payload, the node
-# program is guaranteed to exit 0, so running it is pure latency — paid on EVERY Bash,
-# Edit and Write in every session and every parallel subagent, which is where a
-# many-agent pipeline quietly loses minutes.
+# The branches below only ever act on (a) Edit/Write under docs/AI_HANDOFF/, (b) a Bash
+# `git push`, or (c) the C94 create-session write-scope check. If none of the markers
+# appears anywhere in the raw payload, the node program is guaranteed to exit 0, so
+# running it is pure latency — paid on EVERY Bash, Edit and Write in every session and
+# every parallel subagent, which is where a many-agent pipeline quietly loses minutes.
 # Conservative by construction: a payload that merely mentions these strings still falls
 # through to the real check below. This can only skip work, never skip a block.
-if ! printf '%s' "$INPUT" | grep -qE 'AI_HANDOFF|git[[:space:]]+push'; then
+
+# (c) C94 create-scope pre-filter — bounded bash work BEFORE any node spawn. Only a
+# session whose transcript mentions `handoff-create` (or one too big to prove it does
+# not) pays for path classification + the transcript intent scan.
+#   - no / unreadable transcript_path -> scope path skipped (silent, as before)
+#   - size <= 32 MiB (same window as INTENT_SCAN_MAX_BYTES) -> one `grep -F -m1` over the
+#     whole file; no hit is conclusive ("not a create session")
+#   - size  > 32 MiB -> a tail no-hit is INCONCLUSIVE (the command tag may predate the
+#     window), so hit and no-hit both reach the node scope path; the tail grep would not
+#     change that outcome, so it is not run (the oversized file is never scanned here and
+#     transcriptHandoffIntent reads only its own bounded tail window).
+# transcript_path is read from the FIRST unescaped key occurrence: a tool_input string
+# can only carry the text with escaped quotes, so it cannot spoof this lookup.
+CREATE_SCOPE_RUN=0
+if printf '%s' "$INPUT" | grep -qE '"tool_name"[[:space:]]*:[[:space:]]*"(Edit|Write|MultiEdit|NotebookEdit|Bash)"'; then
+  __ukit_tp="$(printf '%s' "$INPUT" | grep -oE '"transcript_path"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n 1 | sed -E 's/^"transcript_path"[[:space:]]*:[[:space:]]*"//; s/"$//')"
+  case "$__ukit_tp" in
+    '') ;;
+    *\\*) CREATE_SCOPE_RUN=1 ;; # JSON-escaped path: let the node block decode it properly
+    *)
+      if [ -f "$__ukit_tp" ] && [ -r "$__ukit_tp" ]; then
+        __ukit_tp_size="$(wc -c < "$__ukit_tp" 2>/dev/null | tr -d '[:space:]')"
+        case "$__ukit_tp_size" in
+          ''|*[!0-9]*) ;;
+          *)
+            if [ "$__ukit_tp_size" -gt 33554432 ]; then
+              CREATE_SCOPE_RUN=1
+            elif grep -q -a -F -m 1 handoff-create "$__ukit_tp" 2>/dev/null; then
+              CREATE_SCOPE_RUN=1
+            fi
+            ;;
+        esac
+      fi
+      ;;
+  esac
+fi
+if [ "$CREATE_SCOPE_RUN" != 1 ] && ! printf '%s' "$INPUT" | grep -qE 'AI_HANDOFF|git[[:space:]]+push'; then
   exit 0
 fi
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" CREATE_SCOPE_RUN="$CREATE_SCOPE_RUN" HOOK_DIR="$SCRIPT_DIR" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 // SPEC §8: a timed-out gate silently passes work it never evaluated — announce the
 // degrade (fail-open posture kept: still exit 0).
@@ -197,6 +233,187 @@ function isPlaceholderValue(value) {
     const s = await overrideScopeSet();
     return s.has('ALL') || s.has(String(taskId).toUpperCase());
   };
+
+// ---- C94 create-session write-scope guard ---------------------------------------
+// While the session's latest recognized handoff intent is `create` (planning-only),
+// writes to deny-class paths and conservative shell write patterns are blocked
+// (SPEC §7.1 / §7.2). The tier-override marker governs tiers, never scope. Kill
+// switch: handoff.createScopeGuard === false in .ukit/storage/config.json.
+// Honest limits: the shell check is a conservative regex, not a parser — writes via
+// `node -e`, `python -c`, `git -C <dir> commit`, etc. are an accepted gap; false
+// positives (a `>` or the word `install` inside an argument) block instead of pass.
+// Codex has no pre-tool hooks, so this guard is advisory there (see
+// docs/HOST_CAPABILITY_MATRIX.md).
+const EXEC_SEGMENTS = new Set(['.claude', '.omp', '.codex', '.agents', '.husky', '.github']);
+const EXEC_FIRST = new Set(['src', 'scripts', 'bin', 'manifests', 'template_project']);
+const EXEC_BASENAMES = new Set(['agents.md', 'claude.md', 'gemini.md', 'skill.md', 'package.json', 'yarn.lock', 'package-lock.json']);
+const TEST_EXTS = new Set(['.js', '.mjs', '.cjs', '.ts', '.json', '.md', '.txt', '.yaml', '.yml', '.snap']);
+const TEST_RUNTIME_EXTS = new Set(['.sh', '.bash', '.zsh', '.ps1', '.cmd', '.bat']);
+const DOC_EXTS = new Set(['.md', '.mdx', '.txt', '.json', '.yaml', '.yml', '.png', '.svg']);
+const DOC_SCRIPT_EXTS = new Set(['.sh', '.js', '.mjs', '.cjs', '.ts', '.py']);
+
+// Classify a repo-relative POSIX path (no leading `..`). Lowercased so a
+// case-insensitive filesystem cannot reach `Src/` through an `src` rule.
+function classifyScopePath(rel) {
+  const segs = String(rel).toLowerCase().split('/').filter((s) => s && s !== '.');
+  if (segs.length === 0) return 'unknown';
+  const first = segs[0];
+  const base = segs[segs.length - 1];
+  const ext = path.posix.extname(base);
+  const execName = EXEC_BASENAMES.has(base) || /^tsconfig.*\.json$/.test(base)
+    || /^vitest\.config\./.test(base) || /\.config\./.test(base) || base.endsWith('.agent.md');
+  if (segs.some((s) => EXEC_SEGMENTS.has(s)) || execName) return 'deny-exec-surface';
+  if (first === 'template_project') return 'deny-template-payload';
+  if (EXEC_FIRST.has(first)) return 'deny-exec-surface';
+  const hidden = segs.some((s) => s.startsWith('.'));
+  if (first === 'tests' || first === 'test') {
+    if (TEST_RUNTIME_EXTS.has(ext) || hidden) return 'deny-test-runtime';
+    return TEST_EXTS.has(ext) ? 'allow-test' : 'unknown';
+  }
+  if (first === 'docs') {
+    if (DOC_SCRIPT_EXTS.has(ext)) return 'deny-doc-script';
+    return DOC_EXTS.has(ext) && !hidden ? 'allow-doc' : 'unknown';
+  }
+  if (segs.length === 1 && (/^readme.*\.md$/.test(base) || base === 'changelog.md' || /^license/.test(base))) {
+    return DOC_EXTS.has(ext) || /^license[^.]*$/.test(base) ? 'allow-doc' : 'unknown';
+  }
+  return 'unknown';
+}
+
+// realpath of the deepest existing ancestor + the not-yet-existing remainder. A
+// dangling symlink is followed (a Write through it creates the link target), so it
+// cannot smuggle a write out of docs/. Any other fs error rejects (caller fails closed).
+async function resolveReal(p, depth = 0) {
+  if (depth > 40) throw new Error('symlink depth');
+  try {
+    return await fsp.realpath(p);
+  } catch (err) {
+    if (!err || err.code !== 'ENOENT') throw err;
+  }
+  let st = null;
+  try { st = await fsp.lstat(p); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+  if (st && st.isSymbolicLink()) {
+    return resolveReal(path.resolve(path.dirname(p), await fsp.readlink(p)), depth + 1);
+  }
+  const parent = path.dirname(p);
+  if (parent === p) return p;
+  return path.join(await resolveReal(parent, depth + 1), path.basename(p));
+}
+
+const SCOPE_DENY_CLASSES_OUTSIDE = 'outside-root';
+// -> { block:boolean, cls:string, rel?:string }
+async function classifyTarget(filePath, projectDir) {
+  try {
+    const abs = path.resolve(projectDir, filePath); // collapses `..`
+    const rootReal = await fsp.realpath(projectDir);
+    const lexRel = path.relative(path.resolve(projectDir), abs).replace(/\\/g, '/');
+    const realRel = path.relative(rootReal, await resolveReal(abs)).replace(/\\/g, '/');
+    const outside = (r) => r === '..' || r.startsWith('../') || path.isAbsolute(r);
+    if (outside(realRel) || outside(lexRel)) return { block: true, cls: SCOPE_DENY_CLASSES_OUTSIDE, rel: realRel };
+    // Deny wins if either the lexical or the symlink-resolved path is a deny class.
+    for (const rel of [lexRel, realRel]) {
+      const cls = classifyScopePath(rel);
+      if (cls.startsWith('deny-') || cls === 'unknown') return { block: true, cls, rel };
+    }
+    return { block: false, cls: classifyScopePath(realRel), rel: realRel };
+  } catch {
+    return { block: true, cls: SCOPE_DENY_CLASSES_OUTSIDE, rel: String(filePath) };
+  }
+}
+
+const SHELL_WRITE_PATTERNS = [
+  /\btee\b/, /\bsed\s+-i/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
+  /\bgit\s+(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b/,
+  /\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\b/,
+  /\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b/,
+];
+function shellWriteHit(command) {
+  // Redirect to anything but /dev/null (`2>&1`, `>&2` excluded by the regex shape).
+  for (const m of command.matchAll(/(^|[^0-9>])&?>{1,2}\s*([^&\s]\S*)/g)) {
+    if (m[2] !== '/dev/null') return true;
+  }
+  return SHELL_WRITE_PATTERNS.some((re) => re.test(command));
+}
+
+// createScopeVerdict({toolName, filePath, filePaths, command, projectDir, intent})
+//   -> {block:boolean, cls:string, reason?:string}
+async function createScopeVerdict({ toolName: tool, filePath, filePaths, command, projectDir, intent }) {
+  if (intent !== 'create') return { block: false, cls: 'not-create' };
+  const alt = 'Write docs/tests only, or run /ukit:handoff-fullstack (or start a new session) to change source.';
+  if (tool === 'Bash') {
+    if (!shellWriteHit(String(command || ''))) return { block: false, cls: 'shell-read' };
+    return {
+      block: true,
+      cls: 'shell-write',
+      reason: `handoff-create is planning-only: shell-write command is not allowed here (conservative write-pattern check). Use Write/Edit for allowed docs/tests paths, or run /ukit:handoff-fullstack (or start a new session) to change source.`,
+    };
+  }
+  for (const target of [filePath, ...(filePaths || [])]) {
+    if (!target) continue;
+    const v = await classifyTarget(target, projectDir);
+    if (v.block) {
+      return {
+        block: true,
+        cls: v.cls,
+        reason: `handoff-create is planning-only: ${v.cls} path '${v.rel}' is not editable here. ${alt}`,
+      };
+    }
+  }
+  return { block: false, cls: 'allow' };
+}
+
+// Returns a degrade message to emit on a clean (exit 0) finish, or ''.
+async function createScopeGate() {
+  const SCOPE_TOOLS = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit', 'Bash'];
+  if (process.env.CREATE_SCOPE_RUN !== '1' || !SCOPE_TOOLS.includes(toolName)) return '';
+  try {
+    const cfg = JSON.parse(await fsp.readFile(path.join(projectRoot, '.ukit/storage/config.json'), 'utf8'));
+    if (cfg?.handoff?.createScopeGuard === false) return '';
+  } catch {}
+
+  const isBash = toolName === 'Bash';
+  const command = isBash ? String(input.command || '') : '';
+  const filePath = String(input.file_path || input.notebook_path || input.path || '');
+  const filePaths = Array.isArray(input.paths) ? input.paths.filter((p) => typeof p === 'string') : [];
+  if (isBash ? !shellWriteHit(command) : !(filePath || filePaths.length)) return '';
+
+  // Only deny/unknown classes (or a write-ish command) pay for the transcript scan.
+  if (!isBash) {
+    let denied = false;
+    for (const target of [filePath, ...filePaths]) {
+      if (target && (await classifyTarget(target, projectRoot)).block) { denied = true; break; }
+    }
+    if (!denied) return '';
+  }
+
+  const transcriptPath = typeof payload?.transcript_path === 'string' ? payload.transcript_path : '';
+  if (!transcriptPath) return '';
+  try { await fsp.access(transcriptPath, fs.constants.R_OK); } catch { return ''; } // missing/unreadable: silent
+  let scan;
+  try {
+    const mod = await import(require('url').pathToFileURL(path.resolve(process.env.HOOK_DIR || '.', '../ukit/runtime/handoff-intent.mjs')).href);
+    scan = await mod.transcriptHandoffIntent(transcriptPath);
+  } catch {
+    scan = { intent: null, known: false };
+  }
+  if (!scan.known) {
+    return 'UKit handoff create-scope guard: the session-intent scan was inconclusive (transcript larger than the 32 MiB scan window, scan timed out, or intent module unavailable); this write proceeded without the create write-scope check.';
+  }
+  const verdict = await createScopeVerdict({ toolName, filePath, filePaths, command, projectDir: projectRoot, intent: scan.intent });
+  if (verdict.block) block(verdict.reason);
+  return '';
+}
+
+{
+  const degradeMessage = await createScopeGate();
+  if (degradeMessage) {
+    // Emitted only on a clean exit 0 so it never doubles up with a later block() line.
+    process.on('exit', (code) => {
+      if (code !== 0) return;
+      try { fs.writeSync(1, `${JSON.stringify({ systemMessage: degradeMessage })}\n`); } catch {}
+    });
+  }
+}
 
 if (toolName === 'Write' || toolName === 'Edit') {
   const filePath = String(input.file_path || '');

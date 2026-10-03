@@ -1,0 +1,237 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
+
+// TASK-C94-002 — create-session write-scope guard in handoff-model-guard.sh.
+// When the session's latest recognized handoff intent is `create`, writes to
+// deny-class paths and conservative shell write patterns are blocked (SPEC
+// §7.1/§7.2); the tier-override marker never bypasses scope.
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const HOOK = path.join(ROOT, 'template_project', '.claude', 'hooks', 'handoff-model-guard.sh');
+const SPAWN_TIMEOUT_MS = 15_000;
+const WINDOW = 32 * 1024 * 1024;
+
+const CREATE_ENTRY = {
+  type: 'user',
+  message: { role: 'user', content: '<command-name>/ukit:handoff-create</command-name>\n<command-args>plan x</command-args>' },
+};
+const FULLSTACK_ENTRY = {
+  type: 'user',
+  message: { role: 'user', content: '<command-name>/ukit:handoff-fullstack</command-name>' },
+};
+const BENIGN_ENTRY = { type: 'user', message: { role: 'user', content: 'hello there' } };
+
+let tmpDir;
+
+function runHook({ input, env = {} } = {}) {
+  const cleanEnv = { ...process.env, CLAUDE_PROJECT_DIR: tmpDir };
+  delete cleanEnv.UKIT_TIER_OVERRIDE; // never let an ambient env var fake the anchor
+  const started = Date.now();
+  const result = spawnSync('bash', [HOOK], {
+    cwd: tmpDir,
+    env: { ...cleanEnv, ...env },
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    timeout: SPAWN_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+  });
+  return {
+    status: Number.isFinite(result.status) ? result.status : 1,
+    stdout: result.stdout ?? '',
+    stderr: result.stderr ?? '',
+    error: result.error,
+    elapsedMs: Date.now() - started,
+  };
+}
+
+function jsonl(entries) {
+  return entries.map((e) => JSON.stringify(e)).join('\n') + '\n';
+}
+
+function writeTranscript(entries, name = 'transcript.jsonl') {
+  const file = path.join(tmpDir, name);
+  fs.writeFileSync(file, jsonl(entries));
+  return file;
+}
+
+function editPayload(filePath, transcriptPath, toolName = 'Edit') {
+  const payload = {
+    session_id: 's1',
+    ...(transcriptPath ? { transcript_path: transcriptPath } : {}),
+    tool_name: toolName,
+    tool_input: { file_path: filePath, old_string: 'a', new_string: 'b', content: 'x' },
+  };
+  return payload;
+}
+
+function bashPayload(command, transcriptPath) {
+  return {
+    session_id: 's1',
+    ...(transcriptPath ? { transcript_path: transcriptPath } : {}),
+    tool_name: 'Bash',
+    tool_input: { command },
+  };
+}
+
+beforeEach(() => {
+  // realpath: macOS os.tmpdir() is a /var -> /private/var symlink
+  tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-c94-scope-')));
+  for (const d of ['docs/notes', 'tests/foo', 'src']) fs.mkdirSync(path.join(tmpDir, d), { recursive: true });
+});
+
+afterEach(() => {
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+describe('handoff-model-guard — create write-scope (C94)', () => {
+  it('1 happy: create intent allows docs and tests writes', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const rel of ['docs/notes/a.md', 'tests/foo/a.test.js']) {
+      const r = runHook({ input: editPayload(path.join(tmpDir, rel), t, 'Write') });
+      expect({ rel, status: r.status, stderr: r.stderr }).toEqual({ rel, status: 0, stderr: '' });
+    }
+  });
+
+  it('2 edge: create intent blocks exec-surface, template, config and runtime-extension paths', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const cases = [
+      ['src/x.js', 'deny-exec-surface'],
+      ['template_project/.claude/hooks/a.sh', 'deny-exec-surface'],
+      ['template_project/docs/x.md', 'deny-template-payload'],
+      ['AGENTS.md', 'deny-exec-surface'],
+      ['.claude/skills/x/SKILL.md', 'deny-exec-surface'],
+      ['package.json', 'deny-exec-surface'],
+      ['tests/x.sh', 'deny-test-runtime'],
+      ['docs/x.js', 'deny-doc-script'],
+    ];
+    for (const [rel, cls] of cases) {
+      const r = runHook({ input: editPayload(path.join(tmpDir, rel), t) });
+      expect({ rel, status: r.status }).toEqual({ rel, status: 2 });
+      expect(r.stderr).toContain(cls);
+      expect(r.stderr).toContain('handoff-create is planning-only');
+      expect(r.stderr).toContain('/ukit:handoff-fullstack');
+      expect(r.stderr).not.toContain('handoff-implement');
+    }
+  });
+
+  it('3 edge: dot-dot collapse and symlink escape are denied', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    fs.symlinkSync('../src', path.join(tmpDir, 'docs', 'link'));
+    for (const target of [
+      path.join(tmpDir, 'docs/../src/a.js'),
+      path.join(tmpDir, 'docs/link/a.js'),
+      path.join(os.tmpdir(), 'outside-the-project.md'),
+    ]) {
+      const r = runHook({ input: editPayload(target, t) });
+      expect({ target, status: r.status }).toEqual({ target, status: 2 });
+    }
+  });
+
+  it('4 edge: transcript larger than the 32 MiB window — inconclusive degrades, tail hit enforces', () => {
+    // (a) the create tag is before the window: sparse file, no real 33 MiB write
+    const a = path.join(tmpDir, 'big-a.jsonl');
+    fs.writeFileSync(a, jsonl([CREATE_ENTRY]));
+    fs.truncateSync(a, WINDOW + 1024 * 1024);
+    fs.appendFileSync(a, '\n' + jsonl([BENIGN_ENTRY]));
+    const ra = runHook({ input: editPayload(path.join(tmpDir, 'src/x.js'), a) });
+    expect(ra.error).toBeUndefined();
+    expect(ra.status).toBe(0);
+    const lines = ra.stdout.split('\n').filter(Boolean);
+    expect(lines).toHaveLength(1);
+    const msg = JSON.parse(lines[0]);
+    expect(Object.keys(msg)).toEqual(['systemMessage']);
+    expect(msg.systemMessage).toMatch(/scan|inconclusive/i);
+    expect(ra.elapsedMs).toBeLessThan(8000);
+
+    // (b) same size, create entry inside the last 1 MiB: enforced
+    const b = path.join(tmpDir, 'big-b.jsonl');
+    fs.writeFileSync(b, '');
+    fs.truncateSync(b, WINDOW + 1024 * 1024);
+    fs.appendFileSync(b, '\n' + jsonl([CREATE_ENTRY])); // newline: the window's first fragment is dropped
+    const rb = runHook({ input: editPayload(path.join(tmpDir, 'src/x.js'), b) });
+    expect(rb.error).toBeUndefined();
+    expect(rb.status).toBe(2);
+    expect(rb.stderr).toContain('deny-exec-surface');
+  });
+
+  it('5 edge: latest recognized intent wins (create then fullstack allows source)', () => {
+    const t = writeTranscript([CREATE_ENTRY, BENIGN_ENTRY, FULLSTACK_ENTRY]);
+    const r = runHook({ input: editPayload(path.join(tmpDir, 'src/x.js'), t) });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+
+  it('6 edge: missing transcript_path or nonexistent transcript is silent exit 0', () => {
+    const target = path.join(tmpDir, 'src/x.js');
+    const noPath = runHook({ input: editPayload(target, undefined) });
+    expect(noPath).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    const missing = runHook({ input: editPayload(target, path.join(tmpDir, 'nope.jsonl')) });
+    expect(missing).toMatchObject({ status: 0, stdout: '', stderr: '' });
+  });
+
+  it('7 edge: shell write patterns blocked in create intent, read-only commands pass', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of ['echo x > src/a.js', 'sed -i s/a/b/ f', 'git commit -m x', 'cp a b && tee out < in']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('handoff-create is planning-only');
+    }
+    for (const cmd of ['ls docs', 'git status', 'grep -n x docs/a.md', 'ls 2>/dev/null', 'node -v 2>&1']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked', () => {
+    const target = path.join(tmpDir, 'src/x.js');
+    const create = writeTranscript([CREATE_ENTRY]);
+
+    // tier-override marker must NOT bypass scope
+    fs.mkdirSync(path.join(tmpDir, '.ukit/storage'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, '.ukit/storage/tier-override'), 'all\n');
+    expect(runHook({ input: editPayload(target, create) }).status).toBe(2);
+
+    // config kill switch (only strict false disables); malformed config = enabled
+    const cfg = path.join(tmpDir, '.ukit/storage/config.json');
+    fs.writeFileSync(cfg, JSON.stringify({ handoff: { createScopeGuard: false } }));
+    expect(runHook({ input: editPayload(target, create) }).status).toBe(0);
+    fs.writeFileSync(cfg, JSON.stringify({ handoff: { createScopeGuard: 'false' } }));
+    expect(runHook({ input: editPayload(target, create) }).status).toBe(2);
+    fs.writeFileSync(cfg, '{not json');
+    expect(runHook({ input: editPayload(target, create) }).status).toBe(2);
+    fs.rmSync(cfg);
+
+    // non-create session: exit 0 and the node scope path is never spawned
+    const plain = writeTranscript([BENIGN_ENTRY, FULLSTACK_ENTRY], 'plain.jsonl');
+    const shimDir = path.join(tmpDir, 'shim');
+    const log = path.join(tmpDir, 'node-calls.log');
+    fs.mkdirSync(shimDir);
+    fs.writeFileSync(
+      path.join(shimDir, 'node'),
+      `#!/bin/sh\necho call >> "${log}"\nexec "${process.execPath}" "$@"\n`,
+      { mode: 0o755 },
+    );
+    const env = { PATH: `${shimDir}${path.delimiter}${process.env.PATH}` };
+    const r = runHook({ input: editPayload(target, plain), env });
+    expect(r).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    expect(fs.existsSync(log)).toBe(false);
+
+    // existing planner-tier guard is untouched
+    fs.mkdirSync(path.join(tmpDir, 'docs/AI_HANDOFF'), { recursive: true });
+    fs.writeFileSync(path.join(tmpDir, 'docs/AI_HANDOFF/PLAN.md'), '## Planner Report\nPLANNER_MODEL: devin/swe-2\n');
+    const planPayload = {
+      tool_name: 'Write',
+      tool_input: {
+        file_path: path.join(tmpDir, 'docs/AI_HANDOFF/tasks/TASK-C94-001.md'),
+        content: '# TASK-C94-001\n',
+      },
+    };
+    const planned = runHook({ input: planPayload });
+    expect(planned.status).toBe(2);
+    expect(planned.stderr).toMatch(/PLAN\.md has no valid smart-tier PLANNER_MODEL/);
+  });
+});

@@ -176,6 +176,12 @@ work, not only the current plan:
    When this run is planning a fresh cycle (P2), sweep those blueprints in: copy a
    blueprint's tasks into `tasks/TASK-xxx.md` and schedule them like any other item. Never
    overwrite a blueprint — a blueprint the run decides to defer stays queued.
+   Blueprints WITHOUT the `QueueIntent` metadata are still folded in as described above.
+   A blueprint whose header carries `QueueIntent: deliberate-future` is the exception: it is
+   **not folded** in; report it as `Backlog: <slug>` and leave it untouched.
+   Backlog items do not count toward `index:all-done` / `ExitPredicate`, so they never block completion. Only
+   an explicit slug in the invocation drains one (one blueprint per invocation). The
+   create phase of this command applies the same advisor intake as `/ukit:handoff-create`.
 6. `git status` / `git diff` — uncommitted work-in-progress that must be finished or
    checkpointed, never silently dropped.
 

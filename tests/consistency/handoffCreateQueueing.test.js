@@ -79,3 +79,88 @@ describe('handoff-fullstack — discovers queued plans without overwriting the l
     expect(text).toMatch(/queued\s*\n?>?\s*blueprint dropped without|blueprint dropped without/i);
   });
 });
+
+// Deliberate-future queue contract + advisor intake (SPEC §5 FR-003/FR-009, §7.3).
+// The queue metadata is blueprint-header prose, never a new INDEX status, and never
+// reaches the ExitPredicate.
+const QUEUED_README = 'docs/AI_HANDOFF/queued/README.md';
+const RULES = 'docs/AI_HANDOFF/RULES.md';
+
+describe('deliberate-future queue contract', () => {
+  it('queued README documents the four Queue* header lines', () => {
+    const text = read(QUEUED_README);
+    for (const token of [
+      'QueueIntent: deliberate-future',
+      'QueueOrder:',
+      'QueueDrain: separate-backlog',
+      'QueueSource:',
+    ]) {
+      expect(text, `queued README must document ${token}`).toContain(token);
+    }
+  });
+
+  it('create command has the advisor intake step summarizing the advisor-plan flow', () => {
+    const text = read(CREATE);
+    expect(text).toMatch(/advisor intake/i);
+    expect(text).toContain('advisor-plan');
+    // LEDGER: every requirement dispositioned; coverage is not implementation.
+    expect(text).toContain('LEDGER');
+    expect(text).toMatch(/disposition coverage is not implementation coverage/i);
+    // Feasibility evidence from CURRENT source + git history.
+    expect(text).toMatch(/current source/i);
+    expect(text).toMatch(/git diff/);
+    expect(text).toMatch(/git log/);
+    // 2-3 candidate plans scored, best chosen; detailed TDD cases per task.
+    expect(text).toMatch(/2-3 candidate plans/i);
+    expect(text).toMatch(/TDD test cases/i);
+    // Queue threshold.
+    expect(text).toMatch(/at most 10|≤\s*10/);
+    expect(text).toContain('QueueIntent: deliberate-future');
+    // Model split: lite gathers, smart decides, code implements in a separate phase.
+    expect(text).toMatch(/Phase A[^\n]*lite/i);
+    expect(text).toMatch(/Phase B[^\n]*smart/i);
+    expect(text).toMatch(/code tier[^\n]*separate phase|separate phase[^\n]*code tier/i);
+    // The skill adds no slash command.
+    expect(text).toMatch(/no new (?:slash )?command/i);
+  });
+
+  it('fullstack queued sweep states both the deliberate-future and legacy branches', () => {
+    const text = read(FULLSTACK);
+    const lines = text.split('\n');
+    const start = lines.findIndex((l) => l.includes('dormant blueprints'));
+    expect(start, 'sweep entry "dormant blueprints" must exist').toBeGreaterThanOrEqual(0);
+    let end = start + 1;
+    while (end < lines.length && lines[end].trim() !== '' && !/^#/.test(lines[end])) end++;
+    const section = lines.slice(start, end).join('\n');
+    // New branch.
+    expect(section).toContain('QueueIntent: deliberate-future');
+    expect(section).toContain('Backlog:');
+    expect(section).toMatch(/not folded/i);
+    // Legacy branch is kept: blueprints WITHOUT the metadata are still folded in.
+    expect(section).toMatch(/without (?:the )?(?:`?QueueIntent`? )?metadata[^\n]*(?:folded|sweep)/i);
+    expect(section).toMatch(/sweep those blueprints in/i);
+  });
+
+  it('create write-scope clause forbids source/config/hooks and calls Codex advisory', () => {
+    const text = read(CREATE);
+    expect(text).toMatch(/write scope/i);
+    expect(text).toMatch(/documentation/i);
+    expect(text).toMatch(/\btests\b/i);
+    expect(text).toMatch(/never[^\n]*source/i);
+    expect(text).toMatch(/never[^\n]*(?:config|hooks)/i);
+    expect(text).toMatch(/Codex[^\n]*advisory|advisory[^\n]*Codex/i);
+    // Honesty: no claim that Codex switches models per phase.
+    expect(text).toMatch(/Codex[^\n]*(?:no|not)[^\n]*(?:per-phase )?model/i);
+  });
+
+  it('INDEX status vocabulary is untouched by the queue metadata', () => {
+    expect(read(RULES)).not.toContain('deliberate-future');
+  });
+
+  it('queue metadata never reaches the exit predicate', () => {
+    const text = read(FULLSTACK);
+    expect(text).toMatch(/Backlog[^\n]*(?:do(?:es)? not count|never count)[^\n]*(?:index:all-done|ExitPredicate)/i);
+    expect(text).toContain('`ExitPredicate` grammar: `all(<term>[,<term>...])` or a single term; terms are');
+    expect(text).toContain('`index:all-done`, `git:clean`, `file-exists:<relpath>`');
+  });
+});
