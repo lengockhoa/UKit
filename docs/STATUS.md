@@ -15,6 +15,14 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
+### Pending — handoff-create must be strictly planning-only (2026-10-03)
+
+- Owner requirement: `/ukit:handoff-create` only produces detailed SPEC/PLAN and decomposed task files under `docs/AI_HANDOFF/`; NEVER edit product code, implement tasks, launch executors, or automatically transition to fullstack execution. Long plans may be queued for later explicit implementation.
+- Resume step 1: inspect the indexed handoff-create command, planner contract, routing, Stop/session-resume hooks and Claude Code/Codex/omp adapters; identify every automatic escalation into implementation.
+- Resume step 2: prepare a detailed plan with precise target paths, dependencies, acceptance criteria, runnable verification commands, happy-path and distinct edge/regression cases; preserve existing active runs and queue the plan if necessary.
+- Resume step 3: define regression coverage proving create stops after planning even with a live/unfinished RUN.md, after compact/resume, and with queued tasks; explicit fullstack execution remains a separate user action.
+- Current checkpoint: requirements persisted only; no new runtime/command/code changes, no implementation agents launched, no new release. v3.4.12 remains the last shipped version. Do not treat this note as an active implementation cursor.
+
 **2026-09-30 — v3.4.6 published.** `stop-coordinator.mjs` block decisions now
 carry `systemMessage` (`[UKit] Stop blocked — <policyOwner>: <reason first
 line>`) so a refused stop shows its reason in the transcript instead of
