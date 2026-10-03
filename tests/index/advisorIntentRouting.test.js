@@ -1,0 +1,136 @@
+import { describe, it, expect, afterEach } from 'vitest';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
+
+import { classifyAdvisorRequest, buildRouteSummary } from '../../src/index/taskRouting.js';
+import * as routeTask from '../../template_project/.claude/ukit/index/route-task.mjs';
+
+const PROJECT_ROOT = path.resolve(process.cwd());
+const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh');
+const ROUTE_CATALOG = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-catalog.mjs');
+const ROUTE_TASK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
+const SRC = path.join(PROJECT_ROOT, 'src', 'index', 'taskRouting.js');
+
+// Shared fixture table: [prompt, expected]. Every copy of the classifier must agree.
+const CASES = [
+  // EN positives
+  ['build a plan from this advisor document docs/x.md', 'advisor'],
+  ['the advisor sent a spec, turn it into a plan', 'advisor'],
+  ['plan this task', 'advisor'],
+  ['hand this roadmap to handoff-create', 'advisor'],
+  ['use this reference roadmap as the basis', 'reference'],
+  ['make a plan based on this spec', 'reference'],
+  ['replan from the advisor feedback', 'replan'],
+  ['re-plan the roadmap after review', 'replan'],
+  // VN positives (with diacritics)
+  ['lập kế hoạch theo tài liệu tư vấn advisor', 'advisor'],
+  ['cố vấn gửi roadmap, chuyển cho handoff-create', 'advisor'],
+  ['dựa trên tài liệu tham khảo này lên kế hoạch', 'reference'],
+  ['lập lại kế hoạch theo góp ý', 'replan'],
+  ['lên lại kế hoạch theo cố vấn', 'replan'],
+  // VN positives (no diacritics)
+  ['tu van lap ke hoach advisor', 'advisor'],
+  ['tai lieu tham khao nay, lap ke hoach giup', 'reference'],
+  // near-misses
+  ['fix advisory lock timeout', null],
+  ['edit hang-advisory.sh', null],
+  ['rename the legal advisor label', null],
+  ['the legal advisor label is misaligned on the plan page', null],
+  ['hang-advisory.sh keeps timing out in the plan stage', null],
+  ['replan the SQL index', null],
+  ['we plan to ship on Friday', null],
+  ['fix the reference error in the parser', null],
+  ['fix the advisor plan loader crash', null],
+  ['sửa lỗi nút tư vấn trên trang chủ', null],
+  ['lập kế hoạch sprint tuần sau', null],
+  // empty
+  ['', null],
+];
+
+describe('classifyAdvisorRequest', () => {
+  it.each(CASES)('classifies %j -> %s', (prompt, expected) => {
+    expect(classifyAdvisorRequest({ promptText: prompt })).toBe(expected);
+  });
+
+  it('never throws on missing, empty, or non-string input', () => {
+    expect(classifyAdvisorRequest()).toBeNull();
+    expect(classifyAdvisorRequest({})).toBeNull();
+    expect(classifyAdvisorRequest({ promptText: '', commandText: '' })).toBeNull();
+    expect(classifyAdvisorRequest({ promptText: null, commandText: undefined })).toBeNull();
+  });
+
+  it('reads commandText as well as promptText', () => {
+    expect(classifyAdvisorRequest({ promptText: '', commandText: 'replan from the advisor feedback' })).toBe('replan');
+  });
+
+  it('adds advisorIntent to the route summary only when classified', () => {
+    const hit = buildRouteSummary({ routingContext: { promptText: 'plan this task' } });
+    const miss = buildRouteSummary({ routingContext: { promptText: 'fix advisory lock timeout' } });
+    expect(hit.advisorIntent).toBe('advisor');
+    expect(miss).not.toHaveProperty('advisorIntent');
+  });
+});
+
+describe('classifyAdvisorRequest copy parity', () => {
+  const tmpDirs = [];
+
+  // A fresh project per prompt: the hook debounces identical-fingerprint routes.
+  async function makeProject() {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-advisor-intent-'));
+    tmpDirs.push(dir);
+    await fs.mkdir(path.join(dir, '.claude', 'skills', 'delivery'), { recursive: true });
+    await fs.writeFile(path.join(dir, '.claude', 'skills', 'delivery', 'SKILL.md'), '# delivery\n', 'utf8');
+    await fs.mkdir(path.join(dir, '.claude', 'ukit', 'index'), { recursive: true });
+    await fs.copyFile(ROUTE_CATALOG, path.join(dir, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+    return dir;
+  }
+
+  afterEach(async () => {
+    await Promise.all(tmpDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })));
+  });
+
+  function extractBlock(source) {
+    const match = source.match(/\/\/ <advisor-intent:begin>[\s\S]*?\/\/ <advisor-intent:end>/);
+    expect(match, 'advisor-intent marker block missing').not.toBeNull();
+    return match[0].split('\n').map((line) => line.trim()).filter(Boolean).join('\n').replace(/export function/, 'function');
+  }
+
+  it('route-task.mjs matches the src classifier on every fixture', () => {
+    for (const [prompt, expected] of CASES) {
+      expect(routeTask.classifyAdvisorRequest({ promptText: prompt }), prompt).toBe(expected);
+    }
+  });
+
+  it('the three copies are textually identical', async () => {
+    const [src, mjs, sh] = await Promise.all([SRC, ROUTE_TASK, HOOK].map((file) => fs.readFile(file, 'utf8')));
+    expect(extractBlock(mjs)).toBe(extractBlock(src));
+    expect(extractBlock(sh)).toBe(extractBlock(src));
+  });
+
+  it('skill-router.sh records the same advisorIntent in route state', async () => {
+    // One positive per kind plus a near-miss keeps the spawn cost bounded.
+    const spawned = CASES.filter(([prompt]) => [
+      'build a plan from this advisor document docs/x.md',
+      'use this reference roadmap as the basis',
+      'lập lại kế hoạch theo góp ý',
+      'tu van lap ke hoach advisor',
+      'fix advisory lock timeout',
+      'replan the SQL index',
+    ].includes(prompt));
+    expect(spawned.length).toBe(6);
+    for (const [prompt, expected] of spawned) {
+      const dir = await makeProject();
+      execFileSync(HOOK, [], {
+        cwd: dir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+        input: JSON.stringify({ prompt }),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      const state = JSON.parse(await fs.readFile(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+      expect(state.routingContext?.advisorIntent ?? null, prompt).toBe(expected);
+    }
+  }, 60000);
+});

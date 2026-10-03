@@ -1785,6 +1785,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
         ? verificationRecommendation.executionPolicy.preferredOrder.filter(Boolean)
         : [...primaryCommands, ...fallbackCommands]
     )];
+    const advisorIntent = classifyAdvisorRequest({
+      promptText: routingContext.promptText,
+      commandText: routingContext.commandText,
+    });
     const policyMode = verificationRecommendation?.executionPolicy?.policyMode || null;
     const compactHelperLane = nextAction?.type === 'pull-indexed-context'
       && typeof contextRecommendation?.command === 'string'
@@ -1840,6 +1844,8 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       nextActionType: nextAction?.type || null,
       nextActionCommand,
       helperHint,
+      // FR-004 additive field — present only for advisor/reference/replan prompts.
+      ...(advisorIntent ? { advisorIntent } : {}),
       line: line || 'task=unknown',
     };
   }
@@ -2156,6 +2162,50 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       .replace(/\b(?:co|có)\s+(?:nen|can|phai)\s+[^\n?]*[?]?/g, ' ');
     return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
   }
+
+  // <advisor-intent:begin>
+  // FR-004: an advisor/reference/replan request hands over a document or roadmap
+  // and wants a plan back (the advisor-plan route). Deterministic, no I/O.
+  // Every kind needs plan/document context, so "advisory lock", "hang-advisory",
+  // a "legal advisor" label or "replan the SQL index" stay null. Three copies
+  // (taskRouting.js, route-task.mjs, skill-router.sh) — keep them identical.
+  function classifyAdvisorRequest({ promptText = '', commandText = '' } = {}) {
+    const folded = `${promptText ?? ''}\n${commandText ?? ''}`
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\u0111/g, 'd')
+      .trim();
+    if (!folded) return null;
+    // A prompt that opens with a bug-fix/edit verb is a code change, not a plan request.
+    if (/^(?:please\s+|pls\s+)?(?:fix|debug|rename|remove|delete|refactor|edit|sua\s+loi|xoa|doi\s+ten)(?![a-z0-9_])/.test(folded)) return null;
+    const text = folded.replace(/\b(?:legal|financial|tax|investment|academic|career|mortgage)\s+advisors?\b/g, ' ');
+    const PLAN = '(?:plans?|planning|ke\\s+hoach|phuong\\s+an|lo\\s+trinh|roadmaps?|blueprints?|specs?)';
+    const hasPlan = new RegExp(`\\b${PLAN}\\b`).test(text);
+    const hasDoc = /\b(?:tai\s+lieu|documents?|docs?|feedback|gop\s+y)\b|\.md\b/.test(text);
+    const replanToken = /\bre-?plan(?:ning|ned)?\b/;
+    if ((replanToken.test(text)
+        && new RegExp(`\\b(?:advisors?|feedback|gop\\s+y|reference|handoff(?:-create)?|backlog|${PLAN})\\b`).test(text.replace(replanToken, ' ')))
+      || /\b(?:lap|len|vach|xay\s+dung)\s+lai\s+(?:ke\s+hoach|plan|phuong\s+an|lo\s+trinh|roadmap)\b/.test(text)
+      || /\b(?:revise|rework|redo|rewrite)\s+(?:(?:the|this|my|our|that)\s+)?(?:plan|roadmap)\b/.test(text)) {
+      return 'replan';
+    }
+    if ((/\badvisors?\b/.test(text) && (hasPlan || hasDoc || /\bhandoff-create\b/.test(text)))
+      || (/\b(?:tu|co)\s+van\b/.test(text) && (hasPlan || /\btai\s+lieu\b|\bhandoff-create\b/.test(text)))
+      || (/\bhandoff-create\b/.test(text) && (hasPlan || hasDoc))
+      || /\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
+      || /\blap\s+ke\s+hoach\s+cho\s+(?:task|viec|yeu\s+cau)\s+nay\b/.test(text)) {
+      return 'advisor';
+    }
+    if (/\breference\s+(?:docs?|documents?|roadmaps?|plans?|specs?|material|brief)\b/.test(text)
+      || /\b(?:roadmap|plan|spec|document|doc)\s+(?:as|for)\s+(?:a\s+|the\s+)?reference\b/.test(text)
+      || (/\btai\s+lieu\s+tham\s+khao\b/.test(text) && hasPlan)
+      || /\b(?:plan|ke\s+hoach)\b[^.\n]{0,40}\b(?:from|based\s+on|according\s+to|theo|dua\s+(?:tren|vao))\s+(?:(?:this|the|a|nay)\s+)?(?:roadmap|spec|brief|document|doc|tai\s+lieu)\b/.test(text)) {
+      return 'reference';
+    }
+    return null;
+  }
+  // <advisor-intent:end>
 
   // USER-REPORTED (2026-10-01): "chỉ lên plan cho tôi" / "just plan it" asks
   // for a plan and nothing more — the deliverable is a document in the reply,
@@ -2873,6 +2923,8 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       ...(typeof routingContext.planOnly === 'boolean'
         ? { planOnly: routingContext.planOnly }
         : {}),
+      // FR-004: survives on no-route/read-only states too (the advisor-plan route may not be active yet).
+      ...(routingContext.advisorIntent ? { advisorIntent: routingContext.advisorIntent } : {}),
     };
   }
 
@@ -2924,6 +2976,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       nextActionType: routeSummary.nextActionType || null,
       nextActionCommand: routeSummary.nextActionCommand || null,
       helperHint: routeSummary.helperHint || null,
+      ...(routeSummary.advisorIntent ? { advisorIntent: routeSummary.advisorIntent } : {}),
       // TASK-004 (BL-006): shared-resolver fields, identical to what
       // route-task.mjs / taskRouting.js routeSummary emits on the helper path.
       rigor: routeSummary.rigor ?? null,
@@ -3548,6 +3601,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       // of looping "make an Edit" on an answer-only question.
       mutationOrder: promptText.trim() ? hasMutationOrder({ promptText, commandText }) : null,
       planOnly: promptText.trim() ? isPlanOnlyRequest({ promptText, commandText }) : null,
+      ...(promptText.trim() && classifyAdvisorRequest({ promptText, commandText })
+        ? { advisorIntent: classifyAdvisorRequest({ promptText, commandText }) }
+        : {}),
     };
     const previousContext = await buildPreviousContextSnapshot({
       projectRoot,
@@ -3648,6 +3704,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // User-requested default-answer posture: a prompt that only wants a
     // plan/answer releases the gate even on a mutating route.
     planOnly: isPlanOnlyRequest({ promptText, commandText }),
+    ...(classifyAdvisorRequest({ promptText, commandText })
+      ? { advisorIntent: classifyAdvisorRequest({ promptText, commandText }) }
+      : {}),
   };
   const useIndexedContext = shouldUseIndexedContext({
     activeSkills: selected,

@@ -555,6 +555,19 @@ items:
     packs:
       - core
 
+  - id: advisor-plan-skill
+    type: skill
+    sourceTemplate: .claude/skills/advisor-plan
+    targetPath: .claude/skills/advisor-plan
+    requires:
+      - docs-quality-skill
+      - docs-ai-handoff
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: docs-manager-skill
     type: skill
     sourceTemplate: .claude/skills/docs-manager

@@ -4,6 +4,7 @@ import path from 'node:path';
 import YAML from 'yaml';
 
 import { ROUTE_CATALOG } from '../../src/index/routeCatalog.js';
+import { buildRouteSignalText } from '../../src/index/languageTools.js';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const MANIFEST_PATH = path.join(PROJECT_ROOT, 'manifests', 'platform.full.yaml');
@@ -123,5 +124,110 @@ describe('repo-maintenance file signal — omp (TASK-007)', () => {
 
   it('does not match an unrelated source path', () => {
     expect(fileSignal().regex.test('src/core/uninstall.js')).toBe(false);
+  });
+});
+
+// TASK-C94-005: advisor-plan catalog + manifest coupling and prompt routing, resolved through
+// the catalog signals alone (same scoring rule as taskRouting.selectActiveSkills).
+describe('advisor-plan route entry (TASK-C94-005)', () => {
+  const MAX_ACTIVE_ROUTE_SKILLS = 2;
+
+  function scorePrompt(prompt) {
+    const raw = prompt.toLowerCase();
+    const normalized = buildRouteSignalText(prompt);
+    return ROUTE_CATALOG
+      .map((entry) => {
+        let score = 0;
+        for (const signal of entry.signals) {
+          if (signal.type !== 'prompt') continue;
+          signal.regex.lastIndex = 0;
+          const direct = signal.regex.test(raw);
+          signal.regex.lastIndex = 0;
+          const folded = !direct && signal.regex.test(normalized);
+          if (direct) score += signal.score;
+          else if (folded) score += Math.max(1, signal.score - 1);
+        }
+        return { id: entry.id, order: entry.order, score };
+      })
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.order - b.order);
+  }
+
+  const activeIds = (prompt) => scorePrompt(prompt).slice(0, MAX_ACTIVE_ROUTE_SKILLS).map((entry) => entry.id);
+
+  it('registers advisor-plan at order 12.15 as a standalone entry', () => {
+    const entry = normalizeRouteCatalog(ROUTE_CATALOG).find((item) => item.id === 'advisor-plan');
+    expect(entry).toMatchObject({
+      id: 'advisor-plan',
+      path: '.claude/skills/advisor-plan/SKILL.md',
+      order: 12.15,
+      contextMode: 'standalone',
+    });
+    expect(entry.signals.length).toBeGreaterThan(0);
+  });
+
+  it('is a default-installed manifest skill and auto-routed, not manual-only', async () => {
+    const manifest = YAML.parse(await fs.readFile(MANIFEST_PATH, 'utf8'));
+    const item = manifest.items.find((candidate) => candidate.id === 'advisor-plan-skill');
+    expect(item).toMatchObject({ type: 'skill', enabledByDefault: true });
+    expect(extractDefaultInstalledSkillIds(manifest)).toContain('advisor-plan');
+    expect(MANUAL_DEFAULT_SKILL_REASONS['advisor-plan']).toBeUndefined();
+    await expect(
+      fs.access(path.join(PROJECT_ROOT, 'template_project', item.sourceTemplate)),
+    ).resolves.toBeUndefined();
+  });
+
+  it('keeps the neighbouring route orders stable', () => {
+    const order = Object.fromEntries(ROUTE_CATALOG.map((entry) => [entry.id, entry.order]));
+    expect(order['docs-quality']).toBe(12);
+    expect(order['next-step']).toBe(12.1);
+    expect(order['update-status']).toBe(12.2);
+    expect(order['repo-maintenance']).toBe(13);
+  });
+
+  it('keeps the template mirror byte-identical and skill-router.sh importing it', async () => {
+    const [src, mirror, router] = await Promise.all([
+      fs.readFile(path.join(PROJECT_ROOT, 'src', 'index', 'routeCatalog.js')),
+      fs.readFile(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-catalog.mjs')),
+      fs.readFile(path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh'), 'utf8'),
+    ]);
+    expect(Buffer.compare(src, mirror)).toBe(0);
+    expect(router).toContain('route-catalog.mjs');
+    expect(router).not.toContain("id: 'advisor-plan'");
+  });
+
+  const shouldRoute = [
+    ['en: advisor opinion into a plan', 'Turn this advisor document into a plan for the next cycle'],
+    ['en: replan from advisor feedback', 'Replan from the advisor feedback we just received'],
+    ['en: roadmap reference to plan', 'Use this roadmap reference document to plan the work'],
+    ['en: plan any task on request', 'Plan this task for me, planning only, do not implement'],
+    ['vi: diacritics tu van', 'Lập kế hoạch theo tài liệu tư vấn của advisor này'],
+    ['vi: diacritics replan', 'Lên lại kế hoạch dựa trên tài liệu tham khảo mới'],
+    ['vi: no diacritics', 'lap ke hoach theo tai lieu tu van cua advisor'],
+    ['vi: no diacritics replan', 'len lai ke hoach tu tai lieu tham khao'],
+  ];
+
+  it.each(shouldRoute)('routes %s to advisor-plan first', (_label, prompt) => {
+    expect(activeIds(prompt)[0]).toBe('advisor-plan');
+  });
+
+  it('caps active route skills at 2 when advisor and docs signals both match', () => {
+    const prompt = 'Turn this advisor roadmap document into a plan and update the docs and readme';
+    const ids = activeIds(prompt);
+    expect(ids.length).toBeLessThanOrEqual(MAX_ACTIVE_ROUTE_SKILLS);
+    expect(ids).toContain('advisor-plan');
+  });
+
+  const shouldNotRoute = [
+    ['advisory lock bug', 'fix advisory lock timeout'],
+    ['legal advisor UI label', 'rename the legal advisor label in the settings UI'],
+    ['plain bug fix', 'fix the null pointer crash in the login handler'],
+    ['replan the SQL index', 'replan the SQL index on the orders table'],
+    ['vi: bug fix', 'sửa lỗi crash khi đăng nhập'],
+    ['plain status question', 'what is next on the project status'],
+  ];
+
+  it.each(shouldNotRoute)('does not route %s to advisor-plan', (_label, prompt) => {
+    expect(scorePrompt(prompt).map((entry) => entry.id)).not.toContain('advisor-plan');
   });
 });
