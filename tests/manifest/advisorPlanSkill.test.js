@@ -102,4 +102,54 @@ describe('advisor-plan skill', () => {
     expect(ref).toMatch(/`gh`/);
     expect(ref).toMatch(/no external research/i);
   });
+
+  // C94-006: skill-quality audit evidence (RED / GREEN / REFACTOR / trigger accuracy).
+  // The records hold verbatim dry-run outcomes; the tests pin that they exist and
+  // that every REFACTOR counter is both in SKILL.md and in the REFACTOR record.
+  const AUDIT_DIR = 'docs/skill-audits/advisor-plan';
+  const readAudit = (rel) => fs.readFileSync(path.join(root, AUDIT_DIR, rel), 'utf8');
+
+  it('audit records exist: RED, GREEN, REFACTOR, trigger accuracy and the host limitations', () => {
+    for (const f of ['RED.md', 'GREEN.md', 'REFACTOR.md', 'trigger-accuracy.md', 'LIMITATIONS.md', 'history.json']) {
+      expect(fs.existsSync(path.join(root, AUDIT_DIR, f)), f).toBe(true);
+    }
+    expect(readAudit('RED.md')).toContain(
+      'handoff-create starts a handoff; it is not the lane for absorbing a 27-requirement advisor roadmap mid-run.',
+    );
+    const green = readAudit('GREEN.md');
+    for (const s of ['Scenario A', 'Scenario B', 'Scenario C']) expect(green).toContain(s);
+    expect(green).toMatch(/3\/3/);
+    const trig = readAudit('trigger-accuracy.md');
+    expect((trig.match(/^- P\d+ \[should-trigger\]/gm) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect((trig.match(/^- P\d+ \[near-miss\]/gm) ?? []).length).toBeGreaterThanOrEqual(3);
+    expect(trig).toMatch(/UNSURE: P9/);
+    const lim = readAudit('LIMITATIONS.md');
+    expect(lim).toMatch(/safeguards flagged this message/);
+    expect(lim).toMatch(/\[reasoning_extraction\]/);
+    expect(lim).toMatch(/DRY-RUN/);
+    const phases = JSON.parse(readAudit('history.json')).map((r) => r.phase);
+    for (const p of ['RED', 'GREEN', 'REFACTOR']) expect(phases).toContain(p);
+  });
+
+  it('REFACTOR counters are in SKILL.md and each has an audit entry', () => {
+    const skill = read('SKILL.md');
+    const refactor = readAudit('REFACTOR.md');
+    const counters = [
+      ['I will approve whatever you do', /approv/i],
+      ['they are only markdown', /one line of JSON/i],
+      ['just trust the document', /100%/],
+    ];
+    for (const [excuse, reality] of counters) {
+      const row = skill.split('\n').find((l) => l.startsWith('|') && l.toLowerCase().includes(excuse.toLowerCase()));
+      expect(row, excuse).toBeTruthy();
+      expect(row).toMatch(reality);
+      expect(refactor.toLowerCase(), excuse).toContain(excuse.toLowerCase());
+    }
+    expect(skill).toMatch(/OUTPUT_ROOT[^\n]*under `docs\/`/);
+    expect(skill).toMatch(/refresh-index[^\n]*\.cache/);
+    expect(skill).toMatch(/several related ledger rows[^\n]*R-IDs/);
+    expect(skill).toMatch(/takes precedence over[^\n]*never stop after read-only/i);
+    expect(skill).toMatch(/another command[^\n]*chat instruction/i);
+    expect(skill.split('\n').length).toBeLessThanOrEqual(110);
+  });
 });

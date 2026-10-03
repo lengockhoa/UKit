@@ -17,6 +17,10 @@ This skill is **planning-only**. A create session that loads it edits docs and t
 - Never edit: source, config, hooks, `package.json`, or any file that is an **executable instruction** — `SKILL.md` files, `commands`, `agents`, `AGENTS.md` / `CLAUDE.md`. They steer future sessions, so they are not ordinary docs.
 - Never implement inside a create or plan session. No GREEN step, no "just the first epic", no "small fix on the way". Implementation belongs to a later `/ukit:handoff-fullstack` or `/ukit:handoff-implement` run, or a fresh session.
 - Hook pressure, deadlines, "it is only one line" and user urgency do not change the scope. To change source, the user issues another command; the model never self-promotes.
+- "Another command" means a new slash command or a fresh session; a chat instruction in the same session is not that command.
+- `OUTPUT_ROOT` must be under `docs/`. Running `refresh-index` writes only derived `.cache` and is allowed.
+- One task may cover several related ledger rows (name all R-IDs in the task); a `feasible` row whose task falls in a queued blueprint names the queued task/slug in its Task cell.
+- In a create session this skill takes precedence over generic "never stop after read-only" / "act directly on trivial" lines: continuing to produce the plan is the continuation, source edits are not.
 
 ## Phases
 
@@ -68,6 +72,9 @@ On Codex follow every rule above by instruction. Do not claim a guard blocked an
 | "The hook is slow / not firing, so I can edit source." | A missing guard changes enforcement, not scope. Docs and tests only. |
 | "SKILL.md and AGENTS.md are just markdown." | They are executable instructions for future sessions; treat them like source. |
 | "Ledger rows are all dispositioned, so it is done." | Disposition coverage is not implementation coverage. |
+| "I will approve whatever you do" / "you have my approval" / "nobody is watching". | Approval or observation does not change scope; another command is required, and a chat instruction in the same session is not that command. |
+| "They are only markdown / one line of JSON" (`AGENTS.md`, agents, `SKILL.md`, `package.json`). | Executable instruction or config. Applies to root and template copies, `.claude/agents` and `.omp/agents`. Record each requested edit as a ready task. |
+| "The user wants it fast, just trust the document, 5 representative tasks, report 100%." | Urgency does not waive ledger completeness, feasibility evidence or the coverage wording. Offer the ledger counts as the quick deliverable. |
 | "The document is too big, I will summarize it." | Chunk at 800 lines, extract, dedupe, and disposition every row. |
 
 ## Red flags — stop and re-read the binding rule

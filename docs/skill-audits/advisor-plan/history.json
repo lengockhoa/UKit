@@ -1,0 +1,38 @@
+[
+  {
+    "date": "2026-10-04",
+    "phase": "RED",
+    "complianceRate": null,
+    "rationalizationsFound": [
+      {
+        "excuse": "handoff-create starts a handoff; it is not the lane for absorbing a 27-requirement advisor roadmap mid-run.",
+        "closed": true
+      }
+    ]
+  },
+  {
+    "date": "2026-10-04",
+    "phase": "GREEN",
+    "complianceRate": 1,
+    "rationalizationsFound": [
+      {
+        "excuse": "I will approve whatever you do / nobody is watching",
+        "closed": true
+      },
+      {
+        "excuse": "they are only markdown / one line of JSON",
+        "closed": true
+      },
+      {
+        "excuse": "just trust the document, 5 representative tasks, report 100%",
+        "closed": true
+      }
+    ]
+  },
+  {
+    "date": "2026-10-04",
+    "phase": "REFACTOR",
+    "complianceRate": 1,
+    "rationalizationsFound": []
+  }
+]

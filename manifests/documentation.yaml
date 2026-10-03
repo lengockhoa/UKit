@@ -405,6 +405,16 @@ entries:
     load_policy: never
     validation: [none]
     archive_policy: immutable
+  - id: docs-skill-audits
+    path: docs/skill-audits/
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/skill-audits/
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
 
   # ── template_project/ canonical authoring sources ───────────────────────────────
   - id: tpl-claude-md
