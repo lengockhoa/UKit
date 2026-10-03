@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// C94 (advisor-plan) living-state docs must name what shipped: the WORKLOG entry,
+// the CODE_MAP symbols, and a STATUS that says 3.4.14 is prepared (not released)
+// while the queued backlog stays listed. Prose docs, so the pin is on the markers.
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+
+describe('C94 advisor-plan living docs', () => {
+  it('WORKLOG has a C94 advisor-plan entry', () => {
+    const text = read('docs/WORKLOG.md');
+    expect(text).toMatch(/^## 20\d{2}-\d{2}-\d{2} — .*C94/m);
+    expect(text).toContain('advisor-plan');
+  });
+
+  it('CODE_MAP names the advisor-plan skill and both new symbols', () => {
+    const text = read('docs/CODE_MAP.md');
+    for (const marker of ['advisor-plan', 'createScopeVerdict', 'classifyAdvisorRequest']) {
+      expect(text, `CODE_MAP missing ${marker}`).toContain(marker);
+    }
+  });
+
+  it('STATUS reports 3.4.14 as prepared and keeps the queued backlog listed', () => {
+    const text = read('docs/STATUS.md');
+    expect(text).toContain('3.4.14');
+    expect(text).toMatch(/3\.4\.14[^\n]*prepared/i);
+    expect(text).toContain('SO-008');
+    expect(text).toContain('SO-009');
+    expect(text).toMatch(/GO[- ]?(?:criteria )?measurement|GO criteria/i);
+  });
+
+  it('STATUS does not claim 3.4.13 as the current/in-flight version', () => {
+    const text = read('docs/STATUS.md');
+    const freshness = text.split('## Archive pointer')[0];
+    expect(freshness).toMatch(/Updated by:[^\n]*v3\.4\.14/);
+    expect(freshness).not.toMatch(/Updated by:\s*v3\.4\.13/);
+    expect(text).not.toMatch(/currently? (?:on |at )?(?:v)?3\.4\.13/i);
+    expect(text).not.toMatch(/3\.4\.14[^\n]*\b(?:released|shipped)\b/i);
+  });
+});

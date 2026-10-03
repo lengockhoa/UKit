@@ -2,7 +2,7 @@
 
 ## Freshness
 - Last meaningful update: 2026-10-04
-- Updated by: v3.4.13 — handoff-create planning-only + intent separation; v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
+- Updated by: v3.4.14 prepared — advisor-plan skill + create-scope guard; v3.4.13 — handoff-create planning-only + intent separation; v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
 - Status confidence: high
 - Stale after: 72h
 
@@ -14,6 +14,12 @@ summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
 
 ## Active work
+
+### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
+
+- New `advisor-plan` skill (planning-only; ledger + bounded tasks + queue), `createScopeVerdict` create-scope guard in `handoff-model-guard.sh` (Claude Code + omp enforced, Codex advisory; kill switch `handoff.createScopeGuard`), `classifyAdvisorRequest` routing (`advisorIntent`), deliberate-future queue contract (`QueueIntent`/`QueueOrder`/`QueueDrain`/`QueueSource`).
+- 3.4.14 is prepared, not published: version bump, release verification and `npm publish` are still the ship step. npm latest stays `3.4.13` until then.
+- Still queued, unchanged: SO-008, SO-009 (evidence-gated on C89-007), GO criteria measurement.
 
 ### 2026-10-04 — v3.4.13: handoff-create planning-only (shipped)
 

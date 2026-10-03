@@ -21,6 +21,8 @@
 - `template_project/.claude/ukit/index/anchor-search.mjs`, `safe-patch.mjs`, `stale-spec-check.mjs`, `pre-edit-backup.mjs`, `post-edit-verify.mjs` — internal Safe Patch Protocol helpers for risky agent edits
 - `template_project/.claude/ukit/runtime/text-profile.mjs`, `safe-patch-core.mjs` — byte-first text profile and shared Safe Patch utilities
 - `template_project/docs/AI_HANDOFF/` — cross-AI handoff folder template: ACTIVE.md (snapshot), RULES.md (flow), PLAN.md (brainstorm), INDEX.md (task index), tasks/ (per-task files), archive/ (completed cycles); installed with skip merge strategy
+- `template_project/.claude/skills/advisor-plan/` — planning-only advisor/replan skill (SKILL.md + REFERENCE.md; manifest item `advisor-plan-skill`, route-catalog order 12.15); audits in `docs/skill-audits/advisor-plan/`
+- `template_project/.claude/hooks/handoff-model-guard.sh` — model-tier guard + `createScopeVerdict` (C94 create-session write-scope guard; Codex advisory only, kill switch `handoff.createScopeGuard`)
 - `template_project/`            — all asset templates installed into target projects
 - `manifests/`            — platform manifests (platform.full.yaml is the only active one)
 - `tests/`                — vitest unit + integration tests
@@ -43,6 +45,7 @@
 - `src/index/queryIndex.js`        — ranks candidate files by query/symbol/hotspot/import signals
 - `src/index/taskRouting.js`       — derives active skill, intent mode, indexed context, verification, and next action from prompts/tool evidence
 - `src/core/executionContracts.js` — single source for execution-contract tables (modes, contracts, model tiers, risk profiles) consumed by taskRouting + runtimeConfig; `route-task.mjs` keeps a literal copy locked by `tests/consistency/executionContractSync.test.js`
+- `src/index/taskRouting.js` also exports `classifyAdvisorRequest` (C94): stamps `advisorIntent` on the route summary; mirrored in `template_project/.claude/ukit/index/route-task.mjs` + `hooks/skill-router.sh`
 - `src/index/routeCatalog.js`      — source route catalog for auto-activated skills such as debug/docs/status/implementation lanes
 - `src/index/verificationPlan.js`  — derives scoped verification plans + execution policy from indexed context
 - `src/index/impactCatalog.js`      — classifies shared/runtime/template impact risk and source↔installed mirror counterparts

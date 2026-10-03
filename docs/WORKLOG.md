@@ -1,5 +1,24 @@
 # Worklog
 
+## 2026-10-04 — v3.4.14 (prepared): C94 advisor-plan skill + create-scope guard
+
+- Owner: plan any task / advisor document into a ledger + bounded tasks + queue without a
+  create session drifting into implementation.
+- Shipped in the cycle: `advisor-plan` skill (`template_project/.claude/skills/advisor-plan/`
+  SKILL.md + REFERENCE.md; planning-only, phases A gather / B decide + ledger + candidate
+  plans / C review / D separate implement; audits under `docs/skill-audits/advisor-plan/`);
+  manifest item `advisor-plan-skill` + route-catalog entry (order 12.15).
+- Create-scope guard: `createScopeVerdict` in `handoff-model-guard.sh` blocks source/config/
+  hook/agent/skill/command writes and conservative shell write patterns while the session
+  intent is `create`. Claude Code + omp enforced, Codex advisory only (docs/
+  HOST_CAPABILITY_MATRIX.md); kill switch `handoff.createScopeGuard=false`.
+- Routing: `classifyAdvisorRequest` in `src/index/taskRouting.js`, mirrored in
+  `route-task.mjs` + `skill-router.sh`; route summary carries `advisorIntent`.
+- Queue contract: `QueueIntent` / `QueueOrder` / `QueueDrain` / `QueueSource` header lines in
+  `docs/AI_HANDOFF/queued/README.md` + create/fullstack command docs; fullstack reports
+  `Backlog: <slug>` instead of folding deliberate-future blueprints in.
+- Status: version bump/publish pending (ship step); SO-008, SO-009, GO measurement stay queued.
+
 ## 2026-10-04 — v3.4.13: handoff-create planning-only + durable intent separation
 
 - Owner: `/ukit:handoff-create` must only plan (no code edits, no implement, queue long
