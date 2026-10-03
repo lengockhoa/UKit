@@ -73,6 +73,16 @@ const resumeInjection = {
   type: 'attachment',
   attachment: { type: 'hook_success', hookEvent: 'SessionStart', content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.' },
 };
+// Native omp shapes — no `<command-name>` tag: the command body is the user turn,
+// and the resume injection is a host-injected `custom_message`.
+const ompUser = (text) => ({ type: 'message', message: { role: 'user', content: [{ type: 'text', text }] } });
+const ompFullstackTurn = ompUser('# /ukit:handoff-fullstack — Full Pipeline: Plan → Implement → Review\n\n**Role: ORCHESTRATOR**');
+const ompCreateTurn = ompUser('# /ukit:handoff-create — Phase 1 + 2: Plan\n\n**Role: PLANNER**');
+const ompResumeInjection = {
+  type: 'custom_message',
+  customType: 'ukit-hook-context',
+  content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.',
+};
 
 describe('handoff-resume × handoff intent (create only plans)', () => {
   it('regression: create AFTER fullstack — compaction must NOT force the run', () => {
@@ -149,5 +159,38 @@ describe('handoff-resume × handoff intent (create only plans)', () => {
     const live = path.join(PROJECT_ROOT, '.claude', 'hooks', 'handoff-resume.sh');
     if (!fs.existsSync(live)) return; // absent on fresh clones/worktrees
     expect(fs.readFileSync(live, 'utf8')).toBe(fs.readFileSync(TEMPLATE_HOOK, 'utf8'));
+  });
+
+  // Native omp: the hook must classify the SAME shapes the Stop gate does, or an
+  // omp session mid-run is resumed/not-resumed inconsistently with its own gate.
+  it('native omp: an active fullstack session is resumed after compaction', () => {
+    writeLiveRun();
+    const transcriptPath = writeTranscript([ompFullstackTurn]);
+
+    const res = runHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT HANDOFF RESUME/);
+    expect(res.stdout).toContain('wave 2 batch 1');
+  });
+
+  it('native omp: create after fullstack does NOT force the run', () => {
+    writeLiveRun();
+    const transcriptPath = writeTranscript([ompFullstackTurn, ompCreateTurn]);
+
+    const res = runHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    expect(res.stdout).not.toMatch(/UKIT HANDOFF RESUME/);
+    expect(res.stdout).toMatch(/planning/i);
+  });
+
+  it('native omp: the host hook-context injection still resumes', () => {
+    writeLiveRun();
+    const transcriptPath = writeTranscript([ompResumeInjection]);
+
+    const res = runHook({ source: 'resume', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.stdout).toMatch(/UKIT HANDOFF RESUME/);
   });
 });

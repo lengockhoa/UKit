@@ -170,11 +170,23 @@ work, not only the current plan:
 3. Previous cycles — `docs/AI_HANDOFF/HISTORY.md` and `archive/` for cycles closed with
    unfinished tasks; their leftovers join THIS cycle.
 4. `docs/TASKS.md` — `Ready for AI` items are newly-assigned work; fold them into the plan.
-5. `git status` / `git diff` — uncommitted work-in-progress that must be finished or
+5. `docs/AI_HANDOFF/queued/*/` — dormant blueprints. A planning run that could **not**
+   touch the canonical plan (a live run was in flight) queues its SPEC/PLAN/tasks under
+   `docs/AI_HANDOFF/queued/<slug>/` instead of overwriting (see `/ukit:handoff-create`).
+   When this run is planning a fresh cycle (P2), sweep those blueprints in: copy a
+   blueprint's tasks into `tasks/TASK-xxx.md` and schedule them like any other item. Never
+   overwrite a blueprint — a blueprint the run decides to defer stays queued.
+6. `git status` / `git diff` — uncommitted work-in-progress that must be finished or
    checkpointed, never silently dropped.
 
 The inventory feeds P2: the planner either schedules every discovered item or records why
-it is out of scope (§1/§2 of PLAN.md). Silent omission is a plan defect.
+it is out of scope (§1/§2 of PLAN.md). Silent omission is a plan defect — a queued
+blueprint dropped without either scheduling or a recorded reason is exactly that defect.
+
+> **Never overwrite a live run to consume a queued blueprint.** A blueprint is folded in
+> only through P2's normal plan-write path, and only when no run is mid-flight; on a
+> Resume (RUN.md `Phase:` not `done`/`blocked`) the run continues from its own cursor and
+> leaves the queued blueprint untouched for the next cycle.
 
 **Recovery rule — stuck task records.** For every `pending`, stale `in_progress`, or
 `blocked` task whose record cannot be cleanly resumed (invalid state, orphaned worktree

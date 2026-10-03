@@ -10,10 +10,13 @@
 // "the most recent handoff intent is fullstack" is.
 //
 // The intent is derived from STRUCTURED transcript evidence only — real user-turn
-// slash-command tags, Skill tool calls, and SessionStart resume injections. Raw
-// text matching is deliberately NOT used: the marker strings also appear in tool
-// output, bash commands and source files that any session may read (TASK-007
-// established this; this module keeps it).
+// slash-command tags (Claude Code), native command-expansion headings (omp, Codex),
+// Skill tool calls, and SessionStart / host-injected hook context. Raw text matching
+// is deliberately NOT used: the marker strings also appear in tool output, bash
+// commands and source files that any session may read (TASK-007 established this;
+// this module keeps it). Each host is recognised by its OWN real envelope shape; an
+// unknown format returns `null` rather than a guess, so fail-closed callers keep
+// behaving fail-closed.
 //
 // Exports (independently testable — callers import the module directly):
 //   HANDOFF_FULLSTACK_TAG / HANDOFF_CREATE_TAG — the two user-turn command tags
@@ -31,6 +34,47 @@ export const HANDOFF_FULLSTACK_TAG = /<command-name>\/?(?:ukit:)?handoff-fullsta
 export const HANDOFF_CREATE_TAG = /<command-name>\/?(?:ukit:)?handoff-create\b/;
 export const HANDOFF_RESUME_BANNER = 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run';
 
+// omp and Codex do NOT wrap a slash command in `<command-name>` tags the way
+// Claude Code's user turn does. Their native evidence is the command *expansion*:
+// omp replaces `/ukit:handoff-fullstack` with the command body, whose FIRST
+// non-empty line is the H1 `# /ukit:handoff-fullstack — …`; Codex records the same
+// expanded body as a `response_item`/`message` with `input_text` blocks. Matching
+// the FIRST line only (not any heading in the body) keeps prose references to the
+// command inside the document from being mistaken for an invocation.
+const NATIVE_COMMAND_HEADING = /^\s{0,3}#{1,3}\s+\/?(?:ukit:)?(handoff-create|handoff-fullstack)\b/;
+
+// The unique customType the omp bridge stamps on host-injected UKit hook context
+// (`sendContext` → `hookContextMessage`). A resume banner only counts as intent
+// when it arrives inside one of these — an `irc:incoming` / `advisor` message that
+// happens to quote the banner is another agent's text, not this session's intent.
+const UKIT_HOOK_CONTEXT_TYPE = 'ukit-hook-context';
+
+// Block types that carry TOOL OUTPUT rather than the user's own words. A user
+// turn that contains one of these is a tool_result round-trip (the harness wraps
+// it in `role: user`), never a command the user typed — so it is never intent.
+const TOOL_OUTPUT_BLOCK_TYPES = new Set(['tool_result', 'toolResult', 'tool-result']);
+
+/** First non-empty line of a string, trimmed' or ''. */
+function firstNonEmptyLine(text) {
+  for (const line of String(text).split('\n')) {
+    if (line.trim()) return line;
+  }
+  return '';
+}
+
+/**
+ * Does this text open with a native (omp/Codex) command-expansion heading?
+ * Only the FIRST non-empty line is inspected, so an H1 that appears later in the
+ * document body — e.g. a marketing heading inside the command's own markdown —
+ * is never treated as the session's intent.
+ * @returns {'create' | 'fullstack' | null}
+ */
+function nativeCommandIntent(text) {
+  const m = firstNonEmptyLine(text).match(NATIVE_COMMAND_HEADING);
+  if (!m) return null;
+  return m[1] === 'handoff-create' ? 'create' : 'fullstack';
+}
+
 // Bounds for the tail scan. Recency is what matters, so the reader walks the
 // NEWEST lines first and stops at the first qualifying intent. A transcript
 // larger than `maxBytes` is scanned from its tail only: a recent intent is still
@@ -41,41 +85,128 @@ export const INTENT_SCAN_BUDGET_MS = 1200;
 export const INTENT_SCAN_MAX_BYTES = 32 * 1024 * 1024;
 
 /**
- * The user's own words only — a tool_result block is tool output, never intent.
+ * Split a user turn's content into (a) the user's own words, (b) the individual
+ * text blocks a native command expansion may arrive in, and (c) whether any block
+ * is TOOL OUTPUT. A `tool_result` round-trip is the harness wrapping tool output in
+ * a `role: user` turn — it is never something the user typed, so it never carries
+ * intent (TASK-007). Both Claude Code (`text`) and Codex (`input_text`) text blocks
+ * are user words.
  */
-function textOfUserTurn(content) {
-  if (typeof content === 'string') return content;
-  if (!Array.isArray(content)) return '';
-  return content
-    .filter((b) => b && b.type === 'text' && typeof b.text === 'string')
-    .map((b) => b.text)
-    .join('\n');
+function splitUserContent(content) {
+  if (typeof content === 'string') return { text: content, blocks: content ? [content] : [], hasToolOutput: false };
+  if (!Array.isArray(content)) return { text: '', blocks: [], hasToolOutput: false };
+  let text = '';
+  let hasToolOutput = false;
+  const blocks = [];
+  for (const b of content) {
+    if (!b || typeof b !== 'object') continue;
+    if (TOOL_OUTPUT_BLOCK_TYPES.has(b.type)) { hasToolOutput = true; continue; }
+    if ((b.type === 'text' || b.type === 'input_text') && typeof b.text === 'string') {
+      text += (text ? '\n' : '') + b.text;
+      blocks.push(b.text);
+    }
+  }
+  return { text, blocks, hasToolOutput };
+}
+
+/**
+ * Classify a user turn (Claude Code `type:'user'`, omp `type:'message'` role user,
+ * Codex `type:'response_item'` payload message role user). Structured evidence only:
+ * a Claude Code `<command-name>` tag, or a native command-expansion heading on the
+ * first line of a user text block.
+ * @returns {'fullstack' | 'create' | null}
+ */
+function classifyUserTurn(content) {
+  const { text, blocks, hasToolOutput } = splitUserContent(content);
+  // Check the planning tag first: a single turn carrying both is a create turn.
+  if (HANDOFF_CREATE_TAG.test(text)) return 'create';
+  if (HANDOFF_FULLSTACK_TAG.test(text)) return 'fullstack';
+  // Native (omp / Codex) command expansion — the FIRST line of a user text block.
+  // A user turn that is purely tool output has no user text to match, so a
+  // `tool_result` carrying the marker string can never register as intent.
+  for (const block of blocks) {
+    const intent = nativeCommandIntent(block);
+    if (intent) return intent;
+  }
+  if (hasToolOutput) return null;
+  return null;
+}
+
+/**
+ * Classify assistant tool-call blocks. Handles both Claude Code (`tool_use`, name
+ * `Skill`, input.skill) and omp (`toolCall`, name/arguments.skill).
+ */
+function classifyAssistantBlocks(blocks) {
+  if (!Array.isArray(blocks)) return null;
+  for (const b of blocks) {
+    if (!b || typeof b !== 'object') continue;
+    if (b.type === 'tool_use' && b.name === 'Skill') {
+      const skill = String(b.input?.skill ?? '');
+      if (/^(?:ukit:)?handoff-create$/.test(skill)) return 'create';
+      if (/^(?:ukit:)?handoff-fullstack$/.test(skill)) return 'fullstack';
+      continue;
+    }
+    if (b.type === 'toolCall') {
+      const name = String(b.name ?? '');
+      const skill = String(b.arguments?.skill ?? '');
+      if (/^(?:ukit:)?handoff-create$/i.test(name) || /^(?:ukit:)?handoff-create$/.test(skill)) return 'create';
+      if (/^(?:ukit:)?handoff-fullstack$/i.test(name) || /^(?:ukit:)?handoff-fullstack$/.test(skill)) return 'fullstack';
+    }
+  }
+  return null;
 }
 
 /**
  * Classify one transcript entry as a handoff intent.
+ *
+ * Recognises the REAL shapes of the three supported hosts, and refuses to guess on
+ * any other envelope:
+ *   - Claude Code:  `{ type:'user', message:{ role:'user', content } }`,
+ *                   `{ type:'assistant', message:{ content:[tool_use…] } }`,
+ *                   `{ type:'attachment', attachment:{ hookEvent:'SessionStart', … } }`
+ *   - omp:          `{ type:'message', message:{ role:'user'|'assistant', content:[…] } }`
+ *                   (content blocks `text` / `toolCall`), and host-injected hook
+ *                   context `{ type:'custom_message', customType:'ukit-hook-context', … }`
+ *   - Codex:        `{ type:'response_item', payload:{ type:'message', role:'user', content:[input_text…] } }`
+ *
+ * Anything else — including a format we do not recognise — returns null (never a
+ * guessed intent), so the caller's fail-closed posture is preserved.
  * @returns {'fullstack' | 'create' | null}
  */
 export function classifyHandoffEntry(entry) {
   if (!entry || typeof entry !== 'object') return null;
   if (entry.type === 'user' && entry.message && entry.message.role === 'user') {
-    // Check the planning tag first: a single turn carrying both is a create turn.
-    if (HANDOFF_CREATE_TAG.test(textOfUserTurn(entry.message.content))) return 'create';
-    if (HANDOFF_FULLSTACK_TAG.test(textOfUserTurn(entry.message.content))) return 'fullstack';
+    return classifyUserTurn(entry.message.content);
+  }
+  if (entry.type === 'message' && entry.message && entry.message.role === 'user') {
+    return classifyUserTurn(entry.message.content);
+  }
+  if (entry.type === 'message' && entry.message && entry.message.role === 'assistant') {
+    return classifyAssistantBlocks(entry.message.content);
+  }
+  if (entry.type === 'response_item' && entry.payload) {
+    const payload = entry.payload;
+    if (payload.type === 'message' && payload.role === 'user') {
+      return classifyUserTurn(payload.content);
+    }
+    // Codex records tool calls as separate `function_call` items (string args), not
+    // a Skill tool call — they cannot carry a typed slash-command intent.
     return null;
   }
   if (entry.type === 'assistant' && Array.isArray(entry.message?.content)) {
-    for (const b of entry.message.content) {
-      if (!b || b.type !== 'tool_use' || b.name !== 'Skill') continue;
-      const skill = String(b.input?.skill ?? '');
-      if (/^(?:ukit:)?handoff-create$/.test(skill)) return 'create';
-      if (/^(?:ukit:)?handoff-fullstack$/.test(skill)) return 'fullstack';
-    }
-    return null;
+    return classifyAssistantBlocks(entry.message.content);
   }
   if (entry.type === 'attachment' && entry.attachment && entry.attachment.hookEvent === 'SessionStart') {
     const a = entry.attachment;
     if ([a.content, a.stdout, a.text].some((v) => typeof v === 'string' && v.includes(HANDOFF_RESUME_BANNER))) {
+      return 'fullstack';
+    }
+  }
+  // omp host-injected hook context (the bridge's `ukit-hook-context` customType).
+  // Gated on the customType so another agent's `irc:incoming` / an `advisor` message
+  // that merely quotes the banner cannot register as this session's intent.
+  if (entry.type === 'custom_message' && entry.customType === UKIT_HOOK_CONTEXT_TYPE) {
+    if (typeof entry.content === 'string' && entry.content.includes(HANDOFF_RESUME_BANNER)) {
       return 'fullstack';
     }
   }
@@ -139,8 +270,9 @@ export async function transcriptHandoffIntent(transcriptPath, {
       if (intent) return { intent, known: true };
     }
     // Nothing found. Only a scan of the WHOLE transcript proves "no handoff
-    // intent"; a tail window that missed it (the fullstack command tag appears
-    // once, at session start) cannot, so it stays unknown and callers keep blocking.
+    // intent"; a tail window that missed it (the invoking turn usually appears
+    // once, near the start of an omp session) cannot, so it stays unknown and
+    // callers keep blocking.
     return { intent: null, known: start === 0 };
   } catch {
     return { intent: null, known: false };

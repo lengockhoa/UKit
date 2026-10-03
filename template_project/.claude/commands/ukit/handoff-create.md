@@ -27,9 +27,37 @@ handoff-fullstack cursor. Running this command **makes the session's handoff int
 planning**, so the Stop gate and the SessionStart compact/resume hook both keep quiet
 until the human explicitly resumes.
 
+### A live fullstack run is never overwritten — the new plan is QUEUED
+
+Before writing anything, read `docs/AI_HANDOFF/RUN.md`. If it exists and its `Phase:`
+is **not** `done`/`blocked`, a fullstack run is live and owns the canonical plan:
+
+- **Never touch** `RUN.md`, `INDEX.md`, `PLAN.md`, `SPEC.md`, `ACTIVE.md`, or
+  `tasks/TASK-*.md`. Overwriting them — which the "all tasks are `ready`" rule below
+  would otherwise allow — destroys in-flight tasks, executor reports and verdicts.
+- Write the whole new plan under the **queued path** instead:
+  `docs/AI_HANDOFF/queued/<slug>/` — `SPEC.md`, `PLAN.md`, `INDEX.md`, `HANDOFF.md`
+  (activation notes: what it depends on, when to start) and `tasks/`. This is a
+  blueprint, not a runnable cycle: no `tasks/TASK-*.md` row is created and nothing is
+  executed.
+- Report the queued path; the live run continues untouched.
+
+**Explicit abandonment is the only way to replace a live run.** Only when the human
+explicitly says to abandon/clear the current run, first run `/ukit:handoff-clear`
+(sets `Phase: done` / removes `RUN.md`), then plan against the canonical files. A mere
+mention of the new work is not abandonment — absent that explicit instruction, always
+take the queued path.
+
+### Planning-only output root (decided here, passed to the planner)
+
+The planner writes to exactly ONE root, chosen above: the **canonical root**
+`docs/AI_HANDOFF/` when no run is live, else the **queued root**
+`docs/AI_HANDOFF/queued/<slug>/`. Pass it to the planner as its planning-only output
+root; the planner writes nothing outside it and never launches an executor.
+
 - To implement later: `/ukit:handoff-implement` (plan-only flow), or
   `/ukit:handoff-fullstack` (one-shot pipeline) — that explicit invocation reacquires
-  ownership and resumes the queued work.
+  ownership, resumes a live run, or sweeps a queued blueprint in once the run is closed.
 - To abandon a paused run first: `/ukit:handoff-clear`.
 
 ---
@@ -65,7 +93,8 @@ After the batched call, run Steps 1–2.5 to completion without further question
 2. Read `docs/AI_HANDOFF/ACTIVE.md` → active cycle info (or "no active cycle")
 3. Read `docs/AI_HANDOFF/RULES.md` → PLAN.md 6-section format + Task Gate required fields
 4. Read `docs/AI_HANDOFF/tasks/_TEMPLATE.md` → task file structure
-5. Return a compact summary. Do NOT write anything yet.
+5. Read `docs/AI_HANDOFF/RUN.md` → its `Phase:` line (or "no run"). This decides the output root.
+6. Return a compact summary. Do NOT write anything yet.
 
 > **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the lite model, run the steps above yourself, keep the summary in context.
 
@@ -73,11 +102,19 @@ After the batched call, run Steps 1–2.5 to completion without further question
 
 ## Step 2 — Write plan + tasks (strong model)
 
-**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "handoff-planner"` (omp: the `task` tool with `agent: "handoff-planner"`), passing it the Step 1 summary and the problem/feature description. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees.
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "handoff-planner"` (omp: the `task` tool with `agent: "handoff-planner"`), passing it the Step 1 summary, the problem/feature description, and the **planning-only output root** (`docs/AI_HANDOFF/` when no run is live, else `docs/AI_HANDOFF/queued/<slug>/`) decided in the live-run guard below. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees. The planner never launches an executor.
 
 The planner agent does the following (use Step 1 summary — do NOT re-read files):
 
-1. Check INDEX.md task statuses:
+0. **Live-run guard — decide OUTPUT_ROOT first (see "A live fullstack run is never
+   overwritten").** If Step 1 reported `RUN.md` with a `Phase:` that is not `done`/`blocked`,
+   a fullstack run is live: set `OUTPUT_ROOT = docs/AI_HANDOFF/queued/<slug>/` (`<slug>` =
+   a short kebab name for this work), write ONLY there, and skip steps 1, 6 and 7 — the
+   canonical `RUN.md`/`INDEX.md`/`PLAN.md`/`SPEC.md`/`ACTIVE.md`/`tasks/` stay untouched.
+   Otherwise `OUTPUT_ROOT = docs/AI_HANDOFF/`. Everything below writes under `OUTPUT_ROOT`.
+
+1. Check INDEX.md task statuses (canonical root only — skip when the live-run guard routed
+   you to the queued root):
    - All tasks are `ready` (planning only) → **re-run allowed**: overwrite PLAN.md and TASK-xxx.md freely — this is iterative refinement.
    - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **do not overwrite**: that cycle is mid-flight and its task files carry executor reports and verdicts. Report which tasks are in flight and point the human at `/ukit:handoff-review` (to finish the cycle) or `/ukit:handoff-clear` (to abandon it). Planning is the one phase where stopping is correct — there is nothing safe to do automatically here.
    - No tasks → fresh cycle, proceed normally.
@@ -87,7 +124,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    BASE=$(git symbolic-ref --short HEAD)
    ```
 
-3. Write `docs/AI_HANDOFF/SPEC.md` — the detailed implementation spec (BẮT BUỘC before tasks).
+3. Write `${OUTPUT_ROOT}SPEC.md` — the detailed implementation spec (BẮT BUỘC before tasks).
    Follow `docs/AI_HANDOFF/SPEC.md`'s template sections (or `template_project/docs/AI_HANDOFF/SPEC.md`
    on a fresh tree): problem/context, goals, non-goals, user journeys, functional requirements
    with Given/When/Then + error cases, fullstack scope (backend, schema/migrations, API
@@ -101,7 +138,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    resolved to a chosen default recorded inline — the plan phase is the only question
    window, so anything left "TBD" becomes a guess downstream.
 
-4. Write `docs/AI_HANDOFF/PLAN.md` — all 6 sections mandatory:
+4. Write `${OUTPUT_ROOT}PLAN.md` — all 6 sections mandatory:
    - §1 Intent — problem + success definition
    - §2 Scope — in / out of scope. **Add a constraint**: same-wave tasks must not modify the same file (prevents merge conflicts). If two tasks need the same file, make one depend on the other.
    - §3 Approach — solution, trade-offs, alternatives rejected
@@ -115,7 +152,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    PLANNER_MODEL: <your exact model ID>
    ```
 
-5. Create `docs/AI_HANDOFF/tasks/TASK-001.md`, `TASK-002.md`... from `_TEMPLATE.md`
+5. Create `${OUTPUT_ROOT}tasks/TASK-001.md`, `TASK-002.md`... from `_TEMPLATE.md`
    Every task MUST have:
    - Spec references (SPEC.md section IDs this task implements)
    - Target Files (exact paths — no two tasks in same wave share a file)
@@ -126,9 +163,12 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    - Acceptance Criteria (verifiable checklist)
    Missing any field → status: `needs_breakdown`, never `ready`
 
-6. Update `INDEX.md` — one row per task, `status=ready`
+6. Update `${OUTPUT_ROOT}INDEX.md` — one row per task, `status=ready`. **Skip entirely when
+   the live-run guard routed you to the queued root** — a blueprint carries no runnable
+   `ready` row; its `HANDOFF.md` activation notes are the record instead.
 
-7. Update `ACTIVE.md`:
+7. Update `ACTIVE.md` (canonical root only — **skip when queued**; the queued blueprint's
+   `HANDOFF.md` replaces it):
    ```
    Cycle: <ID>   Date: <YYYY-MM-DD>   Base: <BASE>
    Goal: <1 sentence>
@@ -138,9 +178,10 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    ```
    Note: wave structure is inferred from task Dependencies fields — not stored here.
 
-8. Report: task IDs, dependency graph, any `needs_breakdown` + reason
+8. Report: task IDs, dependency graph, any `needs_breakdown` + reason — and, when queued,
+   the `OUTPUT_ROOT` path plus why it was queued (the live run it must not disturb).
 
-> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the strong model, execute steps 1–7 above yourself.
+> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the strong model, execute steps 0–8 above yourself.
 
 ---
 
@@ -155,7 +196,7 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 Two independent strong-model passes shape the plan before any code is written — that gate is
 intact. What it no longer does is hand a stalled plan back and wait.
 
-**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`), passing `REVIEW_TARGET_TYPE=plan` and the paths to `docs/AI_HANDOFF/PLAN.md` AND `docs/AI_HANDOFF/SPEC.md`. This MUST be a separate agent invocation from Step 2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
+**Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`), passing `REVIEW_TARGET_TYPE=plan` and the paths to `${OUTPUT_ROOT}PLAN.md` AND `${OUTPUT_ROOT}SPEC.md` (canonical root, or the queued root when one was chosen). This MUST be a separate agent invocation from Step 2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
 
 1. Reviewer reads `SPEC.md` + `PLAN.md` (no diff, no task files, no executor report), checks Completeness / Consistency / Clarity / Scope / YAGNI plus the spec quality gate — every requirement testable, every fullstack layer covered, dependencies explicit, no vague instruction left — see `.claude/agents/code-reviewer.md` → Spec/Plan Review — and appends its verdict to PLAN.md's `## Plan Review Log` (new round entry, prior rounds kept).
 2. `Issues Found` → route back to Step 2: planner revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for another Step 2.5 review (this becomes the next round). Do NOT commit or hand off to executor on `Issues Found`.
@@ -169,3 +210,9 @@ intact. What it no longer does is hand a stalled plan back and wait.
 implemented). To start implementation, the human runs `/ukit:handoff-implement` for the
 plan-only flow, or `/ukit:handoff-fullstack` to drive plan → implement → review as one
 one-shot pipeline. This command does not do either on its own.
+
+When a live fullstack run forced the plan into `docs/AI_HANDOFF/queued/<slug>/`, that
+blueprint is dormant: `/ukit:handoff-fullstack` sweeps it into the canonical plan once the
+current run is closed (or the human explicitly abandons it with `/ukit:handoff-clear`),
+copying the queued tasks into `tasks/` at that point — exactly like any other queued
+blueprint. Nothing is dropped, and nothing is auto-implemented before then.

@@ -2,7 +2,7 @@
 
 All notable changes to UKit are documented here.
 
-## 3.4.13 - 2026-10-03
+## 3.4.13 - 2026-10-04
 
 **`/ukit:handoff-create` is strictly planning-only; the Stop gate follows the session's CURRENT handoff intent.**
 `handoff-create` writes SPEC/PLAN/task files under `docs/AI_HANDOFF/` and stops with tasks
@@ -15,8 +15,10 @@ that planned after an earlier fullstack run is no longer bounced into the stale 
 while a session actually driving `handoff-fullstack` (including create → fullstack
 re-acquire) is still held to completion — the completion gate and ExitPredicate are
 unchanged. Unknown/unreadable/windowed-out transcripts stay fail-closed. Claude Code,
-Codex and omp share the same runtime. Tests: `handoffIntentSeparation`,
-`handoffResumeIntent`.
+Codex and omp share the same runtime, with native transcript envelopes normalized.
+Planning alongside a live run preserves its cursor, index and tasks and writes a
+separate queued plan instead. Tests: `handoffIntentSeparation`,
+`handoffResumeIntent`, `handoffCreateQueueing`.
 
 ## 3.4.12 - 2026-10-02
 

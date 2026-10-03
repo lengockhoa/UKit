@@ -156,3 +156,123 @@ describe('Stop gate honours the current intent (create only plans, fullstack sti
     expect(result.kind).toBe('block');
   });
 });
+
+// ---------------------------------------------------------------------------
+// Native host shapes (omp + Codex). The two hosts do NOT wrap a slash command in
+// `<command-name>` tags: omp replaces `/ukit:handoff-*` with the command body and
+// records it as a `message`/user whose first line is the H1 heading; Codex records
+// the same expansion as a `response_item`/`message` with `input_text` blocks; the
+// omp resume injection is a host-injected `custom_message` (`ukit-hook-context`).
+// Without these the classifier returned null and a live fullstack run was released
+// on omp — the exact regression these tests pin.
+// ---------------------------------------------------------------------------
+describe('handoff-intent classifier — native omp / Codex shapes', () => {
+  const ompUser = (text) => ({ type: 'message', message: { role: 'user', content: [{ type: 'text', text }] } });
+  const ompFullstackTurn = ompUser('# /ukit:handoff-fullstack — Full Pipeline: Plan → Implement → Review\n\n**Role: ORCHESTRATOR**');
+  const ompCreateTurn = ompUser('# /ukit:handoff-create — Phase 1 + 2: Plan\n\n**Role: PLANNER**');
+  const ompResumeInjection = {
+    type: 'custom_message',
+    customType: 'ukit-hook-context',
+    content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run was found on disk.',
+  };
+  const codexUser = (text) => ({
+    type: 'response_item',
+    payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
+  });
+
+  it('classifies native omp command-expansion headings and the host hook-context injection', async () => {
+    const { classifyHandoffEntry } = await importIntent();
+    expect(classifyHandoffEntry(ompFullstackTurn)).toBe('fullstack');
+    expect(classifyHandoffEntry(ompCreateTurn)).toBe('create');
+    expect(classifyHandoffEntry(ompResumeInjection)).toBe('fullstack');
+    expect(classifyHandoffEntry(codexUser('# /ukit:handoff-fullstack — Full Pipeline'))).toBe('fullstack');
+  });
+
+  it('reads only the FIRST line — an H1 later in the command body is not an invocation', async () => {
+    const { classifyHandoffEntry } = await importIntent();
+    expect(classifyHandoffEntry(ompUser('Preamble line\n# /ukit:handoff-fullstack — body heading'))).toBe(null);
+  });
+
+  it('never reads intent out of an omp tool_result, an unknown customType, or an unrecognised envelope', async () => {
+    const { classifyHandoffEntry } = await importIntent();
+    // omp tool output round-trip (role toolResult / a user turn carrying toolResult)
+    expect(classifyHandoffEntry({ type: 'message', message: { role: 'toolResult', toolName: 'read', content: [{ type: 'text', text: '# /ukit:handoff-fullstack' }] } })).toBe(null);
+    // another agent's IRC message quoting the banner is not this session's intent
+    expect(classifyHandoffEntry({ type: 'custom_message', customType: 'irc:incoming', content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run' })).toBe(null);
+    // an envelope shape we do not recognise returns null (never a guess)
+    expect(classifyHandoffEntry({ type: 'something-new', message: { role: 'user', content: '# /ukit:handoff-fullstack' } })).toBe(null);
+  });
+
+  it('native omp: an active fullstack run still blocks', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
+    const transcriptPath = await writeTranscript([ompFullstackTurn, ompUser('a normal follow-up')]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+  });
+
+  it('native omp: create after fullstack releases (planning session is never bounced)', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+    const transcriptPath = await writeTranscript([ompFullstackTurn, ompCreateTurn]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
+  });
+
+  it('native omp: fullstack → create → fullstack reacquires ownership', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+    const transcriptPath = await writeTranscript([ompFullstackTurn, ompCreateTurn, ompFullstackTurn]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+  });
+
+  it('native omp: the host hook-context resume injection still makes the session an owner', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+    const transcriptPath = await writeTranscript([ompResumeInjection]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+  });
+
+  it('native omp: tool output / foreign customType carrying the marker does not spoof ownership', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+    const transcriptPath = await writeTranscript([
+      { type: 'message', message: { role: 'toolResult', toolName: 'read', content: [{ type: 'text', text: '# /ukit:handoff-fullstack — Full Pipeline' }] } },
+      { type: 'custom_message', customType: 'irc:incoming', content: 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run' },
+    ]);
+
+    // Scan completed (known=true) with no recognised intent → release, not a block.
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
+  });
+
+  it('native Codex: a fullstack command expansion still blocks', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2 batch 1' });
+    const transcriptPath = await writeTranscript([
+      codexUser('# /ukit:handoff-fullstack — Full Pipeline: Plan → Implement → Review'),
+    ]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('block');
+  });
+
+  it('native Codex: create after fullstack releases', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'I3', Cursor: 'c', Next: 'wave 2' });
+    const transcriptPath = await writeTranscript([
+      codexUser('# /ukit:handoff-fullstack — Full Pipeline'),
+      codexUser('# /ukit:handoff-create — Phase 1 + 2: Plan'),
+    ]);
+
+    expect((await evaluateHandoffCursor({ projectRoot: sandbox, transcriptPath })).kind).toBe('none');
+  });
+
+  it('unsupported transcript format never registers an intent (matches read on real markers)', async () => {
+    const { transcriptHandoffIntent } = await importIntent();
+    const transcriptPath = await writeTranscript([
+      { type: 'unrecognised-envelope', body: '<command-name>/ukit:handoff-fullstack</command-name>' },
+    ]);
+    expect(await transcriptHandoffIntent(transcriptPath)).toEqual({ intent: null, known: true });
+  });
+});

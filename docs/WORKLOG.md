@@ -1,6 +1,6 @@
 # Worklog
 
-## 2026-10-03 — v3.4.13: handoff-create planning-only + durable intent separation
+## 2026-10-04 — v3.4.13: handoff-create planning-only + durable intent separation
 
 - Owner: `/ukit:handoff-create` must only plan (no code edits, no implement, queue long
   plans); `handoff-fullstack` must stay full, uninterrupted completion.
@@ -13,6 +13,14 @@
   `yarn docs:render:check` passed; npm publish dry-run succeeded (724 entries,
   packed 3,092,529 bytes). Artifact packed-size cap adjusted to 3,125,000 with measured
   ~1% headroom for the shared intent module and command contracts.
+- Final review caught native omp envelopes bypassing fullstack ownership and create
+  overwriting `ready` tasks in a live run. Both fixed: native omp/Codex transcript
+  normalization + isolated `queued/<slug>/` planning root, preserving canonical run
+  state. 47/47 focused tests; RED probe failed 6 native cases with old classifier.
+  Actual on-disk omp sessions now classify fullstack. Boundary-fix worktree secured
+  and removed before final release verification. Independent re-review APPROVED;
+  250 focused tests passed. Final npm dry-run: 724 entries, packed 3,097,874 bytes.
+  Actual Codex-host command expansion was not live-tested (native fixtures pass).
 
 ## 2026-10-02 — v3.4.12: session-scoped handoff Stop gate
 
