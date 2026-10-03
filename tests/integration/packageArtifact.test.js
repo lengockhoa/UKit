@@ -365,7 +365,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   subagent telemetry + contract/artifacts/context-manifest machinery,
     //   delegation advice, eval + corpus bench scripts): measured packed
     //   3,030,938 (226,938 over 2,804,000). Raise once with ~2% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_090_000);
+    // + v3.4.13 handoff-intent.mjs + create/fullstack command contracts: measured packed
+    //   3,092,529 (2,529 over 3,090,000). Raise once with ~1% headroom.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_125_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling

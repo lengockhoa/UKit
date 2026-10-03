@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-10-02
-- Updated by: v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
+- Last meaningful update: 2026-10-03
+- Updated by: v3.4.13 — handoff-create planning-only + intent separation; v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
 - Status confidence: high
 - Stale after: 72h
 
@@ -15,18 +15,11 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
-### Pending — handoff-create must be strictly planning-only (2026-10-03)
+### 2026-10-03 — v3.4.13: handoff-create planning-only (shipping)
 
-- Owner requirement: `/ukit:handoff-create` only produces detailed SPEC/PLAN and decomposed task files under `docs/AI_HANDOFF/`; NEVER edit product code, implement tasks, launch executors, or automatically transition to fullstack execution. Long plans may be queued for later explicit implementation.
-- Resume step 1: inspect the indexed handoff-create command, planner contract, routing, Stop/session-resume hooks and Claude Code/Codex/omp adapters; identify every automatic escalation into implementation.
-- Resume step 2: prepare a detailed plan with precise target paths, dependencies, acceptance criteria, runnable verification commands, happy-path and distinct edge/regression cases; preserve existing active runs and queue the plan if necessary.
-- Resume step 3: define regression coverage proving create stops after planning even with a live/unfinished RUN.md, after compact/resume, and with queued tasks; explicit fullstack execution remains a separate user action.
-- User subsequently authorized implementation AND full release; strict separation required: create=planning-only, fullstack=unattended plan→implement→review→complete (must preserve its completion gate).
-- In flight: `planning-only-fix` agent (ID aa9a02de89857903b), isolated worktree `.claude/worktrees/agent-aa9a02de89857903b`, implements bounded patch + regression tests; no commit/publish. Independent opus `release-finisher` (ID a7bc5ccec1bea9efc), isolated worktree `.claude/worktrees/agent-a7bc5ccec1bea9efc`, reviews/fixes/tests patch ONLY; isolation prevents root release ops, so parent must copy back and ship. Agents coordinate directly. Await their completion notifications; never duplicate investigation or edit outside agent isolation. Secure patches before cleanup. Parent owns release metadata/docs and all git/npm release steps.
-- Parent prep: candidate version is 3.4.13, NOT shipped. Early package bump was reverted to 3.4.12 before compact because stale completed RUN.md rejects dirty trees; bump to 3.4.13 again ONLY after applying reviewed patch. Regenerate instructions with `yarn docs:render` and preserve root release policy. Last SHIPPED version remains 3.4.12.
-- Verification so far: artifact smoke 19/19 pass; baseline release verifier failed Doc contracts ONLY because its recursive render-variable scanner entered the agent worktree clone. Rerun after copying back and cleaning isolated worktree; do not weaken the doc checker.
-- Next: apply agent patch preserving parent version/docs changes → independent code review (fullstack enforcement and three-engine compatibility) → fix verified findings → sync live mirrors → targeted tests + full release verifier (`UKIT_ROLLOUT_NESTED=1 yarn release:verify`) → finish CHANGELOG/WORKLOG/STATUS → commit/tag/push → GitHub Release → npm publish --dry-run → npm publish → registry/tag/release parity + post-publish verifier. Complete all steps; no further user permission needed for authorized ship.
-- Do not resume the obsolete completed fullstack cursor/backlog merely because the session transcript contains the slash-command; current authorized task is this planning-only contract fix + release.
+- `/ukit:handoff-create` = plan/queue only; Stop gate + resume hook follow the session's latest structured handoff intent (`handoff-intent.mjs`); fullstack completion gate unchanged. Details: CHANGELOG 3.4.13.
+- Verification: 201/201 targeted tests + full `UKIT_ROLLOUT_NESTED=1 yarn release:verify` passed; publish dry-run succeeded. Independent final review in flight; its worktree must be removed before final doc contracts recheck.
+- Next: fix verified review findings → final docs check → commit/tag/push → GitHub Release → npm publish → post-publish registry/git/GitHub parity. Not shipped yet; npm remains 3.4.12.
 
 **2026-09-30 — v3.4.6 published.** `stop-coordinator.mjs` block decisions now
 carry `systemMessage` (`[UKit] Stop blocked — <policyOwner>: <reason first

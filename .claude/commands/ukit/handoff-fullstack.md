@@ -111,6 +111,23 @@ all treats it as closed. It is *paused*, not abandoned: an explicit `/ukit:hando
 re-invocation resumes it as a continuation; `ukit handoff-clear` abandons it. Only when
 `RUN.md` is absent or `Phase: done` does a new request start a fresh cycle.
 
+### Explicit invocation reacquires ownership
+
+`/ukit:handoff-create` is planning-only and makes a session's handoff intent *planning* — so
+while the human is planning, neither the Stop gate nor the SessionStart compact/resume hook
+forces a paused run back into implementation. This command is the explicit counter-action:
+
+- Invoking `/ukit:handoff-fullstack` (or running the `handoff-fullstack` skill) makes the
+  session's handoff intent *implementation* again — ownership is reacquired, the queued
+  `ready` tasks from the create phase are picked up, and a `Phase:` outside `done`/`blocked`
+  in `RUN.md` is once more held to completion by the Stop gate.
+- Work queued by planning is **not lost**: it waits in `INDEX.md`/`PLAN.md` until this
+  explicit invocation (or `/ukit:handoff-implement`) claims it.
+
+Enforcement is therefore never weakened — it is scoped to *which* command the session
+actually invoked. A session driving this pipeline still cannot stop early; a session that
+only planned never gets bounced into a run it did not ask for.
+
 ---
 
 ## §0 — Completion contract (terminal outputs)

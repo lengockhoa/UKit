@@ -14,6 +14,24 @@ $ARGUMENTS
 > **Can be run multiple times.** If the plan or tasks aren't satisfactory after the first run, re-run `/ukit:handoff-create` to refine until the plan is good — as long as no task has been implemented yet.
 > **NO git commit. NO git push.** This phase only writes docs files. No code changes.
 
+## Planning-only contract — this command never implements
+
+`/ukit:handoff-create` produces **SPEC.md, PLAN.md, and decomposed task files under
+`docs/AI_HANDOFF/` — nothing else.** It never edits product code, never launches an
+executor, and never escalates itself into implementation. Long plans are simply
+**queued**: after Step 2.5 the command stops with the tasks in `status=ready`, and
+implementation waits for an explicit human action.
+
+This holds even when `docs/AI_HANDOFF/RUN.md` already carries an unfinished
+handoff-fullstack cursor. Running this command **makes the session's handoff intent
+planning**, so the Stop gate and the SessionStart compact/resume hook both keep quiet
+until the human explicitly resumes.
+
+- To implement later: `/ukit:handoff-implement` (plan-only flow), or
+  `/ukit:handoff-fullstack` (one-shot pipeline) — that explicit invocation reacquires
+  ownership and resumes the queued work.
+- To abandon a paused run first: `/ukit:handoff-clear`.
+
 ---
 
 ## Question Policy — this is the one phase that may ask
@@ -147,4 +165,7 @@ intact. What it no longer does is hand a stalled plan back and wait.
 
 ---
 
-**Next:** switch to code model → `/ukit:handoff-implement`
+**Next:** the plan is complete and every task is `ready` (queued — nothing has been
+implemented). To start implementation, the human runs `/ukit:handoff-implement` for the
+plan-only flow, or `/ukit:handoff-fullstack` to drive plan → implement → review as one
+one-shot pipeline. This command does not do either on its own.

@@ -146,6 +146,13 @@ chạy **đến khi không còn gì để làm**:
 - Gate theo session (`stopGateScope: session`, mặc định): chỉ ép session đã chạy `/ukit:handoff-fullstack`
   hoặc nhận resume marker (compact/resume). Session mới (startup/clear) chỉ nhận ghi chú, không bị ép;
   muốn nối run cũ thì chạy `/ukit:handoff-fullstack`. Không đọc được transcript → giữ hành vi chặn cũ.
+- **Tách ý định — create CHỈ plan**: `/ukit:handoff-create` chỉ viết SPEC.md/PLAN.md/tasks, không sửa
+  code sản phẩm, không gọi executor, không tự escalate sang implement; plan dài cứ queue ở `ready`
+  chờ lệnh tường minh. Ý định handoff tính theo **lệnh gần nhất** trong transcript (structured evidence):
+  session vừa chạy create — kể cả khi trước đó từng chạy fullstack — có ý định hiện tại là *planning*,
+  nên Stop gate lẫn hook compact/resume đều không ép nó chạy lại `RUN.md` cũ. `/ukit:handoff-fullstack`
+  gọi tường minh sẽ giành lại quyền sở hữu và resume việc đã queue; run đang implement vẫn bị ép hoàn tất.
+  Không đọc được transcript → giữ hành vi cũ (nghiêng về block/resume), không release nhầm run thật.
 - `handoff-clear` PHẢI đặt `Phase: done` (hoặc xóa RUN.md) — cursor sống sẽ giữ gate
   chặn stop của session sau.
 - Phase F: docs sync (WORKLOG luôn; PROJECT/CODE_MAP/CHANGELOG khi đổi surface) →

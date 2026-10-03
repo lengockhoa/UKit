@@ -105,8 +105,31 @@ setTimeout(() => {
 const projectRoot = process.env.PROJECT_ROOT;
 const runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');
 const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
+const intentPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'handoff-intent.mjs');
+
+// The session's CURRENT handoff intent, from structured transcript evidence (the
+// shared handoff-intent module the Stop gate uses). `intent === 'create'` means the
+// latest thing the user asked this session to do is plan — so a live RUN.md from an
+// earlier fullstack run must NOT be forced back into implementation here. Unknown
+// (`known` false: no transcript path, unreadable, shared module missing) keeps the
+// existing fail-toward-resume behaviour, exactly as the Stop gate keeps its block.
+async function readHandoffIntent(transcriptPath) {
+  try {
+    const mod = await import(pathToFileURL(intentPath).href);
+    if (typeof mod.transcriptHandoffIntent !== 'function') return { intent: null, known: false };
+    return await mod.transcriptHandoffIntent(transcriptPath);
+  } catch {
+    return { intent: null, known: false };
+  }
+}
 
 async function emitOrdinaryResume(payload, source) {
+  // A session actively driving (or handed) a fullstack run is owned by that run —
+  // the Stop gate holds the stop, not the ordinary routed-task resume lane.
+  const { intent } = await readHandoffIntent(
+    typeof payload.transcript_path === 'string' ? payload.transcript_path : null,
+  );
+  if (intent === 'fullstack') return false;
   let runtimeExists = false;
   try { await fs.promises.access(runtimePath); runtimeExists = true; } catch {}
   if (!runtimeExists) return false;
@@ -170,6 +193,15 @@ async function emitOrdinaryResume(payload, source) {
   const cursor = field('Cursor');
   const next = field('Next');
 
+  // The session's CURRENT handoff intent — structured transcript evidence, the
+  // same shared module the Stop gate uses. A session whose latest request is
+  // planning (`/ukit:handoff-create`) must never be pushed into implementing a
+  // stale RUN.md, compact or not. `known` false (no transcript path, unreadable,
+  // module absent) keeps the existing resume behaviour.
+  const { intent } = await readHandoffIntent(
+    typeof payload.transcript_path === 'string' ? payload.transcript_path : null,
+  );
+
   // A brand-new session (startup / clear) did not start this run and may be about
   // something else entirely (e.g. planning). Tell it the run exists, but do NOT
   // order a resume and do NOT use the resume marker the Stop gate treats as proof
@@ -180,6 +212,21 @@ async function emitOrdinaryResume(payload, source) {
         + `(Phase: ${phase}; Next: ${next || 'not recorded'}).`,
       'It belongs to an earlier session. Ignore it unless the user asks to continue it; their current request comes first.',
       'To pick it up the user can run /ukit:handoff-fullstack; to discard it, /ukit:handoff-clear.',
+    ].join('\n') + '\n');
+    process.exit(0);
+  }
+
+  // Planning intent outranks a live cursor: the user asked this session to plan,
+  // so report the paused run and let the planning continue. This is the one place
+  // an automatic resume must yield — /ukit:handoff-create is planning-only by
+  // contract, and /ukit:handoff-fullstack remains the explicit way to resume.
+  if (intent === 'create') {
+    process.stdout.write([
+      'UKit note: docs/AI_HANDOFF/RUN.md has an unfinished handoff-fullstack run '
+        + `(Phase: ${phase}; Next: ${next || 'not recorded'}), but this session's current request`,
+      'is planning (/ukit:handoff-create). Stop gate and resume will not force the run here —',
+      'finish the planning first. To resume implementation explicitly, run /ukit:handoff-fullstack;',
+      'to discard the run, /ukit:handoff-clear.',
     ].join('\n') + '\n');
     process.exit(0);
   }

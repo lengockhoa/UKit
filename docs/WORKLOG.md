@@ -1,5 +1,19 @@
 # Worklog
 
+## 2026-10-03 — v3.4.13: handoff-create planning-only + durable intent separation
+
+- Owner: `/ukit:handoff-create` must only plan (no code edits, no implement, queue long
+  plans); `handoff-fullstack` must stay full, uninterrupted completion.
+- Fix: shared `handoff-intent.mjs` (latest structured intent wins); Stop gate and
+  `handoff-resume.sh` consume it; command contracts for create/fullstack + RULES.md updated.
+  Windowed-out scans are `known:false` (fail-closed). 201/201 targeted tests; RED probe
+  proved the regression tests are not vacuous.
+- Agents: planning-only-fix implemented; patch reviewed and copied back by parent; worktrees removed.
+- Verification: `UKIT_ROLLOUT_NESTED=1 yarn release:verify` passed all release checks;
+  `yarn docs:render:check` passed; npm publish dry-run succeeded (724 entries,
+  packed 3,092,529 bytes). Artifact packed-size cap adjusted to 3,125,000 with measured
+  ~1% headroom for the shared intent module and command contracts.
+
 ## 2026-10-02 — v3.4.12: session-scoped handoff Stop gate
 
 - Report: a fresh planning-only session was forced by the Stop hook to continue
