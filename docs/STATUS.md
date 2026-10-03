@@ -1,7 +1,7 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-10-03
+- Last meaningful update: 2026-10-04
 - Updated by: v3.4.13 — handoff-create planning-only + intent separation; v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
 - Status confidence: high
 - Stale after: 72h
@@ -15,7 +15,7 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
-### 2026-10-03 — v3.4.13: handoff-create planning-only (shipping)
+### 2026-10-04 — v3.4.13: handoff-create planning-only (shipping)
 
 - `/ukit:handoff-create` = plan/queue only; Stop gate + resume hook follow the session's latest structured handoff intent (`handoff-intent.mjs`); fullstack completion gate unchanged. Details: CHANGELOG 3.4.13.
 - Final review APPROVED after both findings fixed (native omp/Codex envelopes + preserve live run in queued planning root); 250 focused tests passed independently. Worktrees secured/removed; full release verifier rerunning after final fixes.
