@@ -2,6 +2,46 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.14 - 2026-10-04
+
+**New `advisor-plan` skill, a create-session write-scope guard, and a deliberate-future queue contract.**
+`advisor-plan` turns an advisor opinion, reference document, roadmap or replan request
+into a plan and nothing else (planning-only; it never implements). It builds a requirement
+LEDGER where every row is dispositioned (`feasible`/`adapted`/`deferred`/`blocker`),
+backed by feasibility evidence read from the current source and `git log`/`diff`/`status`;
+drafts 2-3 candidate plans and scores them before picking one; gives every task detailed
+TDD test cases (happy, edge, error) instead of "tests pass"; and applies a queue
+threshold — at most 10 active tasks, the rest become queued blueprints. Ledger coverage
+means rows dispositioned, not implemented.
+
+- **Create write-scope guard.** While a session's latest handoff intent is `create`
+  (`/ukit:handoff-create`), `handoff-model-guard.sh` (`createScopeVerdict`) allows docs
+  and test files only and blocks source/config/hook/agent/skill/command/`AGENTS.md`
+  writes. Claude Code is enforced through the PreToolUse `Edit|Write` and `Bash` chains;
+  omp is enforced for the tools its bridge maps (`apply_patch`/`ast_edit` → `Edit`);
+  Codex has no pre-tool hooks, so the scope is advisory only (instruction-mediated) and
+  is not enforced. Known gaps: the shell check is a regex, not a parser, so writes via
+  `node -e`, `python -c`, `git -C <dir> commit` and similar slip through, and a `>` or
+  the word `install` in an argument can block a harmless command; a missing transcript
+  fails open silently and an inconclusive intent scan fails open with a systemMessage.
+  Kill switch: `handoff.createScopeGuard`.
+- **Deliberate-future queue.** Queued blueprints under `docs/AI_HANDOFF/queued/<slug>/`
+  may carry `QueueIntent: deliberate-future`, `QueueOrder`, `QueueDrain` and
+  `QueueSource` in their `HANDOFF.md` header. `/ukit:handoff-fullstack` reports them as
+  `Backlog: <slug>` instead of folding them into the current cycle (an explicit slug
+  drains one); blueprints without the header keep the legacy fold-in behaviour. No new
+  INDEX status was added.
+- **VN/EN advisor routing.** New `classifyAdvisorRequest` stamps `advisorIntent`
+  (`advisor` | `reference` | `replan`) on the route summary in English and Vietnamese
+  (diacritics folded; "advisory lock", "legal advisor" and bug-fix-verb prompts stay
+  null); mirrored in `taskRouting.js`, `route-task.mjs` and `skill-router.sh`. The
+  route catalog gains `advisor-plan` (order 12.15) with a matching `advisor-plan-skill`
+  manifest item.
+- Docs: `docs/HOST_CAPABILITY_MATRIX.md` gains a per-host "Create write-scope guard
+  (C94)" note; `STATUS.md`, `CODE_MAP.md` and `skill-audits/advisor-plan/` updated.
+  Tests: `advisorReleaseDocs`, `advisorIntentRouting`, `advisorStatusDocs`,
+  `routeCatalog`.
+
 ## 3.4.13 - 2026-10-04
 
 **`/ukit:handoff-create` is strictly planning-only; the Stop gate follows the session's CURRENT handoff intent.**
