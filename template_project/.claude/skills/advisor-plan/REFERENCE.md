@@ -79,7 +79,7 @@ A blueprint with `QueueIntent: deliberate-future` is reported as backlog by full
 
 ## Research rules
 
-Phase A may research external practice through `.claude/skills/research/SKILL.md`.
+Phase A researches related projects and external practice through `.claude/skills/research/SKILL.md` (default on; skip only per the rules below). Per requirement cluster, look for related GitHub projects / prior art and record what was adopted, adapted or rejected.
 
 - **Sanitized queries**: send keywords only. Strip file paths, person/company/project names, secrets, tokens, and any text copied from the advisor document. If a query cannot be reduced to generic keywords, skip the search.
 - **Fallback chain**: `searchGitHub` / Exa tools, then `WebSearch` / `WebFetch`, then `gh` (read-only subcommands such as `gh search`), then record "no external research" in the research record and continue.

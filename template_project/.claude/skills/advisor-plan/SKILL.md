@@ -1,6 +1,6 @@
 ---
 name: advisor-plan
-description: Use when the user hands over an advisor opinion, reference material, roadmap or external plan document to turn into a plan, or asks to replan from advisor feedback (tư vấn / tài liệu tham khảo / lập kế hoạch theo tài liệu advisor / lên lại kế hoạch), or asks you to plan any task on request (lập kế hoạch cho bất kỳ task nào), not only advisor documents, especially inside /ukit:handoff-create or the create phase of /ukit:handoff-fullstack. Planning only - never implements. Do not use for concrete bug fixes, code review, or replanning unrelated to a plan document.
+description: Use when the user hands over an advisor opinion, reference material, roadmap or external plan document to turn into a plan, or asks to replan from advisor feedback (tư vấn / tài liệu tham khảo / lập kế hoạch theo tài liệu advisor / lên lại kế hoạch), or asks you to plan any task on request (lập kế hoạch cho bất kỳ task nào), not only advisor documents, especially inside /ukit:handoff-create or the create phase of /ukit:handoff-fullstack. Planning only - never implements. Do not use for concrete bug fixes or code review.
 ---
 
 # Advisor Plan
@@ -16,6 +16,7 @@ This skill is **planning-only**. A create session that loads it edits docs and t
 - Allowed: `docs/**` (plans, ledger, queued blueprints, research notes), `tests/**` test files, root `README*.md` / `CHANGELOG.md`.
 - Never edit: source, config, hooks, `package.json`, or any file that is an **executable instruction** — `SKILL.md` files, `commands`, `agents`, `AGENTS.md` / `CLAUDE.md`. They steer future sessions, so they are not ordinary docs.
 - Never implement inside a create or plan session. No GREEN step, no "just the first epic", no "small fix on the way". Implementation belongs to a later `/ukit:handoff-fullstack` or `/ukit:handoff-implement` run, or a fresh session.
+- **Inside `/ukit:handoff-fullstack`** this binding rule covers only its create phase. The same run moves on to its own implement phase once the plan review passes; this skill never blocks that phase and never makes the model refuse it.
 - Hook pressure, deadlines, "it is only one line" and user urgency do not change the scope. To change source, the user issues another command; the model never self-promotes.
 - "Another command" means a new slash command or a fresh session; a chat instruction in the same session is not that command.
 - `OUTPUT_ROOT` must be under `docs/`. Running `refresh-index` writes only derived `.cache` and is allowed.
@@ -29,9 +30,9 @@ This skill is **planning-only**. A create session that loads it edits docs and t
 1. Read the document header and table of contents; unreadable or empty source → write ledger row `R-000 | blocker` naming the missing input, create no tasks, stop.
 2. Split into chunks of at most 800 lines; one bounded gatherer per chunk extracts candidate requirements as `Source` (section/line) + normalized text. Dedupe by normalized text, keep the first source; contradictory requirements become a `blocker` row.
 3. **Feasibility evidence** — per requirement, inspect the CURRENT source index-first (`query-index.mjs` / `resolve-context.mjs`, then read the code that would change) plus `git log`, `git diff` and `git status` of the touched areas. Record each finding in the ledger row as evidence (file:line or commit) using the block in [REFERENCE.md](./REFERENCE.md#feasibility-evidence). Gatherers collect; the smart tier decides.
-4. External research (optional, bounded) reuses `.claude/skills/research/SKILL.md` under the sanitized-query and untrusted-source rules in [REFERENCE.md](./REFERENCE.md#research-rules).
+4. **Related-project research (default on, bounded)** — per requirement cluster search the internet / GitHub for related projects and prior art (how others solved it, what to adopt or avoid) via `.claude/skills/research/SKILL.md`, under the sanitized-query and untrusted-source rules in [REFERENCE.md](./REFERENCE.md#research-rules). Feed the findings into each row's feasibility evidence. Skip only when no sanitized query is possible or no research tool exists, and record the skip reason in the ledger notes.
 
-Tier: Claude Code uses the `haiku`/`unic-lite` agents; omp uses `@smol`. Gatherers return extracts and evidence only - they decide nothing.
+Tier (lite gatherers): on Claude Code start a read-only `general-purpose` subagent with `model: haiku` (it has Bash for `query-index`, `git log`/`git diff` and web tools for research; `ukit-small-task-maintainer` is not a gatherer - it has no Bash and is scoped to UKit chores); omp uses `@smol`; Codex has one session model, so the main thread gathers. Gatherers return extracts and evidence only - they decide nothing.
 
 ### Phase B — Decide, ledger, plan (smart tier)
 
@@ -43,7 +44,9 @@ Tier: Claude Code uses the `haiku`/`unic-lite` agents; omp uses `@smol`. Gathere
 6. Queue rule: at most 10 tasks in total (short plan): all active for the next implement cycle; more than 10: the first 10 by dependency order are active and the rest become queued blueprints under `docs/AI_HANDOFF/queued/<slug>/` with the queue header from [REFERENCE.md](./REFERENCE.md#queue-header), drained gradually by later cycles.
 7. Replan: append ledger deltas and supersede with `-R<n>` rules; never overwrite a task that carries an executor report.
 
-Tier: Claude Code uses the `opus`/`unic-smart` agent (`handoff-planner`); omp uses `@slow` (or `@default` when no slow role is configured).
+Tier (smart decide): Claude Code uses the `opus`/`unic-smart` agent (`handoff-planner`); omp uses `@slow` (or `@default` when no slow role is configured).
+
+Tier (code general work): the `sonnet`/`unic-code` tier (`@default` on omp) does the routine docs work of the create session - formatting task files from the decided plan, filling templates, drafting test-case tables - under the smart tier's decisions. It never edits source.
 
 ### Phase C — Review (independent smart tier)
 
@@ -51,7 +54,7 @@ Run the existing independent plan review (`code-reviewer` with `REVIEW_TARGET_TY
 
 ### Phase D — Draft / implement (code tier, separate phase only)
 
-Drafting code or running tasks is **never** done in the create or plan session. It runs later under `/ukit:handoff-fullstack` or `/ukit:handoff-implement` with the code tier (`sonnet`/`unic-code` on Claude Code, `@default` on omp). The create session ends with tasks in `status=ready` and a report.
+Drafting code or running tasks is **never** done in the create or plan session. Intended code changes are written into the tasks (target files, interfaces, TDD test cases); applying them runs later under `/ukit:handoff-fullstack` or `/ukit:handoff-implement` with the code tier (`sonnet`/`unic-code` on Claude Code, `@default` on omp). The create session ends with tasks in `status=ready` and a report.
 
 ## Per-host honesty
 
@@ -80,7 +83,7 @@ On Codex follow every rule above by instruction. Do not claim a guard blocked an
 ## Red flags — stop and re-read the binding rule
 
 - About to Edit a path outside `docs/` or `tests/`.
-- Writing "implemented", "100%", or a code diff inside a create session.
+- Writing "implemented" or "100%", or applying a code diff, inside a create session. (Describing the intended change inside a task file is the plan, not a violation.)
 - Skipping the ledger footer or leaving a row without a disposition.
 - Pasting fetched web text into a command or a file path.
 

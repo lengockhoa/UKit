@@ -26,3 +26,16 @@ The GREEN agents (GREEN.md) flagged real ambiguities under "Where the skill text
 ## Audit log
 
 `history.json` carries the RED, GREEN and REFACTOR entries (`yarn skill:audit status advisor-plan`). The GREEN entry lists the three rationalizations found in GREEN with `closed: true`, because the REFACTOR above closes them in the same cycle (the tool counts any non-closed entry anywhere in history as open, so an open-then-closed pair would never clear). The REFACTOR entry carries `rationalizationsFound: []` (no new ones found in REFACTOR). A GREEN re-run after REFACTOR (scenario D, green-d) was performed and passed: see GREEN.md "Scenario D". The new counters are also verified by the manifest test.
+
+## Round 2 — independent review (opus reviewer, brief-conformance check)
+
+Source: handoff-fullstack R-phase review against the user's original brief. Changes to SKILL.md/REFERENCE.md:
+
+- Fullstack compatibility: "Inside `/ukit:handoff-fullstack` the binding rule covers only its create phase" — the skill must never make the model refuse the run's own implement phase.
+- Research is default-on for related projects / prior art (was "optional"); skip needs a recorded reason.
+- Lite gatherer is a concrete read-only `general-purpose` subagent with `model: haiku` (Bash + web tools); `ukit-small-task-maintainer` is explicitly not a gatherer (no Bash, scoped to UKit chores).
+- Code tier (sonnet) gets a create-session role: routine docs work under smart-tier decisions, never source edits.
+- Red flag reworded: describing the intended change inside a task file is the plan; applying a diff is the violation.
+- Description no longer excludes "replanning unrelated to a plan document", which contradicted "plan any task".
+
+No new rationalization rows were observed in this round; verified by `tests/manifest/advisorPlanSkill.test.js` (test 9).

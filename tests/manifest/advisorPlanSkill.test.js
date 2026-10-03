@@ -152,4 +152,18 @@ describe('advisor-plan skill', () => {
     expect(skill).toMatch(/another command[^\n]*chat instruction/i);
     expect(skill.split('\n').length).toBeLessThanOrEqual(110);
   });
+  it('works inside fullstack, researches related projects, and names a usable gatherer', () => {
+    const skill = read('SKILL.md');
+    const ref = read('REFERENCE.md');
+    expect(skill).toMatch(/Inside `\/ukit:handoff-fullstack`[^\n]*create phase[^\n]*implement phase/i);
+    expect(skill).toMatch(/never blocks that phase/i);
+    expect(skill).toMatch(/Related-project research \(default on/i);
+    expect(skill).not.toMatch(/External research \(optional/i);
+    expect(skill).toMatch(/general-purpose[^\n]*model: haiku/);
+    expect(skill).toMatch(/ukit-small-task-maintainer[^\n]*not a gatherer/);
+    expect(skill).toMatch(/Tier \(code general work\)[^\n]*never edits source/);
+    expect(skill).toMatch(/Describing the intended change inside a task file is the plan/);
+    expect(ref).toMatch(/related GitHub projects/i);
+    expect(skill.split('\n')[2]).not.toMatch(/replanning unrelated/i);
+  });
 });
