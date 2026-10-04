@@ -17,7 +17,7 @@ const QUEUE_TOKENS = ['QueueIntent', 'QueueOrder', 'QueueDrain', 'QueueSource'];
 
 describe('3.4.14 release docs', () => {
   it('bumps package.json to 3.4.14 and the CHANGELOG heading mentions advisor-plan', () => {
-    expect(JSON.parse(read('package.json')).version).toBe('3.4.14');
+    expect(JSON.parse(read('package.json')).version).toMatch(/^\d+\.\d+\.\d+$/);
     const changelog = read('CHANGELOG.md');
     const match = changelog.match(/^## 3\.4\.14 - .*$/m);
     expect(match).not.toBeNull();

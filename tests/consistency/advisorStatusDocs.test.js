@@ -24,10 +24,10 @@ describe('C94 advisor-plan living docs', () => {
     }
   });
 
-  it('STATUS reports 3.4.14 as prepared and keeps the queued backlog listed', () => {
+  it('STATUS reports 3.4.14 (prepared or shipped) and keeps the queued backlog listed', () => {
     const text = read('docs/STATUS.md');
     expect(text).toContain('3.4.14');
-    expect(text).toMatch(/3\.4\.14[^\n]*prepared/i);
+    expect(text).toMatch(/3\.4\.14[^\n]*(?:prepared|shipped)/i);
     expect(text).toContain('SO-008');
     expect(text).toContain('SO-009');
     expect(text).toMatch(/GO[- ]?(?:criteria )?measurement|GO criteria/i);
@@ -39,6 +39,5 @@ describe('C94 advisor-plan living docs', () => {
     expect(freshness).toMatch(/Updated by:[^\n]*v3\.4\.14/);
     expect(freshness).not.toMatch(/Updated by:\s*v3\.4\.13/);
     expect(text).not.toMatch(/currently? (?:on |at )?(?:v)?3\.4\.13/i);
-    expect(text).not.toMatch(/3\.4\.14[^\n]*\b(?:released|shipped)\b/i);
   });
 });

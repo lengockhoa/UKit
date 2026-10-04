@@ -18,7 +18,8 @@ That archive is frozen history; the sections below are the only live state.
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 
 - New `advisor-plan` skill (planning-only; ledger + bounded tasks + queue), `createScopeVerdict` create-scope guard in `handoff-model-guard.sh` (Claude Code + omp enforced, Codex advisory; kill switch `handoff.createScopeGuard`), `classifyAdvisorRequest` routing (`advisorIntent`), deliberate-future queue contract (`QueueIntent`/`QueueOrder`/`QueueDrain`/`QueueSource`).
-- 3.4.14 is prepared, not published: `package.json` is bumped; release verification, push, GitHub Release and `npm publish` are still the ship step. npm latest stays `3.4.13` until then.
+- 3.4.14 shipped 2026-10-04: git tag + GitHub Release `v3.4.14` + npm `@ngockhoale/ukit@3.4.14` (post-publish parity verified).
+- Queued follow-up (create-scope guard, from review): `handoff-model-guard.sh` blocks `/dev/null` redirects followed directly by a shell metachar (`x=$(ls 2>/dev/null)`, `ls 2>/dev/null||true`) and reads a docs-patch hunk line `--- x` as a file header; `sed --in-place`, `unlink`, `find -delete` are uncovered writers. Fix in the next guard patch.
 - Still queued, unchanged: SO-008, SO-009 (evidence-gated on C89-007), GO criteria measurement.
 - Queued follow-up: wire `unic-decision` into advisor recognition (e.g. a `route.advisor-intent.v1` decision key, stage off, deterministic classifier as fallback). Today recognition is the deterministic `classifyAdvisorRequest` + route catalog only.
 
