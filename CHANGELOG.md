@@ -22,7 +22,7 @@ means rows dispositioned, not implemented.
   Codex has no pre-tool hooks, so the scope is advisory only (instruction-mediated) and
   is not enforced. Patch-body edits (`*** Update File:`, unified-diff headers) are parsed
   for their targets. Known gaps: the shell check is a regex, not a parser, so writes via
-  `node -e`, `python -c`, `ruby -e`, git aliases, `eval`/`bash -c` indirection and similar slip through, and a `>` or
+  `node -e`, `python -c`, `ruby -e`, `wget -O`, `tar -x`, `unzip`, `git pull|switch|worktree add`, git aliases, `eval`/`bash -c` indirection and similar slip through, and a `>` or
   the word `install` in an argument can block a harmless command; a missing transcript
   fails open silently and an inconclusive intent scan fails open with a systemMessage.
   Kill switch: `handoff.createScopeGuard`.
@@ -38,16 +38,15 @@ means rows dispositioned, not implemented.
   `Backlog: <slug>` instead of folding them into the current cycle (an explicit slug
   drains one); blueprints without the header keep the legacy fold-in behaviour. No new
   INDEX status was added.
-- **VN/EN advisor routing.** New `classifyAdvisorRequest` stamps `advisorIntent`
-  (`advisor` | `reference` | `replan`) on the route summary in English and Vietnamese
-  (diacritics folded; "advisory lock", "legal advisor" and bug-fix-verb prompts stay
-  null); mirrored in `taskRouting.js`, `route-task.mjs` and `skill-router.sh`. The
-  route catalog gains `advisor-plan` (order 12.15) with a matching `advisor-plan-skill`
-  manifest item.
+- **Route catalog.** `advisor-plan` (order 12.15) with a matching `advisor-plan-skill`
+  manifest item. `classifyAdvisorRequest` stamps `advisorIntent` (`advisor` | `reference` |
+  `replan`) on the route summary in English and Vietnamese (diacritics folded; "advisory
+  lock", "legal advisor" and bug-fix-verb prompts stay null); mirrored in `taskRouting.js`,
+  `route-task.mjs` and `skill-router.sh`.
 - Docs: `docs/HOST_CAPABILITY_MATRIX.md` gains a per-host "Create write-scope guard
   (C94)" note; `STATUS.md`, `CODE_MAP.md` and `skill-audits/advisor-plan/` updated.
-  Tests: `advisorReleaseDocs`, `advisorIntentRouting`, `advisorStatusDocs`,
-  `routeCatalog`.
+  Tests: `advisorPlanSkill`, `createScopeGuard`, `advisorReleaseDocs`, `advisorIntentRouting`,
+  `advisorStatusDocs`, `routeCatalog`.
 
 ## 3.4.13 - 2026-10-04
 

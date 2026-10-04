@@ -10,14 +10,14 @@ Cycle: C94 — advisor-plan planning-only skill
 |---|---|---|---|---|---|---|---|
 |TASK-C92-999 | C91+C92 bug-sweep wave (26+13 fix tasks) — archived to cycle-91 | - | - | done | - | - | archive/cycle-91/ |
 |TASK-C93-999 | C93 residual hardening (3 tasks: doctor typed errors, uninstall corrupt-ledger, dead recovery branch) — archived to cycle-93 | - | - | done | - | - | archive/cycle-93/ |
-|TASK-C94-001 | advisor-plan skill + REFERENCE templates | - | M | pending_review | - | - | tasks/TASK-C94-001.md |
-|TASK-C94-002 | create-session write-scope guard | - | M | pending_review | - | - | tasks/TASK-C94-002.md |
-|TASK-C94-003 | queue contract + advisor intake in create/fullstack commands | - | M | pending_review | - | - | tasks/TASK-C94-003.md |
-|TASK-C94-004 | VN/EN advisor/reference/replan classifier + mirrors | - | M | pending_review | - | - | tasks/TASK-C94-004.md |
-|TASK-C94-005 | advisor-plan route catalog entry (2 copies) + manifest entry | - | M | pending_review | - | - | tasks/TASK-C94-005.md |
-|TASK-C94-006 | advisor-plan skill audit records (GREEN pressure, trigger accuracy) | - | S | pending_review | - | - | tasks/TASK-C94-006.md |
-|TASK-C94-007 | release: 3.4.14 + CHANGELOG + consistency test + test:artifact | - | S | pending_review | - | - | tasks/TASK-C94-007.md |
-|TASK-C94-008 | status docs sync: WORKLOG, STATUS, CODE_MAP | - | S | pending_review | - | - | tasks/TASK-C94-008.md |
+|TASK-C94-001 | advisor-plan skill + REFERENCE templates | - | M | done | - | - | tasks/TASK-C94-001.md |
+|TASK-C94-002 | create-session write-scope guard | - | M | done | - | - | tasks/TASK-C94-002.md |
+|TASK-C94-003 | queue contract + advisor intake in create/fullstack commands | - | M | done | - | - | tasks/TASK-C94-003.md |
+|TASK-C94-004 | VN/EN advisor/reference/replan classifier + mirrors | - | M | done | - | - | tasks/TASK-C94-004.md |
+|TASK-C94-005 | advisor-plan route catalog entry (2 copies) + manifest entry | - | M | done | - | - | tasks/TASK-C94-005.md |
+|TASK-C94-006 | advisor-plan skill audit records (GREEN pressure, trigger accuracy) | - | S | done | - | - | tasks/TASK-C94-006.md |
+|TASK-C94-007 | release: 3.4.14 + CHANGELOG + consistency test + test:artifact | - | S | done | - | - | tasks/TASK-C94-007.md |
+|TASK-C94-008 | status docs sync: WORKLOG, STATUS, CODE_MAP | - | S | done | - | - | tasks/TASK-C94-008.md |
 
 ## Queued (next cycle)
 

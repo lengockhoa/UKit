@@ -17,7 +17,8 @@
 - Queue contract: `QueueIntent` / `QueueOrder` / `QueueDrain` / `QueueSource` header lines in
   `docs/AI_HANDOFF/queued/README.md` + create/fullstack command docs; fullstack reports
   `Backlog: <slug>` instead of folding deliberate-future blueprints in.
-- Status: version bump/publish pending (ship step); SO-008, SO-009, GO measurement stay queued.
+- Review: two independent opus review rounds (reviewer model differs from the sonnet executors) drove two auto-fix rounds: skill text (fullstack compatibility, default related-project research, haiku gatherer, sonnet code role), router force-include + implement-order gate, create-guard hardening (patch bodies, fd redirects, touch/patch/curl/awk/git global options). Recorded gaps: `unic-decision` is not wired into advisor recognition (queued follow-up, see STATUS.md); the shell guard is a regex, not a parser.
+- Status: `package.json` bumped to 3.4.14; verification/publish pending (ship step); SO-008, SO-009, GO measurement stay queued.
 
 ## 2026-10-04 — v3.4.13: handoff-create planning-only + durable intent separation
 

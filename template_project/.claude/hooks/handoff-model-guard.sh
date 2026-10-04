@@ -240,7 +240,7 @@ function isPlaceholderValue(value) {
 // (SPEC §7.1 / §7.2). The tier-override marker governs tiers, never scope. Kill
 // switch: handoff.createScopeGuard === false in .ukit/storage/config.json.
 // Honest limits: the shell check is a conservative regex, not a parser — writes via
-// `node -e`, `python -c`, `git -C <dir> commit`, etc. are an accepted gap; false
+// `node -e`, `python -c`, `wget -O`, `tar -x`, `git pull`, etc. are an accepted gap; false
 // positives (a `>` or the word `install` inside an argument) block instead of pass.
 // Codex has no pre-tool hooks, so this guard is advisory there (see
 // docs/HOST_CAPABILITY_MATRIX.md).
@@ -329,13 +329,13 @@ async function classifyTarget(filePath, projectDir) {
 const GIT_GLOBALS = String.raw`(?:(?:-c|-C)\s+\S+\s+|--(?:no-pager|paginate|bare|no-optional-locks|literal-pathspecs|no-replace-objects)\s+|--(?:git-dir|work-tree|namespace)(?:=|\s+)\S+\s+|-p\s+|-P\s+)*`;
 // Command position (start, or after `;` `&` `|` `(` `{` or a newline, past sudo/xargs/env/...):
 // keeps `touch`/`patch` as an argument (`grep touch docs`, `cat docs/touch.md`) from matching.
-const CMD_POS = String.raw`(?:^|[;&|\n({]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec)\s+)*`;
+const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
 const SHELL_WRITE_PATTERNS = [
   /\btee\b/, /\bsed\s+-i/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
   new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`),
   /\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\b/,
   /\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b/,
-  new RegExp(String.raw`${CMD_POS}(?:touch|patch)\s`),
+  new RegExp(String.raw`${CMD_POS}(?:touch|patch)(?:\s|$|[<>;&|)])`),
   new RegExp(String.raw`${CMD_POS}curl\s(?:[^;&|\n]*\s)?(?:-[sSfLvkiI#]*[oO]\b|--(?:output|remote-name|output-dir)\b)`),
   new RegExp(String.raw`${CMD_POS}[gm]?awk\s(?:[^;&|\n]*\s)?-i\s*inplace\b`),
 ];

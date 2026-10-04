@@ -477,7 +477,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + C91+C92 bug-fix wave (39 handoff tasks): measured unpacked 10,025,802
     //   (45,802 over 9,980,000). Raise once with ~1% headroom.
     // + C94 advisor-plan release (3.4.14): skill + create-scope guard + CHANGELOG
-    //   measured unpacked 10,130,558 (558 over 10,130,000). Raise once, minimal margin.
+    //   measured unpacked 10,130,558 (558 over 10,130,000); after the review auto-fix rounds
+    //   10,143,904 (~6 KB headroom under 10,150,000). Raise once, minimal margin.
     expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_150_000);
 
     const canvasFontFiles = (packMeta.files || [])

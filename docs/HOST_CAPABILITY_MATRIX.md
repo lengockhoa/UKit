@@ -114,7 +114,7 @@ parser. Covered: output redirects (including fd-numbered `1>f`, `3>f`, `&>f`, `>
 installs, and `git` mutators including with global options (`git -c k=v commit`,
 `git --no-pager commit`, `git -C dir commit`). Accepted gap, not blocked: writes via
 interpreter one-liners (`node -e`, `python -c`, `ruby -e`, `perl -e` without `-i`),
-`git` aliases, `mkdir`, `eval`/`bash -c` indirection, and commands assembled from
+`wget -O`, `tar -x`, `unzip`, `git pull|switch|worktree add`, `git` aliases, `mkdir`, `eval`/`bash -c` indirection, and commands assembled from
 variables. A `>` or the word `install` inside an argument can block a harmless command; a missing or unreadable transcript fails open silently, and
 an inconclusive intent scan (transcript beyond the 32 MiB window with no recent
 `handoff-create` entry) fails open with a systemMessage. The tier-override

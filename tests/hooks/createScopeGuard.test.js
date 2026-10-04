@@ -236,6 +236,8 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
       'touch src/a.js', 'ls && touch src/a.js', 'patch -p1 < docs/x.diff', 'curl -o src/a.js http://x', 'curl -sLO http://x/a.js',
       'curl --output src/a.js http://x', 'awk -i inplace 1 src/a.js', 'gawk -i inplace 1 src/a.js',
       'git -c k=v commit -m x', 'git --no-pager commit -m x', 'git -C sub commit -m x', 'git --git-dir=x/.git push',
+      'cat x.diff | patch', 'patch<x.diff', 'echo f | xargs touch', 'if true; then patch -p1 < x.diff; fi', '/usr/bin/patch -p1 < x.diff',
+      'LC_ALL=C patch -p1 < x.diff', '! touch f', 'command touch f',
     ]) {
       const r = runHook({ input: bashPayload(cmd, t) });
       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
