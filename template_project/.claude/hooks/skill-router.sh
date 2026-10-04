@@ -2194,8 +2194,8 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // are gated so an implementation order that merely mentions a plan, spec, doc or
     // advisor ("implement the plan from the spec") stays null. Plan-making verbs
     // ("create a plan", "handoff-create") are not implementation orders.
-    if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
-      || /\blap\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|tinh\s+nang|yeu\s+cau)\b/.test(text)) {
+    if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request|feature)\b/.test(text)
+      || /\b(?:lap|len)\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|viec|tinh\s+nang|yeu\s+cau|feature)\b/.test(text)) {
       return 'advisor';
     }
     const orderText = text
@@ -3561,6 +3561,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   const advisorCatalogEntry = advisorIntent
     ? catalog.find((entry) => entry.id === 'advisor-plan')
     : null;
+  // A catalog-only advisor-plan hit on an implementation order must not load a
+  // planning-only skill.
+  if (!advisorIntent
+    && hasMutationOrder({ promptText, commandText })
+    && !/\b(?:planning[- ]only|plan[- ]only)\b|\b(?:turn|convert|translate|break(?: down)?|distill)\b.{0,48}\b(?:into|to)\b.{0,16}\b(?:plan|tasks?|ledger)\b/i.test(String(promptText ?? ''))) {
+    const keep = active.filter((entry) => entry.id !== 'advisor-plan');
+    active.length = 0;
+    active.push(...keep);
+  }
   if (advisorCatalogEntry && await existsSkill(projectRoot, advisorCatalogEntry.path)) {
     const forcedAdvisor = active.find((entry) => entry.id === 'advisor-plan')
       ?? scoreSkillRouteEntry(advisorCatalogEntry, routeSignals);

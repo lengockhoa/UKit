@@ -1144,8 +1144,8 @@ export function classifyAdvisorRequest({ promptText = '', commandText = '' } = {
   // are gated so an implementation order that merely mentions a plan, spec, doc or
   // advisor ("implement the plan from the spec") stays null. Plan-making verbs
   // ("create a plan", "handoff-create") are not implementation orders.
-  if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request)\b/.test(text)
-    || /\blap\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|tinh\s+nang|yeu\s+cau)\b/.test(text)) {
+  if (/\bplan\s+(?:this|these|the\s+following)\s+(?:task|tasks|work|request|feature)\b/.test(text)
+    || /\b(?:lap|len)\s+ke\s+hoach\s+cho\s+(?:(?:task|viec|yeu\s+cau)\s+nay|task|viec|tinh\s+nang|yeu\s+cau|feature)\b/.test(text)) {
     return 'advisor';
   }
   const orderText = text
@@ -1593,15 +1593,23 @@ async function selectActiveSkills({ rootDir, promptText, commandText, targetFile
   // FR-004: a classified advisor/reference/replan hand-off always loads
   // advisor-plan, even when no catalog signal fired. It takes the FIRST of the
   // MAX_ACTIVE_ROUTE_SKILLS slots; the best-scoring other route fills the second.
-  const advisorCatalogEntry = classifyAdvisorRequest({ promptText, commandText })
+  const advisorKind = classifyAdvisorRequest({ promptText, commandText });
+  const advisorCatalogEntry = advisorKind
     ? ROUTE_CATALOG.find((entry) => entry.id === 'advisor-plan')
     : null;
+  // A catalog-only advisor-plan hit on an implementation order ("implement the
+  // advisor plan in docs/plan.md") must not load a planning-only skill.
+  const dropCatalogAdvisor = !advisorKind
+    && hasMutationOrder({ promptText, commandText })
+    && !/\b(?:planning[- ]only|plan[- ]only)\b|\b(?:turn|convert|translate|break(?: down)?|distill)\b.{0,48}\b(?:into|to)\b.{0,16}\b(?:plan|tasks?|ledger)\b/i.test(String(promptText ?? ''));
   const candidates = advisorCatalogEntry
     ? [
         scoreSkillRouteEntry(advisorCatalogEntry, routeSignals),
         ...scoredEntries.filter((entry) => entry.id !== 'advisor-plan'),
       ]
-    : scoredEntries;
+    : dropCatalogAdvisor
+      ? scoredEntries.filter((entry) => entry.id !== 'advisor-plan')
+      : scoredEntries;
   const active = [];
 
   for (const entry of candidates) {

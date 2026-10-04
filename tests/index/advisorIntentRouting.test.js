@@ -67,8 +67,19 @@ const CASES = [
   ['Implement the login page using the design doc as reference', null],
   ['Update the reference docs for the REST API', null],
   ['add retry to the advisor service and update docs', null],
+  // other "plan this" phrasings (round-2 review)
+  ['lên kế hoạch cho task thêm dark mode', 'advisor'],
+  ['hãy lập kế hoạch cho việc thêm dark mode', 'advisor'],
+  ['plan this feature: add dark mode', 'advisor'],
   // empty
   ['', null],
+];
+
+// Implementation orders that only the catalog signal ties to advisor-plan: the
+// planning-only skill must not load (round-2 review defect 1).
+const IMPLEMENT_ORDERS = [
+  'implement the advisor plan in docs/plan.md',
+  'advisor says the plan is fine, run the tests',
 ];
 
 describe('classifyAdvisorRequest', () => {
@@ -254,4 +265,37 @@ describe('advisor-plan force-include', () => {
     const state = JSON.parse(await fs.readFile(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
     expect((state.activeSkills ?? []).map((skill) => skill.id)).not.toContain('advisor-plan');
   }, 30000);
+
+  it.each(IMPLEMENT_ORDERS)('src router never loads advisor-plan for the implementation order %j', async (prompt) => {
+    const dir = await makeProject();
+    const route = await deriveTaskRoute({ rootDir: dir, promptText: prompt, homeDir: dir });
+    expect(route.activeSkills.map((skill) => skill.id)).not.toContain('advisor-plan');
+  }, 30000);
+
+  it.each(IMPLEMENT_ORDERS)('route-task.mjs never loads advisor-plan for the implementation order %j', async (prompt) => {
+    const dir = await makeProject();
+    const previousHome = process.env.HOME;
+    process.env.HOME = dir;
+    try {
+      const state = await routeTask.routeTask({ rootDir: dir, promptText: prompt, commandNamespace: '.claude' });
+      expect(state.activeSkills.map((skill) => skill.id)).not.toContain('advisor-plan');
+    } finally {
+      process.env.HOME = previousHome;
+    }
+  }, 30000);
+
+  it('skill-router.sh never loads advisor-plan for implementation orders', async () => {
+    for (const prompt of IMPLEMENT_ORDERS) {
+      const dir = await makeProject();
+      execFileSync(HOOK, [], {
+        cwd: dir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+        input: JSON.stringify({ prompt }),
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      const state = JSON.parse(await fs.readFile(path.join(dir, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+      expect((state.activeSkills ?? []).map((skill) => skill.id), prompt).not.toContain('advisor-plan');
+    }
+  }, 60000);
 });

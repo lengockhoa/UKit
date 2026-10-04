@@ -20,11 +20,18 @@ means rows dispositioned, not implemented.
   writes. Claude Code is enforced through the PreToolUse `Edit|Write` and `Bash` chains;
   omp is enforced for the tools its bridge maps (`apply_patch`/`ast_edit` → `Edit`);
   Codex has no pre-tool hooks, so the scope is advisory only (instruction-mediated) and
-  is not enforced. Known gaps: the shell check is a regex, not a parser, so writes via
-  `node -e`, `python -c`, `git -C <dir> commit` and similar slip through, and a `>` or
+  is not enforced. Patch-body edits (`*** Update File:`, unified-diff headers) are parsed
+  for their targets. Known gaps: the shell check is a regex, not a parser, so writes via
+  `node -e`, `python -c`, `ruby -e`, git aliases, `eval`/`bash -c` indirection and similar slip through, and a `>` or
   the word `install` in an argument can block a harmless command; a missing transcript
   fails open silently and an inconclusive intent scan fails open with a systemMessage.
   Kill switch: `handoff.createScopeGuard`.
+- **Automatic routing.** A deterministic EN/VN classifier (`classifyAdvisorRequest`, three
+  identical copies) force-loads `advisor-plan` into the first active-skill slot for advisor /
+  reference / replan hand-offs and explicit "plan this task" requests; implementation orders
+  that merely mention a plan or advisor do not load it. Known gap: `unic-decision` is not
+  consulted for this recognition (its `route.intent-kind.v1` has no advisor value); wiring it
+  in is queued follow-up work.
 - **Deliberate-future queue.** Queued blueprints under `docs/AI_HANDOFF/queued/<slug>/`
   may carry `QueueIntent: deliberate-future`, `QueueOrder`, `QueueDrain` and
   `QueueSource` in their `HANDOFF.md` header. `/ukit:handoff-fullstack` reports them as

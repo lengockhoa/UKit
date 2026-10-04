@@ -20,6 +20,7 @@ That archive is frozen history; the sections below are the only live state.
 - New `advisor-plan` skill (planning-only; ledger + bounded tasks + queue), `createScopeVerdict` create-scope guard in `handoff-model-guard.sh` (Claude Code + omp enforced, Codex advisory; kill switch `handoff.createScopeGuard`), `classifyAdvisorRequest` routing (`advisorIntent`), deliberate-future queue contract (`QueueIntent`/`QueueOrder`/`QueueDrain`/`QueueSource`).
 - 3.4.14 is prepared, not published: version bump, release verification and `npm publish` are still the ship step. npm latest stays `3.4.13` until then.
 - Still queued, unchanged: SO-008, SO-009 (evidence-gated on C89-007), GO criteria measurement.
+- Queued follow-up: wire `unic-decision` into advisor recognition (e.g. a `route.advisor-intent.v1` decision key, stage off, deterministic classifier as fallback). Today recognition is the deterministic `classifyAdvisorRequest` + route catalog only.
 
 ### 2026-10-04 — v3.4.13: handoff-create planning-only (shipped)
 
