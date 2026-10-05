@@ -94,6 +94,32 @@ describe('hook-chain-runner failure surfaces (C7)', () => {
     expect(out.results[1].failureKind).toBe('budget-exhausted');
   });
 
+  it('a real exit-2 block mid-chain surfaces its own reason, not "chain broke"', () => {
+    const dir = tmpDir();
+    const probe = path.join(dir, 'gate-ran.txt');
+    // handoff-model-guard shape: exit 2 + systemMessage on stdout, no decision JSON.
+    const blocker = writeScript(
+      dir,
+      'handoff-model-guard.sh',
+      `echo 'BLOCKED (handoff model-tier guard): PLANNER_MODEL missing' >&2
+echo '{"systemMessage":"guard refused: PLANNER_MODEL missing"}'
+exit 2`,
+    );
+    const gate = writeScript(dir, 'context-hardcap-gate.sh', `echo ran > ${probe}`);
+    const args = ['{}', `${blocker}:8`, `${gate}:8`];
+
+    const res = runRunner(['--emit-verdict', ...args]);
+    expect(res.status).toBe(2);
+    expect(res.stderr).toContain('PLANNER_MODEL missing');
+    expect(res.stderr).not.toContain('broke before fail-closed gate');
+    expect(res.stdout).toContain('guard refused');
+    // The block is the verdict: later gates stay unrun.
+    expect(fs.existsSync(probe)).toBe(false);
+
+    const out = JSON.parse(runRunner(args).stdout);
+    expect(out.skippedFailClosed).toBe(false);
+  });
+
   it('signal death of a fail-closed script is classified and exits 2', () => {
     const dir = tmpDir();
     const gate = writeScript(dir, 'protect-files.sh', SELF_GROUP_KILL);

@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.15 - 2026-10-05
+
+**Hook chain no longer masks a real gate block (stops blind-retry token burn).**
+When a mid-chain gate exited 2 with its own reason (e.g. `handoff-model-guard.sh`:
+`PLAN.md has no valid PLANNER_MODEL`), `hook-chain-runner.mjs` treated the unrun later gate
+as "chain broke before fail-closed gate(s) ran: context-hardcap-gate.sh" and discarded the
+real reason. Agents (notably `handoff-planner`) could not tell what to fix and were respawned
+repeatedly. A completed exit-2 gate is now the verdict: its stderr/systemMessage is surfaced
+and later gates stay unrun. Infra failures (timeout/signal/budget) still fail closed with the
+"chain broke" message. Regression test in `tests/hooks/hookChainFailureSurface.test.js`.
+
 ## 3.4.14 - 2026-10-04
 
 **New `advisor-plan` skill, a create-session write-scope guard, and a deliberate-future queue contract.**

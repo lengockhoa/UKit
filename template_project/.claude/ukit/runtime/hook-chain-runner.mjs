@@ -386,7 +386,16 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
   // ... unless this break WAS the decision: a decision owns the verdict, so the
   // unrun gates are not a fail-closed gap (SPEC §FR-001 — the verdict must stay
   // exit 0 with the decision JSON).
-  const skippedFailClosed = !decisionEmitted && scriptPaths
+  // ... and unless the break was a REAL block: a script that ran to completion and
+  // exited 2 (e.g. handoff-model-guard: exit 2 + systemMessage, no decision JSON) is
+  // itself the verdict. Reporting "chain broke before <later gate>" instead hides the
+  // actual reason, so the agent cannot fix it and retries blind (token burn).
+  const brokeAt = results[results.length - 1];
+  const realBlock = Boolean(brokeAt)
+    && brokeAt.code === 2
+    && brokeAt.failureKind === 'exit-code'
+    && !brokeAt.killed;
+  const skippedFailClosed = !decisionEmitted && !realBlock && scriptPaths
     .slice(results.length)
     .some((p) => FAIL_CLOSED_SCRIPTS.has(failClosedName(p)));
 
