@@ -2,6 +2,16 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.16 - 2026-10-05
+
+**Create-scope guard no longer blocks planner subagents running in a git worktree.**
+`handoff-model-guard.sh` classified write targets against the main project root, so a
+`handoff-planner` isolated in a worktree (`.claude/worktrees/<n>/`, `.worktrees/<n>/`, or a
+sibling checkout of the same repo) writing `docs/AI_HANDOFF/*` read as `deny-.claude` /
+`outside-root` — an unfixable block the agent retried blind. Targets are now scoped against
+that worktree's own root (same-repo verified via git common dir); source/config stay denied
+inside the worktree and unrelated outside paths stay denied. Test: `tests/hooks/createScopeGuard.test.js` #13.
+
 ## 3.4.15 - 2026-10-05
 
 **Hook chain no longer masks a real gate block (stops blind-retry token burn).**

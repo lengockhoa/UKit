@@ -252,6 +252,32 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
     }
   });
 
+  it('13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' });
+    git(tmpDir, 'init', '-q');
+    git(tmpDir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
+    const inner = path.join(tmpDir, '.claude', 'worktrees', 'planner');
+    const sibling = `${tmpDir}-sibling-wt`;
+    try {
+      expect(git(tmpDir, 'worktree', 'add', '-q', '-b', 'w1', inner).status).toBe(0);
+      expect(git(tmpDir, 'worktree', 'add', '-q', '-b', 'w2', sibling).status).toBe(0);
+      for (const wt of [inner, sibling]) {
+        fs.mkdirSync(path.join(wt, 'docs/AI_HANDOFF'), { recursive: true });
+        const ok = runHook({ input: editPayload(path.join(wt, 'docs/AI_HANDOFF/PLAN.md'), t, 'Write') });
+        expect({ wt, status: ok.status, stderr: ok.stderr }).toEqual({ wt, status: 0, stderr: '' });
+        // scope still applies inside the worktree: source stays denied
+        const bad = runHook({ input: editPayload(path.join(wt, 'src/x.js'), t, 'Write') });
+        expect({ wt, status: bad.status }).toEqual({ wt, status: 2 });
+      }
+      // an unrelated outside path is still denied
+      const out = path.join(os.tmpdir(), 'ukit-unrelated-outside.md');
+      expect(runHook({ input: editPayload(out, t, 'Write') }).status).toBe(2);
+    } finally {
+      fs.rmSync(sibling, { recursive: true, force: true });
+    }
+  });
+
   it('12 defect: project dir symlink alias vs real path does not block an allowed docs write', () => {
     const t = writeTranscript([CREATE_ENTRY]);
     const alias = path.join(os.tmpdir(), `ukit-c94-alias-${process.pid}-${Date.now()}`);

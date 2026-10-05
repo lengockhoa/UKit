@@ -126,3 +126,12 @@ longer fall to `minimal` (gpt-6-luna 400 class fixed).
 - Budget: this file is capped at 150 lines (`enforcement: error` in
   `manifests/documentation.yaml`) — rotate oldest live body into
   `docs/archive/status/STATUS-<date>.md` when the cap is next exceeded.
+
+## 2026-10-05 — 3.4.15 (hook-chain masking fix) + OPEN: token-burn loop guards
+- DONE 3.4.15: `hook-chain-runner.mjs` no longer replaces a real exit-2 gate block with "chain broke before fail-closed gate(s) ran". Root cause of handoff-planner blind retries (Write blocked by handoff-model-guard: no PLANNER_MODEL in PLAN.md → reason hidden).
+- TODO (not started): circuit breaker for repeated identical blocks/spawns — same agent type respawned >N times after a block/"stopped by Claude" should halt and surface the block reason to the user instead of continuing; Handoff Stop gate ("Next:" auto-continue) should stop after K consecutive no-progress turns (no Edit/Write landed, same block). Check handoff-planner prompt: write PLAN.md with PLANNER_MODEL first.
+
+## 2026-10-05 — 3.4.16 (worktree create-scope fix) shipped; OPEN list for fresh session
+- DONE 3.4.16: handoff-model-guard classifyTarget scopes to the worktree root (inner `.claude/worktrees|.worktrees/<n>` + sibling git worktrees).
+- TODO A (user asked): audit ALL PreToolUse/PostToolUse hooks (protect-files, stale-spec-guard, pre-edit-backup, auto-allow-bash, block-dangerous, sensitive-data-guard, context-hardcap-gate, handoff-model-guard tier checks reading PLAN.md/TASK via PROJECT_ROOT) for worktree path handling: CLAUDE_PROJECT_DIR=main vs file under worktree. Repro each with a real `git worktree add`; fix by resolving the worktree root, add tests.
+- TODO B: circuit breaker for repeated identical block / same-agent respawn (>2) + Stop-gate no-progress release (K=3, emit `WAITING ON YOU`) + handoff-planner prompt (PLAN.md with PLANNER_MODEL first; on blocked Write report verbatim, never retry same write). Earlier subagent for this was stopped by user before finishing; nothing of it landed.
