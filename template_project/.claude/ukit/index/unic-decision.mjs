@@ -716,6 +716,99 @@ function outcome(status, extra = {}) {
   return { status, finishReason: null, answers: [], ...extra };
 }
 
+// --- Persisted circuit breaker (SPEC FR-004 / BUG-4) -----------------------
+// The hook path spawns a fresh process per prompt, so an in-memory breaker is
+// useless. State lives in <projectRoot>/.ukit/storage/cache/decision-circuit.json.
+// Advisory + best-effort: every read/parse/write error degrades to "closed".
+const CIRCUIT_DEFAULTS = { failureThreshold: 3, cooldownMs: 30000 };
+
+function circuitFile(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'decision-circuit.json');
+}
+
+function circuitConfig(config) {
+  const raw = decisionPlaneConfig(config).circuitBreaker;
+  const pick = (value, fallback) =>
+    Number.isFinite(value) && value >= 1 ? value : fallback;
+  return {
+    failureThreshold: pick(raw?.failureThreshold, CIRCUIT_DEFAULTS.failureThreshold),
+    cooldownMs: pick(raw?.cooldownMs, CIRCUIT_DEFAULTS.cooldownMs),
+  };
+}
+
+function writeCircuitState(projectRoot, next, now) {
+  const file = circuitFile(projectRoot);
+  const tmp = `${file}.${process.pid}.tmp`;
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      tmp,
+      JSON.stringify({
+        schemaVersion: 1,
+        consecutiveFailures: next.consecutiveFailures,
+        openedAt: next.openedAt,
+        lastFallbackCode: next.lastFallbackCode,
+        updatedAt: now,
+      }),
+      'utf8',
+    );
+    fs.renameSync(tmp, file);
+  } catch {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* best-effort */ }
+  }
+}
+
+export function readDecisionCircuit(projectRoot, { config = null, now = () => Date.now() } = {}) {
+  const closed = { state: 'closed', consecutiveFailures: 0, openedAt: null, lastFallbackCode: null };
+  if (typeof projectRoot !== 'string' || projectRoot === '') return closed;
+  try {
+    const raw = JSON.parse(fs.readFileSync(circuitFile(projectRoot), 'utf8'));
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return closed;
+    const consecutiveFailures =
+      Number.isInteger(raw.consecutiveFailures) && raw.consecutiveFailures >= 0
+        ? raw.consecutiveFailures
+        : 0;
+    const lastFallbackCode =
+      typeof raw.lastFallbackCode === 'string' ? raw.lastFallbackCode : null;
+    const base = { consecutiveFailures, openedAt: null, lastFallbackCode };
+    if (!Number.isFinite(raw.openedAt)) return { state: 'closed', ...base };
+    // Negative delta = clock moved backwards / future stamp: never pin open.
+    const delta = now() - raw.openedAt;
+    if (!(delta >= 0)) return { state: 'closed', ...base };
+    const state = delta < circuitConfig(config).cooldownMs ? 'open' : 'half-open';
+    return { state, ...base, openedAt: raw.openedAt };
+  } catch {
+    return closed;
+  }
+}
+
+export function isDecisionCircuitOpen(projectRoot, opts = {}) {
+  return readDecisionCircuit(projectRoot, opts).state === 'open';
+}
+
+function recordCircuitOutcome(projectRoot, prior, kind, { config, now, fallbackCode = null }) {
+  if (typeof projectRoot !== 'string' || projectRoot === '') return;
+  try {
+    const at = now();
+    if (kind === 'success') {
+      if (prior.consecutiveFailures === 0 && prior.openedAt === null) return;
+      writeCircuitState(projectRoot, {
+        consecutiveFailures: 0, openedAt: null, lastFallbackCode: null,
+      }, at);
+      return;
+    }
+    const consecutiveFailures = prior.consecutiveFailures + 1;
+    const reopen =
+      prior.state === 'half-open' ||
+      consecutiveFailures >= circuitConfig(config).failureThreshold;
+    writeCircuitState(projectRoot, {
+      consecutiveFailures,
+      openedAt: reopen ? at : null,
+      lastFallbackCode: fallbackCode,
+    }, at);
+  } catch { /* advisory */ }
+}
+
 /**
  * Send one C13 batch over the configured gateway. `batch` =
  * {batchId?, boundary?, statePacket, questions, deadlineMs?}. Returns a typed
@@ -797,6 +890,24 @@ export async function requestBatch(batch, {
       checkpoint,
       detail: error?.message ?? String(error),
     });
+  }
+  // Persisted breaker (FR-004): consulted only after all local validation, so
+  // those outcomes keep their order and never touch the state file.
+  const breakerOn = typeof projectRoot === 'string' && projectRoot !== '';
+  const circuit = breakerOn
+    ? readDecisionCircuit(projectRoot, { config, now })
+    : null;
+  if (circuit?.state === 'open') {
+    return outcome('unavailable', {
+      batchId: batch?.batchId ?? null,
+      checkpoint,
+      fallbackCode: 'circuit-open',
+      circuitCause: circuit.lastFallbackCode,
+    });
+  }
+  if (circuit?.state === 'half-open') {
+    // Claim the probe: concurrent processes now see 'open' until the cooldown.
+    writeCircuitState(projectRoot, { ...circuit, openedAt: now() }, now());
   }
   let fingerprint = requestFingerprint(body);
   const timeoutMs = Number.isFinite(dp.timeoutMs) ? dp.timeoutMs : DEFAULT_TIMEOUT_MS;
@@ -889,6 +1000,7 @@ export async function requestBatch(batch, {
     }
 
     const result = parseBatchResponse(parsed, questions);
+    if (breakerOn) recordCircuitOutcome(projectRoot, circuit, 'success', { config, now });
     return {
       batchId: batch?.batchId ?? null,
       checkpoint,
@@ -900,11 +1012,18 @@ export async function requestBatch(batch, {
     };
   }
 
-  return outcome(lastError ?? 'unavailable', {
+  const finalStatus = lastError ?? 'unavailable';
+  const finalCode =
+    lastStatus ?? (lastError === 'timeout' ? 'deadline-exceeded' : 'transport-error');
+  if (breakerOn && (finalStatus === 'timeout' || finalStatus === 'unavailable')) {
+    recordCircuitOutcome(projectRoot, circuit, 'failure', {
+      config, now, fallbackCode: finalCode,
+    });
+  }
+  return outcome(finalStatus, {
     batchId: batch?.batchId ?? null,
     checkpoint,
-    fallbackCode:
-      lastStatus ?? (lastError === 'timeout' ? 'deadline-exceeded' : 'transport-error'),
+    fallbackCode: finalCode,
     requestFingerprint: fingerprint,
   });
 }

@@ -27,7 +27,7 @@ Copy-only, not a source edit (gitignored installed twin): `.claude/ukit/runtime/
 
 ## Progress
 
-(none yet)
+- 2026-10-06T23:07:00 · milestone: green-impl · last-green: 5 files / 80 tests pass · files: tests/liveness/teeSweepScanWindow.test.js, template_project/.claude/ukit/runtime/output-compression.mjs, src/core/output/index.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -80,3 +80,27 @@ No lint/typecheck script exists in `package.json` (stated, not omitted).
 - Existing `c22SweepCountCap.test.js` seeds backlogs larger than `maxEntries` and asserts count-cap eviction; with the default `Math.random` those assertions should still hold (they assert counts, not names). `c22SweepCountCap.test.js` is **read-only** for this task (TASK-002 runs in the same wave and also verifies against it). It must stay green unmodified; if a tee assertion there depends on head-of-list order, the implementation is wrong for this contract — stop and record it here (`→ @planner`) instead of editing that file.
 - Measured evidence: `.ukit/storage/cache/tee` 502 files / 3.0 MB, 374 expired, min expired index 127 (APFS returns names alphabetically; names are command-slug + random).
 
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  yarn vitest run tests/liveness/teeSweepScanWindow.test.js  (pre-fix code)
+  Tests  4 failed | 14 passed (18)
+   x tee sweep rotating scan window (runtime) > removes expired files that sort after the first maxEntries names -> expected 0 to be greater than 0
+   x tee sweep rotating scan window (runtime) > maybeSweepTeeCache forwards random to the sweep -> expected 0 to be greater than 0
+   x tee sweep rotating scan window (src) > removes expired files that sort after the first maxEntries names -> expected 0 to be greater than 0
+   x tee sweep rotating scan window (src) > maybeSweepTeeCache forwards random to the sweep -> expected 0 to be greater than 0
+Verification Output: |
+  $ yarn vitest run tests/liveness/teeSweepScanWindow.test.js tests/liveness/c22SweepCountCap.test.js tests/liveness/laneBBounds.test.js tests/core/outputCompression.test.js tests/hooks/outputCompressionHook.test.js
+   ✓ tests/core/outputCompression.test.js (27 tests)
+   ✓ tests/liveness/laneBBounds.test.js (16 tests)
+   ✓ tests/liveness/c22SweepCountCap.test.js (6 tests)  (unmodified)
+   ✓ tests/hooks/outputCompressionHook.test.js (13 tests)
+   ✓ tests/liveness/teeSweepScanWindow.test.js (18 tests)
+   Test Files  5 passed (5) / Tests  80 passed (80)
+  $ cp template_project/.claude/ukit/runtime/output-compression.mjs .claude/ukit/runtime/output-compression.mjs && cmp ...
+   cp: .claude/ukit/runtime/output-compression.mjs: No such file or directory  (exit 1) -- the gitignored installed twin does not exist in the worktree; orchestrator copies it in the main checkout.
+Status: PASS
+Note: Only the installed-twin cp/cmp could not run in the worktree (directory absent, gitignored); orchestrator must copy template runtime file to .claude/ukit/runtime/ and cmp. No test needs the twin. Window start formula per Discussion; random() called once per sweep (also when L <= maxEntries).

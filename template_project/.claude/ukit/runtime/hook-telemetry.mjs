@@ -231,6 +231,7 @@ export function sweepTelemetryDir(dir, {
   maxFiles = TELEMETRY_MAX_FILES,
   maxEntries = TELEMETRY_SWEEP_MAX_ENTRIES,
   maxRemovals = TELEMETRY_SWEEP_MAX_REMOVALS,
+  random = Math.random,
 } = {}) {
   let names;
   try {
@@ -245,9 +246,15 @@ export function sweepTelemetryDir(dir, {
   // `entries.length` an under-count and `overflow` was always 0.
   const eligibleNames = names.filter((name) => name.endsWith('.jsonl'));
   const entries = [];
+  // FR-002 (BUG-2): scan a circular window of at most maxEntries names from a
+  // random start so files past the first maxEntries are eventually pruned.
+  const total = eligibleNames.length;
+  const rawStart = total > maxEntries ? Math.floor(random() * total) : 0;
+  const start = Number.isFinite(rawStart) ? Math.min(total - 1, Math.max(0, rawStart)) : 0;
+  const limit = Math.min(maxEntries, total);
   let scanned = 0;
-  for (const name of eligibleNames) {
-    if (scanned >= maxEntries) break;
+  for (let i = 0; i < limit; i += 1) {
+    const name = eligibleNames[(start + i) % total];
     scanned += 1;
     try {
       const stats = fs.statSync(path.join(dir, name));
@@ -283,7 +290,7 @@ export function maybeSweepTelemetryDir(dir, {
     ? Math.min(1, Math.max(0, probability))
     : telemetrySweepProbabilityFromEnv();
   if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
-  return { sampled: true, ...sweepTelemetryDir(dir, options) };
+  return { sampled: true, ...sweepTelemetryDir(dir, { ...options, random }) };
 }
 
 // BUG-C23-10: a bare `catch {}` around the sweep swallowed every failure — a

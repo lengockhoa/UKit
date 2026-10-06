@@ -31,7 +31,8 @@ Conditional (only if an assertion encodes the superseded "`.sh` writes its own r
 
 ## Progress
 
-(none yet)
+- 2026-10-06T23:13:00 · milestone: RED tests · last-green: none · files: tests/hooks/chainTelemetrySpawn.test.js · drift: none
+- 2026-10-06T23:16:00 · milestone: GREEN runner owns chained telemetry · last-green: tests/hooks/chainTelemetrySpawn.test.js 7/7 · files: template_project/.claude/ukit/runtime/hook-chain-runner.mjs, template_project/.claude/ukit/runtime/hook-telemetry.sh, tests/hooks/chainTelemetrySpawn.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -85,3 +86,128 @@ No lint/typecheck script exists in `package.json` (stated, not omitted).
 - Budget note: the validator counts 3 target files. If a conditional existing-test update is needed, the touched count rises above 3; that is accepted (the edits only re-point assertions to the new single-owner contract) and is the documented dismissal for this task.
 - Row semantics: the runner's `elapsedMs` for a `.sh` step includes bash start-up (the real per-step chain cost). Accepted in PLAN §3.
 
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: (pre-fix code; discriminator = `--finish` spawn count 1 -> expected 0, rows filtered by `hook`)
+```
+yarn run v1.22.22
+$ /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003/node_modules/.bin/vitest run tests/hooks/chainTelemetrySpawn.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-003
+ ❯ tests/hooks/chainTelemetrySpawn.test.js (7 tests | 2 failed) 4311ms
+   × chained .sh telemetry ownership (BUG-3) > a chained .sh step spawns no hook-telemetry --finish and gets exactly one runner row 530ms
+     → expected 1 to be +0 // Object.is equality
+   ✓ chained .sh telemetry ownership (BUG-3) > the same .sh invoked directly (no runner) still writes exactly one --finish row 374ms
+   ✓ chained .sh telemetry ownership (BUG-3) > UKIT_HOOK_TELEMETRY_BY_RUNNER="0" leaves a direct hook armed 334ms
+   ✓ chained .sh telemetry ownership (BUG-3) > UKIT_HOOK_TELEMETRY_BY_RUNNER="" leaves a direct hook armed 367ms
+   ✓ chained .sh telemetry ownership (BUG-3) > chain verdict, stdout and exit code are byte-identical to the pre-fix contract for a denying .sh step 1023ms
+   × chained .sh telemetry ownership (BUG-3) > marker is exported in chain-marker mode too (no --emit-verdict) 651ms
+     → expected 'chain=1 by=' to be 'chain=1 by=1' // Object.is equality
+   ✓ chained .sh telemetry ownership (BUG-3) > unwritable hook-latency dir leaves chain verdict and exit code unchanged 1031ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/hooks/chainTelemetrySpawn.test.js > chained .sh telemetry ownership (BUG-3) > a chained .sh step spawns no hook-telemetry --finish and gets exactly one runner row
+AssertionError: expected 1 to be +0 // Object.is equality
+- Expected
++ Received
+- 0
++ 1
+ ❯ tests/hooks/chainTelemetrySpawn.test.js:137:28
+    135|     const res = runChain(p, [probe]);
+    136|     expect(res.status).toBe(0);
+    137|     expect(finishCount(p)).toBe(0);
+       |                            ^
+    138|     const rows = rowsFor(p, 'probe-hook.sh');
+    139|     expect(rows).toHaveLength(1);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+ FAIL  tests/hooks/chainTelemetrySpawn.test.js > chained .sh telemetry ownership (BUG-3) > marker is exported in chain-marker mode too (no --emit-verdict)
+AssertionError: expected 'chain=1 by=' to be 'chain=1 by=1' // Object.is equality
+Expected: "chain=1 by=1"
+Received: "chain=1 by="
+ ❯ tests/hooks/chainTelemetrySpawn.test.js:197:53
+    195|     const res = runChain(p, [probe], { emitVerdict: false });
+    196|     expect(res.status).toBe(0);
+    197|     expect(fs.readFileSync(envFile, 'utf8').trim()).toBe('chain=1 by=1…
+       |                                                     ^
+    198|     expect(finishCount(p)).toBe(0);
+    199|     expect(rowsFor(p, 'probe-hook.sh')).toHaveLength(1);
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+ Test Files  1 failed (1)
+      Tests  2 failed | 5 passed (7)
+   Start at  23:13:50
+   Duration  4.43s (transform 11ms, setup 0ms, collect 10ms, tests 4.31s, environment 0ms, prepare 24ms)
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
+```
+Verification Output: (all run inside the worktree `.worktrees/task-003`; twins `.claude/settings.json`, `.omp/hooks/pre/ukit-bridge.js` and `.claude/ukit/runtime/*` were staged as ignored untracked copies for the parity tests)
+```
+kit/storage/config.json (not recommended).
+Never repeat or guess the detected value in your reply. Ask the user instead.
+BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI.
+  - OpenAI/Anthropic-style API key in prompt: (value withheld)
+Detection is format-true only: a match must itself be a vendor-formatted key,
+a private key block, a JWT, or a credentials file. Code, prose, hashes and
+encoded blobs are not blocked. To proceed, the USER can choose one of:
+  1. Redact the secret (placeholder like <API_KEY>) and retry.
+  2. Approve it explicitly: add the full sha256 (shasum -a 256 of the value) or the file path
+     to .ukit/storage/security/allowlist.json — that file is protected from AI edits.
+  3. Disable the gate: security.sensitiveDataGate=false in .ukit/storage/config.json (not recommended).
+Never repeat or guess the detected value in your reply. Ask the user instead.
+ ✓ tests/hooks/hookTelemetry.test.js (21 tests) 1302ms
+ ✓ tests/hooks/hookTelemetryWiring.test.js (5 tests) 4588ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > happy: each of the four hooks writes exactly one telemetry row naming its basename 701ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > edge: a broken telemetry dir leaves hook exit code and stdout identical to the unarmed run 1283ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > edge: a tree without hook-telemetry.sh leaves the hook silently unarmed 1389ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > regression: the gate-first fast path still short-circuits before arming 540ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > regression: all four hooks keep their always-exit-0 posture and emit no decision 675ms
+ ✓ tests/hooks/ompHookBridge.test.js (123 tests) 5912ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > edge: six children near the per-child limit stop at the explicit global ceiling, not n x child 1531ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > happy (real runner): a fast six-script chain keeps order, ok kinds, and the 16s ceiling budget 1223ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > review finding 1: a configured long chain budget raises the bridge exec timeout too, so the runner is never killed mid-chain 1658ms
+   ✓ TASK-031: OMP bridge payload transport — O(1) critical path and classified integrity > regression: a request with thousands of stale payload files never synchronously scans the payloads directory 301ms
+ ✓ tests/hooks/hookStageTiming.test.js (6 tests) 2029ms
+   ✓ chain rows carry the stdin-stage split (O3) > edge: stdinStageMs never exceeds the row elapsedMs on a held-open producer 1465ms
+   ✓ chain rows carry the stdin-stage split (O3) > edge: a chain that never reads stdin carries no stage field at all 342ms
+ ✓ tests/hooks/hookChainConsolidation.test.js (19 tests) 7476ms
+   ✓ hook-chain-runner :N per-script timeout suffix > parses script:N and uses N*1000 as that child budget 490ms
+   ✓ hook-chain-runner :N per-script timeout suffix > honors a small :N budget by killing an over-running child 1038ms
+   ✓ hook-chain-runner --emit-verdict mode > replays every script stdout in order and exits 0 342ms
+   ✓ hook-chain-runner --emit-verdict mode > exit-2 child propagates stderr and exit code 2 484ms
+   ✓ hook-chain-runner --emit-verdict mode > killed fail-closed script exits 2 (fail closed), not 0 1032ms
+   ✓ hook-chain-runner --emit-verdict mode > killed non-fail-closed script exits 0 (fail open) 1039ms
+   ✓ hook-chain-runner decision short-circuit (B1) > decision short-circuit past an unrun fail-closed gate stays exit 0 381ms
+   ✓ hook-chain-runner decision short-circuit (B1) > a killed child whose capture merely contains the marker is not a decision 1077ms
+   ✓ hook-chain-runner invalid :N suffix warning (C8) > warns on :0 and still runs the script with the default budget 377ms
+   ✓ hook-chain-runner invalid :N suffix warning (C8) > warns on a negative suffix (:-1) and still runs the script 454ms
+ ✓ tests/hooks/chainTelemetrySpawn.test.js (7 tests) 2942ms
+   ✓ chained .sh telemetry ownership (BUG-3) > the same .sh invoked directly (no runner) still writes exactly one --finish row 387ms
+   ✓ chained .sh telemetry ownership (BUG-3) > UKIT_HOOK_TELEMETRY_BY_RUNNER="0" leaves a direct hook armed 333ms
+   ✓ chained .sh telemetry ownership (BUG-3) > UKIT_HOOK_TELEMETRY_BY_RUNNER="" leaves a direct hook armed 447ms
+   ✓ chained .sh telemetry ownership (BUG-3) > chain verdict, stdout and exit code are byte-identical to the pre-fix contract for a denying .sh step 308ms
+   ✓ chained .sh telemetry ownership (BUG-3) > marker is exported in chain-marker mode too (no --emit-verdict) 815ms
+   ✓ chained .sh telemetry ownership (BUG-3) > unwritable hook-latency dir leaves chain verdict and exit code unchanged 488ms
+ ✓ tests/hooks/chainTelemetryRowShape.test.js (3 tests) 2329ms
+   ✓ consolidated chain telemetry row shape (O4) > keeps the five original scripts[] keys present and adds the failClosed boolean 1145ms
+   ✓ consolidated chain telemetry row shape (O4) > records the failure taxonomy on a row whose gate was killed 1035ms
+ ✓ tests/hooks/hookChainModuleSteps.test.js (6 tests) 2260ms
+   ✓ hook-chain-runner .mjs module steps > kills a module step that outlives its :1 budget (failureKind timeout, killed) 1038ms
+   ✓ hook-chain-runner .mjs module steps > mid-chain break before a fail-closed .mjs denies: exit 2 + stderr names the .mjs 1061ms
+ ✓ tests/hooks/hookChainRunnerExit.test.js (3 tests) 2177ms
+   ✓ hook-chain-runner exits after verdict (F-RC-2) > emits the JSON verdict then exits promptly even when a step pins the loop 1038ms
+   ✓ hook-chain-runner exits after verdict (F-RC-2) > exits promptly on the --emit-verdict path with a pinned loop 1046ms
+
+ Test Files  11 passed (11)
+      Tests  218 passed (218)
+   Start at  23:15:14
+   Duration  13.87s (transform 397ms, setup 0ms, collect 732ms, tests 31.30s, environment 1ms, prepare 261ms)
+
+Done in 14.19s.
+```
+`node --test tests/handoff/cycle42/perfFindings.test.js` (tests/handoff/** is excluded from the vitest glob, so the vitest filter matches no file; the suite is node:test): 5 pass, 0 fail.
+Twin step (`cp template -> .claude/ukit/runtime` + `cmp`): exit 0 for hook-chain-runner.mjs and hook-telemetry.sh.
+Real PreToolUse `Edit|Write` chain probe (6 scripts from settings.json, `node` shim on PATH, UKIT_HOOK_TELEMETRY_TIMEOUT_MS=1000):
+- pre-fix (base runner + hook-telemetry.sh): 11 node spawns total, `--finish` = 6; rows by hook: 6 `.sh` rows + `hook-chain-runner`.
+- post-fix: 5 node spawns total, `--finish` = 0; rows by hook: the same 6 `.sh` rows (now written by the runner) + `hook-chain-runner`.
+Status: PASS
+Note: none blocking. (1) Under the shim, the direct-hook `--finish` child sometimes missed its default 250ms watchdog and dropped the row, so the test fixture sets UKIT_HOOK_TELEMETRY_TIMEOUT_MS=1000 (existing cap); the product default is untouched. (2) Conditional existing tests (chainTelemetryRowShape / hookStageTiming / hookChainModuleSteps) needed no changes. (3) `src/decision/client.js:548-551` comment not touched (out of scope; code followed). (4) The ompHookBridge live/template parity and hookChainConsolidation settings parity tests need ignored twins absent in a fresh worktree; they pass once the twins are staged.

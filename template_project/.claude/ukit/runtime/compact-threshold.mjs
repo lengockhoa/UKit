@@ -557,12 +557,76 @@ const BOUNDARY_TAIL_BYTES = 4 * 1024 * 1024;
 // 4s hook budget on a slow volume.
 const TRANSCRIPT_BOUNDARY_PROBE_TTL_MS = 2_000;
 
+// Persist a probe update only after this many unpersisted bytes were scanned: transcripts grow
+// on every tool call, but rewriting compact-pressure.json (70-110KB) each time is the cost
+// the incremental probe exists to avoid.
+const PROBE_PERSIST_DELTA_BYTES = 256 * 1024;
+
 function normalizeTranscriptProbe(value) {
   if (!value || typeof value !== 'object' || typeof value.path !== 'string' || !value.path) return null;
   const checkedAt = finiteNumber(value.checkedAt, 0);
-  return checkedAt > 0
-    ? { path: value.path, checkedAt, boundaryAt: finiteNumber(value.boundaryAt, 0) }
-    : null;
+  if (!(checkedAt > 0)) return null;
+  const scannedSize = Number.isFinite(value.scannedSize) && value.scannedSize >= 0 ? value.scannedSize : null;
+  return { path: value.path, checkedAt, boundaryAt: finiteNumber(value.boundaryAt, 0), scannedSize };
+}
+
+function boundaryAtOfLine(line) {
+  if (!line.includes('compact_boundary')) return 0;
+  try {
+    const entry = JSON.parse(line);
+    if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
+      const at = Date.parse(entry.timestamp ?? '');
+      if (Number.isFinite(at)) return at;
+    }
+  } catch { /* not a usable boundary line */ }
+  return 0;
+}
+
+// Scan `[max(fromOffset, size - tailBytes), size)` of the transcript for the newest
+// compact_boundary (epoch ms, 0 if none). A leading partial line is dropped only when the
+// read starts mid-line. `scannedSize` is the offset just past the last `\n` read, so a
+// trailing line still being written is rescanned once it is complete and a delta scan always
+// starts at a line boundary. A fromOffset beyond EOF (truncation/rotation) scans the tail.
+// Throws on stat/open/read failure; callers decide the fallback.
+export async function scanCompactBoundary(transcriptPath, { tailBytes = BOUNDARY_TAIL_BYTES, fromOffset = 0 } = {}) {
+  const stat = await fs.stat(transcriptPath);
+  const size = stat.size;
+  if (!stat.isFile() || size === 0) {
+    return { boundaryAt: 0, scannedSize: 0, size };
+  }
+  const requested = Number.isFinite(fromOffset) && fromOffset >= 0 && fromOffset <= size ? fromOffset : 0;
+  const start = Math.max(requested, size - tailBytes);
+  // One extra leading byte tells whether `start` sits on a line boundary.
+  const readStart = start > 0 ? start - 1 : 0;
+  const length = size - readStart;
+  const buffer = Buffer.allocUnsafe(length);
+  const handle = await fs.open(transcriptPath, 'r');
+  let bytesRead;
+  try {
+    ({ bytesRead } = await handle.read(buffer, 0, length, readStart));
+  } finally {
+    await handle.close();
+  }
+  const data = buffer.subarray(0, bytesRead);
+  let begin = 0;
+  let leadingPartialOnly = false;
+  if (start > 0 && data.length > 0 && data[0] !== 0x0a) {
+    const nl = data.indexOf(0x0a, 1);
+    if (nl === -1) { begin = data.length; leadingPartialOnly = true; } else { begin = nl + 1; }
+  } else if (start > 0) {
+    begin = 1;
+  }
+  const region = data.subarray(begin);
+  const lastNl = region.lastIndexOf(0x0a);
+  const scannedSize = lastNl >= 0
+    ? readStart + begin + lastNl + 1
+    : (leadingPartialOnly ? start : readStart + begin);
+  const lines = region.toString('utf8').split('\n');
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const at = boundaryAtOfLine(lines[i]);
+    if (at) return { boundaryAt: at, scannedSize, size };
+  }
+  return { boundaryAt: 0, scannedSize, size };
 }
 
 // Find the newest compaction recorded in the session transcript, as epoch ms (0 if none).
@@ -576,35 +640,7 @@ export async function detectLatestCompactBoundaryAt(transcriptPath, { tailBytes 
     return 0;
   }
   try {
-    const stat = await fs.stat(transcriptPath);
-    if (!stat.isFile() || stat.size === 0) {
-      return 0;
-    }
-    const start = Math.max(0, stat.size - tailBytes);
-    const length = stat.size - start;
-    const buffer = Buffer.allocUnsafe(length);
-    const handle = await fs.open(transcriptPath, 'r');
-    let text;
-    try {
-      const { bytesRead } = await handle.read(buffer, 0, length, start);
-      text = buffer.toString('utf8', 0, bytesRead);
-    } finally {
-      await handle.close();
-    }
-    const lines = text.split('\n');
-    if (start > 0) lines.shift(); // a tail read can split the first line
-    for (let i = lines.length - 1; i >= 0; i -= 1) {
-      const line = lines[i];
-      if (!line.includes('compact_boundary')) continue;
-      try {
-        const entry = JSON.parse(line);
-        if (entry?.type === 'system' && entry?.subtype === 'compact_boundary') {
-          const at = Date.parse(entry.timestamp ?? '');
-          if (Number.isFinite(at)) return at;
-        }
-      } catch { /* not a usable boundary line */ }
-    }
-    return 0;
+    return (await scanCompactBoundary(transcriptPath, { tailBytes, fromOffset: 0 })).boundaryAt;
   } catch {
     return 0;
   }
@@ -616,28 +652,70 @@ export async function detectLatestCompactBoundaryAt(transcriptPath, { tailBytes 
 // history that was already summarised away and the hard-cap gate bricks a healthy
 // session. Callers must persist when reset=true, or the reset would re-fire (and
 // zero the counter) on every call.
+//
+// The probe is incremental: it remembers how many bytes were already scanned
+// (`scannedSize`), so an unchanged transcript costs one stat and a grown one only reads the
+// delta. `probed: true` tells the caller to persist; it is raised only on a meaningful change
+// (new path, new boundary, full rescan, or >= persistDeltaBytes unpersisted bytes scanned).
 export async function syncCompactPressureStateWithTranscript(
   rawState = null,
   config = {},
   transcriptPath = '',
-  { now = Date.now(), probeTtlMs = TRANSCRIPT_BOUNDARY_PROBE_TTL_MS } = {},
+  { now = Date.now(), probeTtlMs = TRANSCRIPT_BOUNDARY_PROBE_TTL_MS, persistDeltaBytes = PROBE_PERSIST_DELTA_BYTES } = {},
 ) {
   const normalizedPath = typeof transcriptPath === 'string' ? transcriptPath.trim() : '';
   const previousProbe = normalizeTranscriptProbe(rawState?.transcriptBoundaryProbe);
-  // A process-persistent, session-scoped cache avoids rereading/parsing up to 4MB for every
+  const samePath = Boolean(previousProbe) && previousProbe.path === normalizedPath;
+  // A process-persistent, session-scoped cache avoids rereading/parsing the transcript for every
   // mutation during a tool burst. It keys on the path (not just time) so a resumed/new
   // transcript always scans immediately. The short TTL is deliberately only a performance
   // coalescing window; PreCompact remains the immediate source of truth.
-  const probeFresh = previousProbe
-    && previousProbe.path === normalizedPath
+  const probeFresh = samePath
     && now - previousProbe.checkedAt >= 0
     && now - previousProbe.checkedAt < probeTtlMs;
-  const boundaryAt = probeFresh
-    ? previousProbe.boundaryAt
-    : await detectLatestCompactBoundaryAt(normalizedPath);
-  const probe = probeFresh
-    ? previousProbe
-    : { path: normalizedPath, checkedAt: now, boundaryAt };
+
+  let boundaryAt;
+  let probe;
+  let probed;
+  if (probeFresh) {
+    boundaryAt = previousProbe.boundaryAt;
+    probe = previousProbe;
+    probed = false;
+  } else {
+    // `persistedScannedSize` is the scannedSize loaded from disk via rawState: the gate only
+    // persists when probed is true, so this bounds the delta a later process must re-read.
+    const persistedScannedSize = samePath ? previousProbe.scannedSize : null;
+    try {
+      const incremental = persistedScannedSize !== null;
+      let size = 0;
+      if (incremental) {
+        ({ size } = await fs.stat(normalizedPath));
+      }
+      if (incremental && size === persistedScannedSize) {
+        // Nothing new since the persisted probe: reuse, no read.
+        boundaryAt = previousProbe.boundaryAt;
+        probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: persistedScannedSize };
+        probed = false;
+      } else if (incremental && size > persistedScannedSize) {
+        const scan = await scanCompactBoundary(normalizedPath, { fromOffset: persistedScannedSize });
+        boundaryAt = scan.boundaryAt || previousProbe.boundaryAt;
+        probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: scan.scannedSize };
+        probed = boundaryAt !== previousProbe.boundaryAt
+          || scan.scannedSize - persistedScannedSize >= persistDeltaBytes;
+      } else {
+        // New path, no prior scannedSize (legacy record) or truncation/rotation: full tail scan.
+        const scan = await scanCompactBoundary(normalizedPath, { fromOffset: 0 });
+        boundaryAt = scan.boundaryAt;
+        probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: scan.scannedSize };
+        probed = true;
+      }
+    } catch {
+      // stat/open/read failure: keep the previous boundary for the same path, else 0.
+      boundaryAt = samePath ? previousProbe.boundaryAt : 0;
+      probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: persistedScannedSize };
+      probed = !samePath;
+    }
+  }
   const accounted = finiteNumber(rawState?.lastCompactBoundaryAt, 0);
   if (!boundaryAt || boundaryAt <= accounted) {
     return {
@@ -645,7 +723,7 @@ export async function syncCompactPressureStateWithTranscript(
         ? { ...rawState, transcriptBoundaryProbe: probe }
         : rawState,
       reset: false,
-      probed: !probeFresh,
+      probed,
     };
   }
   return {
@@ -655,7 +733,7 @@ export async function syncCompactPressureStateWithTranscript(
       transcriptBoundaryProbe: probe,
     },
     reset: true,
-    probed: !probeFresh,
+    probed,
   };
 }
 

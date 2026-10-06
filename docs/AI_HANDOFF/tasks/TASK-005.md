@@ -83,3 +83,63 @@ No lint/typecheck script exists in `package.json` (stated, not omitted).
 - When `probed: false` the returned `state` still carries the updated in-memory probe (new `scannedSize`, `boundaryAt`), but the gate will not persist it; the next process re-reads the delta from the last **persisted** `scannedSize`, bounded by `persistDeltaBytes` + one call's growth, and capped by `tailBytes`.
 - Evidence: transcripts in `~/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit/` reach 84 MB; gate 100–109 ms without transcript vs 111–127 ms with it.
 
+
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: (pre-fix code, `yarn vitest run tests/hooks/transcriptProbeIncremental.test.js`; 6 failed / 2 passed. Case 1 regression fails with `expected true to be false` on `probed`.)
+```
+yarn run v1.22.22
+$ /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-005/node_modules/.bin/vitest run tests/hooks/transcriptProbeIncremental.test.js
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-005
+ ❯ tests/hooks/transcriptProbeIncremental.test.js (8 tests | 6 failed) 19ms
+   × incremental transcript boundary probe (FR-005) > unchanged transcript size past the TTL → no read and probed false 10ms
+     → expected true to be false // Object.is equality
+   × incremental transcript boundary probe (FR-005) > a boundary appended after the last probe is detected on the next call by scanning only the delta 3ms
+     → expected undefined to be 1048677 // Object.is equality
+   × incremental transcript boundary probe (FR-005) > transcript smaller than scannedSize triggers a full tail rescan 2ms
+     → expected undefined to be 8244 // Object.is equality
+   × incremental transcript boundary probe (FR-005) > a probe without scannedSize does one full scan then goes incremental 1ms
+     → expected undefined to be 32976 // Object.is equality
+   × incremental transcript boundary probe (FR-005) > a trailing line without newline is not counted as scanned and a boundary completed later is detected 1ms
+     → expected undefined to be 4122 // Object.is equality
+   × incremental transcript boundary probe (FR-005) > growth below persistDeltaBytes without a new boundary returns probed false; at/above it returns probed true 1ms
+     → expected true to be false // Object.is equality
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  tests/hooks/transcriptProbeIncremental.test.js > incremental transcript boundary probe (FR-005) > unchanged transcript size past the TTL → no read and probed false
+AssertionError: expected true to be false // Object.is equality
+- Expected
++ Received
+- false
++ true
+ ❯ tests/hooks/transcriptProbeIncremental.test.js:45:27
+     43|     const openSpy = vi.spyOn(fsp, 'open');
+     44|     const second = await sync(first.state, file, { now: T0 + 60_000 });
+     45|     expect(second.probed).toBe(false);
+       |                           ^
+     46|     expect(second.reset).toBe(false);
+     47|     expect(second.state.transcriptBoundaryProbe.boundaryAt).toBe(bound…
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+ FAIL  tests/hooks/transcriptProbeIncremental.test.js > incremental transcript boundary probe (FR-005) > a boundary appended after the last probe is detected on the next call by scanning only the delta
+AssertionError: expected undefined to be 1048677 // Object.is equality
+- Expected: 
+1048677
++ Received: 
+undefined
+ ❯ tests/hooks/transcriptProbeIncremental.test.js:56:24
+     54|     const first = await sync({}, file);
+     55|     const fromOffset = first.state.transcriptBoundaryProbe.scannedSize;
+```
+Verification Output:
+```
+$ yarn vitest run tests/hooks/transcriptProbeIncremental.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/compactThresholdHook.test.js tests/hooks/c23LaneAFixes.test.js tests/core/compactRuntimeParity.test.js tests/core/compactThreshold.test.js tests/hooks/contextWindowGuard.test.js
+ Test Files  7 passed (7)
+      Tests  146 passed (146)
+$ cp template_project/.claude/ukit/runtime/compact-threshold.mjs .claude/ukit/runtime/compact-threshold.mjs && cmp ...
+cmp exit 0
+```
+(First run before copying the gitignored hook twins .claude/hooks/context-hardcap-gate.sh and context-window-guard.sh into the fresh worktree: 2 mirror-parity tests failed with ENOENT only because the twins were absent; after the cp they pass, 146/146.)
+Status: PASS
+Note: Files changed: template_project/.claude/ukit/runtime/compact-threshold.mjs, tests/hooks/transcriptProbeIncremental.test.js. `scanCompactBoundary` throws on stat/open/read failure (non-file/empty returns zeros); `detectLatestCompactBoundaryAt` and `syncCompactPressureStateWithTranscript` catch. persistedScannedSize = previousProbe.scannedSize from rawState (reviewer note 4). Stat-failure on same path returns probed false (new path: true). Milestone commits on handoff/task-005.

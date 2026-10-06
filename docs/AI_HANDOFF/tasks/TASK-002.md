@@ -30,7 +30,8 @@ Copy-only, not source edits (gitignored installed twins): `.claude/ukit/runtime/
 
 ## Progress
 
-(none yet)
+- 2026-10-06T23:08:00+07:00 · milestone: RED sweepScanWindow tests · last-green: none · files: tests/liveness/sweepScanWindow.test.js · drift: none
+- 2026-10-06T23:08:00+07:00 · milestone: rotating scan window in 5 sweeps (GREEN) · last-green: 8 suites / 337 tests pass · files: template_project/.claude/ukit/runtime/hook-telemetry.mjs, template_project/.claude/ukit/runtime/execution-ledger.mjs, template_project/.claude/ukit/runtime/hook-payload-store.mjs, template_project/.omp/hooks/pre/ukit-bridge.js, tests/liveness/sweepScanWindow.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -85,3 +86,45 @@ No lint/typecheck script exists in `package.json` (stated, not omitted).
 - Size dismissal: four runtime files is above the usual single-file slice, but every edit is the identical ~5-line loop change plus option forwarding with one shared test file; splitting would create four tasks sharing one test file and one contract. Validator result 2026-10-06: `VERDICT: needs_breakdown` / `REASON: target-file-count: 5 target files exceeds maxTargetFiles=3` — **dismissed** for the reason above (one mechanical contract, ~5 lines per file, one test file; a split would only add review overhead and a shared-test-file collision).
 - Telemetry evidence: 201 files / 28 MB; 45 files > 14 d; per-file cap 512 KB so the dir can reach ~100 MB while still holding expired files.
 
+
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: (pre-fix code, `yarn vitest run tests/liveness/sweepScanWindow.test.js`; 10 failed | 31 passed; each failure is `AssertionError: expected 0 to be greater than or equal to 1` i.e. removed === 0)
+```
+   1       Tests  10 failed | 31 passed (41)
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > FR-002 rotating scan window > 'exec-ledger': removes an expired file that sorts after the first maxEntries names
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > FR-002 rotating scan window > 'omp hook-errors': removes an expired file that sorts after the first maxEntries names
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > FR-002 rotating scan window > 'payload async': removes an expired file that sorts after the first maxEntries names
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > FR-002 rotating scan window > 'payload sync': removes an expired file that sorts after the first maxEntries names
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > FR-002 rotating scan window > 'telemetry': removes an expired file that sorts after the first maxEntries names
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > exec-ledger protections hold under the window > maxEntries 128: never removes receipt-protected names nor files younger than 24h under count cap
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > maybe* wrappers forward random to the sweep > maybeSweepExecLedgerDir
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > maybe* wrappers forward random to the sweep > maybeSweepStalePayloads
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > maybe* wrappers forward random to the sweep > maybeSweepStalePayloadsAsync
+   1  FAIL  tests/liveness/sweepScanWindow.test.js > maybe* wrappers forward random to the sweep > maybeSweepTelemetryDir
+   1 AssertionError: expected 0 to be greater than 0
+   6 AssertionError: expected 0 to be greater than or equal to 1
+   1 ⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+```
+Verification Output:
+```
+$ yarn vitest run tests/liveness/sweepScanWindow.test.js tests/liveness/c22SweepCountCap.test.js tests/liveness/laneBBounds.test.js tests/liveness/hangScenarios.test.js tests/hooks/hookTelemetry.test.js tests/hooks/executionLedgerCli.test.js tests/hooks/ompHookBridge.test.js tests/hooks/task008StagingSessionCodex.test.js
+ ✓ tests/hooks/ompHookBridge.test.js (123 tests)
+ ✓ tests/liveness/hangScenarios.test.js (20 tests)
+ ✓ tests/hooks/task008StagingSessionCodex.test.js (12 tests)
+ ✓ tests/hooks/hookTelemetry.test.js (21 tests)
+ ✓ tests/liveness/laneBBounds.test.js (16 tests)
+ ✓ tests/liveness/sweepScanWindow.test.js (41 tests)
+ ✓ tests/hooks/executionLedgerCli.test.js (98 tests)
+ ✓ tests/liveness/c22SweepCountCap.test.js (6 tests)
+ Test Files  8 passed (8)
+      Tests  337 passed (337)
+EXIT 0
+$ cp+cmp twins (hook-telemetry.mjs, execution-ledger.mjs, hook-payload-store.mjs)  -> twins1 ok
+$ cp+cmp .omp/hooks/pre/ukit-bridge.js -> cmp exit 0
+```
+Status: PASS
+Note: Worktree had no gitignored installed twins, so the first verification run failed only the live/template bridge parity test in ompHookBridge.test.js (ENOENT); after the task's own cp/cmp step (mkdir -p of .claude/ukit/runtime and .omp/hooks/pre first) the full run passed. Twins are gitignored and not committed; orchestrator must copy the 4 template files to the main checkout twins. Design: eligibleNames filtered first in payload sweeps too (so foreign names do not consume the window); `scanned` there now counts eligible names only. Window = start from clamped finite random() (0 if non-finite), min(maxEntries, L) names, circular. Test files only modified: new tests/liveness/sweepScanWindow.test.js (41 tests incl. NaN/1/-1/Infinity random, missing dir, ledger protections at maxEntries 1000 and 128, 4 maybe* wrappers).

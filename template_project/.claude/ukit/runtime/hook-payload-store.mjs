@@ -195,6 +195,7 @@ export async function sweepStalePayloadsAsync(dir, {
   now = Date.now,
   maxAgeMs = SWEEP_MAX_AGE_MS,
   maxEntries = SWEEP_MAX_ENTRIES,
+  random = Math.random,
 } = {}) {
   let names;
   try {
@@ -203,12 +204,18 @@ export async function sweepStalePayloadsAsync(dir, {
     return { sampled: true, scanned: 0, removed: 0 };
   }
   const cutoff = now() - maxAgeMs;
+  const eligibleNames = names.filter((name) => name.endsWith('.json') || name.endsWith('.tmp'));
+  // FR-002 (BUG-2): scan a circular window of at most maxEntries names from a
+  // random start so files past the first maxEntries are eventually pruned.
+  const total = eligibleNames.length;
+  const rawStart = total > maxEntries ? Math.floor(random() * total) : 0;
+  const start = Number.isFinite(rawStart) ? Math.min(total - 1, Math.max(0, rawStart)) : 0;
+  const limit = Math.min(maxEntries, total);
   let scanned = 0;
   let removed = 0;
-  for (const name of names) {
-    if (scanned >= maxEntries) break;
+  for (let i = 0; i < limit; i += 1) {
+    const name = eligibleNames[(start + i) % total];
     scanned += 1;
-    if (!name.endsWith('.json') && !name.endsWith('.tmp')) continue;
     const filePath = path.join(dir, name);
     try {
       if ((await fsp.stat(filePath)).mtimeMs < cutoff) {
@@ -234,7 +241,7 @@ export async function maybeSweepStalePayloadsAsync(dir, {
 } = {}) {
   const p = Number.isFinite(probability) ? Math.min(1, Math.max(0, probability)) : sweepProbabilityFromEnv();
   if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
-  return sweepStalePayloadsAsync(dir, { now, maxAgeMs, maxEntries });
+  return sweepStalePayloadsAsync(dir, { now, maxAgeMs, maxEntries, random });
 }
 
 // sweepStalePayloads(dir, {now, maxAgeMs, maxEntries}) -> {sampled, scanned, removed}
@@ -247,6 +254,7 @@ export function sweepStalePayloads(dir, {
   now = Date.now,
   maxAgeMs = SWEEP_MAX_AGE_MS,
   maxEntries = SWEEP_MAX_ENTRIES,
+  random = Math.random,
 } = {}) {
   let names;
   try {
@@ -255,12 +263,18 @@ export function sweepStalePayloads(dir, {
     return { sampled: true, scanned: 0, removed: 0 };
   }
   const cutoff = now() - maxAgeMs;
+  const eligibleNames = names.filter((name) => name.endsWith('.json') || name.endsWith('.tmp'));
+  // FR-002 (BUG-2): scan a circular window of at most maxEntries names from a
+  // random start so files past the first maxEntries are eventually pruned.
+  const total = eligibleNames.length;
+  const rawStart = total > maxEntries ? Math.floor(random() * total) : 0;
+  const start = Number.isFinite(rawStart) ? Math.min(total - 1, Math.max(0, rawStart)) : 0;
+  const limit = Math.min(maxEntries, total);
   let scanned = 0;
   let removed = 0;
-  for (const name of names) {
-    if (scanned >= maxEntries) break;
+  for (let i = 0; i < limit; i += 1) {
+    const name = eligibleNames[(start + i) % total];
     scanned += 1;
-    if (!name.endsWith('.json') && !name.endsWith('.tmp')) continue;
     const filePath = path.join(dir, name);
     try {
       if (fs.statSync(filePath).mtimeMs < cutoff) {
@@ -287,5 +301,5 @@ export function maybeSweepStalePayloads(dir, {
 } = {}) {
   const p = Number.isFinite(probability) ? Math.min(1, Math.max(0, probability)) : sweepProbabilityFromEnv();
   if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
-  return sweepStalePayloads(dir, { now, maxAgeMs, maxEntries });
+  return sweepStalePayloads(dir, { now, maxAgeMs, maxEntries, random });
 }

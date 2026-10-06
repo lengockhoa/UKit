@@ -1771,7 +1771,18 @@ export async function runRouteDecisionShadow({
 
   let result = null;
   const startedAt = now();
+  // FR-004: skip the CLI spawn while the persisted decision circuit is open
+  // (half-open does not skip — the CLI claims the probe). Any failure = closed.
+  let circuitOpen = false;
   try {
+    const { isDecisionCircuitOpen } = await import('./unic-decision.mjs');
+    circuitOpen = isDecisionCircuitOpen(rootDir, { config, now }) === true;
+  } catch {
+    circuitOpen = false;
+  }
+  if (circuitOpen) {
+    result = { status: 'unavailable', fallbackCode: 'circuit-open' };
+  } else try {
     const spawned = spawnImpl(
       process.execPath,
       [cliPath, '--root', rootDir],

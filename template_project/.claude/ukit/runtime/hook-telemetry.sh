@@ -17,10 +17,21 @@
 # without adding a node spawn to the hot path — and trap
 # ukit_hook_telemetry_finish on EXIT themselves.
 #
+# BUG-3 (TASK-003): inside hook-chain-runner.mjs the runner is the single
+# telemetry owner — it times every step and writes the hook-latency row itself.
+# It exports UKIT_HOOK_TELEMETRY_BY_RUNNER=1 to each child; when that marker is
+# 1 this file stays unarmed (UKIT_TEL_ARMED=0) and arm/finish return at once —
+# no mktemp, no node, no sleep watchdog. Direct invocations (Codex direct hooks,
+# debug runs) carry no marker and behave exactly as before.
+#
 # Missing runtime (pre-install tree) simply leaves telemetry off: wrappers
 # source this file with `|| true` and the armed flag stays unset.
 
-UKIT_TEL_ARMED=1
+if [ "${UKIT_HOOK_TELEMETRY_BY_RUNNER:-}" = "1" ]; then
+  UKIT_TEL_ARMED=0
+else
+  UKIT_TEL_ARMED=1
+fi
 UKIT_TEL_HOOK="$(basename "${BASH_SOURCE[1]:-$0}")"
 UKIT_TEL_RUNTIME_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UKIT_TEL_START_FILE=""
@@ -52,6 +63,7 @@ ukit_tel_file_ms() {
 # one mktemp; a `node -e` clock read would cost ~30ms to measure milliseconds.
 # Always returns 0 — an unarmed hook must behave exactly like an unmeasured one.
 ukit_hook_telemetry_arm() {
+  [ "${UKIT_TEL_ARMED:-}" = "1" ] || return 0
   UKIT_TEL_START_FILE="$(mktemp "${TMPDIR:-/tmp}/ukit-tel-start.XXXXXX" 2>/dev/null)" || {
     UKIT_TEL_START_FILE=""
     return 0
@@ -65,6 +77,7 @@ ukit_hook_telemetry_finish() {
   # captured it before its own conditionals could reset $?); $? is only the
   # fallback for direct debug invocation.
   local rc="${UKIT_TEL_RC:-$?}"
+  [ "${UKIT_TEL_ARMED:-}" = "1" ] || return 0
   command -v node >/dev/null 2>&1 || return 0
   # UKIT_INPUT_FILE is a plain shell variable (never exported), so the staged
   # payload path — and through it the envelope start mtime — is passed here

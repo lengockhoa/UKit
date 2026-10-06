@@ -160,6 +160,7 @@ export async function sweepExecLedgerDir(dir, {
   maxFiles = LEDGER_MAX_FILES,
   maxEntries = LEDGER_SWEEP_MAX_ENTRIES,
   maxRemovals = LEDGER_SWEEP_MAX_REMOVALS,
+  random = Math.random,
 } = {}) {
   let dirents;
   try {
@@ -178,9 +179,15 @@ export async function sweepExecLedgerDir(dir, {
     if (dirent.isFile()) eligibleNames.push(dirent.name);
   }
   const entries = [];
+  // FR-002 (BUG-2): scan a circular window of at most maxEntries names from a
+  // random start so files past the first maxEntries are eventually pruned.
+  const total = eligibleNames.length;
+  const rawStart = total > maxEntries ? Math.floor(random() * total) : 0;
+  const start = Number.isFinite(rawStart) ? Math.min(total - 1, Math.max(0, rawStart)) : 0;
+  const limit = Math.min(maxEntries, total);
   let scanned = 0;
-  for (const name of eligibleNames) {
-    if (scanned >= maxEntries) break;
+  for (let i = 0; i < limit; i += 1) {
+    const name = eligibleNames[(start + i) % total];
     scanned += 1;
     try {
       const stats = await fs.stat(path.join(dir, name));
@@ -258,7 +265,7 @@ export async function maybeSweepExecLedgerDir(dir, {
     ? Math.min(1, Math.max(0, probability))
     : ledgerSweepProbabilityFromEnv();
   if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
-  return { sampled: true, ...(await sweepExecLedgerDir(dir, options)) };
+  return { sampled: true, ...(await sweepExecLedgerDir(dir, { ...options, random })) };
 }
 
 function resumeIntentPath(projectRoot, sessionId) {

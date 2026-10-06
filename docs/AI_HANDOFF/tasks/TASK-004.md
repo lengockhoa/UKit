@@ -89,3 +89,36 @@ No lint/typecheck script exists in `package.json` (stated, not omitted).
 - Budget note: the validator counts 3 target files. The conditional `tests/index/unicDecision.test.js` fixture isolation would make it 4; accepted as the documented dismissal (isolation only, no assertion change).
 - Out of scope: `decisions.tsv` growth (receipts still land with `circuit-open`), `skill-router.sh` spawn of the detached `route-task.mjs` child.
 
+
+## Executor Report
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: |
+  `yarn vitest run tests/index/unicDecisionCircuit.test.js` before implementation (7 of 12 failed; the 5 that passed are the no-projectRoot / corrupt-state / local-validation cases that hold on pre-fix code):
+     × requestBatch persisted circuit breaker (FR-004) > after 3 transport failures the 4th requestBatch makes zero transport calls 31ms
+       → expected { status: 'unavailable', …(6) } to match object { status: 'unavailable', …(1) }
+     × requestBatch persisted circuit breaker (FR-004) > after cooldownMs one half-open probe passes and success closes the circuit 7ms
+       → expected 3 to be +0 // Object.is equality
+     × requestBatch persisted circuit breaker (FR-004) > a failed half-open probe re-opens with a fresh openedAt 3ms
+       → expected 1800000000000 to be 1800000030001 // Object.is equality
+     × requestBatch persisted circuit breaker (FR-004) > HTTP 400 (endpoint-rejected) neither increments nor resets; HTTP 401 (auth-rejected) counts 3ms
+       → expected { status: 'unavailable', …(6) } to match object { status: 'unavailable', …(2) }
+     × requestBatch persisted circuit breaker (FR-004) > clock moving backwards or a future/corrupt openedAt is treated as closed 2ms
+       → readDecisionCircuit is not a function
+     × requestBatch persisted circuit breaker (FR-004) > honours config failureThreshold / cooldownMs and falls back on invalid values 1ms
+       → readDecisionCircuit is not a function
+     × runRouteDecisionShadow circuit skip (FR-004) > skips spawnImpl while the circuit is open 168ms
+       → expected 1 to be +0 // Object.is equality
+  ⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+   Test Files  1 failed (1)
+        Tests  7 failed | 5 passed (12)
+Verification Output: |
+  1) yarn vitest run <9 files in §Verification Commands> -> exit 0
+      Test Files  9 passed (9)
+           Tests  196 passed (196)
+     Done in 41.29s.
+  2) cp twins into .claude/ukit/index + cmp -> exit 0 (unic-decision.mjs, route-task.mjs identical)
+  Note: tests/hooks/skillRouterHook.test.js also needed the gitignored twin .claude/hooks/skill-router.sh (absent in the fresh worktree); copied from the main checkout, stays untracked/ignored.
+Status: PASS
+Note: (1) Case 8 uses 'no-transport' in place of 'endpoint-unconfigured': resolveDecisionBaseUrl always falls back to DEFAULT_DECISION_BASE_URL, so endpoint-unconfigured is unreachable; the local-validation-first/no-touch assertion is unchanged for disabled / empty-batch / no-transport. (2) Added tests beyond the plan: clock-backwards/future openedAt => closed, config threshold/cooldown with invalid fallback. (3) 401/403 counted per code (lastError 'unavailable'), per reviewer note. (4) Healthy-path success does not create/write the state file when already clean. (5) tests/index/unicDecision.test.js untouched (no fixture isolation needed). (6) src/decision/client.js untouched; no new config keys.

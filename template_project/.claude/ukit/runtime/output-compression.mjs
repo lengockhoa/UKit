@@ -455,6 +455,7 @@ export async function sweepTeeCache(dir, {
   maxFiles = TEE_MAX_FILES,
   maxEntries = TEE_SWEEP_MAX_ENTRIES,
   maxRemovals = TEE_SWEEP_MAX_REMOVALS,
+  random = Math.random,
 } = {}) {
   let dirents;
   try {
@@ -478,8 +479,17 @@ export async function sweepTeeCache(dir, {
   const cutoff = now() - maxAgeMs;
   const entries = [];
   let scanned = 0;
-  for (const name of eligibleNames) {
-    if (scanned >= maxEntries) break;
+  // Circular window at a random start so expired files beyond the first
+  // maxEntries readdir names are still reached (BUG-1: the head slice never
+  // age-pruned the tail). Non-finite random() falls back to start 0.
+  const L = eligibleNames.length;
+  const r = random();
+  const start = L > maxEntries
+    ? Math.min(L - 1, Math.max(0, Math.floor((Number.isFinite(r) ? r : 0) * L)))
+    : 0;
+  const windowSize = Math.min(maxEntries, L);
+  for (let i = 0; i < windowSize; i += 1) {
+    const name = eligibleNames[(start + i) % L];
     scanned += 1;
     try {
       const stats = await fs.stat(path.join(dir, name));
@@ -516,7 +526,7 @@ export async function maybeSweepTeeCache(dir, {
     ? Math.min(1, Math.max(0, probability))
     : teeSweepProbabilityFromEnv();
   if (random() >= p) return { sampled: false, scanned: 0, removed: 0 };
-  return sweepTeeCache(dir, options);
+  return sweepTeeCache(dir, { ...options, random });
 }
 
 async function persistRawOutput(projectRoot, {

@@ -296,6 +296,13 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
       // (ask + exit 2). Under --emit-verdict the runner replays the direct
       // Claude contract (deny + exit 0), so children must NOT see it.
       ...(chainMarker ? { UKIT_HOOK_CHAIN_RUNNER: '1' } : {}),
+      // BUG-3 (TASK-003): the runner owns hook-latency rows for every chained
+      // step (see recordHookTiming below). This marker keeps hook-telemetry.sh
+      // unarmed in `.sh` children so they spawn no `--finish` node/sleep.
+      // Distinct from UKIT_HOOK_CHAIN_RUNNER, which is withheld under
+      // --emit-verdict; this one is set in both modes. Direct invocations
+      // (no runner) never see it and stay armed.
+      UKIT_HOOK_TELEMETRY_BY_RUNNER: '1',
     };
     const stepDeadlineMs = Math.min(childBudgetsMs[scriptIndex], remainingMs);
     // TASK-001: `.mjs` args run in-proc via runHook(ctx); `.sh` stays a child
@@ -350,21 +357,21 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
       elapsedMs: Date.now() - childStartedAt,
     });
 
-    // TASK-001 (FR-003): `.sh` children write their own hook-latency row via
-    // hook-telemetry.sh --finish; in-proc `.mjs` steps cannot — the runner
-    // emits the equivalent row per module step (hook = basename incl. `.mjs`).
-    if (scriptPath.endsWith('.mjs')) {
-      recordHookTiming({
-        projectRoot,
-        sessionId: payload?.session_id,
-        event: payload?.hook_event_name || null,
-        tool: payload?.tool_name || null,
-        toolUseId: payload?.tool_use_id || null,
-        hook: scriptName,
-        elapsedMs: Date.now() - childStartedAt,
-        outcome: failureKind,
-      });
-    }
+    // TASK-001 (FR-003) / TASK-003 (BUG-3): the runner is the single telemetry
+    // owner for every chained step. `.mjs` steps run in-proc and cannot write
+    // their own row; `.sh` children are told via UKIT_HOOK_TELEMETRY_BY_RUNNER
+    // not to spawn hook-telemetry.mjs --finish. One row per step, hook =
+    // basename incl. extension; elapsedMs includes bash start-up.
+    recordHookTiming({
+      projectRoot,
+      sessionId: payload?.session_id,
+      event: payload?.hook_event_name || null,
+      tool: payload?.tool_name || null,
+      toolUseId: payload?.tool_use_id || null,
+      hook: scriptName,
+      elapsedMs: Date.now() - childStartedAt,
+      outcome: failureKind,
+    });
 
     // B1 (TASK-001, SPEC §FR-001): under `--emit-verdict` a child that emits a
     // `hookSpecificOutput` permission decision owns the verdict even at exit 0
