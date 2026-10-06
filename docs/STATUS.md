@@ -131,6 +131,12 @@ longer fall to `minimal` (gpt-6-luna 400 class fixed).
 - DONE 3.4.15: `hook-chain-runner.mjs` no longer replaces a real exit-2 gate block with "chain broke before fail-closed gate(s) ran". Root cause of handoff-planner blind retries (Write blocked by handoff-model-guard: no PLANNER_MODEL in PLAN.md → reason hidden).
 - TODO (not started): circuit breaker for repeated identical blocks/spawns — same agent type respawned >N times after a block/"stopped by Claude" should halt and surface the block reason to the user instead of continuing; Handoff Stop gate ("Next:" auto-continue) should stop after K consecutive no-progress turns (no Edit/Write landed, same block). Check handoff-planner prompt: write PLAN.md with PLANNER_MODEL first.
 
+## 2026-10-06 — 3.4.18 shipped (loop breaker + shell mask); worktree audit closed
+- DONE 3.4.18: block-breaker.mjs (3rd identical PreToolUse refusal → stop/report-verbatim directive), read-only `node -e`/`python3 -c`/jq no longer a "shell write" in create-scope guard, planner/handoff-create no-retry + no-worktree contract. Parity npm/git/GitHub verified.
+- CLOSED TODO A: real `git worktree add` repro against every Edit|Write and Bash PreToolUse hook (protect-files, stale-spec-guard, pre-edit-backup, skill-router, auto-allow-bash, block-dangerous, verification-guard, handoff-model-guard, context-hardcap-gate): none block worktree paths or `git worktree add/remove/prune/list`; the only worktree bug was the create-scope guard (3.4.16).
+- CLOSED TODO B: Stop-gate no-progress release already exists (stop-coordinator `maxStalledBlocks` + crash-streak cap); breaker + planner prompt shipped in 3.4.18.
+- OPEN: 4vn Claude Code transcript audit for any other recurring block reason (agent was stopped before reporting).
+
 ## 2026-10-06 — 3.4.17 shipped (skeleton task amendment)
 - DONE 3.4.17: model gate no longer blocks planner edits to existing TASK files with a skeleton Executor Report/Reviewer Verdict; blocks only when the phase section gains real content without a valid model. Test: tests/hooks/taskSkeletonAmendment.test.js. npm/git/GitHub parity verified.
 - PARKED: `git stash` "agent-partial-3.4.17" holds an unverified stopped-agent draft (shellWriteHit interpreter masking so `node -e`/`python3 -c` read-only analysis isn't flagged as a shell write, block-breaker.mjs circuit breaker, planner prompt). Pop, test, then ship as 3.4.18 (TODO B).
