@@ -2,6 +2,17 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.17 - 2026-10-06
+
+**Planners can revise an unimplemented task that still carries the skeleton Executor Report.**
+`handoff-model-guard.sh` blocked every Edit/Write to an existing `TASK-xxx.md` whose
+`## Executor Report` (or `## Reviewer Verdict`) was still the Phase-2 skeleton, demanding
+`EXECUTOR_MODEL` — so `/ukit:handoff-create` could create a task but never amend it after
+plan review. The model gate now fires only when the phase section itself changes to real
+content; edits elsewhere, unchanged skeletons and inert placeholders (`Not started.`,
+`KEY: -`) pass. Real executor/reviewer reports without a valid model, lite-tier models and
+real-model demotion stay blocked. Regression: `tests/hooks/taskSkeletonAmendment.test.js`.
+
 ## 3.4.16 - 2026-10-05
 
 **Create-scope guard no longer blocks planner subagents running in a git worktree.**
