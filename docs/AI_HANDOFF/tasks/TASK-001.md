@@ -104,3 +104,23 @@ Verification Output: |
    cp: .claude/ukit/runtime/output-compression.mjs: No such file or directory  (exit 1) -- the gitignored installed twin does not exist in the worktree; orchestrator copies it in the main checkout.
 Status: PASS
 Note: Only the installed-twin cp/cmp could not run in the worktree (directory absent, gitignored); orchestrator must copy template runtime file to .claude/ukit/runtime/ and cmp. No test needs the twin. Window start formula per Discussion; random() called once per sweep (also when L <= maxEntries).
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5-5 (Claude Code / feature-implementer) — differs from reviewer, isolation OK
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN: PASS
+  command: yarn vitest run tests/liveness/teeSweepScanWindow.test.js tests/liveness/c22SweepCountCap.test.js tests/liveness/laneBBounds.test.js tests/core/outputCompression.test.js tests/hooks/outputCompressionHook.test.js ; cmp template_project/.claude/ukit/runtime/output-compression.mjs .claude/ukit/runtime/output-compression.mjs
+  result: 80 pass / 0 fail (5 files); cmp exit 0 (twin already synced; cp not re-run)
+TEST_PLAN_COVERAGE: all-followed (cases 1-7, runtime + src via describe.each; c22SweepCountCap.test.js unmodified and green)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/liveness/teeSweepScanWindow.test.js:43-55 — RED for case 1 depends on APFS returning readdir names alphabetically (a* before z*); on Linux ext4 (hash order) / tmpfs (reverse-creation order) the pre-fix head slice would already include z* files, so the test passes on pre-fix code there. Add an order-independent assertion, e.g. two identical fixtures swept with random 0 vs 0.5 must remove different name sets (pre-fix ignores random → identical). Post-fix assertions remain robust on all filesystems.
+    - template_project/.claude/ukit/runtime/output-compression.mjs:445 — signature comment `sweepTeeCache(dir, {now, maxAgeMs, maxFiles, maxEntries, maxRemovals})` omits the new `random` option; add it.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fix logic verified: start clamped to [0, L-1], non-finite random → 0, windowSize = min(maxEntries, L), no duplicate stats on wrap; runtime and src diffs are byte-identical; prod callers use defaults. Re-running case 1 against pre-fix code in a temp worktree was refused by the UKit dangerous-command hook, so RED was confirmed analytically (pre-fix loop stats a0000..a0127 only on APFS → removed 0) plus the executor's concrete RED_OUTPUT.

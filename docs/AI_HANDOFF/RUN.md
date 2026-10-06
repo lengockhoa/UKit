@@ -1,8 +1,8 @@
 Command: handoff-fullstack
 Goal: Find and fix 5 bugs, prioritising causes of UKit slowness / high resource use (hooks, index refresh, runtime scans).
 Base: main
-Phase: I4
-Cursor: wave 1 done — TASK-001..005 PASS, copied back, twins synced, worktrees deleted; full yarn test running once (/tmp/c95-fulltest.log)
-Next: when full test passes → commit wave 1 → R1/R2 reviewers (batches of 2, code-reviewer) per pending_review task
+Phase: R4.5
+Cursor: reviews done — TASK-001..004 approved/approved_minor (INDEX done); TASK-005 changes_requested (non-integer persisted scannedSize throws → probe stuck); fix round 1 starting
+Next: R4.5 round 1 — feature-implementer on TASK-005 in fresh worktree; copy back + twin sync; commit; re-review TASK-005 only; then R5 push + Phase F
 ExitPredicate: all(index:all-done, git:clean)
 QuietScans: 0/2

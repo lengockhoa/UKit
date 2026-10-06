@@ -566,7 +566,9 @@ function normalizeTranscriptProbe(value) {
   if (!value || typeof value !== 'object' || typeof value.path !== 'string' || !value.path) return null;
   const checkedAt = finiteNumber(value.checkedAt, 0);
   if (!(checkedAt > 0)) return null;
-  const scannedSize = Number.isFinite(value.scannedSize) && value.scannedSize >= 0 ? value.scannedSize : null;
+  // Only a non-negative safe integer is a usable byte offset; anything else (fractional, NaN,
+  // negative, string) is treated as 'no scannedSize' so the next probe does one full scan.
+  const scannedSize = Number.isSafeInteger(value.scannedSize) && value.scannedSize >= 0 ? value.scannedSize : null;
   return { path: value.path, checkedAt, boundaryAt: finiteNumber(value.boundaryAt, 0), scannedSize };
 }
 
@@ -594,7 +596,7 @@ export async function scanCompactBoundary(transcriptPath, { tailBytes = BOUNDARY
   if (!stat.isFile() || size === 0) {
     return { boundaryAt: 0, scannedSize: 0, size };
   }
-  const requested = Number.isFinite(fromOffset) && fromOffset >= 0 && fromOffset <= size ? fromOffset : 0;
+  const requested = Number.isSafeInteger(fromOffset) && fromOffset >= 0 && fromOffset <= size ? fromOffset : 0;
   const start = Math.max(requested, size - tailBytes);
   // One extra leading byte tells whether `start` sits on a line boundary.
   const readStart = start > 0 ? start - 1 : 0;
@@ -608,6 +610,11 @@ export async function scanCompactBoundary(transcriptPath, { tailBytes = BOUNDARY
     await handle.close();
   }
   const data = buffer.subarray(0, bytesRead);
+  // A delta scan must start on a line boundary (scannedSize sits just past a `\n`). If the
+  // byte before it is not `\n`, the file was replaced at the same path: rescan from the top.
+  if (requested > 0 && start === requested && data.length > 0 && data[0] !== 0x0a) {
+    return scanCompactBoundary(transcriptPath, { tailBytes, fromOffset: 0 });
+  }
   let begin = 0;
   let leadingPartialOnly = false;
   if (start > 0 && data.length > 0 && data[0] !== 0x0a) {
@@ -685,36 +692,55 @@ export async function syncCompactPressureStateWithTranscript(
     // `persistedScannedSize` is the scannedSize loaded from disk via rawState: the gate only
     // persists when probed is true, so this bounds the delta a later process must re-read.
     const persistedScannedSize = samePath ? previousProbe.scannedSize : null;
-    try {
-      const incremental = persistedScannedSize !== null;
-      let size = 0;
-      if (incremental) {
-        ({ size } = await fs.stat(normalizedPath));
-      }
-      if (incremental && size === persistedScannedSize) {
+    const fullScan = async () => {
+      const scan = await scanCompactBoundary(normalizedPath, { fromOffset: 0 });
+      return {
+        boundaryAt: scan.boundaryAt,
+        probe: { path: normalizedPath, checkedAt: now, boundaryAt: scan.boundaryAt, scannedSize: scan.scannedSize },
+        probed: true,
+      };
+    };
+    const incrementalScan = async () => {
+      const { size } = await fs.stat(normalizedPath);
+      if (size === persistedScannedSize) {
         // Nothing new since the persisted probe: reuse, no read.
-        boundaryAt = previousProbe.boundaryAt;
-        probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: persistedScannedSize };
-        probed = false;
-      } else if (incremental && size > persistedScannedSize) {
-        const scan = await scanCompactBoundary(normalizedPath, { fromOffset: persistedScannedSize });
-        boundaryAt = scan.boundaryAt || previousProbe.boundaryAt;
-        probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: scan.scannedSize };
-        probed = boundaryAt !== previousProbe.boundaryAt
-          || scan.scannedSize - persistedScannedSize >= persistDeltaBytes;
-      } else {
-        // New path, no prior scannedSize (legacy record) or truncation/rotation: full tail scan.
-        const scan = await scanCompactBoundary(normalizedPath, { fromOffset: 0 });
-        boundaryAt = scan.boundaryAt;
-        probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: scan.scannedSize };
-        probed = true;
+        const reused = previousProbe.boundaryAt;
+        return {
+          boundaryAt: reused,
+          probe: { path: normalizedPath, checkedAt: now, boundaryAt: reused, scannedSize: persistedScannedSize },
+          probed: false,
+        };
       }
-    } catch {
-      // stat/open/read failure: keep the previous boundary for the same path, else 0.
-      boundaryAt = samePath ? previousProbe.boundaryAt : 0;
-      probe = { path: normalizedPath, checkedAt: now, boundaryAt, scannedSize: persistedScannedSize };
-      probed = !samePath;
+      if (size < persistedScannedSize) return fullScan(); // truncation/rotation
+      const scan = await scanCompactBoundary(normalizedPath, { fromOffset: persistedScannedSize });
+      const merged = scan.boundaryAt || previousProbe.boundaryAt;
+      return {
+        boundaryAt: merged,
+        probe: { path: normalizedPath, checkedAt: now, boundaryAt: merged, scannedSize: scan.scannedSize },
+        probed: merged !== previousProbe.boundaryAt
+          || scan.scannedSize - persistedScannedSize >= persistDeltaBytes,
+      };
+    };
+    let result = null;
+    if (persistedScannedSize !== null) {
+      // Any incremental failure retries one full scan, so the gate decides exactly as a full
+      // re-read would; only if that fails too do we fall back to the previous boundary.
+      try { result = await incrementalScan(); } catch { result = null; }
     }
+    if (!result) {
+      try {
+        result = await fullScan();
+      } catch {
+        // stat/open/read failure: keep the previous boundary for the same path, else 0.
+        const kept = samePath ? previousProbe.boundaryAt : 0;
+        result = {
+          boundaryAt: kept,
+          probe: { path: normalizedPath, checkedAt: now, boundaryAt: kept, scannedSize: persistedScannedSize },
+          probed: !samePath,
+        };
+      }
+    }
+    ({ boundaryAt, probe, probed } = result);
   }
   const accounted = finiteNumber(rawState?.lastCompactBoundaryAt, 0);
   if (!boundaryAt || boundaryAt <= accounted) {

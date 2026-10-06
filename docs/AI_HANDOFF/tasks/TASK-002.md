@@ -128,3 +128,24 @@ $ cp+cmp .omp/hooks/pre/ukit-bridge.js -> cmp exit 0
 ```
 Status: PASS
 Note: Worktree had no gitignored installed twins, so the first verification run failed only the live/template bridge parity test in ompHookBridge.test.js (ENOENT); after the task's own cp/cmp step (mkdir -p of .claude/ukit/runtime and .omp/hooks/pre first) the full run passed. Twins are gitignored and not committed; orchestrator must copy the 4 template files to the main checkout twins. Design: eligibleNames filtered first in payload sweeps too (so foreign names do not consume the window); `scanned` there now counts eligible names only. Window = start from clamped finite random() (0 if non-finite), min(maxEntries, L) names, circular. Test files only modified: new tests/liveness/sweepScanWindow.test.js (41 tests incl. NaN/1/-1/Infinity random, missing dir, ledger protections at maxEntries 1000 and 128, 4 maybe* wrappers).
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5-5 (Claude Code / feature-implementer) — differs, isolation OK
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN: PASS
+  command: task §Verification Commands (8 vitest files) + cmp of 4 installed twins
+  result: 8 files / 337 pass / 0 fail; all 4 twins cmp-identical. RED reproduced independently: new test vs 21164f7e source in a temp worktree -> 10 failed / 31 passed, same failures as RED_OUTPUT.
+TEST_PLAN_COVERAGE: all-followed (cases 1-6; edge: NaN/1/-1/Infinity random, missing dir, ledger protections at maxEntries 128 and 1000)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - tests/liveness/sweepScanWindow.test.js:141-174 — "maybe* wrappers forward random" asserts only removed >= 1; if a wrapper dropped `random`, the inner Math.random window still hits the z-block ~70% of runs, so a forwarding regression shows up as a flake, not a deterministic failure. Assert the exact removed set for start=floor(0.9*240)=216 (z016..z039 -> removed === 24) instead.
+    - tests/liveness/sweepScanWindow.test.js:151 — `expect(expiredNames.size).toBe(40)` checks fixture size only (always true); drop it or replace with a removed-names-subset check as in case 1.
+    - tests/liveness/sweepScanWindow.test.js:84-92 — RED for case 1 depends on readdir returning a*** before z*** (true on APFS tmpdir, where it was reproduced); on hash-ordered filesystems (ext4 CI) pre-fix code may pass by chance. GREEN side is robust. Informational.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Diff limited to the scan loop, the `random` option and its forwarding; caps, ages, receipt protections, 24 h floor and sync/async shapes unchanged. Payload `scanned` now counts only eligible .json/.tmp names — safe: stat calls stay <= maxEntries (old code also skipped stat for foreign names), and no production code reads `scanned` (only tests assert <= maxEntries, still green).

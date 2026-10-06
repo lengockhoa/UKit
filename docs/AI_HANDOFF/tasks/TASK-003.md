@@ -211,3 +211,21 @@ Real PreToolUse `Edit|Write` chain probe (6 scripts from settings.json, `node` s
 - post-fix: 5 node spawns total, `--finish` = 0; rows by hook: the same 6 `.sh` rows (now written by the runner) + `hook-chain-runner`.
 Status: PASS
 Note: none blocking. (1) Under the shim, the direct-hook `--finish` child sometimes missed its default 250ms watchdog and dropped the row, so the test fixture sets UKIT_HOOK_TELEMETRY_TIMEOUT_MS=1000 (existing cap); the product default is untouched. (2) Conditional existing tests (chainTelemetryRowShape / hookStageTiming / hookChainModuleSteps) needed no changes. (3) `src/decision/client.js:548-551` comment not touched (out of scope; code followed). (4) The ompHookBridge live/template parity and hookChainConsolidation settings parity tests need ignored twins absent in a fresh worktree; they pass once the twins are staged.
+
+## Reviewer Verdict
+
+VERDICT: approved
+REVIEWER_MODEL: claude-opus-5-5
+EXECUTOR_MODEL: claude-sonnet-5-5
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN: PASS
+  command: task §Verification Commands (vitest 12-file list + `node --test tests/handoff/cycle42/perfFindings.test.js` + twin cp/cmp)
+  result: vitest 11 files / 218 pass / 0 fail; perfFindings 5 pass / 0 fail; twins cmp exit 0
+TEST_PLAN_COVERAGE: all-followed (cases 1-6; case 3 split into "0" and ""). RED re-proven independently: new test run against 21164f7e runtime in a detached worktree -> cases 1 and 5 fail (finish 1 vs 0; `by=` vs `by=1`), rest pass.
+FINDINGS:
+  critical: none
+  important: none
+  minor: none
+NEXT_STATUS_FOR_INDEX: approved
+NOTES: Real PreToolUse Edit|Write chain probe (6 .sh steps, node shim) re-run by reviewer: pre-fix 11 node spawns / 6 `--finish`, post-fix 5 / 0. Per-hook row counts and row keys are identical (1 row per step + 1 runner row, same buildTimingRow shape). Claude Code (--emit-verdict) and omp (bridge -> runner, chain-marker mode) both get runner-owned rows. Codex/direct runs never see the marker and stay armed; their code path is unchanged apart from the early-return guard. UKIT_HOOK_TELEMETRY_TIMEOUT_MS=1000 in the test hides no regression: the RED discriminator is the shim argv log, written before `exec`, so it does not depend on the watchdog. The setting only loosens the unchanged direct `--finish` path. The 250ms default can drop rows on a loaded host, but that weakness existed before this change and was not introduced here. Gate-first hooks (reinject-context/session-episode/auto-prune-bash) are chained in settings.json, so their own ARMED branches now go quiet inside chains. The runner row covers them and uses the payload session_id. Not a regression.

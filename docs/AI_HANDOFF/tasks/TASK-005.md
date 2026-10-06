@@ -143,3 +143,31 @@ cmp exit 0
 (First run before copying the gitignored hook twins .claude/hooks/context-hardcap-gate.sh and context-window-guard.sh into the fresh worktree: 2 mirror-parity tests failed with ENOENT only because the twins were absent; after the cp they pass, 146/146.)
 Status: PASS
 Note: Files changed: template_project/.claude/ukit/runtime/compact-threshold.mjs, tests/hooks/transcriptProbeIncremental.test.js. `scanCompactBoundary` throws on stat/open/read failure (non-file/empty returns zeros); `detectLatestCompactBoundaryAt` and `syncCompactPressureStateWithTranscript` catch. persistedScannedSize = previousProbe.scannedSize from rawState (reviewer note 4). Stat-failure on same path returns probed false (new path: true). Milestone commits on handoff/task-005.
+
+## Executor Report (fix round 1)
+EXECUTOR_TOOL: Claude Code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: feature-implementer
+RED_OUTPUT: (current code, `yarn vitest run tests/hooks/transcriptProbeIncremental.test.js`; 3 failed / 15 passed)
+```
+ ❯ tests/hooks/transcriptProbeIncremental.test.js (18 tests | 3 failed)
+   × ... > persisted scannedSize fractional 100.5 still detects a newly appended compact_boundary
+     → expected false to be true // Object.is equality
+   × ... > an incremental read that throws falls back to one full scan and still detects the new boundary
+     → expected "open" to be called 2 times, but got 1 times
+   × ... > a transcript replaced by a larger file with different content is fully rescanned
+     → expected false to be true // Object.is equality
+```
+(-1, NaN, numeric string, null, Infinity and scannedSize > file size already passed on the old code: the old Number.isFinite/>=0 check plus the `size < scannedSize` branch covered them; kept as regression guards. Only the fractional/throwing/replaced-file paths were RED.)
+Fix: `normalizeTranscriptProbe` and `scanCompactBoundary` accept only Number.isSafeInteger offsets >= 0; `syncCompactPressureStateWithTranscript` now retries ONE full scan (fromOffset 0, probed:true, probe self-heals) whenever the incremental path throws or yields no result, and only falls back to previous boundary / probed:!samePath if the full scan fails too; minor finding fixed trivially: a delta scan whose byte before scannedSize is not `\n` (file replaced at same path by a larger one) rescans from 0. Double-stat perf minor left alone.
+Verification Output:
+```
+$ yarn vitest run tests/hooks/transcriptProbeIncremental.test.js tests/hooks/contextHardcapGate.test.js tests/hooks/compactThresholdHook.test.js tests/hooks/c23LaneAFixes.test.js tests/core/compactRuntimeParity.test.js tests/core/compactThreshold.test.js tests/hooks/contextWindowGuard.test.js
+ Test Files  7 passed (7)
+      Tests  156 passed (156)
+$ cp template_project/.claude/ukit/runtime/compact-threshold.mjs .claude/ukit/runtime/compact-threshold.mjs && cmp ...
+cmp exit 0
+```
+(Gitignored twins .claude/hooks/context-hardcap-gate.sh, context-window-guard.sh and the runtime twin were copied into the worktree first; they stay ignored.)
+Status: PASS
+Note: Files changed: template_project/.claude/ukit/runtime/compact-threshold.mjs, tests/hooks/transcriptProbeIncremental.test.js (+10 tests). Milestone commits on handoff/task-005.

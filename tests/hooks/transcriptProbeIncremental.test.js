@@ -137,4 +137,74 @@ describe('incremental transcript boundary probe (FR-005)', () => {
     expect(result.state.transcriptBoundaryProbe.boundaryAt).toBe(0);
     expect(await detectLatestCompactBoundaryAt(missing)).toBe(0);
   });
+  describe('corrupt or unusable persisted probe state fails safe to a full scan', () => {
+    const corruptValues = [
+      ['fractional 100.5', 100.5],
+      ['negative -1', -1],
+      ['NaN', Number.NaN],
+      ['numeric string', '1024'],
+      ['null', null],
+      ['Infinity', Number.POSITIVE_INFINITY],
+      ['larger than the file', 10 * 1024 * 1024],
+    ];
+
+    for (const [label, corrupt] of corruptValues) {
+      it(`persisted scannedSize ${label} still detects a newly appended compact_boundary`, async () => {
+        const accounted = T0 - HOUR;
+        const file = tmpFile('t.jsonl', boundaryLine(accounted) + filler(64 * 1024));
+        const first = await sync({}, file);
+        const newTs = T0 - 1000;
+        fs.appendFileSync(file, fillerLine(100) + boundaryLine(newTs));
+
+        const corruptState = {
+          ...first.state,
+          transcriptBoundaryProbe: { ...first.state.transcriptBoundaryProbe, scannedSize: corrupt },
+        };
+        const second = await sync(corruptState, file, { now: T0 + 60_000 });
+        expect(second.reset).toBe(true);
+        expect(second.state.lastCompactBoundaryAt).toBe(newTs);
+        expect(second.probed).toBe(true);
+        // Self-heals: the stored probe is a valid integer again.
+        expect(Number.isSafeInteger(second.state.transcriptBoundaryProbe.scannedSize)).toBe(true);
+        expect(second.state.transcriptBoundaryProbe.scannedSize).toBe(fs.statSync(file).size);
+      });
+    }
+
+    it('an incremental read that throws falls back to one full scan and still detects the new boundary', async () => {
+      const accounted = T0 - HOUR;
+      const file = tmpFile('t.jsonl', boundaryLine(accounted) + filler(64 * 1024));
+      const first = await sync({}, file);
+      const newTs = T0 - 1000;
+      fs.appendFileSync(file, fillerLine(100) + boundaryLine(newTs));
+
+      const openSpy = vi.spyOn(fsp, 'open').mockRejectedValueOnce(Object.assign(new Error('boom'), { code: 'EIO' }));
+      const second = await sync(first.state, file, { now: T0 + 60_000 });
+      expect(openSpy).toHaveBeenCalledTimes(2);
+      expect(second.reset).toBe(true);
+      expect(second.state.lastCompactBoundaryAt).toBe(newTs);
+      expect(second.probed).toBe(true);
+    });
+
+    it('when the full scan fails too, the previous boundary is kept and nothing throws', async () => {
+      const file = tmpFile('t.jsonl', boundaryLine(T0 - HOUR) + filler(16 * 1024));
+      const first = await sync({}, file);
+      fs.appendFileSync(file, fillerLine(100));
+      vi.spyOn(fsp, 'open').mockRejectedValue(new Error('boom'));
+      const second = await sync(first.state, file, { now: T0 + 60_000 });
+      expect(second.reset).toBe(false);
+      expect(second.state.transcriptBoundaryProbe.boundaryAt).toBe(T0 - HOUR);
+    });
+
+    it('a transcript replaced by a larger file with different content is fully rescanned', async () => {
+      const file = tmpFile('t.jsonl', filler(8 * 1024));
+      const first = await sync({}, file);
+      const newTs = T0 - 1000;
+      // Larger replacement whose boundary sits inside [0, old scannedSize) and mid-line at the old offset.
+      const replacement = `${'y'.repeat(10)}\n` + boundaryLine(newTs) + filler(32 * 1024);
+      fs.writeFileSync(file, replacement);
+      const second = await sync(first.state, file, { now: T0 + 60_000 });
+      expect(second.reset).toBe(true);
+      expect(second.state.lastCompactBoundaryAt).toBe(newTs);
+    });
+  });
 });

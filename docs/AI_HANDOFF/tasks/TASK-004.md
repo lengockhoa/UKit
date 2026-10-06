@@ -122,3 +122,24 @@ Verification Output: |
   Note: tests/hooks/skillRouterHook.test.js also needed the gitignored twin .claude/hooks/skill-router.sh (absent in the fresh worktree); copied from the main checkout, stays untracked/ignored.
 Status: PASS
 Note: (1) Case 8 uses 'no-transport' in place of 'endpoint-unconfigured': resolveDecisionBaseUrl always falls back to DEFAULT_DECISION_BASE_URL, so endpoint-unconfigured is unreachable; the local-validation-first/no-touch assertion is unchanged for disabled / empty-batch / no-transport. (2) Added tests beyond the plan: clock-backwards/future openedAt => closed, config threshold/cooldown with invalid fallback. (3) 401/403 counted per code (lastError 'unavailable'), per reviewer note. (4) Healthy-path success does not create/write the state file when already clean. (5) tests/index/unicDecision.test.js untouched (no fixture isolation needed). (6) src/decision/client.js untouched; no new config keys.
+
+## Reviewer Verdict
+
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5-5
+EXECUTOR_MODEL: claude-sonnet-5-5
+PANEL_MEMBER: -
+AGREEMENT_MAP: -
+VERIFICATION_RERUN: PASS
+  command: §Verification Commands (9 vitest files + twin cp/cmp)
+  result: 196 pass / 0 fail (9 files); cmp unic-decision.mjs + route-task.mjs identical. New test file run against 21164f7e sources (git archive, tmp dir): 7 fail / 5 pass, case 1 RED ("expected { status: 'unavailable', …(6) } to match object …"), matches RED_OUTPUT.
+TEST_PLAN_COVERAGE: all-followed (case 8 'endpoint-unconfigured' -> 'no-transport' accepted: resolveDecisionBaseUrl unic-decision.mjs:359-365 always falls back to DEFAULT_DECISION_BASE_URL, so the branch at :869-875 is unreachable; breaker sits after it at :894 either way)
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - template_project/.claude/ukit/index/unic-decision.mjs:908-911,1015-1022 — a half-open probe that ends in a non-counting outcome (endpoint-rejected 400/404/422, malformed-response) keeps the claimed openedAt with consecutiveFailures >= threshold, so a reachable server re-arms a full cooldown of circuit-open. Spec-compliant (FR-004 "neither increment nor reset") and self-heals at the next cooldown; optional follow-up: treat any HTTP response during a half-open probe as reachability and reset.
+    - template_project/.claude/ukit/index/unic-decision.mjs:925-928 — a caller deadlineMs <= 0 yields lastError 'timeout' with zero network attempts and is counted as a breaker failure; a misconfigured caller deadline can open the shared per-project circuit for healthy callers. Current route caller clamps to >= 500 ms, so not reachable from the hook path.
+    - tests/index/unicDecisionCircuit.test.js:192-214 — local-validation-while-open covers disabled/empty-batch/no-transport only; blocked-sensitive and state-too-large are not asserted while open (ordering is correct by inspection at :855-867 vs :894).
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Fail-open verified: corrupt/array/wrong-type file, future openedAt (clock backwards), unwritable file (claim/write errors swallowed -> every call probes) all degrade to closed; never permanent (killed probe -> re-half-open after cooldown). Breaker sits after sensitiveGate and all local validation; outcome 'unavailable' keeps deterministic owners authoritative. .codex/ukit symlinks .claude/ukit, so one state file serves Claude Code / Codex / omp.
