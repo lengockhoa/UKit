@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.18 - 2026-10-06
+
+**Stops the token-burning respawn loop at its source.**
+- New `block-breaker.mjs`: the hook chain counts identical PreToolUse refusals per session
+  (paths/ids normalized); from the 3rd, the refusal text gains a "STOP — report verbatim, do not
+  retry or respawn" directive. Advisory + fail-open; off via `blockBreaker.enabled=false` or
+  `UKIT_BLOCK_BREAKER=0`. Loaded dynamically so a partially-updated runtime cannot crash the chain.
+- Create-scope guard: read-only inline `node -e` / `python3 -c` / `jq` / heredoc analysis is no
+  longer misread as a shell write (arrow functions, `n>1750`, identifiers like `ln`/`cp`);
+  scripts that use write APIs (`writeFile`, `os.system`, `open(..,'w')`, ...) still block.
+- `handoff-planner` / `handoff-create`: write PLAN.md (with `PLANNER_MODEL` footer) first, report a
+  refused write verbatim instead of retrying, never run in `isolation: "worktree"`.
+
 ## 3.4.17 - 2026-10-06
 
 **Planners can revise an unimplemented task that still carries the skeleton Executor Report.**

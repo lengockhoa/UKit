@@ -7,6 +7,12 @@ import { pathToFileURL } from 'node:url';
 // spawnSync — a timed-out child is TERM→KILLed as a whole POSIX process group,
 // so a bash wrapper can no longer orphan the Node grandchildren it spawned.
 import { runHookProcess } from './hook-process.mjs';
+// Repeated identical blocks (a model respawning an agent into the same refusal) get a
+// "stop and report verbatim" directive appended. Advisory + fail-open; see block-breaker.mjs.
+// Loaded dynamically so a partially-updated runtime (module missing) degrades to "no advice"
+// instead of crashing the whole fail-closed chain on a static-import error.
+let adviseOnBlock = () => '';
+try { ({ adviseOnBlock } = await import('./block-breaker.mjs')); } catch { /* advisory only */ }
 // TASK-019: chain rows and direct-hook rows share one versioned schema and one
 // append API (hook-telemetry.mjs) — including safeName for session files.
 import { appendTelemetryRow, recordHookTiming, TELEMETRY_VERSION } from './hook-telemetry.mjs';
@@ -490,6 +496,19 @@ try {
   const emitVerdict = argv[0] === '--emit-verdict';
   if (emitVerdict) argv = argv.slice(1);
   const [payloadArg = '{}', ...scriptPaths] = argv;
+  // Only PreToolUse refusals feed the breaker (a Stop/PostToolUse "block" is not a retry loop
+  // of the same tool call). Never throws; returns '' when off / under threshold.
+  const breakerAdvice = (reason) => {
+    try {
+      const payload = JSON.parse(payloadText || '{}');
+      if (payload.hook_event_name && payload.hook_event_name !== 'PreToolUse') return '';
+      const first = scriptPaths[0] ? parseScriptArg(scriptPaths[0]).scriptPath : '';
+      const root = first ? path.resolve(path.dirname(first), '../..') : (payload.cwd || process.cwd());
+      return adviseOnBlock({ projectRoot: root, payload, reason });
+    } catch {
+      return '';
+    }
+  };
   // The bridge passes the payload as a temp file (`@path`) when it can: argv is capped
   // (~256KB per arg on macOS) and PostToolUse Bash payloads embed whole tool outputs.
   // A leading '@' cannot occur in raw JSON, so the two forms are unambiguous.
@@ -584,7 +603,19 @@ try {
       .map((r) => r.stdout)
       .join('');
     if (decisionOwnsVerdict) {
-      process.stdout.write(decisionResult.stdout);
+      let verdictOut = decisionResult.stdout;
+      try {
+        const doc = JSON.parse(verdictOut);
+        const hso = doc?.hookSpecificOutput;
+        if (hso?.permissionDecision === 'deny') {
+          const advice = breakerAdvice(hso.permissionDecisionReason);
+          if (advice) {
+            hso.permissionDecisionReason = `${hso.permissionDecisionReason}\n${advice}`;
+            verdictOut = JSON.stringify(doc);
+          }
+        }
+      } catch { /* unparseable verdict: replay it untouched */ }
+      process.stdout.write(verdictOut);
       if (decisionResult.stderr) process.stderr.write(decisionResult.stderr);
       process.exitCode = 0;
     } else if (chain.skippedFailClosed) {
@@ -597,7 +628,8 @@ try {
         .map((p) => failClosedName(p))
         .filter((name) => FAIL_CLOSED_SCRIPTS.has(name))
         .join(', ');
-      process.stderr.write(`UKit hook chain broke before fail-closed gate(s) ran: ${skipped}\n`);
+      const brokeMsg = `UKit hook chain broke before fail-closed gate(s) ran: ${skipped}\n`;
+      process.stderr.write(brokeMsg + breakerAdvice(brokeMsg));
       process.exitCode = 2;
     } else if (!last) {
       // No script ran at all (empty chain or budget spent before the first
@@ -618,13 +650,14 @@ try {
       // the reorder can't misroute a legitimate block.
       if (lastIsFailClosed && lastFailedToVerdict) {
         if (contextStdout) process.stdout.write(contextStdout);
-        if (last.stderr) process.stderr.write(last.stderr);
-        else process.stderr.write(`UKit fail-closed hook ${last.scriptName} could not produce a verdict (${last.failureKind})\n`);
+        const gateMsg = last.stderr || `UKit fail-closed hook ${last.scriptName} could not produce a verdict (${last.failureKind})\n`;
+        process.stderr.write(gateMsg + breakerAdvice(gateMsg));
         process.exitCode = 2;
       } else if (last.code === 2) {
         if (contextStdout) process.stdout.write(contextStdout);
         if (last.stdout) process.stdout.write(last.stdout);
-        if (last.stderr) process.stderr.write(last.stderr);
+        if (last.stderr) process.stderr.write(last.stderr + breakerAdvice(last.stderr));
+        else process.stderr.write(breakerAdvice(`${last.scriptName} blocked (exit 2) with no reason`));
         process.exitCode = 2;
       } else {
         if (contextStdout) process.stdout.write(contextStdout);

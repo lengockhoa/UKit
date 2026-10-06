@@ -252,6 +252,36 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
     }
   });
 
+  it('12 defect (4vn 3.4.16): read-only inline node/python/jq scripts are not shell writes; write APIs still are', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const readOnly = [
+      `node -e 'const rl=require("node:readline");r.on("line",l=>{if(!l.includes("x"))return;console.log(l)})' f.jsonl`,
+      `python3 -c 'import json\nfor ln,line in enumerate(open("f.jsonl"),1):\n if ln>1750: print(ln)'`,
+      `python3 - <<'PY'\nimport json, pathlib\nfor ln in range(3):\n  if ln>1: print(ln, 1>0)\nPY`,
+      `jq -r 'select(.a > 1) | .b' f.jsonl | sort | uniq -c`,
+      `jq -n --rawfile c docs/a.md '{n:($c|length>0)}'`,
+      `node -e 'const m=/a/.exec("a");process.stdout.write(String(m))'`,
+    ];
+    for (const cmd of readOnly) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+    const writes = [
+      `node -e 'require("fs").writeFileSync("src/a.js","x")'`,
+      `node -e 'fs.appendFileSync("a","b")'`,
+      `python3 -c 'open("src/a.py","w").write("x")'`,
+      `python3 - <<'PY'\nimport pathlib\npathlib.Path("src/a").write_text("x")\nPY`,
+      `python3 -c 'import os; os.system("rm -rf src")'`,
+      `node -e 'console.log(1)' > src/out.txt`,
+      `jq . f.json > src/out.json`,
+      `node -e 'console.log(1)' && rm -rf src`,
+    ];
+    for (const cmd of writes) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+  });
+
   it('13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root', () => {
     const t = writeTranscript([CREATE_ENTRY]);
     const git = (cwd, ...a) => spawnSync('git', ['-C', cwd, ...a], { encoding: 'utf8' });

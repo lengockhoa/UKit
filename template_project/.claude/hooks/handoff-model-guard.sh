@@ -388,7 +388,103 @@ const SHELL_WRITE_PATTERNS = [
   new RegExp(String.raw`${CMD_POS}curl\s(?:[^;&|\n]*\s)?(?:-[sSfLvkiI#]*[oO]\b|--(?:output|remote-name|output-dir)\b)`),
   new RegExp(String.raw`${CMD_POS}[gm]?awk\s(?:[^;&|\n]*\s)?-i\s*inplace\b`),
 ];
-function shellWriteHit(command) {
+// Read-only inline interpreters (`node -e '…'`, `python3 -c '…'`, `python3 - <<'PY'`, `jq '…'`):
+// their quoted script/program body is code, not shell. Scanning it with the shell write
+// patterns misfires on arrow functions (`l=>{…}`), comparisons (`n>1750`), and words such as
+// `ln`/`cp`/`install` used as identifiers — which blocked read-only transcript analysis in a
+// planner subagent and drove respawn loops. The body is masked out UNLESS it carries a write
+// API (then the command is a write). Redirects/pipes outside the quotes are still scanned.
+const INTERPRETERS = /^(?:node|nodejs|python[0-9.]*|jq)$/;
+const SCRIPT_WRITE_API = new RegExp([
+  String.raw`\b(?:writeFile|appendFile|createWriteStream|writeSync|copyFile|truncate|symlink|mkdtemp)\w*\b`,
+  String.raw`\bfs\.(?:rm|rmdir|unlink|rename|mkdir|cp|chmod|chown)\w*\b`,
+  String.raw`(?<!stdout)(?<!stderr)\.write\s*\(`,
+  String.raw`\b(?:child_process|subprocess|shutil)\b|\b(?:spawn|execSync|execFile)\w*\s*\(|\bos\.(?:system|popen|exec\w*)\b`,
+  String.raw`\bos\.(?:remove|rename|unlink|rmdir|mkdir|makedirs|replace)\b`,
+  String.raw`\b(?:write_text|write_bytes|unlink|rmtree|touch)\s*\(`,
+  String.raw`\bopen\s*\([^)]*,\s*['"][^'"]*[wax+]`,
+].join('|'));
+function firstWord(text) {
+  const words = text.trim().split(/\s+/);
+  let i = 0;
+  while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec)$/.test(words[i]))) i += 1;
+  return (words[i] || '').replace(/^.*\//, '');
+}
+function splitShellSegments(command) {
+  const segs = [];
+  let cur = { text: '', sep: '', heredoc: '' };
+  const pending = [];
+  let q = null;
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    if (q) {
+      cur.text += ch;
+      if (q === '"' && ch === '\\' && i + 1 < command.length) { cur.text += command[i + 1]; i += 1; } else if (ch === q) q = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"') { q = ch; cur.text += ch; continue; }
+    if (ch === '\\' && i + 1 < command.length) { cur.text += ch + command[i + 1]; i += 1; continue; }
+    if (ch === '<' && command[i + 1] === '<' && command[i + 2] !== '<') {
+      const m = /^<<-?[ \t]*(['"]?)([A-Za-z_]\w*)\1/.exec(command.slice(i));
+      if (m) { pending.push({ tag: m[2], seg: cur }); cur.text += m[0]; i += m[0].length - 1; continue; }
+    }
+    if (ch === '\n' && pending.length) {
+      let pos = i + 1;
+      for (const { tag, seg } of pending) {
+        const start = pos;
+        while (pos < command.length) {
+          let end = command.indexOf('\n', pos);
+          if (end === -1) end = command.length;
+          const line = command.slice(pos, end);
+          pos = Math.min(end + 1, command.length);
+          if (line.trim() === tag) break;
+        }
+        seg.heredoc += command.slice(start, pos);
+      }
+      pending.length = 0;
+      cur.sep = '\n';
+      segs.push(cur);
+      cur = { text: '', sep: '', heredoc: '' };
+      i = pos - 1;
+      continue;
+    }
+    if (ch === '|' || ch === ';' || ch === '&' || ch === '\n') {
+      cur.sep = ch;
+      segs.push(cur);
+      cur = { text: '', sep: '', heredoc: '' };
+      continue;
+    }
+    cur.text += ch;
+  }
+  segs.push(cur);
+  return segs;
+}
+// -> { command: string with read-only interpreter script bodies removed, writes: boolean }
+function maskReadOnlyScripts(command) {
+  let writes = false;
+  let out = '';
+  for (const seg of splitShellSegments(command)) {
+    let text = seg.text;
+    let heredoc = seg.heredoc;
+    if (INTERPRETERS.test(firstWord(text))) {
+      text = text.replace(/'[^']*'|"(?:[^"\\]|\\.)*"/g, (body) => {
+        if (SCRIPT_WRITE_API.test(body)) writes = true;
+        return "''";
+      });
+      if (SCRIPT_WRITE_API.test(heredoc)) writes = true;
+      heredoc = '';
+    }
+    out += text + seg.sep + heredoc;
+  }
+  return { command: out, writes };
+}
+function shellWriteHit(rawCommand) {
+  let command = rawCommand;
+  try {
+    const masked = maskReadOnlyScripts(rawCommand);
+    if (masked.writes) return true;
+    command = masked.command;
+  } catch { /* fall back to the unmasked scan (fail closed) */ }
   // Redirect (optionally fd-numbered: `1>f`, `3>f`, `&>f`, `>&f`) to anything but /dev/null.
   // fd duplication (`2>&1`, `>&2`, `>&-`) is excluded by the `(?!&)` target shape.
   for (const m of command.matchAll(/(^|[^>])&?>{1,2}\s*(?:&(?![0-9-]))?((?!&)\S+)/g)) {

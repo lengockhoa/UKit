@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // The block circuit breaker (repeated-identical-block advisory) is stateful per project dir;
+    // suites that replay the same deny many times must see raw verdicts. blockBreaker.test.js opts back in.
+    env: { UKIT_BLOCK_BREAKER: '0' },
     // C19 flake mitigation (2026-09-17): 100+ suites × spawn-heavy integration tests
     // saturate I/O on external volumes, starving hook spawns past their timeouts
     // (observed: oversize-refusal 20s hang, omp bridge ENOENT-class failures, and —

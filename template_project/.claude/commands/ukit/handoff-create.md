@@ -155,6 +155,8 @@ After the batched call, run Steps 1–2.5 to completion without further question
 
 **Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "handoff-planner"` (omp: the `task` tool with `agent: "handoff-planner"`), passing it the Step 1 summary, the problem/feature description, and the **planning-only output root** (`docs/AI_HANDOFF/` when no run is live, else `docs/AI_HANDOFF/queued/<slug>/`) decided in the live-run guard below. Do NOT write PLAN.md or task files yourself in the current session — this step is contracted to the strong tier (opus/unic-smart), which only the spawned agent's frontmatter model guarantees. The planner never launches an executor.
 
+Spawn it **without** `isolation: "worktree"` — the planner writes `docs/AI_HANDOFF/**` into this checkout, and an isolated worktree is discarded (its docs never arrive; the write guard also refuses worktree paths). If the planner replies with a verbatim `BLOCKED`/hook refusal, do NOT respawn it (or any other agent) for the same task: show that refusal to the user and stop — repeating it burns tokens and hits the identical wall (UKit's block circuit breaker flags the 3rd repeat).
+
 The planner agent does the following (use Step 1 summary — do NOT re-read files):
 
 0. **Live-run guard — decide OUTPUT_ROOT first (see "A live fullstack run is never
