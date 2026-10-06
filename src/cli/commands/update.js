@@ -1,4 +1,4 @@
-import { updateUkit, runInstallAfterUpdate, UKIT_PACKAGE_NAME } from '../../core/update.js';
+import { updateUkit, runInstallAfterUpdate, readInstalledGlobalVersion, UKIT_PACKAGE_NAME } from '../../core/update.js';
 
 const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
 
@@ -27,13 +27,23 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     );
   }
 
-  console.log(`[UKit] Current version: ${packageVersion}`);
+  console.log(`[UKit] Version before update: ${packageVersion}`);
   console.log(`[UKit] Running: npm install -g ${UKIT_PACKAGE_NAME}`);
 
   updateUkit();
 
+  // This process still runs the OLD code, so report the version the update actually
+  // installed (read from disk), never the stale `packageVersion`.
+  const installedVersion = readInstalledGlobalVersion();
+  const versionLine = installedVersion
+    ? installedVersion === packageVersion
+      ? `[UKit] Installed version: ${installedVersion} (already the latest)`
+      : `[UKit] Updated: ${packageVersion} -> ${installedVersion}`
+    : '[UKit] Updated (could not read the new version — run `ukit --version`)';
+  console.log(versionLine);
+
   if (argv.includes('--no-install')) {
-    console.log('[UKit] Update complete. Skipped project refresh (--no-install).');
+    console.log(`[UKit] Update complete${installedVersion ? ` — UKit ${installedVersion}` : ''}. Skipped project refresh (--no-install).`);
     return;
   }
 
@@ -41,7 +51,7 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   const { ran, reason } = runInstallAfterUpdate({ projectRoot: cwd });
 
   if (ran) {
-    console.log('[UKit] Update complete — CLI upgraded and project refreshed.');
+    console.log(`[UKit] Update complete — UKit ${installedVersion ?? 'latest'} installed and project refreshed.`);
     return;
   }
 

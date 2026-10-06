@@ -2,6 +2,26 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.20 - 2026-10-06
+
+**`ukit update` now displays the NEW version.** The running process is the old code, so the
+banner used to print only the stale "Current version" and read like the update had not
+worked. It now prints `Updated: <old> -> <new>` (version read from the freshly installed global
+package.json) right after `npm install -g`, repeats the new version in the final line, and says
+"already the latest" when nothing changed.
+
+**Release/verify tooling no longer wastes minutes on trivial work.**
+- `release:verify` now runs the cheap deterministic gates first (`docs:render:check`, `tests/consistency`) and
+  stops the ~4 min core suite after 5 failures (`--bail 5`); a stale instruction render or template/active
+  drift is reported in seconds, not after the full suite.
+- Single-instance lock: a second concurrent `release:verify` for the same repo exits 3 naming the live pid
+  instead of racing the first (two concurrent suites made both slow and flaky).
+- `rollout.test.js` no longer re-runs the entire `release:verify` from inside `release:verify` (that one test
+  took ~307 s, doubling the release gate).
+- Instruction core: "Long commands run once" rule (never duplicate a backgrounded/timed-out long run).
+- Fixed a comment in `handoff-model-guard.sh` that the watchdog-coverage scan mistook for an unarmed inline
+  `node -e` block (shipped red in 3.4.18/3.4.19 because only the hooks suite was run before release).
+
 ## 3.4.19 - 2026-10-06
 
 **Create-scope guard: more read-only shell false positives removed (found by replaying 4vn's real blocked commands).**

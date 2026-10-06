@@ -4,10 +4,11 @@ import { runUpdate } from '../../src/cli/commands/update.js';
 vi.mock('../../src/core/update.js', () => ({
   updateUkit: vi.fn(),
   runInstallAfterUpdate: vi.fn(() => ({ ran: true, reason: null })),
+  readInstalledGlobalVersion: vi.fn(() => '9.9.9'),
   UKIT_PACKAGE_NAME: '@ngockhoale/ukit',
 }));
 
-import { updateUkit, runInstallAfterUpdate } from '../../src/core/update.js';
+import { updateUkit, runInstallAfterUpdate, readInstalledGlobalVersion } from '../../src/core/update.js';
 
 const base = { packageVersion: '1.6.2' };
 
@@ -84,5 +85,38 @@ describe('runUpdate — auto-install after update', () => {
     spy.mockRestore();
 
     expect(logs.join('\n')).toMatch(/did not finish \(install-exited-1\)/);
+  });
+});
+
+describe('runUpdate — displays the NEW version after updating', () => {
+  const capture = async (argv) => {
+    const logs = [];
+    const spy = vi.spyOn(console, 'log').mockImplementation((m) => logs.push(String(m)));
+    await runUpdate({ ...base, argv });
+    spy.mockRestore();
+    return logs.join('\n');
+  };
+
+  it('shows old -> new and the new version in the final line, not the stale running version', async () => {
+    readInstalledGlobalVersion.mockReturnValue('9.9.9');
+    const out = await capture([]);
+    expect(out).toMatch(/Updated: 1\.6\.2 -> 9\.9\.9/);
+    expect(out).toMatch(/UKit 9\.9\.9 installed and project refreshed/);
+    expect(out).not.toMatch(/Current version/);
+  });
+
+  it('says already latest when the version did not change', async () => {
+    readInstalledGlobalVersion.mockReturnValue('1.6.2');
+    expect(await capture([])).toMatch(/Installed version: 1\.6\.2 \(already the latest\)/);
+  });
+
+  it('--no-install still reports the new version', async () => {
+    readInstalledGlobalVersion.mockReturnValue('9.9.9');
+    expect(await capture(['--no-install'])).toMatch(/UKit 9\.9\.9\. Skipped project refresh/);
+  });
+
+  it('falls back to a pointer when the new version cannot be read', async () => {
+    readInstalledGlobalVersion.mockReturnValue(null);
+    expect(await capture([])).toMatch(/ukit --version/);
   });
 });

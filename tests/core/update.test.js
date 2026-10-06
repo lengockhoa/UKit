@@ -6,6 +6,7 @@ import {
   updateUkit,
   hasUkitInstalled,
   resolveGlobalUkitBin,
+  readInstalledGlobalVersion,
   runInstallAfterUpdate,
   UKIT_PACKAGE_NAME,
 } from '../../src/core/update.js';
@@ -216,5 +217,22 @@ describe('auto-install after update', () => {
       expect(runInstallAfterUpdate({ projectRoot: sandbox, spawnSync }))
         .toEqual({ ran: false, reason: 'global-bin-not-found' });
     });
+  });
+});
+
+describe('readInstalledGlobalVersion', () => {
+  it('reads the version from the freshly installed global package.json', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-gv-'));
+    const pkgDir = path.join(root, ...UKIT_PACKAGE_NAME.split('/'));
+    fs.mkdirSync(path.join(pkgDir, 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(pkgDir, 'bin', 'ukit'), '');
+    fs.writeFileSync(path.join(pkgDir, 'package.json'), JSON.stringify({ version: '7.8.9' }));
+    const spawnSync = vi.fn().mockReturnValue({ status: 0, stdout: `${root}\n` });
+    expect(readInstalledGlobalVersion({ spawnSync })).toBe('7.8.9');
+  });
+
+  it('returns null (never throws) when npm root fails', () => {
+    const spawnSync = vi.fn().mockReturnValue({ status: 1, stdout: '' });
+    expect(readInstalledGlobalVersion({ spawnSync })).toBeNull();
   });
 });

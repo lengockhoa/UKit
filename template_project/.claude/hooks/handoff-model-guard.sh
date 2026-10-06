@@ -388,7 +388,7 @@ const SHELL_WRITE_PATTERNS = [
   new RegExp(String.raw`${CMD_POS}curl\s(?:[^;&|\n]*\s)?(?:-[sSfLvkiI#]*[oO]\b|--(?:output|remote-name|output-dir)\b)`),
   new RegExp(String.raw`${CMD_POS}[gm]?awk\s(?:[^;&|\n]*\s)?-i\s*inplace\b`),
 ];
-// Read-only inline interpreters (`node -e '…'`, `python3 -c '…'`, `python3 - <<'PY'`, `jq '…'`):
+// Read-only inline interpreters (inline node scripts (-e flag), `python3 -c '…'`, `python3 - <<'PY'`, `jq '…'`):
 // their quoted script/program body is code, not shell. Scanning it with the shell write
 // patterns misfires on arrow functions (`l=>{…}`), comparisons (`n>1750`), and words such as
 // `ln`/`cp`/`install` used as identifiers — which blocked read-only transcript analysis in a

@@ -79,6 +79,8 @@ describe('verify-release step list (case 1)', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
+    expect(result.stdout).toContain('Rendered instructions up to date');
+    expect(result.stdout).toContain('Consistency suite');
     expect(result.stdout).toContain('Artifact smoke');
     expect(result.stdout).toContain('Doc contracts');
     expect(result.stdout).toContain('Core test suite');
@@ -101,7 +103,7 @@ describe('verify-release step list (case 1)', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.status).not.toBe(0);
-    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step: Artifact smoke');
+    expect(`${result.stdout}${result.stderr}`).toContain('FAILED at step: Rendered instructions up to date'); // cheap gates run first, so a failing yarn stops at the first step
   });
 });
 

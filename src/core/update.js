@@ -63,6 +63,22 @@ function resolveGlobalUkitBinDetailed({ spawnSync = defaultSpawnSync } = {}) {
 }
 
 /**
+ * Version of the globally installed UKit package as it is on disk NOW, or null if unreadable.
+ * `packageVersion` in the running process is the OLD code's version (the process predates
+ * `npm install -g`), so it must never be printed as the post-update version.
+ */
+export function readInstalledGlobalVersion({ spawnSync = defaultSpawnSync } = {}) {
+  try {
+    const { binPath } = resolveGlobalUkitBinDetailed({ spawnSync });
+    if (!binPath) return null;
+    const pkg = JSON.parse(fs.readFileSync(path.join(path.dirname(binPath), '..', 'package.json'), 'utf8'));
+    return typeof pkg.version === 'string' ? pkg.version : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Run `ukit install` in `projectRoot` using the freshly installed global package.
  * Returns { ran, reason } so the caller can report accurately rather than claim an
  * install that never happened.
