@@ -274,11 +274,28 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
       `python3 -c 'import os; os.system("rm -rf src")'`,
       `node -e 'console.log(1)' > src/out.txt`,
       `jq . f.json > src/out.json`,
+      `echo x >src/a.js; ls`,
+      `ls 2>/dev/null; echo x > src/b.js`,
       `node -e 'console.log(1)' && rm -rf src`,
     ];
     for (const cmd of writes) {
       const r = runHook({ input: bashPayload(cmd, t) });
       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+  });
+
+  it('14 defect (4vn log replay): jq-in-for-loop, find/grep with /dev/null redirects, node --input-type are read-only', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const readOnly = [
+      `for task in docs/AI_HANDOFF/tasks/TASK-{001..010}.md; do jq -Rs --arg path "$task" '. as $text | {id:($path|capture("(?<id>TASK-[0-9]+)\\\\.md$").id), ok:($text|length>0)}' "$task"; done`,
+      `find /p -maxdepth 4 -name "handoff-model-guard*" 2>/dev/null; echo "---TASKS---"; ls /p/docs 2>&1`,
+      `grep -n "planning-only\\|planning\\|shell-write" /p/.claude/hooks/x.sh`,
+      `node --input-type=module -e 'import fs from "node:fs"; const s=fs.readFileSync("a","utf8"); for (const l of s.split(/\\r?\\n/)) if (l.length>3) console.log(l)'`,
+      `grep -n "PLANNER_MODEL" /p/PLAN.md 2>/dev/null | head; echo "===tests==="; find /p -maxdepth 2 -path '*/node_modules' -prune -o -type f -name 'vitest.config.*' -print`,
+    ];
+    for (const cmd of readOnly) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
     }
   });
 

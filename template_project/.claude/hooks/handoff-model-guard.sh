@@ -407,7 +407,7 @@ const SCRIPT_WRITE_API = new RegExp([
 function firstWord(text) {
   const words = text.trim().split(/\s+/);
   let i = 0;
-  while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec)$/.test(words[i]))) i += 1;
+  while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec|do|then|else|elif|if|while|until|!|\{|\()$/.test(words[i]))) i += 1;
   return (words[i] || '').replace(/^.*\//, '');
 }
 function splitShellSegments(command) {
@@ -488,7 +488,8 @@ function shellWriteHit(rawCommand) {
   // Redirect (optionally fd-numbered: `1>f`, `3>f`, `&>f`, `>&f`) to anything but /dev/null.
   // fd duplication (`2>&1`, `>&2`, `>&-`) is excluded by the `(?!&)` target shape.
   for (const m of command.matchAll(/(^|[^>])&?>{1,2}\s*(?:&(?![0-9-]))?((?!&)\S+)/g)) {
-    if (m[2] !== '/dev/null') return true;
+    // `2>/dev/null;` / `2>/dev/null|` / `2>/dev/null)` glue the shell operator onto the target token.
+    if (!['/dev/null', '/dev/stdout', '/dev/stderr'].includes(m[2].replace(/[;&|)]+$/, ''))) return true;
   }
   return SHELL_WRITE_PATTERNS.some((re) => re.test(command));
 }

@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.19 - 2026-10-06
+
+**Create-scope guard: more read-only shell false positives removed (found by replaying 4vn's real blocked commands).**
+`2>/dev/null;` / `2>/dev/null|` (operator glued to the redirect target) was read as a write to a file
+named `/dev/null;`; commands after shell keywords (`for ...; do jq ...`, `then`, `else`, `while`) skipped the
+read-only interpreter mask. Real writes (`>src/a.js;`, write APIs) still block. Test 14 in createScopeGuard.
+
 ## 3.4.18 - 2026-10-06
 
 **Stops the token-burning respawn loop at its source.**
