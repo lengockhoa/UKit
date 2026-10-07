@@ -18,15 +18,29 @@
 //     assumes group semantics.
 //
 // Contract (TASK-016 Interfaces):
-//   runHookProcess({command, args, input, deadlineMs, maxBuffer, ...}) ->
-//     Promise<{code, signal, stdout, stderr, failureKind, elapsedMs}>
+//   runHookProcess({command, args, input, deadlineMs, maxBuffer, spawnImpl, ...}) ->
+//     Promise<{code, signal, stdout, stderr, failureKind, elapsedMs, spawnFailed, errorCode}>
 //   failureKind: 'none' | 'deadline' | 'signal' | 'overflow' | 'error'
 //     'deadline' — this runner killed the child because the deadline expired
 //     'signal'   — the child died from a signal this runner did not send
 //     'overflow' — captured output exceeded maxBuffer; the tree was culled
 //     'error'    — the child never spawned (ENOENT and friends)
+//   spawnFailed: true only when the process was NEVER started — derived from child
+//     event order (an 'error' with no preceding 'spawn' event, or spawn() throwing
+//     synchronously), never from timing. An 'error' after 'spawn' is not a spawn failure.
+//   errorCode: the error's `code` (ENOENT, EINVAL, EPIPE, ...) or null.
+//   spawnImpl: injectable spawn function (default child_process.spawn) for tests.
+//
+// Windows .sh launching (resolveHookCommand / resolveWindowsBash):
+//   Windows cannot exec a `.sh` file directly, so on win32 a `.sh` hook is launched
+//   through an ABSOLUTE Git Bash path (never a bare `bash`, which Windows would look up
+//   in the child cwd first). Script paths are passed with forward slashes. POSIX spawns
+//   the script directly, unchanged. UKIT_HOOK_SHELL_PLATFORM overrides the platform seen
+//   by resolveHookCommand only (tests/diagnostics); UKIT_BASH_BIN overrides the bash path.
 
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
 // POSIX only. Windows kill() targets the direct child; process groups do not
 // exist there, so pretending otherwise would be a silent, wrong assumption.
@@ -40,6 +54,93 @@ export const KILL_GRACE_MS = 500;
 // cap only exists so an unkillable (D-state) child can never hang the chain
 // runner past its own budget.
 const HARD_SETTLE_SLACK_MS = 2000;
+
+// Error codes meaning "the launcher itself could not be started".
+export const SPAWN_UNAVAILABLE_CODES = new Set([
+  'ENOENT',
+  'EINVAL',
+  'EACCES',
+  'EPERM',
+  'ENOEXEC',
+  'EFTYPE',
+]);
+
+/** Windows path -> forward slashes, so bash's dirname/$0 logic works. */
+export function toBashPath(p) {
+  return String(p).replace(/\\/g, '/');
+}
+
+const win32 = path.win32;
+
+function safeExists(exists, candidate) {
+  try {
+    return Boolean(exists(candidate));
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Locate Git Bash on Windows. Returns an absolute path or null — never a bare
+ * or relative name (Windows resolves bare names in the child cwd first, which
+ * would let a planted bash.exe in a cloned repo run).
+ */
+export function resolveWindowsBash({ env = process.env, exists = fs.existsSync } = {}) {
+  const override = env.UKIT_BASH_BIN;
+  if (typeof override === 'string' && override && win32.isAbsolute(override)) return override;
+
+  const probe = (candidate) =>
+    typeof candidate === 'string' &&
+    candidate !== '' &&
+    win32.isAbsolute(candidate) &&
+    safeExists(exists, candidate);
+
+  const claude = env.CLAUDE_CODE_GIT_BASH_PATH;
+  if (probe(claude)) return claude;
+
+  const defaults = [
+    'C:\\Program Files\\Git\\bin\\bash.exe',
+    'C:\\Program Files (x86)\\Git\\bin\\bash.exe',
+  ];
+  if (typeof env.LOCALAPPDATA === 'string' && env.LOCALAPPDATA) {
+    defaults.push(win32.join(env.LOCALAPPDATA, 'Programs', 'Git', 'bin', 'bash.exe'));
+  }
+  for (const candidate of defaults) {
+    if (probe(candidate)) return candidate;
+  }
+
+  const trimSlash = (p) => p.replace(/\\+$/, '').toLowerCase();
+  const system32 = trimSlash(win32.join(env.SystemRoot || env.SYSTEMROOT || 'C:\\Windows', 'System32'));
+  const rawPath = env.PATH ?? env.Path ?? '';
+  for (const rawEntry of String(rawPath).split(';')) {
+    const entry = rawEntry.trim().replace(/^"+|"+$/g, '').trim();
+    if (!entry || !win32.isAbsolute(entry)) continue;
+    const norm = trimSlash(entry);
+    if (norm === system32 || norm.endsWith('\\microsoft\\windowsapps')) continue;
+    const candidate = win32.join(entry, 'bash.exe');
+    if (safeExists(exists, candidate)) return candidate;
+  }
+  return null;
+}
+
+/**
+ * Decide how to launch a hook script. win32 + `.sh` -> Git Bash (command may be
+ * null when none was found); everything else spawns the script directly.
+ */
+export function resolveHookCommand(
+  scriptPath,
+  { env = process.env, platform = env.UKIT_HOOK_SHELL_PLATFORM || process.platform, exists = fs.existsSync } = {},
+) {
+  if (typeof scriptPath !== 'string') return { command: '', args: [], viaBash: false };
+  if (platform === 'win32' && /\.sh$/i.test(scriptPath)) {
+    return {
+      command: resolveWindowsBash({ env, exists }),
+      args: [toBashPath(scriptPath)],
+      viaBash: true,
+    };
+  }
+  return { command: scriptPath, args: [], viaBash: false };
+}
 
 /**
  * Signal a process GROUP by pid (negative-pid kill). Swallows ESRCH — the
@@ -73,18 +174,20 @@ export function runHookProcess({
   cwd,
   env = process.env,
   graceMs = KILL_GRACE_MS,
+  spawnImpl = spawn,
 }) {
   return new Promise((resolve) => {
     const startedAt = Date.now();
     let child;
     try {
-      child = spawn(command, args, {
+      child = spawnImpl(command, args, {
         cwd,
         env,
         // Detached ONLY on POSIX: the child becomes a group leader so the whole
         // tree dies together. Windows never gets a group assumption.
         detached: GROUP_KILL_SUPPORTED,
         stdio: ['pipe', 'pipe', 'pipe'],
+        windowsHide: true,
       });
     } catch (err) {
       resolve({
@@ -94,6 +197,8 @@ export function runHookProcess({
         stderr: String(err?.message || err),
         failureKind: 'error',
         elapsedMs: Date.now() - startedAt,
+        spawnFailed: true,
+        errorCode: err?.code ?? null,
       });
       return;
     }
@@ -104,6 +209,8 @@ export function runHookProcess({
     let hardSettled = false;
     let overflowed = false;
     let spawnError = null;
+    let spawned = false;
+    let spawnFailed = false;
     let stdoutBuf = Buffer.alloc(0);
     let stderrBuf = Buffer.alloc(0);
     const stdoutRef = { value: stdoutBuf };
@@ -146,6 +253,8 @@ export function runHookProcess({
         stderr: stderrRef.value.toString('utf8'),
         failureKind,
         elapsedMs: Date.now() - startedAt,
+        spawnFailed,
+        errorCode: spawnError?.code ?? null,
       });
     };
 
@@ -238,9 +347,16 @@ export function runHookProcess({
       }, deadlineMs + Math.max(0, graceMs) + HARD_SETTLE_SLACK_MS);
     }
 
+    // Event order, not timing, tells "never started" from "failed after start".
+    child.once('spawn', () => {
+      spawned = true;
+    });
     child.on('error', (err) => {
       // Spawn failures (ENOENT and friends) emit 'error' without 'close'.
-      if (!spawnError) spawnError = err;
+      if (!spawnError) {
+        spawnError = err;
+        spawnFailed = !spawned;
+      }
       finish();
     });
     child.on('close', () => {

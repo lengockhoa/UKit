@@ -33,7 +33,7 @@ Post copy-back sync (orchestrator, gitignored installed twin — `cp` then `cmp`
 
 ## Progress
 
-(none yet)
+- 2026-10-07T12:31:00 · milestone: resolver+spawn-signal GREEN · last-green: hookProcessWindowsBash 14/14, hookProcessTree 7/7, liveness 57/57 · files: template_project/.claude/ukit/runtime/hook-process.mjs, tests/hooks/hookProcessWindowsBash.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -118,3 +118,40 @@ yarn test tests/hooks/hookProcessWindowsBash.test.js tests/hooks/hookProcessTree
 - `viaBash` added to the resolver result so TASK-002 can restrict the degrade to the win32 launcher path.
 - Validator now counts 14 test cases; dismissal above still applies (one pure function family + the
   spawn signal in one file; the 4 added cases are the security cases the review requested).
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-5-5
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- Status: DONE
+- Note: the `env` option is declared before `platform` in the `resolveHookCommand` params (no TDZ). Test 11 asserts `errorCode === 'EPIPE'`. Test 13 fixture uses `fs.realpathSync` on the temp root (macOS `/var` -> `/private/var`; bash `pwd` is logical). The worktree has a gitignored `node_modules` symlink to the main checkout (not committed). POSIX spawn options are unchanged except for the added `windowsHide: true`.
+
+### RED_OUTPUT
+Command: `yarn test tests/hooks/hookProcessWindowsBash.test.js` against the pre-change `hook-process.mjs` (tests written first):
+```
+ FAIL  ... > runHookProcess spawn-failure signal > bash-launched non-executable script keeps $0/HOOK_DIR and exit code
+TypeError: toBashPath is not a function
+ FAIL  ... > SPAWN_UNAVAILABLE_CODES is exactly the launcher-failure class
+TypeError: SPAWN_UNAVAILABLE_CODES is not iterable
+ FAIL  ... > normal exit keeps the legacy result shape
+-   "spawnFailed": false,   (missing field)
+ Test Files  1 failed (1)
+      Tests  14 failed (14)
+     Errors  1 error   (fake-child 'error' emitted with no listener: spawnImpl option not yet supported)
+```
+All 14 failed: tests 1-9, 11, 14 for missing exports or the missing spawnImpl option; 10, 12, 13 for missing spawnFailed/errorCode/toBashPath.
+
+### Verification Output
+```
+$ node --check template_project/.claude/ukit/runtime/hook-process.mjs
+(exit 0)
+$ yarn test tests/hooks/hookProcessWindowsBash.test.js tests/hooks/hookProcessTree.test.js tests/liveness/hangScenarios.test.js tests/liveness/classifyHang.test.js
+ RUN  v2.1.9 .../.worktrees/task-001
+ ✓ tests/liveness/classifyHang.test.js (37 tests) 7ms
+ ✓ tests/liveness/hangScenarios.test.js (20 tests) 5897ms
+ ✓ tests/hooks/hookProcessTree.test.js (7 tests) 16852ms
+ ✓ tests/hooks/hookProcessWindowsBash.test.js (14 tests) 121ms
+ Test Files  4 passed (4)
+      Tests  78 passed (78)
+```

@@ -273,6 +273,18 @@ function parseStructuredDecision(stdout) {
 
 function translateExecResult(scriptName, execResult) {
   const failureKind = typeof execResult?.failureKind === 'string' ? execResult.failureKind : null;
+  // The runner could not launch a .sh hook at all (win32 without bash): a loud warning,
+  // never a block, and no captured content travels with it.
+  if (failureKind === 'spawn-unavailable') {
+    const launchStderr = typeof execResult?.stderr === 'string' ? execResult.stderr : '';
+    return {
+      block: false,
+      warning: launchStderr.trim()
+        || `${scriptName} could not be launched and was skipped (spawn-unavailable) — install Git for Windows or set UKIT_BASH_BIN.`,
+      stdout: '',
+      stderr: launchStderr,
+    };
+  }
   // Infrastructure outcomes produce no verdict: no captured content travels with
   // them (overflowed stdout is truncated mid-stream and may embed secrets).
   const infrastructure = failureKind

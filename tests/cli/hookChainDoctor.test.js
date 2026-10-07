@@ -298,6 +298,74 @@ describe('inspectHookChainHealth — fail-closed gate escalation (O6)', () => {
   });
 });
 
+describe('spawn-unavailable launch detection', () => {
+  it('doctor win32: spawn-unavailable .sh rows produce the Windows remedy', async () => {
+    await writeTelemetryRows([
+      chainRow({
+        outcome: 'spawn-unavailable',
+        scripts: [scriptEntry({ scriptName: 'protect-files.sh', failureKind: 'spawn-unavailable', code: 0, failClosed: true, elapsedMs: 3 })],
+      }),
+    ]);
+    const result = await inspectHookChainHealth({ projectRoot: tmpDir, platform: 'win32' });
+    expect(result.passed).toBe(false);
+    expect(result.severity).toBe('warning');
+    expect(result.remediationClass).toBe('advisory');
+    expect(result.detail).toContain('.sh hook(s) could not be launched: protect-files.sh');
+    expect(result.remedy).toContain('UKIT_BASH_BIN');
+    expect(result.remedy).toContain('Git for Windows');
+    expect(result.detail).not.toContain('fail-closed gate(s) failed: protect-files.sh');
+  });
+
+  it('doctor non-win32: a fast .sh error is still a gate failure, not a launch failure', async () => {
+    await writeTelemetryRows([
+      chainRow({
+        outcome: 'error',
+        scripts: [scriptEntry({ scriptName: 'protect-files.sh', failureKind: 'error', code: 1, failClosed: true, elapsedMs: 3 })],
+      }),
+    ]);
+    const result = await inspectHookChainHealth({ projectRoot: tmpDir, platform: 'darwin' });
+    expect(result.detail).toContain('fail-closed gate(s) failed: protect-files.sh');
+    expect(result.detail).not.toContain('could not be launched');
+    expect(result.remedy).not.toContain('UKIT_BASH_BIN');
+  });
+
+  it('doctor win32: legacy error rows flag only under 10 ms', async () => {
+    const entry = (elapsedMs) => scriptEntry({ scriptName: 'stale-spec-guard.sh', failureKind: 'error', failClosed: true, code: 1, elapsedMs });
+    await writeTelemetryRows([chainRow({ outcome: 'error', scripts: [entry(9)] })]);
+    const fast = await inspectHookChainHealth({ projectRoot: tmpDir, platform: 'win32' });
+    expect(fast.detail).toContain('could not be launched: stale-spec-guard.sh');
+
+    await writeTelemetryRows([chainRow({ outcome: 'error', scripts: [entry(10)] })]);
+    const slow = await inspectHookChainHealth({ projectRoot: tmpDir, platform: 'win32' });
+    expect(slow.passed).toBe(false);
+    expect(slow.detail).not.toContain('could not be launched');
+  });
+
+  it('doctor: .mjs error steps are never launch failures', async () => {
+    await writeTelemetryRows([
+      chainRow({
+        outcome: 'error',
+        scripts: [scriptEntry({ scriptName: 'block-dangerous.mjs', failureKind: 'error', code: 1, failClosed: true, elapsedMs: 2 })],
+      }),
+    ]);
+    const result = await inspectHookChainHealth({ projectRoot: tmpDir, platform: 'win32' });
+    expect(result.detail).not.toContain('could not be launched');
+  });
+
+  it('doctor: launch failure inside an exit-code row is still reported', async () => {
+    await writeTelemetryRows([
+      chainRow({
+        outcome: 'exit-code',
+        scripts: [scriptEntry({ scriptName: 'protect-files.sh', failureKind: 'spawn-unavailable', failClosed: true, elapsedMs: 3 })],
+      }),
+    ]);
+    const result = await inspectHookChainHealth({ projectRoot: tmpDir, platform: 'win32' });
+    expect(result.passed).toBe(false);
+    expect(result.severity).toBe('warning');
+    expect(result.detail).toContain('could not be launched');
+  });
+});
+
 describe('runDoctor hook-chain health line', () => {
   it('prints the hook-chain health check in doctor output', async () => {
     await writeTelemetryRows([chainRow()]);

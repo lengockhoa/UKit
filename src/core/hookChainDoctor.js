@@ -24,11 +24,30 @@ const FAILURE_OUTCOMES = new Set([
   'output-overflow',
   'error',
   'signal',
+  'spawn-unavailable',
 ]);
 
 // The pre-O6 remedy, kept verbatim: a failure with no gate evidence must read
 // exactly as it did before escalation existed (SPEC §FR-012).
+// SPEC §FR-007: launch failures only arise on win32 (the runner emits
+// `spawn-unavailable` from its bash-launcher path), so there is one remedy.
+const LAUNCH_REMEDY = 'Windows cannot execute .sh hooks directly — install Git for Windows so C:\\Program Files\\Git\\bin\\bash.exe exists, or set UKIT_BASH_BIN to the full path of bash.exe, then restart the session.';
+
+// Legacy pre-fix win32 rows recorded a failed .sh launch as a plain `error`
+// that finished almost instantly.
+const LEGACY_LAUNCH_FAILURE_MAX_MS = 10;
+
 const BASE_REMEDY = 'Inspect recent rows in .ukit/storage/cache/hook-latency/ for the failing scriptName/failureKind and fix or widen the gate budget.';
+
+function isLaunchFailure(entry, platform) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (typeof entry.scriptName !== 'string' || !entry.scriptName.toLowerCase().endsWith('.sh')) return false;
+  if (entry.failureKind === 'spawn-unavailable') return true;
+  return platform === 'win32'
+    && entry.failureKind === 'error'
+    && typeof entry.elapsedMs === 'number'
+    && entry.elapsedMs < LEGACY_LAUNCH_FAILURE_MAX_MS;
+}
 
 function telemetryDirFor(projectRoot) {
   return path.join(projectRoot, '.ukit', 'storage', 'cache', 'hook-latency');
@@ -78,7 +97,7 @@ async function tailLines(filePath, size) {
   }
 }
 
-export async function inspectHookChainHealth({ projectRoot, now = Date.now() } = {}) {
+export async function inspectHookChainHealth({ projectRoot, now = Date.now(), platform = process.platform } = {}) {
   const label = 'hook-chain health';
 
   // Never-fatal posture extends to malformed input: a missing projectRoot is
@@ -106,6 +125,7 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
   // evidence shapes that prove it, collected in the same pass that counts
   // outcomes so no second read of the rows is needed.
   const gateFailures = new Set();
+  const launchFailures = new Set();
   let budgetExhaustedChains = 0;
 
   for (const file of files) {
@@ -129,6 +149,14 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
       counts.rowsScanned += 1;
       const outcome = typeof row.outcome === 'string' && row.outcome.length > 0 ? row.outcome : 'ok';
       counts[outcome] = (counts[outcome] ?? 0) + 1;
+
+      // .sh launch failures are collected from EVERY row (an exit-code row can
+      // still carry one); they are a different signal from a gate that ran and failed.
+      if (Array.isArray(row.scripts)) {
+        for (const entry of row.scripts) {
+          if (isLaunchFailure(entry, platform)) launchFailures.add(entry.scriptName);
+        }
+      }
 
       // Escalation evidence is only ever read off a FAILING row — a gate that
       // ran fine is not evidence of anything, and SPEC §FR-012 scopes the
@@ -155,6 +183,7 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
         if (!entry || typeof entry !== 'object') continue;
         if (entry.failClosed !== true) continue;
         if (typeof entry.failureKind !== 'string' || entry.failureKind === 'ok') continue;
+        if (entry.failureKind === 'spawn-unavailable') continue; // reported as a launch failure
         gateFailures.add(typeof entry.scriptName === 'string' ? entry.scriptName : 'unknown');
       }
     }
@@ -177,7 +206,7 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
     .filter((key) => FAILURE_OUTCOMES.has(key) && counts[key] > 0)
     .sort();
 
-  if (failureKinds.length === 0) {
+  if (failureKinds.length === 0 && launchFailures.size === 0) {
     return {
       label,
       passed: true,
@@ -190,7 +219,9 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
   }
 
   const breakdown = failureKinds.map((kind) => `${kind}=${counts[kind]}`).join(', ');
-  const baseDetail = `${counts.rowsScanned} chain row(s) scanned — fail-closed outcomes: ${breakdown}`;
+  const baseDetail = failureKinds.length > 0
+    ? `${counts.rowsScanned} chain row(s) scanned — fail-closed outcomes: ${breakdown}`
+    : `${counts.rowsScanned} chain row(s) scanned`;
 
   // O6 (SPEC §FR-012): escalate only when a failure actually landed ON a gate —
   // a gate that merely ran is not evidence. The escalation is purely additive:
@@ -206,6 +237,11 @@ export async function inspectHookChainHealth({ projectRoot, now = Date.now() } =
     advices.push(
       `A fail-closed gate actually failed (${gateList.join(', ')}) — that is a real budget or path problem, not a slow advisory hook; widen the failing gate's budget or fix that step.`,
     );
+  }
+  const launchList = [...launchFailures].sort();
+  if (launchList.length > 0) {
+    escalations.push(`.sh hook(s) could not be launched: ${launchList.join(', ')}`);
+    advices.push(LAUNCH_REMEDY);
   }
   if (budgetExhaustedChains > 0) {
     escalations.push(`${budgetExhaustedChains} chain row(s) exhausted the total budget`);

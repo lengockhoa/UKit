@@ -36,7 +36,7 @@ Post copy-back sync (orchestrator, gitignored installed twin — `cp` then `cmp`
 
 ## Progress
 
-(none yet)
+- 2026-10-07T12:31:00 · milestone: RED→GREEN consumers · last-green: 6 verification files (225 tests; live-twin parity case passes once copy-back twin exists) · files: template_project/.omp/hooks/pre/ukit-bridge.js, src/core/hookChainDoctor.js, tests/hooks/ompBridgeSpawnUnavailable.test.js, tests/cli/hookChainDoctor.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -106,3 +106,41 @@ yarn test tests/hooks/ompBridgeSpawnUnavailable.test.js tests/hooks/ompHookBridg
   `spawn-unavailable` rows (emitted only by the win32 launcher path) are flagged on any platform.
   The non-win32 "rerun `ukit install`" remedy is removed (unreachable after the runner change);
   test #8 is now a POSIX-unchanged regression.
+
+## Executor Report
+
+EXECUTOR_TOOL: claude-code
+EXECUTOR_MODEL: claude-sonnet-5-5
+EXECUTOR_SUBAGENT: Claude:feature-implementer
+Status: DONE
+Note: `node_modules` in the worktree is a gitignored symlink to the main checkout's (needed to run vitest). The gitignored live twin `.omp/hooks/pre/ukit-bridge.js` does not exist in the worktree, so `ompHookBridge.test.js` case "live/template bridge parity" fails with ENOENT there; it is environmental (orchestrator copy-back sync of the twin, per task). Verified: with the twin temporarily copied from the template, ompHookBridge.test.js = 123/123 pass (twin then removed). Test #8 and #10 pass pre- and post-change (POSIX unchanged / .mjs ignored).
+
+### RED_OUTPUT
+Command: `yarn test tests/hooks/ompBridgeSpawnUnavailable.test.js tests/cli/hookChainDoctor.test.js` (pre-implementation)
+```
+ × bridge chain: unavailable gate + ok gate passes with one logged warning   (expected +0 to be 1)
+ × bridge: empty stderr gets the fallback warning                            (warning undefined)
+ × bridge: spawn-unavailable becomes a warning, never a block                (warning undefined)
+ × bridge: spawn-unavailable never forwards stdout                           (expected 'SECRET-CTX' to be '')
+ × doctor win32: legacy error rows flag only under 10 ms                     (no 'could not be launched')
+ × doctor win32: spawn-unavailable .sh rows produce the Windows remedy
+ × doctor: launch failure inside an exit-code row is still reported          (expected true to be false)
+ Test Files  2 failed (2)
+      Tests  7 failed | 17 passed (24)
+```
+Failing set = #1,2,3,5,7,9,11 as expected; #4,#6,#8,#10 pass pre-change (regressions/guards).
+
+### Verification Output
+```
+$ node --check template_project/.omp/hooks/pre/ukit-bridge.js   -> exit 0
+$ node --check src/core/hookChainDoctor.js                      -> exit 0
+$ yarn test tests/hooks/ompBridgeSpawnUnavailable.test.js tests/hooks/ompHookBridge.test.js tests/cli/hookChainDoctor.test.js tests/cli/doctorCommand.test.js tests/audit/hooksPolicy.test.js tests/core/observability/chain.test.js
+ ✓ tests/cli/doctorCommand.test.js (63 tests)
+ ✓ tests/audit/hooksPolicy.test.js (11 tests)
+ ✓ tests/hooks/ompBridgeSpawnUnavailable.test.js (6 tests)
+ ✓ tests/cli/hookChainDoctor.test.js, tests/core/observability/chain.test.js
+ ❯ tests/hooks/ompHookBridge.test.js (123 tests | 1 failed)  -- only "live/template bridge parity": ENOENT .omp/hooks/pre/ukit-bridge.js (gitignored twin absent in worktree)
+ Test Files  1 failed | 5 passed (6)
+      Tests  1 failed | 224 passed (225)
+```
+With the twin present (copied then removed): `tests/hooks/ompHookBridge.test.js` Tests 123 passed (123).
