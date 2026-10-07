@@ -45,7 +45,7 @@ Coordinator full yarn test once after reviewed wave; not per executor.
 | compatibility | Claude/omp payload + Codex shared-runtime fixture | same accounting behavior, existing hard-cap tests pass; no native Codex hook claim |
 §5 (no lint/typecheck scripts):
 ```bash
-yarn test tests/hooks/c97SubagentOutputPressure.test.js tests/hooks/outputCompressionHook.test.js tests/hooks/compactThresholdHook.test.js tests/core/compactRuntimeParity.test.js tests/index/indexCoreParity.test.js
+yarn test tests/hooks/c97SubagentOutputPressure.test.js tests/hooks/outputCompressionHook.test.js tests/hooks/compactThresholdHook.test.js tests/hooks/contextHardcapGate.test.js tests/core/compactRuntimeParity.test.js tests/index/indexCoreParity.test.js
 cmp template_project/.claude/ukit/runtime/output-compression.mjs .claude/ukit/runtime/output-compression.mjs
 ```
 §6: FR-M5-004→TASK-C97-014: independent executor RED→GREEN, byte-identical parent record on fresh/cache/history child paths; main accounting and all compression/recovery controls preserved; five matched samples and different-model review before counting. Existing012/013 approvals are not approval of this new scope. Wave1: 012/013/014 file-disjoint; coordinator decides scheduling/state after additive review.
@@ -59,6 +59,10 @@ Known gaps: actual executor RED/GREEN pending; TASK014 additive pressure scope r
 PLANNER_MODEL: unic-opus
 
 ## Plan Review Log
+### TASK014 additive Round 1 — 2026-10-08
+Status: Issues Found (coordinator-relayed; reviewer model unspecified in message).
+Finding: case6 safety promise requires `tests/hooks/contextHardcapGate.test.js` in TASK014 and this plan's pressure verification selections. Applied to both commands; bounded grace/exhaustion/concurrent-slot regressions are now selected. Other pressure-only/recovery/fixture checks reported satisfied. Detailed review record: `docs/AI_HANDOFF/benchmark/C97-014-plan-review1.md`. Application is not an Approved verdict or executed product tests; fresh review remains required. No product/shared cursor edits.
+
 ### Round 1 — 2026-10-07 · unic-opus
 Status: Issues Found
 
