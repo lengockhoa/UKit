@@ -618,3 +618,134 @@ describe('docContracts — templates check (FR-013)', () => {
     expect(templates.detail).toMatch(/EXECUTOR_SUBAGENT/);
   });
 });
+
+describe('docContracts — bounded doc walk (FR-004 collectScannableDocs / TASK-C97-018)', () => {
+  // SPEC FR-004 (extended): `collectScannableDocs` — the walk behind dead-docs
+  // and archive-suggestions — enumerates the CURRENT checkout only. Two costs
+  // inflated it past the 5000ms test budget on the live repo: (a) `.claude/`
+  // holds preserved exploration worktrees whose own `node_modules` symlink
+  // drags the whole installed tree in, and (b) `node_modules/node_modules`
+  // self-symlinks into an unbounded cycle. This task prunes isolated-checkout
+  // subtrees (`.claude/worktrees/<agent>/`, `.worktrees/<task>/`) before
+  // descent and breaks `walkFiles` symlink cycles by realpath, additionally
+  // skipping `node_modules` by basename. No timeout is raised; no worktree is
+  // removed. Every fixture below is a disposable tmp tree, independent of the
+  // live repo's worktree count, so RED/GREEN are deterministic.
+  //
+  // Scope note (executor, TASK-C97-018): the pre-existing FR-006
+  // `deadDocExcluded` already drops ANY dot-segment path before returning, so
+  // `.claude/**` and `node_modules/**` can never be observable in
+  // `collectScannableDocs` output regardless of the walk. The isolated-checkout
+  // / `node_modules` exclusions are therefore observable — and RED — through
+  // the `render-vars` walk, the one derived-directory walk whose results are
+  // NOT dot-filtered. That observable surface is exercised in test 3.
+
+  // Mirrors the real registry entry `mirror-claude-dir` (manifests/
+  // documentation.yaml): `.claude/` is a derived dir entry.
+  const DERIVED_CLAUDE_ENTRY = {
+    id: 'mirror-claude-dir',
+    path: '.claude/',
+    class: 'derived',
+    audience: ['agent'],
+    owner: 'adapter',
+    source_of_truth: '.claude/',
+    merge_strategy: 'skip',
+    load_policy: 'always',
+    validation: ['manual'],
+    archive_policy: 'never',
+  };
+  const DOCS_DIR_ENTRY = { ...BASE_ENTRY, path: 'docs/', source_of_truth: 'docs/' };
+  const RESOLVED_ROOT = '# CLAUDE\nrendered instructions, fully resolved\n';
+  const RESOLVED_AGENTS = '# AGENTS\nrendered agent instructions, fully resolved\n';
+
+  it('1. collectScannableDocs scans docs/ but the .claude dot tree is out of dead-doc scope', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/a.md', '# a\n');
+    writeFile(dir, '.claude/real/keep.md', '# keep\n');
+    writeFile(dir, '.claude/worktrees/agent1/README.md', '# agent1\n');
+    writeFile(dir, '.worktrees/t1/docs/x.md', '# x\n');
+    writeFile(dir, '.claude/worktrees-not-isolated/lookalike.md', '# look\n');
+    writeFile(dir, '.claude/node_modules/pkg/readme.md', '# nm\n');
+    const registry = { entries: [DERIVED_CLAUDE_ENTRY] };
+
+    const docs = await collectScannableDocs(dir, registry);
+
+    expect(docs).toContain('docs/a.md');
+    // FR-006 pre-existing scope: dot-segment paths are never dead-doc orphans.
+    expect(docs).not.toContain('.claude/real/keep.md');
+    expect(docs.some((p) => p.includes('.claude/worktrees/'))).toBe(false);
+    expect(docs.some((p) => p.includes('.worktrees/'))).toBe(false);
+    expect(docs.some((p) => p.includes('.claude/worktrees-not-isolated/'))).toBe(false);
+    expect(docs.some((p) => p.split('/').includes('node_modules'))).toBe(false);
+    expect(new Set(docs).size).toBe(docs.length);
+  });
+
+  it('2. symlink cycle in a scanned dir terminates and yields each real doc once', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/a.md', '# a\n');
+    writeFile(dir, 'docs/keep.md', '# keep\n');
+    // `docs/loop -> docs` — a non-dot basename, so the yielded loop paths
+    // survive FR-006 and are the observable RED before the realpath fix.
+    fs.symlinkSync('.', path.join(dir, 'docs/loop'), 'dir');
+    writeRegistry(dir, [DOCS_DIR_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir, now: Date.now() });
+    const docs = await collectScannableDocs(dir, { entries: [DOCS_DIR_ENTRY] });
+
+    expect(docs).toContain('docs/a.md');
+    expect(docs).toContain('docs/keep.md');
+    expect(docs.some((p) => p.includes('/loop/'))).toBe(false);
+    expect(new Set(docs).size).toBe(docs.length);
+    expect(result.summary.errors).toBe(0);
+  });
+
+  it('3. render-vars stays bounded: lookalike dir enforced, worktrees and node_modules excluded', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', RESOLVED_ROOT);
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    writeFile(dir, '.claude/worktrees/agent1/CHANGELOG.md', '# Changelog\n{{constructor}} noise\n');
+    writeFile(dir, '.claude/worktrees-not-isolated/lookalike.md', '# look\n{{ukit.version}}\n');
+    writeFile(dir, '.claude/node_modules/pkg/bad.md', '# bad\n{{ukit.version}}\n');
+    writeRegistry(dir, [DERIVED_CLAUDE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const render = byId(result, 'render-vars');
+    const detail = render.detail || '';
+    // The lookalike is a REAL artifact and must still be enforced + named.
+    expect(render.passed).toBe(false);
+    expect(detail).toMatch(/worktrees-not-isolated\/lookalike\.md/);
+    expect(detail).not.toMatch(/worktrees\/agent1/);
+    expect(detail).not.toMatch(/node_modules/);
+  });
+
+  it('4. dangling symlink and unreadable entries do not throw', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/a.md', '# a\n');
+    fs.symlinkSync('/nonexistent-c97-018', path.join(dir, 'docs/dead'), 'dir');
+    fs.symlinkSync('/nonexistent-c97-018.md', path.join(dir, 'docs/dead.md'), 'file');
+    writeRegistry(dir, [DOCS_DIR_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const docs = await collectScannableDocs(dir, { entries: [DOCS_DIR_ENTRY] });
+
+    expect(docs).toContain('docs/a.md');
+    expect(result.summary.errors).toBe(0);
+  });
+
+  it('5. runDocContractChecks keeps the nine check ids and a valid fixture is error-free', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'docs/a.md', '# a\n');
+    writeFile(dir, '.claude/real/keep.md', '# keep\n');
+    writeFile(dir, '.claude/worktrees/agent1/README.md', '# agent1\n');
+    writeFile(dir, '.worktrees/t1/docs/x.md', '# x\n');
+    writeFile(dir, '.claude/worktrees-not-isolated/lookalike.md', '# look\n');
+    writeFile(dir, '.claude/node_modules/pkg/readme.md', '# nm\n');
+    writeRegistry(dir, [DOCS_DIR_ENTRY, DERIVED_CLAUDE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    expect(result.checks.map((c) => c.id).sort()).toEqual(
+      ['archive-suggestions', 'budgets', 'commands', 'dead-docs', 'links', 'registry', 'render-vars', 'stale-version', 'template_project'].sort(),
+    );
+    expect(result.summary.errors).toBe(0);
+  });
+});

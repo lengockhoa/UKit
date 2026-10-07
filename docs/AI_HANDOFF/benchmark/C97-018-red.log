@@ -1,0 +1,54 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a932cdd7639d4c07f
+
+ ❯ tests/consistency/docContracts.test.js (35 tests | 2 failed) 1023ms
+   × docContracts — bounded doc walk (FR-004 collectScannableDocs / TASK-C97-018) > 2. symlink cycle in a scanned dir terminates and yields each real doc once 26ms
+     → expected true to be false // Object.is equality
+   × docContracts — bounded doc walk (FR-004 collectScannableDocs / TASK-C97-018) > 3. render-vars stays bounded: lookalike dir enforced, worktrees and node_modules excluded 3ms
+     → expected '.claude/node_modules/pkg/bad.md: unre…' not to match /node_modules/
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/consistency/docContracts.test.js > docContracts — bounded doc walk (FR-004 collectScannableDocs / TASK-C97-018) > 2. symlink cycle in a scanned dir terminates and yields each real doc once
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/consistency/docContracts.test.js:697:52
+    695|     expect(docs).toContain('docs/a.md');
+    696|     expect(docs).toContain('docs/keep.md');
+    697|     expect(docs.some((p) => p.includes('/loop/'))).toBe(false);
+       |                                                    ^
+    698|     expect(new Set(docs).size).toBe(docs.length);
+    699|     expect(result.summary.errors).toBe(0);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/consistency/docContracts.test.js > docContracts — bounded doc walk (FR-004 collectScannableDocs / TASK-C97-018) > 3. render-vars stays bounded: lookalike dir enforced, worktrees and node_modules excluded
+AssertionError: expected '.claude/node_modules/pkg/bad.md: unre…' not to match /node_modules/
+
+- Expected: 
+/node_modules/
+
++ Received: 
+".claude/node_modules/pkg/bad.md: unresolved '{{ukit.version}}'; .claude/worktrees-not-isolated/lookalike.md: unresolved '{{ukit.version}}'"
+
+ ❯ tests/consistency/docContracts.test.js:718:24
+    716|     expect(detail).toMatch(/worktrees-not-isolated\/lookalike\.md/);
+    717|     expect(detail).not.toMatch(/worktrees\/agent1/);
+    718|     expect(detail).not.toMatch(/node_modules/);
+       |                        ^
+    719|   });
+    720| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 33 passed (35)
+   Start at  04:46:19
+   Duration  1.17s (transform 27ms, setup 0ms, collect 44ms, tests 1.02s, environment 0ms, prepare 24ms)
+

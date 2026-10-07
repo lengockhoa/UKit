@@ -1,0 +1,12 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a932cdd7639d4c07f
+
+ ✓ tests/manifest/adapterSync.test.js (3 tests) 1ms
+ ✓ tests/consistency/w6Evidence.test.js (5 tests) 19ms
+ ✓ tests/consistency/docContracts.test.js (35 tests) 1157ms
+
+ Test Files  3 passed (3)
+      Tests  43 passed (43)
+   Start at  04:50:07
+   Duration  1.34s (transform 45ms, setup 0ms, collect 101ms, tests 1.18s, environment 0ms, prepare 92ms)
+

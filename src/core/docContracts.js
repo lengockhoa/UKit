@@ -94,10 +94,25 @@ async function isDir(absPath) {
 // Recursive repo-relative file walk under rootDir/dirRel. `filter` selects
 // files by extension etc. `pruneDir(rel)` optionally excludes a directory
 // subtree BEFORE descent (default: never prune — unrelated consumers keep the
-// full walk). Never throws (unreadable dirs are skipped).
-async function walkFiles(rootDir, dirRel, filter = () => true, pruneDir = null) {
+// full walk). `dirIs` carries a per-top-level-walk set of descended directory
+// `fs.realpath`s; because `fs.stat` follows symlinks, a symlink cycle (e.g.
+// the live repo's `node_modules/node_modules -> node_modules`, or an
+// exploration worktree symlinked at the repo root) would otherwise grow
+// unbounded — the realpath guard makes every real directory traverse at most
+// once. A directory named `node_modules` is never doc scope, so it is skipped
+// by basename before its installed-tree contents are walked. Never throws
+// (unreadable dirs are skipped).
+async function walkFiles(rootDir, dirRel, filter = () => true, pruneDir = null, dirIs = null) {
+  const dirs = dirIs || new Set();
   const out = [];
   const dirAbs = dirRel ? path.join(rootDir, dirRel) : rootDir;
+  // Seed the starting directory so a child symlink pointing back at it (or at
+  // any ancestor of this walk) is recognized as a cycle immediately.
+  try {
+    dirs.add(await fs.realpath(dirAbs));
+  } catch {
+    /* realpath unavailable — descend without the cycle seed */
+  }
   let names;
   try {
     names = await fs.readdir(dirAbs);
@@ -114,7 +129,16 @@ async function walkFiles(rootDir, dirRel, filter = () => true, pruneDir = null) 
     }
     if (st.isDirectory()) {
       if (pruneDir && pruneDir(rel)) continue;
-      out.push(...(await walkFiles(rootDir, rel, filter, pruneDir)));
+      if (name === 'node_modules') continue; // never doc scope — skip the installed tree
+      let real;
+      try {
+        real = await fs.realpath(path.join(rootDir, rel));
+      } catch {
+        continue; // unreadable — nothing to descend
+      }
+      if (dirs.has(real)) continue; // symlink cycle / real directory already walked
+      dirs.add(real);
+      out.push(...(await walkFiles(rootDir, rel, filter, pruneDir, dirs)));
     } else if (filter(name, rel)) out.push(rel);
   }
   return out;
@@ -470,7 +494,11 @@ export async function collectScannableDocs(rootDir, registry) {
     if (typeof e.path === 'string' && e.path.endsWith('/')) dirs.add(e.path.slice(0, -1));
   }
   for (const dirRel of dirs) {
-    for (const f of await walkFiles(rootDir, dirRel, (n) => n.endsWith('.md'))) {
+    // FR-004 (TASK-C97-018): prune isolated-checkout subtrees before descent —
+    // exploration worktrees are not part of the current checkout, and their
+    // own node_modules symlink would otherwise drag the whole installed tree
+    // into the walk. `walkFiles` additionally breaks symlink cycles by realpath.
+    for (const f of await walkFiles(rootDir, dirRel, (n) => n.endsWith('.md'), isIsolatedCheckoutSubtree)) {
       files.add(f);
     }
   }

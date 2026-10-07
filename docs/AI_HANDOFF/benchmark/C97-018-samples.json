@@ -1,0 +1,161 @@
+{
+  "root": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit",
+  "worktreeCount": 16,
+  "interleaved": true,
+  "samples": [
+    {
+      "side": "baseline",
+      "i": 0,
+      "ms": 12510,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "patched",
+      "i": 0,
+      "ms": 288,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "baseline",
+      "i": 1,
+      "ms": 12637,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "patched",
+      "i": 1,
+      "ms": 289,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "baseline",
+      "i": 2,
+      "ms": 13442,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "patched",
+      "i": 2,
+      "ms": 256,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "baseline",
+      "i": 3,
+      "ms": 13076,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "patched",
+      "i": 3,
+      "ms": 226,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "baseline",
+      "i": 4,
+      "ms": 13412,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    },
+    {
+      "side": "patched",
+      "i": 4,
+      "ms": 304,
+      "summary": {
+        "errors": 0,
+        "warnings": 0,
+        "passed": 9,
+        "skipped": 0
+      },
+      "errors": 0,
+      "passed": 9
+    }
+  ],
+  "baselineMs": [
+    12510,
+    12637,
+    13442,
+    13076,
+    13412
+  ],
+  "patchedMs": [
+    288,
+    289,
+    256,
+    226,
+    304
+  ],
+  "baselineMedianMs": 13076,
+  "patchedMedianMs": 288,
+  "criteria": {
+    "patchedMedianUnder1500": true,
+    "allPatchedUnder2500": true,
+    "allSamplesErrors0Passed9": true,
+    "baselineMedianGt5000SoSpeedupRequired": true,
+    "patchedMedianAtLeast3xLower": true
+  },
+  "pass": true
+}

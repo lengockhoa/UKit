@@ -1,0 +1,96 @@
+{
+  "task": "TASK-C97-018",
+  "title": "Bound docContracts live-repo walk (worktree prune + symlink-cycle break)",
+  "specReferences": ["docs/AI_HANDOFF/SPEC.md FR-004", "FR-005", "FR-006"],
+  "executor": { "tool": "claude-code", "model": "unic-sonnet", "subagent": "-" },
+  "branch": "worktree-agent-a932cdd7639d4c07f",
+  "baseSha": "79b705d7",
+  "branchBaseNote": "Worktree was created from 69a9c8d8 (close run C96), an ancestor of the approved base 79b705d7/main. Fast-forwarded with `git merge --ff-only main` (reset denied by hook; non-destructive substitute) so the required C97-003 isIsolatedCheckoutSubtree/pruneDir prerequisite and TASK-C97-018.md were present before RED.",
+  "environment": {
+    "worktreeLacksNodeModules": true,
+    "vitest": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/vitest/vitest.mjs run ...",
+    "generatedGitignoredFilesRestoredFromCanonical": [
+      "CLAUDE.md", "AGENTS.md", "docs/WORKLOG_ARCHIVE.md", ".codex/README.md", ".ukit/README.md"
+    ],
+    "note": "Gitignored environment only; no tracked file touched outside task ownership. Live-repo contract tests require these surfaces to exist."
+  },
+  "fixturePremiseCorrection": {
+    "issue": "The task's Fixture F expectations for tests 1-2 (result contains .claude/real/keep.md; contains NO .claude/worktrees/ or .worktrees/; RED = contains .claude/worktrees/agent1/README.md) are not observable through collectScannableDocs: the PRE-EXISTING FR-006 deadDocExcluded() drops every dot-segment path before return, so `.claude/**` and `node_modules/**` can never appear in its output regardless of the walk.",
+    "measured": "collectScannableDocs(Fixture F as catalogued) on the unmodified source returned exactly ['docs/a.md'] — no worktrees, no loop, no node_modules — i.e. the catalogued RED cannot fire.",
+    "resolution": "Implemented the task's full src change (collectScannableDocs prune + walkFiles realpath-node_modules guard) but oriented the RED tests at the genuinely observable regressions: (2) an unterminated symlink cycle at a NON-dot basename (docs/loop -> .) whose yielded paths survive FR-006, and (3) the render-vars derived-directory walk, whose results are NOT dot-filtered and so is where the node_modules/isolated-worktree exclusions are observable. Added passing guards (1, 4, 5) for the catalogued invariants that already hold."
+  },
+  "red": {
+    "command": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/vitest/vitest.mjs run tests/consistency/docContracts.test.js",
+    "result": "exit 1 — 2 failed | 33 passed (35); unmodified src/core/docContracts.js",
+    "log": "docs/AI_HANDOFF/benchmark/C97-018-red.log",
+    "excerpt": [
+      "❯ tests/consistency/docContracts.test.js (35 tests | 2 failed) 1023ms",
+      "  × bounded doc walk > 2. symlink cycle in a scanned dir terminates and yields each real doc once 26ms",
+      "    → expected true to be false // Object.is equality   (docs/loop/... entries were yielded)",
+      "  × bounded doc walk > 3. render-vars stays bounded: lookalike dir enforced, worktrees and node_modules excluded 3ms",
+      "    → expected '.claude/node_modules/pkg/bad.md: unre…' not to match /node_modules/",
+      "  Tests  2 failed | 33 passed (35)"
+    ]
+  },
+  "green": {
+    "command": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/vitest/vitest.mjs run tests/consistency/docContracts.test.js",
+    "result": "exit 0 — 35 passed (35) in 1167ms",
+    "log": "docs/AI_HANDOFF/benchmark/C97-018-green.log"
+  },
+  "verify": {
+    "command": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/node_modules/vitest/vitest.mjs run tests/consistency/docContracts.test.js tests/consistency/w6Evidence.test.js tests/manifest/adapterSync.test.js",
+    "result": "exit 0 — 3 files, 43 passed (43); docContracts file 1157ms; no test at or near 5000ms",
+    "log": "docs/AI_HANDOFF/benchmark/C97-018-verify.log"
+  },
+  "liveProbe": {
+    "command": "node --input-type=module -e \"import {runDocContractChecks} from './src/core/docContracts.js'; const t=Date.now(); const r=await runDocContractChecks({rootDir:process.cwd()}); console.log(Date.now()-t, r.summary)\"",
+    "worktreeRoot": "250 ms { errors:0, warnings:0, passed:9, skipped:0 }",
+    "mainRepoDirect": {
+      "collectScannableDocs_before_ms": 6018,
+      "collectScannableDocs_after_ms": 63,
+      "runDocContractChecks_before_ms": 12418,
+      "runDocContractChecks_after_ms": 305,
+      "checkIds": ["archive-suggestions", "budgets", "commands", "dead-docs", "links", "registry", "render-vars", "stale-version", "template_project"]
+    }
+  },
+  "taskBudgetValidator": {
+    "command": "node .claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-C97-018.md",
+    "result": "VERDICT: needs_breakdown — verification-minutes 12 > max 10",
+    "note": "Pre-existing planner disposition in the task Discussion accepts this: the 10-run sample loop + three-file preclose are one indivisible deliverable."
+  },
+  "samples": {
+    "harness": "/tmp/c97-018-measure.mjs (out-of-tree; baseline is `git show HEAD:src/core/docContracts.js` snapshot with node_modules symlinks)",
+    "interleaved": true,
+    "sameCheckout": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit",
+    "worktreeCount": 16,
+    "baselineMs": [12510, 12637, 13442, 13076, 13412],
+    "patchedMs": [288, 289, 256, 226, 304],
+    "baselineMedianMs": 13076,
+    "patchedMedianMs": 288,
+    "criteria": {
+      "patchedMedianUnder1500": true,
+      "allPatchedUnder2500": true,
+      "allSamplesErrors0Passed9": true,
+      "baselineMedianGt5000SoSpeedupRequired": true,
+      "patchedMedianAtLeast3xLower": true
+    },
+    "pass": true
+  },
+  "rootCause": {
+    "findings": [
+      "collectScannableDocs (line ~473 pre-fix) called walkFiles with no pruneDir, so the .claude/ registry dir entry pulled in preserved exploration worktrees; their node_modules symlinks and the live repo's node_modules/node_modules self-cycle made the walk unbounded.",
+      "walkFiles used fs.stat (follows symlinks) with no visited-directory set, so a directory symlink cycle grew without bound.",
+      "collectScannableDocs is invoked twice per run (checkDeadDocs, checkArchiveSuggestions), doubling the cost."
+    ],
+    "fix": [
+      "Pass isIsolatedCheckoutSubtree as pruneDir to the collectScannableDocs walkFiles call (FR-004 extension).",
+      "walkFiles: per-top-level-walk Set of descended directory fs.realpath values; seed with the start dir's realpath; skip a basename `node_modules` directory before descent; skip a directory whose realpath was already walked. All other walkFiles consumers keep their existing result sets except for cycle/node_modules removal."
+    ]
+  },
+  "constraintsHonored": {
+    "noTimeoutChanged": true,
+    "noWorktreeRemoved": true,
+    "reportShapeUnchanged": "9 check ids, severities unchanged; live run errors=0 passed=9",
+    "indexRunUntouched": true
+  }
+}
