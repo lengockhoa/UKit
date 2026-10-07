@@ -16,7 +16,7 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | TASK-C97-009 | Complete scoped worktree landing | pending_review | none | c97-executor-009 |
 | TASK-C97-010 | Receipt-gated recoverable task cleanup | ready | TASK-C97-009 | - |
 | TASK-C97-012 | Idempotent unread image pending | approved | none | c97-executor-012 |
-| TASK-C97-013 | Concurrent decision header race | ready | TASK-C97-012 | - |
+| TASK-C97-013 | Concurrent decision header race | in_progress | TASK-C97-012 | c97-executor-013 |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | queued | none | - |
 | MODULE-C97-05 | Context/vision/router measured noise audit | queued | none | - |
 | MODULE-C97-06 | Consolidated engines/install integration and mandatory shipping | queued | none | - |

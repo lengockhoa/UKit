@@ -207,6 +207,10 @@ node .claude/ukit/index/land-worktree.mjs \
   --scope ".worktrees/$TASK-scope.json" \
   --receipt "docs/AI_HANDOFF/benchmark/$TASK-landing.json"
 # exit 0 → landed; exit 2 → refused (untouched); exit 1 → apply/receipt failure.
+# After each exit-0 landing, checkpoint-commit the landed paths (receipt stays outside the target set)
+# BEFORE landing the next task: the helper refuses a destination with tracked modifications
+# (destination-dirty), so uncommitted landed work would block every later task in the wave.
+git add -- <landed paths> && git commit -m "checkpoint: $TASK landed"
 
 # update INDEX.md: status → pending_review
 ```
