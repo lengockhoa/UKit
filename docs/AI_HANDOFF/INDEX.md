@@ -14,7 +14,7 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | TASK-C97-008 | Equivalent protection for backslash path spellings | approved | none | c97-code-review-001 |
 | TASK-C97-011 | Counted patch-hunk target classification | ready | TASK-C97-007 | c97-executor-007 |
 | TASK-C97-009 | Complete scoped worktree landing | approved | none | c97-executor-009 |
-| TASK-C97-010 | Receipt-gated recoverable task cleanup | changes_requested | TASK-C97-009 | c97-executor-010 |
+| TASK-C97-010 | Receipt-gated recoverable task cleanup | pending_review | TASK-C97-009 | c97-code-review-006 |
 | TASK-C97-012 | Idempotent unread image pending | approved | none | c97-executor-012 |
 | TASK-C97-013 | Concurrent decision header race | changes_requested | TASK-C97-012 | c97-executor-013 |
 | TASK-C97-014 | Isolate child raw-output compact pressure | ready | none | - |
