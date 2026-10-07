@@ -303,7 +303,7 @@ wait
     // Under a loaded full-suite run the escapee can write its pid file a beat after the
     // runner's bound fires, so wait briefly for it instead of racing a single read.
     for (let i = 0; i < 40 && !fs.existsSync(escapeePidFile); i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
     }
     const escapeePid = Number(fs.readFileSync(escapeePidFile, 'utf8').trim());
     expect(Number.isInteger(escapeePid) && escapeePid > 0).toBe(true);
