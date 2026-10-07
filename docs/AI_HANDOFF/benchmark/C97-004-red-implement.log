@@ -1,0 +1,145 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/c97IntentClassification.test.js -t implement
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a685d733c32a6dec0
+
+ ❯ tests/consistency/c97IntentClassification.test.js (18 tests | 6 failed | 10 skipped) 26ms
+   × C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: Claude Code command-name tag /ukit:handoff-implement classifies fullstack 12ms
+     → expected null to be 'fullstack' // Object.is equality
+   × C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: native omp / Codex handoff-implement expansion heading classifies fullstack 1ms
+     → expected null to be 'fullstack' // Object.is equality
+   × C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: Skill tool_use and omp toolCall handoff-implement classify fullstack 1ms
+     → expected null to be 'fullstack' // Object.is equality
+   × C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: transcript scan returns the newest implement intent, not an older create 7ms
+     → expected { intent: 'create', known: true } to deeply equal { intent: 'fullstack', known: true }
+   × C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: boolean ownership view treats implement as a handoff run 3ms
+     → expected false to be true // Object.is equality
+   × C97-004 boundary — exact command-token boundary (no -custom suffix spoof) > boundary: suffixed Claude tags create-custom/fullstack-custom/implement-custom classify null 0ms
+     → expected 'create' to be null // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 6 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: Claude Code command-name tag /ukit:handoff-implement classifies fullstack
+AssertionError: expected null to be 'fullstack' // Object.is equality
+
+- Expected: 
+"fullstack"
+
++ Received: 
+null
+
+ ❯ tests/consistency/c97IntentClassification.test.js:65:81
+     63|   it('implement: Claude Code command-name tag /ukit:handoff-implement …
+     64|     const { classifyHandoffLine } = await importIntent();
+     65|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-imple…
+       |                                                                                 ^
+     66|   });
+     67| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/6]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: native omp / Codex handoff-implement expansion heading classifies fullstack
+AssertionError: expected null to be 'fullstack' // Object.is equality
+
+- Expected: 
+"fullstack"
+
++ Received: 
+null
+
+ ❯ tests/consistency/c97IntentClassification.test.js:70:104
+     68|   it('implement: native omp / Codex handoff-implement expansion headin…
+     69|     const { classifyHandoffEntry } = await importIntent();
+     70|     expect(classifyHandoffEntry(ompUser(`${IMPLEMENT_HEADING}\n\n**Rol…
+       |                                                                                                        ^
+     71|     expect(classifyHandoffEntry(codexUser(IMPLEMENT_HEADING))).toBe('f…
+     72|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/6]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: Skill tool_use and omp toolCall handoff-implement classify fullstack
+AssertionError: expected null to be 'fullstack' // Object.is equality
+
+- Expected: 
+"fullstack"
+
++ Received: 
+null
+
+ ❯ tests/consistency/c97IntentClassification.test.js:76:162
+     74|   it('implement: Skill tool_use and omp toolCall handoff-implement cla…
+     75|     const { classifyHandoffEntry } = await importIntent();
+     76|     expect(classifyHandoffEntry({ type: 'assistant', message: { conten…
+       |                                                                                                                                                                  ^
+     77|     expect(classifyHandoffEntry({ type: 'message', message: { role: 'a…
+     78|     expect(classifyHandoffEntry({ type: 'message', message: { role: 'a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/6]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: transcript scan returns the newest implement intent, not an older create
+AssertionError: expected { intent: 'create', known: true } to deeply equal { intent: 'fullstack', known: true }
+
+- Expected
++ Received
+
+  Object {
+-   "intent": "fullstack",
++   "intent": "create",
+    "known": true,
+  }
+
+ ❯ tests/consistency/c97IntentClassification.test.js:86:46
+     84|     const { transcriptHandoffIntent } = await importIntent();
+     85|     const t = await writeTranscript([claudeTag('handoff-create'), clau…
+     86|     expect(await transcriptHandoffIntent(t)).toEqual({ intent: 'fullst…
+       |                                              ^
+     87|   });
+     88| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/6]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 implement recognition — exact handoff-implement maps to the existing fullstack intent > implement: boolean ownership view treats implement as a handoff run
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/consistency/c97IntentClassification.test.js:92:48
+     90|     const { transcriptShowsHandoffRun } = await importIntent();
+     91|     const t = await writeTranscript([claudeTag('handoff-create'), clau…
+     92|     expect(await transcriptShowsHandoffRun(t)).toBe(true);
+       |                                                ^
+     93|   });
+     94| });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/6]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 boundary — exact command-token boundary (no -custom suffix spoof) > boundary: suffixed Claude tags create-custom/fullstack-custom/implement-custom classify null
+AssertionError: expected 'create' to be null // Object.is equality
+
+- Expected: 
+null
+
++ Received: 
+"create"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:166:85
+    164|   it('boundary: suffixed Claude tags create-custom/fullstack-custom/im…
+    165|     const { classifyHandoffLine } = await importIntent();
+    166|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-creat…
+       |                                                                                     ^
+    167|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-fulls…
+    168|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-imple…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/6]⎯
+
+ Test Files  1 failed (1)
+      Tests  6 failed | 2 passed | 10 skipped (18)
+   Start at  23:31:55
+   Duration  224ms (transform 20ms, setup 0ms, collect 16ms, tests 26ms, environment 0ms, prepare 31ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

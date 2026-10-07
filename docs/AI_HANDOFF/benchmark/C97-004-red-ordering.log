@@ -1,0 +1,88 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/c97IntentClassification.test.js -t ordering
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a685d733c32a6dec0
+
+ ❯ tests/consistency/c97IntentClassification.test.js (18 tests | 4 failed | 11 skipped) 22ms
+   × C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: two exact Claude command-name tags in one entry — newest wins both directions 15ms
+     → expected 'create' to be 'fullstack' // Object.is equality
+   × C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: assistant Skill/toolCall blocks — last qualifying block wins both directions 4ms
+     → expected 'create' to be 'fullstack' // Object.is equality
+   × C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: native omp user text blocks — newest qualifying heading wins both directions 1ms
+     → expected 'create' to be 'fullstack' // Object.is equality
+   × C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: native Codex input_text blocks — newest qualifying heading wins both directions 0ms
+     → expected 'create' to be 'fullstack' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: two exact Claude command-name tags in one entry — newest wins both directions
+AssertionError: expected 'create' to be 'fullstack' // Object.is equality
+
+Expected: "fullstack"
+Received: "create"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:101:70
+     99|     const createThenFullstack = claudeUser('<command-name>/ukit:handof…
+    100|     const fullstackThenCreate = claudeUser('<command-name>/ukit:handof…
+    101|     expect(classifyHandoffLine(JSON.stringify(createThenFullstack))).t…
+       |                                                                      ^
+    102|     expect(classifyHandoffLine(JSON.stringify(fullstackThenCreate))).t…
+    103|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: assistant Skill/toolCall blocks — last qualifying block wins both directions
+AssertionError: expected 'create' to be 'fullstack' // Object.is equality
+
+Expected: "fullstack"
+Received: "create"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:116:139
+    114|     const { classifyHandoffEntry } = await importIntent();
+    115|     const skill = (s) => ({ type: 'tool_use', name: 'Skill', input: { …
+    116|     expect(classifyHandoffEntry({ type: 'assistant', message: { conten…
+       |                                                                                                                                           ^
+    117|     expect(classifyHandoffEntry({ type: 'assistant', message: { conten…
+    118|     const call = (n) => ({ type: 'toolCall', name: n, arguments: {} });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: native omp user text blocks — newest qualifying heading wins both directions
+AssertionError: expected 'create' to be 'fullstack' // Object.is equality
+
+Expected: "fullstack"
+Received: "create"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:136:170
+    134|     const createBlock = `${ompHeading('handoff-create', 'Phase 1 + 2: …
+    135|     const fullstackBlock = `${ompHeading('handoff-fullstack', 'Full Pi…
+    136|     expect(classifyHandoffEntry({ type: 'message', message: { role: 'u…
+       |                                                                                                                                                                          ^
+    137|     expect(classifyHandoffEntry({ type: 'message', message: { role: 'u…
+    138|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 ordering — latest qualifying block/tag within one entry wins > ordering: native Codex input_text blocks — newest qualifying heading wins both directions
+AssertionError: expected 'create' to be 'fullstack' // Object.is equality
+
+Expected: "fullstack"
+Received: "create"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:143:99
+    141|     const { classifyHandoffEntry } = await importIntent();
+    142|     const blocks = (a, b) => ({ type: 'response_item', payload: { type…
+    143|     expect(classifyHandoffEntry(blocks(ompHeading('handoff-create', 'P…
+       |                                                                                                   ^
+    144|     expect(classifyHandoffEntry(blocks(IMPLEMENT_HEADING, ompHeading('…
+    145|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 3 passed | 11 skipped (18)
+   Start at  23:33:18
+   Duration  176ms (transform 20ms, setup 0ms, collect 13ms, tests 22ms, environment 0ms, prepare 28ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

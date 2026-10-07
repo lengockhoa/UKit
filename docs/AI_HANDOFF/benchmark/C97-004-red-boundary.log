@@ -1,0 +1,58 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/c97IntentClassification.test.js -t boundary
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a685d733c32a6dec0
+
+ ❯ tests/consistency/c97IntentClassification.test.js (18 tests | 2 failed | 15 skipped) 21ms
+   × C97-004 boundary — exact command-token boundary (no -custom suffix spoof) > boundary: suffixed Claude tags create-custom/fullstack-custom/implement-custom classify null 15ms
+     → expected 'create' to be null // Object.is equality
+   × C97-004 boundary — exact command-token boundary (no -custom suffix spoof) > boundary: native heading rejects the -custom suffix but keeps real delimiters 4ms
+     → expected 'fullstack' to be null // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 boundary — exact command-token boundary (no -custom suffix spoof) > boundary: suffixed Claude tags create-custom/fullstack-custom/implement-custom classify null
+AssertionError: expected 'create' to be null // Object.is equality
+
+- Expected: 
+null
+
++ Received: 
+"create"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:166:85
+    164|   it('boundary: suffixed Claude tags create-custom/fullstack-custom/im…
+    165|     const { classifyHandoffLine } = await importIntent();
+    166|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-creat…
+       |                                                                                     ^
+    167|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-fulls…
+    168|     expect(classifyHandoffLine(JSON.stringify(claudeTag('handoff-imple…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/consistency/c97IntentClassification.test.js > C97-004 boundary — exact command-token boundary (no -custom suffix spoof) > boundary: native heading rejects the -custom suffix but keeps real delimiters
+AssertionError: expected 'fullstack' to be null // Object.is equality
+
+- Expected: 
+null
+
++ Received: 
+"fullstack"
+
+ ❯ tests/consistency/c97IntentClassification.test.js:173:96
+    171|   it('boundary: native heading rejects the -custom suffix but keeps re…
+    172|     const { classifyHandoffEntry } = await importIntent();
+    173|     expect(classifyHandoffEntry(ompUser('# /ukit:handoff-fullstack-cus…
+       |                                                                                                ^
+    174|     expect(classifyHandoffEntry(ompUser('# /ukit:handoff-implement-cus…
+    175|     expect(classifyHandoffEntry(ompUser(`${IMPLEMENT_HEADING}\n\n**Rol…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 1 passed | 15 skipped (18)
+   Start at  23:33:35
+   Duration  147ms (transform 18ms, setup 0ms, collect 16ms, tests 21ms, environment 0ms, prepare 25ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

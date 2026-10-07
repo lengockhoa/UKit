@@ -1,0 +1,154 @@
+{
+  "candidateId": "C97-004",
+  "disposition": "confirmed",
+  "task": "TASK-C97-004",
+  "specReferences": ["MODULE02-SPEC FR-M2-001", "MODULE02-SPEC §7", "MODULE02-SPEC §10", "MODULE02-SPEC §11", "MODULE02-PLAN §1-6"],
+  "baseSha": "225e76b810b52f9c092b4843c0246469d7ca4814",
+  "canonicalCheckpoint": "225e76b8 handoff: approve bounded C97 Stop intent repair module",
+  "distinctRootCauses": 3,
+  "rootCauseNote": "Three distinct root causes, each with its own baseline RED before the fix. Guard-prefilter suspicion was explicitly NOT counted as a fourth: the create→implement transcript necessarily still carries the create marker the guard's bash prefilter greps for, and the consumer RED proves the prefilter reaches the scanner (node spawned, verdict flips on the classifier fix alone) — the dropped newest intent is a symptom of RC-implement, not an independent prefilter defect. No duplicate host manifestations counted.",
+  "rootCauses": [
+    {
+      "id": "RC-implement",
+      "rootCause": "The classifier recognised only exact handoff-create/handoff-fullstack evidence; an exact /ukit:handoff-implement invocation (Claude tag, native expansion heading, Skill/toolCall) classified null, and the transcript scanner prefilter dropped implement-only JSONL lines entirely — so after a create→implement transition the newest implement intent was lost to the older create intent, and every existing consumer (Stop boolean, resume ownership, create-scope guard) kept planning posture on a session that had explicitly reacquired implementation.",
+      "expected": "Exact handoff-implement maps onto the EXISTING 'fullstack' intent (no new consumer enum): classifier returns fullstack for Claude tag / native heading / Skill / omp toolCall; the scanner prefilter reaches implement-only lines so transcriptHandoffIntent returns the newest intent; Stop gate blocks (ownership), resume emits the ownership banner, and the guard releases the create-scope source restriction while its prefilter provably still reaches the scanner.",
+      "actual": "All five implement tests RED (tag/native/Skill → null; transcript scan returned the older 'create'; boolean view false) and all three consumer transitions RED through real hooks (Stop 'none' instead of 'block'; resume planning note instead of UKIT HANDOFF RESUME banner; guard exit 2 instead of exit 0). After the fix: 28/28 new tests GREEN and the full neighbour net (handoffIntentSeparation, createScopeGuard, handoffResumeIntent) stays 76/76.",
+      "red": {
+        "command": "yarn test tests/consistency/c97IntentClassification.test.js -t implement && yarn test tests/hooks/c97ImplementConsumers.test.js",
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-implement.log + docs/AI_HANDOFF/benchmark/C97-004-red-consumers.log",
+        "result": "classification: 5 failed (all 'implement:' tests) | 2 passed (security guards); consumers: 3 failed | 7 passed (10)",
+        "failingForExpectedReason": true,
+        "excerpt": "AssertionError: expected 'none' to be 'block' (Stop gate, create→implement); expected 2 to be +0 (guard source Edit, create→implement); expected 'fullstack' but received null / 'create' (classifier)"
+      },
+      "green": {
+        "command": "yarn test tests/consistency/c97IntentClassification.test.js tests/hooks/c97ImplementConsumers.test.js",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt",
+        "result": "2 passed (2), 28 tests passed (28)"
+      }
+    },
+    {
+      "id": "RC-ordering",
+      "rootCause": "Within one transcript entry the FIRST qualifying evidence won instead of the LATEST: classifyUserTurn tested the create tag before the fullstack tag regardless of position, classifyAssistantBlocks returned on the first matching Skill/toolCall block, and the native user-block loop returned on the first qualifying text block — so a create→fullstack turn (or block array) was misread as planning and fullstack→create as ownership.",
+      "expected": "Latest qualifying block/tag within one entry wins in BOTH directions: two exact Claude command-name tags → newest wins; assistant Skill/toolCall arrays → last qualifying block wins; native omp/Codex user text arrays → newest qualifying first-line heading block wins; trailing nonqualifying tag/text or unrelated tool block never erases the last qualifying intent.",
+      "actual": "Four ordering tests RED both directions (Claude tags, assistant Skill/toolCall, omp blocks, Codex blocks all returned the FIRST evidence); the trailing-nonqualifying guards passed at baseline and keep passing. After the fix the newest-qualifying semantics hold everywhere with the guards intact.",
+      "red": {
+        "command": "yarn test tests/consistency/c97IntentClassification.test.js -t ordering",
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-ordering.log",
+        "result": "4 failed | 3 passed | 11 skipped (18)",
+        "failingForExpectedReason": true,
+        "excerpt": "expected 'fullstack' to be 'create' and 'create' to be 'fullstack' (both directions of newest-wins)"
+      },
+      "green": {
+        "command": "yarn test tests/consistency/c97IntentClassification.test.js",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt",
+        "result": "1 passed (1), 18 tests passed (18)"
+      }
+    },
+    {
+      "id": "RC-boundary",
+      "rootCause": "The command token regexes ended in `\\b`, which matches between the last name character and a hyphen — so a `handoff-fullstack-custom` / `handoff-create-custom` / `handoff-implement-custom` command-name tag or native expansion heading spoofed the exact command's intent.",
+      "expected": "Exact closing token boundary: a command name followed by more name characters or a hyphen is a different, unsupported command and classifies null (Claude tag and native heading); Skill names stay exact-anchored; real delimiters (end, whitespace, em-dash, `<`) still recognise the true command.",
+      "actual": "Two boundary tests RED (suffixed Claude tag received 'create'/'fullstack'; suffixed native heading matched), the Skill exact-anchor guard passed at baseline and stays green. After the fix `(?![\\w-])` enforces the boundary for all three tokens with real delimiters preserved.",
+      "red": {
+        "command": "yarn test tests/consistency/c97IntentClassification.test.js -t boundary",
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-boundary.log",
+        "result": "2 failed | 1 passed | 15 skipped (18)",
+        "failingForExpectedReason": true,
+        "excerpt": "expected null to be... received: \"create\" (handoff-create-custom spoofed via \\b)"
+      },
+      "green": {
+        "command": "yarn test tests/consistency/c97IntentClassification.test.js",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt",
+        "result": "1 passed (1), 18 tests passed (18)"
+      }
+    }
+  ],
+  "security": {
+    "toolResultAndUnknownNamespace": "Tool-result round-trips (Claude tool_result, omp toolResult), foreign customTypes and unproven Skill namespaces (apps/web:ukit) never gain authority — asserted before AND after the fix (classification + real-hook consumer level: tool-result or raw quoted implement text after create cannot bypass the create-scope exit 2; cannot force the resume banner).",
+    "unknownActualRun": "Missing/unreadable transcript keeps the fail-closed Stop block; undetermined intent keeps the conservative resume. No done-predicate, terminal-branch or stop-coordinator/resume source was touched (006 ownership)."
+  },
+  "fixture": "Host-labelled structured fixtures only: Claude Code user command-name tags (with command-args), native omp H1 expansion headings (# /ukit:handoff-implement — Phase 3: Execute, the real command body), Codex response_item input_text, omp toolCall, Claude Skill tool_use, SessionStart/ukit-hook-context shapes unchanged. Consumer tests spawn the REAL handoff-model-guard.sh and handoff-resume.sh subprocesses and the REAL evaluateHandoffCursor. No live Claude/Codex/omp host smoke performed or claimed.",
+  "expectedVerify": "Task Verification Commands exit 0; twins cmp equal; no change to unknown real-run safety, terminal predicates or shared ledger/state.",
+  "actualVerify": "5 test files, 76/76 tests pass, exit 0; cmp template twin vs installed twin exit 0. Existing neighbour behaviour (create/fullstack classification, native shapes, resume banner, guard scope classes) unchanged.",
+  "red": {
+    "summary": "Four RED logs: one per root cause (implement, ordering, boundary) plus the consumer integration RED for RC-implement. Every cause failed for its own expected reason at the same baseline (225e76b8) before any production edit.",
+    "exitCode": 1,
+    "logPaths": [
+      "docs/AI_HANDOFF/benchmark/C97-004-red-implement.log",
+      "docs/AI_HANDOFF/benchmark/C97-004-red-ordering.log",
+      "docs/AI_HANDOFF/benchmark/C97-004-red-boundary.log",
+      "docs/AI_HANDOFF/benchmark/C97-004-red-consumers.log"
+    ]
+  },
+  "green": {
+    "command": "yarn test tests/consistency/c97IntentClassification.test.js tests/hooks/c97ImplementConsumers.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt",
+    "result": "2 passed (2), 28 tests passed (28)"
+  },
+  "verify": {
+    "command": "yarn test tests/consistency/c97IntentClassification.test.js tests/hooks/c97ImplementConsumers.test.js tests/consistency/handoffIntentSeparation.test.js tests/hooks/createScopeGuard.test.js tests/hooks/handoffResumeIntent.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt",
+    "result": "5 passed (5), 76 tests passed (76)",
+    "parityCommand": "cmp template_project/.claude/ukit/runtime/handoff-intent.mjs .claude/ukit/runtime/handoff-intent.mjs",
+    "parityExitCode": 0
+  },
+  "measurements": {
+    "harness": "Real handoff-model-guard.sh subprocess on the create→handoff-implement transition fixture (Edit on deny-exec-surface src path): baseline runtime snapshot (git 225e76b8 handoff-intent.mjs) vs edited template runtime, identical hook and helpers, only the classifier varies. One unrecorded warmup per side, then five recorded samples: elapsedMs around spawnSync, stdout/stderr UTF-8 bytes via Buffer.byteLength.",
+    "warmup": true,
+    "samplesPerSide": 5,
+    "before": {
+      "exit": [2, 2, 2, 2, 2],
+      "elapsedMs": [62, 63, 63, 62, 62],
+      "stdoutBytes": [257, 257, 257, 257, 257],
+      "stderrBytes": [222, 222, 222, 222, 222]
+    },
+    "after": {
+      "exit": [0, 0, 0, 0, 0],
+      "elapsedMs": [61, 61, 62, 61, 64],
+      "stdoutBytes": [0, 0, 0, 0, 0],
+      "stderrBytes": [0, 0, 0, 0, 0]
+    },
+    "summary": {
+      "elapsedMedianBeforeMs": 62,
+      "elapsedMedianAfterMs": 61,
+      "elapsedMaxBeforeMs": 63,
+      "elapsedMaxAfterMs": 64,
+      "elapsedMedianDeltaPct": -1.61,
+      "stdoutBytesBefore": 257,
+      "stdoutBytesAfter": 0,
+      "stderrBytesBefore": 222,
+      "stderrBytesAfter": 0
+    },
+    "interpretation": "No latency regression (median 62ms -> 61ms, -1.6%; max 63ms -> 64ms, +1ms — far below the >10% AND >20ms explanation trigger). The byte delta is the intended verdict flip, not overhead: the baseline emitted 222 stderr bytes (the create-scope BLOCKED reason) plus a 257-byte stdout systemMessage JSON for a session that had explicitly reacquired implementation, while the fixed classifier makes the same command exit 0 with no output. No savings invented; no native smoke claimed.",
+    "environment": {
+      "node": "v22.22.1",
+      "platform": "Darwin 24.2.0 arm64",
+      "baseSha": "225e76b810b52f9c092b4843c0246469d7ca4814"
+    },
+    "harnessSource": "docs/AI_HANDOFF/benchmark/c97-004-measure.mjs (committed task-owned evidence; rerun from repo root as `node docs/AI_HANDOFF/benchmark/c97-004-measure.mjs <baselineRuntimeDir> template_project/.claude/ukit/runtime` with the baseline snapshot from `git show 225e76b8:template_project/.claude/ukit/runtime/handoff-intent.mjs`). Raw samples: docs/AI_HANDOFF/benchmark/C97-004-measure-samples.json."
+  },
+  "files": {
+    "production": [
+      "template_project/.claude/ukit/runtime/handoff-intent.mjs"
+    ],
+    "test": [
+      "tests/consistency/c97IntentClassification.test.js",
+      "tests/hooks/c97ImplementConsumers.test.js"
+    ],
+    "notes": "The installed twin .claude/ukit/runtime/handoff-intent.mjs is gitignored install-state; it is created byte-identical to the template twin so the task's cmp command holds in this worktree and is not committed. The guard hook (module3 ownership), stop-coordinator.mjs and handoff-resume.sh (006 ownership) are NOT edited; the consumer transitions are proved through the existing prefilter + scanner + verdict chain."
+  },
+  "review": {
+    "reviewerModel": null,
+    "executorModel": "unic-sonnet",
+    "verdict": "pending_review",
+    "notes": "Reviewer reruns the task Verification Commands and the three RED baselines; per RULES Phase 4 the reviewer model must differ from the executor. This section is completed by the independent reviewer/orchestrator — not fabricated by the executor."
+  }
+}

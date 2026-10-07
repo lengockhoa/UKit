@@ -27,12 +27,25 @@
 //        `intent` is the MOST RECENT qualifying intent, `known=false` when the scan
 //        could not complete (missing/unreadable path, budget overrun) — callers keep
 //        their fail-closed posture on `known=false`.
+//
+// Intent values stay the historical pair 'create' | 'fullstack': an exact
+// `handoff-implement` invocation CLAIMS the run (the fullstack command says so
+// itself), so it maps onto the existing 'fullstack' intent instead of adding a
+// new enum every consumer would have to learn (TASK-C97-004).
 
 import fs from 'node:fs/promises';
 
-export const HANDOFF_FULLSTACK_TAG = /<command-name>\/?(?:ukit:)?handoff-fullstack\b/;
-export const HANDOFF_CREATE_TAG = /<command-name>\/?(?:ukit:)?handoff-create\b/;
+// The `(?![\w-])` closer is the exact token boundary: a command name followed by
+// MORE name characters or a hyphen (`handoff-fullstack-custom`) is a different,
+// unsupported command — `\b` would still match there and let the suffix spoof
+// the intent.
+export const HANDOFF_FULLSTACK_TAG = /<command-name>\/?(?:ukit:)?handoff-fullstack(?![\w-])/;
+export const HANDOFF_CREATE_TAG = /<command-name>\/?(?:ukit:)?handoff-create(?![\w-])/;
 export const HANDOFF_RESUME_BANNER = 'UKIT HANDOFF RESUME — an unfinished handoff-fullstack run';
+
+// Sweeper for "which command tag came LAST in this entry": finds every exact
+// command-name tag occurrence with its position so the newest one wins.
+const COMMAND_TAG_SWEEP = /<command-name>\/?(?:ukit:)?handoff-(create|fullstack|implement)(?![\w-])/g;
 
 // omp and Codex do NOT wrap a slash command in `<command-name>` tags the way
 // Claude Code's user turn does. Their native evidence is the command *expansion*:
@@ -40,8 +53,9 @@ export const HANDOFF_RESUME_BANNER = 'UKIT HANDOFF RESUME — an unfinished hand
 // non-empty line is the H1 `# /ukit:handoff-fullstack — …`; Codex records the same
 // expanded body as a `response_item`/`message` with `input_text` blocks. Matching
 // the FIRST line only (not any heading in the body) keeps prose references to the
-// command inside the document from being mistaken for an invocation.
-const NATIVE_COMMAND_HEADING = /^\s{0,3}#{1,3}\s+\/?(?:ukit:)?(handoff-create|handoff-fullstack)\b/;
+// command inside the document from being mistaken for an invocation. The same
+// exact token boundary applies: `-custom` suffixed headings are not commands.
+const NATIVE_COMMAND_HEADING = /^\s{0,3}#{1,3}\s+\/?(?:ukit:)?(handoff-create|handoff-fullstack|handoff-implement)(?![\w-])/;
 
 // The unique customType the omp bridge stamps on host-injected UKit hook context
 // (`sendContext` → `hookContextMessage`). A resume banner only counts as intent
@@ -63,6 +77,19 @@ function firstNonEmptyLine(text) {
 }
 
 /**
+ * Map an exact command token (full `handoff-implement` or the captured suffix
+ * `implement`) onto the two intent values. `handoff-implement` CLAIMS the run,
+ * so it maps onto the existing 'fullstack' intent.
+ * @returns {'create' | 'fullstack' | null}
+ */
+function commandTokenIntent(token) {
+  const t = String(token).toLowerCase().replace(/^handoff-/, '');
+  if (t === 'create') return 'create';
+  if (t === 'fullstack' || t === 'implement') return 'fullstack';
+  return null;
+}
+
+/**
  * Does this text open with a native (omp/Codex) command-expansion heading?
  * Only the FIRST non-empty line is inspected, so an H1 that appears later in the
  * document body — e.g. a marketing heading inside the command's own markdown —
@@ -72,7 +99,7 @@ function firstNonEmptyLine(text) {
 function nativeCommandIntent(text) {
   const m = firstNonEmptyLine(text).match(NATIVE_COMMAND_HEADING);
   if (!m) return null;
-  return m[1] === 'handoff-create' ? 'create' : 'fullstack';
+  return commandTokenIntent(m[1]);
 }
 
 // Bounds for the tail scan. Recency is what matters, so the reader walks the
@@ -110,50 +137,60 @@ function splitUserContent(content) {
 }
 
 /**
+ * Classify one user text block. Structured evidence only: exact Claude Code
+ * `<command-name>` tags (the LAST one in the block wins) or a native
+ * command-expansion heading on the block's first line.
+ * @returns {'fullstack' | 'create' | null}
+ */
+function classifyUserText(text) {
+  const tags = [...String(text ?? '').matchAll(COMMAND_TAG_SWEEP)];
+  if (tags.length > 0) return commandTokenIntent(tags[tags.length - 1][1]);
+  return nativeCommandIntent(text);
+}
+
+/**
  * Classify a user turn (Claude Code `type:'user'`, omp `type:'message'` role user,
- * Codex `type:'response_item'` payload message role user). Structured evidence only:
- * a Claude Code `<command-name>` tag, or a native command-expansion heading on the
- * first line of a user text block.
+ * Codex `type:'response_item'` payload message role user). The LATEST qualifying
+ * evidence inside the entry wins — a later tag/block supersedes an earlier one,
+ * while trailing non-qualifying content never erases it. Tool-output blocks
+ * (`tool_result` round-trips) are not user words and never carry intent, so a
+ * turn that is purely tool output has no user text to match.
  * @returns {'fullstack' | 'create' | null}
  */
 function classifyUserTurn(content) {
-  const { text, blocks, hasToolOutput } = splitUserContent(content);
-  // Check the planning tag first: a single turn carrying both is a create turn.
-  if (HANDOFF_CREATE_TAG.test(text)) return 'create';
-  if (HANDOFF_FULLSTACK_TAG.test(text)) return 'fullstack';
-  // Native (omp / Codex) command expansion — the FIRST line of a user text block.
-  // A user turn that is purely tool output has no user text to match, so a
-  // `tool_result` carrying the marker string can never register as intent.
+  const { blocks } = splitUserContent(content);
+  let latest = null;
   for (const block of blocks) {
-    const intent = nativeCommandIntent(block);
-    if (intent) return intent;
+    const intent = classifyUserText(block);
+    if (intent) latest = intent;
   }
-  if (hasToolOutput) return null;
-  return null;
+  return latest;
 }
 
 /**
  * Classify assistant tool-call blocks. Handles both Claude Code (`tool_use`, name
- * `Skill`, input.skill) and omp (`toolCall`, name/arguments.skill).
+ * `Skill`, input.skill) and omp (`toolCall`, name/arguments.skill). The LAST
+ * qualifying block wins; unrelated tool blocks never erase it.
  */
 function classifyAssistantBlocks(blocks) {
   if (!Array.isArray(blocks)) return null;
+  let latest = null;
   for (const b of blocks) {
     if (!b || typeof b !== 'object') continue;
     if (b.type === 'tool_use' && b.name === 'Skill') {
       const skill = String(b.input?.skill ?? '');
-      if (/^(?:ukit:)?handoff-create$/.test(skill)) return 'create';
-      if (/^(?:ukit:)?handoff-fullstack$/.test(skill)) return 'fullstack';
+      const m = /^(?:ukit:)?handoff-(create|fullstack|implement)$/.exec(skill);
+      if (m) latest = commandTokenIntent(m[1]);
       continue;
     }
     if (b.type === 'toolCall') {
       const name = String(b.name ?? '');
       const skill = String(b.arguments?.skill ?? '');
-      if (/^(?:ukit:)?handoff-create$/i.test(name) || /^(?:ukit:)?handoff-create$/.test(skill)) return 'create';
-      if (/^(?:ukit:)?handoff-fullstack$/i.test(name) || /^(?:ukit:)?handoff-fullstack$/.test(skill)) return 'fullstack';
+      const m = /^(?:ukit:)?handoff-(create|fullstack|implement)$/i.exec(name) || /^(?:ukit:)?handoff-(create|fullstack|implement)$/.exec(skill);
+      if (m) latest = commandTokenIntent(m[1]);
     }
   }
-  return null;
+  return latest;
 }
 
 /**
@@ -170,7 +207,9 @@ function classifyAssistantBlocks(blocks) {
  *   - Codex:        `{ type:'response_item', payload:{ type:'message', role:'user', content:[input_text…] } }`
  *
  * Anything else — including a format we do not recognise — returns null (never a
- * guessed intent), so the caller's fail-closed posture is preserved.
+ * guessed intent), so the caller's fail-closed posture is preserved. Within one
+ * entry the LATEST qualifying evidence wins; `-custom` suffixed command names and
+ * tool-result / unknown-namespace content are never intent.
  * @returns {'fullstack' | 'create' | null}
  */
 export function classifyHandoffEntry(entry) {
@@ -263,7 +302,9 @@ export async function transcriptHandoffIntent(transcriptPath, {
       const line = lines[i];
       if (!line) continue;
       // Cheap prefilter — skip JSON.parse for lines that cannot be evidence.
-      if (!line.includes('handoff-create') && !line.includes('handoff-fullstack') && !line.includes('HANDOFF RESUME')) {
+      // `handoff-implement` is included: an implement invocation after a create
+      // must be seen as the NEWEST intent, not lost to the older create line.
+      if (!line.includes('handoff-create') && !line.includes('handoff-fullstack') && !line.includes('handoff-implement') && !line.includes('HANDOFF RESUME')) {
         continue;
       }
       const intent = classifyHandoffLine(line);

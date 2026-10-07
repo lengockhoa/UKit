@@ -1,0 +1,80 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ImplementConsumers.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a685d733c32a6dec0
+
+ ❯ tests/hooks/c97ImplementConsumers.test.js (10 tests | 3 failed) 1570ms
+   × C97-004 create→implement through the real Stop gate (transcript boolean consumer) > implement transition: create then handoff-implement reacquires ownership — stop is refused 86ms
+     → expected 'none' to be 'block' // Object.is equality
+   × C97-004 create→implement through the real SessionStart resume hook > implement transition: compact resume emits the ownership banner with the run cursor 177ms
+     → expected 'UKit note: docs/AI_HANDOFF/RUN.md has…' to match /UKIT HANDOFF RESUME/
+   × C97-004 create→implement through the real handoff-model-guard (create-scope consumer) > implement transition: guard releases the create-scope source Edit and its prefilter reaches the scanner 493ms
+     → expected 2 to be +0 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ImplementConsumers.test.js > C97-004 create→implement through the real Stop gate (transcript boolean consumer) > implement transition: create then handoff-implement reacquires ownership — stop is refused
+AssertionError: expected 'none' to be 'block' // Object.is equality
+
+Expected: "block"
+Received: "none"
+
+ ❯ tests/hooks/c97ImplementConsumers.test.js:132:25
+    130| 
+    131|     const result = await evaluateHandoffCursor({ projectRoot: sandbox,…
+    132|     expect(result.kind).toBe('block');
+       |                         ^
+    133|     expect(result.reason).toContain('wave 2 batch 1');
+    134|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/hooks/c97ImplementConsumers.test.js > C97-004 create→implement through the real SessionStart resume hook > implement transition: compact resume emits the ownership banner with the run cursor
+AssertionError: expected 'UKit note: docs/AI_HANDOFF/RUN.md has…' to match /UKIT HANDOFF RESUME/
+
+- Expected: 
+/UKIT HANDOFF RESUME/
+
++ Received: 
+"UKit note: docs/AI_HANDOFF/RUN.md has an unfinished handoff-fullstack run (Phase: I3; Next: wave 2 batch 1), but this session's current request
+is planning (/ukit:handoff-create). Stop gate and resume will not force the run here —
+finish the planning first. To resume implementation explicitly, run /ukit:handoff-fullstack;
+to discard the run, /ukit:handoff-clear.
+"
+
+ ❯ tests/hooks/c97ImplementConsumers.test.js:166:24
+    164|     const res = runResumeHook({ source: 'compact', session_id: 's1', t…
+    165|     expect(res.status).toBe(0);
+    166|     expect(res.stdout).toMatch(/UKIT HANDOFF RESUME/);
+       |                        ^
+    167|     expect(res.stdout).toContain('wave 2 batch 1');
+    168|     expect(res.stdout).not.toMatch(/planning/i);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/hooks/c97ImplementConsumers.test.js > C97-004 create→implement through the real handoff-model-guard (create-scope consumer) > implement transition: guard releases the create-scope source Edit and its prefilter reaches the scanner
+AssertionError: expected 2 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 2
+
+ ❯ tests/hooks/c97ImplementConsumers.test.js:208:22
+    206| 
+    207|     const r = runGuard({ input: sourceEditPayload(transcriptPath), env…
+    208|     expect(r.status).toBe(0);
+       |                      ^
+    209|     expect(r.stderr).toBe('');
+    210|     expect(fs.existsSync(log)).toBe(true); // prefilter reached the sc…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 7 passed (10)
+   Start at  23:33:43
+   Duration  1.92s (transform 80ms, setup 0ms, collect 41ms, tests 1.57s, environment 0ms, prepare 59ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
