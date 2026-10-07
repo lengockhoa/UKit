@@ -10,11 +10,11 @@
     "cleanup-approved-task": {
       "before": {
         "elapsedMs": [
-          37.047,
-          15.259,
-          15.192,
-          15.008,
-          15.207
+          18.007,
+          17.354,
+          16.434,
+          15.598,
+          17.347
         ],
         "stdoutBytes": [
           55,
@@ -41,11 +41,11 @@
       },
       "after": {
         "elapsedMs": [
-          89.512,
-          89.005,
-          90.243,
-          91.165,
-          88.204
+          97.794,
+          98.55,
+          94.588,
+          92.697,
+          94.215
         ],
         "stdoutBytes": [
           102,
@@ -71,10 +71,10 @@
         "verdict": "removed-branch-retained"
       },
       "summary": {
-        "beforeMedianMs": 15.207,
-        "afterMedianMs": 89.512,
-        "beforeMaxMs": 37.047,
-        "afterMaxMs": 91.165
+        "beforeMedianMs": 17.347,
+        "afterMedianMs": 94.588,
+        "beforeMaxMs": 18.007,
+        "afterMaxMs": 98.55
       },
       "interpretation": "Before: the force sample removes the worktree AND force-deletes the milestone branch (removed-force-branch-deleted) — any unmerged recovery history is destroyed. After: the helper removes the worktree without --force and retains the unmerged milestone branch (removed-branch-retained), reporting branchRetained: true."
     }
@@ -87,8 +87,8 @@
     "git": "git version 2.39.5 (Apple Git-154)"
   },
   "summary": {
-    "worstMedianDeltaMs": 74.305,
-    "worstMedianDeltaPct": 488.62,
+    "worstMedianDeltaMs": 77.241,
+    "worstMedianDeltaPct": 445.27,
     "fr003Trigger": "reviewer explanation required"
   },
   "fr003Explanation": "The baseline is faster only because it does LESS: it force-deletes the worktree and branch after zero validation. The fixed helper reads and validates the receipt and approval (schema, sha256, identity, verdict, distinct models), revalidates the source HEAD/branch/snapshot and the destination path-scoped blobs, then removes without --force and deletes the branch only with safe -d. That added work is the FR-M4-003 recoverability guarantee; no safety check is weakened to reduce the delta. Absolute cost stays a single sub-second process run per task cleanup."

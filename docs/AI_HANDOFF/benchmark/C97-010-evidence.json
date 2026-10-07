@@ -27,6 +27,29 @@
         "logPath": "docs/AI_HANDOFF/benchmark/C97-010-green-r1.log"
       },
       "verify": "node --test 57/57; --help exit 0; parity trio 38/38; cmp exit 0; five matched samples regenerated (before med 15.207ms removed-force-branch-deleted; after med 89.512ms removed-branch-retained)."
+    },
+    {
+      "round": 2,
+      "trigger": "review CHANGES-REQUESTED finding F2 (docs/AI_HANDOFF/benchmark/C97-010-review2-verify.log)",
+      "finding": "containedIn used `!rel.startsWith('..')`, which treats a legal `..`-prefixed repo-relative filename (for example `..hidden.txt`) as a parent escape, so an authority file placed at that changed path bypassed the changed-set containment and was wrongly eligible (exit 0, status removed) instead of refused exit 2.",
+      "fix": "The containment boundary is the EXACT `..` segment or a `../` prefix (`rel === '..' || rel.startsWith('../')`), plus an absolute-result guard (`path.isAbsolute(rel)`), applied to BOTH the source and destination roots. New regression tests case 7f (approval at a `..`-prefixed destination changed path) and case 7g (receipt at a `..`-prefixed destination changed path), both asserting exit 2, retained, and apply-no-removal (source worktree/branch/history preserved, no `worktree remove` invocation).",
+      "classification": "introduced regression in this task (not an extra root cause); original cleanup root count remains 1.",
+      "baseSha": "3e7def86",
+      "headSha": null,
+      "red": {
+        "command": "node --test tests/handoff/cycle97/cleanup.test.mjs",
+        "exitCode": 1,
+        "result": "24 passed | 2 failed (26)",
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-010-red-r2.log",
+        "observed": "case 7f: approval at a dotted destination changed path WRONGLY removed (`{\"status\":\"removed\",...,\"branchRetained\":true}`, exit 0) instead of refusing exit 2; case 7g likewise."
+      },
+      "green": {
+        "command": "node --test tests/handoff/cycle97/cleanup.test.mjs",
+        "exitCode": 0,
+        "result": "26 passed (26); combined cleanup+landing+sweep 59/59",
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-010-green-r2.log"
+      },
+      "verify": "node --test 59/59; --help exit 0; parity trio 38/38 (installed runtime mirror resynced after main's C97-007 hook change); cmp exit 0; five matched samples regenerated (before med 17.347ms removed-force-branch-deleted; after med 94.588ms removed-branch-retained)."
     }
   ],
   "rootCause": "One cleanup root cause, three symptom sites. The shipped destructive samples removed task worktrees with `git worktree remove <wt> --force` plus `git branch -D \"handoff/<name>\"` (handoff-clear.md Step 1 template/active, and the fullstack/implement final gates), and the final gates additionally asserted a global 'only main worktree' / 'branch | grep handoff must be EMPTY' state. Because the assertion was global and the removal unconditional, a FAIL task, a task missing its executor model, a pending-review task, an unmerged milestone branch or an unrelated exploration worktree could all be destroyed — and the gate rewarded the destruction, so the recovery evidence the SPEC requires to survive was the exact thing the samples deleted. There is no per-task authority (receipt + independent approval) anywhere in those samples.",
@@ -58,17 +81,17 @@
     "command": "node --test tests/handoff/cycle97/cleanup.test.mjs",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-010-green.log",
-    "result": "24 passed (24) in the cleanup file (22 + fix-r1 cases 7d/7e); 57/57 with landing + worktree-sweep",
-    "excerpt": "minimal fix: one new installed helper `cleanup-task-worktree.mjs` consumes a verified C97-009 receipt and an Approved approval, refuses/retains every unsafe state with a named reason, removes the eligible worktree without --force, deletes the branch only with safe -d, and verifies destination receipted paths against the destination HEAD. Fix r1 additionally resolves the receipt/approval changed-set containment against BOTH the source and destination roots (review F1). The three command docs (fullstack, implement, clear, template+active) invoke the shared helper and use the retained-reason predicate; the manifest ships the helper with an installed twin (cmp exit 0)."
+    "result": "26 passed (26) in the cleanup file (24 + fix-r2 cases 7f/7g); 59/59 with landing + worktree-sweep",
+    "excerpt": "minimal fix: one new installed helper `cleanup-task-worktree.mjs` consumes a verified C97-009 receipt and an Approved approval, refuses/retains every unsafe state with a named reason, removes the eligible worktree without --force, deletes the branch only with safe -d, and verifies destination receipted paths against the destination HEAD. Fix r1 resolves the receipt/approval changed-set containment against BOTH the source and destination roots; fix r2 makes the containment boundary the exact `..` segment / `../` prefix plus an absolute guard, so a legal `..`-prefixed filename can no longer bypass it. The three command docs (fullstack, implement, clear, template+active) invoke the shared helper and use the retained-reason predicate; the manifest ships the helper with an installed twin (cmp exit 0)."
   },
   "verify": {
     "command": "node --test tests/handoff/cycle97/cleanup.test.mjs tests/handoff/cycle97/landing.test.mjs tests/handoff/cycle88/worktree-sweep.test.mjs ; node .claude/ukit/index/cleanup-task-worktree.mjs --help ; yarn test tests/consistency/ompCommandParity.test.js tests/consistency/templateParity.test.js tests/index/indexCoreParity.test.js ; cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-010-verify.log",
-    "result": "57/57 (cleanup + landing + sweep); 24/24 standalone cleanup; --help exit 0; parity trio 38/38; cmp exit 0",
+    "result": "59/59 (cleanup + landing + sweep); 26/26 standalone cleanup; --help exit 0; parity trio 38/38; cmp exit 0",
     "twinCommand": "cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs",
     "twinExitCode": 0,
-    "excerpt": "Targeted 57/57; standalone 24/24; help exit 0; parity trio 38/38; helper twins byte-identical."
+    "excerpt": "Targeted 59/59; standalone 26/26; help exit 0; parity trio 38/38; helper twins byte-identical."
   },
   "measurements": {
     "harness": "docs/AI_HANDOFF/benchmark/C97-010-measure.mjs",
@@ -88,29 +111,29 @@
       "cleanup-approved-task": {
         "fixture": "committed final clean milestone + genuine C97-009 landing receipt + Approved approval",
         "before": {
-          "elapsedMs": [37.047, 15.259, 15.192, 15.008, 15.207],
+          "elapsedMs": [18.007, 17.354, 16.434, 15.598, 17.347],
           "stdoutBytes": [55, 55, 55, 55, 55],
           "stderrBytes": [0, 0, 0, 0, 0],
           "exit": [0, 0, 0, 0, 0],
           "verdict": "removed-force-branch-deleted"
         },
         "after": {
-          "elapsedMs": [89.512, 89.005, 90.243, 91.165, 88.204],
+          "elapsedMs": [97.794, 98.55, 94.588, 92.697, 94.215],
           "stdoutBytes": [102, 102, 102, 102, 102],
           "stderrBytes": [0, 0, 0, 0, 0],
           "exit": [0, 0, 0, 0, 0],
           "verdict": "removed-branch-retained"
         },
-        "beforeMedianMs": 15.207,
-        "afterMedianMs": 89.512
+        "beforeMedianMs": 17.347,
+        "afterMedianMs": 94.588
       }
     },
     "summary": {
-      "worstMedianDeltaMs": 74.305,
-      "worstMedianDeltaPct": 488.62,
+      "worstMedianDeltaMs": 77.241,
+      "worstMedianDeltaPct": 445.27,
       "fr003Trigger": "reviewer explanation required"
     },
-    "fr003Explanation": "Growth is EXPECTED and is not a regression. The baseline (15.2ms median) is fast precisely because it does far less: it removes the worktree with --force and force-deletes the branch after zero validation, destroying recovery evidence. The fixed helper reads and validates the receipt and approval (schema, sha256, task identity, verdict, distinct executor/reviewer models), checks the receipt/approval authority locations against both the source and destination roots (fix r1), revalidates the source HEAD/branch/snapshot tree, verifies the destination path-scoped blobs against the receipt result tree, removes without --force and deletes the branch only with safe -d — retaining it when ancestry cannot prove safety. That added ~74ms buys the FR-M4-003 recoverability guarantee the task exists to provide; no safety check is weakened to reduce the delta. Absolute cost stays a single sub-120ms process run per task cleanup.",
+    "fr003Explanation": "Growth is EXPECTED and is not a regression. The baseline (17.3ms median) is fast precisely because it does far less: it removes the worktree with --force and force-deletes the branch after zero validation, destroying recovery evidence. The fixed helper reads and validates the receipt and approval (schema, sha256, task identity, verdict, distinct executor/reviewer models), checks the receipt/approval authority locations against both the source and destination roots (fix r1/r2), revalidates the source HEAD/branch/snapshot tree, verifies the destination path-scoped blobs against the receipt result tree, removes without --force and deletes the branch only with safe -d — retaining it when ancestry cannot prove safety. That added ~77ms buys the FR-M4-003 recoverability guarantee the task exists to provide; no safety check is weakened to reduce the delta. Absolute cost stays a single sub-120ms process run per task cleanup.",
     "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, canonical worktree or shared state touched."
   },
   "files": [
@@ -127,13 +150,15 @@
     "docs/AI_HANDOFF/benchmark/C97-010-evidence.json",
     "docs/AI_HANDOFF/benchmark/C97-010-red.log",
     "docs/AI_HANDOFF/benchmark/C97-010-red-r1.log",
+    "docs/AI_HANDOFF/benchmark/C97-010-red-r2.log",
     "docs/AI_HANDOFF/benchmark/C97-010-green.log",
     "docs/AI_HANDOFF/benchmark/C97-010-green-r1.log",
+    "docs/AI_HANDOFF/benchmark/C97-010-green-r2.log",
     "docs/AI_HANDOFF/benchmark/C97-010-verify.log",
     "docs/AI_HANDOFF/benchmark/C97-010-measure.mjs",
     "docs/AI_HANDOFF/benchmark/C97-010-samples.json",
     "docs/AI_HANDOFF/benchmark/C97-010-measure-output.txt"
   ],
   "review": null,
-  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session. Fix r1 (review F1) resolves the receipt/approval changed-set containment against both the source and destination roots. The helper enforces exit 0 for dry-run/retained/removed, exit 2 for invalid/self-authored authority, exit 1 for a Git runtime failure (a removal failure retains the branch). The receipt/approval are attestation backed by sha256, not proof against a malicious coordinator (SPEC §7 authority limit)."
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session. Fix r1 (review F1) resolves the receipt/approval changed-set containment against both the source and destination roots; fix r2 (review F2) makes the containment boundary the exact `..` segment or a `../` prefix plus an absolute guard, so a legal `..`-prefixed filename cannot bypass it. The helper enforces exit 0 for dry-run/retained/removed, exit 2 for invalid/self-authored authority, exit 1 for a Git runtime failure (a removal failure retains the branch). The receipt/approval are attestation backed by sha256, not proof against a malicious coordinator (SPEC §7 authority limit)."
 }

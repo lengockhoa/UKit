@@ -1,54 +1,55 @@
-TASK-C97-010 verification evidence (fresh runs, 2026-10-08; fix round r1 for review finding F1)
+TASK-C97-010 verification evidence (fresh runs, 2026-10-08; fix round r2 for review finding F2)
 
-== Fix r1 summary ==
-Review finding F1: `cleanup-task-worktree.mjs` resolved the changed-set containment relative
-to sourceRoot only, so a receipt/approval placed at a changed path inside the DESTINATION
-worktree was wrongly eligible (exit 0, removed). Fix: resolve the containment against BOTH
-sourceRoot and destinationRoot. Cases 7d/7e added as the apply-no-removal regression tests.
+== Fix r2 summary ==
+Review finding F2: `containedIn` used `!rel.startsWith('..')`, which treats a legal
+`..`-prefixed repo-relative filename (e.g. `..hidden.txt`) as an escape, so an authority
+file placed at that changed path bypassed the containment check and was wrongly eligible
+(exit 0, removed). Fix: the boundary is the EXACT `..` segment or a `../` prefix
+(`rel === '..' || rel.startsWith('../')`) plus an absolute-result guard
+(`path.isAbsolute(rel)`), applied to BOTH roots. Cases 7f/7g added as dot-prefix
+apply-no-removal regression tests.
 
-== Verification 1 (r1) ==
+== Verification 1 (r2) ==
 command: node --test tests/handoff/cycle97/cleanup.test.mjs tests/handoff/cycle97/landing.test.mjs tests/handoff/cycle88/worktree-sweep.test.mjs
-result: 57 passed / 0 failed, exit 0
-log: docs/AI_HANDOFF/benchmark/C97-010-green.log  (also C97-010-green-r1.log)
+result: 59 passed / 0 failed, exit 0
+log: docs/AI_HANDOFF/benchmark/C97-010-green.log  (also C97-010-green-r2.log)
 
-  # tests 57
-  # pass 57
+  # tests 59
+  # pass 59
   # fail 0
 
-== Verification 2 (r1) ==
+== Verification 2 (r2) ==
 command: node --test tests/handoff/cycle97/cleanup.test.mjs
-result: 24 passed / 0 failed, exit 0 (22 original + 2 new: case 7d, case 7e)
+result: 26 passed / 0 failed, exit 0 (24 original + fix-r2 cases 7f, 7g)
 
-  # tests 24
-  # pass 24
+  # tests 26
+  # pass 26
   # fail 0
 
-== Verification 3 (r1) ==
+== Verification 3 (r2) ==
 command: node .claude/ukit/index/cleanup-task-worktree.mjs --help
 result: exit 0, usage printed (no mutation)
 
-== Verification 4 (r1) ==
+== Verification 4 (r2) ==
 command: yarn test tests/consistency/ompCommandParity.test.js tests/consistency/templateParity.test.js tests/index/indexCoreParity.test.js
 result: 38 passed / 0 failed, exit 0
 
   Test Files  3 passed (3)
       Tests  38 passed (38)
 
-== Verification 5 (r1) ==
+== Verification 5 (r2) ==
 command: cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs
 result: exit 0 (byte-identical)
 
-== RED (fix r1, before the fix) ==
+== RED (fix r2, before the fix) ==
 command: node --test tests/handoff/cycle97/cleanup.test.mjs   (exit 1)
-result: 22 passed | 2 failed (24)
-failure: case 7d — approval in a DESTINATION changed path WRONGLY removed (exit 0,
-  status "removed") instead of refusing exit 2. Case 7e — receipt in a destination changed
-  path likewise.
-log: docs/AI_HANDOFF/benchmark/C97-010-red-r1.log
+result: 24 passed | 2 failed (26)
+failure: case 7f — approval at a `..`-prefixed destination changed path WRONGLY removed
+  (exit 0, status "removed") instead of refusing exit 2. Case 7g — receipt likewise.
+log: docs/AI_HANDOFF/benchmark/C97-010-red-r2.log
 
-== RED (original, before any fix) ==
-command: node --test tests/handoff/cycle97/cleanup.test.mjs   (exit 1)
-result: 1 passed | 21 failed (22)
-causes: cleanup helper absent; case 0 proves the shipped force sample destroys FAIL/dirty
-  recovery evidence in a disposable real repo.
-log: docs/AI_HANDOFF/benchmark/C97-010-red.log
+== Prior rounds ==
+RED (original): 1 passed | 21 failed (22) — helper absent; case 0 proves the force sample
+  destroys FAIL/dirty recovery evidence. docs/AI_HANDOFF/benchmark/C97-010-red.log
+RED (fix r1): 22 passed | 2 failed (24) — case 7d/7e destination changed-set bypass.
+  docs/AI_HANDOFF/benchmark/C97-010-red-r1.log

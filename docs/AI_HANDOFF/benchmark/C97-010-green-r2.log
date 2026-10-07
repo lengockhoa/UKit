@@ -1,0 +1,166 @@
+TAP version 13
+# Subtest: case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+ok 1 - case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+  ---
+  duration_ms: 144.927708
+  type: 'test'
+  ...
+# Subtest: case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+ok 2 - case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+  ---
+  duration_ms: 875.966375
+  type: 'test'
+  ...
+# Subtest: case 1b — a merged branch is deleted with safe -d only (no -D)
+ok 3 - case 1b — a merged branch is deleted with safe -d only (no -D)
+  ---
+  duration_ms: 642.842083
+  type: 'test'
+  ...
+# Subtest: case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+ok 4 - case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+  ---
+  duration_ms: 379.961584
+  type: 'test'
+  ...
+# Subtest: case 2b — empty executorModel is refused and the task is retained
+ok 5 - case 2b — empty executorModel is refused and the task is retained
+  ---
+  duration_ms: 394.425542
+  type: 'test'
+  ...
+# Subtest: case 2c — a non-Approved verdict and same-model review are refused, task retained
+ok 6 - case 2c — a non-Approved verdict and same-model review are refused, task retained
+  ---
+  duration_ms: 693.566542
+  type: 'test'
+  ...
+# Subtest: case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+ok 7 - case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+  ---
+  duration_ms: 418.198083
+  type: 'test'
+  ...
+# Subtest: case 3b — a locked task worktree is retained
+ok 8 - case 3b — a locked task worktree is retained
+  ---
+  duration_ms: 461.948583
+  type: 'test'
+  ...
+# Subtest: case 3c — an active run cursor in the task worktree is retained
+ok 9 - case 3c — an active run cursor in the task worktree is retained
+  ---
+  duration_ms: 517.407708
+  type: 'test'
+  ...
+# Subtest: case 3d — unrelated worktrees and their bytes/refs are never touched
+ok 10 - case 3d — unrelated worktrees and their bytes/refs are never touched
+  ---
+  duration_ms: 542.315084
+  type: 'test'
+  ...
+# Subtest: case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+ok 11 - case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+  ---
+  duration_ms: 600.38825
+  type: 'test'
+  ...
+# Subtest: case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+ok 12 - case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+  ---
+  duration_ms: 495.959708
+  type: 'test'
+  ...
+# Subtest: case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+ok 13 - case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+  ---
+  duration_ms: 796.209084
+  type: 'test'
+  ...
+# Subtest: case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+ok 14 - case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+  ---
+  duration_ms: 898.623375
+  type: 'test'
+  ...
+# Subtest: case 5c — a later edit of a receipted path retains with reason destination-path-changed
+ok 15 - case 5c — a later edit of a receipted path retains with reason destination-path-changed
+  ---
+  duration_ms: 627.907791
+  type: 'test'
+  ...
+# Subtest: case 5d — --help exits 0 and mutates nothing
+ok 16 - case 5d — --help exits 0 and mutates nothing
+  ---
+  duration_ms: 23.0395
+  type: 'test'
+  ...
+# Subtest: case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+ok 17 - case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+  ---
+  duration_ms: 2.173583
+  type: 'test'
+  ...
+# Subtest: case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+ok 18 - case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+  ---
+  duration_ms: 0.397209
+  type: 'test'
+  ...
+# Subtest: case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+ok 19 - case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+  ---
+  duration_ms: 0.452334
+  type: 'test'
+  ...
+# Subtest: case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+ok 20 - case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+  ---
+  duration_ms: 525.067875
+  type: 'test'
+  ...
+# Subtest: case 7d — an approval inside a DESTINATION changed path is refused (changed set is destination-relative)
+ok 21 - case 7d — an approval inside a DESTINATION changed path is refused (changed set is destination-relative)
+  ---
+  duration_ms: 455.0225
+  type: 'test'
+  ...
+# Subtest: case 7e — a receipt inside a DESTINATION changed path is refused, no removal
+ok 22 - case 7e — a receipt inside a DESTINATION changed path is refused, no removal
+  ---
+  duration_ms: 490.268709
+  type: 'test'
+  ...
+# Subtest: case 7f — an approval at a dot-dot-prefixed destination changed path is refused, no removal
+ok 23 - case 7f — an approval at a dot-dot-prefixed destination changed path is refused, no removal
+  ---
+  duration_ms: 600.675209
+  type: 'test'
+  ...
+# Subtest: case 7g — a receipt at a dot-dot-prefixed destination changed path is refused, no removal
+ok 24 - case 7g — a receipt at a dot-dot-prefixed destination changed path is refused, no removal
+  ---
+  duration_ms: 370.85675
+  type: 'test'
+  ...
+# Subtest: case 7b — a snapshot-identical clean milestone tree removes without --force
+ok 25 - case 7b — a snapshot-identical clean milestone tree removes without --force
+  ---
+  duration_ms: 439.912208
+  type: 'test'
+  ...
+# Subtest: case 7c — a dirty-vs-snapshot tree is retained, never forced
+ok 26 - case 7c — a dirty-vs-snapshot tree is retained, never forced
+  ---
+  duration_ms: 374.317416
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 11921.283

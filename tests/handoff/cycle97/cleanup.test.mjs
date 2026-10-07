@@ -797,6 +797,82 @@ test('case 7e — a receipt inside a DESTINATION changed path is refused, no rem
   }
 });
 
+// A `..`-prefixed changed path is a LEGAL repo-relative name (`..hidden.txt`),
+// not a parent escape. A naive `!rel.startsWith('..')` containment test wrongly
+// treats it as outside the root, so an authority file placed at that changed path
+// silently bypasses the changed-set check (review F2).
+function writeRawApproval(file, receiptPath, receipt) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify({
+    schemaVersion: 1,
+    taskId: receipt.taskId,
+    receiptSha256: sha256File(receiptPath),
+    verdict: 'Approved',
+    executorModel: 'unic-sonnet',
+    reviewerModel: 'unic-smart',
+    reviewedResultTree: receipt.resultTree,
+  }, null, 2));
+  return file;
+}
+
+test('case 7f — an approval at a dot-dot-prefixed destination changed path is refused, no removal', () => {
+  const fx = makeFixture('c7f');
+  fs.writeFileSync(path.join(fx.src, '..hidden.txt'), 'dotted\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['commit', '-qm', 'milestone: dotted']);
+  const receiptPath = landTask(fx, ['..hidden.txt']); // changedPaths = ['..hidden.txt']
+  checkpoint(fx.dst);
+  const before = headOf(fx.src);
+  const receipt = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+  assert.deepEqual(receipt.changedPaths, ['..hidden.txt'], 'the dotted path is a legal changed path');
+
+  // Approval at the changed path inside the destination — must be refused even
+  // though the name starts with '..' (it is NOT a parent-directory escape).
+  const dottedApproval = writeRawApproval(path.join(fx.dst, '..hidden.txt'), receiptPath, receipt);
+
+  const { shimDir, logFile } = makeGitLogger(fx.base);
+  const { res, json } = cleanupJson(['--receipt', receiptPath, '--approval', dottedApproval, '--apply'], { env: shimEnv(shimDir) });
+
+  assert.equal(res.status, 2, `dotted destination changed path must exit 2: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'retained', `must retain: ${res.stdout}`);
+  assert.ok(fs.existsSync(fx.src), 'task worktree must be preserved');
+  assert.equal(headOf(fx.src), before, 'task history must be preserved');
+  assert.equal(gitTry(fx.common, ['rev-parse', '--verify', '--quiet', `refs/heads/${fx.branch}`]).status, 0,
+    'task branch must be preserved');
+  for (const call of loggedCalls(logFile)) {
+    assert.ok(!/worktree remove/.test(call), `refused authority must never invoke removal: ${call}`);
+  }
+});
+
+test('case 7g — a receipt at a dot-dot-prefixed destination changed path is refused, no removal', () => {
+  const fx = makeFixture('c7g');
+  fs.writeFileSync(path.join(fx.src, '..receipt.txt'), 'dotted\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['commit', '-qm', 'milestone: dotted']);
+  const receiptPath = landTask(fx, ['..receipt.txt']);
+  checkpoint(fx.dst);
+  const before = headOf(fx.src);
+
+  // Receipt copied to the dotted changed path inside the destination.
+  const dottedReceipt = path.join(fx.dst, '..receipt.txt');
+  fs.copyFileSync(receiptPath, dottedReceipt);
+  const receipt = JSON.parse(fs.readFileSync(dottedReceipt, 'utf8'));
+  const approvalPath = writeRawApproval(path.join(fx.base, 'receipts', 'approval-dotted.json'), dottedReceipt, receipt);
+
+  const { shimDir, logFile } = makeGitLogger(fx.base);
+  const { res, json } = cleanupJson(['--receipt', dottedReceipt, '--approval', approvalPath, '--apply'], { env: shimEnv(shimDir) });
+
+  assert.equal(res.status, 2, `dotted destination changed receipt must exit 2: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'retained', `must retain: ${res.stdout}`);
+  assert.ok(fs.existsSync(fx.src), 'task worktree must be preserved');
+  assert.equal(headOf(fx.src), before, 'task history must be preserved');
+  assert.equal(gitTry(fx.common, ['rev-parse', '--verify', '--quiet', `refs/heads/${fx.branch}`]).status, 0,
+    'task branch must be preserved');
+  for (const call of loggedCalls(logFile)) {
+    assert.ok(!/worktree remove/.test(call), `refused authority must never invoke removal: ${call}`);
+  }
+});
+
 test('case 7b — a snapshot-identical clean milestone tree removes without --force', () => {
   const fx = makeFixture('c7b');
   fs.writeFileSync(path.join(fx.src, 'feature.txt'), 'feature\n');

@@ -325,9 +325,16 @@ function main() {
   // just as unsafe as one inside the source worktree, and resolving only against
   // sourceRoot would silently miss it (review F1).
   const dstRootForAuthority = realPath(receipt.destinationRoot);
+  // A path is inside `base` only when its base-relative form is not a PARENT
+  // escape. The boundary is the exact `..` segment (or a `../` prefix) — NOT any
+  // `..`-prefixed name, because `..hidden.txt` is a legal repo-relative filename
+  // and a naive `startsWith('..')` would treat it as outside the root and let an
+  // authority file at that changed path bypass the containment check (review F2).
+  // An absolute result (`path.relative` on different drives) is also outside.
   const containedIn = (base, abs) => {
     const rel = path.relative(base, abs).split(path.sep).join('/');
-    return rel && !rel.startsWith('..') ? rel : null;
+    if (!rel || path.isAbsolute(rel) || rel === '..' || rel.startsWith('../')) return null;
+    return rel;
   };
   for (const [label, p] of [['receipt', receiptPath], ['approval', approvalPath]]) {
     if (isInsideOrEqual(p, sourceRoot)) {
