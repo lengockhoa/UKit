@@ -1,0 +1,2 @@
+# C97 blocked tests (not shipped)
+TASK-C97-007 (shell scope) and TASK-C97-013 (decision-append lock) failed final independent review after both repair rounds. Their product changes were reverted to base f0d4c08f (`handoff-model-guard.sh`, `execution-ledger.mjs`, templates + installed twins). The regression tests are parked here as `.txt` so they do not run; they describe the unmerged repair target. Product commits remain in git history (59fd3c8f, 3e7def86, 01b6b818, 90b21428, 2f357fbc). Re-enable only through a new reviewed task.
