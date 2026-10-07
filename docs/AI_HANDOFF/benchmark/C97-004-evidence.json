@@ -17,7 +17,7 @@
         "command": "yarn test tests/consistency/c97IntentClassification.test.js -t implement && yarn test tests/hooks/c97ImplementConsumers.test.js",
         "exitCode": 1,
         "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-implement.log + docs/AI_HANDOFF/benchmark/C97-004-red-consumers.log",
-        "result": "classification: 5 failed (all 'implement:' tests) | 2 passed (security guards); consumers: 3 failed | 7 passed (10)",
+        "result": "classification: 6 failed | 2 passed | 10 skipped (five implement-recognition failures plus one suffixed-command boundary failure also selected by -t implement); consumers: 3 failed | 7 passed (10)",
         "failingForExpectedReason": true,
         "excerpt": "AssertionError: expected 'none' to be 'block' (Stop gate, create→implement); expected 2 to be +0 (guard source Edit, create→implement); expected 'fullstack' but received null / 'create' (classifier)"
       },
