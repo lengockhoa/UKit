@@ -35,7 +35,7 @@ Windows launcher, `spawn-unavailable`, `UKIT_BASH_BIN` and the troubleshooting p
 
 ## Progress
 
-(none yet)
+- 2026-10-07T12:40:00 · milestone: red-green-complete · last-green: shellLfAttributes 5/5, tests/manifest + consistency suites, docs:render:check · files: .gitattributes, template_project/.claude/.gitattributes, manifests/platform.full.yaml, CHANGELOG.md, docs/UKIT_INTERNALS.md, template_project/docs/UKIT_INTERNALS.md, docs/INSTALL.md, tests/manifest/shellLfAttributes.test.js · drift: none
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -96,3 +96,65 @@ yarn docs:render:check
 
 ### 2026-10-07 · planner · claude-opus-5-5 — task-budget dismissal
 - Validator `VERDICT: needs_breakdown` dismissed: 7 target files > maxTargetFiles: 2 one-line .gitattributes files, 1 manifest item, and 4 docs files of a few lines each (2 are byte-identical twins); total diff is small and one test file covers all of it; the caller caps the cycle at 4 tasks.
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-5-5
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- Status: DONE
+- TEST_PLAN_FOLLOWED: task Test Cases #1-#5
+- Note: the worktree lacks gitignored files (CLAUDE.md, AGENTS.md, .omp/config.yml, .ukit/storage/config.json) and node_modules; I copied/symlinked them in (all gitignored, not committed) so the suites could run. The one remaining failure (c41OmpPosture, the allowlisted node_modules cleanup case "passes the hook in a realpath-able root") is environmental: node_modules is a symlink out of the worktree root. The same suites pass in the main checkout (tests/manifest + instructionRender: 295 passed). Manifest item placed right after `ukit-runtime-scripts`; validateManifest accepted it.
+
+### RED_OUTPUT
+
+Command: `yarn vitest run tests/manifest/shellLfAttributes.test.js` (before implementation)
+
+```
+   × shell LF attributes > root and shipped .gitattributes pin *.sh to LF
+   × shell LF attributes > manifest ships .claude/.gitattributes without overwriting user files
+   × shell LF attributes > git resolves eol=lf for hook and nested runtime scripts
+   × shell LF attributes > changelog and docs describe the fix
+      Tests  4 failed | 1 passed (5)
+```
+(#3 `every tracked .sh is stored and checked out LF` passes by design: invariant of existing files. #4 failed `expected false to be true` on `eol: lf`; #5 failed `expected '## 3.4.21 - 2026-10-07' to be '## Unreleased (3.4.22)'`.)
+
+### Verification Output
+
+```
+$ yarn test tests/manifest/ tests/consistency/instructionRender.test.js tests/consistency/releaseTruthfulness.test.js tests/consistency/staleVersionProse.test.js tests/integration/artifactReferenceIntegrity.test.js
+ ✓ tests/manifest/c38NoFreezeMatrix.test.js (43 tests)
+ ✓ tests/consistency/instructionRender.test.js (32 tests)
+ ✓ tests/manifest/selectItems.test.js (28 tests)
+ ✓ tests/manifest/validateManifest.test.js (38 tests)
+ ❯ tests/manifest/c41OmpPosture.test.js (59 tests | 1 failed)   <- environmental, see Note
+ ✓ tests/manifest/settingsHookCoverage.test.js (18 tests)
+ ✓ tests/manifest/advisorPlanSkill.test.js (10 tests)
+ ✓ tests/manifest/c38ApprovalInvariants.test.js (11 tests)
+ ✓ tests/integration/artifactReferenceIntegrity.test.js (6 tests)
+ ✓ tests/consistency/staleVersionProse.test.js (9 tests | 2 skipped)
+ ✓ tests/manifest/userManifest.test.js (4 tests)
+ ✓ tests/manifest/c35UnattendedMap.test.js (5 tests)
+ ✓ tests/manifest/c41RmDenyScope.test.js (12 tests)
+ ✓ tests/manifest/c38OpencodeResidual.test.js (4 tests)
+ ✓ tests/manifest/c38RenderedTokens.test.js (2 tests)
+ ✓ tests/manifest/c34ApprovalMode.test.js (7 tests)
+ ✓ tests/manifest/c38EvalGate.test.js (5 tests)
+ ✓ tests/manifest/shellLfAttributes.test.js (5 tests)
+ ✓ tests/manifest/c35CompletionLoop.test.js (4 tests)
+ ✓ tests/manifest/c33ApprovalSurface.test.js (3 tests)
+ ✓ tests/manifest/c37OpencodeRemoval.test.js (4 tests)
+ ✓ tests/manifest/stageRollout.test.js (3 tests)
+ ✓ tests/consistency/releaseTruthfulness.test.js (2 tests)
+ ✓ tests/manifest/adapterSync.test.js (3 tests)
+ Test Files  1 failed | 23 passed (24)
+      Tests  1 failed | 314 passed | 2 skipped (317)
+
+$ yarn docs:render:check
+$ node scripts/docs/render-instructions.mjs --check
+Done in 0.18s.
+
+$ yarn vitest run tests/manifest/shellLfAttributes.test.js
+ ✓ tests/manifest/shellLfAttributes.test.js (5 tests)
+      Tests  5 passed (5)
+```

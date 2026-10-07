@@ -1,0 +1,2 @@
+# Hook scripts must stay LF: a CRLF checkout makes bash fail on "\r".
+*.sh text eol=lf

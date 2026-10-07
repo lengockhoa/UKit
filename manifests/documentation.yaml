@@ -707,6 +707,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: non-.md entry — exists for FR-002 manifest consistency
+  - id: tpl-claude-gitattributes
+    path: template_project/.claude/.gitattributes
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: template_project/.claude/.gitattributes
+    merge_strategy: skip
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: non-.md entry — keeps hook *.sh LF on Windows autocrlf checkouts; exists for FR-002 manifest consistency
 
   # ── repo mirrors (derived from template_project/) ───────────────────────────────
   - id: mirror-claude-dir

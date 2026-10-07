@@ -160,6 +160,19 @@ npm install -g @ngockhoale/ukit
 ukit install
 ```
 
+### Windows: every Edit/Write/Bash is denied by a UKit hook
+
+Hook `.sh` scripts need a bash. UKit launches them through Git for Windows, never WSL.
+
+1. Install Git for Windows (it ships `bash.exe`).
+2. If bash lives somewhere unusual, set an absolute path: `UKIT_BASH_BIN=C:/Program Files/Git/bin/bash.exe`
+   (`CLAUDE_CODE_GIT_BASH_PATH` is honoured as the next fallback).
+3. Run `ukit doctor`; it flags Windows hook launch failures.
+4. A `.sh` hook whose bash cannot be found or started is reported as `spawn-unavailable` and warned
+   instead of denying the tool call. If you still see denials, the hook itself blocked or timed out.
+5. Keep hook scripts LF: `.claude/.gitattributes` pins `*.sh` to `eol=lf`; if a CRLF checkout already
+   happened, run `git add --renormalize .` and re-checkout the `.sh` files.
+
 ### AI is not finding the right files fast enough
 
 Check these first:

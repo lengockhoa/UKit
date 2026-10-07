@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 // TASK-016: children run through the process-tree runner instead of bare
 // spawnSync — a timed-out child is TERM→KILLed as a whole POSIX process group,
 // so a bash wrapper can no longer orphan the Node grandchildren it spawned.
-import { runHookProcess } from './hook-process.mjs';
+import { runHookProcess, resolveHookCommand, SPAWN_UNAVAILABLE_CODES } from './hook-process.mjs';
 // Repeated identical blocks (a model respawning an agent into the same refusal) get a
 // "stop and report verbatim" directive appended. Advisory + fail-open; see block-breaker.mjs.
 // Loaded dynamically so a partially-updated runtime (module missing) degrades to "no advice"
@@ -88,6 +88,7 @@ async function readStdinBounded() {
 //   'signal'           — the child died from a signal this runner did not send
 //   'error'            — the child never spawned (ENOENT and friends)
 //   'budget-exhausted' — the script never ran: the chain total budget was spent
+//   'spawn-unavailable' — win32 bash launcher not found or could not start the .sh script (no process ran); warned, never blocks
 function chainFailureKind(processResult) {
   switch (processResult?.failureKind) {
     case 'overflow':
@@ -169,6 +170,18 @@ function parseScriptArg(arg) {
 // 'timeout'. The deadline is enforced by Promise.race + AbortSignal; the
 // rejection race keeps running in the background (in-proc code cannot be
 // SIGKILLed) but its late return value is discarded.
+// FR-004: warning for a step whose win32 bash launcher never started. Single
+// Windows fixText — this classification is unreachable off win32 (`viaBash`).
+const SPAWN_UNAVAILABLE_FIX =
+  'Fix: install Git for Windows (https://git-scm.com/download/win) or set UKIT_BASH_BIN to the full path of bash.exe.';
+
+function spawnUnavailableWarning(scriptName, cause) {
+  const gateText = FAIL_CLOSED_SCRIPTS.has(scriptName)
+    ? 'fail-closed gate NOT enforced'
+    : 'advisory hook skipped';
+  return `UKit WARNING: hook ${scriptName} could not be launched (${cause}) and was SKIPPED — ${gateText}. ${SPAWN_UNAVAILABLE_FIX}\n`;
+}
+
 async function runModuleStep({ scriptPath, payload, payloadText, projectRoot, env, deadlineMs }) {
   const controller = new AbortController();
   let timer;
@@ -308,6 +321,13 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
     // TASK-001: `.mjs` args run in-proc via runHook(ctx); `.sh` stays a child
     // process. Both paths share deadline/budget, results[] shape, and break
     // conditions.
+    // FR-003/FR-004: non-.mjs steps launch through the resolver (absolute Git
+    // Bash on win32 for `.sh`, the script itself everywhere else). `viaBash`
+    // is the ONLY thing that can turn a launch failure into spawn-unavailable.
+    const launch = scriptPath.endsWith('.mjs')
+      ? { command: scriptPath, args: [], viaBash: false }
+      : resolveHookCommand(scriptPath);
+    const { viaBash } = launch;
     const result = scriptPath.endsWith('.mjs')
       ? await runModuleStep({
           scriptPath,
@@ -317,10 +337,13 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
           env: stepEnv,
           deadlineMs: stepDeadlineMs,
         })
-      : await runHookProcess({
-          command: scriptPath,
+      : launch.command === null
+        // No bash found on win32: nothing is spawned (never a bare `bash`).
+        ? { code: 1, stdout: '', stderr: '', failureKind: 'error', spawnFailed: true, errorCode: null }
+        : await runHookProcess({
+          command: launch.command,
           deadlineMs: stepDeadlineMs,
-          args: [],
+          args: launch.args,
           input: payloadText,
           maxBuffer: MAX_BUFFER_BYTES,
           cwd: projectRoot,
@@ -331,6 +354,38 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
           // decision JSON.
           env: stepEnv,
         });
+    const launchFailed = viaBash && (
+      launch.command === null
+      || (result.spawnFailed === true && SPAWN_UNAVAILABLE_CODES.has(result.errorCode))
+    );
+    if (launchFailed && scriptName !== 'block-dangerous.sh' && fs.existsSync(scriptPath)) {
+      const stepElapsedMs = Date.now() - childStartedAt;
+      results.push({
+        scriptName,
+        code: 0,
+        stdout: '',
+        stderr: spawnUnavailableWarning(scriptName, launch.command === null ? 'bash.exe not found' : result.errorCode),
+        failureKind: 'spawn-unavailable',
+        killed: false,
+        elapsedMs: stepElapsedMs,
+      });
+      recordHookTiming({
+        projectRoot,
+        sessionId: payload?.session_id,
+        event: payload?.hook_event_name || null,
+        tool: payload?.tool_name || null,
+        toolUseId: payload?.tool_use_id || null,
+        hook: scriptName,
+        elapsedMs: stepElapsedMs,
+        outcome: 'spawn-unavailable',
+      });
+      continue;
+    }
+    if (launch.command === null) {
+      // Resolver found no bash but the step does not qualify for the degrade
+      // (script missing / block-dangerous.sh): fail closed exactly like a spawn error.
+      result.stderr = `UKit hook ${scriptName} could not be launched: bash.exe not found\n`;
+    }
     const failureKind = chainFailureKind(result);
     // FR-001: on infra failure (error/timeout — no module verdict) the result
     // code is 2 when the step is fail-closed, else 1.
@@ -609,18 +664,34 @@ try {
       .filter((r) => r !== decisionResult && r !== last && typeof r.stdout === 'string' && r.stdout.length > 0)
       .map((r) => r.stdout)
       .join('');
+    // FR-005: spawn-unavailable steps never block, but must stay visible. Their
+    // warnings go to stderr exactly ONCE (here) and, where stdout is a clean
+    // JSON document the runner owns, into `systemMessage`.
+    const warnings = chain.results
+      .filter((r) => r.failureKind === 'spawn-unavailable')
+      .map((r) => r.stderr)
+      .join('');
+    if (warnings) process.stderr.write(warnings);
     if (decisionOwnsVerdict) {
       let verdictOut = decisionResult.stdout;
       try {
         const doc = JSON.parse(verdictOut);
         const hso = doc?.hookSpecificOutput;
+        let changed = false;
         if (hso?.permissionDecision === 'deny') {
           const advice = breakerAdvice(hso.permissionDecisionReason);
           if (advice) {
             hso.permissionDecisionReason = `${hso.permissionDecisionReason}\n${advice}`;
-            verdictOut = JSON.stringify(doc);
+            changed = true;
           }
         }
+        if (warnings && doc && typeof doc === 'object' && !Array.isArray(doc)) {
+          doc.systemMessage = typeof doc.systemMessage === 'string' && doc.systemMessage
+            ? `${doc.systemMessage}\n${warnings.trimEnd()}`
+            : warnings.trimEnd();
+          changed = true;
+        }
+        if (changed) verdictOut = JSON.stringify(doc);
       } catch { /* unparseable verdict: replay it untouched */ }
       process.stdout.write(verdictOut);
       if (decisionResult.stderr) process.stderr.write(decisionResult.stderr);
@@ -669,8 +740,14 @@ try {
       } else {
         if (contextStdout) process.stdout.write(contextStdout);
         if (last.stdout) process.stdout.write(last.stdout);
-        if (last.stderr) process.stderr.write(last.stderr);
+        // A spawn-unavailable `last` carries only the warning already written above.
+        if (last.stderr && last.failureKind !== 'spawn-unavailable') process.stderr.write(last.stderr);
         process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);
+        // FR-005(c): exiting 0 with an otherwise empty stdout — surface the warning
+        // to the host as a systemMessage. Plain context stdout is left untouched.
+        if (warnings && process.exitCode === 0 && !contextStdout && !last.stdout) {
+          process.stdout.write(JSON.stringify({ systemMessage: warnings.trimEnd() }));
+        }
       }
     }
   }

@@ -2,6 +2,18 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased (3.4.22)
+
+**Windows: `.sh` hooks no longer deny every Edit/Write/Bash.**
+- `.sh` hooks are now launched through Git for Windows bash: `UKIT_BASH_BIN` → `CLAUDE_CODE_GIT_BASH_PATH` →
+  default Git install paths → absolute `PATH` entries. WSL's `bash.exe` and a cwd `bash.exe` are never used.
+- On Windows a `.sh` hook whose bash cannot be found or started is reported as `spawn-unavailable` and warned
+  instead of denying every Edit/Write/Bash. POSIX behaviour is unchanged; timeouts, real blocks, missing gate
+  files and `block-dangerous.sh` stay fail-closed.
+- `ukit doctor` flags Windows hook launch failures.
+- `*.sh` is pinned to LF (repo `.gitattributes` and a shipped `.claude/.gitattributes`) so a CRLF checkout cannot
+  break hook scripts. Troubleshooting added to `docs/INSTALL.md`.
+
 ## 3.4.21 - 2026-10-07
 
 **Hook runtime no longer burns CPU/disk on every tool call** (five measured bugs, C95).

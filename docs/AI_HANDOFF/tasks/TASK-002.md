@@ -34,7 +34,8 @@ Post copy-back sync (orchestrator, gitignored installed twin — `cp` then `cmp`
 
 ## Progress
 
-(none yet)
+- 2026-10-07T12:36:00 · milestone: RED tests written · last-green: none · files: tests/hooks/hookChainSpawnUnavailable.test.js · drift: none
+- 2026-10-07T12:37:00 · milestone: runner GREEN + verification · last-green: 9 suites / 67 tests pass · files: template_project/.claude/ukit/runtime/hook-chain-runner.mjs, tests/hooks/hookChainSpawnUnavailable.test.js, docs/AI_HANDOFF/tasks/TASK-002.md · drift: task file holds Progress/Report (required by protocol)
 
 ## Test Cases (REQUIRED — TDD)
 
@@ -126,3 +127,55 @@ yarn test tests/hooks/hookChainSpawnUnavailable.test.js tests/hooks/hookChainFai
 - IMPORTANT finding applied: resolver `null` (no bash) → no spawn, `spawn-unavailable` with cause
   `bash.exe not found` (no bare `bash` / cwd lookup).
 - Non-win32 `fixText` removed (unreachable).
+
+## Executor Report
+
+- EXECUTOR_TOOL: claude-code
+- EXECUTOR_MODEL: claude-sonnet-5-5
+- EXECUTOR_SUBAGENT: Claude:feature-implementer
+- Status: DONE (ready for review)
+
+### RED_OUTPUT
+`yarn test tests/hooks/hookChainSpawnUnavailable.test.js` against the pre-change runner: `Tests  10 failed | 4 passed (14)`.
+```
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 1. win32: missing bash no longer denies the Edit chain
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 2. results[] carries spawn-unavailable entries
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 3. win32 launches .sh through bash and keeps the gate real verdict
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 4. win32: non-executable launcher degrades with EACCES
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 7. win32: block-dangerous.sh launch failure stays fail-closed
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 10. decision JSON keeps its verdict and gains systemMessage
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 11. plain-text context is not rewritten into JSON
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 12. telemetry records spawn-unavailable with truthful failClosed
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 13. taxonomy block declares spawn-unavailable
+FAIL  hook-chain-runner spawn-unavailable (win32 bash launcher only) > 14. win32: no bash found -> spawn-unavailable without spawning
+Representative assertion errors:
+AssertionError: protect-files.sh warned exactly once: expected +0 to be 1 // Object.is equality
+AssertionError: expected { Object (scriptName, code, ...) } to match object { Object (scriptName, code, ...) }
+AssertionError: expected 'UKit fail-closed hook stale-spec-guar…' to contain 'denied by gate'
+AssertionError: expected '' to contain 'protect-files.sh could not be launche…'
+AssertionError: expected +0 to be 2 // Object.is equality
+AssertionError: the given combination of arguments (undefined and string) is invalid for this assertion. You can use an array, a map, an object, a set, a string, or a weakset instead of a string
+AssertionError: expected '' to contain 'vision-router.sh could not be launched'
+AssertionError: expected 'ok' to be 'spawn-unavailable' // Object.is equality
+AssertionError: expected false to be true // Object.is equality
+AssertionError: expected 2 to be +0 // Object.is equality
+```
+Notes: #5, #6, #8, #9 pass before and after (unchanged behaviour). #7 is RED pre-change only because the old runner ignored the resolver and spawned the script directly (exit 0); post-change it pins fail-closed. #1 pre-change failed at the warning assertion, not at status (the old runner never used the resolver, so exec scripts succeeded).
+
+### Verification Output
+Commands: `node --check template_project/.claude/ukit/runtime/hook-chain-runner.mjs` (SYNTAX_OK) and the 9-file `yarn test ...` from section Verification Commands.
+```
+stdout | tests/hooks/chainSessionEnd.test.js > SessionEnd chain residual cost > median wall-time over >=10 iterations is <= 300ms
+SessionEnd residual median: 27.9ms (n=10, min=27.0, max=28.5)
+ ✓ tests/hooks/chainSessionEnd.test.js (4 tests) 310ms
+ Test Files  9 passed (9)
+      Tests  67 passed (67)
+   Start at  12:36:45
+   Duration  9.59s (transform 85ms, setup 0ms, collect 151ms, tests 22.85s, environment 1ms, prepare 221ms)
+Done in 9.97s.
+```
+Environment note: the worktree lacks the gitignored installed twin `.claude/` (settings.json, ukit/runtime). `chainSessionEnd.test.js` and `hookChainConsolidation.test.js` read it, so for the run above I copied main's `.claude/settings.json` + `.claude/ukit/runtime` into the worktree (gitignored; with the new runner/hook-process synced). Without the twin 4 tests fail for ENOENT reasons unrelated to this change. The copies remain untracked/gitignored in the worktree (a recursive rm was denied by the safety hook).
+
+### Note
+- Implementation: `resolveHookCommand` for non-.mjs steps; `command === null` synthesizes a launch failure without spawning; degrade only when `viaBash` and (null or spawnFailed+SPAWN_UNAVAILABLE_CODES) and file exists and not block-dangerous.sh; `continue` (chain not broken); `--emit-verdict`: warnings written once to stderr, injected as `systemMessage` into the decision JSON, or emitted as `{systemMessage}` when exit 0 with empty stdout; plain context stdout untouched. `lastFailedToVerdict`/`skippedFailClosed` untouched. Budget accounting unchanged (spawn-unavailable steps cost ~0 and set telemetry outcome).
+- Nothing in INDEX.md/RUN.md touched. Orchestrator sync: cp `template_project/.claude/ukit/runtime/hook-chain-runner.mjs` to `.claude/ukit/runtime/`.

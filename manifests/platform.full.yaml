@@ -1511,6 +1511,19 @@ items:
     packs:
       - core
 
+  # Ships `*.sh text eol=lf` inside .claude/ only (never the user's root .gitattributes) so
+  # a Windows autocrlf checkout cannot turn hook scripts into CRLF that bash rejects.
+  - id: claude-gitattributes
+    type: config
+    sourceTemplate: .claude/.gitattributes
+    targetPath: .claude/.gitattributes
+    requires: []
+    mergeStrategy: skip
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-reset-compact-pressure
     type: hook
     sourceTemplate: .claude/hooks/reset-compact-pressure.sh
