@@ -1,0 +1,34 @@
+cwd=/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+head=c7f60dfb
+reviewer=unic-opus executor=unic-sonnet
+$ yarn test tests/hooks/c97ProtectedPathSeparators.test.js tests/hooks/protectFiles.test.js tests/hooks/permissionDecisionEmit.test.mjs
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ProtectedPathSeparators.test.js tests/hooks/protectFiles.test.js tests/hooks/permissionDecisionEmit.test.mjs
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+ ✓ tests/hooks/permissionDecisionEmit.test.mjs (14 tests) 1774ms
+   ✓ hook-chain-runner exports UKIT_HOOK_CHAIN_RUNNER to chain children > child hooks observe UKIT_HOOK_CHAIN_RUNNER=1 400ms
+   ✓ staging-degraded paths emit `deny` on both harness legs (edge, TASK-003) > case 5a: block-dangerous truncated payload, direct host -> deny JSON, exit 0 304ms
+   ✓ staging-degraded paths emit `deny` on both harness legs (edge, TASK-003) > case 5c: context-hardcap-gate truncated payload, direct host -> deny JSON, exit 0 309ms
+ ✓ tests/hooks/c97ProtectedPathSeparators.test.js (9 tests) 5052ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > regression: backslash protected names/components deny direct, ask chain 1281ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > boundary edge: mixed and UNC spellings match the slash verdict 802ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > security negative: example and lookalike paths are never refused 490ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > salvage: a complete recovered backslash protected path still denies 2035ms
+ ✓ tests/hooks/protectFiles.test.js (8 tests) 6986ms
+   ✓ protect-files.sh > still blocks only real sensitive filename and directory components 307ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > complete salvaged protected path (.env) -> deny verdict 2023ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > complete salvaged benign path -> normal allow (silent exit 0) 2027ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > cut INSIDE the file_path string -> deny, not ask 2027ms
+
+ Test Files  3 passed (3)
+      Tests  31 passed (31)
+   Start at  23:53:52
+   Duration  7.19s (transform 108ms, setup 0ms, collect 155ms, tests 13.81s, environment 0ms, prepare 114ms)
+
+Done in 7.92s.
+test_exit=0
+$ cmp template_project/.claude/hooks/protect-files.sh .claude/hooks/protect-files.sh
+cmp_exit=0
+--- note: edge probe with .env literals was blocked by sensitive-data guard; not bypassed

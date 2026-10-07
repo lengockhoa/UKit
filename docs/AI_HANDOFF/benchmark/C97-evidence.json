@@ -3,7 +3,7 @@
   "module": 1,
   "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
   "plannerModel": "unic-opus",
-  "confirmedDistinctBugs": 6,
+  "confirmedDistinctBugs": 7,
   "goalDistinctRealBugs": 15,
   "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
   "mergeOwner": "orchestrator after safe complete landing",
@@ -641,6 +641,17 @@
         "logPath": "docs/AI_HANDOFF/benchmark/C97-004-review1-verify.log",
         "notes": "76/76 + cmp0; prefilter symptom not counted; implement RED log shows 6 failed vs 5 in report (doc-count mismatch only)"
       }
+    },
+    {
+      "candidateId": "C97-SEP-001",
+      "task": "TASK-C97-008",
+      "disposition": "confirmed",
+      "rootCause": "protect-files.sh matched basename/component protections against the raw FILE_PATH, so backslash-separated spellings (C:\\repo\\.env, UNC, \\\\?\\) bypassed protection; fixed by normalizing separators once before matching (MATCH_PATH).",
+      "red": {
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-008-red-output.txt"
+      },
+      "review": "C97-008-review1-verify.log: APPROVED-WITH-MINOR (opus reviewer, sonnet executor); minor 1 (twin test skipIf) applied",
+      "commit": "cc0692c8"
     }
   ],
   "queuedModules": [
