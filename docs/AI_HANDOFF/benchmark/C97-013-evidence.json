@@ -1,0 +1,102 @@
+{
+  "candidateId": "C97-013",
+  "disposition": "confirmed",
+  "task": "TASK-C97-013",
+  "specReferences": "docs/AI_HANDOFF/MODULE05-SPEC.md FR-M5-003 §7–§12",
+  "baseSha": "c7f60dfb",
+  "rootCause": "appendDecision computed `needsHeader` from a stat every caller performed BEFORE any of them appended, so a fresh/empty .ukit/storage/decisions.tsv received one header PER racing caller and rows interleaved. There was no interprocess lock at all: (1) the same-process Promise.all lane produced N headers for N callers, (2) the independent-process lane produced one header per process, (3) a foreign/live `.lock` directory was ignored entirely (appendDecision never stat'd it) so a foreign lock neither blocked nor timed out, and (4) there was no stale-owner recovery because there was no owner protocol. One cause — header initialization and the row append were not serialized under a per-target exclusive lock — expressed across same-process, interprocess, live-lock and stale-lock shapes.",
+  "fixture": "Darwin host; disposable <tmp> roots (fs.realpathSync(fs.mkdtempSync(os.tmpdir()))) per test. The REAL appendDecision is imported from template_project/.claude/ukit/runtime/execution-ledger.mjs and the REAL independent processes are spawned as `node -e <worker>` argument arrays (no shell), parked at a filesystem ready/go barrier and released together. Live foreign locks are real spawned `setInterval` children; dead-pid locks come from a spawned-and-exited child; unwritable target is a directory squatting on decisions.tsv. NO mock of the lock protocol and NO real user project touched.",
+  "expected": "Exactly one header first on a new/empty TSV and one complete sanitized row per successful concurrent caller, same-process and across independent processes. A nonempty existing log keeps its bytes as an exact prefix (legacy duplicate headers preserved, no rotation/repair). Invalid decision returns appended:false invalid-decision; formula/tab/newline cells are sanitized. A live foreign owner lock is never stolen: bounded wait then appended:false reason decision-log-lock-timeout with the lock and history untouched; an unwritable target fails closed. A lock whose owner file records a dead pid (ESRCH) AND a ts older than 30000ms is reclaimed and the header+row land exactly once; a fresh-ts dead-pid owner and a live-pid owner are NOT reclaimed.",
+  "actual": "BEFORE (base c7f60dfb): same-process 8 concurrent appends produced 8 headers; 6 independent processes produced 6 headers; a live foreign `.lock` was ignored and the append landed appended:true; a fresh-ts dead-pid lock was likewise ignored (appended:true); 4 processes over a stale dead-owner lock produced 4 headers. Actual RED on 5 of 8 cases (3 passed = happy, boundary-history, malformed/security). AFTER: one header and N unique rows in both concurrency lanes; live lock and fresh-ts dead lock both return appended:false reason decision-log-lock-timeout with the lock dir and history bytes untouched; the stale dead-owner lock is reclaimed and yields exactly one header + one row. Twins byte-identical (cmp exit 0).",
+  "red": {
+    "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-013-red.log",
+    "result": "5 failed | 3 passed (8)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "lane": "same-process",
+        "test": "regression/concurrency: simultaneous first append yields exactly one header and N unique rows (same process)",
+        "observed": "headerCount 8 (one stat→append header per caller); expected 1."
+      },
+      {
+        "lane": "interprocess",
+        "test": "regression/concurrency: simultaneous first append yields exactly one header and N unique rows (independent processes)",
+        "observed": "headerCount 6 (one header per independent process); expected 1."
+      },
+      {
+        "lane": "lock-timeout",
+        "test": "error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed",
+        "observed": "appendDecision ignored the live foreign `.lock` and returned appended:true; expected appended:false reason decision-log-lock-timeout with the lock and history untouched."
+      },
+      {
+        "lane": "recovery",
+        "test": "recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not",
+        "observed": "fresh-ts dead-pid owner lock was ignored and appended:true; expected appended:false reason decision-log-lock-timeout."
+      },
+      {
+        "lane": "recovery-concurrency",
+        "test": "recovery/concurrency: independent processes released onto a stale-owner lock still yield one header and no lost row",
+        "observed": "headerCount 4 across 4 processes; expected 1."
+      }
+    ],
+    "excerpt": "FAIL same-process headerCount expected 1 received 8; FAIL independent-processes headerCount expected 1 received 6; FAIL live foreign lock expected {appended:false,reason:'decision-log-lock-timeout'} received {appended:true,path}; FAIL recovery expected {appended:false,reason:'decision-log-lock-timeout'} received {appended:true,path}; FAIL recovery/concurrency headerCount expected 1 received 4. 3 passing = happy sequential, boundary empty/nonempty-history, malformed/security.",
+    "redRootCauseLogSeparate": "The five failures share one root cause (unsynchronized header init + no lock protocol) recorded above; one test file exercises the same-process, interprocess, live-lock, stale-dead-lock and stale-recovery shapes together, per the approved single FR-M5-003 concurrency contract."
+  },
+  "green": {
+    "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-013-green.log",
+    "result": "8 passed (8)",
+    "excerpt": "serialization: appendDecision mkdir-acquires `<decisions.tsv>.lock` (atomic, EEXIST = contended), stamps {pid,token,ts}, and holds it across stat+header+row append; the header decision (decisionLogNeedsHeader) runs UNDER the lock so exactly one caller sees the empty/absent file. Bounded 2000ms/10ms async poll, fail-closed. Reclaim only when the owner pid is verifiably dead (process.kill ESRCH) AND ts older than 30000ms; live/EPERM/ambiguous never stolen -> decision-log-lock-timeout. Reclaim detaches the validated generation via atomic rename before rm. Noncontention fs failure or write failure returns explicit appended:false."
+  },
+  "verify": {
+    "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/index/indexCoreParity.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-013-verify.log",
+    "result": "3 files / 134 tests passed",
+    "twinCommand": "cmp template_project/.claude/ukit/runtime/execution-ledger.mjs .claude/ukit/runtime/execution-ledger.mjs",
+    "twinExitCode": 0,
+    "excerpt": "134/134 targeted new + executionLedgerCli + indexCoreParity; cmp exit 0 (byte-identical template/installed twins)."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-013-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-013-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-013-measure-output.txt",
+    "protocol": "Matched before/after on identical disposable <tmp> roots; baseline via `git show c7f60dfb:template_project/.claude/ukit/runtime/execution-ledger.mjs` staged into a copy of the runtime dir; one unrecorded warmup per side, then five recorded samples per side per lane. Lane A calls appendDecision in-process (isolates the lock's mkdir/stat/owner-write/rm cost from Node startup). Lane B spawns a real child process and records elapsedMs around spawnSync plus real stdout/stderr byte counts. Verdict asserted appended:true for every recorded sample.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1" },
+    "operations": {
+      "append-one-row-fresh-root-in-process": {
+        "before": { "elapsedMs": [0.553, 0.213, 0.307, 0.224, 0.178], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "after": { "elapsedMs": [0.805, 0.661, 0.609, 0.658, 1.047], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "beforeMedianMs": 0.224,
+        "afterMedianMs": 0.661
+      },
+      "append-one-row-fresh-root-spawned": {
+        "before": { "elapsedMs": [26.34, 29.129, 24.535, 23.782, 23.934], "stdoutBytes": [159, 159, 159, 159, 159], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "after": { "elapsedMs": [26.542, 25.719, 24.276, 25.31, 24.26], "stdoutBytes": [158, 158, 158, 158, 158], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "beforeMedianMs": 24.535,
+        "afterMedianMs": 25.31
+      }
+    },
+    "summary": { "worstMedianDeltaMs": 0.775, "worstMedianDeltaPct": 3.16, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required). In-process lock cost +0.437ms absolute (+195% of a sub-millisecond baseline; abs growth far under 20ms). Spawned end-to-end +0.775ms (+3.16%)." },
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/ukit/runtime/execution-ledger.mjs",
+    ".claude/ukit/runtime/execution-ledger.mjs",
+    "tests/hooks/c97DecisionAppendConcurrency.test.js",
+    "docs/AI_HANDOFF/benchmark/C97-013-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-013-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-013-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-013-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-013-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-013-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-013-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session."
+}

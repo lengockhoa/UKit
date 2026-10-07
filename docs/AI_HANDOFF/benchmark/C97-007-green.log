@@ -3,16 +3,20 @@ $ vitest run tests/hooks/c97ShellScopeDetection.test.js
 
  RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
 
- ✓ tests/hooks/c97ShellScopeDetection.test.js (8 tests) 2979ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 356ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 506ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 409ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 497ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 624ms
+ ✓ tests/hooks/c97ShellScopeDetection.test.js (12 tests) 7983ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 342ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 499ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 425ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 640ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 734ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 805ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 597ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 1256ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 2047ms
 
  Test Files  1 passed (1)
-      Tests  8 passed (8)
-   Start at  00:37:05
-   Duration  3.10s (transform 14ms, setup 0ms, collect 9ms, tests 2.98s, environment 0ms, prepare 24ms)
+      Tests  12 passed (12)
+   Start at  01:42:31
+   Duration  8.12s (transform 16ms, setup 0ms, collect 14ms, tests 7.98s, environment 0ms, prepare 32ms)
 
-Done in 3.48s.
+Done in 8.61s.

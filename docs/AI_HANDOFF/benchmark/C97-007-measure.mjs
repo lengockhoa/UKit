@@ -71,6 +71,12 @@ const OPERATIONS = [
   { id: 'destination-boundary-null-redirect-adjacent-operator', command: 'ls 2>/dev/null||true' },
   { id: 'command-position-cp-as-argument', command: 'grep cp docs/a.md' },
   { id: 'writer-coverage-sed-long-in-place', command: 'sed --in-place s/a/b/ f' },
+  // review round 1 — false-negative classes (reviewed baseline exits 0; fix must refuse)
+  { id: 'r1-shell-body-bash-c', command: 'bash -c "cp src/a src/b"' },
+  { id: 'r1-quoted-verb', command: '"cp" src/a src/b' },
+  { id: 'r1-wrapper-env-i-option', command: 'env -i cp a b' },
+  { id: 'r1-find-exec-writer', command: 'find . -exec mv {} x \\;' },
+  { id: 'r1-git-mv', command: 'git mv a b' },
 ];
 
 const round = (n) => Math.round(n * 1000) / 1000;

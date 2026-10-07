@@ -3,11 +3,12 @@
   "disposition": "confirmed",
   "task": "TASK-C97-007",
   "specReferences": "docs/AI_HANDOFF/MODULE03-SPEC.md FR-M3-001 §7–§12",
-  "baseSha": "23f0afd2",
-  "rootCause": "Three independently distinct causes in `shellWriteHit` (create-scope shell-write detection), each with its own actual RED. (1) Destination boundary: the redirect matcher captured the destination with `\\S+`, so `ls 2>/dev/null||true` read `/dev/null||true` as the token, failed the /dev/null equality, and refused a read-only command — `/dev/null||` is a control-delimiter boundary, not a file name. (2) Lexical command-position false match: the writer alternation `/\\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\\b/` matched the verb ANYWHERE in the command, so `grep cp docs/a.md` (cp is a grep argument) was refused. (3) Writer coverage: `sed --in-place`, `sed --in-place=backup`, `unlink`, and `find … -delete` were not matched at all, so real writers passed as read-only. The first two are read-only false refusals; the third is a genuine writer omission — one coverage cause because it is one gap (missing writer spellings), not a shared mechanism with the two boundary causes.",
-  "fixture": "Darwin host; disposable <tmp> roots with the real template hook spawned as a subprocess (CLAUDE_PROJECT_DIR = the disposable root) and a real Claude Code create-turn transcript JSONL. Every fixture is a command STRING handed to the hook as JSON stdin only — the hook classifies it, nothing in the test suite executes it (no eval, no `sh -c`). NO native Windows host and NO real shell execution of any payload is claimed.",
-  "expected": "Exact latest create intent (FR-M3-001): `ls 2>/dev/null||true` and `grep cp docs/a.md` exit0 with no shell-write refusal; actual file redirects and real writers (including after the safe null redirect or a `||`/`;`/pipe operator) stay exit2 shell-write; executing substitutions inside double quotes (`echo \"$(cp a b)\"`, ``echo \"`cp a b`\"``) stay exit2 while paired literal/read-only quoting (`echo 'cp a b'`, `echo \"cp a b\"`, `echo '$(cp a b)'`, ``echo '`cp a b`'``) exit0; `sed --in-place[=…]`, `unlink`, `find … -delete` and short-form `sed -i` exit2; read-only `sed`/`find`/inline interpreters exit0; planning docs Edit stays allowed and source Edit stays refused; an explicit create→implement transition (module2 classifier, untouched) releases the create scope.",
-  "actual": "BEFORE (base 23f0afd2): `ls 2>/dev/null||true` → exit2 shell-write refusal; `grep cp docs/a.md` → exit2 shell-write refusal (both read-only false refusals); `sed --in-place s/a/b/ f`, `sed --in-place=backup s/a/b/ f`, `unlink f`, `find . -delete` → exit0 (real writers allowed) — actual RED on all three causes. AFTER: the two read-only commands exit0 with empty stdout/stderr; the four writer spellings plus `sed -i`, `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp`, `sed -E -i` exit2 shell-write; executing `$()`/backtick substitutions inside double quotes exit2 and all four paired literal quoted controls exit0; read-only sed/find/interpreter commands exit0; create→implement source Edit exits0. Twins byte-identical (cmp exit 0).",
+  "baseSha": "b776e672",
+  "baseShaNote": "Round-1 fix-relative base is main HEAD b776e672 (the reviewed patch landed as 59fd3c8f there). Round-0 base was 23f0afd2; this file's `red` block records both rounds.",
+  "rootCause": "Create-scope shell-write detection (`shellWriteHit`) had two independent boundary defects (round 0) whose first repair over-narrowed detection and introduced false negatives (round 1). ROUND 0: (1) Destination boundary — the redirect matcher captured the destination with `\\S+`, so `ls 2>/dev/null||true` read `/dev/null||true` as the token and refused a read-only command. (2) Command-position — the writer alternation matched the verb ANYWHERE, so `grep cp docs/a.md` was refused; and `sed --in-place`, `unlink`, `find -delete` were not matched at all (same regex change, not an independent third cause). ROUND 1 (review): the command-position anchor + quote-stripping dropped real writers — a writer inside a shell/`eval` body (`bash -c`, `bash -lc`, `sh -c`, `zsh -c`, `eval`), a quoted/escaped verb (`\"cp\"`, `'cp'`, `\\cp`), a wrapper carrying its own flags/option-argument (`env -i`, `env -u X`, `sudo -u root`, `sudo -n`, `nice -n 10`, `timeout 5`, `doas`, `busybox`), `xargs … cp`, `find -exec mv`, and `git mv`/`git rm`. The two round-0 causes are recorded separately; the round-1 regressions are the same predicate narrowed too far and are fixed without weakening the round-0 true fixes.",
+  "fixture": "Darwin host; disposable <tmp> roots with the real template hook spawned as a subprocess (CLAUDE_PROJECT_DIR = the disposable root) and a real Claude Code create-turn transcript JSONL. Every fixture is a command STRING handed to the hook as JSON stdin only — the hook classifies it, nothing in the test suite executes it (no eval, no `sh -c`). The `bash -c`/`eval` fixtures are probed as verdict strings, never run. NO native Windows host and NO real shell execution of any payload is claimed.",
+  "expected": "Exact latest create intent (FR-M3-001): read-only forms exit0 with no shell-write refusal — `ls 2>/dev/null||true`, `grep cp docs/a.md`, `cat docs/rm.md`, `echo 'cp a b'`/`echo \"cp a b\"`, `echo '$(cp a b)'`, `echo '\\`cp a b\\`'`, `echo \"x || cp a b\"`, `cp-r a b`. Real writers stay exit2 shell-write — actual file redirects/writers after a safe null redirect or `||`/`;`/pipe; writers behind `bash -c`/`bash -lc`/`sh -c`/`zsh -c`/`eval` (incl. a single-quoted `eval` body); quoted/escaped verbs (`\"cp\"`, `'cp'`, `\\cp`); option-carrying wrappers (`env -i`, `env -u X`, `sudo -u root`, `sudo -n`, `nice -n 10`, `timeout 5`, `doas`, `busybox`); `xargs … cp`, `find -exec`/`-execdir` writer args; `git mv`/`git rm`; `sed --in-place[=…]`/`-i` clusters incl. `gsed`, `unlink`, `find … -delete`; executing `$(…)`/backtick substitutions inside double quotes. Planning docs Edit stays allowed and source Edit stays refused; an explicit create→implement transition (module2 classifier, untouched) releases the create scope.",
+  "actual": "ROUND 0 BEFORE (23f0afd2): `ls 2>/dev/null||true` → exit2; `grep cp docs/a.md` → exit2 (both read-only false refusals); `sed --in-place`, `unlink`, `find . -delete` → exit0 (real writers allowed). ROUND 1 BEFORE (b776e672, the reviewed patch): 4 test classes RED — shell/`eval` bodies, quoted/escaped verbs, option-carrying wrappers + `xargs`/`find -exec` + `git mv`/`git rm`, and the `echo \"x || cp a b\"` literal control all exited 0 where exit2 was required. AFTER (both rounds): all 12 targeted tests pass (33 with createScopeGuard + taskSkeletonAmendment); the 121-case probe (79 must-block + 42 must-allow) is fully green; twins byte-identical (cmp exit 0). No payload command executed.",
   "red": {
     "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js",
     "exitCode": 1,
@@ -30,7 +31,7 @@
         "separateLogResult": "1 failed | 7 skipped (8)"
       },
       {
-        "cause": "writer coverage",
+        "cause": "writer coverage (same regex change as command-position, not an independent cause)",
         "test": "6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers",
         "observed": "`sed --in-place s/a/b/ f` returned exit0; expected exit2 shell-write. Same for `sed --in-place=backup`, `unlink src/a.js`, `find . -delete`.",
         "separateLogPath": "docs/AI_HANDOFF/benchmark/C97-007-red-writer-coverage.log",
@@ -38,56 +39,106 @@
       }
     ],
     "excerpt": "FAIL 2 regression (cause: destination boundary): received status 2, stderr 'BLOCKED (handoff model-tier guard): handoff-create is planning-only: shell-write command is not allowed here'. FAIL 4 regression (cause: command-position false match): received status 2 for `grep cp docs/a.md`. FAIL 5a: received status 2 for the literal control `echo 'cp src/a src/b'`. FAIL 6 (writer coverage): received status 0 for `sed --in-place s/a/b/ f`. FAIL 7 edge: received status 2 for `grep -n cp docs/a.md`. 3 passing = happy planning-docs/source-Edit, boundary/security real-writer negative controls, security cp-at-command-position.",
-    "redRootCauseLogSeparate": "The three causes are recorded as separate entries, each reproduced in isolation by its own `-t` filtered RED log (see separateLogPath). The one combined file exercises all three so the guard contract lands in one cycle (task Discussion budget dismissal)."
+    "redRootCauseLogSeparate": "The two round-0 causes are recorded as separate entries, each reproduced in isolation by its own `-t` filtered RED log (see separateLogPath). Writer coverage rides the same single regex change as command-position, so it is not claimed as an independent third cause."
+  },
+  "redRound1": {
+    "trigger": "review round 1 verdict CHANGES-REQUESTED (docs/AI_HANDOFF/benchmark/C97-007-review1-verify.log) — false-negative regressions on real writers.",
+    "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js (against base b776e672)",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-007-red-r1.log",
+    "result": "4 failed | 8 passed (12)",
+    "failingForExpectedReason": true,
+    "classes": [
+      { "test": "r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval", "observed": "`bash -c \"cp src/a src/b\"`, `sh -c 'cp …'`, `zsh -c`, `bash -lc`, `eval \"cp a b\"`, `(eval 'cp a b')` exited 0; expected exit2." },
+      { "test": "r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer", "observed": "`\"cp\" src/a src/b`, `'cp' src/a src/b`, `\\cp src/a src/b`, `\"mv\" a b`, `\\rm -rf src` exited 0; expected exit2." },
+      { "test": "r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args", "observed": "`env -i cp a b`, `env -u X cp a b`, `sudo -u root cp a b`, `sudo -n mv a`, `nice -n 10 cp a b`, `timeout 5 cp a b`, `doas mv f g`, `busybox mv f g`, `xargs -I{} cp {} b`, `cat a | xargs -0 cp`, `find . -exec mv {} x \\;`, `git mv a b`, `git rm a` exited 0; expected exit2." },
+      { "test": "r1-11 regression: round-1 true fixes are preserved", "observed": "`echo \"x || cp a b\"` (a literal double-quoted control) exited 2 because the naive quote-stripping exposed the `||` as an operator; expected exit0. All other round-0 true fixes passed." }
+    ],
+    "excerpt": "FAIL r1-8, FAIL r1-9, FAIL r1-10, FAIL r1-11. → r1-11: expected { cmd: 'echo \"x || cp a b\"' } to deeply equal { status: 0 }. 8 passing = the original round-0 rows (happy, destination boundary, boundary/security real writer, command-position argument, cp-at-position, 5a substitutions, writer coverage, edge read-only + reacquisition)."
   },
   "green": {
     "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-007-green.log",
-    "result": "8 passed (8)",
-    "excerpt": "minimal repair at the existing shellWriteHit boundary: (a) the redirect destination token now ends at the first unquoted shell control delimiter (`dest = m[2].split(/[;|&)]/)[0]`) so `/dev/null||true` reads as /dev/null; (b) writer verbs match only at a real command position via the existing CMD_POS anchor (start / after `;&|({` / newline / `$(`), past wrappers and absolute paths — so `grep cp` (argument) passes while `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp` stay writers; (c) added `sed --in-place[=…]` (ordered before the short `-i` form so `--` + `in` + `p` is not read as `-i`), the `unlink` verb, and `find … -delete` (segment-bounded). A sanitizeCommand() projection strips single-quoted literals and re-emits double-quoted content WITHOUT quotes, so an executing `$(…)`/backtick writer inside a double-quoted argument is still at command position while a plain quoted `cp` word is not. No payload command executed; classifier untouched."
+    "result": "12 passed (12)",
+    "excerpt": "repair keeps the round-0 boundary/coverage fixes and closes the round-1 false negatives: CMD_POS now skips wrapper option-flags/option-arguments (`sudo -u root`, `timeout 5`, `nice -n 10`, `xargs -I{}`), treats `find -exec`/`-execdir` as a command position, and skips a shell's own `-c/-lc` flags so the quoted body is scanned; the writer name accepts a leading `\\` escape; `git … mv|rm` join the git write verbs; `gsed` is covered. sanitizeCommand keeps double-quoted content verbatim (executing `$(…)`/backticks still scanned) but neutralizes `;|&`/newline inside both quote kinds as literal, and masks unexecuted `$(…)`/backticks inside single quotes, so `echo \"x || cp a b\"` is not a split while `echo \"$(cp a b)\"` still is a writer. No payload command executed; classifier untouched."
   },
   "verify": {
     "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js tests/hooks/createScopeGuard.test.js tests/hooks/taskSkeletonAmendment.test.js",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-007-verify.log",
-    "result": "3 files / 29 tests passed",
+    "result": "3 files / 33 tests passed",
     "twinCommand": "cmp template_project/.claude/hooks/handoff-model-guard.sh .claude/hooks/handoff-model-guard.sh",
     "twinExitCode": 0,
-    "excerpt": "29/29 targeted new + createScopeGuard + taskSkeletonAmendment; cmp exit 0 (byte-identical template/installed twins). Broad suite: tests/hooks 1396 pass; the 20 remaining failures are pre-existing in this bare worktree (byte-parity tests whose gitignored .claude/* live mirrors and .claude/settings.json are absent, plus 3 unrelated block-dangerous fixtures) — reproduced at base 23f0afd2 with the fix reverted."
+    "excerpt": "33/33 targeted new (12) + createScopeGuard (15) + taskSkeletonAmendment (6); cmp exit 0 (byte-identical template/installed twins). Adjacent guard suites also green: c97ImplementConsumers, c91ModelGuard, c97ChainFailureDiagnostics, hookChainFailureSurface, model-guard-tier, templateHooks (103 tests). Broad tests/hooks non-parity failures are pre-existing at base (gitignored live mirrors/settings absent in this bare worktree)."
   },
   "measurements": {
     "harness": "docs/AI_HANDOFF/benchmark/C97-007-measure.mjs",
     "rawSamples": "docs/AI_HANDOFF/benchmark/C97-007-samples.json",
     "rawOutput": "docs/AI_HANDOFF/benchmark/C97-007-measure-output.txt",
-    "protocol": "Matched before/after on identical disposable <tmp> hook+runtime layouts; baseline via `git show 23f0afd2:template_project/.claude/hooks/handoff-model-guard.sh`; one unrecorded warmup per side, then five recorded samples per side per operation. elapsedMs wraps the spawnSync of the real hook; stdout/stderr bytes are UTF-8 Buffer lengths. No fixture command is executed — each is JSON stdin to the hook only.",
+    "protocol": "Matched before/after on identical disposable <tmp> hook+runtime layouts; round-1 baseline via `git show b776e672:template_project/.claude/hooks/handoff-model-guard.sh`; one unrecorded warmup per side, then five recorded samples per side per operation. elapsedMs wraps the spawnSync of the real hook; stdout/stderr bytes are UTF-8 Buffer lengths. No fixture command is executed — each is JSON stdin to the hook only.",
     "samplesPerSide": 5,
     "warmup": true,
     "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)" },
     "operations": {
       "destination-boundary-null-redirect-adjacent-operator": {
         "fixture": "ls 2>/dev/null||true",
-        "before": { "elapsedMs": [66.491, 66.326, 63.926, 64.143, 65.269], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "after": { "elapsedMs": [61.871, 62.941, 63.054, 61.95, 62.804], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "beforeMedianMs": 65.269,
-        "afterMedianMs": 62.804
+        "before": { "elapsedMs": [62.784, 62.111, 62.87, 62.05, 64.424], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [65.484, 66.19, 63.118, 64.057, 63.689], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "beforeMedianMs": 62.784,
+        "afterMedianMs": 64.057
       },
       "command-position-cp-as-argument": {
         "fixture": "grep cp docs/a.md",
-        "before": { "elapsedMs": [65.016, 64.009, 65.304, 65.087, 66.835], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "after": { "elapsedMs": [62.002, 62.592, 63.864, 64.843, 61.479], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "beforeMedianMs": 65.087,
-        "afterMedianMs": 62.592
+        "before": { "elapsedMs": [62.41, 65.693, 75.632, 69.035, 85.233], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [63.118, 83.989, 64.027, 122.977, 67.328], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "beforeMedianMs": 69.035,
+        "afterMedianMs": 67.328
       },
       "writer-coverage-sed-long-in-place": {
         "fixture": "sed --in-place s/a/b/ f",
-        "before": { "elapsedMs": [74.464, 63.531, 61.187, 62.005, 60.963], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [66.218, 64.742, 65.265, 64.801, 64.591], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 62.005,
-        "afterMedianMs": 64.801
+        "before": { "elapsedMs": [69.447, 66.624, 67.699, 64.946, 64.269], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "after": { "elapsedMs": [72.136, 67.839, 65.722, 66.075, 65.718], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 66.624,
+        "afterMedianMs": 66.075
+      },
+      "r1-shell-body-bash-c": {
+        "fixture": "bash -c \"cp src/a src/b\"",
+        "before": { "elapsedMs": [67.455, 64.542, 73.914, 67.909, 61.481], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [68.2, 65.259, 72.421, 64.301, 63.905], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 67.455,
+        "afterMedianMs": 65.259
+      },
+      "r1-quoted-verb": {
+        "fixture": "\"cp\" src/a src/b",
+        "before": { "elapsedMs": [61.106, 60.728, 61.286, 60.926, 60.942], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [65.541, 64.768, 64.441, 63.969, 64.91], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 60.942,
+        "afterMedianMs": 64.768
+      },
+      "r1-wrapper-env-i-option": {
+        "fixture": "env -i cp a b",
+        "before": { "elapsedMs": [62.534, 66.945, 61.414, 60.558, 66.721], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [65.9, 67.707, 64.271, 63.904, 68.718], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 62.534,
+        "afterMedianMs": 65.9
+      },
+      "r1-find-exec-writer": {
+        "fixture": "find . -exec mv {} x \\;",
+        "before": { "elapsedMs": [68.123, 65.113, 64.073, 64.75, 62.335], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [67.108, 69.412, 66.914, 66.736, 64.727], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 64.75,
+        "afterMedianMs": 66.914
+      },
+      "r1-git-mv": {
+        "fixture": "git mv a b",
+        "before": { "elapsedMs": [62.173, 62.342, 61.035, 61.63, 62.342], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [65.161, 64.795, 64.555, 63.766, 69.959], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 62.173,
+        "afterMedianMs": 64.795
       }
     },
-    "summary": { "worstMedianDeltaMs": 2.796, "worstMedianDeltaPct": 4.5, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
+    "summary": { "worstMedianDeltaMs": 3.826, "worstMedianDeltaPct": 6.3, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
     "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed at the end of the run; no tracked file, worktree or shared state touched."
   },
   "files": [
@@ -95,6 +146,7 @@
     ".claude/hooks/handoff-model-guard.sh",
     "tests/hooks/c97ShellScopeDetection.test.js",
     "docs/AI_HANDOFF/benchmark/C97-007-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-007-red-r1.log",
     "docs/AI_HANDOFF/benchmark/C97-007-red.log",
     "docs/AI_HANDOFF/benchmark/C97-007-red-destination-boundary.log",
     "docs/AI_HANDOFF/benchmark/C97-007-red-command-position.log",

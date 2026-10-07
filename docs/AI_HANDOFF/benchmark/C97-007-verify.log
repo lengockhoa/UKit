@@ -3,28 +3,32 @@ $ vitest run tests/hooks/c97ShellScopeDetection.test.js tests/hooks/createScopeG
 
  RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
 
- ✓ tests/hooks/taskSkeletonAmendment.test.js (6 tests) 478ms
- ✓ tests/hooks/c97ShellScopeDetection.test.js (8 tests) 3145ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 360ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 531ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 429ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 529ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 662ms
- ✓ tests/hooks/createScopeGuard.test.js (15 tests) 9577ms
-   ✓ handoff-model-guard — create write-scope (C94) > 2 edge: create intent blocks exec-surface, template, config and runtime-extension paths 615ms
-   ✓ handoff-model-guard — create write-scope (C94) > 7 edge: shell write patterns blocked in create intent, read-only commands pass 663ms
-   ✓ handoff-model-guard — create write-scope (C94) > 9 defect: patch-body-only tool inputs are checked in create intent 1046ms
-   ✓ handoff-model-guard — create write-scope (C94) > 10 defect: fd-numbered redirects are writes; fd duplication and /dev/null stay benign 1111ms
-   ✓ handoff-model-guard — create write-scope (C94) > 11 defect: touch / patch / curl -o / awk -i inplace / git global options are writes 2286ms
-   ✓ handoff-model-guard — create write-scope (C94) > 12 defect (4vn 3.4.16): read-only inline node/python/jq scripts are not shell writes; write APIs still are 1145ms
-   ✓ handoff-model-guard — create write-scope (C94) > 14 defect (4vn log replay): jq-in-for-loop, find/grep with /dev/null redirects, node --input-type are read-only 341ms
-   ✓ handoff-model-guard — create write-scope (C94) > 13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root 506ms
-   ✓ handoff-model-guard — create write-scope (C94) > 12 defect: project dir symlink alias vs real path does not block an allowed docs write 406ms
-   ✓ handoff-model-guard — create write-scope (C94) > 8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked 710ms
+ ✓ tests/hooks/taskSkeletonAmendment.test.js (6 tests) 491ms
+ ✓ tests/hooks/c97ShellScopeDetection.test.js (12 tests) 8126ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 377ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 562ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 496ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 642ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 692ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 779ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 647ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 1355ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 1911ms
+ ✓ tests/hooks/createScopeGuard.test.js (15 tests) 10539ms
+   ✓ handoff-model-guard — create write-scope (C94) > 2 edge: create intent blocks exec-surface, template, config and runtime-extension paths 654ms
+   ✓ handoff-model-guard — create write-scope (C94) > 7 edge: shell write patterns blocked in create intent, read-only commands pass 753ms
+   ✓ handoff-model-guard — create write-scope (C94) > 9 defect: patch-body-only tool inputs are checked in create intent 1155ms
+   ✓ handoff-model-guard — create write-scope (C94) > 10 defect: fd-numbered redirects are writes; fd duplication and /dev/null stay benign 1263ms
+   ✓ handoff-model-guard — create write-scope (C94) > 11 defect: touch / patch / curl -o / awk -i inplace / git global options are writes 2590ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect (4vn 3.4.16): read-only inline node/python/jq scripts are not shell writes; write APIs still are 1297ms
+   ✓ handoff-model-guard — create write-scope (C94) > 14 defect (4vn log replay): jq-in-for-loop, find/grep with /dev/null redirects, node --input-type are read-only 433ms
+   ✓ handoff-model-guard — create write-scope (C94) > 13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root 514ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect: project dir symlink alias vs real path does not block an allowed docs write 408ms
+   ✓ handoff-model-guard — create write-scope (C94) > 8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked 677ms
 
  Test Files  3 passed (3)
-      Tests  29 passed (29)
-   Start at  00:37:09
-   Duration  9.73s (transform 26ms, setup 0ms, collect 49ms, tests 13.20s, environment 0ms, prepare 95ms)
+      Tests  33 passed (33)
+   Start at  01:42:39
+   Duration  10.70s (transform 38ms, setup 0ms, collect 57ms, tests 19.16s, environment 0ms, prepare 90ms)
 
-Done in 10.04s.
+Done in 10.99s.

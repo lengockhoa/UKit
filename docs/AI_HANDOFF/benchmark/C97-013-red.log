@@ -1,0 +1,125 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ae3cdaeb1866ba810
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js (8 tests | 5 failed) 175ms
+   × C97-013 decision append concurrency > regression/concurrency: simultaneous first append yields exactly one header and N unique rows (same process) 6ms
+     → expected 8 to be 1 // Object.is equality
+   × C97-013 decision append concurrency > regression/concurrency: simultaneous first append yields exactly one header and N unique rows (independent processes) 52ms
+     → expected 6 to be 1 // Object.is equality
+   × C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 3ms
+     → expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+   × C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 20ms
+     → expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+   × C97-013 decision append concurrency > recovery/concurrency: independent processes released onto a stale-owner lock still yield one header and no lost row 51ms
+     → expected 4 to be 1 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > regression/concurrency: simultaneous first append yields exactly one header and N unique rows (same process)
+AssertionError: expected 8 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 8
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:187:27
+    185| 
+    186|     const lines = dataLines();
+    187|     expect(headerCount()).toBe(1);
+       |                           ^
+    188|     expect(lines[0]).toBe(HEADER);
+    189|     const decisions = lines.slice(1).map((line) => line.split('\t')[2]…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > regression/concurrency: simultaneous first append yields exactly one header and N unique rows (independent processes)
+AssertionError: expected 6 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 6
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:203:27
+    201| 
+    202|     const lines = dataLines();
+    203|     expect(headerCount()).toBe(1);
+       |                           ^
+    204|     expect(lines[0]).toBe(HEADER);
+    205|     const decisions = lines.slice(1).map((line) => line.split('\t')[2]…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed
+AssertionError: expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "appended": false,
+-   "reason": "decision-log-lock-timeout",
++   "appended": true,
++   "path": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-013-FjhGiP/.ukit/storage/decisions.tsv",
+  }
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:281:22
+    279|       const result = await appendDecision(tmp, { phase: 'p', decision:…
+    280|       const elapsedMs = Date.now() - startedAt;
+    281|       expect(result).toEqual({ appended: false, reason: 'decision-log-…
+       |                      ^
+    282|       expect(elapsedMs).toBeLessThan(6000); // bounded return, no dead…
+    283|       // The live owner's lock is untouched and the history is unchang…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not
+AssertionError: expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "appended": false,
+-   "reason": "decision-log-lock-timeout",
++   "appended": true,
++   "path": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-013-Dkh3HJ/.ukit/storage/decisions.tsv",
+  }
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:311:23
+    309|     writeLockOwner({ pid: gone, token: 'recent-dead', ts: Date.now() }…
+    310|     const freshDead = await appendDecision(tmp, { phase: 'p', decision…
+    311|     expect(freshDead).toEqual({ appended: false, reason: 'decision-log…
+       |                       ^
+    312|     expect(fs.existsSync(`${decisionsPath()}.lock`)).toBe(true);
+    313|     fs.rmSync(`${decisionsPath()}.lock`, { recursive: true, force: tru…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery/concurrency: independent processes released onto a stale-owner lock still yield one header and no lost row
+AssertionError: expected 4 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 4
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:350:27
+    348|     expect(results.some((result) => result.appended === true)).toBe(tr…
+    349|     const lines = dataLines();
+    350|     expect(headerCount()).toBe(1);
+       |                           ^
+    351|     const decisions = lines.slice(1).map((line) => line.split('\t')[2]…
+    352|     for (let index = 0; index < count; index += 1) {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 3 passed (8)
+   Start at  01:43:52
+   Duration  320ms (transform 38ms, setup 0ms, collect 13ms, tests 175ms, environment 0ms, prepare 26ms)
+

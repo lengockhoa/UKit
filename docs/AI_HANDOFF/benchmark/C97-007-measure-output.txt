@@ -1,1 +1,1 @@
-{"worstMedianDeltaMs":2.796,"worstMedianDeltaPct":4.5,"fr003Trigger":"not triggered (>10% AND >20ms median growth not met)"}
+{"worstMedianDeltaMs":3.826,"worstMedianDeltaPct":6.3,"fr003Trigger":"not triggered (>10% AND >20ms median growth not met)"}

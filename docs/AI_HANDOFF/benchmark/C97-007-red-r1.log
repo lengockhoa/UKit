@@ -1,0 +1,120 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ShellScopeDetection.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js (12 tests | 4 failed) 3823ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 373ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 507ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 412ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 505ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 643ms
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 74ms
+     → expected { …(2) } to deeply equal { …(2) }
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 70ms
+     → expected { cmd: '"cp" src/a src/b', status: +0 } to deeply equal { cmd: '"cp" src/a src/b', status: 2 }
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 69ms
+     → expected { cmd: 'env -i cp a b', status: +0 } to deeply equal { cmd: 'env -i cp a b', status: 2 }
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 620ms
+     → expected { cmd: 'echo "x || cp a b"', …(2) } to deeply equal { cmd: 'echo "x || cp a b"', …(2) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "bash -c \"cp src/a src/b\"",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:209:41
+    207|     ]) {
+    208|       const r = runHook({ input: bashPayload(cmd, t) });
+    209|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    210|       expect(r.stderr).toContain('handoff-create is planning-only');
+    211|       expect(r.stderr).toContain('shell-write');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer
+AssertionError: expected { cmd: '"cp" src/a src/b', status: +0 } to deeply equal { cmd: '"cp" src/a src/b', status: 2 }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "\"cp\" src/a src/b",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:220:41
+    218|     for (const cmd of ['"cp" src/a src/b', "'cp' src/a src/b", '\\cp s…
+    219|       const r = runHook({ input: bashPayload(cmd, t) });
+    220|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    221|       expect(r.stderr).toContain('shell-write');
+    222|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args
+AssertionError: expected { cmd: 'env -i cp a b', status: +0 } to deeply equal { cmd: 'env -i cp a b', status: 2 }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "env -i cp a b",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:252:41
+    250|     ]) {
+    251|       const r = runHook({ input: bashPayload(cmd, t) });
+    252|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    253|       expect(r.stderr).toContain('shell-write');
+    254|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms)
+AssertionError: expected { cmd: 'echo "x || cp a b"', …(2) } to deeply equal { cmd: 'echo "x || cp a b"', …(2) }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "echo \"x || cp a b\"",
+-   "status": 0,
+-   "stderr": "",
++   "status": 2,
++   "stderr": "BLOCKED (handoff model-tier guard): handoff-create is planning-only: shell-write command is not allowed here (conservative write-pattern check). Use Write/Edit for allowed docs/tests paths, or run /ukit:handoff-fullstack (or start a new session) to change source.
++ ",
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:283:59
+    281|     ]) {
+    282|       const r = runHook({ input: bashPayload(cmd, t) });
+    283|       expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cm…
+       |                                                           ^
+    284|     }
+    285|     // Still executing (must stay refused): substitution inside double…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 8 passed (12)
+   Start at  01:39:33
+   Duration  3.95s (transform 14ms, setup 0ms, collect 12ms, tests 3.82s, environment 0ms, prepare 25ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

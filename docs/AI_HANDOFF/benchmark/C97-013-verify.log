@@ -1,0 +1,36 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ae3cdaeb1866ba810
+
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+stderr | tests/index/indexCoreParity.test.js > index-core mirror parity: artifact integrity (C92-B) > names the artifactItemCounts mismatch on the mirror full-rebuild summary too
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 1, actual 2) — falling back to full rebuild
+
+ ✓ tests/index/indexCoreParity.test.js (28 tests) 660ms
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit impact analysis ended without a mutation. A completed impact map with no warranted change is valid; report the findings and whether a follow-up edit is needed. Do not claim any fix without write and verification evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit completion gate: missing verification-evidence. This mode does not auto-continue; tell the user what is unfinished.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit stopped automatic recovery: write denied
+[ukit-completion] UKit completion gate: this route carries no completion evidence to verify, so the stop released without checking unfinished work. Send the task again in a new message to re-route it with a completion contract.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: write-evidence, verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: write-evidence, verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js (8 tests) 6369ms
+   ✓ C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 2004ms
+   ✓ C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4031ms
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+ ✓ tests/hooks/executionLedgerCli.test.js (98 tests) 8360ms
+   ✓ ledger lock waits stay under the hook child budget > journals evidence fail-closed inside 4s when the lock is held, then reconciles on the next acquired lock 1233ms
+   ✓ vibecode liveness circuit breaker (CLI end to end) > an evidence-free vibecode loop gets the final notice, then a loud capped release 749ms
+   ✓ vibecode liveness circuit breaker (CLI end to end) > a rotating replay loop across more than MAX_RECEIPTS targets still trips the breaker 2131ms
+
+ Test Files  3 passed (3)
+      Tests  134 passed (134)
+   Start at  01:44:15
+   Duration  8.59s (transform 177ms, setup 0ms, collect 293ms, tests 15.39s, environment 0ms, prepare 85ms)
+

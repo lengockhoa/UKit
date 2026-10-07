@@ -184,4 +184,108 @@ describe('C97-007 handoff-model-guard — shell scope detection (FR-M3-001)', ()
     const r = runHook({ input: editPayload(path.join(tmpDir, 'src/x.js'), t2) });
     expect({ status: r.status, stderr: r.stderr }).toEqual({ status: 0, stderr: '' });
   });
+
+  // --- review round 1: false-negative regressions -------------------------------------
+  // Command-position anchoring and quote-stripping narrowed detection too far: real writers
+  // behind a shell/`eval` body, a quoted/escaped verb, option-carrying wrappers, `find -exec`,
+  // or `git mv`/`git rm` slipped through. These negative controls prove each class stays blocked;
+  // the paired controls keep the true fixes (argument/quoted-literal read-only forms) passing.
+
+  it('r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of [
+      'bash -c "cp src/a src/b"',
+      "sh -c 'cp src/a src/b'",
+      'zsh -c "mv f g"',
+      'bash -lc "mv f g"',
+      "bash -c 'mv f g'",
+      'dash -c "cp a b"',
+      'eval "cp a b"',
+      "eval 'mv a b'",
+      '(eval "cp a b")',
+      'true && eval "rm -rf src"',
+    ]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('handoff-create is planning-only');
+      expect(r.stderr).toContain('shell-write');
+    }
+  });
+
+  it('r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    // `"cp"` / `'cp'` / `\cp` all resolve to the cp binary; each must still be refused.
+    for (const cmd of ['"cp" src/a src/b', "'cp' src/a src/b", '\\cp src/a src/b', '"mv" a b', '\\rm -rf src']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('shell-write');
+    }
+    // Controls: a quoted verb as a plain argument, or inside a literal string, is not a command.
+    for (const cmd of ['echo "mv is a verb"', "echo 'cp a b'", 'grep cp docs/a.md']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of [
+      'env -i cp a b',
+      'env -u X cp a b',
+      'sudo -u root cp a b',
+      'sudo -n mv a',
+      'nice cp a b',
+      'nice -n 10 cp a b',
+      'timeout 5 cp a b',
+      'timeout 5 nice cp a b',
+      'doas mv f g',
+      'busybox mv f g',
+      'busybox cp a b',
+      'xargs -I{} cp {} b',
+      'cat a | xargs -0 cp',
+      'find . -exec mv {} x \\;',
+      'find . -execdir cp {} /tmp \\;',
+      'git mv a b',
+      'git rm a',
+    ]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('shell-write');
+    }
+  });
+
+  it('r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms)', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    // Each of these is a read-only form that the round-1 narrowing must not have re-blocked.
+    for (const cmd of [
+      'grep cp docs/a.md',
+      'grep -rn "cp " docs',
+      'grep -rn "merge" docs',
+      'grep -rn "reset" docs',
+      'git log --grep mv',
+      'git grep rm',
+      'cat docs/rm.md',
+      'echo "mv is a verb"',
+      'echo "x || cp a b"',
+      "echo 'so; cp a b; fi'",
+      "echo 'cp a b'",
+      'echo "cp a b"',
+      "echo '$(cp a b)'",
+      "echo '`cp a b`'",
+      'echo hi # cp a b',
+      'ls 2>/dev/null||true',
+      'ls 2>/dev/null || true',
+      'cat a >/dev/null&echo',
+      'cp-r a b',
+      'echo done; ls docs',
+    ]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+    // Still executing (must stay refused): substitution inside double quotes, single-quoted eval body.
+    for (const cmd of ['echo "$(cp a b)"', 'echo "`cp a b`"', "(eval 'cp a b')"]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+  });
 });

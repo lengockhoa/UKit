@@ -3033,6 +3033,184 @@ function decisionLogPath(projectRoot) {
   return path.join(projectRoot, '.ukit', 'storage', 'decisions.tsv');
 }
 
+// --- TASK-C97-013 (SPEC-MODULE05 §7/§8): bounded interprocess decision-log lock -------
+// appendDecision used to compute `needsHeader` from a stat each caller ran BEFORE any
+// of them appended, so a fresh TSV received one header PER racing caller and rows
+// interleaved. Initialization and every row now land under one exclusive
+// `<decisions.tsv>.lock` directory acquired with mkdir (reacts to a crash by leaving
+// the dir behind instead of a lockless window — the failure mode being fixed), held
+// across stat + header + row append, and released only by the process that stamped it.
+//
+// The wait is bounded (DECISION_LOCK_TIMEOUT_MS, 10ms async poll — never a blocking
+// wait, so the host hook deadline keeps firing) and FAIL-CLOSED: a lock it cannot
+// prove is abandoned is never stolen, and the caller gets an explicit
+// `decision-log-lock-timeout` instead of an unlocked append. The only lock reclaimed
+// automatically is one whose owner file records a pid that is verifiably dead
+// (process.kill ESRCH) AND a ts older than DECISION_LOCK_STALE_MS; a live pid, an
+// EPERM probe, an unreadable/partial owner, or any doubt is left untouched. The
+// reclaim detaches exactly the validated generation via an atomic rename before
+// removal, so a successor lock created in the meantime is never deleted.
+const DECISION_LOCK_TIMEOUT_MS = 2000;
+const DECISION_LOCK_POLL_MS = 10;
+const DECISION_LOCK_STALE_MS = 30000;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function decisionLockPath(target) {
+  return `${target}.lock`;
+}
+
+// Read the `{pid, token, ts}` owner record. Anything unreadable, unparsable, or missing
+// a positive pid / finite ts is reported as null — "unknown", which is never reclaimable.
+async function readDecisionLockOwner(lockPath) {
+  try {
+    const raw = JSON.parse(await fs.readFile(path.join(lockPath, 'owner'), 'utf8'));
+    const pid = Number(raw?.pid);
+    const ts = Number(raw?.ts);
+    return {
+      pid: Number.isInteger(pid) && pid > 0 ? pid : null,
+      token: typeof raw?.token === 'string' ? raw.token : null,
+      ts: Number.isFinite(ts) && ts > 0 ? ts : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Provably-gone, ESRCH-only (SPEC §7/§13): a live pid — even a recycled one — and an
+// EPERM probe both read as alive, so a live holder's lock is never stolen.
+function decisionLockOwnerGone(owner) {
+  if (!owner || owner.pid === null) return false;
+  try {
+    process.kill(owner.pid, 0);
+    return false;
+  } catch (error) {
+    return error?.code === 'ESRCH';
+  }
+}
+
+function decisionLockReclaimable(owner, now) {
+  if (!owner || owner.pid === null || owner.ts === null) return false;
+  return decisionLockOwnerGone(owner) && now - owner.ts > DECISION_LOCK_STALE_MS;
+}
+
+function sameDecisionLockOwner(left, right) {
+  if (!left || !right) return false;
+  if (left.token && right.token) return left.token === right.token && left.pid === right.pid;
+  return left.pid === right.pid;
+}
+
+// Detach and remove ONLY the generation we validated: re-read the owner, then atomically
+// rename the lock dir aside so a successor acquired at lockPath in the meantime is
+// untouched, and only then remove the detached copy.
+async function reclaimDecisionLock(lockPath, expected) {
+  const quarantinePath = `${lockPath}.reclaim-${process.pid}-${Date.now().toString(36)}`;
+  try {
+    if (!sameDecisionLockOwner(await readDecisionLockOwner(lockPath), expected)) return false;
+    await fs.rename(lockPath, quarantinePath);
+    await fs.rm(quarantinePath, { recursive: true, force: true });
+    return true;
+  } catch {
+    try {
+      await fs.rm(quarantinePath, { recursive: true, force: true });
+    } catch { /* best-effort cleanup of only this acquisition's quarantine path */ }
+    return false;
+  }
+}
+
+// Best-effort sweep of `.reclaim-*` siblings stranded by a reclaimer killed between the
+// rename above and the rm — bounded to dirs older than the stale bound so a live reap is
+// never raced. One readdir per acquire; every failure is swallowed.
+async function sweepDecisionReclaims(lockPath) {
+  const parentDir = path.dirname(lockPath);
+  const prefix = `${path.basename(lockPath)}.reclaim-`;
+  let entries;
+  try {
+    entries = await fs.readdir(parentDir, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || !entry.name.startsWith(prefix)) continue;
+    const orphanPath = path.join(parentDir, entry.name);
+    try {
+      const stats = await fs.stat(orphanPath);
+      if (Date.now() - stats.mtimeMs <= DECISION_LOCK_STALE_MS) continue;
+      await fs.rm(orphanPath, { recursive: true, force: true });
+    } catch { /* raced away or unreapable — leave it for the next acquire */ }
+  }
+}
+
+async function releaseDecisionLock(lockPath, token) {
+  try {
+    const current = await readDecisionLockOwner(lockPath);
+    if (current?.token === token) await fs.rm(lockPath, { recursive: true, force: true });
+  } catch { /* best-effort release; a leaked dir is reclaimed by the next stale observer */ }
+}
+
+// Bounded acquire. Returns { ok: true, token, release } on success, or
+// { ok: false, reason: 'decision-log-lock-timeout' } when a foreign/ambiguous lock
+// outlasted the budget, or { ok: false, error } for a non-contention fs failure.
+async function acquireDecisionLock(lockPath) {
+  const token = `${process.pid}-${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}`;
+  const startedAt = Date.now();
+  for (;;) {
+    await sweepDecisionReclaims(lockPath);
+    try {
+      await fs.mkdir(lockPath); // atomic acquire — EEXIST means another holder exists
+    } catch (error) {
+      if (error?.code !== 'EEXIST') return { ok: false, error };
+      const owner = await readDecisionLockOwner(lockPath);
+      if (decisionLockReclaimable(owner, Date.now())) {
+        // Reclaim the validated abandoned generation, then retry the mkdir at once.
+        await reclaimDecisionLock(lockPath, owner);
+        continue;
+      }
+      if (Date.now() - startedAt >= DECISION_LOCK_TIMEOUT_MS) {
+        return { ok: false, reason: 'decision-log-lock-timeout' };
+      }
+      await sleep(DECISION_LOCK_POLL_MS);
+      continue;
+    }
+    // mkdir won — stamp the owner. A stamp failure fails closed (the callback never runs
+    // under an ownerless dir) and undoes only the directory this acquisition just created.
+    try {
+      await fs.writeFile(
+        path.join(lockPath, 'owner'),
+        `${JSON.stringify({ pid: process.pid, token, ts: Date.now() })}\n`,
+        'utf8',
+      );
+      return {
+        ok: true,
+        token,
+        release: () => releaseDecisionLock(lockPath, token),
+      };
+    } catch (error) {
+      try {
+        const current = await readDecisionLockOwner(lockPath);
+        if (!current || current.token === token) {
+          await fs.rm(lockPath, { recursive: true, force: true });
+        }
+      } catch { /* best-effort undo; a leftover dir is reclaimed by the next waiter */ }
+      return { ok: false, error };
+    }
+  }
+}
+
+// Header decision made UNDER the lock, so exactly one concurrent caller observes the
+// empty/absent file and writes the single first header.
+async function decisionLogNeedsHeader(target) {
+  try {
+    const stats = await fs.stat(target);
+    return stats.isFile() ? stats.size === 0 : false;
+  } catch (error) {
+    if (error?.code === 'ENOENT') return true;
+    throw error;
+  }
+}
+
 // Cells may carry attacker-influenceable strings (PR titles, filenames). A cell
 // starting with = + - @ executes as a formula when a reviewer opens the TSV in a
 // spreadsheet — prefix with ' (pstack log.sh does the same).
@@ -3062,14 +3240,23 @@ export async function appendDecision(projectRoot, {
   ].map(sanitizeDecisionCell).join('\t');
   try {
     await fs.mkdir(path.dirname(target), { recursive: true });
-    let needsHeader = true;
-    try {
-      needsHeader = (await fs.stat(target)).size === 0;
-    } catch {}
+  } catch (error) {
+    return { appended: false, reason: error?.message ?? String(error) };
+  }
+  const lock = await acquireDecisionLock(decisionLockPath(target));
+  if (!lock.ok) {
+    return lock.reason
+      ? { appended: false, reason: lock.reason }
+      : { appended: false, reason: lock.error?.message ?? String(lock.error) };
+  }
+  try {
+    const needsHeader = await decisionLogNeedsHeader(target);
     await fs.appendFile(target, `${needsHeader ? `${DECISION_LOG_HEADER}\n` : ''}${row}\n`, 'utf8');
     return { appended: true, path: target };
   } catch (error) {
     return { appended: false, reason: error?.message ?? String(error) };
+  } finally {
+    await lock.release();
   }
 }
 

@@ -376,27 +376,36 @@ async function classifyTarget(filePath, projectDirArg) {
 
 // git global options that may precede the subcommand (`git -c k=v commit`, `git -C dir commit`).
 const GIT_GLOBALS = String.raw`(?:(?:-c|-C)\s+\S+\s+|--(?:no-pager|paginate|bare|no-optional-locks|literal-pathspecs|no-replace-objects)\s+|--(?:git-dir|work-tree|namespace)(?:=|\s+)\S+\s+|-p\s+|-P\s+)*`;
-// Command position (start, or after `;` `&` `|` `(` `{` or a newline, past sudo/xargs/env/...):
+// Command position (start, or after `;` `&` `|` `(` `{` or a newline, past wrappers):
 // keeps `touch`/`patch` as an argument (`grep touch docs`, `cat docs/touch.md`) from matching.
-const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
+// Wrappers (sudo/nice/timeout/doas/xargs/busybox/…) may carry their own short flags and
+// option-arguments (`sudo -u root`, `timeout 5`, `nice -n 10`, `xargs -I{}`); `find … -exec`
+// launches a fresh command; a shell (`bash -c`, `bash -lc`, `zsh -c`) or `eval` runs its
+// quoted body as a command, so their option flags are skipped and the body stays at position.
+const CMD_WRAPPERS = String.raw`sudo|doas|env|nice|timeout|nohup|xargs|exec|command|busybox|time|then|do|else|elif|if|while|until|!|\[`;
+const CMD_SHELLS = String.raw`bash|sh|zsh|dash|ksh|eval`;
+const CMD_ANCHOR = String.raw`(?:^|[;&|\n({\x60!]|\$\()|\s-exec(?:dir)?\s+`;
+const CMD_POS = String.raw`(?:${CMD_ANCHOR})\s*(?:(?:${CMD_WRAPPERS})\s+(?:[^\s;&|]+\s+)*?|(?:${CMD_SHELLS})\s+(?:-\w+\s+)*|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
 const SHELL_WRITE_PATTERNS = [
   /\btee\b/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
-  new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`),
+  new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick|mv|rm)\b`),
   /\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b/,
   new RegExp(String.raw`${CMD_POS}(?:touch|patch)(?:\s|$|[<>;&|)])`),
   new RegExp(String.raw`${CMD_POS}curl\s(?:[^;&|\n]*\s)?(?:-[sSfLvkiI#]*[oO]\b|--(?:output|remote-name|output-dir)\b)`),
   new RegExp(String.raw`${CMD_POS}[gm]?awk\s(?:[^;&|\n]*\s)?-i\s*inplace\b`),
 ];
 // Real filesystem writers (cp/mv/rm/…, `sed --in-place[=…]`, the `unlink` verb, `find -delete`)
-// must sit at an actual command position — start, or after `; & | ( {` / newline / `$(` — past
-// wrappers and bare assignments. That keeps an argument that merely says `cp` (`grep cp docs`)
-// out, while `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp` stay writers. `\b` bounds the name
-// so a differently-named token never matches its own alternation by prefix. `--in-place` is
-// matched before the short `-i` form because `--` + `in` + `p` would otherwise read as `-i`.
+// must sit at an actual command position — start, or after `; & | ( {` / newline / `$(` /
+// `find -exec` — past wrappers and bare assignments. That keeps an argument that merely says
+// `cp` (`grep cp docs`) out, while `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp`,
+// `find . -exec mv {} x \;` stay writers. The name may carry a leading backslash escape
+// (`\cp`, the shell idiom for "bypass a cp alias") and must be followed by whitespace or a
+// separator, so a differently-named token never matches by prefix. `--in-place` is matched
+// before the short `-i` form because `--` + `in` + `p` would otherwise read as `-i`.
 const WRITER_NAMES = String.raw`cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate|unlink`;
 const SHELL_WRITE_WRITER_RE = new RegExp([
-  String.raw`${CMD_POS}sed\b[^;&|\n]*(?:\s--in-place(?:=\S+)?|\s-[a-zA-Z]*i[a-zA-Z]*)`,
-  String.raw`${CMD_POS}(?:${WRITER_NAMES})\b(?![=:-])`,
+  String.raw`${CMD_POS}g?sed\b[^;&|\n]*(?:\s--in-place(?:=\S+)?|\s-[a-zA-Z]*i[a-zA-Z]*)`,
+  String.raw`${CMD_POS}\\?(?:${WRITER_NAMES})\b(?:\s|$|[;&|)])`,
 ].join('|'));
 // `find … -delete` deletes; an ordinary `find` is read-only. Bounded to one segment (no
 // `;`/`|`/newline) so `find . -name x; echo -delete` cannot spoof the word into a match.
@@ -423,24 +432,40 @@ function firstWord(text) {
   while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec|do|then|else|elif|if|while|until|!|\{|\()$/.test(words[i]))) i += 1;
   return (words[i] || '').replace(/^.*\//, '');
 }
-// Pattern-scanning projection of a command: single-quoted spans are literal (nothing in
-// them executes), so they are dropped; double-quoted spans are re-emitted WITHOUT their
-// quotes but WITH their content, so an executing `$(…)`/backtick writer inside a
-// double-quoted argument stays visible to the command-position scan while a plain word
-// like `cp` in a quoted string stays a non-command argument. The command is never executed.
+// Pattern-scanning projection of a command: quotes are removed but their content is kept, so
+// the command-position scan can see through them. Single-quoted spans are literal — nothing
+// in them executes — so a `;|&`/newline inside them is neutralized (never a split) and an
+// unexpanded `$(…)`/backtick inside them is masked, while outside-style literal words remain
+// classifiable (which is what lets a `'…'`-quoted body of `bash -c`/`eval` be scanned).
+// Double-quoted spans DO execute `$(…)`/backticks and expand `$var`, so their content is
+// kept verbatim, but their `;|&`/newline characters are literal too and are neutralized.
+// The command is never executed.
 function sanitizeCommand(command) {
   let out = '';
   let q = null; // null | "'" | '"'
   for (let i = 0; i < command.length; i += 1) {
     const ch = command[i];
-    if (q === "'") { if (ch === "'") { q = null; out += ch; } continue; }
+    if (q === "'") {
+      if (ch === "'") { q = null; continue; }
+      if (ch === ';' || ch === '|' || ch === '&' || ch === '\n') { out += ' '; continue; }
+      if (ch === '$' && command[i + 1] === '(') {
+        let depth = 0; let j = i + 1;
+        for (; j < command.length; j += 1) {
+          if (command[j] === '(') depth += 1;
+          else if (command[j] === ')') { depth -= 1; if (depth === 0) break; }
+        }
+        out += ' '; i = Math.min(j, command.length - 1); continue;
+      }
+      if (ch === '`') { const j = command.indexOf('`', i + 1); out += ' '; i = (j === -1 ? command.length - 1 : j); continue; }
+      out += ch; continue;
+    }
     if (q === '"') {
       if (ch === '\\' && i + 1 < command.length) { out += ch + command[i + 1]; i += 1; continue; }
-      if (ch === '"') { q = null; out += ch; continue; }
-      out += ch; // double-quoted content may still execute `$(…)`/backticks and expand `$var`
-      continue;
+      if (ch === '"') { q = null; continue; }
+      // Double-quoted `; | &` and newlines are literal — never shell separators.
+      out += (ch === ';' || ch === '|' || ch === '&' || ch === '\n') ? ' ' : ch; continue;
     }
-    if (ch === "'" || ch === '"') { q = ch; out += ch; continue; }
+    if (ch === "'" || ch === '"') { q = ch; continue; }
     if (ch === '\\' && i + 1 < command.length) { out += ch + command[i + 1]; i += 1; continue; }
     out += ch;
   }

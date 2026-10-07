@@ -1,0 +1,124 @@
+{
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "24.2.0",
+    "node": "v22.22.1"
+  },
+  "baseSha": "c7f60dfb",
+  "protocol": "in-process appendDecision call lane (isolates the lock cost) plus a spawned child-process lane (real stdout/stderr bytes, startup included); before = pre-fix blob staged into a runtime copy; one warmup + five recorded samples per side per lane",
+  "operations": {
+    "append-one-row-fresh-root-in-process": {
+      "before": {
+        "elapsedMs": [
+          0.553,
+          0.213,
+          0.307,
+          0.224,
+          0.178
+        ],
+        "stdoutBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "appended:true"
+      },
+      "after": {
+        "elapsedMs": [
+          0.805,
+          0.661,
+          0.609,
+          0.658,
+          1.047
+        ],
+        "stdoutBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "appended:true"
+      },
+      "beforeMedianMs": 0.224,
+      "afterMedianMs": 0.661
+    },
+    "append-one-row-fresh-root-spawned": {
+      "before": {
+        "elapsedMs": [
+          26.34,
+          29.129,
+          24.535,
+          23.782,
+          23.934
+        ],
+        "stdoutBytes": [
+          159,
+          159,
+          159,
+          159,
+          159
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "appended:true"
+      },
+      "after": {
+        "elapsedMs": [
+          26.542,
+          25.719,
+          24.276,
+          25.31,
+          24.26
+        ],
+        "stdoutBytes": [
+          158,
+          158,
+          158,
+          158,
+          158
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "appended:true"
+      },
+      "beforeMedianMs": 24.535,
+      "afterMedianMs": 25.31
+    }
+  },
+  "summary": {
+    "worstMedianDeltaMs": 0.775,
+    "worstMedianDeltaPct": 195.09,
+    "inProcessDeltaMs": 0.437,
+    "inProcessDeltaPct": 195.09,
+    "spawnedDeltaMs": 0.775,
+    "spawnedDeltaPct": 3.16,
+    "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required)"
+  }
+}

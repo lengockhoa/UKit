@@ -1,0 +1,22 @@
+environment: {"platform":"darwin","osRelease":"24.2.0","node":"v22.22.1"}
+baseSha: c7f60dfb
+
+operation: append-one-row-fresh-root-in-process
+  before median ms: 0.224
+  after  median ms: 0.661
+  delta ms: 0.437  delta %: 195.09
+  before elapsedMs: [0.553,0.213,0.307,0.224,0.178]
+  after  elapsedMs: [0.805,0.661,0.609,0.658,1.047]
+  before stdout/stderr bytes: 0/0  after: 0/0
+  before verdict: appended:true  after verdict: appended:true
+
+operation: append-one-row-fresh-root-spawned
+  before median ms: 24.535
+  after  median ms: 25.31
+  delta ms: 0.775  delta %: 3.16
+  before elapsedMs: [26.34,29.129,24.535,23.782,23.934]
+  after  elapsedMs: [26.542,25.719,24.276,25.31,24.26]
+  before stdout/stderr bytes: 159/0  after: 158/0
+  before verdict: appended:true  after verdict: appended:true
+
+fr003: not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required)
