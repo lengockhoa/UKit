@@ -171,3 +171,23 @@ cmp exit 0
 (Gitignored twins .claude/hooks/context-hardcap-gate.sh, context-window-guard.sh and the runtime twin were copied into the worktree first; they stay ignored.)
 Status: PASS
 Note: Files changed: template_project/.claude/ukit/runtime/compact-threshold.mjs, tests/hooks/transcriptProbeIncremental.test.js (+10 tests). Milestone commits on handoff/task-005.
+
+## Reviewer Verdict (re-review, fix round 1)
+VERDICT: approved_minor
+REVIEWER_MODEL: claude-opus-5-5 (config handoff.reviewer.model = unic-smart)
+EXECUTOR_MODEL: claude-sonnet-5-5 (differs - isolation OK)
+PANEL_MEMBER: -
+VERIFICATION_RERUN:
+  command: task §Verification Commands (7 vitest files + cp/cmp runtime twin)
+  result: PASS - 7 files / 156 tests pass; cmp exit 0
+TEST_PLAN_COVERAGE: all-followed (cases 1-8 + 10 fix-round regression tests; fix-round RED_OUTPUT is real assertion output)
+PRIOR BLOCKER: fixed - normalizeTranscriptProbe (compact-threshold.mjs:571) and scanCompactBoundary (:599) accept only Number.isSafeInteger >= 0 offsets; any incremental throw retries one full scan (:726-745), probed:true, probe self-heals.
+INDEPENDENT CHECK: differential fuzz (8 seeds x 2400 steps; gate-persist semantics reset||probed) of sync vs full re-read over appends, partial lines, >4MB appends, truncation, random replacement, corrupt scannedSize (100.5/-1/NaN/'1024'/null/Infinity/1e12/0/7), concurrent append between the two stats -> 0 decision mismatches (concurrent append detected on the next call).
+FINDINGS:
+  critical: none
+  important: none
+  minor:
+    - template_project/.claude/ukit/runtime/compact-threshold.mjs:615 - same-path replacement guard only checks byte at scannedSize-1; a larger replacement file with '\n' at that byte and a new compact_boundary before the old offset is never detected (reproduced: incremental reset=false, full read reset=true). Not a real Claude Code flow (append-only JSONL, new session = new path; PreCompact is primary), so non-blocking.
+    - compact-threshold.mjs:704+594 - incremental path stats twice per grown-file call (carried from round 0, left by executor); perf-only.
+NEXT_STATUS_FOR_INDEX: approved_minor
+NOTES: Round-0 TASK-005 Reviewer Verdict block was not found on disk in this file (only Executor Reports); blocker taken from the orchestrator brief. src/core/compact/threshold.js and context-hardcap-gate.sh untouched; detectLatestCompactBoundaryAt signature + BOUNDARY_TAIL_BYTES unchanged.

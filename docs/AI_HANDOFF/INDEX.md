@@ -15,7 +15,7 @@ Cycle: C95 — resource/perf bug sweep (5 bugs; SPEC.md + PLAN.md)
 |TASK-002 | BUG-2 telemetry/exec-ledger/payload/omp sweeps rotating scan window | P1 | M | done | - | - | tasks/TASK-002.md |
 |TASK-003 | BUG-3 runner-owned telemetry for chained .sh hooks (no per-step --finish spawn) | P1 | M | done | - | - | tasks/TASK-003.md |
 |TASK-004 | BUG-4 persisted decision-plane circuit breaker + shadow spawn skip | P1 | M | done | - | - | tasks/TASK-004.md |
-|TASK-005 | BUG-5 incremental transcript-boundary probe (hard-cap gate) | P1 | M | changes_requested | - | - | tasks/TASK-005.md |
+|TASK-005 | BUG-5 incremental transcript-boundary probe (hard-cap gate) | P1 | M | done | - | - | tasks/TASK-005.md |
 
 ## Queued (next cycle)
 
