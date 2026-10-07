@@ -7,7 +7,9 @@ Cycle: C97 — core hook reliability; module 1 of 6
 | TASK-C97-001 | Scope stale-spec paths without crashing chain | approved | none | c97-code-review-001 |
 | TASK-C97-002 | Surface chain failure provenance | approved | none | c97-code-review-002 |
 | TASK-C97-003 | Render-vars current-checkout scope wave repair | in_progress | none | c97-executor-003 |
-| MODULE-C97-02 | Stop/intent/resume bounded RED audit and fixes | queued | none | - |
+| TASK-C97-004 | Exact latest intent and explicit implementation reacquisition | in_progress | none | c97-executor-004 |
+| TASK-C97-005 | Conservative incomplete newest transcript intent | ready | TASK-C97-004 | - |
+| TASK-C97-006 | Planning cursor ownership in Stop and resume | ready | TASK-C97-004 | - |
 | MODULE-C97-03 | Model guard and Windows protection safety | queued | none | - |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | queued | none | - |
 | MODULE-C97-05 | Context/vision/router measured noise audit | queued | none | - |
