@@ -300,6 +300,11 @@ wait
 
     // The escaped descendant is unkillable through the group; afterEach reaps it. The
     // regression assertion is the runner's own bound, not an unbounded cleanup wait.
+    // Under a loaded full-suite run the escapee can write its pid file a beat after the
+    // runner's bound fires, so wait briefly for it instead of racing a single read.
+    for (let i = 0; i < 40 && !fs.existsSync(escapeePidFile); i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     const escapeePid = Number(fs.readFileSync(escapeePidFile, 'utf8').trim());
     expect(Number.isInteger(escapeePid) && escapeePid > 0).toBe(true);
   }, 20000);
