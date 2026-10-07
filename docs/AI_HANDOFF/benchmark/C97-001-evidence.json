@@ -1,6 +1,6 @@
 {
   "candidateId": "TASK-C97-001",
-  "disposition": "confirmed",
+  "disposition": "candidate",
   "rootCause": "checkStaleSpec (template_project/.claude/ukit/index/stale-spec-check.mjs:102) called the shared resolver resolveProjectFile() uncaught. The resolver (template_project/.claude/ukit/runtime/safe-patch-core.mjs:66-79) throws Error('Path escapes project root: <path>') for any target whose lexical path.relative(root, absolute) is empty or starts with '..' — which covers (a) absolute paths strictly outside projectRoot, (b) relative '../' traversal, and (c) the project root itself as file_path. For host-proposed external absolute Edit/Write targets the throw escaped checkStaleSpec, main().catch() printed '[ukit-safe-patch] ERROR: Path escapes project root' + a crash systemMessage and exited 1; stale-spec-guard.sh is fail-closed, so the hook chain stopped at this gate and later gates never ran. Root cause is the missing containment classification at the checker boundary, NOT the resolver (its strict contract is intentionally unchanged) and NOT the fail-closed runner decision.",
   "baseSha": "4bd4928d",
   "fixture": "Disposable temp fixtures only: (1) external-absolute-existing = <os.tmpdir>/ukit-c97-bench-sib-*/host-plan.md, an existing file in a sibling temp dir, addressed by absolute path from a separate disposable project root; (2) relative-traversal = '../host-plan.md'. Never the denied real external host-plan path; no real host plan was read or written.",

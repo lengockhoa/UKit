@@ -3,14 +3,157 @@
   "module": 1,
   "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
   "plannerModel": "unic-opus",
-  "confirmedDistinctBugs": 0,
+  "confirmedDistinctBugs": 1,
   "goalDistinctRealBugs": 15,
   "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
   "mergeOwner": "orchestrator after safe complete landing",
   "candidates": [
-    {"candidateId":"C97-PATH-001","task":"TASK-C97-001","disposition":"candidate","rootCause":null,"fixture":null,"expected":"external absolute target returns outside-project skip without filesystem reads; remaining gates run","actual":null,"red":null,"green":null,"review":null,"measurements":null,"evidenceFile":"docs/AI_HANDOFF/benchmark/C97-001-evidence.json"},
-    {"candidateId":"C97-CHAIN-001","task":"TASK-C97-002","disposition":"candidate","rootCause":null,"fixture":null,"expected":"skipped fail-closed chain retains exit 2 and bounded triggering-step diagnostic","actual":null,"red":null,"green":null,"review":null,"measurements":null,"evidenceFile":"docs/AI_HANDOFF/benchmark/C97-002-evidence.json"}
+    {
+      "candidateId": "C97-PATH-001",
+      "task": "TASK-C97-001",
+      "disposition": "candidate",
+      "rootCause": null,
+      "fixture": null,
+      "expected": "external absolute target returns outside-project skip without filesystem reads; remaining gates run",
+      "actual": null,
+      "red": null,
+      "green": null,
+      "review": null,
+      "measurements": null,
+      "evidenceFile": "docs/AI_HANDOFF/benchmark/C97-001-evidence.json"
+    },
+    {
+      "candidateId": "C97-CHAIN-001",
+      "task": "TASK-C97-002",
+      "disposition": "confirmed",
+      "rootCause": "skippedFailClosed verdict path named the skipped gates but produced no step/kind provenance, no bounded replay of the triggering step's captured diagnostic, and no host-parseable systemMessage when stdout was otherwise empty.",
+      "fixture": "Synthetic bash fixtures spawned by the runner in a temp dir: stale-spec-guard.sh writes a unique cause line to stderr then exit 1; a later context-hardcap-gate.sh is the unrun fail-closed gate. Boundary fixtures: empty-stderr exit-1 guard; protect-files.sh overflow (capture marker then 3 MiB flood); 3000x U+6F22 stderr (9000 UTF-8 bytes); deterministic :0.0001 per-step budget declared on every step (budget spent before the first launch). No live Claude/Codex/omp host smoke was performed; all evidence is runner-CLI fixture evidence.",
+      "expected": "skipped fail-closed chain retains exit 2 and bounded triggering-step diagnostic",
+      "actual": "All ten new tests pass; exit 2 preserved in every failure case; provenance names stale-spec-guard.sh (exit-code, attempted step) and skill-router.sh (budget-exhausted, unattempted — budget exhausted before launch); overflow capture marker absent from both streams; excerpt 4096 bytes max and U+FFFD-free; exactly one systemMessage document when stdout is otherwise empty; deny/real-block short-circuit intact with no substituted chain-broke reason; bridge keys/results unchanged; twins cmp equal.",
+      "red": {
+        "command": "yarn test tests/hooks/c97ChainFailureDiagnostics.test.js",
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-002-red-output.txt",
+        "result": "5 failed | 5 passed (10)",
+        "failingForExpectedReason": true,
+        "excerpt": "× regression: exit-1 gate before a later gate exits 2 with cause once, step/kind/gates named, gate unrun\n× empty edge: failure without stdout/cause emits exactly one generic systemMessage, no undefined\n× security edge: output-overflow before a later gate exits 2 and never discloses the capture\n× boundary edge: multibyte stderr excerpt is bounded to 4096 UTF-8 bytes with an explicit marker\n× budget edge: budget spent before the first launch names the synthetic step unattempted, gate unrun, bridge result preserved\nAssertionError: expected 'UKit hook chain broke before fail-clo…' to contain 'protect-files.sh'\nSyntaxError: Unexpected end of JSON input\nAssertionError: expected undefined to be truthy",
+        "notes": [
+          "The 5 passing tests at RED are the safety/priority/parity guards (happy, real-block priority, deny priority, prior-stdout non-concatenation, bridge+twins) — they must pass both before and after, proving the fix adds provenance without weakening refusal.",
+          "Initial boundary fixture bug (own, disclosed): the multibyte printf lacked '>&2' so the probe went to stdout; corrected to write to stderr BEFORE the recorded RED. The saved RED output tests/proofs already reflect the 5 expected diagnostic failures for the runner's real omission, not the fixture typo."
+        ]
+      },
+      "green": {
+        "command": "yarn test tests/hooks/c97ChainFailureDiagnostics.test.js",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-002-green-output.txt",
+        "result": "1 passed (1), 10 tests passed (10)",
+        "excerpt": "Test Files  1 passed (1)\n      Tests  10 passed (10)\n   Duration  1.94s"
+      },
+      "review": {
+        "reviewerModel": "unic-opus",
+        "executorModel": "unic-sonnet",
+        "verdict": "approved",
+        "command": "yarn test tests/hooks/c97ChainFailureDiagnostics.test.js tests/hooks/hookChainFailureSurface.test.js tests/hooks/hookChainConsolidation.test.js tests/hooks/hookChainModuleSteps.test.js tests/hooks/hookChainSpawnUnavailable.test.js",
+        "exitCode": 0,
+        "result": "56/56 tests; cmp exit 0; five matched measurements reproduced",
+        "logPath": null,
+        "verdictPath": "docs/AI_HANDOFF/tasks/TASK-C97-002.md#reviewer-verdict--round-1",
+        "notes": "Actual independent agent completion report persisted by orchestrator; no raw reviewer log supplied, no fabricated log path. Fixture-only evidence, safety bounds preserved."
+      },
+      "measurements": {
+        "harness": "Identical emit-verdict fixture chain (exit-1 stale-spec-guard.sh + unrun context-hardcap-gate.sh) run against the frozen baseline runtime snapshot (before) and the edited template runtime (after). One unrecorded warmup each, then five recorded samples. elapsedMs measured around spawnSync; bytes are UTF-8 via Buffer.byteLength.",
+        "warmup": true,
+        "samplesPerSide": 5,
+        "before": {
+          "elapsedMs": [
+            30,
+            33,
+            31,
+            37,
+            30
+          ],
+          "stdoutBytes": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "stderrBytes": [
+            78,
+            78,
+            78,
+            78,
+            78
+          ]
+        },
+        "after": {
+          "elapsedMs": [
+            31,
+            29,
+            29,
+            33,
+            30
+          ],
+          "stdoutBytes": [
+            171,
+            171,
+            171,
+            171,
+            171
+          ],
+          "stderrBytes": [
+            193,
+            193,
+            193,
+            193,
+            193
+          ]
+        },
+        "summary": {
+          "elapsedMedianBeforeMs": 31,
+          "elapsedMedianAfterMs": 30,
+          "elapsedMaxBeforeMs": 37,
+          "elapsedMaxAfterMs": 33,
+          "elapsedMedianDeltaPct": -3.23,
+          "stdoutBytesBefore": 0,
+          "stdoutBytesAfter": 171,
+          "stderrBytesBefore": 78,
+          "stderrBytesAfter": 193
+        },
+        "interpretation": "Latency does NOT regress (median 31ms -> 30ms, max 37ms -> 33ms); the FR-003 >10% AND >20ms trigger is not met, so no explanation/waiver is required. Byte growth is the intended diagnostic payload: +171 stdout bytes (the single generic systemMessage JSON emitted only when stdout was otherwise empty) and +115 stderr bytes (step/kind provenance plus the bounded cause excerpt). No token-savings claim is made.",
+        "environment": {
+          "node": "v22.22.1",
+          "platform": "Darwin 24.2.0 arm64",
+          "baseSha": "4bd4928d858710aa57a768eb7bdfa75198de0358"
+        },
+        "harnessSource": "docs/AI_HANDOFF/benchmark/c97-002-measure.mjs (committed task-owned evidence; rerun from repo root as `node docs/AI_HANDOFF/benchmark/c97-002-measure.mjs <baselineRuntimeDir> <fixedRuntimeDir>`)."
+      },
+      "evidenceFile": "docs/AI_HANDOFF/benchmark/C97-002-evidence.json",
+      "verify": {
+        "command": "yarn test tests/hooks/c97ChainFailureDiagnostics.test.js tests/hooks/hookChainFailureSurface.test.js tests/hooks/hookChainConsolidation.test.js tests/hooks/hookChainModuleSteps.test.js tests/hooks/hookChainSpawnUnavailable.test.js",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-002-verify-output.txt",
+        "result": "5 passed (5), 56 tests passed (56)",
+        "excerpt": "Test Files  5 passed (5)\n      Tests  56 passed (56)\n   Duration  9.84s",
+        "parityCommand": "cmp template_project/.claude/ukit/runtime/hook-chain-runner.mjs .claude/ukit/runtime/hook-chain-runner.mjs",
+        "parityExitCode": 0,
+        "environmentNote": "First full-suite run had 1 environmental failure in tests/hooks/hookChainConsolidation.test.js (installed .claude/settings.json hooks match the rendered template) because this fresh gitignored worktree had no .claude/settings.json install-state. Resolved with the documented `ukit install` recovery (logPath docs/AI_HANDOFF/benchmark/C97-002-install-output.txt); install rewrote only gitignored install-state and the edited twin stayed cmp-identical. This was a worktree-environment gap, not a product defect and not caused by this change."
+      }
+    }
   ],
-  "queuedModules": ["MODULE-C97-02","MODULE-C97-03","MODULE-C97-04","MODULE-C97-05","MODULE-C97-06"],
-  "notes": ["No planner product edits or actual RED tests.","No attempted write to previously denied external host plan.","Canonical main artifacts; C96 history preserved.","Future module plans must retain ledger and disposition every bounded audit candidate."]
+  "queuedModules": [
+    "MODULE-C97-02",
+    "MODULE-C97-03",
+    "MODULE-C97-04",
+    "MODULE-C97-05",
+    "MODULE-C97-06"
+  ],
+  "notes": [
+    "No planner product edits or actual RED tests.",
+    "No attempted write to previously denied external host plan.",
+    "Canonical main artifacts; C96 history preserved.",
+    "Future module plans must retain ledger and disposition every bounded audit candidate.",
+    "Module1 landed cc586d2f; 002 independently approved 56/56, 001 changes_requested containment regression fix running. Mandatory full wave test exit1 recorded; STATUS maintenance verified separately."
+  ]
 }

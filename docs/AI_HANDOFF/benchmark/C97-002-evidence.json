@@ -81,6 +81,16 @@
     "test": ["tests/hooks/c97ChainFailureDiagnostics.test.js"],
     "notes": "The active twin .claude/ukit/runtime/hook-chain-runner.mjs is gitignored install-state; it is created byte-identical to the template twin so the task's cmp command and the twins parity test hold, and is not committed."
   },
-  "review": null,
-  "reviewNote": "Independent model-differing reviewer must rerun the verify commands, validate the fail-closed/safety preservation and confirm this single distinct root cause. Review not yet performed."
+  "review": {
+    "reviewerModel": "unic-opus",
+    "executorModel": "unic-sonnet",
+    "verdict": "approved",
+    "command": "yarn test tests/hooks/c97ChainFailureDiagnostics.test.js tests/hooks/hookChainFailureSurface.test.js tests/hooks/hookChainConsolidation.test.js tests/hooks/hookChainModuleSteps.test.js tests/hooks/hookChainSpawnUnavailable.test.js",
+    "exitCode": 0,
+    "result": "56/56 tests; cmp exit 0; five matched measurements reproduced",
+    "logPath": null,
+    "verdictPath": "docs/AI_HANDOFF/tasks/TASK-C97-002.md#reviewer-verdict--round-1",
+    "notes": "Actual independent agent completion report persisted by orchestrator; no raw reviewer log supplied, no fabricated log path. Fixture-only evidence, safety bounds preserved."
+  },
+  "reviewNote": "Independent different-model review approved one distinct root cause; overall wave has unrelated validator failures and shipping is pending."
 }
