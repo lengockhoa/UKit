@@ -319,12 +319,24 @@ function main() {
   // receipt's changed set. An executor must not self-author authority in its own
   // tree or in a path the landing already touched.
   const sourceRoot = realPath(receipt.sourceRoot);
+  // The receipt changedPaths are DESTINATION-relative (they name what the landing
+  // wrote into the destination). Resolve the containment against BOTH roots: an
+  // authority file sitting at a changed path inside the destination worktree is
+  // just as unsafe as one inside the source worktree, and resolving only against
+  // sourceRoot would silently miss it (review F1).
+  const dstRootForAuthority = realPath(receipt.destinationRoot);
+  const containedIn = (base, abs) => {
+    const rel = path.relative(base, abs).split(path.sep).join('/');
+    return rel && !rel.startsWith('..') ? rel : null;
+  };
   for (const [label, p] of [['receipt', receiptPath], ['approval', approvalPath]]) {
     if (isInsideOrEqual(p, sourceRoot)) {
       refuse(taskId, 'invalid-authority', `${label} path is inside the source worktree`);
     }
-    const rel = path.relative(sourceRoot, resolveReal(p)).split(path.sep).join('/');
-    if (rel && !rel.startsWith('..')) {
+    const abs = resolveReal(p);
+    for (const base of [sourceRoot, dstRootForAuthority]) {
+      const rel = containedIn(base, abs);
+      if (!rel) continue;
       for (const changed of receipt.changedPaths) {
         if (rel === changed || rel.startsWith(`${changed}/`)) {
           refuse(taskId, 'invalid-authority', `${label} path is inside the receipt changed set`);

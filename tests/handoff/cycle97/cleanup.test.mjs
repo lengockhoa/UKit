@@ -729,6 +729,74 @@ test('case 7a — a receipt or approval inside the source worktree is refused (s
   assert.ok(fs.existsSync(fx.src), 'self-authored authority must not remove the task');
 });
 
+test('case 7d — an approval inside a DESTINATION changed path is refused (changed set is destination-relative)', () => {
+  const fx = makeFixture('c7d');
+  fs.writeFileSync(path.join(fx.src, 'feature.txt'), 'feature\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['commit', '-qm', 'milestone: clean']);
+  const receiptPath = landTask(fx, ['feature.txt']); // changedPaths = ['feature.txt']
+  checkpoint(fx.dst);
+  const before = headOf(fx.src);
+
+  // The receipt changedPaths are DESTINATION-relative. An approval placed at the
+  // changed path inside the destination worktree must be refused — the changed
+  // set is resolved against destinationRoot, not sourceRoot.
+  const receipt = JSON.parse(fs.readFileSync(receiptPath, 'utf8'));
+  const dstChangedApproval = path.join(fx.dst, 'feature.txt');
+  fs.writeFileSync(dstChangedApproval, JSON.stringify({
+    schemaVersion: 1,
+    taskId: receipt.taskId,
+    receiptSha256: sha256File(receiptPath),
+    verdict: 'Approved',
+    executorModel: 'unic-sonnet',
+    reviewerModel: 'unic-smart',
+    reviewedResultTree: receipt.resultTree,
+  }, null, 2));
+
+  const { shimDir, logFile } = makeGitLogger(fx.base);
+  const { res, json } = cleanupJson(['--receipt', receiptPath, '--approval', dstChangedApproval, '--apply'], { env: shimEnv(shimDir) });
+
+  assert.equal(res.status, 2, `approval inside a destination changed path must exit 2: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'retained', `must retain: ${res.stdout}`);
+  // Apply-no-removal: source worktree, branch and history all preserved.
+  assert.ok(fs.existsSync(fx.src), 'task worktree must be preserved');
+  assert.equal(headOf(fx.src), before, 'task history must be preserved');
+  assert.equal(gitTry(fx.common, ['rev-parse', '--verify', '--quiet', `refs/heads/${fx.branch}`]).status, 0,
+    'task branch must be preserved');
+  for (const call of loggedCalls(logFile)) {
+    assert.ok(!/worktree remove/.test(call), `refused authority must never invoke removal: ${call}`);
+  }
+});
+
+test('case 7e — a receipt inside a DESTINATION changed path is refused, no removal', () => {
+  const fx = makeFixture('c7e');
+  fs.writeFileSync(path.join(fx.src, 'feature.txt'), 'feature\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['commit', '-qm', 'milestone: clean']);
+  const receiptPath = landTask(fx, ['feature.txt']);
+  checkpoint(fx.dst);
+  const goodApproval = writeApproval(fx, receiptPath);
+  const before = headOf(fx.src);
+
+  // Copy the valid receipt to the receipted changed path inside the destination;
+  // a receipt living in the changed set is not an authority location.
+  const dstChangedReceipt = path.join(fx.dst, 'feature.txt');
+  fs.copyFileSync(receiptPath, dstChangedReceipt);
+
+  const { shimDir, logFile } = makeGitLogger(fx.base);
+  const { res, json } = cleanupJson(['--receipt', dstChangedReceipt, '--approval', goodApproval, '--apply'], { env: shimEnv(shimDir) });
+
+  assert.equal(res.status, 2, `receipt inside a destination changed path must exit 2: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'retained', `must retain: ${res.stdout}`);
+  assert.ok(fs.existsSync(fx.src), 'task worktree must be preserved');
+  assert.equal(headOf(fx.src), before, 'task history must be preserved');
+  assert.equal(gitTry(fx.common, ['rev-parse', '--verify', '--quiet', `refs/heads/${fx.branch}`]).status, 0,
+    'task branch must be preserved');
+  for (const call of loggedCalls(logFile)) {
+    assert.ok(!/worktree remove/.test(call), `refused authority must never invoke removal: ${call}`);
+  }
+});
+
 test('case 7b — a snapshot-identical clean milestone tree removes without --force', () => {
   const fx = makeFixture('c7b');
   fs.writeFileSync(path.join(fx.src, 'feature.txt'), 'feature\n');

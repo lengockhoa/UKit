@@ -1,0 +1,190 @@
+TAP version 13
+# Subtest: case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+ok 1 - case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+  ---
+  duration_ms: 156.659917
+  type: 'test'
+  ...
+# Subtest: case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+ok 2 - case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+  ---
+  duration_ms: 1065.110084
+  type: 'test'
+  ...
+# Subtest: case 1b — a merged branch is deleted with safe -d only (no -D)
+ok 3 - case 1b — a merged branch is deleted with safe -d only (no -D)
+  ---
+  duration_ms: 661.2125
+  type: 'test'
+  ...
+# Subtest: case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+ok 4 - case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+  ---
+  duration_ms: 490.88175
+  type: 'test'
+  ...
+# Subtest: case 2b — empty executorModel is refused and the task is retained
+ok 5 - case 2b — empty executorModel is refused and the task is retained
+  ---
+  duration_ms: 409.417875
+  type: 'test'
+  ...
+# Subtest: case 2c — a non-Approved verdict and same-model review are refused, task retained
+ok 6 - case 2c — a non-Approved verdict and same-model review are refused, task retained
+  ---
+  duration_ms: 746.903333
+  type: 'test'
+  ...
+# Subtest: case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+ok 7 - case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+  ---
+  duration_ms: 425.214333
+  type: 'test'
+  ...
+# Subtest: case 3b — a locked task worktree is retained
+ok 8 - case 3b — a locked task worktree is retained
+  ---
+  duration_ms: 401.846667
+  type: 'test'
+  ...
+# Subtest: case 3c — an active run cursor in the task worktree is retained
+ok 9 - case 3c — an active run cursor in the task worktree is retained
+  ---
+  duration_ms: 387.168584
+  type: 'test'
+  ...
+# Subtest: case 3d — unrelated worktrees and their bytes/refs are never touched
+ok 10 - case 3d — unrelated worktrees and their bytes/refs are never touched
+  ---
+  duration_ms: 491.920042
+  type: 'test'
+  ...
+# Subtest: case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+ok 11 - case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+  ---
+  duration_ms: 402.156125
+  type: 'test'
+  ...
+# Subtest: case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+ok 12 - case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+  ---
+  duration_ms: 362.025584
+  type: 'test'
+  ...
+# Subtest: case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+ok 13 - case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+  ---
+  duration_ms: 647.364083
+  type: 'test'
+  ...
+# Subtest: case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+ok 14 - case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+  ---
+  duration_ms: 447.626333
+  type: 'test'
+  ...
+# Subtest: case 5c — a later edit of a receipted path retains with reason destination-path-changed
+ok 15 - case 5c — a later edit of a receipted path retains with reason destination-path-changed
+  ---
+  duration_ms: 415.611583
+  type: 'test'
+  ...
+# Subtest: case 5d — --help exits 0 and mutates nothing
+ok 16 - case 5d — --help exits 0 and mutates nothing
+  ---
+  duration_ms: 19.750208
+  type: 'test'
+  ...
+# Subtest: case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+ok 17 - case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+  ---
+  duration_ms: 2.944917
+  type: 'test'
+  ...
+# Subtest: case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+ok 18 - case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+  ---
+  duration_ms: 0.325708
+  type: 'test'
+  ...
+# Subtest: case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+ok 19 - case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+  ---
+  duration_ms: 0.417833
+  type: 'test'
+  ...
+# Subtest: case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+ok 20 - case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+  ---
+  duration_ms: 327.465958
+  type: 'test'
+  ...
+# Subtest: case 7d — an approval inside a DESTINATION changed path is refused (changed set is destination-relative)
+not ok 21 - case 7d — an approval inside a DESTINATION changed path is refused (changed set is destination-relative)
+  ---
+  duration_ms: 715.266834
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:732:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    approval inside a destination changed path must exit 2: {"status":"removed","taskId":"TASK-C97-010","reason":"removed-branch-retained","branchRetained":true}
+    
+    
+    0 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:759:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 7e — a receipt inside a DESTINATION changed path is refused, no removal
+not ok 22 - case 7e — a receipt inside a DESTINATION changed path is refused, no removal
+  ---
+  duration_ms: 736.358459
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:771:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    receipt inside a destination changed path must exit 2: {"status":"removed","taskId":"TASK-C97-010","reason":"removed-branch-retained","branchRetained":true}
+    
+    
+    0 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:789:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 7b — a snapshot-identical clean milestone tree removes without --force
+ok 23 - case 7b — a snapshot-identical clean milestone tree removes without --force
+  ---
+  duration_ms: 423.389667
+  type: 'test'
+  ...
+# Subtest: case 7c — a dirty-vs-snapshot tree is retained, never forced
+ok 24 - case 7c — a dirty-vs-snapshot tree is retained, never forced
+  ---
+  duration_ms: 359.538417
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 22
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 10233.322333

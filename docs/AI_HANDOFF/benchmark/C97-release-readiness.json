@@ -1,0 +1,11 @@
+{
+  "checkedAt": "2026-10-08",
+  "kind": "readiness-only-not-release",
+  "packageVersion": "3.4.22",
+  "npmVersion": "3.4.22",
+  "registryTlsValidated": true,
+  "commands": ["env -u NODE_TLS_REJECT_UNAUTHORIZED npm view @ngockhoale/ukit version", "env -u NODE_TLS_REJECT_UNAUTHORIZED npm whoami", "gh auth status"],
+  "registryAccount": "lenk",
+  "githubAuthenticated": true,
+  "note": "Initial inherited environment disabled TLS verification; subsequent registry queries explicitly unset that variable and passed. Do not inherit the insecure TLS override into release commands. No push, tag, GitHub Release, version bump or publish performed. Requery availability at TASK-C97-017."
+}

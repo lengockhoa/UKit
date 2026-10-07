@@ -1,47 +1,54 @@
-TASK-C97-010 verification evidence (fresh runs, 2026-10-08)
+TASK-C97-010 verification evidence (fresh runs, 2026-10-08; fix round r1 for review finding F1)
 
-== Verification 1 ==
+== Fix r1 summary ==
+Review finding F1: `cleanup-task-worktree.mjs` resolved the changed-set containment relative
+to sourceRoot only, so a receipt/approval placed at a changed path inside the DESTINATION
+worktree was wrongly eligible (exit 0, removed). Fix: resolve the containment against BOTH
+sourceRoot and destinationRoot. Cases 7d/7e added as the apply-no-removal regression tests.
+
+== Verification 1 (r1) ==
 command: node --test tests/handoff/cycle97/cleanup.test.mjs tests/handoff/cycle97/landing.test.mjs tests/handoff/cycle88/worktree-sweep.test.mjs
-result: 55 passed / 0 failed, exit 0
-log: docs/AI_HANDOFF/benchmark/C97-010-green.log
+result: 57 passed / 0 failed, exit 0
+log: docs/AI_HANDOFF/benchmark/C97-010-green.log  (also C97-010-green-r1.log)
 
-  # tests 55
-  # pass 55
+  # tests 57
+  # pass 57
   # fail 0
 
-== Verification 2 ==
+== Verification 2 (r1) ==
 command: node --test tests/handoff/cycle97/cleanup.test.mjs
-result: 22 passed / 0 failed, exit 0
+result: 24 passed / 0 failed, exit 0 (22 original + 2 new: case 7d, case 7e)
 
-  # tests 22
-  # pass 22
+  # tests 24
+  # pass 24
   # fail 0
 
-== Verification 3 ==
+== Verification 3 (r1) ==
 command: node .claude/ukit/index/cleanup-task-worktree.mjs --help
 result: exit 0, usage printed (no mutation)
 
-cleanup-task-worktree.mjs — receipt-gated recoverable task cleanup
-Usage:
-  node cleanup-task-worktree.mjs --receipt <json-path> --approval <json-path> [--apply]
-  node cleanup-task-worktree.mjs --help
-
-== Verification 4 ==
+== Verification 4 (r1) ==
 command: yarn test tests/consistency/ompCommandParity.test.js tests/consistency/templateParity.test.js tests/index/indexCoreParity.test.js
 result: 38 passed / 0 failed, exit 0
 
   Test Files  3 passed (3)
       Tests  38 passed (38)
 
-== Verification 5 ==
+== Verification 5 (r1) ==
 command: cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs
 result: exit 0 (byte-identical)
 
-== RED (before any fix) ==
+== RED (fix r1, before the fix) ==
+command: node --test tests/handoff/cycle97/cleanup.test.mjs   (exit 1)
+result: 22 passed | 2 failed (24)
+failure: case 7d — approval in a DESTINATION changed path WRONGLY removed (exit 0,
+  status "removed") instead of refusing exit 2. Case 7e — receipt in a destination changed
+  path likewise.
+log: docs/AI_HANDOFF/benchmark/C97-010-red-r1.log
+
+== RED (original, before any fix) ==
 command: node --test tests/handoff/cycle97/cleanup.test.mjs   (exit 1)
 result: 1 passed | 21 failed (22)
-causes: cleanup helper absent (all behavior cases); case 0 independently proves the shipped
-force sample (worktree remove --force + branch -D) destroys FAIL/dirty recovery evidence in a
-disposable real repo.
+causes: cleanup helper absent; case 0 proves the shipped force sample destroys FAIL/dirty
+  recovery evidence in a disposable real repo.
 log: docs/AI_HANDOFF/benchmark/C97-010-red.log
-standalone log: docs/AI_HANDOFF/benchmark/C97-010-verify.log (contains the standalone cleanup run)
