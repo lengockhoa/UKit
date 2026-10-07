@@ -1,0 +1,381 @@
+{
+  "label": "FR-004 render-vars isolated-checkout prune",
+  "command": "node docs/AI_HANDOFF/benchmark/C97-003-measure.mjs --baseline <baseline> --fixed src/core/docContracts.js (child runner: runDocContractChecks on fixture root ukit-c97-003-bench-1z5glM)",
+  "baselineSha256": "7f1d9be8fa630b52ad9fd5a2bf4da6853af3cffb4f3e160560e418abcc2a5f1d",
+  "fixedSha256": "82ba118fd9e1454844ae8e9620a7d9cdcb8d0f0392ba30e88b0523bd556b5415",
+  "baseSha": "7bcc4fe1",
+  "fixtures": [
+    {
+      "fixture": "nested-claude-worktree-contamination",
+      "expectPassed": true,
+      "before": {
+        "samples": [
+          {
+            "exitCode": 0,
+            "elapsedMs": 45.571,
+            "stdoutBytes": 66,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":143,\"errors\":1,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 44.062,
+            "stdoutBytes": 66,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":143,\"errors\":1,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 43.125,
+            "stdoutBytes": 66,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":143,\"errors\":1,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 44.452,
+            "stdoutBytes": 66,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":143,\"errors\":1,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 44.262,
+            "stdoutBytes": 66,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":143,\"errors\":1,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          }
+        ],
+        "medianElapsedMs": 44.262,
+        "maxElapsedMs": 45.571,
+        "medianStdoutBytes": 66,
+        "medianStderrBytes": 0,
+        "verdicts": [
+          {
+            "passed": false,
+            "detailBytes": 143,
+            "errors": 1,
+            "namesActive": false
+          },
+          {
+            "passed": false,
+            "detailBytes": 143,
+            "errors": 1,
+            "namesActive": false
+          },
+          {
+            "passed": false,
+            "detailBytes": 143,
+            "errors": 1,
+            "namesActive": false
+          },
+          {
+            "passed": false,
+            "detailBytes": 143,
+            "errors": 1,
+            "namesActive": false
+          },
+          {
+            "passed": false,
+            "detailBytes": 143,
+            "errors": 1,
+            "namesActive": false
+          }
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": {
+        "samples": [
+          {
+            "exitCode": 0,
+            "elapsedMs": 43.645,
+            "stdoutBytes": 63,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":true,\"detailBytes\":0,\"errors\":0,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 44.158,
+            "stdoutBytes": 63,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":true,\"detailBytes\":0,\"errors\":0,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 40.259,
+            "stdoutBytes": 63,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":true,\"detailBytes\":0,\"errors\":0,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 40.278,
+            "stdoutBytes": 63,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":true,\"detailBytes\":0,\"errors\":0,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 40.043,
+            "stdoutBytes": 63,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":true,\"detailBytes\":0,\"errors\":0,\"namesActive\":false}",
+            "stderrExcerpt": ""
+          }
+        ],
+        "medianElapsedMs": 40.278,
+        "maxElapsedMs": 44.158,
+        "medianStdoutBytes": 63,
+        "medianStderrBytes": 0,
+        "verdicts": [
+          {
+            "passed": true,
+            "detailBytes": 0,
+            "errors": 0,
+            "namesActive": false
+          },
+          {
+            "passed": true,
+            "detailBytes": 0,
+            "errors": 0,
+            "namesActive": false
+          },
+          {
+            "passed": true,
+            "detailBytes": 0,
+            "errors": 0,
+            "namesActive": false
+          },
+          {
+            "passed": true,
+            "detailBytes": 0,
+            "errors": 0,
+            "namesActive": false
+          },
+          {
+            "passed": true,
+            "detailBytes": 0,
+            "errors": 0,
+            "namesActive": false
+          }
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "verdictParity": {
+        "beforePassed": false,
+        "afterPassed": true,
+        "afterNamesActive": false
+      }
+    },
+    {
+      "fixture": "active-artifact-unresolved-plus-noise",
+      "expectPassed": false,
+      "before": {
+        "samples": [
+          {
+            "exitCode": 0,
+            "elapsedMs": 46.669,
+            "stdoutBytes": 65,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":207,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 45.648,
+            "stdoutBytes": 65,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":207,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 47.116,
+            "stdoutBytes": 65,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":207,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 47.226,
+            "stdoutBytes": 65,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":207,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 44.483,
+            "stdoutBytes": 65,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":207,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          }
+        ],
+        "medianElapsedMs": 46.669,
+        "maxElapsedMs": 47.226,
+        "medianStdoutBytes": 65,
+        "medianStderrBytes": 0,
+        "verdicts": [
+          {
+            "passed": false,
+            "detailBytes": 207,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 207,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 207,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 207,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 207,
+            "errors": 1,
+            "namesActive": true
+          }
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": {
+        "samples": [
+          {
+            "exitCode": 0,
+            "elapsedMs": 45.649,
+            "stdoutBytes": 64,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":62,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 40.293,
+            "stdoutBytes": 64,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":62,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 41.787,
+            "stdoutBytes": 64,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":62,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 42.622,
+            "stdoutBytes": 64,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":62,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          },
+          {
+            "exitCode": 0,
+            "elapsedMs": 42.656,
+            "stdoutBytes": 64,
+            "stderrBytes": 0,
+            "verdict": "{\"passed\":false,\"detailBytes\":62,\"errors\":1,\"namesActive\":true}",
+            "stderrExcerpt": ""
+          }
+        ],
+        "medianElapsedMs": 42.622,
+        "maxElapsedMs": 45.649,
+        "medianStdoutBytes": 64,
+        "medianStderrBytes": 0,
+        "verdicts": [
+          {
+            "passed": false,
+            "detailBytes": 62,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 62,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 62,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 62,
+            "errors": 1,
+            "namesActive": true
+          },
+          {
+            "passed": false,
+            "detailBytes": 62,
+            "errors": 1,
+            "namesActive": true
+          }
+        ],
+        "exitCodes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "verdictParity": {
+        "beforePassed": false,
+        "afterPassed": false,
+        "afterNamesActive": true
+      }
+    }
+  ],
+  "fixturePreserved": true,
+  "environment": {
+    "node": "v22.22.1",
+    "platform": "darwin 24.2.0 arm64",
+    "measuredAt": "2026-10-07T16:17:33.375Z"
+  }
+}

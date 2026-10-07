@@ -1,0 +1,13 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/docContracts.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a820f536324c28d5d
+
+ ✓ tests/consistency/docContracts.test.js (30 tests) 1094ms
+
+ Test Files  1 passed (1)
+      Tests  30 passed (30)
+   Start at  23:14:29
+   Duration  1.25s (transform 28ms, setup 0ms, collect 45ms, tests 1.09s, environment 0ms, prepare 26ms)
+
+Done in 1.96s.

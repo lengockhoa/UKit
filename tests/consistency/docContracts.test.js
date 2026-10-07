@@ -431,6 +431,164 @@ describe('docContracts — archive-suggestions check (DOC-304 / FR-007..008)', (
   });
 });
 
+describe('docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003)', () => {
+  // SPEC FR-004: render-vars enumerates only the CURRENT checkout's rendered
+  // surfaces. Exact nested isolated-checkout subtrees `.claude/worktrees/<x>/`
+  // and `.worktrees/<x>/` are pruned before descent; ordinary lookalike
+  // directories, real active derived artifacts and root CLAUDE.md/AGENTS.md
+  // stay enforced. All fixtures are disposable tmp dirs — independent of the
+  // live repo worktree layout — and the validator must never modify/delete
+  // them (exploration worktrees are never touched to pass validation).
+
+  // Mirrors the real repo registry entry `mirror-claude-dir` (manifests/
+  // documentation.yaml): `.claude/` is a derived dir entry.
+  const DERIVED_CLAUDE_ENTRY = {
+    id: 'mirror-claude-dir',
+    path: '.claude/',
+    class: 'derived',
+    audience: ['agent'],
+    owner: 'adapter',
+    source_of_truth: '.claude/',
+    merge_strategy: 'skip',
+    load_policy: 'always',
+    validation: ['manual'],
+    archive_policy: 'never',
+  };
+  // Disposable derived ROOT fixture: covers `.worktrees/<task>/` even though
+  // the normal current registry never enumerates the repo root as derived.
+  const DERIVED_ROOT_ENTRY = {
+    id: 'derived-root-fixture',
+    path: './',
+    class: 'derived',
+    audience: ['agent'],
+    owner: 'adapter',
+    source_of_truth: './',
+    merge_strategy: 'skip',
+    load_policy: 'always',
+    validation: ['manual'],
+    archive_policy: 'never',
+  };
+
+  const RESOLVED_ROOT = '# CLAUDE\nrendered instructions, fully resolved\n';
+  const RESOLVED_AGENTS = '# AGENTS\nrendered agent instructions, fully resolved\n';
+  const RESOLVED_ACTIVE = '# ukit active\nukit is up to date\n';
+
+  it('happy: rendered active artifacts in the current checkout stay clean', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', RESOLVED_ROOT);
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    writeFile(dir, '.claude/commands/ukit/active.md', RESOLVED_ACTIVE);
+    writeFile(dir, '.claude/agents/helper.md', '# helper\nresolved body\n');
+    writeRegistry(dir, [DERIVED_CLAUDE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const render = byId(result, 'render-vars');
+    expect(render.passed).toBe(true);
+    expect(render.severity).toBe('error');
+    expect(render.detail).toBeUndefined();
+  });
+
+  it('regression: nested .claude/worktrees raw literals do not fail the current checkout and fixtures remain unchanged', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', RESOLVED_ROOT);
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    writeFile(dir, '.claude/commands/ukit/active.md', RESOLVED_ACTIVE);
+    const changeLogRaw = '# Changelog\n{{constructor}} unreleased\n';
+    const archiveRaw = '# Archive\n{{token}} placeholder\n';
+    writeFile(dir, '.claude/worktrees/agent-X/CHANGELOG.md', changeLogRaw);
+    writeFile(dir, '.claude/worktrees/agent-X/docs/ARCHIVE.md', archiveRaw);
+    writeRegistry(dir, [DERIVED_CLAUDE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const render = byId(result, 'render-vars');
+    expect(render.passed).toBe(true);
+    expect(render.detail ?? '').not.toMatch(/worktrees\/agent-X/);
+    expect(render.detail ?? '').not.toMatch(/CHANGELOG\.md/);
+    // Exploration worktrees are never deleted or altered to pass validation.
+    expect(fs.readFileSync(path.join(dir, '.claude/worktrees/agent-X/CHANGELOG.md'), 'utf8')).toBe(changeLogRaw);
+    expect(fs.readFileSync(path.join(dir, '.claude/worktrees/agent-X/docs/ARCHIVE.md'), 'utf8')).toBe(archiveRaw);
+    expect(fs.existsSync(path.join(dir, '.claude/worktrees/agent-X'))).toBe(true);
+  });
+
+  it('boundary edge: alternative .worktrees subtree under a derived root fixture is pruned', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', RESOLVED_ROOT);
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    const changeLogRaw = '# Changelog\n{{ukit.version}} stale nested checkout\n';
+    const rawDoc = '# raw\n{{raw}} placeholder\n';
+    writeFile(dir, '.worktrees/task-X/CHANGELOG.md', changeLogRaw);
+    writeFile(dir, '.worktrees/task-X/docs/raw.md', rawDoc);
+    writeRegistry(dir, [DERIVED_ROOT_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const render = byId(result, 'render-vars');
+    expect(render.passed).toBe(true);
+    expect(render.detail ?? '').not.toMatch(/\.worktrees/);
+    expect(render.detail ?? '').not.toMatch(/raw\.md/);
+    // Fixtures remain on disk, byte-identical.
+    expect(fs.readFileSync(path.join(dir, '.worktrees/task-X/CHANGELOG.md'), 'utf8')).toBe(changeLogRaw);
+    expect(fs.readFileSync(path.join(dir, '.worktrees/task-X/docs/raw.md'), 'utf8')).toBe(rawDoc);
+  });
+
+  it('security edge: real active artifact with unresolved variable still fails and is named', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', RESOLVED_ROOT);
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    writeFile(dir, '.claude/commands/ukit/active.md', '# active\n{{ukit.version}}\n');
+    writeFile(dir, '.claude/worktrees/agent-X/CHANGELOG.md', '# Changelog\n{{constructor}}\n');
+    writeRegistry(dir, [DERIVED_CLAUDE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const render = byId(result, 'render-vars');
+    expect(render.passed).toBe(false);
+    expect(render.severity).toBe('error');
+    expect(render.detail).toMatch(/\.claude\/commands\/ukit\/active\.md/);
+    expect(render.detail).toMatch(/\{\{ukit\.version\}\}/);
+    // The nested isolated subtree is pruned even while a real artifact fails.
+    expect(render.detail ?? '').not.toMatch(/worktrees\/agent-X/);
+  });
+
+  it('scope edge: lookalike ordinary directory still fails and sibling checkout is out of scope', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', RESOLVED_ROOT);
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    writeFile(dir, '.claude/worktrees-not-isolated/active.md', '# active\n{{ukit.version}}\n');
+    writeRegistry(dir, [DERIVED_CLAUDE_ENTRY]);
+    // Disposable sibling repository OUTSIDE the checked root: never traversed,
+    // never reported, and never deleted.
+    const sibling = fs.mkdtempSync(path.join(os.tmpdir(), 'doccontracts-sibling-'));
+    const siblingRaw = '# Changelog\n{{constructor}}\n';
+    fs.writeFileSync(path.join(sibling, 'CHANGELOG.md'), siblingRaw);
+
+    try {
+      const result = await runDocContractChecks({ rootDir: dir });
+      const render = byId(result, 'render-vars');
+      expect(render.passed).toBe(false);
+      expect(render.detail).toMatch(/worktrees-not-isolated\/active\.md/);
+      expect(render.detail.includes(sibling)).toBe(false);
+      // No deletion of either the lookalike or the sibling checkout.
+      expect(fs.readFileSync(path.join(dir, '.claude/worktrees-not-isolated/active.md'), 'utf8')).toContain('{{ukit.version}}');
+      expect(fs.readFileSync(path.join(sibling, 'CHANGELOG.md'), 'utf8')).toBe(siblingRaw);
+    } finally {
+      fs.rmSync(sibling, { recursive: true, force: true }); // test-owned sibling only
+    }
+  });
+
+  it('regression: root instructions with unresolved variables still fail', async () => {
+    const dir = makeTmpDir();
+    writeFile(dir, 'CLAUDE.md', '# CLAUDE\n{{ukit.version}} unresolved\n');
+    writeFile(dir, 'AGENTS.md', RESOLVED_AGENTS);
+    writeFile(dir, '.claude/commands/ukit/active.md', RESOLVED_ACTIVE);
+    writeRegistry(dir, [DERIVED_CLAUDE_ENTRY]);
+
+    const result = await runDocContractChecks({ rootDir: dir });
+    const render = byId(result, 'render-vars');
+    expect(render.passed).toBe(false);
+    expect(render.detail).toMatch(/CLAUDE\.md/);
+    expect(render.detail).toMatch(/\{\{ukit\.version\}\}/);
+  });
+});
+
 describe('docContracts — templates check (FR-013)', () => {
   it('both _TEMPLATE.md copies declare the 4-field Executor Report header', async () => {
     const result = await runDocContractChecks({ rootDir: root });

@@ -1,0 +1,79 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/docContracts.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a820f536324c28d5d
+
+ ❯ tests/consistency/docContracts.test.js (30 tests | 3 failed) 1076ms
+   × docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003) > regression: nested .claude/worktrees raw literals do not fail the current checkout and fixtures remain unchanged 6ms
+     → expected false to be true // Object.is equality
+   × docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003) > boundary edge: alternative .worktrees subtree under a derived root fixture is pruned 2ms
+     → expected false to be true // Object.is equality
+   × docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003) > security edge: real active artifact with unresolved variable still fails and is named 5ms
+     → expected '.claude/commands/ukit/active.md: unre…' not to match /worktrees\/agent-X/agent-X
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/consistency/docContracts.test.js > docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003) > regression: nested .claude/worktrees raw literals do not fail the current checkout and fixtures remain unchanged
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/consistency/docContracts.test.js:504:27
+    502|     const result = await runDocContractChecks({ rootDir: dir });
+    503|     const render = byId(result, 'render-vars');
+    504|     expect(render.passed).toBe(true);
+       |                           ^
+    505|     expect(render.detail ?? '').not.toMatch(/worktrees\/agent-X/);
+    506|     expect(render.detail ?? '').not.toMatch(/CHANGELOG\.md/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  tests/consistency/docContracts.test.js > docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003) > boundary edge: alternative .worktrees subtree under a derived root fixture is pruned
+AssertionError: expected false to be true // Object.is equality
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ tests/consistency/docContracts.test.js:525:27
+    523|     const result = await runDocContractChecks({ rootDir: dir });
+    524|     const render = byId(result, 'render-vars');
+    525|     expect(render.passed).toBe(true);
+       |                           ^
+    526|     expect(render.detail ?? '').not.toMatch(/\.worktrees/);
+    527|     expect(render.detail ?? '').not.toMatch(/raw\.md/);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  tests/consistency/docContracts.test.js > docContracts — render-vars isolated-checkout scope (FR-004 / TASK-C97-003) > security edge: real active artifact with unresolved variable still fails and is named
+AssertionError: expected '.claude/commands/ukit/active.md: unre…' not to match /worktrees\/agent-X/agent-X
+
+- Expected: 
+/worktrees\/agent-X/
+
++ Received: 
+".claude/commands/ukit/active.md: unresolved '{{ukit.version}}'; .claude/worktrees/agent-X/CHANGELOG.md: unresolved '{{constructor}}'"
+
+ ❯ tests/consistency/docContracts.test.js:548:37
+    546|     expect(render.detail).toMatch(/\{\{ukit\.version\}\}/);
+    547|     // The nested isolated subtree is pruned even while a real artifac…
+    548|     expect(render.detail ?? '').not.toMatch(/worktrees\/agent-X/);
+       |                                     ^
+    549|   });
+    550| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+ Test Files  1 failed (1)
+      Tests  3 failed | 27 passed (30)
+   Start at  23:13:27
+   Duration  1.24s (transform 25ms, setup 0ms, collect 43ms, tests 1.08s, environment 0ms, prepare 27ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

@@ -92,8 +92,10 @@ async function isDir(absPath) {
 }
 
 // Recursive repo-relative file walk under rootDir/dirRel. `filter` selects
-// files by extension etc. Never throws (unreadable dirs are skipped).
-async function walkFiles(rootDir, dirRel, filter = () => true) {
+// files by extension etc. `pruneDir(rel)` optionally excludes a directory
+// subtree BEFORE descent (default: never prune — unrelated consumers keep the
+// full walk). Never throws (unreadable dirs are skipped).
+async function walkFiles(rootDir, dirRel, filter = () => true, pruneDir = null) {
   const out = [];
   const dirAbs = dirRel ? path.join(rootDir, dirRel) : rootDir;
   let names;
@@ -110,10 +112,25 @@ async function walkFiles(rootDir, dirRel, filter = () => true) {
     } catch {
       continue; // dangling symlink / unreadable
     }
-    if (st.isDirectory()) out.push(...(await walkFiles(rootDir, rel, filter)));
-    else if (filter(name, rel)) out.push(rel);
+    if (st.isDirectory()) {
+      if (pruneDir && pruneDir(rel)) continue;
+      out.push(...(await walkFiles(rootDir, rel, filter, pruneDir)));
+    } else if (filter(name, rel)) out.push(rel);
   }
   return out;
+}
+
+// SPEC FR-004 (TASK-C97-003): true when `rel` is inside an isolated checkout
+// worktree subtree — `.claude/worktrees/<agent>/` or `.worktrees/<task>/`.
+// Exact path-COMPONENT comparison (not a string prefix), so ordinary lookalike
+// directories such as `.claude/worktrees-not-isolated/` stay in scope.
+function isIsolatedCheckoutSubtree(rel) {
+  const parts = rel.split('/');
+  for (let i = 0; i < parts.length; i++) {
+    if (parts[i] === '.worktrees') return true;
+    if (parts[i] === '.claude' && parts[i + 1] === 'worktrees') return true;
+  }
+  return false;
 }
 
 function makeCheck(id, label, severity, extra) {
@@ -314,8 +331,17 @@ async function checkRenderVars(rootDir, registry) {
     if (typeof e.path !== 'string' || e.class !== 'derived' || e.path.startsWith('template_project/')) continue;
     // Only .md doc surfaces are render targets — scripts/components/templates
     // inside derived dirs legitimately use {{ }} as their own placeholders.
+    // FR-004: descent prunes exact isolated-checkout subtrees BEFORE walking
+    // (render-only prune; raw nested CHANGELOG/docs placeholders belong to
+    // exploration worktrees, not the current checkout). All other .claude
+    // content, lookalike dirs and root instructions stay enforced.
     if (e.path.endsWith('/')) {
-      for (const f of await walkFiles(rootDir, e.path.slice(0, -1), (n) => n.endsWith('.md'))) {
+      for (const f of await walkFiles(
+        rootDir,
+        e.path.slice(0, -1),
+        (n) => n.endsWith('.md'),
+        isIsolatedCheckoutSubtree,
+      )) {
         targets.add(f);
       }
     } else if (e.path.endsWith('.md')) {

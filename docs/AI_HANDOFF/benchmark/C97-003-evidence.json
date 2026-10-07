@@ -1,16 +1,114 @@
 {
   "candidateId": "C97-RENDER-SCOPE-001",
-  "task": "TASK-C97-003",
   "disposition": "candidate",
-  "baseSha": "cc586d2f0349045cfd354ca5a20f4109f2b5c9d7",
-  "rootCause": null,
-  "fixture": null,
-  "expected": "render-vars validates current-checkout rendered artifacts, not nested isolated checkout CHANGELOG/docs literals",
-  "actual": "Wave failure named .claude/worktrees/agent-a11c687bbf06ead1c/CHANGELOG.md unresolved {{constructor}} plus nested raw documentation literals",
-  "waveEvidence": {"logPath":"docs/AI_HANDOFF/benchmark/C97-module1-wave-test.log","failureLines":"820-830","finalSummary":"4 failed files / 5 failed tests; STATUS budget and downstream repeated validator failures are not independent bug counts"},
-  "red": null,
-  "green": null,
+  "task": "TASK-C97-003",
+  "specReferences": ["SPEC wave-repair addendum FR-004", "PLAN wave-repair addendum TASK-C97-003", "SPEC §5 FR-003 measurement format", "SPEC §7"],
+  "baseSha": "7bcc4fe1 (worktree branch worktree-agent-a820f536324c28d5d fast-forwarded from 69a9c8d8 to approved base 7bcc4fe1)",
+  "rootCause": "checkRenderVars enumerated derived dir entries (registry entry mirror-claude-dir is `.claude/`) by recursive walk with no subtree boundary, so it descended into nested isolated checkout subtrees `.claude/worktrees/<agent>/` — full repo checkouts whose raw CHANGELOG/docs files legitimately keep unrendered {{...}} template placeholders — and failed the CURRENT checkout's render-vars check on exploration-worktree literals (wave log lines 820-830). Every other walk consumer (links, stale-version, dead-docs) was already dot-dir-excluded or template-only, which is why the contamination is render-vars-specific.",
+  "fixture": "Disposable os.tmpdir() fixtures only — independent of the live worktree layout; no real exploration worktree was read, modified, or deleted. Vitest fixtures (tests/consistency/docContracts.test.js FR-004 describe): temp repo root with a registry-derived `.claude/` entry (mirroring manifests/documentation.yaml mirror-claude-dir) or a disposable derived-root `./` entry; nested `.claude/worktrees/agent-X/{CHANGELOG.md,docs/ARCHIVE.md}` raw literals; `.worktrees/task-X/{CHANGELOG.md,docs/raw.md}`; resolved root CLAUDE.md/AGENTS.md; real `.claude/commands/ukit/active.md`; lookalike `.claude/worktrees-not-isolated/active.md`; disposable sibling repository outside the checked root. Measurement harness (C97-003-measure.mjs) spawns a child runner importing the implementation under test against the same fresh fixture. No live-host smoke performed; fixture-only evidence.",
+  "fixtureHonesty": "FILE-SHAPE fixtures only. No claim about any live host run. `ukit install` was executed in this fresh gitignored worktree solely to materialize install-state (documented recovery, same class as C97-002); it rewrote only gitignored files. The additionally missing gitignored `docs/WORKLOG_ARCHIVE.md` (worklog-rotation state present in the canonical checkout) was copied byte-identical from the canonical checkout to satisfy the live-repo registry contract — environmental restore, not a product change.",
+  "expected": "render-vars validates only the current checkout's rendered surfaces: nested `.claude/worktrees/<agent>/` and `.worktrees/<task>/` raw literals are pruned before descent; all real rendered targets (root CLAUDE.md/AGENTS.md, `.claude/commands/ukit/active.md`, ordinary lookalike dirs like `.claude/worktrees-not-isolated/`) with unresolved variables still fail with their path in detail; sibling checkouts outside root remain out of scope; report shape/check IDs/severity and unrelated walk consumers unchanged; fixtures never deleted or altered.",
+  "actual": "All 30 tests pass (6 new FR-004 cases + 24 pre-existing); targeted verification 116/116 across docContracts + agentRuntime contract + docRegistry. Before the fix the matched harness reproduced the wave failure (contamination fixture passed:false, errors:1); after the fix it is clean (passed:true, errors:0) while the active-artifact fixture still fails naming `.claude/commands/ukit/active.md` with worktree noise dropped from detail. Fixture byte-identity asserted pre/post in tests and in the harness (fixturePreserved true). No worktree deletion; sibling and lookalike dirs intact.",
+  "red": {
+    "command": "yarn test tests/consistency/docContracts.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-003-red-output.txt",
+    "result": "3 failed | 27 passed (30)",
+    "failingForExpectedReason": true,
+    "excerpt": "× regression: nested .claude/worktrees raw literals do not fail the current checkout → expected false to be true; × boundary edge: alternative .worktrees subtree under a derived root fixture is pruned → expected false to be true; × security edge: real active artifact with unresolved variable still fails and is named → expected '.claude/commands/ukit/active.md: unresolved {{ukit.version}}; .claude/worktrees/agent-X/CHANGELOG.md: unresolved {{constructor}}' not to match /worktrees\\/agent-X/",
+    "notes": [
+      "Fresh disposable fixture RED executed BEFORE any product edit (baseline 7bcc4fe1); not a reliance on the prior environmental wave failure.",
+      "The 27 passing RED tests are the anchors: happy clean artifact, lookalike directory still failing, root instruction still failing, plus all 24 pre-existing docContracts tests — they prove the fix adds scope-boundary behavior without weakening enforcement.",
+      "An earlier RED capture (kept in the same file history of the run, superseded) showed the fresh worktree's missing gitignored install-state failing the live-repo happy test; documented `ukit install` recovery plus byte-identical restore of gitignored docs/WORKLOG_ARCHIVE.md was applied before the authoritative RED above (log docs/AI_HANDOFF/benchmark/C97-003-install-output.txt). Worktree-environment gap, not a product defect."
+    ]
+  },
+  "green": {
+    "command": "yarn test tests/consistency/docContracts.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-003-green-output.txt",
+    "result": "1 passed (1 file), 30 tests passed (30)",
+    "excerpt": "Test Files  1 passed (1)\n      Tests  30 passed (30)"
+  },
+  "verify": {
+    "command": "yarn test tests/consistency/docContracts.test.js tests/core/agentRuntime/contract.test.js tests/consistency/docRegistry.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-003-verify-output.txt",
+    "result": "3 passed (3 files), 116 tests passed (116)",
+    "excerpt": "Test Files  3 passed (3)\n      Tests  116 passed (116)",
+    "notes": "Exact task Verification Commands; no broad suite by executor — coordinator reruns the wave full suite once after review lands."
+  },
+  "measurements": {
+    "harness": "Matched before/after on identical disposable fixtures. Baseline = `git show 7bcc4fe1:src/core/docContracts.js` snapshot; after = edited src/core/docContracts.js. A child runner imports the implementation under test and runs runDocContractChecks({rootDir}) on the same fresh fixture root; one unrecorded warmup per side, then five recorded samples. elapsedMs measured around spawnSync; bytes are UTF-8 via Buffer.byteLength. Two fixtures: (1) nested .claude/worktrees contamination (wave shape, 40 extra nested docs); (2) same fixture with an unresolved variable activated in the real .claude/commands/ukit/active.md.",
+    "harnessSelfClean": "The harness materializes and removes its own unique scratch under gitignored node_modules/.cache; the extracted baseline snapshot dir (node_modules/.cache/c97-003-baseline/) is gitignored scratch that shell cleanup was denied for — harmless, untracked, removable by any `ukit install`/`ukit doctor` cycle.",
+    "warmup": true,
+    "samplesPerSide": 5,
+    "fixtures": {
+      "nested-claude-worktree-contamination": {
+        "before": {
+          "elapsedMs": [45.571, 44.062, 43.125, 44.452, 44.262],
+          "stdoutBytes": [66, 66, 66, 66, 66],
+          "stderrBytes": [0, 0, 0, 0, 0],
+          "verdict": "passed=false errors=1 detailBytes=143"
+        },
+        "after": {
+          "elapsedMs": [43.645, 44.158, 40.259, 40.278, 40.043],
+          "stdoutBytes": [63, 63, 63, 63, 63],
+          "stderrBytes": [0, 0, 0, 0, 0],
+          "verdict": "passed=true errors=0 detailBytes=0"
+        }
+      },
+      "active-artifact-unresolved-plus-noise": {
+        "before": {
+          "elapsedMs": [46.669, 45.648, 47.116, 47.226, 44.483],
+          "stdoutBytes": [65, 65, 65, 65, 65],
+          "stderrBytes": [0, 0, 0, 0, 0],
+          "verdict": "passed=false errors=1 detailBytes=207 namesActive=true"
+        },
+        "after": {
+          "elapsedMs": [45.649, 40.293, 41.787, 42.622, 42.656],
+          "stdoutBytes": [64, 64, 64, 64, 64],
+          "stderrBytes": [0, 0, 0, 0, 0],
+          "verdict": "passed=false errors=1 detailBytes=62 namesActive=true"
+        }
+      }
+    },
+    "summary": {
+      "contaminationElapsedMedianBeforeMs": 44.262,
+      "contaminationElapsedMedianAfterMs": 40.278,
+      "contaminationElapsedMaxBeforeMs": 45.571,
+      "contaminationElapsedMaxAfterMs": 44.158,
+      "activeElapsedMedianBeforeMs": 46.669,
+      "activeElapsedMedianAfterMs": 42.622,
+      "activeElapsedMaxBeforeMs": 47.226,
+      "activeElapsedMaxAfterMs": 45.649,
+      "contaminationStdoutBytesBefore": 66,
+      "contaminationStdoutBytesAfter": 63,
+      "activeStdoutBytesBefore": 65,
+      "activeStdoutBytesAfter": 64
+    },
+    "interpretation": "Latency does NOT regress on either fixture (contamination median 44.262ms -> 40.278ms, max 45.571ms -> 44.158ms; active median 46.669ms -> 42.622ms, max 47.226ms -> 45.649ms); the FR-003 >10% AND >20ms trigger is not met, so no explanation/waiver is required. Byte deltas are the intended repair behavior, not overhead: the contamination verdict flips to a clean pass (detail 143 bytes -> 0), and the active-artifact failure keeps its security semantics (still fails, still names .claude/commands/ukit/active.md) while 145 bytes of isolated-worktree noise leave the detail. No token-savings claim is made.",
+    "environment": {
+      "node": "v22.22.1",
+      "platform": "Darwin 24.2.0 arm64",
+      "baseSha": "7bcc4fe1"
+    },
+    "harnessSource": "docs/AI_HANDOFF/benchmark/C97-003-measure.mjs (committed task-owned evidence; rerun from repo root as `node docs/AI_HANDOFF/benchmark/C97-003-measure.mjs --baseline <baseline-docContracts.mjs> --fixed src/core/docContracts.js --base-sha 7bcc4fe1 --out docs/AI_HANDOFF/benchmark/C97-003-samples.json` after extracting the baseline via `git show 7bcc4fe1:src/core/docContracts.js`). Raw output: docs/AI_HANDOFF/benchmark/C97-003-measure-output.txt."
+  },
+  "files": {
+    "production": ["src/core/docContracts.js"],
+    "test": ["tests/consistency/docContracts.test.js"],
+    "evidence": [
+      "docs/AI_HANDOFF/benchmark/C97-003-evidence.json",
+      "docs/AI_HANDOFF/benchmark/C97-003-measure.mjs",
+      "docs/AI_HANDOFF/benchmark/C97-003-samples.json",
+      "docs/AI_HANDOFF/benchmark/C97-003-measure-output.txt",
+      "docs/AI_HANDOFF/benchmark/C97-003-red-output.txt",
+      "docs/AI_HANDOFF/benchmark/C97-003-green-output.txt",
+      "docs/AI_HANDOFF/benchmark/C97-003-verify-output.txt",
+      "docs/AI_HANDOFF/benchmark/C97-003-install-output.txt"
+    ],
+    "notes": "Single minimal production change: optional pruneDir param on walkFiles (default = never prune; every unrelated walk consumer unchanged) plus component-exact isIsolatedCheckoutSubtree applied ONLY in checkRenderVars' derived-dir walk. No blanket .claude exclusion, no literal allowlist, no registry/validator weakening, no STATUS or shared-ledger writes, no worktree deletion."
+  },
   "review": null,
-  "measurements": null,
-  "notes": ["Fresh disposable RED still required before product edits.","STATUS maintenance is excluded; never delete exploration worktrees.","Planner model unic-opus; no product changes."]
+  "reviewNote": "Independent different-model review pending per handoff flow; candidate count waits on that verdict. Reviewer rerun commands: green + verify commands above, plus `node .claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-C97-003.md`."
 }
