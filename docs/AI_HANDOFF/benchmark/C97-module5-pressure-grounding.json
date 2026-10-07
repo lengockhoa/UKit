@@ -1,0 +1,14 @@
+{
+  "cycle": "C97",
+  "module": 5,
+  "disposition": "candidate-only",
+  "countedDistinctBugs": 0,
+  "provenance": "Read-only agent investigated isolated origin baseline69a9c8d8; main git diff69a9c8d8 HEAD verified output-compression,compact-threshold,context-hardcap-gate,skill-router canonical source unchanged. No real session transcript reads or provider calls.",
+  "candidateRoots": [
+    {"id":"subagent-output-pressure","source":"template_project/.claude/ukit/runtime/output-compression.mjs:1379-1386,1451-1460,1551-1560","mechanism":"Output compression records raw output pressure using session_id alone; unlike skill-router sidechain guard, agent_id/agent_type are not isolated. Shared-parent-session payload can charge child Bash output to parent cumulative compact pressure.","plannedEvidence":"Disposable mirror payload with parent session_id and agent_id, >600-token output; parent pressure must remain unchanged, main output still registers, cache-hit and fresh paths covered."},
+    {"id":"subagent-grace-ownership","source":"template_project/.claude/hooks/context-hardcap-gate.sh:264-270","mechanism":"Grace record keys session_id without agent identity; child tool calls may consume parent's grace slots.","plannedEvidence":"Only promote separately if an actual independently reproducible baseline RED proves distinct ownership defect. Do not skip child's safety gate or count pressure symptom twice."}
+  ],
+  "limits": "Shared parent session_id plus agent marker semantics grounded in repo documentation/fixtures, not live host payload sample. Distinct host session_id narrows impact. No native-host claim or confirmed bug yet.",
+  "rejected": ["Detached C95 route-task shadow only writes decision receipts, no compact-pressure owner", "Automated task notification/internal orchestration prompt pressure exits before threshold writer"],
+  "next": "Canonical additive module5 plan, actual disposable RED/GREEN, independent review; preserve safety gates and parent main-session pressure accounting."
+}
