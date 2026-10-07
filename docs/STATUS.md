@@ -15,6 +15,20 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
+### 2026-10-07 — Core hook reliability fullstack audit requested (not implemented / not shipped)
+
+- User requests urgent core repair through handoff-fullstack with complete RED/GREEN + independent review evidence, goal >=15 distinct real bugs; never inflate findings.
+- Baseline: v3.4.22, main clean before this note, previous RUN C96 Phase done, no unfinished canonical tasks. P1 lite inventory agent `p1-inventory` is running; existing exploration agents completed read-only. Plan-mode exit permitted by harness; no product edits/tests/releases yet.
+- Native screenshots read: planning-only RUN Phase planning, Next STOP await separate implementation authorization, yet Stop enforces fullstack continuation. Investigate `stop-coordinator.mjs:959-1050` (Command ignored, unknown transcript intent blocks) and `handoff-intent.mjs` bounded scan/Skill names; source evidence is not yet regression proof.
+- Actual Write to host plan path `/Users/lenk/.claude/plans/synthetic-splashing-scott.md` denied twice: `UKit hook chain broke before fail-closed gate(s) ran: handoff-model-guard.sh, context-hardcap-gate.sh`. Do not bypass deny via shell/agent. Read-only telemetry/source traced out-of-project resolveProjectFile throw -> stale-spec-check exit 1 -> chain skips gates and hides original stderr. Add regression tests before fixing.
+- Next: finish required lite P1 summary, invoke Opus handoff-planner to create scoped C97 SPEC/PLAN/tasks/evidence ledger and RUN with immutable ExitPredicate; independent plan review, then Sonnet TDD executors in max-2 task worktrees and Opus reviewers, bounded fix rounds.
+- Audit lanes: Stop/intent/resume; chain failure diagnostics + stale-spec external paths; context/vision/router hot-path noise and latency; handoff model guard false positives; Windows paths and Claude/Codex/omp adapters; install/update; fullstack committed/deleted-file copy-back safety.
+- Each confirmed bug requires source/fixture/expected-actual/actual RED log/minimal fix/actual GREEN log/reviewer rerun. Measure matched hook elapsed time and output bytes before/after, not invented token savings. Reject duplicates/unproven candidates explicitly.
+- Verification: targeted existing tests first (`tests/hooks`, `tests/consistency/handoffIntentSeparation.test.js`, installed mirror/adapter tests), then one consolidated `yarn release:verify`; real installed-project smoke and all three engine-shaped fixtures. Keep full logs on disk, short chat summaries.
+- Ship only after reviewed verification: version/changelog/docs -> Git push/tag -> GitHub Release -> npm dry-run/publish -> post-publish verifier plus explicit GitHub/tag/npm parity. No release done now.
+- Preserve exploration worktrees; never force-remove unrelated/pre-existing work. Copy-back must use immutable base-relative changes including milestone commits, additions/deletions/renames and verify landing before cleanup.
+
+
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 
 - New `advisor-plan` skill (planning-only; ledger + bounded tasks + queue), `createScopeVerdict` create-scope guard in `handoff-model-guard.sh` (Claude Code + omp enforced, Codex advisory; kill switch `handoff.createScopeGuard`), `classifyAdvisorRequest` routing (`advisorIntent`), deliberate-future queue contract (`QueueIntent`/`QueueOrder`/`QueueDrain`/`QueueSource`).
