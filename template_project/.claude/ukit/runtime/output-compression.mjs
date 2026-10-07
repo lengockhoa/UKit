@@ -1204,6 +1204,18 @@ function extractExitCode(payload) {
   return null;
 }
 
+// FR-M5-004 (TASK-C97-014): child identity is a top-level, nonempty, trimmed string
+// `agent_id` OR `agent_type` — the same documented subagent marker skill-router.sh
+// reads for its sidechain guard. Nested output text that merely contains marker
+// words is never authority, and missing/blank/nonstring markers fall through to the
+// existing main-session accounting unchanged.
+function isChildToolPayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  return [payload.agent_id, payload.agent_type].some(
+    (marker) => typeof marker === 'string' && marker.trim() !== '',
+  );
+}
+
 function extractText(payload, preferredKeys = []) {
   const queue = [payload];
   const seen = new Set();
@@ -1376,6 +1388,10 @@ async function main() {
 
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   const config = await loadRuntimeConfig(projectRoot);
+  // FR-M5-004 (TASK-C97-014): resolved once from the parsed payload and applied at
+  // BOTH raw-output pressure updates below. Deliberately NOT an early exit — the
+  // compression, cache, history, tee and hard-cap paths all keep running for a child.
+  const isChildOutput = isChildToolPayload(payload);
   // Session-scoped pressure bookkeeping: output tokens must land in the calling
   // session's record, never a sibling session's.
   const sessionConfig = {
@@ -1448,16 +1464,21 @@ async function main() {
         recoveryReason: cached.metadata?.recoveryReason ?? null,
         truncated: Boolean(cached.metadata?.truncated),
       });
-      await updateCompactPressureFromOutput(projectRoot, {
-        timestamp: Date.now(),
-        command: cachedCommand,
-        profile: cachedProfile,
-        summary: String(cached.content),
-        tokensBefore: cached.tokensBefore ?? 0,
-        tokensAfter: cached.tokensAfter ?? 0,
-        savedTokens: cached.savedTokens ?? 0,
-        exitCode,
-      }, sessionConfig);
+      // FR-M5-004: a subagent's raw output must not be charged to its parent's
+      // compact pressure. Suppress ONLY this pressure write — cache/history/tee
+      // writes above, the summary on stdout below, and every safety gate are untouched.
+      if (!isChildOutput) {
+        await updateCompactPressureFromOutput(projectRoot, {
+          timestamp: Date.now(),
+          command: cachedCommand,
+          profile: cachedProfile,
+          summary: String(cached.content),
+          tokensBefore: cached.tokensBefore ?? 0,
+          tokensAfter: cached.tokensAfter ?? 0,
+          savedTokens: cached.savedTokens ?? 0,
+          exitCode,
+        }, sessionConfig);
+      }
       process.stdout.write(String(cached.content));
       return;
     }
@@ -1548,16 +1569,21 @@ async function main() {
     savedTokens: result.savedTokens,
     metadata: { command: result.command, exitCode },
   });
-  await updateCompactPressureFromOutput(projectRoot, {
-    timestamp: Date.now(),
-    command: result.command,
-    profile: result.profile,
-    summary: result.summary,
-    tokensBefore: result.tokensBefore,
-    tokensAfter: result.tokensAfter,
-    savedTokens: result.savedTokens,
-    exitCode,
-  }, sessionConfig);
+  // FR-M5-004: same suppression on the fresh path — a child's raw output never
+  // charges the parent's compact estimate; compression, history, tee, the recovery
+  // anchor and every downstream gate keep their existing behavior.
+  if (!isChildOutput) {
+    await updateCompactPressureFromOutput(projectRoot, {
+      timestamp: Date.now(),
+      command: result.command,
+      profile: result.profile,
+      summary: result.summary,
+      tokensBefore: result.tokensBefore,
+      tokensAfter: result.tokensAfter,
+      savedTokens: result.savedTokens,
+      exitCode,
+    }, sessionConfig);
+  }
 
   if (config?.tokenPipeline?.promptCache) {
     await writePromptCacheEntry(projectRoot, {

@@ -1,0 +1,119 @@
+{
+  "candidateId": "C97-014",
+  "disposition": "confirmed",
+  "task": "TASK-C97-014",
+  "specReferences": "docs/AI_HANDOFF/MODULE05-SPEC.md FR-M5-004 Pressure addendum; MODULE05-PLAN.md Pressure addendum",
+  "baseSha": "1b881799",
+  "rootCause": "output-compression.mjs charged every RAW tool output to the calling session's compact-pressure record using session_id alone (two `updateCompactPressureFromOutput` calls: fresh path ~1551, prompt-cache-hit path ~1451). A subagent's Bash tool call carries the PARENT session_id plus an agent_id/agent_type marker; unlike skill-router.sh's sidechain early-exit, compress-output had no child-identity guard, so a subagent's >budget raw output inflated its parent's cumulative sessionTokens and pulled the parent session toward soft/hard compact pressure it never produced. One condition (no child-identity check at the two pressure calls) expressed on both the fresh and cache-hit paths.",
+  "fixture": "Darwin host; disposable <tmp> roots (fs.mkdtempSync(os.tmpdir())) per test, removed in afterEach. The REAL runtime CLI (template_project/.claude/ukit/runtime/output-compression.mjs) is spawned exactly as the compress-output hook does it: stdin JSON payload, CLAUDE_PROJECT_DIR=<tmp>, real config/cache files. NO mock of the runtime, NO provider call, NO real transcript read, NO real user project touched. Claude/omp/Codex shapes differ only in the wrapping fields of the same JSON payload.",
+  "expected": "A top-level nonempty trimmed string agent_id OR agent_type identifies a child payload. On both the fresh and prompt-cache-hit paths the child's raw output must write NOTHING to the parent compact-pressure file (byte-identical when it exists; still absent when it did not). Compression, summary (failure + tee anchors), output-history, prompt-cache, tee bytes and every safety gate/hard-cap check keep their existing behavior. Missing/blank/nonstring markers and marker text nested inside tool output fall through to the existing main-session accounting. Main fresh/cache calls still add their recorded tokensBefore to the parent session.",
+  "actual": "BEFORE (base 1b881799): child-fresh parent sessionTokens=1604 (recentOutputs 1); child prompt-cache-hit second run 1604->3208; main-fresh 1604; main cache-hit 1604->3208; every exit 0, stdout 148 bytes. AFTER: child-fresh leaves compact-pressure.json ABSENT; child cache-hit writes NO parent record while the compressed summary, failure anchor, output-history entry (recoveryReason 'failure', rawSaved true) and tee file are all retained; main fresh and main cache-hit still add their recorded tokensBefore (1604 then 3208). Twins byte-identical (cmp exit 0).",
+  "red": {
+    "command": "C97_014_RUNTIME=<pre-fix output-compression.mjs> node node_modules/vitest/vitest.mjs run tests/hooks/c97SubagentOutputPressure.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-014-red.log",
+    "result": "7 failed | 8 passed (15)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "lane": "fresh",
+        "test": "regression: child fresh output with the shared parent session leaves the parent pressure untouched",
+        "observed": "compact-pressure.json was created with the parent session charged (expected: file stays absent)."
+      },
+      {
+        "lane": "fresh-pre-existing",
+        "test": "regression: child fresh output leaves a pre-existing parent record byte-identical (timestamps included)",
+        "observed": "the seeded parent record's sessionTokens/updatedAt were rewritten (expected: byte-identical)."
+      },
+      {
+        "lane": "cache-hit",
+        "test": "regression/cache: child prompt-cache hit writes no parent pressure on the cache-hit branch",
+        "observed": "the prompt-cache-hit branch charged the parent (expected: no parent pressure write)."
+      },
+      {
+        "lane": "history-reuse",
+        "test": "regression/cache: child history-reuse branch writes no parent pressure and keeps summary bytes",
+        "observed": "parent pressure file appeared (expected: absent; summary bytes already matched)."
+      },
+      {
+        "lane": "identity-type",
+        "test": "boundary/identity: a nonempty string agent_type alone identifies the child",
+        "observed": "parent charged on an agent_type-only payload (expected: no pressure write)."
+      },
+      {
+        "lane": "identity-distinct-session",
+        "test": "boundary/identity: a valid child marker never invents a child pressure record for a distinct session",
+        "observed": "a pressure record was written (expected: none from a valid child marker)."
+      },
+      {
+        "lane": "compatibility",
+        "test": "compatibility: Claude and omp hook-shaped child payloads reach the same accounting decision",
+        "observed": "both child shapes charged the parent (expected: neither writes pressure)."
+      }
+    ],
+    "excerpt": "FAIL child-fresh: expected fileExists(compact-pressure.json) false, received true; FAIL child-pre-existing: raw bytes changed; FAIL cache-hit / history-reuse: parent record written; FAIL identity-type / distinct-session / compatibility: parent charged. 8 passing = the main-fresh control, the main cache-hit control, blank/nonstring marker fallthrough, nested-output fallthrough, invalid-JSON, no-command/empty/small fast paths, compression-disabled, and the no-early-exit safety control.",
+    "redRootCauseLogSeparate": "All seven failures share the one root cause recorded above (no child-identity guard at the two raw-output pressure calls). A single test file exercises fresh, cache-hit, history-reuse, identity-boundary and Claude/omp shapes together, per the approved single FR-M5-004 contract."
+  },
+  "green": {
+    "command": "node node_modules/vitest/vitest.mjs run tests/hooks/c97SubagentOutputPressure.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-014-green.log",
+    "result": "15 passed (15)",
+    "excerpt": "Resolved `isChildOutput = isChildToolPayload(payload)` ONCE from the parsed payload (top-level, nonempty, trimmed string agent_id OR agent_type) and wrapped ONLY the two `updateCompactPressureFromOutput(...)` calls. The guard is not an early exit: compression, prompt-cache write, output-history append, tee persist, the summary on stdout and the hard-cap path all still run for a child. Missing/blank/nonstring markers and nested marker text keep the existing main accounting."
+  },
+  "verify": {
+    "command": "node node_modules/vitest/vitest.mjs run tests/hooks/c97SubagentOutputPressure.test.js tests/hooks/outputCompressionHook.test.js tests/hooks/compactThresholdHook.test.js tests/hooks/contextHardcapGate.test.js tests/core/compactRuntimeParity.test.js tests/index/indexCoreParity.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-014-verify.log",
+    "result": "6 files / 108 tests passed (15 new + outputCompressionHook 13 + compactThresholdHook 7 + contextHardcapGate 39 + compactRuntimeParity 6 + indexCoreParity 28)",
+    "twinCommand": "cmp template_project/.claude/ukit/runtime/output-compression.mjs .claude/ukit/runtime/output-compression.mjs",
+    "twinExitCode": 0,
+    "excerpt": "108/108 targeted; cmp exit 0 (byte-identical template/installed twins). contextHardcapGate's bounded-grace, exhaustion, per-session and exclusive concurrent-slot regressions all pass unchanged.",
+    "note": "`yarn test` itself cannot run from this worktree (no local node_modules); the identical `vitest run ...` was executed via the main repo's installed vitest, matching the TASK-013 precedent. The installed `.claude/` tree is gitignored and absent in a fresh worktree; template/installed mirrors were materialized exactly as `ukit install` lays them down so the parity test exercised a real pair."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-014-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-014-samples.json",
+    "baselineProbe": "docs/AI_HANDOFF/benchmark/C97-014-baseline-probe.mjs",
+    "baselineProbeRaw": "docs/AI_HANDOFF/benchmark/C97-014-baseline-probe.json",
+    "protocol": "Five matched samples per lane per side. Baseline = `git show HEAD:template_project/.claude/ukit/runtime/output-compression.mjs` staged beside its unchanged siblings; fixed = current template. Each sample spawns the real CLI on a fresh disposable <tmp> root with the same >600-token payload (child lane adds agent_id=child-1). elapsedMs measured around spawnSync; real UTF8 stdout/stderr byte counts and exit codes recorded.",
+    "samplesPerSide": 5,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "arch": "arm64" },
+    "operations": {
+      "main-fresh": {
+        "before": { "elapsedMs": [57.074, 51.409, 43.634, 43.769, 38.937], "stdoutBytes": [192, 192, 192, 192, 192], "stderrBytes": [0, 0, 0, 0, 0], "exitCodes": [0] },
+        "after": { "elapsedMs": [38.996, 38.485, 37.654, 40.267, 52.776], "stdoutBytes": [192, 192, 192, 192, 192], "stderrBytes": [0, 0, 0, 0, 0], "exitCodes": [0] },
+        "beforeMedianMs": 43.769,
+        "afterMedianMs": 38.996
+      },
+      "child-fresh": {
+        "before": { "elapsedMs": [51.217, 41.209, 40.516, 39.443, 39.38], "stdoutBytes": [192, 192, 192, 192, 192], "stderrBytes": [0, 0, 0, 0, 0], "exitCodes": [0] },
+        "after": { "elapsedMs": [41.875, 39.031, 42.024, 40.535, 41.203], "stdoutBytes": [192, 192, 192, 192, 192], "stderrBytes": [0, 0, 0, 0, 0], "exitCodes": [0] },
+        "beforeMedianMs": 40.516,
+        "afterMedianMs": 41.203
+      }
+    },
+    "summary": {
+      "worstMedianDeltaMs": 0.687,
+      "worstMedianDeltaPct": 1.7,
+      "fr003Trigger": "not triggered. The only positive median movement is child-fresh +0.687ms (+1.7%), well under BOTH the >10% and >20ms thresholds; main-fresh median fell 4.773ms (variance, cold-start-dominated, max pinned near ~53ms on both sides). No safety was weakened to buy this; the change is one boolean guard around two existing calls.",
+      "stdoutBytesStable": "192 bytes on every sample, both sides, both lanes — compression output is unchanged."
+    },
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed per sample; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/ukit/runtime/output-compression.mjs",
+    ".claude/ukit/runtime/output-compression.mjs",
+    "tests/hooks/c97SubagentOutputPressure.test.js",
+    "docs/AI_HANDOFF/benchmark/C97-014-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-014-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-014-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-014-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-014-baseline-probe.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-014-baseline-probe.json",
+    "docs/AI_HANDOFF/benchmark/C97-014-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-014-samples.json"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a DIFFERENT model must rerun the canonical verification command on a fresh read; leave `review` for that session. The installed twin is gitignored (worktree `.claude/`) — reviewers should rematerialize it (copy template runtime/hooks, or run ukit install) before the twin cmp and the hard-cap parity test."
+}

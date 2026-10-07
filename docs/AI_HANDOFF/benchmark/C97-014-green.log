@@ -1,0 +1,10 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ac36527e70fa7fcfa
+
+ ✓ tests/hooks/c97SubagentOutputPressure.test.js (15 tests) 968ms
+
+ Test Files  1 passed (1)
+      Tests  15 passed (15)
+   Start at  03:11:08
+   Duration  1.08s (transform 14ms, setup 0ms, collect 12ms, tests 968ms, environment 0ms, prepare 24ms)
+

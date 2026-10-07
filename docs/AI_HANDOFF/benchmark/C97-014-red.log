@@ -1,0 +1,245 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ac36527e70fa7fcfa
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js (15 tests | 7 failed) 961ms
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression: child fresh output with the shared parent session leaves the parent pressure untouched 52ms
+     → expected true to be false // Object.is equality
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression: child fresh output leaves a pre-existing parent record byte-identical (timestamps included) 52ms
+     → expected '{\n  "updatedAt": 1791403734477,\n  "…' to be '{\n  "updatedAt": 1700000000000,\n  "…' // Object.is equality
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression/cache: child prompt-cache hit writes no parent pressure on the cache-hit branch 42ms
+     → expected true to be false // Object.is equality
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression/cache: child history-reuse branch writes no parent pressure and keeps summary bytes 100ms
+     → expected true to be false // Object.is equality
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > boundary/identity: a nonempty string agent_type alone identifies the child 39ms
+     → expected true to be false // Object.is equality
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > boundary/identity: a valid child marker never invents a child pressure record for a distinct session 40ms
+     → expected true to be false // Object.is equality
+   × c97 subagent raw-output compact pressure isolation (FR-M5-004) > compatibility: Claude and omp hook-shaped child payloads reach the same accounting decision 39ms
+     → expected true to be false // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression: child fresh output with the shared parent session leaves the parent pressure untouched
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:154:50
+    152| 
+    153|     // Parent pressure file must stay absent when it started absent (n…
+    154|     expect(await fileExists(pressurePath(root))).toBe(false);
+       |                                                  ^
+    155| 
+    156|     // ...while the compressed summary, failure anchor, history and te…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/7]⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression: child fresh output leaves a pre-existing parent record byte-identical (timestamps included)
+AssertionError: expected '{\n  "updatedAt": 1791403734477,\n  "…' to be '{\n  "updatedAt": 1700000000000,\n  "…' // Object.is equality
+
+- Expected
++ Received
+
+  {
+-   "updatedAt": 1700000000000,
++   "updatedAt": 1791403734477,
++   "softThreshold": 150000,
++   "hardThreshold": 240000,
++   "softReleaseThreshold": 90000,
+-   "v": 2,
+-   "sessions": {
+-     "parent-session-1": {
+-       "sessionTokens": 555,
++   "hardReleaseThreshold": 220800,
++   "baselineTokens": 18000,
++   "estimatedContextTokens": 0,
++   "sessionTokens": 1129,
++   "estimatedTotalTokens": 19129,
++   "phase": "monitor",
++   "taskMode": "coding",
++   "cooldownUntil": 0,
++   "lastCompactBoundaryAt": 0,
++   "transcriptBoundaryProbe": null,
++   "routingContext": {},
++   "recentPrompts": [],
++   "recentOutputs": [
++     {
++       "kind": "output",
++       "timestamp": 1791403734475,
++       "command": "npx vitest run",
++       "profile": "test-runner",
++       "exitCode": 1,
++       "tokensBefore": 574,
++       "tokensAfter": 48,
++       "savedTokens": 526,
+-       "estimatedTotalTokens": 555,
+-       "updatedAt": 1700000000000,
+-       "recentOutputs": []
++       "summary": "command=npx vitest run | - Recent command: npx vitest run (exit 1) | - FAIL tests/child.test.js > flow | - Error: child-zeta-token failed"
++     }
++   ],
++   "latestPlan": null,
++   "historyLayers": [],
++   "stats": {
++     "thresholdHits": 0,
++     "softHits": 0,
++     "hardHits": 0
++   },
++   "v": 2,
++   "sessions": {
++     "parent-session-1": {
++       "updatedAt": 1791403734477,
++       "softThreshold": 150000,
++       "hardThreshold": 240000,
++       "softReleaseThreshold": 90000,
++       "hardReleaseThreshold": 220800,
++       "baselineTokens": 18000,
++       "estimatedContextTokens": 0,
++       "sessionTokens": 1129,
++       "estimatedTotalTokens": 19129,
++       "phase": "monitor",
++       "taskMode": "coding",
++       "cooldownUntil": 0,
++       "lastCompactBoundaryAt": 0,
++       "transcriptBoundaryProbe": null,
++       "routingContext": {},
++       "recentPrompts": [],
++       "recentOutputs": [
++         {
++           "kind": "output",
++           "timestamp": 1791403734475,
++           "command": "npx vitest run",
++           "profile": "test-runner",
++           "exitCode": 1,
++           "tokensBefore": 574,
++           "tokensAfter": 48,
++           "savedTokens": 526,
++           "summary": "command=npx vitest run | - Recent command: npx vitest run (exit 1) | - FAIL tests/child.test.js > flow | - Error: child-zeta-token failed"
++         }
++       ],
++       "latestPlan": null,
++       "historyLayers": [],
++       "stats": {
++         "thresholdHits": 0,
++         "softHits": 0,
++         "hardHits": 0
++       }
+      }
+    }
+  }
+
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:173:19
+    171|     expect(res.status).toBe(0);
+    172|     const after = await fs.readFile(pressurePath(root), 'utf8');
+    173|     expect(after).toBe(before);
+       |                   ^
+    174|   });
+    175| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/7]⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression/cache: child prompt-cache hit writes no parent pressure on the cache-hit branch
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:190:50
+    188|     const first = runCli(root, payloadFor({ agentId: 'child-1' }));
+    189|     expect(first.status).toBe(0);
+    190|     expect(await fileExists(pressurePath(root))).toBe(false);
+       |                                                  ^
+    191| 
+    192|     await new Promise((resolve) => setTimeout(resolve, 25));
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/7]⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > regression/cache: child history-reuse branch writes no parent pressure and keeps summary bytes
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:208:50
+    206|     expect(second.status).toBe(0);
+    207|     expect(second.stdout).toBe(first.stdout);
+    208|     expect(await fileExists(pressurePath(root))).toBe(false);
+       |                                                  ^
+    209|   });
+    210| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/7]⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > boundary/identity: a nonempty string agent_type alone identifies the child
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:228:50
+    226|     const res = runCli(root, payloadFor({ agentType: 'feature-implemen…
+    227|     expect(res.status).toBe(0);
+    228|     expect(await fileExists(pressurePath(root))).toBe(false);
+       |                                                  ^
+    229|   });
+    230| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/7]⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > boundary/identity: a valid child marker never invents a child pressure record for a distinct session
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:254:50
+    252|     const res = runCli(root, payloadFor({ agentId: 'child-1', sessionI…
+    253|     expect(res.status).toBe(0);
+    254|     expect(await fileExists(pressurePath(root))).toBe(false);
+       |                                                  ^
+    255|   });
+    256| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/7]⎯
+
+ FAIL  tests/hooks/c97SubagentOutputPressure.test.js > c97 subagent raw-output compact pressure isolation (FR-M5-004) > compatibility: Claude and omp hook-shaped child payloads reach the same accounting decision
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ tests/hooks/c97SubagentOutputPressure.test.js:290:50
+    288|     const claude = runCli(root, payloadFor({ agentId: 'child-1' }));
+    289|     expect(claude.status).toBe(0);
+    290|     expect(await fileExists(pressurePath(root))).toBe(false);
+       |                                                  ^
+    291| 
+    292|     // omp shape (hook_event_name + tool_name + tool_input + tool_outp…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/7]⎯
+
+ Test Files  1 failed (1)
+      Tests  7 failed | 8 passed (15)
+   Start at  03:08:54
+   Duration  1.09s (transform 16ms, setup 0ms, collect 13ms, tests 961ms, environment 0ms, prepare 26ms)
+

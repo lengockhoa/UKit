@@ -1,0 +1,229 @@
+{
+  "base": "1b8817992d7f74ef8698912ca9dd1f18a855e76b",
+  "node": "v22.22.1",
+  "platform": "darwin arm64",
+  "samplesPerLane": 5,
+  "payloadTokensApprox": 600,
+  "lanes": {
+    "main-fresh:baseline": {
+      "runs": [
+        {
+          "elapsedMs": 57.074,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 51.409,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 43.634,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 43.769,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 38.937,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        }
+      ],
+      "stats": {
+        "medianMs": 43.769,
+        "maxMs": 57.074,
+        "minMs": 38.937,
+        "valuesMs": [
+          57.074,
+          51.409,
+          43.634,
+          43.769,
+          38.937
+        ]
+      },
+      "stdoutBytes": 192,
+      "stderrBytes": 0,
+      "exitCodes": [
+        0
+      ]
+    },
+    "main-fresh:fixed": {
+      "runs": [
+        {
+          "elapsedMs": 38.996,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 38.485,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 37.654,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 40.267,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 52.776,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        }
+      ],
+      "stats": {
+        "medianMs": 38.996,
+        "maxMs": 52.776,
+        "minMs": 37.654,
+        "valuesMs": [
+          38.996,
+          38.485,
+          37.654,
+          40.267,
+          52.776
+        ]
+      },
+      "stdoutBytes": 192,
+      "stderrBytes": 0,
+      "exitCodes": [
+        0
+      ]
+    },
+    "main-fresh": {
+      "baselineMedianMs": 43.769,
+      "fixedMedianMs": 38.996,
+      "deltaMs": -4.773,
+      "deltaPct": -10.9,
+      "baselineMaxMs": 57.074,
+      "fixedMaxMs": 52.776
+    },
+    "child-fresh:baseline": {
+      "runs": [
+        {
+          "elapsedMs": 51.217,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 41.209,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 40.516,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 39.443,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 39.38,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        }
+      ],
+      "stats": {
+        "medianMs": 40.516,
+        "maxMs": 51.217,
+        "minMs": 39.38,
+        "valuesMs": [
+          51.217,
+          41.209,
+          40.516,
+          39.443,
+          39.38
+        ]
+      },
+      "stdoutBytes": 192,
+      "stderrBytes": 0,
+      "exitCodes": [
+        0
+      ]
+    },
+    "child-fresh:fixed": {
+      "runs": [
+        {
+          "elapsedMs": 41.875,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 39.031,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 42.024,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 40.535,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        },
+        {
+          "elapsedMs": 41.203,
+          "exitCode": 0,
+          "stdoutBytes": 192,
+          "stderrBytes": 0
+        }
+      ],
+      "stats": {
+        "medianMs": 41.203,
+        "maxMs": 42.024,
+        "minMs": 39.031,
+        "valuesMs": [
+          41.875,
+          39.031,
+          42.024,
+          40.535,
+          41.203
+        ]
+      },
+      "stdoutBytes": 192,
+      "stderrBytes": 0,
+      "exitCodes": [
+        0
+      ]
+    },
+    "child-fresh": {
+      "baselineMedianMs": 40.516,
+      "fixedMedianMs": 41.203,
+      "deltaMs": 0.687,
+      "deltaPct": 1.7,
+      "baselineMaxMs": 51.217,
+      "fixedMaxMs": 42.024
+    }
+  }
+}

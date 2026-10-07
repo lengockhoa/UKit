@@ -1,0 +1,24 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ac36527e70fa7fcfa
+
+stderr | tests/index/indexCoreParity.test.js > index-core mirror parity: artifact integrity (C92-B) > names the artifactItemCounts mismatch on the mirror full-rebuild summary too
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 1, actual 2) — falling back to full rebuild
+
+ ✓ tests/index/indexCoreParity.test.js (28 tests) 726ms
+ ✓ tests/hooks/outputCompressionHook.test.js (13 tests) 1551ms
+ ✓ tests/hooks/c97SubagentOutputPressure.test.js (15 tests) 1108ms
+ ✓ tests/core/compactRuntimeParity.test.js (6 tests) 11ms
+ ✓ tests/hooks/contextHardcapGate.test.js (39 tests) 10145ms
+   ✓ context-hardcap-gate.sh > blocks once the grace window is exhausted 313ms
+   ✓ context-hardcap-gate.sh > keeps concurrent sessions landing independently instead of spending each other’s grace 417ms
+   ✓ context-hardcap-gate.sh > restores the budget after a real compaction drops the estimate 331ms
+   ✓ context-hardcap-gate.sh > truncated payload salvage (TASK-003) > complete salvaged tool_name over cap -> normal hard block 2024ms
+   ✓ context-hardcap-gate.sh > truncated payload salvage (TASK-003) > complete salvaged tool_name under cap -> normal allow 2042ms
+   ✓ context-hardcap-gate.sh > truncated payload salvage (TASK-003) > cut INSIDE tool_name -> structured deny, never ask 2030ms
+ ✓ tests/hooks/compactThresholdHook.test.js (7 tests) 209ms
+
+ Test Files  6 passed (6)
+      Tests  108 passed (108)
+   Start at  03:09:44
+   Duration  10.66s (transform 178ms, setup 0ms, collect 266ms, tests 13.75s, environment 0ms, prepare 237ms)
+

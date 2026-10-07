@@ -1,0 +1,84 @@
+{
+  "script": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/template_project/.claude/ukit/runtime/output-compression.mjs",
+  "parentSession": "parent-session-1",
+  "results": [
+    {
+      "label": "child-fresh (agent_id)",
+      "exitCode": 0,
+      "stdoutBytes": 148,
+      "afterFirst": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      },
+      "afterSecond": null
+    },
+    {
+      "label": "child-cache-hit (agent_id, promptCache on; 2nd run hits prompt-cache branch)",
+      "exitCode": 0,
+      "stdoutBytes": 148,
+      "afterFirst": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      },
+      "afterSecond": {
+        "present": true,
+        "sessionTokens": 3208,
+        "recentOutputs": 1
+      }
+    },
+    {
+      "label": "child-history-reuse (agent_id, promptCache off; 2nd run hits history branch)",
+      "exitCode": 0,
+      "stdoutBytes": 148,
+      "afterFirst": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      },
+      "afterSecond": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      }
+    },
+    {
+      "label": "child-type (agent_type)",
+      "exitCode": 0,
+      "stdoutBytes": 148,
+      "afterFirst": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      },
+      "afterSecond": null
+    },
+    {
+      "label": "main-fresh (no marker)",
+      "exitCode": 0,
+      "stdoutBytes": 148,
+      "afterFirst": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      },
+      "afterSecond": null
+    },
+    {
+      "label": "main-cache-hit (no marker, promptCache on; 2nd run hits prompt-cache branch)",
+      "exitCode": 0,
+      "stdoutBytes": 148,
+      "afterFirst": {
+        "present": true,
+        "sessionTokens": 1604,
+        "recentOutputs": 1
+      },
+      "afterSecond": {
+        "present": true,
+        "sessionTokens": 3208,
+        "recentOutputs": 1
+      }
+    }
+  ]
+}
