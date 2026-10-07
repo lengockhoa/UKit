@@ -1,8 +1,12 @@
 Command: handoff-fullstack
-Goal: Fix Windows hook failure: .sh hook steps are spawned directly (no shebang on win32) so every fail-closed .sh gate dies at spawn and denies all Edit/Write/Bash; spawn via bash on win32 and degrade (not deny) when a gate cannot start.
+Goal: Autonomously reproduce, fix, independently review and ship distinct real core-hook bugs; seek >=15 without fabricated quota.
 Base: main
-Phase: done
-Cursor: C96 complete — 4/4 approved_minor, archived, release gate green, shipping 3.4.22
-Next: none — run complete
+BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
+Cycle: C97
+Phase: plan_review
+Cursor: C97 module 1 planning_done — 2 ready tasks with budget dismissals; no implementation or RED evidence yet
+Next: Independent Opus code-reviewer REVIEW_TARGET_TYPE=plan reviews canonical SPEC/PLAN/tasks; resolve findings, then run two disjoint Sonnet executors. After reviewed safe landing, expand queued module 2; retain all remaining audit modules through mandatory shipping.
 ExitPredicate: all(index:all-done, git:clean)
-QuietScans: 2/2
+MaxParallelAgents: 2
+QuietScans: 0/2
+EvidenceLedger: docs/AI_HANDOFF/benchmark/C97-evidence.json

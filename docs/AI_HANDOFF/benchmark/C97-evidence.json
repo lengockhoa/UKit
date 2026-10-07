@@ -1,0 +1,16 @@
+{
+  "cycle": "C97",
+  "module": 1,
+  "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
+  "plannerModel": "unic-opus",
+  "confirmedDistinctBugs": 0,
+  "goalDistinctRealBugs": 15,
+  "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
+  "mergeOwner": "orchestrator after safe complete landing",
+  "candidates": [
+    {"candidateId":"C97-PATH-001","task":"TASK-C97-001","disposition":"candidate","rootCause":null,"fixture":null,"expected":"external absolute target returns outside-project skip without filesystem reads; remaining gates run","actual":null,"red":null,"green":null,"review":null,"measurements":null,"evidenceFile":"docs/AI_HANDOFF/benchmark/C97-001-evidence.json"},
+    {"candidateId":"C97-CHAIN-001","task":"TASK-C97-002","disposition":"candidate","rootCause":null,"fixture":null,"expected":"skipped fail-closed chain retains exit 2 and bounded triggering-step diagnostic","actual":null,"red":null,"green":null,"review":null,"measurements":null,"evidenceFile":"docs/AI_HANDOFF/benchmark/C97-002-evidence.json"}
+  ],
+  "queuedModules": ["MODULE-C97-02","MODULE-C97-03","MODULE-C97-04","MODULE-C97-05","MODULE-C97-06"],
+  "notes": ["No planner product edits or actual RED tests.","No attempted write to previously denied external host plan.","Canonical main artifacts; C96 history preserved.","Future module plans must retain ledger and disposition every bounded audit candidate."]
+}
