@@ -2,7 +2,7 @@
 
 ## Freshness
 - Last meaningful update: 2026-10-07
-- Updated by: C97 autonomous core repair on v3.4.22 — module 1 under review, not shipped; historical v3.4.14 advisor-plan shipped
+- Updated by: C97 autonomous core repair on v3.4.22 — module 1 reviewed, module 2 executing, not shipped; historical v3.4.14 advisor-plan shipped
 - Status confidence: high
 - Stale after: 72h
 
@@ -18,10 +18,10 @@ That archive is frozen history; the sections below are the only live state.
 ### 2026-10-07 — C97 core hook repair active (module 1 landed / not shipped)
 
 - User requests urgent core repair through handoff-fullstack with complete RED/GREEN + independent review evidence, goal >=15 distinct real bugs; never inflate findings.
-- Baseline v3.4.22; C97 module 1 plan approved in two independent rounds. Complete executor changes landed on main `cc586d2f`, active twins cmp equal; executor worktrees retained. Two Opus reviews running; distinct confirmed count remains 0 pending their verdicts.
+- Baseline v3.4.22; module1 patches independently approved:00182/82 + cmp0 (dot-name repair re-reviewed),00256/56 + cmp0,003 validator116/116. Distinct confirmed count3; executor worktrees retained. Module2 approved,004 intent TDD executing; module3–6 planning/grounding ongoing.
 - Native screenshots read: planning-only RUN Phase planning, Next STOP await separate implementation authorization, yet Stop enforces fullstack continuation. Investigate `stop-coordinator.mjs:959-1050` (Command ignored, unknown transcript intent blocks) and `handoff-intent.mjs` bounded scan/Skill names; source evidence is not yet regression proof.
 - Actual Write to host plan path `/Users/lenk/.claude/plans/synthetic-splashing-scott.md` denied twice: `UKit hook chain broke before fail-closed gate(s) ran: handoff-model-guard.sh, context-hardcap-gate.sh`. Do not bypass deny via shell/agent. Read-only telemetry/source traced out-of-project resolveProjectFile throw -> stale-spec-check exit 1 -> chain skips gates and hides original stderr. Add regression tests before fixing.
-- Next: collect independent reviews, bounded fix/reverify, then expand modules 2–6 automatically. Wave `yarn test` exited 1: STATUS exceeded 150 lines and render-vars scanned isolated worktree raw docs; logs `docs/AI_HANDOFF/benchmark/C97-module1-wave-test.log`. STATUS tail archived, rendered-surface validator needs regression repair; do not delete worktrees to pass.
+- Next: collect004 and wave reverify, review/land, then005/006 and remaining modules automatically. First full wave exit1 evidence preserved; STATUS maintenance18/18, validator116/116 and render check green. One fresh full `yarn test` running (bo68dt2dn), log `C97-module1-wave-reverify.log`; never duplicate it or delete worktrees to pass.
 - Audit lanes: Stop/intent/resume; chain failure diagnostics + stale-spec external paths; context/vision/router hot-path noise and latency; handoff model guard false positives; Windows paths and Claude/Codex/omp adapters; install/update; fullstack committed/deleted-file copy-back safety.
 - Each confirmed bug requires source/fixture/expected-actual/actual RED log/minimal fix/actual GREEN log/reviewer rerun. Measure matched hook elapsed time and output bytes before/after, not invented token savings. Reject duplicates/unproven candidates explicitly.
 - Verification: targeted existing tests first (`tests/hooks`, `tests/consistency/handoffIntentSeparation.test.js`, installed mirror/adapter tests), then one consolidated `yarn release:verify`; real installed-project smoke and all three engine-shaped fixtures. Keep full logs on disk, short chat summaries.
