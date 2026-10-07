@@ -4,8 +4,8 @@ Base: main
 BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
 Cycle: C97
 Phase: R4.5
-Cursor: C97 — confirmed count6 (004 approved3 roots, c3d34d19); 005 and 008 executors active (2/2); module4 plan round1 Issues Found, planner revising; module5/6 plans await independent review
-Next: Collect 005/008 reports + independent reviews; execute 006/007 as slots free; send revised module4 for round2 and module5/6 for plan review; continue through shipping.
+Cursor: C97 — count6; 008 landed cc0692c8, independent review running; 005/006 executors active; module4 revised (round2 pending, different-model reviewer), module5/6 revising after round1
+Next: Collect 008 review, 005/006 reports+reviews; 007 then 011 after slots free; module4 round2, module5/6 round2; then 009/010/012/013/016/017 and ship.
 ExitPredicate: all(index:all-done, git:clean)
 MaxParallelAgents: 2
 QuietScans: 0/2
