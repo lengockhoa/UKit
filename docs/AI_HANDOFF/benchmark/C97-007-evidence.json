@@ -1,0 +1,110 @@
+{
+  "candidateId": "C97-007",
+  "disposition": "confirmed",
+  "task": "TASK-C97-007",
+  "specReferences": "docs/AI_HANDOFF/MODULE03-SPEC.md FR-M3-001 §7–§12",
+  "baseSha": "23f0afd2",
+  "rootCause": "Three independently distinct causes in `shellWriteHit` (create-scope shell-write detection), each with its own actual RED. (1) Destination boundary: the redirect matcher captured the destination with `\\S+`, so `ls 2>/dev/null||true` read `/dev/null||true` as the token, failed the /dev/null equality, and refused a read-only command — `/dev/null||` is a control-delimiter boundary, not a file name. (2) Lexical command-position false match: the writer alternation `/\\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\\b/` matched the verb ANYWHERE in the command, so `grep cp docs/a.md` (cp is a grep argument) was refused. (3) Writer coverage: `sed --in-place`, `sed --in-place=backup`, `unlink`, and `find … -delete` were not matched at all, so real writers passed as read-only. The first two are read-only false refusals; the third is a genuine writer omission — one coverage cause because it is one gap (missing writer spellings), not a shared mechanism with the two boundary causes.",
+  "fixture": "Darwin host; disposable <tmp> roots with the real template hook spawned as a subprocess (CLAUDE_PROJECT_DIR = the disposable root) and a real Claude Code create-turn transcript JSONL. Every fixture is a command STRING handed to the hook as JSON stdin only — the hook classifies it, nothing in the test suite executes it (no eval, no `sh -c`). NO native Windows host and NO real shell execution of any payload is claimed.",
+  "expected": "Exact latest create intent (FR-M3-001): `ls 2>/dev/null||true` and `grep cp docs/a.md` exit0 with no shell-write refusal; actual file redirects and real writers (including after the safe null redirect or a `||`/`;`/pipe operator) stay exit2 shell-write; executing substitutions inside double quotes (`echo \"$(cp a b)\"`, ``echo \"`cp a b`\"``) stay exit2 while paired literal/read-only quoting (`echo 'cp a b'`, `echo \"cp a b\"`, `echo '$(cp a b)'`, ``echo '`cp a b`'``) exit0; `sed --in-place[=…]`, `unlink`, `find … -delete` and short-form `sed -i` exit2; read-only `sed`/`find`/inline interpreters exit0; planning docs Edit stays allowed and source Edit stays refused; an explicit create→implement transition (module2 classifier, untouched) releases the create scope.",
+  "actual": "BEFORE (base 23f0afd2): `ls 2>/dev/null||true` → exit2 shell-write refusal; `grep cp docs/a.md` → exit2 shell-write refusal (both read-only false refusals); `sed --in-place s/a/b/ f`, `sed --in-place=backup s/a/b/ f`, `unlink f`, `find . -delete` → exit0 (real writers allowed) — actual RED on all three causes. AFTER: the two read-only commands exit0 with empty stdout/stderr; the four writer spellings plus `sed -i`, `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp`, `sed -E -i` exit2 shell-write; executing `$()`/backtick substitutions inside double quotes exit2 and all four paired literal quoted controls exit0; read-only sed/find/interpreter commands exit0; create→implement source Edit exits0. Twins byte-identical (cmp exit 0).",
+  "red": {
+    "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-007-red.log",
+    "result": "5 failed | 3 passed (8)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "cause": "destination boundary",
+        "test": "2 regression (cause: destination boundary): a null redirect with an adjacent || operator is not a shell write",
+        "observed": "`ls 2>/dev/null||true`, `ls 2>/dev/null || true`, `ls 2>/dev/null||git status` returned exit2 shell-write refusal; expected exit0.",
+        "separateLogPath": "docs/AI_HANDOFF/benchmark/C97-007-red-destination-boundary.log",
+        "separateLogResult": "1 failed | 7 skipped (8)"
+      },
+      {
+        "cause": "lexical command-position false match",
+        "test": "4 regression (cause: command-position false match): `cp` used as an argument is not a writer",
+        "observed": "`grep cp docs/a.md`, `grep -rn cp docs`, `cat docs/cp-notes.md`, `echo cp`, `git log --grep cp` returned exit2 shell-write refusal; expected exit0.",
+        "separateLogPath": "docs/AI_HANDOFF/benchmark/C97-007-red-command-position.log",
+        "separateLogResult": "1 failed | 7 skipped (8)"
+      },
+      {
+        "cause": "writer coverage",
+        "test": "6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers",
+        "observed": "`sed --in-place s/a/b/ f` returned exit0; expected exit2 shell-write. Same for `sed --in-place=backup`, `unlink src/a.js`, `find . -delete`.",
+        "separateLogPath": "docs/AI_HANDOFF/benchmark/C97-007-red-writer-coverage.log",
+        "separateLogResult": "1 failed | 7 skipped (8)"
+      }
+    ],
+    "excerpt": "FAIL 2 regression (cause: destination boundary): received status 2, stderr 'BLOCKED (handoff model-tier guard): handoff-create is planning-only: shell-write command is not allowed here'. FAIL 4 regression (cause: command-position false match): received status 2 for `grep cp docs/a.md`. FAIL 5a: received status 2 for the literal control `echo 'cp src/a src/b'`. FAIL 6 (writer coverage): received status 0 for `sed --in-place s/a/b/ f`. FAIL 7 edge: received status 2 for `grep -n cp docs/a.md`. 3 passing = happy planning-docs/source-Edit, boundary/security real-writer negative controls, security cp-at-command-position.",
+    "redRootCauseLogSeparate": "The three causes are recorded as separate entries, each reproduced in isolation by its own `-t` filtered RED log (see separateLogPath). The one combined file exercises all three so the guard contract lands in one cycle (task Discussion budget dismissal)."
+  },
+  "green": {
+    "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-007-green.log",
+    "result": "8 passed (8)",
+    "excerpt": "minimal repair at the existing shellWriteHit boundary: (a) the redirect destination token now ends at the first unquoted shell control delimiter (`dest = m[2].split(/[;|&)]/)[0]`) so `/dev/null||true` reads as /dev/null; (b) writer verbs match only at a real command position via the existing CMD_POS anchor (start / after `;&|({` / newline / `$(`), past wrappers and absolute paths — so `grep cp` (argument) passes while `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp` stay writers; (c) added `sed --in-place[=…]` (ordered before the short `-i` form so `--` + `in` + `p` is not read as `-i`), the `unlink` verb, and `find … -delete` (segment-bounded). A sanitizeCommand() projection strips single-quoted literals and re-emits double-quoted content WITHOUT quotes, so an executing `$(…)`/backtick writer inside a double-quoted argument is still at command position while a plain quoted `cp` word is not. No payload command executed; classifier untouched."
+  },
+  "verify": {
+    "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js tests/hooks/createScopeGuard.test.js tests/hooks/taskSkeletonAmendment.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-007-verify.log",
+    "result": "3 files / 29 tests passed",
+    "twinCommand": "cmp template_project/.claude/hooks/handoff-model-guard.sh .claude/hooks/handoff-model-guard.sh",
+    "twinExitCode": 0,
+    "excerpt": "29/29 targeted new + createScopeGuard + taskSkeletonAmendment; cmp exit 0 (byte-identical template/installed twins). Broad suite: tests/hooks 1396 pass; the 20 remaining failures are pre-existing in this bare worktree (byte-parity tests whose gitignored .claude/* live mirrors and .claude/settings.json are absent, plus 3 unrelated block-dangerous fixtures) — reproduced at base 23f0afd2 with the fix reverted."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-007-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-007-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-007-measure-output.txt",
+    "protocol": "Matched before/after on identical disposable <tmp> hook+runtime layouts; baseline via `git show 23f0afd2:template_project/.claude/hooks/handoff-model-guard.sh`; one unrecorded warmup per side, then five recorded samples per side per operation. elapsedMs wraps the spawnSync of the real hook; stdout/stderr bytes are UTF-8 Buffer lengths. No fixture command is executed — each is JSON stdin to the hook only.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)" },
+    "operations": {
+      "destination-boundary-null-redirect-adjacent-operator": {
+        "fixture": "ls 2>/dev/null||true",
+        "before": { "elapsedMs": [66.491, 66.326, 63.926, 64.143, 65.269], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "after": { "elapsedMs": [61.871, 62.941, 63.054, 61.95, 62.804], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "beforeMedianMs": 65.269,
+        "afterMedianMs": 62.804
+      },
+      "command-position-cp-as-argument": {
+        "fixture": "grep cp docs/a.md",
+        "before": { "elapsedMs": [65.016, 64.009, 65.304, 65.087, 66.835], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "after": { "elapsedMs": [62.002, 62.592, 63.864, 64.843, 61.479], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "beforeMedianMs": 65.087,
+        "afterMedianMs": 62.592
+      },
+      "writer-coverage-sed-long-in-place": {
+        "fixture": "sed --in-place s/a/b/ f",
+        "before": { "elapsedMs": [74.464, 63.531, 61.187, 62.005, 60.963], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
+        "after": { "elapsedMs": [66.218, 64.742, 65.265, 64.801, 64.591], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
+        "beforeMedianMs": 62.005,
+        "afterMedianMs": 64.801
+      }
+    },
+    "summary": { "worstMedianDeltaMs": 2.796, "worstMedianDeltaPct": 4.5, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed at the end of the run; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/hooks/handoff-model-guard.sh",
+    ".claude/hooks/handoff-model-guard.sh",
+    "tests/hooks/c97ShellScopeDetection.test.js",
+    "docs/AI_HANDOFF/benchmark/C97-007-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-007-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-007-red-destination-boundary.log",
+    "docs/AI_HANDOFF/benchmark/C97-007-red-command-position.log",
+    "docs/AI_HANDOFF/benchmark/C97-007-red-writer-coverage.log",
+    "docs/AI_HANDOFF/benchmark/C97-007-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-007-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-007-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-007-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-007-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session."
+}

@@ -1,0 +1,18 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ShellScopeDetection.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
+
+ ✓ tests/hooks/c97ShellScopeDetection.test.js (8 tests) 2979ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 356ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 506ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 409ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 497ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 624ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  00:37:05
+   Duration  3.10s (transform 14ms, setup 0ms, collect 9ms, tests 2.98s, environment 0ms, prepare 24ms)
+
+Done in 3.48s.

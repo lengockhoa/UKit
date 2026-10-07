@@ -380,14 +380,27 @@ const GIT_GLOBALS = String.raw`(?:(?:-c|-C)\s+\S+\s+|--(?:no-pager|paginate|bare
 // keeps `touch`/`patch` as an argument (`grep touch docs`, `cat docs/touch.md`) from matching.
 const CMD_POS = String.raw`(?:^|[;&|\n({\x60!]|\$\()\s*(?:(?:sudo|xargs|env|time|nohup|exec|command|then|do|else|!)\s+|[A-Za-z_]\w*=\S*\s+)*(?:\S*/)?`;
 const SHELL_WRITE_PATTERNS = [
-  /\btee\b/, /\bsed\s+-i/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
+  /\btee\b/, /\bperl\s+-[a-z]*i/, /\bapply_patch\b/,
   new RegExp(String.raw`\bgit\s+${GIT_GLOBALS}(apply|commit|push|merge|rebase|reset|checkout|restore|clean|stash|am|cherry-pick)\b`),
-  /\b(cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate)\b/,
   /\b(npm|yarn|pnpm)\s+(install|add|publish|version)\b/,
   new RegExp(String.raw`${CMD_POS}(?:touch|patch)(?:\s|$|[<>;&|)])`),
   new RegExp(String.raw`${CMD_POS}curl\s(?:[^;&|\n]*\s)?(?:-[sSfLvkiI#]*[oO]\b|--(?:output|remote-name|output-dir)\b)`),
   new RegExp(String.raw`${CMD_POS}[gm]?awk\s(?:[^;&|\n]*\s)?-i\s*inplace\b`),
 ];
+// Real filesystem writers (cp/mv/rm/…, `sed --in-place[=…]`, the `unlink` verb, `find -delete`)
+// must sit at an actual command position — start, or after `; & | ( {` / newline / `$(` — past
+// wrappers and bare assignments. That keeps an argument that merely says `cp` (`grep cp docs`)
+// out, while `/usr/bin/cp`, `sudo cp`, `cat a|cp`, `xargs cp` stay writers. `\b` bounds the name
+// so a differently-named token never matches its own alternation by prefix. `--in-place` is
+// matched before the short `-i` form because `--` + `in` + `p` would otherwise read as `-i`.
+const WRITER_NAMES = String.raw`cp|mv|rm|rmdir|install|rsync|ln|chmod|chown|dd|truncate|unlink`;
+const SHELL_WRITE_WRITER_RE = new RegExp([
+  String.raw`${CMD_POS}sed\b[^;&|\n]*(?:\s--in-place(?:=\S+)?|\s-[a-zA-Z]*i[a-zA-Z]*)`,
+  String.raw`${CMD_POS}(?:${WRITER_NAMES})\b(?![=:-])`,
+].join('|'));
+// `find … -delete` deletes; an ordinary `find` is read-only. Bounded to one segment (no
+// `;`/`|`/newline) so `find . -name x; echo -delete` cannot spoof the word into a match.
+const FIND_DELETE_RE = /(?:^|[;&|(])\s*find\b[^;&|\n]*-delete\b/;
 // Read-only inline interpreters (inline node scripts (-e flag), `python3 -c '…'`, `python3 - <<'PY'`, `jq '…'`):
 // their quoted script/program body is code, not shell. Scanning it with the shell write
 // patterns misfires on arrow functions (`l=>{…}`), comparisons (`n>1750`), and words such as
@@ -409,6 +422,29 @@ function firstWord(text) {
   let i = 0;
   while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i]) || /^(?:sudo|time|nohup|command|exec|do|then|else|elif|if|while|until|!|\{|\()$/.test(words[i]))) i += 1;
   return (words[i] || '').replace(/^.*\//, '');
+}
+// Pattern-scanning projection of a command: single-quoted spans are literal (nothing in
+// them executes), so they are dropped; double-quoted spans are re-emitted WITHOUT their
+// quotes but WITH their content, so an executing `$(…)`/backtick writer inside a
+// double-quoted argument stays visible to the command-position scan while a plain word
+// like `cp` in a quoted string stays a non-command argument. The command is never executed.
+function sanitizeCommand(command) {
+  let out = '';
+  let q = null; // null | "'" | '"'
+  for (let i = 0; i < command.length; i += 1) {
+    const ch = command[i];
+    if (q === "'") { if (ch === "'") { q = null; out += ch; } continue; }
+    if (q === '"') {
+      if (ch === '\\' && i + 1 < command.length) { out += ch + command[i + 1]; i += 1; continue; }
+      if (ch === '"') { q = null; out += ch; continue; }
+      out += ch; // double-quoted content may still execute `$(…)`/backticks and expand `$var`
+      continue;
+    }
+    if (ch === "'" || ch === '"') { q = ch; out += ch; continue; }
+    if (ch === '\\' && i + 1 < command.length) { out += ch + command[i + 1]; i += 1; continue; }
+    out += ch;
+  }
+  return out;
 }
 function splitShellSegments(command) {
   const segs = [];
@@ -488,9 +524,14 @@ function shellWriteHit(rawCommand) {
   // Redirect (optionally fd-numbered: `1>f`, `3>f`, `&>f`, `>&f`) to anything but /dev/null.
   // fd duplication (`2>&1`, `>&2`, `>&-`) is excluded by the `(?!&)` target shape.
   for (const m of command.matchAll(/(^|[^>])&?>{1,2}\s*(?:&(?![0-9-]))?((?!&)\S+)/g)) {
-    // `2>/dev/null;` / `2>/dev/null|` / `2>/dev/null)` glue the shell operator onto the target token.
-    if (!['/dev/null', '/dev/stdout', '/dev/stderr'].includes(m[2].replace(/[;&|)]+$/, ''))) return true;
+    // The destination token ends at the first unquoted shell control delimiter: `2>/dev/null;`
+    // / `2>/dev/null|` / `2>/dev/null||true` glue the operator (and any following command) onto
+    // the target text, which used to read as a non-/dev/null file and refuse a read-only command.
+    const dest = m[2].split(/[;|&)]/)[0];
+    if (!['/dev/null', '/dev/stdout', '/dev/stderr'].includes(dest)) return true;
   }
+  if (FIND_DELETE_RE.test(command)) return true;
+  if (SHELL_WRITE_WRITER_RE.test(sanitizeCommand(command))) return true;
   return SHELL_WRITE_PATTERNS.some((re) => re.test(command));
 }
 

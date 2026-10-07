@@ -1,0 +1,43 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ShellScopeDetection.test.js -t 'command-position false match'
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js (8 tests | 1 failed | 7 skipped) 82ms
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 82ms
+     → expected { cmd: 'grep cp docs/a.md', …(2) } to deeply equal { cmd: 'grep cp docs/a.md', …(2) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer
+AssertionError: expected { cmd: 'grep cp docs/a.md', …(2) } to deeply equal { cmd: 'grep cp docs/a.md', …(2) }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "grep cp docs/a.md",
+-   "status": 0,
+-   "stderr": "",
++   "status": 2,
++   "stderr": "BLOCKED (handoff model-tier guard): handoff-create is planning-only: shell-write command is not allowed here (conservative write-pattern check). Use Write/Edit for allowed docs/tests paths, or run /ukit:handoff-fullstack (or start a new session) to change source.
++ ",
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:111:59
+    109|     for (const cmd of ['grep cp docs/a.md', 'grep -rn cp docs', 'cat d…
+    110|       const r = runHook({ input: bashPayload(cmd, t) });
+    111|       expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cm…
+       |                                                           ^
+    112|     }
+    113|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  00:36:47
+   Duration  206ms (transform 10ms, setup 0ms, collect 10ms, tests 82ms, environment 0ms, prepare 25ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

@@ -1,0 +1,40 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ShellScopeDetection.test.js -t 'writer coverage'
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js (8 tests | 1 failed | 7 skipped) 84ms
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 84ms
+     → expected { Object (cmd, status) } to deeply equal { Object (cmd, status) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers
+AssertionError: expected { Object (cmd, status) } to deeply equal { Object (cmd, status) }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "sed --in-place s/a/b/ f",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:160:41
+    158|     ]) {
+    159|       const r = runHook({ input: bashPayload(cmd, t) });
+    160|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    161|       expect(r.stderr).toContain('handoff-create is planning-only');
+    162|       expect(r.stderr).toContain('shell-write');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 7 skipped (8)
+   Start at  00:36:48
+   Duration  259ms (transform 15ms, setup 0ms, collect 18ms, tests 84ms, environment 0ms, prepare 28ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
