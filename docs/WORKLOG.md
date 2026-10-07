@@ -1,5 +1,17 @@
 # Worklog
 
+## 2026-10-07 — C95: five measured bugs behind UKit slowness / resource use
+
+- Owner: user report "UKit feels slow and heavy" → 5 bugs found by measurement, one task each (handoff-fullstack, 5/5 approved, 1 fix round).
+- BUG-1 tee-cache sweep (`output-compression.mjs`, `src/core/output/index.js`): only the first 128 readdir names were scanned, so ~374/502 stale tee files were never removed and the over-cap rule deleted newer files; scan window now rotates (`random`).
+- BUG-2 same head-of-readdir window in `hook-telemetry.mjs`, `execution-ledger.mjs`, `hook-payload-store.mjs`, `.omp/hooks/pre/ukit-bridge.js` (hook-latency dir 28 MB, files >14 d never pruned); rotating window, payload `scanned` counts eligible names only.
+- BUG-3 every chained `.sh` hook spawned its own `node hook-telemetry.mjs --finish` (Edit chain: 11 node spawns → 5); `hook-chain-runner.mjs` now writes the per-step rows, `hook-telemetry.sh` skips the spawn when chained.
+- BUG-4 `unic-decision.mjs` `requestBatch` ignored the circuit breaker (4,820 auth-rejected + 620 timeouts logged in `decisions.tsv`); persisted breaker (closed/open/half-open, fail-open) now skips the shadow call.
+- BUG-5 hard-cap gate re-read the last 4 MB of the transcript and rewrote `compact-pressure.json` on ~95% of calls; incremental boundary probe, with safe-integer validation + full-scan fallback added in fix round 1 (invalid persisted `scannedSize` previously froze detection).
+- Verification: targeted suites per task green; full `yarn test` 7354/7355 — the single failure (`tests/index/indexDiscoveryLiveness.test.js`, timing under load) passes 3/3 in isolation, unrelated. Installed twins in `.claude/` / `.omp/` synced + `cmp`-verified.
+- Rollback: revert commits `handoff: wave 1` / `fix round 1` (per-task files are disjoint). Not shipped: no version bump / GitHub Release / npm publish in this cycle.
+- Known leftovers: `decisions.tsv` growth and the detached `route-task.mjs` spawn per prompt (out of scope); two reviewer minors (replaced file with newline at old offset not detected in probe; extra stat call).
+
 ## 2026-10-04 — v3.4.14 (prepared): C94 advisor-plan skill + create-scope guard
 
 - Owner: plan any task / advisor document into a ledger + bounded tasks + queue without a

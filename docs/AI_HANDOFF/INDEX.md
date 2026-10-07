@@ -11,11 +11,7 @@ Cycle: C95 — resource/perf bug sweep (5 bugs; SPEC.md + PLAN.md)
 |TASK-C92-999 | C91+C92 bug-sweep wave (26+13 fix tasks) — archived to cycle-91 | - | - | done | - | - | archive/cycle-91/ |
 |TASK-C93-999 | C93 residual hardening (3 tasks: doctor typed errors, uninstall corrupt-ledger, dead recovery branch) — archived to cycle-93 | - | - | done | - | - | archive/cycle-93/ |
 |TASK-C94-999 | C94 advisor-plan skill + create-scope guard + advisor routing + queue contract (8 tasks, 2 auto-fix rounds) — archived to cycle-94 | - | - | done | - | - | archive/cycle-94/ |
-|TASK-001 | BUG-1 tee-cache sweep rotating scan window (runtime + src mirror) | P1 | S | done | - | - | tasks/TASK-001.md |
-|TASK-002 | BUG-2 telemetry/exec-ledger/payload/omp sweeps rotating scan window | P1 | M | done | - | - | tasks/TASK-002.md |
-|TASK-003 | BUG-3 runner-owned telemetry for chained .sh hooks (no per-step --finish spawn) | P1 | M | done | - | - | tasks/TASK-003.md |
-|TASK-004 | BUG-4 persisted decision-plane circuit breaker + shadow spawn skip | P1 | M | done | - | - | tasks/TASK-004.md |
-|TASK-005 | BUG-5 incremental transcript-boundary probe (hard-cap gate) | P1 | M | done | - | - | tasks/TASK-005.md |
+|TASK-C95-999 | C95 five measured slowness/resource bugs (5 tasks, 1 fix round) — archived to cycle-95 | - | - | done | - | - | archive/cycle-95/ |
 
 ## Queued (next cycle)
 
@@ -24,4 +20,4 @@ Cycle: C95 — resource/perf bug sweep (5 bugs; SPEC.md + PLAN.md)
 - Measure roadmap GO criteria on live usage — needs measurement infrastructure first.
 - planner-parity — omp `handoff-planner` has `§7 Global Constraints`; the Claude copy lacks it (pinned by `tests/audit/payloadDocs.test.js`). Agent-markdown change with its own parity surface; unrelated to advisor-plan, deferred (C94 plan review round 1, finding 13).
 
-Updated: 2026-10-06 (C95 planned — 5 tasks ready, one wave, all Dependencies none).
+Updated: 2026-10-07 (C95 archived — 5/5 done; pushed, not published to npm).
