@@ -1,0 +1,20 @@
+# C97-006 review1 verify (reviewer unic-opus, executor unic-sonnet) 2026-10-08
+$ yarn test <4 files>; cmp x2 (from repo root, commit 23f0afd2)
+
+ ✓ tests/hooks/c97PlanningCursorOwnership.test.js (8 tests) 926ms
+ ✓ tests/hooks/stopCoordinator.test.js (49 tests) 1672ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release 430ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: deadline path emits exactly one decision and never double-mutates watchdog state 426ms
+ ✓ tests/hooks/handoffResumeHook.test.js (6 tests) 3497ms
+   ✓ handoff-resume.sh ordinary routed-task recovery > exits cleanly within a bounded wall clock when the runtime hangs 3062ms
+ ✓ tests/hooks/handoffResumeIntent.test.js (11 tests) 405ms
+
+ Test Files  4 passed (4)
+      Tests  74 passed (74)
+   Start at  00:10:01
+   Duration  4.18s (transform 67ms, setup 0ms, collect 77ms, tests 6.50s, environment 0ms, prepare 112ms)
+
+Done in 4.91s.
+cmp1=0
+cmp2=0
+RED log: C97-006-red.log shows real vitest failures (2 failed|6 passed: expected block->none; resume banner matched). VERDICT: APPROVED-WITH-MINOR

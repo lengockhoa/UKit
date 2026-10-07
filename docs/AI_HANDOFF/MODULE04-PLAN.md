@@ -4,7 +4,7 @@
 Prevent executor milestone/staged changes and deletions from disappearing during landing, and prevent failed/unreported/unrelated worktrees from being destroyed. Success is a complete base-relative result safely landed or a zero-mutation refusal with recoverable source evidence. Two candidate roots, not a bug per manifestation; actual disposable-git baseline RED required before implementation.
 
 ## §2 Scope
-TASK009 introduces a bounded installed landing helper, behavioral node:test fixtures, manifest entry and replaces tracked/untracked cp loops in both shipped/active command docs; corrects milestone claims in Claude/omp feature-implementer twins. TASK010 introduces receipt-gated task-specific cleanup and updates the same command documents, so depends on009. Never operate destructively on canonical worktrees during tests. No shared INDEX/RUN/ledger/current task reports edits. Coordinator owns all cycle state/release. Existing sweep remains safety-gated and unchanged; no broad sweep/delete as a substitute for task landing. Module3 (007/008/011) remains independently reviewed; later module5 vision/telemetry and module6 consolidated shipping queued outside this module. Legacy/WIP dispositions from canonical C97 plan remain in force, including exploration preservation and render-check output owned by coordinator.
+TASK009 introduces a bounded installed landing helper, behavioral node:test fixtures, manifest entry and replaces tracked/untracked cp loops in both shipped/active command docs; corrects milestone claims in Claude/omp feature-implementer twins. TASK010 introduces receipt-gated task-specific cleanup and updates the same command documents plus handoff-clear.md (template+active) and replaces the fullstack/implement final-gate assertions ("only main"/"must be empty") with a retained-reason predicate, so depends on009. Never operate destructively on canonical worktrees during tests. No shared INDEX/RUN/ledger/current task reports edits. Coordinator owns all cycle state/release. Existing sweep remains safety-gated and unchanged; no broad sweep/delete as a substitute for task landing. Module3 (007/008/011) remains independently reviewed; later module5 vision/telemetry and module6 consolidated shipping queued outside this module. Legacy/WIP dispositions from canonical C97 plan remain in force, including exploration preservation and render-check output owned by coordinator.
 
 ## §3 Approach
 Canonical source verified: fullstack 3c uses unstaged name-only cp loop and unconditional force removal; implement 3c same; fullstack final cleanup requires only main and force removes leftovers. feature-implementer claims commits do not affect copy-back, contradicting those loops. Existing worktree-sweep CLI is dry-run by default and protects dirty/active/unmerged trees; its safe behavior is regression context, not evidence the destructive command samples are safe.
@@ -26,6 +26,10 @@ Trade-off: clean-destination checkpoints and conservative retention cost small o
 | happy | Approved landed clean task cleanup | dry-run unchanged; apply removes only eligible task, never force |
 | recovery edge | FAIL, missing model, pending review, stale receipt | worktree/branch/files remain; named retention reason |
 | security/boundary | Dirty/active/locked/unmerged task and unrelated tree | retained, no global only-main assertion; unrelated tree bytes/refs unchanged |
+| security | Tracked-dirty destination; untracked target collision; unrelated untracked tolerated | refuse; refuse; landing proceeds and file untouched (three tests) |
+| security | Receipt/approval inside source worktree or changed set | landing refuses receipt path; cleanup refuses both, exit2 |
+| recovery | Later edit of a receipted path after checkpoint | retained, reason `destination-path-changed` |
+| regression/static | No `--force`/`branch -D` in fullstack/implement/clear (template+active); retained-reason predicate text present | assertions pass |
 
 ## §5 Verification
 Package scripts verified; no lint/typecheck script exists. New tests use node:test like cycle88; Vitest excludes handoff. All commands from repo root; fixtures disposable only.
@@ -41,7 +45,8 @@ New helper --help commands are specified deliverables, not existing invocations 
 ## §6 Acceptance
 - [ ] FR-M4-001→009: baseline cp samples actually RED in disposable repos; fixed complete base-relative snapshot lands exact bytes/types/deletions/renames across committed/staged/untracked state and edge filenames.
 - [ ] FR-M4-002→009: scope/base/identity/cleanliness/drift/conflict refusal preserves both repositories and recovery evidence; schema/receipt/--help and bounded Git calls tested.
-- [ ] FR-M4-003→010: approval/receipt gated task-specific dry-run/apply; failed/unreported/unrelated/dirty/active work retained; no unconditional force deletion or global only-main rule.
+- [ ] FR-M4-003/003a→010: handoff-clear and both final gates (fullstack, implement) use the retained-reason predicate, dirty = differs from receipt snapshot with final clean milestone commit; approval/receipt gated task-specific dry-run/apply; failed/unreported/unrelated/dirty/active work retained; no unconditional force deletion or global only-main rule.
+- [ ] FR-M4-002→009 also: tracked-clean destination tests (three), `--no-renames` delta, landing refuses in-worktree/in-target receipt path; FR-M4-003→010 `destination-path-changed` and self-authored-authority refusal.
 - [ ] FR-M4-004→009/010: shipped/active command samples and Claude/omp agent milestone prose agree; manifest ships helpers; all-engine fixtures and existing parity regressions pass.
 - [ ] Both tasks: separate actual RED/GREEN, five matched baseline/fixed elapsed ms/stdout/stderr byte samples with base/environment, independent different-model targeted review; count at most two roots unless new independently distinct evidence justifies more.
 
@@ -77,3 +82,6 @@ YAGNI:
   - none (no merge engine/global sweep; two sequential tasks justified by receipt dependency).
 
 NOTES: Hard anchors verified on canonical: copy loops fullstack:472-497 / implement:184-212 (git diff --name-only unstaged-only, --force/-D on PASS/FAIL/missing-model), final force cleanup fullstack:747-760, manifest worktree-sweep pattern manifests/platform.full.yaml:1644, tests/handoff/cycle97 absent, no land/cleanup helpers exist (grounding json accurate). Planner model equals this reviewer model (unic-opus): module-level independence is partial, coordinator should disclose. Re-review after fixes; no product files touched.
+
+### Round 2 — findings applied (planner unic-opus, 2026-10-08)
+Limitation: the round-2 reviewer and this planner are both unic-opus, so different-model independence is still not met (configured handoff.reviewer.model is unic-smart); re-review should use a different model. Applied: handoff-implement.md :249-250 final gate added to FR-M4-003a(i) and TASK-010 case 6; PLAN §2/§4/§6 synced (handoff-clear, final-gate predicate, clean-destination tests, destination-path-changed, self-authored-authority); SPEC §14 "Destination dirty" reworded to FR-M4-002; landing helper refuses an in-worktree/in-target receipt path (SPEC §7, TASK-009 case 3). No product files touched.
