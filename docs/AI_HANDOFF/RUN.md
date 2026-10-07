@@ -1,12 +1,8 @@
 Command: handoff-fullstack
-Goal: Autonomously reproduce, fix, independently review and ship distinct real core-hook bugs; seek >=15 without fabricated quota.
+Goal: C98 evidence-based token audit slice — schema v1.3 additive per-category token resources on model.*, routeAdapter category mapping, read-only local usage report; carry C97-007/011/013 deferred with corrected records.
 Base: main
-BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
-Cycle: C97
-Phase: done
-Cursor: C97 shipped 3.4.23 (56dd62ae; npm, tag, GitHub Release parity verified). 14 distinct original bugs counted (target >=15 NOT met, not padded). 007 and 013 failed final review after both repair rounds: reverted to base, tests parked in blocked-tests/, carried as future work. Cycle archived to archive/cycle-97.
-Next: none — cycle complete.
+Phase: P2
+Cursor: plan approved (user P0: record+report categories; C97 leftovers carried deferred) — planner drafting SPEC/PLAN/tasks in isolated worktree
+Next: land planner docs/AI_HANDOFF writes via land-worktree → P2.5 independent plan review
 ExitPredicate: all(index:all-done, git:clean)
-MaxParallelAgents: 2
 QuietScans: 0/2
-EvidenceLedger: docs/AI_HANDOFF/benchmark/C97-evidence.json
