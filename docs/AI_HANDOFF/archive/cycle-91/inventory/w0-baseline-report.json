@@ -1,0 +1,93 @@
+{
+  "sha": "4e5dcdef",
+  "recorded_at_sha": "07af637a (worktree tip = 4e5dcdef + handoff-plan commit; DF source identical)",
+  "version": "3.0.8",
+  "node": "v22.22.1",
+  "os": "darwin",
+  "arch": "arm64",
+  "fs": "apfs (local, /dev/disk7s1 /Volumes/KHOA_EXTENAL)",
+  "date": "2026-09-25",
+  "commands": [
+    {
+      "id": "fixture-1",
+      "cmd": "node scripts/bench/data-foundation.mjs --fixture",
+      "exit": 0,
+      "durationMs": 57,
+      "verdict": "wrote tests/fixtures/observability/corpus.json (seed=42, traces=5)"
+    },
+    {
+      "id": "fixture-2",
+      "cmd": "node scripts/bench/data-foundation.mjs --fixture",
+      "exit": 0,
+      "durationMs": 57,
+      "verdict": "wrote tests/fixtures/observability/corpus.json (seed=42, traces=5)"
+    },
+    {
+      "id": "recorder-1",
+      "cmd": "node scripts/bench/data-foundation.mjs --recorder",
+      "exit": 0,
+      "durationMs": 77,
+      "verdict": "24 records accepted/written/read_back, 0 dropped, flush ok 9.975ms, emit p50 0.0466ms p95 0.1787ms p99 1.4538ms"
+    },
+    {
+      "id": "recorder-2",
+      "cmd": "node scripts/bench/data-foundation.mjs --recorder",
+      "exit": 0,
+      "durationMs": 75,
+      "verdict": "same shape; flush_ms/emit latencies vary per-run (timing-only jitter)"
+    },
+    {
+      "id": "analytics-1",
+      "cmd": "node scripts/bench/data-foundation.mjs --analytics",
+      "exit": 0,
+      "durationMs": 81,
+      "verdict": "rebuild_ms 1.044, equivalent_to_direct true, 24 records, 5 traces, 0 untraced/corrupt, degraded []"
+    },
+    {
+      "id": "analytics-2",
+      "cmd": "node scripts/bench/data-foundation.mjs --analytics",
+      "exit": 0,
+      "durationMs": 81,
+      "verdict": "identical output except rebuild_ms jitter"
+    },
+    {
+      "id": "evaluate-1",
+      "cmd": "node scripts/bench/data-foundation.mjs --evaluate",
+      "exit": 0,
+      "durationMs": 68,
+      "verdict": "scorecard verdict pass; cohorts golden-success/golden-retry/golden-gap all pass (n=3 each); quality met=9 unmet=0 violated=0 unknown=0"
+    },
+    {
+      "id": "evaluate-2",
+      "cmd": "node scripts/bench/data-foundation.mjs --evaluate",
+      "exit": 0,
+      "durationMs": 67,
+      "verdict": "byte-identical report (deterministic, seed=42)"
+    },
+    {
+      "id": "baseline-test",
+      "cmd": "yarn vitest run tests/core/observability/baseline.test.js",
+      "exit": 0,
+      "durationMs": 195,
+      "verdict": "5 passed (5) — regression green"
+    }
+  ],
+  "variance": {
+    "runs_per_command": 2,
+    "fixture": "0 ms delta; output byte-identical (deterministic)",
+    "recorder": "2 ms wall delta; emit/flush timing jitter only, record counts identical",
+    "analytics": "0 ms wall delta; rebuild_ms jitter only, coverage identical",
+    "evaluate": "1 ms wall delta; scorecard byte-identical"
+  },
+  "coverage": {
+    "known_pct": 96.0,
+    "unknown_pct": 4.0,
+    "basis": "token resource sources over fixture corpus model.completed records: 23/24 PROVIDER, 1/24 UNKNOWN (analytics summaries resource.sources). Evaluation quality: 9 met / 0 unknown. Capability-map unknown cells are enumerated in w0-df-capabilities.yaml, not folded into this percentage."
+  },
+  "golden_corpus": {
+    "path": "tests/fixtures/observability/golden/cases.json",
+    "change": "refresh — added cohort golden-gap (3 cases) covering failure / telemetry.dropped / resource.source=UNKNOWN; pre-registered cohorts updated; all other bytes unchanged",
+    "real_user_content": false
+  },
+  "notes": "Evidence-only baseline at pinned sha 4e5dcdef. No thresholds, no improvement claims, no pass criteria beyond the harness's own exit codes. Timings are this host (darwin/arm64, local APFS) only; network-FS guarantees remain unknown."
+}

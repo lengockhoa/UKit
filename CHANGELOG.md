@@ -2,6 +2,19 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.21 - 2026-10-07
+
+**Hook runtime no longer burns CPU/disk on every tool call** (five measured bugs, C95).
+- Retention sweeps (tee cache, hook-latency telemetry, execution ledger, hook payloads, omp hook errors) only
+  looked at the first 128 directory entries, so old files past that window were never pruned and the
+  over-cap rule deleted newer files instead. The scan window now rotates.
+- Chained `.sh` hooks no longer each spawn their own `node hook-telemetry.mjs --finish`; `hook-chain-runner.mjs`
+  writes the per-step rows (an Edit chain went from 11 node spawns to 5, same telemetry rows).
+- `unic-decision` now honours its persisted circuit breaker (closed/open/half-open, fail-open): a rejected key
+  or dead endpoint no longer costs a failed call on every prompt.
+- The context hard-cap gate probes the transcript incrementally instead of re-reading the last 4 MB and
+  rewriting `compact-pressure.json` on ~95% of calls; invalid persisted probe state falls back to a full scan.
+
 ## 3.4.20 - 2026-10-06
 
 **`ukit update` now displays the NEW version.** The running process is the old code, so the

@@ -1,0 +1,191 @@
+# Host operation-capability matrix (C56 G0 / FR-003, FR-008).
+# Axis: operation runtime — owned-process handles, completion events, cancel,
+# resume, session state across compact. DISTINCT from the UKit-feature axis in
+# manifests/hostCapabilities.yaml (skills/hooks/subagents/...).
+#
+# State vocabulary (SPEC §14):
+#   tested      — live-probed on this host during C56 (omp only; it is the host
+#                 this executor runs on). Probe commands recorded in evidence.
+#   observed    — installed settings/hook files or repo docs evidence the
+#                 surface; not live-probed. claude-code/codex are capped here.
+#   unsupported — repo evidence states the host lacks the surface.
+#   unknown     — no evidence found; never rendered as support.
+#
+# Human table mirror: docs/AI_HANDOFF/inventory/operation-capability-matrix.md
+# Consistency enforced by: tests/consistency/operationCapabilityMatrix.test.js
+version: 1
+generated: '2026-09-24'
+hosts:
+  claude-code:
+    capabilities:
+      spawn-owned-process:
+        state: observed
+        evidence: [file-claude-settings]
+        notes: >-
+          Host spawns hook-chain-runner processes per tool event
+          (settings.json hooks.*). No repo evidence of an agent-owned async
+          process surface; hook processes are host-owned and bounded.
+      operation-handle:
+        state: unknown
+        notes: >-
+          No repo evidence of a host-side handle an agent can poll for a
+          spawned operation. Hook payloads carry tool metadata, not an
+          operation id the agent owns.
+      completion-event:
+        state: observed
+        evidence: [file-claude-settings, file-claude-completion-gate]
+        notes: >-
+          Host delivers Stop / PostToolUse / SessionEnd events to hook
+          commands (settings.json hooks.Stop -> completion-gate.sh).
+      cancel-operation:
+        state: observed
+        evidence: [file-claude-settings]
+        notes: >-
+          Host-enforced `timeout` fields on every hook entry cancel overrun
+          hook processes. This is host-side deadline cancellation, not an
+          agent-initiated cancel of an in-flight operation.
+      resume-continuation:
+        state: observed
+        evidence: [doc-engine-conformance, file-resumable-run-test, file-claude-handoff-resume]
+        notes: >-
+          ENGINE_CONFORMANCE resumable-run-state row: enforced on claude-code —
+          route-task.mjs persists a resumable run record and SessionStart
+          handoff-resume.sh / reinject-context re-injects it.
+      session-state-across-compact:
+        state: observed
+        evidence: [file-claude-settings, file-reinject-test]
+        notes: >-
+          autoCompactEnabled + env.CLAUDE_CODE_AUTO_COMPACT_WINDOW in
+          settings.json; PreCompact hook reinjects context. Wiring is
+          test-covered but the host itself was not live-probed.
+  codex:
+    capabilities:
+      spawn-owned-process:
+        state: observed
+        evidence: [file-codex-settings]
+        notes: >-
+          Synchronous shell exec only — .codex/settings.json helper commands
+          (route-task.mjs, resolve-context.mjs) run as blocking child
+          processes. No async owned-process surface evidenced.
+      operation-handle:
+        state: unknown
+        notes: >-
+          No repo evidence of a handle for an in-flight operation on codex.
+      completion-event:
+        state: unsupported
+        evidence: [doc-engine-conformance]
+        notes: >-
+          ENGINE_CONFORMANCE: codex has no hook surface — no Stop hook, no
+          PreToolUse/PostToolUse events. Completion is only observable via
+          synchronous exec exit codes.
+      cancel-operation:
+        state: unknown
+        notes: >-
+          No repo evidence of programmatic cancel of an in-flight operation.
+      resume-continuation:
+        state: observed
+        evidence: [doc-engine-conformance, file-codex-readme]
+        notes: >-
+          ENGINE_CONFORMANCE resumable-run-state row: degraded on codex — the
+          resume record is advisory context, never auto-reinjected (no
+          session-start/stop hooks).
+      session-state-across-compact:
+        state: observed
+        evidence: [file-codex-settings, file-codex-readme]
+        notes: >-
+          .codex/settings.json smallTaskModel.codexContext.autoCompact
+          soft-handoff config (preserve list, compactTarget) and README
+          document compact handoff state; advisory, not host-enforced.
+  omp:
+    capabilities:
+      spawn-owned-process:
+        state: tested
+        evidence: [probe-omp-spawn]
+        notes: >-
+          Live probe on this host: bash async spawned background job bg_20.
+      operation-handle:
+        state: tested
+        evidence: [probe-omp-handle]
+        notes: >-
+          Live probe: proc://<id> read returned live status for the spawned
+          job — the id is a pollable handle.
+      completion-event:
+        state: tested
+        evidence: [probe-omp-cancel]
+        notes: >-
+          Live probe: job completion/cancellation result was injected into
+          the conversation as a follow-up — the host delivers the event
+          without polling.
+      cancel-operation:
+        state: tested
+        evidence: [probe-omp-cancel]
+        notes: >-
+          Live probe: write proc://bg_20/kill cancelled the running job;
+          host confirmed 'Cancelled background job bg_20'.
+      resume-continuation:
+        state: observed
+        evidence: [probe-omp-history, file-omp-rules]
+        notes: >-
+          history:// lists parked sub-agents resumable via agent://<id>
+          messages; proc:// persist mode keeps services across the session.
+          Observed via registry listing, not a full respawn probe.
+      session-state-across-compact:
+        state: observed
+        evidence: [file-omp-config, file-omp-rules]
+        notes: >-
+          .omp/config.yml compaction.thresholdTokens configures auto-compact;
+          .omp/RULES.md documents re-attachment of sticky rules near every
+          turn (state survives compaction by design). Not live-probed —
+          compaction cannot be forced from inside a turn.
+evidence:
+  file-claude-settings:
+    kind: file
+    detail: template_project/.claude/settings.json
+  file-claude-completion-gate:
+    kind: file
+    detail: template_project/.claude/hooks/completion-gate.sh
+  file-claude-handoff-resume:
+    kind: file
+    detail: template_project/.claude/hooks/handoff-resume.sh
+  file-resumable-run-test:
+    kind: file
+    detail: tests/hooks/resumableRunWiring.test.js
+  file-reinject-test:
+    kind: file
+    detail: tests/hooks/reinjectContextHook.test.js
+  file-codex-settings:
+    kind: file
+    detail: template_project/.codex/settings.json
+  file-codex-readme:
+    kind: doc
+    detail: template_project/.codex/README.md
+  file-omp-config:
+    kind: file
+    detail: template_project/.omp/config.yml
+  file-omp-rules:
+    kind: file
+    detail: template_project/.omp/RULES.md
+  doc-engine-conformance:
+    kind: doc
+    detail: docs/ENGINE_CONFORMANCE.md
+  probe-omp-spawn:
+    kind: probe
+    detail: >-
+      2026-09-24, this host (omp, C56Exec002): bash tool with async=true ran
+      `sleep 60`; host returned 'Backgrounded as job bg_20'.
+  probe-omp-handle:
+    kind: probe
+    detail: >-
+      2026-09-24: read proc://bg_20 returned 'bg_20 [bash] — running —
+      sleep 60' — live status via handle.
+  probe-omp-cancel:
+    kind: probe
+    detail: >-
+      2026-09-24: write proc://bg_20/kill returned 'Cancelled background job
+      bg_20' and a '## Completed (1) — cancelled' notice was injected into
+      the conversation.
+  probe-omp-history:
+    kind: probe
+    detail: >-
+      2026-09-24: read history:// returned a registry of 22 agents (running /
+      idle / parked); parked subs resume when messaged via agent://<id>.
