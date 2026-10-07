@@ -86,5 +86,31 @@ RULES:201 mandatory wave-boundary full yarn test remains once by orchestrator; n
 ### Round 2 — 2026-10-07 · independent reviewer unic-opus · Approved
 Both advisory-mode and scheduled-but-unattempted budget contracts resolved. No remaining blocking planning findings; approval covers module 1 only, not implementation or shipping.
 
+## Wave-repair addendum — TASK-C97-003 (authorized 2026-10-07)
+### Intent and scope
+Repair actual wave validator contamination only; module2 expansion remains deferred until module1 verdicts. Wave log `docs/AI_HANDOFF/benchmark/C97-module1-wave-test.log` lines 820–830 names render-vars failures from nested isolated checkout CHANGELOG/raw docs, final summary 4 failed files/5 failed tests. STATUS budget maintenance is already coordinator-owned, not a distinct runtime bug; planner must not edit STATUS or its archive. Task003 owns `src/core/docContracts.js`, existing `tests/consistency/docContracts.test.js` and new `docs/AI_HANDOFF/benchmark/C97-003-evidence.json`; no collision with 001/002 and no shared ledger write.
+### Approach
+Render-only directory descent excludes exact isolated checkout component prefixes `.claude/worktrees/` and `.worktrees/`; keep ordinary active .claude content, root instructions, lookalike directories and unrelated walker consumers enforced. Sibling roots outside current root are naturally outside traversal, not a new alleged defect. Reject blanket .claude skip, raw literal allowlists, disabling registry checks, deleting worktrees or modifying STATUS. One independently testable repair; actual disposable RED before edits, minimal GREEN and independent Opus rerun. Source signature and neighbouring Vitest fixture helpers read; source/tests/new evidence parent verified.
+### Test plan
+| Type | Test Name | Expected |
+|---|---|---|
+| happy | Clean active rendered files | render-vars passed true |
+| regression | Nested .claude/worktrees raw literals | passed true; no nested path detail; fixtures unchanged |
+| boundary | .worktrees under derived root | passed true; no isolated path detail |
+| security | Active artifact unresolved | passed false with actual active file path |
+| scope edge | Lookalike + sibling | lookalike unresolved still fails; sibling irrelevant |
+| regression | Root instruction unresolved | passed false for CLAUDE.md/AGENTS.md |
+### Verification and acceptance
+Tests-map `src/core/docContracts.js` tests array resolves docContracts and agentRuntime contract; docRegistry added for integration. No lint/typecheck script exists.
+```bash
+yarn test tests/consistency/docContracts.test.js tests/core/agentRuntime/contract.test.js tests/consistency/docRegistry.test.js
+node .claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-C97-003.md
+```
+- [ ] TASK003 implements SPEC FR-004 with actual RED/GREEN and fresh targeted independent review.
+- [ ] Real active installed artifact/root checks remain effective; report contract/unrelated walkers unchanged; worktrees preserved.
+- [ ] Unique task evidence contains actual commands/exits/root cause and matched measurements; no shared-ledger race or fabricated count.
+- [ ] Coordinator full wave net reruns once after current suite completes and reviewed repair lands; executor never runs broad suite.
+Addendum self-audit: coverage/grounded paths/real script/test expectations/file independence checked; candidate not yet counted. Existing module1 sections, reports and review log preserved. Model: unic-opus.
+
 ## Planner Report
 PLANNER_MODEL: unic-opus

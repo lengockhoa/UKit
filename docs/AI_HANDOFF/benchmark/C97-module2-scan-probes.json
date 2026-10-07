@@ -1,0 +1,16 @@
+{
+  "cycle": "C97",
+  "module": 2,
+  "disposition": "candidate-only",
+  "countedDistinctBugs": 0,
+  "method": "transcriptHandoffIntent on disposable temp JSONL fixtures; no host transcript modified",
+  "exitCode": 0,
+  "observations": [
+    {"fixture": "complete fullstack record then truncated create record", "actual": {"intent": "fullstack", "known": true}},
+    {"fixture": "complete create record then truncated fullstack record", "actual": {"intent": "create", "known": true}},
+    {"fixture": "complete create with maxBytes=0/-1/NaN", "actual": {"intent": null, "known": false}},
+    {"fixture": "complete create with maxBytes=Infinity", "actual": {"intent": "create", "known": true}},
+    {"fixture": "complete create with budgetMs=NaN", "actual": {"intent": "create", "known": true}}
+  ],
+  "next": "Prove incomplete newest intent handling against actual append/truncation contracts before fix; unknown must preserve fail-closed ownership. Invalid numeric options alone are not a confirmed production bug unless reachable caller is grounded. Encoding corruption alone is not evidence of wrong intent."
+}

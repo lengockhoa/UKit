@@ -1,0 +1,16 @@
+{
+  "candidateId": "C97-RENDER-SCOPE-001",
+  "task": "TASK-C97-003",
+  "disposition": "candidate",
+  "baseSha": "cc586d2f0349045cfd354ca5a20f4109f2b5c9d7",
+  "rootCause": null,
+  "fixture": null,
+  "expected": "render-vars validates current-checkout rendered artifacts, not nested isolated checkout CHANGELOG/docs literals",
+  "actual": "Wave failure named .claude/worktrees/agent-a11c687bbf06ead1c/CHANGELOG.md unresolved {{constructor}} plus nested raw documentation literals",
+  "waveEvidence": {"logPath":"docs/AI_HANDOFF/benchmark/C97-module1-wave-test.log","failureLines":"820-830","finalSummary":"4 failed files / 5 failed tests; STATUS budget and downstream repeated validator failures are not independent bug counts"},
+  "red": null,
+  "green": null,
+  "review": null,
+  "measurements": null,
+  "notes": ["Fresh disposable RED still required before product edits.","STATUS maintenance is excluded; never delete exploration worktrees.","Planner model unic-opus; no product changes."]
+}
