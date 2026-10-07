@@ -11,7 +11,7 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | TASK-C97-005 | Conservative incomplete newest transcript intent | ready | TASK-C97-004 | - |
 | TASK-C97-006 | Planning cursor ownership in Stop and resume | ready | TASK-C97-004 | - |
 | TASK-C97-007 | Shell create-scope verdict correctness | ready | TASK-C97-004 | - |
-| TASK-C97-008 | Equivalent protection for backslash path spellings | ready | none | - |
+| TASK-C97-008 | Equivalent protection for backslash path spellings | in_progress | none | c97-executor-008 |
 | TASK-C97-011 | Counted patch-hunk target classification | ready | TASK-C97-007 | - |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | queued | none | - |
 | MODULE-C97-05 | Context/vision/router measured noise audit | queued | none | - |
