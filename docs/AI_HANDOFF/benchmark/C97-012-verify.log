@@ -1,0 +1,138 @@
+TAP version 13
+#   ok - 1: --detect arms an absolute path outside the project
+#   ok - 2: in-project absolute path still arms
+#   ok - 3: trailing punctuation / wrapping quotes do not break resolution
+#   ok - 4: --mark-pending --json never puts markers in images[]
+#   ok - 5: --json materialize returns real images only
+#   ok - 6: default discovery ignores the newer empty subagent transcript
+#   ok - 7: the discovery scan bound is pinned at 5 newest (STATUS: NO_IMAGE names exactly those)
+#   ok - 8: discovery finds no image-bearing transcript → STATUS: NO_IMAGE names the scanned files
+#   ok - 9: explicit --session still wins
+#   ok - 10: regression — discovery falls through when newest transcript only mentions image types in prose
+#   ok - 11: regression — discovery emits NO_IMAGE (not silent zero) when every bounded candidate only mentions image types in prose
+#   ok - 12: real paste shape — image in attachment.prompt[] must materialize
+#   ok - 13: real tool-result shape — image nested in tool_result.content[] must materialize
+#   ok - 14: same image in attachment.prompt[] and message.content[] dedupes to one
+# extract-image-contract OK
+# Subtest: tests/handoff/cycle10/extract-image-contract.test.mjs
+ok 1 - tests/handoff/cycle10/extract-image-contract.test.mjs
+  ---
+  duration_ms: 483.498125
+  type: 'test'
+  ...
+#   ok - 1 (D-1): hook arms an absolute out-of-project path from prompt text
+#   ok - 2 (D-1): in-project absolute path still arms
+#   ok - 3 (D-1): trailing punctuation / wrapping quotes do not break capture
+#   ok - 4 (D-3): hint forwards the parent transcript path
+#   ok - 5 (D-2): hint never contains a pending-*.json marker path
+#   ok - 6 (D-4): aliasAvailable: false -> fallback hint
+#   ok - 7 (happy): aliasAvailable: true -> unic-vision honored
+#   ok - 8 (edge): gateway advisory without aliasAvailable keeps today's behavior
+#   ok - 9 (edge): prompt with no image -> silent, no markers
+#   ok - 11 (D-1 pinning): false-positive extensions (foo.pngbar) arm nothing
+#   ok - 12 (D-1 pinning): real extensions (foo.png, foo.png,) still arm after fix
+#   ok - 13 (native-first): honored-lane hint reads images in the main session BEFORE dispatch
+#   ok - 14 (native-first): hint defines the fallback when the specialist fails
+#   ok - 15 (TASK-015): extractor sleeping past the 3s self-deadline is cancelled; hook exits 0 in time
+#   ok - 16 (TASK-015): malformed extractor output -> bounded visible diagnostic, still exit 0
+#   ok - 17 (TASK-015): child exiting before the abort window yields one clean result, no unhandled rejection
+#   ok - 18 (TASK-015): abort firing as the child exits is settled exactly once, exit 0
+#   ok - 19 (TASK-015 fix): stalled payload read cannot outlive the self-deadline
+#   ok - 20 (TASK-015 fix): stalled path probes / gateway checks cannot outlive the self-deadline
+#   ok - 10 (mirror): template and installed hook are byte-identical
+# vision-router-hint OK
+# Subtest: tests/handoff/cycle10/vision-router-hint.test.mjs
+ok 2 - tests/handoff/cycle10/vision-router-hint.test.mjs
+  ---
+  duration_ms: 6888.973416
+  type: 'test'
+  ...
+#   ok - 1: extracts one png
+#   ok - 2: --detect counts without writing
+#   ok - 3: --json shape is stable
+#   ok - 4: --mark-pending writes one marker per image, no decode
+#   ok - 5: marker sha === image filename sha
+#   ok - 6: zero images is not an error
+#   ok - 7: malformed JSONL line skipped
+#   ok - 8: image/tiff skipped
+#   ok - 9: duplicate base64 dedupes
+#   ok - 10: --limit 1 with two images
+#   ok - 11: >10 MB payload skipped
+#   ok - 12: missing --session file
+#   ok - 13: retention prunes to 20 newest
+#   ok - 14: session marker dirs are isolated
+#   ok - 15: mirror parity
+#   ok - 16: .ukit/ stays gitignored
+#   ok - 17: resolveRefs hashes a local file by its bytes
+#   ok - 18: resolveRefs hashes a URL by its string, stably
+#   ok - 19: resolveRefs drops non-images, missing files, and duplicates
+#   ok - 20: resolveRefs tolerates query/fragment suffixes on a URL
+#   ok - 21: --ref --mark-pending writes a marker carrying source + ref
+#   ok - 22: --detect counts refs alongside pasted images
+#   ok - 23: a ref never decodes an image file to disk
+#   ok - 24: --mark-pending does not re-arm an already-analyzed image
+#   ok - 25: --detect excludes already-analyzed images from the count
+# extract-image OK
+# Subtest: tests/handoff/cycle4/extract-image.test.mjs
+ok 3 - tests/handoff/cycle4/extract-image.test.mjs
+  ---
+  duration_ms: 706.871459
+  type: 'test'
+  ...
+# Subtest: 1: same unread cumulative image is alreadyPending, not NEW, on the second sweep
+ok 4 - 1: same unread cumulative image is alreadyPending, not NEW, on the second sweep
+  ---
+  duration_ms: 54.004542
+  type: 'test'
+  ...
+# Subtest: 2: unread already-pending local ref gets no NEW hint and no unresolved warning
+ok 5 - 2: unread already-pending local ref gets no NEW hint and no unresolved warning
+  ---
+  duration_ms: 189.296792
+  type: 'test'
+  ...
+# Subtest: 3: a distinct new image arms exactly one new marker and leaves old pending intact
+ok 6 - 3: a distinct new image arms exactly one new marker and leaves old pending intact
+  ---
+  duration_ms: 55.067375
+  type: 'test'
+  ...
+# Subtest: 4: concurrent same-sha creators produce exactly one NEW, the rest alreadyPending
+ok 7 - 4: concurrent same-sha creators produce exactly one NEW, the rest alreadyPending
+  ---
+  duration_ms: 128.984625
+  type: 'test'
+  ...
+# Subtest: 5: corrupt pending marker is retained byte-identical with a bounded diagnostic
+ok 8 - 5: corrupt pending marker is retained byte-identical with a bounded diagnostic
+  ---
+  duration_ms: 49.552542
+  type: 'test'
+  ...
+# Subtest: 6: permission-failed marker surfaces a bounded diagnostic, no false success
+ok 9 - 6: permission-failed marker surfaces a bounded diagnostic, no false success
+  ---
+  duration_ms: 48.020625
+  type: 'test'
+  ...
+# Subtest: 7: validated analyzed receipt still suppresses, and empty input stays silent
+ok 10 - 7: validated analyzed receipt still suppresses, and empty input stays silent
+  ---
+  duration_ms: 68.049625
+  type: 'test'
+  ...
+# Subtest: 8: template and installed extractor/hook twins are byte-identical
+ok 11 - 8: template and installed extractor/hook twins are byte-identical
+  ---
+  duration_ms: 0.531084
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 11
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6896.262833

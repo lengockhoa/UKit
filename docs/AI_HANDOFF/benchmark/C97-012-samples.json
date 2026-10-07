@@ -1,0 +1,123 @@
+{
+  "baseSha": "7d4b97ae757b82e6e70c2ec0ba6344b7bbb0c381",
+  "samplesPerSide": 5,
+  "warmup": true,
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "24.2.0",
+    "node": "v22.22.1"
+  },
+  "operations": {
+    "extractor-repeat-sweep-unread": {
+      "fixture": "second --detect --mark-pending sweep over the same unread tiny image ref",
+      "before": {
+        "elapsedMs": [
+          22.75,
+          22.933,
+          22.917,
+          22.803,
+          22.86
+        ],
+        "stdoutBytes": [
+          525,
+          525,
+          525,
+          525,
+          525
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": {
+        "elapsedMs": [
+          22.766,
+          21.997,
+          21.297,
+          21.357,
+          20.678
+        ],
+        "stdoutBytes": [
+          567,
+          567,
+          567,
+          567,
+          567
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "beforeMedianMs": 22.86,
+      "afterMedianMs": 21.357,
+      "medianDeltaMs": -1.503,
+      "medianDeltaPct": -6.6
+    },
+    "hook-repeat-prompt-unread": {
+      "fixture": "second UserPromptSubmit naming the same unread image",
+      "before": {
+        "elapsedMs": [
+          54.535,
+          54.492,
+          53.822,
+          53.323,
+          53.042
+        ],
+        "stdoutBytes": [
+          1322,
+          1322,
+          1322,
+          1322,
+          1322
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "after": {
+        "elapsedMs": [
+          53.519,
+          54.779,
+          54.189,
+          54.156,
+          53.352
+        ],
+        "stdoutBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "beforeMedianMs": 53.822,
+      "afterMedianMs": 54.156,
+      "medianDeltaMs": 0.334,
+      "medianDeltaPct": 0.6
+    }
+  },
+  "summary": {
+    "worstMedianDeltaMs": 0.334,
+    "worstMedianDeltaPct": 0.6,
+    "flag": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)"
+  }
+}

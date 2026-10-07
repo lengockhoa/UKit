@@ -1,0 +1,103 @@
+{
+  "candidateId": "C97-012",
+  "disposition": "confirmed",
+  "task": "TASK-C97-012",
+  "specReferences": "docs/AI_HANDOFF/MODULE05-SPEC.md FR-M5-001/FR-M5-002 §7–§12",
+  "baseSha": "7d4b97ae",
+  "rootCause": "The extractor wrote each pending-<sha>.json with a plain fs.writeFileSync (truncate+create), and reported every written marker in pendingMarkers[] as if freshly armed. Two consequences: (1) every later --mark-pending sweep over the same still-unread image refreshed the marker bytes (new ts) and returned imageCount>=1 / pendingMarkers[sha], so vision-router.sh — which keys 'new image input detected' purely off pendingMarkers[] — re-hinted and re-fired the vision gate on every unrelated prompt; (2) because the marker path was rebuilt from scratch, a corrupt/half-written existing marker was silently replaced rather than preserved, and the already-armed case was indistinguishable from a first arm. The router had no way to tell 'this named local ref is already pending (known, unread)' from 'this named path never resolved', so the unresolved-path fallback was the only terminal state available.",
+  "fixture": "Darwin host; disposable os.tmpdir() roots only. Tiny 1x1 PNG byte strings written as disposable --ref fixtures; the shared tests/handoff/cycle4/fixtures/transcript-empty.jsonl empty transcript; no real user transcript, session directory or image is ever read. The real installed-twin extractor runs as a subprocess and the real template vision-router.sh runs as a bash subprocess with CLAUDE_PROJECT_DIR pointed at the disposable root. NO live URL request is made (the URL lane is not exercised by this task's new tests).",
+  "expected": "Exclusive marker creation (wx): an existing pending marker is never overwritten, refreshed or reported NEW. imageCount/pendingMarkers[] count only newly armed markers; images[] stays empty. The additive alreadyPending[] reports {sha, path, mediaType, bytes:0, source?, ref?} for a currently-selected input whose marker already existed; the router excludes those local refs from unresolvedLocal and emits no NEW hint. A corrupt existing marker is preserved byte-identically and reported via pendingDiagnostics[{sha, code:'pending-marker-corrupt'}] plus exactly one stderr line 'ukit-vision: pending marker corrupt sha=<sha> retained'; its identity is still reported alreadyPending from the current resolved input and no analyzed receipt is fabricated. Concurrent same-sha creators: exactly one NEW, the rest alreadyPending, marker intact. Valid analyzed-suppression and empty-input silence are unchanged.",
+  "actual": "BEFORE (base 7d4b97ae): sweep 2 over the same unread ref returned imageCount=1 and pendingMarkers[sha] (marker rewritten with a new ts); the router re-emitted the full 'UKIT VISION ROUTE — new image input detected' hint (1322 stdout bytes) on the repeat prompt; four concurrent same-sha creators each reported imageCount=1 (4 NEW, not 1); a corrupt marker was replaced (86 corrupt bytes -> 251 fresh bytes). AFTER: sweep 2 returns imageCount=0, pendingMarkers=[] and alreadyPending[sha] with the marker byte-identical (ts unchanged); the router is fully silent on the repeat prompt (0 stdout bytes) and no unresolved-path advisory fires; exactly one concurrent creator reports NEW and three report alreadyPending; the corrupt marker is retained byte-identical with one pendingDiagnostics entry and one exact stderr line. Twins byte-identical (cmp exit 0). The idempotent contract also required updating tests/handoff/cycle10/extract-image-contract.test.mjs test 3, which replayed four wrappings of the SAME image against one --out dir and asserts each is NEW — that assertion encoded the bug; each variant now gets its own clean --out dir, preserving the test's actual intent (wrapped forms resolve and arm).",
+  "red": {
+    "command": "node --test tests/handoff/cycle97/visionPending.test.mjs",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-012-red.log",
+    "result": "7 failed | 1 passed (8)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "lane": "extractor-idempotence",
+        "test": "1 / 3 / 4",
+        "observed": "sweep 2 reported imageCount=1 and pendingMarkers[sha] (test 1 'additive alreadyPending[] must exist'; test 3 'exactly one newly armed marker (B)' got 2; test 4 'exactly one creator may report NEW' got 4) — the same unread image was re-armed and re-reported NEW."
+      },
+      {
+        "lane": "corruption-preservation",
+        "test": "5 / 6",
+        "observed": "the corrupt marker was replaced (corrupt 86 bytes -> fresh 251 bytes; 'corrupt marker bytes must be retained byte-identical' failed) and an unreadable marker produced no diagnostic ('an unreadable marker must be diagnosed; got undefined')."
+      },
+      {
+        "lane": "router-unresolved-suppression",
+        "test": "2",
+        "observed": "on the repeat prompt the router re-emitted 'UKIT VISION ROUTE — new image input detected (local file path)' — the re-hint loop."
+      },
+      {
+        "lane": "additive-field-absence",
+        "test": "7",
+        "observed": "alreadyPending[]/pendingDiagnostics[] did not exist in the JSON contract ('Cannot read properties of undefined (reading length)')."
+      }
+    ],
+    "excerpt": "not ok 1 (additive alreadyPending[] must exist) · not ok 2 (a repeated unread image must not re-hint) · not ok 3 (2 !== 1) · not ok 4 (4 !== 1) · not ok 5 (corrupt marker bytes must be retained byte-identical) · not ok 6 (an unreadable marker must be diagnosed; got undefined) · not ok 7 (alreadyPending undefined) · ok 8 (twins byte-identical, pre-existing)."
+  },
+  "green": {
+    "command": "node --test tests/handoff/cycle97/visionPending.test.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-012-green.log",
+    "result": "8 passed (8)",
+    "excerpt": "Minimal repair in extract-image.mjs mark-pending only: inspectExistingMarker() reads the existing marker (ENOENT -> not armed; unreadable or non-JSON body -> retained + pendingDiagnostics{pending-marker-corrupt} + one exact stderr line, never re-armed); armMarker() writes with { flag: 'wx' } and routes EEXIST to alreadyPending; newlyArmed[] drives imageCount/pendingMarkers[] and alreadyPending[] is additive. vision-router.sh reads the optional alreadyPending[] defensively and adds pendingRefs to the unresolvedLocal subtraction, so a known-but-unread local ref no longer reads as unresolved. No other extractor/decide/analyzed behavior changed."
+  },
+  "verify": {
+    "command": "node --test tests/handoff/cycle97/visionPending.test.mjs tests/handoff/cycle4/extract-image.test.mjs tests/handoff/cycle10/extract-image-contract.test.mjs tests/handoff/cycle10/vision-router-hint.test.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-012-verify.log",
+    "result": "4 files / 11 tests passed",
+    "parityCommand": "node <main-repo>/node_modules/.bin/vitest run tests/index/indexCoreParity.test.js",
+    "parityResult": "28 passed (28) — index-core mirror parity untouched",
+    "twinCommand": "cmp template_project/.claude/ukit/index/extract-image.mjs .claude/ukit/index/extract-image.mjs && cmp template_project/.claude/hooks/vision-router.sh .claude/hooks/vision-router.sh",
+    "twinExitCode": 0,
+    "excerpt": "11/11 targeted new + cycle4 extractor + cycle10 contract + cycle10 router hint; both cmp exit 0 (byte-identical template/installed twins); 28/28 index-core parity (unrelated to this change, required by the task's verification set)."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-012-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-012-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-012-measure-output.txt",
+    "protocol": "Matched before/after on identical disposable <tmp> roots; baseline via `git show 7d4b97ae:template_project/...` for extract-image.mjs and vision-router.sh; two unrecorded warmups per side (which also prime the second-sweep state), then five recorded samples per side per operation. elapsedMs via process.hrtime.bigint() around spawnSync; stdout/stderr bytes UTF-8 via Buffer.byteLength. The scratch root is unique under the gitignored os.tmpdir() and removed in a finally block.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1" },
+    "operations": {
+      "extractor-repeat-sweep-unread": {
+        "fixture": "second --detect --mark-pending sweep over the same unread tiny image ref",
+        "before": { "elapsedMs": [22.75, 22.933, 22.917, 22.803, 22.86], "stdoutBytes": [525, 525, 525, 525, 525], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "imageCount=1, pendingMarkers[sha] (re-armed NEW)" },
+        "after": { "elapsedMs": [22.766, 21.997, 21.297, 21.357, 20.678], "stdoutBytes": [567, 567, 567, 567, 567], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "imageCount=0, alreadyPending[sha]" },
+        "beforeMedianMs": 22.86,
+        "afterMedianMs": 21.357
+      },
+      "hook-repeat-prompt-unread": {
+        "fixture": "second UserPromptSubmit naming the same unread image",
+        "before": { "elapsedMs": [54.535, 54.492, 53.822, 53.323, 53.042], "stdoutBytes": [1322, 1322, 1322, 1322, 1322], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "full NEW hint re-emitted" },
+        "after": { "elapsedMs": [53.519, 54.779, 54.189, 54.156, 53.352], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "silent (no re-hint)" },
+        "beforeMedianMs": 53.822,
+        "afterMedianMs": 54.156
+      }
+    },
+    "summary": { "worstMedianDeltaMs": 0.334, "worstMedianDeltaPct": 0.6, "flag": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/ukit/index/extract-image.mjs",
+    ".claude/ukit/index/extract-image.mjs",
+    "template_project/.claude/hooks/vision-router.sh",
+    ".claude/hooks/vision-router.sh",
+    "tests/handoff/cycle97/visionPending.test.mjs",
+    "tests/handoff/cycle10/extract-image-contract.test.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-012-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-012-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-012-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-012-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-012-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-012-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-012-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session."
+}

@@ -1,0 +1,92 @@
+{
+  "candidateId": "C97-009",
+  "disposition": "confirmed",
+  "task": "TASK-C97-009",
+  "specReferences": "docs/AI_HANDOFF/MODULE04-SPEC.md FR-M4-001/002/004 §7–§14",
+  "baseSha": "67c20ea0",
+  "rootCause": "The shipped 3c landing samples in handoff-fullstack.md (472-481) and handoff-implement.md (184-193) enumerate only UNSTAGED tracked changes (`git -C \"$WORKTREE\" diff --name-only` compares the working tree to the index) plus nonignored untracked files, then copy each path with `cp`. One complete-landing root cause, four symptoms: (1) a committed milestone and a staged change are invisible to `git diff --name-only`, so they never land; (2) `cp` cannot propagate a deletion or a rename origin (the source file is gone); (3) `while read f` splits a newline-containing filename into two bogus paths, so delimiter-sensitive names are lost; (4) there is no destination conflict or identity check, so landing can silently overwrite or half-apply. These are not four bugs: they are one missing contract — no base-relative final snapshot of the source worktree.",
+  "fixture": "Darwin host; disposable REAL Git repositories under gitignored os.tmpdir(): a common repo plus a linked source worktree and a linked destination worktree, both created from the same immutable base commit. The source carries committed milestone + staged + unstaged + nonignored untracked changes, a tracked deletion, a rename (delete + add), and space/newline/literal-backslash filenames. The new helper runs as a subprocess; the baseline RED test runs the shipped cp-loop semantics. NO canonical repository is mutated — every fixture is a disposable copy.",
+  "expected": "One base-relative final snapshot lands exact bytes/types/deletions/renames across committed/staged/unstaged/untracked state and edge filenames; source HEAD and index are unchanged. Every refusal (dirty destination, target-path untracked collision, scope drift, head/base drift, in-source/in-target receipt path, same-root/other-repo) exits 2 with no mutation and no receipt. A failed apply exits 1 as error with no success receipt and the source preserved. Unrelated untracked destination files are tolerated and untouched. A verified empty delta is a landed no-op with a receipt and no content mutation.",
+  "actual": "BEFORE (base 67c20ea0): the cp loop lands an INCOMPLETE result — the committed milestone and staged change are absent, the deletion leaves the old path in place, the rename target (a committed add) never arrives, and the newline filename is lost; measured verdict 'incomplete:committed+staged+deleted+newlineName+backslashName'. AFTER: `land-worktree.mjs --scope/--receipt` lands the COMPLETE base-relative delta (verdict 'complete'), destination final tree == source snapshot tree, source HEAD/index untouched, receipt exclusive and exact.",
+  "red": {
+    "command": "node --test tests/handoff/cycle97/landing.test.mjs",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-009-red.log",
+    "result": "0 passed | 23 failed (23)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "lane": "helper-missing",
+        "test": "every behavior case (1–6g)",
+        "observed": "template_project/.claude/ukit/index/land-worktree.mjs does not exist, so each landing invocation fails and the helper-behavior cases assert against a non-existent command."
+      },
+      {
+        "lane": "baseline-cp-loss",
+        "test": "case 0 — baseline cp sample actually loses committed/staged/delete/rename and newline work",
+        "observed": "OVERLAP: the shipped cp semantics drop the committed milestone, the staged change, the deletion, the rename origin and the newline filename. Cases 1/2/3 share it (the same delta produced by the same meta_diff helper); carried as one root cause per the Accepted module plan, not counted as three."
+      }
+    ],
+    "excerpt": "not ok 1..23; # tests 23 # pass 0 # fail 23. The RED harness also proves the baseline loss positively (case 0 asserts committed.txt/staged.txt absent, keep/legacy.txt still present, newline name absent at the destination after the cp loop runs) — a claim-only RED is not accepted.",
+    "redRootCauseLogSeparate": "Because the helper is new, all behavior cases fail together (helper-missing). Case 0 isolates the baseline-loss root cause independently in the same file; the two overlap as documented above."
+  },
+  "green": {
+    "command": "node --test tests/handoff/cycle97/landing.test.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-009-green.log",
+    "result": "23 passed (23) in the landing file; 24/24 with milestoneProtocol.test.mjs in the canonical command",
+    "excerpt": "minimal fix: one new installed helper `land-worktree.mjs` snapshots the source final tree via an isolated temp index (read-tree HEAD / add -A / write-tree), diffs `--binary --full-index --no-renames` against the immutable base, refuses on any identity/scope/cleanliness violation before mutating, preflights with `git apply --check`, applies, verifies path-scoped blob/mode equality, and writes an exclusive receipt only after success. The two command docs invoke the shared helper instead of the cp loop; the manifest ships the helper with an installed twin (cmp exit 0)."
+  },
+  "verify": {
+    "command": "node --test tests/handoff/cycle97/landing.test.mjs tests/handoff/cycle12/milestoneProtocol.test.mjs ; node .claude/ukit/index/land-worktree.mjs --help ; yarn test tests/consistency/ompCommandParity.test.js tests/consistency/templateParity.test.js tests/index/indexCoreParity.test.js ; cmp template_project/.claude/ukit/index/land-worktree.mjs .claude/ukit/index/land-worktree.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-009-verify.log",
+    "result": "24/24 (landing + milestoneProtocol); --help exit 0; parity trio 38/38; cmp exit 0",
+    "twinCommand": "cmp template_project/.claude/ukit/index/land-worktree.mjs .claude/ukit/index/land-worktree.mjs",
+    "twinExitCode": 0,
+    "excerpt": "Targeted 24/24; help exit 0; parity trio 38/38; helper twins byte-identical."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-009-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-009-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-009-measure-output.txt",
+    "protocol": "Matched before/after on IDENTICAL disposable Git fixtures. BEFORE = the shipped 3c cp loop (real bash, verbatim `git diff --name-only` + `ls-files --others` + cp). AFTER = `land-worktree.mjs --scope --receipt` (subprocess). The destination is reset to base (`git reset --hard` + `git clean -fd`) before every sample so the landing operation is the only measured variable. One unrecorded warmup per side, then five recorded samples per side. elapsedMs around spawnSync; stdout/stderr bytes UTF-8 via Buffer.byteLength.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)", "git": "git version 2.39.5 (Apple Git-154)" },
+    "operations": {
+      "land-complete-delta": {
+        "fixture": "committed milestone + staged + unstaged + nonignored untracked + deletion + rename + space/newline/backslash names",
+        "before": { "elapsedMs": [34.885, 35.299, 34.643, 35.187, 43.063], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "exit": [0, 0, 0, 0, 0], "verdict": "incomplete:committed+staged+deleted+newlineName+backslashName" },
+        "after": { "elapsedMs": [270.381, 264.681, 274.785, 263.704, 279.395], "stdoutBytes": [367, 367, 367, 367, 367], "stderrBytes": [0, 0, 0, 0, 0], "exit": [0, 0, 0, 0, 0], "verdict": "complete" },
+        "beforeMedianMs": 35.187,
+        "afterMedianMs": 270.381
+      }
+    },
+    "summary": { "worstMedianDeltaMs": 235.194, "worstMedianDeltaPct": 668.41, "fr003Trigger": "reviewer explanation required" },
+    "fr003Explanation": "Growth is EXPECTED and is not a regression: the baseline (35ms median) is fast precisely because it does far less — it lands an incomplete result. The fixed helper runs an isolated-index snapshot (read-tree/add/write-tree), a binary full-index diff, destination-cleanliness and scope/identity preflight, `git apply --check`, the apply, path-scoped verification and an exclusive receipt write. The added ~235ms buys the FR-M4-001/002 completeness and zero-mutation-refusal guarantees the task exists to provide; safety/preflight/receipt steps are not weakened to reduce the delta. Absolute cost stays a single sub-300ms process run per task landing in an orchestrated wave.",
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/ukit/index/land-worktree.mjs",
+    ".claude/ukit/index/land-worktree.mjs",
+    "manifests/platform.full.yaml",
+    "template_project/.claude/commands/ukit/handoff-fullstack.md",
+    ".claude/commands/ukit/handoff-fullstack.md",
+    "template_project/.claude/commands/ukit/handoff-implement.md",
+    ".claude/commands/ukit/handoff-implement.md",
+    "template_project/.claude/agents/feature-implementer.md",
+    ".claude/agents/feature-implementer.md",
+    "template_project/.omp/agents/feature-implementer.md",
+    ".omp/agents/feature-implementer.md",
+    "tests/handoff/cycle97/landing.test.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-009-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-009-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-009-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-009-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-009-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-009-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-009-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session. Tests/handoff/cycle12/milestoneProtocol.test.mjs was NOT edited — the corrected copy-back sentence still satisfies its line-50 regex (`copy-back` + `unaffected`)."
+}

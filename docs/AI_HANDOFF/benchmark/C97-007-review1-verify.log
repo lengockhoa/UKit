@@ -1,0 +1,56 @@
+C97-007 review1 (reviewer unic-opus; executor unic-sonnet). Verdict-only probes: JSON payloads piped to old (59fd3c8f^) vs new hook copies in a temp dir; no payload command executed.
+RERUN: yarn test c97ShellScopeDetection+createScopeGuard+taskSkeletonAmendment -> 3 files / 29 passed; cmp twin exit 0
+RED: per-cause logs each show 1 real assertion failure (e.g. grep cp docs/a.md status 2 vs 0); red.log 5 FAIL. Real.
+PROBE (create intent, Bash). old/new exit codes; exit 2 = refused. Regressions = old=2 new=0 on real writers:
+DIFF old=2 new=0  bash -c "cp src/a src/b"
+DIFF old=2 new=0  sh -c 'cp src/a src/b'
+DIFF old=2 new=0  eval "cp a b"
+DIFF old=2 new=0  "cp" src/a src/b
+DIFF old=2 new=0  'cp' src/a src/b
+DIFF old=2 new=0  \cp a b
+DIFF old=2 new=0  env -i cp a b
+DIFF old=2 new=0  env -u X cp a b
+DIFF old=2 new=0  sudo -u root cp a b
+DIFF old=2 new=0  sudo -n mv a
+DIFF old=2 new=0  nice cp a b
+DIFF old=2 new=0  timeout 5 cp a b
+DIFF old=2 new=0  xargs -I{} cp {} b
+DIFF old=2 new=0  find . -exec mv {} x \;
+DIFF old=0 new=2  find . -delete
+DIFF old=0 new=2  find . -name x -delete
+DIFF old=0 new=2  sed -ni p f
+DIFF old=0 new=2  sed -n -i p f
+DIFF old=0 new=2  sed -E -i s/a/b/ f
+DIFF old=0 new=2  sed --in-place s/a/b/ f
+DIFF old=0 new=2  sed --in-place=.bak s/a/b/ f
+DIFF old=0 new=2  sed -e s/a/b/ -i f
+DIFF old=0 new=2  sed s/a/b/ -i f
+DIFF old=0 new=2  sed 's/;/x/' -i f
+DIFF old=0 new=2  sed -n '1p;2p' -i f
+DIFF old=0 new=2  sed -es/a/b/ -i f
+DIFF old=0 new=2  unlink f
+DIFF old=2 new=0  cat a >/dev/null&echo
+DIFF old=2 new=0  echo 'cp a b'
+DIFF old=2 new=0  echo "cp a b"
+DIFF old=2 new=0  echo '$(cp a b)'
+DIFF old=2 new=0  echo hi # cp a b
+DIFF old=2 new=0  git mv a b
+DIFF old=2 new=0  git rm a
+DIFF old=2 new=0  cp-r a b
+DIFF old=2 new=0  cat a | xargs -0 cp
+DIFF old=2 new=0  doas mv f g
+DIFF old=2 new=0  busybox mv f g
+DIFF old=2 new=0  bash -lc "mv f g"
+DIFF old=2 new=0  bash -c 'mv f g'
+DIFF old=2 new=0  zsh -c "mv f g"
+DIFF old=2 new=0  grep cp docs/a.md
+DIFF old=2 new=0  grep -rn "cp " docs
+DIFF old=2 new=0  echo "mv is a verb"
+DIFF old=2 new=0  git log --grep mv
+DIFF old=2 new=0  cat docs/rm.md
+DIFF old=2 new=0  ls 2>/dev/null||true
+DIFF old=2 new=0  FOO="a b" mv f g
+Multi-line (heredoc, newline-separated, continuation) cases: old=2 new=2 unchanged.
+Unchanged-blocked (ok): ls && cp, $(cp), echo "$(cp)", backtick, env FOO=1 cp, sudo cp, /bin/cp, {mv;}, (mv), if..then mv, a=1 mv, ls 2>/dev/null|cp, rm, tee, redirects.
+FALSE-NEGATIVE REGRESSIONS (real writers now exit 0): bash -c/sh -c/zsh -c/bash -lc/eval "cp.."; quoted/escaped verb "cp" 'cp' TRUE FIXES: grep cp, echo 'cp a b', echo "cp a b", echo '$(cp)', cat docs/rm.md, git log --grep mv, ls 2>/dev/null||true, cat a >/dev/null&echo, cp-r. New catches: find -delete, sed -ni/-n -i/-E -i/-e..-i/--in-place[=x], unlink.
+Still missed (old too): gsed -i.

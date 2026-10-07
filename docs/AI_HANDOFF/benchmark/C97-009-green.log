@@ -1,0 +1,159 @@
+TAP version 13
+# ok   - both _TEMPLATE.md copies carry \#\# Progress and - Size:
+# ok   - feature-implementer agents carry milestone cadence, milestone-commit, copy-back unaffected, resume clauses
+# ok   - handoff-fullstack.md scoped commit rule; absolute do-not-commit line removed
+# ok   - template↔active copies are byte-identical where active exists
+# 4/4 passing
+# Subtest: tests/handoff/cycle12/milestoneProtocol.test.mjs
+ok 1 - tests/handoff/cycle12/milestoneProtocol.test.mjs
+  ---
+  duration_ms: 28.033625
+  type: 'test'
+  ...
+# Subtest: case 0 — baseline cp sample actually loses committed/staged/delete/rename and newline work
+ok 2 - case 0 — baseline cp sample actually loses committed/staged/delete/rename and newline work
+  ---
+  duration_ms: 237.14125
+  type: 'test'
+  ...
+# Subtest: case 1 — all executor states land byte-exact; source HEAD/index unchanged
+ok 3 - case 1 — all executor states land byte-exact; source HEAD/index unchanged
+  ---
+  duration_ms: 499.37175
+  type: 'test'
+  ...
+# Subtest: case 1 — verify final delta only after successful apply (receipt resultTree is exact)
+ok 4 - case 1 — verify final delta only after successful apply (receipt resultTree is exact)
+  ---
+  duration_ms: 520.203458
+  type: 'test'
+  ...
+# Subtest: case 2 — deleted/old paths absent; renamed/new paths exact incl space/newline/backslash
+ok 5 - case 2 — deleted/old paths absent; renamed/new paths exact incl space/newline/backslash
+  ---
+  duration_ms: 397.207416
+  type: 'test'
+  ...
+# Subtest: case 3a — tracked-dirty destination is refused, all bytes/index/refs unchanged, no receipt
+ok 6 - case 3a — tracked-dirty destination is refused, all bytes/index/refs unchanged, no receipt
+  ---
+  duration_ms: 340.647125
+  type: 'test'
+  ...
+# Subtest: case 3b — an untracked destination file colliding with a target path is refused
+ok 7 - case 3b — an untracked destination file colliding with a target path is refused
+  ---
+  duration_ms: 280.172417
+  type: 'test'
+  ...
+# Subtest: case 3c — an unrelated untracked destination file is tolerated and untouched
+ok 8 - case 3c — an unrelated untracked destination file is tolerated and untouched
+  ---
+  duration_ms: 543.961334
+  type: 'test'
+  ...
+# Subtest: case 3d — receipt path inside the source worktree or inside the target set is refused
+ok 9 - case 3d — receipt path inside the source worktree or inside the target set is refused
+  ---
+  duration_ms: 245.963666
+  type: 'test'
+  ...
+# Subtest: case 3e — an out-of-scope source change is refused (scope equality, no mutation)
+ok 10 - case 3e — an out-of-scope source change is refused (scope equality, no mutation)
+  ---
+  duration_ms: 281.707334
+  type: 'test'
+  ...
+# Subtest: case 4a — binary bytes, executable bit and symlink leaf land with exact tree semantics
+ok 11 - case 4a — binary bytes, executable bit and symlink leaf land with exact tree semantics
+  ---
+  duration_ms: 324.899167
+  type: 'test'
+  ...
+# Subtest: case 4b — a verified empty delta is a landed no-op: receipt, no content mutation
+ok 12 - case 4b — a verified empty delta is a landed no-op: receipt, no content mutation
+  ---
+  duration_ms: 214.561833
+  type: 'test'
+  ...
+# Subtest: case 5a — source head drift is refused without mutation
+ok 13 - case 5a — source head drift is refused without mutation
+  ---
+  duration_ms: 169.415833
+  type: 'test'
+  ...
+# Subtest: case 5b — destination head drift is refused without mutation
+ok 14 - case 5b — destination head drift is refused without mutation
+  ---
+  duration_ms: 192.248208
+  type: 'test'
+  ...
+# Subtest: case 5c — duplicate invocation does not overwrite the existing receipt or lose data
+ok 15 - case 5c — duplicate invocation does not overwrite the existing receipt or lose data
+  ---
+  duration_ms: 428.953916
+  type: 'test'
+  ...
+# Subtest: case 5d — a failed apply reports error with no success receipt and preserves both trees
+ok 16 - case 5d — a failed apply reports error with no success receipt and preserves both trees
+  ---
+  duration_ms: 331.950959
+  type: 'test'
+  ...
+# Subtest: case 5e — an invalid or non-ancestor base is refused (exit 2, no mutation)
+ok 17 - case 5e — an invalid or non-ancestor base is refused (exit 2, no mutation)
+  ---
+  duration_ms: 307.909083
+  type: 'test'
+  ...
+# Subtest: case 6a — malformed or schema-invalid scope files exit 2 with no mutation
+ok 18 - case 6a — malformed or schema-invalid scope files exit 2 with no mutation
+  ---
+  duration_ms: 349.588292
+  type: 'test'
+  ...
+# Subtest: case 6b — --help exits 0 with usage and mutates nothing
+ok 19 - case 6b — --help exits 0 with usage and mutates nothing
+  ---
+  duration_ms: 21.807459
+  type: 'test'
+  ...
+# Subtest: case 6c — missing/unknown args exit 2 (usage), never fall through
+ok 20 - case 6c — missing/unknown args exit 2 (usage), never fall through
+  ---
+  duration_ms: 41.603875
+  type: 'test'
+  ...
+# Subtest: case 6d — same Git common repository is required (distinct roots/repo refused)
+ok 21 - case 6d — same Git common repository is required (distinct roots/repo refused)
+  ---
+  duration_ms: 260.264167
+  type: 'test'
+  ...
+# Subtest: case 6e — same source and destination root is refused
+ok 22 - case 6e — same source and destination root is refused
+  ---
+  duration_ms: 166.396
+  type: 'test'
+  ...
+# Subtest: case 6f — helper ships: manifest entry + byte-identical installed twin
+ok 23 - case 6f — helper ships: manifest entry + byte-identical installed twin
+  ---
+  duration_ms: 0.818042
+  type: 'test'
+  ...
+# Subtest: case 6g — command docs reference the shared helper; no unsafe cp-landing remains
+ok 24 - case 6g — command docs reference the shared helper; no unsafe cp-landing remains
+  ---
+  duration_ms: 0.322292
+  type: 'test'
+  ...
+1..24
+# tests 24
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6302.902292

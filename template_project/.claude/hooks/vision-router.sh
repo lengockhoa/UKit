@@ -326,6 +326,13 @@ async function readTextSafe(filePath) {
   const pendingMarkers = Array.isArray(extractorJson?.pendingMarkers)
     ? extractorJson.pendingMarkers
     : [];
+  // Additive (SPEC FR-M5-001 §7/§8): a currently-named input whose marker already
+  // existed is NOT newly armed, so it must not drive the NEW hint. It is still a
+  // KNOWN local ref, so it must not fall through to the unresolved-path advisory
+  // either. Absent (older extractor) degrades to [], i.e. today's behavior.
+  const alreadyPending = Array.isArray(extractorJson?.alreadyPending)
+    ? extractorJson.alreadyPending
+    : [];
   const analyzed = Array.isArray(extractorJson?.alreadyAnalyzed) ? extractorJson.alreadyAnalyzed : [];
   const sessionId = typeof extractorJson?.sessionId === 'string' && extractorJson.sessionId
     ? extractorJson.sessionId
@@ -334,9 +341,12 @@ async function readTextSafe(filePath) {
   const armedRefs = new Set(
     pendingMarkers.filter((m) => typeof m?.ref === 'string').map((m) => m.ref)
   );
+  const pendingRefs = new Set(
+    alreadyPending.filter((m) => typeof m?.ref === 'string').map((m) => m.ref)
+  );
   const analyzedRefs = new Set(analyzed.filter((a) => typeof a?.ref === 'string').map((a) => a.ref));
   const unresolvedLocal = localMatches.filter(
-    (m) => !armedRefs.has(m.trim()) && !analyzedRefs.has(m.trim())
+    (m) => !armedRefs.has(m.trim()) && !pendingRefs.has(m.trim()) && !analyzedRefs.has(m.trim())
   );
   const cases = [];
   if (pendingMarkers.some((m) => !m?.source)) cases.push('pasted image');

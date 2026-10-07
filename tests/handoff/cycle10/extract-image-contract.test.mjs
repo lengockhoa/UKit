@@ -114,7 +114,6 @@ check('2: in-project absolute path still arms', () => {
 check('3: trailing punctuation / wrapping quotes do not break resolution', () => {
   const imgDir = mkTmpDir('ukit-vision-c10-img-');
   const imgPath = writePng(imgDir);
-  const out = mkTmpDir('ukit-vision-c10-out-');
   const variants = [
     `${imgPath}.`,           // trailing period
     `(${imgPath}).`,         // wrapping parens + trailing period
@@ -122,6 +121,11 @@ check('3: trailing punctuation / wrapping quotes do not break resolution', () =>
     `'${imgPath}'`,          // single quotes
   ];
   for (const variant of variants) {
+    // A fresh --out per variant: marker creation is now idempotent (TASK-C97-012),
+    // so replaying the SAME image across variants would legitimately report
+    // alreadyPending instead of a NEW arm. This check pins path-resolution for
+    // each wrapped form, so each gets its own clean marker dir.
+    const out = mkTmpDir('ukit-vision-c10-out-');
     const res = runCli([
       '--session', fixtureEmpty,
       '--out', out,

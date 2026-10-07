@@ -172,49 +172,60 @@ second time is what blows up the orchestrator's context window and kills the run
 
 > **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** open each task in a separate session with the code model.
 
-### 3c — Orchestrator: copy changes to main + IMMEDIATELY delete worktree
+### 3c — Orchestrator: land each task's work (task-scoped, receipt-backed)
+
+Landing uses the shared helper, never an ad-hoc cp loop. `land-worktree.mjs` snapshots
+the source worktree's FINAL content relative to the immutable `$BASE` — committed
+milestone, staged, unstaged and nonignored untracked changes, with deletions, rename
+origins and binary / executable / symlink semantics — and applies that exact delta to the
+destination. It refuses (exit 2, no mutation, no receipt) on a dirty destination, a
+target-path untracked collision, an out-of-scope change or identity drift.
 
 For each task that reported back:
 
 **PASS + EXECUTOR_MODEL present:**
 ```bash
+TASK="TASK-xxx"
 WORKTREE=".worktrees/task-xxx"
 
-# Copy modified tracked files to main working tree
-git -C "$WORKTREE" diff --name-only | while read f; do
-  mkdir -p "$(dirname "$f")"
-  cp "$WORKTREE/$f" "$f"
-done
+# Scope file: exact task-approved target paths (both rename endpoints). Written
+# outside the source worktree AND outside the target set.
+cat > ".worktrees/$TASK-scope.json" <<JSON
+{
+  "schemaVersion": 1,
+  "taskId": "$TASK",
+  "baseCommit": "$BASE",
+  "sourceRoot": "$(git -C "$WORKTREE" rev-parse --show-toplevel)",
+  "destinationRoot": "$(git rev-parse --show-toplevel)",
+  "sourceHead": "$(git -C "$WORKTREE" rev-parse HEAD)",
+  "destinationHead": "$(git rev-parse HEAD)",
+  "targetPaths": ["<each approved path>"]
+}
+JSON
 
-# Copy new untracked files
-git -C "$WORKTREE" ls-files --others --exclude-standard | while read f; do
-  mkdir -p "$(dirname "$f")"
-  cp "$WORKTREE/$f" "$f"
-done
-
-# Delete worktree and branch immediately
-git worktree remove "$WORKTREE" --force
-git branch -D handoff/task-xxx
+node .claude/ukit/index/land-worktree.mjs \
+  --scope ".worktrees/$TASK-scope.json" \
+  --receipt "docs/AI_HANDOFF/benchmark/$TASK-landing.json"
+# exit 0 → landed; exit 2 → refused (untouched); exit 1 → apply/receipt failure.
 
 # update INDEX.md: status → pending_review
 ```
 
 **FAIL:**
 ```bash
-git worktree remove .worktrees/task-xxx --force
-git branch -D handoff/task-xxx
+# No landing for a FAIL report — retain the worktree and branch as recovery evidence.
 # update INDEX.md: status → blocked
 ```
 
 **EXECUTOR_MODEL missing:**
 ```bash
-git worktree remove .worktrees/task-xxx --force
-git branch -D handoff/task-xxx
+# No model attestation → no landing authority. Retain the worktree and branch.
 # update INDEX.md: status → needs_executor_report
 ```
 
 **Orchestrator writes INDEX.md** — agents never touch INDEX directly.
-**Worktrees are always deleted immediately** — no exceptions.
+Worktree/branch removal is a separate, receipt-gated step (TASK-C97-010) — never an
+unconditional `--force`/`-D` sitting next to the landing.
 
 ### 3d — Wave boundary: commit + context checkpoint
 

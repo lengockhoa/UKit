@@ -1,0 +1,284 @@
+# /ukit:handoff-implement — Phase 3: Execute
+
+**Role: EXECUTOR (orchestrated)**
+**Tool: any** (Claude Code / Codex / omp — your choice)
+**Model: code model** (Sonnet · unic-code · cheap-smart)
+
+> **omp model tiers:** the tiers above map to `.omp/config.yml`'s `modelRoles`, referenced from agent frontmatter as `@smol` / `@default` / `@slow`.
+
+## Target (optional)
+$ARGUMENTS
+_Empty = all `ready` tasks. Or: "TASK-001" for a specific task._
+
+> **Commits: yes, one per wave. Push: no.** Each wave is checkpointed to git so any step is
+> revertible, but nothing leaves the machine — `/ukit:handoff-review` decides what gets pushed.
+
+---
+
+## Autonomy Contract — read before anything else
+
+Run every `ready` task to completion in this one invocation. The human is not watching and
+will not answer mid-run.
+
+**Ask nothing after the run starts.** Every decision below has a defined automatic
+resolution — take it, and note it in the wave summary:
+
+| Situation | Required behavior |
+|-----------|------------------|
+| Working tree dirty at Step 1 | commit a checkpoint, continue |
+| Two same-wave tasks share a file | move the later task to the next wave, continue |
+| A task's agent reports FAIL | leave it `blocked`, finish every other task, report at the end |
+| Context warning fires | collapse the finished wave to one line per task, continue |
+| No `ready` tasks but `changes_requested` ones exist | treat those as the work — this is a fix pass |
+
+Escalate only for a blocker outside the repo. Never pause mid-wave to ask for `/compact`:
+context is managed structurally (short agent returns + wave-boundary collapse), and the run
+cursor makes an interrupted run resumable. A compaction request belongs at the end of the
+command, never inside it.
+
+### Run cursor — write after every step
+
+Maintain `docs/AI_HANDOFF/RUN.md`, rewritten (whole file) after every numbered step:
+
+```
+Command: handoff-implement
+Goal: <one sentence>
+Base: <BASE>
+Phase: <1|2|3|4|done>
+Cursor: wave <N> batch <M> — <what just finished>
+Next: <the exact next step to run>
+```
+
+If this file already exists with `Phase:` not `done` when the command starts, this is a
+**continuation**: read the cursor, jump to `Next:`, skip tasks already `pending_review` or
+`done`. Do not restart from Step 1 and do not ask whether to continue.
+
+---
+
+## Step 1 — Setup
+
+Read `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`.
+Read `docs/AI_HANDOFF/INDEX.md` → collect `ready` tasks (or the specific task named in the request above).
+If there are no `ready` tasks, check for `changes_requested`/`blocked`/stale `in_progress`
+ones and run those instead. A stuck record that cannot resume (orphaned worktree,
+contradicting reports) gets the recovery treatment: mark it `cancelled_superseded`, create
+`TASK-xxx-R1` with the same spec references/acceptance/verification, and run the
+replacement — never leave stranded work just because a record was pending.
+Only if nothing is actionable → report and stop.
+
+Verify working tree state:
+```bash
+git status
+```
+
+If the working tree is dirty, do not stop — commit a checkpoint so the wave copy-back starts
+from a known state and the pre-existing edits stay recoverable:
+```bash
+git add -A && git commit -m "handoff: checkpoint before implement"
+```
+
+## Step 2 — Build wave groups
+
+Read each `tasks/TASK-xxx.md` for `Dependencies` field:
+- Wave 1: `Dependencies: none` (or all deps already `done`)
+- Wave N+1: all deps are in Wave N or earlier
+- Chain A→B→C = 3 waves of 1 task each (sequential, no parallel)
+- Independent A, B, C = 1 wave of 3 tasks (parallel)
+
+### Conflict check — mandatory, before spawning any wave
+
+For every pair of tasks landing in the same wave, compare their `Target Files` lists. If any
+file path appears in both, **resolve it automatically — do not stop.** Keep the
+lower-numbered task in the current wave and push the other into the next wave by adding
+`Dependencies: TASK-<lower>` to its task file. Two tasks touching the same file are safe as
+long as they never run concurrently, and serializing them is the one resolution that is
+always correct.
+
+This is the code-level safety net for the planner's own §2 Scope constraint (same-wave tasks
+must not share a file) in case it slipped through review. Only mark a task `needs_breakdown`
+when it is missing required fields — never merely for sharing a file.
+
+### Batch each wave — mandatory
+
+Read `handoff.maxParallelAgents` from `.ukit/storage/config.json`. A wave
+with more tasks than that is split into consecutive batches of at most that many; finish
+one batch completely (including 3c copy-back and worktree deletion) before starting the
+next.
+
+Never spawn a whole wide wave at once. Every background agent carries its own context
+window, and each finished report is injected back into this session — a wave of 20+ is
+the fastest way to blow the orchestrator's own context window, which kills the run and
+leaves worktrees behind. Dependencies still take priority: batching only ever narrows a
+wave, never reorders it across waves.
+
+## Step 3 — Execute wave by wave
+
+For each wave (and for each batch within it):
+
+### 3a — Create worktrees (from `$BASE`, no extra branch)
+```bash
+git worktree add -b handoff/task-xxx .worktrees/task-xxx $BASE
+# (omit -b if branch already exists)
+```
+
+### 3b — Run tasks in parallel (one agent/session per task)
+
+**Claude Code — MANDATORY, do this before anything else in this wave:** call the Agent tool once per task **in the current batch** (in parallel, at most `handoff.maxParallelAgents`), each with `subagent_type: "feature-implementer"` (omp: the `task` tool with `agent: "feature-implementer"`, likewise invoked once per task in the batch, not once per wave). Do NOT implement the tasks yourself in the current session — this step is contracted to the code tier (sonnet/unic-code), which only the spawned agent's frontmatter model guarantees.
+
+Each spawned agent works independently in its own worktree — **NO git commit, NO git add**:
+
+```
+Read docs/AI_HANDOFF/tasks/TASK-xxx.md
+Read the SPEC.md sections named in the task's `Spec references` — the spec is the contract;
+the task file is the slice. If they disagree, implement the spec and note it in the task's
+## Discussion.
+
+TDD — mandatory:
+  1. Write tests from §Test Cases
+     cd .worktrees/task-xxx && <test command>
+     Confirm RED — paste the actual failing output, don't just assert it happened
+     (immediately GREEN → test is wrong — flag this)
+  2. Implement → run → confirm GREEN
+  3. Run §Verification Commands inside the worktree:
+     cd .worktrees/task-xxx && <each verification command>
+     Paste full output.
+
+DO NOT run: git add, git commit, git push — leave files as-is in worktree.
+
+Executor Report (append to task file — do NOT touch INDEX.md):
+  ## Executor Report
+  EXECUTOR_TOOL: <tool>
+  EXECUTOR_MODEL: <exact model ID — mandatory>
+  EXECUTOR_SUBAGENT: <name or "-">
+  RED_OUTPUT: <paste the actual failing-test output from step 1 — a claim like
+               "confirmed" without pasted output is not acceptable>
+  Verification Output: <paste>
+  Status: PASS | FAIL
+  Note: <issues or "none">
+
+Then RETURN TO THE ORCHESTRATOR AT MOST 10 LINES, in exactly this shape:
+  TASK: TASK-xxx
+  STATUS: PASS | FAIL
+  EXECUTOR_MODEL: <exact model ID>
+  FILES: <comma-separated changed paths>
+  RED: confirmed | not-confirmed
+  VERIFY: <n> commands, all pass | <first failing command + one-line reason>
+  NOTE: <one line or "none">
+
+Do NOT repeat RED_OUTPUT or verification logs in the returned message. They are already on
+disk in the task file, which is where the reviewer reads them from. Pasting them back a
+second time is what blows up the orchestrator's context window and kills the run mid-wave.
+```
+
+> **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** open each task in a separate session with the code model.
+
+### 3c — Orchestrator: land each task's work (task-scoped, receipt-backed)
+
+Landing uses the shared helper, never an ad-hoc cp loop. `land-worktree.mjs` snapshots
+the source worktree's FINAL content relative to the immutable `$BASE` — committed
+milestone, staged, unstaged and nonignored untracked changes, with deletions, rename
+origins and binary / executable / symlink semantics — and applies that exact delta to the
+destination. It refuses (exit 2, no mutation, no receipt) on a dirty destination, a
+target-path untracked collision, an out-of-scope change or identity drift.
+
+For each task that reported back:
+
+**PASS + EXECUTOR_MODEL present:**
+```bash
+TASK="TASK-xxx"
+WORKTREE=".worktrees/task-xxx"
+
+# Scope file: exact task-approved target paths (both rename endpoints). Written
+# outside the source worktree AND outside the target set.
+cat > ".worktrees/$TASK-scope.json" <<JSON
+{
+  "schemaVersion": 1,
+  "taskId": "$TASK",
+  "baseCommit": "$BASE",
+  "sourceRoot": "$(git -C "$WORKTREE" rev-parse --show-toplevel)",
+  "destinationRoot": "$(git rev-parse --show-toplevel)",
+  "sourceHead": "$(git -C "$WORKTREE" rev-parse HEAD)",
+  "destinationHead": "$(git rev-parse HEAD)",
+  "targetPaths": ["<each approved path>"]
+}
+JSON
+
+node .claude/ukit/index/land-worktree.mjs \
+  --scope ".worktrees/$TASK-scope.json" \
+  --receipt "docs/AI_HANDOFF/benchmark/$TASK-landing.json"
+# exit 0 → landed; exit 2 → refused (untouched); exit 1 → apply/receipt failure.
+
+# update INDEX.md: status → pending_review
+```
+
+**FAIL:**
+```bash
+# No landing for a FAIL report — retain the worktree and branch as recovery evidence.
+# update INDEX.md: status → blocked
+```
+
+**EXECUTOR_MODEL missing:**
+```bash
+# No model attestation → no landing authority. Retain the worktree and branch.
+# update INDEX.md: status → needs_executor_report
+```
+
+**Orchestrator writes INDEX.md** — agents never touch INDEX directly.
+Worktree/branch removal is a separate, receipt-gated step (TASK-C97-010) — never an
+unconditional `--force`/`-D` sitting next to the landing.
+
+### 3d — Wave boundary: commit + context checkpoint
+
+A wave boundary is the only safe place to shed context, because everything of value is
+already on disk (task files hold the full logs, git holds the code). Do all four, in order:
+
+1. **Checkpoint the code** — one commit per wave, so every wave is independently revertible:
+   ```bash
+   git add -A && git commit -m "handoff: wave <N> — TASK-00x, TASK-00y"
+   ```
+   Do not push. `/ukit:handoff-review` owns that decision.
+
+2. **Update the run cursor** — rewrite `docs/AI_HANDOFF/RUN.md` with `Cursor: wave <N> done`,
+   `Next: wave <N+1>` (or `Step 4` if that was the last wave).
+
+3. **Collapse the wave in working memory.** From here on, refer to the finished wave only by
+   its one-line-per-task summary. Do not re-read task files, restate executor reports, or
+   quote earlier diffs. The reviewer reads what it needs from disk itself.
+
+4. **Continue.** If a UKit context warning has fired, say one line —
+   `context checkpoint: wave <N> collapsed` — and start the next wave anyway. Do not ask for
+   `/compact` here. If the session ends regardless, `RUN.md` plus the `SessionStart` resume
+   hook bring the run back to exactly this point.
+
+Then create the next wave's worktrees from `$BASE` and repeat 3a–3c.
+
+## Step 4 — Finalize: verify cleanup
+
+All waves complete. Verify:
+
+```bash
+git worktree list          # must show only main worktree
+git branch | grep handoff  # must be empty
+git log --oneline -n 10    # one commit per wave
+git status                 # clean, or only trailing edits from the last wave
+```
+
+All changes are committed as **one commit per wave on `$BASE`**, nothing pushed. No branches
+or worktrees remain. Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`.
+
+## Step 5 — Report
+
+```
+Wave summary:
+  Wave 1: TASK-001 [pending_review], TASK-002 [blocked]
+  Wave 2: TASK-003 [pending_review]
+Commits: <K> wave commits on <BASE>, not pushed
+All worktrees and branches removed.
+Blocked (needs you): <TASK-xxx — one-line reason> | none
+```
+
+**Next:** switch to strong model → `/ukit:handoff-review`
+
+If this session is now heavy, this is the right moment to `/compact` — the wave commits,
+`INDEX.md` and `RUN.md` hold all the state the review phase needs. Suggest it here, at the
+command boundary, never inside a wave.

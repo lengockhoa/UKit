@@ -673,43 +673,98 @@ function main() {
       }
     }
 
-    const written = [];
-    for (const img of selected) {
-      const markerPath = path.join(markerDir, `pending-${img.sha}.json`);
-      const marker = { sha: img.sha, mediaType: img.mediaType, ts: Date.now(), sessionId };
+    // Idempotent unread pending (SPEC FR-M5-001/002 §7):
+    // an existing pending-<sha>.json is UNREAD AUTHORITY — it is never overwritten,
+    // refreshed (no new ts), or reported as newly armed. Creation is EXCLUSIVE
+    // (`wx`), so a concurrent sweep cannot double-arm the same sha: the loser gets
+    // EEXIST and reports alreadyPending instead of NEW.
+    const newlyArmed = [];
+    const alreadyPending = [];
+    const pendingDiagnostics = [];
+
+    // Does the marker already exist? Never throws. An unreadable/corrupt body is
+    // retained byte-identically and surfaced as a bounded diagnostic — it can never
+    // be repaired into a fresh arm, and it never fabricates an analyzed receipt.
+    const inspectExistingMarker = (markerPath, sha) => {
       try {
-        fs.writeFileSync(markerPath, JSON.stringify(marker));
-        written.push({ sha: img.sha, path: markerPath, mediaType: img.mediaType, bytes: 0 });
+        fs.readFileSync(markerPath);
       } catch (err) {
+        if (err && err.code === 'ENOENT') return false;
+        // EACCES / EISDIR / anything else: the marker may well exist but we cannot
+        // verify it. Preserve the bytes, diagnose, and do NOT re-arm.
+        pendingDiagnostics.push({ sha, code: 'pending-marker-corrupt' });
+        process.stderr.write(`ukit-vision: pending marker corrupt sha=${sha} retained\n`);
+        return true;
+      }
+      // The bytes exist. A body that is not valid JSON is a half-write: retained and
+      // diagnosed, still not NEW (the sha identity comes from the current input).
+      let corrupt = false;
+      try {
+        JSON.parse(fs.readFileSync(markerPath, 'utf8'));
+      } catch {
+        corrupt = true;
+      }
+      if (corrupt) {
+        pendingDiagnostics.push({ sha, code: 'pending-marker-corrupt' });
+        process.stderr.write(`ukit-vision: pending marker corrupt sha=${sha} retained\n`);
+      }
+      return true;
+    };
+
+    const armMarker = (entry, marker) => {
+      const markerPath = path.join(markerDir, `pending-${entry.sha}.json`);
+      const receipt = { ...entry, path: markerPath, bytes: 0 };
+      if (inspectExistingMarker(markerPath, entry.sha)) {
+        alreadyPending.push(receipt);
+        return;
+      }
+      try {
+        fs.writeFileSync(markerPath, JSON.stringify(marker), { flag: 'wx' });
+        newlyArmed.push(receipt);
+      } catch (err) {
+        if (err && err.code === 'EEXIST') {
+          // Lost the exclusive-create race (or a marker appeared between the read
+          // and the write): the winner owns the NEW report, we report alreadyPending.
+          alreadyPending.push(receipt);
+          return;
+        }
         process.stderr.write(`extract-image: failed to write marker ${markerPath}: ${err.message}\n`);
       }
+    };
+
+    for (const img of selected) {
+      armMarker(
+        { sha: img.sha, mediaType: img.mediaType },
+        { sha: img.sha, mediaType: img.mediaType, ts: Date.now(), sessionId },
+      );
     }
     for (const ref of refs) {
-      const markerPath = path.join(markerDir, `pending-${ref.sha}.json`);
-      const marker = {
-        sha: ref.sha,
-        mediaType: ref.mediaType,
-        ts: Date.now(),
-        sessionId,
-        source: ref.source,
-        ref: ref.value,
-      };
-      try {
-        fs.writeFileSync(markerPath, JSON.stringify(marker));
-        written.push({ sha: ref.sha, path: markerPath, mediaType: ref.mediaType, bytes: 0, source: ref.source, ref: ref.value });
-      } catch (err) {
-        process.stderr.write(`extract-image: failed to write marker ${markerPath}: ${err.message}\n`);
-      }
+      armMarker(
+        { sha: ref.sha, mediaType: ref.mediaType, source: ref.source, ref: ref.value },
+        {
+          sha: ref.sha,
+          mediaType: ref.mediaType,
+          ts: Date.now(),
+          sessionId,
+          source: ref.source,
+          ref: ref.value,
+        },
+      );
     }
     pruneMarkerDirs(outDir);
     // images[] invariant: marker receipts (bytes: 0, .json path) NEVER belong
     // here — they live in pendingMarkers[]. images[] is the materialized-only
     // shape; detect/mark-pending mode keeps it empty by definition.
+    // imageCount/pendingMarkers[] count NEWLY ARMED markers only; an input whose
+    // marker already existed is reported in the additive alreadyPending[] so the
+    // router can stay silent without the local ref reading as unresolved.
     printResult(opts, {
-      imageCount: written.length,
+      imageCount: newlyArmed.length,
       sessionId,
       images: [],
-      pendingMarkers: written,
+      pendingMarkers: newlyArmed,
+      alreadyPending,
+      pendingDiagnostics,
       alreadyAnalyzed,
     });
     return;

@@ -1,0 +1,58 @@
+TAP version 13
+# Subtest: 1: same unread cumulative image is alreadyPending, not NEW, on the second sweep
+ok 1 - 1: same unread cumulative image is alreadyPending, not NEW, on the second sweep
+  ---
+  duration_ms: 61.368375
+  type: 'test'
+  ...
+# Subtest: 2: unread already-pending local ref gets no NEW hint and no unresolved warning
+ok 2 - 2: unread already-pending local ref gets no NEW hint and no unresolved warning
+  ---
+  duration_ms: 162.018792
+  type: 'test'
+  ...
+# Subtest: 3: a distinct new image arms exactly one new marker and leaves old pending intact
+ok 3 - 3: a distinct new image arms exactly one new marker and leaves old pending intact
+  ---
+  duration_ms: 45.833125
+  type: 'test'
+  ...
+# Subtest: 4: concurrent same-sha creators produce exactly one NEW, the rest alreadyPending
+ok 4 - 4: concurrent same-sha creators produce exactly one NEW, the rest alreadyPending
+  ---
+  duration_ms: 87.614209
+  type: 'test'
+  ...
+# Subtest: 5: corrupt pending marker is retained byte-identical with a bounded diagnostic
+ok 5 - 5: corrupt pending marker is retained byte-identical with a bounded diagnostic
+  ---
+  duration_ms: 44.014667
+  type: 'test'
+  ...
+# Subtest: 6: permission-failed marker surfaces a bounded diagnostic, no false success
+ok 6 - 6: permission-failed marker surfaces a bounded diagnostic, no false success
+  ---
+  duration_ms: 44.203042
+  type: 'test'
+  ...
+# Subtest: 7: validated analyzed receipt still suppresses, and empty input stays silent
+ok 7 - 7: validated analyzed receipt still suppresses, and empty input stays silent
+  ---
+  duration_ms: 64.72825
+  type: 'test'
+  ...
+# Subtest: 8: template and installed extractor/hook twins are byte-identical
+ok 8 - 8: template and installed extractor/hook twins are byte-identical
+  ---
+  duration_ms: 0.283791
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 8
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 545.058042

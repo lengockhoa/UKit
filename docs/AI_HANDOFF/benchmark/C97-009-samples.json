@@ -1,0 +1,94 @@
+{
+  "task": "TASK-C97-009",
+  "specReferences": "docs/AI_HANDOFF/MODULE04-SPEC.md FR-M4-001/004 §6/§7/§8",
+  "harness": "Matched before/after on identical disposable Git fixtures (common repo + linked source/destination worktrees). BEFORE = the shipped 3c cp loop (bash, verbatim `git diff --name-only` + `ls-files --others` + cp). AFTER = land-worktree.mjs --scope/--receipt. Destination reset to base before every sample; one unrecorded warmup per side, then five recorded samples. elapsedMs around spawnSync; bytes UTF-8 via Buffer.byteLength.",
+  "harnessSelfClean": "Unique scratch under gitignored os.tmpdir(); all fixtures are disposable copies, never the canonical repo. The scratch tree is removed in a finally block.",
+  "samplesPerSide": 5,
+  "warmup": true,
+  "fixture": "committed milestone + staged + unstaged + nonignored untracked + deletion + rename (--no-renames) + space/newline/literal-backslash names; every path an approved target.",
+  "operations": {
+    "land-complete-delta": {
+      "before": {
+        "elapsedMs": [
+          34.885,
+          35.299,
+          34.643,
+          35.187,
+          43.063
+        ],
+        "stdoutBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "exit": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "incomplete:committed+staged+deleted+newlineName+backslashName"
+      },
+      "after": {
+        "elapsedMs": [
+          270.381,
+          264.681,
+          274.785,
+          263.704,
+          279.395
+        ],
+        "stdoutBytes": [
+          367,
+          367,
+          367,
+          367,
+          367
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "exit": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "complete"
+      },
+      "summary": {
+        "beforeMedianMs": 35.187,
+        "afterMedianMs": 270.381,
+        "beforeMaxMs": 43.063,
+        "afterMaxMs": 279.395
+      }
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "24.2.0",
+    "node": "v22.22.1",
+    "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)",
+    "git": "git version 2.39.5 (Apple Git-154)"
+  },
+  "summary": {
+    "worstMedianDeltaMs": 235.194,
+    "worstMedianDeltaPct": 668.41,
+    "fr003Trigger": "reviewer explanation required"
+  },
+  "interpretation": "Before: the cp loop lands an INCOMPLETE result (incomplete:committed+staged+deleted+newlineName+backslashName) — committed/staged work, the deletion, the rename and delimiter-sensitive names are lost. After: the helper lands the COMPLETE base-relative delta (complete). The added work is the complete-landing guarantee (isolated-index snapshot + binary full-index diff + preflight + exact verification + receipt)."
+}
