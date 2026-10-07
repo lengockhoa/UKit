@@ -1,0 +1,25 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/docContracts.test.js tests/core/agentRuntime/contract.test.js tests/consistency/docRegistry.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+ ✓ tests/core/agentRuntime/contract.test.js (72 tests) 9ms
+ ✓ tests/consistency/docRegistry.test.js (14 tests) 1150ms
+   ✓ docRegistry — coverage (SPEC §7.2, FR-001) > every .md under root, docs/, and template_project/ is classified 1055ms
+ ✓ tests/consistency/docContracts.test.js (30 tests) 4090ms
+   ✓ docContracts — report contract (SPEC §8) > returns { checks, summary } with the seven v1 rule ids 1160ms
+   ✓ docContracts — happy path on the real repo > runDocContractChecks({rootDir: repo}) reports zero errors 703ms
+   ✓ docContracts — budgets check > live repo: every registry budgeted file satisfies max_lines 793ms
+   ✓ docContracts — dead-docs check (DOC-303 / FR-005..006) > live repo: dead-docs reports no orphan under docs/ or root *.md 691ms
+   ✓ docContracts — templates check (FR-013) > both _TEMPLATE.md copies declare the 4-field Executor Report header 695ms
+
+ Test Files  3 passed (3)
+      Tests  116 passed (116)
+   Start at  23:21:21
+   Duration  4.32s (transform 55ms, setup 0ms, collect 125ms, tests 5.25s, environment 0ms, prepare 107ms)
+
+Done in 5.03s.
+PASS extra boundary: AGENTS.md remains enforced
+PASS extra boundary: both worktree-name lookalikes remain enforced
+PASS extra boundary: unrelated canonical link walker does not prune
+PASS disposable fixture unchanged; no real checkout touched
