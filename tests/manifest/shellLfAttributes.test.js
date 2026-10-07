@@ -51,8 +51,8 @@ describe('shell LF attributes', () => {
 
   it('changelog and docs describe the fix', () => {
     const changelog = read('CHANGELOG.md');
-    const firstHeading = changelog.match(/^## .*$/m)[0];
-    expect(firstHeading).toMatch(/^## (Unreleased \(3\.4\.22\)|3\.4\.22 - \d{4}-\d{2}-\d{2})$/);
+    const firstHeading = changelog.match(/^## (Unreleased \(3\.4\.22\)|3\.4\.22 - \d{4}-\d{2}-\d{2})$/m)?.[0];
+    expect(firstHeading).toBeTruthy();
     const rest = changelog.slice(changelog.indexOf(firstHeading) + firstHeading.length);
     const section = rest.slice(0, rest.search(/^## /m) === -1 ? undefined : rest.search(/^## /m));
     for (const needle of ['spawn-unavailable', 'UKIT_BASH_BIN', 'Git for Windows']) {

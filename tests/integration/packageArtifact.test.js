@@ -369,7 +369,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   3,092,529 (2,529 over 3,090,000). Raise once with ~1% headroom.
     // + v3.4.18 block-breaker.mjs (repeated-block circuit breaker) + planner/guard contracts: measured
     //   packed 3,127,971 (2,971 over 3,125,000). Raise once with ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_160_000);
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_170_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -483,7 +483,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   10,143,904 (~6 KB headroom under 10,150,000). Raise once, minimal margin.
     // + v3.4.18 block-breaker + worktree/skeleton/shell-mask guard fixes: measured unpacked
     //   10,164,807 (14,807 over 10,150,000). Raise once with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_270_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_290_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

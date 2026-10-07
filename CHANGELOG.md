@@ -2,6 +2,21 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.23 - 2026-10-08
+
+**Core hook/gate reliability repairs** (C97; each backed by baseline RED, GREEN and independent different-model review).
+- `stale-spec-check`: containment errors for external/traversal targets are caught at the checker boundary instead of crashing the hook chain.
+- `hook-chain-runner`: bounded failure provenance and diagnostics while staying fail-closed.
+- `docContracts`: `checkRenderVars` and `collectScannableDocs` prune isolated worktree checkouts; the walk skips `node_modules` and breaks symlink cycles by realpath (live-repo contract check 12.4s -> 0.3s).
+- Handoff intent: exact command-suffix boundary, `handoff-implement` recognized, torn newest JSONL entry yields unknown instead of an older opposite intent; `handoff-create`-owned runs stay planning-only through Stop/resume.
+- `protect-files`: backslash path spellings get the same protection as slash paths.
+- `land-worktree`: complete base-relative copy-back (committed, staged, deleted, renamed, newline paths).
+- `cleanup-task-worktree`: receipt-gated, recoverable cleanup with source/destination authority containment; no forced removal.
+- Vision: already-pending unread image is idempotent; a corrupt pending marker is retained with a diagnostic.
+- `output-compression`: a subagent's raw tool output no longer charges the parent's compact-pressure session (hard-cap gates unchanged).
+- Not included: shell create-scope detection (TASK-C97-007) and decision-log lock reclaim (TASK-C97-013) failed final review and were reverted to the 3.4.22 behavior.
+- Packed-artifact size cap raised 3.16 MB -> 3.17 MB.
+
 ## 3.4.22 - 2026-10-07
 
 **Windows: `.sh` hooks no longer deny every Edit/Write/Bash.**
