@@ -1,0 +1,1977 @@
+yarn run v1.22.22
+$ vitest run
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > continues install when the optional packaged .gitignore template is missing
+[UKit] Warning: user-layer seeding skipped — ENOENT: no such file or directory, open '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-integ-install-RwQaqX/manifests/platform.user.yaml'
+
+ ✓ tests/index/indexing.test.js (83 tests) 4953ms
+   ✓ refresh discovery snapshot reuse > costs two Git invocations for a changed-source refresh instead of four 444ms
+   ✓ refresh discovery snapshot reuse > rejects a discovery snapshot from another root or schema version and rediscovers once 356ms
+   ✓ index artifact integrity (C92-B) > serializes overlapping builders so they cannot publish a mixed artifact set 1555ms
+ ✓ tests/hooks/ompHookBridge.test.js (123 tests) 5307ms
+   ✓ case 6: real omp v17.4.2 event and exec contracts > hook-chain-runner reads a @path payload file and feeds it to the chain scripts 417ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > regression: a child emitting 3 MiB is classified output-overflow, not killed/timeout, and its stdout is dropped 380ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > edge: six children near the per-child limit stop at the explicit global ceiling, not n x child 1532ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > happy (real runner): a fast six-script chain keeps order, ok kinds, and the 16s ceiling budget 850ms
+   ✓ TASK-018: output overflow taxonomy and chain ceiling > review finding 1: a configured long chain budget raises the bridge exec timeout too, so the runner is never killed mid-chain 633ms
+   ✓ TASK-031: OMP bridge payload transport — O(1) critical path and classified integrity > regression: a request with thousands of stale payload files never synchronously scans the payloads directory 450ms
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > does not replace a previously managed pptx ooxml directory when it also contains an untracked empty subdirectory
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-integ-install-WZrlPR/.claude/skills/pptx/ooxml — exists as a real directory (possible user content). Remove it manually if intended.
+
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > does not replace an empty real pptx ooxml directory on reinstall when ownership is ambiguous
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-integ-install-VuuARJ/.claude/skills/pptx/ooxml — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/index/taskRouting.test.js (98 tests) 1512ms
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit impact analysis ended without a mutation. A completed impact map with no warranted change is valid; report the findings and whether a follow-up edit is needed. Do not claim any fix without write and verification evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit completion gate: missing verification-evidence. This mode does not auto-continue; tell the user what is unfinished.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit stopped automatic recovery: write denied
+[ukit-completion] UKit completion gate: this route carries no completion evidence to verify, so the stop released without checking unfinished work. Send the task again in a new message to re-route it with a completion contract.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: write-evidence, verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: write-evidence, verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+ ✓ tests/hooks/executionLedgerCli.test.js (98 tests) 9963ms
+   ✓ execution-ledger CLI runs under a symlinked project root > explicit vibecode continues beyond the normal continuation cap 358ms
+   ✓ ledger lock waits stay under the hook child budget > journals evidence fail-closed inside 4s when the lock is held, then reconciles on the next acquired lock 1223ms
+   ✓ vibecode liveness circuit breaker (CLI end to end) > an evidence-free vibecode loop gets the final notice, then a loud capped release 845ms
+   ✓ vibecode liveness circuit breaker (CLI end to end) > a rotating replay loop across more than MAX_RECEIPTS targets still trips the breaker 2620ms
+ ✓ tests/hooks/autoPermissionHooks.test.js (39 tests) 10865ms
+   ✓ auto-allow-bash hook > does not mint rules for wrapper executables or their operands 710ms
+   ✓ auto-allow-bash hook > invokes node exactly once when an existing safe allow rule contains wildcard characters 374ms
+   ✓ auto-allow-bash hook > keeps every allow rule and usage record under concurrent invocations 690ms
+   ✓ auto-allow-bash hook > does not reclaim a stale-looking permission lock owned by a live process 1334ms
+   ✓ auto-prune-bash hook > does not reclaim a stale-looking permission lock owned by a live process 1283ms
+   ✓ verification-guard hook > keeps the event loop live under a contended lock so the self-deadline still fires 1279ms
+   ✓ verification-guard hook > gives up at the short slice on a live-owner lock and skips the unlocked persist (TASK-028 fail-closed) 1279ms
+   ✓ verification-guard hook > preload really blocks hook-authored sync fs calls (fixture self-check) 1205ms
+stdout | tests/cli/memoryCommand.test.js > runMemory > forgets a session memory item by id
+[UKit] Forgot session:s1.
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > runs a manual hygiene pass that supersedes conflicting decisions and archives sessions
+[UKit] Ran hygiene for project demo-project.
+[UKit]   conventions=0, decisions=2, sessions=0
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > lists pending derived_facts via `memory list --pending` post-migration
+v1-42ad4fa86ebfd36c23399b13c644b1c31b3197df [project_rule/user/active] — quality > token
+v1-885518225ea643c764f28ce1c2c4999152e98a52 [derived_fact/user/active] — response_style = concise
+v1-2e3b0f45265b8354fb9c846d9cd4333663dc6521 [project_rule/demo-project/active] — small diffs
+v1-28a402543f7407bf6aadc626fabc668f81139c50 [project_rule/demo-project/active] — quality first
+v1-3cb86c85cfd055e808f701dceea4cc01ddb9f7ec [derived_fact/demo-project/active] — Use PostgreSQL — ACID
+v1-6374e789e505d19c05e86637592fa07ca0593a5c [derived_fact/demo-project/active] — Installer + adapters
+v1-8ea6fa0e71d8809a5265aa4b4129778e37b8c86f [derived_fact/demo-project/active] — node
+v1-7f9e5e2f2d8541a3758fce8a9321477f3d2b022a [episode/demo-project/active] — Implement status command — outcome: done — added status
+mem_9d0aca683545 [derived_fact/demo-project/active] — Use ControlInput instead of raw <input>
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > v2 show prints a record and errors on an unknown id
+v1-42ad4fa86ebfd36c23399b13c644b1c31b3197df [project_rule/user/active] — quality > token
+v1-885518225ea643c764f28ce1c2c4999152e98a52 [derived_fact/user/active] — response_style = concise
+v1-2e3b0f45265b8354fb9c846d9cd4333663dc6521 [project_rule/demo-project/active] — small diffs
+v1-28a402543f7407bf6aadc626fabc668f81139c50 [project_rule/demo-project/active] — quality first
+v1-3cb86c85cfd055e808f701dceea4cc01ddb9f7ec [derived_fact/demo-project/active] — Use PostgreSQL — ACID
+v1-6374e789e505d19c05e86637592fa07ca0593a5c [derived_fact/demo-project/active] — Installer + adapters
+v1-8ea6fa0e71d8809a5265aa4b4129778e37b8c86f [derived_fact/demo-project/active] — node
+v1-7f9e5e2f2d8541a3758fce8a9321477f3d2b022a [episode/demo-project/active] — Implement status command — outcome: done — added status
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > v2 promote flips derived_fact → project_rule with promoted-from provenance, and is a no-op on rules
+v1-42ad4fa86ebfd36c23399b13c644b1c31b3197df [project_rule/user/active] — quality > token
+v1-885518225ea643c764f28ce1c2c4999152e98a52 [derived_fact/user/active] — response_style = concise
+v1-2e3b0f45265b8354fb9c846d9cd4333663dc6521 [project_rule/demo-project/active] — small diffs
+v1-28a402543f7407bf6aadc626fabc668f81139c50 [project_rule/demo-project/active] — quality first
+v1-3cb86c85cfd055e808f701dceea4cc01ddb9f7ec [derived_fact/demo-project/active] — Use PostgreSQL — ACID
+v1-6374e789e505d19c05e86637592fa07ca0593a5c [derived_fact/demo-project/active] — Installer + adapters
+v1-8ea6fa0e71d8809a5265aa4b4129778e37b8c86f [derived_fact/demo-project/active] — node
+v1-7f9e5e2f2d8541a3758fce8a9321477f3d2b022a [episode/demo-project/active] — Implement status command — outcome: done — added status
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > v2 stale marks a record stale
+v1-42ad4fa86ebfd36c23399b13c644b1c31b3197df [project_rule/user/active] — quality > token
+v1-885518225ea643c764f28ce1c2c4999152e98a52 [derived_fact/user/active] — response_style = concise
+v1-2e3b0f45265b8354fb9c846d9cd4333663dc6521 [project_rule/demo-project/active] — small diffs
+v1-28a402543f7407bf6aadc626fabc668f81139c50 [project_rule/demo-project/active] — quality first
+v1-3cb86c85cfd055e808f701dceea4cc01ddb9f7ec [derived_fact/demo-project/active] — Use PostgreSQL — ACID
+v1-6374e789e505d19c05e86637592fa07ca0593a5c [derived_fact/demo-project/active] — Installer + adapters
+v1-8ea6fa0e71d8809a5265aa4b4129778e37b8c86f [derived_fact/demo-project/active] — node
+v1-7f9e5e2f2d8541a3758fce8a9321477f3d2b022a [episode/demo-project/active] — Implement status command — outcome: done — added status
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > v2 stale marks a record stale
+[UKit] Marked v1-42ad4fa86ebfd36c23399b13c644b1c31b3197df as stale.
+
+stdout | tests/cli/memoryCommand.test.js > runMemory > promote creates MEMORY.md when absent (ENOENT → empty base)
+[UKit] promoted: 0 records → docs/MEMORY.md
+
+ ✓ tests/cli/memoryCommand.test.js (59 tests) 12252ms
+   ✓ runMemory > lists shared memory items 394ms
+   ✓ runMemory > skips corrupt memory files and warns with their paths 879ms
+   ✓ runMemory > forgets a session memory item by id 591ms
+   ✓ runMemory > exports full memory as JSON 389ms
+   ✓ runMemory > recalls a compact previous-context block for a task 356ms
+   ✓ runMemory > creates a pending candidate through the propose subcommand alone 412ms
+   ✓ runMemory > records category and project on a proposed candidate 391ms
+   ✓ runMemory > approves a pending pattern candidate into project conventions 448ms
+   ✓ runMemory > rejects a pending pattern candidate without touching conventions 673ms
+   ✓ runMemory > approves a pending pattern candidate in a non-current project via --project 772ms
+   ✓ runMemory > memory learn --apply writes pending derived_fact records with meta.legacyStatus pending + meta.signature 380ms
+   ✓ runMemory > memory learn --apply is idempotent — second run reports duplicates, records unchanged 412ms
+   ✓ runMemory > search prints id — snippet [tag] (kind:locator) for evidenced v2 records 375ms
+   ✓ memory promote > is idempotent — two runs produce identical file bytes 387ms
+   ✓ memory promote > creates docs/MEMORY.md containing only the block when missing 361ms
+   ✓ memory promote > skips records whose mem:<id> already appears outside the block, excludes migrated + pending 343ms
+   ✓ memory episode > resolves session by --session flag, then UKIT_SESSION_ID, then most-recent ledger 421ms
+ ✓ tests/hooks/reinjectContextHook.test.js (31 tests) 4120ms
+   ✓ reinject-context hook > injects previous context from shared memory and records compact runtime metrics 358ms
+   ✓ reinject-context hook > honors memory.maxInjectionTokens inside [160, 640] and clamps outside it 500ms
+ ✓ tests/core/runtimeConfig.test.js (84 tests) 76ms
+stderr | tests/cli/doctorCommand.test.js > runDoctor --conformance > prints no conformance lines when the flag is absent
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > passes when the shared ukit runtime is healthy
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > prints a skill word-count report when --skills is passed
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > omits the skill word-count report when --skills is not passed
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > prints the unattended-mode section with the approvalMode check line
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > a failing install-repairable unattended check drives exitCode 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > an advisory unattended failure (degraded guard) does not drive exitCode
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > permission report > --json emits {permissions:{declared,effective,hosts,failures}} and exits 0 clean
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > permission report > --permissions prints the full host table section
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > permission report > reachable prompt under unattended → --json failures + exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+(node:78630) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stderr | tests/cli/doctorCommand.test.js > runDoctor > permission report > unrendered {{ token in rendered artifact → FAIL + exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --gateway with unreachable localhost URL prints ✗ and leaves process.exitCode unchanged
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --gateway never escapes to a non-seeded origin (env-leak regression)
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > fails when WORKLOG exceeds line budget
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --gateway profile resilience scan (advisory) > prints per-file scan lines for compliant profiles and leaves exit code untouched
+[UKit] Ignoring project-managed key "version" in user-level config (~/.ukit/storage/config.json).
+[UKit] Ignoring project-managed key "agent" in user-level config (~/.ukit/storage/config.json).
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --gateway profile resilience scan (advisory) > warns with path + missing key + docs pointer, still advisory (exit code untouched)
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --gateway profile resilience scan (advisory) > prints a none-scanned advisory line when no profile dir exists, exit code untouched
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > passes all §14 checks on a healthy install
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > missing file → install-repairable, Run ukit install, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > missing hook wrapper → install-repairable, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > unwired settings → install-repairable, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > missing runtime module → install-repairable, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > oversized → owner-action with exact spec remedy, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > empty → owner-action with exact spec remedy, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > invalid-utf8 → owner-action with exact spec remedy, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > unsafe-type (symlink) → owner-action with exact spec remedy, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > secret-blocked → owner-action with exact spec remedy, exit 1
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > owner-action failures do not print install advice as the remedy
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > never leaks body, excerpt, or hash of file content — including secret-blocked
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > absent omp/Codex/OpenCode adapters produce no adapter failure lines
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > a present opencode.json surfaces as a warning row, never a failure
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > project-important typed checks > no opencode warning row when the file is absent
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --docs doc-contract checks > prints the doc-contract block and passes on a valid fixture
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --docs doc-contract checks > prints a skip advisory when no manifests/documentation.yaml exists
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor > --docs doc-contract checks > error-severity failure sets process.exitCode = 1 and prints a remedy
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor user layer > reports "not seeded" when ~/.ukit is absent and does not throw
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor user layer > reports present with config/playbook/memory counts
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor user layer > reports config: invalid for a malformed user config and continues
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor flight recorder > prints stage, segment counts, projection lag, and crash count on a seeded observability root
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor flight recorder > reports every disk-derived field unknown when the observability dir is absent
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor flight recorder > fails with a typed reason when the segment root is unwritable at stage!=off
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor flight recorder > does not probe writability when the recorder seam is off
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor flight recorder > warns on a stale projection stamp without failing the report
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > doctor flight recorder > --json includes a flight_recorder object with unknown-on-absent fields
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor codex surface (BL-008) > reports the advisory ceiling and probe-grounded capabilities on an installed surface
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor codex surface (BL-008) > reports "codex surface not installed" cleanly when .codex/ is absent
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor codex surface (BL-008) > reports a broken .codex/agents symlink without failing the run
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > FR-025 doctor robustness > W2-A02: a POSIX 600-line WORKLOG with trailing newline passes
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > FR-025 doctor robustness > W2-A02: a 601-line WORKLOG still fails the budget
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > FR-025 doctor robustness > W2-C3: corrupt .claude/settings.json exits with findings, not a stack trace
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor install ledger > a valid ledger still drives codex tracked-file inspection
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+stderr | tests/cli/doctorCommand.test.js > runDoctor install ledger > a missing ledger completes diagnostics without a typed corruption error
+[UKit] Removed stale 'opencode' agent entries from UKit runtime config — OpenCode is no longer supported.
+
+ ✓ tests/cli/doctorCommand.test.js (63 tests) 1293ms
+ ✓ tests/hooks/skillRouterHook.test.js (48 tests) 56416ms
+   ✓ skill-router hook > invalidates Claude skill-router reuse when shared previous context changes for the same prompt 315ms
+   ✓ skill-router hook > auto-routes frontend-vue, backend-api, and postgres skills from stack-specific prompt + file signals 467ms
+   ✓ skill-router hook > auto-routes webapp-testing, root-cause-tracing, and research when the prompt clearly asks for them 440ms
+   ✓ skill-router hook > auto-routes sql optimization, premium frontend design, and static canvas design skills from explicit prompts 450ms
+   ✓ skill-router hook > auto-routes executing-plans, file-organizer, pdf, and pptx from explicit task prompts 667ms
+   ✓ skill-router hook > auto-routes pdf-processing-pro and sharing-skills from explicit specialist prompts 313ms
+   ✓ skill-router hook > refreshes routing context on a no-skill prompt while preserving the routed completion context 304ms
+   ✓ skill-router hook > reuses the recent same-input route snapshot without recomputing indexed context 327ms
+   ✓ skill-router hook > reuses a recent non-last routed snapshot from cache when the same task returns later 475ms
+   ✓ skill-router hook > touches route-cache only once when reviving a non-last cached route 513ms
+   ✓ skill-router hook > routes release verification continuations as review-only and ignores legacy cache contracts 376ms
+   ✓ skill-router hook > persists a provisional completion contract before indexed-context resolution can time out 537ms
+   ✓ skill-router hook > ignores internal local command caveats with attributes instead of replacing the active route 609ms
+   ✓ skill-router hook > hook-path coverage on a route corpus: ≥90% receipts, detached latency (case 1) 44107ms
+stderr | tests/core/uninstall.test.js > uninstallUkit — install guard > P0: ignores malicious metadata entries outside managed prefixes
+[UKit] Skipping invalid uninstall paths from install metadata: [ 'src/unsafe.txt' ]
+
+stderr | tests/core/uninstall.test.js > uninstallUkit — install guard > P0: ignores malicious metadata entries outside managed prefixes
+[UKit] Skipping invalid uninstall paths from install metadata: [ 'src/unsafe.txt' ]
+
+stderr | tests/core/uninstall.test.js > uninstallUkit — ownership tracking (files list) > P0-1: link-type tracked entries use removeLinkOnly (preserves real dirs)
+[UKit] Warning: skipping tracked paths that now exist as real directories (possible user content). Remove them manually if intended: [
+  '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-uninstall-lRNq8d/.antigravity/skills'
+]
+
+stderr | tests/core/uninstall.test.js > uninstallUkit — metadata sanitization > P0: ignores managed-root directory entries (.claude/.codex/.antigravity) to prevent data loss
+[UKit] Skipping invalid uninstall paths from install metadata: [ '.claude', '.codex', '.antigravity' ]
+
+stderr | tests/core/uninstall.test.js > uninstallUkit — PROJECT_IMPORTANT.md preservation (TASK-045) > never deletes the source even when tracked metadata claims it
+[UKit] Skipping invalid uninstall paths from install metadata: [ 'PROJECT_IMPORTANT.md' ]
+
+stderr | tests/core/uninstall.test.js > uninstallUkit — legacy fallback recursive guard (W2-C5) > refuses recursive removal of a real directory at a file-shaped fallback path
+[UKit] Warning: skipping tracked paths that now exist as real directories (possible user content). Remove them manually if intended: [
+  '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-uninstall-HGHS5f/CLAUDE.md'
+]
+
+ ✓ tests/core/uninstall.test.js (66 tests) 151ms
+ ✓ tests/hooks/stopCoordinator.test.js (49 tests) 1703ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release 429ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: deadline path emits exactly one decision and never double-mutates watchdog state 429ms
+ ✓ tests/integration/packageArtifact.test.js (13 tests) 21334ms
+   ✓ release artifact smoke > keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane 1221ms
+   ✓ release artifact smoke > includes every file from package.json publish directories in npm pack output 856ms
+   ✓ release artifact smoke > ships readable regular files and executable entrypoints in the packed artifact metadata 847ms
+   ✓ release artifact smoke > can install a project from the packed artifact and run the shipped index/router helpers 3281ms
+   ✓ release artifact smoke > supports the default packed install path with codex adapter intact 1538ms
+   ✓ release artifact smoke > installs and routes the hidden DuraOne lane from the packed artifact on nested monorepo layouts 3881ms
+   ✓ release artifact smoke > ships all four Phase-9 PROJECT_IMPORTANT.md assets in the npm tarball 853ms
+   ✓ release artifact smoke > seeds PROJECT_IMPORTANT.md and wires the project-important hook from a packed install 1801ms
+   ✓ release artifact smoke > keeps owner edits to PROJECT_IMPORTANT.md byte-identical across a packed reinstall 2368ms
+   ✓ release artifact smoke > ships the omp bridge mapping for project-important.sh in a packed omp install 1619ms
+   ✓ release artifact smoke > installs the omp adapter from the packed artifact 1364ms
+   ✓ release artifact smoke > ships zero adapter-presets/opencode entries in the npm tarball 868ms
+   ✓ release artifact smoke > ships the memory modules and .mjs mirrors in the npm tarball 836ms
+ ✓ tests/core/outputCompression.test.js (27 tests) 317ms
+ ✓ tests/core/observability/support.test.js (38 tests) 140ms
+stderr | tests/index/indexCoreParity.test.js > index-core mirror parity: artifact integrity (C92-B) > names the artifactItemCounts mismatch on the mirror full-rebuild summary too
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 1, actual 2) — falling back to full rebuild
+
+ ✓ tests/index/indexCoreParity.test.js (28 tests) 691ms
+ ✓ tests/hooks/contextWindowGuard.test.js (61 tests) 4173ms
+ ✓ tests/hooks/executionLedgerConcurrency.test.js (14 tests) 9104ms
+   ✓ TASK-027 ledger lock-timeout journal protocol > regression: lock timeout during an evidence write leaves main state untouched and journals the event once 1222ms
+   ✓ TASK-027 ledger lock-timeout journal protocol > edge: 16 concurrent writers reconcile without evidence loss or duplication 1263ms
+   ✓ TASK-027 ledger lock-timeout journal protocol > overflow: a full journal rejects new evidence without deleting unreconciled records 1204ms
+   ✓ TASK-027 ledger lock-timeout journal protocol > regression: a >128-event contention burst preserves every unreconciled receipt 1234ms
+   ✓ TASK-027 ledger lock-timeout journal protocol > edge: concurrent journal admission never exceeds the bounded producer capacity 1250ms
+   ✓ TASK-027 ledger lock-timeout journal protocol > edge: a malformed journal record is quarantined and reported while valid records continue 1219ms
+   ✓ TASK-003 F-4: journal-full still advances the continuation counter > regression: the sidecar RMW fails closed under a foreign sidecar lock — no unlocked write 1273ms
+ ✓ tests/core/memoryRetrieval.test.js (30 tests) 283ms
+stdout | tests/index/fixLoopEscalation.test.js > routeTask — fix-loop escalation end to end > case 1/7: two same-fingerprint failures → escalatedLane + laneDeepening receipt on the route record
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/fixLoopEscalation.test.js > routeTask — fix-loop escalation end to end > case 3 (route-level): different fingerprints do not trip — no escalatedLane
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/fixLoopEscalation.test.js > routeTask — fix-loop escalation end to end > no transcript → byte-identical route: no escalation fields at all
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/fixLoopEscalation.test.js > routeTask — fix-loop escalation end to end > exhaustion probe: same-fingerprint re-ask after escalation → blocked; different-fingerprint record → fresh escalate; blocked is terminal
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/index/fixLoopEscalation.test.js (24 tests) 627ms
+stdout | tests/index/unicDecision.test.js > route-task decision-plane shadow hook > stage=off: byte-identical route output, zero adapter invocation
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/unicDecision.test.js > route-task decision-plane shadow hook > stage=shadow: adapter runs, redacted decisions.tsv row is appended, route stays deterministic
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/unicDecision.test.js > route-task decision-plane shadow hook > endpoint down: typed failure receipts + deterministic fallback, route output identical
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/unicDecision.test.js > route-task decision-plane shadow hook > disagreeing shadow: decisionPlane is receipt-only, route fields untouched
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/unicDecision.test.js > route-task decision-plane shadow hook > slow endpoint: timeout cap fires, deterministic fallback used, route unblocked
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/index/unicDecision.test.js (23 tests) 4878ms
+   ✓ route-task decision-plane shadow hook > slow endpoint: timeout cap fires, deterministic fallback used, route unblocked 4050ms
+ ✓ tests/core/ensureGitignore.test.js (46 tests) 73ms
+ ✓ tests/core/agentRuntime/supervisor.test.js (20 tests) 830ms
+ ✓ tests/liveness/hangScenarios.test.js (20 tests) 5621ms
+   ✓ liveness scenarios: regression (formerly unbounded hook paths) > a hook that blows its deadline is reaped inside the scenario ceiling and classified hook-overrun 709ms
+   ✓ liveness scenarios: regression (formerly unbounded hook paths) > six serial hooks stay under the chain ceiling instead of scaling to 16-24s (H06) 2364ms
+   ✓ liveness scenarios: edge (grandchild ignores TERM) > no surviving PID remains after TERM→KILL escalation through the real process tree 707ms
+   ✓ liveness scenarios: edge (hung Git + symlink escape) > a hanging git is abandoned inside one bounded ceiling and classified index-deadline 1206ms
+   ✓ liveness scenarios: state (concurrent Stop/lock contention) > a contended lock inside its budget gives up typed and classifies lock-contention 452ms
+ ✓ tests/hooks/safePatchProtocol.test.js (20 tests) 1600ms
+ ✓ tests/hooks/sensitiveDataGuard.test.js (67 tests) 22589ms
+   ✓ sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep) > blocks reading pem / credentials / service account files 314ms
+   ✓ sensitive-data-guard.sh — secret file reads (PreToolUse Read/Grep) > allows reading .env placeholder variants (example/sample/template/dist) 480ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > allows normal commands 362ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > blocks protected files hidden by intra-word quote splicing 366ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > blocks dump verbs hiding inside $(…) and backtick substitution bodies 315ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > blocks substitution spans spliced mid-word onto a protected name 404ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > splits words the way the shell does — ${IFS} splice and quoted assignment space 396ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > denies compact command strings inside -c and eval operands 984ms
+   ✓ sensitive-data-guard.sh — bash command scanning (PreToolUse Bash) > still allows benign quoting, parameter expansion and substitutions 710ms
+   ✓ sensitive-data-guard.sh — shared scanner consumption (TASK-039) > yields verdicts identical to sensitive-value-scanner.mjs on a per-pattern corpus 895ms
+   ✓ sensitive-data-guard.sh — shared scanner consumption (TASK-039) > fails closed with no silent bypass when the scanner module is missing 380ms
+   ✓ sensitive-data-guard.sh — truncated payload salvage (TASK-003) > complete salvaged secret-dumping command (cat .env) -> blocked 2025ms
+   ✓ sensitive-data-guard.sh — truncated payload salvage (TASK-003) > complete salvaged benign command -> clean pass, not a refusal 2022ms
+   ✓ sensitive-data-guard.sh — truncated payload salvage (TASK-003) > complete salvaged Read of a secret file -> blocked 2025ms
+   ✓ sensitive-data-guard.sh — truncated payload salvage (TASK-003) > complete salvaged prompt containing a secret -> blocked 2024ms
+   ✓ sensitive-data-guard.sh — truncated payload salvage (TASK-003) > cut INSIDE the scanned field -> fail-closed refusal, never ask 2029ms
+   ✓ sensitive-data-guard.sh — truncated payload salvage (TASK-003) > unrecoverable tool_name on a truncated PreToolUse -> fail-closed refusal 2040ms
+ ✓ tests/core/observability/import.test.js (34 tests) 141ms
+ ✓ tests/core/gatewayProbe.test.js (22 tests) 26ms
+ ✓ tests/core/codeintel.test.js (32 tests) 1714ms
+ ✓ tests/index/indexDiscoveryLiveness.test.js (20 tests) 3096ms
+   ✓ index discovery liveness: one deadline (TASK-021) > caps total discovery at one ceiling when git hangs instead of 2 x 15s 1578ms
+   ✓ index discovery liveness: bounded stat concurrency (TASK-022) > never exceeds the configured stat limit across 1,000 candidates 549ms
+ ✓ tests/cli/indexTools.test.js (15 tests) 357ms
+ ✓ tests/core/agentRuntime/vmEngine.test.js (20 tests) 1214ms
+ ✓ tests/consistency/instructionRender.test.js (32 tests) 135ms
+ ✓ tests/consistency/docContracts.test.js (30 tests) 4181ms
+   ✓ docContracts — report contract (SPEC §8) > returns { checks, summary } with the seven v1 rule ids 944ms
+   ✓ docContracts — happy path on the real repo > runDocContractChecks({rootDir: repo}) reports zero errors 896ms
+   ✓ docContracts — budgets check > live repo: every registry budgeted file satisfies max_lines 795ms
+   ✓ docContracts — dead-docs check (DOC-303 / FR-005..006) > live repo: dead-docs reports no orphan under docs/ or root *.md 699ms
+   ✓ docContracts — templates check (FR-013) > both _TEMPLATE.md copies declare the 4-field Executor Report header 728ms
+(node:99050) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | tests/core/unattendedDoctor.test.js > B3 — placeholder strip before the template .omp/config.yml parse > case 3: `ukit doctor` writes no YAML warning to stderr
+[UKit] Doctor report
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Stack: frontend=✗, backendApi=✗, postgres=✗, typescript=✗
+[UKit] Providers: unic=✓, all=✓
+[UKit] Checks:
+[UKit]   ✓  Manifest loaded
+[UKit]   ✓  Templates directory
+[UKit]   ✗  UKit state directory
+[UKit]   ✗  .ukit/
+[UKit]   ✗  .ukit/README.md
+[UKit]   ✗  .ukit/storage/config.json
+[UKit]   ✗  Runtime config valid
+[UKit]   ✗  .ukit/storage/cache/prompt-cache.json
+[UKit]   ✗  .ukit/storage/cache/compact-history.json
+[UKit]   ✗  .ukit/storage/cache/compact-pressure.json
+[UKit]   ✗  .ukit/storage/cache/output-history.json
+[UKit]   ✗  .ukit/storage/memory/user.json
+[UKit]   ✗  .ukit/storage/memory/projects/
+[UKit]   ✗  .ukit/storage/memory/sessions/
+[UKit]   ✗  docs/PROJECT.md
+[UKit]   ✗  docs/MEMORY.md
+[UKit]   ✗  docs/AI_HANDOFF/
+[UKit]   ✗  docs/WORKLOG.md
+[UKit]   ✓  docs/WORKLOG.md under budget (0/600 lines)
+[UKit]   ✓  All providers configured
+
+stdout | tests/core/unattendedDoctor.test.js > B3 — placeholder strip before the template .omp/config.yml parse > case 3: `ukit doctor` writes no YAML warning to stderr
+[UKit] User layer: present (/Users/lenk/.ukit) | config: ok | playbooks: 24 | memory records: 0
+[UKit] Flight recorder: stage: default | seams: recorder=default analytics=default projector=default evaluation=default
+[UKit]   segments: unknown
+[UKit]   queue: depth=unknown dropped=unknown
+[UKit]   last_projection: unknown
+[UKit]   crashes: unknown
+[UKit] Project rules checks:
+[UKit]   ✗  PROJECT_IMPORTANT.md exists
+[UKit]   ✗  Runtime module .claude/ukit/runtime/project-important.mjs
+[UKit]   ✗  Hook wrapper .claude/hooks/project-important.sh installed and executable
+[UKit]   ✗  Claude settings SessionStart order (project-important.sh first)
+
+stdout | tests/core/unattendedDoctor.test.js > B3 — placeholder strip before the template .omp/config.yml parse > case 3: `ukit doctor` writes no YAML warning to stderr
+[UKit] Unattended-mode checks:
+[UKit]   ✓  runtime config.json parses
+[UKit]      detail: absent (defaults apply)
+[UKit]   ✓  `permissionMode` declared
+[UKit]      detail: unattended (default)
+[UKit] Permission report:
+[UKit]   declared: unattended → effective: unattended (allowUnsafeEval=false)
+[UKit]   ✓  runtime config.json parses
+[UKit]      detail: absent (defaults apply)
+[UKit]   ✓  permission mode declared and valid
+[UKit]      detail: declared: unattended (default) → effective: unattended
+[UKit]   ✓  claude settings.json parses
+[UKit]      detail: absent (no claude permission surface)
+[UKit]   ✓  no unresolved {{token}} in rendered artifacts
+[UKit]      detail: no {{...}} literals in managed artifacts
+[UKit]   ✓  no drift vs compiled policy
+[UKit]      detail: surfaces consistent with compiled policy
+
+stdout | tests/core/unattendedDoctor.test.js > B3 — placeholder strip before the template .omp/config.yml parse > case 3: `ukit doctor` writes no YAML warning to stderr
+[UKit] Hook-chain checks:
+[UKit]   ✓  hook-chain health (info)
+[UKit]      detail: no telemetry — no hook-chain-runner rows in .ukit/storage/cache/hook-latency/ (unknown, not failure)
+[UKit] Codex surface checks (advisory — never affects exit code):
+[UKit]   -  codex surface not installed (no .codex/ directory — run ukit install to add it)
+[UKit] Verification-map checks (advisory — does not affect exit code):
+[UKit]   ✗  verification-map recipes: 2 harness script(s) absent from package.json (warning)
+[UKit]      missing: ui → package.json script 'test:ui'
+[UKit]      fallback: receipt class `render-observation` — attest the observed render/interaction via UKIT_EVIDENCE (class=render-observation;surface=<how observed>)
+[UKit]      missing: cli → package.json script 'test:cli'
+[UKit]      fallback: receipt class `io-case` — attest one input/output case via UKIT_EVIDENCE (class=io-case;surface=<command>)
+[UKit]      remedy: add the named script(s) to package.json, or rely on the fallback receipt attestation — no substitute command is fabricated.
+[UKit] Remedies:
+[UKit]   - [install-repairable] Run ukit install
+[UKit]   - [install-repairable] Run ukit install
+[UKit]   - [install-repairable] Run ukit install
+[UKit]   - [install-repairable] Run ukit install
+[UKit] Some checks failed.
+
+ ✓ tests/core/unattendedDoctor.test.js (22 tests) 183ms
+ ✓ tests/core/gatewayResilienceEnv.test.js (32 tests) 43ms
+hook stdin exceeds 128 bytes (policy: refuse)
+BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI.
+  - OpenAI/Anthropic-style API key in prompt: (value withheld)
+Detection is format-true only: a match must itself be a vendor-formatted key,
+a private key block, a JWT, or a credentials file. Code, prose, hashes and
+encoded blobs are not blocked. To proceed, the USER can choose one of:
+  1. Redact the secret (placeholder like <API_KEY>) and retry.
+  2. Approve it explicitly: add the full sha256 (shasum -a 256 of the value) or the file path
+     to .ukit/storage/security/allowlist.json — that file is protected from AI edits.
+  3. Disable the gate: security.sensitiveDataGate=false in .ukit/storage/config.json (not recommended).
+Never repeat or guess the detected value in your reply. Ask the user instead.
+BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI.
+  - OpenAI/Anthropic-style API key in prompt: (value withheld)
+Detection is format-true only: a match must itself be a vendor-formatted key,
+a private key block, a JWT, or a credentials file. Code, prose, hashes and
+encoded blobs are not blocked. To proceed, the USER can choose one of:
+  1. Redact the secret (placeholder like <API_KEY>) and retry.
+  2. Approve it explicitly: add the full sha256 (shasum -a 256 of the value) or the file path
+     to .ukit/storage/security/allowlist.json — that file is protected from AI edits.
+  3. Disable the gate: security.sensitiveDataGate=false in .ukit/storage/config.json (not recommended).
+Never repeat or guess the detected value in your reply. Ask the user instead.
+BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI.
+  - OpenAI/Anthropic-style API key in prompt: (value withheld)
+Detection is format-true only: a match must itself be a vendor-formatted key,
+a private key block, a JWT, or a credentials file. Code, prose, hashes and
+encoded blobs are not blocked. To proceed, the USER can choose one of:
+  1. Redact the secret (placeholder like <API_KEY>) and retry.
+  2. Approve it explicitly: add the full sha256 (shasum -a 256 of the value) or the file path
+     to .ukit/storage/security/allowlist.json — that file is protected from AI edits.
+  3. Disable the gate: security.sensitiveDataGate=false in .ukit/storage/config.json (not recommended).
+Never repeat or guess the detected value in your reply. Ask the user instead.
+BLOCKED (sensitive data): 1 potential secret(s) detected. Nothing was sent to the AI.
+  - OpenAI/Anthropic-style API key in prompt: (value withheld)
+Detection is format-true only: a match must itself be a vendor-formatted key,
+a private key block, a JWT, or a credentials file. Code, prose, hashes and
+encoded blobs are not blocked. To proceed, the USER can choose one of:
+  1. Redact the secret (placeholder like <API_KEY>) and retry.
+  2. Approve it explicitly: add the full sha256 (shasum -a 256 of the value) or the file path
+     to .ukit/storage/security/allowlist.json — that file is protected from AI edits.
+  3. Disable the gate: security.sensitiveDataGate=false in .ukit/storage/config.json (not recommended).
+Never repeat or guess the detected value in your reply. Ask the user instead.
+ ✓ tests/hooks/hookTelemetry.test.js (21 tests) 1488ms
+   ✓ direct hook telemetry — sensitive-data-guard.sh > regression: a wedged telemetry node cannot hold the direct hook EXIT trap 460ms
+ ✓ tests/hooks/asyncLock.test.js (21 tests) 2360ms
+   ✓ async-lock withAsyncLock (TASK-028) > gives up on a live-owner lock at the short slice under an 8s budget and keeps timers live 1210ms
+   ✓ async-lock budgeted stale reclaim + PID reuse (TASK-003 / RC-4) > still never reclaims a lock whose recorded owner is a live process 303ms
+   ✓ async-lock budgeted stale reclaim + PID reuse (TASK-003 / RC-4) > keeps a stale lock whose live owner stamped a matching pstart 305ms
+stdout | tests/index/routeTaskRiskEscalation.test.js > routeTask — escalate= segment (FR-005) > emits escalate=high(risk-floor) on the route line for a high-risk route
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/routeTaskRiskEscalation.test.js > routeTask — escalate= segment (FR-005) > decisionPlane stage=off leaves the route byte-identical (TASK-005 FR-008)
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/index/routeTaskRiskEscalation.test.js (21 tests) 224ms
+ ✓ tests/core/observability/schema.test.js (20 tests) 16ms
+ ✓ tests/index/verificationPlan.test.js (19 tests) 107ms
+stderr | tests/core/agentRuntime/vmFaultInjection.test.js > vmFaultInjection — real composed compilePlan + vmEngine path > truncated journal tail: resume fails closed, never replays non-idempotent node
+eventStore: discarded truncated tail line in journal for pi-mug72800-cozsnmvf:n1
+eventStore: discarded truncated tail line in journal for pi-mug72800-cozsnmvf:n1
+eventStore: discarded truncated tail line in journal for pi-mug72800-cozsnmvf:n1
+
+ ✓ tests/core/agentRuntime/vmFaultInjection.test.js (14 tests) 966ms
+(node:986) Warning: Setting the NODE_TLS_REJECT_UNAUTHORIZED environment variable to '0' makes TLS connections and HTTPS requests insecure by disabling certificate verification.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ tests/hooks/hookInputBounds.test.js (31 tests) 11012ms
+   ✓ hook wrappers — no unbounded stdin materialization > 32 MiB payload through task-watchdog completes fast and fails open 2033ms
+   ✓ hook wrappers — no unbounded stdin materialization > oversized payload is refused by the security guard — fail-closed, no echo 2027ms
+   ✓ hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5) > ukit_stage_hook_input returns past the staging bound with a never-closing producer 1542ms
+   ✓ hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5) > an incomplete read is never reported as a complete payload 1612ms
+   ✓ hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5) > sensitive-data-guard fails CLOSED and promptly with a never-closing producer 1623ms
+   ✓ hook-input.sh — staging is bounded even when the producer holds stdin open (R4.5) > sensitive-data-guard fails CLOSED when the stalled prefix is unrecoverable 1611ms
+ ✓ tests/hooks/verificationGuardPlaybook.test.js (17 tests) 2161ms
+   ✓ verification-guard playbook-finding receipts (case 5) > deadline preempts a wedged `git status` — no sync IO inside the armed block 914ms
+ ✓ tests/consistency/engineConformance.test.js (17 tests) 71ms
+[ukit-completion] UKit completion gate: bug-fix INCONCLUSIVE — the defect did not reproduce in 2 recorded repro attempt(s), so the fix floor (verbatim repro-before fail + repro-after pass on the same surface) is unreachable. Report verified-vs-not verbatim, the attempts made, and the runtime-forensics follow-on lane (live symptom). Never claim a fix without the repro pair.
+ ✓ tests/hooks/stopCoordinatorPlaybook.test.js (18 tests) 160ms
+ ✓ tests/hooks/contextHardcapGate.test.js (39 tests) 11774ms
+   ✓ context-hardcap-gate.sh > blocks once the grace window is exhausted 571ms
+   ✓ context-hardcap-gate.sh > keeps concurrent sessions landing independently instead of spending each other’s grace 752ms
+   ✓ context-hardcap-gate.sh > spends exactly the configured budget under parallel subagent races 414ms
+   ✓ context-hardcap-gate.sh > restores the budget after a real compaction drops the estimate 530ms
+   ✓ context-hardcap-gate.sh > truncated payload salvage (TASK-003) > complete salvaged tool_name over cap -> normal hard block 2020ms
+   ✓ context-hardcap-gate.sh > truncated payload salvage (TASK-003) > complete salvaged tool_name under cap -> normal allow 2035ms
+   ✓ context-hardcap-gate.sh > truncated payload salvage (TASK-003) > cut INSIDE tool_name -> structured deny, never ask 2024ms
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > removes deselected adapter symlinks and updates metadata
+[UKit] Removed 1 OpenAI Codex path(s).
+
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > removes stale tracked descendants under a deselected adapter link path from metadata too
+[UKit] Removed 1 OpenAI Codex path(s).
+
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > removes deselected managed regular files and updates metadata
+[UKit] Removed 1 OpenAI Codex path(s).
+
+stdout | tests/cli/install-prune.test.js > pruneDeselectedAdapters — removal safety > an applyPlan-skipped managed path is not unlinked during deselect prune
+[UKit] Keeping .codex/agents — not recorded in install.json, so it is treated as user content.
+[UKit] Removed 1 OpenAI Codex path(s).
+
+stderr | tests/cli/install-prune.test.js > diffInstallPlan — unreadable targets are never "create" (W2-C4/W2-C6) > EACCES on an existing target file produces conflict, never create (W2-C4)
+[UKit] Warning: cannot read /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-prune-WBCLZN/managed.md (EACCES) — leaving it untouched instead of treating it as absent. Fix permissions or remove it manually.
+
+stderr | tests/cli/install-prune.test.js > diffInstallPlan — unreadable targets are never "create" (W2-C4/W2-C6) > lstat EACCES on a skip entry produces a non-create action, never a `wx` overwrite attempt (W2-C6)
+[UKit] Warning: cannot read /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-prune-FvdJdJ/locked/seed.md (EACCES) — leaving it untouched instead of treating it as absent. Fix permissions or remove it manually.
+
+stderr | tests/cli/install-prune.test.js > diffInstallPlan — unreadable targets are never "create" (W2-C4/W2-C6) > ENOTDIR through a file-shaped parent is also never create
+[UKit] Warning: cannot read /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-prune-HfTdfT/a-file/managed.md (ENOTDIR) — leaving it untouched instead of treating it as absent. Fix permissions or remove it manually.
+
+ ✓ tests/cli/install-prune.test.js (16 tests) 168ms
+ ✓ tests/index/routeResolver.test.js (21 tests) 20160ms
+   ✓ M03 6-row corpus — hook-vs-helper zero divergence > hook route state carries the resolver fields identical to the canonical route 12764ms
+   ✓ BL-019 — measuredTier route emission > promote map → routeSummary.measuredTier set and modelTier follows the measured map 1142ms
+   ✓ BL-019 — measuredTier route emission > hold map → measuredTier stays null and the static map stays authoritative 1889ms
+   ✓ BL-019 — measuredTier route emission > no artifact → measuredTier:null on the route, never throws (case 8 regression) 1929ms
+   ✓ BL-019 — measuredTier route emission > hook route state carries the same measuredTier the helper path emits 2150ms
+ ✓ tests/core/observability/segments.test.js (13 tests) 161ms
+stderr | tests/index/indexIncrementalRefresh.test.js > incremental refresh rejects hints and artifacts it cannot trust > falls back to a full rebuild when a reused artifact was truncated
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (symbols.json: recorded 3, actual 1) — falling back to full rebuild
+
+ ✓ tests/index/indexIncrementalRefresh.test.js (15 tests) 551ms
+ ✓ tests/core/observability/ingest.test.js (12 tests) 222ms
+ ✓ tests/hooks/executionLedger.test.js (27 tests) 619ms
+   ✓ vibecode breaker progress bookkeeping on the real ledger > the breaker fires on the real ledger under a rotating replay loop 326ms
+ ✓ tests/liveness/classifyHang.test.js (37 tests) 6ms
+ ✓ tests/index/resolvedRouteContract.test.js (37 tests) 47ms
+ ✓ tests/index/playbookRouting.test.js (14 tests) 599ms
+ ✓ tests/consistency/hookWatchdogCoverage.test.js (9 tests) 15ms
+ ✓ tests/core/observability/recorder.test.js (14 tests) 250ms
+ ✓ tests/hooks/recordExecutionModule.test.js (19 tests) 658ms
+   ✓ record-execution.mjs — runHook receipt parity with record-execution.sh > writes byte-identical receipts (minus ts) for Edit + Bash + Read payloads 411ms
+ ✓ tests/core/compactThreshold.test.js (17 tests) 36ms
+ ✓ tests/audit/templateHooks.test.js (64 tests) 3887ms
+   ✓ spec case 3 — every .sh hook terminates on stalled stdin > no hook hangs when the producer never closes the pipe 659ms
+   ✓ spec case 4 — malformed JSON on stdin degrades, never crashes > every .sh hook handles {broken input with a defined exit 1380ms
+   ✓ D1 — block-dangerous.mjs CLI deadline fails closed (not silent exit 0) > a wedged scan emits the timeout refusal and exits 2 324ms
+   ✓ D2 — record-execution.mjs honors UKIT_HOOK_DEADLINE_MS > a wedged payload read exits inside the deadline with the loud failure line 425ms
+   ✓ D3 — session-episode.sh honors UKIT_HOOK_STAGE_MS for the stdin watchdog > a held-open stdin is cut at the configured stage budget, not a hardcoded 2s 553ms
+ ✓ tests/hooks/taskWatchdog.test.js (10 tests) 2589ms
+   ✓ task-watchdog mutateWatchdogState (TASK-024) > persists every increment when separate processes race to reclaim one stale lock 2389ms
+ ✓ tests/core/agentRuntime/adapters.test.js (21 tests) 45ms
+ ✓ tests/index/sidecarDecision.test.js (25 tests) 1108ms
+stderr | tests/cli/statusCommand.test.js > runStatus — read-only registry contract > does not create or modify the project registry
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus — read-only registry contract > still reports the project name when an identity already exists
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > prints a runtime summary from shared ukit storage
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > status no longer lists Antigravity as an adapter, even with a leftover .antigravity/README.md
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > lists Oh My Pi (omp) only when .omp/config.yml is present
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > lists Oh My Pi (omp) only when .omp/config.yml is present
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports ready state and Claude wiring when install is healthy
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > marks unwired installed adapters with ✗ and omits absent adapters
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > prints the opencode steer warning only when opencode.json is present
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > never prints body, excerpt, or secret content in status output
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+stderr | tests/cli/statusCommand.test.js > runStatus > projectImportant block > labels local prompt cache honestly and reports provider cache as unknown
+[ukit] opencode.json detected — OpenCode is no longer supported. ukit will not install, repair, or merge this file. Remove it manually: rm opencode.json
+
+ ✓ tests/cli/statusCommand.test.js (12 tests) 4378ms
+   ✓ runStatus > prints a runtime summary from shared ukit storage 509ms
+   ✓ runStatus > ignores corrupt cache JSON and names each corrupt file in a warning 321ms
+   ✓ runStatus > status no longer lists Antigravity as an adapter, even with a leftover .antigravity/README.md 336ms
+   ✓ runStatus > lists Oh My Pi (omp) only when .omp/config.yml is present 370ms
+   ✓ runStatus > projectImportant block > reports ready state and Claude wiring when install is healthy 354ms
+   ✓ runStatus > projectImportant block > reports each of the nine typed states with its spec §13 label 970ms
+   ✓ runStatus > projectImportant block > marks unwired installed adapters with ✗ and omits absent adapters 325ms
+   ✓ runStatus > projectImportant block > prints the opencode steer warning only when opencode.json is present 365ms
+   ✓ runStatus > projectImportant block > never prints body, excerpt, or secret content in status output 393ms
+   ✓ runStatus > projectImportant block > labels local prompt cache honestly and reports provider cache as unknown 339ms
+stderr | tests/core/agentRuntime/eventStore.test.js > journal append/read > discards a truncated tail line; last good seq is the cursor
+eventStore: discarded truncated tail line in journal for op-1
+eventStore: discarded truncated tail line in journal for op-1
+
+stderr | tests/core/agentRuntime/eventStore.test.js > continuations > discards a crash-torn tail line; mid-file corruption throws typed
+eventStore: discarded truncated tail line in continuations.jsonl
+
+ ✓ tests/core/agentRuntime/eventStore.test.js (29 tests) 235ms
+ ✓ tests/hooks/createScopeGuard.test.js (15 tests) 12550ms
+   ✓ handoff-model-guard — create write-scope (C94) > 2 edge: create intent blocks exec-surface, template, config and runtime-extension paths 775ms
+   ✓ handoff-model-guard — create write-scope (C94) > 3 edge: dot-dot collapse and symlink escape are denied 350ms
+   ✓ handoff-model-guard — create write-scope (C94) > 7 edge: shell write patterns blocked in create intent, read-only commands pass 676ms
+   ✓ handoff-model-guard — create write-scope (C94) > 9 defect: patch-body-only tool inputs are checked in create intent 1237ms
+   ✓ handoff-model-guard — create write-scope (C94) > 10 defect: fd-numbered redirects are writes; fd duplication and /dev/null stay benign 1615ms
+   ✓ handoff-model-guard — create write-scope (C94) > 11 defect: touch / patch / curl -o / awk -i inplace / git global options are writes 3438ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect (4vn 3.4.16): read-only inline node/python/jq scripts are not shell writes; write APIs still are 1658ms
+   ✓ handoff-model-guard — create write-scope (C94) > 14 defect (4vn log replay): jq-in-for-loop, find/grep with /dev/null redirects, node --input-type are read-only 513ms
+   ✓ handoff-model-guard — create write-scope (C94) > 13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root 601ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect: project dir symlink alias vs real path does not block an allowed docs write 441ms
+   ✓ handoff-model-guard — create write-scope (C94) > 8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked 728ms
+ ✓ tests/hooks/outputCompressionHook.test.js (13 tests) 1490ms
+ ✓ tests/index/reviewPolicy.test.js (24 tests) 15ms
+ ✓ tests/cli/telemetryCommand.test.js (27 tests) 3834ms
+ ✓ tests/audit/handoffContracts.test.js (32 tests) 104ms
+stderr | tests/audit/memory.test.js > case 3 / D3: migration over corrupt legacy files > corrupt project file is skipped+reported; valid files still migrate
+[UKit] migration skipped 1 corrupt legacy file(s): bad.json — marker NOT written; repair or remove them and migrate again.
+
+stderr | tests/audit/memory.test.js > case 3 / D3: migration over corrupt legacy files > corrupt project file is skipped+reported; valid files still migrate
+[UKit] migration skipped 1 corrupt legacy file(s): bad.json — marker NOT written; repair or remove them and migrate again.
+
+stderr | tests/audit/memory.test.js > case 3 / D3: migration over corrupt legacy files > a store whose only legacy file is corrupt still reports the skip
+[UKit] migration skipped 1 corrupt legacy file(s): bad.json — marker NOT written; repair or remove them and migrate again.
+
+ ✓ tests/audit/memory.test.js (15 tests) 8214ms
+   ✓ case 2 / D1: concurrent addRecord appends > N parallel appends → all N records present, file stays valid JSON 3580ms
+   ✓ case 3 / D3: migration over corrupt legacy files > corrupt project file is skipped+reported; valid files still migrate 732ms
+   ✓ case 3 / D3: migration over corrupt legacy files > a store whose only legacy file is corrupt still reports the skip 655ms
+   ✓ case 4: rollback after conflicting apply restores exact prior state > conflict apply mutates nothing; rollback expires the overlay; base deep-equals prior 420ms
+   ✓ D2: addRecord triggers lazy migration before writing > first v2 write on a v1 store migrates legacy data, then appends 453ms
+   ✓ D2b: concurrent loadRecords during migration see migrated data > parallel loadRecords calls both return migrated records 302ms
+   ✓ D5: maybeCreateCandidate does not starve later eligible groups > returns the existing candidate for A but still creates one for B 709ms
+   ✓ D8: runMigration merges into an existing v2 store > records added after a marker-less re-run survive 716ms
+ ✓ tests/hooks/sensitiveDataGuardModule.test.js (22 tests) 3370ms
+   ✓ sensitive-data-guard.mjs — runHook parity with .sh (shared corpus) > produces byte-identical verdicts (code, stdout, stderr) for every corpus entry 1492ms
+   ✓ sensitive-data-guard.mjs — direct CLI mode > matches the .sh verdict bytes on detection and pass 740ms
+   ✓ sensitive-data-guard.mjs — W2-D03 bash evasion regression > CLI mode denies the same shapes (exit 2) 891ms
+stderr | tests/integration/installPipeline.test.js > install pipeline integration > preserves real directories at symlink paths (user content protected, not replaced)
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-integ-install-xeha1G/.codex/skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/integration/ownerPreservation.test.js (7 tests) 4157ms
+   ✓ owner-file preservation (mergeStrategy: skip) > keeps pre-seeded sentinel bytes identical through install, update, and uninstall 673ms
+   ✓ owner-file preservation (mergeStrategy: skip) > treats .gitignore as a managed-block file (not seed-once) 1043ms
+   ✓ owner-file preservation (mergeStrategy: skip) > preserves a UTF-8 BOM + CRLF + multibyte PROJECT_IMPORTANT.md byte-for-byte 572ms
+   ✓ owner-file preservation (mergeStrategy: skip) > never writes through or replaces a symlinked owner file 574ms
+   ✓ owner-file preservation (mergeStrategy: skip) > seeds every absent skip path once and never rewrites the seed 734ms
+   ✓ owner-file preservation (mergeStrategy: skip) > never records a skip target in install.json tracking 504ms
+ ✓ tests/integration/installPipeline.test.js (148 tests) 167861ms
+   ✓ install pipeline integration > continues install when the optional packaged .gitignore template is missing 596ms
+   ✓ install pipeline integration > creates all expected files in an empty project 334ms
+   ✓ install pipeline integration > keeps installed UKit files ignored in a fresh git repo 360ms
+   ✓ install pipeline integration > writes install metadata 355ms
+   ✓ install pipeline integration > does not track skip-strategy docs and local settings as uninstall-owned files 315ms
+   ✓ install pipeline integration > installs runnable index scripts for target-project bug triage 373ms
+   ✓ install pipeline integration > is idempotent - second run produces no updates 456ms
+   ✓ install pipeline integration > does not install frontend skills for core-only project 489ms
+   ✓ install pipeline integration > installs core agent set (feature + bug + UKit small-task maintainer) 377ms
+   ✓ install pipeline integration > installs consolidated skills and ignores legacy/optional ones in core profile 347ms
+   ✓ install pipeline integration > migrates a previously managed pptx ooxml directory into the shared symlink on reinstall 301ms
+   ✓ install pipeline integration > does not replace a previously managed pptx ooxml directory when it also contains an untracked empty subdirectory 328ms
+   ✓ install pipeline integration > does not replace an empty real pptx ooxml directory on reinstall when ownership is ambiguous 347ms
+   ✓ install pipeline integration > ships non-empty frontend-vue reference components in the installed hidden skill bundle 354ms
+   ✓ install pipeline integration > keeps default security skill project-local instead of requiring home-directory skills 419ms
+   ✓ install pipeline integration > routes documentation intents to the project-local docs-quality skill 477ms
+   ✓ install pipeline integration > tells Claude and Codex to auto-activate matching skills from prompt and tool signals 310ms
+   ✓ install pipeline integration > installs the Claude skill-router hook and wires it to prompt/tool hook events 343ms
+   ✓ install pipeline integration > installs Safe Patch Protocol helpers and wires them before skill-router on Edit/Write 302ms
+   ✓ install pipeline integration > teaches Codex and reinject hooks to prefer compact verification lanes derived from routed context 329ms
+   ✓ install pipeline integration > reuses cached resolve-context helper results when the indexed snapshot and request are unchanged 487ms
+   ✓ install pipeline integration > keeps multiple recent resolve-context helper results so alternating lookups do not thrash the cache 441ms
+   ✓ install pipeline integration > checks fresh index state with one generatedAt read plus one source-aware stale check in resolve-context helper 367ms
+   ✓ install pipeline integration > reuses build freshness output on stale resolve-context helper rebuilds instead of rereading generatedAt 348ms
+   ✓ install pipeline integration > keeps shipped resolve-context and verify-context intents free of flag values 412ms
+   ✓ install pipeline integration > keeps shipped query-index and triage positional text free of flag values 357ms
+   ✓ install pipeline integration > checks fresh index state with one generatedAt read plus one source-aware stale check in query-index and triage helpers 378ms
+   ✓ install pipeline integration > reuses build freshness output on stale query-index and triage helper rebuilds instead of rereading generatedAt 407ms
+   ✓ install pipeline integration > reuses cached query-index helper results when the request and index are unchanged 356ms
+   ✓ install pipeline integration > reuses cached triage helper results when the request and index are unchanged 412ms
+   ✓ install pipeline integration > reuses verification fingerprint entries instead of probing lockfiles again in verify-context helper 323ms
+   ✓ install pipeline integration > skips lockfile fingerprint probes in verify-context helper when packageManager is declared in package.json 368ms
+   ✓ install pipeline integration > reuses cached verify-context helper results when the request and verification env are unchanged 383ms
+   ✓ install pipeline integration > reuses resolve-context helper cache before recomputing context in verify-context helper 350ms
+   ✓ install pipeline integration > does not rewrite resolve-context cache when verify-context reuses a non-last cached context entry 400ms
+   ✓ install pipeline integration > keeps multiple recent verify-context helper results so alternating plans reuse cached context 431ms
+   ✓ install pipeline integration > invalidates verify-context helper cache when verification environment changes 370ms
+   ✓ install pipeline integration > installs the task-routing helper so Codex can derive skill + context + verify next steps concretely 826ms
+   ✓ install pipeline integration > runs the installed route-task helper to suggest a concrete Codex next step from indexed context 2022ms
+   ✓ install pipeline integration > records compact route audit entries and flips repeated write-only routes into execute-current-milestone 3083ms
+   ✓ install pipeline integration > routes Vietnamese security review prompts through the installed Codex route-task helper 3703ms
+   ✓ install pipeline integration > finds English code paths from Vietnamese queries in the installed query-index helper 1092ms
+   ✓ install pipeline integration > routes installed living-status helper lanes without hijacking concrete docs edits 11994ms
+   ✓ install pipeline integration > runs the installed canonical route-task helper for shared adapter routes too 1046ms
+   ✓ install pipeline integration > keeps Codex route state distinct from shared Claude route state while reusing canonical helper lanes 3932ms
+   ✓ install pipeline integration > falls back to claude and emits a warning when unknown --adapter opencode is passed 1999ms
+   ✓ install pipeline integration > runs the installed Codex-native route-task helper with native helper lanes 1991ms
+   ✓ install pipeline integration > bridges compact previous context into the installed Codex route-task shared state automatically 3845ms
+   ✓ install pipeline integration > compacts long previous context snapshots before storing them in shared route state 1576ms
+   ✓ install pipeline integration > skips previous-context memory injection for simple direct-target installed route-task lanes 605ms
+   ✓ install pipeline integration > invalidates installed route-task reuse when shared previous context changes for the same prompt 3333ms
+   ✓ install pipeline integration > bridges recent compressed command output into the installed Codex route-task shared state automatically 1991ms
+   ✓ install pipeline integration > compacts long recent output snapshots before storing them in shared route state 1978ms
+   ✓ install pipeline integration > skips recent-output snapshot reads for simple direct-target testing lanes in installed route-task 1987ms
+   ✓ install pipeline integration > invalidates installed route-task reuse when recent compressed command output changes for the same prompt 4009ms
+   ✓ install pipeline integration > keeps installed context-only route summaries compact and surfaces the resolver as a helper hint 1999ms
+   ✓ install pipeline integration > does not resurrect stale shared-state policy text in installed route-task summaries when structured policyMode is explicitly cleared 2084ms
+   ✓ install pipeline integration > loads the hidden duraone skill from the installed route-task helper when DuraOne signals appear 1942ms
+   ✓ install pipeline integration > auto-installs the hidden duraone skill on DuraOne-shaped projects with only ukit install 2086ms
+   ✓ install pipeline integration > prunes stale DuraOne managed files on reinstall when DuraOne signals disappear 498ms
+   ✓ install pipeline integration > prunes the obsolete managed UKit env example on reinstall 561ms
+   ✓ install pipeline integration > auto-routes installed frontend-vue, backend-api, and postgres skills from natural prompt + target signals 4991ms
+   ✓ install pipeline integration > auto-routes installed frontend and delivery skills from natural prompt + target signals 3868ms
+   ✓ install pipeline integration > auto-routes installed docker packaging work from natural prompt + target signals 1979ms
+   ✓ install pipeline integration > keeps the installed index-first route for prompt-only docker work when a code skill is also routed 2946ms
+   ✓ install pipeline integration > keeps the installed index mirror fresh after file moves even when the code file count stays the same 426ms
+   ✓ install pipeline integration > ships the hotspot parser fixes in the installed index mirror for tsx bracket routes 537ms
+   ✓ install pipeline integration > ships dynamic import relation parsing in the installed index mirror 512ms
+   ✓ install pipeline integration > ships extensionless jsx/tsx import resolution in the installed index mirror 393ms
+   ✓ install pipeline integration > ships immediate stale detection plus co-located .mjs/.cjs test handling in the installed index mirror 455ms
+   ✓ install pipeline integration > ships symlinked source-file indexing in the installed index mirror 402ms
+   ✓ install pipeline integration > ships specs-root test handling in the installed index mirror 491ms
+   ✓ install pipeline integration > ships root test-lane handling in the installed index mirror 517ms
+   ✓ install pipeline integration > tolerates corrupt installed query artifacts without crashing the shipped query-index helper 423ms
+   ✓ install pipeline integration > auto-routes installed webapp-testing, root-cause-tracing, and research skills from natural prompt + target signals 4841ms
+   ✓ install pipeline integration > auto-routes installed sql optimization, premium frontend design, and static canvas design skills from explicit prompts 6441ms
+   ✓ install pipeline integration > auto-routes installed executing-plans, file-organizer, pdf, and pptx from explicit task prompts 7780ms
+   ✓ install pipeline integration > auto-routes installed pdf-processing-pro and sharing-skills from explicit specialist prompts 3944ms
+   ✓ install pipeline integration > routes standalone specialist prompts without forcing index build or helper-cache writes 1887ms
+   ✓ install pipeline integration > does not auto-route installed pdf skill for debug prompts that only mention a PDF-only parameter error 1941ms
+   ✓ install pipeline integration > routes docker compose specialist prompts without forcing index build or helper-cache writes 2161ms
+   ✓ install pipeline integration > reuses the same routed snapshot on repeated route-task calls without recomputing indexed context 2121ms
+   ✓ install pipeline integration > does not rewrite route-cache on an immediate same-request route-task reuse 1769ms
+   ✓ install pipeline integration > does not rewrite shared routed state on an immediate same-request route-task reuse 2020ms
+   ✓ install pipeline integration > seeds resolve-context and verify-context helper caches from a fresh route-task computation 2085ms
+   ✓ install pipeline integration > treats direct test targets as related tests in shipped helpers even without .test/.spec suffix 491ms
+   ✓ install pipeline integration > keeps shipped resolve-context output compact for simple direct-target tasks that already have direct tests 471ms
+   ✓ install pipeline integration > compacts long fallback verification lanes in the shipped verify-context helper output 464ms
+   ✓ install pipeline integration > compacts repeated npm targeted verification commands without hiding the shared executable prefix 663ms
+   ✓ install pipeline integration > compacts docs-only verification notes in the shipped verify-context helper output 436ms
+   ✓ install pipeline integration > reuses route-seeded helper caches for target-only helper invocations 1043ms
+   ✓ install pipeline integration > reuses helper context caches before recomputing context in route-task 1932ms
+   ✓ install pipeline integration > invalidates route-task reuse when verification environment changes under the same index timestamp 3934ms
+   ✓ install pipeline integration > reuses verification env snapshot instead of probing lockfiles again in route-task helper 2133ms
+   ✓ install pipeline integration > skips lockfile fingerprint probes in route-task helper when packageManager is declared in package.json 2153ms
+   ✓ install pipeline integration > reuses a recent non-last routed snapshot on route-task helper calls to avoid recomputing context 4328ms
+   ✓ install pipeline integration > preserves user-filled docs and config files on re-install (skip strategy) 754ms
+   ✓ install pipeline integration > does not install unmanaged templates when auto-discovery is disabled 710ms
+   ✓ install pipeline integration > leaves a pre-existing opencode.json untouched and emits the steer warning 634ms
+   ✓ install pipeline integration > does not create opencode.json or .opencode/ on a fresh install 697ms
+   ✓ install pipeline integration > installs shared route/output reuse guidance for the Codex adapter 601ms
+   ✓ install pipeline integration > multi-tool adapters are idempotent on second run 747ms
+   ✓ install pipeline integration > P0-1: install.json includes tracked files list after install 513ms
+   ✓ install pipeline integration > P0-1: re-install accumulates files across runs (tracked files not lost) 858ms
+   ✓ install pipeline integration > P1: does not delete user files with legacy-named paths on fresh install 458ms
+   ✓ install pipeline integration > P0: ignores stray non-ukit install metadata on fresh install and preserves user-owned files 322ms
+   ✓ install pipeline integration > P1: runs legacy cleanup on reinstall (when install.json exists) 509ms
+   ✓ install pipeline integration > preserves real directories at symlink paths (user content protected, not replaced) 430ms
+   ✓ install pipeline integration > --tools=omp installs exactly the 11 omp paths and nothing else under .omp/ 531ms
+   ✓ install pipeline integration > --tools=omp installs no other optional adapter, but still installs .claude/ 579ms
+   ✓ install pipeline integration > a default install (no --tools) includes omp alongside codex — opencode is gone 691ms
+   ✓ install pipeline integration > creates no omp symlinks 567ms
+   ✓ install pipeline integration > installs an .omp/AGENTS.md that imports rather than duplicates the root AGENTS.md 434ms
+   ✓ install pipeline integration > installs a bridge that is a loadable omp hook module with a callable default export 561ms
+   ✓ install pipeline integration > install prunes a stale .antigravity/ symlink from a prior install 707ms
+   ✓ install pipeline integration > install skips a real .antigravity/ directory and preserves its content 640ms
+   ✓ install pipeline integration > uninstall removes .omp/ but keeps unmanaged content 419ms
+   ✓ install pipeline integration > leaves no Antigravity surface after a default install 651ms
+   ✓ project identity registry — C92-C-03/C-04 > case 8: two installs racing one registry do not lose an entry 315ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > fresh install creates the seed with exact template bytes, untracked in install.json 353ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > owner-deleted file is reseeded on the next install 582ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > owner-modified file survives reinstall byte-identical with identical mode 449ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > pre-seeded owner file survives even a fresh install 334ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > symlink at the seed path is not replaced or followed 449ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > broken symlink at the seed path is not replaced 569ms
+   ✓ PROJECT_IMPORTANT.md seed-once semantics (TASK-040) > directory at the seed path is not replaced and install continues 461ms
+ ✓ tests/core/agentRuntime/contract.test.js (72 tests) 7ms
+ ✓ tests/index/playbookRegistry.test.js (20 tests) 61ms
+ ✓ tests/core/diffPlan.test.js (28 tests) 26ms
+[ukit-stop-coordinator] completion evaluator failed: completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)
+[ukit-stop-coordinator] completion evaluator failed: completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)
+[ukit-stop-coordinator] completion evaluator failed: completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)
+[ukit-stop-coordinator] completion evaluator failed: completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)
+[ukit-stop-coordinator] completion evaluator failed: completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)
+[ukit-stop-coordinator] completion evaluator failed: completion evaluator unavailable: execution-ledger.mjs is missing (run: ukit install)
+ ✓ tests/liveness/c23LaneBFixes.test.js (19 tests) 7494ms
+   ✓ BUG-C23-02 compact-threshold deadline write lost on same-tick exit > deadline expiry emits §8 systemMessage JSON on stdout before exit 0 335ms
+   ✓ BUG-C23-04 silent deadline exits must emit §8 systemMessage > output-compression.mjs emits stdout systemMessage JSON on deadline 339ms
+   ✓ BUG-C23-04 silent deadline exits must emit §8 systemMessage > reinject-context.mjs emits stdout systemMessage JSON on deadline 337ms
+   ✓ BUG-C23-04 silent deadline exits must emit §8 systemMessage > post-edit-verify.mjs emits stdout systemMessage JSON on deadline 335ms
+   ✓ BUG-C23-04 silent deadline exits must emit §8 systemMessage > stale-spec-check.mjs emits stdout systemMessage JSON on deadline 328ms
+   ✓ BUG-C23-04 silent deadline exits must emit §8 systemMessage > handoff-resume.sh emits stdout systemMessage JSON on deadline 5012ms
+ ✓ tests/core/agentRuntime/instrumentation.test.js (9 tests) 626ms
+ ✓ tests/integration/artifactReferenceIntegrity.test.js (6 tests) 877ms
+ ✓ tests/core/observability/baseline.test.js (14 tests) 312ms
+ ✓ tests/core/mutateMemory.test.js (15 tests) 1946ms
+ ✓ tests/index/verificationMap.test.js (26 tests) 24ms
+ ✓ tests/consistency/executionContractSync.test.js (34 tests) 55ms
+ ✓ tests/decision/client.test.js (22 tests) 212ms
+ ✓ tests/audit/scriptsToolchain.test.js (18 tests) 2500ms
+   ✓ sync-installed-mirror drift report (case 4) > --check reports create/update/mirror-only accurately; apply converges to clean 649ms
+   ✓ audit-perf bounded spawns (case 5) > a wedged hook script is killed by the spawn timeout instead of hanging the audit 559ms
+   ✓ memory-canary bounded corpus spawn (case 5) > a hung corpus generator is killed by the spawn timeout instead of parking the canary 550ms
+ ✓ tests/hooks/blockDangerous.test.js (38 tests) 11378ms
+   ✓ block-dangerous.sh > keeps existing deny verdicts and requires every rm target to be contained 307ms
+   ✓ block-dangerous.sh — truncated payload salvage (TASK-003) > complete salvaged benign command -> normal verdict (allow), not ask/deny 2020ms
+   ✓ block-dangerous.sh — truncated payload salvage (TASK-003) > complete salvaged dangerous command (root force-delete) -> deny, never fail-open 2021ms
+   ✓ block-dangerous.sh — truncated payload salvage (TASK-003) > cut INSIDE the command string -> deny, not ask (partial never reaches a verdict) 2022ms
+   ✓ block-dangerous.sh — truncated payload salvage (TASK-003) > stalled producer with complete dangerous prefix -> salvaged deny verdict 400ms
+   ✓ block-dangerous.sh — truncated payload salvage (TASK-003) > nested same-named key must not shadow tool_input.command (BUG-C90-14) 2031ms
+(node:28014) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:28014) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(node:28014) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+ ✓ tests/manifest/c38NoFreezeMatrix.test.js (43 tests) 27ms
+ ✓ tests/core/observability/optimization.test.js (11 tests) 63ms
+ ✓ tests/core/agentRuntime/shadowRun.test.js (18 tests) 2489ms
+   ✓ evidence store (D-03) > feeds promote() verbatim: shadow metrics stay null so runs never self-promote 1413ms
+ ✓ tests/hooks/c23LaneAFixes.test.js (8 tests) 8074ms
+   ✓ BUG-C23-06: completion-gate bounds the stop-coordinator spawn > never-exiting coordinator -> bounded release + crash streak + announced outcome 1866ms
+   ✓ BUG-C23-15: route-audit lock saturation stages entries, never drops them > held lock -> entry lands in sidecar + degrade announced; next pass folds it in 5600ms
+ ✓ tests/cli/hookChainDoctor.test.js (18 tests) 124ms
+ ✓ tests/consistency/handoffIntentSeparation.test.js (22 tests) 79ms
+(node:31866) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:31866) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ bogus.key }". Set mapAsMap: true to use object keys.
+(node:31866) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ bogus.key }". Set mapAsMap: true to use object keys.
+(node:31866) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(node:31866) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+ ✓ tests/core/ompConfigMerge.test.js (18 tests) 65ms
+ ✓ tests/consistency/ompDocsSync.test.js (13 tests) 101ms
+ ✓ tests/core/agentRuntime/contextManifest.test.js (10 tests) 34ms
+ ✓ tests/core/agentRuntime/planCompiler.test.js (39 tests) 11ms
+ ✓ tests/consistency/hostCapabilityMatrix.test.js (15 tests) 142ms
+ ✓ tests/core/observability/evaluation.test.js (14 tests) 336ms
+ ✓ tests/security/memorySecurity.test.js (11 tests) 898ms
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > avoids unchanged file re-enumeration when the identical route input repeats
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > returns the current router contract for an uncached route and caches it
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > treats a config.json change as a fingerprint miss and recomputes
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > treats a config.json change as a fingerprint miss and recomputes
+[ukit:route] stale index refreshed (last=2026-10-07T16:29:34.300Z)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > treats new skill metadata as a fingerprint miss and routes to the new skill
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > treats new skill metadata as a fingerprint miss and routes to the new skill
+[ukit:route] stale index refreshed (last=2026-10-07T16:29:34.550Z)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > recovers from a malformed cache with bounded recomputation
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > never fails the route when the cache adapter is unreadable and unwritable
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > does not wait for a cache adapter write after the route deadline
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/skillRouterLiveness.test.js > skill router liveness: fingerprint cache (TASK-030) > never stores prompt bodies or command text in the cache
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/index/skillRouterLiveness.test.js (11 tests) 3418ms
+   ✓ skill router liveness: fingerprint cache (TASK-030) > avoids unchanged file re-enumeration when the identical route input repeats 522ms
+   ✓ skill router liveness: one top-level deadline (TASK-030) > returns a safe reduced route before the host deadline when a read hangs 1289ms
+ ✓ tests/core/memoryFlags.test.js (17 tests) 7092ms
+   ✓ appendRolloutReceipt > resolves cleanly when the receipt lock is held beyond the wait budget 6503ms
+ ✓ tests/hooks/c22LaneAFixes.test.js (15 tests) 1656ms
+   ✓ BUG-C22-08: deadline expiry announces a degrade instead of silent exit(0) > verification-guard: never-resolving lock -> deadline emits systemMessage 482ms
+   ✓ BUG-C22-06: auto-allow-bash has no sync fs inside its deadline window > stalled usage-file read -> deadline fires instead of hanging 484ms
+ ✓ tests/consistency/memoryFreshnessParity.test.js (10 tests) 234ms
+ ✓ tests/audit/indexRouting.test.js (21 tests) 1093ms
+   ✓ defect: corrupt artifact items crash the query/build path > full rebuild recovers instead of crashing when tests-map.json items is not an array 307ms
+ ✓ tests/hooks/sessionPressureState.test.js (16 tests) 18214ms
+   ✓ session-scoped compact-pressure (P1: SessionStart must not wipe sibling sessions) > does not reclaim a stale-looking compact-pressure lock owned by a live process 5116ms
+   ✓ session-scoped compact-pressure (P1: SessionStart must not wipe sibling sessions) > a lock held past the wait bound skips the mutation — no unlocked write (W2-D04) 5099ms
+   ✓ session-scoped compact-pressure (P1: SessionStart must not wipe sibling sessions) > UKIT_PRESSURE_RESET_FORCE=1 keeps the unlocked escape hatch explicit 5098ms
+   ✓ session-scoped compact-pressure (P1: SessionStart must not wipe sibling sessions) > a producer that holds the pipe open is cut by the staging bound (W2-D05) 2072ms
+ ✓ tests/core/agentRuntime/recovery.test.js (18 tests) 600ms
+ ✓ tests/core/resumableRun.test.js (16 tests) 197ms
+ ✓ tests/index/playbookSessionPickup.test.js (10 tests) 141ms
+ ✓ tests/core/observability/crash.test.js (15 tests) 3865ms
+   ✓ crash capture — signal/error semantics preserved (subprocess) > SIGTERM: record written, process dies by SIGTERM (re-emit preserved) 1210ms
+   ✓ crash capture — signal/error semantics preserved (subprocess) > SIGINT with a surviving delegate listener → delegate runs, no re-kill 1210ms
+   ✓ crash capture — regression: fatal path + double registration > double registration: fatal signal still kills the process (mutual-defer regression) 1209ms
+ ✓ tests/audit/codeintel.test.js (16 tests) 580ms
+   ✓ provider reachability (case 4) > every export of providers.js is referenced outside its own module 349ms
+ ✓ tests/decision/shadow.test.js (12 tests) 2887ms
+   ✓ BL-017 — route shadow coverage + authority > 100 routes → ≥90% batched receipts, shared batchId, <100ms median, zero rewrites 2794ms
+ ✓ tests/index/reviewVerdictCli.test.js (16 tests) 779ms
+ ✓ tests/index/crossCheckMatrix.test.js (29 tests) 27ms
+ ✓ tests/core/observability/analytics.test.js (8 tests) 93ms
+stdout | tests/index/advisorIntentRouting.test.js > advisor-plan force-include > route-task.mjs routeTask activates advisor-plan first for "brainstormed spec with advisor, please plan it"
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/advisorIntentRouting.test.js > advisor-plan force-include > route-task.mjs routeTask activates advisor-plan first for "/ukit:handoff-create docs/plans/roadmap.md theo ý kiến advisor"
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/advisorIntentRouting.test.js > advisor-plan force-include > route-task.mjs routeTask activates advisor-plan first for "/ukit:handoff-fullstack đây là spec tôi đã thống nhất với advisor"
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/cli/codeCommand.test.js (21 tests) 844ms
+ ✓ tests/index/tierSelection.test.js (15 tests) 19ms
+stdout | tests/index/advisorIntentRouting.test.js > advisor-plan force-include > route-task.mjs never loads advisor-plan for the implementation order "implement the advisor plan in docs/plan.md"
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/consistency/instructionRules.test.js (13 tests) 95ms
+stdout | tests/index/advisorIntentRouting.test.js > advisor-plan force-include > route-task.mjs never loads advisor-plan for the implementation order "advisor says the plan is fine, run the tests"
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/index/advisorIntentRouting.test.js (67 tests) 3132ms
+   ✓ classifyAdvisorRequest copy parity > skill-router.sh records the same advisorIntent in route state 1026ms
+   ✓ advisor-plan force-include > skill-router.sh persists advisor-plan as an active skill for realistic hand-offs 650ms
+   ✓ advisor-plan force-include > skill-router.sh never loads advisor-plan for implementation orders 576ms
+ ✓ tests/consistency/docRegistry.test.js (14 tests) 1216ms
+   ✓ docRegistry — coverage (SPEC §7.2, FR-001) > every .md under root, docs/, and template_project/ is classified 1086ms
+ ✓ tests/core/observability/anomalies.test.js (12 tests) 9ms
+ ✓ tests/index/delegationAdvice.test.js (12 tests) 968ms
+   ✓ route-task.mjs twin parity > mirror consult seam degrades identically and emits the typed receipt row 376ms
+ ✓ tests/audit/diagnosticsRender.test.js (20 tests) 272ms
+ ✓ tests/core/agentRuntime/hostAdapters.test.js (23 tests) 636ms
+stdout | tests/hooks/resumableRunWiring.test.js > TASK-007: route finalize emits the resumable run record > writes a valid C10 record under .ukit/storage/runs at stage != off
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/hooks/resumableRunWiring.test.js > TASK-007: route finalize emits the resumable run record > stage off writes no record and keeps the route byte-identical
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/hooks/resumableRunWiring.test.js > TASK-007: route finalize emits the resumable run record > a new explicit task boundary resets the record instead of merging stale state
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/hooks/resumableRunWiring.test.js (7 tests) 1217ms
+   ✓ TASK-C91-023: journal drain+rm holds the journal lock (W3-RR1) > a checkpoint appended between drain and rm survives — the journal is never removed under a foreign journal lock 415ms
+   ✓ TASK-007: execution-ledger resumable-run journal event > journals a resumable-run event under lock timeout and reconciles it on the next lock 313ms
+ ✓ tests/index/playbookMigration.test.js (14 tests) 77ms
+ ✓ tests/core/projectImportant.test.js (30 tests) 81ms
+ ✓ tests/hooks/promptAssemblyDeterminism.test.js (6 tests) 1959ms
+   ✓ hook prompt-assembly determinism (CTX-01/CTX-04) > hook output is byte-identical across runs 570ms
+   ✓ hook prompt-assembly determinism (CTX-01/CTX-04) > surfaces the reinjected PreCompact block byte-identically across runs 445ms
+   ✓ hook prompt-assembly determinism (CTX-01/CTX-04) > missing/corrupt state -> deterministic empty-safe output 397ms
+   ✓ hook prompt-assembly determinism (CTX-01/CTX-04) > SessionStart injections carry no per-run volatile values 404ms
+ ✓ tests/manifest/selectItems.test.js (28 tests) 223ms
+ ✓ tests/core/diagnostics.test.js (16 tests) 915ms
+ ✓ tests/hooks/c21LaneAFixes.test.js (13 tests) 4063ms
+   ✓ BUG-C21-01: truncated/stalled staged stdin is announced, not silently passed > block-dangerous: stalled producer -> §8 ask decision + exit 0 (direct host honors stdout) 316ms
+   ✓ BUG-C21-01: truncated/stalled staged stdin is announced, not silently passed > protect-files: stalled producer -> §8 ask decision + exit 0 (direct host honors stdout) 345ms
+   ✓ BUG-C21-02: sensitive-data-guard staging refusal announces (never a silent block) > oversize payload refusal -> exit 2 WITH §8 systemMessage 2025ms
+   ✓ BUG-C21-03: sensitive-data gate fails CLOSED on deadline/crash > wedged scanner past deadline -> exit 2 + §8 reason (fail-closed parity) 403ms
+ ✓ tests/audit/decisionPlane.test.js (14 tests) 12ms
+ ✓ tests/core/routeOutcomes.test.js (14 tests) 84ms
+ ✓ tests/manifest/validateManifest.test.js (38 tests) 98ms
+ ✓ tests/core/taskBudgetValidator.test.js (25 tests) 6ms
+ ✓ tests/core/agentRuntime/vmDecisionNode.test.js (14 tests) 500ms
+ ✓ tests/hooks/outcomeEmitters.test.js (5 tests) 522ms
+ ✓ tests/index/playbookRelease.test.js (14 tests) 465ms
+   ✓ case 3 (happy): manifest seeds install the five new playbooks > user-layer install seeds all five new playbooks to ~/.ukit/playbooks 347ms
+Usage: yarn skill:audit <init|status|record> <skill-name>
+ ✓ tests/index/playbookSkillEvaluation.test.js (10 tests) 197ms
+ ✓ tests/core/repairBrokenHooks.test.js (17 tests) 50ms
+ ✓ tests/hooks/observabilityEmit.test.js (8 tests) 6105ms
+   ✓ observability emit hardening (TASK-C91-015) > W3-OB3: corrupt _state.json keeps the cap gate closed; a clean state file re-enables 6005ms
+ ✓ tests/core/observability/evaluator.test.js (9 tests) 132ms
+ ✓ tests/index/c97ExternalSpecPaths.test.js (13 tests) 879ms
+ ✓ tests/audit/testHealth.test.js (10 tests) 167ms
+ ✓ tests/hooks/hookProcessTree.test.js (7 tests) 16884ms
+   ✓ hook process-tree cleanup (TASK-016, POSIX) > regression: after a wrapper timeout neither the wrapper nor its long Node grandchild is alive 608ms
+   ✓ hook process-tree cleanup (TASK-016, POSIX) > edge: a child that ignores SIGTERM is SIGKILLed after a bounded grace and classified as timeout 712ms
+   ✓ hook process-tree cleanup (TASK-016, POSIX) > edge: a child exiting during the TERM-to-KILL race is harmless (ESRCH swallowed, no false failure) 338ms
+   ✓ hook process-tree cleanup (TASK-016, POSIX) > regression: a descendant that escapes its process group cannot hold the runner open past its bound 3154ms
+   ✓ hook process-tree cleanup (TASK-016, POSIX) > H03 regression through the real chain runner: a timed-out wrapper leaves no grandchild behind 12047ms
+ ✓ tests/core/experimentsDynamicWorkflow.test.js (10 tests) 9ms
+ ✓ tests/core/observability/opportunities.test.js (5 tests) 15ms
+ ✓ tests/manifest/c41OmpPosture.test.js (59 tests) 126ms
+ ✓ tests/hooks/c97ChainFailureDiagnostics.test.js (10 tests) 3062ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > happy: successful chain exits 0, original stdout retained, no chain-failure message 444ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: exit-1 gate before a later gate exits 2 with cause once, step/kind/gates named, gate unrun 325ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > security edge: output-overflow before a later gate exits 2 and never discloses the capture 403ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > boundary edge: multibyte stderr excerpt is bounded to 4096 UTF-8 bytes with an explicit marker 368ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: a real exit-2 block keeps its own reason and short-circuits (no chain-broke substitution) 369ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: a deny decision owns the verdict — original reason kept, no extra JSON document 341ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > integration: prior stdout is not concatenated with the new systemMessage JSON 447ms
+ ✓ tests/core/observability/privacy.test.js (235 tests) 120ms
+ ✓ tests/core/retrieverRrf.test.js (13 tests) 106ms
+ ✓ tests/core/observability/chain.test.js (4 tests) 46ms
+ ✓ tests/bench/subagentOrchestratorEval.test.js (12 tests) 8ms
+ ✓ tests/core/buildPlan.test.js (10 tests) 57ms
+ ✓ tests/index/playbookAutonomousRun.test.js (9 tests) 114ms
+(node:63567) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ tests/audit/payloadDocs.test.js (16 tests) 152ms
+ ✓ tests/core/observability/outcomes.test.js (13 tests) 328ms
+ ✓ tests/core/observability/rebuild.test.js (6 tests) 499ms
+ ✓ tests/core/agentRuntime/promotion.test.js (25 tests) 7ms
+ ✓ tests/integration/memoryE2e.test.js (10 tests) 10591ms
+   ✓ memory e2e matrix (M06-02) > case 1: fresh install leaves the memory store functional — write + recall 1007ms
+   ✓ memory e2e matrix (M06-02) > case 2: update over an existing install preserves the store and its records 926ms
+   ✓ memory e2e matrix (M06-02) > case 3: uninstall preserves .ukit/storage/memory user data and owner files 1080ms
+   ✓ memory e2e matrix (M06-02) > case 4: corrupt v2 doc → typed corrupt state, bytes untouched, never trusted-empty 723ms
+   ✓ memory e2e matrix (M06-02) > case 5: two concurrent writers lose no updates (locked RMW) 1893ms
+   ✓ memory e2e matrix (M06-02) > case 5b: concurrent writers across processes lose no updates 3090ms
+   ✓ memory e2e matrix (M06-02) > case 6: evidence file change between recalls → stale (cache-key bust) 741ms
+   ✓ memory e2e matrix (M06-02) > case 7b: offline decision — hanging gateway aborts at the deadline 303ms
+   ✓ memory e2e matrix (M06-02) > case 8: secret-bearing write is rejected even while the store is healthy 803ms
+ ✓ tests/hooks/projectImportantHook.test.js (10 tests) 2439ms
+   ✓ project-important.sh — SessionStart mandate hook (TASK-041) > invalid states emit their frozen spec §6.1 warning lines and exit 0 354ms
+   ✓ project-important.sh — SessionStart mandate hook (TASK-041) > terminates within the staging bound on a never-closing stdin producer 1608ms
+ ✓ tests/core/observability/c91Observability.test.js (11 tests) 35ms
+ ✓ tests/hooks/blockDangerousModule.test.js (117 tests) 7397ms
+   ✓ block-dangerous.mjs — deadline-bounded canonicalization (TASK-007) > stalled realpath (dead mount) -> fail-closed verdict before the deadline, never a freeze 500ms
+ ✓ tests/core/migrateLegacy.test.js (17 tests) 1061ms
+   ✓ memory v1→v2 runMigration plan (M04-01) > case 9: runMigration ×3 → identical records, no duplicates, marker written once 592ms
+ ✓ tests/consistency/contextDocsParity.test.js (19 tests) 92ms
+ ✓ tests/hooks/hookTelemetryWiring.test.js (5 tests) 4649ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > happy: each of the four hooks writes exactly one telemetry row naming its basename 835ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > edge: a broken telemetry dir leaves hook exit code and stdout identical to the unarmed run 1309ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > edge: a tree without hook-telemetry.sh leaves the hook silently unarmed 1273ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > regression: the gate-first fast path still short-circuits before arming 474ms
+   ✓ no-staging telemetry wiring (TASK-009 / O1) > regression: all four hooks keep their always-exit-0 posture and emit no decision 757ms
+ ✓ tests/index/routeCatalog.test.js (32 tests) 77ms
+ ✓ tests/core/stateFileLocks.test.js (11 tests) 460ms
+ ✓ tests/consistency/ompContextLayer.test.js (16 tests) 22ms
+ ✓ tests/scripts/skill/auditSkill.test.js (19 tests) 71ms
+stderr | tests/index/routeTaskAtomicWrites.test.js > CX-8: route-task shared-state writes are atomic and locked > fails closed on the state write when the lock is held by a live holder
+route-task: skill-router-state lock busy after 1202ms — state write skipped (fail-closed)
+
+stderr | tests/index/routeTaskAtomicWrites.test.js > CX-8: route-task shared-state writes are atomic and locked > keeps a route-audit entry staged when the merge lock stays busy
+route-task: route-audit lock busy after 1204ms — audit entry staged to the append-only sidecar
+
+ ✓ tests/hooks/permissionDecisionEmit.test.mjs (14 tests) 1581ms
+   ✓ hook-chain-runner exports UKIT_HOOK_CHAIN_RUNNER to chain children > child hooks observe UKIT_HOOK_CHAIN_RUNNER=1 306ms
+ ✓ tests/index/routeTaskAtomicWrites.test.js (9 tests) 3110ms
+   ✓ CX-8: route-task shared-state writes are atomic and locked > fails closed on the state write when the lock is held by a live holder 1205ms
+   ✓ CX-8: route-task shared-state writes are atomic and locked > keeps a route-audit entry staged when the merge lock stays busy 1211ms
+ ✓ tests/hooks/task008StagingSessionCodex.test.js (12 tests) 68ms
+ ✓ tests/core/codeProposals.test.js (16 tests) 120ms
+ ✓ tests/index/unicDecisionCircuit.test.js (12 tests) 87ms
+stdout | tests/audit/cli.test.js > audit defect regressions > ukit index route warns + falls back to claude on an unknown --adapter
+[UKit] Suggested task route:
+skills: none
+summary: task=simple
+
+ ✓ tests/audit/cli.test.js (14 tests) 606ms
+   ✓ audit defect regressions > watchdog fires (exit 1) when runCli hangs with no event-loop handles — no silent exit 0 327ms
+ ✓ tests/core/agentRuntime/supportBundle.test.js (13 tests) 145ms
+ ✓ tests/core/observability/subagentTelemetry.test.js (10 tests) 9ms
+ ✓ tests/index/queryIndexRobustness.test.js (11 tests) 34ms
+ ✓ tests/core/deltaOverlays.test.js (20 tests) 792ms
+   ✓ listOverlays > round-trips registered overlays and filters by scope/enabled/status 331ms
+ ✓ tests/hooks/hookChainSpawnUnavailable.test.js (14 tests) 2940ms
+   ✓ hook-chain-runner spawn-unavailable (win32 bash launcher only) > 8. a real exit 2 after an unavailable gate still blocks with its own reason 304ms
+   ✓ hook-chain-runner spawn-unavailable (win32 bash launcher only) > 9. timeout and real exit 1 on a fail-closed gate still exit 2 1366ms
+   ✓ hook-chain-runner spawn-unavailable (win32 bash launcher only) > 10. decision JSON keeps its verdict and gains systemMessage 509ms
+   ✓ hook-chain-runner spawn-unavailable (win32 bash launcher only) > 11. plain-text context is not rewritten into JSON 330ms
+ ✓ tests/hooks/withFileLock.test.js (9 tests) 2783ms
+   ✓ withFileLock fail-closed policy (TASK-004) > concurrent writers never interleave: a timed-out writer skips instead of writing unlocked 407ms
+   ✓ withFileLock fail-closed policy (TASK-004) > clears a stale reclaim claim whose recorded pid was RECYCLED 1540ms
+ ✓ tests/core/agentRuntime/planLibrary.test.js (16 tests) 1297ms
+   ✓ planLibrary > replay determinism: bugfix-loop produces the same transition trace twice 351ms
+   ✓ planLibrary > replay determinism: flag-promotion produces the same transition trace twice 323ms
+   ✓ planLibrary > replay determinism: handoff-review-batch produces the same transition trace twice 324ms
+ ✓ tests/hooks/routeAuditSchema.test.js (5 tests) 1682ms
+   ✓ route-audit ring spill (BL-004) > keeps every entry when 16 concurrent routers append past the cap (ring + segments + staged sidecar) 1133ms
+ ✓ tests/hooks/hookChainConsolidation.test.js (19 tests) 7413ms
+   ✓ hook-chain-runner :N per-script timeout suffix > parses script:N and uses N*1000 as that child budget 703ms
+   ✓ hook-chain-runner :N per-script timeout suffix > honors a small :N budget by killing an over-running child 1038ms
+   ✓ hook-chain-runner :N per-script timeout suffix > keeps the env fallback when no suffix is present 307ms
+   ✓ hook-chain-runner --emit-verdict mode > replays every script stdout in order and exits 0 592ms
+   ✓ hook-chain-runner --emit-verdict mode > exit-2 child propagates stderr and exit code 2 308ms
+   ✓ hook-chain-runner --emit-verdict mode > killed fail-closed script exits 2 (fail closed), not 0 1042ms
+   ✓ hook-chain-runner --emit-verdict mode > killed non-fail-closed script exits 0 (fail open) 1036ms
+   ✓ hook-chain-runner decision short-circuit (B1) > deny decision with exit 0 short-circuits the chain 333ms
+   ✓ hook-chain-runner decision short-circuit (B1) > a killed child whose capture merely contains the marker is not a decision 1044ms
+   ✓ hook-chain-runner invalid :N suffix warning (C8) > warns on :0 and still runs the script with the default budget 355ms
+ ✓ tests/core/observability/faults.test.js (5 tests) 385ms
+ ✓ tests/cli/memoryWriteGuard.test.js (9 tests) 260ms
+ ✓ tests/consistency/w4Support.test.js (7 tests) 14ms
+stdout | tests/audit/mirrorPayload.test.js > .mjs twin output equivalence with src/ (test-plan case 1) > route-task.mjs routeTask returns the same routing decision as src deriveTaskRoute
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/audit/mirrorPayload.test.js (6 tests) 328ms
+ ✓ tests/hooks/c97ExternalSpecChain.test.js (7 tests) 2295ms
+   ✓ C97 external target through the installed-shape hook chain > case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0 757ms
+   ✓ C97 external target through the installed-shape hook chain > case 5 (regression/security): internal stale anchor still blocks with exit 2 through the wrapper 397ms
+ ✓ tests/benchmarks/solutionDisciplineProtocol.test.js (16 tests) 7ms
+ ✓ tests/core/memoryRmwStress.test.js (6 tests) 5045ms
+   ✓ guarded RMW stress (M04-J1a) > case 3: 2 child processes × 10 adds — 20 records persisted, 0 lost, generation == 20 1724ms
+   ✓ guarded RMW stress (M04-J1a) > case 5: kill between doc rename and journal append — retry with same key does not duplicate 2680ms
+   ✓ guarded RMW stress (M04-J1a) > case 6: concurrent add+update+forget on one record — consistent final state, no resurrection 445ms
+ ✓ tests/cli/vmCommand.test.js (15 tests) 4267ms
+   ✓ ukit vm stage gate (G-D1) > refuses every subcommand with stage_off, exit 2, zero writes 880ms
+   ✓ ukit vm shadow-run (D-02) > appends evidence so `vm evidence vm` prints a promote verdict 342ms
+   ✓ ukit vm run (BL-031 live lane) > executes through the real VmEngine path at canary and appends one evidence row 412ms
+   ✓ ukit vm run (BL-031 live lane) > replays three archived-run proxies and records a promote/no-promote comparison verdict 1038ms
+ ✓ tests/decision/reviewVerdict.test.js (18 tests) 5ms
+ ✓ tests/core/observability/adapters.test.js (9 tests) 14ms
+ ✓ tests/hooks/transcriptProbeIncremental.test.js (18 tests) 22ms
+ ✓ tests/index/playbookRuntimeForensics.test.js (7 tests) 27ms
+ ✓ tests/consistency/routeResolverParity.test.js (8 tests) 56ms
+ ✓ tests/core/freshnessIncremental.test.js (13 tests) 1462ms
+stdout | tests/index/routeTaskUserLayer.test.js > route-task.mjs — user-level playbook layer > emits the user playbook body with workflowPolicySource user
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/routeTaskUserLayer.test.js > route-task.mjs — user-level playbook layer > project playbook beats user playbook
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/routeTaskUserLayer.test.js > route-task.mjs — user-level playbook layer > falls back to the builtin policy when no playbook files exist
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/routeTaskUserLayer.test.js > route-task.mjs — merged user+project runtime config > user config supplies routing.routeSchema.stage when the project has none
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/routeTaskUserLayer.test.js > route-task.mjs — merged user+project runtime config > project config wins over user config per key
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+stdout | tests/index/routeTaskUserLayer.test.js > route-task.mjs — merged user+project runtime config > malformed user config falls back to the project config without throwing
+[ukit:route] stale index refreshed (no previous cache timestamp)
+
+ ✓ tests/index/routeTaskUserLayer.test.js (8 tests) 445ms
+ ✓ tests/index/gitHooks.test.js (10 tests) 258ms
+ ✓ tests/core/freshness.test.js (15 tests) 2040ms
+   ✓ non-git manifest coverage (C92-F-01) > edit inside the verified set is detected; re-snapshot returns to fresh 331ms
+   ✓ non-git manifest coverage (C92-F-01) > manifests of 2000 and 2001 files behave identically — no cliff at index 2000 394ms
+ ✓ tests/core/recordStoreDurability.test.js (10 tests) 118ms
+ ✓ tests/core/skillAccuracy.test.js (12 tests) 41ms
+ ✓ tests/index/playbookSubPlaybooks.test.js (5 tests) 52ms
+ ✓ tests/hooks/hookProcessWindowsBash.test.js (15 tests) 297ms
+stderr | tests/core/memoryMigration.test.js > memory v1 → v2 migration (SPEC §4) > corrupt legacy files block the marker; a repaired file migrates on re-run (C90-02)
+[UKit] migration skipped 1 corrupt legacy file(s): corrupt-proj.json — marker NOT written; repair or remove them and migrate again.
+
+stderr | tests/core/memoryMigration.test.js > memory v1 → v2 migration (SPEC §4) > corrupt legacy files block the marker; a repaired file migrates on re-run (C90-02)
+[UKit] migration skipped 1 corrupt legacy file(s): corrupt-proj.json — marker NOT written; repair or remove them and migrate again.
+
+ ✓ tests/core/learningCandidates.test.js (10 tests) 3079ms
+   ✓ maybeCreateCandidate > promotes 3 cross-session correction signals into a proposed candidate 675ms
+   ✓ maybeCreateCandidate > does not create a candidate when repeats come from a single session 333ms
+   ✓ classifyCandidateScope > a session-scoped signal in the group pins the candidate to session scope 568ms
+   ✓ detectCandidateConflicts > attaches conflicts to the created candidate record 581ms
+   ✓ authority — unapproved candidates never affect stable policy > a proposed candidate is pending-listed but never read as a rule 490ms
+stderr | tests/core/memoryMigration.test.js > memory v1 → v2 migration (SPEC §4) > corrupt-only legacy dir reports corruptFiles and writes no marker, no backup
+[UKit] migration skipped 1 corrupt legacy file(s): dead.json — marker NOT written; repair or remove them and migrate again.
+
+ ✓ tests/core/memoryMigration.test.js (9 tests) 3038ms
+   ✓ memory v1 → v2 migration (SPEC §4) > runMigration maps the full legacy corpus per the §4 table 556ms
+   ✓ memory v1 → v2 migration (SPEC §4) > runMigration twice → second is a no-op and marker exists 343ms
+   ✓ memory v1 → v2 migration (SPEC §4) > backup dir is created and non-empty; legacy files untouched 309ms
+   ✓ memory v1 → v2 migration (SPEC §4) > read ops auto-run migration when autoMigrate on + v2 absent + legacy present 387ms
+   ✓ memory v1 → v2 migration (SPEC §4) > corrupt legacy files block the marker; a repaired file migrates on re-run (C90-02) 998ms
+ ✓ tests/hooks/c91ResetAutoPermissions.test.js (7 tests) 1791ms
+   ✓ reset-auto-permissions fail-closed guards (W3-03) > case 2 (concurrent): reset takes the usage-file lock — a held lock makes it wait, not write unlocked 1237ms
+   ✓ reset-auto-permissions fail-closed guards (W3-03) > case 2b (concurrent): reset serializes with a locked writer — no torn allow list 410ms
+ ✓ tests/core/taskProgressGuard.test.js (14 tests) 4ms
+ ✓ tests/hooks/sessionEpisodeHook.test.js (8 tests) 4018ms
+   ✓ session-episode.sh gate-first ordering (TASK-001) > stages stdin and spawns `ukit memory episode` with UKIT_SESSION_ID when gate is on 399ms
+   ✓ session-episode.sh hook budget degrade (TASK-002) > exits 0 inside the probe budget when `ukit` hangs — episode never invoked 2120ms
+   ✓ session-episode.sh hook budget degrade (TASK-002) > never forwards stdin payload content to `ukit memory episode` (secret-free env only) 411ms
+   ✓ session-episode.sh deadline fires under a slow child (W2-D06) > the hook deadline preempts a slow `ukit memory episode` child 912ms
+ ✓ tests/hooks/hookStageTiming.test.js (6 tests) 2342ms
+   ✓ chain rows carry the stdin-stage split (O3) > happy: a chain row carries a finite stdinStageMs measured around the bounded read 304ms
+   ✓ chain rows carry the stdin-stage split (O3) > edge: stdinStageMs never exceeds the row elapsedMs on a held-open producer 1636ms
+   ✓ chain rows carry the stdin-stage split (O3) > edge: a chain that never reads stdin carries no stage field at all 307ms
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > P0: --help does not call uninstallUkit
+Usage: ukit uninstall [options]
+
+Remove all UKit-managed assets from the current project.
+
+Options:
+  --dry-run   Preview what would be removed without deleting anything
+  --help, -h  Show this help message
+
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > P0: -h does not call uninstallUkit
+Usage: ukit uninstall [options]
+
+Remove all UKit-managed assets from the current project.
+
+Options:
+  --dry-run   Preview what would be removed without deleting anything
+  --help, -h  Show this help message
+
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > known flag --dry-run is accepted
+[UKit] Dry-run: the following paths would be removed:
+[UKit] Would remove 0 path(s). Run without --dry-run to actually uninstall.
+
+stdout | tests/cli/uninstall.test.js > runUninstall — flag handling > no flags calls uninstallUkit normally
+[UKit] Uninstall complete. Removed 1/1 managed paths.
+[UKit] Note: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md contain user content and were preserved. Delete manually if needed.
+
+stderr | tests/cli/uninstall.test.js > runUninstall — legacy fallback never rm -rf file-shaped paths (W2-C5) > keeps a real directory planted at a file-shaped fallback path
+[UKit] Warning: skipping tracked paths that now exist as real directories (possible user content). Remove them manually if intended: [
+  '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-uninstall-w2c5-PmeK9V/CLAUDE.md'
+]
+
+ ✓ tests/cli/uninstall.test.js (14 tests) 51ms
+stderr | tests/core/agentRuntime/diagnostics.test.js > renderOperationTimeline > truncated tail → journalTruncated:true, steps end at last good seq
+eventStore: discarded truncated tail line in journal for op-1
+
+ ✓ tests/core/installMetadata.test.js (10 tests) 572ms
+ ✓ tests/core/agentRuntime/diagnostics.test.js (13 tests) 301ms
+ ✓ tests/scripts/benchSkeleton.test.js (10 tests) 630ms
+ ✓ tests/bench/memoryCanary.test.js (6 tests) 1638ms
+   ✓ kill-switch drill (FR-010) > case 6 (canary unlisted): behaves off — no candidate-path receipts 422ms
+ ✓ tests/hooks/executionLedgerDrainCommitRace.test.js (1 test) 2230ms
+   ✓ TASK-027 drain-side journal commit vs racing append > regression: an acknowledged journaled append racing the drain commit is never deleted 2229ms
+ ✓ tests/consistency/ompCommandParity.test.js (7 tests) 5ms
+ ✓ tests/core/update.test.js (25 tests) 14ms
+ ✓ tests/manifest/settingsHookCoverage.test.js (18 tests) 26ms
+ ✓ tests/index/sessionHistoryRouting.test.js (4 tests) 1779ms
+   ✓ hook path emits historySignals into route state (case 2) > re-ask on a failed same-requestKey attempt lands bounded counters in skill-router-state.json 356ms
+   ✓ hook path emits historySignals into route state (case 2) > a missing transcript degrades to a zeroed struct instead of dropping routing 330ms
+   ✓ helper path emits identical counters + decisions.tsv packet (cases 2+3) > route-task with --transcript reports the same counters the hook computed 672ms
+   ✓ helper path emits identical counters + decisions.tsv packet (cases 2+3) > decisions.tsv + route-audit carry bounded counters and zero transcript text 420ms
+ ✓ tests/decision/preflight.test.js (7 tests) 4ms
+ ✓ tests/decision/runtimeDecide.test.js (14 tests) 112ms
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > a denied link create is subtracted from create, not update
+[UKit] Warning: skipping link creation for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-summary-T1mI6h/locked-parent/skills — permission denied. Run 'ukit install' from within the target tool to create it.
+
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > a denied link update is subtracted from update
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-summary-vdPqT9/skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > mixed create + update skips land in their own buckets
+[UKit] Warning: skipping link creation for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-summary-V5V6Nn/locked-parent/skills — permission denied. Run 'ukit install' from within the target tool to create it.
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-summary-V5V6Nn/existing-skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+stderr | tests/core/installSummaryAccounting.test.js > install summary accounting — skippedByAction buckets > counts always sum back to the number of diff entries
+[UKit] Warning: skipping link creation for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-summary-ACZjCJ/scenario1-locked/skills — permission denied. Run 'ukit install' from within the target tool to create it.
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-summary-ACZjCJ/scenario2-real — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/core/installSummaryAccounting.test.js (6 tests) 13ms
+ ✓ tests/core/observability/schedule.test.js (8 tests) 48ms
+ ✓ tests/benchmarks/solutionDisciplineScorersReuse.test.js (8 tests) 280ms
+ ✓ tests/core/selfImproveVmShadow.test.js (9 tests) 186ms
+ ✓ tests/core/learningTuning.test.js (10 tests) 21ms
+stdout | tests/cli/installCommand.test.js > runInstall > builds index cache and installs auto-refresh hooks after install
+[UKit] Project: demo-project
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Detected packs: core
+[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)
+[UKit] Summary: create=1, update=0, unchanged=0, skip=0 (user files, not overwritten)
+[UKit] Providers: openai=true, all=true
+[UKit] Support folder: /home/u/Documents/UKit Support
+[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).
+[UKit] Decision lane: key configured (gatewayDecision-json) at https://openai.unicjsc.com/v1.
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md
+[UKit] Fill them once with real project context for the best results.
+[UKit] Index cache ready: files=10, symbols=8, cache=/proj/.cache/index
+[UKit] Index auto-refresh hooks: installed=3, unchanged=0
+[UKit] Install completed.
+[UKit] Team rule: remember only `ukit install`.
+[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.
+
+stdout | tests/cli/installCommand.test.js > runInstall > does not fail install when hook setup is unavailable
+[UKit] Project: demo-project
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Detected packs: core
+[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)
+[UKit] Summary: create=1, update=0, unchanged=0, skip=0 (user files, not overwritten)
+[UKit] Providers: openai=true, all=true
+[UKit] Support folder: /home/u/Documents/UKit Support
+[UKit] No custom gateway detected (ANTHROPIC_BASE_URL unset in env, project, and home settings).
+[UKit] Decision lane: key configured (gatewayDecision-json) at https://openai.unicjsc.com/v1.
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md
+[UKit] Fill them once with real project context for the best results.
+[UKit] Index cache ready: files=10, symbols=8, cache=/proj/.cache/index
+[UKit] Index auto-refresh hooks skipped: No .git/hooks directory found.
+[UKit] Install completed.
+[UKit] Team rule: remember only `ukit install`.
+[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.
+
+ ✓ tests/cli/installCommand.test.js (10 tests) 9ms
+ ✓ tests/hooks/autoPruneLock.test.js (5 tests) 2019ms
+   ✓ auto-prune-bash fail-closed lock (TASK-008) > writes nothing when the lock stays held past the acquisition budget 1298ms
+   ✓ auto-prune-bash fail-closed lock (TASK-008) > fails closed when the shared async-lock module is unavailable 361ms
+ ✓ tests/cli/metricsCommand.test.js (10 tests) 1722ms
+   ✓ ukit metrics > tier-selection rollup (BL-019) > seeds ≥50 joined → promote rollup + tier-map.json artifact 336ms
+ ✓ tests/index/playbookVerification.test.js (11 tests) 59ms
+ ✓ tests/core/impact.test.js (12 tests) 19ms
+ ✓ tests/decision/vmClassifyFn.test.js (12 tests) 60ms
+ ✓ tests/hooks/handoffResumeHook.test.js (6 tests) 3523ms
+   ✓ handoff-resume.sh ordinary routed-task recovery > exits cleanly within a bounded wall clock when the runtime hangs 3046ms
+ ✓ tests/consistency/ompAgentParity.test.js (31 tests) 24ms
+ ✓ tests/core/experimentsDeliberation.test.js (6 tests) 4ms
+ ✓ tests/core/patternCandidates.test.js (11 tests) 201ms
+ ✓ tests/stack/detectStack.test.js (27 tests) 23ms
+ ✓ tests/index/symbolOutline.test.js (12 tests) 202ms
+ ✓ tests/manifest/advisorPlanSkill.test.js (10 tests) 6ms
+ ✓ tests/consistency/w3Measurement.test.js (5 tests) 15ms
+ ✓ tests/benchmarks/solutionDisciplineScorersSafety.test.js (7 tests) 887ms
+ ✓ tests/core/directoryLink.test.js (25 tests) 27ms
+ ✓ tests/core/memoryFreshness.test.js (12 tests) 15ms
+ ✓ tests/core/observability/memoryEmit.test.js (6 tests) 521ms
+ ✓ tests/core/memoryBackup.test.js (9 tests) 1447ms
+ ✓ tests/index/sessionHistoryExtractor.test.js (12 tests) 16ms
+ ✓ tests/decision/protocol.test.js (15 tests) 4ms
+ ✓ tests/core/observability/lifecycle.test.js (10 tests) 72ms
+ ✓ tests/core/observability/compatibility.test.js (9 tests) 4ms
+ ✓ tests/hooks/chainWiringModuleSteps.test.js (8 tests) 1313ms
+   ✓ end-to-end verdict parity (--emit-verdict) > an .mjs step killed mid-chain before a fail-closed .mjs gate denies: exit 2 + stderr names the gate 1055ms
+ ✓ tests/index/playbookFeatureImplementation.test.js (9 tests) 25ms
+ ✓ tests/core/agentRuntime/artifacts.test.js (15 tests) 27ms
+ ✓ tests/core/tokenPipeline.test.js (8 tests) 174ms
+ ✓ tests/liveness/laneBBounds.test.js (16 tests) 848ms
+   ✓ BUG-C21-08 provision-worktree git timeout > a wedged git returns inside the bounded call budget with an error surfaced 632ms
+ ✓ tests/liveness/tokenUtilsLockSpin.test.js (7 tests) 838ms
+   ✓ BUG-C22-16 withFileLock persistent stat error is bounded > self-symlink lock dir (ELOOP) exits within maxWait, skips fn, and journals the drop 307ms
+ ✓ tests/core/handoffDocValidator.test.js (14 tests) 54ms
+ ✓ tests/hooks/chainTelemetrySpawn.test.js (7 tests) 3349ms
+   ✓ chained .sh telemetry ownership (BUG-3) > a chained .sh step spawns no hook-telemetry --finish and gets exactly one runner row 338ms
+   ✓ chained .sh telemetry ownership (BUG-3) > the same .sh invoked directly (no runner) still writes exactly one --finish row 349ms
+   ✓ chained .sh telemetry ownership (BUG-3) > UKIT_HOOK_TELEMETRY_BY_RUNNER="0" leaves a direct hook armed 327ms
+   ✓ chained .sh telemetry ownership (BUG-3) > UKIT_HOOK_TELEMETRY_BY_RUNNER="" leaves a direct hook armed 336ms
+   ✓ chained .sh telemetry ownership (BUG-3) > chain verdict, stdout and exit code are byte-identical to the pre-fix contract for a denying .sh step 765ms
+   ✓ chained .sh telemetry ownership (BUG-3) > marker is exported in chain-marker mode too (no --emit-verdict) 666ms
+   ✓ chained .sh telemetry ownership (BUG-3) > unwritable hook-latency dir leaves chain verdict and exit code unchanged 569ms
+ ✓ tests/hooks/handoffResumeIntent.test.js (11 tests) 1195ms
+   ✓ handoff-resume × handoff intent (create only plans) > undetermined intent (no transcript path) keeps the conservative resume 433ms
+ ✓ tests/audit/hooksPolicy.test.js (11 tests) 1526ms
+   ✓ spec case 4 — malformed PROJECT_IMPORTANT.md degrades, never throws > truncated UTF-8 → invalid-utf8 state with frozen warning 484ms
+   ✓ D2 — malformed surface lists fail closed > non-array surfaces.deny/allow/ask throw UKIT_EPOLICY, never miscompile 300ms
+ ✓ tests/index/impactContext.test.js (6 tests) 493ms
+ ✓ tests/index/retrieverTelemetry.test.js (6 tests) 288ms
+ ✓ tests/consistency/handoffCreateQueueing.test.js (13 tests) 5ms
+ ✓ tests/index/v3RouteCorpus.test.js (6 tests) 283ms
+ ✓ tests/index/playbookPerformance.test.js (7 tests) 92ms
+ ✓ tests/index/playbookPrototype.test.js (8 tests) 101ms
+ ✓ tests/consistency/ownersInventory.test.js (6 tests) 90ms
+ ✓ tests/core/compactRuntimeParity.test.js (6 tests) 70ms
+ ✓ tests/core/vectorProvider.test.js (13 tests) 103ms
+ ✓ tests/manifest/c38ApprovalInvariants.test.js (11 tests) 26ms
+ ✓ tests/hooks/compactThresholdHook.test.js (7 tests) 399ms
+ ✓ tests/core/autoCompactWindow.test.js (9 tests) 10ms
+ ✓ tests/bench/memoryAblation.test.js (6 tests) 139ms
+ ✓ tests/core/agentRuntime/promotionWire.test.js (8 tests) 7254ms
+   ✓ promotion shadow wiring (G6-FR01/05) > receipts stay bounded under many consults 7091ms
+ ✓ tests/index/playbookRefactor.test.js (9 tests) 149ms
+ ✓ tests/core/permissionDoctor.test.js (10 tests) 66ms
+ ✓ tests/bench/memoryGate.test.js (6 tests) 195ms
+ ✓ tests/hooks/stateConcurrencySweep.test.js (2 tests) 969ms
+   ✓ skill-router state concurrency (atomic writes + locked audit merge) > keeps every concurrent route audit entry and never leaves a torn state file 835ms
+ ✓ tests/consistency/projectImportantRuntimeParity.test.js (27 tests) 58ms
+ ✓ tests/consistency/g0Verdict.test.js (4 tests) 541ms
+ ✓ tests/hooks/hookChainFailureSurface.test.js (7 tests) 4065ms
+   ✓ hook-chain-runner failure surfaces (C7) > output-overflow on a fail-closed gate exits 2 and never leaks the truncated capture 400ms
+   ✓ hook-chain-runner failure surfaces (C7) > budget-exhausted mid-chain with a fail-closed gate unrun exits 2 2601ms
+   ✓ hook-chain-runner failure surfaces (C7) > signal death of a fail-closed script is classified and exits 2 397ms
+ ✓ tests/core/projectIdentity.test.js (8 tests) 58ms
+ ✓ tests/index/reviewPanelAggregateCli.test.js (10 tests) 523ms
+ ✓ tests/bench/memoryBench.test.js (6 tests) 7894ms
+   ✓ memory-bench runner > case 2 (isolation): repo .ukit/ and real HOME untouched 2821ms
+   ✓ memory-bench runner > case 4 (incomplete): sabotaged variant module → complete:false + error verdict, exit 0 1621ms
+   ✓ memory-bench runner > case 6 (schema): report.md sibling emitted with env + per-variant table 1557ms
+ ✓ tests/core/observability/observerAdapter.test.js (5 tests) 983ms
+   ✓ hookTelemetryAdapter — observer seam (G-b) > case 4: paired bench prints p50/p95/p99 emit+flush, bytes/record, heap delta; exits 0 911ms
+ ✓ tests/core/reviewPanelAggregate.test.js (11 tests) 60ms
+ ✓ tests/index/playbookHillclimb.test.js (5 tests) 34ms
+ ✓ tests/core/analogy.test.js (9 tests) 84ms
+ ✓ tests/context/detectProjectContext.test.js (22 tests) 1437ms
+ ✓ tests/core/permissionPolicy.test.js (9 tests) 6ms
+stderr | tests/core/agentRuntime/runtimeSupport.test.js > G7 runtimeSupport — buildRuntimeSupportRecords > 5. empty + corrupt runtime dir → typed coverage, never throws, never fabricates
+eventStore: discarded truncated tail line in journal for op-tail
+
+ ✓ tests/core/agentRuntime/runtimeSupport.test.js (6 tests) 224ms
+ ✓ tests/core/writeClassification.test.js (8 tests) 8883ms
+   ✓ writeClassification — deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW (M02-06) > case 1: identical normalized text+scope+project_id, no delta → duplicate 720ms
+   ✓ writeClassification — deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW (M02-06) > case 2: same key + new evidence ref → ENRICH merges ≤8, revision bumped 480ms
+   ✓ writeClassification — deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW (M02-06) > case 6: 64 pending REVIEW records → 65th REVIEW write is review-queue-full 6410ms
+   ✓ writeClassification — deterministic ADD/ENRICH/SUPERSEDE/NOOP/REVIEW (M02-06) > case 7: supersedes self-id / missing target / already-superseded → REVIEW supersede-invalid 507ms
+ ✓ tests/manifest/userManifest.test.js (4 tests) 42ms
+ ✓ tests/benchmarks/docBenchmarkCorpus.test.js (6 tests) 72ms
+ ✓ tests/audit/lifecycle.test.js (5 tests) 48ms
+ ✓ tests/consistency/staleVersionProse.test.js (9 tests) 134ms
+ ✓ tests/consistency/memoryPolicyParity.test.js (30 tests) 32ms
+stderr | tests/core/applyPlan.test.js > applyDiffResults — link type > P1: skips link update when target is a real directory (user content protected)
+[UKit] Warning: skipping link update for /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-apply-Hd2a8j/skills — exists as a real directory (possible user content). Remove it manually if intended.
+
+ ✓ tests/core/applyPlan.test.js (11 tests) 69ms
+ ✓ tests/index/routeTaskLimits.test.js (11 tests) 247ms
+ ✓ tests/consistency/operationCapabilityMatrix.test.js (6 tests) 29ms
+ ✓ tests/core/memoryLifecycle.test.js (6 tests) 2388ms
+   ✓ memory lifecycle — forget/purge/tombstone/cache sweep (M02-05) > case 1: forgetMemoryItem on a v2 project record archives via mutateMemory and unlinks the legacy mirror 369ms
+   ✓ memory lifecycle — forget/purge/tombstone/cache sweep (M02-05) > case 2: purged record never resurrects via re-migration of a v1 legacy file 945ms
+   ✓ memory lifecycle — forget/purge/tombstone/cache sweep (M02-05) > case 3: purged record never resurrects via mutateMemory restore op 541ms
+   ✓ memory lifecycle — forget/purge/tombstone/cache sweep (M02-05) > case 6: migrated records carry trust_tier legacy-unverified 303ms
+ ✓ tests/index/playbookArchitectureDecision.test.js (8 tests) 45ms
+ ✓ tests/core/agentRuntime/flagOffG6.test.js (7 tests) 162ms
+ ✓ tests/docs/releaseClusterContract.test.js (7 tests) 4ms
+ ✓ tests/index/playbookAutopilotFull.test.js (5 tests) 9ms
+ ✓ tests/manifest/c38OpencodeResidual.test.js (4 tests) 214ms
+ ✓ tests/hooks/hookChainBudget.test.js (6 tests) 4ms
+ ✓ tests/core/sensitiveValueScanner.test.js (25 tests) 6ms
+ ✓ tests/consistency/w0Inventory.test.js (7 tests) 3ms
+ ✓ tests/consistency/w1Taxonomy.test.js (8 tests) 34ms
+ ✓ tests/bench/subagentOrchestratorCorpus.test.js (9 tests) 49ms
+ ✓ tests/core/memoryHit.test.js (12 tests) 10ms
+ ✓ tests/core/feedbackEvents.test.js (8 tests) 33ms
+ ✓ tests/hooks/chainTimeoutSuffixes.test.js (6 tests) 3ms
+ ✓ tests/index/playbookAutopilotStack.test.js (6 tests) 9ms
+ ✓ tests/hooks/c91ModelGuard.test.js (12 tests) 1082ms
+ ✓ tests/index/playbookWorktreeCleanup.test.js (6 tests) 48ms
+ ✓ tests/bench/memoryCorpus.test.js (7 tests) 412ms
+ ✓ tests/fixtures/memory-baseline.test.js (4 tests) 10ms
+ ✓ tests/core/graphStore.test.js (6 tests) 25ms
+ ✓ tests/core/observability/perturbation.test.js (7 tests) 18ms
+ ✓ tests/hooks/chainTelemetryRowShape.test.js (3 tests) 2136ms
+   ✓ consolidated chain telemetry row shape (O4) > carries every chain-level key on a row the runner actually writes 310ms
+   ✓ consolidated chain telemetry row shape (O4) > keeps the five original scripts[] keys present and adds the failClosed boolean 785ms
+   ✓ consolidated chain telemetry row shape (O4) > records the failure taxonomy on a row whose gate was killed 1041ms
+ ✓ tests/core/memoryLoaderStates.test.js (6 tests) 53ms
+ ✓ tests/core/memoryV2.test.js (10 tests) 1229ms
+   ✓ memory v2 store (SPEC §3) > addRecord→loadRecords round-trip persists all fields 331ms
+   ✓ memory v2 store (SPEC §3) > updateRecord on missing id → null; on existing → patch applied 335ms
+   ✓ memory v2 store (SPEC §3) > queryRecords filters by type/scope/status/projectId; stats aggregates 413ms
+ ✓ tests/consistency/sessionBootEmitParity.test.js (5 tests) 66ms
+ ✓ tests/liveness/sweepScanWindow.test.js (41 tests) 979ms
+ ✓ tests/benchmarks/solutionDisciplineDrivers.test.js (8 tests) 468ms
+   ✓ solution-discipline host driver (fake-host matrix) > kills and reaps a hung host at the deadline 304ms
+stderr | tests/core/userPlaybooks.test.js > loadPlaybooks > skips files with an empty body after frontmatter
+[UKit] Warning: skipping malformed playbook /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-playbooks-yGWEay/home/.ukit/playbooks/bug-fix.md
+
+stderr | tests/core/userPlaybooks.test.js > loadPlaybooks > skips unreadable files and files with unterminated frontmatter
+[UKit] Warning: skipping malformed playbook /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-playbooks-2ROwbX/home/.ukit/playbooks/broken.md
+
+stderr | tests/core/userPlaybooks.test.js > resolvePlaybook > falls through to the next level when a file has an empty body
+[UKit] Warning: skipping malformed playbook /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-playbooks-IKQxhA/project/.ukit/playbooks/bug-fix.md
+
+ ✓ tests/core/userPlaybooks.test.js (11 tests) 53ms
+stdout | tests/cli/index.test.js > runCli — command routing > --help does not call runInstall
+UKit CLI
+Usage: ukit [command] [options]
+
+Team workflow: remember only `ukit install`.
+After the first install, fill the docs baseline once, then open your AI tool and work in natural language.
+
+Primary command:
+  install (default)  Install/update UKit assets into the current project
+
+Advanced / maintainer commands:
+  diff               Preview install actions without writing any files
+  doctor             Validate manifest, stack, docs, and UKit state
+  uninstall          Remove all UKit-managed assets
+  index              Codebase index tools (build/query/triage)
+  code               Context compiler surface (peek/search/context/impact)
+  status             Show UKit runtime status
+  memory             Inspect shared UKit memory
+  playbook           List/show playbooks (project > user > builtin)
+  metrics            Telemetry roll-up (route outcomes, failure patterns, memory)
+  telemetry          Flight recorder (collect/status/digest/export-support/import/evaluate)
+  feedback           Record or list wrong-route feedback labels
+  self-improve       Run the automatic learn/tune/collect pass now (hooks run it)
+  vm                 Agent VM driver (list/show/status/shadow-run/evidence)
+  update             Upgrade the global UKit CLI to the latest version
+  version            Show UKit version
+
+Options (install / diff):
+  --tools=<list>     Comma-separated adapters to enable (default: all)
+                     Values: claude, codex, omp
+                     Example: ukit install --tools=claude,codex,omp
+                     Use --tools=none to disable all optional adapters
+  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md
+                     Adds routing rules that prefer codegraph_* tools for
+                     symbol search, context building, and impact analysis.
+                     Omit this flag to remove the section on reinstall.
+
+Maintainer / debug examples:
+  ukit index build
+  ukit index query "writeFileAtomic EACCES"
+  ukit index triage "writeFileAtomic EACCES"
+  ukit index hooks install
+  ukit build index   # alias
+
+Options (uninstall):
+  --dry-run          Preview what would be removed without deleting anything
+
+stdout | tests/cli/index.test.js > runCli — command routing > -h does not call runInstall
+UKit CLI
+Usage: ukit [command] [options]
+
+Team workflow: remember only `ukit install`.
+After the first install, fill the docs baseline once, then open your AI tool and work in natural language.
+
+Primary command:
+  install (default)  Install/update UKit assets into the current project
+
+Advanced / maintainer commands:
+  diff               Preview install actions without writing any files
+  doctor             Validate manifest, stack, docs, and UKit state
+  uninstall          Remove all UKit-managed assets
+  index              Codebase index tools (build/query/triage)
+  code               Context compiler surface (peek/search/context/impact)
+  status             Show UKit runtime status
+  memory             Inspect shared UKit memory
+  playbook           List/show playbooks (project > user > builtin)
+  metrics            Telemetry roll-up (route outcomes, failure patterns, memory)
+  telemetry          Flight recorder (collect/status/digest/export-support/import/evaluate)
+  feedback           Record or list wrong-route feedback labels
+  self-improve       Run the automatic learn/tune/collect pass now (hooks run it)
+  vm                 Agent VM driver (list/show/status/shadow-run/evidence)
+  update             Upgrade the global UKit CLI to the latest version
+  version            Show UKit version
+
+Options (install / diff):
+  --tools=<list>     Comma-separated adapters to enable (default: all)
+                     Values: claude, codex, omp
+                     Example: ukit install --tools=claude,codex,omp
+                     Use --tools=none to disable all optional adapters
+  --with-codegraph   Enable CodeGraph MCP integration in CLAUDE.md
+                     Adds routing rules that prefer codegraph_* tools for
+                     symbol search, context building, and impact analysis.
+                     Omit this flag to remove the section on reinstall.
+
+Maintainer / debug examples:
+  ukit index build
+  ukit index query "writeFileAtomic EACCES"
+  ukit index triage "writeFileAtomic EACCES"
+  ukit index hooks install
+  ukit build index   # alias
+
+Options (uninstall):
+  --dry-run          Preview what would be removed without deleting anything
+
+stdout | tests/cli/index.test.js > runCli — command routing > --version does not call runInstall
+ukit 1.4.0
+
+stdout | tests/cli/index.test.js > runCli — command routing > -v does not call runInstall
+ukit 1.4.0
+
+ ✓ tests/cli/index.test.js (21 tests) 10ms
+ ✓ tests/core/memoryPolicy.test.js (30 tests) 4ms
+ ✓ tests/core/memoryRecordsSchema.test.js (13 tests) 5ms
+ ✓ tests/consistency/ponytailEvidence.test.js (5 tests) 542ms
+   ✓ PT-00 ponytail evidence record > every `status: existing` inventory row stats as a real file or directory 334ms
+ ✓ tests/core/cochange.test.js (6 tests) 1697ms
+   ✓ mineCoChanges > skips giant commits (>50 files) and reports truncated when -n bounds history 1387ms
+ ✓ tests/core/memoryWritersGuard.test.js (7 tests) 2379ms
+   ✓ maybeCreateCandidate via mutateMemory > promotes eligible observations into a candidate with trust_tier 'candidate' 624ms
+   ✓ trust-tier transitions > approving a proposed candidate transitions the record to trust_tier 'verified' 945ms
+ ✓ tests/hooks/completionGateWrapper.test.js (5 tests) 706ms
+   ✓ completion-gate.sh / record-execution.sh fail-loud wrappers > wrapper blocks fail-closed when the coordinator hits its hook deadline (end-to-end) 478ms
+ ✓ tests/cli/cliDeadline.test.js (7 tests) 947ms
+   ✓ runCli deadline (BUG-C23-14) > exits bounded with a message when the filesystem wedges 416ms
+   ✓ runCli deadline (BUG-C23-14) > case 4: watchdog names the subcommand when `update` wedges 398ms
+ ✓ tests/index/playbookBabysit.test.js (5 tests) 13ms
+ ✓ tests/index/playbookShipping.test.js (5 tests) 18ms
+ ✓ tests/core/tunedOverlay.test.js (12 tests) 34ms
+ ✓ tests/hooks/projectImportantRuntime.test.js (9 tests) 11ms
+ ✓ tests/core/observability/sessionBoot.test.js (7 tests) 31ms
+ ✓ tests/core/decisionTableV2.test.js (11 tests) 12ms
+ ✓ tests/consistency/w2Durability.test.js (5 tests) 17ms
+ ✓ tests/core/invalidation.test.js (11 tests) 70ms
+ ✓ tests/hooks/hookChainModuleSteps.test.js (6 tests) 2312ms
+   ✓ hook-chain-runner .mjs module steps > kills a module step that outlives its :1 budget (failureKind timeout, killed) 1038ms
+   ✓ hook-chain-runner .mjs module steps > mid-chain break before a fail-closed .mjs denies: exit 2 + stderr names the .mjs 1064ms
+ ✓ tests/hooks/transientFsRetry.test.js (8 tests) 114ms
+ ✓ tests/index/advisoryWaitingRouting.test.js (24 tests) 1454ms
+ ✓ tests/index/relatedTestsRobustness.test.js (7 tests) 13ms
+ ✓ tests/index/playbookOrchestrate.test.js (5 tests) 9ms
+ ✓ tests/index/playbookOpenPr.test.js (6 tests) 8ms
+ ✓ tests/decision/registry.test.js (9 tests) 4ms
+ ✓ tests/core/writeGuard.test.js (13 tests) 5ms
+ ✓ tests/core/userLayerInstall.test.js (4 tests) 573ms
+ ✓ tests/core/agentRuntime/evaluation.test.js (13 tests) 3ms
+ ✓ tests/consistency/w5Evidence.test.js (5 tests) 6ms
+ ✓ tests/hooks/blockBreaker.test.js (8 tests) 1841ms
+   ✓ block circuit breaker > 3rd identical block (paths normalized) gets the stop-and-report directive; verdict stays exit 2 424ms
+   ✓ block circuit breaker > different sessions and different reasons do not share a counter 332ms
+   ✓ block circuit breaker > off-switch: config blockBreaker.enabled=false and env UKIT_BLOCK_BREAKER=0 487ms
+ ✓ tests/core/agentRuntime/completionGate.test.js (12 tests) 3ms
+ ✓ tests/core/episodes.test.js (8 tests) 194ms
+ ✓ tests/consistency/memoryFlagsParity.test.js (22 tests) 21ms
+ ✓ tests/core/agentRuntime/qualityShadow.test.js (8 tests) 4ms
+ ✓ tests/core/userMemory.test.js (7 tests) 330ms
+ ✓ tests/bench/sqliteSpike.test.js (6 tests) 7425ms
+   ✓ sqlite-spike probe matrix > case 1 (happy): report.json parses; every FR-009 cell present with verdict; env block 1723ms
+   ✓ sqlite-spike probe matrix > case 4 (isolation): repo tree + package.json untouched by a run 1786ms
+   ✓ sqlite-spike probe matrix > case 5 (concurrent): concurrent-writers cell persists expected rows or records failure as data 1834ms
+   ✓ sqlite-spike probe matrix > case 6 (schema): report.md sibling has markdown cell table + summary line 1854ms
+ ✓ tests/scripts/parallelAgentsTimeout.test.js (7 tests) 773ms
+   ✓ BUG-C22-21 parallel-agents.mjs level deadline > one wedged child does not hang the level — resolves marked-failed in bounded time 538ms
+ ✓ tests/core/observability/provision.test.js (7 tests) 31ms
+ ✓ tests/liveness/visionReceiptRetention.test.js (3 tests) 130ms
+ ✓ tests/consistency/installedMirrorSync.test.js (4 tests) 5123ms
+   ✓ installed mirror sync tool > reports no drift and exits 0 when the mirror matches the templates 934ms
+   ✓ installed mirror sync tool > restores drifted mirror files — raw text and an unrendered token copy — and then reports clean 1472ms
+   ✓ installed mirror sync tool > compares settings.json section-wise: managed env keys are tolerated in either direction 1450ms
+   ✓ installed mirror sync tool > reports a mirror-only file instead of deleting it 1265ms
+ ✓ tests/consistency/verificationMapParity.test.js (4 tests) 10ms
+ ✓ tests/core/contextPacket.test.js (6 tests) 3ms
+ ✓ tests/consistency/receiptSatisfactionParity.test.js (1 test) 15ms
+ ✓ tests/index/advisoryRouting.test.js (37 tests) 3152ms
+   ✓ advisory-only prompts route informational (C85-019) > mirror parity: en: do not change + just advise > route-task.mjs emits the same verdict as src 327ms
+ ✓ tests/consistency/configDocsSync.test.js (131 tests) 41ms
+ ✓ tests/core/failurePatterns.test.js (8 tests) 45ms
+ ✓ tests/bench/memoryMetrics.test.js (16 tests) 7ms
+ ✓ tests/liveness/c22SweepCountCap.test.js (6 tests) 162ms
+ ✓ tests/decision/runtimeFilter.test.js (26 tests) 5ms
+ ✓ tests/hooks/projectImportantFastPath.test.js (3 tests) 908ms
+   ✓ project-important.sh exact-invalidation fast path > keeps first-run output byte-identical and makes a held-input repeat fast 318ms
+   ✓ project-important.sh exact-invalidation fast path > treats a missing or corrupt cache as a cold run without an error 334ms
+ ✓ tests/manifest/c41RmDenyScope.test.js (12 tests) 31ms
+ ✓ tests/core/observability/findings.test.js (9 tests) 3ms
+ ✓ tests/core/migrationMapping.test.js (7 tests) 5ms
+ ✓ tests/consistency/runtimeConfigParity.test.js (5 tests) 6ms
+ ✓ tests/consistency/templatePathStaleness.test.js (4 tests) 25ms
+ ✓ tests/core/fileOpsExdev.test.js (4 tests) 16ms
+ ✓ tests/hooks/sessionEpisode.test.js (9 tests) 1444ms
+   ✓ session-episode hook gate > invokes `ukit memory episode` and exports UKIT_SESSION_ID when autoWrite is true 421ms
+   ✓ session-episode hook gate > still exits 0 when ukit is not on PATH 457ms
+   ✓ session-episode hook gate > never emits decision JSON 422ms
+ ✓ tests/liveness/teeSweepScanWindow.test.js (18 tests) 630ms
+ ✓ tests/bench/decisionRuntimeBaseline.test.js (7 tests) 485ms
+ ✓ tests/core/agentRuntime/context.test.js (5 tests) 3ms
+ ✓ tests/core/recordIndex.test.js (5 tests) 11ms
+ ✓ tests/core/observability/digest.test.js (4 tests) 12ms
+ ✓ tests/index/c91UnicGateway.test.js (9 tests) 15ms
+ ✓ tests/hooks/selfImproveTrigger.test.js (8 tests) 20ms
+ ✓ tests/core/observability/experimentPlan.test.js (9 tests) 9ms
+stdout | tests/cli/decisionCommand.test.js > ukit decision — flag values + tmp write (TASK-C91-011) > concurrent writes in the same process never collide on the tmp name
+{
+  "baseUrl": "https://openai.unicjsc.com",
+  "baseUrlSource": "default",
+  "apiKey": "k1-0…0000",
+  "apiKeySource": "gatewayDecision-json",
+  "scheme": "auth-token",
+  "overrideFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-decision-cli-qA9szV/.ukit/storage/gatewayDecision.json"
+}
+{
+  "baseUrl": "https://openai.unicjsc.com",
+  "baseUrlSource": "default",
+  "apiKey": "k1-0…0000",
+  "apiKeySource": "gatewayDecision-json",
+  "scheme": "auth-token",
+  "overrideFile": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-decision-cli-qA9szV/.ukit/storage/gatewayDecision.json"
+}
+
+ ✓ tests/cli/decisionCommand.test.js (9 tests) 1191ms
+ ✓ tests/index/scanScope.test.js (5 tests) 222ms
+stdout | tests/cli/updateCommand.test.js > runUpdate — flag handling > P0: --help does not call updateUkit
+Usage: ukit update [--no-install]
+
+Upgrade the globally installed UKit CLI, then refresh the current project.
+Equivalent to: npm install -g @ngockhoale/ukit && ukit install
+
+  --no-install   Only upgrade the CLI; do not refresh the current project.
+
+stdout | tests/cli/updateCommand.test.js > runUpdate — flag handling > P0: -h does not call updateUkit
+Usage: ukit update [--no-install]
+
+Upgrade the globally installed UKit CLI, then refresh the current project.
+Equivalent to: npm install -g @ngockhoale/ukit && ukit install
+
+  --no-install   Only upgrade the CLI; do not refresh the current project.
+
+stdout | tests/cli/updateCommand.test.js > runUpdate — flag handling > no flags calls updateUkit normally
+[UKit] Version before update: 1.6.2
+[UKit] Running: npm install -g @ngockhoale/ukit
+[UKit] Updated: 1.6.2 -> 9.9.9
+[UKit] Refreshing this project: ukit install
+[UKit] Update complete — UKit 9.9.9 installed and project refreshed.
+
+stdout | tests/cli/updateCommand.test.js > runUpdate — auto-install after update > refreshes the current project by default
+[UKit] Version before update: 1.6.2
+[UKit] Running: npm install -g @ngockhoale/ukit
+[UKit] Updated: 1.6.2 -> 9.9.9
+[UKit] Refreshing this project: ukit install
+[UKit] Update complete — UKit 9.9.9 installed and project refreshed.
+
+stdout | tests/cli/updateCommand.test.js > runUpdate — auto-install after update > installs only AFTER the CLI upgrade, never before
+[UKit] Version before update: 1.6.2
+[UKit] Running: npm install -g @ngockhoale/ukit
+[UKit] Updated: 1.6.2 -> 9.9.9
+[UKit] Refreshing this project: ukit install
+[UKit] Update complete — UKit 9.9.9 installed and project refreshed.
+
+stdout | tests/cli/updateCommand.test.js > runUpdate — auto-install after update > --no-install upgrades the CLI but skips the project refresh
+[UKit] Version before update: 1.6.2
+[UKit] Running: npm install -g @ngockhoale/ukit
+[UKit] Updated: 1.6.2 -> 9.9.9
+[UKit] Update complete — UKit 9.9.9. Skipped project refresh (--no-install).
+
+ ✓ tests/cli/updateCommand.test.js (13 tests) 5ms
+ ✓ tests/decision/runtimeScheduler.test.js (5 tests) 20ms
+ ✓ tests/scripts/decisionCoverage.test.js (8 tests) 274ms
+ ✓ tests/core/summaries.test.js (6 tests) 14ms
+ ✓ tests/consistency/solutionDisciplineImplementer.test.js (17 tests) 4ms
+ ✓ tests/hooks/executionLedgerRiskGate.test.js (10 tests) 4ms
+ ✓ tests/hooks/protectFiles.test.js (8 tests) 6933ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > complete salvaged protected path (.env) -> deny verdict 2029ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > complete salvaged benign path -> normal allow (silent exit 0) 2039ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > cut INSIDE the file_path string -> deny, not ask 2063ms
+ ✓ tests/consistency/w6Evidence.test.js (5 tests) 33ms
+ ✓ tests/index/buildIndexArchetypes.test.js (4 tests) 239ms
+ ✓ tests/consistency/mappingFingerprint.test.js (19 tests) 6ms
+ ✓ tests/index/c91SpecGuards.test.js (6 tests) 26ms
+ ✓ tests/docs/policyDefinitions.test.js (3 tests) 3ms
+ ✓ tests/core/semanticProvider.test.js (6 tests) 19ms
+ ✓ tests/consistency/solutionDisciplineReviewerRubric.test.js (18 tests) 3ms
+ ✓ tests/core/runtimeConfigCompactDefault.test.js (7 tests) 5ms
+(node:35126) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:35126) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(node:35126) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(node:35126) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(node:35126) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+ ✓ tests/consistency/ompModelRolesDecision.test.js (5 tests) 35ms
+ ✓ tests/hooks/hookChainRunnerExit.test.js (3 tests) 2298ms
+   ✓ hook-chain-runner exits after verdict (F-RC-2) > emits the JSON verdict then exits promptly even when a step pins the loop 1053ms
+   ✓ hook-chain-runner exits after verdict (F-RC-2) > exits promptly on the --emit-verdict path with a pinned loop 1052ms
+ ✓ tests/cli/memoryScopeBinding.test.js (2 tests) 101ms
+ ✓ tests/liveness/compactThresholdAsync.test.js (8 tests) 137ms
+ ✓ tests/consistency/unicDecisionGuide.test.js (18 tests) 5ms
+ ✓ tests/consistency/sessionHistoryParity.test.js (3 tests) 29ms
+(node:36140) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | tests/manifest/c35UnattendedMap.test.js > adapter-presets zero-prompt scan (case 5) > no *.template.json/*.local.json permission value is `prompt`; `ask` counted as info
+[c35] adapter-presets scanned: 2 files, 0 'ask' values
+
+ ✓ tests/manifest/c35UnattendedMap.test.js (5 tests) 19ms
+ ✓ tests/consistency/tierSelectionParity.test.js (5 tests) 4ms
+(node:36148) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:36148) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(node:36148) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+ ✓ tests/manifest/c34ApprovalMode.test.js (7 tests) 20ms
+ ✓ tests/core/patternProposals.test.js (4 tests) 410ms
+   ✓ proposeFromPatterns > marks duplicates when an existing pending record shares normalized text or meta.signature 332ms
+ ✓ tests/decision/statePacket.test.js (11 tests) 4ms
+ ✓ tests/scripts/verifyReleaseTimeout.test.js (3 tests) 1248ms
+   ✓ BUG-C22-20 verify-release.mjs child timeouts > a wedged yarn step fails in bounded time with a timeout message 537ms
+   ✓ BUG-C22-20 verify-release.mjs child timeouts > a wedged npm registry check resolves <unavailable> in bounded time 535ms
+ ✓ tests/cli/adapters.test.js (10 tests) 4ms
+ ✓ tests/docs/memoryInventory.test.js (4 tests) 14ms
+ ✓ tests/decision/gatewayMeasurement.test.js (8 tests) 5ms
+ ✓ tests/consistency/registryParity.test.js (3 tests) 139ms
+ ✓ tests/index/c91VerifyContext.test.js (3 tests) 462ms
+ ✓ tests/manifest/c38RenderedTokens.test.js (2 tests) 25ms
+ ✓ tests/hooks/ompBridgeSpawnUnavailable.test.js (6 tests) 16ms
+ ✓ tests/core/agentRuntime/liveness.test.js (12 tests) 4ms
+ ✓ tests/manifest/c38EvalGate.test.js (5 tests) 29ms
+ ✓ tests/consistency/c33FreezeAudit.test.js (6 tests) 3ms
+ ✓ tests/core/taskRouter.test.js (9 tests) 4ms
+ ✓ tests/benchmarks/solution-discipline/adapters.test.mjs (6 tests) 38ms
+ ✓ tests/core/agentRuntime/resourcePolicy.test.js (9 tests) 7ms
+stdout | tests/core/applyPlanBackupPrune.test.js > BUG-C22-19 pruneOldBackups bounds .claude/ukit/.ukit/backups/ > prunes files beyond the count cap, keeping the newest
+[UKit] Pruned 20 old backup file(s) under /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c22-backups-Y1PUbq (kept ≤100, ≤30d old).
+
+stdout | tests/core/applyPlanBackupPrune.test.js > BUG-C22-19 pruneOldBackups bounds .claude/ukit/.ukit/backups/ > prunes files older than the age bound even under the count cap
+[UKit] Pruned 1 old backup file(s) under /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c22-backups-3IBmGj (kept ≤10, ≤30d old).
+
+stdout | tests/core/applyPlanBackupPrune.test.js > BUG-C22-19 pruneOldBackups bounds .claude/ukit/.ukit/backups/ > reaches nested relPath dirs (backup layout mirrors project paths)
+[UKit] Pruned 1 old backup file(s) under /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c22-backups-Nm9Pug (kept ≤10, ≤30d old).
+
+stdout | tests/core/applyPlanBackupPrune.test.js > BUG-C22-19 pruneOldBackups bounds .claude/ukit/.ukit/backups/ > non-.bak files are never touched
+[UKit] Pruned 1 old backup file(s) under /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c22-backups-DTSOmT (kept ≤0, ≤0d old).
+
+ ✓ tests/core/applyPlanBackupPrune.test.js (6 tests) 63ms
+ ✓ tests/decision/lease.test.js (9 tests) 4ms
+ ✓ tests/scripts/auditPerf.test.js (4 tests) 240ms
+ ✓ tests/integration/sensitiveDataGuard.test.js (20 tests) 1857ms
+ ✓ tests/cli/playbookCommand.test.js (6 tests) 43ms
+ ✓ tests/index/c91IndexCliDrift.test.js (7 tests) 653ms
+ ✓ tests/consistency/advisorReleaseDocs.test.js (6 tests) 4ms
+ ✓ tests/consistency/reviewPanelContract.test.js (13 tests) 4ms
+ ✓ tests/benchmarks/solution-discipline/contamination.test.mjs (4 tests) 51ms
+ ✓ tests/decision/flagOffScheduler.test.js (6 tests) 11ms
+stdout | tests/hooks/chainSessionEnd.test.js > SessionEnd chain residual cost > median wall-time over >=10 iterations is <= 300ms
+SessionEnd residual median: 40.1ms (n=10, min=36.2, max=48.9)
+
+ ✓ tests/hooks/chainSessionEnd.test.js (4 tests) 444ms
+   ✓ SessionEnd chain residual cost > median wall-time over >=10 iterations is <= 300ms 408ms
+ ✓ tests/core/agentRuntime/flagOffSupervisor.test.js (6 tests) 8ms
+ ✓ tests/consistency/crossCheckParity.test.js (3 tests) 10ms
+ ✓ tests/hooks/taskSkeletonAmendment.test.js (6 tests) 848ms
+ ✓ tests/core/sessionArchiveBound.test.js (2 tests) 74ms
+ ✓ tests/core/agentRuntime/flagOffG7.test.js (6 tests) 14ms
+ ✓ tests/bench/memoryBaseline.test.js (5 tests) 21742ms
+   ✓ memory-baseline harness > write-burst verdict is measured and recorded 1681ms
+ ✓ tests/consistency/docArchiveLinks.test.js (5 tests) 223ms
+ ✓ tests/integration/c91ApplyPlanTolerance.test.js (3 tests) 11ms
+ ✓ tests/bench/decisionRuntimeMetrics.test.js (11 tests) 2ms
+ ✓ tests/consistency/liveStateDocs.test.js (7 tests) 8ms
+ ✓ tests/core/cacheUtilsConcurrency.test.js (4 tests) 150ms
+ ✓ tests/core/agentRuntime/flagOffG5.test.js (5 tests) 8ms
+ ✓ tests/manifest/shellLfAttributes.test.js (5 tests) 61ms
+ ✓ tests/core/observability/supportRunBundle.test.js (2 tests) 27ms
+ ✓ tests/core/releaseDocs.test.js (7 tests) 5ms
+ ✓ tests/consistency/releaseTruthfulness.test.js (2 tests) 939ms
+ ✓ tests/consistency/c33Guidance.test.js (2 tests) 2ms
+ ✓ tests/consistency/reviewPolicyParity.test.js (3 tests) 5ms
+ ✓ tests/cli/feedbackCommand.test.js (6 tests) 534ms
+ ✓ tests/liveness/compactThresholdCliDeadline.test.js (3 tests) 687ms
+   ✓ BUG-C22-15 compact-threshold prompt CLI self-deadline > installed: wedged stdin exits 0 inside the deadline with a degrade notice 331ms
+   ✓ BUG-C22-15 compact-threshold prompt CLI self-deadline > template: wedged stdin exits 0 inside the deadline with a degrade notice 327ms
+ ✓ tests/scripts/recorderOverhead.test.js (4 tests) 159ms
+ ✓ tests/core/agentRuntime/flagOff.test.js (5 tests) 7ms
+ ✓ tests/benchmarks/v3Ceremony.test.js (4 tests) 880ms
+ ✓ tests/consistency/templateParity.test.js (3 tests) 14ms
+ ✓ tests/scripts/c91ThumbnailArgs.test.js (6 tests) 618ms
+ ✓ tests/core/agentRuntime/flagOffVm.test.js (5 tests) 8ms
+ ✓ tests/manifest/c35CompletionLoop.test.js (4 tests) 2ms
+ ✓ tests/consistency/settingsTimeoutBudget.test.js (6 tests) 2ms
+ ✓ tests/core/packageVersion.test.js (4 tests) 2ms
+ ✓ tests/hooks/c91DiagnosticsTmp.test.js (6 tests) 21ms
+ ✓ tests/consistency/solutionDisciplineDelivery.test.js (8 tests) 2ms
+ ✓ tests/consistency/cliAndMirrorSafety.test.js (4 tests) 2ms
+ ✓ tests/core/laneStats.test.js (3 tests) 5ms
+ ✓ tests/core/skillProfile.test.js (6 tests) 7ms
+ ✓ tests/core/fileOpsTransientRetry.test.js (2 tests) 30ms
+ ✓ tests/core/fileOpsLockSpin.test.js (2 tests) 506ms
+   ✓ BUG-C22-17 withFileLock persistent stat error is bounded > self-symlink lock dir (ELOOP) exits within maxWait and skips fn (fail-closed) 303ms
+(node:42544) Warning: Keys with collection values will be stringified due to JS Object restrictions: "{ compact.autoCompactWindow }". Set mapAsMap: true to use object keys.
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ tests/manifest/c33ApprovalSurface.test.js (3 tests) 12ms
+ ✓ tests/render/renderTemplate.test.js (13 tests) 2ms
+ ✓ tests/consistency/rootReadme.test.js (5 tests) 2ms
+ ✓ tests/manifest/c37OpencodeRemoval.test.js (4 tests) 41ms
+ ✓ tests/consistency/bugDocs.test.js (8 tests) 3ms
+ ✓ tests/liveness/hookChainBudget.test.js (6 tests) 8ms
+ ✓ tests/consistency/advisorStatusDocs.test.js (4 tests) 2ms
+ ✓ tests/core/opencodeSteer.test.js (4 tests) 8ms
+ ✓ tests/core/runtimeConfigMergeSafety.test.js (6 tests) 3ms
+ ✓ tests/index/impactCatalog.test.js (5 tests) 3ms
+ ✓ tests/core/userPaths.test.js (4 tests) 2ms
+ ✓ tests/manifest/stageRollout.test.js (3 tests) 2ms
+ ✓ tests/core/runtimeConfigVersion.test.js (5 tests) 5ms
+ ✓ tests/integration/agentRuntimePackParity.test.js (2 tests) 1806ms
+   ✓ agentRuntime pack parity > ships every src/core/agentRuntime module in the packed artifact 995ms
+   ✓ agentRuntime pack parity > reports a deliberately absent name as missing (negative control) 811ms
+ ✓ tests/manifest/adapterSync.test.js (3 tests) 1ms
+ ✓ tests/core/observability/rollout.test.js (8 tests) 336778ms
+   ✓ rollout — security gates independent > recorder+projector force-enabled with writer failure → hook suite unaffected, task never blocked 907ms
+   ✓ rollout — version + artifact + docs parity > npm pack version === package.json version; release:verify and docs:render:check green 335801ms
+ ✓ tests/context/detectProviders.test.js (1 test) 1ms
+
+ Test Files  500 passed (500)
+      Tests  7446 passed (7446)
+   Start at  23:26:25
+   Duration  478.39s (transform 3.36s, setup 0ms, collect 18.21s, tests 1157.83s, environment 45ms, prepare 13.66s)
+
+Done in 479.14s.
