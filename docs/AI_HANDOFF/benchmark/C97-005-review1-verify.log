@@ -1,0 +1,6 @@
+C97-005 review1 (unic-smart, reviewer != executor unic-sonnet)
+yarn test c97IntentScanIntegrity+handoffIntentSeparation+stopCoordinator -> 3 files, 77/77 pass
+cmp template_project/... .claude/... -> identical
+RED rerun: pre-fix source (a1a520b1~1) fails 3/6 scanner tests (create->null/false expectations); red logs show real consumer release {"kind":"none","released":true} -> {"kind":"block","released":false}
+Diff review: torn newest evidence-bearing line -> {intent:null,known:false}; complete unrecognised lines still skipped; bound/deadline untouched.
+VERDICT: APPROVED-WITH-MINOR

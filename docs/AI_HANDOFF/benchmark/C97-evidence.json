@@ -3,7 +3,7 @@
   "module": 1,
   "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
   "plannerModel": "unic-opus",
-  "confirmedDistinctBugs": 7,
+  "confirmedDistinctBugs": 9,
   "goalDistinctRealBugs": 15,
   "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
   "mergeOwner": "orchestrator after safe complete landing",
@@ -652,6 +652,28 @@
       },
       "review": "C97-008-review1-verify.log: APPROVED-WITH-MINOR (opus reviewer, sonnet executor); minor 1 (twin test skipIf) applied",
       "commit": "cc0692c8"
+    },
+    {
+      "candidateId": "C97-INTENT-002",
+      "task": "TASK-C97-005",
+      "disposition": "confirmed",
+      "rootCause": "transcriptHandoffIntent skipped a torn newest evidence-bearing JSONL record and fell through to an older opposite intent, releasing a live fullstack run; now returns unknown.",
+      "red": {
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-005-red.log"
+      },
+      "review": "C97-005-review1-verify.log APPROVED-WITH-MINOR",
+      "commit": "a1a520b1"
+    },
+    {
+      "candidateId": "C97-PLAN-001",
+      "task": "TASK-C97-006",
+      "disposition": "confirmed",
+      "rootCause": "Stop gate ignored RUN.md Command and held a planner-owned handoff-create cursor when intent unknown; resume bannered implementation for the same planning cursor (counted as one planning-cursor ownership root; second symptom not counted).",
+      "red": {
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-006-red.log"
+      },
+      "review": "C97-006-review1-verify.log APPROVED-WITH-MINOR",
+      "commit": "23f0afd2"
     }
   ],
   "queuedModules": [
