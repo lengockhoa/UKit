@@ -18,6 +18,7 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | TASK-C97-012 | Idempotent unread image pending | approved | none | c97-executor-012 |
 | TASK-C97-013 | Concurrent decision header race; final review CHANGES-REQUESTED (stale-claim recovery TOCTOU), repairs exhausted | blocked | TASK-C97-012 | c97-code-review-004 |
 | TASK-C97-014 | Isolate child raw-output compact pressure | approved | none | c97-code-review-007 |
+| TASK-C97-018 | Bound docContracts live-repo walk (worktree prune + symlink cycle) | in_progress | none | c97-executor-018 |
 | TASK-C97-016 | Installed runtime and all-engine integration evidence | ready | TASK-C97-004–014 | - |
 | TASK-C97-017 | Version, docs sync and mandatory ship chain | ready | TASK-C97-016 | - |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | queued | none | - |
