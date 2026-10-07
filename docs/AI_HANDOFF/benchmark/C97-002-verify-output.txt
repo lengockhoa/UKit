@@ -1,0 +1,35 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ChainFailureDiagnostics.test.js tests/hooks/hookChainFailureSurface.test.js tests/hooks/hookChainConsolidation.test.js tests/hooks/hookChainModuleSteps.test.js tests/hooks/hookChainSpawnUnavailable.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a2d618aed0fd72896
+
+ ✓ tests/hooks/hookChainSpawnUnavailable.test.js (14 tests) 2547ms
+   ✓ hook-chain-runner spawn-unavailable (win32 bash launcher only) > 9. timeout and real exit 1 on a fail-closed gate still exit 2 1244ms
+   ✓ hook-chain-runner spawn-unavailable (win32 bash launcher only) > 11. plain-text context is not rewritten into JSON 467ms
+ ✓ tests/hooks/c97ChainFailureDiagnostics.test.js (10 tests) 3558ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > happy: successful chain exits 0, original stdout retained, no chain-failure message 634ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: exit-1 gate before a later gate exits 2 with cause once, step/kind/gates named, gate unrun 432ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > security edge: output-overflow before a later gate exits 2 and never discloses the capture 425ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: a real exit-2 block keeps its own reason and short-circuits (no chain-broke substitution) 451ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: a deny decision owns the verdict — original reason kept, no extra JSON document 471ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > integration: prior stdout is not concatenated with the new systemMessage JSON 568ms
+ ✓ tests/hooks/hookChainConsolidation.test.js (19 tests) 7009ms
+   ✓ hook-chain-runner :N per-script timeout suffix > parses script:N and uses N*1000 as that child budget 469ms
+   ✓ hook-chain-runner :N per-script timeout suffix > honors a small :N budget by killing an over-running child 1073ms
+   ✓ hook-chain-runner --emit-verdict mode > replays every script stdout in order and exits 0 745ms
+   ✓ hook-chain-runner --emit-verdict mode > exit-2 child propagates stderr and exit code 2 425ms
+   ✓ hook-chain-runner --emit-verdict mode > killed fail-closed script exits 2 (fail closed), not 0 1033ms
+   ✓ hook-chain-runner --emit-verdict mode > killed non-fail-closed script exits 0 (fail open) 1043ms
+   ✓ hook-chain-runner decision short-circuit (B1) > a killed child whose capture merely contains the marker is not a decision 1048ms
+ ✓ tests/hooks/hookChainFailureSurface.test.js (7 tests) 3608ms
+   ✓ hook-chain-runner failure surfaces (C7) > budget-exhausted mid-chain with a fail-closed gate unrun exits 2 2612ms
+ ✓ tests/hooks/hookChainModuleSteps.test.js (6 tests) 2264ms
+   ✓ hook-chain-runner .mjs module steps > kills a module step that outlives its :1 budget (failureKind timeout, killed) 1046ms
+   ✓ hook-chain-runner .mjs module steps > mid-chain break before a fail-closed .mjs denies: exit 2 + stderr names the .mjs 1064ms
+
+ Test Files  5 passed (5)
+      Tests  56 passed (56)
+   Start at  22:37:29
+   Duration  9.84s (transform 48ms, setup 0ms, collect 89ms, tests 18.99s, environment 0ms, prepare 156ms)
+
+Done in 10.53s.

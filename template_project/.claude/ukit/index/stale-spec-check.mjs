@@ -99,6 +99,30 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
   const toolName = getToolName(payload);
   const filePath = getFilePath(payload);
   if (!filePath) return { status: 'skipped', reason: 'no-file' };
+  // C97 (FR-001): classify target containment at the checker boundary. The
+  // shared resolver THROWS "Path escapes project root" on containment misses
+  // and its contract must not change, so classify lexically here — before any
+  // fs probe of the target. An absolute path strictly outside the project is
+  // out of scope for this project-only check: scoped skip, NOT permission to
+  // write (other gates keep ownership, and the target is never read). Relative
+  // escapes and root-as-file get a structured block instead of an unhandled
+  // crash that killed the whole fail-closed chain. Lexical only — symlink
+  // expansion must never widen authority.
+  const root = path.resolve(projectRoot || process.cwd());
+  const rawPath = String(filePath).trim();
+  const candidate = path.isAbsolute(rawPath) ? path.resolve(rawPath) : path.resolve(root, rawPath);
+  const candidateRelative = path.relative(root, candidate);
+  if (!candidateRelative || candidateRelative.startsWith('..') || path.isAbsolute(candidateRelative)) {
+    if (!path.isAbsolute(rawPath) || !candidateRelative) {
+      return {
+        status: 'blocked',
+        code: 'invalid-project-target',
+        message: `BLOCKED: target path '${filePath}' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.`,
+        file: rawPath,
+      };
+    }
+    return { status: 'skipped', reason: 'outside-project', file: rawPath };
+  }
   const resolved = resolveProjectFile(projectRoot, filePath);
   const exists = await withTransientFsRetry(
     () => probeExists(resolved.absolute),

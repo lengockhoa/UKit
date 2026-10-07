@@ -1,0 +1,20 @@
+[UKit] Project: @ngockhoale/ukit
+[UKit] Manifest: ukit-full-platform (v1)
+[UKit] Detected packs: core
+[UKit] Tools selected: Claude Code, OpenAI Codex, Oh My Pi (omp)
+[UKit] Summary: create=295, update=0, unchanged=9, skip=14 (user files, not overwritten)
+[UKit] User layer: seeded=0 kept=27 (/Users/lenk/.ukit)
+[UKit] Providers: unic=true, all=true
+[UKit] Support folder: /Users/lenk/Documents/UKit Support
+[UKit] Custom gateway detected (environment: https://anthropic.unicjsc.com). Writing resilience env defaults to project .claude/settings.json.
+[UKit]   - CLAUDE_CODE_DISABLE_NONSTREAMING_FALLBACK = "0" (applied)
+[UKit]   - CLAUDE_STREAM_IDLE_TIMEOUT_MS = "120000" (applied)
+[UKit] Backup: .claude/settings.json.ukit-backup
+[UKit] Decision lane: key configured (gatewayDecision-json) at https://openai.unicjsc.com/v1.
+[UKit] Docs baseline ready: docs/PROJECT.md, docs/MEMORY.md, docs/AI_HANDOFF/, docs/WORKLOG.md
+[UKit] Fill them once with real project context for the best results.
+[UKit] Index cache ready: files=1685, symbols=2695, cache=/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a2d618aed0fd72896/.cache/index
+[UKit] Index auto-refresh hooks: installed=0, unchanged=3
+[UKit] Install completed.
+[UKit] Team rule: remember only `ukit install`.
+[UKit] Next: if this is the first install, fill the docs baseline once. Then open your AI tool and give a natural-language task.

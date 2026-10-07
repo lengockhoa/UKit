@@ -1,0 +1,58 @@
+{
+  "candidateId": "TASK-C97-001",
+  "disposition": "confirmed",
+  "rootCause": "checkStaleSpec (template_project/.claude/ukit/index/stale-spec-check.mjs:102) called the shared resolver resolveProjectFile() uncaught. The resolver (template_project/.claude/ukit/runtime/safe-patch-core.mjs:66-79) throws Error('Path escapes project root: <path>') for any target whose lexical path.relative(root, absolute) is empty or starts with '..' — which covers (a) absolute paths strictly outside projectRoot, (b) relative '../' traversal, and (c) the project root itself as file_path. For host-proposed external absolute Edit/Write targets the throw escaped checkStaleSpec, main().catch() printed '[ukit-safe-patch] ERROR: Path escapes project root' + a crash systemMessage and exited 1; stale-spec-guard.sh is fail-closed, so the hook chain stopped at this gate and later gates never ran. Root cause is the missing containment classification at the checker boundary, NOT the resolver (its strict contract is intentionally unchanged) and NOT the fail-closed runner decision.",
+  "baseSha": "4bd4928d",
+  "fixture": "Disposable temp fixtures only: (1) external-absolute-existing = <os.tmpdir>/ukit-c97-bench-sib-*/host-plan.md, an existing file in a sibling temp dir, addressed by absolute path from a separate disposable project root; (2) relative-traversal = '../host-plan.md'. Never the denied real external host-plan path; no real host plan was read or written.",
+  "expected": "FR-001: absolute target outside projectRoot -> {status:'skipped', reason:'outside-project'} with no fs probe of that target, CLI exit 0, later sentinel gate executes; relative '../' escape and root-as-file -> structured {status:'blocked', code:'invalid-project-target'} with enforcing CLI exit 2 + existing blocking systemMessage, or advisory CLI exit 0 + ADVISORY prefix + continuation stderr and no blocking systemMessage under safePatch.advisoryOnly:true OR UKIT_SAFE_PATCH_ADVISORY=1 (tested independently); empty path keeps skipped/no-file; internal strict checks (stale-spec/ambiguous/replace-all) unchanged; shared resolver contract unchanged; twins byte-identical.",
+  "actual": "Before fix (RED): checkStaleSpec threw 'Path escapes project root' for all three containment-miss shapes (vitest: 10 failed / 5 passed, failures exactly this unhandled throw); installed-shape wrapper/chain: guard exit 1 (crash), chain broke at the gate, sentinel gate never executed, wrapper CLI exit 1 instead of structured 2/0. After fix (GREEN): skipped/outside-project with zero fs probes of the external target, sentinel executes and chain exits 0 with the external fixture byte-unchanged; traversal/root blocked invalid-project-target with exit 2 enforcing and exit 0 ADVISORY in both advisory modes; checker result stays blocked under advisory; 77/77 tests pass across the six verification suites; twins byte-identical (cmp exit 0).",
+  "red": {
+    "command": "vitest run tests/index/c97ExternalSpecPaths.test.js tests/hooks/c97ExternalSpecChain.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-001-red.log",
+    "excerpt": "Error: Path escapes project root: /var/folders/.../ukit-c97-ext-sibling-1mqruf/host-plan.md — Module.resolveProjectFile template_project/.claude/ukit/runtime/safe-patch-core.mjs:73:11, Module.checkStaleSpec template_project/.claude/ukit/index/stale-spec-check.mjs:102:20; chain case 2: expected 1 to be +0 (guard code 1 = crash, sentinel absent). Test Files 2 failed (2), Tests 10 failed | 5 passed (15).",
+    "notes": "First RED attempt (docs/AI_HANDOFF/benchmark/C97-001-red-first-attempt.log) was invalid TEST harness usage, not product evidence: the chain was invoked with a literal '{}' payload argv instead of the host '-' stdin form, so the checker legitimately skipped no-file. The harness was corrected to '-' stdin BEFORE any product edit; the corrected run is the recorded RED."
+  },
+  "green": {
+    "command": "vitest run tests/index/c97ExternalSpecPaths.test.js tests/hooks/c97ExternalSpecChain.test.js tests/index/c91SpecGuards.test.js tests/hooks/safePatchProtocol.test.js tests/hooks/transientFsRetry.test.js tests/index/indexCoreParity.test.js && cmp template_project/.claude/ukit/index/stale-spec-check.mjs .claude/ukit/index/stale-spec-check.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-001-verify.log",
+    "excerpt": "Test Files 6 passed (6); Tests 77 passed (77); CMP EXIT=0 TWINS BYTE-IDENTICAL."
+  },
+  "review": null,
+  "measurements": {
+    "method": "docs/AI_HANDOFF/benchmark/C97-001-measure.mjs — identical stdin payload per fixture, checker subprocess spawned 5x per fixture per phase (before = pre-fix content extracted from git 4519ae9d and staged with its runtime deps; after = fixed template twin). Per sample: exit code, elapsed ms (spawn-to-exit wall), stdout/stderr UTF-8 byte counts. Raw samples: C97-001-baseline-samples.json and C97-001-fixed-samples.json.",
+    "evidenceClass": "fixture",
+    "evidenceClassNote": "All samples are disposable temp-fixture subprocess runs (labelled fixture per SPEC §14); no native live-host smoke is claimed.",
+    "before": {
+      "samples": "docs/AI_HANDOFF/benchmark/C97-001-baseline-samples.json",
+      "checkerSha256": "f28e09ec55dadb0e0082587feea2f9174e86eb123ea4662ea18ea451f28ecfc5",
+      "summary": [
+        { "fixture": "external-absolute-existing", "medianElapsedMs": 27.343, "maxElapsedMs": 36.045, "medianStdoutBytes": 284, "medianStderrBytes": 140, "exitCodes": [1, 1, 1, 1, 1] },
+        { "fixture": "relative-traversal", "medianElapsedMs": 26.874, "maxElapsedMs": 37.605, "medianStdoutBytes": 212, "medianStderrBytes": 68, "exitCodes": [1, 1, 1, 1, 1] }
+      ]
+    },
+    "after": {
+      "samples": "docs/AI_HANDOFF/benchmark/C97-001-fixed-samples.json",
+      "checkerSha256": "609a3591b247e29556303dedeb275e2c0505bf33eb3dfc13c38c66b191f376da",
+      "summary": [
+        { "fixture": "external-absolute-existing", "medianElapsedMs": 24.673, "maxElapsedMs": 25.298, "medianStdoutBytes": 0, "medianStderrBytes": 0, "exitCodes": [0, 0, 0, 0, 0] },
+        { "fixture": "relative-traversal", "medianElapsedMs": 24.436, "maxElapsedMs": 26.452, "medianStdoutBytes": 234, "medianStderrBytes": 214, "exitCodes": [2, 2, 2, 2, 2] }
+      ]
+    },
+    "medianDelta": [
+      { "fixture": "external-absolute-existing", "medianMsDelta": -2.67, "percentDelta": -9.8, "regressionClauseTriggered": false },
+      { "fixture": "relative-traversal", "medianMsDelta": -2.438, "percentDelta": -9.1, "regressionClauseTriggered": false }
+    ],
+    "byteCountExplanation": "Output bytes change by design: crash stdout systemMessage (284/212 B) + crash stderr disappear; the fixed external skip emits nothing (exit 0); the fixed traversal block emits the structured blocking systemMessage (234 B stdout) + BLOCKED stderr (214 B) with enforcing exit 2. No >10% AND >20ms median regression (both medians decreased); no safety gate weakened.",
+    "environment": { "node": "v22.22.1", "os": "Darwin 24.2.0 arm64", "baseSha": "4bd4928d" }
+  },
+  "executionArtifacts": [
+    "docs/AI_HANDOFF/benchmark/C97-001-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-001-red-first-attempt.log",
+    "docs/AI_HANDOFF/benchmark/C97-001-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-001-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-001-baseline-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-001-fixed-samples.json"
+  ]
+}

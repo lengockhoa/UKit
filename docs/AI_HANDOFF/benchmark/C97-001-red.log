@@ -1,0 +1,198 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a5a7f04765cb4c899
+
+ ❯ tests/index/c97ExternalSpecPaths.test.js (9 tests | 5 failed) 390ms
+   × C97 stale-spec checker external path scoping (FR-001) > case 2 (regression): absolute external host-plan target is scoped skipped/outside-project, not a crash 5ms
+     → Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-sibling-1mqruf/host-plan.md
+   × C97 stale-spec checker external path scoping (FR-001) > case 4 (security edge): relative ../ traversal returns structured blocked invalid-project-target 1ms
+     → Path escapes project root: ../host-plan.md
+   × C97 stale-spec checker external path scoping (FR-001) > case 4b (security edge): project root as file_path (absolute and ./) is blocked invalid-project-target 2ms
+     → Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-paths-dp5wPd
+   × C97 stale-spec checker external path scoping (FR-001) > case 6 (boundary): nonexistent external absolute target skips outside-project before any fs probe 2ms
+     → Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-sibling-6F0KYN/does-not-exist-c97.md
+   × C97 stale-spec checker external path scoping (FR-001) > case 7 (integration): Claude/omp/Codex tool-name shapes get identical scoped outcomes 1ms
+     → Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-sibling-oBJUgs/host-plan.md
+ ❯ tests/hooks/c97ExternalSpecChain.test.js (6 tests | 5 failed) 832ms
+   × C97 external target through the installed-shape hook chain > case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0 345ms
+     → expected 1 to be +0 // Object.is equality
+   × C97 external target through the installed-shape hook chain > case 4 (security edge, enforcing): ../ traversal blocks with exit 2 and blocking systemMessage 163ms
+     → expected 1 to be 2 // Object.is equality
+   × C97 external target through the installed-shape hook chain > case 4b (security edge, enforcing): project root as file_path blocks with exit 2 132ms
+     → expected 1 to be 2 // Object.is equality
+   × C97 external target through the installed-shape hook chain > case 8 (config advisory): checker stays blocked; CLI exits 0 with ADVISORY continuation, no blocking systemMessage 27ms
+     → expected 1 to be +0 // Object.is equality
+   × C97 external target through the installed-shape hook chain > case 8 (env advisory): UKIT_SAFE_PATCH_ADVISORY=1 with config false exits 0 with ADVISORY continuation 26ms
+     → expected 1 to be +0 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 10 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ExternalSpecChain.test.js > C97 external target through the installed-shape hook chain > case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/hooks/c97ExternalSpecChain.test.js:132:39
+    130|     const aggregate = JSON.parse(bridge.stdout);
+    131|     expect(aggregate.results[0].scriptName).toBe('stale-spec-guard.sh'…
+    132|     expect(aggregate.results[0].code).toBe(0);
+       |                                       ^
+    133|     expect(aggregate.results[0].failureKind).toBe('ok');
+    134|     expect(aggregate.results[1].scriptName).toBe('sentinel.sh');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/10]⎯
+
+ FAIL  tests/hooks/c97ExternalSpecChain.test.js > C97 external target through the installed-shape hook chain > case 4 (security edge, enforcing): ../ traversal blocks with exit 2 and blocking systemMessage
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/hooks/c97ExternalSpecChain.test.js:151:27
+    149|     const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spe…
+    150|     const result = runHook(guard, externalEditPayload('../host-plan.md…
+    151|     expect(result.status).toBe(2);
+       |                           ^
+    152|     expect(result.stderr).toContain('BLOCKED:');
+    153|     expect(result.stderr).toContain('invalid-project-target');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/10]⎯
+
+ FAIL  tests/hooks/c97ExternalSpecChain.test.js > C97 external target through the installed-shape hook chain > case 4b (security edge, enforcing): project root as file_path blocks with exit 2
+AssertionError: expected 1 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 1
+
+ ❯ tests/hooks/c97ExternalSpecChain.test.js:160:27
+    158|     const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spe…
+    159|     const result = runHook(guard, externalEditPayload(projectDir));
+    160|     expect(result.status).toBe(2);
+       |                           ^
+    161|     expect(result.stderr).toContain('invalid-project-target');
+    162|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/10]⎯
+
+ FAIL  tests/hooks/c97ExternalSpecChain.test.js > C97 external target through the installed-shape hook chain > case 8 (config advisory): checker stays blocked; CLI exits 0 with ADVISORY continuation, no blocking systemMessage
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/hooks/c97ExternalSpecChain.test.js:173:28
+    171| 
+    172|     const checker = runCheckerJson(externalEditPayload('../host-plan.m…
+    173|     expect(checker.status).toBe(0);
+       |                            ^
+    174|     const parsed = JSON.parse(checker.stdout);
+    175|     expect(parsed.status).toBe('blocked');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/10]⎯
+
+ FAIL  tests/hooks/c97ExternalSpecChain.test.js > C97 external target through the installed-shape hook chain > case 8 (env advisory): UKIT_SAFE_PATCH_ADVISORY=1 with config false exits 0 with ADVISORY continuation
+AssertionError: expected 1 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 1
+
+ ❯ tests/hooks/c97ExternalSpecChain.test.js:197:28
+    195| 
+    196|     const checker = runCheckerJson(externalEditPayload('../host-plan.m…
+    197|     expect(checker.status).toBe(0);
+       |                            ^
+    198|     const parsed = JSON.parse(checker.stdout);
+    199|     expect(parsed.status).toBe('blocked');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/10]⎯
+
+ FAIL  tests/index/c97ExternalSpecPaths.test.js > C97 stale-spec checker external path scoping (FR-001) > case 2 (regression): absolute external host-plan target is scoped skipped/outside-project, not a crash
+Error: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-sibling-1mqruf/host-plan.md
+ ❯ Module.resolveProjectFile template_project/.claude/ukit/runtime/safe-patch-core.mjs:73:11
+     71|   const relative = path.relative(root, absolute);
+     72|   if (!relative || relative.startsWith('..') || path.isAbsolute(relati…
+     73|     throw new Error(`Path escapes project root: ${filePath}`);
+       |           ^
+     74|   }
+     75|   return {
+ ❯ Module.checkStaleSpec template_project/.claude/ukit/index/stale-spec-check.mjs:102:20
+ ❯ tests/index/c97ExternalSpecPaths.test.js:79:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/10]⎯
+
+ FAIL  tests/index/c97ExternalSpecPaths.test.js > C97 stale-spec checker external path scoping (FR-001) > case 4 (security edge): relative ../ traversal returns structured blocked invalid-project-target
+Error: Path escapes project root: ../host-plan.md
+ ❯ Module.resolveProjectFile template_project/.claude/ukit/runtime/safe-patch-core.mjs:73:11
+     71|   const relative = path.relative(root, absolute);
+     72|   if (!relative || relative.startsWith('..') || path.isAbsolute(relati…
+     73|     throw new Error(`Path escapes project root: ${filePath}`);
+       |           ^
+     74|   }
+     75|   return {
+ ❯ Module.checkStaleSpec template_project/.claude/ukit/index/stale-spec-check.mjs:102:20
+ ❯ tests/index/c97ExternalSpecPaths.test.js:107:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/10]⎯
+
+ FAIL  tests/index/c97ExternalSpecPaths.test.js > C97 stale-spec checker external path scoping (FR-001) > case 4b (security edge): project root as file_path (absolute and ./) is blocked invalid-project-target
+Error: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-paths-dp5wPd
+ ❯ Module.resolveProjectFile template_project/.claude/ukit/runtime/safe-patch-core.mjs:73:11
+     71|   const relative = path.relative(root, absolute);
+     72|   if (!relative || relative.startsWith('..') || path.isAbsolute(relati…
+     73|     throw new Error(`Path escapes project root: ${filePath}`);
+       |           ^
+     74|   }
+     75|   return {
+ ❯ Module.checkStaleSpec template_project/.claude/ukit/index/stale-spec-check.mjs:102:20
+ ❯ tests/index/c97ExternalSpecPaths.test.js:126:22
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/10]⎯
+
+ FAIL  tests/index/c97ExternalSpecPaths.test.js > C97 stale-spec checker external path scoping (FR-001) > case 6 (boundary): nonexistent external absolute target skips outside-project before any fs probe
+Error: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-sibling-6F0KYN/does-not-exist-c97.md
+ ❯ Module.resolveProjectFile template_project/.claude/ukit/runtime/safe-patch-core.mjs:73:11
+     71|   const relative = path.relative(root, absolute);
+     72|   if (!relative || relative.startsWith('..') || path.isAbsolute(relati…
+     73|     throw new Error(`Path escapes project root: ${filePath}`);
+       |           ^
+     74|   }
+     75|   return {
+ ❯ Module.checkStaleSpec template_project/.claude/ukit/index/stale-spec-check.mjs:102:20
+ ❯ tests/index/c97ExternalSpecPaths.test.js:158:20
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/10]⎯
+
+ FAIL  tests/index/c97ExternalSpecPaths.test.js > C97 stale-spec checker external path scoping (FR-001) > case 7 (integration): Claude/omp/Codex tool-name shapes get identical scoped outcomes
+Error: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-ext-sibling-oBJUgs/host-plan.md
+ ❯ Module.resolveProjectFile template_project/.claude/ukit/runtime/safe-patch-core.mjs:73:11
+     71|   const relative = path.relative(root, absolute);
+     72|   if (!relative || relative.startsWith('..') || path.isAbsolute(relati…
+     73|     throw new Error(`Path escapes project root: ${filePath}`);
+       |           ^
+     74|   }
+     75|   return {
+ ❯ Module.checkStaleSpec template_project/.claude/ukit/index/stale-spec-check.mjs:102:20
+ ❯ tests/index/c97ExternalSpecPaths.test.js:184:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/10]⎯
+
+ Test Files  2 failed (2)
+      Tests  10 failed | 5 passed (15)
+   Start at  22:32:54
+   Duration  969ms (transform 87ms, setup 0ms, collect 150ms, tests 1.22s, environment 0ms, prepare 56ms)
+

@@ -43,6 +43,23 @@ const FAIL_CLOSED_SCRIPTS = new Set([
 
 const MAX_BUFFER_BYTES = 2 * 1024 * 1024;
 
+// C97 (SPEC §FR-002): bound for replaying a triggering step's already-captured
+// stderr diagnostic in the skippedFailClosed verdict. Large enough for real
+// causes, small enough that a flooded capture cannot drown the skipped-gate
+// notice. The excerpt is cut at a UTF-8 code-point boundary so the emitted
+// diagnostic is always valid UTF-8.
+const CAUSE_EXCERPT_MAX_BYTES = 4096;
+
+function boundedUtf8Excerpt(text, maxBytes = CAUSE_EXCERPT_MAX_BYTES) {
+  const buf = Buffer.from(String(text ?? ''), 'utf8');
+  if (buf.length <= maxBytes) return { text: buf.toString('utf8'), truncated: false };
+  let end = maxBytes;
+  // Back off over UTF-8 continuation bytes (0b10xxxxxx) so the cut never
+  // splits a code point.
+  while (end > 0 && (buf[end] & 0xc0) === 0x80) end--;
+  return { text: buf.subarray(0, end).toString('utf8'), truncated: true };
+}
+
 // TASK-234 review fix (critical): stdin staging must be bounded. The old
 // `fs.readFileSync(0)` blocked until the producer closed the pipe — a stalled
 // producer held the runner until the settings timeout SIGKILLed it, so every
@@ -700,14 +717,57 @@ try {
       // TASK-234 review fix (critical): a mid-chain break that skipped a
       // fail-closed gate must fail CLOSED — the old per-script path ran every
       // hook independently, so a killed advisory never skipped a gate.
+      // C97 (SPEC §FR-002): the old emission named the unrun gates but dropped
+      // the triggering step's already-captured diagnostic entirely (the
+      // sibling fail-closed branch below DOES replay `last.stderr`), so an
+      // exit-1 gate's cause never reached the operator. Provenance now names
+      // the triggering result's step + failureKind — an actual child as the
+      // attempted step; the synthetic budget-exhausted result (elapsedMs 0,
+      // killed true: the script never launched) explicitly as unattempted —
+      // and replays the step's captured stderr ONCE, bounded. An
+      // output-overflow capture is truncated mid-stream and may embed anything
+      // (payloads, secrets), so it never leaves this process; the generic
+      // stdout message carries no raw stderr.
       if (contextStdout) process.stdout.write(contextStdout);
+      const broke = chain.results[chain.results.length - 1] ?? null;
       const skipped = scriptPaths
         .slice(chain.results.length)
         .map((p) => failClosedName(p))
         .filter((name) => FAIL_CLOSED_SCRIPTS.has(name))
         .join(', ');
+      const unattempted = broke?.failureKind === 'budget-exhausted';
+      const causeLabel = !broke
+        ? 'unknown step'
+        : unattempted
+          ? `${broke.scriptName} (${broke.failureKind}, unattempted — budget exhausted before launch)`
+          : `${broke.scriptName} (${broke.failureKind}, attempted step)`;
+      const provenanceMsg = `UKit hook chain broke at ${causeLabel}.\n`;
       const brokeMsg = `UKit hook chain broke before fail-closed gate(s) ran: ${skipped}\n`;
+      process.stderr.write(provenanceMsg);
+      const causeText = broke
+        && broke.failureKind !== 'output-overflow'
+        && typeof broke.stderr === 'string'
+        ? broke.stderr
+        : '';
+      if (causeText.trim()) {
+        const excerpt = boundedUtf8Excerpt(causeText);
+        process.stderr.write(
+          excerpt.truncated
+            ? `${excerpt.text}\n[ukit] cause excerpt truncated at ${CAUSE_EXCERPT_MAX_BYTES} UTF-8 bytes\n`
+            : (excerpt.text.endsWith('\n') ? excerpt.text : `${excerpt.text}\n`),
+        );
+      }
       process.stderr.write(brokeMsg + breakerAdvice(brokeMsg));
+      if (!contextStdout) {
+        // Otherwise-empty stdout: emit exactly ONE parseable JSON document so
+        // the host still gets a single valid verdict — the generic failure
+        // (step/kind/skipped gates), never the raw cause. Appending it after
+        // prior stdout would create an invalid two-document stream, so prior
+        // stdout suppresses it entirely.
+        process.stdout.write(JSON.stringify({
+          systemMessage: `${provenanceMsg.trimEnd()} ${brokeMsg.trimEnd()}`,
+        }));
+      }
       process.exitCode = 2;
     } else if (!last) {
       // No script ran at all (empty chain or budget spent before the first

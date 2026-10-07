@@ -1,0 +1,17 @@
+{
+  "cycle": "C97",
+  "module": 2,
+  "date": "2026-10-07",
+  "status": "candidate-only; not a confirmed bug or production edit",
+  "source": "template_project/.claude/ukit/runtime/handoff-intent.mjs",
+  "command": "node --input-type=module - (classifyHandoffEntry structured fixture probe)",
+  "exitCode": 0,
+  "observations": [
+    {"fixture": "Claude assistant Skill apps/web:ukit:handoff-create", "actual": null, "next": "Validate real supported scoped skill naming before treating as defect"},
+    {"fixture": "Claude assistant same content array: ukit:handoff-create then ukit:handoff-fullstack", "actual": "create", "next": "Test newest qualifying block and true host ordering; same root family may share task"},
+    {"fixture": "Claude assistant Skill ukit:handoff-implement", "actual": null, "next": "Contract handoff-fullstack.md says implement claims planning work; prove full transition with Stop/resume"},
+    {"fixture": "Claude user <command-name>/ukit:handoff-create-custom</command-name>", "actual": "create", "next": "Exact command boundary regression; do not count duplicate regex manifestations separately"}
+  ],
+  "countedDistinctBugs": 0,
+  "notes": ["These are disposable structured fixtures, not native host smoke.", "No authorization gate weakened; production source untouched.", "Independent plan and TDD RED/GREEN/review are required before confirming any root cause."]
+}

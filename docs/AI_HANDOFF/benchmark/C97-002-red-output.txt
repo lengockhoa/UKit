@@ -1,0 +1,120 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ChainFailureDiagnostics.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a2d618aed0fd72896
+
+ ❯ tests/hooks/c97ChainFailureDiagnostics.test.js (10 tests | 5 failed) 2994ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > happy: successful chain exits 0, original stdout retained, no chain-failure message 465ms
+   × hook-chain-runner skippedFailClosed provenance (C97-002) > regression: exit-1 gate before a later gate exits 2 with cause once, step/kind/gates named, gate unrun 349ms
+     → expected +0 to be 1 // Object.is equality
+   × hook-chain-runner skippedFailClosed provenance (C97-002) > empty edge: failure without stdout/cause emits exactly one generic systemMessage, no undefined 174ms
+     → Unexpected end of JSON input
+   × hook-chain-runner skippedFailClosed provenance (C97-002) > security edge: output-overflow before a later gate exits 2 and never discloses the capture 432ms
+     → expected 'UKit hook chain broke before fail-clo…' to contain 'protect-files.sh'
+   × hook-chain-runner skippedFailClosed provenance (C97-002) > boundary edge: multibyte stderr excerpt is bounded to 4096 UTF-8 bytes with an explicit marker 307ms
+     → expected undefined to be truthy
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: a real exit-2 block keeps its own reason and short-circuits (no chain-broke substitution) 303ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > regression: a deny decision owns the verdict — original reason kept, no extra JSON document 374ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > integration: prior stdout is not concatenated with the new systemMessage JSON 425ms
+   × hook-chain-runner skippedFailClosed provenance (C97-002) > budget edge: budget spent before the first launch names the synthetic step unattempted, gate unrun, bridge result preserved 32ms
+     → expected 'UKit hook chain broke before fail-clo…' to contain 'skill-router.sh'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ChainFailureDiagnostics.test.js > hook-chain-runner skippedFailClosed provenance (C97-002) > regression: exit-1 gate before a later gate exits 2 with cause once, step/kind/gates named, gate unrun
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ tests/hooks/c97ChainFailureDiagnostics.test.js:84:48
+     82|     expect(res.status).toBe(2);
+     83|     // The original unique cause reaches the operator exactly once.
+     84|     expect(countSubstrings(res.stderr, CAUSE)).toBe(1);
+       |                                                ^
+     85|     expect(res.stderr).toContain('stale-spec-guard.sh');
+     86|     expect(res.stderr).toContain('exit-code');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/hooks/c97ChainFailureDiagnostics.test.js > hook-chain-runner skippedFailClosed provenance (C97-002) > empty edge: failure without stdout/cause emits exactly one generic systemMessage, no undefined
+SyntaxError: Unexpected end of JSON input
+ ❯ tests/hooks/c97ChainFailureDiagnostics.test.js:108:22
+    106|     expect(res.status).toBe(2);
+    107|     // Parsing the WHOLE stdout proves it is exactly one JSON document.
+    108|     const doc = JSON.parse(res.stdout);
+       |                      ^
+    109|     expect(typeof doc.systemMessage).toBe('string');
+    110|     expect(doc.systemMessage).toContain('stale-spec-guard.sh');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/hooks/c97ChainFailureDiagnostics.test.js > hook-chain-runner skippedFailClosed provenance (C97-002) > security edge: output-overflow before a later gate exits 2 and never discloses the capture
+AssertionError: expected 'UKit hook chain broke before fail-clo…' to contain 'protect-files.sh'
+
+- Expected
++ Received
+
+- protect-files.sh
++ UKit hook chain broke before fail-closed gate(s) ran: context-hardcap-gate.sh
++
+
+ ❯ tests/hooks/c97ChainFailureDiagnostics.test.js:127:24
+    125|     expect(res.stdout).not.toContain('hookSpecificOutput');
+    126|     // Generic step/kind provenance only — no capture content anywhere.
+    127|     expect(res.stderr).toContain('protect-files.sh');
+       |                        ^
+    128|     expect(res.stderr).toContain('output-overflow');
+    129|     expect(fs.existsSync(probe)).toBe(false);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/hooks/c97ChainFailureDiagnostics.test.js > hook-chain-runner skippedFailClosed provenance (C97-002) > boundary edge: multibyte stderr excerpt is bounded to 4096 UTF-8 bytes with an explicit marker
+AssertionError: expected undefined to be truthy
+
+- Expected: 
+true
+
++ Received: 
+undefined
+
+ ❯ tests/hooks/c97ChainFailureDiagnostics.test.js:141:25
+    139|     expect(res.status).toBe(2);
+    140|     const excerptLine = res.stderr.split('\n').find((line) => /^漢+$/.…
+    141|     expect(excerptLine).toBeTruthy();
+       |                         ^
+    142|     const excerptBytes = Buffer.byteLength(excerptLine, 'utf8');
+    143|     expect(excerptBytes).toBeLessThanOrEqual(CAUSE_EXCERPT_MAX_BYTES);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/hooks/c97ChainFailureDiagnostics.test.js > hook-chain-runner skippedFailClosed provenance (C97-002) > budget edge: budget spent before the first launch names the synthetic step unattempted, gate unrun, bridge result preserved
+AssertionError: expected 'UKit hook chain broke before fail-clo…' to contain 'skill-router.sh'
+
+- Expected
++ Received
+
+- skill-router.sh
++ UKit hook chain broke before fail-closed gate(s) ran: context-hardcap-gate.sh
++
+
+ ❯ tests/hooks/c97ChainFailureDiagnostics.test.js:225:24
+    223|     const res = runRunner(['--emit-verdict', ...args]);
+    224|     expect(res.status).toBe(2);
+    225|     expect(res.stderr).toContain('skill-router.sh');
+       |                        ^
+    226|     expect(res.stderr).toContain('budget-exhausted');
+    227|     expect(res.stderr).toContain('unattempted');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 5 passed (10)
+   Start at  22:31:09
+   Duration  3.11s (transform 12ms, setup 0ms, collect 11ms, tests 2.99s, environment 0ms, prepare 23ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

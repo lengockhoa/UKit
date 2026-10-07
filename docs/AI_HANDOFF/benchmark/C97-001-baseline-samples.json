@@ -1,0 +1,125 @@
+{
+  "label": "baseline-pre-fix",
+  "command": "node /tmp/c97-baseline-stage.D9dDTe/.claude/ukit/index/stale-spec-check.mjs (stdin payload, CLAUDE_PROJECT_DIR=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-3876yp)",
+  "checkerSha256": "f28e09ec55dadb0e0082587feea2f9174e86eb123ea4662ea18ea451f28ecfc5",
+  "fixtures": [
+    {
+      "fixture": "external-absolute-existing",
+      "samples": [
+        {
+          "exitCode": 1,
+          "elapsedMs": 29.064,
+          "stdoutBytes": 284,
+          "stderrBytes": 140,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 36.045,
+          "stdoutBytes": 284,
+          "stderrBytes": 140,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 25.549,
+          "stdoutBytes": 284,
+          "stderrBytes": 140,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 24.606,
+          "stdoutBytes": 284,
+          "stderrBytes": 140,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 27.343,
+          "stdoutBytes": 284,
+          "stderrBytes": 140,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-sib-4ucxnJ/host-plan.md\n"
+        }
+      ],
+      "medianElapsedMs": 27.343,
+      "maxElapsedMs": 36.045,
+      "medianStdoutBytes": 284,
+      "medianStderrBytes": 140,
+      "exitCodes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "fixture": "relative-traversal",
+      "samples": [
+        {
+          "exitCode": 1,
+          "elapsedMs": 24.018,
+          "stdoutBytes": 212,
+          "stderrBytes": 68,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: ../host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: ../host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 23.959,
+          "stdoutBytes": 212,
+          "stderrBytes": 68,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: ../host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: ../host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 37.605,
+          "stdoutBytes": 212,
+          "stderrBytes": 68,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: ../host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: ../host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 35.591,
+          "stdoutBytes": 212,
+          "stderrBytes": 68,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: ../host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: ../host-plan.md\n"
+        },
+        {
+          "exitCode": 1,
+          "elapsedMs": 26.874,
+          "stdoutBytes": 212,
+          "stderrBytes": 68,
+          "stdoutExcerpt": "{\"systemMessage\":\"UKit stale-spec-check crashed before it could verify the edit (Path escapes project root: ../host-plan.md); the Safe Patch spec check was skipped this pass. Run `ukit doctor` if this repeats.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] ERROR: Path escapes project root: ../host-plan.md\n"
+        }
+      ],
+      "medianElapsedMs": 26.874,
+      "maxElapsedMs": 37.605,
+      "medianStdoutBytes": 212,
+      "medianStderrBytes": 68,
+      "exitCodes": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "environment": {
+    "node": "v22.22.1",
+    "platform": "darwin 24.2.0 arm64",
+    "baseSha": "4bd4928d",
+    "measuredAt": "2026-10-07T15:37:18.622Z"
+  }
+}

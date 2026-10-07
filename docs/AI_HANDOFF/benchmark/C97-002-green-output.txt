@@ -1,0 +1,14 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ChainFailureDiagnostics.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a2d618aed0fd72896
+
+ ✓ tests/hooks/c97ChainFailureDiagnostics.test.js (10 tests) 1822ms
+   ✓ hook-chain-runner skippedFailClosed provenance (C97-002) > boundary edge: multibyte stderr excerpt is bounded to 4096 UTF-8 bytes with an explicit marker 372ms
+
+ Test Files  1 passed (1)
+      Tests  10 passed (10)
+   Start at  22:35:31
+   Duration  1.94s (transform 15ms, setup 0ms, collect 12ms, tests 1.82s, environment 0ms, prepare 24ms)
+
+Done in 2.49s.
