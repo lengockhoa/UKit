@@ -20,7 +20,7 @@ Decomposition: 6 modules — module 1 planned now, modules 2–6 queued in INDEX
 **Phase 0 sweep disposition:** clean baseline except this planner's handoff writes; main commits 0053878a and f0d4c08f are docs checkpoints, not product fixes. INDEX C91–C96 rows done; ACTIVE idle; RUN C96 done; tasks contains only template, no stale task records or executor reports. HISTORY and C93–C96 plans carry no resumable tasks. queued contains only README, no sleeping live blueprint. `docs/TASKS.md` absent. Preserve C96 archive/history. Carry legacy queue explicitly: SO-008/SO-009 evidence gate unmet (8<9, INCOMPARABLE), roadmap GO measurement unavailable, planner-parity agent markdown gap. Historical C91 unaudited-file candidates remain outside this bounded audit unless source-evidenced in a later module; C95 decisions.tsv growth and detached route-task spawn remain candidates for module 5, not confirmed. C95 transient planner probe state is not tracked WIP. STATUS's stale parked-stash note must not trigger shared stash pop; no stash or exploration worktree modification authorized. Advisor unic-decision recognition and decision-runtime promotion/live-host E2E/C17 external cache contract stay deferred because unrelated/evidence-gated. No silent leftover omission. Before final closure, orchestrator preserves evidence-gated legacy rows in `docs/AI_HANDOFF/queued/README.md` (existing, verified), with reasons and next prerequisites, then removes only those deferred placeholder rows from active INDEX; actionable module rows are replaced by their executable task rows, never falsely marked done. Thus immutable index:all-done is satisfiable without fabricating legacy completion. Any newly actionable finding must be planned, not deferred merely to pass the gate.
 
 ## §3 Approach
-Keep the project-only resolver strict; classify external absolute targets at the checker boundary and structure relative traversal/root errors. External skip is not authorization, and later gates still run. Runner adds provenance only in skippedFailClosed emission, not its bridge results, gate registry, budgets or decision ordering. Replay bounded already-captured non-overflow stderr once; generic systemMessage contains no raw diagnostic and is emitted only when stdout otherwise empty. This avoids invalid multi-document stdout and preserves overflow non-disclosure.
+Keep the project-only resolver strict; classify external absolute targets at the checker boundary and structure relative traversal/root errors. Preserve enforcing CLI exit 2 versus existing advisory CLI exit 0 for both safePatch.advisoryOnly config and UKIT_SAFE_PATCH_ADVISORY=1 override; the checker result stays blocked in advisory mode. Synthetic budget-exhausted results identify the scheduled-but-unexecuted step explicitly as unattempted, never as an attempted child. External skip is not authorization, and later gates still run. Runner adds provenance only in skippedFailClosed emission, not its bridge results, gate registry, budgets or decision ordering. Replay bounded already-captured non-overflow stderr once; generic systemMessage contains no raw diagnostic and is emitted only when stdout otherwise empty. This avoids invalid multi-document stdout and preserves overflow non-disclosure.
 
 Rejected alternatives: catch every error and allow (weakens safety); broaden shared resolver (affects other writers); reattempt denied host plan path (forbidden); count fixtures or duplicate symptoms as bugs; combine all six systems into a mega-spec; chain independent tasks. Two tasks are independent and disjoint: one wave, max parallel two Sonnet/unic-code executors. Opus reviewer must differ from executor. Each task runs actual RED before product edit, GREEN, fresh targeted verification, independent rerun. Not reproducible → evidence disposition rejected, no invented fix; count only independently reviewed distinct root causes. Task budget validator is the authority; both files have target-count-only documented dismissals because mandatory twins/evidence belong to a single test cycle.
 
@@ -33,11 +33,13 @@ Evidence: planner-created `docs/AI_HANDOFF/benchmark/C97-evidence.json` (new) st
 | happy | Successful chain | exit 0, stdout unchanged, no error (002) |
 | regression | Absolute external temporary host plan | outside-project skip, exit 0, later sentinel executes; no external access (001) |
 | empty edge | Missing file path | skipped/no-file (001) |
-| security edge | Relative traversal/root target | blocked/invalid-project-target, CLI exit 2 (001) |
+| security edge | Relative traversal/root target enforcing | blocked/invalid-project-target, CLI exit 2 and existing blocking systemMessage (001) |
+| config/env regression | Invalid target advisory | blocked checker result; CLI exit 0 with ADVISORY/continuation stderr and no blocking systemMessage; independently config and env override (001) |
 | regression/security | Missing internal anchor | blocked/stale-spec, exit 2 (001) |
 | boundary | Nonexistent external target | outside-project skip before fs access (001) |
 | regression | Exit 1 before later gate | exit 2, cause once with step/kind and skipped gates; sentinel absent (002) |
 | empty edge | No diagnostic/stdout | one parseable generic systemMessage, no undefined (002) |
+| budget edge | Budget spent before launch | exit 2; synthetic step budget-exhausted labelled unattempted, no undefined or sentinel execution; deterministic clock fixture, unchanged bridge result (002) |
 | security edge | Overflow capture | exit 2, captured marker absent in both streams (002) |
 | boundary | Long Unicode cause | at most 4096 UTF-8 bytes of excerpt plus marker, valid UTF-8 (002) |
 | regression | Real decision/exit-2 priority | original reason, no chain-broke substitution, no second JSON document (002) |
@@ -72,8 +74,14 @@ Release module must source-ground shipping commands before becoming ready; no un
 
 ## Planner Self-Audit
 Checklist: 14/14 pass
-Fixed during audit: kept two independent tasks disjoint through per-task evidence JSON; documented validator target-count dismissals; explicit legacy/stash/evidence-gated deferrals; prohibited denied-path reproduction; distinguished module completion from overall shipping.
+Fixed during audit: Round1 advisory config/env and synthetic-unattempted budget coverage corrected; kept two independent tasks disjoint through per-task evidence JSON; documented validator target-count dismissals; explicit legacy/stash/evidence-gated deferrals; prohibited denied-path reproduction; distinguished module completion from overall shipping.
 Known gaps: no RED or native live-host evidence yet (executors must produce it); >=15 is an audit goal, not two-task guarantee; modules 2–6 require bounded plans before execution; no lint/typecheck scripts exist; underlying provider model version is not supplied, so exact advertised ID unic-opus is recorded.
+
+## Plan Review Log
+### Round 1 — 2026-10-07 · independent reviewer unic-opus · Issues Found
+1. Applied: invalid-project-target exit 2 is enforcing-mode only; preserve existing config and UKIT_SAFE_PATCH_ADVISORY=1 advisory exit 0. Added explicit TASK-C97-001 config/env regression and SPEC/PLAN matrix coverage.
+2. Applied: synthetic budget-exhausted result denotes scheduled-but-unexecuted step, not an attempted child. Added deterministic TASK-C97-002 pre-launch budget fixture with exit 2, accurate kind, no undefined and no sentinel execution; aligned SPEC/PLAN.
+RULES:201 mandatory wave-boundary full yarn test remains once by orchestrator; no per-executor broad suite. No product edits or RED/GREEN claims. Ready for second independent plan review.
 
 ## Planner Report
 PLANNER_MODEL: unic-opus
