@@ -1,0 +1,42 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/w6Evidence.test.js tests/consistency/docContracts.test.js tests/manifest/adapterSync.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+ ✓ tests/manifest/adapterSync.test.js (3 tests) 2ms
+ ✓ tests/consistency/w6Evidence.test.js (5 tests) 25ms
+ ❯ tests/consistency/docContracts.test.js (30 tests | 5 failed) 25058ms
+   × docContracts — report contract (SPEC §8) > returns { checks, summary } with the seven v1 rule ids 5001ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × docContracts — happy path on the real repo > runDocContractChecks({rootDir: repo}) reports zero errors 5000ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × docContracts — budgets check > live repo: every registry budgeted file satisfies max_lines 4999ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × docContracts — dead-docs check (DOC-303 / FR-005..006) > live repo: dead-docs reports no orphan under docs/ or root *.md 5000ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+   × docContracts — templates check (FR-013) > both _TEMPLATE.md copies declare the 4-field Executor Report header 5000ms
+     → Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/consistency/docContracts.test.js > docContracts — report contract (SPEC §8) > returns { checks, summary } with the seven v1 rule ids
+ FAIL  tests/consistency/docContracts.test.js > docContracts — happy path on the real repo > runDocContractChecks({rootDir: repo}) reports zero errors
+ FAIL  tests/consistency/docContracts.test.js > docContracts — budgets check > live repo: every registry budgeted file satisfies max_lines
+ FAIL  tests/consistency/docContracts.test.js > docContracts — dead-docs check (DOC-303 / FR-005..006) > live repo: dead-docs reports no orphan under docs/ or root *.md
+ FAIL  tests/consistency/docContracts.test.js > docContracts — templates check (FR-013) > both _TEMPLATE.md copies declare the 4-field Executor Report header
+Error: Test timed out in 5000ms.
+If this is a long-running test, pass a timeout value as the last argument or configure it globally with "testTimeout".
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  5 failed | 33 passed (38)
+   Start at  02:50:30
+   Duration  25.27s (transform 69ms, setup 0ms, collect 121ms, tests 25.08s, environment 0ms, prepare 83ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.
