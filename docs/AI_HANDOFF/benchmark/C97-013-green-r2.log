@@ -1,0 +1,21 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ae3cdaeb1866ba810
+
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > happy: sequential append writes one header first, then complete sanitized rows
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > regression/concurrency: simultaneous first append yields exactly one header and N unique rows (same process)
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > regression/concurrency: simultaneous first append yields exactly one header and N unique rows (independent processes)
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > boundary: empty existing file gets one header; nonempty history prefix is byte-exact with no repair/rotation
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > malformed/security: invalid decision is rejected and dangerous cells are neutralized
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 2008ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4035ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery/concurrency: independent processes released onto a stale-owner lock still yield one header and no lost row
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers) 543ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound 2024ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a delayed live reclaim claim is never stolen by age alone (one header across two reclaimers) 1536ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a genuinely dead claim owner past the bound is recovered; an ambiguous claim is preserved 4042ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed (12)
+   Start at  02:54:20
+   Duration  14.63s (transform 43ms, setup 0ms, collect 22ms, tests 14.49s, environment 0ms, prepare 25ms)
+

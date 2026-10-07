@@ -3107,49 +3107,107 @@ function sameDecisionLockOwner(left, right) {
 // stale owner, the first rename it away and install a fresh LIVE lock, and the second then
 // rename that live lock, letting two callers hold "the" lock and both mint a first header.
 // A token re-check before an async rename cannot close that window, so the reclaim itself
-// is serialized by an exclusive `.claim` directory: exactly one reclaimer may be between
+// is serialized by an exclusive claim directory: exactly one reclaimer may be between
 // validation and detach at a time, and a second reclaimer fails closed (returns false and
-// waits) instead of detaching anything. A reclaimer killed mid-claim leaves a stale claim
-// dir behind; only a claim older than the stale bound (a live reclaim takes milliseconds)
-// is removed, so a live reclaim is never raced.
-function decisionLockClaimPath(lockPath) {
-  return `${lockPath}.claim`;
+// waits) instead of detaching anything.
+//
+// Review round 2 (Important): the round-1 claim was a single fixed-name directory with NO
+// owner record, so a waiter removed it purely because its MTIME had aged past the stale
+// bound. Mtime is not evidence of a dead owner: a live reclaimer whose rename merely took
+// longer than DECISION_LOCK_STALE_MS lost its claim, a second reclaimer then validated the
+// same stale generation and renamed the FRESH LIVE successor the first had just installed —
+// two callers held "the" lock and both minted a first header. The claim is now keyed by the
+// validated lock generation and carries a `{pid, token, ts}` owner file, so it is reclaimed
+// ONLY under the same ESRCH-dead-AND-ts-stale rule that governs the lock itself: a live
+// owner, an EPERM probe, an ownerless/partial record, or any doubt is never stolen. Release
+// is ownership-safe (token match), and the ownerless window is impossible because the owner
+// is stamped before the claim is granted — a stamp failure releases the claim and fails
+// closed. A reclaimer killed mid-claim leaves an owner-recorded leftover that is reclaimed
+// only when its owner is provably dead.
+function decisionLockClaimGeneration(owner) {
+  const token = typeof owner?.token === 'string' && owner.token ? owner.token : '';
+  const pid = Number.isInteger(owner?.pid) ? String(owner.pid) : 'unknown';
+  const key = (token || pid).replace(/[^A-Za-z0-9._-]+/g, '_').slice(0, 128);
+  return key || 'unknown';
 }
 
-async function claimDecisionReclaim(lockPath) {
-  const claimPath = decisionLockClaimPath(lockPath);
+function decisionLockClaimPath(lockPath, generation) {
+  return `${lockPath}.claim-${generation}`;
+}
+
+// Create the claim and STAMP its owner before returning success. A claim whose owner cannot
+// be stamped is removed again and reported as an error (fail-closed): an ownerless claim is
+// indistinguishable from an ambiguous leftover and must never be granted.
+async function createDecisionClaim(claimPath, token) {
   try {
     await fs.mkdir(claimPath);
-    return true;
   } catch (error) {
-    if (error?.code !== 'EEXIST') return false;
+    return { state: error?.code === 'EEXIST' ? 'exists' : 'error' };
+  }
+  try {
+    await fs.writeFile(
+      path.join(claimPath, 'owner'),
+      `${JSON.stringify({ pid: process.pid, token, ts: Date.now() })}\n`,
+      'utf8',
+    );
+    return { state: 'claimed' };
+  } catch {
     try {
-      const stats = await fs.stat(claimPath);
-      if (Date.now() - stats.mtimeMs > DECISION_LOCK_STALE_MS) {
-        await fs.rm(claimPath, { recursive: true, force: true });
-      }
-    } catch { /* claim raced away — the caller's next iteration handles it */ }
+      await fs.rm(claimPath, { recursive: true, force: true });
+    } catch { /* best-effort undo of only this acquisition's claim dir */ }
+    return { state: 'error' };
+  }
+}
+
+// Reclaim a claim ONLY when its recorded owner pid is verifiably dead (ESRCH) AND its ts is
+// past the stale bound — the exact rule that governs the lock. Age alone, a live owner, an
+// EPERM probe, or an unreadable/ownerless record is never evidence of a dead owner.
+async function reclaimDecisionClaim(claimPath) {
+  const owner = await readDecisionLockOwner(claimPath);
+  if (!decisionLockReclaimable(owner, Date.now())) return false;
+  try {
+    await fs.rm(claimPath, { recursive: true, force: true });
+    return true;
+  } catch {
     return false;
   }
 }
 
-async function withDecisionReclaimClaim(lockPath, fn) {
-  if (!(await claimDecisionReclaim(lockPath))) return { claimed: false };
+async function releaseDecisionClaim(claimPath, token) {
+  try {
+    const current = await readDecisionLockOwner(claimPath);
+    if (current?.token === token) await fs.rm(claimPath, { recursive: true, force: true });
+  } catch { /* best-effort release; a leaked claim is reclaimed by the next stale observer */ }
+}
+
+async function withDecisionReclaimClaim(lockPath, generation, fn) {
+  const claimPath = decisionLockClaimPath(lockPath, generation);
+  const token = `${process.pid}-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`;
+  let attempts = 0;
+  for (;;) {
+    const outcome = await createDecisionClaim(claimPath, token);
+    if (outcome.state === 'claimed') break;
+    if (outcome.state === 'error' || attempts >= 2) return { claimed: false };
+    attempts += 1;
+    if (!(await reclaimDecisionClaim(claimPath))) return { claimed: false };
+    // else the claim was a provably-dead stale leftover — loop and retry the create.
+  }
   try {
     return { claimed: true, value: await fn() };
   } finally {
-    try {
-      await fs.rm(decisionLockClaimPath(lockPath), { recursive: true, force: true });
-    } catch { /* best-effort claim release */ }
+    await releaseDecisionClaim(claimPath, token);
   }
 }
 
-// Detach and remove ONLY the generation we validated, under the exclusive reclaim claim:
-// re-read the owner inside the claim, atomically rename the lock dir aside, then remove
-// the detached copy. A successor created at lockPath can never be reached because no other
-// reclaimer runs between this validation and the rename.
+// Detach and remove ONLY the generation we validated, under the exclusive generation-keyed
+// claim: re-read the owner inside the claim and require it to still equal the generation we
+// validated, then atomically rename the lock dir aside and remove the detached copy. Because
+// the claim is keyed by that generation, a reclaimer that already replaced it holds a claim of
+// its own; and the in-claim re-read rejects a stale generation that no longer matches the lock
+// (e.g. a fresh live successor), so a live lock is never detached.
 async function reclaimDecisionLock(lockPath, expected) {
-  const outcome = await withDecisionReclaimClaim(lockPath, async () => {
+  const generation = decisionLockClaimGeneration(expected);
+  const outcome = await withDecisionReclaimClaim(lockPath, generation, async () => {
     const quarantinePath = `${lockPath}.reclaim-${process.pid}-${Date.now().toString(36)}`;
     try {
       if (!sameDecisionLockOwner(await readDecisionLockOwner(lockPath), expected)) return false;

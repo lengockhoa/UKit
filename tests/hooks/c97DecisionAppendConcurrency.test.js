@@ -152,6 +152,46 @@ function writeLockOwner(owner) {
   return lockDir;
 }
 
+// The reclaim claim is a sibling of the lock dir (review round 2). Its exact name is an
+// implementation detail (`.claim` for round 1, a generation-scoped `.claim-<key>` now), so
+// tests DISCOVER it rather than hardcode it — the same probe must exercise both shapes.
+function lockDirParent() {
+  return path.dirname(decisionsPath());
+}
+
+function findClaimPath() {
+  const prefix = `${path.basename(decisionsPath())}.lock.claim`;
+  const name = (() => {
+    try { return fs.readdirSync(lockDirParent()).find((entry) => entry.startsWith(prefix)); } catch { return undefined; }
+  })();
+  return name ? path.join(lockDirParent(), name) : null;
+}
+
+// Deterministic claim location for the generation under test (fixed implementation keys the
+// claim by the validated lock owner's token).
+function claimKeyedPath(token) {
+  return `${decisionsPath()}.lock.claim-${token}`;
+}
+
+// `owner === undefined` seeds an OWNERLESS claim directory — the ambiguous record a
+// reclaimer killed between create and owner-stamp would leave behind.
+function writeClaimFile(claimDir, owner) {
+  fs.mkdirSync(claimDir, { recursive: true });
+  if (owner !== undefined) {
+    fs.writeFileSync(path.join(claimDir, 'owner'), `${JSON.stringify(owner)}\n`, 'utf8');
+  }
+  return claimDir;
+}
+
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // An explicit hand-off between two concurrently-running appendDecision calls inside ONE
 // process, so a test can pin an exact interleaving instead of hoping for one.
 function createHandoff() {
@@ -483,4 +523,127 @@ describe('C97-013 decision append concurrency', () => {
       expect(elapsedMs).toBeLessThan(2500);
     });
   });
+
+  // Review round 2, Important: the round-1 `.claim` had no owner record, so a waiter
+  // removed it on DIRECTORY-MTIME AGE ALONE. A live reclaimer whose rename was merely
+  // slow (paused > DECISION_LOCK_STALE_MS) then lost its claim, a second reclaimer
+  // validated the same stale generation and renamed the FRESH LIVE successor the first
+  // reclaimer had just installed — two callers held "the" lock and both minted a first
+  // header. Age is not evidence of a dead owner (the same ESRCH-only rule that governs
+  // the lock owner file must govern the claim). This probe parks reclaimer 1 inside its
+  // rename while the claim is aged past the bound, then runs reclaimer 2: it must neither
+  // steal the claim nor detach the live successor.
+  it('recovery: a delayed live reclaim claim is never stolen by age alone (one header across two reclaimers)', async () => {
+    const appendDecision = await loadAppend();
+    const gone = await deadPid();
+    const staleToken = 'stale-dead';
+    writeLockOwner({ pid: gone, token: staleToken, ts: Date.now() - 60000 });
+
+    const lockDir = `${decisionsPath()}.lock`;
+    const lockOwnerPath = path.join(lockDir, 'owner');
+    const knownClaim = claimKeyedPath(staleToken);
+    let renameCount = 0;
+    let claimPresentDuringDelay = false;
+
+    const detachedLiveTokens = [];
+
+    await withFsPatch('rename', (original) => async (from, to, ...rest) => {
+      renameCount += 1;
+      if (renameCount === 1) {
+        // Reclaimer 1: age the claim past the stale bound WHILE parked inside the rename,
+        // representing a live reclaimer that simply took longer than DECISION_LOCK_STALE_MS.
+        const claimAt = fs.existsSync(knownClaim) ? knownClaim : findClaimPath();
+        if (claimAt) {
+          try {
+            const old = new Date(Date.now() - 120000);
+            fs.utimesSync(claimAt, old, old);
+          } catch { /* claim shape differs — the age window is simply not exercised */ }
+        }
+        // Let reclaimer 2 start, observe the claim, and (buggily) try to steal it.
+        const deadline = Date.now() + 1500;
+        while (Date.now() < deadline) {
+          const nowAt = fs.existsSync(knownClaim) ? knownClaim : findClaimPath();
+          if (nowAt) claimPresentDuringDelay = true;
+          await new Promise((resolve) => setTimeout(resolve, 5));
+        }
+      }
+      if (renameCount > 1) {
+        // Any rename after the first is, at this point, a second reclaimer detaching a
+        // generation. Record whether that generation is a LIVE owner (the fresh successor).
+        try {
+          const owner = JSON.parse(fs.readFileSync(lockOwnerPath, 'utf8'));
+          if (owner?.pid && pidAlive(owner.pid)) detachedLiveTokens.push(owner.token);
+        } catch { /* lock absent — nothing to detach */ }
+      }
+      return original(from, to, ...rest);
+    }, async () => {
+      const first = appendDecision(tmp, { phase: 'race', decision: 'live-a' });
+      // Give reclaimer 1 time to enter its rename (and thus the claim) before reclaimer 2.
+      await waitFor(() => renameCount >= 1, { timeoutMs: 2000 });
+      const second = appendDecision(tmp, { phase: 'race', decision: 'live-b' });
+      const [r1, r2] = await Promise.all([first, second]);
+
+      // Ownership-safe reclaim: exactly one detach (the validated stale generation), no
+      // fresh live successor detached, and exactly one first header.
+      expect(renameCount).toBe(1);
+      expect(claimPresentDuringDelay).toBe(true); // the steal window really was exercised
+      expect(detachedLiveTokens.length).toBe(0);
+      expect(headerCount()).toBe(1);
+      expect(dataLines()[0]).toBe(HEADER);
+      const decisions = dataLines().slice(1).map((line) => line.split('\t')[2]);
+      expect(new Set(decisions).size).toBe(decisions.length);
+      for (const result of [r1, r2]) {
+        if (result.appended === false) expect(result.reason).toBe('decision-log-lock-timeout');
+      }
+      expect(r1.appended === true || r2.appended === true).toBe(true);
+      for (const line of dataLines().slice(1)) expect(line.split('\t')).toHaveLength(6);
+    });
+  });
+
+  // Review round 2 companion: the safe half of the same rule. A claim whose recorded owner
+  // pid is verifiably dead AND whose ts is past the stale bound is a genuine leftover from a
+  // reclaimer killed mid-claim; it must be reclaimed so the aborted reclaim does not wedge
+  // the log forever. An ambiguous (missing/partial owner) claim is never stolen.
+  it('recovery: a genuinely dead claim owner past the bound is recovered; an ambiguous claim is preserved', async () => {
+    const appendDecision = await loadAppend();
+    const gone = await deadPid();
+    // A genuinely stale lock generation, so every append below must attempt a reclaim.
+    writeLockOwner({ pid: gone, token: 'stale-dead', ts: Date.now() - 60000 });
+
+    // Ambiguous: an ownerless claim (a reclaimer killed between create and owner-stamp) is
+    // NOT evidence of a dead owner, so it is left in place and the caller fails closed
+    // within the bound instead of stealing it.
+    writeClaimFile(claimKeyedPath('stale-dead'), undefined);
+    const ambiguousStarted = Date.now();
+    const ambiguous = await appendDecision(tmp, { phase: 'p', decision: 'ambiguous-claim' });
+    expect(ambiguous).toEqual({ appended: false, reason: 'decision-log-lock-timeout' });
+    expect(Date.now() - ambiguousStarted).toBeLessThan(6000);
+    expect(fs.existsSync(claimKeyedPath('stale-dead'))).toBe(true);
+    fs.rmSync(claimKeyedPath('stale-dead'), { recursive: true, force: true });
+
+    // Live pid with an ancient ts: a live claim owner is never stolen either.
+    const live = spawnLiveChild();
+    writeClaimFile(claimKeyedPath('stale-dead'), { pid: live.pid, token: 'stale-dead', ts: Date.now() - 120000 });
+    try {
+      const liveResult = await appendDecision(tmp, { phase: 'p', decision: 'live-claim' });
+      expect(liveResult).toEqual({ appended: false, reason: 'decision-log-lock-timeout' });
+      expect(fs.existsSync(claimKeyedPath('stale-dead'))).toBe(true);
+    } finally {
+      await live.kill();
+    }
+    fs.rmSync(claimKeyedPath('stale-dead'), { recursive: true, force: true });
+
+    // Dead pid AND a stale ts: a genuine leftover claim is recovered, the stale lock is
+    // reclaimed, and exactly one header lands.
+    writeLockOwner({ pid: gone, token: 'stale-dead', ts: Date.now() - 60000 });
+    writeClaimFile(claimKeyedPath('stale-dead'), { pid: gone, token: 'stale-dead', ts: Date.now() - 60000 });
+    const recovered = await appendDecision(tmp, { phase: 'p', decision: 'recovered-claim' });
+    expect(recovered.appended).toBe(true);
+    expect(headerCount()).toBe(1);
+    expect(dataLines()).toHaveLength(2);
+    expect(dataLines()[1].split('\t')[2]).toBe('recovered-claim');
+    // Both the stale lock and the recovered claim are gone.
+    expect(fs.existsSync(`${decisionsPath()}.lock`)).toBe(false);
+    expect(fs.existsSync(claimKeyedPath('stale-dead'))).toBe(false);
+  }, 15000); // three bounded (2s) lock waits plus the recovery
 });

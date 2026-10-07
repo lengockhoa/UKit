@@ -10,11 +10,11 @@
     "append-one-row-fresh-root-in-process": {
       "before": {
         "elapsedMs": [
-          0.621,
-          0.239,
-          0.203,
-          0.193,
-          0.172
+          0.259,
+          0.182,
+          0.184,
+          0.18,
+          0.179
         ],
         "stdoutBytes": [
           0,
@@ -34,11 +34,11 @@
       },
       "after": {
         "elapsedMs": [
-          1.474,
-          0.772,
-          0.708,
-          0.663,
-          0.564
+          0.929,
+          0.819,
+          0.893,
+          1.073,
+          0.601
         ],
         "stdoutBytes": [
           0,
@@ -56,17 +56,17 @@
         ],
         "verdict": "appended:true"
       },
-      "beforeMedianMs": 0.203,
-      "afterMedianMs": 0.708
+      "beforeMedianMs": 0.182,
+      "afterMedianMs": 0.893
     },
     "append-one-row-fresh-root-spawned": {
       "before": {
         "elapsedMs": [
-          27.29,
-          24.83,
-          24.026,
-          23.727,
-          23.829
+          25.724,
+          26.553,
+          25.453,
+          24.632,
+          25.673
         ],
         "stdoutBytes": [
           159,
@@ -86,11 +86,11 @@
       },
       "after": {
         "elapsedMs": [
-          24.444,
-          24.205,
-          25.506,
-          24.888,
-          25.305
+          29.578,
+          26.303,
+          26.522,
+          26.739,
+          26.008
         ],
         "stdoutBytes": [
           158,
@@ -108,17 +108,17 @@
         ],
         "verdict": "appended:true"
       },
-      "beforeMedianMs": 24.026,
-      "afterMedianMs": 24.888
+      "beforeMedianMs": 25.673,
+      "afterMedianMs": 26.522
     }
   },
   "summary": {
-    "worstMedianDeltaMs": 0.862,
-    "worstMedianDeltaPct": 248.77,
-    "inProcessDeltaMs": 0.505,
-    "inProcessDeltaPct": 248.77,
-    "spawnedDeltaMs": 0.862,
-    "spawnedDeltaPct": 3.59,
+    "worstMedianDeltaMs": 0.849,
+    "worstMedianDeltaPct": 390.66,
+    "inProcessDeltaMs": 0.711,
+    "inProcessDeltaPct": 390.66,
+    "spawnedDeltaMs": 0.849,
+    "spawnedDeltaPct": 3.31,
     "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required)"
   }
 }

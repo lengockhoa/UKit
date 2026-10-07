@@ -2,20 +2,20 @@ environment: {"platform":"darwin","osRelease":"24.2.0","node":"v22.22.1"}
 baseSha: c7f60dfb
 
 operation: append-one-row-fresh-root-in-process
-  before median ms: 0.203
-  after  median ms: 0.708
-  delta ms: 0.505  delta %: 248.77
-  before elapsedMs: [0.621,0.239,0.203,0.193,0.172]
-  after  elapsedMs: [1.474,0.772,0.708,0.663,0.564]
+  before median ms: 0.182
+  after  median ms: 0.893
+  delta ms: 0.711  delta %: 390.66
+  before elapsedMs: [0.259,0.182,0.184,0.18,0.179]
+  after  elapsedMs: [0.929,0.819,0.893,1.073,0.601]
   before stdout/stderr bytes: 0/0  after: 0/0
   before verdict: appended:true  after verdict: appended:true
 
 operation: append-one-row-fresh-root-spawned
-  before median ms: 24.026
-  after  median ms: 24.888
-  delta ms: 0.862  delta %: 3.59
-  before elapsedMs: [27.29,24.83,24.026,23.727,23.829]
-  after  elapsedMs: [24.444,24.205,25.506,24.888,25.305]
+  before median ms: 25.673
+  after  median ms: 26.522
+  delta ms: 0.849  delta %: 3.31
+  before elapsedMs: [25.724,26.553,25.453,24.632,25.673]
+  after  elapsedMs: [29.578,26.303,26.522,26.739,26.008]
   before stdout/stderr bytes: 159/0  after: 158/0
   before verdict: appended:true  after verdict: appended:true
 

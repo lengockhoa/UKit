@@ -1,0 +1,62 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ae3cdaeb1866ba810
+
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4085ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers) 540ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound 2029ms
+ × tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a delayed live reclaim claim is never stolen by age alone (one header across two reclaimers) 1569ms
+   → expected 2 to be 1 // Object.is equality
+ × tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a genuinely dead claim owner past the bound is recovered; an ambiguous claim is preserved
+   → expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a delayed live reclaim claim is never stolen by age alone (one header across two reclaimers)
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:588:27
+    586|       // Ownership-safe reclaim: exactly one detach (the validated sta…
+    587|       // fresh live successor detached, and exactly one first header.
+    588|       expect(renameCount).toBe(1);
+       |                           ^
+    589|       expect(claimPresentDuringDelay).toBe(true); // the steal window …
+    590|       expect(detachedLiveTokens.length).toBe(0);
+ ❯ withFsPatch tests/hooks/c97DecisionAppendConcurrency.test.js:209:12
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:550:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: a genuinely dead claim owner past the bound is recovered; an ambiguous claim is preserved
+AssertionError: expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "appended": false,
+-   "reason": "decision-log-lock-timeout",
++   "appended": true,
++   "path": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-013-wZ8spC/.ukit/storage/decisions.tsv",
+  }
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:619:23
+    617|     const ambiguousStarted = Date.now();
+    618|     const ambiguous = await appendDecision(tmp, { phase: 'p', decision…
+    619|     expect(ambiguous).toEqual({ appended: false, reason: 'decision-log…
+       |                       ^
+    620|     expect(Date.now() - ambiguousStarted).toBeLessThan(6000);
+    621|     expect(fs.existsSync(claimKeyedPath('stale-dead'))).toBe(true);
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 3 passed | 7 skipped (12)
+   Start at  02:52:05
+   Duration  8.38s (transform 42ms, setup 0ms, collect 20ms, tests 8.25s, environment 0ms, prepare 26ms)
+

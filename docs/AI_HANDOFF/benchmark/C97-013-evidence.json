@@ -52,13 +52,13 @@
     "excerpt": "serialization: appendDecision mkdir-acquires `<decisions.tsv>.lock` (atomic, EEXIST = contended), stamps {pid,token,ts}, and holds it across stat+header+row append; the header decision (decisionLogNeedsHeader) runs UNDER the lock so exactly one caller sees the empty/absent file. Bounded 2000ms/10ms async poll, fail-closed. Reclaim only when the owner pid is verifiably dead (process.kill ESRCH) AND ts older than 30000ms; live/EPERM/ambiguous never stolen -> decision-log-lock-timeout. Fix round 1: the reclaim itself is serialized by an exclusive `.claim` directory so no successor can be detached; the elapsed budget is enforced on every iteration including a failed reclaim. Noncontention fs failure or write failure returns explicit appended:false."
   },
   "verify": {
-    "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/index/indexCoreParity.test.js",
+    "command": "node node_modules/vitest/vitest.mjs run tests/hooks/c97DecisionAppendConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/index/indexCoreParity.test.js",
     "exitCode": 0,
-    "logPath": "docs/AI_HANDOFF/benchmark/C97-013-verify.log",
-    "result": "3 files / 136 tests passed",
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-013-verify-r2.log",
+    "result": "3 files / 138 tests passed (136 canonical + 2 round-2 tests)",
     "twinCommand": "cmp template_project/.claude/ukit/runtime/execution-ledger.mjs .claude/ukit/runtime/execution-ledger.mjs",
     "twinExitCode": 0,
-    "excerpt": "136/136 targeted new + executionLedgerCli + indexCoreParity; cmp exit 0 (byte-identical template/installed twins)."
+    "excerpt": "138/138 targeted new + executionLedgerCli + indexCoreParity after fix round 2; cmp exit 0 (byte-identical template/installed twins)."
   },
   "fixRound1": {
     "trigger": "Independent reviewer (unic-opus/unic-smart) returned CHANGES-REQUESTED with two Important findings on the recovery path introduced by this task; both are regressions in the new reclaim code, not extra original root causes (DISTINCT_ORIGINAL_ROOT_COUNT stays 1).",
@@ -81,6 +81,31 @@
       "excerpt": "FAIL interleaved reclaimers: headerCount expected 1 received 2 (the second reclaimer detached the fresh live lock and both minted a header); FAIL persistent reclaim failure: expected {appended:false,reason:'decision-log-lock-timeout'} received {appended:true,path} after 2620ms (budget exceeded)."
     }
   },
+  "fixRound2": {
+    "trigger": "Second independent review returned CHANGES-REQUESTED with one Important finding on the round-1 recovery claim: the `.claim` was a single fixed-name directory with no owner record, removed on directory-MTIME age alone. A live reclaimer paused longer than DECISION_LOCK_STALE_MS lost its claim; a second reclaimer then validated the same stale generation and renamed the fresh live successor the first had installed — two callers held the lock and both minted a first header. Regression in the new claim code, not an extra original root cause (DISTINCT_ORIGINAL_ROOT_COUNT stays 1).",
+    "important": {
+      "finding": "execution-ledger.mjs reclaim `.claim` was stolen based SOLELY on age without a pid/token record — removing the claim merely because mtime is old violates the no-live/ambiguous-steal requirement, because age is not evidence of a dead owner.",
+      "fix": "The claim is now generation-keyed (`${lockPath}.claim-<generation>`, generation = validated lock owner's token/pid) and carries a `{pid, token, ts}` owner file stamped BEFORE the claim is granted (a stamp failure releases the claim and fails closed, so an ownerless claim is never created). A claim is reclaimed ONLY under the same ESRCH-dead-AND-ts-stale rule that governs the lock itself (reclaimDecisionClaim → decisionLockReclaimable): live/EPERM/ownerless/partial claims are never stolen. Release is ownership-safe (token match). reclaimDecisionLock additionally re-reads the owner inside the claim and requires it to still equal the validated generation, so a fresh live successor can never be detached.",
+      "tests": [
+        "recovery: a delayed live reclaim claim is never stolen by age alone (one header across two reclaimers) — reclaimer 1's claim is aged past the bound with utimes while it is parked inside its rename; reclaimer 2 neither steals the claim nor detaches the live successor; exactly one rename and one header.",
+        "recovery: a genuinely dead claim owner past the bound is recovered; an ambiguous claim is preserved — an ownerless claim (ambiguous) and a live-pid ancient-ts claim fail closed within the bound and are left in place; a dead-pid ancient-ts claim is recovered, the stale lock reclaimed, and exactly one header lands."
+      ]
+    },
+    "red": {
+      "command": "node node_modules/vitest/vitest.mjs run tests/hooks/c97DecisionAppendConcurrency.test.js -t claim",
+      "exitCode": 1,
+      "logPath": "docs/AI_HANDOFF/benchmark/C97-013-red-r2.log",
+      "result": "2 failed | 3 passed | 7 skipped (12)",
+      "failingForExpectedReason": true,
+      "excerpt": "FAIL delayed live reclaim claim: expect(renameCount).toBe(1) received 2 (the age-steal let a second reclaimer detach the fresh live successor); FAIL dead/ambiguous claim: expect(ambiguous).toEqual({appended:false,reason:'decision-log-lock-timeout'}) received {appended:true,path} (the ownerless/aged claim was stolen)."
+    },
+    "green": {
+      "command": "node node_modules/vitest/vitest.mjs run tests/hooks/c97DecisionAppendConcurrency.test.js",
+      "exitCode": 0,
+      "result": "12 passed (12)",
+      "excerpt": "Generation-keyed, owner-recorded claim. Delayed live claim preserved (renameCount 1, one header); ownerless/live-ts claims never stolen; dead-pid stale claim recovered. All prior 10 tests still green."
+    }
+  },
   "measurements": {
     "harness": "docs/AI_HANDOFF/benchmark/C97-013-measure.mjs",
     "rawSamples": "docs/AI_HANDOFF/benchmark/C97-013-samples.json",
@@ -91,19 +116,19 @@
     "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1" },
     "operations": {
       "append-one-row-fresh-root-in-process": {
-        "before": { "elapsedMs": [0.621, 0.239, 0.203, 0.193, 0.172], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "after": { "elapsedMs": [1.474, 0.772, 0.708, 0.663, 0.564], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "beforeMedianMs": 0.203,
-        "afterMedianMs": 0.708
+        "before": { "elapsedMs": [0.259, 0.182, 0.184, 0.18, 0.179], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "after": { "elapsedMs": [0.929, 0.819, 0.893, 1.073, 0.601], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "beforeMedianMs": 0.182,
+        "afterMedianMs": 0.893
       },
       "append-one-row-fresh-root-spawned": {
-        "before": { "elapsedMs": [27.29, 24.83, 24.026, 23.727, 23.829], "stdoutBytes": [159, 159, 159, 159, 159], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "after": { "elapsedMs": [24.444, 24.205, 25.506, 24.888, 25.305], "stdoutBytes": [158, 158, 158, 158, 158], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "beforeMedianMs": 24.026,
-        "afterMedianMs": 24.888
+        "before": { "elapsedMs": [25.724, 26.553, 25.453, 24.632, 25.673], "stdoutBytes": [159, 159, 159, 159, 159], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "after": { "elapsedMs": [29.578, 26.303, 26.522, 26.739, 26.008], "stdoutBytes": [158, 158, 158, 158, 158], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "beforeMedianMs": 25.673,
+        "afterMedianMs": 26.522
       }
     },
-    "summary": { "worstMedianDeltaMs": 0.862, "worstMedianDeltaPct": 3.59, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required). In-process lock cost +0.505ms absolute (+248.77% of a sub-millisecond baseline; abs growth far under 20ms). Spawned end-to-end +0.862ms (+3.59%)." },
+    "summary": { "worstMedianDeltaMs": 0.849, "worstMedianDeltaPct": 3.31, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required). In-process lock cost +0.711ms absolute (+390.66% of a sub-millisecond baseline; abs growth far under 20ms). Spawned end-to-end +0.849ms (+3.31%)." },
     "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
   },
   "files": [
@@ -113,8 +138,10 @@
     "docs/AI_HANDOFF/benchmark/C97-013-evidence.json",
     "docs/AI_HANDOFF/benchmark/C97-013-red.log",
     "docs/AI_HANDOFF/benchmark/C97-013-red-r1.log",
+    "docs/AI_HANDOFF/benchmark/C97-013-red-r2.log",
     "docs/AI_HANDOFF/benchmark/C97-013-green.log",
     "docs/AI_HANDOFF/benchmark/C97-013-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-013-verify-r2.log",
     "docs/AI_HANDOFF/benchmark/C97-013-measure.mjs",
     "docs/AI_HANDOFF/benchmark/C97-013-samples.json",
     "docs/AI_HANDOFF/benchmark/C97-013-measure-output.txt"
