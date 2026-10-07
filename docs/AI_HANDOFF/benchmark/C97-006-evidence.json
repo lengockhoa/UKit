@@ -1,0 +1,91 @@
+{
+  "candidateId": "C97-006",
+  "disposition": "confirmed",
+  "task": "TASK-C97-006",
+  "specReferences": "docs/AI_HANDOFF/MODULE02-SPEC.md FR-M2-003 §7–§12",
+  "baseSha": "c7f60dfb",
+  "rootCause": "A RUN.md whose `Command:` is exactly `handoff-create` is a nonterminal PLANNING cursor, but neither consumer proved it. (1) stop-coordinator.mjs parsed only Goal/Phase/Cursor/Next/ExitPredicate and ignored Command entirely, so a planning cursor with an unknown transcript (no path / unreadable) fell through the session-scope release (which only fires on a positive non-fullstack scan) and produced the fullstack-implementation block. (2) handoff-resume.sh gated its planning note on intent === 'create' only, so a planning cursor whose latest structured intent was create / known-null (benign supported-host transcript, no command tag) still emitted the `UKIT HANDOFF RESUME` ownership banner and the implementation imperative. Two independently distinct causes — the Stop lane never read Command; the resume lane under-matched the planning predicate — each with its own RED.",
+  "fixture": "Darwin host; disposable <tmp> roots with the template runtime staged/copied. Fixtures are the REAL supported Claude Code user-turn envelopes (create / fullstack / implement command tags, one benign input_text turn) plus synthetic RUN.md text files; the real stop-coordinator module is imported directly and the real handoff-resume.sh runs as a subprocess (CLAUDE_PROJECT_DIR = the disposable root). NO native live host session is claimed.",
+  "expected": "Exact nonterminal `Command: handoff-create` + latest intent NOT positively fullstack (create / known-null / unknown) → Stop returns kind 'none' and compact/resume emits a planning note with no `UKIT HANDOFF RESUME` banner and no implementation imperative. Positive latest fullstack/implement intent reacquires ownership on that same cursor (Stop block, resume banner). Every other Command (handoff-fullstack/implement/review) and a missing/unknown Command keep the legacy posture, including the unknown-transcript Stop block and conservative resume. The terminal `done` branch and its predicate are untouched; startup/clear stays notice-only.",
+  "actual": "BEFORE (base c7f60dfb): stop-eval on the planning cursor + unknown transcript returned kind=block (the fullstack-implementation demand) with stdout {\"kind\":\"block\"}; resume-hook on the same planning cursor + known-null transcript printed the ownership banner (914 stdout bytes) — actual RED on both lanes. AFTER: stop-eval returns kind=none ({\"kind\":\"none\"}); resume-hook prints the planning note (350 stdout bytes, no banner). Positive implement/fullstack intent on the planning cursor still blocks/banners; handoff-fullstack/implement/review/missing Command with unknown transcript still block/banner; Phase done + failed predicate still blocks. Twins byte-identical (cmp exit 0).",
+  "red": {
+    "command": "yarn test tests/hooks/c97PlanningCursorOwnership.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-006-red.log",
+    "result": "2 failed | 6 passed (8)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "lane": "stop",
+        "test": "regression: nonterminal planning cursor with a missing transcript → Stop releases, resume planning note",
+        "observed": "evaluateHandoffCursor returned kind=block (fullstack implementation demand) for `Command: handoff-create` + missing transcript; expected kind=none."
+      },
+      {
+        "lane": "resume",
+        "test": "empty edge: planning cursor with a known-null intent → Stop releases, resume planning note",
+        "observed": "handoff-resume.sh printed the `UKIT HANDOFF RESUME` ownership banner for a planning cursor with a fully scanned benign transcript (intent null, known true); expected the planning note."
+      }
+    ],
+    "excerpt": "FAIL regression: nonterminal planning cursor with a missing transcript → Stop releases, resume planning note (received kind=block); FAIL empty edge: planning cursor with a known-null intent → Stop releases, resume planning note (stdout matched /UKIT HANDOFF RESUME/). 6 passing = happy actual-implementation, precedence implement, security actual-run unknown, terminal done, lifecycle startup/clear/no-phase, planning latest-create.",
+    "redRootCauseLogSeparate": "The two failures are separate causes recorded above; this one test file exercises both together (the ownership contract is approved as one stop+resume pair, per the task Discussion budget dismissal)."
+  },
+  "green": {
+    "command": "yarn test tests/hooks/c97PlanningCursorOwnership.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-006-green.log",
+    "result": "8 passed (8)",
+    "excerpt": "minimal repair: stop-coordinator.mjs captures `command` from parseRunCursor (already parsed, previously discarded) and, after the terminal done branch, releases on exact `handoff-create` unless transcriptShowsHandoffRun === true. handoff-resume.sh computes `planningCursor = Command === 'handoff-create'` and extends the planning-note predicate from `intent === 'create'` to `intent === 'create' || (planningCursor && intent !== 'fullstack')`, with an honest reason line for each path. No done-predicate or unknown fail-closed change."
+  },
+  "verify": {
+    "command": "yarn test tests/hooks/c97PlanningCursorOwnership.test.js tests/hooks/stopCoordinator.test.js tests/hooks/handoffResumeIntent.test.js tests/hooks/handoffResumeHook.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-006-verify.log",
+    "result": "4 files / 74 tests passed",
+    "twinCommand": "cmp template_project/.claude/ukit/runtime/stop-coordinator.mjs .claude/ukit/runtime/stop-coordinator.mjs && cmp template_project/.claude/hooks/handoff-resume.sh .claude/hooks/handoff-resume.sh",
+    "twinExitCode": 0,
+    "excerpt": "74/74 targeted new + stopCoordinator + handoffResumeIntent + handoffResumeHook; both cmp exit 0 (byte-identical template/installed twins)."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-006-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-006-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-006-measure-output.txt",
+    "protocol": "Matched before/after on identical disposable <tmp>/.claude fixtures; baseline via `git show c7f60dfb:template_project/...` for stop-coordinator.mjs and handoff-resume.sh; one unrecorded warmup per side, then five recorded samples per side per operation. elapsedMs around the in-process evaluator call (stop) / spawnSync (resume); stdout bytes UTF-8 via Buffer.byteLength.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)" },
+    "operations": {
+      "stop-eval-planning-unknown-transcript": {
+        "fixture": "Command: handoff-create; transcript path missing",
+        "before": { "elapsedMs": [1.099, 1.49, 1.037, 1.307, 1.048], "stdoutBytes": [16, 16, 16, 16, 16], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "kind=block" },
+        "after": { "elapsedMs": [0.694, 0.306, 0.302, 0.249, 0.22], "stdoutBytes": [15, 15, 15, 15, 15], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "kind=none" },
+        "beforeMedianMs": 1.099,
+        "afterMedianMs": 0.302
+      },
+      "resume-hook-planning-known-null": {
+        "fixture": "Command: handoff-create; benign supported-host transcript (intent null, known true)",
+        "before": { "elapsedMs": [55.679, 56.142, 55.051, 55.428, 55.337], "stdoutBytes": [914, 914, 914, 914, 914], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "ownership-banner" },
+        "after": { "elapsedMs": [55.571, 57.923, 55.111, 59.998, 81.35], "stdoutBytes": [350, 350, 350, 350, 350], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "planning-note" },
+        "beforeMedianMs": 55.428,
+        "afterMedianMs": 57.923
+      }
+    },
+    "summary": { "worstMedianDeltaMs": 2.495, "worstMedianDeltaPct": 4.5, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/ukit/runtime/stop-coordinator.mjs",
+    ".claude/ukit/runtime/stop-coordinator.mjs",
+    "template_project/.claude/hooks/handoff-resume.sh",
+    ".claude/hooks/handoff-resume.sh",
+    "tests/hooks/c97PlanningCursorOwnership.test.js",
+    "docs/AI_HANDOFF/benchmark/C97-006-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-006-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-006-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-006-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-006-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-006-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-006-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session."
+}

@@ -196,11 +196,21 @@ async function emitOrdinaryResume(payload, source) {
   // The session's CURRENT handoff intent — structured transcript evidence, the
   // same shared module the Stop gate uses. A session whose latest request is
   // planning (`/ukit:handoff-create`) must never be pushed into implementing a
-  // stale RUN.md, compact or not. `known` false (no transcript path, unreadable,
-  // module absent) keeps the existing resume behaviour.
+  // stale RUN.md, compact or not. `intent` is null when the read was unknown (no
+  // transcript path, unreadable, module absent), which the planning-cursor branch
+  // below treats the same as create — a NONTERMINAL `Command: handoff-create`
+  // cursor is the planner's file, so an unknown read resolves toward planning.
   const { intent } = await readHandoffIntent(
     typeof payload.transcript_path === 'string' ? payload.transcript_path : null,
   );
+  // A NONTERMINAL planning cursor is the one RUN.md the resume lane treats as
+  // planning rather than implementation (TASK-C97-006, FR-M2-003): its `Command`
+  // says a planner owns the file, so any latest intent that is NOT positively
+  // implementation (create, known-null, unknown) gets the planning note. Every
+  // other command — actual fullstack/implement/review — keeps the unchanged
+  // contract, and an unknown intent there still resolves toward the conservative
+  // resume, so a lost read never strands a real run.
+  const planningCursor = field('Command').trim().toLowerCase() === 'handoff-create';
 
   // A brand-new session (startup / clear) did not start this run and may be about
   // something else entirely (e.g. planning). Tell it the run exists, but do NOT
@@ -216,17 +226,32 @@ async function emitOrdinaryResume(payload, source) {
     process.exit(0);
   }
 
-  // Planning intent outranks a live cursor: the user asked this session to plan,
-  // so report the paused run and let the planning continue. This is the one place
-  // an automatic resume must yield — /ukit:handoff-create is planning-only by
-  // contract, and /ukit:handoff-fullstack remains the explicit way to resume.
-  if (intent === 'create') {
+  // Planning outranks a live cursor: the user asked this session to plan (or the
+  // cursor itself is the planner's `handoff-create` RUN.md with no positive
+  // implementation intent), so report the paused run and let the planning
+  // continue. This is the one place an automatic resume must yield —
+  // /ukit:handoff-create is planning-only by contract, and /ukit:handoff-fullstack
+  // remains the explicit way to resume.
+  if (intent === 'create' || (planningCursor && intent !== 'fullstack')) {
+    // The reason is stated honestly either way — the session's own request is
+    // planning (create), or the cursor itself is the planner's `handoff-create`
+    // RUN.md with no positive implementation intent. Neither fabricates ownership.
+    const why = intent === 'create'
+      ? [
+        "but this session's current request",
+        'is planning (/ukit:handoff-create). Stop gate and resume will not force the run here —',
+        'finish the planning first. To resume implementation explicitly, run /ukit:handoff-fullstack;',
+        'to discard the run, /ukit:handoff-clear.',
+      ]
+      : [
+        `and its cursor is planning-only (Command: ${field('Command')}). Neither the Stop gate nor this`,
+        'resume will force implementation here. To resume implementation explicitly, run',
+        '/ukit:handoff-fullstack; to discard the run, /ukit:handoff-clear.',
+      ];
     process.stdout.write([
       'UKit note: docs/AI_HANDOFF/RUN.md has an unfinished handoff-fullstack run '
-        + `(Phase: ${phase}; Next: ${next || 'not recorded'}), but this session's current request`,
-      'is planning (/ukit:handoff-create). Stop gate and resume will not force the run here —',
-      'finish the planning first. To resume implementation explicitly, run /ukit:handoff-fullstack;',
-      'to discard the run, /ukit:handoff-clear.',
+        + `(Phase: ${phase}; Next: ${next || 'not recorded'}),`,
+      ...why,
     ].join('\n') + '\n');
     process.exit(0);
   }

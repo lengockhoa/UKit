@@ -966,7 +966,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
   } catch {
     return { kind: 'none' };
   }
-  const { goal, phase, cursor, next, exitPredicate } = parseRunCursor(text);
+  const { command, goal, phase, cursor, next, exitPredicate } = parseRunCursor(text);
   // Shared terminal predicate — tests/handoff/cycle21 greps this exact shape across
   // all four RUN.md consumers; keep `^(done|blocked)` as one expression.
   const terminal = String(phase).match(/^(done|blocked)\b/i)?.[1]?.toLowerCase() || '';
@@ -980,7 +980,8 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
   // must not be bounced into a stale run. Only a positive "scanned the whole
   // transcript, latest intent is not fullstack" releases; unknown (null) keeps
   // the block, so a real run is never released by a lost read.
-  if (gate.scope === 'session' && await transcriptShowsHandoffRun(transcriptPath) === false) {
+  const transcriptOwner = gate.scope === 'session' ? await transcriptShowsHandoffRun(transcriptPath) : true;
+  if (gate.scope === 'session' && transcriptOwner === false) {
     return { kind: 'none' };
   }
 
@@ -1006,6 +1007,19 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
       '`Phase: blocked`), then rewrite the run cursor.',
     ];
     return { kind: 'block', reason: lines.join('\n') };
+  }
+
+  // Nonterminal planning cursor (TASK-C97-006, FR-M2-003): a RUN.md whose Command
+  // is EXACTLY `handoff-create` is the planner's own cursor — it does not demand
+  // fullstack implementation even when the session's intent is unknown (no
+  // transcript path, unreadable, known-null). Stop releases UNLESS the latest
+  // structured intent positively reacquired the run (`fullstack`: an explicit
+  // handoff-implement or handoff-fullstack turn). This is the ONLY command
+  // exception: actual handoff-fullstack/implement/review and a missing/unknown
+  // Command keep the legacy posture, including the unknown fail-closed block. The
+  // terminal `done` branch above is untouched.
+  if (String(command).trim().toLowerCase() === 'handoff-create' && transcriptOwner !== true) {
+    return { kind: 'none' };
   }
 
   const signature = `${phase}|${cursor}|${next}`;

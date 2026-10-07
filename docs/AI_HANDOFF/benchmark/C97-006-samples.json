@@ -1,0 +1,141 @@
+{
+  "task": "TASK-C97-006",
+  "harness": "Matched before/after on identical disposable fixtures. Baseline = `git show c7f60dfb:...` for stop-coordinator.mjs and handoff-resume.sh; after = edited template files. Each side staged into its own identical <tmp>/.claude layout (resume runtime symlinked; stop runtime staged) so the file under test is the only variable. One unrecorded warmup per side, then five recorded samples. elapsedMs around spawnSync / in-process call; bytes UTF-8 via Buffer.byteLength.",
+  "harnessSelfClean": "The harness creates and removes its own unique scratch under gitignored os.tmpdir(); no tracked file, worktree, or shared state is touched.",
+  "warmup": true,
+  "samplesPerSide": 5,
+  "baseSha": "c7f60dfb",
+  "runMd": [
+    "Command: handoff-create",
+    "Goal: plan module 2",
+    "Phase: planning",
+    "Cursor: scope drafted",
+    "Next: write PLAN.md"
+  ],
+  "operations": {
+    "stop-eval-planning-unknown-transcript": {
+      "before": {
+        "elapsedMs": [
+          1.099,
+          1.49,
+          1.037,
+          1.307,
+          1.048
+        ],
+        "stdoutBytes": [
+          16,
+          16,
+          16,
+          16,
+          16
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "kind=block"
+      },
+      "after": {
+        "elapsedMs": [
+          0.694,
+          0.306,
+          0.302,
+          0.249,
+          0.22
+        ],
+        "stdoutBytes": [
+          15,
+          15,
+          15,
+          15,
+          15
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "kind=none"
+      },
+      "summary": {
+        "beforeMedianMs": 1.099,
+        "afterMedianMs": 0.302,
+        "beforeMaxMs": 1.49,
+        "afterMaxMs": 0.694
+      }
+    },
+    "resume-hook-planning-known-null": {
+      "before": {
+        "elapsedMs": [
+          55.679,
+          56.142,
+          55.051,
+          55.428,
+          55.337
+        ],
+        "stdoutBytes": [
+          914,
+          914,
+          914,
+          914,
+          914
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "ownership-banner"
+      },
+      "after": {
+        "elapsedMs": [
+          55.571,
+          57.923,
+          55.111,
+          59.998,
+          81.35
+        ],
+        "stdoutBytes": [
+          350,
+          350,
+          350,
+          350,
+          350
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "planning-note"
+      },
+      "summary": {
+        "beforeMedianMs": 55.428,
+        "afterMedianMs": 57.923,
+        "beforeMaxMs": 56.142,
+        "afterMaxMs": 81.35
+      }
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "24.2.0",
+    "node": "v22.22.1",
+    "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)"
+  },
+  "summary": {
+    "worstMedianDeltaMs": 2.495,
+    "worstMedianDeltaPct": 4.5,
+    "fr003Trigger": "not triggered"
+  },
+  "interpretation": "Before: the planning cursor was treated as an in-flight implementation run — Stop blocked (kind=block) and the resume hook emitted the ownership banner. After: Stop releases (kind=none) and the resume hook emits the planning note, within measurement noise."
+}

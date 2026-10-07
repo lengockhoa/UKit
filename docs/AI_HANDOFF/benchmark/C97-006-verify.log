@@ -1,0 +1,19 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97PlanningCursorOwnership.test.js tests/hooks/stopCoordinator.test.js tests/hooks/handoffResumeIntent.test.js tests/hooks/handoffResumeHook.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a348f84790427aee0
+
+ ✓ tests/hooks/c97PlanningCursorOwnership.test.js (8 tests) 871ms
+ ✓ tests/hooks/stopCoordinator.test.js (49 tests) 1636ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release 426ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: deadline path emits exactly one decision and never double-mutates watchdog state 433ms
+ ✓ tests/hooks/handoffResumeHook.test.js (6 tests) 3443ms
+   ✓ handoff-resume.sh ordinary routed-task recovery > exits cleanly within a bounded wall clock when the runtime hangs 3041ms
+ ✓ tests/hooks/handoffResumeIntent.test.js (11 tests) 396ms
+
+ Test Files  4 passed (4)
+      Tests  74 passed (74)
+   Start at  00:06:59
+   Duration  4.11s (transform 64ms, setup 0ms, collect 75ms, tests 6.35s, environment 0ms, prepare 119ms)
+
+Done in 4.60s.

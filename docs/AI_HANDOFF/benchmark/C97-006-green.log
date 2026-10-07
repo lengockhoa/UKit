@@ -1,0 +1,13 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97PlanningCursorOwnership.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a348f84790427aee0
+
+ ✓ tests/hooks/c97PlanningCursorOwnership.test.js (8 tests) 881ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  00:04:36
+   Duration  1.00s (transform 34ms, setup 0ms, collect 11ms, tests 881ms, environment 0ms, prepare 25ms)
+
+Done in 1.67s.
