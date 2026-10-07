@@ -1,0 +1,141 @@
+{
+  "candidateId": "C97-005",
+  "disposition": "confirmed",
+  "task": "TASK-C97-005",
+  "specReferences": ["MODULE02-SPEC FR-M2-002", "MODULE02-SPEC §7-12", "MODULE02-PLAN §1-6"],
+  "baseSha": "78ae0ca6a32c7e6d5709adc51c8049a9669ab8ac",
+  "canonicalCheckpoint": "78ae0ca6 handoff: execute 005/008 (includes 004 landing c3d34d19)",
+  "distinctRootCauses": 1,
+  "rootCauseNote": "ONE root cause with two consumer manifestations, not two bugs: the scanner's newest-line-first walk treated an unparseable newest line exactly like any other non-qualifying line. The Stop-gate release (manifestation A) and the create-scope-guard degradation (manifestation B) are the same defect observed through two real consumers — a torn newest `handoff-implement` after a create was reported as the OLDER create intent (known=true) instead of unknown. Numeric scan options, UTF-8 chunk corruption, and 'every malformed line' are explicitly NOT counted (see candidateDispositions). Two prior candidates were DISMISSED by the module plan and are re-recorded here as rejected, not counted.",
+  "rootCauses": [
+    {
+      "id": "RC-incomplete-newest",
+      "rootCause": "transcriptHandoffIntent walks the tail newest-line-first and returns {intent, known:true} on the first line whose JSON classifies to a handoff intent. When a host append is cut mid-record (killed turn, torn write), the newest evidence-bearing line carries the prefilter marker but is not parseable JSON; classifyHandoffLine swallowed the parse error and returned null, so the loop fell through to an OLDER — possibly OPPOSITE — intent and reported it as the session's current, known intent.",
+      "expected": "An incomplete newest evidence-bearing record is UNDETERMINED, not 'no intent': return {intent:null, known:false} so fail-closed callers keep their posture. Complete final JSON without a trailing newline still yields the newest intent; a complete small no-intent transcript stays known=true/null; the bounded tail window / deadline contract is unchanged and no raw-text classification is added.",
+      "actual": "Baseline (78ae0ca6): older create + torn newest implement -> {intent:'create', known:true} (expected null/false); older fullstack + torn newest create -> {intent:'fullstack', known:true} (expected null/false); complete-then-foreign-torn -> {intent:'create', known:true}. Real Stop gate released on a genuinely in-flight fullstack run (kind:'none'); real create-scope guard blocked a source write (exit 2) on the stale create. After the fix: 6/6 new tests pass; the Stop gate blocks (kind:'block'); the guard exits 0 having degraded to its announced advisory instead of acting on a stale intent.",
+      "red": {
+        "command": "yarn test tests/consistency/c97IntentScanIntegrity.test.js",
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-005-red.log",
+        "result": "3 failed | 3 passed (6)",
+        "failingForExpectedReason": true,
+        "excerpt": "AssertionError: expected { intent: 'create', known: true } to deeply equal { intent: null, known: false } (torn implement); expected { intent: 'fullstack', known: true } to deeply equal { intent: null, known: false } (torn create); complete-then-foreign-torn expected null/false received create/true"
+      },
+      "consumerRed": {
+        "command": "node <throwaway probe> (real evaluateHandoffCursor, create→torn-implement fixture, RUN.md Phase I3)",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-005-red-consumer.log",
+        "result": "{\"kind\":\"none\",\"released\":true} — the REAL Stop gate released an in-flight fullstack run on the stale older intent",
+        "greenLogPath": "docs/AI_HANDOFF/benchmark/C97-005-green-consumer.log",
+        "greenResult": "{\"kind\":\"block\",\"released\":false} — after the fix the same fixture keeps the fail-closed block"
+      },
+      "green": {
+        "command": "yarn test tests/consistency/c97IntentScanIntegrity.test.js",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-005-verify.log",
+        "result": "6 tests passed (6), part of 3 passed (3) / 77 tests in the task verification run"
+      }
+    }
+  ],
+  "candidateDispositions": [
+    {
+      "candidate": "Numeric scan options (maxBytes 0/-1/NaN/Infinity, budgetMs NaN)",
+      "disposition": "rejected",
+      "reason": "No reachable production caller passes a custom option value. All three consumers call with defaults only — handoff-resume.sh: `transcriptHandoffIntent(transcriptPath)`; handoff-model-guard.sh: `transcriptHandoffIntent(transcriptPath)`; stop-coordinator.mjs `transcriptShowsHandoffRun(transcriptPath)` calls `transcriptHandoffIntent(transcriptPath, opts)` with `opts` defaulting to `{}`. A probe confirms the current behaviour is already safe/consistent with the documented contract: maxBytes 0/-1/NaN -> {null,false} (fail-closed unknown); maxBytes Infinity -> {create,true}; budgetMs NaN -> {create,true} (the deadline never trips). No wrong ownership is reachable and no ground exists for a fix."
+    },
+    {
+      "candidate": "UTF-8 chunk corruption / encoding-only noise",
+      "disposition": "rejected",
+      "reason": "Excluded absent a wrong-intent RED. The scanner reads whole bytes and decodes with chunk.toString('utf8', 0, bytesRead); a multi-byte rune split across the tail window start lands in the first partial line, which is dropped (start>0 -> slice(1)). A probe with emoji content confirms whole-file and tail scans still resolve the correct newest intent; there is no reproducible wrong ownership, so cosmetic encoding changes are not made."
+    },
+    {
+      "candidate": "'Every malformed unrelated line is a root cause'",
+      "disposition": "rejected",
+      "reason": "Malformed lines that do NOT carry an intent marker are skipped by the prefilter and never reach the parse; they are correctly treated as irrelevant. Only a malformed line that IS the newest evidence-bearing record indicates an incomplete newest intent. Test case 6 pins both sides: a foreign malformed marker line earlier does not block a complete valid latest command from winning, while a torn NEWEST record returns unknown."
+    }
+  ],
+  "security": {
+    "unknownActualRun": "The fix only ever moves a result FROM a stale known intent TO unknown (known=false); it never invents an intent and never returns 'no intent' (known=true/null) where it previously blocked. Both fail-closed consumers therefore keep or strengthen their blocking/conservative posture: the Stop gate blocks on unknown, and the create-scope guard degrades to its announced advisory. No done-predicate, terminal branch or other coordinator source was touched (006 ownership).",
+    "rawText": "No raw-text classification is added: the parse is still strict JSON.parse; only the outcome on a parse failure changed (fall through -> unknown)."
+  },
+  "fixture": "Host-shaped structured fixtures only: Claude Code user command-name records (complete, with command-args) and the REAL mid-write append shape of a torn record (valid JSON prefix, no closing brace, no trailing newline) that still carries the command marker. Consumer tests use the REAL evaluateHandoffCursor and the REAL handoff-model-guard.sh subprocess. No live Claude/Codex/omp host smoke performed or claimed.",
+  "expectedVerify": "Task Verification Commands exit 0; twins cmp equal; no change to unknown real-run safety, terminal predicates or shared ledger/state.",
+  "actualVerify": "3 test files, 77/77 tests pass, exit 0; cmp template twin vs installed twin exit 0. The wider consumer net (c97IntentClassification, c97ImplementConsumers, createScopeGuard, handoffResumeIntent) stays 54/54 green.",
+  "red": {
+    "summary": "One root cause, two real-consumer manifestations, each reproduced at the same baseline (78ae0ca6) before any production edit.",
+    "exitCode": 1,
+    "logPaths": [
+      "docs/AI_HANDOFF/benchmark/C97-005-red.log",
+      "docs/AI_HANDOFF/benchmark/C97-005-red-consumer.log"
+    ]
+  },
+  "green": {
+    "command": "yarn test tests/consistency/c97IntentScanIntegrity.test.js tests/consistency/handoffIntentSeparation.test.js tests/hooks/stopCoordinator.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-005-verify.log",
+    "result": "3 passed (3), 77 tests passed (77)"
+  },
+  "verify": {
+    "command": "yarn test tests/consistency/c97IntentScanIntegrity.test.js tests/consistency/handoffIntentSeparation.test.js tests/hooks/stopCoordinator.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-005-verify.log",
+    "result": "3 passed (3), 77 tests passed (77)",
+    "parityCommand": "cmp template_project/.claude/ukit/runtime/handoff-intent.mjs .claude/ukit/runtime/handoff-intent.mjs",
+    "parityExitCode": 0,
+    "widerNet": {
+      "command": "yarn test tests/consistency/c97IntentClassification.test.js tests/hooks/c97ImplementConsumers.test.js tests/hooks/createScopeGuard.test.js tests/hooks/handoffResumeIntent.test.js",
+      "exitCode": 0,
+      "result": "4 passed (4), 54 tests passed (54)"
+    }
+  },
+  "measurements": {
+    "harness": "Real handoff-model-guard.sh subprocess on the create→torn-handoff-implement fixture (Edit on deny-exec-surface src path): baseline runtime snapshot (git 78ae0ca6 handoff-intent.mjs) vs edited template runtime, identical hook and helpers, only the scanner varies. One unrecorded warmup per side, then five recorded samples: elapsedMs around spawnSync, stdout/stderr UTF-8 bytes via Buffer.byteLength.",
+    "warmup": true,
+    "samplesPerSide": 5,
+    "before": {
+      "exit": [2, 2, 2, 2, 2],
+      "elapsedMs": [61, 60, 59, 60, 60],
+      "stdoutBytes": [257, 257, 257, 257, 257],
+      "stderrBytes": [222, 222, 222, 222, 222]
+    },
+    "after": {
+      "exit": [0, 0, 0, 0, 0],
+      "elapsedMs": [58, 58, 61, 67, 68],
+      "stdoutBytes": [248, 248, 248, 248, 248],
+      "stderrBytes": [0, 0, 0, 0, 0]
+    },
+    "summary": {
+      "elapsedMedianBeforeMs": 60,
+      "elapsedMedianAfterMs": 61,
+      "elapsedMaxBeforeMs": 61,
+      "elapsedMaxAfterMs": 68,
+      "elapsedMedianDeltaPct": 1.67,
+      "stdoutBytesBefore": 257,
+      "stdoutBytesAfter": 248,
+      "stderrBytesBefore": 222,
+      "stderrBytesAfter": 0
+    },
+    "interpretation": "No latency regression (median 60ms -> 61ms, +1ms; max 61ms -> 68ms, +7ms — below the >10% AND >20ms explanation trigger). The byte delta is the intended verdict change, not overhead: the baseline emitted 222 stderr bytes (the create-scope BLOCKED reason) plus a 257-byte stdout systemMessage for a session whose newest record was an incomplete implement, while the fixed scanner makes the same command exit 0 with no stderr and a 248-byte advisory systemMessage announcing the conservative degrade. No savings invented; no native smoke claimed.",
+    "environment": {
+      "node": "v22.22.1",
+      "platform": "Darwin 24.2.0 arm64",
+      "baseSha": "78ae0ca6a32c7e6d5709adc51c8049a9669ab8ac"
+    },
+    "harnessSource": "docs/AI_HANDOFF/benchmark/c97-005-measure.mjs (committed task-owned evidence; rerun from repo root as `node docs/AI_HANDOFF/benchmark/c97-005-measure.mjs <baselineRuntimeDir> template_project/.claude/ukit/runtime` with the baseline snapshot from `git show 78ae0ca6:template_project/.claude/ukit/runtime/handoff-intent.mjs`). Raw samples: docs/AI_HANDOFF/benchmark/C97-005-measure-samples.json."
+  },
+  "files": {
+    "production": [
+      "template_project/.claude/ukit/runtime/handoff-intent.mjs"
+    ],
+    "test": [
+      "tests/consistency/c97IntentScanIntegrity.test.js"
+    ],
+    "notes": "The installed twin .claude/ukit/runtime/handoff-intent.mjs is gitignored install-state; it is created byte-identical to the template twin so the task's cmp command holds in this worktree and is not committed. The scanner is the ONLY production edit; stop-coordinator.mjs and handoff-resume.sh (006 ownership) and the create-scope guard (module3 ownership) are NOT edited — the two real-consumer manifestations are proved through the existing prefilter + scanner + verdict chain."
+  },
+  "review": {
+    "reviewerModel": null,
+    "executorModel": "unic-sonnet",
+    "verdict": "pending_review",
+    "notes": "Reviewer reruns the task Verification Commands and the RED baseline; per RULES Phase 4 the reviewer model must differ from the executor. This section is completed by the independent reviewer/orchestrator — not fabricated by the executor."
+  }
+}

@@ -307,8 +307,25 @@ export async function transcriptHandoffIntent(transcriptPath, {
       if (!line.includes('handoff-create') && !line.includes('handoff-fullstack') && !line.includes('handoff-implement') && !line.includes('HANDOFF RESUME')) {
         continue;
       }
-      const intent = classifyHandoffLine(line);
+      // This is the NEWEST line carrying intent evidence. A host append can be
+      // cut mid-record (killed turn, torn write), leaving this line as unparseable
+      // JSON. Skipping it like any other non-qualifying line would fall through to
+      // an OLDER — possibly OPPOSITE — intent and misreport the session's current
+      // ownership (a torn `handoff-implement` after a create released a real
+      // fullstack run). An incomplete newest evidence-bearing record is therefore
+      // UNDETERMINED, not "no intent": return unknown so fail-closed callers keep
+      // their blocking/conservative posture (MODULE02-SPEC FR-M2-002).
+      let entry;
+      try {
+        entry = JSON.parse(line);
+      } catch {
+        return { intent: null, known: false };
+      }
+      const intent = classifyHandoffEntry(entry);
       if (intent) return { intent, known: true };
+      // Complete record that carries no recognised intent (tool output, a foreign
+      // envelope, a malformed-but-whole unrelated line): not evidence — keep
+      // walking older lines.
     }
     // Nothing found. Only a scan of the WHOLE transcript proves "no handoff
     // intent"; a tail window that missed it (the invoking turn usually appears

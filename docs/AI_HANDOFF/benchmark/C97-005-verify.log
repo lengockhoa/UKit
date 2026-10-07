@@ -1,0 +1,17 @@
+yarn run v1.22.22
+$ vitest run tests/consistency/c97IntentScanIntegrity.test.js tests/consistency/handoffIntentSeparation.test.js tests/hooks/stopCoordinator.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a346f4df47dcfd580
+
+ ✓ tests/consistency/c97IntentScanIntegrity.test.js (6 tests) 34ms
+ ✓ tests/consistency/handoffIntentSeparation.test.js (22 tests) 53ms
+ ✓ tests/hooks/stopCoordinator.test.js (49 tests) 1614ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: completion evaluator hangs past the hook deadline → fail-closed block, not a silent release 430ms
+   ✓ stop-coordinator.mjs --evaluate-stop (sandbox end-to-end) > regression: deadline path emits exactly one decision and never double-mutates watchdog state 454ms
+
+ Test Files  3 passed (3)
+      Tests  77 passed (77)
+   Start at  00:15:59
+   Duration  1.78s (transform 53ms, setup 0ms, collect 66ms, tests 1.70s, environment 0ms, prepare 101ms)
+
+Done in 2.19s.

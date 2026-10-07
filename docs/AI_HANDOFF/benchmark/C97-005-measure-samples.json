@@ -1,0 +1,71 @@
+{
+  "fixture": "create→torn-handoff-implement transcript, Edit on deny-exec-surface src path, real handoff-model-guard.sh subprocess",
+  "before": [
+    {
+      "exit": 2,
+      "elapsedMs": 61,
+      "stdoutBytes": 257,
+      "stderrBytes": 222
+    },
+    {
+      "exit": 2,
+      "elapsedMs": 60,
+      "stdoutBytes": 257,
+      "stderrBytes": 222
+    },
+    {
+      "exit": 2,
+      "elapsedMs": 59,
+      "stdoutBytes": 257,
+      "stderrBytes": 222
+    },
+    {
+      "exit": 2,
+      "elapsedMs": 60,
+      "stdoutBytes": 257,
+      "stderrBytes": 222
+    },
+    {
+      "exit": 2,
+      "elapsedMs": 60,
+      "stdoutBytes": 257,
+      "stderrBytes": 222
+    }
+  ],
+  "after": [
+    {
+      "exit": 0,
+      "elapsedMs": 58,
+      "stdoutBytes": 248,
+      "stderrBytes": 0
+    },
+    {
+      "exit": 0,
+      "elapsedMs": 58,
+      "stdoutBytes": 248,
+      "stderrBytes": 0
+    },
+    {
+      "exit": 0,
+      "elapsedMs": 61,
+      "stdoutBytes": 248,
+      "stderrBytes": 0
+    },
+    {
+      "exit": 0,
+      "elapsedMs": 67,
+      "stdoutBytes": 248,
+      "stderrBytes": 0
+    },
+    {
+      "exit": 0,
+      "elapsedMs": 68,
+      "stdoutBytes": 248,
+      "stderrBytes": 0
+    }
+  ],
+  "env": {
+    "node": "v22.22.1",
+    "platform": "Darwin 24.2.0 arm64"
+  }
+}
