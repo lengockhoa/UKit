@@ -4,8 +4,8 @@ Base: main
 BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
 Cycle: C97
 Phase: R4.5
-Cursor: C97 — confirmed count3; module1 full wave500files7446tests exit0; module3 round2 approved;004 intent and008 protected-separator TDD executing (2/2 slots); module4 review and module5/6 planning ongoing
-Next: Collect004/008 complete base-relative patches and independently review; schedule005/006 after004 approval with max2 executor slots. Collect module4 initial plan review and module5/6 additive plans; continue through shipping. Preserve completed wave log; no duplicate full suite.
+Cursor: C97 — confirmed count3;004 complete patch landed c3d34d19, independent review running;008 executor active; module4 review/module5/6 planning
+Next: Collect004 independent review and008 report; after004 approval execute005/006/007 within max2 slots; collect module4/5/6 reviews; continue through shipping.
 ExitPredicate: all(index:all-done, git:clean)
 MaxParallelAgents: 2
 QuietScans: 0/2
