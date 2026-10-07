@@ -1,8 +1,13 @@
 {
   "candidateId": "C97-RENDER-SCOPE-001",
-  "disposition": "candidate",
+  "disposition": "confirmed",
   "task": "TASK-C97-003",
-  "specReferences": ["SPEC wave-repair addendum FR-004", "PLAN wave-repair addendum TASK-C97-003", "SPEC §5 FR-003 measurement format", "SPEC §7"],
+  "specReferences": [
+    "SPEC wave-repair addendum FR-004",
+    "PLAN wave-repair addendum TASK-C97-003",
+    "SPEC §5 FR-003 measurement format",
+    "SPEC §7"
+  ],
   "baseSha": "7bcc4fe1 (worktree branch worktree-agent-a820f536324c28d5d fast-forwarded from 69a9c8d8 to approved base 7bcc4fe1)",
   "rootCause": "checkRenderVars enumerated derived dir entries (registry entry mirror-claude-dir is `.claude/`) by recursive walk with no subtree boundary, so it descended into nested isolated checkout subtrees `.claude/worktrees/<agent>/` — full repo checkouts whose raw CHANGELOG/docs files legitimately keep unrendered {{...}} template placeholders — and failed the CURRENT checkout's render-vars check on exploration-worktree literals (wave log lines 820-830). Every other walk consumer (links, stale-version, dead-docs) was already dot-dir-excluded or template-only, which is why the contamination is render-vars-specific.",
   "fixture": "Disposable os.tmpdir() fixtures only — independent of the live worktree layout; no real exploration worktree was read, modified, or deleted. Vitest fixtures (tests/consistency/docContracts.test.js FR-004 describe): temp repo root with a registry-derived `.claude/` entry (mirroring manifests/documentation.yaml mirror-claude-dir) or a disposable derived-root `./` entry; nested `.claude/worktrees/agent-X/{CHANGELOG.md,docs/ARCHIVE.md}` raw literals; `.worktrees/task-X/{CHANGELOG.md,docs/raw.md}`; resolved root CLAUDE.md/AGENTS.md; real `.claude/commands/ukit/active.md`; lookalike `.claude/worktrees-not-isolated/active.md`; disposable sibling repository outside the checked root. Measurement harness (C97-003-measure.mjs) spawns a child runner importing the implementation under test against the same fresh fixture. No live-host smoke performed; fixture-only evidence.",
@@ -45,29 +50,101 @@
     "fixtures": {
       "nested-claude-worktree-contamination": {
         "before": {
-          "elapsedMs": [45.571, 44.062, 43.125, 44.452, 44.262],
-          "stdoutBytes": [66, 66, 66, 66, 66],
-          "stderrBytes": [0, 0, 0, 0, 0],
+          "elapsedMs": [
+            45.571,
+            44.062,
+            43.125,
+            44.452,
+            44.262
+          ],
+          "stdoutBytes": [
+            66,
+            66,
+            66,
+            66,
+            66
+          ],
+          "stderrBytes": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "verdict": "passed=false errors=1 detailBytes=143"
         },
         "after": {
-          "elapsedMs": [43.645, 44.158, 40.259, 40.278, 40.043],
-          "stdoutBytes": [63, 63, 63, 63, 63],
-          "stderrBytes": [0, 0, 0, 0, 0],
+          "elapsedMs": [
+            43.645,
+            44.158,
+            40.259,
+            40.278,
+            40.043
+          ],
+          "stdoutBytes": [
+            63,
+            63,
+            63,
+            63,
+            63
+          ],
+          "stderrBytes": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "verdict": "passed=true errors=0 detailBytes=0"
         }
       },
       "active-artifact-unresolved-plus-noise": {
         "before": {
-          "elapsedMs": [46.669, 45.648, 47.116, 47.226, 44.483],
-          "stdoutBytes": [65, 65, 65, 65, 65],
-          "stderrBytes": [0, 0, 0, 0, 0],
+          "elapsedMs": [
+            46.669,
+            45.648,
+            47.116,
+            47.226,
+            44.483
+          ],
+          "stdoutBytes": [
+            65,
+            65,
+            65,
+            65,
+            65
+          ],
+          "stderrBytes": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "verdict": "passed=false errors=1 detailBytes=207 namesActive=true"
         },
         "after": {
-          "elapsedMs": [45.649, 40.293, 41.787, 42.622, 42.656],
-          "stdoutBytes": [64, 64, 64, 64, 64],
-          "stderrBytes": [0, 0, 0, 0, 0],
+          "elapsedMs": [
+            45.649,
+            40.293,
+            41.787,
+            42.622,
+            42.656
+          ],
+          "stdoutBytes": [
+            64,
+            64,
+            64,
+            64,
+            64
+          ],
+          "stderrBytes": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
           "verdict": "passed=false errors=1 detailBytes=62 namesActive=true"
         }
       }
@@ -95,8 +172,12 @@
     "harnessSource": "docs/AI_HANDOFF/benchmark/C97-003-measure.mjs (committed task-owned evidence; rerun from repo root as `node docs/AI_HANDOFF/benchmark/C97-003-measure.mjs --baseline <baseline-docContracts.mjs> --fixed src/core/docContracts.js --base-sha 7bcc4fe1 --out docs/AI_HANDOFF/benchmark/C97-003-samples.json` after extracting the baseline via `git show 7bcc4fe1:src/core/docContracts.js`). Raw output: docs/AI_HANDOFF/benchmark/C97-003-measure-output.txt."
   },
   "files": {
-    "production": ["src/core/docContracts.js"],
-    "test": ["tests/consistency/docContracts.test.js"],
+    "production": [
+      "src/core/docContracts.js"
+    ],
+    "test": [
+      "tests/consistency/docContracts.test.js"
+    ],
     "evidence": [
       "docs/AI_HANDOFF/benchmark/C97-003-evidence.json",
       "docs/AI_HANDOFF/benchmark/C97-003-measure.mjs",
@@ -109,6 +190,15 @@
     ],
     "notes": "Single minimal production change: optional pruneDir param on walkFiles (default = never prune; every unrelated walk consumer unchanged) plus component-exact isIsolatedCheckoutSubtree applied ONLY in checkRenderVars' derived-dir walk. No blanket .claude exclusion, no literal allowlist, no registry/validator weakening, no STATUS or shared-ledger writes, no worktree deletion."
   },
-  "review": null,
+  "review": {
+    "reviewerModel": "unic-opus",
+    "executorModel": "unic-sonnet",
+    "verdict": "approved",
+    "round": 2,
+    "exitCode": 0,
+    "result": "Fresh canonical116/116; supplemental boundaries pass; metadata corrected; product/tests unchanged",
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-003-review1-verify.log",
+    "notes": "One original root cause; fixture-only measurements; full wave and release pending"
+  },
   "reviewNote": "Independent different-model review pending per handoff flow; candidate count waits on that verdict. Reviewer rerun commands: green + verify commands above, plus `node .claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-C97-003.md`."
 }
