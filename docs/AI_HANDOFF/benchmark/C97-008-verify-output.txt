@@ -1,0 +1,22 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ProtectedPathSeparators.test.js tests/hooks/protectFiles.test.js tests/hooks/permissionDecisionEmit.test.mjs
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a9921debf4218a4bd
+
+ ✓ tests/hooks/permissionDecisionEmit.test.mjs (14 tests) 1529ms
+   ✓ hook-chain-runner exports UKIT_HOOK_CHAIN_RUNNER to chain children > child hooks observe UKIT_HOOK_CHAIN_RUNNER=1 392ms
+ ✓ tests/hooks/c97ProtectedPathSeparators.test.js (9 tests) 4032ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > regression: backslash protected names/components deny direct, ask chain 925ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > boundary edge: mixed and UNC spellings match the slash verdict 488ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > salvage: a complete recovered backslash protected path still denies 2022ms
+ ✓ tests/hooks/protectFiles.test.js (8 tests) 6720ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > complete salvaged protected path (.env) -> deny verdict 2022ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > complete salvaged benign path -> normal allow (silent exit 0) 2043ms
+   ✓ protect-files.sh — truncated payload salvage (TASK-003) > cut INSIDE the file_path string -> deny, not ask 2029ms
+
+ Test Files  3 passed (3)
+      Tests  31 passed (31)
+   Start at  23:47:07
+   Duration  6.87s (transform 72ms, setup 0ms, collect 105ms, tests 12.28s, environment 0ms, prepare 98ms)
+
+Done in 7.21s.

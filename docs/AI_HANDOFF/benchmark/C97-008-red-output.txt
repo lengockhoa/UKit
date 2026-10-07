@@ -1,0 +1,121 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ProtectedPathSeparators.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a9921debf4218a4bd
+
+ ❯ tests/hooks/c97ProtectedPathSeparators.test.js (9 tests | 5 failed) 2995ms
+   × protect-files.sh — separator equivalents (TASK-C97-008) > regression: backslash protected names/components deny direct, ask chain 58ms
+     → direct C:\repo\.env: expected undefined to be 'deny' // Object.is equality
+   × protect-files.sh — separator equivalents (TASK-C97-008) > boundary edge: mixed and UNC spellings match the slash verdict 144ms
+     → direct /repo\sub\.env.local: expected undefined to be 'deny' // Object.is equality
+   × protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > privacy: the raw backslash path never reaches stdout 48ms
+     → expected '' to match /BLOCKED/
+   × protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > no-jq: a broken jq still protects a backslash path (node fallback) 371ms
+     → expected undefined to be 'deny' // Object.is equality
+   × protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > salvage: a complete recovered backslash protected path still denies 2016ms
+     → expected undefined to be 'deny' // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ProtectedPathSeparators.test.js > protect-files.sh — separator equivalents (TASK-C97-008) > regression: backslash protected names/components deny direct, ask chain
+AssertionError: direct C:\repo\.env: expected undefined to be 'deny' // Object.is equality
+
+- Expected: 
+"deny"
+
++ Received: 
+undefined
+
+ ❯ tests/hooks/c97ProtectedPathSeparators.test.js:82:87
+     80|       const direct = runHook(p);
+     81|       expect(direct.status, `direct ${p}`).toBe(0);
+     82|       expect(decision(direct)?.hookSpecificOutput?.permissionDecision,…
+       |                                                                                       ^
+     83| 
+     84|       const chain = runHook(p, { chain: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+ FAIL  tests/hooks/c97ProtectedPathSeparators.test.js > protect-files.sh — separator equivalents (TASK-C97-008) > boundary edge: mixed and UNC spellings match the slash verdict
+AssertionError: direct /repo\sub\.env.local: expected undefined to be 'deny' // Object.is equality
+
+- Expected: 
+"deny"
+
++ Received: 
+undefined
+
+ ❯ tests/hooks/c97ProtectedPathSeparators.test.js:95:87
+     93|       const direct = runHook(p);
+     94|       expect(direct.status, `direct ${p}`).toBe(0);
+     95|       expect(decision(direct)?.hookSpecificOutput?.permissionDecision,…
+       |                                                                                       ^
+     96| 
+     97|       const chain = runHook(p, { chain: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/5]⎯
+
+ FAIL  tests/hooks/c97ProtectedPathSeparators.test.js > protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > privacy: the raw backslash path never reaches stdout
+AssertionError: expected '' to match /BLOCKED/
+
+- Expected: 
+/BLOCKED/
+
++ Received: 
+""
+
+ ❯ tests/hooks/c97ProtectedPathSeparators.test.js:135:29
+    133|       expect(result.stdout).not.toContain(p);
+    134|       expect(result.stdout).not.toContain('.env');
+    135|       expect(result.stderr).toMatch(/BLOCKED/); // stderr diagnostic m…
+       |                             ^
+    136|     });
+    137| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/5]⎯
+
+ FAIL  tests/hooks/c97ProtectedPathSeparators.test.js > protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > no-jq: a broken jq still protects a backslash path (node fallback)
+AssertionError: expected undefined to be 'deny' // Object.is equality
+
+- Expected: 
+"deny"
+
++ Received: 
+undefined
+
+ ❯ tests/hooks/c97ProtectedPathSeparators.test.js:146:74
+    144|         const result = runHook('C:\\repo\\.env', { env: { ...process.e…
+    145|         expect(result.status).toBe(0);
+    146|         expect(decision(result)?.hookSpecificOutput?.permissionDecisio…
+       |                                                                          ^
+    147|       } finally {
+    148|         fs.rmSync(bin, { recursive: true, force: true });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/5]⎯
+
+ FAIL  tests/hooks/c97ProtectedPathSeparators.test.js > protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > salvage: a complete recovered backslash protected path still denies
+AssertionError: expected undefined to be 'deny' // Object.is equality
+
+- Expected: 
+"deny"
+
++ Received: 
+undefined
+
+ ❯ tests/hooks/c97ProtectedPathSeparators.test.js:162:67
+    160|       try { decisionObj = JSON.parse(line); } catch { decisionObj = nu…
+    161|       expect(Number(result.status)).toBe(0);
+    162|       expect(decisionObj?.hookSpecificOutput?.permissionDecision).toBe…
+       |                                                                   ^
+    163|     });
+    164| 
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/5]⎯
+
+ Test Files  1 failed (1)
+      Tests  5 failed | 4 passed (9)
+   Start at  23:45:56
+   Duration  3.13s (transform 16ms, setup 0ms, collect 10ms, tests 2.99s, environment 0ms, prepare 31ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

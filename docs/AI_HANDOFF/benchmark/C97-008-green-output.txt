@@ -1,0 +1,16 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ProtectedPathSeparators.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a9921debf4218a4bd
+
+ ✓ tests/hooks/c97ProtectedPathSeparators.test.js (9 tests) 3934ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > regression: backslash protected names/components deny direct, ask chain 870ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > boundary edge: mixed and UNC spellings match the slash verdict 462ms
+   ✓ protect-files.sh — separator equivalents (TASK-C97-008) > integration: privacy, no-jq, salvage, twin parity > salvage: a complete recovered backslash protected path still denies 2021ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  23:46:56
+   Duration  4.06s (transform 12ms, setup 0ms, collect 9ms, tests 3.93s, environment 0ms, prepare 25ms)
+
+Done in 4.48s.

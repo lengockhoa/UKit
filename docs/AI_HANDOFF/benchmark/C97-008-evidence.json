@@ -1,0 +1,74 @@
+{
+  "candidateId": "C97-008",
+  "disposition": "confirmed",
+  "task": "TASK-C97-008",
+  "specReferences": "docs/AI_HANDOFF/MODULE03-SPEC.md FR-M3-002 §7–§12",
+  "baseSha": "94b2db1a",
+  "rootCause": "protect-files.sh matched tool_input.file_path lexically against `/`-anchored basename/component patterns. Backslash / Windows-shaped and mixed spellings (C:\\repo\\.env, \\\\server\\share\\.env.local, C:/repo\\.git\\config) never matched, so sensitive exact names and .git/node_modules/.claude/settings.local.json/.ukit/storage/security components were silently allowed. One separator root cause — every protected path manifestation shares it; not a per-path count.",
+  "fixture": "Darwin host; the shell text is host-independent so drive/backslash, forward-slash, mixed and UNC spellings are exercised as literal payload strings only. NO native Windows smoke is claimed. shell-syntax-only fixtures; nothing executed; no filesystem resolution; no path writes.",
+  "expected": "For tool_input.file_path: every separator spelling of a protected name/component yields the same verdict as its forward-slash form (direct host exit 0 permissionDecision deny; UKIT_HOOK_CHAIN_RUNNER chain exit 2 ask). .env.example stays allow; benign .env.d.ts/app.envrc/not-node_modules/.git-not stay allow. Empty path stays silent exit 0. stdout never exposes the path; stderr diagnostic may. Original truncated-unrecoverable deny and no-jq node fallback unchanged.",
+  "actual": "BEFORE (base 94b2db1a): backslash/mixed/UNC protected spellings all exited 0 with decision=none (no structured refusal) — actual RED. AFTER: identical deny (direct) / ask (chain) decision to the slash control; example/lookalike/empty still allow; privacy/no-jq/salvage/twin contracts preserved. Twins byte-identical (cmp exit 0).",
+  "red": {
+    "command": "yarn test tests/hooks/c97ProtectedPathSeparators.test.js",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-008-red-output.txt",
+    "result": "5 failed | 4 passed (9)",
+    "failingForExpectedReason": true,
+    "excerpt": "FAIL regression: backslash protected names/components deny direct, ask chain; FAIL boundary edge: mixed and UNC spellings match the slash verdict; FAIL privacy: the raw backslash path never reaches stdout; FAIL no-jq: a broken jq still protects a backslash path (node fallback) — expected undefined to be 'deny'; FAIL salvage: a complete recovered backslash protected path still denies. 4 passing = forward-slash control, example/lookalike negatives, empty edge."
+  },
+  "green": {
+    "command": "yarn test tests/hooks/c97ProtectedPathSeparators.test.js",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-008-green-output.txt",
+    "result": "9 passed (9)",
+    "excerpt": "minimal fix: MATCH_PATH=\"${FILE_PATH//\\\\//}\" (bash builtin) used ONLY for basename/component lexical matching; PATH_SLASHED derives from MATCH_PATH; original $FILE_PATH retained in the stderr diagnostic."
+  },
+  "verify": {
+    "command": "yarn test tests/hooks/c97ProtectedPathSeparators.test.js tests/hooks/protectFiles.test.js tests/hooks/permissionDecisionEmit.test.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-008-verify-output.txt",
+    "result": "3 files / 31 tests passed",
+    "twinCommand": "cmp template_project/.claude/hooks/protect-files.sh .claude/hooks/protect-files.sh",
+    "twinExitCode": 0,
+    "excerpt": "31/31 targeted regression + new separator file; cmp exit 0 (byte-identical twins)."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-008-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-008-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-008-measure-output.txt",
+    "protocol": "Matched before/after on identical disposable <tmp>/.claude layouts (runtime symlinked); baseline via `git show 94b2db1a:template_project/.claude/hooks/protect-files.sh`; one unrecorded warmup per side, then five recorded samples per side per fixture. elapsedMs around spawnSync; stdout/stderr UTF-8 via Buffer.byteLength.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)" },
+    "fixtures": {
+      "backslash-sensitive-.env": {
+        "filePath": "C:\\repo\\.env",
+        "before": { "elapsedMs": [44.064, 44.136, 43.633, 43.977, 43.047], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "decision=none exit=0" },
+        "after": { "elapsedMs": [45.471, 43.344, 43.55, 43.404, 44.933], "stdoutBytes": [208, 208, 208, 208, 208], "stderrBytes": [106, 106, 106, 106, 106], "verdict": "decision=deny exit=0" },
+        "beforeMedianMs": 43.977, "afterMedianMs": 43.55
+      },
+      "backslash-component-.git": {
+        "filePath": "C:\\repo\\.git\\config",
+        "before": { "elapsedMs": [42.949, 44.497, 43.432, 43.092, 43.442], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "decision=none exit=0" },
+        "after": { "elapsedMs": [42.97, 43.816, 45.402, 43.504, 42.507], "stdoutBytes": [208, 208, 208, 208, 208], "stderrBytes": [106, 106, 106, 106, 106], "verdict": "decision=deny exit=0" },
+        "beforeMedianMs": 43.432, "afterMedianMs": 43.504
+      }
+    },
+    "summary": { "worstMedianDeltaMs": 0.072, "worstMedianDeltaPct": 0.17, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/hooks/protect-files.sh",
+    ".claude/hooks/protect-files.sh",
+    "tests/hooks/c97ProtectedPathSeparators.test.js",
+    "docs/AI_HANDOFF/benchmark/C97-008-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-008-red-output.txt",
+    "docs/AI_HANDOFF/benchmark/C97-008-green-output.txt",
+    "docs/AI_HANDOFF/benchmark/C97-008-verify-output.txt",
+    "docs/AI_HANDOFF/benchmark/C97-008-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-008-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-008-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session."
+}

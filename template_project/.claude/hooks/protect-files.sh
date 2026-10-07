@@ -102,7 +102,15 @@ if [ -z "$FILE_PATH" ]; then
   exit 0
 fi
 
-BASENAME=$(basename "$FILE_PATH")
+# TASK-C97-008 (FR-M3-002): match backslash / Windows-shaped spellings the same
+# as forward-slash ones. Normalize separators for LEXICAL basename/component
+# matching ONLY — no filesystem resolution, no path writes, and no native
+# Windows claim. `${var//pat/rep}` is a bash builtin, so this holds with or
+# without jq. The original path stays in the stderr diagnostic; stdout keeps the
+# generic reason and never exposes it.
+MATCH_PATH="${FILE_PATH//\\//}"
+
+BASENAME=$(basename "$MATCH_PATH")
 
 # Allow .env.example explicitly
 if [[ "$BASENAME" == ".env.example" ]]; then
@@ -112,7 +120,7 @@ fi
 # Match exact sensitive filenames and directory components, never arbitrary substrings:
 # `.env.d.ts` and `app.envrc` are source files, not secrets. The old `*".env"*`
 # check blocked both, which could appear as a mysterious stopped edit.
-PATH_SLASHED="/${FILE_PATH#/}"
+PATH_SLASHED="/${MATCH_PATH#/}"
 PROTECTED_MATCH=""
 case "$BASENAME" in
   .env|.env.local|.env.production|package-lock.json|yarn.lock)

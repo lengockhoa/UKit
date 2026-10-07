@@ -1,0 +1,135 @@
+{
+  "harness": "Matched before/after on identical disposable fixtures. Baseline = `git show 94b2db1a:template_project/.claude/hooks/protect-files.sh`; after = edited template_project hook. Both staged into identical <tmp>/.claude layouts (runtime symlinked) so the file under test is the only variable. One unrecorded warmup per side, then five recorded samples. elapsedMs around spawnSync; bytes UTF-8 via Buffer.byteLength.",
+  "harnessSelfClean": "The harness creates and removes its own unique scratch under gitignored os.tmpdir(); no tracked file, worktree, or shared state is touched.",
+  "warmup": true,
+  "samplesPerSide": 5,
+  "baseSha": "94b2db1a",
+  "fixtures": {
+    "backslash-sensitive-.env": {
+      "filePath": "C:\\repo\\.env",
+      "before": {
+        "elapsedMs": [
+          44.064,
+          44.136,
+          43.633,
+          43.977,
+          43.047
+        ],
+        "stdoutBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "decision=none exit=0"
+      },
+      "after": {
+        "elapsedMs": [
+          45.471,
+          43.344,
+          43.55,
+          43.404,
+          44.933
+        ],
+        "stdoutBytes": [
+          208,
+          208,
+          208,
+          208,
+          208
+        ],
+        "stderrBytes": [
+          106,
+          106,
+          106,
+          106,
+          106
+        ],
+        "verdict": "decision=deny exit=0"
+      },
+      "summary": {
+        "beforeMedianMs": 43.977,
+        "afterMedianMs": 43.55,
+        "beforeMaxMs": 44.136,
+        "afterMaxMs": 45.471
+      }
+    },
+    "backslash-component-.git": {
+      "filePath": "C:\\repo\\.git\\config",
+      "before": {
+        "elapsedMs": [
+          42.949,
+          44.497,
+          43.432,
+          43.092,
+          43.442
+        ],
+        "stdoutBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "decision=none exit=0"
+      },
+      "after": {
+        "elapsedMs": [
+          42.97,
+          43.816,
+          45.402,
+          43.504,
+          42.507
+        ],
+        "stdoutBytes": [
+          208,
+          208,
+          208,
+          208,
+          208
+        ],
+        "stderrBytes": [
+          106,
+          106,
+          106,
+          106,
+          106
+        ],
+        "verdict": "decision=deny exit=0"
+      },
+      "summary": {
+        "beforeMedianMs": 43.432,
+        "afterMedianMs": 43.504,
+        "beforeMaxMs": 44.497,
+        "afterMaxMs": 45.402
+      }
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "24.2.0",
+    "node": "v22.22.1",
+    "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)"
+  },
+  "summary": {
+    "worstMedianDeltaMs": 0.072,
+    "worstMedianDeltaPct": 0.17,
+    "fr003Trigger": "not triggered"
+  },
+  "interpretation": "Before: the backslash spelling never matched a protected pattern, so the hook exited 0 silently (decision=none) — the root-cause RED. After: identical lexical decision to the forward-slash control (deny), within measurement noise."
+}
