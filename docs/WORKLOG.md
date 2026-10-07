@@ -363,3 +363,10 @@ so no non-header line of a moved entry exists in both files.
 
 - omp agents misread the `- Full output: .ukit/…` recovery hint as an `artifact://` pointer → "ID must be numeric" errors. Renamed emit label in `src/core/output/index.js` + `template_project/.claude/ukit/runtime/output-compression.mjs` (+ installed `.claude` twin, byte-identical).
 - Dedupe filter accepts both labels for back-compat. Tests: 132/132 green (outputCompression, outputCompressionHook, statusCommand, payloadDocs, templateHooks). Commit 8e63f9bf.
+
+## 2026-10-07 — Cycle C96 complete (Windows `.sh` hooks locked every tool call)
+
+- Root cause: `hook-chain-runner.mjs` spawned `.sh` hook steps directly; Windows CreateProcess ignores shebangs, so every `.sh` gate died at spawn (`failureKind: error`, 1-6 ms) and the fail-closed chain denied all Edit/Write/Bash (reported from several Windows machines, v3.4.16+).
+- TASK-001: `hook-process.mjs` — `resolveWindowsBash` (UKIT_BASH_BIN → CLAUDE_CODE_GIT_BASH_PATH → Git install paths → absolute PATH scan, skips System32/WindowsApps/relative/cwd; never a bare `bash`), `resolveHookCommand`, `spawnFailed`/`errorCode` from child event order. TASK-002: runner launches `.sh` via bash on win32 and reports `spawn-unavailable` (warn, code 0) ONLY when bash was swapped in and never launched; POSIX/direct-spawn errors, timeouts, kills, overflow, real exits and `.mjs` gates stay fail-closed. TASK-003: omp bridge + `ukit doctor` detection. TASK-004: `*.sh text eol=lf` (repo + shipped `.claude/.gitattributes`), docs.
+- Plan review 2 rounds (round 1 caught a POSIX-weakening scope leak + bare-`bash` cwd hijack — both fixed); 4/4 approved_minor (opus reviewer ≠ sonnet executor), 0 fix rounds. Follow-up queued: `protect-files.sh` backslash paths on win32. Archived to archive/cycle-96/.
+- Verification: hooks/manifest/consistency/liveness suites green; shipped as 3.4.22.

@@ -122,6 +122,18 @@ describe('resolveHookCommand / resolveWindowsBash', () => {
     }
   });
 
+  it('PATH scan skips System32 written with forward slashes or mixed case', () => {
+    const exists = vi.fn((p) => !p.startsWith('C:\\Program Files'));
+    const result = resolveWindowsBash({
+      env: { SystemRoot: 'C:\\Windows', Path: 'C:/Windows/System32;c:/WINDOWS/SYSTEM32/;D:\\msys64\\usr\\bin' },
+      exists,
+    });
+    expect(result).toBe('D:\\msys64\\usr\\bin\\bash.exe');
+    for (const [candidate] of exists.mock.calls) {
+      expect(candidate.toLowerCase()).not.toContain('system32');
+    }
+  });
+
   it('a cwd or relative bash.exe is never returned; nothing found -> null', () => {
     const exists = (p) => !path.win32.isAbsolute(p) || p === 'bash.exe';
     expect(resolveWindowsBash({ env: { PATH: '.;bin' }, exists })).toBeNull();

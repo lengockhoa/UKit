@@ -20,3 +20,4 @@ Older cycles folded per RULES.md "Clear Handoff" (>3 entries → delete oldest, 
 - 2026-09-29: folded archive/cycle-86 into HISTORY (content in git history)
 - 2026-09-29: folded archive/cycle-87 into HISTORY (content in git history)
 - 2026-10-07: folded archive/cycle-91 into HISTORY (content in git history)
+- 2026-10-07: C96 (Windows .sh hooks) archived to archive/cycle-96; no older cycle folded — cycle-91 is pinned by tests/consistency (w0..w6/g0 evidence docs)

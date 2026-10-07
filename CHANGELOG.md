@@ -2,7 +2,7 @@
 
 All notable changes to UKit are documented here.
 
-## Unreleased (3.4.22)
+## 3.4.22 - 2026-10-07
 
 **Windows: `.sh` hooks no longer deny every Edit/Write/Bash.**
 - `.sh` hooks are now launched through Git for Windows bash: `UKIT_BASH_BIN` → `CLAUDE_CODE_GIT_BASH_PATH` →

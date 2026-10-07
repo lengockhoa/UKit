@@ -115,7 +115,7 @@ export function resolveWindowsBash({ env = process.env, exists = fs.existsSync }
   for (const rawEntry of String(rawPath).split(';')) {
     const entry = rawEntry.trim().replace(/^"+|"+$/g, '').trim();
     if (!entry || !win32.isAbsolute(entry)) continue;
-    const norm = trimSlash(entry);
+    const norm = trimSlash(win32.normalize(entry));
     if (norm === system32 || norm.endsWith('\\microsoft\\windowsapps')) continue;
     const candidate = win32.join(entry, 'bash.exe');
     if (safeExists(exists, candidate)) return candidate;
