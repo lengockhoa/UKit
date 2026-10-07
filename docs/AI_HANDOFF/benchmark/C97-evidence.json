@@ -3,7 +3,7 @@
   "module": 1,
   "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
   "plannerModel": "unic-opus",
-  "confirmedDistinctBugs": 11,
+  "confirmedDistinctBugs": 12,
   "goalDistinctRealBugs": 15,
   "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
   "mergeOwner": "orchestrator after safe complete landing",
@@ -696,6 +696,23 @@
       },
       "review": "C97-009-review1-verify.log APPROVED-WITH-MINOR (F1 checkpoint-commit prose fixed)",
       "commit": "70d66507+758b3b81"
+    },
+    {
+      "candidateId": "C97-CLEANUP-001",
+      "task": "TASK-C97-010",
+      "disposition": "confirmed",
+      "rootCause": "Unconditional forced task worktree removal and branch deletion discarded dirty/FAIL recovery history; replaced with receipt/approval-gated cleanup preserving recoverable branches and refusing invalid authority without removal.",
+      "red": { "logPath": "docs/AI_HANDOFF/benchmark/C97-010-red.log" },
+      "review": {
+        "reviewerModel": "unic-opus",
+        "executorModel": "unic-sonnet",
+        "verdict": "approved",
+        "round": 3,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-010-review3-verify.log",
+        "result": "59/59 behavioral, parity38/38, helper/command twins cmp0; both containment fix rounds verified, no removal on invalid authority"
+      },
+      "commit": "90b21428+df82f2be+1b881799",
+      "notes": "One original cleanup root only; introduced authority containment regressions closed, not counted separately. Disposable fixture evidence; no canonical worktree removed. Shipping pending."
     }
   ],
   "queuedModules": [

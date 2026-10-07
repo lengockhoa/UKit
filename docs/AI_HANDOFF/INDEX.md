@@ -14,10 +14,10 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | TASK-C97-008 | Equivalent protection for backslash path spellings | approved | none | c97-code-review-001 |
 | TASK-C97-011 | Counted patch-hunk target classification | ready | TASK-C97-007 | c97-executor-007 |
 | TASK-C97-009 | Complete scoped worktree landing | approved | none | c97-executor-009 |
-| TASK-C97-010 | Receipt-gated recoverable task cleanup | changes_requested | TASK-C97-009 | c97-executor-010 |
+| TASK-C97-010 | Receipt-gated recoverable task cleanup | approved | TASK-C97-009 | c97-code-review-006 |
 | TASK-C97-012 | Idempotent unread image pending | approved | none | c97-executor-012 |
-| TASK-C97-013 | Concurrent decision header race | changes_requested | TASK-C97-012 | c97-executor-013 |
-| TASK-C97-014 | Isolate child raw-output compact pressure | ready | none | - |
+| TASK-C97-013 | Concurrent decision header race | pending_review | TASK-C97-012 | c97-code-review-004 |
+| TASK-C97-014 | Isolate child raw-output compact pressure | in_progress | none | c97-executor-014 |
 | TASK-C97-016 | Installed runtime and all-engine integration evidence | ready | TASK-C97-004–014 | - |
 | TASK-C97-017 | Version, docs sync and mandatory ship chain | ready | TASK-C97-016 | - |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | queued | none | - |
