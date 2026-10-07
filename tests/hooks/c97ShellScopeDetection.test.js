@@ -288,4 +288,92 @@ describe('C97-007 handoff-model-guard — shell scope detection (FR-M3-001)', ()
       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
     }
   });
+
+  // Review round 2 — the round-1 quote projection over-masked EXECUTING text and the round-1
+  // wrapper-prefix allowed a greedy skip of the real executable. Every fixture below is a
+  // command STRING handed to the hook as JSON stdin and is NEVER executed by a shell.
+
+  it('r2-12 critical (false-negative): executing separators/substitutions inside shell/eval bodies and "…" stay writers', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    // Inside `$(…)`/backticks (even within double quotes) and inside a shell/`eval` body
+    // (`-c`/`-lc`, incl. a single-quoted body) the `;`/`&&` are executable separators and the
+    // `$(…)`/backtick is an executing substitution — all resolve to a real `cp`.
+    for (const cmd of [
+      'echo "$(echo hello; cp a b)"',
+      'echo "`echo hello; cp a b`"',
+      'bash -c "echo hello; cp a b"',
+      "sh -c 'echo hello; cp a b'",
+      'bash -c "ls && cp a b"',
+      "bash -c '$(cp a b)'",
+      "sh -c '`cp a b`'",
+      'eval "echo hi; mv f g"',
+    ]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('shell-write');
+    }
+    // Paired literal controls: a plain `;`/`cp` inside a quoted argument is text, never a writer.
+    for (const cmd of ['echo "hello; cp a b"', "echo 'hello; cp a b'", "echo 'cp a b'", 'echo "cp a b"', "echo 'x; mv a b'"]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('r2-13 critical (false-negative): a quoted assignment value does not hide the writer that follows', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of ['FOO="a b" mv f g', "FOO='a b' mv f g", 'FOO="a b" cp x y', "PATH='/a b' rm -rf src"]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('shell-write');
+    }
+    // Paired control: a quoted assignment in front of a read-only command stays allowed.
+    for (const cmd of ['FOO="a b" grep cp docs/a.md', "FOO='a b' cat docs/a.md"]) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('r2-14 critical (false-negative): a redirection glued to the writer verb keeps it a command', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    // `cp>/dev/null a b` / `cp<src/a src/b` — `>`/`<` is a redirection delimiter, not part of the
+    // verb token; `cp` still writes its destination.
+    for (const cmd of ['cp>/dev/null a b', 'cp<src/a src/b', 'mv>out f g', 'cp>>log a b']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('shell-write');
+    }
+    // Paired controls: redirect to /dev/null (or read redirection) with no writer stays allowed.
+    for (const cmd of ['cat a >/dev/null', 'ls 2>/dev/null||true', 'grep cp docs/a.md < /dev/null', 'cat<docs/a.md']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+  });
+
+  it('r2-15 important (over-block): a wrapper does not skip a read-only executable, and still wraps a real writer', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    // Round-1 made the wrapper-prefix consume arbitrary non-separator words, so the real
+    // executable (`grep`/`echo`) was skipped and the argument `cp` matched as a writer.
+    for (const cmd of ['sudo -n grep cp docs/a.md', 'env -i echo cp', 'xargs echo cp', 'nice -n 10 grep cp docs/a.md', 'timeout 5 echo cp']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+    // Paired writer controls: the wrapper's actual executable is the writer and stays refused.
+    for (const cmd of ['sudo -n cp a b', 'env -i cp a b', 'xargs cp a b', 'nice -n 10 cp a b', 'timeout 5 rm -rf src']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+      expect(r.stderr).toContain('shell-write');
+    }
+  });
+
+  it('r2-16 regression: round-0/round-1 true fixes stay intact under the round-2 projection', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    for (const cmd of ['ls 2>/dev/null||true', 'grep cp docs/a.md', 'cat docs/rm.md', 'echo "cp a b"', "echo 'cp a b'", 'cp-r a b', 'echo hi # cp a b', 'git log --grep mv']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+    for (const cmd of ['bash -c "cp src/a src/b"', '"cp" src/a src/b', '\\cp a b', 'env -i cp a b', 'find . -exec mv {} x \\;', 'git mv a b', 'sed --in-place s/a/b/ f']) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+  });
 });

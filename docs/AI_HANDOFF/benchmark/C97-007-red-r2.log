@@ -1,0 +1,125 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ShellScopeDetection.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js (17 tests | 4 failed) 8406ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 336ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 498ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 409ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 496ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 621ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 730ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 564ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 1231ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 1610ms
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-12 critical (false-negative): executing separators/substitutions inside shell/eval bodies and "…" stay writers 73ms
+     → expected { …(2) } to deeply equal { …(2) }
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-13 critical (false-negative): a quoted assignment value does not hide the writer that follows 68ms
+     → expected { cmd: 'FOO="a b" mv f g', status: +0 } to deeply equal { cmd: 'FOO="a b" mv f g', status: 2 }
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-14 critical (false-negative): a redirection glued to the writer verb keeps it a command 69ms
+     → expected { cmd: 'cp>/dev/null a b', status: +0 } to deeply equal { cmd: 'cp>/dev/null a b', status: 2 }
+   × C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-15 important (over-block): a wrapper does not skip a read-only executable, and still wraps a real writer 75ms
+     → expected { …(3) } to deeply equal { …(3) }
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-16 regression: round-0/round-1 true fixes stay intact under the round-2 projection 1048ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-12 critical (false-negative): executing separators/substitutions inside shell/eval bodies and "…" stay writers
+AssertionError: expected { …(2) } to deeply equal { …(2) }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "echo \"$(echo hello; cp a b)\"",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:312:41
+    310|     ]) {
+    311|       const r = runHook({ input: bashPayload(cmd, t) });
+    312|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    313|       expect(r.stderr).toContain('shell-write');
+    314|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-13 critical (false-negative): a quoted assignment value does not hide the writer that follows
+AssertionError: expected { cmd: 'FOO="a b" mv f g', status: +0 } to deeply equal { cmd: 'FOO="a b" mv f g', status: 2 }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "FOO=\"a b\" mv f g",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:326:41
+    324|     for (const cmd of ['FOO="a b" mv f g', "FOO='a b' mv f g", 'FOO="a…
+    325|       const r = runHook({ input: bashPayload(cmd, t) });
+    326|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    327|       expect(r.stderr).toContain('shell-write');
+    328|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/4]⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-14 critical (false-negative): a redirection glued to the writer verb keeps it a command
+AssertionError: expected { cmd: 'cp>/dev/null a b', status: +0 } to deeply equal { cmd: 'cp>/dev/null a b', status: 2 }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "cp>/dev/null a b",
+-   "status": 2,
++   "status": 0,
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:342:41
+    340|     for (const cmd of ['cp>/dev/null a b', 'cp<src/a src/b', 'mv>out f…
+    341|       const r = runHook({ input: bashPayload(cmd, t) });
+    342|       expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+       |                                         ^
+    343|       expect(r.stderr).toContain('shell-write');
+    344|     }
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/4]⎯
+
+ FAIL  tests/hooks/c97ShellScopeDetection.test.js > C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-15 important (over-block): a wrapper does not skip a read-only executable, and still wraps a real writer
+AssertionError: expected { …(3) } to deeply equal { …(3) }
+
+- Expected
++ Received
+
+  Object {
+    "cmd": "sudo -n grep cp docs/a.md",
+-   "status": 0,
+-   "stderr": "",
++   "status": 2,
++   "stderr": "BLOCKED (handoff model-tier guard): handoff-create is planning-only: shell-write command is not allowed here (conservative write-pattern check). Use Write/Edit for allowed docs/tests paths, or run /ukit:handoff-fullstack (or start a new session) to change source.
++ ",
+  }
+
+ ❯ tests/hooks/c97ShellScopeDetection.test.js:358:59
+    356|     for (const cmd of ['sudo -n grep cp docs/a.md', 'env -i echo cp', …
+    357|       const r = runHook({ input: bashPayload(cmd, t) });
+    358|       expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cm…
+       |                                                           ^
+    359|     }
+    360|     // Paired writer controls: the wrapper's actual executable is the …
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/4]⎯
+
+ Test Files  1 failed (1)
+      Tests  4 failed | 13 passed (17)
+   Start at  02:21:33
+   Duration  8.55s (transform 16ms, setup 0ms, collect 14ms, tests 8.41s, environment 0ms, prepare 29ms)
+
+error Command failed with exit code 1.
+info Visit https://yarnpkg.com/en/docs/cli/run for documentation about this command.

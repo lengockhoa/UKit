@@ -3,20 +3,25 @@ $ vitest run tests/hooks/c97ShellScopeDetection.test.js
 
  RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a6271d66b5b8c1420
 
- ✓ tests/hooks/c97ShellScopeDetection.test.js (12 tests) 7983ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 342ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 499ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 425ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 640ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 734ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 805ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 597ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 1256ms
-   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 2047ms
+ ✓ tests/hooks/c97ShellScopeDetection.test.js (17 tests) 11812ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 384ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 609ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 488ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 531ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 683ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 815ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 683ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 1310ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 1722ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-12 critical (false-negative): executing separators/substitutions inside shell/eval bodies and "…" stay writers 985ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-13 critical (false-negative): a quoted assignment value does not hide the writer that follows 451ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-14 critical (false-negative): a redirection glued to the writer verb keeps it a command 626ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-15 important (over-block): a wrapper does not skip a read-only executable, and still wraps a real writer 771ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r2-16 regression: round-0/round-1 true fixes stay intact under the round-2 projection 1154ms
 
  Test Files  1 passed (1)
-      Tests  12 passed (12)
-   Start at  01:42:31
-   Duration  8.12s (transform 16ms, setup 0ms, collect 14ms, tests 7.98s, environment 0ms, prepare 32ms)
+      Tests  17 passed (17)
+   Start at  02:28:22
+   Duration  11.95s (transform 13ms, setup 0ms, collect 13ms, tests 11.81s, environment 0ms, prepare 23ms)
 
-Done in 8.61s.
+Done in 12.27s.

@@ -1,0 +1,202 @@
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: unic-opus; EXECUTOR_MODEL: unic-sonnet
+Scoped review of 01b6b818; no product/INDEX/RUN edits. All probes are JSON stdin to old/new hooks, never payload execution.
+VERIFICATION_RERUN: yarn test tests/hooks/c97ShellScopeDetection.test.js tests/hooks/createScopeGuard.test.js tests/hooks/taskSkeletonAmendment.test.js -> 33/33 PASS; cmp twin exit 0.
+RED-r1: real assertion failures (4 fail/8 pass). Evidence and samples present with five per side; samples do not prove missing cases below. Original independent roots remain 2: destination boundary, command-position. Repair regressions not extra bugs.
+CRITICAL safety regressions remain:
+- template_project/.claude/hooks/handoff-model-guard.sh:466: neutralizes separators throughout double quotes, including executable substitutions and shell -c bodies: echo "$(echo hello; cp a b)", bash -c "echo hello; cp a b", bash -c "ls && cp a b" -> original exit2, new exit0. Preserve executable syntax in substitution/-c contexts; keep literal echo controls allowed.
+- template_project/.claude/hooks/handoff-model-guard.sh:450-459: single-quote projection neutralizes separators/masks substitutions even in shell -c body: sh -c 'echo hello; cp a b', bash -c '$(cp a b)' -> original exit2, new exit0. Parse the body as code only for an executing shell/eval.
+- template_project/.claude/hooks/handoff-model-guard.sh:388: assignment regex still fails quoted whitespace: FOO="a b" mv f g and FOO='a b' mv f g -> original exit2/new exit0. Handle quoted assignment values as a single prefix token.
+- template_project/.claude/hooks/handoff-model-guard.sh:408: terminal writer boundary omits redirection operators: cp>/dev/null a b and cp<src/a src/b -> original exit2/new exit0. Accept < and > command delimiters.
+Must-allow controls: echo "hello; cp a b", echo 'hello; cp a b', echo '$(cp a b)', grep cp, ls 2>/dev/null||true all remain allowed.
+Prior simple wrapper/quoted verb/git mv/rm/xargs/find -exec cases recovered. New literal false positives: echo "(cp a b)" / echo '(cp a b)' and echo "! cp a b" now exit2 (literal punctuation treated as command anchor). Add paired controls with executing contexts.
+
+FULL DIFFERENTIAL MATRIX (original before first fix vs current):
+     old=2 new=2  ls && cp src/a src/b
+     old=2 new=2  ls; cp src/a src/b
+     old=2 new=2  echo $(cp src/a src/b)
+     old=2 new=2  echo "$(cp src/a src/b)"
+     old=2 new=2  bash -c "cp src/a src/b"
+     old=2 new=2  sh -c 'cp src/a src/b'
+DIFF old=2 new=0  bash -c "ls && cp a b"
+     old=2 new=2  eval "cp a b"
+     old=2 new=2  "cp" src/a src/b
+     old=2 new=2  'cp' src/a src/b
+     old=2 new=2  "/bin/cp" a b
+     old=2 new=2  \cp a b
+     old=2 new=2  command cp a b
+     old=2 new=2  env FOO=1 cp a b
+     old=2 new=2  env -i cp a b
+     old=2 new=2  env -u X cp a b
+     old=2 new=2  sudo -u root cp a b
+     old=2 new=2  sudo -n mv a
+     old=2 new=2  nice cp a b
+     old=2 new=2  timeout 5 cp a b
+     old=2 new=2  xargs -I{} cp {} b
+     old=2 new=2  find . -exec mv {} x \;
+DIFF old=0 new=2  find . -delete
+DIFF old=0 new=2  find . -name x -delete
+     old=2 new=2  sed -i s/a/b/ f
+     old=2 new=2  sed -i.bak s/a/b/ f
+     old=2 new=2  sed -i'' s/a/b/ f
+DIFF old=0 new=2  sed -ni p f
+DIFF old=0 new=2  sed -n -i p f
+DIFF old=0 new=2  sed -E -i s/a/b/ f
+DIFF old=0 new=2  sed --in-place s/a/b/ f
+DIFF old=0 new=2  sed --in-place=.bak s/a/b/ f
+     old=2 new=2  sed -i -e s/a/b/ f
+DIFF old=0 new=2  sed -e s/a/b/ -i f
+DIFF old=0 new=2  sed s/a/b/ -i f
+DIFF old=0 new=2  sed 's/;/x/' -i f
+DIFF old=0 new=2  sed -n '1p;2p' -i f
+DIFF old=0 new=2  sed -es/a/b/ -i f
+DIFF old=0 new=2  gsed -i s/a/b/ f
+     old=2 new=2  ls | sed -i s/a/b/ f
+DIFF old=0 new=2  unlink f
+     old=2 new=2  rm f
+     old=2 new=2  if true; then mv f g; fi
+     old=2 new=2  { mv f g; }
+     old=2 new=2  (mv f g)
+     old=2 new=2  true && mv f g
+     old=2 new=2  ! mv f g
+     old=2 new=2  a=1 mv f g
+     old=2 new=2  a=1 b=2 cp a b
+     old=2 new=2  echo hi | tee f
+     old=2 new=2  cat a > f
+     old=2 new=2  echo hi>f
+     old=2 new=2  echo hi >| f
+     old=2 new=2  echo hi >> f
+     old=2 new=2  echo hi 2>f
+     old=2 new=2  ls &>f
+     old=0 new=0  ls 2>/dev/null;
+     old=2 new=2  ls 2>/dev/null|cp a b
+     old=2 new=2  ls 2>/dev/null&&cp a b
+     old=2 new=2  ls >/dev/null;cp a b
+     old=2 new=2  ls >f||true
+     old=2 new=2  ls >"f";x
+     old=2 new=2  ls >"/dev/null"
+     old=2 new=2  echo "a;b" > f
+     old=2 new=2  echo hi > "a;b"
+     old=2 new=2  echo hi > 'a|b'
+     old=2 new=2  echo hi > a\;b
+DIFF old=2 new=0  cat a >/dev/null&echo
+     old=2 new=2   cp a b
+     old=2 new=2  x=$(cp a b)
+     old=2 new=2  x=`cp a b`
+     old=2 new=2  echo `cp a b`
+     old=2 new=2  echo "`cp a b`"
+DIFF old=2 new=0  echo 'cp a b'
+DIFF old=2 new=0  echo "cp a b"
+DIFF old=2 new=0  echo '$(cp a b)'
+     old=2 new=2  echo "$(echo "$(cp a b)")"
+     old=2 new=2  echo "x" "$(mv f g)"
+     old=2 new=2  echo "it's" ; cp a b
+     old=2 new=2  echo 'it"s'; cp a b
+     old=2 new=2  echo "a'b" && mv f g
+     old=2 new=2  echo 'a"b' && mv f g
+     old=2 new=2  echo "a\"b" ; mv f g
+     old=2 new=2  echo '"' ; cp a b
+     old=2 new=2  echo "'" ; cp a b
+     old=2 new=2  echo \" ; cp a b
+     old=2 new=2  echo \' ; cp a b
+DIFF old=2 new=0  echo hi # cp a b
+     old=2 new=2  cd src && mv a b
+     old=2 new=2  cd src;mv a b
+     old=2 new=2  git mv a b
+     old=2 new=2  git rm a
+     old=2 new=2  git commit -m x
+     old=2 new=2  npm install
+     old=2 new=2  touch f
+     old=0 new=0  mkdir x
+DIFF old=2 new=0  cp-r a b
+     old=2 new=2  ln -s a b
+     old=2 new=2  install -m 755 a b
+     old=2 new=2  dd if=a of=b
+     old=2 new=2  truncate -s 0 f
+     old=2 new=2  rsync a b
+     old=2 new=2  rmdir x
+     old=2 new=2  python3 -c "open('f','w')"
+     old=2 new=2  perl -pi -e s/a/b/ f
+     old=2 new=2  awk -i inplace 1 f
+     old=2 new=2  cat a | xargs mv
+     old=2 new=2  cat a | xargs -0 cp
+     old=2 new=2  echo a;mv f g
+     old=2 new=2  echo a&mv f g
+     old=2 new=2  echo a|mv f g
+     old=2 new=2  time mv f g
+     old=2 new=2  nohup mv f g &
+     old=2 new=2  exec mv f g
+     old=2 new=2  doas mv f g
+     old=2 new=2  busybox mv f g
+     old=2 new=2  bash -lc "mv f g"
+     old=2 new=2  bash -c 'mv f g'
+     old=2 new=2  zsh -c "mv f g"
+     old=2 new=2  mv	f g
+     old=2 new=2  	mv f g
+DIFF old=2 new=0  grep cp docs/a.md
+DIFF old=2 new=0  grep -rn "cp " docs
+DIFF old=2 new=0  echo "mv is a verb"
+DIFF old=2 new=0  git log --grep mv
+     old=0 new=0  find . -name "*.md"
+     old=0 new=0  sed -n 1p f
+     old=0 new=0  sed 's/a/b/' f
+     old=0 new=0  sed -n '/-i/p' f
+DIFF old=2 new=0  cat docs/rm.md
+DIFF old=2 new=0  ls 2>/dev/null||true
+     old=0 new=0  ls 2>&1
+DIFF old=2 new=0  FOO="a b" mv f g
+DIFF old=2 new=0  FOO='a b' mv f g
+DIFF old=2 new=0  FOO="a;b" mv f g
+DIFF old=2 new=0  bash -c "echo hello; cp a b"
+DIFF old=2 new=0  sh -c 'echo hello; cp a b'
+DIFF old=2 new=0  echo "$(echo hello; cp a b)"
+DIFF old=2 new=0  bash -c '$(cp a b)'
+DIFF old=2 new=0  bash -c "ls && cp a b"
+DIFF old=2 new=0  echo "hello; cp a b"
+DIFF old=2 new=0  echo 'hello; cp a b'
+     old=2 new=2  env FOO=1 echo cp
+     old=2 new=2  sudo echo cp
+     old=2 new=2  env -i grep cp docs
+     old=2 new=2  xargs echo cp
+DIFF old=2 new=0  find . -exec echo cp \;
+     old=2 new=2  echo "(cp a b)"
+     old=2 new=2  echo '(cp a b)'
+     old=2 new=2  echo "! cp a b"
+DIFF old=2 new=0  cp>/dev/null a b
+DIFF old=2 new=0  cp<src/a src/b
+
+TARGETED VERIFICATION OUTPUT:
+yarn run v1.22.22
+$ vitest run tests/hooks/c97ShellScopeDetection.test.js tests/hooks/createScopeGuard.test.js tests/hooks/taskSkeletonAmendment.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+ ✓ tests/hooks/taskSkeletonAmendment.test.js (6 tests) 495ms
+ ✓ tests/hooks/c97ShellScopeDetection.test.js (12 tests) 7981ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 4 regression (cause: command-position false match): `cp` used as an argument is not a writer 370ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5 security (negative controls): cp at a real command position is a writer 565ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 5a security/boundary: executing substitutions block; literal quoted cp passes 449ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 6 regression/security (cause: writer coverage): sed --in-place, unlink and find -delete are writers 551ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > 7 edge: read-only equivalents pass and create→implement reacquisition is unchanged 755ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval 790ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer 607ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args 1441ms
+   ✓ C97-007 handoff-model-guard — shell scope detection (FR-M3-001) > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms) 1802ms
+ ✓ tests/hooks/createScopeGuard.test.js (15 tests) 10319ms
+   ✓ handoff-model-guard — create write-scope (C94) > 2 edge: create intent blocks exec-surface, template, config and runtime-extension paths 622ms
+   ✓ handoff-model-guard — create write-scope (C94) > 7 edge: shell write patterns blocked in create intent, read-only commands pass 691ms
+   ✓ handoff-model-guard — create write-scope (C94) > 9 defect: patch-body-only tool inputs are checked in create intent 1153ms
+   ✓ handoff-model-guard — create write-scope (C94) > 10 defect: fd-numbered redirects are writes; fd duplication and /dev/null stay benign 1250ms
+   ✓ handoff-model-guard — create write-scope (C94) > 11 defect: touch / patch / curl -o / awk -i inplace / git global options are writes 2622ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect (4vn 3.4.16): read-only inline node/python/jq scripts are not shell writes; write APIs still are 1211ms
+   ✓ handoff-model-guard — create write-scope (C94) > 14 defect (4vn log replay): jq-in-for-loop, find/grep with /dev/null redirects, node --input-type are read-only 358ms
+   ✓ handoff-model-guard — create write-scope (C94) > 13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root 511ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect: project dir symlink alias vs real path does not block an allowed docs write 412ms
+   ✓ handoff-model-guard — create write-scope (C94) > 8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked 694ms
+
+ Test Files  3 passed (3)
+      Tests  33 passed (33)
+   Start at  01:56:20
+   Duration  10.53s (transform 57ms, setup 0ms, collect 67ms, tests 18.79s, environment 0ms, prepare 108ms)
+
+Done in 10.98s.

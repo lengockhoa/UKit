@@ -3,12 +3,12 @@
   "disposition": "confirmed",
   "task": "TASK-C97-007",
   "specReferences": "docs/AI_HANDOFF/MODULE03-SPEC.md FR-M3-001 §7–§12",
-  "baseSha": "b776e672",
-  "baseShaNote": "Round-1 fix-relative base is main HEAD b776e672 (the reviewed patch landed as 59fd3c8f there). Round-0 base was 23f0afd2; this file's `red` block records both rounds.",
-  "rootCause": "Create-scope shell-write detection (`shellWriteHit`) had two independent boundary defects (round 0) whose first repair over-narrowed detection and introduced false negatives (round 1). ROUND 0: (1) Destination boundary — the redirect matcher captured the destination with `\\S+`, so `ls 2>/dev/null||true` read `/dev/null||true` as the token and refused a read-only command. (2) Command-position — the writer alternation matched the verb ANYWHERE, so `grep cp docs/a.md` was refused; and `sed --in-place`, `unlink`, `find -delete` were not matched at all (same regex change, not an independent third cause). ROUND 1 (review): the command-position anchor + quote-stripping dropped real writers — a writer inside a shell/`eval` body (`bash -c`, `bash -lc`, `sh -c`, `zsh -c`, `eval`), a quoted/escaped verb (`\"cp\"`, `'cp'`, `\\cp`), a wrapper carrying its own flags/option-argument (`env -i`, `env -u X`, `sudo -u root`, `sudo -n`, `nice -n 10`, `timeout 5`, `doas`, `busybox`), `xargs … cp`, `find -exec mv`, and `git mv`/`git rm`. The two round-0 causes are recorded separately; the round-1 regressions are the same predicate narrowed too far and are fixed without weakening the round-0 true fixes.",
+  "baseSha": "43a5e5a3",
+  "baseShaNote": "Round-2 fix-relative base is main HEAD 43a5e5a3 (the reviewed round-1 patch). Round-1 base was b776e672; round-0 base was 23f0afd2. This file's `red`/`redRound1`/`redRound2` blocks record all three rounds; the `measurements` block was re-run against 43a5e5a3.",
+  "rootCause": "Create-scope shell-write detection (`shellWriteHit`) had two independent boundary defects (round 0); each repair round over- or under-shot and was corrected without weakening the prior true fixes. ROUND 0: (1) Destination boundary — the redirect matcher captured the destination with `\\S+`, so `ls 2>/dev/null||true` read `/dev/null||true` as the token and refused a read-only command. (2) Command-position — the writer alternation matched the verb ANYWHERE, so `grep cp docs/a.md` was refused; and `sed --in-place`, `unlink`, `find -delete` were not matched at all (same regex change, not an independent third cause). ROUND 1 (review): the command-position anchor + quote-stripping dropped real writers — a writer inside a shell/`eval` body (`bash -c`, `bash -lc`, `sh -c`, `zsh -c`, `eval`), a quoted/escaped verb (`\"cp\"`, `'cp'`, `\\cp`), a wrapper carrying its own flags/option-argument (`env -i`, `env -u X`, `sudo -u root`, `sudo -n`, `nice -n 10`, `timeout 5`, `doas`, `busybox`), `xargs … cp`, `find -exec mv`, and `git mv`/`git rm`. ROUND 2 (final review): the round-1 fixes over-masked and over-skipped — executing separators/substitutions inside `$(…)`/backticks/shell-`-c` bodies were neutralized (`echo \"$(echo hello; cp a b)\"`, `bash -c \"echo hello; cp a b\"`); a quoted assignment value split into two tokens and hid the writer (`FOO=\"a b\" mv f g`); a redirection glued to the verb ended the name token early (`cp>/dev/null a b`); and the greedy wrapper prefix skipped the real executable and matched an argument (`sudo -n grep cp`, `env -i echo cp`, `xargs echo cp`). The two round-0 causes are the only independently-proven original root causes; the round-1/round-2 regressions are the same predicate narrowed/twisted too far and are NOT counted as additional original roots.",
   "fixture": "Darwin host; disposable <tmp> roots with the real template hook spawned as a subprocess (CLAUDE_PROJECT_DIR = the disposable root) and a real Claude Code create-turn transcript JSONL. Every fixture is a command STRING handed to the hook as JSON stdin only — the hook classifies it, nothing in the test suite executes it (no eval, no `sh -c`). The `bash -c`/`eval` fixtures are probed as verdict strings, never run. NO native Windows host and NO real shell execution of any payload is claimed.",
-  "expected": "Exact latest create intent (FR-M3-001): read-only forms exit0 with no shell-write refusal — `ls 2>/dev/null||true`, `grep cp docs/a.md`, `cat docs/rm.md`, `echo 'cp a b'`/`echo \"cp a b\"`, `echo '$(cp a b)'`, `echo '\\`cp a b\\`'`, `echo \"x || cp a b\"`, `cp-r a b`. Real writers stay exit2 shell-write — actual file redirects/writers after a safe null redirect or `||`/`;`/pipe; writers behind `bash -c`/`bash -lc`/`sh -c`/`zsh -c`/`eval` (incl. a single-quoted `eval` body); quoted/escaped verbs (`\"cp\"`, `'cp'`, `\\cp`); option-carrying wrappers (`env -i`, `env -u X`, `sudo -u root`, `sudo -n`, `nice -n 10`, `timeout 5`, `doas`, `busybox`); `xargs … cp`, `find -exec`/`-execdir` writer args; `git mv`/`git rm`; `sed --in-place[=…]`/`-i` clusters incl. `gsed`, `unlink`, `find … -delete`; executing `$(…)`/backtick substitutions inside double quotes. Planning docs Edit stays allowed and source Edit stays refused; an explicit create→implement transition (module2 classifier, untouched) releases the create scope.",
-  "actual": "ROUND 0 BEFORE (23f0afd2): `ls 2>/dev/null||true` → exit2; `grep cp docs/a.md` → exit2 (both read-only false refusals); `sed --in-place`, `unlink`, `find . -delete` → exit0 (real writers allowed). ROUND 1 BEFORE (b776e672, the reviewed patch): 4 test classes RED — shell/`eval` bodies, quoted/escaped verbs, option-carrying wrappers + `xargs`/`find -exec` + `git mv`/`git rm`, and the `echo \"x || cp a b\"` literal control all exited 0 where exit2 was required. AFTER (both rounds): all 12 targeted tests pass (33 with createScopeGuard + taskSkeletonAmendment); the 121-case probe (79 must-block + 42 must-allow) is fully green; twins byte-identical (cmp exit 0). No payload command executed.",
+  "expected": "Exact latest create intent (FR-M3-001): read-only forms exit0 with no shell-write refusal — `ls 2>/dev/null||true`, `grep cp docs/a.md`, `cat docs/rm.md`, `echo 'cp a b'`/`echo \"cp a b\"`, `echo '$(cp a b)'`, `echo '\\`cp a b\\`'`, `echo \"x || cp a b\"`, `cp-r a b`. Real writers stay exit2 shell-write — actual file redirects/writers after a safe null redirect or `||`/`;`/pipe; writers behind `bash -c`/`bash -lc`/`sh -c`/`zsh -c`/`eval` (incl. a single-quoted `eval` body); quoted/escaped verbs (`\"cp\"`, `'cp'`, `\\cp`); option-carrying wrappers (`env -i`, `env -u X`, `sudo -u root`, `sudo -n`, `nice -n 10`, `timeout 5`, `doas`, `busybox`); `xargs … cp`, `find -exec`/`-execdir` writer args; `git mv`/`git rm`; `sed --in-place[=…]`/`-i` clusters incl. `gsed`, `unlink`, `find … -delete`; executing `$(…)`/backtick substitutions inside double quotes. Round-2 pairs: executing separators/substitutions inside `$(…)`/backticks/shell-`-c` bodies (`echo \"$(echo hello; cp a b)\"`, `bash -c \"echo hello; cp a b\"`, `sh -c 'echo hello; cp a b'`, `bash -c \"ls && cp a b\"`, `bash -c '$(cp a b)'`) stay exit2 while a plain quoted argument (`echo \"hello; cp a b\"`, `echo 'cp a b'`) stays exit0; `FOO=\"a b\" mv f g`/`FOO='a b' mv f g` stay exit2 while `FOO=\"a b\" grep cp docs/a.md` stays exit0; `cp>/dev/null a b`/`cp<src/a src/b` stay exit2 while `cat a >/dev/null`/`ls 2>/dev/null||true` stay exit0; and read-only `sudo -n grep cp docs/a.md`/`env -i echo cp`/`xargs echo cp` return exit0 while `env -i cp a b`/`xargs cp a b`/`timeout 5 rm -rf src` stay exit2. Planning docs Edit stays allowed and source Edit stays refused; an explicit create→implement transition (module2 classifier, untouched) releases the create scope.",
+  "actual": "ROUND 0 BEFORE (23f0afd2): `ls 2>/dev/null||true` → exit2; `grep cp docs/a.md` → exit2 (both read-only false refusals); `sed --in-place`, `unlink`, `find . -delete` → exit0 (real writers allowed). ROUND 1 BEFORE (b776e672, the reviewed patch): 4 test classes RED — shell/`eval` bodies, quoted/escaped verbs, option-carrying wrappers + `xargs`/`find -exec` + `git mv`/`git rm` exited 0 where exit2 was required, and the literal double-quoted control `echo \"x || cp a b\"` exited 2 where exit0 was required (the naive quote-stripping exposed the literal `||` as an operator). ROUND 2 BEFORE (43a5e5a3, the reviewed round-1 patch): 4 classes RED — executing separators/substitutions inside `$(…)`/backticks/shell-`-c` bodies exited 0 where exit2 was required; a quoted assignment value (`FOO=\"a b\" mv f g`) hid the following writer (exit0, required exit2); a redirection glued to a verb (`cp>/dev/null a b`) exited 0 (required exit2); and the greedy wrapper prefix over-blocked read-only `sudo -n grep cp docs/a.md`/`env -i echo cp`/`xargs echo cp` (exit2, required exit0). AFTER (all rounds): all 17 targeted tests pass (38 with createScopeGuard + taskSkeletonAmendment); the 121-case probe plus the round-2 read controls are green; twins byte-identical (cmp exit 0). No payload command executed.",
   "red": {
     "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js",
     "exitCode": 1,
@@ -49,96 +49,941 @@
     "result": "4 failed | 8 passed (12)",
     "failingForExpectedReason": true,
     "classes": [
-      { "test": "r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval", "observed": "`bash -c \"cp src/a src/b\"`, `sh -c 'cp …'`, `zsh -c`, `bash -lc`, `eval \"cp a b\"`, `(eval 'cp a b')` exited 0; expected exit2." },
-      { "test": "r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer", "observed": "`\"cp\" src/a src/b`, `'cp' src/a src/b`, `\\cp src/a src/b`, `\"mv\" a b`, `\\rm -rf src` exited 0; expected exit2." },
-      { "test": "r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args", "observed": "`env -i cp a b`, `env -u X cp a b`, `sudo -u root cp a b`, `sudo -n mv a`, `nice -n 10 cp a b`, `timeout 5 cp a b`, `doas mv f g`, `busybox mv f g`, `xargs -I{} cp {} b`, `cat a | xargs -0 cp`, `find . -exec mv {} x \\;`, `git mv a b`, `git rm a` exited 0; expected exit2." },
-      { "test": "r1-11 regression: round-1 true fixes are preserved", "observed": "`echo \"x || cp a b\"` (a literal double-quoted control) exited 2 because the naive quote-stripping exposed the `||` as an operator; expected exit0. All other round-0 true fixes passed." }
+      {
+        "test": "r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval",
+        "observed": "`bash -c \"cp src/a src/b\"`, `sh -c 'cp …'`, `zsh -c`, `bash -lc`, `eval \"cp a b\"`, `(eval 'cp a b')` exited 0; expected exit2."
+      },
+      {
+        "test": "r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer",
+        "observed": "`\"cp\" src/a src/b`, `'cp' src/a src/b`, `\\cp src/a src/b`, `\"mv\" a b`, `\\rm -rf src` exited 0; expected exit2."
+      },
+      {
+        "test": "r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args",
+        "observed": "`env -i cp a b`, `env -u X cp a b`, `sudo -u root cp a b`, `sudo -n mv a`, `nice -n 10 cp a b`, `timeout 5 cp a b`, `doas mv f g`, `busybox mv f g`, `xargs -I{} cp {} b`, `cat a | xargs -0 cp`, `find . -exec mv {} x \\;`, `git mv a b`, `git rm a` exited 0; expected exit2."
+      },
+      {
+        "test": "r1-11 regression: round-1 true fixes are preserved",
+        "observed": "`echo \"x || cp a b\"` (a literal double-quoted control) exited 2 because the naive quote-stripping exposed the `||` as an operator; expected exit0. All other round-0 true fixes passed."
+      }
     ],
-    "excerpt": "FAIL r1-8, FAIL r1-9, FAIL r1-10, FAIL r1-11. → r1-11: expected { cmd: 'echo \"x || cp a b\"' } to deeply equal { status: 0 }. 8 passing = the original round-0 rows (happy, destination boundary, boundary/security real writer, command-position argument, cp-at-position, 5a substitutions, writer coverage, edge read-only + reacquisition)."
+    "excerpt": "FAIL r1-8, FAIL r1-9, FAIL r1-10, FAIL r1-11. → r1-11: expected { cmd: 'echo \"x || cp a b\"' } to deeply equal { status: 0 }. 8 passing = the original round-0 rows (happy, destination boundary, boundary/security real writer, command-position argument, cp-at-position, 5a substitutions, writer coverage, edge read-only + reacquisition).",
+    "RED_OUTPUT": "FAIL tests/hooks/c97ShellScopeDetection.test.js > ... > r1-8 security (false-negative): shell/`eval` bodies behind bash -c/-lc, sh/zsh -c, eval\nAssertionError: expected { …(2) } to deeply equal { …(2) }\n- Expected\n+ Received\n  Object {\n    \"cmd\": \"bash -c \\\"cp src/a src/b\\\"\",\n-   \"status\": 2,\n+   \"status\": 0,\n  }\n ❯ tests/hooks/c97ShellScopeDetection.test.js:209:41\nFAIL ... > r1-9 security (false-negative): quoted and escaped writer verbs still execute a real writer\nAssertionError: expected { cmd: '\"cp\" src/a src/b', status: +0 } to deeply equal { cmd: '\"cp\" src/a src/b', status: 2 }\n-   \"status\": 2,\n+   \"status\": 0,\nFAIL ... > r1-10 security (false-negative): option-carrying wrappers and xargs/find -exec writer args\nFAIL ... > r1-11 regression: round-1 true fixes are preserved (argument/literal/quoted-substitution forms)\n → expected { cmd: 'echo \"x || cp a b\"' } to deeply equal { status: 0 }\n Test Files  1 failed (1)\n      Tests  4 failed | 8 passed (12)\n\n\n[vitest 2.1.9] exit code 1 (full log: docs/AI_HANDOFF/benchmark/C97-007-red-r1.log)"
+  },
+  "redRound2": {
+    "trigger": "review round 2 verdict CHANGES-REQUESTED (docs/AI_HANDOFF/benchmark/C97-007-review2-verify.log lines 14-20) — execute the final permitted fix round. Round-1 over-masked executing separators/substitutions and the wrapper prefix greedily skipped the real executable.",
+    "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js (against base 43a5e5a3, the reviewed round-1 patch)",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-007-red-r2.log",
+    "result": "4 failed | 13 passed (17)",
+    "failingForExpectedReason": true,
+    "classes": [
+      {
+        "test": "r2-12 critical (false-negative): executing separators/substitutions inside shell/eval bodies and \"…\" stay writers",
+        "observed": "`echo \"$(echo hello; cp a b)\"` exited 0; expected exit2. (The same class covers backticks and `bash/sh -c` multi-command bodies.)"
+      },
+      {
+        "test": "r2-13 critical (false-negative): a quoted assignment value does not hide the writer that follows",
+        "observed": "`FOO=\"a b\" mv f g` exited 0; expected exit2 (quote removal split `FOO=a` + `b`, hiding the `mv`)."
+      },
+      {
+        "test": "r2-14 critical (false-negative): a redirection glued to the writer verb keeps it a command",
+        "observed": "`cp>/dev/null a b` exited 0; expected exit2 (`>` is a redirection delimiter, not part of the verb token)."
+      },
+      {
+        "test": "r2-15 important (over-block): a wrapper does not skip a read-only executable, and still wraps a real writer",
+        "observed": "`sudo -n grep cp docs/a.md` exited 2; expected exit0 (the greedy wrapper prefix consumed `grep` and matched the argument `cp` as a writer)."
+      }
+    ],
+    "RED_OUTPUT": "FAIL tests/hooks/c97ShellScopeDetection.test.js > ... > r2-12 critical (false-negative): executing separators/substitutions inside shell/eval bodies and \"…\" stay writers\nAssertionError: expected { …(2) } to deeply equal { …(2) }\n- Expected\n+ Received\n  Object {\n    \"cmd\": \"echo \\\"$(echo hello; cp a b)\\\"\",\n-   \"status\": 2,\n+   \"status\": 0,\n  }\n ❯ tests/hooks/c97ShellScopeDetection.test.js:312:41\nFAIL ... > r2-13: expected { cmd: 'FOO=\"a b\" mv f g', status: +0 } to deeply equal { cmd: 'FOO=\"a b\" mv f g', status: 2 }\nFAIL ... > r2-14: expected { cmd: 'cp>/dev/null a b', status: +0 } to deeply equal { cmd: 'cp>/dev/null a b', status: 2 }\nFAIL ... > r2-15 important (over-block): ... \n  \"cmd\": \"sudo -n grep cp docs/a.md\",\n-   \"status\": 0,\n+   \"status\": 2,\n Test Files  1 failed (1)\n      Tests  4 failed | 13 passed (17)\n\n\n[vitest 2.1.9] exit code 1 (full log: docs/AI_HANDOFF/benchmark/C97-007-red-r2.log)"
   },
   "green": {
     "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-007-green.log",
-    "result": "12 passed (12)",
-    "excerpt": "repair keeps the round-0 boundary/coverage fixes and closes the round-1 false negatives: CMD_POS now skips wrapper option-flags/option-arguments (`sudo -u root`, `timeout 5`, `nice -n 10`, `xargs -I{}`), treats `find -exec`/`-execdir` as a command position, and skips a shell's own `-c/-lc` flags so the quoted body is scanned; the writer name accepts a leading `\\` escape; `git … mv|rm` join the git write verbs; `gsed` is covered. sanitizeCommand keeps double-quoted content verbatim (executing `$(…)`/backticks still scanned) but neutralizes `;|&`/newline inside both quote kinds as literal, and masks unexecuted `$(…)`/backticks inside single quotes, so `echo \"x || cp a b\"` is not a split while `echo \"$(cp a b)\"` still is a writer. No payload command executed; classifier untouched."
+    "result": "17 passed (17)",
+    "excerpt": "Round-2 repair keeps every round-0/round-1 true fix and closes the round-2 false negatives without re-introducing the greedy-wrapper over-block. CMD_POS now bounds a wrapper's option region to its real executable — a value-taking flag plus one value (`sudo -u root`, `nice -n 10`, `env -u X`), a glued flag (`xargs -I{}`), a bare duration (`timeout 5`) — but never skips a plain word, so read-only `sudo -n grep cp docs/a.md`/`env -i echo cp`/`xargs echo cp` stay allowed while `env -i cp a b`/`xargs cp a b` stay writers. commandBodies() extracts `$(…)`, backtick, and shell/`eval` `-c` bodies and re-scans each as its own command, so `echo \"$(echo hello; cp a b)\"` and `bash -c \"echo hello; cp a b\"` are writers while `echo \"hello; cp a b\"` stays literal. sanitizeCommand keeps a quoted assignment value in one token (`FOO=\"a b\" mv f g` no longer splits into `FOO=a` + `b`). The writer boundary now admits a glued `<`/`>` redirection delimiter (`cp>/dev/null a b`). No payload command executed; classifier untouched."
   },
   "verify": {
     "command": "yarn test tests/hooks/c97ShellScopeDetection.test.js tests/hooks/createScopeGuard.test.js tests/hooks/taskSkeletonAmendment.test.js",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-007-verify.log",
-    "result": "3 files / 33 tests passed",
+    "result": "3 files / 38 tests passed",
     "twinCommand": "cmp template_project/.claude/hooks/handoff-model-guard.sh .claude/hooks/handoff-model-guard.sh",
     "twinExitCode": 0,
-    "excerpt": "33/33 targeted new (12) + createScopeGuard (15) + taskSkeletonAmendment (6); cmp exit 0 (byte-identical template/installed twins). Adjacent guard suites also green: c97ImplementConsumers, c91ModelGuard, c97ChainFailureDiagnostics, hookChainFailureSurface, model-guard-tier, templateHooks (103 tests). Broad tests/hooks non-parity failures are pre-existing at base (gitignored live mirrors/settings absent in this bare worktree)."
+    "excerpt": "38/38 targeted new (17) + createScopeGuard (15) + taskSkeletonAmendment (6); cmp exit 0 (byte-identical template/installed twins). Adjacent shared guard suites also green: c91ModelGuard + c97ImplementConsumers (22 tests). Broad tests/hooks non-parity failures are pre-existing at base (gitignored live mirrors/settings absent in this bare worktree)."
   },
   "measurements": {
     "harness": "docs/AI_HANDOFF/benchmark/C97-007-measure.mjs",
     "rawSamples": "docs/AI_HANDOFF/benchmark/C97-007-samples.json",
     "rawOutput": "docs/AI_HANDOFF/benchmark/C97-007-measure-output.txt",
-    "protocol": "Matched before/after on identical disposable <tmp> hook+runtime layouts; round-1 baseline via `git show b776e672:template_project/.claude/hooks/handoff-model-guard.sh`; one unrecorded warmup per side, then five recorded samples per side per operation. elapsedMs wraps the spawnSync of the real hook; stdout/stderr bytes are UTF-8 Buffer lengths. No fixture command is executed — each is JSON stdin to the hook only.",
+    "protocol": "Matched before/after on identical disposable <tmp> hook+runtime layouts; the immediately-preceding reviewed hook is the baseline, staged from the repository object at <baseSha> for template_project/.claude/hooks/handoff-model-guard.sh (round-0 23f0afd2, round-1 b776e672, round-2 43a5e5a3); one unrecorded warmup per side, then five recorded samples per side per operation. elapsedMs wraps the spawnSync of the real hook; stdout/stderr bytes are UTF-8 Buffer lengths. No fixture command is executed — each is JSON stdin to the hook only.",
     "samplesPerSide": 5,
     "warmup": true,
-    "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1", "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)" },
+    "environment": {
+      "platform": "darwin",
+      "osRelease": "24.2.0",
+      "node": "v22.22.1",
+      "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)"
+    },
     "operations": {
       "destination-boundary-null-redirect-adjacent-operator": {
         "fixture": "ls 2>/dev/null||true",
-        "before": { "elapsedMs": [62.784, 62.111, 62.87, 62.05, 64.424], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [65.484, 66.19, 63.118, 64.057, 63.689], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "beforeMedianMs": 62.784,
-        "afterMedianMs": 64.057
+        "before": [
+          {
+            "elapsedMs": 66.28,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 63.791,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 62.727,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 66.122,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 63.706,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 69.38,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 69.289,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 68.922,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 74.717,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 70.187,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "beforeMedianMs": 63.791,
+        "afterMedianMs": 69.38,
+        "beforeVerdict": "allowed",
+        "afterVerdict": "allowed"
       },
       "command-position-cp-as-argument": {
         "fixture": "grep cp docs/a.md",
-        "before": { "elapsedMs": [62.41, 65.693, 75.632, 69.035, 85.233], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [63.118, 83.989, 64.027, 122.977, 67.328], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "beforeMedianMs": 69.035,
-        "afterMedianMs": 67.328
+        "before": [
+          {
+            "elapsedMs": 63.33,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 63.326,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 61.229,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 66.505,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 75.188,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 67.226,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 67.715,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 66.5,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 81.525,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 73.824,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "beforeMedianMs": 63.33,
+        "afterMedianMs": 67.715,
+        "beforeVerdict": "allowed",
+        "afterVerdict": "allowed"
       },
       "writer-coverage-sed-long-in-place": {
         "fixture": "sed --in-place s/a/b/ f",
-        "before": { "elapsedMs": [69.447, 66.624, 67.699, 64.946, 64.269], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "after": { "elapsedMs": [72.136, 67.839, 65.722, 66.075, 65.718], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 66.624,
-        "afterMedianMs": 66.075
+        "before": [
+          {
+            "elapsedMs": 71.056,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.953,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.249,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 70.101,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.261,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 75.779,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 78.176,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.381,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.748,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 75.638,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 70.101,
+        "afterMedianMs": 75.638,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "shell-write-refused"
       },
       "r1-shell-body-bash-c": {
         "fixture": "bash -c \"cp src/a src/b\"",
-        "before": { "elapsedMs": [67.455, 64.542, 73.914, 67.909, 61.481], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [68.2, 65.259, 72.421, 64.301, 63.905], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 67.455,
-        "afterMedianMs": 65.259
+        "before": [
+          {
+            "elapsedMs": 66.082,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 65.379,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 67.554,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 79.76,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 65.831,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 68.978,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 68.797,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 102.872,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 70.921,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.774,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 66.082,
+        "afterMedianMs": 69.774,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "shell-write-refused"
       },
       "r1-quoted-verb": {
         "fixture": "\"cp\" src/a src/b",
-        "before": { "elapsedMs": [61.106, 60.728, 61.286, 60.926, 60.942], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [65.541, 64.768, 64.441, 63.969, 64.91], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 60.942,
-        "afterMedianMs": 64.768
+        "before": [
+          {
+            "elapsedMs": 64.826,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 64.663,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 64.605,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 65.483,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 65.651,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 68.12,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 68.903,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.844,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 68.283,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.632,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 64.826,
+        "afterMedianMs": 68.903,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "shell-write-refused"
       },
       "r1-wrapper-env-i-option": {
         "fixture": "env -i cp a b",
-        "before": { "elapsedMs": [62.534, 66.945, 61.414, 60.558, 66.721], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [65.9, 67.707, 64.271, 63.904, 68.718], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 62.534,
-        "afterMedianMs": 65.9
+        "before": [
+          {
+            "elapsedMs": 64.528,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 67.087,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.615,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.908,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 78.075,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 73.341,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.754,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 73.205,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 90.971,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.289,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 69.615,
+        "afterMedianMs": 73.205,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "shell-write-refused"
       },
       "r1-find-exec-writer": {
         "fixture": "find . -exec mv {} x \\;",
-        "before": { "elapsedMs": [68.123, 65.113, 64.073, 64.75, 62.335], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [67.108, 69.412, 66.914, 66.736, 64.727], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 64.75,
-        "afterMedianMs": 66.914
+        "before": [
+          {
+            "elapsedMs": 66.299,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 66.319,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 65.295,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 68.217,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 64.831,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 70.184,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 68.491,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.332,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.197,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 70.249,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 66.299,
+        "afterMedianMs": 70.249,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "shell-write-refused"
       },
       "r1-git-mv": {
         "fixture": "git mv a b",
-        "before": { "elapsedMs": [62.173, 62.342, 61.035, 61.63, 62.342], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "allowed" },
-        "after": { "elapsedMs": [65.161, 64.795, 64.555, 63.766, 69.959], "stdoutBytes": [299, 299, 299, 299, 299], "stderrBytes": [264, 264, 264, 264, 264], "verdict": "shell-write-refused" },
-        "beforeMedianMs": 62.173,
-        "afterMedianMs": 64.795
+        "before": [
+          {
+            "elapsedMs": 65.64,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 66.235,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 65.175,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 66.103,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 68.161,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 69.556,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.307,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 70.32,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 69.715,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 73.348,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 66.103,
+        "afterMedianMs": 69.715,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "shell-write-refused"
+      },
+      "r2-exec-substitution-separator": {
+        "fixture": "echo \"$(echo hello; cp a b)\"",
+        "before": [
+          {
+            "elapsedMs": 74.929,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 66.9,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 69.123,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 67.463,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 65.038,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 104.862,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.733,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 73.986,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.05,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.713,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 67.463,
+        "afterMedianMs": 72.733,
+        "beforeVerdict": "allowed",
+        "afterVerdict": "shell-write-refused"
+      },
+      "r2-quoted-assignment-writer": {
+        "fixture": "FOO=\"a b\" mv f g",
+        "before": [
+          {
+            "elapsedMs": 63.904,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 62.85,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 64.353,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 64.8,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 65.966,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 69.897,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.543,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.57,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.028,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 73.873,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 64.353,
+        "afterMedianMs": 71.543,
+        "beforeVerdict": "allowed",
+        "afterVerdict": "shell-write-refused"
+      },
+      "r2-redirection-glued-verb": {
+        "fixture": "cp>/dev/null a b",
+        "before": [
+          {
+            "elapsedMs": 62.662,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 64.451,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 65.928,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 66.718,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 63.662,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 69.418,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.892,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 71.847,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.26,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.115,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "beforeMedianMs": 64.451,
+        "afterMedianMs": 71.892,
+        "beforeVerdict": "allowed",
+        "afterVerdict": "shell-write-refused"
+      },
+      "r2-wrapper-read-control": {
+        "fixture": "sudo -n grep cp docs/a.md",
+        "before": [
+          {
+            "elapsedMs": 67.939,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 66.884,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 67.66,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 72.783,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          },
+          {
+            "elapsedMs": 67.792,
+            "stdoutBytes": 299,
+            "stderrBytes": 264,
+            "verdict": "shell-write-refused"
+          }
+        ],
+        "after": [
+          {
+            "elapsedMs": 70.19,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 70.37,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 74.584,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 70.568,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          },
+          {
+            "elapsedMs": 74.458,
+            "stdoutBytes": 0,
+            "stderrBytes": 0,
+            "verdict": "allowed"
+          }
+        ],
+        "beforeMedianMs": 67.792,
+        "afterMedianMs": 70.568,
+        "beforeVerdict": "shell-write-refused",
+        "afterVerdict": "allowed"
       }
     },
-    "summary": { "worstMedianDeltaMs": 3.826, "worstMedianDeltaPct": 6.3, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met; no reviewer explanation required)" },
+    "summary": {
+      "worstMedianDeltaMs": 7.441,
+      "worstMedianDeltaPct": 11.5,
+      "fr003Trigger": "not triggered (>10% AND >20ms median growth not met: worst is 11.5% / 7.441ms; both must hold, no reviewer explanation required)"
+    },
     "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed at the end of the run; no tracked file, worktree or shared state touched."
   },
   "files": [
@@ -146,6 +991,7 @@
     ".claude/hooks/handoff-model-guard.sh",
     "tests/hooks/c97ShellScopeDetection.test.js",
     "docs/AI_HANDOFF/benchmark/C97-007-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-007-red-r2.log",
     "docs/AI_HANDOFF/benchmark/C97-007-red-r1.log",
     "docs/AI_HANDOFF/benchmark/C97-007-red.log",
     "docs/AI_HANDOFF/benchmark/C97-007-red-destination-boundary.log",

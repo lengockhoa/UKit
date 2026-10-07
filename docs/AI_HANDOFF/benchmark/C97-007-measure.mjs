@@ -77,6 +77,11 @@ const OPERATIONS = [
   { id: 'r1-wrapper-env-i-option', command: 'env -i cp a b' },
   { id: 'r1-find-exec-writer', command: 'find . -exec mv {} x \\;' },
   { id: 'r1-git-mv', command: 'git mv a b' },
+  // review round 2 — over-masking / greedy-wrapper classes (reviewed baseline exits 0 or 2; fix must refuse the writers and allow the read controls)
+  { id: 'r2-exec-substitution-separator', command: 'echo "$(echo hello; cp a b)"' },
+  { id: 'r2-quoted-assignment-writer', command: 'FOO="a b" mv f g' },
+  { id: 'r2-redirection-glued-verb', command: 'cp>/dev/null a b' },
+  { id: 'r2-wrapper-read-control', command: 'sudo -n grep cp docs/a.md' },
 ];
 
 const round = (n) => Math.round(n * 1000) / 1000;

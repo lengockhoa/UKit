@@ -1,5 +1,5 @@
 {
-  "baseSha": "b776e672",
+  "baseSha": "43a5e5a3",
   "host": {
     "platform": "darwin",
     "node": "v22.22.1"
@@ -17,31 +17,31 @@
       "fixture": "ls 2>/dev/null||true",
       "before": [
         {
-          "elapsedMs": 62.784,
+          "elapsedMs": 66.28,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 62.111,
+          "elapsedMs": 63.791,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 62.87,
+          "elapsedMs": 62.727,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 62.05,
+          "elapsedMs": 66.122,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 64.424,
+          "elapsedMs": 63.706,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
@@ -49,38 +49,38 @@
       ],
       "after": [
         {
-          "elapsedMs": 65.484,
+          "elapsedMs": 69.38,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 66.19,
+          "elapsedMs": 69.289,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 63.118,
+          "elapsedMs": 68.922,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 64.057,
+          "elapsedMs": 74.717,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 63.689,
+          "elapsedMs": 70.187,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         }
       ],
-      "beforeMedianMs": 62.784,
-      "afterMedianMs": 64.057,
+      "beforeMedianMs": 63.791,
+      "afterMedianMs": 69.38,
       "beforeVerdict": "allowed",
       "afterVerdict": "allowed"
     },
@@ -88,31 +88,31 @@
       "fixture": "grep cp docs/a.md",
       "before": [
         {
-          "elapsedMs": 62.41,
+          "elapsedMs": 63.33,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 65.693,
+          "elapsedMs": 63.326,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 75.632,
+          "elapsedMs": 61.229,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 69.035,
+          "elapsedMs": 66.505,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 85.233,
+          "elapsedMs": 75.188,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
@@ -120,38 +120,38 @@
       ],
       "after": [
         {
-          "elapsedMs": 63.118,
+          "elapsedMs": 67.226,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 83.989,
+          "elapsedMs": 67.715,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 64.027,
+          "elapsedMs": 66.5,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 122.977,
+          "elapsedMs": 81.525,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 67.328,
+          "elapsedMs": 73.824,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         }
       ],
-      "beforeMedianMs": 69.035,
-      "afterMedianMs": 67.328,
+      "beforeMedianMs": 63.33,
+      "afterMedianMs": 67.715,
       "beforeVerdict": "allowed",
       "afterVerdict": "allowed"
     },
@@ -159,31 +159,31 @@
       "fixture": "sed --in-place s/a/b/ f",
       "before": [
         {
-          "elapsedMs": 69.447,
+          "elapsedMs": 71.056,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 66.624,
+          "elapsedMs": 69.953,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 67.699,
+          "elapsedMs": 69.249,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.946,
+          "elapsedMs": 70.101,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.269,
+          "elapsedMs": 72.261,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
@@ -191,38 +191,38 @@
       ],
       "after": [
         {
-          "elapsedMs": 72.136,
+          "elapsedMs": 75.779,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 67.839,
+          "elapsedMs": 78.176,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 65.722,
+          "elapsedMs": 71.381,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 66.075,
+          "elapsedMs": 72.748,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 65.718,
+          "elapsedMs": 75.638,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         }
       ],
-      "beforeMedianMs": 66.624,
-      "afterMedianMs": 66.075,
+      "beforeMedianMs": 70.101,
+      "afterMedianMs": 75.638,
       "beforeVerdict": "shell-write-refused",
       "afterVerdict": "shell-write-refused"
     },
@@ -230,315 +230,386 @@
       "fixture": "bash -c \"cp src/a src/b\"",
       "before": [
         {
-          "elapsedMs": 67.455,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 66.082,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.542,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 65.379,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 73.914,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 67.554,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 67.909,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 79.76,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 61.481,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 65.831,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         }
       ],
       "after": [
         {
-          "elapsedMs": 68.2,
+          "elapsedMs": 68.978,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 65.259,
+          "elapsedMs": 68.797,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 72.421,
+          "elapsedMs": 102.872,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.301,
+          "elapsedMs": 70.921,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 63.905,
+          "elapsedMs": 69.774,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         }
       ],
-      "beforeMedianMs": 67.455,
-      "afterMedianMs": 65.259,
-      "beforeVerdict": "allowed",
+      "beforeMedianMs": 66.082,
+      "afterMedianMs": 69.774,
+      "beforeVerdict": "shell-write-refused",
       "afterVerdict": "shell-write-refused"
     },
     "r1-quoted-verb": {
       "fixture": "\"cp\" src/a src/b",
       "before": [
         {
-          "elapsedMs": 61.106,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 64.826,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 60.728,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 64.663,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 61.286,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 64.605,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 60.926,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 65.483,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 60.942,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 65.651,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         }
       ],
       "after": [
         {
-          "elapsedMs": 65.541,
+          "elapsedMs": 68.12,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.768,
+          "elapsedMs": 68.903,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.441,
+          "elapsedMs": 69.844,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 63.969,
+          "elapsedMs": 68.283,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.91,
+          "elapsedMs": 71.632,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         }
       ],
-      "beforeMedianMs": 60.942,
-      "afterMedianMs": 64.768,
-      "beforeVerdict": "allowed",
+      "beforeMedianMs": 64.826,
+      "afterMedianMs": 68.903,
+      "beforeVerdict": "shell-write-refused",
       "afterVerdict": "shell-write-refused"
     },
     "r1-wrapper-env-i-option": {
       "fixture": "env -i cp a b",
       "before": [
         {
-          "elapsedMs": 62.534,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 64.528,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 66.945,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 67.087,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 61.414,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 69.615,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 60.558,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 71.908,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 66.721,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 78.075,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         }
       ],
       "after": [
         {
-          "elapsedMs": 65.9,
+          "elapsedMs": 73.341,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 67.707,
+          "elapsedMs": 71.754,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.271,
+          "elapsedMs": 73.205,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 63.904,
+          "elapsedMs": 90.971,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 68.718,
+          "elapsedMs": 72.289,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         }
       ],
-      "beforeMedianMs": 62.534,
-      "afterMedianMs": 65.9,
-      "beforeVerdict": "allowed",
+      "beforeMedianMs": 69.615,
+      "afterMedianMs": 73.205,
+      "beforeVerdict": "shell-write-refused",
       "afterVerdict": "shell-write-refused"
     },
     "r1-find-exec-writer": {
       "fixture": "find . -exec mv {} x \\;",
       "before": [
         {
-          "elapsedMs": 68.123,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 66.299,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 65.113,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 66.319,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.073,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 65.295,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.75,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 68.217,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 62.335,
-          "stdoutBytes": 0,
-          "stderrBytes": 0,
-          "verdict": "allowed"
+          "elapsedMs": 64.831,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
         }
       ],
       "after": [
         {
-          "elapsedMs": 67.108,
+          "elapsedMs": 70.184,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 69.412,
+          "elapsedMs": 68.491,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 66.914,
+          "elapsedMs": 71.332,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 66.736,
+          "elapsedMs": 71.197,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.727,
+          "elapsedMs": 70.249,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         }
       ],
-      "beforeMedianMs": 64.75,
-      "afterMedianMs": 66.914,
-      "beforeVerdict": "allowed",
+      "beforeMedianMs": 66.299,
+      "afterMedianMs": 70.249,
+      "beforeVerdict": "shell-write-refused",
       "afterVerdict": "shell-write-refused"
     },
     "r1-git-mv": {
       "fixture": "git mv a b",
       "before": [
         {
-          "elapsedMs": 62.173,
+          "elapsedMs": 65.64,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 66.235,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 65.175,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 66.103,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 68.161,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        }
+      ],
+      "after": [
+        {
+          "elapsedMs": 69.556,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 69.307,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 70.32,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 69.715,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 73.348,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        }
+      ],
+      "beforeMedianMs": 66.103,
+      "afterMedianMs": 69.715,
+      "beforeVerdict": "shell-write-refused",
+      "afterVerdict": "shell-write-refused"
+    },
+    "r2-exec-substitution-separator": {
+      "fixture": "echo \"$(echo hello; cp a b)\"",
+      "before": [
+        {
+          "elapsedMs": 74.929,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 62.342,
+          "elapsedMs": 66.9,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 61.035,
+          "elapsedMs": 69.123,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 61.63,
+          "elapsedMs": 67.463,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
         },
         {
-          "elapsedMs": 62.342,
+          "elapsedMs": 65.038,
           "stdoutBytes": 0,
           "stderrBytes": 0,
           "verdict": "allowed"
@@ -546,45 +617,258 @@
       ],
       "after": [
         {
-          "elapsedMs": 65.161,
+          "elapsedMs": 104.862,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.795,
+          "elapsedMs": 72.733,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 64.555,
+          "elapsedMs": 73.986,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 63.766,
+          "elapsedMs": 71.05,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         },
         {
-          "elapsedMs": 69.959,
+          "elapsedMs": 72.713,
           "stdoutBytes": 299,
           "stderrBytes": 264,
           "verdict": "shell-write-refused"
         }
       ],
-      "beforeMedianMs": 62.173,
-      "afterMedianMs": 64.795,
+      "beforeMedianMs": 67.463,
+      "afterMedianMs": 72.733,
       "beforeVerdict": "allowed",
       "afterVerdict": "shell-write-refused"
+    },
+    "r2-quoted-assignment-writer": {
+      "fixture": "FOO=\"a b\" mv f g",
+      "before": [
+        {
+          "elapsedMs": 63.904,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 62.85,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 64.353,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 64.8,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 65.966,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        }
+      ],
+      "after": [
+        {
+          "elapsedMs": 69.897,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 71.543,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 71.57,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 71.028,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 73.873,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        }
+      ],
+      "beforeMedianMs": 64.353,
+      "afterMedianMs": 71.543,
+      "beforeVerdict": "allowed",
+      "afterVerdict": "shell-write-refused"
+    },
+    "r2-redirection-glued-verb": {
+      "fixture": "cp>/dev/null a b",
+      "before": [
+        {
+          "elapsedMs": 62.662,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 64.451,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 65.928,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 66.718,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 63.662,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        }
+      ],
+      "after": [
+        {
+          "elapsedMs": 69.418,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 71.892,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 71.847,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 72.26,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 72.115,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        }
+      ],
+      "beforeMedianMs": 64.451,
+      "afterMedianMs": 71.892,
+      "beforeVerdict": "allowed",
+      "afterVerdict": "shell-write-refused"
+    },
+    "r2-wrapper-read-control": {
+      "fixture": "sudo -n grep cp docs/a.md",
+      "before": [
+        {
+          "elapsedMs": 67.939,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 66.884,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 67.66,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 72.783,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        },
+        {
+          "elapsedMs": 67.792,
+          "stdoutBytes": 299,
+          "stderrBytes": 264,
+          "verdict": "shell-write-refused"
+        }
+      ],
+      "after": [
+        {
+          "elapsedMs": 70.19,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 70.37,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 74.584,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 70.568,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        },
+        {
+          "elapsedMs": 74.458,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "verdict": "allowed"
+        }
+      ],
+      "beforeMedianMs": 67.792,
+      "afterMedianMs": 70.568,
+      "beforeVerdict": "shell-write-refused",
+      "afterVerdict": "allowed"
     }
   },
   "summary": {
-    "worstMedianDeltaMs": 3.826,
-    "worstMedianDeltaPct": 6.3,
+    "worstMedianDeltaMs": 7.441,
+    "worstMedianDeltaPct": 11.5,
     "fr003Trigger": "not triggered (>10% AND >20ms median growth not met)"
   }
 }
