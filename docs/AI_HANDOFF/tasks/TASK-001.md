@@ -89,7 +89,7 @@ yarn test tests/hooks/hookProcessWindowsBash.test.js tests/hooks/hookProcessTree
   - `export const SPAWN_UNAVAILABLE_CODES: Set<string>` = `ENOENT, EINVAL, EACCES, EPERM, ENOEXEC, EFTYPE`
   - `export function toBashPath(p: string): string` — replaces every `\` with `/`
   - `export function resolveWindowsBash({ env = process.env, exists = fs.existsSync } = {}): string | null`
-  - `export function resolveHookCommand(scriptPath, { platform = env.UKIT_HOOK_SHELL_PLATFORM || process.platform, env = process.env, exists = fs.existsSync } = {}): { command: string | null, args: string[], viaBash: boolean }` — `viaBash === true` only for resolved platform `win32` + `.sh` path; `command === null` only when `viaBash` and no bash was found.
+  - `export function resolveHookCommand(scriptPath, { env = process.env, platform = env.UKIT_HOOK_SHELL_PLATFORM || process.platform, exists = fs.existsSync } = {}): { command: string | null, args: string[], viaBash: boolean }` — `viaBash === true` only for resolved platform `win32` + `.sh` path; `command === null` only when `viaBash` and no bash was found.
   - `runHookProcess({ …existing, spawnImpl = spawn })` → `Promise<{ code, signal, stdout, stderr, failureKind, elapsedMs, spawnFailed: boolean, errorCode: string|null }>`
 
 ---
