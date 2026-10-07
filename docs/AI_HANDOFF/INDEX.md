@@ -1,6 +1,6 @@
 # Handoff Task Index
 
-Cycle: C97 — core hook reliability; module 1 of 6
+Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, modules 3–6 queued
 
 | ID | Title | Status | Dependencies | Owner |
 |---|---|---|---|---|
