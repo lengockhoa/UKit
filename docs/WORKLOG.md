@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-10-07 — C97 core hook repair in progress
+
+- User authorized autonomous fullstack repair with actual RED/GREEN, independent reviews and all-engine compatibility; seek >=15 distinct real defects without inflating the count.
+- Module 1 plan approved after two independent review rounds: advisory configuration preserved and pre-launch budget exhaustion explicitly distinguished from attempted-step failures. Planning checkpoints: `2ebd8d7a`, `67b13065`, `4bd4928d`.
+- Two disjoint Sonnet executors dispatched for external stale-spec scope and lost chain diagnostics; no implementation verdict or confirmed bug count yet. Five remaining audit/release modules retained in INDEX.
+- Task worktrees remain recoverable until complete base-relative landing is verified. Not shipped — still missing product verification, push/release/npm.
+
 ## 2026-10-07 — C95: five measured bugs behind UKit slowness / resource use
 
 - Owner: user report "UKit feels slow and heavy" → 5 bugs found by measurement, one task each (handoff-fullstack, 5/5 approved, 1 fix round).
