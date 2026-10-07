@@ -4,8 +4,8 @@ Base: main
 BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
 Cycle: C97
 Phase: R4.5
-Cursor: C97 — count11;007 final fix r2 landed3e7def86 awaiting final independent review;010 review2 changes_requested and final fix r2 active;013 final fix r2 active;014 approved plan waits slot
-Next: Collect007 final review and010/013 final fixes;land complete patches using actual merge-base, sync twins, verify and independently review;014 in next free slot,011 after007 approval;016/017 integration+ship and final disposition/quiet scans.
+Cursor: C97 — count11;007 final review3 critical_block after both fixes, architectural reassessment only;010/013 final fix r2 active;014 approved waits slot;live doc-contract timeouts under investigation
+Next: Collect010/013 final fixes, land complete actual merge-base patches, sync twins, verify/review;014 next free slot. Collect007 safe rollback reassessment and doc timeout cause;007/011/016/017 cannot pass on unapproved shell content. Finish other safe work before escalation.
 ExitPredicate: all(index:all-done, git:clean)
 MaxParallelAgents: 2
 QuietScans: 0/2
