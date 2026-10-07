@@ -4,21 +4,21 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 
 | ID | Title | Status | Dependencies | Owner |
 |---|---|---|---|---|
-| TASK-C97-001 | Scope stale-spec paths without crashing chain | approved | none | c97-code-review-001 |
-| TASK-C97-002 | Surface chain failure provenance | approved | none | c97-code-review-002 |
-| TASK-C97-003 | Render-vars current-checkout scope wave repair | approved | none | c97-code-review-002 |
-| TASK-C97-004 | Exact latest intent and explicit implementation reacquisition | approved | none | c97-code-review-002 |
-| TASK-C97-005 | Conservative incomplete newest transcript intent | approved | TASK-C97-004 | c97-executor-005 |
-| TASK-C97-006 | Planning cursor ownership in Stop and resume | approved | TASK-C97-004 | c97-executor-006 |
+| TASK-C97-001 | Scope stale-spec paths without crashing chain | done | none | c97-code-review-001 |
+| TASK-C97-002 | Surface chain failure provenance | done | none | c97-code-review-002 |
+| TASK-C97-003 | Render-vars current-checkout scope wave repair | done | none | c97-code-review-002 |
+| TASK-C97-004 | Exact latest intent and explicit implementation reacquisition | done | none | c97-code-review-002 |
+| TASK-C97-005 | Conservative incomplete newest transcript intent | done | TASK-C97-004 | c97-executor-005 |
+| TASK-C97-006 | Planning cursor ownership in Stop and resume | done | TASK-C97-004 | c97-executor-006 |
 | TASK-C97-007 | Shell create-scope verdict correctness; final review critical after two fixes | cancelled_superseded | TASK-C97-004 | c97-executor-007 |
-| TASK-C97-008 | Equivalent protection for backslash path spellings | approved | none | c97-code-review-001 |
+| TASK-C97-008 | Equivalent protection for backslash path spellings | done | none | c97-code-review-001 |
 | TASK-C97-011 | Counted patch-hunk target classification | cancelled_superseded | TASK-C97-007 | c97-executor-007 |
-| TASK-C97-009 | Complete scoped worktree landing | approved | none | c97-executor-009 |
-| TASK-C97-010 | Receipt-gated recoverable task cleanup | approved | TASK-C97-009 | c97-code-review-006 |
-| TASK-C97-012 | Idempotent unread image pending | approved | none | c97-executor-012 |
+| TASK-C97-009 | Complete scoped worktree landing | done | none | c97-executor-009 |
+| TASK-C97-010 | Receipt-gated recoverable task cleanup | done | TASK-C97-009 | c97-code-review-006 |
+| TASK-C97-012 | Idempotent unread image pending | done | none | c97-executor-012 |
 | TASK-C97-013 | Concurrent decision header race; final review CHANGES-REQUESTED (stale-claim recovery TOCTOU), repairs exhausted | cancelled_superseded | TASK-C97-012 | c97-code-review-004 |
-| TASK-C97-014 | Isolate child raw-output compact pressure | approved | none | c97-code-review-007 |
-| TASK-C97-018 | Bound docContracts live-repo walk (worktree prune + symlink cycle) | approved | none | c97-code-review-007 |
+| TASK-C97-014 | Isolate child raw-output compact pressure | done | none | c97-code-review-007 |
+| TASK-C97-018 | Bound docContracts live-repo walk (worktree prune + symlink cycle) | done | none | c97-code-review-007 |
 | TASK-C97-016 | Installed runtime and all-engine integration evidence | done | TASK-C97-004–014 | - |
 | TASK-C97-017 | Version, docs sync and mandatory ship chain | done | TASK-C97-016 | - |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | cancelled_superseded | none | - |
