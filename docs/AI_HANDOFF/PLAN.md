@@ -112,5 +112,8 @@ node .claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-C97
 - [ ] Coordinator full wave net reruns once after current suite completes and reviewed repair lands; executor never runs broad suite.
 Addendum self-audit: coverage/grounded paths/real script/test expectations/file independence checked; candidate not yet counted. Existing module1 sections, reports and review log preserved. Model: unic-opus.
 
+### TASK-C97-003 addendum review — 2026-10-07 · independent unic-opus · Approved
+No blocking plan defects. Disposable RED, exact subtree pruning, active/root negative tests and independent rerun specified; task budget ok and whitespace check PASS. Approval covers this additive plan only, not implementation or release.
+
 ## Planner Report
 PLANNER_MODEL: unic-opus
