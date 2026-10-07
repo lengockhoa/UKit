@@ -4,7 +4,7 @@ Cycle: C97 — core hook reliability; module 1 of 6
 
 | ID | Title | Status | Dependencies | Owner |
 |---|---|---|---|---|
-| TASK-C97-001 | Scope stale-spec paths without crashing chain | pending_review | none | c97-code-review-001 |
+| TASK-C97-001 | Scope stale-spec paths without crashing chain | changes_requested | none | c97-executor-001 |
 | TASK-C97-002 | Surface chain failure provenance | pending_review | none | c97-code-review-002 |
 | MODULE-C97-02 | Stop/intent/resume bounded RED audit and fixes | queued | none | - |
 | MODULE-C97-03 | Model guard and Windows protection safety | queued | none | - |

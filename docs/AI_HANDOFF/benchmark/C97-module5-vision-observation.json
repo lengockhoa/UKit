@@ -1,0 +1,11 @@
+{
+  "cycle": "C97",
+  "module": 5,
+  "disposition": "candidate",
+  "countedDistinctBugs": 0,
+  "observed": "Automated task-notification turns repeatedly emit UKIT VISION ROUTE — new image input detected (pasted image), despite no new human image this continuation.",
+  "sourceAnchors": ["template_project/.claude/hooks/vision-router.sh:286-328", "template_project/.claude/ukit/index/extract-image.mjs:635-683"],
+  "hypothesis": "Hook scans whole transcript each turn; extractor filters analyzed receipts but writes/reports existing pending markers again and labels them new. Requires provenance/cursor fixture before a fix; never suppress unread images by falsely claiming analyzed receipts.",
+  "next": "Plan disposable transcript/pending marker RED regressions in module5, distinguish first detection, existing unanalysed pending, actual new image and analyzed receipt. Verify all hosts and materialization contract; measure five matched samples.",
+  "safety": "No image content inferred; prior screenshots were read before compact. No fabricated receipts or vision gating bypass. Source remains unchanged."
+}
