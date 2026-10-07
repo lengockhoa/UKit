@@ -3,7 +3,7 @@
   "module": 1,
   "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
   "plannerModel": "unic-opus",
-  "confirmedDistinctBugs": 9,
+  "confirmedDistinctBugs": 10,
   "goalDistinctRealBugs": 15,
   "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
   "mergeOwner": "orchestrator after safe complete landing",
@@ -674,6 +674,17 @@
       },
       "review": "C97-006-review1-verify.log APPROVED-WITH-MINOR",
       "commit": "23f0afd2"
+    },
+    {
+      "candidateId": "C97-VISION-001",
+      "task": "TASK-C97-012",
+      "disposition": "confirmed",
+      "rootCause": "extract-image re-armed an already-pending unread image as NEW on each sweep (marker rewritten, router re-hinted, corrupt marker overwritten); now idempotent.",
+      "red": {
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-012-red.log"
+      },
+      "review": "C97-012-review1-verify.log APPROVED-WITH-MINOR",
+      "commit": "aaa42d04"
     }
   ],
   "queuedModules": [

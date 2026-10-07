@@ -1,0 +1,7 @@
+C97-009 review1 (unic-opus; executor unic-sonnet) 2026-10-08
+RERUN (repo root): node --test landing+milestoneProtocol 24/24 pass; --help exit 0; yarn parity trio 38/38; cmp helper twins 0; cmp twins of 2 agents + 2 commands 0.
+RED: C97-009-red.log shows real 0/23 with assertion/ERR_ASSERTION + module-not-found; case 0 asserts baseline loss in real repo (genuine). Original root causes: 1 (no base-relative final snapshot contract).
+PROBES (disposable /tmp git repos): receipt in target dir -> exit2 no mutation; receipt in source -> exit2 none written; scope drift -> exit2, dest untouched, no receipt; good landing (modify/untracked/symlink) exit0, source untouched; second landing into the now-dirty destination -> exit2 destination-dirty (see F1). No --force/-D in helper (only fs.rmSync force on own temp files).
+F1 (important): handoff-fullstack.md:~470-510 & handoff-implement.md 3c land each task right after it reports; helper refuses any tracked modification in destination, but the only commit is at 3d (wave end). Second+ task in a wave is refused destination-dirty. Docs must add a checkpoint commit of landed paths (and receipt stays outside) after each exit-0 landing, before the next, or serialize.
+F2 (minor): fr003 +668% explanation honest (baseline 35ms was fast because it landed an incomplete result; 270ms single run) - ACCEPTED.
+Out of scope per task: --force/-D in final-gate/handoff-clear (C97-010).

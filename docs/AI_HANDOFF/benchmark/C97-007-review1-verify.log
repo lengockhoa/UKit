@@ -54,3 +54,8 @@ Multi-line (heredoc, newline-separated, continuation) cases: old=2 new=2 unchang
 Unchanged-blocked (ok): ls && cp, $(cp), echo "$(cp)", backtick, env FOO=1 cp, sudo cp, /bin/cp, {mv;}, (mv), if..then mv, a=1 mv, ls 2>/dev/null|cp, rm, tee, redirects.
 FALSE-NEGATIVE REGRESSIONS (real writers now exit 0): bash -c/sh -c/zsh -c/bash -lc/eval "cp.."; quoted/escaped verb "cp" 'cp' TRUE FIXES: grep cp, echo 'cp a b', echo "cp a b", echo '$(cp)', cat docs/rm.md, git log --grep mv, ls 2>/dev/null||true, cat a >/dev/null&echo, cp-r. New catches: find -delete, sed -ni/-n -i/-E -i/-e..-i/--in-place[=x], unlink.
 Still missed (old too): gsed -i.
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: unic-opus (executor unic-sonnet)
+VERIFICATION_RERUN: PASS (29/29, cmp exit 0, RED real)
+ROOT_CAUSES: 2 independent (destination boundary; command-position anchoring). Writer coverage (sed --in-place/unlink/find -delete) is the same single regex change as command-position, so not an independent third root.
+REQUIRED FIXES (false-negative regressions, handoff-model-guard.sh SHELL_WRITE_WRITER_RE/CMD_POS/sanitizeCommand): bash/sh/zsh -c and eval bodies; quoted/escaped verb ("cp", 'cp', \cp); env -i/-u, sudo -u/-n, nice, timeout N, doas, busybox wrappers; xargs/find -exec writer args; git mv / git rm. Add negative-control fixtures for each class. Optional: gsed -i (missed before and after).

@@ -1,0 +1,36 @@
+# tests 11
+# pass 11
+# fail 0
+ Test Files  1 passed (1)
+      Tests  28 passed (28)
+cmp1=0
+cmp2=0
+# pass 8
+# fail 0
+# pass 8
+# fail 0
+# pass 8
+# fail 0
+200:    sessionId: null,
+222:      opts.sessionId = argv[i + 1];
+553:function hasLiveAnalyzedReceipt(markerDir, now) {
+556:    names = fs.readdirSync(markerDir);
+563:      const mtimeMs = fs.statSync(path.join(markerDir, name)).mtimeMs;
+590:function emitNoImage(scanned, sessionId, opts) {
+596:    console.log(JSON.stringify({ imageCount: 0, sessionId, images: [] }));
+616:  const sessionId = opts.sessionId
+625:      emitNoImage(scannedNames, sessionId, opts);
+630:      printResult(opts, { imageCount: 0, sessionId, images: [] });
+637:  const markerDir = path.join(outDir, sessionId);
+644:  const isAlreadyAnalyzed = (sha) => fs.existsSync(path.join(markerDir, `analyzed-${sha}.json`));
+661:    printResult(opts, { imageCount: selected.length + refs.length, sessionId, images: [], alreadyAnalyzed });
+668:        fs.mkdirSync(markerDir, { recursive: true });
+670:        process.stderr.write(`extract-image: failed to create marker dir ${markerDir}: ${err.message}\n`);
+671:        printResult(opts, { imageCount: 0, sessionId, images: [] });
+715:      const markerPath = path.join(markerDir, `pending-${entry.sha}.json`);
+738:        { sha: img.sha, mediaType: img.mediaType, ts: Date.now(), sessionId },
+748:          sessionId,
+763:      sessionId,
+779:      printResult(opts, { imageCount: 0, sessionId, images: [] });
+812:  printResult(opts, { imageCount: images.length, sessionId, images });
+VERDICT: APPROVED-WITH-MINOR | REVIEWER_MODEL: unic-opus | EXECUTOR_MODEL: unic-sonnet | blocking root causes: 0 | minor root causes: 1 (no-session markerDir fallback asymmetry, out of scope; double read of marker is cosmetic)
