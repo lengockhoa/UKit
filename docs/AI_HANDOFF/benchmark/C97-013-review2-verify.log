@@ -1,0 +1,51 @@
+yarn run v1.22.22
+$ vitest run tests/hooks/c97DecisionAppendConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/index/indexCoreParity.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+stderr | tests/index/indexCoreParity.test.js > index-core mirror parity: artifact integrity (C92-B) > names the artifactItemCounts mismatch on the mirror full-rebuild summary too
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 1, actual 2) — falling back to full rebuild
+
+ ✓ tests/index/indexCoreParity.test.js (28 tests) 577ms
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit impact analysis ended without a mutation. A completed impact map with no warranted change is valid; report the findings and whether a follow-up edit is needed. Do not claim any fix without write and verification evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit investigation ended without a mutation. A clean audit is valid; report whether no actionable defect was found or a concrete blocker remains. Do not claim a bug was fixed without write and verification evidence.
+[ukit-completion] UKit completion gate: missing verification-evidence. This mode does not auto-continue; tell the user what is unfinished.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit continuation cap reached with missing evidence: write-evidence, verification-evidence.
+[ukit-completion] UKit stopped automatic recovery: write denied
+[ukit-completion] UKit completion gate: this route carries no completion evidence to verify, so the stop released without checking unfinished work. Send the task again in a new message to re-route it with a completion contract.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: write-evidence, verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: write-evidence, verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+[ukit-completion] UKit vibecode liveness breaker: 20 continuations produced no new verifiable progress (missing evidence: verification-evidence). Stop and tell the user what is unfinished; do not keep continuing without new evidence.
+ ✓ tests/hooks/executionLedgerCli.test.js (98 tests) 8639ms
+   ✓ ledger lock waits stay under the hook child budget > journals evidence fail-closed inside 4s when the lock is held, then reconciles on the next acquired lock 1233ms
+   ✓ vibecode liveness circuit breaker (CLI end to end) > an evidence-free vibecode loop gets the final notice, then a loud capped release 671ms
+   ✓ vibecode liveness circuit breaker (CLI end to end) > a rotating replay loop across more than MAX_RECEIPTS targets still trips the breaker 2469ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js (10 tests) 8998ms
+   ✓ C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 2006ms
+   ✓ C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4053ms
+   ✓ C97-013 decision append concurrency > recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers) 543ms
+   ✓ C97-013 decision append concurrency > error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound 2022ms
+
+ Test Files  3 passed (3)
+      Tests  136 passed (136)
+   Start at  02:16:32
+   Duration  9.25s (transform 290ms, setup 0ms, collect 394ms, tests 18.21s, environment 0ms, prepare 99ms)
+
+Done in 9.80s.
+
+TEST_EXIT=0
+CMP_EXIT=0
+PAUSED_LIVE_RECLAIM_PROBE {"results":[{"appended":true,"path":"/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/c97-review2-8Jtrwa/.ukit/storage/decisions.tsv"},{"appended":true,"path":"/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/c97-review2-8Jtrwa/.ukit/storage/decisions.tsv"}],"liveOwnerRenamed":{"pid":55177,"token":"55177-muyhojnn-3688e08f43c9","ts":1791400628893},"renameCalls":2,"tsv":"ts\tphase\tdecision\twhy\tevidence\tresult\n2026-10-07T19:17:08.866Z\t\tA\t\t\t\nts\tphase\tdecision\twhy\tevidence\tresult\n2026-10-07T19:17:08.867Z\t\tB\t\t\t\n"}
+
+VERDICT: CHANGES-REQUESTED
+REVIEWER_MODEL: unic-opus; EXECUTOR_MODEL: unic-sonnet; DISTINCT_ORIGINAL_ROOT_COUNT: 1
+Prior persistent rename failure resolved: new bounded regression passes. Fresh 136-test canonical verification and cmp passed.
+IMPORTANT: template_project/.claude/ukit/runtime/execution-ledger.mjs:3127-3129 — reclaim .claim is stolen based solely on age without a pid/token record. A live reclaimer paused longer than 30s can lose its claim; a second reclaimer validates the same stale generation, then both execute rename and one detaches the fresh live successor. Review probe represents that pause by aging .claim with utimes while parking the first rename: both appended:true, two TSV headers, captured live successor token (see PAUSED_LIVE_RECLAIM_PROBE above). Removing the claim merely because mtime is old violates the no-live/ambiguous-steal requirement. Preserve fail-closed claim ownership: do not auto-remove ambiguous/live claims, use ownership-safe release, and test delayed live claim and concurrent stale-claim recovery. Age alone is not evidence of dead owner.
+No product/INDEX/RUN edits.

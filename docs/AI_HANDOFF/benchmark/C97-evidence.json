@@ -684,7 +684,7 @@
         "logPath": "docs/AI_HANDOFF/benchmark/C97-012-red.log"
       },
       "review": "C97-012-review1-verify.log APPROVED-WITH-MINOR",
-      "commit": "aaa42d04"
+      "commit": "70d66507"
     },
     {
       "candidateId": "C97-LAND-001",
@@ -695,7 +695,7 @@
         "logPath": "docs/AI_HANDOFF/benchmark/C97-009-red.log"
       },
       "review": "C97-009-review1-verify.log APPROVED-WITH-MINOR (F1 checkpoint-commit prose fixed)",
-      "commit": "aaa42d04+758b3b81"
+      "commit": "70d66507+758b3b81"
     }
   ],
   "queuedModules": [
