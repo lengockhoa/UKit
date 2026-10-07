@@ -83,5 +83,8 @@ Known gaps: no RED or native live-host evidence yet (executors must produce it);
 2. Applied: synthetic budget-exhausted result denotes scheduled-but-unexecuted step, not an attempted child. Added deterministic TASK-C97-002 pre-launch budget fixture with exit 2, accurate kind, no undefined and no sentinel execution; aligned SPEC/PLAN.
 RULES:201 mandatory wave-boundary full yarn test remains once by orchestrator; no per-executor broad suite. No product edits or RED/GREEN claims. Ready for second independent plan review.
 
+### Round 2 — 2026-10-07 · independent reviewer unic-opus · Approved
+Both advisory-mode and scheduled-but-unattempted budget contracts resolved. No remaining blocking planning findings; approval covers module 1 only, not implementation or shipping.
+
 ## Planner Report
 PLANNER_MODEL: unic-opus

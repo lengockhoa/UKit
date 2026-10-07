@@ -3,9 +3,9 @@ Goal: Autonomously reproduce, fix, independently review and ship distinct real c
 Base: main
 BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
 Cycle: C97
-Phase: plan_review
-Cursor: C97 module 1 Round1 revision complete — advisory config/env and synthetic-unattempted budget coverage corrected; contract checks and git diff --check PASS; Round2 independent review requested; no implementation or RED evidence yet
-Next: Second independent Opus code-reviewer REVIEW_TARGET_TYPE=plan reviews canonical SPEC/PLAN/tasks after Round1 advisory and synthetic-budget corrections. Coordinator dispatches two disjoint Sonnet executors only after review; mandatory wave full yarn test runs once. Automatically expand module 2 after reviewed safe landing and continue remaining modules through shipping; no user invocation or session model switch required.
+Phase: I3
+Cursor: C97 module 1 plan Approved Round2 — dispatching two disjoint Sonnet TDD executors from approved checkpoint; no RED/GREEN yet
+Next: Execute TASK-C97-001 and TASK-C97-002 in task-owned worktrees, actual RED then minimal fix GREEN and targeted verification; safely land complete base-relative changes before independent Opus review and once-per-wave full test. Automatically expand module 2 and continue all queued modules through shipping.
 ExitPredicate: all(index:all-done, git:clean)
 MaxParallelAgents: 2
 QuietScans: 0/2
