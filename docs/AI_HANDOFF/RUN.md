@@ -3,9 +3,9 @@ Goal: Autonomously reproduce, fix, independently review and ship distinct real c
 Base: main
 BaseSHA: f0d4c08f03aadb79b09ac62ef0838446357bf6dd
 Cycle: C97
-Phase: R1
-Cursor: C97 module 1 — independent review001 rerun77 passed but requests containment regression fix; executor001 fix round1 running; review002 pending; wave test exit1 (7430/7435), STATUS maintenance verified, validator repair planning
-Next: Collect fix001 and review002; plan/review/execute TASK-C97-003 rendered-surface worktree traversal repair without deleting worktrees. Re-review actual fixes and reverify wave failures, merge independently confirmed ledger, then expand module2 and continue all queued modules through shipping.
+Phase: R4.5
+Cursor: C97 module1 — 002 independently approved, confirmed count1; 001 containment fix round1 and independently approved-plan003 validator TDD executor running; STATUS targeted18 tests green; full wave failed7430/7435 evidence preserved
+Next: Collect executor001 fix1 and executor003 patches, safely land complete base-relative changes and independent Opus re-review/reruns. Reverify wave once after both repairs, then expand module2 automatically and continue all queued modules through shipping.
 ExitPredicate: all(index:all-done, git:clean)
 MaxParallelAgents: 2
 QuietScans: 0/2
