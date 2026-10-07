@@ -1,0 +1,27 @@
+{
+  "cycle": "C97",
+  "module": 3,
+  "disposition": "candidate-only",
+  "countedDistinctBugs": 0,
+  "method": "Real hook verdict in task-owned disposable project; patch is input only, no edit applied; hunk content resembling header is not a target.",
+  "observations": [
+    {
+      "id": "control",
+      "exitCode": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "id": "deleted-content-header",
+      "exitCode": 2,
+      "stdout": "{\"systemMessage\":\"UKit handoff model-tier guard refused this action: handoff-create is planning-only: deny-exec-surface path 'src/not-a-target.js' is not editable here. Write docs/tests only, or run /ukit:handoff-fullstack (or start a new session) to change source.\"}\n",
+      "stderr": "BLOCKED (handoff model-tier guard): handoff-create is planning-only: deny-exec-surface path 'src/not-a-target.js' is not editable here. Write docs/tests only, or run /ukit:handoff-fullstack (or start a new session) to change source.\n"
+    },
+    {
+      "id": "added-content-header",
+      "exitCode": 2,
+      "stdout": "{\"systemMessage\":\"UKit handoff model-tier guard refused this action: handoff-create is planning-only: deny-exec-surface path 'src/not-a-target.js' is not editable here. Write docs/tests only, or run /ukit:handoff-fullstack (or start a new session) to change source.\"}\n",
+      "stderr": "BLOCKED (handoff model-tier guard): handoff-create is planning-only: deny-exec-surface path 'src/not-a-target.js' is not editable here. Write docs/tests only, or run /ukit:handoff-fullstack (or start a new session) to change source.\n"
+    }
+  ]
+}
