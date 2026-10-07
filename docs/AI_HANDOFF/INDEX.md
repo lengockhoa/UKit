@@ -18,6 +18,8 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | TASK-C97-012 | Idempotent unread image pending | approved | none | c97-executor-012 |
 | TASK-C97-013 | Concurrent decision header race | changes_requested | TASK-C97-012 | c97-executor-013 |
 | TASK-C97-014 | Isolate child raw-output compact pressure | ready | none | - |
+| TASK-C97-016 | Installed runtime and all-engine integration evidence | ready | TASK-C97-004–014 | - |
+| TASK-C97-017 | Version, docs sync and mandatory ship chain | ready | TASK-C97-016 | - |
 | MODULE-C97-04 | Complete base-relative copy-back and safe cleanup | queued | none | - |
 | MODULE-C97-05 | Context/vision/router measured noise audit | queued | none | - |
 | MODULE-C97-06 | Consolidated engines/install integration and mandatory shipping | queued | none | - |
