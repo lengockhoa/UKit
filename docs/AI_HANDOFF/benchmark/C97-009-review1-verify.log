@@ -5,3 +5,4 @@ PROBES (disposable /tmp git repos): receipt in target dir -> exit2 no mutation; 
 F1 (important): handoff-fullstack.md:~470-510 & handoff-implement.md 3c land each task right after it reports; helper refuses any tracked modification in destination, but the only commit is at 3d (wave end). Second+ task in a wave is refused destination-dirty. Docs must add a checkpoint commit of landed paths (and receipt stays outside) after each exit-0 landing, before the next, or serialize.
 F2 (minor): fr003 +668% explanation honest (baseline 35ms was fast because it landed an incomplete result; 270ms single run) - ACCEPTED.
 Out of scope per task: --force/-D in final-gate/handoff-clear (C97-010).
+VERDICT: APPROVED-WITH-MINOR (F1 addressed in 758b3b81: both templates add checkpoint commit after each exit-0 landing; rerun 24/24 + parity pass). Minor: checkpoint line is a doc sample with <landed paths> placeholder, untested.
