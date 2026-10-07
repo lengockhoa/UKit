@@ -108,11 +108,20 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
   // escapes and root-as-file get a structured block instead of an unhandled
   // crash that killed the whole fail-closed chain. Lexical only — symlink
   // expansion must never widen authority.
+  // Fix1 (review round 1): containment is SEGMENT-aware. String prefix
+  // matching (`startsWith('..')`) also caught internal dot-prefixed names
+  // whose first path segment starts with `..` (e.g. a project-root-level
+  // `..internal.mjs`), scoping real in-project files out of the check. An
+  // escape is a `..` PATH SEGMENT — the whole relative path or its first
+  // segment — never a leading-dot filename.
   const root = path.resolve(projectRoot || process.cwd());
   const rawPath = String(filePath).trim();
   const candidate = path.isAbsolute(rawPath) ? path.resolve(rawPath) : path.resolve(root, rawPath);
   const candidateRelative = path.relative(root, candidate);
-  if (!candidateRelative || candidateRelative.startsWith('..') || path.isAbsolute(candidateRelative)) {
+  const escapesRoot = candidateRelative === '..'
+    || candidateRelative.startsWith(`..${path.sep}`)
+    || path.isAbsolute(candidateRelative);
+  if (!candidateRelative || escapesRoot) {
     if (!path.isAbsolute(rawPath) || !candidateRelative) {
       return {
         status: 'blocked',
@@ -123,7 +132,21 @@ export async function checkStaleSpec({ projectRoot = process.cwd(), payload = {}
     }
     return { status: 'skipped', reason: 'outside-project', file: rawPath };
   }
-  const resolved = resolveProjectFile(projectRoot, filePath);
+  // The unchanged strict resolver still refuses first-segment dot-names
+  // (its own `startsWith('..')` contract). Keep that refusal — it is the
+  // resolver's safety contract — but surface it as the structured block
+  // instead of the unhandled-crash class this checker used to die from.
+  let resolved;
+  try {
+    resolved = resolveProjectFile(projectRoot, filePath);
+  } catch (error) {
+    return {
+      status: 'blocked',
+      code: 'invalid-project-target',
+      message: `BLOCKED: project resolver refused target '${filePath}' (invalid-project-target): ${error?.message || error}. Use a normal in-project path whose segments do not start with '..'.`,
+      file: rawPath,
+    };
+  }
   const exists = await withTransientFsRetry(
     () => probeExists(resolved.absolute),
     { deadlineMs: TRANSIENT_READ_DEADLINE_MS },

@@ -1,0 +1,27 @@
+yarn run v1.22.22
+$ vitest run tests/index/c97ExternalSpecPaths.test.js tests/hooks/c97ExternalSpecChain.test.js tests/index/c91SpecGuards.test.js tests/hooks/safePatchProtocol.test.js tests/hooks/transientFsRetry.test.js tests/index/indexCoreParity.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+ ✓ tests/index/c97ExternalSpecPaths.test.js (13 tests) 495ms
+stderr | tests/index/indexCoreParity.test.js > index-core mirror parity: artifact integrity (C92-B) > names the artifactItemCounts mismatch on the mirror full-rebuild summary too
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 1, actual 2) — falling back to full rebuild
+
+ ✓ tests/index/indexCoreParity.test.js (28 tests) 858ms
+   ✓ index-core mirror parity: discovery snapshot reuse > costs the runtime mirror two Git invocations for a changed-source refresh too 430ms
+ ✓ tests/hooks/safePatchProtocol.test.js (20 tests) 1617ms
+   ✓ safe patch protocol helpers > stale-spec guard blocks stale and ambiguous old_string edits in shared-risk files 326ms
+ ✓ tests/hooks/transientFsRetry.test.js (8 tests) 98ms
+ ✓ tests/hooks/c97ExternalSpecChain.test.js (7 tests) 1596ms
+   ✓ C97 external target through the installed-shape hook chain > case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0 688ms
+ ✓ tests/index/c91SpecGuards.test.js (6 tests) 9ms
+
+ Test Files  6 passed (6)
+      Tests  82 passed (82)
+   Start at  23:10:32
+   Duration  2.66s (transform 213ms, setup 0ms, collect 418ms, tests 4.67s, environment 1ms, prepare 175ms)
+
+Done in 3.09s.
+cwd=/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+test_exit=0
+cmp_exit=0

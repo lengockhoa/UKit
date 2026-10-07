@@ -198,6 +198,101 @@ describe('C97 stale-spec checker external path scoping (FR-001)', () => {
   });
 });
 
+describe('C97 fix1: segment-aware containment for dot-prefixed internal names', () => {
+  it('case f1-a (RED regression): absolute internal ..internal.mjs is NOT scoped outside-project', async () => {
+    // Reviewer round-1 repro shape: dot-prefixed name as the FIRST path
+    // segment (project-root level file) addressed by absolute path.
+    // `startsWith('..')` string matching treated it as an escape and scoped it
+    // OUT of the check (missing anchor exited 0 while a normally-named control
+    // exited 2). Expected: still inside the project → the unchanged strict
+    // resolver refuses the dot-name → structured block.
+    const dotNameTarget = path.join(tmpDir, '..internal.mjs');
+    const filler = Array.from({ length: 216 }, (_, i) => `// filler line ${i} — ${'x'.repeat(950)}`).join('\n') + '\n';
+    await fs.writeFile(dotNameTarget, filler, 'utf8'); // ~216 KB, mirrors reviewer fixture
+
+    const result = await checkStaleSpec({
+      projectRoot: tmpDir,
+      payload: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: dotNameTarget,
+          old_string: 'const missing anchor c97 = 0;',
+          new_string: 'const missing anchor c97 = 1;',
+        },
+      },
+    });
+
+    expect(result.status).not.toBe('skipped');
+    expect(result.status).toBe('blocked');
+    expect(result.code).toBe('invalid-project-target');
+    expect(await fs.readFile(dotNameTarget, 'utf8')).toBe(filler);
+  });
+
+  it('case f1-b (control): same-size normally-named internal file keeps stale-spec refusal', async () => {
+    const controlTarget = path.join(tmpDir, '.claude', 'ukit', 'index', 'internal-normal.mjs');
+    await fs.mkdir(path.dirname(controlTarget), { recursive: true });
+    const filler = Array.from({ length: 216 }, (_, i) => `// filler line ${i} — ${'x'.repeat(950)}`).join('\n') + '\n';
+    await fs.writeFile(controlTarget, filler, 'utf8');
+
+    const result = await checkStaleSpec({
+      projectRoot: tmpDir,
+      payload: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: controlTarget,
+          old_string: 'const missing anchor c97 = 0;',
+          new_string: 'const missing anchor c97 = 1;',
+        },
+      },
+    });
+    expect(result.status).toBe('blocked');
+    expect(result.code).toBe('stale-spec');
+  });
+
+  it('case f1-c: relative internal dot-prefixed name stays a structured block (never a skip)', async () => {
+    await fs.mkdir(path.join(tmpDir, '.claude', 'ukit', 'index'), { recursive: true });
+    const result = await checkStaleSpec({
+      projectRoot: tmpDir,
+      payload: {
+        tool_name: 'Edit',
+        tool_input: {
+          file_path: '..internal.mjs',
+          old_string: 'a',
+          new_string: 'b',
+        },
+      },
+    });
+    expect(result.status).toBe('blocked');
+    expect(result.code).toBe('invalid-project-target');
+  });
+
+  it('case f1-d (guard): true sibling traversal and dot-named sibling dirs still escape', async () => {
+    const hiddenSiblingPlan = path.join(siblingDir, '.hidden-dir', 'host-plan.md');
+    await fs.mkdir(path.dirname(hiddenSiblingPlan), { recursive: true });
+    await fs.writeFile(hiddenSiblingPlan, '# disposable sibling fixture\n', 'utf8');
+
+    const absoluteSibling = await checkStaleSpec({
+      projectRoot: tmpDir,
+      payload: {
+        tool_name: 'Edit',
+        tool_input: { file_path: hiddenSiblingPlan, old_string: 'a', new_string: 'b' },
+      },
+    });
+    expect(absoluteSibling.status).toBe('skipped');
+    expect(absoluteSibling.reason).toBe('outside-project');
+
+    const relativeSibling = await checkStaleSpec({
+      projectRoot: tmpDir,
+      payload: {
+        tool_name: 'Edit',
+        tool_input: { file_path: '../nested/host-plan.md', old_string: 'a', new_string: 'b' },
+      },
+    });
+    expect(relativeSibling.status).toBe('blocked');
+    expect(relativeSibling.code).toBe('invalid-project-target');
+  });
+});
+
 describe('C97 stale-spec twin parity (FR-003)', { timeout: 120_000 }, () => {
   let installedRoot;
 

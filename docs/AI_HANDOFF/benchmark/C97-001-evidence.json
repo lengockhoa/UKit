@@ -1,6 +1,6 @@
 {
   "candidateId": "TASK-C97-001",
-  "disposition": "candidate",
+  "disposition": "confirmed",
   "rootCause": "checkStaleSpec (template_project/.claude/ukit/index/stale-spec-check.mjs:102) called the shared resolver resolveProjectFile() uncaught. The resolver (template_project/.claude/ukit/runtime/safe-patch-core.mjs:66-79) throws Error('Path escapes project root: <path>') for any target whose lexical path.relative(root, absolute) is empty or starts with '..' — which covers (a) absolute paths strictly outside projectRoot, (b) relative '../' traversal, and (c) the project root itself as file_path. For host-proposed external absolute Edit/Write targets the throw escaped checkStaleSpec, main().catch() printed '[ukit-safe-patch] ERROR: Path escapes project root' + a crash systemMessage and exited 1; stale-spec-guard.sh is fail-closed, so the hook chain stopped at this gate and later gates never ran. Root cause is the missing containment classification at the checker boundary, NOT the resolver (its strict contract is intentionally unchanged) and NOT the fail-closed runner decision.",
   "baseSha": "4bd4928d",
   "fixture": "Disposable temp fixtures only: (1) external-absolute-existing = <os.tmpdir>/ukit-c97-bench-sib-*/host-plan.md, an existing file in a sibling temp dir, addressed by absolute path from a separate disposable project root; (2) relative-traversal = '../host-plan.md'. Never the denied real external host-plan path; no real host plan was read or written.",
@@ -19,7 +19,54 @@
     "logPath": "docs/AI_HANDOFF/benchmark/C97-001-verify.log",
     "excerpt": "Test Files 6 passed (6); Tests 77 passed (77); CMP EXIT=0 TWINS BYTE-IDENTICAL."
   },
-  "review": null,
+  "review": {
+    "reviewerModel": "unic-opus",
+    "executorModel": "unic-sonnet",
+    "verdict": "approved",
+    "round": 2,
+    "exitCode": 0,
+    "result": "Canonical exact task net 82/82; cmp exit 0; fix1 five matched measurements validated",
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-001-review2-verify.log",
+    "notes": "One original uncaught-resolver baseline defect confirmed; introduced containment regression closed, not a separate count. Fixture-only evidence. Full wave/release pending."
+  },
+  "fix1": {
+    "candidateId": "TASK-C97-001-fix1",
+    "disposition": "candidate",
+    "dispositionNote": "Candidate until the independent reviewer accepts fix round 1 (coordinator instruction); not counted as confirmed.",
+    "rootCause": "Reviewer round 1 (unic-opus): the round-0 containment classification used string prefix matching — candidateRelative.startsWith('..') — which also matched internal files whose FIRST path segment starts with '..' (e.g. a project-root-level '..internal.mjs' addressed by absolute path). Such real in-project files were scoped out of the check entirely (status skipped/outside-project → wrapper exit 0), demonstrated by the reviewer with a 216 KB internal file whose missing anchor exited 0 while a normally-named control exited 2.",
+    "baseSha": "6b73aa09",
+    "fixture": "Disposable temp fixtures only: project-root-level '..internal.mjs' (~216 KB filler, mirrors reviewer repro) addressed by absolute path from a separate disposable project root, plus a nested normally-named strict control, relative '..internal.mjs', and true sibling traversal guards (dot-named sibling dir included).",
+    "expected": "Absolute internal first-segment dot-name must NOT be scoped outside-project; the unchanged strict resolver refuses first-segment dot-names, so the checker must return the structured blocked result {status:'blocked', code:'invalid-project-target'} (wrapper exit 2 enforcing) instead of a skip or a crash; true sibling escapes keep skipped/outside-project (absolute) and blocked/invalid-project-target (relative); all round-0 behaviors and advisory contracts unchanged.",
+    "actual": "Before fix1 (RED): API case got status 'skipped' (outside-project) for the absolute internal dot-name; wrapper case exited 0 instead of 2. After fix1 (GREEN): segment-aware containment (escape = '..' whole path or '..' first segment, or absolute relative-path) classifies the dot-name as internal; the unchanged resolver's refusal of the dot-name is caught at the checker boundary into the structured blocked result (exit 2 enforcing); all previous outcomes preserved; 82/82 tests pass; twins byte-identical (cmp exit 0).",
+    "red": {
+      "command": "vitest run tests/index/c97ExternalSpecPaths.test.js tests/hooks/c97ExternalSpecChain.test.js",
+      "exitCode": 1,
+      "logPath": "docs/AI_HANDOFF/benchmark/C97-001-fix1-red.log",
+      "excerpt": "case f1-a: expected 'skipped' not to be 'skipped' (absolute internal ..internal.mjs was scoped outside-project); case f1-e: expected +0 to be 2 (wrapper exit 0 instead of structured block). Tests 2 failed | 18 passed (20)."
+    },
+    "green": {
+      "command": "vitest run tests/index/c97ExternalSpecPaths.test.js tests/hooks/c97ExternalSpecChain.test.js tests/index/c91SpecGuards.test.js tests/hooks/safePatchProtocol.test.js tests/hooks/transientFsRetry.test.js tests/index/indexCoreParity.test.js ; cmp template_project/.claude/ukit/index/stale-spec-check.mjs .claude/ukit/index/stale-spec-check.mjs",
+      "exitCode": 0,
+      "logPath": "docs/AI_HANDOFF/benchmark/C97-001-fix1-verify.log",
+      "excerpt": "Test Files 6 passed (6); Tests 82 passed (82); CMP=0 twins byte-identical."
+    },
+    "measurements": {
+      "samples": "docs/AI_HANDOFF/benchmark/C97-001-fix1-baseline-samples.json (before = HEAD 6b73aa09 checker content, git-extracted, staged with runtime deps) and docs/AI_HANDOFF/benchmark/C97-001-fix1-fixed-samples.json (after); 5 matched samples per fixture; harness C97-001-measure.mjs extended with the internal-dot-name-absolute fixture row (declared execution-artifact edit).",
+      "evidenceClass": "fixture",
+      "summary": [
+        { "fixture": "external-absolute-existing", "before": { "exitCodes": [0, 0, 0, 0, 0], "medianElapsedMs": 25.693 }, "after": { "exitCodes": [0, 0, 0, 0, 0], "medianElapsedMs": 25.101 }, "medianMsDelta": -0.592 },
+        { "fixture": "relative-traversal", "before": { "exitCodes": [2, 2, 2, 2, 2], "medianElapsedMs": 25.08 }, "after": { "exitCodes": [2, 2, 2, 2, 2], "medianElapsedMs": 24.314 }, "medianMsDelta": -0.766 },
+        { "fixture": "internal-dot-name-absolute", "before": { "exitCodes": [0, 0, 0, 0, 0], "medianElapsedMs": 24.978, "medianStdoutBytes": 0, "medianStderrBytes": 0 }, "after": { "exitCodes": [2, 2, 2, 2, 2], "medianElapsedMs": 25.866, "medianStdoutBytes": 385, "medianStderrBytes": 365 }, "medianMsDelta": 0.888, "percentDelta": 3.6, "regressionClauseTriggered": false }
+      ],
+      "byteCountExplanation": "The dot-name fixture gains the structured blocking systemMessage (385 B stdout) + BLOCKED stderr (365 B) with enforcing exit 2 — the designed skip→structured-block replacement closing the reviewer's hole. No >10% AND >20ms median regression (+3.6%, +0.888ms); no safety gate weakened."
+    },
+    "executionArtifacts": [
+      "docs/AI_HANDOFF/benchmark/C97-001-fix1-red.log",
+      "docs/AI_HANDOFF/benchmark/C97-001-fix1-verify.log",
+      "docs/AI_HANDOFF/benchmark/C97-001-fix1-baseline-samples.json",
+      "docs/AI_HANDOFF/benchmark/C97-001-fix1-fixed-samples.json"
+    ]
+  },
   "measurements": {
     "method": "docs/AI_HANDOFF/benchmark/C97-001-measure.mjs — identical stdin payload per fixture, checker subprocess spawned 5x per fixture per phase (before = pre-fix content extracted from git 4519ae9d and staged with its runtime deps; after = fixed template twin). Per sample: exit code, elapsed ms (spawn-to-exit wall), stdout/stderr UTF-8 byte counts. Raw samples: C97-001-baseline-samples.json and C97-001-fixed-samples.json.",
     "evidenceClass": "fixture",

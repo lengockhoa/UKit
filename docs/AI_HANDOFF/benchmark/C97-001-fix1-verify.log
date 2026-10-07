@@ -1,0 +1,20 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a5a7f04765cb4c899
+
+ ✓ tests/index/c97ExternalSpecPaths.test.js (13 tests) 419ms
+stderr | tests/index/indexCoreParity.test.js > index-core mirror parity: artifact integrity (C92-B) > names the artifactItemCounts mismatch on the mirror full-rebuild summary too
+[index] incremental refresh rejected: meta.artifactItemCounts artifact-item-counts-mismatch (files.json: recorded 1, actual 2) — falling back to full rebuild
+
+ ✓ tests/index/indexCoreParity.test.js (28 tests) 792ms
+   ✓ index-core mirror parity: discovery snapshot reuse > costs the runtime mirror two Git invocations for a changed-source refresh too 410ms
+ ✓ tests/hooks/safePatchProtocol.test.js (20 tests) 1531ms
+ ✓ tests/hooks/transientFsRetry.test.js (8 tests) 131ms
+ ✓ tests/hooks/c97ExternalSpecChain.test.js (7 tests) 1373ms
+   ✓ C97 external target through the installed-shape hook chain > case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0 492ms
+ ✓ tests/index/c91SpecGuards.test.js (6 tests) 9ms
+
+ Test Files  6 passed (6)
+      Tests  82 passed (82)
+   Start at  23:03:43
+   Duration  2.27s (transform 153ms, setup 0ms, collect 314ms, tests 4.25s, environment 0ms, prepare 139ms)
+

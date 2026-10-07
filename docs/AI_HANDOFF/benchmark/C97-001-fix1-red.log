@@ -1,0 +1,49 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a5a7f04765cb4c899
+
+ ❯ tests/index/c97ExternalSpecPaths.test.js (13 tests | 1 failed) 381ms
+   × C97 fix1: segment-aware containment for dot-prefixed internal names > case f1-a (RED regression): absolute internal ..internal.mjs is NOT scoped outside-project 4ms
+     → expected 'skipped' not to be 'skipped' // Object.is equality
+ ❯ tests/hooks/c97ExternalSpecChain.test.js (7 tests | 1 failed) 1562ms
+   ✓ C97 external target through the installed-shape hook chain > case 2 (regression): external absolute target skips the guard, sentinel gate executes, chain exits 0 649ms
+   × C97 external target through the installed-shape hook chain > case f1-e (RED regression): absolute internal ..internal.mjs is not scoped out of the wrapper — structured exit 2 140ms
+     → expected +0 to be 2 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97ExternalSpecChain.test.js > C97 external target through the installed-shape hook chain > case f1-e (RED regression): absolute internal ..internal.mjs is not scoped out of the wrapper — structured exit 2
+AssertionError: expected +0 to be 2 // Object.is equality
+
+- Expected
++ Received
+
+- 2
++ 0
+
+ ❯ tests/hooks/c97ExternalSpecChain.test.js:226:27
+    224|       },
+    225|     });
+    226|     expect(result.status).toBe(2);
+       |                           ^
+    227|     expect(result.stderr).toContain('invalid-project-target');
+    228|     expect(result.stdout).toContain('systemMessage');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/index/c97ExternalSpecPaths.test.js > C97 fix1: segment-aware containment for dot-prefixed internal names > case f1-a (RED regression): absolute internal ..internal.mjs is NOT scoped outside-project
+AssertionError: expected 'skipped' not to be 'skipped' // Object.is equality
+ ❯ tests/index/c97ExternalSpecPaths.test.js:225:31
+    223|     });
+    224| 
+    225|     expect(result.status).not.toBe('skipped');
+       |                               ^
+    226|     expect(result.status).toBe('blocked');
+    227|     expect(result.code).toBe('invalid-project-target');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  2 failed (2)
+      Tests  2 failed | 18 passed (20)
+   Start at  23:02:57
+   Duration  1.71s (transform 77ms, setup 0ms, collect 139ms, tests 1.94s, environment 0ms, prepare 52ms)
+

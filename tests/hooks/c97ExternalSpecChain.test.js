@@ -208,6 +208,26 @@ describe('C97 external target through the installed-shape hook chain', () => {
     expect(result.stdout).not.toContain('systemMessage');
   });
 
+  it('case f1-e (RED regression): absolute internal ..internal.mjs is not scoped out of the wrapper — structured exit 2', async () => {
+    // Root-level dot-name = first path segment — the reviewer's repro shape.
+    const dotNameTarget = path.join(projectDir, '..internal.mjs');
+    const filler = Array.from({ length: 216 }, (_, i) => `// filler line ${i} — ${'x'.repeat(950)}`).join('\n') + '\n';
+    await fs.writeFile(dotNameTarget, filler, 'utf8');
+    const guard = path.join(projectDir, '.claude', 'hooks', 'stale-spec-guard.sh');
+
+    const result = runHook(guard, {
+      tool_name: 'Edit',
+      tool_input: {
+        file_path: dotNameTarget,
+        old_string: 'const missing anchor c97 = 0;',
+        new_string: 'const missing anchor c97 = 1;',
+      },
+    });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('invalid-project-target');
+    expect(result.stdout).toContain('systemMessage');
+  });
+
   it('case 5 (regression/security): internal stale anchor still blocks with exit 2 through the wrapper', async () => {
     const target = path.join(projectDir, '.claude', 'ukit', 'index', 'worker.mjs');
     await fs.mkdir(path.dirname(target), { recursive: true });

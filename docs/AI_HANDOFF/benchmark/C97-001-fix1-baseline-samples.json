@@ -1,0 +1,181 @@
+{
+  "label": "fix1-baseline-pre-fix1",
+  "command": "node /tmp/c97-fix1-stage.iQKsw4/.claude/ukit/index/stale-spec-check.mjs (stdin payload, CLAUDE_PROJECT_DIR=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-kO9ndY)",
+  "checkerSha256": "609a3591b247e29556303dedeb275e2c0505bf33eb3dfc13c38c66b191f376da",
+  "fixtures": [
+    {
+      "fixture": "external-absolute-existing",
+      "samples": [
+        {
+          "exitCode": 0,
+          "elapsedMs": 27.079,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 26.619,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 25.693,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 24.706,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 24.618,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        }
+      ],
+      "medianElapsedMs": 25.693,
+      "maxElapsedMs": 27.079,
+      "medianStdoutBytes": 0,
+      "medianStderrBytes": 0,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "relative-traversal",
+      "samples": [
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.222,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 25,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.6,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.08,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 24.817,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        }
+      ],
+      "medianElapsedMs": 25.08,
+      "maxElapsedMs": 25.6,
+      "medianStdoutBytes": 234,
+      "medianStderrBytes": 214,
+      "exitCodes": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "fixture": "internal-dot-name-absolute",
+      "samples": [
+        {
+          "exitCode": 0,
+          "elapsedMs": 25.009,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 26.257,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 24.978,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 24.047,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 24.358,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        }
+      ],
+      "medianElapsedMs": 24.978,
+      "maxElapsedMs": 26.257,
+      "medianStdoutBytes": 0,
+      "medianStderrBytes": 0,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "environment": {
+    "node": "v22.22.1",
+    "platform": "darwin 24.2.0 arm64",
+    "baseSha": "6b73aa09",
+    "measuredAt": "2026-10-07T16:04:43.226Z"
+  }
+}

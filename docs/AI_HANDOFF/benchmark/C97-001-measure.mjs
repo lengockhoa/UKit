@@ -35,6 +35,10 @@ fs.writeFileSync(externalPlan, '# disposable sibling host plan fixture\n', 'utf8
 const FIXTURES = [
   { name: 'external-absolute-existing', filePath: externalPlan },
   { name: 'relative-traversal', filePath: '../host-plan.md' },
+  // Fix1 (review round 1): first-segment dot-name addressed by ABSOLUTE path —
+  // the internal file the string prefix check used to scope out of the check
+  // entirely (file intentionally absent; both outcomes are fs-probe-free).
+  { name: 'internal-dot-name-absolute', filePath: path.join(projectDir, '..internal.mjs') },
 ];
 const PAYLOAD = (filePath) => JSON.stringify({
   tool_name: 'Edit',

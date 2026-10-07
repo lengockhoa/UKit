@@ -1,0 +1,181 @@
+{
+  "label": "fix1-fixed-post-fix1",
+  "command": "node /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a5a7f04765cb4c899/template_project/.claude/ukit/index/stale-spec-check.mjs (stdin payload, CLAUDE_PROJECT_DIR=/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI)",
+  "checkerSha256": "d5606d9b9a782ff4f771f91ce4ee727647c381f5d91d9ae35576f4614a5db7cd",
+  "fixtures": [
+    {
+      "fixture": "external-absolute-existing",
+      "samples": [
+        {
+          "exitCode": 0,
+          "elapsedMs": 25.91,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 25.101,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 25.342,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 25.034,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        },
+        {
+          "exitCode": 0,
+          "elapsedMs": 24.495,
+          "stdoutBytes": 0,
+          "stderrBytes": 0,
+          "stdoutExcerpt": "",
+          "stderrExcerpt": ""
+        }
+      ],
+      "medianElapsedMs": 25.101,
+      "maxElapsedMs": 25.91,
+      "medianStdoutBytes": 0,
+      "medianStderrBytes": 0,
+      "exitCodes": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "fixture": "relative-traversal",
+      "samples": [
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.331,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 24.54,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 24.314,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 24.03,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 24.075,
+          "stdoutBytes": 234,
+          "stderrBytes": 214,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\"}\n",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: target path '../host-plan.md' resolves outside the project root (invalid-project-target) — relative traversal and the project root itself are refused. Choose a path inside the project.\n"
+        }
+      ],
+      "medianElapsedMs": 24.314,
+      "maxElapsedMs": 25.331,
+      "medianStdoutBytes": 234,
+      "medianStderrBytes": 214,
+      "exitCodes": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    },
+    {
+      "fixture": "internal-dot-name-absolute",
+      "samples": [
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.866,
+          "stdoutBytes": 385,
+          "stderrBytes": 365,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/.",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs. Use"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.621,
+          "stdoutBytes": 385,
+          "stderrBytes": 365,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/.",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs. Use"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.902,
+          "stdoutBytes": 385,
+          "stderrBytes": 365,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/.",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs. Use"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 25.823,
+          "stdoutBytes": 385,
+          "stderrBytes": 365,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/.",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs. Use"
+        },
+        {
+          "exitCode": 2,
+          "elapsedMs": 27.057,
+          "stdoutBytes": 385,
+          "stderrBytes": 365,
+          "stdoutExcerpt": "{\"systemMessage\":\"[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/.",
+          "stderrExcerpt": "[ukit-safe-patch] BLOCKED: project resolver refused target '/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs' (invalid-project-target): Path escapes project root: /var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-bench-proj-T5XerI/..internal.mjs. Use"
+        }
+      ],
+      "medianElapsedMs": 25.866,
+      "maxElapsedMs": 27.057,
+      "medianStdoutBytes": 385,
+      "medianStderrBytes": 365,
+      "exitCodes": [
+        2,
+        2,
+        2,
+        2,
+        2
+      ]
+    }
+  ],
+  "environment": {
+    "node": "v22.22.1",
+    "platform": "darwin 24.2.0 arm64",
+    "baseSha": "6b73aa09",
+    "measuredAt": "2026-10-07T16:04:43.633Z"
+  }
+}
