@@ -3,7 +3,7 @@
   "module": 1,
   "baseSha": "f0d4c08f03aadb79b09ac62ef0838446357bf6dd",
   "plannerModel": "unic-opus",
-  "confirmedDistinctBugs": 3,
+  "confirmedDistinctBugs": 6,
   "goalDistinctRealBugs": 15,
   "countingRule": "Only actual baseline RED, minimal fix GREEN, independent reviewer rerun and distinct root cause count; rejected, duplicate and unproven candidates never count.",
   "mergeOwner": "orchestrator after safe complete landing",
@@ -569,6 +569,78 @@
         "notes": "One original root cause; fixture-only measurements; full wave and release pending"
       },
       "reviewNote": "Independent different-model review pending per handoff flow; candidate count waits on that verdict. Reviewer rerun commands: green + verify commands above, plus `node .claude/ukit/index/task-budget-validator.mjs docs/AI_HANDOFF/tasks/TASK-C97-003.md`."
+    },
+    {
+      "candidateId": "C97-INTENT-001a",
+      "task": "TASK-C97-004",
+      "disposition": "confirmed",
+      "rootCause": "handoff-implement not recognised by classifier/scanner prefilter (create→implement lost)",
+      "red": {
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-implement.log"
+      },
+      "green": {
+        "command": "yarn test (5-file net) + cmp",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt"
+      },
+      "review": {
+        "reviewerModel": "unic-opus",
+        "executorModel": "unic-sonnet",
+        "verdict": "approved_minor",
+        "round": 1,
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-review1-verify.log",
+        "notes": "76/76 + cmp0; prefilter symptom not counted; implement RED log shows 6 failed vs 5 in report (doc-count mismatch only)"
+      }
+    },
+    {
+      "candidateId": "C97-INTENT-001b",
+      "task": "TASK-C97-004",
+      "disposition": "confirmed",
+      "rootCause": "first-wins ordering within entry instead of latest qualifying evidence",
+      "red": {
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-ordering.log"
+      },
+      "green": {
+        "command": "yarn test (5-file net) + cmp",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt"
+      },
+      "review": {
+        "reviewerModel": "unic-opus",
+        "executorModel": "unic-sonnet",
+        "verdict": "approved_minor",
+        "round": 1,
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-review1-verify.log",
+        "notes": "76/76 + cmp0; prefilter symptom not counted; implement RED log shows 6 failed vs 5 in report (doc-count mismatch only)"
+      }
+    },
+    {
+      "candidateId": "C97-INTENT-001c",
+      "task": "TASK-C97-004",
+      "disposition": "confirmed",
+      "rootCause": "\\b boundary lets -custom suffixed command spoof intent",
+      "red": {
+        "exitCode": 1,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-red-boundary.log"
+      },
+      "green": {
+        "command": "yarn test (5-file net) + cmp",
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-green-output.txt"
+      },
+      "review": {
+        "reviewerModel": "unic-opus",
+        "executorModel": "unic-sonnet",
+        "verdict": "approved_minor",
+        "round": 1,
+        "exitCode": 0,
+        "logPath": "docs/AI_HANDOFF/benchmark/C97-004-review1-verify.log",
+        "notes": "76/76 + cmp0; prefilter symptom not counted; implement RED log shows 6 failed vs 5 in report (doc-count mismatch only)"
+      }
     }
   ],
   "queuedModules": [

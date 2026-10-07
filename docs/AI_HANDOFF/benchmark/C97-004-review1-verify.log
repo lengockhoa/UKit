@@ -1,0 +1,35 @@
+# C97-004 review1 rerun (reviewer unic-opus) canonical 43bdc669 2026-10-07T16:44:56Z
+$ yarn test <5 files>
+yarn run v1.22.22
+$ vitest run tests/consistency/c97IntentClassification.test.js tests/hooks/c97ImplementConsumers.test.js tests/consistency/handoffIntentSeparation.test.js tests/hooks/createScopeGuard.test.js tests/hooks/handoffResumeIntent.test.js
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+ ✓ tests/consistency/c97IntentClassification.test.js (18 tests) 17ms
+ ✓ tests/consistency/handoffIntentSeparation.test.js (22 tests) 60ms
+ ✓ tests/hooks/c97ImplementConsumers.test.js (10 tests) 848ms
+   ✓ C97-004 create→implement through the real handoff-model-guard (create-scope consumer) > implement transition: guard releases the create-scope source Edit and its prefilter reaches the scanner 364ms
+ ✓ tests/hooks/createScopeGuard.test.js (15 tests) 10224ms
+   ✓ handoff-model-guard — create write-scope (C94) > 2 edge: create intent blocks exec-surface, template, config and runtime-extension paths 624ms
+   ✓ handoff-model-guard — create write-scope (C94) > 7 edge: shell write patterns blocked in create intent, read-only commands pass 675ms
+   ✓ handoff-model-guard — create write-scope (C94) > 9 defect: patch-body-only tool inputs are checked in create intent 1192ms
+   ✓ handoff-model-guard — create write-scope (C94) > 10 defect: fd-numbered redirects are writes; fd duplication and /dev/null stay benign 1274ms
+   ✓ handoff-model-guard — create write-scope (C94) > 11 defect: touch / patch / curl -o / awk -i inplace / git global options are writes 2429ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect (4vn 3.4.16): read-only inline node/python/jq scripts are not shell writes; write APIs still are 1197ms
+   ✓ handoff-model-guard — create write-scope (C94) > 14 defect (4vn log replay): jq-in-for-loop, find/grep with /dev/null redirects, node --input-type are read-only 359ms
+   ✓ handoff-model-guard — create write-scope (C94) > 13 defect: subagent writing in a git worktree is scoped to the worktree root, not blocked as .claude/outside-root 578ms
+   ✓ handoff-model-guard — create write-scope (C94) > 12 defect: project dir symlink alias vs real path does not block an allowed docs write 433ms
+   ✓ handoff-model-guard — create write-scope (C94) > 8 regression: kill switch, marker cannot bypass, non-create skips node, bad planner still blocked 675ms
+ ✓ tests/hooks/handoffResumeIntent.test.js (11 tests) 400ms
+
+ Test Files  5 passed (5)
+      Tests  76 passed (76)
+   Start at  23:44:56
+   Duration  10.91s (transform 66ms, setup 0ms, collect 79ms, tests 11.55s, environment 0ms, prepare 137ms)
+
+Done in 11.65s.
+yarn exit=0
+$ cmp twins
+cmp exit=0
+
+# reviewer notes: RED log implement shows 6 failed|2 passed|10 skipped (report/evidence say 5 failed) - doc-count nit only
