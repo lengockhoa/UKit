@@ -4,8 +4,9 @@
 
 - User authorized autonomous fullstack repair with actual RED/GREEN, independent reviews and all-engine compatibility; seek >=15 distinct real defects without inflating the count.
 - Module 1 plan approved after two independent review rounds: advisory configuration preserved and pre-launch budget exhaustion explicitly distinguished from attempted-step failures. Planning checkpoints: `2ebd8d7a`, `67b13065`, `4bd4928d`.
-- Two disjoint Sonnet executors dispatched for external stale-spec scope and lost chain diagnostics; no implementation verdict or confirmed bug count yet. Five remaining audit/release modules retained in INDEX.
-- Task worktrees remain recoverable until complete base-relative landing is verified. Not shipped — still missing product verification, push/release/npm.
+- Two disjoint Sonnet executors produced actual RED/GREEN (001: 77 passing targeted tests; 002: 56). Complete committed patches/tests/raw evidence landed on main `cc586d2f`; installed twins cmp equal. Independent Opus reviews running; confirmed count remains 0 pending verdicts. Five remaining audit/release modules retained in INDEX.
+- Mandatory wave `yarn test` ran once: 496/500 files, 7430/7435 tests passed, exit 1. Actual failures: STATUS budget overflow, rendered-surface validator scanning raw docs inside isolated worktrees, stale advisor freshness assertion, and rollout's nested release gate consequence. Log: `docs/AI_HANDOFF/benchmark/C97-module1-wave-test.log`. STATUS tail preserved in archive and current file reduced to 145 lines; validator regression repair being planned, no worktree deletion workaround.
+- Executor/reviewer worktrees remain recoverable. Not shipped — still missing completed review/regression verification, push/release/npm.
 
 ## 2026-10-07 — C95: five measured bugs behind UKit slowness / resource use
 

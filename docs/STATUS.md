@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-10-04
-- Updated by: v3.4.14 prepared — advisor-plan skill + create-scope guard; v3.4.13 — handoff-create planning-only + intent separation; v3.4.12 — session-scoped handoff Stop gate (planning sessions no longer hijacked by RUN.md); v3.4.11 answer-first gate posture
+- Last meaningful update: 2026-10-07
+- Updated by: C97 autonomous core repair on v3.4.22 — module 1 under review, not shipped; historical v3.4.14 advisor-plan shipped
 - Status confidence: high
 - Stale after: 72h
 
@@ -15,13 +15,13 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Active work
 
-### 2026-10-07 — Core hook reliability fullstack audit requested (not implemented / not shipped)
+### 2026-10-07 — C97 core hook repair active (module 1 landed / not shipped)
 
 - User requests urgent core repair through handoff-fullstack with complete RED/GREEN + independent review evidence, goal >=15 distinct real bugs; never inflate findings.
-- Baseline: v3.4.22, main clean before this note, previous RUN C96 Phase done, no unfinished canonical tasks. P1 lite inventory agent `p1-inventory` completed read-only: C96 done/idle, no new task/spec yet; next is Opus handoff-planner. Existing exploration agents completed read-only. Plan-mode exit permitted by harness; no product edits/tests/releases yet.
+- Baseline v3.4.22; C97 module 1 plan approved in two independent rounds. Complete executor changes landed on main `cc586d2f`, active twins cmp equal; executor worktrees retained. Two Opus reviews running; distinct confirmed count remains 0 pending their verdicts.
 - Native screenshots read: planning-only RUN Phase planning, Next STOP await separate implementation authorization, yet Stop enforces fullstack continuation. Investigate `stop-coordinator.mjs:959-1050` (Command ignored, unknown transcript intent blocks) and `handoff-intent.mjs` bounded scan/Skill names; source evidence is not yet regression proof.
 - Actual Write to host plan path `/Users/lenk/.claude/plans/synthetic-splashing-scott.md` denied twice: `UKit hook chain broke before fail-closed gate(s) ran: handoff-model-guard.sh, context-hardcap-gate.sh`. Do not bypass deny via shell/agent. Read-only telemetry/source traced out-of-project resolveProjectFile throw -> stale-spec-check exit 1 -> chain skips gates and hides original stderr. Add regression tests before fixing.
-- Next: finish required lite P1 summary, invoke Opus handoff-planner to create scoped C97 SPEC/PLAN/tasks/evidence ledger and RUN with immutable ExitPredicate; independent plan review, then Sonnet TDD executors in max-2 task worktrees and Opus reviewers, bounded fix rounds.
+- Next: collect independent reviews, bounded fix/reverify, then expand modules 2–6 automatically. Wave `yarn test` exited 1: STATUS exceeded 150 lines and render-vars scanned isolated worktree raw docs; logs `docs/AI_HANDOFF/benchmark/C97-module1-wave-test.log`. STATUS tail archived, rendered-surface validator needs regression repair; do not delete worktrees to pass.
 - Audit lanes: Stop/intent/resume; chain failure diagnostics + stale-spec external paths; context/vision/router hot-path noise and latency; handoff model guard false positives; Windows paths and Claude/Codex/omp adapters; install/update; fullstack committed/deleted-file copy-back safety.
 - Each confirmed bug requires source/fixture/expected-actual/actual RED log/minimal fix/actual GREEN log/reviewer rerun. Measure matched hook elapsed time and output bytes before/after, not invented token savings. Reject duplicates/unproven candidates explicitly.
 - Verification: targeted existing tests first (`tests/hooks`, `tests/consistency/handoffIntentSeparation.test.js`, installed mirror/adapter tests), then one consolidated `yarn release:verify`; real installed-project smoke and all three engine-shaped fixtures. Keep full logs on disk, short chat summaries.
@@ -141,21 +141,5 @@ longer fall to `minimal` (gpt-6-luna 400 class fixed).
   `manifests/documentation.yaml`) — rotate oldest live body into
   `docs/archive/status/STATUS-<date>.md` when the cap is next exceeded.
 
-## 2026-10-05 — 3.4.15 (hook-chain masking fix) + OPEN: token-burn loop guards
-- DONE 3.4.15: `hook-chain-runner.mjs` no longer replaces a real exit-2 gate block with "chain broke before fail-closed gate(s) ran". Root cause of handoff-planner blind retries (Write blocked by handoff-model-guard: no PLANNER_MODEL in PLAN.md → reason hidden).
-- TODO (not started): circuit breaker for repeated identical blocks/spawns — same agent type respawned >N times after a block/"stopped by Claude" should halt and surface the block reason to the user instead of continuing; Handoff Stop gate ("Next:" auto-continue) should stop after K consecutive no-progress turns (no Edit/Write landed, same block). Check handoff-planner prompt: write PLAN.md with PLANNER_MODEL first.
-
-## 2026-10-06 — 3.4.18 shipped (loop breaker + shell mask); worktree audit closed
-- DONE 3.4.18: block-breaker.mjs (3rd identical PreToolUse refusal → stop/report-verbatim directive), read-only `node -e`/`python3 -c`/jq no longer a "shell write" in create-scope guard, planner/handoff-create no-retry + no-worktree contract. Parity npm/git/GitHub verified.
-- CLOSED TODO A: real `git worktree add` repro against every Edit|Write and Bash PreToolUse hook (protect-files, stale-spec-guard, pre-edit-backup, skill-router, auto-allow-bash, block-dangerous, verification-guard, handoff-model-guard, context-hardcap-gate): none block worktree paths or `git worktree add/remove/prune/list`; the only worktree bug was the create-scope guard (3.4.16).
-- CLOSED TODO B: Stop-gate no-progress release already exists (stop-coordinator `maxStalledBlocks` + crash-streak cap); breaker + planner prompt shipped in 3.4.18.
-- DONE 3.4.19: 4vn transcript audit (last 3 days): top block reasons = shell-write false positives (50), worktree (39), EXECUTOR_MODEL skeleton (38), chain-broke (114 mentions) — all fixed 3.4.15-3.4.19; replayed real blocked commands, found+fixed `2>/dev/null;` and `for..; do jq` false positives.
-
-## 2026-10-06 — 3.4.17 shipped (skeleton task amendment)
-- DONE 3.4.17: model gate no longer blocks planner edits to existing TASK files with a skeleton Executor Report/Reviewer Verdict; blocks only when the phase section gains real content without a valid model. Test: tests/hooks/taskSkeletonAmendment.test.js. npm/git/GitHub parity verified.
-- PARKED: `git stash` "agent-partial-3.4.17" holds an unverified stopped-agent draft (shellWriteHit interpreter masking so `node -e`/`python3 -c` read-only analysis isn't flagged as a shell write, block-breaker.mjs circuit breaker, planner prompt). Pop, test, then ship as 3.4.18 (TODO B).
-
-## 2026-10-05 — 3.4.16 (worktree create-scope fix) shipped; OPEN list for fresh session
-- DONE 3.4.16: handoff-model-guard classifyTarget scopes to the worktree root (inner `.claude/worktrees|.worktrees/<n>` + sibling git worktrees).
-- TODO A (user asked): audit ALL PreToolUse/PostToolUse hooks (protect-files, stale-spec-guard, pre-edit-backup, auto-allow-bash, block-dangerous, sensitive-data-guard, context-hardcap-gate, handoff-model-guard tier checks reading PLAN.md/TASK via PROJECT_ROOT) for worktree path handling: CLAUDE_PROJECT_DIR=main vs file under worktree. Repro each with a real `git worktree add`; fix by resolving the worktree root, add tests.
-- TODO B: circuit breaker for repeated identical block / same-agent respawn (>2) + Stop-gate no-progress release (K=3, emit `WAITING ON YOU`) + handoff-planner prompt (PLAN.md with PLANNER_MODEL first; on blocked Write report verbatim, never retry same write). Earlier subagent for this was stopped by user before finishing; nothing of it landed.
+## Historical follow-up notes
+- The v3.4.15–3.4.19 tail is preserved verbatim in `docs/archive/status/STATUS-2026-10-07-legacy-tail.md`; later closure notes supersede earlier TODOs. Do not pop historical stashes automatically.
