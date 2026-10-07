@@ -1,0 +1,340 @@
+TAP version 13
+# Subtest: case 2 — dry-run classifies safe/skip-dirty/skip-active and removes nothing
+ok 1 - case 2 — dry-run classifies safe/skip-dirty/skip-active and removes nothing
+  ---
+  duration_ms: 97.716083
+  type: 'test'
+  ...
+# Subtest: case 3 — --apply removes only safe entries, skips stay on disk
+ok 2 - case 3 — --apply removes only safe entries, skips stay on disk
+  ---
+  duration_ms: 108.781208
+  type: 'test'
+  ...
+# Subtest: case 6 — stale worktree (dir deleted out-of-band) is pruned, not remove-failed
+ok 3 - case 6 — stale worktree (dir deleted out-of-band) is pruned, not remove-failed
+  ---
+  duration_ms: 108.759708
+  type: 'test'
+  ...
+# Subtest: case 7 — sweep invoked from inside a linked worktree never selects its own cwd worktree
+ok 4 - case 7 — sweep invoked from inside a linked worktree never selects its own cwd worktree
+  ---
+  duration_ms: 100.861958
+  type: 'test'
+  ...
+# Subtest: case 4 — empty: a repo with no extra worktrees reports, never errors
+ok 5 - case 4 — empty: a repo with no extra worktrees reports, never errors
+  ---
+  duration_ms: 113.677416
+  type: 'test'
+  ...
+# Subtest: case 5 — invocation errors exit non-zero with a named error, no mutations
+ok 6 - case 5 — invocation errors exit non-zero with a named error, no mutations
+  ---
+  duration_ms: 53.551833
+  type: 'test'
+  ...
+# Subtest: C92-D-02 — a timing-out git status degrades that entry only; sweep still exits 0
+ok 7 - C92-D-02 — a timing-out git status degrades that entry only; sweep still exits 0
+  ---
+  duration_ms: 1431.668667
+  type: 'test'
+  ...
+# Subtest: C92-D-02 — --apply never removes a worktree whose state was unreadable
+ok 8 - C92-D-02 — --apply never removes a worktree whose state was unreadable
+  ---
+  duration_ms: 1188.42325
+  type: 'test'
+  ...
+# Subtest: C92-D-02 — failure position does not change the outcome (stalled last)
+ok 9 - C92-D-02 — failure position does not change the outcome (stalled last)
+  ---
+  duration_ms: 1169.620458
+  type: 'test'
+  ...
+# Subtest: C92-D-02 — git missing entirely is still a fatal invocation error
+ok 10 - C92-D-02 — git missing entirely is still a fatal invocation error
+  ---
+  duration_ms: 21.352625
+  type: 'test'
+  ...
+# Subtest: case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+ok 11 - case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+  ---
+  duration_ms: 166.084125
+  type: 'test'
+  ...
+# Subtest: case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+ok 12 - case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+  ---
+  duration_ms: 872.723916
+  type: 'test'
+  ...
+# Subtest: case 1b — a merged branch is deleted with safe -d only (no -D)
+ok 13 - case 1b — a merged branch is deleted with safe -d only (no -D)
+  ---
+  duration_ms: 618.733375
+  type: 'test'
+  ...
+# Subtest: case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+ok 14 - case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+  ---
+  duration_ms: 346.929792
+  type: 'test'
+  ...
+# Subtest: case 2b — empty executorModel is refused and the task is retained
+ok 15 - case 2b — empty executorModel is refused and the task is retained
+  ---
+  duration_ms: 347.88075
+  type: 'test'
+  ...
+# Subtest: case 2c — a non-Approved verdict and same-model review are refused, task retained
+ok 16 - case 2c — a non-Approved verdict and same-model review are refused, task retained
+  ---
+  duration_ms: 755.098792
+  type: 'test'
+  ...
+# Subtest: case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+ok 17 - case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+  ---
+  duration_ms: 399.831166
+  type: 'test'
+  ...
+# Subtest: case 3b — a locked task worktree is retained
+ok 18 - case 3b — a locked task worktree is retained
+  ---
+  duration_ms: 358.431583
+  type: 'test'
+  ...
+# Subtest: case 3c — an active run cursor in the task worktree is retained
+ok 19 - case 3c — an active run cursor in the task worktree is retained
+  ---
+  duration_ms: 389.061209
+  type: 'test'
+  ...
+# Subtest: case 3d — unrelated worktrees and their bytes/refs are never touched
+ok 20 - case 3d — unrelated worktrees and their bytes/refs are never touched
+  ---
+  duration_ms: 465.379458
+  type: 'test'
+  ...
+# Subtest: case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+ok 21 - case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+  ---
+  duration_ms: 393.143459
+  type: 'test'
+  ...
+# Subtest: case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+ok 22 - case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+  ---
+  duration_ms: 412.495125
+  type: 'test'
+  ...
+# Subtest: case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+ok 23 - case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+  ---
+  duration_ms: 666.34475
+  type: 'test'
+  ...
+# Subtest: case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+ok 24 - case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+  ---
+  duration_ms: 443.757292
+  type: 'test'
+  ...
+# Subtest: case 5c — a later edit of a receipted path retains with reason destination-path-changed
+ok 25 - case 5c — a later edit of a receipted path retains with reason destination-path-changed
+  ---
+  duration_ms: 397.1995
+  type: 'test'
+  ...
+# Subtest: case 5d — --help exits 0 and mutates nothing
+ok 26 - case 5d — --help exits 0 and mutates nothing
+  ---
+  duration_ms: 19.527375
+  type: 'test'
+  ...
+# Subtest: case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+ok 27 - case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+  ---
+  duration_ms: 1.462459
+  type: 'test'
+  ...
+# Subtest: case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+ok 28 - case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+  ---
+  duration_ms: 0.326666
+  type: 'test'
+  ...
+# Subtest: case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+ok 29 - case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+  ---
+  duration_ms: 0.424333
+  type: 'test'
+  ...
+# Subtest: case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+ok 30 - case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+  ---
+  duration_ms: 329.120833
+  type: 'test'
+  ...
+# Subtest: case 7b — a snapshot-identical clean milestone tree removes without --force
+ok 31 - case 7b — a snapshot-identical clean milestone tree removes without --force
+  ---
+  duration_ms: 516.172792
+  type: 'test'
+  ...
+# Subtest: case 7c — a dirty-vs-snapshot tree is retained, never forced
+ok 32 - case 7c — a dirty-vs-snapshot tree is retained, never forced
+  ---
+  duration_ms: 395.946458
+  type: 'test'
+  ...
+# Subtest: case 0 — baseline cp sample actually loses committed/staged/delete/rename and newline work
+ok 33 - case 0 — baseline cp sample actually loses committed/staged/delete/rename and newline work
+  ---
+  duration_ms: 197.891042
+  type: 'test'
+  ...
+# Subtest: case 1 — all executor states land byte-exact; source HEAD/index unchanged
+ok 34 - case 1 — all executor states land byte-exact; source HEAD/index unchanged
+  ---
+  duration_ms: 572.589875
+  type: 'test'
+  ...
+# Subtest: case 1 — verify final delta only after successful apply (receipt resultTree is exact)
+ok 35 - case 1 — verify final delta only after successful apply (receipt resultTree is exact)
+  ---
+  duration_ms: 450.308583
+  type: 'test'
+  ...
+# Subtest: case 2 — deleted/old paths absent; renamed/new paths exact incl space/newline/backslash
+ok 36 - case 2 — deleted/old paths absent; renamed/new paths exact incl space/newline/backslash
+  ---
+  duration_ms: 406.805708
+  type: 'test'
+  ...
+# Subtest: case 3a — tracked-dirty destination is refused, all bytes/index/refs unchanged, no receipt
+ok 37 - case 3a — tracked-dirty destination is refused, all bytes/index/refs unchanged, no receipt
+  ---
+  duration_ms: 325.801917
+  type: 'test'
+  ...
+# Subtest: case 3b — an untracked destination file colliding with a target path is refused
+ok 38 - case 3b — an untracked destination file colliding with a target path is refused
+  ---
+  duration_ms: 274.316834
+  type: 'test'
+  ...
+# Subtest: case 3c — an unrelated untracked destination file is tolerated and untouched
+ok 39 - case 3c — an unrelated untracked destination file is tolerated and untouched
+  ---
+  duration_ms: 645.409875
+  type: 'test'
+  ...
+# Subtest: case 3d — receipt path inside the source worktree or inside the target set is refused
+ok 40 - case 3d — receipt path inside the source worktree or inside the target set is refused
+  ---
+  duration_ms: 215.561625
+  type: 'test'
+  ...
+# Subtest: case 3e — an out-of-scope source change is refused (scope equality, no mutation)
+ok 41 - case 3e — an out-of-scope source change is refused (scope equality, no mutation)
+  ---
+  duration_ms: 274.053875
+  type: 'test'
+  ...
+# Subtest: case 4a — binary bytes, executable bit and symlink leaf land with exact tree semantics
+ok 42 - case 4a — binary bytes, executable bit and symlink leaf land with exact tree semantics
+  ---
+  duration_ms: 352.332209
+  type: 'test'
+  ...
+# Subtest: case 4b — a verified empty delta is a landed no-op: receipt, no content mutation
+ok 43 - case 4b — a verified empty delta is a landed no-op: receipt, no content mutation
+  ---
+  duration_ms: 233.966958
+  type: 'test'
+  ...
+# Subtest: case 5a — source head drift is refused without mutation
+ok 44 - case 5a — source head drift is refused without mutation
+  ---
+  duration_ms: 209.058916
+  type: 'test'
+  ...
+# Subtest: case 5b — destination head drift is refused without mutation
+ok 45 - case 5b — destination head drift is refused without mutation
+  ---
+  duration_ms: 174.883708
+  type: 'test'
+  ...
+# Subtest: case 5c — duplicate invocation does not overwrite the existing receipt or lose data
+ok 46 - case 5c — duplicate invocation does not overwrite the existing receipt or lose data
+  ---
+  duration_ms: 443.475166
+  type: 'test'
+  ...
+# Subtest: case 5d — a failed apply reports error with no success receipt and preserves both trees
+ok 47 - case 5d — a failed apply reports error with no success receipt and preserves both trees
+  ---
+  duration_ms: 293.886917
+  type: 'test'
+  ...
+# Subtest: case 5e — an invalid or non-ancestor base is refused (exit 2, no mutation)
+ok 48 - case 5e — an invalid or non-ancestor base is refused (exit 2, no mutation)
+  ---
+  duration_ms: 276.798
+  type: 'test'
+  ...
+# Subtest: case 6a — malformed or schema-invalid scope files exit 2 with no mutation
+ok 49 - case 6a — malformed or schema-invalid scope files exit 2 with no mutation
+  ---
+  duration_ms: 359.577959
+  type: 'test'
+  ...
+# Subtest: case 6b — --help exits 0 with usage and mutates nothing
+ok 50 - case 6b — --help exits 0 with usage and mutates nothing
+  ---
+  duration_ms: 21.221708
+  type: 'test'
+  ...
+# Subtest: case 6c — missing/unknown args exit 2 (usage), never fall through
+ok 51 - case 6c — missing/unknown args exit 2 (usage), never fall through
+  ---
+  duration_ms: 41.647791
+  type: 'test'
+  ...
+# Subtest: case 6d — same Git common repository is required (distinct roots/repo refused)
+ok 52 - case 6d — same Git common repository is required (distinct roots/repo refused)
+  ---
+  duration_ms: 258.107542
+  type: 'test'
+  ...
+# Subtest: case 6e — same source and destination root is refused
+ok 53 - case 6e — same source and destination root is refused
+  ---
+  duration_ms: 142.615709
+  type: 'test'
+  ...
+# Subtest: case 6f — helper ships: manifest entry + byte-identical installed twin
+ok 54 - case 6f — helper ships: manifest entry + byte-identical installed twin
+  ---
+  duration_ms: 0.809041
+  type: 'test'
+  ...
+# Subtest: case 6g — command docs reference the shared helper; no unsafe cp-landing remains
+ok 55 - case 6g — command docs reference the shared helper; no unsafe cp-landing remains
+  ---
+  duration_ms: 0.564541
+  type: 'test'
+  ...
+1..55
+# tests 55
+# suites 0
+# pass 55
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 8426.022916

@@ -48,17 +48,38 @@
     "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-013-green.log",
-    "result": "8 passed (8)",
-    "excerpt": "serialization: appendDecision mkdir-acquires `<decisions.tsv>.lock` (atomic, EEXIST = contended), stamps {pid,token,ts}, and holds it across stat+header+row append; the header decision (decisionLogNeedsHeader) runs UNDER the lock so exactly one caller sees the empty/absent file. Bounded 2000ms/10ms async poll, fail-closed. Reclaim only when the owner pid is verifiably dead (process.kill ESRCH) AND ts older than 30000ms; live/EPERM/ambiguous never stolen -> decision-log-lock-timeout. Reclaim detaches the validated generation via atomic rename before rm. Noncontention fs failure or write failure returns explicit appended:false."
+    "result": "10 passed (10)",
+    "excerpt": "serialization: appendDecision mkdir-acquires `<decisions.tsv>.lock` (atomic, EEXIST = contended), stamps {pid,token,ts}, and holds it across stat+header+row append; the header decision (decisionLogNeedsHeader) runs UNDER the lock so exactly one caller sees the empty/absent file. Bounded 2000ms/10ms async poll, fail-closed. Reclaim only when the owner pid is verifiably dead (process.kill ESRCH) AND ts older than 30000ms; live/EPERM/ambiguous never stolen -> decision-log-lock-timeout. Fix round 1: the reclaim itself is serialized by an exclusive `.claim` directory so no successor can be detached; the elapsed budget is enforced on every iteration including a failed reclaim. Noncontention fs failure or write failure returns explicit appended:false."
   },
   "verify": {
     "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js tests/hooks/executionLedgerCli.test.js tests/index/indexCoreParity.test.js",
     "exitCode": 0,
     "logPath": "docs/AI_HANDOFF/benchmark/C97-013-verify.log",
-    "result": "3 files / 134 tests passed",
+    "result": "3 files / 136 tests passed",
     "twinCommand": "cmp template_project/.claude/ukit/runtime/execution-ledger.mjs .claude/ukit/runtime/execution-ledger.mjs",
     "twinExitCode": 0,
-    "excerpt": "134/134 targeted new + executionLedgerCli + indexCoreParity; cmp exit 0 (byte-identical template/installed twins)."
+    "excerpt": "136/136 targeted new + executionLedgerCli + indexCoreParity; cmp exit 0 (byte-identical template/installed twins)."
+  },
+  "fixRound1": {
+    "trigger": "Independent reviewer (unic-opus/unic-smart) returned CHANGES-REQUESTED with two Important findings on the recovery path introduced by this task; both are regressions in the new reclaim code, not extra original root causes (DISTINCT_ORIGINAL_ROOT_COUNT stays 1).",
+    "important1": {
+      "finding": "execution-ledger.mjs re-read-then-rename was not generation-conditional across processes: two reclaimers could validate the same stale owner, the first renames it away and installs a fresh LIVE lock, the second then renames that live lock — two callers hold the lock and both mint a first header.",
+      "fix": "Serialize the reclaim itself with an exclusive `${lockPath}.claim` directory (decisionLockClaimPath/claimDecisionReclaim/withDecisionReclaimClaim); reclaimDecisionLock re-reads the owner and renames only while holding the claim, and a second reclaimer fails closed instead of detaching. A stale claim older than DECISION_LOCK_STALE_MS is removable (a live reclaim takes milliseconds).",
+      "test": "recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers) — an fs-patched probe pins the exact interleaving (both owners validated before either rename; second rename released only once a fresh live lock exists)."
+    },
+    "important2": {
+      "finding": "the reclaimable-owner branch `continue`d before the budget check, so a persistent rename/rm failure on a stale lock retried indefinitely instead of returning within 2000ms.",
+      "fix": "acquireDecisionLock now checks the elapsed budget on every iteration, including a reclaim that returned false; a failed attempt polls like any other waiter.",
+      "test": "error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound — rename throws EPERM for 2.6s; the call returns appended:false reason decision-log-lock-timeout in <2500ms."
+    },
+    "red": {
+      "command": "yarn test tests/hooks/c97DecisionAppendConcurrency.test.js",
+      "exitCode": 1,
+      "logPath": "docs/AI_HANDOFF/benchmark/C97-013-red-r1.log",
+      "result": "2 failed | 8 passed (10)",
+      "failingForExpectedReason": true,
+      "excerpt": "FAIL interleaved reclaimers: headerCount expected 1 received 2 (the second reclaimer detached the fresh live lock and both minted a header); FAIL persistent reclaim failure: expected {appended:false,reason:'decision-log-lock-timeout'} received {appended:true,path} after 2620ms (budget exceeded)."
+    }
   },
   "measurements": {
     "harness": "docs/AI_HANDOFF/benchmark/C97-013-measure.mjs",
@@ -70,19 +91,19 @@
     "environment": { "platform": "darwin", "osRelease": "24.2.0", "node": "v22.22.1" },
     "operations": {
       "append-one-row-fresh-root-in-process": {
-        "before": { "elapsedMs": [0.553, 0.213, 0.307, 0.224, 0.178], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "after": { "elapsedMs": [0.805, 0.661, 0.609, 0.658, 1.047], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "beforeMedianMs": 0.224,
-        "afterMedianMs": 0.661
+        "before": { "elapsedMs": [0.621, 0.239, 0.203, 0.193, 0.172], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "after": { "elapsedMs": [1.474, 0.772, 0.708, 0.663, 0.564], "stdoutBytes": [0, 0, 0, 0, 0], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "beforeMedianMs": 0.203,
+        "afterMedianMs": 0.708
       },
       "append-one-row-fresh-root-spawned": {
-        "before": { "elapsedMs": [26.34, 29.129, 24.535, 23.782, 23.934], "stdoutBytes": [159, 159, 159, 159, 159], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "after": { "elapsedMs": [26.542, 25.719, 24.276, 25.31, 24.26], "stdoutBytes": [158, 158, 158, 158, 158], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
-        "beforeMedianMs": 24.535,
-        "afterMedianMs": 25.31
+        "before": { "elapsedMs": [27.29, 24.83, 24.026, 23.727, 23.829], "stdoutBytes": [159, 159, 159, 159, 159], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "after": { "elapsedMs": [24.444, 24.205, 25.506, 24.888, 25.305], "stdoutBytes": [158, 158, 158, 158, 158], "stderrBytes": [0, 0, 0, 0, 0], "verdict": "appended:true" },
+        "beforeMedianMs": 24.026,
+        "afterMedianMs": 24.888
       }
     },
-    "summary": { "worstMedianDeltaMs": 0.775, "worstMedianDeltaPct": 3.16, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required). In-process lock cost +0.437ms absolute (+195% of a sub-millisecond baseline; abs growth far under 20ms). Spawned end-to-end +0.775ms (+3.16%)." },
+    "summary": { "worstMedianDeltaMs": 0.862, "worstMedianDeltaPct": 3.59, "fr003Trigger": "not triggered (>10% AND >20ms median growth not met on either lane; no reviewer explanation required). In-process lock cost +0.505ms absolute (+248.77% of a sub-millisecond baseline; abs growth far under 20ms). Spawned end-to-end +0.862ms (+3.59%)." },
     "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, worktree or shared state touched."
   },
   "files": [
@@ -91,6 +112,7 @@
     "tests/hooks/c97DecisionAppendConcurrency.test.js",
     "docs/AI_HANDOFF/benchmark/C97-013-evidence.json",
     "docs/AI_HANDOFF/benchmark/C97-013-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-013-red-r1.log",
     "docs/AI_HANDOFF/benchmark/C97-013-green.log",
     "docs/AI_HANDOFF/benchmark/C97-013-verify.log",
     "docs/AI_HANDOFF/benchmark/C97-013-measure.mjs",

@@ -1,12 +1,14 @@
 
  RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ae3cdaeb1866ba810
 
- ✓ tests/hooks/c97DecisionAppendConcurrency.test.js (8 tests) 6387ms
-   ✓ C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 2013ms
-   ✓ C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4037ms
+ ✓ tests/hooks/c97DecisionAppendConcurrency.test.js (10 tests) 9009ms
+   ✓ C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 2012ms
+   ✓ C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4046ms
+   ✓ C97-013 decision append concurrency > recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers) 547ms
+   ✓ C97-013 decision append concurrency > error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound 2047ms
 
  Test Files  1 passed (1)
-      Tests  8 passed (8)
-   Start at  01:44:09
-   Duration  6.61s (transform 42ms, setup 0ms, collect 14ms, tests 6.39s, environment 0ms, prepare 25ms)
+      Tests  10 passed (10)
+   Start at  02:07:24
+   Duration  9.15s (transform 43ms, setup 0ms, collect 15ms, tests 9.01s, environment 0ms, prepare 25ms)
 

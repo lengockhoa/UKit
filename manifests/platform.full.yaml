@@ -1667,6 +1667,21 @@ items:
     packs:
       - core
 
+  # C97 TASK-C97-010 (MODULE04 FR-M4-003/003a): the receipt-gated recoverable
+  # cleanup helper that replaces the force-remove/-D samples in the fullstack,
+  # implement and clear command docs.
+  - id: ukit-index-cleanup-task-worktree-script
+    type: config
+    sourceTemplate: .claude/ukit/index/cleanup-task-worktree.mjs
+    targetPath: .claude/ukit/index/cleanup-task-worktree.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-stale-spec-check-script
     type: config
     sourceTemplate: .claude/ukit/index/stale-spec-check.mjs

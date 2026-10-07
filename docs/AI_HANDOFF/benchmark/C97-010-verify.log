@@ -1,0 +1,47 @@
+TASK-C97-010 verification evidence (fresh runs, 2026-10-08)
+
+== Verification 1 ==
+command: node --test tests/handoff/cycle97/cleanup.test.mjs tests/handoff/cycle97/landing.test.mjs tests/handoff/cycle88/worktree-sweep.test.mjs
+result: 55 passed / 0 failed, exit 0
+log: docs/AI_HANDOFF/benchmark/C97-010-green.log
+
+  # tests 55
+  # pass 55
+  # fail 0
+
+== Verification 2 ==
+command: node --test tests/handoff/cycle97/cleanup.test.mjs
+result: 22 passed / 0 failed, exit 0
+
+  # tests 22
+  # pass 22
+  # fail 0
+
+== Verification 3 ==
+command: node .claude/ukit/index/cleanup-task-worktree.mjs --help
+result: exit 0, usage printed (no mutation)
+
+cleanup-task-worktree.mjs — receipt-gated recoverable task cleanup
+Usage:
+  node cleanup-task-worktree.mjs --receipt <json-path> --approval <json-path> [--apply]
+  node cleanup-task-worktree.mjs --help
+
+== Verification 4 ==
+command: yarn test tests/consistency/ompCommandParity.test.js tests/consistency/templateParity.test.js tests/index/indexCoreParity.test.js
+result: 38 passed / 0 failed, exit 0
+
+  Test Files  3 passed (3)
+      Tests  38 passed (38)
+
+== Verification 5 ==
+command: cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs
+result: exit 0 (byte-identical)
+
+== RED (before any fix) ==
+command: node --test tests/handoff/cycle97/cleanup.test.mjs   (exit 1)
+result: 1 passed | 21 failed (22)
+causes: cleanup helper absent (all behavior cases); case 0 independently proves the shipped
+force sample (worktree remove --force + branch -D) destroys FAIL/dirty recovery evidence in a
+disposable real repo.
+log: docs/AI_HANDOFF/benchmark/C97-010-red.log
+standalone log: docs/AI_HANDOFF/benchmark/C97-010-verify.log (contains the standalone cleanup run)

@@ -1,0 +1,95 @@
+{
+  "task": "TASK-C97-010",
+  "specReferences": "docs/AI_HANDOFF/MODULE04-SPEC.md FR-M4-003/003a §6/§7/§8",
+  "harness": "Matched before/after on identical disposable Git fixtures (common repo + linked source/destination worktrees carrying a genuine C97-009 landing receipt and an Approved approval). BEFORE = the shipped handoff-clear Step-1 sample in real bash (`worktree remove --force` + `branch -D`). AFTER = cleanup-task-worktree.mjs --apply. Every sample rebuilds the fixture (both sides mutate the source worktree); one unrecorded warmup per side, then five recorded samples. elapsedMs around spawnSync; bytes UTF-8 via Buffer.byteLength.",
+  "harnessSelfClean": "Unique scratch under gitignored os.tmpdir(); all fixtures are disposable copies, never the canonical repo. The scratch tree is removed in a finally block.",
+  "samplesPerSide": 5,
+  "warmup": true,
+  "fixture": "committed final clean milestone + a matching C97-009 landing receipt + an Approved approval; every path an approved target.",
+  "operations": {
+    "cleanup-approved-task": {
+      "before": {
+        "elapsedMs": [
+          15.023,
+          14.843,
+          17.031,
+          14.725,
+          14.358
+        ],
+        "stdoutBytes": [
+          55,
+          55,
+          55,
+          55,
+          55
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "exit": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "removed-force-branch-deleted"
+      },
+      "after": {
+        "elapsedMs": [
+          88.751,
+          87.761,
+          92.301,
+          87.671,
+          87.05
+        ],
+        "stdoutBytes": [
+          102,
+          102,
+          102,
+          102,
+          102
+        ],
+        "stderrBytes": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "exit": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "verdict": "removed-branch-retained"
+      },
+      "summary": {
+        "beforeMedianMs": 14.843,
+        "afterMedianMs": 87.761,
+        "beforeMaxMs": 17.031,
+        "afterMaxMs": 92.301
+      },
+      "interpretation": "Before: the force sample removes the worktree AND force-deletes the milestone branch (removed-force-branch-deleted) — any unmerged recovery history is destroyed. After: the helper removes the worktree without --force and retains the unmerged milestone branch (removed-branch-retained), reporting branchRetained: true."
+    }
+  },
+  "environment": {
+    "platform": "darwin",
+    "osRelease": "24.2.0",
+    "node": "v22.22.1",
+    "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)",
+    "git": "git version 2.39.5 (Apple Git-154)"
+  },
+  "summary": {
+    "worstMedianDeltaMs": 72.918,
+    "worstMedianDeltaPct": 491.26,
+    "fr003Trigger": "reviewer explanation required"
+  },
+  "fr003Explanation": "The baseline is faster only because it does LESS: it force-deletes the worktree and branch after zero validation. The fixed helper reads and validates the receipt and approval (schema, sha256, identity, verdict, distinct models), revalidates the source HEAD/branch/snapshot and the destination path-scoped blobs, then removes without --force and deletes the branch only with safe -d. That added work is the FR-M4-003 recoverability guarantee; no safety check is weakened to reduce the delta. Absolute cost stays a single sub-second process run per task cleanup."
+}

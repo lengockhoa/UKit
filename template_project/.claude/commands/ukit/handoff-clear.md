@@ -9,20 +9,33 @@
 
 ---
 
-## Step 1 — Force-remove all handoff worktrees and branches
+## Step 1 — Receipt-gated cleanup of handoff worktrees and branches
+
+**Clearing is not licence to destroy recovery evidence.** Never force-remove a worktree and
+never force-delete a branch — a stuck or abandoned task's unreported work is exactly what
+someone may need to recover. Use the shared, receipt-gated helper: it removes
+**only** the one task named by a verified landing receipt whose result was independently
+Approved and whose source still matches the receipt snapshot and is Git-clean; everything
+else is retained with a named reason.
+
+Every remaining `.worktrees/*` entry and `handoff/*` branch must be named in a
+**retained-reason report** (receipt missing, not approved, FAIL, missing model, dirty vs
+snapshot, unmerged history). Unexplained leftovers fail the gate; nothing is removed by force.
 
 ```bash
-# Remove task worktrees
-git worktree list | grep '.worktrees/task-' | awk '{print $1}' | while read wt; do
-  name=$(basename "$wt")
-  git worktree remove "$wt" --force 2>/dev/null
-  git branch -D "handoff/$name" 2>/dev/null
-done
-git worktree prune
+# For each task worktree, run the receipt-gated cleanup (dry-run first, then --apply):
+node .claude/ukit/index/cleanup-task-worktree.mjs \
+  --receipt <receipt-json> --approval <approval-json>          # dry-run: reports eligible/retained
+node .claude/ukit/index/cleanup-task-worktree.mjs \
+  --receipt <receipt-json> --approval <approval-json> --apply  # removes only that one verified task
 
-# Remove integration branch if still exists
-git branch -D handoff/integration 2>/dev/null || true
+# A worktree with NO verified receipt/approval is RETAINED with its reason — list it:
+git worktree list          # every .worktrees/* entry must be named in the retained-reason report
+git branch | grep handoff  # every handoff/* branch must be named in the retained-reason report
 ```
+
+An unmerged `handoff/integration` branch is retained the same way: report it with its reason
+(`unmerged history`), never delete it with `-D`.
 
 ## Step 2 — Unstage any pending changes
 
@@ -68,7 +81,9 @@ files behind, or the next cycle resumes from stale bytes.
 ## Step 5 — Report
 
 ```
-Cleared: X worktrees removed, Y branches deleted, staged changes unstaged.
+Cleared: X receipt-gated tasks removed, staged changes unstaged.
+Retained with reason: <list each surviving worktree/branch and why — receipt missing,
+not approved, FAIL, missing model, dirty vs snapshot, unmerged history>.
 Handoff docs reset. Ready for new cycle.
 ```
 

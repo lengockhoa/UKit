@@ -1,0 +1,112 @@
+{
+  "candidateId": "C97-010",
+  "disposition": "confirmed",
+  "task": "TASK-C97-010",
+  "specReferences": "docs/AI_HANDOFF/MODULE04-SPEC.md FR-M4-003/003a §7–§14",
+  "baseSha": "01b6b818",
+  "rootCause": "One cleanup root cause, three symptom sites. The shipped destructive samples removed task worktrees with `git worktree remove <wt> --force` plus `git branch -D \"handoff/<name>\"` (handoff-clear.md Step 1 template/active, and the fullstack/implement final gates), and the final gates additionally asserted a global 'only main worktree' / 'branch | grep handoff must be EMPTY' state. Because the assertion was global and the removal unconditional, a FAIL task, a task missing its executor model, a pending-review task, an unmerged milestone branch or an unrelated exploration worktree could all be destroyed — and the gate rewarded the destruction, so the recovery evidence the SPEC requires to survive was the exact thing the samples deleted. There is no per-task authority (receipt + independent approval) anywhere in those samples.",
+  "fixture": "Darwin host; disposable REAL Git repositories under gitignored os.tmpdir(): a common repo plus a linked source worktree (the task under cleanup) and a linked destination worktree. A genuine C97-009 landing receipt is produced by running the real land-worktree.mjs, the destination checkpoint-commits the landed delta, and a matching Approved approval is written outside the source worktree. Case 0 reproduces the shipped force sample verbatim in bash. The new helper runs as a subprocess; a PATH `git` shim logs every invocation so the tests assert the ACTUAL argv (no `--force`, no `branch -D`). NO canonical repository or canonical worktree is mutated.",
+  "expected": "Dry-run is the default and mutates nothing; `--apply` removes EXACTLY the one worktree named by a verified receipt whose result is independently Approved, without `--force`. FAIL / missing-model / pending-review / dirty-vs-snapshot / active / locked / stale / unrelated state is retained with a named reason and no deletion call. The branch is deleted only with safe `-d` when ancestry is provable, otherwise retained. Invalid or self-authored authority exits 2 with no mutation. A later edit of a receipted path retains with reason `destination-path-changed`. No `--force` or `branch -D` remains in any shipped/active fullstack, implement or clear command, and both final gates use the retained-reason predicate.",
+  "actual": "BEFORE (base 01b6b818): the force sample removes the worktree and force-deletes the milestone branch (verdict `removed-force-branch-deleted`), destroying recovery evidence; the final gates demand 'only main' / empty handoff branches. AFTER: `cleanup-task-worktree.mjs --receipt/--approval [--apply]` validates receipt+approval identity and sha256, revalidates source HEAD/branch/snapshot and destination path-scoped blobs, removes the eligible worktree WITHOUT `--force`, retains an unmerged milestone branch (verdict `removed-branch-retained`, `branchRetained: true`) and deletes a provably merged branch with `-d` only. All six command docs carry no `--force`/`branch -D` and both final gates use the retained-reason predicate.",
+  "red": {
+    "command": "node --test tests/handoff/cycle97/cleanup.test.mjs",
+    "exitCode": 1,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-010-red.log",
+    "result": "1 passed | 21 failed (22)",
+    "failingForExpectedReason": true,
+    "rootCauses": [
+      {
+        "lane": "helper-missing",
+        "test": "every behavior case (1, 1b, 2a-2c, 3a-3d, 4a-4b, 5a-5e, 6, 6b, 7a-7c)",
+        "observed": "template_project/.claude/ukit/index/cleanup-task-worktree.mjs does not exist, so each cleanup invocation fails and the helper-behavior cases assert against a non-existent command; the six command docs still contain the destructive samples."
+      },
+      {
+        "lane": "baseline-force-loss",
+        "test": "case 0 — the shipped force sample actually destroys a FAIL/dirty task's recovery evidence",
+        "observed": "OVERLAP: the shipped `worktree remove --force` + `branch -D` semantics delete both the FAIL worktree directory and its milestone branch in a disposable real repo. Carried as the ONE cleanup root cause per the Accepted module plan, not counted per symptom site."
+      }
+    ],
+    "excerpt": "not ok 2..22; # tests 22 # pass 1 # fail 21. Case 0 passes BY PROVING THE LOSS positively (source worktree gone, branch ref gone) — a claim-only RED is not accepted.",
+    "redRootCauseLogSeparate": "Because the helper is new, all behavior cases fail together (helper-missing). Case 0 isolates the baseline-loss root cause independently in the same file; the two overlap as documented above."
+  },
+  "green": {
+    "command": "node --test tests/handoff/cycle97/cleanup.test.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-010-green.log",
+    "result": "22 passed (22) in the cleanup file; 55/55 with landing + worktree-sweep",
+    "excerpt": "minimal fix: one new installed helper `cleanup-task-worktree.mjs` consumes a verified C97-009 receipt and an Approved approval, refuses/retains every unsafe state with a named reason, removes the eligible worktree without --force, deletes the branch only with safe -d, and verifies destination receipted paths against the destination HEAD. The three command docs (fullstack, implement, clear, template+active) invoke the shared helper and use the retained-reason predicate; the manifest ships the helper with an installed twin (cmp exit 0)."
+  },
+  "verify": {
+    "command": "node --test tests/handoff/cycle97/cleanup.test.mjs tests/handoff/cycle97/landing.test.mjs tests/handoff/cycle88/worktree-sweep.test.mjs ; node .claude/ukit/index/cleanup-task-worktree.mjs --help ; yarn test tests/consistency/ompCommandParity.test.js tests/consistency/templateParity.test.js tests/index/indexCoreParity.test.js ; cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs",
+    "exitCode": 0,
+    "logPath": "docs/AI_HANDOFF/benchmark/C97-010-verify.log",
+    "result": "55/55 (cleanup + landing + sweep); 22/22 standalone cleanup; --help exit 0; parity trio 38/38; cmp exit 0",
+    "twinCommand": "cmp template_project/.claude/ukit/index/cleanup-task-worktree.mjs .claude/ukit/index/cleanup-task-worktree.mjs",
+    "twinExitCode": 0,
+    "excerpt": "Targeted 55/55; standalone 22/22; help exit 0; parity trio 38/38; helper twins byte-identical."
+  },
+  "measurements": {
+    "harness": "docs/AI_HANDOFF/benchmark/C97-010-measure.mjs",
+    "rawSamples": "docs/AI_HANDOFF/benchmark/C97-010-samples.json",
+    "rawOutput": "docs/AI_HANDOFF/benchmark/C97-010-measure-output.txt",
+    "protocol": "Matched before/after on IDENTICAL disposable Git fixtures. BEFORE = the shipped handoff-clear Step-1 sample (real bash, verbatim `git worktree remove <wt> --force` + `git branch -D handoff/<name>`). AFTER = `cleanup-task-worktree.mjs --apply` (subprocess). Every sample REBUILDS the fixture because both sides mutate the source worktree. One unrecorded warmup per side, then five recorded samples per side. elapsedMs around spawnSync; stdout/stderr bytes UTF-8 via Buffer.byteLength.",
+    "samplesPerSide": 5,
+    "warmup": true,
+    "environment": {
+      "platform": "darwin",
+      "osRelease": "24.2.0",
+      "node": "v22.22.1",
+      "bash": "GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)",
+      "git": "git version 2.39.5 (Apple Git-154)"
+    },
+    "operations": {
+      "cleanup-approved-task": {
+        "fixture": "committed final clean milestone + genuine C97-009 landing receipt + Approved approval",
+        "before": {
+          "elapsedMs": [16.511, 14.814, 15.94, 14.283, 14.024],
+          "stdoutBytes": [55, 55, 55, 55, 55],
+          "stderrBytes": [0, 0, 0, 0, 0],
+          "exit": [0, 0, 0, 0, 0],
+          "verdict": "removed-force-branch-deleted"
+        },
+        "after": {
+          "elapsedMs": [86.407, 111.205, 87.734, 84.866, 86.033],
+          "stdoutBytes": [102, 102, 102, 102, 102],
+          "stderrBytes": [0, 0, 0, 0, 0],
+          "exit": [0, 0, 0, 0, 0],
+          "verdict": "removed-branch-retained"
+        },
+        "beforeMedianMs": 14.814,
+        "afterMedianMs": 86.407
+      }
+    },
+    "summary": {
+      "worstMedianDeltaMs": 71.593,
+      "worstMedianDeltaPct": 483.28,
+      "fr003Trigger": "reviewer explanation required"
+    },
+    "fr003Explanation": "Growth is EXPECTED and is not a regression. The baseline (14.8ms median) is fast precisely because it does far less: it removes the worktree with --force and force-deletes the branch after zero validation, destroying recovery evidence. The fixed helper reads and validates the receipt and approval (schema, sha256, task identity, verdict, distinct executor/reviewer models), checks the receipt/approval authority locations, revalidates the source HEAD/branch/snapshot tree, verifies the destination path-scoped blobs against the receipt result tree, removes without --force and deletes the branch only with safe -d — retaining it when ancestry cannot prove safety. That added ~72ms buys the FR-M4-003 recoverability guarantee the task exists to provide; no safety check is weakened to reduce the delta. Absolute cost stays a single sub-120ms process run per task cleanup.",
+    "harnessSelfClean": "unique scratch under gitignored os.tmpdir(), removed in a finally block; no tracked file, canonical worktree or shared state touched."
+  },
+  "files": [
+    "template_project/.claude/ukit/index/cleanup-task-worktree.mjs",
+    ".claude/ukit/index/cleanup-task-worktree.mjs",
+    "manifests/platform.full.yaml",
+    "template_project/.claude/commands/ukit/handoff-fullstack.md",
+    ".claude/commands/ukit/handoff-fullstack.md",
+    "template_project/.claude/commands/ukit/handoff-implement.md",
+    ".claude/commands/ukit/handoff-implement.md",
+    "template_project/.claude/commands/ukit/handoff-clear.md",
+    ".claude/commands/ukit/handoff-clear.md",
+    "tests/handoff/cycle97/cleanup.test.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-010-evidence.json",
+    "docs/AI_HANDOFF/benchmark/C97-010-red.log",
+    "docs/AI_HANDOFF/benchmark/C97-010-green.log",
+    "docs/AI_HANDOFF/benchmark/C97-010-verify.log",
+    "docs/AI_HANDOFF/benchmark/C97-010-measure.mjs",
+    "docs/AI_HANDOFF/benchmark/C97-010-samples.json",
+    "docs/AI_HANDOFF/benchmark/C97-010-measure-output.txt"
+  ],
+  "review": null,
+  "reviewNote": "Independent reviewer with a different model must rerun the canonical verification command on a fresh read; leave `review` for that session. The helper enforces exit 0 for dry-run/retained/removed, exit 2 for invalid/self-authored authority, exit 1 for a Git runtime failure (a removal failure retains the branch). The receipt/approval are attestation backed by sha256, not proof against a malicious coordinator (SPEC §7 authority limit)."
+}

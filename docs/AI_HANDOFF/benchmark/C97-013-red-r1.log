@@ -1,0 +1,66 @@
+
+ RUN  v2.1.9 /Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-ae3cdaeb1866ba810
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js (10 tests | 2 failed) 9078ms
+   ✓ C97-013 decision append concurrency > error/concurrency: a live foreign lock times out to decision-log-lock-timeout and an unwritable log fails closed 2022ms
+   ✓ C97-013 decision append concurrency > recovery: a stale-owner lock (dead pid AND ts past the bound) is reclaimed; fresh-dead and live owners are not 4050ms
+   × C97-013 decision append concurrency > recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers) 30ms
+     → expected 2 to be 1 // Object.is equality
+   × C97-013 decision append concurrency > error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound 2620ms
+     → expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers)
+AssertionError: expected 2 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 2
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:453:29
+    451|       }
+    452|       // Exactly one initialization root: one header, each successful …
+    453|       expect(headerCount()).toBe(1);
+       |                             ^
+    454|       const decisions = dataLines().slice(1).map((line) => line.split(…
+    455|       expect(new Set(decisions).size).toBe(decisions.length);
+ ❯ withFsPatch tests/hooks/c97DecisionAppendConcurrency.test.js:169:12
+ ❯ withFsPatch tests/hooks/c97DecisionAppendConcurrency.test.js:169:12
+ ❯ withFsPatch tests/hooks/c97DecisionAppendConcurrency.test.js:169:12
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:401:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/hooks/c97DecisionAppendConcurrency.test.js > C97-013 decision append concurrency > error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound
+AssertionError: expected { appended: true, …(1) } to deeply equal { appended: false, …(1) }
+
+- Expected
++ Received
+
+  Object {
+-   "appended": false,
+-   "reason": "decision-log-lock-timeout",
++   "appended": true,
++   "path": "/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-c97-013-rCfOPY/.ukit/storage/decisions.tsv",
+  }
+
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:482:22
+    480|       const result = await appendDecision(tmp, { phase: 'p', decision:…
+    481|       const elapsedMs = Date.now() - startedAt;
+    482|       expect(result).toEqual({ appended: false, reason: 'decision-log-…
+       |                      ^
+    483|       expect(elapsedMs).toBeLessThan(2500);
+    484|     });
+ ❯ withFsPatch tests/hooks/c97DecisionAppendConcurrency.test.js:169:12
+ ❯ tests/hooks/c97DecisionAppendConcurrency.test.js:471:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 8 passed (10)
+   Start at  02:05:27
+   Duration  9.22s (transform 42ms, setup 0ms, collect 16ms, tests 9.08s, environment 0ms, prepare 28ms)
+

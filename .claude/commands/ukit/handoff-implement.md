@@ -228,8 +228,8 @@ git add -- <landed paths> && git commit -m "checkpoint: $TASK landed"
 ```
 
 **Orchestrator writes INDEX.md** — agents never touch INDEX directly.
-Worktree/branch removal is a separate, receipt-gated step (TASK-C97-010) — never an
-unconditional `--force`/`-D` sitting next to the landing.
+Worktree/branch removal is a separate, receipt-gated step (`cleanup-task-worktree.mjs`) —
+never an unconditional forced removal or branch deletion sitting next to the landing.
 
 ### 3d — Wave boundary: commit + context checkpoint
 
@@ -261,11 +261,17 @@ Then create the next wave's worktrees from `$BASE` and repeat 3a–3c.
 All waves complete. Verify:
 
 ```bash
-git worktree list          # must show only main worktree
-git branch | grep handoff  # must be empty
+git worktree list          # every remaining .worktrees/* entry must be named in the retained-reason report
+git branch | grep handoff  # every handoff/* branch must be named in the retained-reason report
 git log --oneline -n 10    # one commit per wave
 git status                 # clean, or only trailing edits from the last wave
 ```
+
+Every remaining `.worktrees/*` entry and every `handoff/*` branch must be named in a
+**retained-reason report**: receipt missing, not approved, FAIL, missing model, dirty vs
+snapshot, unmerged history. Unexplained leftovers fail the gate; nothing is removed by force.
+An eligible task is retired only through the shared, receipt-gated helper
+(`node .claude/ukit/index/cleanup-task-worktree.mjs --receipt <json> --approval <json> --apply`).
 
 All changes are committed as **one commit per wave on `$BASE`**, nothing pushed. No branches
 or worktrees remain. Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`.

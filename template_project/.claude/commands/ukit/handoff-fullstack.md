@@ -519,8 +519,8 @@ For **EXECUTOR_MODEL missing:**
 ```
 
 A refused or retained worktree keeps its source recovery evidence. Removal is a separate,
-receipt-gated step (superseded by `cleanup-task-worktree.mjs` in TASK-C97-010); it is never
-an unconditional `--force`/`-D` on the same page as the landing.
+receipt-gated step (`cleanup-task-worktree.mjs`); it is never an unconditional forced
+removal or branch deletion sitting on the same page as the landing.
 
 **3d — Wave boundary: commit + context checkpoint** (orchestrator, after every wave)
 
@@ -568,12 +568,15 @@ logs used to cost. That difference is what makes a multi-wave cycle finish in on
    - EXECUTOR_MODEL missing → `needs_executor_report`
    Then **verify the write** (read back the updated status column).
 
-2. Verify cleanup:
+2. Verify cleanup with the **retained-reason report** — not an only-main assertion:
    ```bash
-   git worktree list           # must show only main worktree
-   git branch | grep handoff   # must be empty
+   git worktree list           # every remaining .worktrees/* entry must be named in the retained-reason report
+   git branch | grep handoff   # every handoff/* branch must be named in the retained-reason report
    git diff --stat             # summary of all uncommitted changes
    ```
+   A **retained-reason report** names every surviving worktree/branch and why it stays
+   (receipt missing, not approved, FAIL, missing model, dirty vs snapshot, unmerged
+   history). Unexplained leftovers fail the gate; nothing is removed by force.
 
 ---
 
@@ -766,19 +769,27 @@ start, and emit the Final Report below.
 Run at the very end of every cycle, regardless of outcome:
 
 ```bash
-git worktree list           # must show ONLY main worktree
-git branch | grep handoff   # must be EMPTY
+git worktree list           # every remaining .worktrees/* entry must be named in the retained-reason report
+git branch | grep handoff   # every handoff/* branch must be named in the retained-reason report
 git status                  # clean (fully approved + pushed) or expected partial state
 ```
 
-If any lingering worktrees or handoff branches found, force-remove them:
+Every remaining `.worktrees/*` entry and every `handoff/*` branch must be named in a
+**retained-reason report**: receipt missing, not approved, FAIL, missing model, dirty vs
+snapshot, unmerged history. Unexplained leftovers fail the gate.
+
+If a lingering worktree carries a verified, independently approved receipt whose source
+still matches the snapshot and is Git-clean, retire it through the shared helper — never by
+forcing it:
+
 ```bash
-# For each lingering worktree/branch:
-git worktree remove .worktrees/<name> --force
-git branch -D handoff/<name>
+# For each lingering task worktree with a verified receipt + approval:
+node .claude/ukit/index/cleanup-task-worktree.mjs \
+  --receipt <receipt-json> --approval <approval-json> --apply
+# Anything without that authority is RETAINED and reported with its reason.
 ```
 
-Re-run assertions after removal to confirm clean state.
+Re-run the assertions after cleanup to confirm the same named-retention state.
 
 ---
 

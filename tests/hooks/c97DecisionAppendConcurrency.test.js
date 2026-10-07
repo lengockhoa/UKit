@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -149,6 +150,26 @@ function writeLockOwner(owner) {
   fs.mkdirSync(lockDir, { recursive: true });
   fs.writeFileSync(path.join(lockDir, 'owner'), `${JSON.stringify(owner)}\n`, 'utf8');
   return lockDir;
+}
+
+// An explicit hand-off between two concurrently-running appendDecision calls inside ONE
+// process, so a test can pin an exact interleaving instead of hoping for one.
+function createHandoff() {
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  return { gate, release };
+}
+
+// Temporarily replace a method on the shared `node:fs/promises` default object. The
+// ledger imports `fs` from that same module instance, so its calls hit this patch.
+async function withFsPatch(name, impl, fn) {
+  const original = fsp[name];
+  fsp[name] = impl(original);
+  try {
+    return await fn();
+  } finally {
+    fsp[name] = original;
+  }
 }
 
 describe('C97-013 decision append concurrency', () => {
@@ -352,5 +373,114 @@ describe('C97-013 decision append concurrency', () => {
     for (let index = 0; index < count; index += 1) {
       expect(decisions.filter((value) => value === `recover-${index}`).length).toBeLessThanOrEqual(1);
     }
+  });
+
+  // Review round 1, Important 1: two reclaimers can both validate the SAME stale owner.
+  // The first renames it away and installs a fresh live lock; the second then renames
+  // that LIVE lock, so two callers hold "the" lock and both mint a first header. Token
+  // re-check before an async rename is not enough — the reclaim itself must be serialized.
+  // This probe pins the exact interleaving: both reclaimers complete their owner re-read
+  // before either renames, and the second rename fires only once a fresh live lock exists.
+  it('recovery: serialized reclaim never detaches a fresh live successor (interleaved stale reclaimers)', async () => {
+    const appendDecision = await loadAppend();
+    const gone = await deadPid();
+    const staleToken = 'stale-dead';
+    const lockDir = writeLockOwner({ pid: gone, token: staleToken, ts: Date.now() - 60000 });
+    const lockOwnerPath = path.join(lockDir, 'owner');
+    const tsvPath = decisionsPath();
+
+    let staleOwnerReads = 0;
+    let renameCount = 0;
+    let statArrivals = 0;
+    let releaseStats = () => {};
+    const statGate = new Promise((resolve) => { releaseStats = resolve; });
+
+    // 1) Count owner re-reads of the stale generation (acquire-read + reclaim re-read per
+    //    caller) and 2) make the FIRST rename wait until both reclaimers have validated
+    //    that same stale owner; make the SECOND rename wait until a fresh live lock exists.
+    await withFsPatch('readFile', (original) => async (file, ...rest) => {
+      const result = await original(file, ...rest);
+      if (String(file) === lockOwnerPath) {
+        try {
+          if (JSON.parse(String(result))?.token === staleToken) staleOwnerReads += 1;
+        } catch { /* not an owner record */ }
+      }
+      return result;
+    }, async () => withFsPatch('rename', (original) => async (from, to, ...rest) => {
+      renameCount += 1;
+      if (renameCount === 1) {
+        const deadline = Date.now() + 800;
+        while (staleOwnerReads < 4 && Date.now() < deadline) {
+          await new Promise((resolve) => setTimeout(resolve, 2));
+        }
+      } else if (renameCount === 2) {
+        const deadline = Date.now() + 4000;
+        while (Date.now() < deadline) {
+          try {
+            if (JSON.parse(fs.readFileSync(lockOwnerPath, 'utf8'))?.token !== staleToken) break;
+          } catch {
+            break; // lock already gone — nothing live to (wrongly) detach
+          }
+          await new Promise((resolve) => setTimeout(resolve, 2));
+        }
+      }
+      return original(from, to, ...rest);
+    }, async () => withFsPatch('stat', (original) => async (target, ...rest) => {
+      // Force BOTH callers' needsHeader stat to observe the still-empty log, so a broken
+      // lock (two concurrent critical sections) reliably mints two headers. Bounded so a
+      // correctly serialized reclaim can never hang here.
+      if (String(target) === tsvPath) {
+        statArrivals += 1;
+        if (statArrivals >= 2) releaseStats();
+        await Promise.race([
+          statGate,
+          new Promise((resolve) => setTimeout(resolve, 500)),
+        ]);
+      }
+      return original(target, ...rest);
+    }, async () => {
+      const [r1, r2] = await Promise.all([
+        appendDecision(tmp, { phase: 'race', decision: 'gen-a' }),
+        appendDecision(tmp, { phase: 'race', decision: 'gen-b' }),
+      ]);
+      // A correctly serialized reclaim lets one caller win and the loser fail closed with
+      // the explicit timeout — never two concurrent critical sections.
+      expect(r1.appended === true || r2.appended === true).toBe(true);
+      for (const result of [r1, r2]) {
+        if (result.appended === false) expect(result.reason).toBe('decision-log-lock-timeout');
+      }
+      // Exactly one initialization root: one header, each successful row complete and unique.
+      expect(headerCount()).toBe(1);
+      const decisions = dataLines().slice(1).map((line) => line.split('\t')[2]);
+      expect(new Set(decisions).size).toBe(decisions.length);
+      expect(decisions.every((value) => value === 'gen-a' || value === 'gen-b')).toBe(true);
+      for (const line of dataLines().slice(1)) expect(line.split('\t')).toHaveLength(6);
+    })));
+  });
+
+  // Review round 1, Important 2: the reclaimable branch used to `continue` before the
+  // budget check, so a persistent reclaim failure (rename/rm never succeeding) spun
+  // forever instead of returning within the 2000ms bound. The elapsed budget must be
+  // enforced on every iteration, including a failed reclaim.
+  it('error/recovery: a persistent reclaim failure still returns decision-log-lock-timeout within the bound', async () => {
+    const appendDecision = await loadAppend();
+    const gone = await deadPid();
+    writeLockOwner({ pid: gone, token: 'stale-dead', ts: Date.now() - 60000 });
+
+    const renameWindowEnd = Date.now() + 2600;
+    await withFsPatch('rename', (original) => async (...args) => {
+      if (Date.now() < renameWindowEnd) {
+        const error = new Error('simulated rename failure');
+        error.code = 'EPERM';
+        throw error;
+      }
+      return original(...args);
+    }, async () => {
+      const startedAt = Date.now();
+      const result = await appendDecision(tmp, { phase: 'p', decision: 'bounded-reclaim' });
+      const elapsedMs = Date.now() - startedAt;
+      expect(result).toEqual({ appended: false, reason: 'decision-log-lock-timeout' });
+      expect(elapsedMs).toBeLessThan(2500);
+    });
   });
 });

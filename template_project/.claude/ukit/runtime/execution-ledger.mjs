@@ -3102,22 +3102,68 @@ function sameDecisionLockOwner(left, right) {
   return left.pid === right.pid;
 }
 
-// Detach and remove ONLY the generation we validated: re-read the owner, then atomically
-// rename the lock dir aside so a successor acquired at lockPath in the meantime is
-// untouched, and only then remove the detached copy.
-async function reclaimDecisionLock(lockPath, expected) {
-  const quarantinePath = `${lockPath}.reclaim-${process.pid}-${Date.now().toString(36)}`;
+// Review round 1 (Important 1): reclaim used to be a bare re-read + rename, which is NOT
+// generation-conditional across processes — two reclaimers could both validate the same
+// stale owner, the first rename it away and install a fresh LIVE lock, and the second then
+// rename that live lock, letting two callers hold "the" lock and both mint a first header.
+// A token re-check before an async rename cannot close that window, so the reclaim itself
+// is serialized by an exclusive `.claim` directory: exactly one reclaimer may be between
+// validation and detach at a time, and a second reclaimer fails closed (returns false and
+// waits) instead of detaching anything. A reclaimer killed mid-claim leaves a stale claim
+// dir behind; only a claim older than the stale bound (a live reclaim takes milliseconds)
+// is removed, so a live reclaim is never raced.
+function decisionLockClaimPath(lockPath) {
+  return `${lockPath}.claim`;
+}
+
+async function claimDecisionReclaim(lockPath) {
+  const claimPath = decisionLockClaimPath(lockPath);
   try {
-    if (!sameDecisionLockOwner(await readDecisionLockOwner(lockPath), expected)) return false;
-    await fs.rename(lockPath, quarantinePath);
-    await fs.rm(quarantinePath, { recursive: true, force: true });
+    await fs.mkdir(claimPath);
     return true;
-  } catch {
+  } catch (error) {
+    if (error?.code !== 'EEXIST') return false;
     try {
-      await fs.rm(quarantinePath, { recursive: true, force: true });
-    } catch { /* best-effort cleanup of only this acquisition's quarantine path */ }
+      const stats = await fs.stat(claimPath);
+      if (Date.now() - stats.mtimeMs > DECISION_LOCK_STALE_MS) {
+        await fs.rm(claimPath, { recursive: true, force: true });
+      }
+    } catch { /* claim raced away — the caller's next iteration handles it */ }
     return false;
   }
+}
+
+async function withDecisionReclaimClaim(lockPath, fn) {
+  if (!(await claimDecisionReclaim(lockPath))) return { claimed: false };
+  try {
+    return { claimed: true, value: await fn() };
+  } finally {
+    try {
+      await fs.rm(decisionLockClaimPath(lockPath), { recursive: true, force: true });
+    } catch { /* best-effort claim release */ }
+  }
+}
+
+// Detach and remove ONLY the generation we validated, under the exclusive reclaim claim:
+// re-read the owner inside the claim, atomically rename the lock dir aside, then remove
+// the detached copy. A successor created at lockPath can never be reached because no other
+// reclaimer runs between this validation and the rename.
+async function reclaimDecisionLock(lockPath, expected) {
+  const outcome = await withDecisionReclaimClaim(lockPath, async () => {
+    const quarantinePath = `${lockPath}.reclaim-${process.pid}-${Date.now().toString(36)}`;
+    try {
+      if (!sameDecisionLockOwner(await readDecisionLockOwner(lockPath), expected)) return false;
+      await fs.rename(lockPath, quarantinePath);
+      await fs.rm(quarantinePath, { recursive: true, force: true });
+      return true;
+    } catch {
+      try {
+        await fs.rm(quarantinePath, { recursive: true, force: true });
+      } catch { /* best-effort cleanup of only this acquisition's quarantine path */ }
+      return false;
+    }
+  });
+  return outcome.claimed === true && outcome.value === true;
 }
 
 // Best-effort sweep of `.reclaim-*` siblings stranded by a reclaimer killed between the
@@ -3153,6 +3199,11 @@ async function releaseDecisionLock(lockPath, token) {
 // Bounded acquire. Returns { ok: true, token, release } on success, or
 // { ok: false, reason: 'decision-log-lock-timeout' } when a foreign/ambiguous lock
 // outlasted the budget, or { ok: false, error } for a non-contention fs failure.
+//
+// The bound is checked on EVERY iteration — including a reclaimable owner whose reclaim
+// FAILED (a persistent rename/rm failure or a held reclaim claim) — the failed attempt
+// polls like any other waiter, so the caller is guaranteed to return within
+// DECISION_LOCK_TIMEOUT_MS instead of spinning on the reclaim branch forever.
 async function acquireDecisionLock(lockPath) {
   const token = `${process.pid}-${Date.now().toString(36)}-${crypto.randomBytes(6).toString('hex')}`;
   const startedAt = Date.now();
@@ -3163,11 +3214,14 @@ async function acquireDecisionLock(lockPath) {
     } catch (error) {
       if (error?.code !== 'EEXIST') return { ok: false, error };
       const owner = await readDecisionLockOwner(lockPath);
+      let reclaimed = false;
       if (decisionLockReclaimable(owner, Date.now())) {
-        // Reclaim the validated abandoned generation, then retry the mkdir at once.
-        await reclaimDecisionLock(lockPath, owner);
-        continue;
+        reclaimed = await reclaimDecisionLock(lockPath, owner);
       }
+      if (reclaimed) continue; // abandoned generation detached — retry the mkdir at once
+      // Foreign/ambiguous lock, or a reclaim that did not win the claim / failed: wait it
+      // out, bounded. The budget check runs here too so a persistently failing reclaim
+      // still returns instead of spinning.
       if (Date.now() - startedAt >= DECISION_LOCK_TIMEOUT_MS) {
         return { ok: false, reason: 'decision-log-lock-timeout' };
       }

@@ -1,0 +1,3097 @@
+TAP version 13
+# Subtest: case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+ok 1 - case 0 — baseline force sample actually destroys a FAIL/dirty task (loss proven)
+  ---
+  duration_ms: 133.811375
+  type: 'test'
+  ...
+# Subtest: case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+not ok 2 - case 1 — dry-run eligible changes nothing; apply removes only the receipted clean task without force
+  ---
+  duration_ms: 333.403417
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:280:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    dry-run must exit 0: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:303:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 1b — a merged branch is deleted with safe -d only (no -D)
+not ok 3 - case 1b — a merged branch is deleted with safe -d only (no -D)
+  ---
+  duration_ms: 226.592792
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:336:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    apply must exit 0: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:347:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+not ok 4 - case 2a — a task with no approval (FAIL/pending review) is retained, no deletion
+  ---
+  duration_ms: 313.922459
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:361:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'status')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:375:21)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 2b — empty executorModel is refused and the task is retained
+not ok 5 - case 2b — empty executorModel is refused and the task is retained
+  ---
+  duration_ms: 310.056083
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:386:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'status')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:398:21)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 2c — a non-Approved verdict and same-model review are refused, task retained
+not ok 6 - case 2c — a non-Approved verdict and same-model review are refused, task retained
+  ---
+  duration_ms: 303.616167
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:406:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'status')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:421:23)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+not ok 7 - case 3a — a tree dirty vs the receipt snapshot is retained, no mutation
+  ---
+  duration_ms: 312.125916
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:432:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    dirty retention is a named result: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:446:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 3b — a locked task worktree is retained
+not ok 8 - case 3b — a locked task worktree is retained
+  ---
+  duration_ms: 315.791417
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:454:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    locked retention is a named result: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:465:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 3c — an active run cursor in the task worktree is retained
+not ok 9 - case 3c — an active run cursor in the task worktree is retained
+  ---
+  duration_ms: 318.039875
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:472:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    active retention is a named result: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:484:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 3d — unrelated worktrees and their bytes/refs are never touched
+not ok 10 - case 3d — unrelated worktrees and their bytes/refs are never touched
+  ---
+  duration_ms: 342.90625
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:490:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    cleanup must succeed: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:509:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+not ok 11 - case 4a — tampered receipt, sha mismatch, result-tree mismatch refuse exit 2 with no mutation
+  ---
+  duration_ms: 306.941583
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:521:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    tampered-receipt must exit 2: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:547:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+not ok 12 - case 4b — a source whose HEAD changed after the receipt is retained (stale state)
+  ---
+  duration_ms: 326.38475
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:554:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    stale retention is a named result: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:569:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+not ok 13 - case 5a — a removal failure exits 1, retains the branch, and never force-deletes
+  ---
+  duration_ms: 305.627792
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:578:1'
+  failureType: 'testCodeFailure'
+  error: "Cannot read properties of null (reading 'reason')"
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:592:28)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+not ok 14 - case 5b — receipt changedPaths blobs match the destination HEAD after the checkpoint
+  ---
+  duration_ms: 349.106375
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:601:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    eligible dry-run must exit 0: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:621:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 5c — a later edit of a receipted path retains with reason destination-path-changed
+not ok 15 - case 5c — a later edit of a receipted path retains with reason destination-path-changed
+  ---
+  duration_ms: 332.934416
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:625:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    destination-path-changed retention is a named result: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:639:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 5d — --help exits 0 and mutates nothing
+not ok 16 - case 5d — --help exits 0 and mutates nothing
+  ---
+  duration_ms: 18.547666
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:645:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    --help must exit 0: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:647:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+not ok 17 - case 5e — helper ships: manifest entry, byte-identical twin, shared command contracts
+  ---
+  duration_ms: 0.652333
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:654:1'
+  failureType: 'testCodeFailure'
+  error: 'manifest must declare the cleanup helper'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    version: 1
+    name: ukit-full-platform
+    autoDiscoverTemplates: false
+    description: >
+      UKit full-platform manifest. Primary use: DuraOne coding skill (Nuxt3+Vue3 Options API,
+      Python Sanic, PostgreSQL). Teammates should still only remember `ukit install`;
+      DuraOne assets auto-install when strong DuraOne project signals are detected.
+    
+    items:
+      - id: docs-project
+        type: config
+        sourceTemplate: docs/PROJECT.md
+        targetPath: docs/PROJECT.md
+        requires: []
+        mergeStrategy: skip
+        variables:
+          - project.name
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # Owner-instruction seed. `mergeStrategy: skip` gives seed-once semantics: UKit writes it
+      # only when the path is truly absent (exclusive 'wx' create in applyPlan), never rewrites,
+      # merges, formats, chmods or tracks it in install.json afterwards.
+      - id: project-important
+        type: config
+        sourceTemplate: PROJECT_IMPORTANT.md
+        targetPath: PROJECT_IMPORTANT.md
+        requires: []
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-memory
+        type: config
+        sourceTemplate: docs/MEMORY.md
+        targetPath: docs/MEMORY.md
+        requires: []
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: runtime-readme
+        type: config
+        sourceTemplate: ukit/README.md
+        targetPath: .ukit/README.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: runtime-config
+        type: config
+        sourceTemplate: ukit/storage/config.json
+        targetPath: .ukit/storage/config.json
+        requires:
+          - runtime-readme
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - ukit.version
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: runtime-cache
+        type: config
+        sourceTemplate: ukit/storage/cache
+        targetPath: .ukit/storage/cache
+        requires:
+          - runtime-config
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: runtime-memory
+        type: config
+        sourceTemplate: ukit/storage/memory
+        targetPath: .ukit/storage/memory
+        requires:
+          - runtime-readme
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: root-claude-md
+        type: config
+        sourceTemplate: CLAUDE.md
+        targetPath: CLAUDE.md
+        requires:
+          - docs-project
+          - docs-memory
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - project.name
+          - project.root
+          - project.stack
+          - stack.frontend
+          - stack.backendApi
+          - stack.postgres
+          - runtime.packageManager
+          - runtime.os
+          - runtime.nodeVersion
+          - providers.unic
+          - ukit.version
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: root-agents-md
+        type: config
+        sourceTemplate: AGENTS.md
+        targetPath: AGENTS.md
+        requires:
+          - docs-project
+          - docs-memory
+        mergeStrategy: overwrite_with_backup
+        # Same set as root-claude-md: AGENTS.md is the same body with a different H1, so it
+        # interpolates the same variables. Kept in sync by
+        # tests/consistency/contextDocsParity.test.js.
+        variables:
+          - project.name
+          - project.root
+          - project.stack
+          - stack.frontend
+          - stack.backendApi
+          - stack.postgres
+          - runtime.packageManager
+          - runtime.os
+          - runtime.nodeVersion
+          - providers.unic
+          - ukit.version
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-worklog
+        type: config
+        sourceTemplate: docs/WORKLOG.md
+        targetPath: docs/WORKLOG.md
+        requires: []
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-code-map
+        type: config
+        sourceTemplate: docs/CODE_MAP.md
+        targetPath: docs/CODE_MAP.md
+        requires:
+          - docs-project
+        mergeStrategy: skip
+        variables:
+          - project.name
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-ai-handoff
+        type: config
+        sourceTemplate: docs/AI_HANDOFF
+        targetPath: docs/AI_HANDOFF
+        requires:
+          - docs-project
+          - docs-memory
+          - docs-worklog
+          - docs-code-map
+        mergeStrategy: skip
+        variables:
+          - project.name
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-bugfix
+        type: config
+        sourceTemplate: docs/BUGFIX.md
+        targetPath: docs/BUGFIX.md
+        requires:
+          - docs-memory
+          - docs-code-map
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-bug-template
+        type: config
+        sourceTemplate: docs/BUG_TEMPLATE.md
+        targetPath: docs/BUG_TEMPLATE.md
+        requires:
+          - docs-bugfix
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-bug-index
+        type: config
+        sourceTemplate: docs/BUG_INDEX.md
+        targetPath: docs/BUG_INDEX.md
+        requires:
+          - docs-bug-template
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-bug-metrics
+        type: config
+        sourceTemplate: docs/BUG_METRICS.md
+        targetPath: docs/BUG_METRICS.md
+        requires:
+          - docs-bug-index
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # Shipped prompt-caching guidance (CTX-01..10 + never-do + tool-call policy + vendor cheat
+      # sheet). `overwrite_with_backup` so `ukit update` refreshes the ruleset — deliberately NOT
+      # `docs/PROJECT.md`, which is `mergeStrategy: skip` and must never be auto-overwritten.
+      - id: docs-prompt-caching
+        type: config
+        sourceTemplate: docs/PROMPT_CACHING.md
+        targetPath: docs/PROMPT_CACHING.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # Shipped internal-orchestration detail (tier tables, subagent policy, sidecar review,
+      # small-task maintainer, helper/runtime/budget/status detail, DuraOne). Extracted from
+      # template_project/instructions/core.md in DOC-104; `overwrite_with_backup` so `ukit update`
+      # refreshes it alongside the root contracts that point at it.
+      - id: docs-ukit-internals
+        type: config
+        sourceTemplate: docs/UKIT_INTERNALS.md
+        targetPath: docs/UKIT_INTERNALS.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: core-skill-delivery
+        type: skill
+        sourceTemplate: .claude/skills/delivery/SKILL.md
+        targetPath: .claude/skills/delivery/SKILL.md
+        requires:
+          - docs-project
+          - docs-memory
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - project.name
+          - stack.frontend
+          - stack.backendApi
+          - stack.postgres
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docker-packaging-skill
+        type: skill
+        sourceTemplate: .claude/skills/docker-packaging/SKILL.md
+        targetPath: .claude/skills/docker-packaging/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # ── DuraOne — Primary skill pack ──────────────────────────────────
+      # Phong cách code cá nhân của LeNK: Nuxt3+Vue3 Options API,
+      # Python Sanic, PostgreSQL (varchar/numeric/boolean only)
+      # Still keep the human workflow to one command: `ukit install`.
+      # These assets auto-install only when the detected project packs include `duraone`,
+      # so non-DuraOne projects still keep a lighter baseline.
+      - id: duraone-skill
+        type: skill
+        sourceTemplate: .claude/skills/duraone/SKILL.md
+        targetPath: .claude/skills/duraone/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - duraone
+    
+      - id: duraone-ref-frontend
+        type: skill
+        sourceTemplate: .claude/skills/duraone/references/frontend.md
+        targetPath: .claude/skills/duraone/references/frontend.md
+        requires:
+          - duraone-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - duraone
+    
+      - id: duraone-ref-backend
+        type: skill
+        sourceTemplate: .claude/skills/duraone/references/backend.md
+        targetPath: .claude/skills/duraone/references/backend.md
+        requires:
+          - duraone-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - duraone
+    
+      - id: duraone-ref-sql
+        type: skill
+        sourceTemplate: .claude/skills/duraone/references/sql.md
+        targetPath: .claude/skills/duraone/references/sql.md
+        requires:
+          - duraone-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - duraone
+    
+      - id: duraone-ref-workflow
+        type: skill
+        sourceTemplate: .claude/skills/duraone/references/workflow.md
+        targetPath: .claude/skills/duraone/references/workflow.md
+        requires:
+          - duraone-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - duraone
+      # ──────────────────────────────────────────────────────────────────
+    
+      - id: frontend-pack-skill
+        type: skill
+        sourceTemplate: .claude/skills/frontend/SKILL.md
+        targetPath: .claude/skills/frontend/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - stack.frontend
+        enabledByDefault: true
+        packs:
+          - frontend
+    
+      - id: frontend-vue-pack-skill
+        type: skill
+        sourceTemplate: .claude/skills/frontend-vue
+        targetPath: .claude/skills/frontend-vue
+        requires:
+          - frontend-pack-skill
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - stack.frontend
+        enabledByDefault: true
+        packs:
+          - frontend
+    
+      - id: backend-api-pack-skill
+        type: skill
+        sourceTemplate: .claude/skills/backend-api/SKILL.md
+        targetPath: .claude/skills/backend-api/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - stack.backendApi
+        enabledByDefault: true
+        packs:
+          - backend-api
+    
+      - id: postgres-pack-skill
+        type: skill
+        sourceTemplate: .claude/skills/postgres/SKILL.md
+        targetPath: .claude/skills/postgres/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - stack.postgres
+        enabledByDefault: true
+        packs:
+          - postgres
+    
+      - id: postgres-ref-fn-get
+        type: skill
+        sourceTemplate: .claude/skills/postgres/reference/fn_get_examples.sql
+        targetPath: .claude/skills/postgres/reference/fn_get_examples.sql
+        requires:
+          - postgres-pack-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - postgres
+    
+      - id: postgres-ref-fn-rpt
+        type: skill
+        sourceTemplate: .claude/skills/postgres/reference/fn_rpt_examples.sql
+        targetPath: .claude/skills/postgres/reference/fn_rpt_examples.sql
+        requires:
+          - postgres-pack-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - postgres
+    
+      - id: debugging-toolkit-skill
+        type: skill
+        sourceTemplate: .claude/skills/debugging-toolkit/SKILL.md
+        targetPath: .claude/skills/debugging-toolkit/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: code-review-skill
+        type: skill
+        sourceTemplate: .claude/skills/code-review/SKILL.md
+        targetPath: .claude/skills/code-review/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: repo-maintenance-skill
+        type: skill
+        sourceTemplate: .claude/skills/repo-maintenance/SKILL.md
+        targetPath: .claude/skills/repo-maintenance/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: testing-quality-skill
+        type: skill
+        sourceTemplate: .claude/skills/testing-quality/SKILL.md
+        targetPath: .claude/skills/testing-quality/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: pdf-processing-skill
+        type: skill
+        sourceTemplate: .claude/skills/pdf-processing/SKILL.md
+        targetPath: .claude/skills/pdf-processing/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: canvas-design-skill
+        type: skill
+        sourceTemplate: .claude/skills/canvas-design
+        targetPath: .claude/skills/canvas-design
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: discover-security-skill
+        type: skill
+        sourceTemplate: .claude/skills/discover-security/SKILL.md
+        targetPath: .claude/skills/discover-security/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-quality-skill
+        type: skill
+        sourceTemplate: .claude/skills/docs-quality/SKILL.md
+        targetPath: .claude/skills/docs-quality/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: next-step-skill
+        type: skill
+        sourceTemplate: .claude/skills/next-step/SKILL.md
+        targetPath: .claude/skills/next-step/SKILL.md
+        requires:
+          - docs-quality-skill
+          - docs-ai-handoff
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: update-status-skill
+        type: skill
+        sourceTemplate: .claude/skills/update-status/SKILL.md
+        targetPath: .claude/skills/update-status/SKILL.md
+        requires:
+          - docs-quality-skill
+          - docs-ai-handoff
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: advisor-plan-skill
+        type: skill
+        sourceTemplate: .claude/skills/advisor-plan
+        targetPath: .claude/skills/advisor-plan
+        requires:
+          - docs-quality-skill
+          - docs-ai-handoff
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docs-manager-skill
+        type: skill
+        sourceTemplate: .claude/skills/docs-manager
+        targetPath: .claude/skills/docs-manager
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: shared-ooxml-bundle
+        type: skill
+        sourceTemplate: .claude/skills/_shared/ooxml
+        targetPath: .claude/skills/_shared/ooxml
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: docx-skill
+        type: skill
+        sourceTemplate: .claude/skills/docx
+        targetPath: .claude/skills/docx
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: docx-ooxml-link
+        type: link
+        sourceTemplate: .claude/skills/_shared/ooxml
+        targetPath: .claude/skills/docx/ooxml
+        requires:
+          - shared-ooxml-bundle
+          - docx-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: executing-plans-skill
+        type: skill
+        sourceTemplate: .claude/skills/executing-plans/SKILL.md
+        targetPath: .claude/skills/executing-plans/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: file-organizer-skill
+        type: skill
+        sourceTemplate: .claude/skills/file-organizer/SKILL.md
+        targetPath: .claude/skills/file-organizer/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: frontend-design-skill
+        type: skill
+        sourceTemplate: .claude/skills/frontend-design/SKILL.md
+        targetPath: .claude/skills/frontend-design/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: pdf-skill
+        type: skill
+        sourceTemplate: .claude/skills/pdf
+        targetPath: .claude/skills/pdf
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: pdf-processing-pro-skill
+        type: skill
+        sourceTemplate: .claude/skills/pdf-processing-pro
+        targetPath: .claude/skills/pdf-processing-pro
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: pptx-skill
+        type: skill
+        sourceTemplate: .claude/skills/pptx
+        targetPath: .claude/skills/pptx
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: pptx-ooxml-link
+        type: link
+        sourceTemplate: .claude/skills/_shared/ooxml
+        targetPath: .claude/skills/pptx/ooxml
+        requires:
+          - shared-ooxml-bundle
+          - pptx-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: research-skill
+        type: skill
+        sourceTemplate: .claude/skills/research
+        targetPath: .claude/skills/research
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: root-cause-tracing-skill
+        type: skill
+        sourceTemplate: .claude/skills/root-cause-tracing/SKILL.md
+        targetPath: .claude/skills/root-cause-tracing/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: root-cause-tracing-find-polluter
+        type: config
+        sourceTemplate: .claude/skills/root-cause-tracing/find-polluter.sh
+        targetPath: .claude/skills/root-cause-tracing/find-polluter.sh
+        requires:
+          - root-cause-tracing-skill
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: sharing-skills-skill
+        type: skill
+        sourceTemplate: .claude/skills/sharing-skills/SKILL.md
+        targetPath: .claude/skills/sharing-skills/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: skill-quality-skill
+        type: skill
+        sourceTemplate: .claude/skills/skill-quality
+        targetPath: .claude/skills/skill-quality
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: project-learning-skill
+        type: skill
+        sourceTemplate: .claude/skills/project-learning/SKILL.md
+        targetPath: .claude/skills/project-learning/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: sql-optimization-patterns-skill
+        type: skill
+        sourceTemplate: .claude/skills/sql-optimization-patterns/SKILL.md
+        targetPath: .claude/skills/sql-optimization-patterns/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: subagent-driven-development-skill
+        type: skill
+        sourceTemplate: .claude/skills/subagent-driven-development/SKILL.md
+        targetPath: .claude/skills/subagent-driven-development/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: systematic-debugging-skill
+        type: skill
+        sourceTemplate: .claude/skills/systematic-debugging
+        targetPath: .claude/skills/systematic-debugging
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: test-driven-development-skill
+        type: skill
+        sourceTemplate: .claude/skills/test-driven-development/SKILL.md
+        targetPath: .claude/skills/test-driven-development/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: testing-anti-patterns-skill
+        type: skill
+        sourceTemplate: .claude/skills/testing-anti-patterns/SKILL.md
+        targetPath: .claude/skills/testing-anti-patterns/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: false
+        packs:
+          - core
+    
+      - id: verification-before-completion-skill
+        type: skill
+        sourceTemplate: .claude/skills/verification-before-completion/SKILL.md
+        targetPath: .claude/skills/verification-before-completion/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: webapp-testing-skill
+        type: skill
+        sourceTemplate: .claude/skills/webapp-testing
+        targetPath: .claude/skills/webapp-testing
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # SPEC-principle-index §2.2: 15 principle leaf skills — reference material only
+      # (disable-model-invocation), lazy-loaded by name from the emitted principle index.
+      - id: principle-laziness-protocol-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-laziness-protocol/SKILL.md
+        targetPath: .claude/skills/principle-laziness-protocol/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-foundational-thinking-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-foundational-thinking/SKILL.md
+        targetPath: .claude/skills/principle-foundational-thinking/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-subtract-before-you-add-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-subtract-before-you-add/SKILL.md
+        targetPath: .claude/skills/principle-subtract-before-you-add/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-minimize-reader-load-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-minimize-reader-load/SKILL.md
+        targetPath: .claude/skills/principle-minimize-reader-load/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-attack-the-premise-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-attack-the-premise/SKILL.md
+        targetPath: .claude/skills/principle-attack-the-premise/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-model-the-domain-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-model-the-domain/SKILL.md
+        targetPath: .claude/skills/principle-model-the-domain/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-boundary-discipline-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-boundary-discipline/SKILL.md
+        targetPath: .claude/skills/principle-boundary-discipline/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-migrate-callers-then-delete-legacy-apis-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md
+        targetPath: .claude/skills/principle-migrate-callers-then-delete-legacy-apis/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-prove-it-works-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-prove-it-works/SKILL.md
+        targetPath: .claude/skills/principle-prove-it-works/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-fix-root-causes-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-fix-root-causes/SKILL.md
+        targetPath: .claude/skills/principle-fix-root-causes/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-sequence-verifiable-units-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-sequence-verifiable-units/SKILL.md
+        targetPath: .claude/skills/principle-sequence-verifiable-units/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-test-behavior-not-implementation-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-test-behavior-not-implementation/SKILL.md
+        targetPath: .claude/skills/principle-test-behavior-not-implementation/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-guard-the-context-window-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-guard-the-context-window/SKILL.md
+        targetPath: .claude/skills/principle-guard-the-context-window/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-never-block-on-the-human-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-never-block-on-the-human/SKILL.md
+        targetPath: .claude/skills/principle-never-block-on-the-human/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: principle-encode-lessons-in-structure-skill
+        type: skill
+        sourceTemplate: .claude/skills/principle-encode-lessons-in-structure/SKILL.md
+        targetPath: .claude/skills/principle-encode-lessons-in-structure/SKILL.md
+        requires:
+          - core-skill-delivery
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: agent-handoff-planner
+        type: agent
+        sourceTemplate: .claude/agents/handoff-planner.md
+        targetPath: .claude/agents/handoff-planner.md
+        requires:
+          - docs-ai-handoff
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: agent-feature-implementer
+        type: agent
+        sourceTemplate: .claude/agents/feature-implementer.md
+        targetPath: .claude/agents/feature-implementer.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - ukit.version
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: agent-bug-debugger
+        type: agent
+        sourceTemplate: .claude/agents/bug-debugger.md
+        targetPath: .claude/agents/bug-debugger.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - ukit.version
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # The .omp/ mirror of this agent has always been installed; the .claude/ original was
+      # shipped as a template with no manifest item, so autoDiscoverTemplates:false meant it
+      # was silently never installed. Both handoff Phase 4 and the sidecar diff review need it.
+      - id: agent-code-reviewer
+        type: agent
+        sourceTemplate: .claude/agents/code-reviewer.md
+        targetPath: .claude/agents/code-reviewer.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: agent-ukit-small-task-maintainer
+        type: agent
+        sourceTemplate: .claude/agents/ukit-small-task-maintainer.md
+        targetPath: .claude/agents/ukit-small-task-maintainer.md
+        requires:
+          - runtime-config
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - ukit.version
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: agent-ukit-vision-analyst
+        type: agent
+        sourceTemplate: .claude/agents/ukit-vision-analyst.md
+        targetPath: .claude/agents/ukit-vision-analyst.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: command-handoff-create
+        type: command
+        sourceTemplate: .claude/commands/ukit/handoff-create.md
+        targetPath: .claude/commands/ukit/handoff-create.md
+        requires:
+          - docs-ai-handoff
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: command-handoff-implement
+        type: command
+        sourceTemplate: .claude/commands/ukit/handoff-implement.md
+        targetPath: .claude/commands/ukit/handoff-implement.md
+        requires:
+          - command-handoff-create
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: command-handoff-review
+        type: command
+        sourceTemplate: .claude/commands/ukit/handoff-review.md
+        targetPath: .claude/commands/ukit/handoff-review.md
+        requires:
+          - command-handoff-create
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: command-handoff-clear
+        type: command
+        sourceTemplate: .claude/commands/ukit/handoff-clear.md
+        targetPath: .claude/commands/ukit/handoff-clear.md
+        requires:
+          - command-handoff-create
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: command-handoff-status
+        type: command
+        sourceTemplate: .claude/commands/ukit/handoff-status.md
+        targetPath: .claude/commands/ukit/handoff-status.md
+        requires:
+          - command-handoff-create
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: command-handoff-fullstack
+        type: command
+        sourceTemplate: .claude/commands/ukit/handoff-fullstack.md
+        targetPath: .claude/commands/ukit/handoff-fullstack.md
+        requires:
+          - command-handoff-create
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: provider-compat-config
+        type: config
+        sourceTemplate: .claude/config/providers.md
+        targetPath: .claude/config/providers.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - providers.unic
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: claude-settings-json
+        type: config
+        sourceTemplate: .claude/settings.json
+        targetPath: .claude/settings.json
+        requires:
+          - hook-protect-files
+          - hook-stale-spec-guard
+          - hook-pre-edit-backup
+          - hook-post-edit-verify
+          - hook-auto-allow-bash
+          - hook-block-dangerous
+          - hook-handoff-model-guard
+          - hook-auto-prune-bash
+          - hook-project-important
+        # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
+        # gateway-resilience defaults without clobbering user values, so the diff ignores
+        # the env block — byte-equality on the rest of the file is enough to flag an update.
+        mergeStrategy: merge_env_overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: claude-settings-local
+        type: config
+        sourceTemplate: adapter-presets/claude/settings.local.json
+        targetPath: .claude/settings.local.json
+        requires: []
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-protect-files
+        type: hook
+        sourceTemplate: .claude/hooks/protect-files.sh
+        targetPath: .claude/hooks/protect-files.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-stale-spec-guard
+        type: hook
+        sourceTemplate: .claude/hooks/stale-spec-guard.sh
+        targetPath: .claude/hooks/stale-spec-guard.sh
+        requires:
+          - ukit-index-stale-spec-check-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-pre-edit-backup
+        type: hook
+        sourceTemplate: .claude/hooks/pre-edit-backup.sh
+        targetPath: .claude/hooks/pre-edit-backup.sh
+        requires:
+          - ukit-index-pre-edit-backup-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-post-edit-verify
+        type: hook
+        sourceTemplate: .claude/hooks/post-edit-verify.sh
+        targetPath: .claude/hooks/post-edit-verify.sh
+        requires:
+          - ukit-index-post-edit-verify-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-record-execution
+        type: hook
+        sourceTemplate: .claude/hooks/record-execution.sh
+        targetPath: .claude/hooks/record-execution.sh
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # TASK-004 (C40): advisory module the thin .sh wrapper delegates to and the
+      # chain runner loads in-proc.
+      - id: hook-record-execution-module
+        type: hook
+        sourceTemplate: .claude/hooks/record-execution.mjs
+        targetPath: .claude/hooks/record-execution.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-completion-gate
+        type: hook
+        sourceTemplate: .claude/hooks/completion-gate.sh
+        targetPath: .claude/hooks/completion-gate.sh
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-auto-allow-bash
+        type: hook
+        sourceTemplate: .claude/hooks/auto-allow-bash.sh
+        targetPath: .claude/hooks/auto-allow-bash.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-verification-guard
+        type: hook
+        sourceTemplate: .claude/hooks/verification-guard.sh
+        targetPath: .claude/hooks/verification-guard.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-block-dangerous
+        type: hook
+        sourceTemplate: .claude/hooks/block-dangerous.sh
+        targetPath: .claude/hooks/block-dangerous.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # TASK-003 (C40): fail-closed module the thin .sh wrapper delegates to and
+      # the chain runner loads in-proc.
+      - id: hook-block-dangerous-module
+        type: hook
+        sourceTemplate: .claude/hooks/block-dangerous.mjs
+        targetPath: .claude/hooks/block-dangerous.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # requires: [ukit-runtime-scripts] is forward-declared for the shared sensitive-value
+      # scanner (consumed by the guard once TASK-039 wires it). The guard is fail-closed, so
+      # its runtime dependency must be installed first — keeps the ordering posture explicit.
+      - id: hook-sensitive-data-guard
+        type: hook
+        sourceTemplate: .claude/hooks/sensitive-data-guard.sh
+        targetPath: .claude/hooks/sensitive-data-guard.sh
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # TASK-002 (C40): dual-mode module the thin .sh wrapper delegates to and the
+      # chain runner loads in-proc. Requires ukit-runtime-scripts for the scanner
+      # AND hook-field-salvage.mjs (both ship via that directory item).
+      - id: hook-sensitive-data-guard-module
+        type: hook
+        sourceTemplate: .claude/hooks/sensitive-data-guard.mjs
+        targetPath: .claude/hooks/sensitive-data-guard.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # TASK-003 (FR-003): in-proc SessionStart/session_start chain step that
+      # writes the session's execution.started record. The module itself is a
+      # one-line delegate — the emit implementation ships inside
+      # ukit-runtime-scripts (.claude/ukit/runtime/observability-emit.mjs).
+      - id: hook-observability-emit-module
+        type: hook
+        sourceTemplate: .claude/hooks/observability-emit.mjs
+        targetPath: .claude/hooks/observability-emit.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-handoff-model-guard
+        type: hook
+        sourceTemplate: .claude/hooks/handoff-model-guard.sh
+        targetPath: .claude/hooks/handoff-model-guard.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-skill-router
+        type: hook
+        sourceTemplate: .claude/hooks/skill-router.sh
+        targetPath: .claude/hooks/skill-router.sh
+        requires:
+          - ukit-index-route-catalog-script
+          - ukit-runtime-scripts
+          - ukit-index-route-resolver-script
+          - ukit-index-tier-selection-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-vision-router
+        type: hook
+        sourceTemplate: .claude/hooks/vision-router.sh
+        targetPath: .claude/hooks/vision-router.sh
+        requires:
+          - ukit-index-extract-image-script
+          - ukit-index-unic-gateway-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-context-hardcap-gate
+        type: hook
+        sourceTemplate: .claude/hooks/context-hardcap-gate.sh
+        targetPath: .claude/hooks/context-hardcap-gate.sh
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-context-window-guard
+        type: hook
+        sourceTemplate: .claude/hooks/context-window-guard.sh
+        targetPath: .claude/hooks/context-window-guard.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-handoff-resume
+        type: hook
+        sourceTemplate: .claude/hooks/handoff-resume.sh
+        targetPath: .claude/hooks/handoff-resume.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-task-watchdog
+        type: hook
+        sourceTemplate: .claude/hooks/task-watchdog.sh
+        targetPath: .claude/hooks/task-watchdog.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # One directory item ships the whole runtime dir. autoDiscoverTemplates:false silently
+      # skips any template file without an explicit item, which is exactly how later-wave
+      # runtime modules (async-lock.mjs, hook-process.mjs, transcript-tail.mjs, hook-input.*)
+      # never reached installed projects and broke execution-ledger.mjs imports at hook time.
+      # A directory scan keeps every new runtime module shipping without a manifest edit; the
+      # walker preserves per-file modes (hook-input.sh keeps its exec bit).
+      - id: ukit-runtime-scripts
+        type: config
+        sourceTemplate: .claude/ukit/runtime
+        targetPath: .claude/ukit/runtime
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # Ships `*.sh text eol=lf` inside .claude/ only (never the user's root .gitattributes) so
+      # a Windows autocrlf checkout cannot turn hook scripts into CRLF that bash rejects.
+      - id: claude-gitattributes
+        type: config
+        sourceTemplate: .claude/.gitattributes
+        targetPath: .claude/.gitattributes
+        requires: []
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-reset-compact-pressure
+        type: hook
+        sourceTemplate: .claude/hooks/reset-compact-pressure.sh
+        targetPath: .claude/hooks/reset-compact-pressure.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-compress-output
+        type: hook
+        sourceTemplate: .claude/hooks/compress-output.sh
+        targetPath: .claude/hooks/compress-output.sh
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-auto-prune-bash
+        type: hook
+        sourceTemplate: .claude/hooks/auto-prune-bash.sh
+        targetPath: .claude/hooks/auto-prune-bash.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-project-important
+        type: hook
+        sourceTemplate: .claude/hooks/project-important.sh
+        targetPath: .claude/hooks/project-important.sh
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-worklog-session-start
+        type: hook
+        sourceTemplate: .claude/hooks/session-start.md
+        targetPath: .claude/hooks/session-start.md
+        requires:
+          - docs-worklog
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - project.name
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-reinject-context
+        type: hook
+        sourceTemplate: .claude/hooks/reinject-context.sh
+        targetPath: .claude/hooks/reinject-context.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: hook-session-episode
+        type: hook
+        sourceTemplate: .claude/hooks/session-episode.sh
+        targetPath: .claude/hooks/session-episode.sh
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-anchor-search-script
+        type: config
+        sourceTemplate: .claude/ukit/index/anchor-search.mjs
+        targetPath: .claude/ukit/index/anchor-search.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-safe-patch-script
+        type: config
+        sourceTemplate: .claude/ukit/index/safe-patch.mjs
+        targetPath: .claude/ukit/index/safe-patch.mjs
+        requires:
+          - ukit-index-anchor-search-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-provision-worktree-script
+        type: config
+        sourceTemplate: .claude/ukit/index/provision-worktree.mjs
+        targetPath: .claude/ukit/index/provision-worktree.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-worktree-sweep-script
+        type: config
+        sourceTemplate: .claude/ukit/index/worktree-sweep.mjs
+        targetPath: .claude/ukit/index/worktree-sweep.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # C97 TASK-C97-009 (MODULE04 FR-M4-004): the task-scoped landing helper that
+      # replaces the unstaged-only cp loop in the fullstack/implement 3c samples.
+      - id: ukit-index-land-worktree-script
+        type: config
+        sourceTemplate: .claude/ukit/index/land-worktree.mjs
+        targetPath: .claude/ukit/index/land-worktree.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-stale-spec-check-script
+        type: config
+        sourceTemplate: .claude/ukit/index/stale-spec-check.mjs
+        targetPath: .claude/ukit/index/stale-spec-check.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-pre-edit-backup-script
+        type: config
+        sourceTemplate: .claude/ukit/index/pre-edit-backup.mjs
+        targetPath: .claude/ukit/index/pre-edit-backup.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-post-edit-verify-script
+        type: config
+        sourceTemplate: .claude/ukit/index/post-edit-verify.mjs
+        targetPath: .claude/ukit/index/post-edit-verify.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-core-lib
+        type: config
+        sourceTemplate: .claude/ukit/index/lib/index-core.mjs
+        targetPath: .claude/ukit/index/lib/index-core.mjs
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-build-script
+        type: config
+        sourceTemplate: .claude/ukit/index/build-index.mjs
+        targetPath: .claude/ukit/index/build-index.mjs
+        requires:
+          - ukit-index-core-lib
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-refresh-script
+        type: config
+        sourceTemplate: .claude/ukit/index/refresh-index.mjs
+        targetPath: .claude/ukit/index/refresh-index.mjs
+        requires:
+          - ukit-index-core-lib
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-query-script
+        type: config
+        sourceTemplate: .claude/ukit/index/query-index.mjs
+        targetPath: .claude/ukit/index/query-index.mjs
+        requires:
+          - ukit-index-core-lib
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-triage-script
+        type: config
+        sourceTemplate: .claude/ukit/index/triage.mjs
+        targetPath: .claude/ukit/index/triage.mjs
+        requires:
+          - ukit-index-core-lib
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-resolve-context-script
+        type: config
+        sourceTemplate: .claude/ukit/index/resolve-context.mjs
+        targetPath: .claude/ukit/index/resolve-context.mjs
+        requires:
+          - ukit-index-core-lib
+          - ukit-index-cache-utils-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-verify-context-script
+        type: config
+        sourceTemplate: .claude/ukit/index/verify-context.mjs
+        targetPath: .claude/ukit/index/verify-context.mjs
+        requires:
+          - ukit-index-core-lib
+          - ukit-index-cache-utils-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-route-catalog-script
+        type: config
+        sourceTemplate: .claude/ukit/index/route-catalog.mjs
+        targetPath: .claude/ukit/index/route-catalog.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-route-resolver-script
+        type: config
+        sourceTemplate: .claude/ukit/index/route-resolver.mjs
+        targetPath: .claude/ukit/index/route-resolver.mjs
+        requires:
+          - ukit-index-core-lib
+          - ukit-index-cache-utils-script
+          - ukit-index-route-catalog-script
+          - ukit-index-unic-gateway-script
+          - ukit-index-unic-decision-script
+          - ukit-index-session-history-extractor-script
+          - ukit-index-extract-image-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-tier-selection-script
+        type: config
+        sourceTemplate: .claude/ukit/index/tier-selection.mjs
+        targetPath: .claude/ukit/index/tier-selection.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-session-history-extractor-script
+        type: config
+        sourceTemplate: .claude/ukit/index/session-history-extractor.mjs
+        targetPath: .claude/ukit/index/session-history-extractor.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-playbook-registry-script
+        type: config
+        sourceTemplate: .claude/ukit/index/playbook-registry.mjs
+        targetPath: .claude/ukit/index/playbook-registry.mjs
+        requires:
+          - ukit-index-route-resolver-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-verification-map-script
+        type: config
+        sourceTemplate: .claude/ukit/index/verification-map.mjs
+        targetPath: .claude/ukit/index/verification-map.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # C85 TASK-015 (BL-015): deterministic review decision policy evaluator —
+      # consumed by stop-coordinator.mjs at the pre-Stop gate (advisory verdicts).
+      - id: ukit-index-review-policy-script
+        type: config
+        sourceTemplate: .claude/ukit/index/review-policy.mjs
+        targetPath: .claude/ukit/index/review-policy.mjs
+        requires:
+          - ukit-index-cross-check-matrix-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # C85 TASK-016 (BL-016): adaptive cross-check depth matrix — resolves
+      # change-risk × implementer-reliability × evidence-quality →
+      # none|runnable|review-round|escalate for the policy's escalationDepth slot.
+      - id: ukit-index-cross-check-matrix-script
+        type: config
+        sourceTemplate: .claude/ukit/index/cross-check-matrix.mjs
+        targetPath: .claude/ukit/index/cross-check-matrix.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # C85 TASK-018 (BL-018): fix-loop escalation to a deeper lane — consumed by
+      # route-task.mjs when the fingerprint-joined fixLoopCount trips
+      # debugLoopThreshold (laneDeepening/verificationDepth hand-off).
+      - id: ukit-index-fix-loop-escalation-script
+        type: config
+        sourceTemplate: .claude/ukit/index/fix-loop-escalation.mjs
+        targetPath: .claude/ukit/index/fix-loop-escalation.mjs
+        requires:
+          - ukit-index-route-resolver-script
+          - ukit-index-cross-check-matrix-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-unic-gateway-script
+        type: config
+        sourceTemplate: .claude/ukit/index/unic-gateway.mjs
+        targetPath: .claude/ukit/index/unic-gateway.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-unic-decision-script
+        type: config
+        sourceTemplate: .claude/ukit/index/unic-decision.mjs
+        targetPath: .claude/ukit/index/unic-decision.mjs
+        requires:
+          - ukit-runtime-scripts
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-review-verdict-script
+        type: config
+        sourceTemplate: .claude/ukit/index/review-verdict.mjs
+        targetPath: .claude/ukit/index/review-verdict.mjs
+        requires:
+          - ukit-index-unic-decision-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-sidecar-decision-script
+        type: config
+        sourceTemplate: .claude/ukit/index/sidecar-decision.mjs
+        targetPath: .claude/ukit/index/sidecar-decision.mjs
+        requires:
+          - ukit-index-unic-decision-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-extract-image-script
+        type: config
+        sourceTemplate: .claude/ukit/index/extract-image.mjs
+        targetPath: .claude/ukit/index/extract-image.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-route-task-script
+        type: config
+        sourceTemplate: .claude/ukit/index/route-task.mjs
+        targetPath: .claude/ukit/index/route-task.mjs
+        requires:
+          - ukit-index-core-lib
+          - ukit-index-cache-utils-script
+          - ukit-index-route-catalog-script
+          - ukit-index-unic-gateway-script
+          - ukit-index-unic-decision-script
+          - ukit-index-extract-image-script
+          - ukit-index-route-resolver-script
+          - ukit-index-playbook-registry-script
+          - ukit-index-session-history-extractor-script
+          - ukit-index-fix-loop-escalation-script
+          - ukit-index-tier-selection-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-impact-context-script
+        type: config
+        sourceTemplate: .claude/ukit/index/impact-context.mjs
+        targetPath: .claude/ukit/index/impact-context.mjs
+        requires:
+          - ukit-index-core-lib
+          - ukit-index-cache-utils-script
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-cache-utils-script
+        type: config
+        sourceTemplate: .claude/ukit/index/cache-utils.mjs
+        targetPath: .claude/ukit/index/cache-utils.mjs
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-reset-auto-permissions-script
+        type: config
+        sourceTemplate: .claude/ukit/index/reset-auto-permissions.mjs
+        targetPath: .claude/ukit/index/reset-auto-permissions.mjs
+        requires:
+          - ukit-index-core-lib
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # BUG-C21-14: this file shipped in template_project/ but was never manifest-listed, so
+      # autoDiscoverTemplates:false silently skipped it and the agent-documented
+      # `node .claude/ukit/index/task-budget-validator.mjs` command 404'd on installs.
+      # tests/manifest/settingsHookCoverage.test.js now asserts every file under
+      # template_project/.claude/ukit/index/ is covered, which immunizes the next added module.
+      - id: ukit-index-task-budget-validator-script
+        type: config
+        sourceTemplate: .claude/ukit/index/task-budget-validator.mjs
+        targetPath: .claude/ukit/index/task-budget-validator.mjs
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # Mechanic #10 (TASK-004): both scripts ship in template_project/ and must be
+      # manifest-listed or autoDiscoverTemplates:false skips them and the documented
+      # `node .claude/ukit/index/handoff-doc-validator.mjs` gate 404s on installs —
+      # the same bug class as BUG-C21-14 above.
+      - id: ukit-index-handoff-doc-validator-script
+        type: config
+        sourceTemplate: .claude/ukit/index/handoff-doc-validator.mjs
+        targetPath: .claude/ukit/index/handoff-doc-validator.mjs
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: ukit-index-review-panel-aggregate-script
+        type: config
+        sourceTemplate: .claude/ukit/index/review-panel-aggregate.mjs
+        targetPath: .claude/ukit/index/review-panel-aggregate.mjs
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: gitignore-root
+        type: config
+        sourceTemplate: .gitignore
+        targetPath: .gitignore
+        requires: []
+        mergeStrategy: skip
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # ═══════════════════════════════════════════════════════════════
+      # Multi-tool Adapters
+      # Config files generated from templates.
+      # ═══════════════════════════════════════════════════════════════
+    
+      # --- omp (Oh My Pi) ---
+      # No `type: link` items on purpose (PLAN.md §3 D10): omp's `claude` discovery provider
+      # already reads `.claude/skills` and `.claude/commands`, so a native-priority duplicate
+      # under `.omp/` would buy nothing. `.omp/agents/` must be real files because omp skips
+      # `.claude/agents/*.md` outright (TASK_AGENT_CONFIG_SOURCE = ".omp").
+      # `autoDiscoverTemplates: false` means a template file without an item here is silently
+      # never installed — every file under `template_project/.omp/` needs exactly one entry below.
+    
+      - id: multi-omp-agents-md
+        type: config
+        sourceTemplate: .omp/AGENTS.md
+        targetPath: .omp/AGENTS.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-rules
+        type: config
+        sourceTemplate: .omp/RULES.md
+        targetPath: .omp/RULES.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-config
+        type: config
+        sourceTemplate: .omp/config.yml
+        targetPath: .omp/config.yml
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-readme
+        type: config
+        sourceTemplate: .omp/README.md
+        targetPath: .omp/README.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - project.name
+          - project.stack
+          - runtime.packageManager
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-hook-bridge
+        type: config
+        sourceTemplate: .omp/hooks/pre/ukit-bridge.js
+        targetPath: .omp/hooks/pre/ukit-bridge.js
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-agent-bug-debugger
+        type: config
+        sourceTemplate: .omp/agents/bug-debugger.md
+        targetPath: .omp/agents/bug-debugger.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-agent-code-reviewer
+        type: config
+        sourceTemplate: .omp/agents/code-reviewer.md
+        targetPath: .omp/agents/code-reviewer.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-agent-feature-implementer
+        type: config
+        sourceTemplate: .omp/agents/feature-implementer.md
+        targetPath: .omp/agents/feature-implementer.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-agent-handoff-planner
+        type: config
+        sourceTemplate: .omp/agents/handoff-planner.md
+        targetPath: .omp/agents/handoff-planner.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-agent-ukit-small-task-maintainer
+        type: config
+        sourceTemplate: .omp/agents/ukit-small-task-maintainer.md
+        targetPath: .omp/agents/ukit-small-task-maintainer.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-omp-agent-ukit-vision-analyst
+        type: config
+        sourceTemplate: .omp/agents/ukit-vision-analyst.md
+        targetPath: .omp/agents/ukit-vision-analyst.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      # --- OpenAI Codex ---
+    
+      - id: multi-codex-skills-link
+        type: link
+        sourceTemplate: .claude/skills
+        targetPath: .codex/skills
+        requires: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-codex-ukit-link
+        type: link
+        sourceTemplate: .claude/ukit
+        targetPath: .codex/ukit
+        requires: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-codex-agents-link
+        type: link
+        sourceTemplate: .claude/agents
+        targetPath: .codex/agents
+        requires: []
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-codex-readme
+        type: config
+        sourceTemplate: .codex/README.md
+        targetPath: .codex/README.md
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - project.name
+          - project.stack
+          - runtime.packageManager
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-codex-settings-json
+        type: config
+        sourceTemplate: .codex/settings.json
+        targetPath: .codex/settings.json
+        requires: []
+        mergeStrategy: overwrite_with_backup
+        variables:
+          - runtime.packageManager
+        enabledByDefault: true
+        packs:
+          - core
+    
+      - id: multi-codex-settings-local
+        type: config
+        sourceTemplate: adapter-presets/codex/settings.local.json
+        targetPath: .codex/settings.local.json
+        requires: []
+        mergeStrategy: skip
+        variables:
+          - runtime.packageManager
+        enabledByDefault: true
+        packs:
+          - core
+    
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:656:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+not ok 18 - case 6 — no --force or branch -D in any shipped/active handoff command; retained-reason predicate present
+  ---
+  duration_ms: 0.379292
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:676:1'
+  failureType: 'testCodeFailure'
+  error: 'template_project/.claude/commands/ukit/handoff-fullstack.md must contain no --force sample'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:679:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+not ok 19 - case 6b — the final-gate assertions use the retained-reason predicate, not only-main/empty-branch
+  ---
+  duration_ms: 0.179709
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:685:1'
+  failureType: 'testCodeFailure'
+  error: 'template_project/.claude/commands/ukit/handoff-fullstack.md must not keep the only-main assertion'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:693:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+not ok 20 - case 7a — a receipt or approval inside the source worktree is refused (self-authored authority)
+  ---
+  duration_ms: 402.695
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:704:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    self-authored approval must exit 2: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 2
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 2
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:727:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 7b — a snapshot-identical clean milestone tree removes without --force
+not ok 21 - case 7b — a snapshot-identical clean milestone tree removes without --force
+  ---
+  duration_ms: 341.341
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:732:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    snapshot-identical clean tree must remove: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:748:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: case 7c — a dirty-vs-snapshot tree is retained, never forced
+not ok 22 - case 7c — a dirty-vs-snapshot tree is retained, never forced
+  ---
+  duration_ms: 311.371583
+  type: 'test'
+  location: '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:753:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    dirty retention is a named result: node:internal/modules/cjs/loader:1386
+      throw err;
+      ^
+    
+    Error: Cannot find module '/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/template_project/.claude/ukit/index/cleanup-task-worktree.mjs'
+        at Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+        at defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+        at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+        at Function._load (node:internal/modules/cjs/loader:1192:37)
+        at TracingChannel.traceSync (node:diagnostics_channel:328:14)
+        at wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+        at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+        at node:internal/main/run_main_module:36:49 {
+      code: 'MODULE_NOT_FOUND',
+      requireStack: []
+    }
+    
+    Node.js v22.22.1
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    Function._resolveFilename (node:internal/modules/cjs/loader:1383:15)
+    defaultResolveImpl (node:internal/modules/cjs/loader:1025:19)
+    resolveForCJSWithHooks (node:internal/modules/cjs/loader:1030:22)
+    Function._load (node:internal/modules/cjs/loader:1192:37)
+    TracingChannel.traceSync (node:diagnostics_channel:328:14)
+    wrapModuleLoad (node:internal/modules/cjs/loader:237:24)
+    Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)
+    node:internal/main/run_main_module:36:49 {
+    TestContext.<anonymous> (file:///Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.claude/worktrees/agent-a00fb64d4bc0c4bf9/tests/handoff/cycle97/cleanup.test.mjs:766:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 1
+# fail 21
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5733.15125

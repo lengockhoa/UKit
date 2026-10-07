@@ -1,0 +1,14 @@
+TASK-C97-010 measurement output (raw)
+environment: {"platform":"darwin","osRelease":"24.2.0","node":"v22.22.1","bash":"GNU bash, version 3.2.57(1)-release (arm64-apple-darwin24)","git":"git version 2.39.5 (Apple Git-154)"}
+
+operation: cleanup-approved-task
+  before medianMs=14.843 maxMs=17.031 verdict=removed-force-branch-deleted
+  after  medianMs=87.761 maxMs=92.301 verdict=removed-branch-retained
+  before elapsedMs=[15.023,14.843,17.031,14.725,14.358]
+  after  elapsedMs=[88.751,87.761,92.301,87.671,87.05]
+  before stdoutBytes=[55,55,55,55,55] stderrBytes=[0,0,0,0,0] exit=[0,0,0,0,0]
+  after  stdoutBytes=[102,102,102,102,102] stderrBytes=[0,0,0,0,0] exit=[0,0,0,0,0]
+
+summary: {"worstMedianDeltaMs":72.918,"worstMedianDeltaPct":491.26,"fr003Trigger":"reviewer explanation required"}
+
+Before: the force sample removes the worktree AND force-deletes the milestone branch (removed-force-branch-deleted) — any unmerged recovery history is destroyed. After: the helper removes the worktree without --force and retains the unmerged milestone branch (removed-branch-retained), reporting branchRetained: true.
