@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-10-08 — C97 continuation, count11, not shipped
+
+- Independently approved004 (three exact/latest-intent roots),005 torn-newest-record conservative scan,006 planning-cursor ownership,008 backslash protection,009 complete base-relative landing and012 idempotent pending-image markers; ledger count11 conservatively treats Stop/resume symptoms as one root.
+- Actual RED/GREEN logs and five matched samples retained under `docs/AI_HANDOFF/benchmark/`.009 measured +235ms versus an incomplete cp loop; correctness cost explicitly reviewed.009 review F1 fixed with per-landing checkpoint-commit prose.
+- 007 review caught false-negative writer regressions; auto-fix round1 executing with regression fixtures, not counted or approved.013 concurrent decision-header repair executing.010/011 queued; consolidated integration, shipping and quiet scans remain. No native Windows/Codex smoke or invented token savings claimed.
+- Not shipped — still missing final repairs/reviews, integration gate, version/push/GitHub Release/npm/parity. Worktrees preserved.
+
 ## 2026-10-07 — C97 core hook repair in progress
 
 - User authorized autonomous fullstack repair with actual RED/GREEN, independent reviews and all-engine compatibility; seek >=15 distinct real defects without inflating the count.
