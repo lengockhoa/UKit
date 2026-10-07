@@ -185,10 +185,10 @@ describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, 
       .map((mapping) => `${mapping.id}: registry '${mapping.registryPath}' merge_strategy='${mapping.registryStrategy}'`);
     expect(mappingProblems).toEqual([]);
 
-    // Snapshot pin matching SPEC §7.2 / FR-005 (14 items → 24 installed paths).
+    // Snapshot pin matching SPEC §7.2 / FR-005 (15 items → 25 installed paths).
     // A future skip item auto-extends `targets`; update the pin alongside it.
-    expect(items.length).toBe(14);
-    expect(targets.length).toBe(24);
+    expect(items.length).toBe(15);
+    expect(targets.length).toBe(25);
   });
 
   it('keeps pre-seeded sentinel bytes identical through install, update, and uninstall', async () => {
