@@ -99,9 +99,9 @@ describe('c100 implementer-attribution extractor', () => {
     expect(a2.uncached).toBe(49);
     expect(a1.inputSide).toBe(3 * (5 + 10 + 2));
     expect(a2.output).toBe(7 * 2);
-    // rework: same session + identical promptHash; the later invocation is flagged
+    // rework: same session + identical promptHash; the LATER (repeat) invocation is flagged
     expect(a1.rework).toBe('none-observed');
-    expect(a2.rework).toBe('observed-later-identical');
+    expect(a2.rework).toBe('repeated-prompt');
     expect(doc.byTier).toHaveLength(1);
     expect(doc.byTier[0].tier).toBe('small');
     expect(doc.byTier[0].invocations).toBe(2);
