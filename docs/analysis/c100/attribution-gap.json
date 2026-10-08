@@ -1,0 +1,1391 @@
+{
+  "schema": "c100-attribution-gap/v1",
+  "generatedAt": "2026-10-08T11:51:14.158Z",
+  "root": "/Users/lenk/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit",
+  "stats": {
+    "corpusAgentsTotal": 1196,
+    "corpusCallsTotal": 38136,
+    "corpusStatsUnattributed": 118,
+    "corpusStatsNoParent": 118,
+    "rawFilesScanned": 1254,
+    "coverageRecords": 38136
+  },
+  "unattributed": {
+    "snapshotCount": 117,
+    "snapshotNoParent": 117,
+    "rawCount": 55,
+    "matches": false,
+    "differenceExplanation": {
+      "snapshotCount": 117,
+      "corpusStatsUnattributedNow": 118,
+      "rawCount": 55,
+      "countedThenReattributedByParentAgentIdPass": 63,
+      "identityCheck": true,
+      "corpusChangeSinceSnapshot": 1
+    },
+    "total": 55,
+    "resolved": 0,
+    "unresolved": 55,
+    "byMethod": {},
+    "tokensResolved": 0,
+    "tokensUnresolved": 111992219,
+    "items": [
+      {
+        "agentId": "aAudit-A-routing-c80889ecad8d5fae",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-A-routing",
+        "depth": 0,
+        "calls": 85,
+        "tokens": 8314266,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#8",
+          "6bfaba09-8924-4000-ad8a-d36356977521#9"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-B-index-cf5bb19e913e7e70",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-B-index",
+        "depth": 0,
+        "calls": 53,
+        "tokens": 5030176,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#8",
+          "6bfaba09-8924-4000-ad8a-d36356977521#9"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-C-cli-b59423a133f709cf",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-C-cli",
+        "depth": 0,
+        "calls": 62,
+        "tokens": 6802546,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#8",
+          "6bfaba09-8924-4000-ad8a-d36356977521#9"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-D-helpers-2dcf71eeef709183",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-D-helpers",
+        "depth": 0,
+        "calls": 82,
+        "tokens": 8072102,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#8",
+          "6bfaba09-8924-4000-ad8a-d36356977521#9"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-E-agentruntime-cafd5d773ca06750",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-E-agentruntime",
+        "depth": 0,
+        "calls": 52,
+        "tokens": 4957463,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#12",
+          "6bfaba09-8924-4000-ad8a-d36356977521#13"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-F-codeintel-ffc243990fcc158c",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-F-codeintel",
+        "depth": 0,
+        "calls": 26,
+        "tokens": 2583613,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#12",
+          "6bfaba09-8924-4000-ad8a-d36356977521#13"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-G-cmds-f04244c69c37f374",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-G-cmds",
+        "depth": 0,
+        "calls": 44,
+        "tokens": 3962727,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#12",
+          "6bfaba09-8924-4000-ad8a-d36356977521#13"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aAudit-H-misc-b8027248621759e4",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Audit-H-misc",
+        "depth": 0,
+        "calls": 61,
+        "tokens": 6827141,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#12",
+          "6bfaba09-8924-4000-ad8a-d36356977521#13"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aExec-C91-003-0203526882629f8c",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Exec-C91-003",
+        "depth": 0,
+        "calls": 7,
+        "tokens": 260224,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#4",
+          "6bfaba09-8924-4000-ad8a-d36356977521#5"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aExec-C91-004-20a3b8a8245df17a",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Exec-C91-004",
+        "depth": 0,
+        "calls": 8,
+        "tokens": 239743,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#4",
+          "6bfaba09-8924-4000-ad8a-d36356977521#5"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aPlanner-C92-428a9458dc66d36a",
+        "sessionId": "6bfaba09-8924-4000-ad8a-d36356977521",
+        "agentType": "Planner-C92",
+        "depth": 0,
+        "calls": 82,
+        "tokens": 9731902,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "6bfaba09-8924-4000-ad8a-d36356977521#20",
+          "6bfaba09-8924-4000-ad8a-d36356977521#21"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-001-902f7435930d9bb9",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-001",
+        "depth": 0,
+        "calls": 15,
+        "tokens": 515646,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#25",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#26"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-002-3a421e96e624c818",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-002",
+        "depth": 0,
+        "calls": 30,
+        "tokens": 1231762,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#25",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#26"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-003-fd9a9e4a846c6737",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-003",
+        "depth": 0,
+        "calls": 41,
+        "tokens": 2470505,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#33",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-004-d6c9a16f7b436b78",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-004",
+        "depth": 0,
+        "calls": 16,
+        "tokens": 635698,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#36",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#37"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-005-3290918d9da64762",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-005",
+        "depth": 0,
+        "calls": 13,
+        "tokens": 603567,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#33",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-006-d184d374b5e158cd",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-006",
+        "depth": 0,
+        "calls": 29,
+        "tokens": 1690785,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#36",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#37"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-exec-007-ffd4e09d84655f0e",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-exec-007",
+        "depth": 0,
+        "calls": 10,
+        "tokens": 310754,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#30",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#31"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-plan-review-d6f7268501a07100",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-plan-review",
+        "depth": 0,
+        "calls": 9,
+        "tokens": 399029,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#19",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#20"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-review-A-da6fee6feab30832",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-review-A",
+        "depth": 0,
+        "calls": 5,
+        "tokens": 165062,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#36",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#37"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac98-review-B-9c17fdf2f4a0c82a",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "c98-review-B",
+        "depth": 0,
+        "calls": 4,
+        "tokens": 131901,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#36",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#37"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "atelemetry-audit-0668c2afe4a8b1b3",
+        "sessionId": "750d05a7-1093-4af9-912f-35f0f9f7fc81",
+        "agentType": "telemetry-audit",
+        "depth": 0,
+        "calls": 14,
+        "tokens": 493484,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#8",
+          "750d05a7-1093-4af9-912f-35f0f9f7fc81#9"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "afix-b-f15dfcf4e73cb87f",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "fix-b",
+        "depth": 0,
+        "calls": 31,
+        "tokens": 1985106,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#30"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "afix-c-4dfb40b5035e4ba2",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "fix-c",
+        "depth": 0,
+        "calls": 33,
+        "tokens": 2493308,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#30"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "agreen-a-70f7d34276f5eb8a",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "green-a",
+        "depth": 0,
+        "calls": 6,
+        "tokens": 218663,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "agreen-b-3d87d00d264b01b9",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "green-b",
+        "depth": 0,
+        "calls": 5,
+        "tokens": 52436,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "agreen-b2-efdc097cbbbc1a8d",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "green-b2",
+        "depth": 0,
+        "calls": 2,
+        "tokens": 0,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "agreen-b3-453c4f0d216c0105",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "green-b3",
+        "depth": 0,
+        "calls": 2,
+        "tokens": 54725,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "agreen-c-fa96008d1830ed43",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "green-c",
+        "depth": 0,
+        "calls": 5,
+        "tokens": 179997,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "agreen-d-1ecc55b660e8b953",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "green-d",
+        "depth": 0,
+        "calls": 2,
+        "tokens": 56406,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-001-642acb9088fc34bb",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-001",
+        "depth": 0,
+        "calls": 26,
+        "tokens": 1734997,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#24",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#25"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-002-1a78b53653c1d6a3",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-002",
+        "depth": 0,
+        "calls": 22,
+        "tokens": 1451858,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#24",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#25"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-003-d2691c95ea5eac67",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-003",
+        "depth": 0,
+        "calls": 14,
+        "tokens": 563939,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#26",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#27"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-004-be64288dfa74a4cd",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-004",
+        "depth": 0,
+        "calls": 49,
+        "tokens": 3117458,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#27",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-005-482c7208aaf4f90a",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-005",
+        "depth": 0,
+        "calls": 21,
+        "tokens": 834596,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#27",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-006-d48e2d377e1355e7",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-006",
+        "depth": 0,
+        "calls": 23,
+        "tokens": 1168200,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-007-79c8a41485fcdd3a",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-007",
+        "depth": 0,
+        "calls": 28,
+        "tokens": 1156192,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "aimpl-c94-008-2ba6a36ec8601229",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "impl-c94-008",
+        "depth": 0,
+        "calls": 15,
+        "tokens": 658819,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ap25-fix-planner-7ae734f213418941",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "p25-fix-planner",
+        "depth": 0,
+        "calls": 16,
+        "tokens": 936259,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#24",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#25"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ap25-plan-reviewer-b7766f947964c51d",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "p25-plan-reviewer",
+        "depth": 0,
+        "calls": 81,
+        "tokens": 7432228,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#15",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#16"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ap3-commit-cc2e51c120bf27df",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "p3-commit",
+        "depth": 0,
+        "calls": 3,
+        "tokens": 51296,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#24",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#25"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "arev-guard-14b47e4093b1a324",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "rev-guard",
+        "depth": 0,
+        "calls": 45,
+        "tokens": 4232719,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#30"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "arev-skill-2bbb59506c3c4fe4",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "rev-skill",
+        "depth": 0,
+        "calls": 39,
+        "tokens": 2727108,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#30"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "arev2-guard-c1974fe815c58707",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "rev2-guard",
+        "depth": 0,
+        "calls": 31,
+        "tokens": 2597004,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#30"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "arev2-skill-2f4d4cef518646b6",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "rev2-skill",
+        "depth": 0,
+        "calls": 20,
+        "tokens": 1003171,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#30"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "arev3-guard-fed517b5465c16f1",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "rev3-guard",
+        "depth": 0,
+        "calls": 30,
+        "tokens": 2074086,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#32",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#33"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "atrigger-acc-af81ca2206d18d35",
+        "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+        "agentType": "trigger-acc",
+        "depth": 0,
+        "calls": 4,
+        "tokens": 95345,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#28",
+          "9b13df48-2af7-4d0d-96f5-792a47803b5f#29"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac99-006-impl-f34ab921ec0d059f",
+        "sessionId": "ac89f3d0-1462-4526-bc90-e6520601e8d4",
+        "agentType": "c99-006-impl",
+        "depth": 0,
+        "calls": 41,
+        "tokens": 2116196,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "ac89f3d0-1462-4526-bc90-e6520601e8d4#31",
+          "ac89f3d0-1462-4526-bc90-e6520601e8d4#32"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac99-006-review-38b1c840eb599295",
+        "sessionId": "ac89f3d0-1462-4526-bc90-e6520601e8d4",
+        "agentType": "c99-006-review",
+        "depth": 0,
+        "calls": 8,
+        "tokens": 319604,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "ac89f3d0-1462-4526-bc90-e6520601e8d4#32",
+          "ac89f3d0-1462-4526-bc90-e6520601e8d4#33"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac97-code-review-003-b0f007fb8d0d4297",
+        "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+        "agentType": "c97-code-review-003",
+        "depth": 0,
+        "calls": 15,
+        "tokens": 473791,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac97-code-review-004-81eee8352904db52",
+        "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+        "agentType": "c97-code-review-004",
+        "depth": 0,
+        "calls": 34,
+        "tokens": 1228416,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac97-code-review-005-f0f090637d82f204",
+        "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+        "agentType": "c97-code-review-005",
+        "depth": 0,
+        "calls": 32,
+        "tokens": 1427588,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac97-code-review-006-c66da94484b68444",
+        "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+        "agentType": "c97-code-review-006",
+        "depth": 0,
+        "calls": 35,
+        "tokens": 1908204,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac97-code-review-007-8c02da1f46111968",
+        "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+        "agentType": "c97-code-review-007",
+        "depth": 0,
+        "calls": 36,
+        "tokens": 1775921,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#34"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      },
+      {
+        "agentId": "ac97-traversal254-no-isolation-84935768703a454d",
+        "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+        "agentType": "c97-traversal254-no-isolation",
+        "depth": 0,
+        "calls": 12,
+        "tokens": 436487,
+        "meta": {
+          "toolUseId": null,
+          "parentAgentId": null
+        },
+        "status": "unresolved",
+        "method": null,
+        "assignedTurnId": null,
+        "task": null,
+        "via": null,
+        "candidateTurns": [
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#37",
+          "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#38"
+        ],
+        "reason": "no toolUseId and no parentAgentId in meta; timestamps only"
+      }
+    ]
+  },
+  "fieldCoverage": {
+    "call_id": {
+      "derivedCount": 38136,
+      "absentCount": 0,
+      "total": 38136,
+      "source": "message.id ?? record.requestId ?? record.uuid on the assistant record"
+    },
+    "agent_id": {
+      "derivedCount": 26507,
+      "absentCount": 11629,
+      "total": 38136,
+      "source": "subagent transcript path (<session>/subagents/agent-<id>.jsonl); absent on main-session calls"
+    },
+    "parent_agent_id": {
+      "derivedCount": 2123,
+      "absentCount": 36013,
+      "total": 38136,
+      "source": "meta.json parentAgentId of the owning agent file"
+    },
+    "task_id": {
+      "derivedCount": 0,
+      "absentCount": 38136,
+      "total": 38136,
+      "source": "record.taskId/task_id or meta.json taskId/task_id (not observed in this corpus so far)"
+    },
+    "model_id": {
+      "derivedCount": 38136,
+      "absentCount": 0,
+      "total": 38136,
+      "source": "message.model ?? record.model"
+    },
+    "provider_id": {
+      "derivedCount": 0,
+      "absentCount": 38136,
+      "total": 38136,
+      "source": "top-level record provider keys (provider/providerId/apiProvider/upstream/upstreamModel/routedVia/baseURL/baseUrl)"
+    },
+    "gateway_id": {
+      "derivedCount": 0,
+      "absentCount": 38136,
+      "total": 38136,
+      "source": "top-level record gateway keys (gateway/gatewayId/gatewayName)"
+    },
+    "cache_metadata_status": {
+      "derivedCount": 38120,
+      "absentCount": 16,
+      "total": 38136,
+      "source": "usage cache keys present (cache_read_input_tokens/cache_read_tokens/cache_creation_input_tokens/cache_creation_tokens)"
+    },
+    "input": {
+      "derivedCount": 38136,
+      "absentCount": 0,
+      "total": 38136,
+      "source": "usage.input_tokens present with a usable numeric value"
+    },
+    "cache_read": {
+      "derivedCount": 38120,
+      "absentCount": 16,
+      "total": 38136,
+      "source": "usage.cache_read_input_tokens ?? usage.cache_read_tokens present with a usable numeric value"
+    },
+    "cache_write": {
+      "derivedCount": 38120,
+      "absentCount": 16,
+      "total": 38136,
+      "source": "usage.cache_creation_input_tokens ?? usage.cache_creation_tokens present with a usable numeric value"
+    },
+    "output": {
+      "derivedCount": 38136,
+      "absentCount": 0,
+      "total": 38136,
+      "source": "usage.output_tokens present with a usable numeric value"
+    },
+    "request_ts": {
+      "derivedCount": 38136,
+      "absentCount": 0,
+      "total": 38136,
+      "source": "record.timestamp parseable to a finite epoch ms value"
+    }
+  },
+  "proposedInvocationRecord": {
+    "call_id": {
+      "derivable": "yes",
+      "source": "message.id ?? record.requestId ?? record.uuid on the assistant record"
+    },
+    "agent_id": {
+      "derivable": "partial",
+      "source": "subagent transcript path (<session>/subagents/agent-<id>.jsonl); absent on main-session calls"
+    },
+    "parent_agent_id": {
+      "derivable": "partial",
+      "source": "meta.json parentAgentId of the owning agent file"
+    },
+    "task_id": {
+      "derivable": "UNKNOWN",
+      "source": "record.taskId/task_id or meta.json taskId/task_id (not observed in this corpus so far)"
+    },
+    "model_id": {
+      "derivable": "yes",
+      "source": "message.model ?? record.model"
+    },
+    "provider_id": {
+      "derivable": "UNKNOWN",
+      "source": "top-level record provider keys (provider/providerId/apiProvider/upstream/upstreamModel/routedVia/baseURL/baseUrl)"
+    },
+    "gateway_id": {
+      "derivable": "UNKNOWN",
+      "source": "top-level record gateway keys (gateway/gatewayId/gatewayName)"
+    },
+    "cache_metadata_status": {
+      "derivable": "partial",
+      "source": "usage cache keys present (cache_read_input_tokens/cache_read_tokens/cache_creation_input_tokens/cache_creation_tokens)"
+    },
+    "input": {
+      "derivable": "yes",
+      "source": "usage.input_tokens present with a usable numeric value"
+    },
+    "cache_read": {
+      "derivable": "partial",
+      "source": "usage.cache_read_input_tokens ?? usage.cache_read_tokens present with a usable numeric value"
+    },
+    "cache_write": {
+      "derivable": "partial",
+      "source": "usage.cache_creation_input_tokens ?? usage.cache_creation_tokens present with a usable numeric value"
+    },
+    "output": {
+      "derivable": "yes",
+      "source": "usage.output_tokens present with a usable numeric value"
+    },
+    "request_ts": {
+      "derivable": "yes",
+      "source": "record.timestamp parseable to a finite epoch ms value"
+    }
+  },
+  "notes": [
+    "[OBSERVED] Gap set = agents whose loadCorpus turnId still ends in \"#unattributed\" after the corpus parentAgentId pass; total is the raw count found now, never assumed from the snapshot.",
+    "[OBSERVED] Resolution order: meta.toolUseId (main and nested agent transcripts), then parentAgentId (same session, then global agentId scan, transitive), then timestamps.",
+    "[OBSERVED] Unresolved agents keep status \"unresolved\" with candidateTurns listed; assignedTurnId and task stay null — nothing is allocated by guess (FR-010).",
+    "[UNKNOWN] Timestamp-only candidates bracket the agent firstTs with the surrounding user turns and are listed as candidates, never as an assignment.",
+    "[OBSERVED] tokensResolved/tokensUnresolved sum input + cacheRead + cacheWrite + output over the gap agents' calls (corpus call fields, loadCorpus).",
+    "[OBSERVED] Snapshot stats.unattributed=117, stats.noParent=117; raw gap count=55; matches=false.",
+    "[OBSERVED] Snapshot-vs-raw difference explained: stats.unattributed (118 now) = still-unattributed (55) + agents counted at first pass but re-attributed afterwards by the corpus parentAgentId pass, which never decrements the counter (63); corpus change since snapshot: 1.",
+    "[OBSERVED] fieldCoverage counts per deduped assistant record (streaming chunks sharing a message id collapse to the last chunk, mirroring loadCorpus).",
+    "[OBSERVED] proposedInvocationRecord marks a field derivable=yes when present on every record, partial when mixed, UNKNOWN when never observed; missing data is not written as 0.",
+    "[OBSERVED] Prompt text and descriptions are never emitted; only hashes/ids/counts leave the corpus."
+  ]
+}
