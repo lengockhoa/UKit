@@ -263,7 +263,28 @@ function buildByTier(invocations) {
     });
 }
 
-function buildCrossCheck(snapshotPath, invocations, rawTotals) {
+/** Newest mtime across top-level corpus entries (files and session dirs), ISO or null. */
+function newestTranscriptMtime(root) {
+  let newest = null;
+  let entries = [];
+  try {
+    entries = fs.readdirSync(root, { withFileTypes: true });
+  } catch {
+    return null;
+  }
+  for (const entry of entries) {
+    try {
+      const stat = fs.statSync(path.join(root, entry.name));
+      const mtime = stat.mtime;
+      if (newest == null || mtime > newest) newest = mtime;
+    } catch {
+      continue; // unreadable entry: not evidence, skip
+    }
+  }
+  return newest ? newest.toISOString() : null;
+}
+
+function buildCrossCheck(snapshotPath, invocations, rawTotals, root) {
   let snapshot;
   try {
     snapshot = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
@@ -274,20 +295,29 @@ function buildCrossCheck(snapshotPath, invocations, rawTotals) {
     };
   }
   const snap = snapshot?.metrics?.byType?.[AGENT_TYPE] ?? null;
-  return {
+  const snapshotGeneratedAt = typeof snapshot?.generatedAt === 'string' ? snapshot.generatedAt : null;
+  const newestMtime = newestTranscriptMtime(root);
+  const matches = Boolean(snap) && snap.agents === invocations.length;
+  const result = {
     snapshotPath,
     available: true,
     snapshot: {
       presentInSnapshot: Boolean(snap),
+      generatedAt: snapshotGeneratedAt,
       agents: snap?.agents ?? null,
       calls: snap?.calls ?? null,
       uncached: snap?.uncached ?? null,
     },
     raw: { invocations: invocations.length, calls: rawTotals.calls, uncached: rawTotals.uncached },
-    invocationCountMatches: Boolean(snap) && snap.agents === invocations.length,
+    newestTranscriptMtime: newestMtime,
+    invocationCountMatches: matches,
     callsMatches: Boolean(snap) && snap.calls === rawTotals.calls,
     uncachedMatches: Boolean(snap) && snap.uncached === rawTotals.uncached,
   };
+  if (!matches && snapshotGeneratedAt != null && newestMtime != null && newestMtime > snapshotGeneratedAt) {
+    result.driftEvidence = `[OBSERVED] newest corpus transcript mtime ${newestMtime} postdates snapshot generatedAt ${snapshotGeneratedAt}; the corpus grew after the snapshot was generated, so a higher raw count is consistent with post-snapshot invocations (difference reported, never reconciled).`;
+  }
+  return result;
 }
 
 export async function buildOutputs(root, { snapshotPath = DEFAULT_SNAPSHOT } = {}) {
@@ -307,7 +337,7 @@ export async function buildOutputs(root, { snapshotPath = DEFAULT_SNAPSHOT } = {
     else addTo(productive, row);
   }
 
-  const crossCheck = buildCrossCheck(snapshotPath, invocations, totals);
+  const crossCheck = buildCrossCheck(snapshotPath, invocations, totals, root);
 
   const method = {
     source: 'loadCorpus() from scripts/audit/subagent-cost/reader.mjs joined per agent, plus one read-only raw pass over feature-implementer agent transcripts for Edit/Write/Bash tool_use blocks',
@@ -320,7 +350,7 @@ export async function buildOutputs(root, { snapshotPath = DEFAULT_SNAPSHOT } = {
     reviewFindings: 'no reviewer-to-invocation linkage exists in raw transcripts; the literal unknown for every invocation (FR-003 else-unknown rule)',
     rework: 'repeated-prompt when an EARLIER feature-implementer invocation in the same session carries the identical promptHash (this invocation repeated work; ESTIMATED); none-observed otherwise; unknown when promptHash is null (no parent link, cannot compare)',
     productiveVsOverhead: 'productive = filesChangedBasis OBSERVED with filesChanged >= 1 and rework != repeated-prompt (verifiable artifact, no repeated-work signal). overhead = OBSERVED filesChanged == 0 (no artifact) or rework == repeated-prompt (identical prompt already ran). unclassified = filesChangedBasis UNKNOWN. Rule-based split (ESTIMATED); no percentage is emitted anywhere in this JSON (a saving % would require a calc: line per FR-009).',
-    crossCheck: 'invocation count compared with docs/analysis/subagent-cost-report.json metrics.byType["feature-implementer"].agents; mismatch is reported with both values as a finding, never silently reconciled',
+    crossCheck: 'invocation count compared with docs/analysis/subagent-cost-report.json metrics.byType["feature-implementer"].agents; mismatch is reported with both values as a finding, never silently reconciled; when the newest corpus transcript mtime postdates the snapshot generatedAt, that OBSERVED drift evidence is attached (post-snapshot invocations), otherwise the mismatch stays unexplained ([UNKNOWN])',
     privacy: 'prompt text, delegated prompts, descriptions and file paths are never emitted; only sha1-12 hashes, token estimates and counts',
   };
 
@@ -346,6 +376,8 @@ export async function buildOutputs(root, { snapshotPath = DEFAULT_SNAPSHOT } = {
     notes.push(`[UNKNOWN] Snapshot has no metrics.byType["${AGENT_TYPE}"] entry; invocation-count cross-check cannot assert a match (raw invocations=${invocations.length}).`);
   } else {
     notes.push(`[OBSERVED] Snapshot cross-check: raw invocations=${invocations.length} vs snapshot agents=${crossCheck.snapshot.agents} — ${crossCheck.invocationCountMatches ? 'match' : 'MISMATCH; both values reported as a finding, not reconciled'}.`);
+    if (crossCheck.driftEvidence) notes.push(crossCheck.driftEvidence);
+    else if (!crossCheck.invocationCountMatches) notes.push('[UNKNOWN] Invocation-count mismatch has no drift evidence (snapshot generatedAt or corpus mtimes unavailable); the difference is reported, not explained away.');
   }
 
   return {
