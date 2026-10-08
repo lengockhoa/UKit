@@ -232,6 +232,7 @@ function validateRegistryDoc(doc, fileExists) {
       }
     }
     if (e.notes !== undefined && typeof e.notes !== 'string') problems.push(`${tag}: notes must be a string`);
+    if (e.local_only !== undefined && typeof e.local_only !== 'boolean') problems.push(`${tag}: local_only must be a boolean`);
   });
   return problems;
 }
@@ -626,6 +627,8 @@ async function checkRegistry(rootDir, registry, fileExists) {
   const problems = validateRegistryDoc(registry, fileExists);
   for (const e of registry.entries || []) {
     if (typeof e.path !== 'string' || e.path.length === 0) continue;
+    // local_only = optional gitignored machine-local doc: absent on a clean checkout is valid
+    if (e.local_only === true && !fileExists(e.path)) continue;
     if (!fileExists(e.path)) problems.push(`entry path '${e.path}' does not exist on disk`);
     if (typeof e.source_of_truth === 'string' && e.source_of_truth.length > 0 && !fileExists(e.source_of_truth)) {
       problems.push(`entry '${e.path}': source_of_truth '${e.source_of_truth}' does not exist on disk`);
