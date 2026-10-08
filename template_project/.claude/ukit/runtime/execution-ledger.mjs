@@ -505,10 +505,10 @@ function isVerificationCommand(command) {
   const text = String(command || '').trim();
   if (!text) return false;
   return [
-    /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)/i,
+    /(?:^|\s|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)/i,
     /(?:^|\s)(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|typecheck|check|build)(?:\s|$)/i,
     /(?:^|\s)(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+release:verify(?:\s|$)/i,
-    /(?:^|\s)(?:tsc|eslint|biome|ruff|mypy)(?:\s|$)/i,
+    /(?:^|\s|\.bin\/)(?:tsc|eslint|biome|ruff|mypy)(?:\s|$)/i,
     /(?:^|\s)node\s+--check(?:\s|$)/i,
   ].some((pattern) => pattern.test(text));
 }
@@ -618,6 +618,25 @@ function gitOutput(args, cwd) {
   } catch {
     return null;
   }
+}
+
+// A Bash command may run in a sibling worktree of the session's repo (`cd ../repo-wt && ...`),
+// so the session root's fingerprint never moves for work done there. Only a LEADING `cd <dir>`
+// that lands in a checkout sharing this repo's git common dir redirects the fingerprint; an
+// unrelated repo, a missing dir or any git failure keeps the session root (fail-closed).
+function bashWorkspaceRoot(command, projectRoot) {
+  const match = String(command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
+  if (!match || !projectRoot) return projectRoot;
+  const target = path.resolve(projectRoot, match[1] || match[2] || match[3]);
+  const commonDir = (dir) => {
+    const out = gitOutput(['rev-parse', '--git-common-dir'], dir);
+    if (!out) return null;
+    try { return fsSync.realpathSync(path.resolve(dir, out)); } catch { return null; }
+  };
+  const top = gitOutput(['rev-parse', '--show-toplevel'], target);
+  const targetCommon = top ? commonDir(target) : null;
+  if (!targetCommon || targetCommon !== commonDir(projectRoot)) return projectRoot;
+  try { return fsSync.realpathSync(top); } catch { return projectRoot; }
 }
 
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
@@ -747,7 +766,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
 // (a hook or subagent can attest its own kind/verifier); otherwise the kind is
 // derived from the command shape — test runners prove `test-verified`, a run that
 // only type-checks/lints is honestly `check-only`.
-const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
+const TEST_RUNNER_COMMAND = /(?:^|\s|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
 
 function mintVerificationVerdict(receipt, payload, projectRoot) {
   const supplied = payload?.verdict && typeof payload.verdict === 'object' ? payload.verdict : {};
@@ -1019,6 +1038,7 @@ function carriedEvidenceLedger(fresh, current) {
     // Workspace baseline for Bash-mutation attribution: same-prompt re-keys keep it (the router
     // re-keys on every tool call); a different prompt returns `fresh` above and re-seeds.
     workspaceFp: current.workspaceFp || fresh.workspaceFp || null,
+    workspaceFps: { ...(current.workspaceFps || {}), ...(fresh.workspaceFps || {}) },
     inferredWrite: fresh.inferredWrite === true || current.inferredWrite === true,
     directWrite: fresh.directWrite === true || current.directWrite === true,
     writeAttempted: fresh.writeAttempted || current.writeAttempted === true,
@@ -1273,7 +1293,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'bashReadOnly', 'exitStatusUnproven'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'bashReadOnly', 'exitStatusUnproven'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -1736,8 +1756,18 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
   const fp = typeof receipt.workspaceFp === 'string' && receipt.workspaceFp ? receipt.workspaceFp : null;
   let base = ledger;
   if (fp) {
-    const prior = ledger?.workspaceFp || null;
-    base = { ...ledger, workspaceFp: fp };
+    // One baseline per checkout: the session root keeps `workspaceFp`; a sibling worktree the
+    // command ran in is keyed by its path, so work in one checkout is never compared against
+    // another checkout's fingerprint.
+    const rootKey = typeof receipt.workspaceRoot === 'string' && receipt.workspaceRoot ? receipt.workspaceRoot : null;
+    const prior = rootKey ? ledger?.workspaceFps?.[rootKey] || null : ledger?.workspaceFp || null;
+    base = rootKey
+      ? { ...ledger, workspaceFps: { ...(ledger?.workspaceFps || {}), [rootKey]: fp } }
+      : { ...ledger, workspaceFp: fp };
+    if (rootKey) {
+      const keys = Object.keys(base.workspaceFps);
+      for (const key of keys.slice(0, Math.max(0, keys.length - 8))) delete base.workspaceFps[key];
+    }
     if (prior && prior !== fp && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
@@ -2321,7 +2351,10 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
-  const workspaceFp = workspaceFingerprint(projectRoot);
+  const workspaceRoot = toolName === 'Bash'
+    ? bashWorkspaceRoot(toolInput.command, projectRoot)
+    : projectRoot;
+  const workspaceFp = workspaceFingerprint(workspaceRoot);
   const receipt = {
     ts: Date.now(),
     toolName,
@@ -2376,6 +2409,7 @@ export async function recordExecutionReceipt({
   }
   if (workspaceFp) {
     receipt.workspaceFp = workspaceFp;
+    if (workspaceRoot !== projectRoot) receipt.workspaceRoot = workspaceRoot;
     if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
   }
   if (evidence) {
