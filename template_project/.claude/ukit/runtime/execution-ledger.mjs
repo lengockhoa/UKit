@@ -624,19 +624,25 @@ function gitOutput(args, cwd) {
 // so the session root's fingerprint never moves for work done there. Only a LEADING `cd <dir>`
 // that lands in a checkout sharing this repo's git common dir redirects the fingerprint; an
 // unrelated repo, a missing dir or any git failure keeps the session root (fail-closed).
-function bashWorkspaceRoot(command, projectRoot) {
+function bashWorkspaceScope(command, projectRoot) {
+  const here = { root: projectRoot, foreign: false };
   const match = String(command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
-  if (!match || !projectRoot) return projectRoot;
-  const target = path.resolve(projectRoot, match[1] || match[2] || match[3]);
+  if (!match || !projectRoot) return here;
+  const real = (dir) => { try { return fsSync.realpathSync(dir); } catch { return null; } };
   const commonDir = (dir) => {
     const out = gitOutput(['rev-parse', '--git-common-dir'], dir);
-    if (!out) return null;
-    try { return fsSync.realpathSync(path.resolve(dir, out)); } catch { return null; }
+    return out ? real(path.resolve(dir, out)) : null;
   };
-  const top = gitOutput(['rev-parse', '--show-toplevel'], target);
-  const targetCommon = top ? commonDir(target) : null;
-  if (!targetCommon || targetCommon !== commonDir(projectRoot)) return projectRoot;
-  try { return fsSync.realpathSync(top); } catch { return projectRoot; }
+  const sessionCommon = commonDir(projectRoot);
+  // A session outside any git repo has no checkout family to compare against: keep the
+  // pre-existing command-text behaviour rather than inventing a foreign verdict.
+  if (!sessionCommon) return here;
+  const target = real(path.resolve(projectRoot, match[1] || match[2] || match[3]));
+  const top = target ? gitOutput(['rev-parse', '--show-toplevel'], target) : null;
+  if (!top || commonDir(target) !== sessionCommon) return { root: projectRoot, foreign: true };
+  const topReal = real(top);
+  if (!topReal || topReal === real(projectRoot)) return here;
+  return { root: topReal, foreign: false };
 }
 
 // Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
@@ -730,6 +736,14 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   if (!verdict || typeof verdict !== 'object') {
     return { status: 'untracked', current: false, headSha: null };
   }
+  if (verdict.workspaceRoot) {
+    // Verified inside a sibling checkout: judge currency there. A checkout that has since been
+    // removed proves nothing — stale, never fail-open.
+    if (!fsSync.existsSync(verdict.workspaceRoot)) {
+      return { status: 'stale', current: false, headSha: null };
+    }
+    cwd = verdict.workspaceRoot;
+  }
   const currentHead = gitOutput(['rev-parse', 'HEAD'], cwd);
   if (!currentHead) {
     // No git repo (or git unavailable): currency cannot be proven either way —
@@ -768,7 +782,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
 // only type-checks/lints is honestly `check-only`.
 const TEST_RUNNER_COMMAND = /(?:^|\s|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
 
-function mintVerificationVerdict(receipt, payload, projectRoot) {
+function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = projectRoot) {
   const supplied = payload?.verdict && typeof payload.verdict === 'object' ? payload.verdict : {};
   const cwd = projectRoot || payload?.cwd || process.cwd();
   const headSha = supplied.headSha || gitOutput(['rev-parse', 'HEAD'], cwd);
@@ -786,6 +800,9 @@ function mintVerificationVerdict(receipt, payload, projectRoot) {
   }
   return {
     kind,
+    // The sibling checkout the verification ran in (absent for the session root): currency is
+    // judged against THAT checkout's HEAD, never the session root's.
+    ...(sessionRoot && projectRoot !== sessionRoot ? { workspaceRoot: projectRoot } : {}),
     evidence: supplied.evidence || receipt.command || null,
     verifier: supplied.verifier || 'self',
     headSha: headSha || null,
@@ -2351,9 +2368,10 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
-  const workspaceRoot = toolName === 'Bash'
-    ? bashWorkspaceRoot(toolInput.command, projectRoot)
-    : projectRoot;
+  const bashScope = toolName === 'Bash'
+    ? bashWorkspaceScope(toolInput.command, projectRoot)
+    : { root: projectRoot, foreign: false };
+  const workspaceRoot = bashScope.root;
   const workspaceFp = workspaceFingerprint(workspaceRoot);
   const receipt = {
     ts: Date.now(),
@@ -2369,7 +2387,7 @@ export async function recordExecutionReceipt({
   } else if (toolName === 'Edit' || toolName === 'Write') {
     receipt.kind = 'write';
     receipt.file = toolInput.file_path || toolInput.path || toolInput.paths?.[0] || null;
-  } else if (toolName === 'Bash' && (isVerificationCommand(toolInput.command) || evidence)) {
+  } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed
@@ -2397,7 +2415,7 @@ export async function recordExecutionReceipt({
     // (kind/evidence/verifier/headSha/baseSha/patchId/ts). Explicit payload.verdict
     // fields win so a hook or subagent verifier can attest its own kind and identity.
     if (isVerificationCommand(toolInput.command)) {
-      receipt.verdict = mintVerificationVerdict(receipt, payload, projectRoot);
+      receipt.verdict = mintVerificationVerdict(receipt, payload, workspaceRoot, projectRoot);
     }
   } else if (toolName === 'Bash' && workspaceFp) {
     // Any other Bash: no evidence of its own. The receipt only carries the workspace

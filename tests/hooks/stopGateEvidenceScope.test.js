@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   evaluateCompletion,
+  verdictCurrent,
   readExecutionLedger,
   recordExecutionReceipt,
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
@@ -142,5 +143,102 @@ describe('Stop gate evidence scope (session checkout vs sibling worktree)', () =
     const result = await evaluate();
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);
+  });
+
+  // --- final validation: verdict scope + credit isolation ---------------------------------
+  const headOf = (dir) => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: dir, encoding: 'utf8' }).trim();
+  const ledgerOf = (sessionId) => readExecutionLedger(root, { session_id: sessionId });
+  const recordIn = (sessionId, command, extra = {}) => recordExecutionReceipt({
+    projectRoot: root,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      session_id: sessionId,
+      tool_input: { command },
+      tool_output: { output: 'ok', exitCode: 0, ...extra },
+    },
+    harness: 'claude-code',
+  });
+
+  it('stamps the verdict with the HEAD of the checkout the runner actually ran in', async () => {
+    fs.writeFileSync(path.join(sibling, 'b.js'), 'export {};\n');
+    commitIn(sibling, 'b.js'); // sibling HEAD now differs from the primary HEAD
+    expect(headOf(sibling)).not.toBe(headOf(root));
+    await bash(`cd ${sibling} && yarn vitest run b.test.js`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.verdict.headSha).toBe(headOf(sibling));
+    expect(ledger.verdict.workspaceRoot).toBe(sibling);
+    expect(verdictCurrent(ledger.verdict, { cwd: root }).current).toBe(true);
+  });
+
+  it('turns the sibling verdict stale when the sibling HEAD moves after verification', async () => {
+    await bash(`cd ${sibling} && yarn vitest run b.test.js`);
+    fs.writeFileSync(path.join(sibling, 'c.js'), 'export {};\n');
+    commitIn(sibling, 'c.js');
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(verdictCurrent(ledger.verdict, { cwd: root }).current).toBe(false);
+    const result = await evaluate();
+    expect(result.missingEvidence).toContain('verification-evidence');
+  });
+
+  it('does NOT credit a verification run inside an unrelated repository', async () => {
+    await bash(`cd ${other.root} && yarn vitest run x.test.js`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger?.verificationSucceeded ?? false).toBe(false);
+    expect(ledger?.verdict ?? null).toBeNull();
+    expect((await evaluate()).missingEvidence).toContain('verification-evidence');
+  });
+
+  it('does NOT credit a verification run inside a plain non-git directory', async () => {
+    const plain = fs.mkdtempSync(path.join(fs.realpathSync(path.dirname(root)), 'ukit-scope-plain-'));
+    try {
+      await bash(`cd ${plain} && yarn vitest run x.test.js`);
+      const ledger = await readExecutionLedger(root, PAYLOAD);
+      expect(ledger?.verificationSucceeded ?? false).toBe(false);
+    } finally {
+      fs.rmSync(plain, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps `cd <subdir of the session repo> &&` on the session baseline (no foreign scope)', async () => {
+    fs.mkdirSync(path.join(root, 'sub'));
+    await bash('git status --short');
+    await bash(`cd ${path.join(root, 'sub')} && yarn vitest run`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.verificationSucceeded).toBe(true);
+    expect(ledger.verdict.workspaceRoot).toBeUndefined();
+    expect(ledger.workspaceFps ?? {}).toEqual({});
+  });
+
+  it('never shares evidence across sessions', async () => {
+    await recordIn('sess-A', `cd ${sibling} && yarn vitest run b.test.js`);
+    const a = await ledgerOf('sess-A');
+    const b = await ledgerOf('sess-B');
+    expect(a.verificationSucceeded).toBe(true);
+    expect(b?.verificationSucceeded ?? false).toBe(false);
+    const result = evaluateCompletion({ state: { ...STATE, sessionId: 'sess-B' }, ledger: b || {}, cwd: root });
+    expect(result.complete).not.toBe(true);
+  });
+
+  it('an untracked-file-only change (touch / redirect) is not a write', async () => {
+    await bash('git status --short');
+    fs.writeFileSync(path.join(root, 'scratch.txt'), 'hello\n'); // untracked
+    await bash('echo hello > scratch.txt');
+    await bash(`cd ${sibling} && git status --short`);
+    fs.writeFileSync(path.join(sibling, 'scratch2.txt'), 'hello\n'); // untracked in sibling
+    await bash(`cd ${sibling} && echo hello > scratch2.txt`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.writeAttempted).toBe(false);
+    expect(ledger.directWrite).toBeFalsy();
+  });
+
+  it('a tracked change made through Bash is never a DIRECT write', async () => {
+    await bash(`cd ${sibling} && git status --short`);
+    fs.writeFileSync(path.join(sibling, 'app.js'), 'export const a = 2;\n');
+    await bash(`cd ${sibling} && sed -i '' s/1/2/ app.js`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(ledger.directWrite).toBeFalsy();
+    expect(ledger.inferredWrite).toBe(true);
   });
 });
