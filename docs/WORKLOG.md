@@ -1,5 +1,14 @@
 # Worklog
 
+## 2026-10-08 — 3.4.26 P1 fix: Stop gate false `missing write-evidence` for Bash-made edits
+
+- Root cause: `recordExecutionReceipt` classified by tool name only (Edit/Write = write; Bash only as verification), so `sed`/`python`/`git commit` edits left `writeAttempted=false` and the Stop gate kept demanding write-evidence.
+- Fix (`8a7c156e`, `fa02b9f7`): Bash receipts carry a git workspace fingerprint (HEAD + `git diff HEAD` hash, tracked files); a changed fingerprint applies a synthetic write tiered `inferred` (`evidenceTier`), never `directWrite`, never verification. Read-only Bash and verification commands absorb the delta (no credit for background/subagent edits). Fail-closed on first observation, git failure, non-git dirs.
+- Measured cost: 2 git commands p50 14-21 ms, p95 17-26 ms (n=30, small repo and UKit).
+- Tests: `tests/hooks/bashMutationEvidence.test.js` (12 cases); `tests/hooks/` 82 files / 1456 tests green.
+- Branch `fix/stop-evidence-3.4.26` based on release/3.4.25 (`07f1999f`); no C100 commits.
+- Out of scope, still open: AWAITING_USER stop handling (second bug); `isVerificationCommand` does not recognise e.g. `yarn release:verify`.
+
 ## 2026-10-08 — 3.4.25 P0 hotfix: Stop hook loop on user pause/cancel
 
 - Cherry-picked hotfix `13c2483c` (stop-coordinator user-interruption release + `stop_hook_active` handoff-cursor valve + 15 regression tests) onto `origin/main` as a minimal release; in-flight C100 commits and the uncommitted `docs/AI_HANDOFF/RUN.md` change were deliberately excluded.

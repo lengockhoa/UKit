@@ -152,6 +152,27 @@ describe('Bash mutation evidence (verifiable workspace change only)', () => {
     expect(ledger.writeAttempted).toBe(false);
   });
 
+  it('an inferred write never becomes directWrite nor satisfies verification-evidence', async () => {
+    await read();
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 13;\n');
+    await bash('python3 fix.py');
+
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.inferredWrite).toBe(true);
+    expect(ledger.directWrite).toBeFalsy();
+    expect(ledger.verificationSucceeded).toBe(false);
+    const state = {
+      ...STATE,
+      routeSummary: {
+        ...STATE.routeSummary,
+        executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+      },
+    };
+    const result = evaluateCompletion({ state, ledger, cwd: root });
+    expect(result.continue).toBe(true);
+    expect(result.missingEvidence).toEqual(['verification-evidence']);
+  });
+
   it('records nothing without a baseline (fail-closed on first observation)', async () => {
     fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 4;\n');
     await bash('python3 -c "print(1)"');

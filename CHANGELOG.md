@@ -2,14 +2,14 @@
 
 All notable changes to UKit are documented here.
 
-## Unreleased
+## 3.4.26 - 2026-10-08
 
 **P1 fix: completion gate no longer reports `missing write-evidence` for tracked-file changes made through Bash.**
 - `execution-ledger`: a Bash receipt records a git workspace fingerprint (HEAD + hash of `git diff HEAD`, tracked files only). When it differs from the previous receipt, a synthetic write is applied. First observation, git failure/timeout, non-git directories and untracked files record nothing (fail-closed).
 - Strictly read-only Bash (`ls`, `cat`, `git status`, ...) and verification commands absorb the delta into the baseline instead of earning a write, so a background process or subagent edit is not credited to the main agent.
 - Evidence tier: a Bash-derived write is `inferred` (`evidenceTier: 'inferred'`, supporting evidence); only Edit/Write is direct. Inferred writes never satisfy `verification-evidence`.
 - Known limits: the first Bash of a session only seeds the baseline, so a mutation made by that very command is not credited; a delta that coincides with a non-read-only Bash is still attributed to it (inferred, not proof).
-- Regression tests: `tests/hooks/bashMutationEvidence.test.js` (11 cases).
+- Regression tests: `tests/hooks/bashMutationEvidence.test.js` (12 cases).
 - Not included: AWAITING_USER stop handling (separate bug); `isVerificationCommand` coverage for commands such as `yarn release:verify`.
 
 ## 3.4.25 - 2026-10-08
