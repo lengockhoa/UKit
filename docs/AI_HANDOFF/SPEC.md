@@ -161,5 +161,5 @@ See `PLAN.md` section 6 (each criterion names its task and FR).
 - [x] Every FR testable (Given/When/Then or command).
 - [x] Layers: backend/CLI covered; frontend N/A with reason.
 - [x] No vague instructions; thresholds numeric (scan cap, maxDegraded).
-- [x] Dependencies recorded in PLAN section 3 (003, 004 after 002; 006 after 001, 005).
+- [x] Dependencies recorded in PLAN section 3 (003, 004 after 002; 006 after 001, 002, 005).
 - [x] Phase 0 sweep: C97-007/011/013 deferred (FR-08); INDEX/ACTIVE stale state reconciled; user WIP `.omp/agents/handoff-planner.md` untouched.
