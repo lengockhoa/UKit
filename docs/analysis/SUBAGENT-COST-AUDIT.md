@@ -10,14 +10,14 @@
 
 ## 1. Executive Summary
 
-Sub-agents consume the majority of model traffic in this corpus: 24,780 of 37,682 LLM calls (65.8%), 52.0% of all input-side tokens, and — because sub-agent traffic caches worse than the main thread — **67.9% of all uncached (billable-fresh) tokens** while producing 71.8% of output. Context amplification is extreme: sub-agents collectively re-send an estimated 3,702× the token volume of the prompts they were delegated (estimate-based, §6). Fan-out is highly skewed: 77.2% of task turns spawn zero sub-agents, while a p90 turn spawns 9 and the worst turn spawned 127 agents / 1,132 calls. Duplicate static context between sibling agents is measurable but small (6.29% est of delegated-prompt paragraph tokens); the dominant waste pattern is **cache-locality failure**, not literal prompt duplication: 37.2% of all uncached tokens sit on one model (`deepseek/deepseek-v4.1-flash`) that recorded zero cache reads.
+Sub-agents consume the majority of model traffic in this corpus: 24,780 of 37,682 LLM calls (65.8%), 52.0% of all input-side tokens, and — because sub-agent traffic caches worse than the main thread — **67.9% of all uncached (billable-fresh) tokens** while producing 71.8% of output. Context amplification is 3,702× on paper (estimate-based, §6) — but this is not a waste ratio: the denominator is only the Agent-tool prompt argument (excludes the system prompt, tool schemas and CLAUDE.md a sub-agent loads itself), the numerator sums every call of multi-call agents (avg ~53 calls) and includes cache-served reads, so it mainly reflects calls-per-agent × context size ÷ prompt size. Fan-out is highly skewed: 77.2% of task turns spawn zero sub-agents, while a p90 turn spawns 9 and the worst turn spawned 127 agents / 1,132 calls. Duplicate static context between sibling agents is measurable but small (6.29% est of delegated-prompt paragraph tokens); the dominant waste pattern is **cache-locality failure**, not literal prompt duplication: 37.2% of all uncached tokens sit on one model (`deepseek/deepseek-v4.1-flash`) that recorded zero cache reads.
 
 Q1..Q16 (every number below is from the snapshot; `est` = chars/4 estimate; `proxy` = labelled value proxy, not a measure of true agent value):
 
 - Q1 Sub-agent share of total tokens: **52.03% of all input-side tokens** (1,324,849,341 / 2,546,353,445); **67.91% of uncached tokens** (560,762,379 / 825,743,356); additionally 71.79% of output tokens and 65.76% of calls.
 - Q2 Average sub-agents per task (task = one main-session prompt turn, 1,248 turns): **0.95** mean across all turns including zero-agent turns; median **0** (77.2% of turns spawn none); among spawning turns p90 fan-out is 9, max 127.
 - Q3 Average LLM calls per task: **30.19** (mean across all 1,248 turns incl. zero-call turns); median **2**; p90 = 67; p99 = 512 calls per turn.
-- Q4 Context amplification: **3,702.1×** overall (sum of sub-agent input-side tokens ÷ sum of sub-agent delegated-prompt `est` tokens; estimate-based, §6); by type ranges from 911× (claude-code-guide) to 17,655× (fork).
+- Q4 Context amplification: **3,702.1×** overall (sum of sub-agent input-side tokens ÷ sum of sub-agent delegated-prompt `est` tokens; estimate-based, §6; not a waste ratio — dominated by per-call context re-reads, about half of the numerator is cache-served; see §6 caveat); by type ranges from 911× (claude-code-guide) to 17,655× (fork).
 - Q5 Duplicate tokens: **6.29%** (est) of measured delegated-prompt paragraph tokens are duplicates across agents (19,972 of 317,759 est tokens; within-turn 4.38%, cross-turn 1.91%). This covers only ≥200-char paragraphs of initial delegated prompts — a small slice of total context, not 6.29% of all 560.8M sub uncached tokens.
 - Q6 Cache hit rate (hit = cacheRead ÷ inputSide): main **78.31%**, sub **57.67%**, corpus-wide **67.57%**. Worst sub type: ukit-vision-analyst 1.6%; best: claude-code-guide 85.1%.
 - Q7 Costliest agent type: **feature-implementer** — 847.1M input-side tokens (63.9% of sub input-side), 408.0M uncached (72.7% of sub uncached), 14,026 calls across 274 agents.
@@ -139,7 +139,7 @@ Reading: sub-agents are not a side channel — they are the majority of traffic 
 | feature-implementer | 51.8% | 439,187,311 | 847,139,779 |
 | ukit-vision-analyst | 1.6% | 81,945 | 5,157,208 |
 
-- **The dominant finding:** by model, `deepseek/deepseek-v4.1-flash` recorded **zero** cache reads across 3,592 calls and 306,773,521 fresh input tokens — **37.2% of all uncached tokens in the corpus** (12.0% of input-side) — while comparable-volume models using the same transcripts cache well (`glm-5.3-flash`: 94.9% hit on 371.0M input-side). Non-caching models in total carry 37.3% of all uncached tokens.
+- **The dominant finding:** by model, `deepseek/deepseek-v4.1-flash` recorded **zero** cache reads across 3,592 calls and 306,773,521 fresh input tokens — **37.2% of all uncached tokens in the corpus** (12.0% of input-side) — while comparable-volume models using the same transcripts cache well (`glm-5.3-flash`: 94.9% hit on 371.0M input-side). Models reporting zero cache reads in total carry 37.3% of all uncached tokens.
 - `swe-2-medium` (11,679 calls, 628.9M input-side) caches at only 44.3% — the largest single cache-upside pool after deepseek. depth-2 (nested) traffic caches at 70.8%, better than depth-1 sub-agents overall (57.67%).
 - If sub traffic hit the main thread's 78.31%, sub uncached would drop from 560.8M to ≈287.5M — a corpus-wide uncached reduction of ≈33% with zero behavioral change (estimate; assumes provider cache behaves identically across the fleet, unverified — provider ids are not recorded).
 
@@ -150,7 +150,7 @@ All three flags are heuristics over the initial delegated prompt; a flag means "
 - **N+1** (≥3 sequential same-type agents with small prompts, each starting after the previous ends): **22 turns** (list capped at 20). Example clusters: `2106a6b7…` turns #4/#7/#9/#13/#17/#19; `b62552dc…` #24/#34/#35/#36; `e55678e3…` #4/#7/#14.
 - **Retry loops** (same agentType + identical prompt hash spawned ≥2× in a turn): **4 turns** — all `b62552dc…` #34–#37, i.e. the same session as the corpus-costliest turn (#33, 82.0M uncached). The costliest task in the corpus is followed by repeated re-spawns of the identical delegation.
 - **Repeated-type loops** (≥5 agents of one type in a turn): **32 turns** (list capped at 20).
-- **Heavy calls** (input-side ≥250k, output ≤2,000 — sub-agents only): 7 calls, 0.028% of sub calls — 6 typed ukit-vision-analyst (session `e1fee6fe…`), 1 typed fork (session `b8ab9148…`). An executor-added raw scan across all transcripts (main + sub) found 12 calls ≥250k input-side total, 8 sidechain + 4 main-thread; the largest single call read 902,433 fresh input tokens and emitted 1,384 output tokens. All 7 heavy sub-agent calls were served by non-caching or cold-cache models (`deepseek-v4.1-flash`, or `claude-sonnet-5-5` writing 277,486 cache tokens with 4 fresh input — a cold-start write).
+- **Heavy calls** (input-side ≥250k, output ≤2,000 — sub-agents only): 7 calls, 0.028% of sub calls — 6 typed ukit-vision-analyst (session `e1fee6fe…`), 1 typed fork (session `b8ab9148…`). A one-off, non-reproducible executor raw scan (not in the committed snapshot or analyzer) across all transcripts (main + sub) found 12 calls ≥250k input-side total, 8 sidechain + 4 main-thread; the largest single call read 902,433 fresh input tokens and emitted 1,384 output tokens. All 7 heavy sub-agent calls were served by non-caching or cold-cache models (`deepseek-v4.1-flash`, or `claude-sonnet-5-5` writing 277,486 cache tokens with 4 fresh input — a cold-start write).
 - Cost quantification for retry turns is possible but bounded: the 4 retry turns and 22 N+1 turns are individually visible in `topTurns` (e.g. `2106a6b7…#4`, `37b1b3b1…#4` rank in the corpus top-10). The per-turn waste share (how much of a flagged turn's tokens a batched or deduped run would avoid) is **not measurable** from transcripts alone — it needs a controlled re-run (§16).
 
 ## 10. Agent value
@@ -280,13 +280,13 @@ Flow reading: the costliest turns pair (a) a main thread that keeps re-reading g
 
 ## 12. Root causes
 
-- **RC1 — Non-caching model routing.** 3,592 calls / 306.8M fresh tokens on `deepseek-v4.1-flash` with zero cache reads (37.2% of all uncached). The router treats models as interchangeable without accounting for cache behavior. Evidence: byModel table, §8.
+- **RC1 — Zero-cache-read model routing.** 3,592 calls / 306.8M fresh tokens on `deepseek-v4.1-flash` reporting zero cache reads (either the model does not cache or the gateway does not report cache fields — unverified) (37.2% of all uncached). The router treats models as interchangeable without accounting for cache behavior. Evidence: byModel table, §8.
 - **RC2 — Cache-hostile implementer sessions.** feature-implementer runs 51.8% hit rate vs 78.3% main. Long-lived agents (100–800 calls) whose transcripts grow every call lose provider-cache prefix matches on every edit/tool result, and sibling herds share no cache.
 - **RC3 — Unbounded agent tenure.** Single agents accumulate context for hundreds of calls (top: 266 calls / 26.4M uncached; fork: 340 calls). Nothing caps per-agent context tenure or forces periodic re-scope.
 - **RC4 — N+1 sequential spawning.** 22 turns spawn ≥3 same-type small-prompt agents back-to-back; each pays full system/tool scaffold fresh, and each context switch forfeits the parent's cache position.
 - **RC5 — Re-spawn retries without memoization.** 4 turns re-spawn byte-identical (type, promptHash) delegations — the runtime has no record that the identical delegation already ran, and no reuse of its result.
 - **RC6 — Herd fan-out without budget.** Up to 127 agents in one turn; the top-3 turns carry 20.4% of corpus uncached tokens. No token budget gates fan-out size.
-- **RC7 — Capability/model mismatch in niche lanes.** ukit-vision-analyst calls were served by a text-only non-caching model (6 of 7 heavy calls, 1.6% hit rate, 98.4% of its input-side uncached) — wrong lane for a vision workload and maximally expensive per token.
+- **RC7 — Capability/model mismatch in niche lanes.** ukit-vision-analyst calls were served by a model that reported zero cache reads (6 of 7 heavy calls, 1.6% hit rate, 98.4% of its input-side uncached) — likely a wrong lane for a vision workload (the model's vision capability is unverified from telemetry) and expensive per token.
 - **RC8 — Planner over-spawning.** 394 handoff-planner agents (most agents of any type) averaging 6.4 calls each, with finalRefRatio 0.0011 (proxy): planning is fragmented into many tiny delegations whose outputs the parent barely reuses verbatim.
 
 ## 13. Optimization opportunities
@@ -340,7 +340,7 @@ Audit only — none of these is implemented in C99. Categories used: removable /
 
 **R6 — Bound `unic-decision` (local) to score/classify-shaped decisions**
 - Finding: a large share of calls are tiny, bounded decisions inside bigger agent turns (perTask p50 = 2 calls/turn; N+1 chains are per-item mini-decisions).
-- Root cause: full agent contexts are spent on decisions whose shape is classify / select / rank / score over a bounded candidate set.
+- Root cause (hypothesis, not measured — perTask p50 of 2 calls/turn does not by itself show this): some agent contexts may be spent on decisions shaped as classify / select / rank / score over a bounded candidate set; the shadow-run must establish the share.
 - Current cost: not separable per-call from transcripts (no decision taxonomy in telemetry — §17).
 - Proposed change: route only decisions matching the bounded shape (classify/select/rank/score with an enumerated candidate list and fixed rubric) to `unic-decision` local; explicitly exclude reasoning, coding, and review decisions.
 - Expected saving: est 5–15% of calls after instrumentation confirms the eligible share (estimate; current split unmeasured).
@@ -353,7 +353,7 @@ Audit only — none of these is implemented in C99. Categories used: removable /
 - Current cost: 5.2M input-side, 98.4% uncached, plus unmeasurable quality damage on image tasks.
 - Proposed change: hard capability assertion (vision lane ⇢ vision-capable, caching-capable model); fail fast otherwise.
 - Expected saving: est 5.1M uncached tokens if image payloads stop re-sending fresh (est; small absolute, high correctness value).
-- Quality risk: none plausible — current routing is strictly worse.
+- Quality risk: LOW — capability of the alternative model for the lane is unverified; confirm with an A/B before switching.
 - Verification (A/B): replay the `e1fee6fe…` session tasks with the corrected lane; compare output validity and tokens.
 
 **R8 — Fan-out budget**
@@ -413,7 +413,7 @@ Executor-confirmed in this cycle: `.ukit/storage/observability` holds only hook-
 
 **Hypotheses not confirmable (with current telemetry):**
 
-1. **Advisor hypothesis — "300–323k input with tiny output = context replay": verdict `inconclusive`.** The analyzer's replay check is inconclusive by construction (7 heavy sub-agent calls < the 10-call minimum; 0 of 2 heavy turns share a duplicated prompt segment). Executor's added corpus scan: **zero calls anywhere have fresh input in the 300–323k band**; the actual heavy shapes are 346.9k–902.4k fresh input with 115–1,646 output tokens (10 of 12 calls ≥250k input-side have ≤2,000 output — the *shape* is consistent with replay, the numbers are not), plus one 277,486 cache-write cold-start. Whether the huge inputs were *re-sends of the same context* vs first-time large contexts (e.g. big file reads, image payloads) cannot be distinguished — per-request prompt-prefix identity is not in transcripts.
+1. **Advisor hypothesis — "300–323k input with tiny output = context replay": verdict `inconclusive`.** The analyzer's replay check is inconclusive by construction (7 heavy sub-agent calls < the 10-call minimum; 0 of 2 heavy turns share a duplicated prompt segment). Executor's one-off corpus scan (not reproducible from the snapshot): **zero calls anywhere have fresh input in the 300–323k band**; the actual heavy shapes are 346.9k–902.4k fresh input with 115–1,646 output tokens (10 of 12 calls ≥250k input-side have ≤2,000 output — the *shape* is consistent with replay, the numbers are not), plus one 277,486 cache-write cold-start. Whether the huge inputs were *re-sends of the same context* vs first-time large contexts (e.g. big file reads, image payloads) cannot be distinguished — per-request prompt-prefix identity is not in transcripts.
 2. **Per-provider cache savings** — provider/gateway ids are absent, so "routing to a caching model" cannot be priced or attributed per provider.
 3. **True agent value** — finalTokensEst/finalRefRatio/outputPerInput are proxies; no task-outcome linkage (reviewer verdicts, test results) exists in transcripts.
 4. **End-to-end latency and user-perceived wait** — only timestamp-gap proxies; no native latency field.
