@@ -483,7 +483,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   10,143,904 (~6 KB headroom under 10,150,000). Raise once, minimal margin.
     // + v3.4.18 block-breaker + worktree/skeleton/shell-mask guard fixes: measured unpacked
     //   10,164,807 (14,807 over 10,150,000). Raise once with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_290_000);
+    // + C98 token-usage slice (3.4.24): usageReadiness module + telemetry usage CLI + docs +
+    //   CHANGELOG measured unpacked 10,299,570 (9,570 over 10,290,000). Raise once with ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_400_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
