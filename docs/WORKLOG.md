@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-10-08 — 3.4.25 P0 hotfix: Stop hook loop on user pause/cancel
+
+- Cherry-picked hotfix `13c2483c` (stop-coordinator user-interruption release + `stop_hook_active` handoff-cursor valve + 15 regression tests) onto `origin/main` as a minimal release; in-flight C100 commits and the uncommitted `docs/AI_HANDOFF/RUN.md` change were deliberately excluded.
+- Out of scope, still open: ledger does not count Bash-based file writes as mutation evidence (false "investigation ended without a mutation" notice); model routing.
+
 ## 2026-10-08 — Cycle C98 complete: honest per-category token usage record + report (3.4.24)
 
 - User-reported ~700M tokens / ~6.5K requests / 24h was an unverified external signal; producer scan proved no local producer exists (`emitModelAttempt`/`recordSubagentUsage` zero callers, no `ledger.model` writer, all persisted numbers are chars/4 estimates, `cache.*` is UKit internal). Per user P0 decision the cycle built the record+report capability with absolute honesty rules: absent = UNKNOWN/null, never 0, never estimated, provider-reported categories only; the 700M figure is neither confirmed nor refuted.

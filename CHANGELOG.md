@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.25 - 2026-10-08
+
+**P0 hotfix: Stop hook no longer force-continues a run the user paused or cancelled.**
+- `stop-coordinator`: a genuine user pause/cancel turn ("pause", "cancel", "tạm dừng", "dừng lại", ...) now outranks every Stop lane (completion gate, task watchdog, handoff cursor). The stop is released with a visible note and run state (RUN.md, tasks, branches, worktrees) is left untouched. The signal is read only from real user turns in the host transcript, never from agent text, tool output, sub-agent reports or hook feedback; a later resume turn wins; an unreadable or over-budget scan means "no interruption", so enforcement is never relaxed by a lost read.
+- Handoff cursor reentrancy valve: when `stop_hook_active` is set and the same cursor signature repeats, the stop is released once with an advisory instead of waiting for the stalled-block cap. A cursor that moved keeps blocking.
+- Regression tests: `tests/hooks/stopHookInterruption.test.js` (15 cases).
+- Documentation registry: `docs/analysis/SUBAGENT-COST-AUDIT.md` (C99) is now classified in `manifests/documentation.yaml`; 3.4.24's consistency suite flagged it as an unregistered/orphan doc.
+- Not included: no change to evidence/ledger accounting or model routing.
+
 ## 3.4.24 - 2026-10-08
 
 **Honest per-category token usage record + report** (C98; capability only — no producer exists yet, so real stores report `no_data`).
