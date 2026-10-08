@@ -1767,7 +1767,7 @@ describe('WS-C target-aware evidence', () => {
     expect(evaluateCompletion({ state: routeState, ledger }).missingEvidence).not.toContain('verification-evidence');
   });
 
-  it('treats a successful piped verification command as targeted', async () => {
+  it('treats a successful piped verification command (pipefail) as targeted', async () => {
     const routeState = {
       ...ROUTED_VERIFY_STATE,
       sessionId: 'sess-wsc-pipe',
@@ -1789,7 +1789,7 @@ describe('WS-C target-aware evidence', () => {
         tool_name: 'Bash',
         session_id: 'sess-wsc-pipe',
         tool_input: {
-          command: "node .claude/ukit/index/route-task.mjs 'verify release' --session-id sess-wsc-pipe && yarn test 2>&1 | tail -6",
+          command: "set -o pipefail && node .claude/ukit/index/route-task.mjs 'verify release' --session-id sess-wsc-pipe && yarn test 2>&1 | tail -6",
         },
         tool_output: { output: 'pass', exitCode: 0 },
       },

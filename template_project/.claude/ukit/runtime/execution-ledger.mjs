@@ -513,13 +513,83 @@ function isVerificationCommand(command) {
   ].some((pattern) => pattern.test(text));
 }
 
+// Split a shell command into pipelines of stages (quote/escape aware). `&&`, `||`, `;` and
+// newlines separate pipelines; a lone `|` (or `|&`) separates stages. Redirections such as
+// `2>&1` / `&>` are not separators.
+function shellPipelineStages(command) {
+  const text = String(command || '');
+  const pipelines = [];
+  let stages = [];
+  let buffer = '';
+  let quote = null;
+  let escaped = false;
+  const closeStage = () => {
+    if (buffer.trim()) stages.push(buffer.trim());
+    buffer = '';
+  };
+  const closePipeline = () => {
+    closeStage();
+    if (stages.length) pipelines.push(stages);
+    stages = [];
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (escaped) { escaped = false; buffer += char; continue; }
+    if (char === '\\') { escaped = true; buffer += char; continue; }
+    if (quote) { if (char === quote) quote = null; buffer += char; continue; }
+    if (char === "'" || char === '"') { quote = char; buffer += char; continue; }
+    if (char === '|') {
+      if (text[i + 1] === '|') { closePipeline(); i += 1; continue; }
+      closeStage();
+      if (text[i + 1] === '&') i += 1;
+      continue;
+    }
+    if (char === '&') {
+      if (text[i + 1] === '&') { closePipeline(); i += 1; continue; }
+      buffer += char; // `2>&1`, `&>file`, trailing background `&`
+      continue;
+    }
+    if (char === ';' || char === '\n') { closePipeline(); continue; }
+    buffer += char;
+  }
+  closePipeline();
+  return pipelines;
+}
+
+// A shell pipeline exits with its LAST stage's status, so `npx vitest run | tail` is exit 0
+// even when vitest failed. A verification command in a non-final stage therefore has an
+// unproven exit status — unless the command enables `pipefail` or reads `PIPESTATUS`.
+// Returns the masked verification stage (string) or null.
+function maskedVerificationStage(command) {
+  const text = String(command || '');
+  if (/\bpipefail\b|\bPIPESTATUS\b|\bpipestatus\b/.test(text)) return null;
+  for (const stages of shellPipelineStages(text)) {
+    for (const stage of stages.slice(0, -1)) {
+      if (isVerificationCommand(stage)) return stage;
+    }
+  }
+  return null;
+}
+
+// Announce through the in-proc hook emitter only (never fd 1 from library callers).
+function noteUnprovenExitStatus(stage) {
+  if (!ledgerMessageEmitter) return;
+  const message =
+    `UKit execution-ledger: \`${stage}\` ran in a pipeline, so the exit status belongs to the last pipe stage `
+    + '(e.g. tail/grep), not the test runner — it is NOT counted as passing verification. '
+    + 'Re-run with `set -o pipefail; <cmd> | tail` (or without the pipe) to prove the result.';
+  try {
+    ledgerMessageEmitter(`${JSON.stringify({ systemMessage: message })}\n`);
+  } catch { /* an emitter failure never loses the ledger event */ }
+}
+
 function compactReceipt(receipt) {
   const compact = {
     ts: receipt.ts,
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'exitStatusUnproven']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = receipt[key];
     }
@@ -1203,7 +1273,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'bashReadOnly'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'bashReadOnly', 'exitStatusUnproven'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -2274,6 +2344,13 @@ export async function recordExecutionReceipt({
     // alone must never mint verification evidence.
     receipt.kind = 'verification';
     receipt.command = String(toolInput.command || '').trim();
+    // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
+    const maskedStage = isVerificationCommand(toolInput.command) ? maskedVerificationStage(toolInput.command) : null;
+    if (maskedStage && receipt.success) {
+      receipt.success = false;
+      receipt.exitStatusUnproven = true;
+      noteUnprovenExitStatus(maskedStage);
+    }
     // WS-C routed-verification receipt: a command counts as "targeted" when it matches the
     // routed plan (preferredOrder / primaryCommands). Off-plan verification still records
     // as broad — counted only when the route carried no commands at all. The resolved
