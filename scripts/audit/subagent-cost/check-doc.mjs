@@ -1,4 +1,6 @@
 import { readFile } from 'node:fs/promises';
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 
 const HEADLINE_KEYS = ['subShare', 'subUncachedShare', 'contextAmplification', 'duplicateContextRatio', 'avgCallsPerTask'];
 const MARKER = /<!--\s*HEADLINE\s+(\{[^\n]*\})\s*-->/;
@@ -86,4 +88,4 @@ async function main() {
   process.exitCode = await checkDoc(options['--doc'], options['--report']);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) await main();
