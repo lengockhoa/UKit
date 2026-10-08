@@ -1,0 +1,942 @@
+{
+  "schema": "c100-trees/v1",
+  "generatedAt": "2026-10-08T11:30:34.723Z",
+  "root": "/Users/lenk/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit",
+  "stats": {
+    "turnsWithAgents": 287,
+    "agentsTotal": 1194,
+    "callsTotal": 38043,
+    "unattributedAgents": 118,
+    "rawFilesScanned": 1252
+  },
+  "top20": [
+    {
+      "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#35",
+      "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+      "agents": 127,
+      "calls": 256,
+      "maxDepth": 1,
+      "parallel": false,
+      "sequentialVsParallel": {
+        "parallelPairs": 0,
+        "sequentialPairs": 8001
+      },
+      "repeatedPromptHashAgents": 71,
+      "repeatedAgentTypeAgents": 127,
+      "retries": 383,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#36",
+      "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+      "agents": 112,
+      "calls": 241,
+      "maxDepth": 1,
+      "parallel": false,
+      "sequentialVsParallel": {
+        "parallelPairs": 0,
+        "sequentialPairs": 6216
+      },
+      "repeatedPromptHashAgents": 60,
+      "repeatedAgentTypeAgents": 112,
+      "retries": 111,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6#70",
+      "sessionId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6",
+      "agents": 59,
+      "calls": 346,
+      "maxDepth": 2,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 193,
+        "sequentialPairs": 1518
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 57,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#34",
+      "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+      "agents": 57,
+      "calls": 416,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 15,
+        "sequentialPairs": 1581
+      },
+      "repeatedPromptHashAgents": 2,
+      "repeatedAgentTypeAgents": 53,
+      "retries": 1,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#24",
+      "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+      "agents": 41,
+      "calls": 474,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 40,
+        "sequentialPairs": 780
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 40,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "2106a6b7-e22f-48b2-a270-5831d7a4d079#4",
+      "sessionId": "2106a6b7-e22f-48b2-a270-5831d7a4d079",
+      "agents": 27,
+      "calls": 911,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 10,
+        "sequentialPairs": 341
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 26,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "e55678e3-2ac9-4797-9a91-60aaf898d650#14",
+      "sessionId": "e55678e3-2ac9-4797-9a91-60aaf898d650",
+      "agents": 25,
+      "calls": 911,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 6,
+        "sequentialPairs": 294
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 25,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "9b13df48-2af7-4d0d-96f5-792a47803b5f#unattributed",
+      "sessionId": "9b13df48-2af7-4d0d-96f5-792a47803b5f",
+      "agents": 25,
+      "calls": 553,
+      "maxDepth": 0,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 12,
+        "sequentialPairs": 288
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 0,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "bb29682f-d9f7-471b-8890-4459f78b839c#5",
+      "sessionId": "bb29682f-d9f7-471b-8890-4459f78b839c",
+      "agents": 17,
+      "calls": 374,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 7,
+        "sequentialPairs": 129
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 16,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "2106a6b7-e22f-48b2-a270-5831d7a4d079#7",
+      "sessionId": "2106a6b7-e22f-48b2-a270-5831d7a4d079",
+      "agents": 16,
+      "calls": 553,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 3,
+        "sequentialPairs": 117
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 16,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "bb29682f-d9f7-471b-8890-4459f78b839c#14",
+      "sessionId": "bb29682f-d9f7-471b-8890-4459f78b839c",
+      "agents": 16,
+      "calls": 456,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 6,
+        "sequentialPairs": 114
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 15,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+      "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+      "agents": 15,
+      "calls": 1133,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 46,
+        "sequentialPairs": 59
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 15,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "37b1b3b1-3888-4b7f-b7cd-bc516b641c77#4",
+      "sessionId": "37b1b3b1-3888-4b7f-b7cd-bc516b641c77",
+      "agents": 15,
+      "calls": 724,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 4,
+        "sequentialPairs": 101
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 15,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "61e6be65-888b-4ec6-870c-77b05da7941e#4",
+      "sessionId": "61e6be65-888b-4ec6-870c-77b05da7941e",
+      "agents": 14,
+      "calls": 514,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 3,
+        "sequentialPairs": 88
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 14,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "e55678e3-2ac9-4797-9a91-60aaf898d650#4",
+      "sessionId": "e55678e3-2ac9-4797-9a91-60aaf898d650",
+      "agents": 14,
+      "calls": 438,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 3,
+        "sequentialPairs": 88
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 14,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "2106a6b7-e22f-48b2-a270-5831d7a4d079#13",
+      "sessionId": "2106a6b7-e22f-48b2-a270-5831d7a4d079",
+      "agents": 13,
+      "calls": 630,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 4,
+        "sequentialPairs": 74
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 12,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "1854bba3-9a24-4d8d-8f3a-23ce20a87fdf#16",
+      "sessionId": "1854bba3-9a24-4d8d-8f3a-23ce20a87fdf",
+      "agents": 13,
+      "calls": 559,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 2,
+        "sequentialPairs": 76
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 13,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "251103f7-f9c0-42d4-8a2a-3e56401b98d4#5",
+      "sessionId": "251103f7-f9c0-42d4-8a2a-3e56401b98d4",
+      "agents": 13,
+      "calls": 268,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 4,
+        "sequentialPairs": 74
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 13,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "251103f7-f9c0-42d4-8a2a-3e56401b98d4#14",
+      "sessionId": "251103f7-f9c0-42d4-8a2a-3e56401b98d4",
+      "agents": 12,
+      "calls": 299,
+      "maxDepth": 1,
+      "parallel": true,
+      "sequentialVsParallel": {
+        "parallelPairs": 5,
+        "sequentialPairs": 61
+      },
+      "repeatedPromptHashAgents": 0,
+      "repeatedAgentTypeAgents": 10,
+      "retries": 0,
+      "outcome": "UNKNOWN"
+    },
+    {
+      "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#37",
+      "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+      "agents": 12,
+      "calls": 31,
+      "maxDepth": 1,
+      "parallel": false,
+      "sequentialVsParallel": {
+        "parallelPairs": 0,
+        "sequentialPairs": 66
+      },
+      "repeatedPromptHashAgents": 2,
+      "repeatedAgentTypeAgents": 12,
+      "retries": 1,
+      "outcome": "UNKNOWN"
+    }
+  ],
+  "case127": {
+    "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#35",
+    "sessionId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8",
+    "agents": 127,
+    "calls": 256,
+    "maxDepth": 1,
+    "parallel": false,
+    "sequentialVsParallel": {
+      "parallelPairs": 0,
+      "sequentialPairs": 8001
+    },
+    "repeatedPromptHashAgents": 71,
+    "repeatedAgentTypeAgents": 127,
+    "retries": 383,
+    "outcome": "UNKNOWN",
+    "matched": true
+  },
+  "crossCheck": {
+    "available": true,
+    "snapshot": "docs/analysis/subagent-cost-report.json",
+    "topAgents": [
+      {
+        "agentId": "a6271d66b5b8c1420",
+        "present": true,
+        "snapshot": {
+          "calls": 266,
+          "uncached": 26374517
+        },
+        "raw": {
+          "calls": 266,
+          "uncached": 26374517
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "ae3cdaeb1866ba810",
+        "present": true,
+        "snapshot": {
+          "calls": 211,
+          "uncached": 19230208
+        },
+        "raw": {
+          "calls": 211,
+          "uncached": 19230208
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a128a804017c21a3c",
+        "present": true,
+        "snapshot": {
+          "calls": 140,
+          "uncached": 18301232
+        },
+        "raw": {
+          "calls": 141,
+          "uncached": 18301232
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a00fb64d4bc0c4bf9",
+        "present": true,
+        "snapshot": {
+          "calls": 183,
+          "uncached": 18271530
+        },
+        "raw": {
+          "calls": 183,
+          "uncached": 18271530
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a9689828f86a8f020",
+        "present": true,
+        "snapshot": {
+          "calls": 340,
+          "uncached": 17689659
+        },
+        "raw": {
+          "calls": 340,
+          "uncached": 17689659
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a62fcdc12e4a8c681",
+        "present": true,
+        "snapshot": {
+          "calls": 242,
+          "uncached": 14908466
+        },
+        "raw": {
+          "calls": 242,
+          "uncached": 14908466
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "adcf853e713c1d624",
+        "present": true,
+        "snapshot": {
+          "calls": 145,
+          "uncached": 14127779
+        },
+        "raw": {
+          "calls": 145,
+          "uncached": 14127779
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "aa9a02de89857903b",
+        "present": true,
+        "snapshot": {
+          "calls": 110,
+          "uncached": 12193070
+        },
+        "raw": {
+          "calls": 110,
+          "uncached": 12193070
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "ac8b58dcdb0421a25",
+        "present": true,
+        "snapshot": {
+          "calls": 120,
+          "uncached": 11530646
+        },
+        "raw": {
+          "calls": 120,
+          "uncached": 11530646
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a64d18ef1a54fc486",
+        "present": true,
+        "snapshot": {
+          "calls": 117,
+          "uncached": 10670308
+        },
+        "raw": {
+          "calls": 117,
+          "uncached": 10670308
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a9f17fb6ff880a8fc",
+        "present": true,
+        "snapshot": {
+          "calls": 129,
+          "uncached": 10257485
+        },
+        "raw": {
+          "calls": 130,
+          "uncached": 10257485
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "aab9e4bbcbfc7db5f",
+        "present": true,
+        "snapshot": {
+          "calls": 100,
+          "uncached": 8227395
+        },
+        "raw": {
+          "calls": 100,
+          "uncached": 8227395
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "ad1877dfd9bfdbbee",
+        "present": true,
+        "snapshot": {
+          "calls": 101,
+          "uncached": 7475610
+        },
+        "raw": {
+          "calls": 101,
+          "uncached": 7475610
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "ac36527e70fa7fcfa",
+        "present": true,
+        "snapshot": {
+          "calls": 93,
+          "uncached": 6629807
+        },
+        "raw": {
+          "calls": 93,
+          "uncached": 6629807
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a40ffca55b816c7e6",
+        "present": true,
+        "snapshot": {
+          "calls": 111,
+          "uncached": 6561449
+        },
+        "raw": {
+          "calls": 111,
+          "uncached": 6561449
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "ac7a7c764f0479bcb",
+        "present": true,
+        "snapshot": {
+          "calls": 117,
+          "uncached": 6324761
+        },
+        "raw": {
+          "calls": 117,
+          "uncached": 6324761
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a346f4df47dcfd580",
+        "present": true,
+        "snapshot": {
+          "calls": 85,
+          "uncached": 6270254
+        },
+        "raw": {
+          "calls": 85,
+          "uncached": 6270254
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a949bb67e9832a1fb",
+        "present": true,
+        "snapshot": {
+          "calls": 93,
+          "uncached": 6134423
+        },
+        "raw": {
+          "calls": 94,
+          "uncached": 6134423
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a78be6460c0938cac",
+        "present": true,
+        "snapshot": {
+          "calls": 92,
+          "uncached": 5531451
+        },
+        "raw": {
+          "calls": 92,
+          "uncached": 5531451
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "agentId": "a4ab79bf91dc8e1e3",
+        "present": true,
+        "snapshot": {
+          "calls": 94,
+          "uncached": 5483357
+        },
+        "raw": {
+          "calls": 94,
+          "uncached": 5483357
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      }
+    ],
+    "topTurns": [
+      {
+        "turnId": "b62552dc-cbd6-435c-bb4e-fa583eae4bc8#33",
+        "present": true,
+        "snapshot": {
+          "calls": 1132,
+          "uncached": 81950352
+        },
+        "raw": {
+          "calls": 1133,
+          "uncached": 81950352
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6#unattributed",
+        "present": true,
+        "snapshot": {
+          "calls": 2030,
+          "uncached": 49192075
+        },
+        "raw": {
+          "calls": 2044,
+          "uncached": 49192075
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "e55678e3-2ac9-4797-9a91-60aaf898d650#14",
+        "present": true,
+        "snapshot": {
+          "calls": 911,
+          "uncached": 36937678
+        },
+        "raw": {
+          "calls": 911,
+          "uncached": 36937678
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "37b1b3b1-3888-4b7f-b7cd-bc516b641c77#4",
+        "present": true,
+        "snapshot": {
+          "calls": 724,
+          "uncached": 31825224
+        },
+        "raw": {
+          "calls": 724,
+          "uncached": 31825224
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "25932424-8dcb-460b-8929-9ac0d6738c92#1",
+        "present": true,
+        "snapshot": {
+          "calls": 294,
+          "uncached": 26059596
+        },
+        "raw": {
+          "calls": 294,
+          "uncached": 26059596
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "25932424-8dcb-460b-8929-9ac0d6738c92#6",
+        "present": true,
+        "snapshot": {
+          "calls": 226,
+          "uncached": 25165938
+        },
+        "raw": {
+          "calls": 227,
+          "uncached": 25165938
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "9b1a72f3-1535-46a4-93da-e0fbca9bf8d6#70",
+        "present": true,
+        "snapshot": {
+          "calls": 346,
+          "uncached": 18576231
+        },
+        "raw": {
+          "calls": 346,
+          "uncached": 18576231
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "1854bba3-9a24-4d8d-8f3a-23ce20a87fdf#16",
+        "present": true,
+        "snapshot": {
+          "calls": 559,
+          "uncached": 17683134
+        },
+        "raw": {
+          "calls": 559,
+          "uncached": 17683134
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "37b1b3b1-3888-4b7f-b7cd-bc516b641c77#5",
+        "present": true,
+        "snapshot": {
+          "calls": 307,
+          "uncached": 17415134
+        },
+        "raw": {
+          "calls": 307,
+          "uncached": 17415134
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "73a92994-f585-4533-b730-463c55616f98#4",
+        "present": true,
+        "snapshot": {
+          "calls": 520,
+          "uncached": 16195317
+        },
+        "raw": {
+          "calls": 520,
+          "uncached": 16195317
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "52b5908b-8aa6-48ab-b09e-fa881ac7cc95#7",
+        "present": true,
+        "snapshot": {
+          "calls": 192,
+          "uncached": 14256691
+        },
+        "raw": {
+          "calls": 192,
+          "uncached": 14256691
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "37b1b3b1-3888-4b7f-b7cd-bc516b641c77#17",
+        "present": true,
+        "snapshot": {
+          "calls": 353,
+          "uncached": 14213790
+        },
+        "raw": {
+          "calls": 356,
+          "uncached": 14213790
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "37b1b3b1-3888-4b7f-b7cd-bc516b641c77#19",
+        "present": true,
+        "snapshot": {
+          "calls": 279,
+          "uncached": 14139269
+        },
+        "raw": {
+          "calls": 282,
+          "uncached": 14139269
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "e55678e3-2ac9-4797-9a91-60aaf898d650#7",
+        "present": true,
+        "snapshot": {
+          "calls": 237,
+          "uncached": 13003685
+        },
+        "raw": {
+          "calls": 237,
+          "uncached": 13003685
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "b8ab9148-feea-4beb-8ff5-23e9446014f6#13",
+        "present": true,
+        "snapshot": {
+          "calls": 190,
+          "uncached": 12728102
+        },
+        "raw": {
+          "calls": 190,
+          "uncached": 12728102
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "e55678e3-2ac9-4797-9a91-60aaf898d650#4",
+        "present": true,
+        "snapshot": {
+          "calls": 438,
+          "uncached": 12468606
+        },
+        "raw": {
+          "calls": 438,
+          "uncached": 12468606
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "25932424-8dcb-460b-8929-9ac0d6738c92#5",
+        "present": true,
+        "snapshot": {
+          "calls": 190,
+          "uncached": 12312870
+        },
+        "raw": {
+          "calls": 191,
+          "uncached": 12312870
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "61e6be65-888b-4ec6-870c-77b05da7941e#4",
+        "present": true,
+        "snapshot": {
+          "calls": 512,
+          "uncached": 12113686
+        },
+        "raw": {
+          "calls": 514,
+          "uncached": 12113686
+        },
+        "callsMatch": false,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "bb29682f-d9f7-471b-8890-4459f78b839c#14",
+        "present": true,
+        "snapshot": {
+          "calls": 456,
+          "uncached": 10997375
+        },
+        "raw": {
+          "calls": 456,
+          "uncached": 10997375
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      },
+      {
+        "turnId": "b8ab9148-feea-4beb-8ff5-23e9446014f6#22",
+        "present": true,
+        "snapshot": {
+          "calls": 124,
+          "uncached": 10689897
+        },
+        "raw": {
+          "calls": 124,
+          "uncached": 10689897
+        },
+        "callsMatch": true,
+        "uncachedMatch": true
+      }
+    ],
+    "mismatches": 10
+  },
+  "method": {
+    "source": "loadCorpus() from scripts/audit/subagent-cost/reader.mjs plus one read-only raw pass for compaction markers, cache-key presence and Read path hashes",
+    "ranking": "turns ranked by attributed agent count desc, then calls desc, then turnId",
+    "parallel": "two agents overlap when [firstTs,lastTs] intervals intersect (SPEC 14)",
+    "retries": "heuristic: same agentType AND same promptHash submitted >=2x within one turn (ESTIMATED)",
+    "outcome": "explicit record.outcome or subtype success|error|failure only; otherwise the literal UNKNOWN (SPEC 14, never guessed)",
+    "case127": "turn with exactly 127 agents; when absent, the max-agents turn with matched:false",
+    "crossCheck": "docs/analysis/subagent-cost-report.json metrics.topAgents/topTurns compared with raw per-agent/per-turn totals (FR-012); uncached = input + cacheWrite",
+    "privacy": "prompt and description text never emitted; only sha1-12 hashes"
+  },
+  "labels": {
+    "agents": "OBSERVED",
+    "calls": "OBSERVED",
+    "maxDepth": "OBSERVED",
+    "parallel": "OBSERVED",
+    "repeatedPromptHashAgents": "OBSERVED",
+    "repeatedAgentTypeAgents": "OBSERVED",
+    "retries": "ESTIMATED",
+    "outcome": "UNKNOWN unless explicit signal",
+    "case127": "OBSERVED",
+    "crossCheck": "OBSERVED"
+  }
+}
