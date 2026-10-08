@@ -33,8 +33,13 @@ export const PREREQUISITES = [
   'AGENTS.md',
 ];
 
+// Explicit bounds so a wedged git/render child can never hang the preflight. Normal runs take
+// milliseconds; these sit far above that yet below `ukit install`'s own 120s budget.
+const GIT_TIMEOUT_MS = 30_000;
+const RENDER_TIMEOUT_MS = 60_000;
+
 function git(root, args) {
-  const res = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+  const res = spawnSync('git', args, { cwd: root, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
   return res.status === 0 ? res.stdout.trim() : null;
 }
 
@@ -45,14 +50,18 @@ export function isLinkedWorktree(root) {
 }
 
 function isTracked(root, rel) {
-  return spawnSync('git', ['ls-files', '--error-unmatch', '--', rel], { cwd: root, stdio: 'ignore' }).status === 0;
+  const res = spawnSync('git', ['ls-files', '--error-unmatch', '--', rel], { cwd: root, stdio: 'ignore', timeout: GIT_TIMEOUT_MS });
+  // A timed-out probe proves nothing: treat as tracked so the file is reported, never overwritten.
+  return res.status === 0 || Boolean(res.error);
 }
 
 const RENDER_CLI = 'scripts/docs/render-instructions.mjs';
 
 // → rel paths whose rendered bytes differ from disk (`DRIFT <target>` lines of --check).
 export function renderDrift(root) {
-  const res = spawnSync(process.execPath, [path.join(root, RENDER_CLI), '--check'], { cwd: root, encoding: 'utf8' });
+  const res = spawnSync(process.execPath, [path.join(root, RENDER_CLI), '--check'], { cwd: root, encoding: 'utf8', timeout: RENDER_TIMEOUT_MS });
+  // A killed check prints nothing, which would read as "no drift" — fail loudly instead.
+  if (res.error) throw new Error(`render check did not complete (${res.error.code || res.error.message})`);
   return `${res.stdout || ''}`.split('\n').map((l) => l.match(/^DRIFT (.+)$/)?.[1]).filter(Boolean);
 }
 
@@ -107,7 +116,7 @@ export function preflight({ root, check = false } = {}) {
     if (tracked.length > 0) {
       return { ...result, exitCode: 1, error: `tracked render target(s) drifted, not overwriting: ${tracked.join(', ')} — commit or revert the source edit` };
     }
-    const write = spawnSync(process.execPath, [path.join(projectRoot, RENDER_CLI), '--write'], { cwd: projectRoot, encoding: 'utf8' });
+    const write = spawnSync(process.execPath, [path.join(projectRoot, RENDER_CLI), '--write'], { cwd: projectRoot, encoding: 'utf8', timeout: RENDER_TIMEOUT_MS });
     const still = renderDrift(projectRoot);
     if (write.status !== 0 || still.length > 0) {
       return { ...result, exitCode: 1, error: `docs:render did not clear drift: ${still.join(', ') || (write.stderr || '').trim()}` };
