@@ -121,6 +121,16 @@ async function rawPass(root) {
           continue;
         }
         if (record?.type !== 'assistant') continue;
+        // Tool_use ids are indexed from EVERY assistant line (mirroring loadCorpus, which
+        // collects them before dedupe so ids on dropped streaming chunks still resolve);
+        // field coverage below counts deduped records only (last chunk wins).
+        const message = record.message ?? {};
+        for (const part of message.content ?? []) {
+          if (part?.type !== 'tool_use' || typeof part.id !== 'string') continue;
+          const target = info.isAgent ? agentToolUses : mainToolUses;
+          if (!target.has(info.sessionId)) target.set(info.sessionId, new Map());
+          target.get(info.sessionId).set(part.id, info.isAgent ? { ts: timestampMs(record.timestamp), ownerAgentId: info.agentId } : timestampMs(record.timestamp));
+        }
         const key = record.message?.id ?? record.requestId ?? record.uuid ?? `line:${lineNo}`;
         deduped.set(String(key), record);
       }
@@ -133,12 +143,6 @@ async function rawPass(root) {
       const message = record.message ?? {};
       const usage = message.usage && typeof message.usage === 'object' ? message.usage : null;
       const ts = timestampMs(record.timestamp);
-      for (const part of message.content ?? []) {
-        if (part?.type !== 'tool_use' || typeof part.id !== 'string') continue;
-        const target = info.isAgent ? agentToolUses : mainToolUses;
-        if (!target.has(info.sessionId)) target.set(info.sessionId, new Map());
-        target.get(info.sessionId).set(part.id, info.isAgent ? { ts, ownerAgentId: info.agentId } : ts);
-      }
       tally('call_id', message.id != null || record.requestId != null || record.uuid != null);
       tally('agent_id', info.isAgent);
       tally('model_id', message.model != null || record.model != null);
@@ -366,6 +370,20 @@ export async function buildResult(root, { snapshotPath = DEFAULT_SNAPSHOT } = {}
   const snapshotCount = snapshotStats ? (snapshotStats.unattributed ?? null) : null;
   const snapshotNoParent = snapshotStats ? (snapshotStats.noParent ?? null) : null;
   const rawCount = resolution.gap.length;
+  // stats.unattributed is incremented at first-attribution time and never decremented when the
+  // corpus parentAgentId pass later re-assigns a turnId. Post-hoc reconstruction of that set:
+  // turnId now real, but the toolUseId is absent or misses the main-session index (i.e. the
+  // agent was counted via !parent). gap + countedThenReattributed === stats.unattributed.
+  const countedThenReattributed = corpus.agents.filter((agent) => !agent.turnId.endsWith(UNATTRIBUTED_SUFFIX)
+    && (agent.toolUseId == null || raw.mainToolUses.get(agent.sessionId)?.get(agent.toolUseId) == null)).length;
+  const differenceExplanation = {
+    snapshotCount,
+    corpusStatsUnattributedNow: corpus.stats.unattributed,
+    rawCount,
+    countedThenReattributedByParentAgentIdPass: countedThenReattributed,
+    identityCheck: rawCount + countedThenReattributed === corpus.stats.unattributed,
+    corpusChangeSinceSnapshot: snapshotCount == null ? null : corpus.stats.unattributed - snapshotCount,
+  };
 
   const notes = [
     '[OBSERVED] Gap set = agents whose loadCorpus turnId still ends in "#unattributed" after the corpus parentAgentId pass; total is the raw count found now, never assumed from the snapshot.',
@@ -376,6 +394,9 @@ export async function buildResult(root, { snapshotPath = DEFAULT_SNAPSHOT } = {}
     `[${snapshotStats ? 'OBSERVED' : 'UNKNOWN'}] ${snapshotStats
       ? `Snapshot stats.unattributed=${snapshotCount}, stats.noParent=${snapshotNoParent}; raw gap count=${rawCount}; matches=${rawCount === snapshotCount}.`
       : `Snapshot not found or unreadable at ${snapshotPath}; snapshotCount stays null (never written as 0).`}`,
+    `[${differenceExplanation.identityCheck ? 'OBSERVED' : 'UNKNOWN'}] ${differenceExplanation.identityCheck
+      ? `Snapshot-vs-raw difference explained: stats.unattributed (${corpus.stats.unattributed} now) = still-unattributed (${rawCount}) + agents counted at first pass but re-attributed afterwards by the corpus parentAgentId pass, which never decrements the counter (${countedThenReattributed}); corpus change since snapshot: ${differenceExplanation.corpusChangeSinceSnapshot}.`
+      : `Identity gap + reattributed (${rawCount} + ${countedThenReattributed}) !== stats.unattributed (${corpus.stats.unattributed}); the difference is not fully explained.`}`,
     `[OBSERVED] fieldCoverage counts per deduped assistant record (streaming chunks sharing a message id collapse to the last chunk, mirroring loadCorpus).`,
     `[OBSERVED] proposedInvocationRecord marks a field derivable=yes when present on every record, partial when mixed, UNKNOWN when never observed; missing data is not written as 0.`,
     '[OBSERVED] Prompt text and descriptions are never emitted; only hashes/ids/counts leave the corpus.',
@@ -398,6 +419,7 @@ export async function buildResult(root, { snapshotPath = DEFAULT_SNAPSHOT } = {}
       snapshotNoParent,
       rawCount,
       matches: snapshotCount == null ? null : rawCount === snapshotCount,
+      differenceExplanation,
       total: rawCount,
       resolved: resolution.items.filter((item) => item.status === 'resolved').length,
       unresolved: resolution.items.filter((item) => item.status === 'unresolved').length,

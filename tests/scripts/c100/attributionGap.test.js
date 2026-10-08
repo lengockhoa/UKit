@@ -202,6 +202,15 @@ describe('attribution-gap extractor (TASK-C100-010)', () => {
     expect(result.unattributed.snapshotCount).toBe(2);
     expect(result.unattributed.rawCount).toBe(1);
     expect(result.unattributed.matches).toBe(false);
+    // difference explained: stats.unattributed(1 now) = still-gap(1) + reattributed(0)
+    const explained = result.unattributed.differenceExplanation;
+    expect(explained.snapshotCount).toBe(2);
+    expect(explained.corpusStatsUnattributedNow).toBe(1);
+    expect(explained.rawCount).toBe(1);
+    expect(explained.countedThenReattributedByParentAgentIdPass).toBe(0);
+    expect(explained.identityCheck).toBe(true);
+    expect(explained.corpusChangeSinceSnapshot).toBe(-1);
+    expect(result.notes.some((note) => note.startsWith('[OBSERVED]') && note.includes('difference explained'))).toBe(true);
   });
 
   it('test 6 (edge-empty): corpus with zero unattributed reports resolved=0 unresolved=0 and exits 0', async () => {
