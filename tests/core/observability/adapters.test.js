@@ -255,3 +255,131 @@ describe('adapters — read-only contract', () => {
     expect(adaptContextItems([null])).toEqual([]);
   });
 });
+
+// --- test 6: usage categories (C98 FR-05) -------------------------------------
+// Synthetic schema-contract fixtures only — nothing in the repo writes
+// ledger.model usage today; these exercise the adapter mapping contract,
+// not producer output.
+
+describe('adapters — usage categories (C98 FR-05)', () => {
+  const fullCategories = { freshInput: 120, cacheRead: 300, cacheWrite: 40, output: 55, reasoning: 9 };
+  const allUnknownCategories = {
+    fresh_input_tokens: { value: null, source: 'UNKNOWN' },
+    cache_read_tokens: { value: null, source: 'UNKNOWN' },
+    cache_write_tokens: { value: null, source: 'UNKNOWN' },
+    output_tokens: { value: null, source: 'UNKNOWN' },
+    reasoning_tokens: { value: null, source: 'UNKNOWN' },
+  };
+
+  function rowsWithModel(model) {
+    return [{ audit: auditEntry(), ledger: ledgerRow({ model }) }];
+  }
+
+  function modelRecord(rows, semanticName) {
+    return adaptRouteOutcomes(rows).find((r) => r.semantic_name === semanticName);
+  }
+
+  it('maps full provider-reported categories to five typed resources', () => {
+    const record = modelRecord(
+      rowsWithModel({
+        attempted: true,
+        durationMs: 10,
+        usage: { source: 'PROVIDER', categories: fullCategories },
+      }),
+      'model.completed',
+    );
+    expect(record).toBeDefined();
+    expect(record.payload.usage_categories).toEqual({
+      fresh_input_tokens: { value: 120, source: 'PROVIDER' },
+      cache_read_tokens: { value: 300, source: 'PROVIDER' },
+      cache_write_tokens: { value: 40, source: 'PROVIDER' },
+      output_tokens: { value: 55, source: 'PROVIDER' },
+      reasoning_tokens: { value: 9, source: 'PROVIDER' },
+    });
+    expectValidSanitized(record);
+  });
+
+  it('omits usage_categories entirely when usage.categories is absent', () => {
+    // existing aggregate fixture: provider-reported totalTokens only
+    const record = modelRecord(
+      rowsWithModel({
+        attempted: true,
+        durationMs: 10,
+        usage: { totalTokens: 512, source: 'PROVIDER' },
+      }),
+      'model.completed',
+    );
+    expect('usage_categories' in record.payload).toBe(false);
+    expect(record.payload).toEqual({
+      request_key: 'route-v3:aaa',
+      duration_ms: 10,
+      resource: { value: 512, source: 'PROVIDER' },
+      telemetry_complete: true,
+    });
+  });
+
+  it('partial supply fills missing categories with UNKNOWN, never 0', () => {
+    const record = modelRecord(
+      rowsWithModel({
+        attempted: true,
+        usage: { source: 'PROVIDER', categories: { cacheRead: 300 } },
+      }),
+      'model.completed',
+    );
+    expect(record.payload.usage_categories).toEqual({
+      fresh_input_tokens: { value: null, source: 'UNKNOWN' },
+      cache_read_tokens: { value: 300, source: 'PROVIDER' },
+      cache_write_tokens: { value: null, source: 'UNKNOWN' },
+      output_tokens: { value: null, source: 'UNKNOWN' },
+      reasoning_tokens: { value: null, source: 'UNKNOWN' },
+    });
+    expect(serialized(record).toString('utf8')).not.toContain('"value":0');
+  });
+
+  it('numeric categories require usage.source PROVIDER — any other source stays UNKNOWN', () => {
+    for (const usage of [
+      { source: 'ESTIMATED', categories: fullCategories },
+      { categories: fullCategories },
+      { source: 'UNKNOWN', categories: fullCategories },
+      { source: 'LOCAL_TOKENIZER', categories: fullCategories },
+    ]) {
+      const record = modelRecord(rowsWithModel({ attempted: true, usage }), 'model.completed');
+      expect(record.payload.usage_categories).toEqual(allUnknownCategories);
+    }
+  });
+
+  it('invalid category values stay UNKNOWN under PROVIDER; a reported 0 is kept', () => {
+    for (const invalid of [-5, 1.5, '12', NaN, null]) {
+      const record = modelRecord(
+        rowsWithModel({
+          attempted: true,
+          usage: { source: 'PROVIDER', categories: { output: invalid } },
+        }),
+        'model.completed',
+      );
+      expect(record.payload.usage_categories.output_tokens).toEqual({ value: null, source: 'UNKNOWN' });
+    }
+    const zero = modelRecord(
+      rowsWithModel({
+        attempted: true,
+        usage: { source: 'PROVIDER', categories: { output: 0 } },
+      }),
+      'model.completed',
+    );
+    expect(zero.payload.usage_categories.output_tokens).toEqual({ value: 0, source: 'PROVIDER' });
+  });
+
+  it('emits usage_categories on model.failed too', () => {
+    const record = modelRecord(
+      rowsWithModel({
+        attempted: true,
+        status: 'failed',
+        usage: { source: 'PROVIDER', categories: { output: 55 } },
+      }),
+      'model.failed',
+    );
+    expect(record).toBeDefined();
+    expectValidSanitized(record);
+    expect(record.payload.usage_categories.output_tokens).toEqual({ value: 55, source: 'PROVIDER' });
+  });
+});
