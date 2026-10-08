@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-10-08 — Cycle C98 complete: honest per-category token usage record + report (3.4.24)
+
+- User-reported ~700M tokens / ~6.5K requests / 24h was an unverified external signal; producer scan proved no local producer exists (`emitModelAttempt`/`recordSubagentUsage` zero callers, no `ledger.model` writer, all persisted numbers are chars/4 estimates, `cache.*` is UKit internal). Per user P0 decision the cycle built the record+report capability with absolute honesty rules: absent = UNKNOWN/null, never 0, never estimated, provider-reported categories only; the 700M figure is neither confirmed nor refuted.
+- 7/7 tasks landed TDD and independently reviewed (opus reviewer ≠ sonnet executor): 001 readOnly segment reader (3be9cced, corrupt stores byte-identical, default mode unchanged); 002 schema v1.3 additive `usage_categories` via frozen PAYLOAD_EXTENSIONS, registry append-only, SCHEMA_VERSION still 1 (b948549b); 003 dual privacy gates + df-redact-6→df-redact-7 + template-mirror/JSON-schema parity (655e8917); 004 routeAdapter PROVIDER-only category gate, legacy aggregate byte-unchanged (653692e2); 005 pure usageReadiness verdict ladder (2c07518f + prototype-pollution fix e72fac55 from review); 006 read-only `ukit telemetry usage` CLI + honest docs (53000a83); 007 C97-007/011/013 records corrected to cancelled_superseded, carried deferred (69b7ee5c).
+- Real-store acceptance: `ukit telemetry usage --json` on the live store scans 12,348 records → `verdict: no_data`, all totals null, internal-cache labelled `ukit_internal_lookup_not_provider_prompt_cache`, store byte-unchanged, exit 0. No doc claims producer evidence or cost.
+- Wave gate disposition: test:release-core 7544/7552; all 8 failures non-C98 — 7 were stale gitignored installed CLAUDE.md/AGENTS.md render drift (fixed by `yarn docs:render`, no tracked diff; consistency lanes 182/182 after), 1 routeResolver load-flake (21/21 standalone). Installer-vs-render parity for installed instructions queued as Q-C98-4.
+- Reviews: 6 APPROVED; 005 APPROVED-WITH-MINOR (finding fixed same cycle); 003 APPROVED-WITH-MINOR (JSON-schema per-category looseness deliberately accepted — JS validator enforces the real contract). Reviewer ruling: routeAdapter PROVIDER-only gate satisfies SPEC FR-05 (spec governs over the looser PLAN §3 wording).
+
 ## 2026-10-08 — C97 continuation, count11, not shipped
 
 - Independently approved004 (three exact/latest-intent roots),005 torn-newest-record conservative scan,006 planning-cursor ownership,008 backslash protection,009 complete base-relative landing and012 idempotent pending-image markers; ledger count11 conservatively treats Stop/resume symptoms as one root.

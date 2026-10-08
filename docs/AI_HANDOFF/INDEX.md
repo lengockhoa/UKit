@@ -28,16 +28,17 @@ Cycle: C98 — token usage measurement slice (record + report provider categorie
 | SO-009 | Prompt-cache/fork experiments; same evidence gate | - | - | cancelled_superseded | - | - | - |
 | GO-MEASURE | Live roadmap criteria; measurement prerequisites absent | - | - | cancelled_superseded | - | - | - |
 | PLANNER-PARITY | omp/Claude planner markdown §7 parity gap | - | - | cancelled_superseded | - | - | - |
-| TASK-C98-001 | readSegments readOnly mode (non-mutating reader) | - | M | ready | - | - | tasks/TASK-C98-001.md |
-| TASK-C98-002 | Schema v1.3 additive per-category token resources (constants, registry extension, validator) | - | M | ready | - | - | tasks/TASK-C98-002.md |
-| TASK-C98-003 | Privacy gate, df-redact-7 bump, template mirror and JSON schema parity (depends TASK-C98-002) | - | M | ready | - | - | tasks/TASK-C98-003.md |
-| TASK-C98-004 | routeAdapter maps provider-reported usage categories (depends TASK-C98-002) | - | M | ready | - | - | tasks/TASK-C98-004.md |
-| TASK-C98-005 | usageReadiness pure report module | - | M | ready | - | - | tasks/TASK-C98-005.md |
-| TASK-C98-006 | ukit telemetry usage CLI subcommand + docs (depends TASK-C98-001, 002, 005) | - | M | ready | - | - | tasks/TASK-C98-006.md |
-| TASK-C98-007 | Correct stale C97-007/011/013 task-file statuses (carried deferred) | - | S | ready | - | - | tasks/TASK-C98-007.md |
+| TASK-C98-001 | readSegments readOnly mode (non-mutating reader) | - | M | done | c98-exec-001 | c98-review-A | tasks/TASK-C98-001.md |
+| TASK-C98-002 | Schema v1.3 additive per-category token resources (constants, registry extension, validator) | - | M | done | c98-exec-002 | c98-review-B | tasks/TASK-C98-002.md |
+| TASK-C98-003 | Privacy gate, df-redact-7 bump, template mirror and JSON schema parity (depends TASK-C98-002) | - | M | done | c98-exec-003 | c98-review-B | tasks/TASK-C98-003.md |
+| TASK-C98-004 | routeAdapter maps provider-reported usage categories (depends TASK-C98-002) | - | M | done | c98-exec-004 | c98-review-B | tasks/TASK-C98-004.md |
+| TASK-C98-005 | usageReadiness pure report module | - | M | done | c98-exec-005 | c98-review-A | tasks/TASK-C98-005.md |
+| TASK-C98-006 | ukit telemetry usage CLI subcommand + docs (depends TASK-C98-001, 002, 005) | - | M | done | c98-exec-006 | c98-review-A | tasks/TASK-C98-006.md |
+| TASK-C98-007 | Correct stale C97-007/011/013 task-file statuses (carried deferred) | - | S | done | c98-exec-007 | c98-review-B | tasks/TASK-C98-007.md |
 | Q-C98-1 | Producer contract: host usage reader that calls emitModelAttempt / writes ledger.model with provider categories; needs host evidence first | - | - | queued | - | - | - |
 | Q-C98-2 | Real caller for recordSubagentUsage with provider usage | - | - | queued | - | - | - |
 | Q-C98-3 | Provider/model identity fields + any price/cache-ratio model; needs separate privacy review and PROVIDER-sourced data | - | - | queued | - | - | - |
+| Q-C98-4 | Installed (gitignored) root CLAUDE/AGENTS render-drift surfaced at C98 wave gate: `yarn docs:render` fixed it (no tracked diff); attribution of what staleified the installed files inconclusive — installer-vs-render parity check for installed instructions is future work | - | - | queued | - | - | - |
 
 ## C98 note (2026-10-08)
 Plan: `PLAN.md` / `SPEC.md` (C98). Waves inferred from Dependencies: wave 1 = 001, 002, 005, 007; wave 2 = 003, 004, 006. `Q-C98-*` rows are `queued` placeholders (not TASK rows, never executable this cycle; a future cycle expands them). Carried from C97 and NOT revived: TASK-C97-007, TASK-C97-011, TASK-C97-013 (`cancelled_superseded`; TASK-C98-007 only corrects their stale per-task Status lines). Any future attempt = new `-R1` record.
