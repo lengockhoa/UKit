@@ -1,6 +1,6 @@
 # Handoff Task Index
 
-Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, modules 3–6 queued
+Cycle: C98 — token usage measurement slice (record + report provider categories); C97 closed 2026-10-08 (rows below kept as history)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
@@ -28,6 +28,19 @@ Cycle: C97 — core hook reliability; module 1 reviewed, module 2 executing, mod
 | SO-009 | Prompt-cache/fork experiments; same evidence gate | - | - | cancelled_superseded | - | - | - |
 | GO-MEASURE | Live roadmap criteria; measurement prerequisites absent | - | - | cancelled_superseded | - | - | - |
 | PLANNER-PARITY | omp/Claude planner markdown §7 parity gap | - | - | cancelled_superseded | - | - | - |
+| TASK-C98-001 | readSegments readOnly mode (non-mutating reader) | - | M | ready | - | - | tasks/TASK-C98-001.md |
+| TASK-C98-002 | Schema v1.3 additive per-category token resources (constants, registry extension, validator) | - | M | ready | - | - | tasks/TASK-C98-002.md |
+| TASK-C98-003 | Privacy gate, df-redact-7 bump, template mirror and JSON schema parity (depends TASK-C98-002) | - | M | ready | - | - | tasks/TASK-C98-003.md |
+| TASK-C98-004 | routeAdapter maps provider-reported usage categories (depends TASK-C98-002) | - | M | ready | - | - | tasks/TASK-C98-004.md |
+| TASK-C98-005 | usageReadiness pure report module | - | M | ready | - | - | tasks/TASK-C98-005.md |
+| TASK-C98-006 | ukit telemetry usage CLI subcommand + docs (depends TASK-C98-001, 002, 005) | - | M | ready | - | - | tasks/TASK-C98-006.md |
+| TASK-C98-007 | Correct stale C97-007/011/013 task-file statuses (carried deferred) | - | S | ready | - | - | tasks/TASK-C98-007.md |
+| Q-C98-1 | Producer contract: host usage reader that calls emitModelAttempt / writes ledger.model with provider categories; needs host evidence first | - | - | queued | - | - | - |
+| Q-C98-2 | Real caller for recordSubagentUsage with provider usage | - | - | queued | - | - | - |
+| Q-C98-3 | Provider/model identity fields + any price/cache-ratio model; needs separate privacy review and PROVIDER-sourced data | - | - | queued | - | - | - |
+
+## C98 note (2026-10-08)
+Plan: `PLAN.md` / `SPEC.md` (C98). Waves inferred from Dependencies: wave 1 = 001, 002, 005, 007; wave 2 = 003, 004, 006. `Q-C98-*` rows are `queued` placeholders (not TASK rows, never executable this cycle; a future cycle expands them). Carried from C97 and NOT revived: TASK-C97-007, TASK-C97-011, TASK-C97-013 (`cancelled_superseded`; TASK-C98-007 only corrects their stale per-task Status lines). Any future attempt = new `-R1` record.
 
 ## Queue disposition (C97 close-out, 2026-10-08)
 Shipped 3.4.23. 007 (shell scope) and 013 (decision-log lock) failed final review after both repair rounds; reverted to base, tests parked in blocked-tests/, 011 depends on 007: all carried as future work, NOT shipped. Module/legacy placeholder rows cancelled_superseded (never executable tasks); evidence-gated rows stay deferred.
