@@ -8,7 +8,7 @@ Cycle: C99 — sub-agent token/cost audit (measurement only); C98/C97 closed (ro
 | TASK-C99-002 | Metrics (main-vs-sub, cache, fan-out, heuristics) | - | M | pending_review | - | - | tasks/TASK-C99-002.md |
 | TASK-C99-003 | Duplicate-context + amplification | - | S | pending_review | - | - | tasks/TASK-C99-003.md |
 | TASK-C99-004 | Doc consistency checker | - | S | pending_review | - | - | tasks/TASK-C99-004.md |
-| TASK-C99-005 | Renderer, CLI, report assembly | - | M | pending_review | - | - | tasks/TASK-C99-005.md |
+| TASK-C99-005 | Renderer, CLI, report assembly | - | M | approved_minor | unic-opus | - | tasks/TASK-C99-005.md |
 | TASK-C99-006 | Author SUBAGENT-COST-AUDIT.md from real output | - | L | ready | - | - | tasks/TASK-C99-006.md |
 | TASK-C97-001 | Scope stale-spec paths without crashing chain | - | - | done | c97-code-review-001 | - | tasks/TASK-C97-001.md |
 | TASK-C97-002 | Surface chain failure provenance | - | - | done | c97-code-review-002 | - | tasks/TASK-C97-002.md |
