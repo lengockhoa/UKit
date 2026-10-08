@@ -6,14 +6,14 @@ Cycle: C100 — sub-agent cost validation (analysis only); C99/C98/C97 closed (r
 |----|-------|----------|------|--------|-------|----------|------|
 | TASK-C100-001 | Usage-field provenance, model/provider/gateway cache-accounting extractor (Task A, SWE-2 family, DeepSeek) | - | M | pending_review | - | - | tasks/TASK-C100-001.md |
 | TASK-C100-002 | Execution trees (Top 20 + 127-agent case) and Top-20 agent lifetime profiles | - | L | pending_review | - | - | tasks/TASK-C100-002.md |
-| TASK-C100-003 | feature-implementer cost attribution (Task C) | - | M | ready | - | - | tasks/TASK-C100-003.md |
+| TASK-C100-003 | feature-implementer cost attribution (Task C) | - | M | pending_review | - | - | tasks/TASK-C100-003.md |
 | TASK-C100-004 | Report fragment A+D: cache-accounting trace, model/provider confidence matrix, telemetry gaps (depends TASK-C100-001) | - | M | ready | - | - | tasks/TASK-C100-004.md |
 | TASK-C100-005 | Report fragment B+C: fan-out findings, root cause, productive vs avoidable (depends TASK-C100-002, TASK-C100-003) | - | L | ready | - | - | tasks/TASK-C100-005.md |
 | TASK-C100-006 | Report fragment: Agent Lifetime Economics (depends TASK-C100-002) | - | M | ready | - | - | tasks/TASK-C100-006.md |
 | TASK-C100-007 | Report fragment E+F: ranking, experiments, quality protection, go/no-go (depends TASK-C100-001, TASK-C100-002, TASK-C100-003, TASK-C100-010) | - | L | ready | - | - | tasks/TASK-C100-007.md |
 | TASK-C100-008 | Assemble single deliverable SUBAGENT-COST-C100-VALIDATION.md (depends TASK-C100-004, TASK-C100-005, TASK-C100-006, TASK-C100-007, TASK-C100-011) | - | M | ready | - | - | tasks/TASK-C100-008.md |
 | TASK-C100-009 | Evidence-label/number consistency checker and final fix pass (depends TASK-C100-008) | - | M | ready | - | - | tasks/TASK-C100-009.md |
-| TASK-C100-010 | Attribution-gap extractor: resolve #unattributed and audit invocation-level linkage fields | - | M | ready | - | - | tasks/TASK-C100-010.md |
+| TASK-C100-010 | Attribution-gap extractor: resolve #unattributed and audit invocation-level linkage fields | - | M | pending_review | - | - | tasks/TASK-C100-010.md |
 | TASK-C100-011 | Report fragment: attribution gap analysis and invocation-level attribution design (depends TASK-C100-001, TASK-C100-010) | - | M | ready | - | - | tasks/TASK-C100-011.md |
 | TASK-C99-001 | Transcript reader/normalizer + attribution | - | M | done | unic-opus | - | tasks/TASK-C99-001.md |
 | TASK-C99-002 | Metrics (main-vs-sub, cache, fan-out, heuristics) | - | M | done | unic-opus | - | tasks/TASK-C99-002.md |
