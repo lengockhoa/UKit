@@ -1,9 +1,15 @@
 # Handoff Task Index
 
-Cycle: C98 — token usage measurement slice (record + report provider categories); C97 closed 2026-10-08 (rows below kept as history)
+Cycle: C99 — sub-agent token/cost audit (measurement only); C98/C97 closed (rows below kept as history)
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
+| TASK-C99-001 | Transcript reader/normalizer + attribution | - | M | ready | - | - | tasks/TASK-C99-001.md |
+| TASK-C99-002 | Metrics (main-vs-sub, cache, fan-out, heuristics) | - | M | ready | - | - | tasks/TASK-C99-002.md |
+| TASK-C99-003 | Duplicate-context + amplification | - | S | ready | - | - | tasks/TASK-C99-003.md |
+| TASK-C99-004 | Doc consistency checker | - | S | ready | - | - | tasks/TASK-C99-004.md |
+| TASK-C99-005 | Renderer, CLI, report assembly | - | M | ready | - | - | tasks/TASK-C99-005.md |
+| TASK-C99-006 | Author SUBAGENT-COST-AUDIT.md from real output | - | L | ready | - | - | tasks/TASK-C99-006.md |
 | TASK-C97-001 | Scope stale-spec paths without crashing chain | - | - | done | c97-code-review-001 | - | tasks/TASK-C97-001.md |
 | TASK-C97-002 | Surface chain failure provenance | - | - | done | c97-code-review-002 | - | tasks/TASK-C97-002.md |
 | TASK-C97-003 | Render-vars current-checkout scope wave repair | - | - | done | c97-code-review-002 | - | tasks/TASK-C97-003.md |
