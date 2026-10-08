@@ -572,6 +572,29 @@ function workspaceFingerprint(cwd) {
   }
 }
 
+// A workspace delta cannot be attributed to the Bash call that happened to observe it: a
+// background process or a subagent may have changed the tree in between. The classifier below
+// only ever REMOVES credit — a command it recognises as strictly read-only never receives a
+// delta write (the delta is absorbed into the baseline). It never grants credit by itself;
+// unrecognised commands are merely eligible, and their write stays tier "inferred".
+const READ_ONLY_BASH = new Set([
+  'ls', 'cat', 'head', 'tail', 'wc', 'pwd', 'echo', 'printf', 'grep', 'rg', 'cd', 'which',
+  'stat', 'file', 'diff', 'sort', 'uniq', 'date', 'env', 'true', 'test', '[', 'basename', 'dirname',
+]);
+const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'merge-base']);
+
+function isReadOnlyBashCommand(command) {
+  const text = String(command || '').trim();
+  if (!text || /[>`]|\$\(|<\(|\btee\b|\s-i\b|--in-place|-exec\b|-delete\b/.test(text)) return false;
+  return text.split(/&&|\|\||;|\||\n/).every((segment) => {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+    if (words.length === 0) return false;
+    if (words[0] === 'git') return READ_ONLY_GIT.has(words.find((w, i) => i > 0 && !w.startsWith('-')) || '');
+    return READ_ONLY_BASH.has(words[0]);
+  });
+}
+
 // A diff whose changed paths are all tests/docs/lint-format config is
 // stale-but-recoverable: one rebuild at current head restores currency.
 const RECOVERABLE_DIFF_PATH = /(^|\/)(docs\/|[^/]*\.md$)|\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(tests?|specs?|__tests__)\/|(?:^|\/)\.?eslint|\.prettierrc|biome\.json|\.editorconfig|tsconfig.*\.json$/i;
@@ -925,6 +948,8 @@ function carriedEvidenceLedger(fresh, current) {
     // Workspace baseline for Bash-mutation attribution: same-prompt re-keys keep it (the router
     // re-keys on every tool call); a different prompt returns `fresh` above and re-seeds.
     workspaceFp: current.workspaceFp || fresh.workspaceFp || null,
+    inferredWrite: fresh.inferredWrite === true || current.inferredWrite === true,
+    directWrite: fresh.directWrite === true || current.directWrite === true,
     writeAttempted: fresh.writeAttempted || current.writeAttempted === true,
     writeSucceeded: fresh.writeSucceeded || current.writeSucceeded === true,
     verificationAttempted: fresh.verificationAttempted || current.verificationAttempted === true,
@@ -1177,7 +1202,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'bashReadOnly'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -1642,7 +1667,7 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
   if (fp) {
     const prior = ledger?.workspaceFp || null;
     base = { ...ledger, workspaceFp: fp };
-    if (prior && prior !== fp && receipt.toolName === 'Bash' && receipt.success === true) {
+    if (prior && prior !== fp && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
         kind: 'write',
@@ -1671,6 +1696,10 @@ function applyReceiptCore(ledger, receipt, { vibecode = false } = {}) {
   } else if (receipt.kind === 'write') {
     next.writeAttempted = true;
     next.writeSucceeded = next.writeSucceeded || receipt.success;
+    // Evidence tier: a fingerprint-derived Bash delta is inferred (supporting) evidence; only a
+    // tool-attributed Edit/Write is direct.
+    if (receipt.detail === 'bash-workspace-delta') next.inferredWrite = true;
+    else if (receipt.success) next.directWrite = true;
     // A mutation attempt between failures breaks the "no change in between" loop shape.
     if (next.failedVerificationStreak) next.failedVerificationStreak = null;
     // TASK-026 fix round 1: bank the FIRST successful write to this target. Later replays of
@@ -2267,7 +2296,10 @@ export async function recordExecutionReceipt({
     // Untracked tool: no event, no lock, no write — same as the old unlocked early return.
     return { rejected: true, eventId: null };
   }
-  if (workspaceFp) receipt.workspaceFp = workspaceFp;
+  if (workspaceFp) {
+    receipt.workspaceFp = workspaceFp;
+    if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
+  }
   if (evidence) {
     receipt.evidence = evidence;
   }
@@ -2535,6 +2567,12 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
   return instruction ?? 'Complete the current routed milestone before stopping.';
 }
 
+// Write evidence that exists only as a Bash workspace delta is supporting evidence, labelled so
+// consumers never mistake it for tool-attributed proof. It never satisfies verification.
+function writeEvidenceTier(ledger = {}) {
+  return ledger.inferredWrite === true && ledger.directWrite !== true ? { evidenceTier: 'inferred' } : {};
+}
+
 export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
   // Explicit vibecode autonomy: the user asked UKit to run one prompt to a finished result,
@@ -2642,6 +2680,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
         complete: true,
         outcome: 'verified',
         missingEvidence: [],
+        ...writeEvidenceTier(effectiveLedger),
       };
     }
   }
@@ -2649,7 +2688,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
     // bare loud else would turn a clean stop into user-visible noise.
-    return { continue: false, notify: false, complete: true, missingEvidence: [] };
+    return { continue: false, notify: false, complete: true, missingEvidence: [], ...writeEvidenceTier(effectiveLedger) };
   }
 
   // `find-cause` can validly end clean: an investigation may establish that no actionable

@@ -92,17 +92,64 @@ describe('Bash mutation evidence (verifiable workspace change only)', () => {
     expect(result.missingEvidence).toContain('write-evidence');
   });
 
-  it('does NOT count a change that predates the Bash command (no fabricated attribution)', async () => {
+  it('does NOT attribute an external change (background process / subagent) to a read-only Bash', async () => {
+    await read();
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 9;\n'); // not made by Bash
+    await bash('ls -la');
+    await bash('git status --short && git diff --stat | head -5');
+    await bash('cat app.js | wc -l');
+
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.writeAttempted).toBe(false);
+    expect(ledger.writeSucceeded).toBe(false);
+  });
+
+  it('absorbs the external change at the read-only Bash so a later real mutation is still attributed once', async () => {
     await read();
     fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 9;\n');
-    await bash('ls'); // observes the already-changed tree: this call changed nothing... but the
-    // fingerprint moved since the seed, so it is attributed; the NEXT no-op must not be.
-    const afterFirst = await readExecutionLedger(root, PAYLOAD);
-    const bankedBefore = Object.keys(afterFirst.bankedWrites || {}).length;
     await bash('ls');
-    await bash('pwd');
+    expect((await readExecutionLedger(root, PAYLOAD)).writeAttempted).toBe(false);
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 10;\n');
+    await bash("sed -i '' 's/9/10/' app.js");
+
     const ledger = await readExecutionLedger(root, PAYLOAD);
-    expect(Object.keys(ledger.bankedWrites || {}).length).toBe(bankedBefore);
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(Object.keys(ledger.bankedWrites || {})).toHaveLength(1);
+  });
+
+  it('labels a workspace-delta write as inferred (supporting) — never a direct tool write', async () => {
+    await read();
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 11;\n');
+    await bash('python3 fix.py');
+
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.writeSucceeded).toBe(true);
+    expect(ledger.inferredWrite).toBe(true);
+    expect(ledger.directWrite).toBeFalsy();
+    const result = evaluateCompletion({ state: STATE, ledger, cwd: root });
+    expect(result.complete).toBe(true);
+    expect(result.evidenceTier).toBe('inferred');
+  });
+
+  it('a direct Edit/Write receipt is not downgraded to inferred', async () => {
+    await read();
+    await record('Edit', { file_path: path.join(root, 'app.js') });
+
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.directWrite).toBe(true);
+    const result = evaluateCompletion({ state: STATE, ledger, cwd: root });
+    expect(result.complete).toBe(true);
+    expect(result.evidenceTier).toBeUndefined();
+  });
+
+  it('does NOT attribute an external change to a later verification command', async () => {
+    await read();
+    fs.writeFileSync(path.join(root, 'app.js'), 'export const a = 12;\n'); // external
+    await bash('npx vitest run');
+
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.verificationSucceeded).toBe(true);
+    expect(ledger.writeAttempted).toBe(false);
   });
 
   it('records nothing without a baseline (fail-closed on first observation)', async () => {
