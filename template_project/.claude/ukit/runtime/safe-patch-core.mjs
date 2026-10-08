@@ -1,5 +1,7 @@
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 export const DEFAULT_SAFE_PATCH_CONFIG = {
   enabled: true,
@@ -76,6 +78,75 @@ export function resolveProjectFile(projectRoot, filePath) {
     absolute,
     relative: normalizeRelativePath(relative),
   };
+}
+
+function realpathNearest(absolute) {
+  // Real path of the deepest existing ancestor + the not-yet-existing tail, so a Write
+  // that creates a new file is judged by where it would actually land (symlinks resolved).
+  let probe = absolute;
+  const tail = [];
+  for (;;) {
+    try {
+      return path.join(fsSync.realpathSync(probe), ...tail.reverse());
+    } catch {
+      const parent = path.dirname(probe);
+      if (parent === probe) return null;
+      tail.push(path.basename(probe));
+      probe = parent;
+    }
+  }
+}
+
+function listedLinkedWorktrees(projectRoot) {
+  // `git worktree list` run from the project root only names worktrees of THIS repository.
+  try {
+    const r = spawnSync('git', ['worktree', 'list', '--porcelain'], {
+      cwd: projectRoot, encoding: 'utf8', timeout: 800, stdio: ['ignore', 'pipe', 'ignore'],
+    });
+    if (r.error || r.status !== 0) return [];
+    const projectReal = fsSync.realpathSync(projectRoot);
+    return String(r.stdout).split('\n')
+      .filter((line) => line.startsWith('worktree '))
+      .map((line) => { try { return fsSync.realpathSync(line.slice('worktree '.length)); } catch { return null; } })
+      .filter((dir) => dir && dir !== projectReal);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Edit/Write target resolver for the Safe Patch hooks. CLAUDE_PROJECT_DIR stays pinned to the
+ * primary checkout, so a file in a linked worktree is lexically "outside" it. The strict
+ * resolveProjectFile contract is tried first and is unchanged; only when it rejects does the
+ * target get a second chance, and only if its REAL path (symlinks resolved) lies inside a
+ * worktree that git lists for this same repository and not inside that worktree's `.git`.
+ * Anything else rethrows the original "Path escapes project root" error.
+ * `relative` is worktree-relative (risk classification); `key` is the project-root-relative
+ * identity used for backup manifests so primary and worktree copies of one path never collide.
+ */
+export function resolveEditTarget(projectRoot, filePath) {
+  try {
+    const resolved = resolveProjectFile(projectRoot, filePath);
+    return resolved && { ...resolved, key: resolved.relative };
+  } catch (error) {
+    const root = path.resolve(projectRoot || process.cwd());
+    const absolute = path.resolve(String(filePath).trim());
+    const real = path.isAbsolute(String(filePath).trim()) ? realpathNearest(absolute) : null;
+    if (real) {
+      for (const worktree of listedLinkedWorktrees(root)) {
+        const inside = path.relative(worktree, real);
+        if (!inside || inside.startsWith('..') || path.isAbsolute(inside)) continue;
+        if (inside.split(path.sep)[0] === '.git') break;
+        return {
+          absolute: real,
+          relative: normalizeRelativePath(inside),
+          key: normalizeRelativePath(path.relative(root, real)),
+          worktreeRoot: worktree,
+        };
+      }
+    }
+    throw error;
+  }
 }
 
 export async function pathExists(filePath) {
