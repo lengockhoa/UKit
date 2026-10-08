@@ -262,4 +262,16 @@ describe('buildUsageReadiness — verdict, per-source totals, gaps (FR-06, synth
     expect(scanCapped.gaps).toContain('scan_truncated');
     expect(renderUsageReadiness(scanCapped)).toContain('Records scanned: 2 (truncated at 2)');
   });
+
+  it('case 9 (R-A): inherited source names like toString never touch Object.prototype buckets', () => {
+    const before = Object.prototype.toString.records;
+    const report = buildUsageReadiness([
+      rec({ payload: { resource: { value: 7, source: 'toString' } } }),
+      rec({ payload: { resource: { value: 9, source: 'PROVIDER' } } }),
+    ]);
+    expect(Object.prototype.toString.records).toBe(before);
+    expect(report.aggregate.model.by_source.PROVIDER).toEqual({ records: 1, total: 9 });
+    expect(Object.hasOwn(report.aggregate.model.by_source, 'toString')).toBe(false);
+    expect(report.verdict).toBe('aggregate_only');
+  });
 });

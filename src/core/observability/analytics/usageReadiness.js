@@ -86,7 +86,11 @@ function emptyBySource() {
 /** Bucket one {value, source} entry. UNKNOWN totals stay null by shape. */
 function addUsageEntry(bySource, flags, entry) {
   const source = isPlainObject(entry) && typeof entry.source === 'string' ? entry.source : null;
-  const bucket = source === null ? null : bySource[source];
+  // Own-property guard: an inherited name like 'toString' must never resolve
+  // to a prototype member (R-A finding — purity/pollution).
+  const bucket = source === null || !Object.hasOwn(bySource, source)
+    ? null
+    : bySource[source];
   if (!bucket) return;
   bucket.records += 1;
   const numeric = isNumeric(entry.value);
