@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-10-09 — 3.4.27 release preparation: stop-gate evidence loop + worktree isolation
+
+- Candidate: branch `fix/stop-gate-evidence-loop` (14 commits over `v3.4.26`, no C100 commits); version bumped via `package.json` (no bump script exists), CHANGELOG `3.4.27` added.
+- First `yarn release:verify` (HEAD `1b02d816`, version still 3.4.26) failed at stage 1 `docs:render:check` (`DRIFT CLAUDE.md`, `DRIFT AGENTS.md`); stages 2-6 did not run. Not a code regression: renderer inputs are byte-identical to `v3.4.26`.
+- Root cause: `node bin/ukit install` (run for the template mirror sync at 01:26) rewrites the gitignored root `CLAUDE.md`/`AGENTS.md` in the *install* flavour (no `repo` overlay → missing Release Policy section, different header). `yarn docs:render` produces the repo flavour. Any `ukit install` after a render re-introduces the drift; `worktree-preflight` only repairs drift at its own invocation time.
+
 ## 2026-10-08 — 3.4.26 P1 fix: Stop gate false `missing write-evidence` for Bash-made edits
 
 - Root cause: `recordExecutionReceipt` classified by tool name only (Edit/Write = write; Bash only as verification), so `sed`/`python`/`git commit` edits left `writeAttempted=false` and the Stop gate kept demanding write-evidence.
