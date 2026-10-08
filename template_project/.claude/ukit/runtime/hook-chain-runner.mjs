@@ -121,6 +121,74 @@ function chainFailureKind(processResult) {
   }
 }
 
+// Micro-fix #6: Claude Code parses a hook's stdout as ONE JSON document. Several chain steps
+// (post-edit-verify, record-execution, task-watchdog on PostToolUse:Edit) each emit their own
+// `{"systemMessage":…}` object, and plain concatenation yields two documents back to back —
+// "Hook output looks like a JSON object but is not valid JSON". When EVERY byte of the replayed
+// stdout is a sequence of top-level JSON objects, merge them into one (serialised with
+// JSON.stringify, never string-spliced). Anything else — plain-text context, a lone document,
+// unparseable text — is returned untouched, so the block/allow policy and context replay are
+// unchanged. Merge rules: systemMessage values join with "\n"; `continue:false` and
+// `decision:"block"` (with its reason) are sticky; any other key: the later step wins.
+function splitTopLevelJsonObjects(text) {
+  const docs = [];
+  let i = 0;
+  const n = text.length;
+  while (i < n) {
+    while (i < n && /\s/.test(text[i])) i += 1;
+    if (i >= n) break;
+    if (text[i] !== '{') return null;
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+    for (let j = i; j < n; j += 1) {
+      const ch = text[j];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (ch === '\\') escaped = true;
+        else if (ch === '"') inString = false;
+        continue;
+      }
+      if (ch === '"') inString = true;
+      else if (ch === '{') depth += 1;
+      else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) { end = j; break; }
+      }
+    }
+    if (end < 0) return null;
+    let parsed;
+    try { parsed = JSON.parse(text.slice(i, end + 1)); } catch { return null; }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    docs.push(parsed);
+    i = end + 1;
+  }
+  return docs;
+}
+
+function coalesceJsonStdout(text) {
+  if (typeof text !== 'string' || text.length === 0) return text;
+  const docs = splitTopLevelJsonObjects(text);
+  if (!docs || docs.length < 2) return text;
+  const merged = {};
+  const messages = [];
+  for (const d of docs) {
+    for (const [key, value] of Object.entries(d)) {
+      if (key === 'systemMessage') {
+        if (typeof value === 'string' && value) messages.push(value);
+        continue;
+      }
+      if (key === 'continue' && merged.continue === false) continue;
+      if (key === 'decision' && merged.decision === 'block') continue;
+      if (key === 'reason' && merged.decision === 'block' && d.decision !== 'block') continue;
+      merged[key] = value;
+    }
+  }
+  if (messages.length) merged.systemMessage = messages.join('\n');
+  return `${JSON.stringify(merged)}\n`;
+}
+
 // B1 (TASK-001, SPEC §FR-001): a child that emits a `hookSpecificOutput`
 // permission decision owns the verdict. `hookSpecificOutput` alone is NOT
 // enough — a child killed mid-write can carry the marker in a truncated
@@ -792,14 +860,12 @@ try {
         process.stderr.write(gateMsg + breakerAdvice(gateMsg));
         process.exitCode = 2;
       } else if (last.code === 2) {
-        if (contextStdout) process.stdout.write(contextStdout);
-        if (last.stdout) process.stdout.write(last.stdout);
+        process.stdout.write(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`));
         if (last.stderr) process.stderr.write(last.stderr + breakerAdvice(last.stderr));
         else process.stderr.write(breakerAdvice(`${last.scriptName} blocked (exit 2) with no reason`));
         process.exitCode = 2;
       } else {
-        if (contextStdout) process.stdout.write(contextStdout);
-        if (last.stdout) process.stdout.write(last.stdout);
+        process.stdout.write(coalesceJsonStdout(`${contextStdout}${last.stdout || ''}`));
         // A spawn-unavailable `last` carries only the warning already written above.
         if (last.stderr && last.failureKind !== 'spawn-unavailable') process.stderr.write(last.stderr);
         process.exitCode = last.code === 0 ? 0 : (lastIsFailClosed ? 2 : 0);
