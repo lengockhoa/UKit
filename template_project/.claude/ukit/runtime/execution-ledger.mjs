@@ -549,6 +549,29 @@ function gitOutput(args, cwd) {
   }
 }
 
+// Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
+// only when the TRACKED git workspace fingerprint (HEAD + content hash of `git diff HEAD`)
+// differs from the one recorded at the previous receipt. Any git failure, timeout or
+// oversize diff yields null, and null never creates evidence (fail-closed). Untracked files
+// are deliberately excluded: runtime state under .ukit/ would otherwise look like a change.
+function workspaceFingerprint(cwd) {
+  if (!cwd) return null;
+  try {
+    const run = (args) => execFileSync('git', args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 1500,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const head = String(run(['rev-parse', 'HEAD'])).trim();
+    if (!head) return null;
+    const diffHash = crypto.createHash('sha256').update(run(['diff', 'HEAD', '--no-ext-diff'])).digest('hex');
+    return `${head.slice(0, 12)}:${diffHash.slice(0, 16)}`;
+  } catch {
+    return null;
+  }
+}
+
 // A diff whose changed paths are all tests/docs/lint-format config is
 // stale-but-recoverable: one rebuild at current head restores currency.
 const RECOVERABLE_DIFF_PATH = /(^|\/)(docs\/|[^/]*\.md$)|\.(test|spec)\.[cm]?[jt]sx?$|(^|\/)(tests?|specs?|__tests__)\/|(?:^|\/)\.?eslint|\.prettierrc|biome\.json|\.editorconfig|tsconfig.*\.json$/i;
@@ -899,6 +922,9 @@ function carriedEvidenceLedger(fresh, current) {
       || current.targetedVerificationSucceeded === true,
     sourceFiles: [...new Set([...(current.sourceFiles || []), ...(fresh.sourceFiles || [])])]
       .slice(-MAX_SOURCE_FILES),
+    // Workspace baseline for Bash-mutation attribution: same-prompt re-keys keep it (the router
+    // re-keys on every tool call); a different prompt returns `fresh` above and re-seeds.
+    workspaceFp: current.workspaceFp || fresh.workspaceFp || null,
     writeAttempted: fresh.writeAttempted || current.writeAttempted === true,
     writeSucceeded: fresh.writeSucceeded || current.writeSucceeded === true,
     verificationAttempted: fresh.verificationAttempted || current.verificationAttempted === true,
@@ -1032,7 +1058,7 @@ const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
 const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run']);
-const RECEIPT_KINDS = new Set(['source', 'write', 'verification', 'playbook-finding']);
+const RECEIPT_KINDS = new Set(['source', 'write', 'verification', 'playbook-finding', 'workspace']);
 
 function journalPathFor(target) {
   return `${target}.journal`;
@@ -1151,7 +1177,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -1605,7 +1631,36 @@ function applyBugFixFloorReceipt(ledger, receipt) {
   return receipt;
 }
 
-function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
+// Folds the workspace fingerprint into the ledger, then applies the receipt itself. A
+// successful Bash receipt whose fingerprint moved since the last receipt is additionally
+// applied as a synthetic write (fingerprint equality is the only evidence — never the
+// command text). A first observation only seeds the baseline.
+function applyReceiptToLedger(ledger, receipt, options = {}) {
+  if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
+  const fp = typeof receipt.workspaceFp === 'string' && receipt.workspaceFp ? receipt.workspaceFp : null;
+  let base = ledger;
+  if (fp) {
+    const prior = ledger?.workspaceFp || null;
+    base = { ...ledger, workspaceFp: fp };
+    if (prior && prior !== fp && receipt.toolName === 'Bash' && receipt.success === true) {
+      const applied = applyReceiptCore(base, {
+        ts: receipt.ts,
+        kind: 'write',
+        toolName: 'Bash',
+        toolUseId: receipt.toolUseId,
+        success: true,
+        exitCode: receipt.exitCode,
+        file: `bash-workspace:${fp}`,
+        detail: 'bash-workspace-delta',
+      }, options);
+      if (applied) base = applied.ledger;
+    }
+  }
+  if (receipt.kind === 'workspace') return { ledger: base, value: null };
+  return applyReceiptCore(base, receipt, options);
+}
+
+function applyReceiptCore(ledger, receipt, { vibecode = false } = {}) {
   if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
   const next = { ...ledger };
   if (receipt.kind === 'source') {
@@ -2166,6 +2221,7 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
+  const workspaceFp = workspaceFingerprint(projectRoot);
   const receipt = {
     ts: Date.now(),
     toolName,
@@ -2203,10 +2259,15 @@ export async function recordExecutionReceipt({
     if (isVerificationCommand(toolInput.command)) {
       receipt.verdict = mintVerificationVerdict(receipt, payload, projectRoot);
     }
+  } else if (toolName === 'Bash' && workspaceFp) {
+    // Any other Bash: no evidence of its own. The receipt only carries the workspace
+    // fingerprint so a verifiable tracked-file change can be attributed at apply time.
+    receipt.kind = 'workspace';
   } else {
     // Untracked tool: no event, no lock, no write — same as the old unlocked early return.
     return { rejected: true, eventId: null };
   }
+  if (workspaceFp) receipt.workspaceFp = workspaceFp;
   if (evidence) {
     receipt.evidence = evidence;
   }
