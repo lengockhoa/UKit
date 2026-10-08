@@ -108,6 +108,48 @@
           },
           "additionalProperties": true
         },
+        "usage_categories": {
+          "type": ["object", "null"],
+          "description": "v1.3 additive (C98 FR-02): typed per-category token usage on model.completed|failed. Closed key set; value/source semantics enforced by the JS validator.",
+          "properties": {
+            "fresh_input_tokens": {
+              "type": "object",
+              "properties": {
+                "value": { "type": ["number", "null"] },
+                "source": { "type": "string", "enum": ["PROVIDER", "LOCAL_TOKENIZER", "ESTIMATED", "UNKNOWN"] }
+              }
+            },
+            "cache_read_tokens": {
+              "type": "object",
+              "properties": {
+                "value": { "type": ["number", "null"] },
+                "source": { "type": "string", "enum": ["PROVIDER", "LOCAL_TOKENIZER", "ESTIMATED", "UNKNOWN"] }
+              }
+            },
+            "cache_write_tokens": {
+              "type": "object",
+              "properties": {
+                "value": { "type": ["number", "null"] },
+                "source": { "type": "string", "enum": ["PROVIDER", "LOCAL_TOKENIZER", "ESTIMATED", "UNKNOWN"] }
+              }
+            },
+            "output_tokens": {
+              "type": "object",
+              "properties": {
+                "value": { "type": ["number", "null"] },
+                "source": { "type": "string", "enum": ["PROVIDER", "LOCAL_TOKENIZER", "ESTIMATED", "UNKNOWN"] }
+              }
+            },
+            "reasoning_tokens": {
+              "type": "object",
+              "properties": {
+                "value": { "type": ["number", "null"] },
+                "source": { "type": "string", "enum": ["PROVIDER", "LOCAL_TOKENIZER", "ESTIMATED", "UNKNOWN"] }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
         "error_code": { "type": ["string", "null"] },
         "reason_code": { "type": ["string", "null"] },
         "confidence": {

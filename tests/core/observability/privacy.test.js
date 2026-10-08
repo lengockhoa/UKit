@@ -11,6 +11,8 @@ import {
 } from '../../../src/core/observability/privacy/allowlist.js';
 import { sanitizeObserved } from '../../../src/core/observability/privacy/sanitizeObserved.js';
 import { sanitizeForSupport } from '../../../src/core/observability/privacy/sanitizeForSupport.js';
+import { USAGE_CATEGORY_KEYS } from '../../../src/core/observability/schema/constants.js';
+import { SEMANTIC_REGISTRY } from '../../../src/core/observability/schema/registry.js';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const corpusPath = path.join(repoRoot, 'tests/fixtures/observability/leak-corpus.json');
@@ -328,6 +330,77 @@ describe('privacy gate — exports', () => {
       'redaction_version',
     ]) {
       expect(ALLOWED_FIELDS.has(field), `missing ${field}`).toBe(true);
+    }
+  });
+});
+
+// TASK-C98-003 (C98 FR-03/FR-04): usage_categories — typed per-category token
+// provenance — must survive both privacy gates, and envelope.schema.json must
+// mirror the closed key set. The deny list keeps holding around it.
+describe('privacy gate — usage_categories (TASK-C98-003)', () => {
+  function usageCategories() {
+    return {
+      fresh_input_tokens: { value: 1200, source: 'PROVIDER' },
+      cache_read_tokens: { value: 300, source: 'PROVIDER' },
+      cache_write_tokens: { value: null, source: 'UNKNOWN' },
+      output_tokens: { value: 450, source: 'LOCAL_TOKENIZER' },
+      reasoning_tokens: { value: 90, source: 'ESTIMATED' },
+    };
+  }
+
+  function modelRecord(payload) {
+    return {
+      ...baseRecord(payload),
+      semantic_name: 'model.completed',
+      privacy_class: 'internal',
+    };
+  }
+
+  it('case 1: sanitizeObserved keeps nested usage_categories and stamps df-redact-7', () => {
+    const categories = usageCategories();
+    const result = sanitizeObserved(modelRecord({ operation: 'model.call', usage_categories: categories }));
+    expect(result.ok).toBe(true);
+    expect(result.record.redaction_version).toBe('df-redact-7');
+    expect(result.record.payload.usage_categories).toEqual(categories);
+  });
+
+  it('case 2: sanitizeForSupport accepts the same record with categories unchanged', () => {
+    const categories = usageCategories();
+    const observed = sanitizeObserved(modelRecord({ operation: 'model.call', usage_categories: categories }));
+    expect(observed.ok).toBe(true);
+    const support = sanitizeForSupport(observed.record);
+    expect(support.ok).toBe(true);
+    expect(support.record.payload.usage_categories).toEqual(categories);
+  });
+
+  it('case 3: deny list still holds — token/output keys dropped while categories kept', () => {
+    const categories = usageCategories();
+    const result = sanitizeObserved(
+      modelRecord({ token: 5, output: 'x', Output: 'y', usage_categories: categories }),
+    );
+    expect(result.ok).toBe(true);
+    expect(result.record.payload.token).toBeUndefined();
+    expect(result.record.payload.output).toBeUndefined();
+    expect(result.record.payload.Output).toBeUndefined();
+    expect(result.record.payload.usage_categories).toEqual(categories);
+  });
+
+  it('case 6: envelope.schema.json mirrors the registry and the usage_categories key set', () => {
+    const schemaPath = path.join(repoRoot, 'schemas/observability/v1/envelope.schema.json');
+    const schema = JSON.parse(fs.readFileSync(schemaPath, 'utf8'));
+    expect(schema.properties.semantic_name.enum).toEqual(Object.keys(SEMANTIC_REGISTRY));
+    const usage = schema.properties.payload.properties.usage_categories;
+    expect(usage).toBeTruthy();
+    expect(usage.type).toEqual(['object', 'null']);
+    expect(usage.additionalProperties).toBe(false);
+    expect(Object.keys(usage.properties).sort()).toEqual([...USAGE_CATEGORY_KEYS].sort());
+    for (const key of USAGE_CATEGORY_KEYS) {
+      expect(usage.properties[key].type).toBe('object');
+      expect(usage.properties[key].properties.value).toEqual({ type: ['number', 'null'] });
+      expect(usage.properties[key].properties.source).toEqual({
+        type: 'string',
+        enum: ['PROVIDER', 'LOCAL_TOKENIZER', 'ESTIMATED', 'UNKNOWN'],
+      });
     }
   });
 });

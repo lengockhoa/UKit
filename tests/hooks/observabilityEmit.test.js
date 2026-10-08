@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 import { HOOK_EVENT_MAP } from '../../template_project/.omp/hooks/pre/ukit-bridge.js';
 import * as MIRROR from '../../template_project/.claude/ukit/runtime/observability-emit.mjs';
+import { validateSemanticRecord as srcValidate } from '../../src/core/observability/schema/validate.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const RUNNER = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'hook-chain-runner.mjs');
@@ -280,4 +281,50 @@ describe('observability emit hardening (TASK-C91-015)', () => {
     expect(aggregates[0].payload.reason_code).toBe('CONFIG_INVALID');
     expect(aggregates[0].payload.dropped_count).toBe(1);
   });
+});
+
+// TASK-C98-003 (C98 FR-02/FR-04): the mirror's inline validator cannot import
+// package source, so it replicates the src usage_categories rule. Accept and
+// reject verdicts must be identical on every fixture — message texts may differ.
+describe('usage_categories validator parity — mirror vs src (TASK-C98-003)', () => {
+  function envelope(payload, semanticName = 'model.completed') {
+    return {
+      record_type: 'fact',
+      semantic_name: semanticName,
+      schema_version: 1,
+      record_id: 'rec-parity-0001',
+      boot_id: 'boot-parity-0001',
+      writer_id: 'writer-parity-0001',
+      sequence: 1,
+      wall_time_utc: '2026-10-08T00:00:00.000Z',
+      importance: 'normal',
+      privacy_class: semanticName === 'tool.completed' ? 'sensitive' : 'internal',
+      payload,
+    };
+  }
+
+  const fiveProvider = {
+    fresh_input_tokens: { value: 1200, source: 'PROVIDER' },
+    cache_read_tokens: { value: 300, source: 'PROVIDER' },
+    cache_write_tokens: { value: null, source: 'UNKNOWN' },
+    output_tokens: { value: 450, source: 'LOCAL_TOKENIZER' },
+    reasoning_tokens: { value: 90, source: 'ESTIMATED' },
+  };
+
+  const fixtures = [
+    ['valid five-key record', envelope({ operation: 'model.call', usage_categories: fiveProvider }), true],
+    ['numeric value with UNKNOWN source', envelope({ usage_categories: { output_tokens: { value: 5, source: 'UNKNOWN' } } }), false],
+    ['unknown category key', envelope({ usage_categories: { latency_tokens: { value: 5, source: 'PROVIDER' } } }), false],
+    ['negative value', envelope({ usage_categories: { output_tokens: { value: -1, source: 'PROVIDER' } } }), false],
+    ['fractional value', envelope({ usage_categories: { output_tokens: { value: 1.5, source: 'PROVIDER' } } }), false],
+    ['wrong semantic name', envelope({ operation: 'tool.call', usage_categories: fiveProvider }, 'tool.completed'), false],
+  ];
+
+  for (const [name, record, expected] of fixtures) {
+    it(`parity: ${name}`, () => {
+      const src = srcValidate(record);
+      const mirror = MIRROR.validateSemanticRecord(record);
+      expect([src.ok, mirror.ok]).toEqual([expected, expected]);
+    });
+  }
 });

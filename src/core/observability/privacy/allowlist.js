@@ -11,7 +11,7 @@
  * redaction rules change so downstream readers can detect stale records.
  */
 
-export const REDACTION_VERSION = 'df-redact-6';
+export const REDACTION_VERSION = 'df-redact-7';
 
 /**
  * Envelope fields permitted on a persisted record (DF-FR01) plus the
@@ -188,6 +188,15 @@ export const ALLOWED_SUPPORT_PAYLOAD_FIELDS = new Set([
   'tokens',
   'parent_run_ref',
   'telemetry_complete',
+  // C98 FR-03 (TASK-C98-003): model token usage provenance — the closed
+  // usage_categories map and its five category keys. Counts and source tags
+  // only, never content.
+  'usage_categories',
+  'fresh_input_tokens',
+  'cache_read_tokens',
+  'cache_write_tokens',
+  'output_tokens',
+  'reasoning_tokens',
 ]);
 
 // --- size caps (prototype defaults per SPEC §14; freeze after measurement) ---

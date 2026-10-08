@@ -143,9 +143,19 @@ const REASON_CODES = new Set([
 
 const RESOURCE_SEMANTICS = new Set(['model.completed', 'model.failed']);
 
+// Schema v1.3 additive payload extension (C98 FR-02): closed usage-category
+// key set — mirror of USAGE_CATEGORY_KEYS in schema/constants.js.
+const USAGE_CATEGORY_KEYS = Object.freeze([
+  'fresh_input_tokens',
+  'cache_read_tokens',
+  'cache_write_tokens',
+  'output_tokens',
+  'reasoning_tokens',
+]);
+
 // --- frozen privacy contract (mirror of privacy/allowlist.js) ------------
 
-const REDACTION_VERSION = 'df-redact-6';
+const REDACTION_VERSION = 'df-redact-7';
 const ALLOWED_FIELDS = ENVELOPE_FIELDS;
 const DENIED_PAYLOAD_FIELDS = new Set([
   'error_detail', 'feedback', 'comment', 'note_text', 'prompt', 'prompt_text',
@@ -299,7 +309,47 @@ function sanitizeObserved(record, options = {}) {
 
 // --- validate (mirror of schema/validate.js, sans cross-record context) ----
 
-function validateSemanticRecord(record) {
+// Schema v1.3 additive payload extension (SPEC FR-02): typed per-category
+// token usage on model.completed|failed. Accept/reject outcomes must match
+// validateUsageCategories in src/core/observability/schema/validate.js
+// exactly; message texts may differ.
+function validateUsageCategories(payload, semanticName, errors) {
+  const categories = payload.usage_categories;
+  if (categories === undefined || categories === null) return;
+  if (semanticName !== 'model.completed' && semanticName !== 'model.failed') {
+    errors.push('payload.usage_categories is only valid on model.completed|model.failed');
+    return;
+  }
+  if (!isPlainObject(categories)) {
+    errors.push('payload.usage_categories must be an object keyed by usage category');
+    return;
+  }
+  for (const [key, category] of Object.entries(categories)) {
+    if (!USAGE_CATEGORY_KEYS.includes(key)) {
+      errors.push(`payload.usage_categories.${key} is not a known usage category`);
+      continue;
+    }
+    if (!isPlainObject(category)) {
+      errors.push(`payload.usage_categories.${key} must be an object {value, source}`);
+      continue;
+    }
+    if (!RESOURCE_SOURCES.has(category.source)) {
+      errors.push(`payload.usage_categories.${key}.source invalid`);
+    }
+    const { value } = category;
+    if (value === null) {
+      if (category.source !== 'UNKNOWN') {
+        errors.push(`payload.usage_categories.${key}.value must be null only when source is UNKNOWN`);
+      }
+    } else if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      errors.push(`payload.usage_categories.${key}.value must be a finite integer >= 0 or null`);
+    } else if (category.source === 'UNKNOWN') {
+      errors.push(`payload.usage_categories.${key}.value must be null when source is UNKNOWN`);
+    }
+  }
+}
+
+export function validateSemanticRecord(record) {
   const errors = [];
   if (!isPlainObject(record)) return { ok: false, errors: ['record must be a plain object'] };
 
@@ -385,6 +435,7 @@ function validateSemanticRecord(record) {
     errors.push('payload must be an object');
   } else {
     const payload = record.payload;
+    validateUsageCategories(payload, record.semantic_name, errors);
     if (payload.resource !== undefined && payload.resource !== null) {
       const resource = payload.resource;
       if (!isPlainObject(resource)) {
