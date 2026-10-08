@@ -3,6 +3,7 @@
 //
 //   collect          ingestStoredTelemetry → flush → maybeRefreshSupport (canary+)
 //   status [--json]  stage, segments, counters, support lag, crashes
+//   usage [--json]   read-only usage-readiness report over the segment store
 //   digest [--json]  rebuildIndex → anomalies + digest markdown
 //   export-support   projectSupport now (explicit user act — works below canary)
 //   import <path>    validateSupportBundle on a received bundle
@@ -29,6 +30,10 @@ import { ingestStoredTelemetry } from '../../core/observability/adapters/ingest.
 import { listSegments, totalSegmentBytes } from '../../core/observability/segments/internal.js';
 import { readSegments } from '../../core/observability/segments/readSegments.js';
 import { rebuildIndex } from '../../core/observability/analytics/rebuild.js';
+import {
+  buildUsageReadiness,
+  renderUsageReadiness,
+} from '../../core/observability/analytics/usageReadiness.js';
 import { renderStoreDigest } from '../../core/observability/analytics/storeDigest.js';
 import { renderTraceDigest } from '../../core/observability/analytics/digest.js';
 import {
@@ -43,8 +48,8 @@ import { isValidOperationId } from '../../core/agentRuntime/eventStore.js';
 import { runEvaluation } from '../../core/observability/evaluation/runner.js';
 
 const HELP_FLAGS = new Set(['--help', '-h', 'help']);
-const SUBCOMMANDS = new Set(['collect', 'status', 'digest', 'export-support', 'export-run', 'import', 'evaluate']);
-const JSON_SUBCOMMANDS = new Set(['status', 'digest', 'evaluate']);
+const SUBCOMMANDS = new Set(['collect', 'status', 'usage', 'digest', 'export-support', 'export-run', 'import', 'evaluate']);
+const JSON_SUBCOMMANDS = new Set(['status', 'usage', 'digest', 'evaluate']);
 
 // The automatic support refresh's canary gate lives in schedule.js via
 // resolveSeamStages (projector seam minimum) — the CLI does not pre-gate.
@@ -61,6 +66,7 @@ function printUsage() {
   console.log('  collect          Ingest stored telemetry into the flight recorder,');
   console.log('                   flush it, and refresh the support view (stage canary+)');
   console.log('  status           Show stage, segments, counters, support lag, crashes');
+  console.log('  usage            Read-only usage readiness report over the segment store');
   console.log('  digest           Rebuild the trace index; print anomalies + digest markdown');
   console.log('  export-support   Write the sanitized UKit Support bundle now');
   console.log('  export-run <op>  Write a sanitized per-run support bundle (V-06)');
@@ -68,7 +74,7 @@ function printUsage() {
   console.log('  evaluate         Run the AI evaluator lane (needs observability.evaluator config)');
   console.log('');
   console.log('Options:');
-  console.log('  --json           JSON output (status, digest, evaluate)');
+  console.log('  --json           JSON output (status, usage, digest, evaluate)');
   console.log('  -h, --help       Show this help');
 }
 
@@ -337,6 +343,59 @@ async function digestCommand({ projectRoot, json }) {
   console.log(out.join('\n'));
 }
 
+// --- usage --------------------------------------------------------------------
+
+// Scan cap (SPEC FR-07): at most 200,000 records feed the report; the reader
+// limit is one higher so a 200001st record can mark the scan as truncated.
+const USAGE_SCAN_LIMIT = 200_000;
+
+// Read-only readiness scan (TASK-C98-006, SPEC §5 FR-07): never getRecorder,
+// never a flush, never mkdir, never a quarantine — the store looks after
+// `usage` exactly as it looked before. Dispatched before loadConfig so the
+// report cannot create a runtime config either.
+async function usageCommand({ projectRoot, json }) {
+  const root = segmentsRoot(projectRoot);
+  const stream = readSegments(root, { readOnly: true, limit: USAGE_SCAN_LIMIT + 1 });
+  const records = [];
+  let truncated = false;
+  for await (const record of stream) {
+    if (records.length === USAGE_SCAN_LIMIT) {
+      truncated = true;
+      break;
+    }
+    records.push(record);
+  }
+  const report = buildUsageReadiness(records, {
+    coverage: stream.coverage,
+    truncated,
+    scanLimit: USAGE_SCAN_LIMIT,
+  });
+  if (json) console.log(JSON.stringify(report));
+  else console.log(renderUsageReadiness(report));
+
+  // Segment-level degradation stays exit 0 — the report itself declares the
+  // gap (unquarantined segments, degraded entries). Only a root-level degrade
+  // (the segments root itself unreadable, e.g. io_enotdir on a file at that
+  // path) is this command's typed failure; the resolveRoot io_enoent on a
+  // not-yet-existing tree is the missing-store success, not a failure
+  // (SPEC FR-07). resolveRoot reports the realpath'd root (macOS /var →
+  // /private/var), so compare against both spellings.
+  const degraded = Array.isArray(stream.coverage.degraded) ? stream.coverage.degraded : [];
+  let realRoot = root;
+  try {
+    realRoot = await fs.realpath(root);
+  } catch {
+    // Root absent (empty store) — the literal spelling is the only one.
+  }
+  const rootDegrade = degraded.find(
+    (e) => e && (e.file === root || e.file === realRoot) && e.reason !== 'io_enoent',
+  );
+  if (rootDegrade) {
+    console.error(`[UKit] telemetry usage failed: ${rootDegrade.reason}`);
+    process.exitCode = 2;
+  }
+}
+
 // --- export-support / import --------------------------------------------------
 
 async function exportSupportCommand({ projectRoot, config }) {
@@ -506,8 +565,12 @@ export async function runTelemetry({ projectRoot, packageRoot, argv = [] }) {
     return;
   }
 
-  const config = await loadConfig(projectRoot);
   const json = flags.includes('--json');
+
+  // Read-only scan — config is not needed and must not be created (FR-07).
+  if (sub === 'usage') return usageCommand({ projectRoot, json });
+
+  const config = await loadConfig(projectRoot);
 
   if (sub === 'collect') return collectCommand({ projectRoot, config });
   if (sub === 'status') return statusCommand({ projectRoot, config, json });

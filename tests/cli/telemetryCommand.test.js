@@ -467,6 +467,132 @@ describe('ukit telemetry evaluate', () => {
   });
 });
 
+// TASK-C98-006 (SPEC §5 FR-07, §8-§10): `ukit telemetry usage [--json]` — the
+// read-only usage-readiness scan. Fixtures here are synthetic schema-contract
+// fixtures, never real producer output (SPEC §11).
+describe('telemetry usage (C98 FR-07)', () => {
+  function usageRec(sequence) {
+    return rec(sequence, {
+      semantic_name: 'model.completed',
+      payload: {
+        operation: 'model',
+        usage_categories: {
+          fresh_input_tokens: { value: 120, source: 'PROVIDER' },
+          cache_read_tokens: { value: null, source: 'UNKNOWN' },
+          output_tokens: { value: 77, source: 'PROVIDER' },
+        },
+      },
+    });
+  }
+
+  async function seedUsageStore(projectRoot) {
+    await fs.mkdir(path.join(projectRoot, SEGMENTS_REL, '..'), { recursive: true });
+    const root = path.join(projectRoot, SEGMENTS_REL);
+    await appendRecord(root, usageRec(1));
+    await rotateIfNeeded(root, { maxSegmentBytes: 1 });
+  }
+
+  // Recursive sha256+mtime fingerprint of every file under dir.
+  async function snapshotTree(dir) {
+    const out = {};
+    const walk = async (d, prefix) => {
+      for (const entry of await fs.readdir(d, { withFileTypes: true })) {
+        const key = prefix ? `${prefix}/${entry.name}` : entry.name;
+        const full = path.join(d, entry.name);
+        if (entry.isDirectory()) {
+          await walk(full, key);
+        } else {
+          const [buf, st] = await Promise.all([fs.readFile(full), fs.stat(full)]);
+          out[key] = `${crypto.createHash('sha256').update(buf).digest('hex')}:${st.mtimeMs}`;
+        }
+      }
+    };
+    await walk(dir, '');
+    return out;
+  }
+
+  it('case 1: --json on one synthetic provider-categorized model.completed reports categorized', async () => {
+    await seedUsageStore(tmpDir);
+    const r = await runTelemetry(['usage', '--json']);
+    expect(r.code).toBe(0);
+    const parsed = JSON.parse(r.stdout);
+    expect(parsed.verdict).toBe('categorized');
+    expect(parsed.categories.output_tokens.by_source.PROVIDER.total).toBe(77);
+    expect(parsed.records_scanned).toBe(1);
+  });
+
+  it('case 2: --json on an empty project reports no_data and creates no .ukit directory', async () => {
+    const r = await runTelemetry(['usage', '--json']);
+    expect(r.code).toBe(0);
+    const parsed = JSON.parse(r.stdout);
+    expect(parsed.verdict).toBe('no_data');
+    expect(parsed.records_scanned).toBe(0);
+    expect(fsSync.existsSync(path.join(tmpDir, '.ukit'))).toBe(false);
+  });
+
+  it('case 3: corrupt sealed segment stays exit 0, unquarantined, store byte-identical', async () => {
+    await seedSegments(tmpDir);
+    const segDir = path.join(tmpDir, SEGMENTS_REL);
+    const sealed = (await fs.readdir(segDir)).find((n) => /^seg-.*\.jsonl/.test(n));
+    expect(sealed).toBeTruthy();
+    const segPath = path.join(segDir, sealed);
+    const buf = await fs.readFile(segPath);
+    buf[0] ^= 0xff;
+    await fs.writeFile(segPath, buf);
+
+    const obsDir = path.join(tmpDir, '.ukit', 'storage', 'observability');
+    const before = await snapshotTree(obsDir);
+    const r = await runTelemetry(['usage', '--json']);
+    expect(r.code).toBe(0);
+    const parsed = JSON.parse(r.stdout);
+    expect(parsed.coverage.unquarantined_segments).toBe(1);
+    expect(fsSync.existsSync(path.join(segDir, 'quarantine'))).toBe(false);
+    expect(await snapshotTree(obsDir)).toEqual(before);
+  });
+
+  it('case 4: human output on an empty store is honest; --json is exactly one document', async () => {
+    const r = await runTelemetry(['usage']);
+    expect(r.code).toBe(0);
+    expect(r.stdout).toContain('Readiness: no_data');
+    expect(r.stdout).toContain('unknown');
+    expect(r.stdout).toContain('not a provider prompt cache');
+    expect(r.stdout).not.toMatch(/billing/i);
+
+    const json = await runTelemetry(['usage', '--json']);
+    expect(json.code).toBe(0);
+    const parsed = JSON.parse(json.stdout);
+    expect(parsed.report_version).toBe('df-usage-1');
+  });
+
+  it('case 5: unknown flag and extra positional are usage errors with exit 1', async () => {
+    const badFlag = await runTelemetry(['usage', '--bogus']);
+    expect(badFlag.code).toBe(1);
+    expect(badFlag.stdout + badFlag.stderr).toMatch(/usage/i);
+
+    const extra = await runTelemetry(['usage', 'extra']);
+    expect(extra.code).toBe(1);
+    expect(extra.stdout + extra.stderr).toMatch(/usage/i);
+  });
+
+  it('case 6: segments path present as a regular file exits 2 with a typed stderr line, no stack', async () => {
+    await fs.mkdir(path.join(tmpDir, '.ukit', 'storage', 'observability'), { recursive: true });
+    await fs.writeFile(path.join(tmpDir, '.ukit', 'storage', 'observability', 'segments'), 'not a directory');
+    const r = await runTelemetry(['usage', '--json']);
+    expect(r.code).toBe(2);
+    expect(r.stderr.startsWith('[UKit] telemetry usage failed:')).toBe(true);
+    expect(r.stderr).not.toMatch(/\n\s+at /);
+  });
+
+  it('case 7: telemetry --help and top-level help both mention the usage subcommand', async () => {
+    const help = await runTelemetry(['--help']);
+    expect(help.code).toBe(0);
+    expect(help.stdout).toMatch(/usage\s+Read-only usage readiness/);
+
+    const top = await execFileAsync('node', [binPath, '--help'], { cwd: tmpDir, env: env() });
+    expect(top.stdout).toMatch(/Flight recorder \(.*\busage\b/);
+  });
+});
+
 describe('ukit telemetry dispatch', () => {
   it('unknown subcommand prints usage and exits 1', async () => {
     const r = await runTelemetry(['bogus']);

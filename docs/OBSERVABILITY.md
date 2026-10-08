@@ -62,12 +62,35 @@ Same privacy contract as the projection, enforced per bundle: payloads are allow
 | `ukit telemetry status [--json]` | Stage, segment/counter snapshot, support projection lag, crash count. |
 | `ukit telemetry collect` | Ingests stored hook telemetry, route/decision ledgers, memory and context items into segments, then flushes and (at `canary+`) refreshes the support view. |
 | `ukit telemetry digest [--json]` | Rebuilds the analytics index and prints anomaly + digest output. |
+| `ukit telemetry usage [--json]` | Read-only usage-readiness report over the recorded segments (verdict, per-source totals, gaps, store coverage). |
 | `ukit telemetry export-support` | Runs the support projection immediately — the explicit zip-and-send step. |
 | `ukit telemetry export-run <op>` | Writes the sanitized per-operation support bundle (V-06); hard-gated by `decisionRuntime.diagnostics.stage`. |
 | `ukit telemetry import <path>` | Validates a received support bundle (manifest, checksums, traversal and decompression bounds). |
 | `ukit telemetry evaluate [--json]` | Runs the configured evaluator provider (`default` stage + `observability.evaluator`); reports `skipped` honestly when no provider is configured. |
 
 Exit codes: `0` success, `2` typed failure, `1` usage error. `ukit doctor` reports recorder stage, queue/segment state, support freshness lag, and crash count — all `unknown` when unavailable.
+
+## `ukit telemetry usage`
+
+`ukit telemetry usage [--json]` scans the recorded segments and prints a usage-readiness report (report version `df-usage-1`): a verdict, per-source token totals, the gaps that stand between the store and a stronger verdict, and the store coverage behind the scan. The scan is capped at 200,000 records; a scan that reaches the cap says so (`scan_truncated`) instead of passing silently. `--json` prints the same report as one JSON document.
+
+Readiness verdicts:
+
+- `categorized` — at least one `model.completed`/`model.failed` record carries a provider-reported per-category value in `payload.usage_categories`.
+- `aggregate_only` — provider-reported usage exists, but only as the aggregate `payload.resource`, not per category.
+- `no_data` — the store holds no provider-reported usage. This is the expected verdict on real stores today: no production producer currently supplies the per-category fields. (Synthetic fixtures in the test suite exercise the schema contract; they are not producer output.)
+
+The producer contract that would upgrade the verdict is named in the record schema: a producer reports `ledger.model.usage.categories` — an object with optional numeric keys `freshInput`, `cacheRead`, `cacheWrite`, `output`, `reasoning` (provider-reported token counts, normalized by the producer) — together with `ledger.model.usage.source` equal to `'PROVIDER'`. Categories the producer does not report stay `{ value: null, source: 'UNKNOWN' }`.
+
+Honesty rules the report enforces:
+
+- Totals are per source (`PROVIDER`, `LOCAL_TOKENIZER`, `ESTIMATED`, `UNKNOWN`) and are never added across sources. Model and subagent usage stay separate families — a subagent run may include model usage, and combining the two would double-count.
+- A total prints `unknown` when no numeric value was recorded for that source; a provider-reported `0` prints `0`. Missing evidence is never filled in with a substitute value.
+- Record counts count records, not unique runs — ingest may duplicate a record between collections.
+- `cache.hit`/`cache.miss` counts are UKit's own internal lookup cache, not a provider prompt cache.
+- Estimated or tokenizer-derived values never upgrade the verdict.
+
+`usage` is strictly read-only: it does not configure, collect, flush, or quarantine — a corrupt sealed segment is skipped and reported (`unquarantined_segments` plus a degraded reason) and remains on disk untouched. Exit codes: `0` (including an empty store and segment-level corruption), `2` when the segments root itself cannot be read, `1` for usage errors.
 
 ## Configuration reference
 
