@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -61,5 +61,14 @@ describe('check-doc CLI', () => {
     const result = run(paths.doc, paths.report);
     expect(result.status).toBe(1);
     expect(`${result.stdout}\n${result.stderr}`).toContain('## 9.');
+  });
+
+  it('fails loudly (exit 2) when run through a symlink with a missing doc', async () => {
+    dir = await mkdtemp(path.join(os.tmpdir(), 'check-doc-link-'));
+    const link = path.join(dir, 'check-doc-link.mjs');
+    await symlink(script, link);
+    const result = spawnSync(process.execPath, [link, '--doc', path.join(dir, 'missing.md'), '--report', path.join(dir, 'missing.json')], { encoding: 'utf8' });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain('check-doc:');
   });
 });
