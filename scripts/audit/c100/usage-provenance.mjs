@@ -54,13 +54,18 @@ function parseArgs(argv) {
   return args;
 }
 
-// id prefix shape is a provider/gateway signal present in the record itself (not the model name).
+// id prefix SHAPE is a provider/gateway signal present in the record itself (not the model
+// name). Shapes are normalized (msg_/chatcmpl- style delimited prefixes, numeric, uuid,
+// alphanumeric) so raw id material never leaks into providerSignals.
 function idSignal(id) {
   if (typeof id !== 'string' || !id) return null;
-  const alpha = /^[a-zA-Z][a-zA-Z_-]*/.exec(id);
-  if (alpha) return `idPrefix:${alpha[0]}`;
   if (/^[0-9]/.test(id)) return 'idPrefix:numeric';
-  return 'idPrefix:other';
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}/i.test(id)) return 'idPrefix:uuid';
+  const delimited = /^([a-zA-Z]+)([_-])/.exec(id);
+  if (delimited) return `idPrefix:${delimited[1]}${delimited[2]}`;
+  const alpha = /^([a-zA-Z]+)/.exec(id);
+  if (!alpha) return 'idPrefix:other';
+  return alpha[1].length <= 4 ? 'idPrefix:alphanumeric' : `idPrefix:${alpha[1].slice(0, 12)}`;
 }
 
 // Classify one cache metric: 'absent' (no usable recorded value — never treated as zero),
@@ -386,7 +391,8 @@ async function main() {
       .sort((a, b) => b.uncached - a.uncached);
     const totalUncached = totals.reduce((sum, entry) => sum + entry.uncached, 0);
     for (const { model, uncached } of totals.slice(0, 2)) {
-      const { verdict, evidence } = verdictFor(rawForCrossCheck.get(model));
+      const split = byModel.has(model) ? bucketFor(byModel.get(model).split) : null;
+      const { verdict, evidence } = verdictFor(split);
       largestGroups.push({
         model,
         snapshotUncached: uncached,

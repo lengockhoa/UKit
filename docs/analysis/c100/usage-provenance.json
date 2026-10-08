@@ -1,0 +1,1675 @@
+{
+  "schema": "c100-usage-provenance/v1",
+  "generatedAt": "2026-10-08T11:32:28.293Z",
+  "root": "/Users/lenk/.claude/projects/-Volumes-KHOA-EXTENAL-WORKING-PROJECT-WORKING-UKit",
+  "snapshot": "/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit/.worktrees/task-c100-001/docs/analysis/subagent-cost-report.json",
+  "stats": {
+    "files": 1252,
+    "lines": 319959,
+    "malformed": 0,
+    "missingMeta": 0,
+    "calls": 38057,
+    "usageAbsent": 0,
+    "streamingChunkDisagreement": 8754,
+    "snapshot": "loaded",
+    "snapshotMismatches": 10
+  },
+  "snapshotCrossCheck": {
+    "<synthetic>": {
+      "snapshot": {
+        "calls": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "presentInSnapshot": false
+      },
+      "raw": {
+        "calls": 70,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": false
+    },
+    "MiniMax-M3": {
+      "snapshot": {
+        "calls": 896,
+        "cacheRead": 53165732,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 898,
+        "cacheRead": 53165732,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 2
+      },
+      "matches": false
+    },
+    "bao-opus": {
+      "snapshot": {
+        "calls": 16,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 16,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "bao-sonnet": {
+      "snapshot": {
+        "calls": 17,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 17,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "claude-haiku-4-5-20251001": {
+      "snapshot": {
+        "calls": 8,
+        "cacheRead": 63170,
+        "cacheWrite": 79416,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 8,
+        "cacheRead": 63170,
+        "cacheWrite": 79416,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "claude-opus-5": {
+      "snapshot": {
+        "calls": 619,
+        "cacheRead": 60393677,
+        "cacheWrite": 3163396,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 619,
+        "cacheRead": 60393677,
+        "cacheWrite": 3163396,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "claude-opus-5-5": {
+      "snapshot": {
+        "calls": 601,
+        "cacheRead": 40353153,
+        "cacheWrite": 2442667,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 601,
+        "cacheRead": 40353153,
+        "cacheWrite": 2442667,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "claude-sonnet-5": {
+      "snapshot": {
+        "calls": 15,
+        "cacheRead": 414834,
+        "cacheWrite": 78767,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 15,
+        "cacheRead": 414834,
+        "cacheWrite": 78767,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "claude-sonnet-5-5": {
+      "snapshot": {
+        "calls": 2000,
+        "cacheRead": 165722338,
+        "cacheWrite": 9248469,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 2115,
+        "cacheRead": 173789778,
+        "cacheWrite": 9640948,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": false
+    },
+    "deepseek-flash": {
+      "snapshot": {
+        "calls": 1650,
+        "cacheRead": 112426240,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 1651,
+        "cacheRead": 112426240,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": false
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "snapshot": {
+        "calls": 3592,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 3594,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 2
+      },
+      "matches": false
+    },
+    "glm-5-turbo": {
+      "snapshot": {
+        "calls": 44,
+        "cacheRead": 505216,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 44,
+        "cacheRead": 505216,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "glm-5.3": {
+      "snapshot": {
+        "calls": 1317,
+        "cacheRead": 130825472,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 1318,
+        "cacheRead": 130825472,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": false
+    },
+    "glm-5.3-flash": {
+      "snapshot": {
+        "calls": 4913,
+        "cacheRead": 351933120,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 5024,
+        "cacheRead": 357191744,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 5
+      },
+      "matches": false
+    },
+    "gpt-5.6-luna": {
+      "snapshot": {
+        "calls": 2349,
+        "cacheRead": 225777664,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 2413,
+        "cacheRead": 225777664,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 6
+      },
+      "matches": false
+    },
+    "gpt-5.6-sol": {
+      "snapshot": {
+        "calls": 5,
+        "cacheRead": 132480,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 5,
+        "cacheRead": 132480,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "gpt-5.6-terra": {
+      "snapshot": {
+        "calls": 613,
+        "cacheRead": 56882688,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 613,
+        "cacheRead": 56882688,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "gpt-6-luna": {
+      "snapshot": {
+        "calls": 741,
+        "cacheRead": 31030784,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 749,
+        "cacheRead": 31063552,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 1
+      },
+      "matches": false
+    },
+    "gpt-6.1-sol": {
+      "snapshot": {
+        "calls": 2195,
+        "cacheRead": 164153344,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 2196,
+        "cacheRead": 164153344,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 1
+      },
+      "matches": false
+    },
+    "meta/muse-spark-1.3-contributor": {
+      "snapshot": {
+        "calls": 11,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 11,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "swe-2-high": {
+      "snapshot": {
+        "calls": 3071,
+        "cacheRead": 40143593,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 3071,
+        "cacheRead": 40143593,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "swe-2-max": {
+      "snapshot": {
+        "calls": 1330,
+        "cacheRead": 8177115,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 1330,
+        "cacheRead": 8177115,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    },
+    "swe-2-medium": {
+      "snapshot": {
+        "calls": 11679,
+        "cacheRead": 278509469,
+        "cacheWrite": 0,
+        "presentInSnapshot": true
+      },
+      "raw": {
+        "calls": 11679,
+        "cacheRead": 278509469,
+        "cacheWrite": 0,
+        "cacheReadKeyAbsent": 0
+      },
+      "matches": true
+    }
+  },
+  "byModel": {
+    "<synthetic>": {
+      "calls": 70,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 70,
+      "cacheReadPositive": 0,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 70,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 14,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 56
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 40,
+        "idPrefix:uuid": 30,
+        "topKey:requestId": 14,
+        "usageKey:cache_creation": 70,
+        "usageKey:fallback_credit": 14,
+        "usageKey:inference_geo": 70,
+        "usageKey:iterations": 70,
+        "usageKey:output_tokens_details": 70,
+        "usageKey:server_tool_use": 70,
+        "usageKey:service_tier": 70,
+        "usageKey:speed": 70
+      }
+    },
+    "bao-opus": {
+      "calls": 16,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 16,
+      "cacheReadPositive": 0,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 16,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 16
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 16,
+        "usageKey:cache_creation": 16,
+        "usageKey:inference_geo": 16,
+        "usageKey:iterations": 16,
+        "usageKey:output_tokens_details": 16,
+        "usageKey:server_tool_use": 16,
+        "usageKey:service_tier": 16,
+        "usageKey:speed": 16
+      }
+    },
+    "bao-sonnet": {
+      "calls": 17,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 17,
+      "cacheReadPositive": 0,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 17,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 17
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 17,
+        "usageKey:cache_creation": 17,
+        "usageKey:inference_geo": 17,
+        "usageKey:iterations": 17,
+        "usageKey:output_tokens_details": 17,
+        "usageKey:server_tool_use": 17,
+        "usageKey:service_tier": 17,
+        "usageKey:speed": 17
+      }
+    },
+    "claude-haiku-4-5-20251001": {
+      "calls": 8,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 3,
+      "cacheReadPositive": 5,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 8,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 5,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,output_tokens,service_tier": 3
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 8,
+        "topKey:requestId": 8,
+        "usageKey:cache_creation": 8,
+        "usageKey:fallback_credit": 5,
+        "usageKey:inference_geo": 8,
+        "usageKey:iterations": 5,
+        "usageKey:output_tokens_details": 5,
+        "usageKey:server_tool_use": 5,
+        "usageKey:service_tier": 8,
+        "usageKey:speed": 5
+      }
+    },
+    "claude-opus-5": {
+      "calls": 619,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 7,
+      "cacheReadPositive": 612,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 619,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 613,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,output_tokens,service_tier": 6
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 619,
+        "topKey:requestId": 619,
+        "usageKey:cache_creation": 619,
+        "usageKey:inference_geo": 619,
+        "usageKey:iterations": 613,
+        "usageKey:output_tokens_details": 613,
+        "usageKey:server_tool_use": 613,
+        "usageKey:service_tier": 619,
+        "usageKey:speed": 613
+      }
+    },
+    "claude-opus-5-5": {
+      "calls": 601,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 19,
+      "cacheReadPositive": 582,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 601,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 57,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,output_tokens,service_tier": 544
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 601,
+        "topKey:requestId": 601,
+        "usageKey:cache_creation": 601,
+        "usageKey:fallback_credit": 57,
+        "usageKey:inference_geo": 601,
+        "usageKey:iterations": 57,
+        "usageKey:output_tokens_details": 57,
+        "usageKey:server_tool_use": 57,
+        "usageKey:service_tier": 601,
+        "usageKey:speed": 57
+      }
+    },
+    "claude-sonnet-5": {
+      "calls": 15,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 14,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 15,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 14,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,output_tokens,service_tier": 1
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 15,
+        "topKey:requestId": 15,
+        "usageKey:cache_creation": 15,
+        "usageKey:inference_geo": 15,
+        "usageKey:iterations": 14,
+        "usageKey:output_tokens_details": 14,
+        "usageKey:server_tool_use": 14,
+        "usageKey:service_tier": 15,
+        "usageKey:speed": 14
+      }
+    },
+    "claude-sonnet-5-5": {
+      "calls": 2115,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 49,
+      "cacheReadPositive": 2066,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 2,
+      "cacheWritePositive": 2113,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1242,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 381,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,output_tokens,service_tier": 491,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,output_tokens,service_tier,speed": 1
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 2115,
+        "topKey:requestId": 1090,
+        "usageKey:cache_creation": 2115,
+        "usageKey:fallback_credit": 1242,
+        "usageKey:inference_geo": 2115,
+        "usageKey:iterations": 1623,
+        "usageKey:output_tokens_details": 1623,
+        "usageKey:server_tool_use": 1623,
+        "usageKey:service_tier": 2115,
+        "usageKey:speed": 1624
+      }
+    },
+    "deepseek-flash": {
+      "calls": 1651,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 16,
+      "cacheReadPositive": 1635,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 1651,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 901,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1651
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 1016,
+        "idPrefix:uuid": 635,
+        "usageKey:cache_creation": 1651,
+        "usageKey:inference_geo": 1651,
+        "usageKey:iterations": 1651,
+        "usageKey:output_tokens_details": 1651,
+        "usageKey:server_tool_use": 1651,
+        "usageKey:service_tier": 1651,
+        "usageKey:speed": 1651
+      }
+    },
+    "deepseek/deepseek-v4.1-flash": {
+      "calls": 3594,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 2,
+      "cacheReadZero": 3592,
+      "cacheReadPositive": 0,
+      "cacheWriteKeyAbsent": 2,
+      "cacheWriteZero": 3592,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 2707,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1318,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 2274,
+        "input_tokens,output_tokens": 2
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 3594,
+        "usageKey:cache_creation": 3592,
+        "usageKey:fallback_credit": 1318,
+        "usageKey:inference_geo": 3592,
+        "usageKey:iterations": 3592,
+        "usageKey:output_tokens_details": 3592,
+        "usageKey:server_tool_use": 3592,
+        "usageKey:service_tier": 3592,
+        "usageKey:speed": 3592
+      }
+    },
+    "glm-5-turbo": {
+      "calls": 44,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 16,
+      "cacheReadPositive": 28,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 44,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 34,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 44
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 44,
+        "usageKey:cache_creation": 44,
+        "usageKey:inference_geo": 44,
+        "usageKey:iterations": 44,
+        "usageKey:output_tokens_details": 44,
+        "usageKey:server_tool_use": 44,
+        "usageKey:service_tier": 44,
+        "usageKey:speed": 44
+      }
+    },
+    "glm-5.3": {
+      "calls": 1318,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 1317,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 1318,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 103,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1318
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 1318,
+        "usageKey:cache_creation": 1318,
+        "usageKey:inference_geo": 1318,
+        "usageKey:iterations": 1318,
+        "usageKey:output_tokens_details": 1318,
+        "usageKey:server_tool_use": 1318,
+        "usageKey:service_tier": 1318,
+        "usageKey:speed": 1318
+      }
+    },
+    "glm-5.3-flash": {
+      "calls": 5024,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 5,
+      "cacheReadZero": 149,
+      "cacheReadPositive": 4870,
+      "cacheWriteKeyAbsent": 5,
+      "cacheWriteZero": 5019,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 2308,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1106,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 3913,
+        "input_tokens,output_tokens": 5
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 5024,
+        "usageKey:cache_creation": 5019,
+        "usageKey:fallback_credit": 1106,
+        "usageKey:inference_geo": 5019,
+        "usageKey:iterations": 5019,
+        "usageKey:output_tokens_details": 5019,
+        "usageKey:server_tool_use": 5019,
+        "usageKey:service_tier": 5019,
+        "usageKey:speed": 5019
+      }
+    },
+    "gpt-5.6-luna": {
+      "calls": 2413,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 6,
+      "cacheReadZero": 101,
+      "cacheReadPositive": 2306,
+      "cacheWriteKeyAbsent": 6,
+      "cacheWriteZero": 2407,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 967,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 2407,
+        "input_tokens,output_tokens": 6
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 2413,
+        "usageKey:cache_creation": 2407,
+        "usageKey:inference_geo": 2407,
+        "usageKey:iterations": 2407,
+        "usageKey:output_tokens_details": 2407,
+        "usageKey:server_tool_use": 2407,
+        "usageKey:service_tier": 2407,
+        "usageKey:speed": 2407
+      }
+    },
+    "gpt-5.6-sol": {
+      "calls": 5,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 4,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 5,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 0,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 5
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 5,
+        "usageKey:cache_creation": 5,
+        "usageKey:inference_geo": 5,
+        "usageKey:iterations": 5,
+        "usageKey:output_tokens_details": 5,
+        "usageKey:server_tool_use": 5,
+        "usageKey:service_tier": 5,
+        "usageKey:speed": 5
+      }
+    },
+    "gpt-5.6-terra": {
+      "calls": 613,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 10,
+      "cacheReadPositive": 603,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 613,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 128,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 613
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 613,
+        "usageKey:cache_creation": 613,
+        "usageKey:inference_geo": 613,
+        "usageKey:iterations": 613,
+        "usageKey:output_tokens_details": 613,
+        "usageKey:server_tool_use": 613,
+        "usageKey:service_tier": 613,
+        "usageKey:speed": 613
+      }
+    },
+    "gpt-6-luna": {
+      "calls": 749,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 1,
+      "cacheReadZero": 38,
+      "cacheReadPositive": 710,
+      "cacheWriteKeyAbsent": 1,
+      "cacheWriteZero": 748,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 12,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 671,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 77,
+        "input_tokens,output_tokens": 1
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 744,
+        "idPrefix:resp_": 5,
+        "usageKey:cache_creation": 748,
+        "usageKey:fallback_credit": 671,
+        "usageKey:inference_geo": 748,
+        "usageKey:iterations": 748,
+        "usageKey:output_tokens_details": 748,
+        "usageKey:server_tool_use": 748,
+        "usageKey:service_tier": 748,
+        "usageKey:speed": 748
+      }
+    },
+    "gpt-6.1-sol": {
+      "calls": 2196,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 1,
+      "cacheReadZero": 57,
+      "cacheReadPositive": 2138,
+      "cacheWriteKeyAbsent": 1,
+      "cacheWriteZero": 2195,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 31,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1911,
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 284,
+        "input_tokens,output_tokens": 1
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 2185,
+        "idPrefix:resp_": 11,
+        "usageKey:cache_creation": 2195,
+        "usageKey:fallback_credit": 1911,
+        "usageKey:inference_geo": 2195,
+        "usageKey:iterations": 2195,
+        "usageKey:output_tokens_details": 2195,
+        "usageKey:server_tool_use": 2195,
+        "usageKey:service_tier": 2195,
+        "usageKey:speed": 2195
+      }
+    },
+    "meta/muse-spark-1.3-contributor": {
+      "calls": 11,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 11,
+      "cacheReadPositive": 0,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 11,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 2,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 11
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 11,
+        "usageKey:cache_creation": 11,
+        "usageKey:inference_geo": 11,
+        "usageKey:iterations": 11,
+        "usageKey:output_tokens_details": 11,
+        "usageKey:server_tool_use": 11,
+        "usageKey:service_tier": 11,
+        "usageKey:speed": 11
+      }
+    },
+    "MiniMax-M3": {
+      "calls": 898,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 2,
+      "cacheReadZero": 7,
+      "cacheReadPositive": 889,
+      "cacheWriteKeyAbsent": 2,
+      "cacheWriteZero": 896,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 412,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 896,
+        "input_tokens,output_tokens,service_tier": 2
+      },
+      "providerSignals": {
+        "idPrefix:numeric": 898,
+        "usageKey:cache_creation": 896,
+        "usageKey:inference_geo": 896,
+        "usageKey:iterations": 896,
+        "usageKey:output_tokens_details": 896,
+        "usageKey:server_tool_use": 896,
+        "usageKey:service_tier": 898,
+        "usageKey:speed": 896
+      }
+    },
+    "swe-2-high": {
+      "calls": 3071,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1370,
+      "cacheReadPositive": 1701,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 3071,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 347,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 3071
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 3071,
+        "usageKey:cache_creation": 3071,
+        "usageKey:inference_geo": 3071,
+        "usageKey:iterations": 3071,
+        "usageKey:output_tokens_details": 3071,
+        "usageKey:server_tool_use": 3071,
+        "usageKey:service_tier": 3071,
+        "usageKey:speed": 3071
+      }
+    },
+    "swe-2-max": {
+      "calls": 1330,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1055,
+      "cacheReadPositive": 275,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 1330,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 115,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 1330
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 1330,
+        "usageKey:cache_creation": 1330,
+        "usageKey:inference_geo": 1330,
+        "usageKey:iterations": 1330,
+        "usageKey:output_tokens_details": 1330,
+        "usageKey:server_tool_use": 1330,
+        "usageKey:service_tier": 1330,
+        "usageKey:speed": 1330
+      }
+    },
+    "swe-2-medium": {
+      "calls": 11679,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 6101,
+      "cacheReadPositive": 5578,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 11679,
+      "cacheWritePositive": 0,
+      "streamingChunkDisagreement": 687,
+      "keySignatures": {
+        "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed": 11679
+      },
+      "providerSignals": {
+        "idPrefix:msg_": 11679,
+        "usageKey:cache_creation": 11679,
+        "usageKey:inference_geo": 11679,
+        "usageKey:iterations": 11679,
+        "usageKey:output_tokens_details": 11679,
+        "usageKey:server_tool_use": 11679,
+        "usageKey:service_tier": 11679,
+        "usageKey:speed": 11679
+      }
+    }
+  },
+  "aliasGroups": [
+    {
+      "canonical": "deepseek/deepseek-v4.1-flash",
+      "aliases": [
+        "deepseek-flash",
+        "deepseek/deepseek-v4.1-flash"
+      ],
+      "aliasSignatureDiffers": true,
+      "keySignaturesByAlias": {
+        "deepseek-flash": [
+          "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed"
+        ],
+        "deepseek/deepseek-v4.1-flash": [
+          "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,fallback_credit,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed",
+          "cache_creation,cache_creation_input_tokens,cache_read_input_tokens,inference_geo,input_tokens,iterations,output_tokens,output_tokens_details,server_tool_use,service_tier,speed",
+          "input_tokens,output_tokens"
+        ]
+      }
+    }
+  ],
+  "largestGroups": [
+    {
+      "model": "swe-2-medium",
+      "snapshotUncached": 350347029,
+      "shareOfUncached": 0.4243,
+      "sharePercent": 42.4,
+      "verdict": "UNKNOWN",
+      "evidence": "[UNKNOWN] mixed cache_read provenance (absent=0, zero=6101, positive=5578 of 11679 calls); no decisive provenance evidence."
+    },
+    {
+      "model": "deepseek/deepseek-v4.1-flash",
+      "snapshotUncached": 306773521,
+      "shareOfUncached": 0.3715,
+      "sharePercent": 37.2,
+      "verdict": "UNKNOWN",
+      "evidence": "[UNKNOWN] mixed cache_read provenance (absent=2, zero=3592, positive=0 of 3594 calls); no decisive provenance evidence."
+    }
+  ],
+  "largestGroupsMethod": "Two largest snapshot.byModel groups by uncached tokens. Verdict defaults to UNKNOWN; upgraded to recording-difference only when cache_read key is absent on ALL raw calls (snapshot zero = coercion artifact), or to real-cost only when the key is present with explicit 0 on ALL raw calls. Cache-read ratio is never treated as a quota-savings ratio.",
+  "byAgentType": {
+    "Audit-A-routing": {
+      "calls": 85,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 84,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 85
+    },
+    "Audit-B-index": {
+      "calls": 53,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 53,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 53
+    },
+    "Audit-C-cli": {
+      "calls": 62,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 62,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 62
+    },
+    "Audit-D-helpers": {
+      "calls": 82,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 82,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 82
+    },
+    "Audit-E-agentruntime": {
+      "calls": 52,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 52,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 52
+    },
+    "Audit-F-codeintel": {
+      "calls": 26,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 26,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 26
+    },
+    "Audit-G-cmds": {
+      "calls": 44,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 44,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 44
+    },
+    "Audit-H-misc": {
+      "calls": 61,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 61,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 61
+    },
+    "bug-debugger": {
+      "calls": 502,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 61,
+      "cacheReadPositive": 441,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 502,
+      "cacheWritePositive": 0
+    },
+    "c97-code-review-003": {
+      "calls": 15,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 14,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 9,
+      "cacheWritePositive": 6
+    },
+    "c97-code-review-004": {
+      "calls": 34,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 32,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 28,
+      "cacheWritePositive": 6
+    },
+    "c97-code-review-005": {
+      "calls": 32,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 31,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 9,
+      "cacheWritePositive": 23
+    },
+    "c97-code-review-006": {
+      "calls": 35,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 35,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 20,
+      "cacheWritePositive": 15
+    },
+    "c97-code-review-007": {
+      "calls": 36,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 3,
+      "cacheReadPositive": 33,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 17,
+      "cacheWritePositive": 19
+    },
+    "c97-traversal254-no-isolation": {
+      "calls": 12,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 11,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 12
+    },
+    "c98-exec-001": {
+      "calls": 15,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 14,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 15,
+      "cacheWritePositive": 0
+    },
+    "c98-exec-002": {
+      "calls": 30,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 3,
+      "cacheReadPositive": 27,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 30,
+      "cacheWritePositive": 0
+    },
+    "c98-exec-003": {
+      "calls": 41,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 40,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 41,
+      "cacheWritePositive": 0
+    },
+    "c98-exec-004": {
+      "calls": 16,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 15,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 16,
+      "cacheWritePositive": 0
+    },
+    "c98-exec-005": {
+      "calls": 13,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 12,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 13,
+      "cacheWritePositive": 0
+    },
+    "c98-exec-006": {
+      "calls": 29,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 28,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 29,
+      "cacheWritePositive": 0
+    },
+    "c98-exec-007": {
+      "calls": 10,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 9,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 10,
+      "cacheWritePositive": 0
+    },
+    "c98-plan-review": {
+      "calls": 9,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 8,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 1,
+      "cacheWritePositive": 8
+    },
+    "c98-review-A": {
+      "calls": 5,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 4,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 5
+    },
+    "c98-review-B": {
+      "calls": 4,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 4,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 4
+    },
+    "c99-006-impl": {
+      "calls": 41,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 40,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 41,
+      "cacheWritePositive": 0
+    },
+    "c99-006-review": {
+      "calls": 8,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 7,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 8
+    },
+    "claude-code-guide": {
+      "calls": 16,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 14,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 16,
+      "cacheWritePositive": 0
+    },
+    "code-reviewer": {
+      "calls": 4034,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 5,
+      "cacheReadZero": 1772,
+      "cacheReadPositive": 2257,
+      "cacheWriteKeyAbsent": 5,
+      "cacheWriteZero": 3754,
+      "cacheWritePositive": 275
+    },
+    "Exec-C91-003": {
+      "calls": 7,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 6,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 7
+    },
+    "Exec-C91-004": {
+      "calls": 8,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 8,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 8
+    },
+    "Explore": {
+      "calls": 577,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 84,
+      "cacheReadPositive": 493,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 577,
+      "cacheWritePositive": 0
+    },
+    "feature-implementer": {
+      "calls": 14127,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 10,
+      "cacheReadZero": 6378,
+      "cacheReadPositive": 7739,
+      "cacheWriteKeyAbsent": 10,
+      "cacheWriteZero": 13933,
+      "cacheWritePositive": 184
+    },
+    "fix-b": {
+      "calls": 31,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 30,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 31
+    },
+    "fix-c": {
+      "calls": 33,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 32,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 33
+    },
+    "fork": {
+      "calls": 412,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 163,
+      "cacheReadPositive": 249,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 403,
+      "cacheWritePositive": 9
+    },
+    "general-purpose": {
+      "calls": 2092,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 391,
+      "cacheReadPositive": 1701,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 2024,
+      "cacheWritePositive": 68
+    },
+    "green-a": {
+      "calls": 6,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 4,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 6
+    },
+    "green-b": {
+      "calls": 5,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 4,
+      "cacheReadPositive": 1,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 3,
+      "cacheWritePositive": 2
+    },
+    "green-b2": {
+      "calls": 2,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 0,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 2,
+      "cacheWritePositive": 0
+    },
+    "green-b3": {
+      "calls": 2,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 2,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 2
+    },
+    "green-c": {
+      "calls": 5,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 3,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 5
+    },
+    "green-d": {
+      "calls": 2,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 1,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 2
+    },
+    "handoff-planner": {
+      "calls": 2531,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 1,
+      "cacheReadZero": 721,
+      "cacheReadPositive": 1809,
+      "cacheWriteKeyAbsent": 1,
+      "cacheWriteZero": 2138,
+      "cacheWritePositive": 392
+    },
+    "impl-c94-001": {
+      "calls": 26,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 25,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 26
+    },
+    "impl-c94-002": {
+      "calls": 22,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 21,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 22
+    },
+    "impl-c94-003": {
+      "calls": 14,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 14,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 14
+    },
+    "impl-c94-004": {
+      "calls": 49,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 48,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 49
+    },
+    "impl-c94-005": {
+      "calls": 21,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 20,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 21
+    },
+    "impl-c94-006": {
+      "calls": 23,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 22,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 23
+    },
+    "impl-c94-007": {
+      "calls": 28,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 26,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 28
+    },
+    "impl-c94-008": {
+      "calls": 15,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 0,
+      "cacheReadPositive": 15,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 15
+    },
+    "main": {
+      "calls": 11619,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2881,
+      "cacheReadPositive": 8738,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 10409,
+      "cacheWritePositive": 1210
+    },
+    "p25-fix-planner": {
+      "calls": 16,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 15,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 16
+    },
+    "p25-plan-reviewer": {
+      "calls": 81,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 3,
+      "cacheReadPositive": 78,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 7,
+      "cacheWritePositive": 74
+    },
+    "p3-commit": {
+      "calls": 3,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 2,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 3
+    },
+    "Plan": {
+      "calls": 109,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 8,
+      "cacheReadPositive": 101,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 103,
+      "cacheWritePositive": 6
+    },
+    "Planner-C92": {
+      "calls": 82,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 4,
+      "cacheReadPositive": 78,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 1,
+      "cacheWritePositive": 81
+    },
+    "rev-guard": {
+      "calls": 45,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 44,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 45
+    },
+    "rev-skill": {
+      "calls": 39,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 37,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 39
+    },
+    "rev2-guard": {
+      "calls": 31,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 3,
+      "cacheReadPositive": 28,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 1,
+      "cacheWritePositive": 30
+    },
+    "rev2-skill": {
+      "calls": 20,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 1,
+      "cacheReadPositive": 19,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 20
+    },
+    "rev3-guard": {
+      "calls": 30,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 28,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 30
+    },
+    "telemetry-audit": {
+      "calls": 14,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 1,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 11,
+      "cacheWriteKeyAbsent": 1,
+      "cacheWriteZero": 13,
+      "cacheWritePositive": 0
+    },
+    "trigger-acc": {
+      "calls": 4,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 2,
+      "cacheReadPositive": 2,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 0,
+      "cacheWritePositive": 4
+    },
+    "ukit-small-task-maintainer": {
+      "calls": 482,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 154,
+      "cacheReadPositive": 328,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 477,
+      "cacheWritePositive": 5
+    },
+    "ukit-vision-analyst": {
+      "calls": 42,
+      "usageAbsent": 0,
+      "cacheReadKeyAbsent": 0,
+      "cacheReadZero": 27,
+      "cacheReadPositive": 15,
+      "cacheWriteKeyAbsent": 0,
+      "cacheWriteZero": 42,
+      "cacheWritePositive": 0
+    }
+  },
+  "notes": [
+    "[OBSERVED] Absent usage/cache keys are counted as absent and are never merged into zero buckets; per-model usageAbsent + cacheReadKeyAbsent + cacheReadZero + cacheReadPositive equals calls.",
+    "[ESTIMATED] Usage values present but non-numeric or negative are treated as absent (unusable recording); rule applied uniformly.",
+    "[UNKNOWN] Provider/gateway identity is never derived from the model name (FR-013); providerSignals lists only signals present in records (id prefix shape, provider-ish top-level keys, non-core usage keys), with \"unknown\" when none.",
+    "[OBSERVED] Streaming chunks sharing a message.id collapse to the last chunk; any differing cache values among its chunks increment streamingChunkDisagreement (SPEC §10).",
+    "[OBSERVED] Cache-read ratio in this analysis is a recording statistic and is never treated as a quota-savings ratio (FR-013).",
+    "[OBSERVED] Snapshot cross-check compared 23 models; 10 mismatched on calls/cacheRead/cacheWrite totals.",
+    "[UNKNOWN] Largest-group verdicts default to UNKNOWN unless the provenance split in this JSON is decisive (see largestGroupsMethod).",
+    "[OBSERVED] Alias group deepseek-flash vs deepseek/deepseek-v4.1-flash: usage key signatures differ across alias forms."
+  ]
+}
