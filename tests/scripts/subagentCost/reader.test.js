@@ -17,6 +17,19 @@ describe('loadCorpus', () => {
       expect(corpus.agents).toHaveLength(3);
       expect(corpus.calls).toHaveLength(6);
       expect(corpus.calls.reduce((sum, call) => sum + call.input, 0)).toBe(66);
+      expect(corpus.calls.map(({ id, depth }) => ({ id, depth }))).toEqual([
+        { id: 'parent-message-1', depth: 0 },
+        { id: 'main-after-1', depth: 0 },
+        { id: 'parent-message-2', depth: 0 },
+        { id: 'sub-agent-plan', depth: 1 },
+        { id: 'sub-agent-review', depth: 1 },
+        { id: 'sub-agent-plan-2', depth: 1 },
+      ]);
+      for (const call of corpus.calls) {
+        expect(call).toHaveProperty('depth');
+        expect(call).not.toHaveProperty('_depth');
+        expect(call).not.toHaveProperty('_dedupeKey');
+      }
       expect(corpus.agents.map(({ agentType, turnId, depth }) => ({ agentType, turnId, depth }))).toEqual([
         { agentType: 'planner', turnId: `${path.basename(root)}#1`, depth: 1 },
         { agentType: 'reviewer', turnId: `${path.basename(root)}#1`, depth: 1 },

@@ -104,8 +104,8 @@ function makeCall(record, sessionId, agentId, agentType, depth, ts, priorTs) {
     cacheWrite,
     output,
     zero: input === 0 && cacheRead === 0 && cacheWrite === 0 && output === 0,
+    depth,
     _dedupeKey: key == null ? null : String(key),
-    _depth: depth,
   };
 }
 
@@ -315,7 +315,6 @@ export async function loadCorpus(root, { since = null, until = null } = {}) {
     (untilMs == null || (call.ts != null && call.ts <= untilMs)));
   for (const call of filteredCalls) {
     delete call._dedupeKey;
-    delete call._depth;
   }
   return { calls: filteredCalls, turns, agents, stats };
 }
