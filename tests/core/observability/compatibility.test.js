@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
-import { SCHEMA_VERSION } from '../../../src/core/observability/schema/constants.js';
-import { SEMANTIC_REGISTRY, REASON_CODES } from '../../../src/core/observability/schema/registry.js';
+import { SCHEMA_VERSION, USAGE_CATEGORIES_FIELD } from '../../../src/core/observability/schema/constants.js';
+import { SEMANTIC_REGISTRY, REASON_CODES, PAYLOAD_EXTENSIONS } from '../../../src/core/observability/schema/registry.js';
 import {
   checkRegistryCompatibility,
   checkReaderTolerance,
@@ -113,6 +113,30 @@ describe('checkRegistryCompatibility — registry lifecycle', () => {
   it('passes the frozen v1 registries against themselves', () => {
     expect(checkRegistryCompatibility(SEMANTIC_REGISTRY, SEMANTIC_REGISTRY)).toEqual({ ok: true, violations: [] });
     expect(checkRegistryCompatibility(REASON_CODES, REASON_CODES)).toEqual({ ok: true, violations: [] });
+  });
+});
+
+describe('schema v1.3 payload extensions — usage_categories (C98 FR-02)', () => {
+  it('case 7 — registry stays compatible and PAYLOAD_EXTENSIONS is additive + frozen', () => {
+    const prev = structuredClone(SEMANTIC_REGISTRY);
+    expect(checkRegistryCompatibility(prev, SEMANTIC_REGISTRY)).toEqual({ ok: true, violations: [] });
+
+    expect(Object.isFrozen(PAYLOAD_EXTENSIONS)).toBe(true);
+    expect(Object.keys(PAYLOAD_EXTENSIONS)).toEqual(['model.completed', 'model.failed']);
+    for (const name of Object.keys(PAYLOAD_EXTENSIONS)) {
+      expect(Object.keys(PAYLOAD_EXTENSIONS[name])).toEqual([USAGE_CATEGORIES_FIELD]);
+      expect(PAYLOAD_EXTENSIONS[name][USAGE_CATEGORIES_FIELD].introduced_version).toBe('1.3');
+      expect(typeof PAYLOAD_EXTENSIONS[name][USAGE_CATEGORIES_FIELD].definition).toBe('string');
+    }
+    expect(SCHEMA_VERSION).toBe(1);
+  });
+
+  it('a v1 model.completed record without the field still validates (additive)', () => {
+    const record = baseRecord({
+      semantic_name: 'model.completed',
+      payload: { operation: 'model.call', duration_ms: 42, resource: { value: 10, source: 'PROVIDER' } },
+    });
+    expect(validateSemanticRecord(record).ok).toBe(true);
   });
 });
 

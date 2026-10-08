@@ -25,6 +25,8 @@ import {
   IMPORTANCE_LEVELS,
   RESOURCE_SOURCES,
   CONFIDENCE_TYPES,
+  USAGE_CATEGORY_KEYS,
+  USAGE_CATEGORIES_FIELD,
 } from './constants.js';
 import { SEMANTIC_REGISTRY, REASON_CODES } from './registry.js';
 
@@ -100,7 +102,48 @@ function validateOrigin(record, errors) {
   }
 }
 
-function validatePayload(payload, errors) {
+// Schema v1.3 additive payload extension (SPEC §5 FR-02): typed per-category
+// token usage on model.completed|failed. Additive — records without the
+// field validate exactly as before; an absent category reads as unknown.
+function validateUsageCategories(payload, semanticName, errors) {
+  const categories = payload[USAGE_CATEGORIES_FIELD];
+  if (categories === undefined || categories === null) return;
+
+  if (semanticName !== 'model.completed' && semanticName !== 'model.failed') {
+    errors.push(`payload.${USAGE_CATEGORIES_FIELD} is only valid on model.completed|model.failed`);
+    return;
+  }
+  if (!isPlainObject(categories)) {
+    errors.push(`payload.${USAGE_CATEGORIES_FIELD} must be an object keyed by usage category`);
+    return;
+  }
+  for (const [key, category] of Object.entries(categories)) {
+    if (!USAGE_CATEGORY_KEYS.includes(key)) {
+      errors.push(`payload.${USAGE_CATEGORIES_FIELD}.${key} is not a known usage category (allowed: ${USAGE_CATEGORY_KEYS.join('|')})`);
+      continue;
+    }
+    if (!isPlainObject(category)) {
+      errors.push(`payload.${USAGE_CATEGORIES_FIELD}.${key} must be an object {value, source}`);
+      continue;
+    }
+    if (!RESOURCE_SOURCES.includes(category.source)) {
+      errors.push(`payload.${USAGE_CATEGORIES_FIELD}.${key}.source must be one of ${RESOURCE_SOURCES.join('|')} (got ${JSON.stringify(category.source)})`);
+    }
+    const { value } = category;
+    if (value === null) {
+      if (category.source !== 'UNKNOWN') {
+        errors.push(`payload.${USAGE_CATEGORIES_FIELD}.${key}.value must be null only when source is UNKNOWN`);
+      }
+    } else if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+      errors.push(`payload.${USAGE_CATEGORIES_FIELD}.${key}.value must be a finite integer >= 0 or null`);
+    } else if (category.source === 'UNKNOWN') {
+      errors.push(`payload.${USAGE_CATEGORIES_FIELD}.${key}.value must be null when source is UNKNOWN — unknown is never 0`);
+    }
+  }
+}
+
+function validatePayload(payload, semanticName, errors) {
+  validateUsageCategories(payload, semanticName, errors);
   if (payload.resource !== undefined && payload.resource !== null) {
     const resource = payload.resource;
     if (!isPlainObject(resource)) {
@@ -264,7 +307,7 @@ export function validateSemanticRecord(record, context) {
   if (!isPlainObject(record.payload)) {
     errors.push('payload must be an object');
   } else {
-    validatePayload(record.payload, errors);
+    validatePayload(record.payload, record.semantic_name, errors);
   }
 
   if (RECORD_TYPES.includes(record.record_type)) {

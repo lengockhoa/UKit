@@ -16,6 +16,7 @@ import { PRIVACY_CLASSES } from './constants.js';
 const V1 = '1';
 const V1_1 = '1.1';
 const V1_2 = '1.2';
+const V1_3 = '1.3';
 
 export const SEMANTIC_REGISTRY = Object.freeze({
   'execution.started': {
@@ -387,3 +388,22 @@ for (const [name, entry] of Object.entries(SEMANTIC_REGISTRY)) {
     throw new Error(`semantic registry entry ${name} has unknown privacy_class ${entry.privacy_class}`);
   }
 }
+
+// Schema v1.3 additive payload extensions (TASK-C98-002, SPEC §5 FR-02).
+// The semantic registry is append-only and model.completed|failed cannot be
+// re-defined in place, so the typed per-category usage field is versioned
+// here instead: a record either carries usage_categories (validated per
+// FR-02) or not — absence reads as unknown, never 0.
+const USAGE_CATEGORIES_EXTENSION = Object.freeze({
+  introduced_version: V1_3,
+  definition:
+    'Typed per-category token usage: five optional {value, source} resources '
+    + '(fresh_input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, reasoning_tokens); '
+    + 'value is a non-negative finite integer or null; null only with source UNKNOWN — '
+    + 'an absent category or UNKNOWN stays unknown, never 0.',
+});
+
+export const PAYLOAD_EXTENSIONS = Object.freeze({
+  'model.completed': Object.freeze({ usage_categories: USAGE_CATEGORIES_EXTENSION }),
+  'model.failed': Object.freeze({ usage_categories: USAGE_CATEGORIES_EXTENSION }),
+});

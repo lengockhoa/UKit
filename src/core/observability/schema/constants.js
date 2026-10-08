@@ -61,6 +61,19 @@ export const IMPORTANCE_LEVELS = Object.freeze(['low', 'normal', 'high', 'critic
 // never 0.
 export const RESOURCE_SOURCES = Object.freeze(['PROVIDER', 'LOCAL_TOKENIZER', 'ESTIMATED', 'UNKNOWN']);
 
+// Schema v1.3 additive payload extension (C98 FR-02): typed per-category
+// token resources on model.completed|failed. Closed key set; an absent
+// category reads as unknown — never 0.
+export const USAGE_CATEGORY_KEYS = Object.freeze([
+  'fresh_input_tokens',
+  'cache_read_tokens',
+  'cache_write_tokens',
+  'output_tokens',
+  'reasoning_tokens',
+]);
+
+export const USAGE_CATEGORIES_FIELD = 'usage_categories';
+
 // SPEC §7: confidence is always typed and never an instruction authority.
 export const CONFIDENCE_TYPES = Object.freeze([
   'HEURISTIC',

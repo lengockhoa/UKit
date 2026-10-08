@@ -12,6 +12,8 @@ import {
   RECORD_TYPES,
   RESOURCE_SOURCES,
   CONFIDENCE_TYPES,
+  USAGE_CATEGORY_KEYS,
+  USAGE_CATEGORIES_FIELD,
 } from '../../../src/core/observability/schema/constants.js';
 import { SEMANTIC_REGISTRY, REASON_CODES } from '../../../src/core/observability/schema/registry.js';
 import { validateSemanticRecord } from '../../../src/core/observability/schema/validate.js';
@@ -394,6 +396,96 @@ describe('semantic schema validation', () => {
     const result = validateSemanticRecord(baseRecord({ wall_time_utc: 'Jan 1, 2026' }));
     expect(result.ok).toBe(false);
     expect(result.errors.join(' ')).toMatch(/wall_time_utc/);
+  });
+});
+
+describe('usage_categories (C98 FR-02)', () => {
+  // Synthetic schema-contract fixtures: no production producer emits this
+  // field yet — these pin the validator contract, not producer behavior.
+  const allFiveProvider = () =>
+    Object.fromEntries(USAGE_CATEGORY_KEYS.map((key) => [key, { value: 120, source: 'PROVIDER' }]));
+
+  function modelRecord(payloadOverrides = {}, overrides = {}) {
+    return baseRecord({
+      semantic_name: 'model.completed',
+      payload: { operation: 'model.call', duration_ms: 1200, ...payloadOverrides },
+      ...overrides,
+    });
+  }
+
+  it('exports frozen USAGE_CATEGORY_KEYS in FR-02 order plus USAGE_CATEGORIES_FIELD; SCHEMA_VERSION stays 1', () => {
+    expect(USAGE_CATEGORY_KEYS).toEqual([
+      'fresh_input_tokens',
+      'cache_read_tokens',
+      'cache_write_tokens',
+      'output_tokens',
+      'reasoning_tokens',
+    ]);
+    expect(Object.isFrozen(USAGE_CATEGORY_KEYS)).toBe(true);
+    expect(USAGE_CATEGORIES_FIELD).toBe('usage_categories');
+    expect(SCHEMA_VERSION).toBe(1);
+  });
+
+  it('case 1 — accepts model.completed|failed with all five PROVIDER categories', () => {
+    for (const semantic_name of ['model.completed', 'model.failed']) {
+      const result = validateSemanticRecord(modelRecord({ usage_categories: allFiveProvider() }, { semantic_name }));
+      expect(result.errors, `${semantic_name}: ${result.errors.join('; ')}`).toEqual([]);
+      expect(result.ok, semantic_name).toBe(true);
+    }
+  });
+
+  it('case 2 — accepts partial categories: UNKNOWN null plus provider-reported 0', () => {
+    const result = validateSemanticRecord(
+      modelRecord({
+        usage_categories: {
+          output_tokens: { value: 0, source: 'PROVIDER' },
+          fresh_input_tokens: { value: null, source: 'UNKNOWN' },
+        },
+      }),
+    );
+    expect(result.errors).toEqual([]);
+    expect(result.ok).toBe(true);
+  });
+
+  it('case 3 — rejects a numeric value with source UNKNOWN (unknown is never 0)', () => {
+    const result = validateSemanticRecord(
+      modelRecord({ usage_categories: { output_tokens: { value: 5, source: 'UNKNOWN' } } }),
+    );
+    expect(result.ok).toBe(false);
+    const joined = result.errors.join(' ');
+    expect(joined).toContain('output_tokens');
+    expect(joined).toContain('UNKNOWN');
+  });
+
+  it('case 4 — rejects unknown category keys and names the offending key', () => {
+    for (const key of ['total_tokens', 'token']) {
+      const result = validateSemanticRecord(
+        modelRecord({ usage_categories: { [key]: { value: 1, source: 'PROVIDER' } } }),
+      );
+      expect(result.ok, `key ${key} must reject`).toBe(false);
+      expect(result.errors.join(' '), `key ${key} must be named`).toContain(`usage_categories.${key}`);
+    }
+  });
+
+  it('case 5 — rejects negative, fractional, string and NaN values with PROVIDER source', () => {
+    for (const value of [-1, 1.5, '7', Number.NaN]) {
+      const result = validateSemanticRecord(
+        modelRecord({ usage_categories: { output_tokens: { value, source: 'PROVIDER' } } }),
+      );
+      expect(result.ok, `value ${String(value)} must reject`).toBe(false);
+    }
+  });
+
+  it('case 6 — rejects usage_categories on tool.completed with the semantic-gate message', () => {
+    const result = validateSemanticRecord(
+      modelRecord({ usage_categories: allFiveProvider() }, { semantic_name: 'tool.completed', privacy_class: 'sensitive' }),
+    );
+    expect(result.ok).toBe(false);
+    expect(result.errors).toContain('payload.usage_categories is only valid on model.completed|model.failed');
+  });
+
+  it('absent usage_categories leaves records validating exactly as before (additive)', () => {
+    expect(validateSemanticRecord(modelRecord()).ok).toBe(true);
   });
 });
 
