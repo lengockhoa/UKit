@@ -7,8 +7,12 @@
 //   - already bootstrapped            → no-op
 //   - missing prerequisites           → run `ukit install` once, re-check
 //   - not a linked worktree           → refuse (the primary checkout's .claude/ is the maintainer runtime)
+// `ukit install` writes the install flavour of root CLAUDE.md/AGENTS.md, but those files are
+// gitignored *render outputs* of template_project/instructions (docs:render). The preflight
+// re-renders them when they drift — never a tracked render target, which is only reported.
 // It copies nothing from another checkout (no sessions, secrets, handoff state) and does not
-// link node_modules — run `yarn install` in the worktree.
+// link node_modules — run `yarn install` in the worktree (a symlinked node_modules is warned:
+// realpath-sensitive hooks resolve it outside the project and misjudge delete targets).
 //
 // Usage: node scripts/dev/worktree-preflight.mjs [--root <dir>] [--check] [--json]
 // Exit:  0 ready · 1 prerequisites missing (--check, or bootstrap failed) · 2 refused
@@ -40,13 +44,25 @@ export function isLinkedWorktree(root) {
   return Boolean(gitDir && common && path.resolve(gitDir) !== path.resolve(common));
 }
 
+function isTracked(root, rel) {
+  return spawnSync('git', ['ls-files', '--error-unmatch', '--', rel], { cwd: root, stdio: 'ignore' }).status === 0;
+}
+
+const RENDER_CLI = 'scripts/docs/render-instructions.mjs';
+
+// → rel paths whose rendered bytes differ from disk (`DRIFT <target>` lines of --check).
+export function renderDrift(root) {
+  const res = spawnSync(process.execPath, [path.join(root, RENDER_CLI), '--check'], { cwd: root, encoding: 'utf8' });
+  return `${res.stdout || ''}`.split('\n').map((l) => l.match(/^DRIFT (.+)$/)?.[1]).filter(Boolean);
+}
+
 export function missingPrerequisites(root) {
   return PREREQUISITES.filter((rel) => !fs.existsSync(path.join(root, rel)));
 }
 
 export function preflight({ root, check = false } = {}) {
   const projectRoot = fs.realpathSync(root);
-  const result = { root: projectRoot, ok: false, bootstrapped: false, missing: [], home: null, error: null };
+  const result = { root: projectRoot, ok: false, bootstrapped: false, missing: [], rendered: [], warnings: [], home: null, error: null };
 
   if (!fs.existsSync(path.join(projectRoot, 'bin/ukit'))) {
     return { ...result, exitCode: 2, error: `not a UKit checkout (no bin/ukit): ${projectRoot}` };
@@ -56,28 +72,47 @@ export function preflight({ root, check = false } = {}) {
   }
 
   result.missing = missingPrerequisites(projectRoot);
-  if (result.missing.length === 0) return { ...result, ok: true, exitCode: 0 };
-  if (check) return { ...result, exitCode: 1 };
+  if (result.missing.length > 0) {
+    if (check) return { ...result, exitCode: 1 };
+    if (result.missing.includes('node_modules')) {
+      return { ...result, exitCode: 1, error: 'node_modules missing — run `yarn install` in the worktree first (not linked from another checkout)' };
+    }
 
-  if (result.missing.includes('node_modules')) {
-    return { ...result, exitCode: 1, error: 'node_modules missing — run `yarn install` in the worktree first (not linked from another checkout)' };
+    // `ukit install` also writes user-level state (~/.ukit playbooks). Point HOME inside the
+    // worktree's ignored .cache/ so a preflight never mutates the real home or leaks from it.
+    result.home = path.join(projectRoot, '.cache/worktree-preflight-home');
+    fs.mkdirSync(result.home, { recursive: true });
+    const install = spawnSync(process.execPath, [path.join(projectRoot, 'bin/ukit'), 'install'], {
+      cwd: projectRoot,
+      encoding: 'utf8',
+      env: { ...process.env, HOME: result.home, USERPROFILE: result.home },
+      timeout: 120_000,
+    });
+    result.bootstrapped = true;
+    result.missing = missingPrerequisites(projectRoot);
+    if (install.status !== 0 || result.missing.length > 0) {
+      const tail = `${install.stdout || ''}${install.stderr || ''}`.trim().split('\n').slice(-5).join('\n');
+      return { ...result, exitCode: 1, error: `ukit install did not produce all prerequisites (exit ${install.status})\n${tail}` };
+    }
   }
 
-  // `ukit install` also writes user-level state (~/.ukit playbooks). Point HOME inside the
-  // worktree's ignored .cache/ so a preflight never mutates the real home or leaks from it.
-  result.home = path.join(projectRoot, '.cache/worktree-preflight-home');
-  fs.mkdirSync(result.home, { recursive: true });
-  const install = spawnSync(process.execPath, [path.join(projectRoot, 'bin/ukit'), 'install'], {
-    cwd: projectRoot,
-    encoding: 'utf8',
-    env: { ...process.env, HOME: result.home, USERPROFILE: result.home },
-    timeout: 120_000,
-  });
-  result.bootstrapped = true;
-  result.missing = missingPrerequisites(projectRoot);
-  if (install.status !== 0 || result.missing.length > 0) {
-    const tail = `${install.stdout || ''}${install.stderr || ''}`.trim().split('\n').slice(-5).join('\n');
-    return { ...result, exitCode: 1, error: `ukit install did not produce all prerequisites (exit ${install.status})\n${tail}` };
+  if (fs.lstatSync(path.join(projectRoot, 'node_modules')).isSymbolicLink()) {
+    result.warnings.push('node_modules is a symlink — realpath-sensitive tests (block-dangerous) fail; run `yarn install` in this worktree for a real copy');
+  }
+
+  const drift = renderDrift(projectRoot);
+  if (drift.length > 0) {
+    if (check) return { ...result, missing: drift.map((t) => `render:${t}`), exitCode: 1 };
+    const tracked = drift.filter((t) => isTracked(projectRoot, t));
+    if (tracked.length > 0) {
+      return { ...result, exitCode: 1, error: `tracked render target(s) drifted, not overwriting: ${tracked.join(', ')} — commit or revert the source edit` };
+    }
+    const write = spawnSync(process.execPath, [path.join(projectRoot, RENDER_CLI), '--write'], { cwd: projectRoot, encoding: 'utf8' });
+    const still = renderDrift(projectRoot);
+    if (write.status !== 0 || still.length > 0) {
+      return { ...result, exitCode: 1, error: `docs:render did not clear drift: ${still.join(', ') || (write.stderr || '').trim()}` };
+    }
+    result.rendered = drift;
   }
   return { ...result, ok: true, exitCode: 0 };
 }

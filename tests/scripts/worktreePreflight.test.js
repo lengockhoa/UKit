@@ -72,6 +72,43 @@ describe('worktree-preflight', () => {
     expect(fs.statSync(marker).mtimeMs).toBe(mtime);
   });
 
+  // Micro-fix #3 — root CLAUDE.md/AGENTS.md are gitignored *render outputs* (layout.yaml), but
+  // `ukit install` overwrites them with the install flavour (no Release Policy section).
+  it('leaves root CLAUDE.md/AGENTS.md render-clean (docs:render:check exits 0)', () => {
+    const check = spawnSync(process.execPath, [path.join(wt, 'scripts/docs/render-instructions.mjs'), '--check'], { cwd: wt, encoding: 'utf8' });
+    expect(check.stdout).toBe('');
+    expect(check.status).toBe(0);
+    expect(fs.readFileSync(path.join(wt, 'CLAUDE.md'), 'utf8')).toContain('## Release Policy');
+  });
+
+  it('repairs gitignored render drift left by a plain `ukit install`, and --check reports it', () => {
+    fs.appendFileSync(path.join(wt, 'CLAUDE.md'), '\nlocal drift\n');
+    const check = JSON.parse(run(wt, ['--check']).stdout);
+    expect(check.ok).toBe(false);
+    expect(check.missing).toContain('render:CLAUDE.md');
+    const fixed = JSON.parse(run(wt).stdout);
+    expect(fixed).toMatchObject({ ok: true, missing: [] });
+    expect(fixed.rendered).toContain('CLAUDE.md');
+    expect(fs.readFileSync(path.join(wt, 'CLAUDE.md'), 'utf8')).not.toContain('local drift');
+  });
+
+  it('never rewrites tracked render targets: tracked drift is reported, not overwritten', () => {
+    const tracked = path.join(wt, 'template_project/CLAUDE.md');
+    fs.appendFileSync(tracked, '\nhand edit\n');
+    const res = run(wt);
+    expect(res.status).toBe(1);
+    expect(JSON.parse(res.stdout).error).toMatch(/tracked/i);
+    expect(fs.readFileSync(tracked, 'utf8')).toContain('hand edit');
+    git(['checkout', '--', 'template_project/CLAUDE.md'], wt);
+  });
+
+  it('warns (without failing) when node_modules is a symlink — realpath-sensitive hooks misjudge it', () => {
+    expect(fs.lstatSync(path.join(wt, 'node_modules')).isSymbolicLink()).toBe(true);
+    const out = JSON.parse(run(wt).stdout);
+    expect(out.ok).toBe(true);
+    expect(out.warnings.join('\n')).toMatch(/node_modules is a symlink/);
+  });
+
   it('refuses to bootstrap the primary checkout (its .claude/ is the maintainer runtime)', () => {
     const res = run(primaryCheckout());
     expect(res.status).toBe(2);
