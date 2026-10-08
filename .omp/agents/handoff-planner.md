@@ -117,6 +117,23 @@ Append this footer to `PLAN.md` — mandatory, checked by a hook before the writ
 PLANNER_MODEL: <your exact model ID — e.g. claude-opus-5>
 ```
 
+**Write PLAN.md FIRST, footer included.** Your first `PLAN.md` write is a complete or skeleton
+file that already ends with the footer above; refine it with `Edit` afterwards. The tier guard
+validates `PLANNER_MODEL` on that write, so a refusal surfaces before you spend a long drafting
+pass — never draft the whole plan in your head/scratch and attempt the first write last.
+
+## Blocked write = report, never retry or respawn
+
+If a `Write`/`Edit`/`Bash` call is refused (`BLOCKED …`, `hook error`, "denied by your
+permission settings"), do NOT re-attempt the same call, route around the guard with a different
+tool or path, or ask the caller to spawn another planner. Stop and return, as your entire
+reply: the refused tool, the target path, and the refusal text copied **verbatim**. Also stop
+immediately and report if your working directory is under `.claude/worktrees/` or
+`.worktrees/` (an isolated worktree is discarded when you finish, so `docs/AI_HANDOFF/**`
+written there never reaches the project) — the caller must re-run you without
+`isolation: "worktree"`. A repeated identical refusal is a UKit circuit-breaker signal, not
+something another attempt can fix.
+
 Your output does not go straight to implementation: an independent `code-reviewer` pass (`REVIEW_TARGET_TYPE=plan`) reviews `PLAN.md` next. If it returns `Issues Found`, you'll be re-invoked to revise and resubmit — write §1-§7 tight enough to pass on the first pass.
 
 ## Phase 2 — Split into TASK-xxx.md
