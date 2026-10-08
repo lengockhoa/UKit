@@ -4,8 +4,8 @@ Cycle: C100 — sub-agent cost validation (analysis only); C99/C98/C97 closed (r
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-C100-001 | Usage-field provenance, model/provider/gateway cache-accounting extractor (Task A, SWE-2 family, DeepSeek) | - | M | ready | - | - | tasks/TASK-C100-001.md |
-| TASK-C100-002 | Execution trees (Top 20 + 127-agent case) and Top-20 agent lifetime profiles | - | L | ready | - | - | tasks/TASK-C100-002.md |
+| TASK-C100-001 | Usage-field provenance, model/provider/gateway cache-accounting extractor (Task A, SWE-2 family, DeepSeek) | - | M | pending_review | - | - | tasks/TASK-C100-001.md |
+| TASK-C100-002 | Execution trees (Top 20 + 127-agent case) and Top-20 agent lifetime profiles | - | L | pending_review | - | - | tasks/TASK-C100-002.md |
 | TASK-C100-003 | feature-implementer cost attribution (Task C) | - | M | ready | - | - | tasks/TASK-C100-003.md |
 | TASK-C100-004 | Report fragment A+D: cache-accounting trace, model/provider confidence matrix, telemetry gaps (depends TASK-C100-001) | - | M | ready | - | - | tasks/TASK-C100-004.md |
 | TASK-C100-005 | Report fragment B+C: fan-out findings, root cause, productive vs avoidable (depends TASK-C100-002, TASK-C100-003) | - | L | ready | - | - | tasks/TASK-C100-005.md |
