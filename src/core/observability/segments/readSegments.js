@@ -3,7 +3,7 @@
  *
  * Typed reader over the append-only JSONL segment store.
  *
- *   readSegments(root, { fromInclusive?, limit?, ioTimeoutMs?, zlib? })
+ *   readSegments(root, { fromInclusive?, limit?, ioTimeoutMs?, zlib?, readOnly? })
  *     → AsyncIterable<record> with attached:
  *         .coverage → { expired_segments, quarantined_segments, corrupt_lines,
  *                       partial_tail_bytes, cursor_missed, degraded[] }
@@ -26,6 +26,14 @@
  * A partial tail row in the active segment (hard-kill artifact) is skipped
  * and counted, never parsed. Symlinked or foreign-named files are never
  * followed or read.
+ *
+ * Read-only mode (`readOnly: true`, strict boolean): the reader never mutates
+ * the store — corrupt sealed segments (checksum mismatch, missing meta, failed
+ * decode) are skipped and reported with `checksum_mismatch_unquarantined` /
+ * `decode_failed_unquarantined` degraded entries plus a
+ * `coverage.unquarantined_segments` counter (that key exists only in
+ * read-only mode) instead of being quarantined. Non-boolean values are
+ * treated as false. Default mode is unchanged and still quarantines.
  */
 
 import fs from 'node:fs';
@@ -49,6 +57,9 @@ export function readSegments(root, opts = {}) {
   const timeoutMs = Number.isFinite(opts.ioTimeoutMs) ? opts.ioTimeoutMs : DEFAULT_IO_TIMEOUT_MS;
   const fromInclusive = typeof opts.fromInclusive === 'string' ? opts.fromInclusive : null;
   const limit = Number.isInteger(opts.limit) && opts.limit >= 0 ? opts.limit : null;
+  // Strict boolean gate: truthy non-boolean values ('yes', 1) must NOT enable
+  // read-only mode — the caller opted into quarantine-free reads explicitly.
+  const readOnly = opts.readOnly === true;
 
   const coverage = {
     expired_segments: 0,
@@ -58,6 +69,7 @@ export function readSegments(root, opts = {}) {
     cursor_missed: false,
     degraded: [],
   };
+  if (readOnly) coverage.unquarantined_segments = 0;
   const degrade = (reason, file) => {
     coverage.degraded.push({ reason, file });
   };
@@ -123,6 +135,11 @@ export function readSegments(root, opts = {}) {
       const checksumOk =
         meta && typeof meta.checksum === 'string' && meta.checksum === sha256Buffer(buf);
       if (!checksumOk) {
+        if (readOnly) {
+          coverage.unquarantined_segments += 1;
+          degrade('checksum_mismatch_unquarantined', seg.name);
+          continue;
+        }
         const q = await quarantineSegment(resolved.root, seg.name, 'checksum_mismatch', {
           ioTimeoutMs: timeoutMs,
         });
@@ -150,6 +167,11 @@ export function readSegments(root, opts = {}) {
         if (decoded === null || decoded.length === 0) {
           // Stored bytes verified but not a valid/non-empty zstd stream →
           // corrupt like a bad .jsonl: quarantine, never falsify rows.
+          if (readOnly) {
+            coverage.unquarantined_segments += 1;
+            degrade('decode_failed_unquarantined', seg.name);
+            continue;
+          }
           const q = await quarantineSegment(resolved.root, seg.name, 'decode_failed', {
             ioTimeoutMs: timeoutMs,
           });

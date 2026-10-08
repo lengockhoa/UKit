@@ -333,6 +333,130 @@ describe('segment store — integrity, recovery, rotation, hard caps', () => {
   });
 });
 
+describe('readSegments readOnly (C98 FR-01)', () => {
+  const SMALL = { ...BIG, maxSegmentBytes: recordBytes(rec(1)) };
+
+  async function sealedFixture() {
+    const root = tmp();
+    await appendRecord(root, rec(1), SMALL);
+    await appendRecord(root, rec(2), SMALL);
+    return { root, name: sealedNames(root)[0] };
+  }
+
+  function snapshotFiles(root) {
+    const files = [];
+    const visit = (dir) => {
+      for (const name of fs.readdirSync(dir).sort()) {
+        const file = path.join(dir, name);
+        const stat = fs.statSync(file);
+        if (stat.isDirectory()) visit(file);
+        else files.push({ path: path.relative(root, file), sha256: crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'), mtimeMs: stat.mtimeMs });
+      }
+    };
+    visit(root);
+    return files;
+  }
+
+  it('serves valid sealed and active segments with no unquarantined segments', async () => {
+    const root = tmp();
+    const first = rec(1);
+    const second = rec(2);
+    const small = { ...BIG, maxSegmentBytes: recordBytes(first) };
+    await appendRecord(root, first, small);
+    await appendRecord(root, second, small);
+
+    const normal = await collect(root);
+    const readOnly = await collect(root, { readOnly: true });
+    expect(readOnly.records.map((r) => r.record_id)).toEqual(normal.records.map((r) => r.record_id));
+    expect(readOnly.coverage.unquarantined_segments).toBe(0);
+    expect(readOnly.ok).toBe(true);
+  });
+
+  it('skips checksum-mismatched segments without quarantining them', async () => {
+    const { root, name } = await sealedFixture();
+    const segPath = path.join(root, name);
+    const bytes = fs.readFileSync(segPath);
+    bytes[10] ^= 1;
+    fs.writeFileSync(segPath, bytes);
+
+    const { records, coverage } = await collect(root, { readOnly: true });
+    expect(records.map((r) => r.sequence)).toEqual([2]);
+    expect(coverage.degraded).toContainEqual({ reason: 'checksum_mismatch_unquarantined', file: name });
+    expect(coverage.unquarantined_segments).toBe(1);
+    expect(coverage.quarantined_segments).toBe(0);
+  });
+
+  it('leaves every file unchanged for corrupt and missing-meta segments', async () => {
+    const root = tmp();
+    const small = { ...BIG, maxSegmentBytes: recordBytes(rec(1)) };
+    for (let i = 1; i <= 3; i++) await appendRecord(root, rec(i), small);
+    const names = sealedNames(root);
+    expect(names).toHaveLength(2);
+    const corruptPath = path.join(root, names[0]);
+    const bytes = fs.readFileSync(corruptPath);
+    bytes[10] ^= 1;
+    fs.writeFileSync(corruptPath, bytes);
+    fs.unlinkSync(metaPathFor(path.join(root, names[1])));
+    const before = snapshotFiles(root);
+
+    const { coverage } = await collect(root, { readOnly: true });
+
+    expect(snapshotFiles(root)).toEqual(before);
+    expect(fs.existsSync(path.join(root, 'quarantine'))).toBe(false);
+    expect(coverage.unquarantined_segments).toBe(2);
+  });
+
+  it.skipIf(!zstdAvailable())('skips a zstd segment whose verified bytes fail decoding', async () => {
+    const root = tmp();
+    const small = { ...BIG, maxSegmentBytes: recordBytes(rec(1)) };
+    await appendRecord(root, rec(1), small);
+    await appendRecord(root, rec(2), small);
+    const name = sealedNames(root).find((entry) => entry.endsWith('.zst'));
+    expect(name).toBeTruthy();
+    const segPath = path.join(root, name);
+    const invalidBytes = Buffer.from('not a zstd stream');
+    fs.writeFileSync(segPath, invalidBytes);
+    const metaPath = metaPathFor(segPath);
+    const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    meta.checksum = `sha256:${crypto.createHash('sha256').update(invalidBytes).digest('hex')}`;
+    fs.writeFileSync(metaPath, JSON.stringify(meta));
+
+    const { records, coverage } = await collect(root, { readOnly: true });
+    expect(records.map((r) => r.sequence)).toEqual([2]);
+    expect(coverage.degraded).toContainEqual({ reason: 'decode_failed_unquarantined', file: name });
+    expect(coverage.unquarantined_segments).toBe(1);
+    expect(fs.existsSync(segPath)).toBe(true);
+    expect(fs.existsSync(path.join(root, 'quarantine'))).toBe(false);
+  });
+
+  it('keeps default-mode quarantine behavior and coverage shape', async () => {
+    const { root, name } = await sealedFixture();
+    const segPath = path.join(root, name);
+    const bytes = fs.readFileSync(segPath);
+    bytes[10] ^= 1;
+    fs.writeFileSync(segPath, bytes);
+
+    const { coverage } = await collect(root);
+    expect(coverage.quarantined_segments).toBe(1);
+    expect(Object.hasOwn(coverage, 'unquarantined_segments')).toBe(false);
+    expect(fs.existsSync(segPath)).toBe(false);
+    expect(fs.existsSync(path.join(root, 'quarantine', name))).toBe(true);
+  });
+
+  it.each(['yes', 1])('treats readOnly %j as false', async (readOnly) => {
+    const { root, name } = await sealedFixture();
+    const segPath = path.join(root, name);
+    const bytes = fs.readFileSync(segPath);
+    bytes[10] ^= 1;
+    fs.writeFileSync(segPath, bytes);
+
+    const { coverage } = await collect(root, { readOnly });
+    expect(coverage.quarantined_segments).toBe(1);
+    expect(Object.hasOwn(coverage, 'unquarantined_segments')).toBe(false);
+    expect(fs.existsSync(segPath)).toBe(false);
+  });
+});
+
 describe('sealed-segment .zst compression (TASK-003)', () => {
   const SMALL = { ...BIG, maxSegmentBytes: 1024 };
 
