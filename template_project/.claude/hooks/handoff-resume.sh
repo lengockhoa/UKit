@@ -103,7 +103,7 @@ setTimeout(() => {
 }, HOOK_DEADLINE_MS).unref();
 
 const projectRoot = process.env.PROJECT_ROOT;
-const runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');
+let runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');
 const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
 const intentPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'handoff-intent.mjs');
 
@@ -168,6 +168,17 @@ async function emitOrdinaryResume(payload, source) {
     }
   })();
   const source = typeof payload.source === 'string' ? payload.source : 'startup';
+
+  // Worktree scoping: the host pins CLAUDE_PROJECT_DIR to the primary checkout, so a
+  // session in an independent linked worktree must not be handed the primary's
+  // cursor. Only a git-verified worktree of this repo re-scopes the cursor; any
+  // failure keeps the primary path.
+  try {
+    const mod = await import(pathToFileURL(intentPath).href);
+    if (typeof mod.resolveHandoffRunRoot === 'function') {
+      runPath = path.join(mod.resolveHandoffRunRoot(projectRoot, payload.cwd), 'docs', 'AI_HANDOFF', 'RUN.md');
+    }
+  } catch {}
 
   let text;
   try {
