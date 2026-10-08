@@ -1,8 +1,9 @@
 # Active Handoff Cycle
 
-Cycle: C99   Date: 2026-10-08   Base: main
-Goal: Measure sub-agent token/cost from real Claude Code transcripts (analyzer script + docs/analysis/SUBAGENT-COST-AUDIT.md); measurement only, no optimization.
+Cycle: C100   Date: 2026-10-08   Base: main
+Goal: Validate C99 sub-agent cost findings (DeepSeek cache accounting, 127-agent fan-out, feature-implementer attribution, telemetry linkage, Agent Lifetime Economics); deliver docs/analysis/SUBAGENT-COST-C100-VALIDATION.md. Analysis only.
 Spec: docs/AI_HANDOFF/SPEC.md
-Tasks: 6 total (TASK-C99-001..006)
-Status: done — C99 closed (archived to archive/cycle-99)
+Tasks: 11 total (TASK-C100-001..011)
+Status: planning_done — ready for executor
 MaxParallelAgents: 2
+Command: handoff-fullstack
