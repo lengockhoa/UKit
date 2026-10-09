@@ -336,7 +336,7 @@ describe('interruption, hooks, safety, progress', () => {
   it('16f terminal outcome contract: CONTINUE -> BLOCKED_AND_STOP; PAUSED -> WAIT_FOR_APPROVAL; clean -> COMPLETE_AND_STOP', async () => {
     await setup({ ledger: BLOCKING_LEDGER, routing: { mutationOrder: true } });
     const first = await stop();
-    expect(first.terminalOutcome).toBe('CONTINUE_APPROVED_WORK');
+    expect(first.terminalOutcome).toBe('CONTINUE_REQUIRED');
     const stops = await until(8);
     expect(stops.at(-1).terminalOutcome).toBe('BLOCKED_AND_STOP');
     expect(stops.at(-1).decision).toBeFalsy(); // released, but not approval
@@ -346,6 +346,24 @@ describe('interruption, hooks, safety, progress', () => {
     fs.unlinkSync(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'));
     await setup({ ledger: '' });
     expect((await stop()).terminalOutcome).toBe('COMPLETE_AND_STOP');
+  });
+
+  it('16g rapid duplicate Stop (<2 s) emits nothing: never COMPLETE, no new block, no loop state churn', async () => {
+    await setup({ ledger: BLOCKING_LEDGER, routing: { mutationOrder: true } });
+    const payload = { hook_event_name: 'Stop', session_id: 'sess-dup' };
+    const call = (now, extra = {}) => coordinator.runStopCoordinator({ projectRoot: sandbox, payload: { ...payload, ...extra }, rawInput: '{}', now });
+    const t0 = (clock += 10_000);
+    const first = await call(t0);
+    expect(first.merged.decision).toBe('block');
+    const dup = await call(t0 + 500);
+    expect(dup.merged).toBeNull(); // skipped: no decision and no terminalOutcome label at all
+    expect(dup.skip).toMatch(/duplicate Stop/);
+    const dupActive = await call(t0 + 900, { stop_hook_active: true });
+    expect(dupActive.merged).toBeNull();
+    expect(loopState().sessions['sess-dup']['Stop|completion-gate'].attemptCount).toBe(1); // dedupe does not burn the budget
+    const later = await call(t0 + 5_000, { stop_hook_active: true });
+    expect(later.merged.decision).toBeFalsy(); // outside the window stop_hook_active is honored
+    expect(later.merged.terminalOutcome).toBe('BLOCKED_AND_STOP');
   });
 
   it('16d eviction cannot re-arm a released loop (session and cause caps)', async () => {

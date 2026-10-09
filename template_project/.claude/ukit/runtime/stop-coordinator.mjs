@@ -1322,7 +1322,8 @@ export async function runStopCoordinator({
 
   // Termination contract (label only; no new hook, no LLM): every coordinated stop ends in one
   // outcome. A loop-breaker release is BLOCKED_AND_STOP, never approval; a PAUSED run waits.
-  merged.terminalOutcome = merged.decision === 'block' ? 'CONTINUE_APPROVED_WORK'
+  // Advisory label only (nothing consumes it); a gate block approves nothing.
+  merged.terminalOutcome = merged.decision === 'block' ? 'CONTINUE_REQUIRED'
     : merged.loopBreak === true ? 'BLOCKED_AND_STOP'
     : handoff?.waitForApproval === true ? 'WAIT_FOR_APPROVAL' : 'COMPLETE_AND_STOP';
 
