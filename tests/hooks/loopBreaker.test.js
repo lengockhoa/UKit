@@ -216,12 +216,121 @@ describe('interruption, hooks, safety, progress', () => {
     expect(m).not.toHaveProperty('wasted_llm_calls');
   });
 
-  it('16 terminal decision does not start a new stop cycle; fresh budget afterwards', async () => {
+  it('16 terminal release is durable: later same-cause stops stay released, no new cycle', async () => {
     await setup({ ledger: BLOCKING_LEDGER });
     const stops = await until(8);
     expect(stops.at(-1).decision).toBeFalsy();
-    const next = await stop(); // a later, separate stop starts a fresh bounded budget
-    expect(next.decision).toBe('block');
+    for (let i = 0; i < 6; i += 1) {
+      const next = await stop();
+      expect(next.decision).toBeFalsy();
+      expect(next.loopBreak).toBe(true);
+      expect(next.systemMessage).toMatch(/NOT approval/);
+    }
+    expect(metrics().loop_break_count).toBe(1);
+  });
+
+  it('16b terminal state survives restart/compact and a 30+ minute gap (no time re-arm)', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    await until(8);
+    clock += 3 * 60 * 60_000;
+    const dir = path.join(sandbox, '.claude', 'ukit', 'runtime');
+    coordinator = await import(`${pathToFileURL(path.join(dir, 'stop-coordinator.mjs')).href}?restart=${Math.random()}`);
+    expect((await stop()).loopBreak).toBe(true);
+  });
+
+  it('16c slow loop (one block per 40 min) is still bounded', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    let released = false;
+    for (let i = 0; i < 8 && !released; i += 1) {
+      clock += 40 * 60_000;
+      released = !(await stop()).decision;
+    }
+    expect(released).toBe(true);
+    clock += 40 * 60_000;
+    expect((await stop()).loopBreak).toBe(true);
+  });
+
+  it('18 unrelated edits, telemetry/log writes and hook self-state are not progress', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    await until(8);
+    for (let i = 0; i < 4; i += 1) {
+      fs.writeFileSync(path.join(sandbox, `unrelated-${i}.txt`), `x${i}`);
+      fs.mkdirSync(path.join(sandbox, 'logs'), { recursive: true });
+      fs.appendFileSync(path.join(sandbox, 'logs', 'telemetry.log'), `line ${i}\n`);
+      fs.writeFileSync(path.join(sandbox, '.ukit', 'storage', 'self.json'), String(i));
+      expect((await stop()).loopBreak).toBe(true);
+    }
+  });
+
+  it('19 same blocker with different reason text is the same cause', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    await until(8);
+    const dir = path.join(sandbox, '.claude', 'ukit', 'runtime');
+    fs.writeFileSync(path.join(dir, 'execution-ledger.mjs'), BLOCKING_LEDGER.replace('missing write-evidence.', 'missing write-evidence for "foo.js" (attempt 9) at /tmp/x.js'));
+    expect((await stop()).loopBreak).toBe(true);
+  });
+
+  it('20 new banked task evidence re-arms; cursor change re-arms; then bounded again', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    await until(8);
+    const lf = path.join(sandbox, '.ukit', 'storage', 'cache', 'exec-ledger', 'sess-1.json');
+    fs.mkdirSync(path.dirname(lf), { recursive: true });
+    fs.writeFileSync(lf, JSON.stringify({ updatedAt: 1, receipts: [1], bankedWrites: {}, bankedVerifications: {} }));
+    expect((await stop()).loopBreak).toBe(true); // non-banked ledger churn is not progress
+    fs.writeFileSync(lf, JSON.stringify({ bankedWrites: { a1: true }, bankedVerifications: {} }));
+    expect((await stop()).decision).toBe('block');
+    const again = await until(8);
+    expect(again.at(-1).loopBreak).toBe(true);
+  });
+
+  it('21 a new user prompt (trusted contract change) re-arms', async () => {
+    await setup({ ledger: BLOCKING_LEDGER, routing: { mutationOrder: true, lastExplicitUserPromptText: 'task A' } });
+    await until(8);
+    expect((await stop()).loopBreak).toBe(true);
+    fs.writeFileSync(path.join(sandbox, '.claude', 'ukit', 'skill-router-state.json'), JSON.stringify({ routingContext: { mutationOrder: true, lastExplicitUserPromptText: 'task B' } }));
+    expect((await stop()).decision).toBe('block');
+  });
+
+  it('22 two hooks blocking each other (handoff + completion) are bounded together', async () => {
+    await setup({ ledger: BLOCKING_LEDGER, run: RUN_LIVE });
+    const t = transcript([fullstackTag]);
+    let released = false;
+    for (let i = 0; i < 10 && !released; i += 1) released = !(await stop({ transcript_path: t })).decision;
+    expect(released).toBe(true);
+    expect((await stop({ transcript_path: t })).loopBreak).toBe(true);
+  });
+
+  it('23 hook timeout / internal exception keep the fail-closed owner and its own cap', async () => {
+    await setup({ ledger: 'await new Promise(() => {});' });
+    const r = await stop();
+    expect(['fail-closed', 'loop-breaker']).toContain(r.policyOwner);
+    if (r.decision) expect(r.policyOwner).toBe('fail-closed');
+  });
+
+  it('24 repeated security denial is never converted into approval', async () => {
+    await setup({ ledger: `process.stdout.write(JSON.stringify({decision:'block',reason:'security gate denied: destructive command'})+'\\n');` });
+    const stops = await until(8);
+    const last = stops.at(-1);
+    expect(last.decision).toBeFalsy();
+    expect(last.systemMessage).toMatch(/NOT approval/);
+    expect(last.systemMessage).toMatch(/no safety\/permission denial is lifted/);
+  });
+
+  it('25 stop_hook_active reentrancy then consecutive stops stay terminal', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    await stop();
+    expect((await stop({ stop_hook_active: true })).loopBreak).toBe(true);
+    expect((await stop({ stop_hook_active: true })).loopBreak).toBe(true);
+    expect((await stop()).loopBreak).toBe(true);
+  });
+
+  it('26 session ids with path-hostile characters keep state inside the cache dir', async () => {
+    await setup({ ledger: BLOCKING_LEDGER });
+    const sid = '..\\..\\evil/../C:\\x';
+    await until(8, {}, sid);
+    expect((await stop({}, sid)).loopBreak).toBe(true);
+    const cache = path.join(sandbox, '.ukit', 'storage', 'cache');
+    expect(fs.readdirSync(cache).filter((f) => f.startsWith('loop-')).sort()).toEqual(['loop-metrics.json', 'loop-state.json']);
   });
 
   it('17 loop-breaker config can be disabled and no network/LLM modules are imported', async () => {

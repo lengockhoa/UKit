@@ -2,10 +2,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
 import { withAsyncLock } from './async-lock.mjs';
 
-const DEFAULTS = { enabled: true, maxNoProgressBlocks: 3, windowMinutes: 30 };
+const DEFAULTS = { enabled: true, maxNoProgressBlocks: 3 };
 const MAX_SESSIONS = 20;
 const MAX_CAUSES = 20;
 const cache = (root, name) => path.join(root, '.ukit', 'storage', 'cache', name);
@@ -31,23 +30,22 @@ export async function loadLoopConfig(root) {
   return {
     enabled: typeof c.enabled === 'boolean' ? c.enabled : DEFAULTS.enabled,
     maxNoProgressBlocks: Math.floor(num(c.maxNoProgressBlocks, DEFAULTS.maxNoProgressBlocks)),
-    windowMinutes: num(c.windowMinutes, DEFAULTS.windowMinutes),
   };
 }
 
-export async function progressFingerprint(root, runRoot = root) {
-  const git = (a) => {
-    try {
-      const r = spawnSync('git', a, { cwd: root, encoding: 'utf8', timeout: 800, stdio: ['ignore', 'pipe', 'ignore'] });
-      return r.status === 0 ? r.stdout : 'na';
-    } catch { return 'na'; }
-  };
+// Task-relevant evidence only: RUN.md cursor, banked ledger evidence, trusted prompt.
+export async function progressFingerprint(root, runRoot = root, payload = {}) {
   let cur = 'no-run';
   try {
     const t = await fs.readFile(path.join(runRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
     cur = ['Phase', 'Cursor', 'Next'].map((n) => t.match(new RegExp(`^${n}:\\s*(.+)$`, 'm'))?.[1] || '').join('|');
   } catch {}
-  return sha(`${git(['rev-parse', 'HEAD'])}${git(['status', '--porcelain=v1', '--untracked-files=all'])}${cur}`);
+  const id = payload.session_id ? String(payload.session_id).trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96)
+    : payload.transcript_path ? `transcript-${crypto.createHash('sha256').update(String(payload.transcript_path)).digest('hex').slice(0, 20)}` : 'default';
+  const led = await readJson(cache(root, path.join('exec-ledger', `${id || 'default'}.json`)), {});
+  const bank = (f) => Object.keys(led[f] && typeof led[f] === 'object' ? led[f] : {}).sort();
+  const rc = (await readJson(path.join(root, '.claude', 'ukit', 'skill-router-state.json'), {})).routingContext || {};
+  return sha(JSON.stringify([cur, bank('bankedWrites'), bank('bankedVerifications'), rc.lastExplicitUserPromptText || '', rc.mutationOrder, rc.planOnly]));
 }
 
 // Mode: router-stamped routingContext only.
@@ -58,33 +56,32 @@ export async function trustedTaskMode(root) {
   return rc.mutationOrder === true ? 'IMPLEMENTATION' : null;
 }
 
-export async function recordBlock({ projectRoot, sessionId, hookEvent = 'Stop', reasonCode, fingerprint, taskExecutionMode = null, stopHookActive = false, now = Date.now(), cfg, lockBudgetMs = 600 }) {
+export async function recordBlock({ projectRoot, sessionId, hookEvent = 'Stop', reasonCode, cause = reasonCode, fingerprint, taskExecutionMode = null, stopHookActive = false, now = Date.now(), cfg, lockBudgetMs = 600 }) {
   if (!projectRoot || !sessionId || !reasonCode) return null;
   const config = cfg || await loadLoopConfig(projectRoot);
   const stateFile = cache(projectRoot, 'loop-state.json');
   const run = async () => {
     const state = await readJson(stateFile, {});
     const sessions = state.sessions && typeof state.sessions === 'object' ? state.sessions : {};
-    for (const [sid, causes] of Object.entries(sessions)) {
-      for (const [k, v] of Object.entries(causes || {})) if (!v || now - (v.lastBlockedAt || 0) > config.windowMinutes * 60_000) delete causes[k];
-      if (!causes || !Object.keys(causes).length) delete sessions[sid];
-    }
     const sid = String(sessionId).slice(0, 80);
     const causes = sessions[sid] || (sessions[sid] = {});
-    const key = `${hookEvent}|${reasonCode}`;
+    const key = `${hookEvent}|${cause}`;
     const prev = causes[key];
     const repeated = Boolean(prev);
     const progressChanged = repeated && prev.progressFingerprint !== fingerprint;
     const stale = repeated && !progressChanged;
+    // Terminal records persist (LRU-bounded) until task-relevant progress.
+    const term = stale && prev.terminal === true;
     const rec = {
       sessionId: sid, hookEvent, reasonCode, progressFingerprint: fingerprint,
-      attemptCount: stale ? prev.attemptCount + 1 : 1,
+      attemptCount: stale ? prev.attemptCount + (term ? 0 : 1) : 1,
       firstBlockedAt: stale ? prev.firstBlockedAt : now, lastBlockedAt: now,
       progressChanged, taskExecutionMode: taskExecutionMode || 'UNKNOWN',
     };
     const quick = stale && (stopHookActive === true || taskExecutionMode === 'READ_ONLY' || taskExecutionMode === 'REPORT_ONLY');
-    const limitReached = rec.attemptCount > config.maxNoProgressBlocks || quick;
-    if (limitReached) delete causes[key]; else causes[key] = rec;
+    const limitReached = term || rec.attemptCount > config.maxNoProgressBlocks || quick;
+    if (limitReached) rec.terminal = true;
+    causes[key] = rec;
     const ids = Object.keys(sessions);
     const last = (s) => Math.max(0, ...Object.values(sessions[s]).map((v) => v.lastBlockedAt || 0));
     for (const id of ids.sort((a, b) => last(b) - last(a)).slice(MAX_SESSIONS)) delete sessions[id];
@@ -97,7 +94,7 @@ export async function recordBlock({ projectRoot, sessionId, hookEvent = 'Stop', 
     inc('stop_block_count');
     if (repeated) inc('repeated_block_count');
     if (stale) inc('retry_without_progress');
-    if (limitReached) {
+    if (limitReached && !term) {
       inc('loop_break_count');
       m.time_to_safe_stop_ms_last = now - rec.firstBlockedAt;
     }
@@ -117,8 +114,8 @@ export async function applyLoopBreak({ merged, projectRoot, runRoot, payload, se
   if (!cfg.enabled) return merged;
   const mode = await trustedTaskMode(projectRoot);
   const res = await recordBlock({
-    projectRoot, sessionId: sessionKey, reasonCode: reasonCodeFor(merged.policyOwner, merged.reason),
-    fingerprint: await progressFingerprint(projectRoot, runRoot), taskExecutionMode: mode,
+    projectRoot, sessionId: sessionKey, reasonCode: reasonCodeFor(merged.policyOwner, merged.reason), cause: merged.policyOwner || 'unknown',
+    fingerprint: await progressFingerprint(projectRoot, runRoot, payload), taskExecutionMode: mode,
     stopHookActive: payload?.stop_hook_active === true, now, cfg, lockBudgetMs,
   });
   if (!res?.limitReached) return merged;
