@@ -98,6 +98,15 @@ async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
       });
     } catch { /* telemetry never blocks the receipt */ }
   }
+  // C100 O4: advisory repeated-read note. Own try/catch inside; a failure here is a silent no-op.
+  // Dynamic import: a tree without read-advisory.mjs (pre-install) must not break receipt recording.
+  if (payload.tool_name === 'Read') {
+    try {
+      const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'read-advisory.mjs')).href);
+      const advisory = mod.readAdvisoryMessage({ payload, projectRoot, env });
+      if (advisory) emitted.push(`${JSON.stringify({ systemMessage: advisory })}\n`);
+    } catch { /* advisory only */ }
+  }
   return { code: 0, stdout: emitted.join(''), stderr: '' };
 }
 
