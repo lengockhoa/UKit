@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { createHash } from 'node:crypto';
+import { classifyCacheRead, classifyCacheWrite, cacheMetadataStatus, extractIdentity } from './usage-fields.mjs';
 
 const sha1 = (value) => createHash('sha1').update(value).digest('hex').slice(0, 12);
 const timestampMs = (value) => {
@@ -82,12 +83,15 @@ async function readMeta(file) {
   }
 }
 
-function makeCall(record, sessionId, agentId, agentType, depth, ts, priorTs) {
+function makeCall(record, sessionId, agentId, agentType, depth, ts, priorTs, meta = null) {
   const message = record.message ?? {};
   const usage = message.usage ?? {};
   const input = Number(usage.input_tokens) || 0;
-  const cacheRead = Number(usage.cache_read_input_tokens ?? usage.cache_read_tokens) || 0;
-  const cacheWrite = Number(usage.cache_creation_input_tokens ?? usage.cache_creation_tokens) || 0;
+  const readMetric = classifyCacheRead(usage);
+  const writeMetric = classifyCacheWrite(usage);
+  const cacheRead = readMetric.value;
+  const cacheWrite = writeMetric.value;
+  const identity = extractIdentity(record, meta);
   const output = Number(usage.output_tokens) || 0;
   const key = message.id ?? record.requestId ?? record.uuid;
   return {
@@ -102,6 +106,13 @@ function makeCall(record, sessionId, agentId, agentType, depth, ts, priorTs) {
     input,
     cacheRead,
     cacheWrite,
+    cacheReadStatus: readMetric.status,
+    cacheWriteStatus: writeMetric.status,
+    cacheMetadataStatus: cacheMetadataStatus(readMetric, writeMetric),
+    providerId: identity.providerId,
+    gatewayId: identity.gatewayId,
+    taskId: identity.taskId,
+    spawnPrefixHash: identity.spawnPrefixHash,
     output,
     zero: input === 0 && cacheRead === 0 && cacheWrite === 0 && output === 0,
     depth,
@@ -181,6 +192,7 @@ export async function loadCorpus(root, { since = null, until = null } = {}) {
         depth,
         ts,
         previousTs,
+        meta,
       );
       previousTs = ts;
       const key = call._dedupeKey ?? `line:${stats.lines}`;
