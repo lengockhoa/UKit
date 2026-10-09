@@ -36,7 +36,8 @@ describe('C94 advisor-plan living docs', () => {
   it('STATUS does not claim 3.4.13 as the current/in-flight version', () => {
     const text = read('docs/STATUS.md');
     const freshness = text.split('## Archive pointer')[0];
-    expect(freshness).toMatch(/Updated by:[^\n]*v3\.4\.14/);
+    // Pin is "not stuck on 3.4.13", not "still 3.4.14": STATUS moves forward with each release.
+    expect(freshness).toMatch(/Updated by:[^\n]*v3\.4\.(?:1[4-9]|[2-9]\d)/);
     expect(freshness).not.toMatch(/Updated by:\s*v3\.4\.13/);
     expect(text).not.toMatch(/currently? (?:on |at )?(?:v)?3\.4\.13/i);
   });
