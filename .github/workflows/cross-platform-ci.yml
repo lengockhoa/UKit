@@ -91,9 +91,13 @@ jobs:
       - name: Snapshot real User Layer
         run: node .github/ci/user-layer-guard.mjs snapshot "$RUNNER_TEMP/user-layer-before.txt"
 
+      # CLAUDE.md/AGENTS.md are gitignored generated files, absent on a fresh checkout: render them
+      # with the existing renderer, then run the drift gate. Tracked files must stay unchanged.
       - name: Rendered instructions and documentation registry
         run: |
+          yarn docs:render
           yarn docs:render:check
+          git diff --exit-code
           yarn vitest run tests/consistency/docRegistry.test.js tests/manifest/shellLfAttributes.test.js
 
       - name: Native gates (HOME isolation, Python, hooks)
@@ -108,9 +112,15 @@ jobs:
             tests/hooks/blockDangerous.test.js \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
 
+      # A missing JSON report (gate never ran) is reported but must not mask the original failure.
       - name: Report skipped tests and require native Windows tests ran
         if: always()
-        run: node .github/ci/assert-native-ran.mjs "$RUNNER_TEMP/native-report.json"
+        run: |
+          if [ ! -f "$RUNNER_TEMP/native-report.json" ]; then
+            echo "no native-report.json: the gate step did not run to completion; see the earlier failure"
+            exit 0
+          fi
+          node .github/ci/assert-native-ran.mjs "$RUNNER_TEMP/native-report.json"
 
       - name: Artifact checks (npm pack contents, exclusions, path separators)
         run: yarn test:artifact
@@ -120,6 +130,12 @@ jobs:
           npm pack --dry-run --json --cache "$RUNNER_TEMP/npm-cache" > "$RUNNER_TEMP/pack.json"
           node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))[0];console.log(p.name+'@'+p.version, p.entryCount+' files', p.size+' bytes')" "$RUNNER_TEMP/pack.json"
 
+      # Runs on failure too, but only if the baseline snapshot was created.
       - name: Verify User Layer unchanged
         if: always()
-        run: node .github/ci/user-layer-guard.mjs verify "$RUNNER_TEMP/user-layer-before.txt"
+        run: |
+          if [ ! -f "$RUNNER_TEMP/user-layer-before.txt" ]; then
+            echo "no baseline snapshot was created; nothing to compare"
+            exit 0
+          fi
+          node .github/ci/user-layer-guard.mjs verify "$RUNNER_TEMP/user-layer-before.txt"

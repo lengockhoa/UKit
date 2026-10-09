@@ -204,7 +204,7 @@ describe('strict UTF-8', () => {
 
 // --- 6. control characters ---
 describe('control characters', () => {
-  for (const name of ['nul', 'c0-bell', 'c1']) {
+  for (const name of ['nul-byte', 'c0-bell', 'c1']) {
     it(`${name} → unsafe-control with frozen warning`, async () => {
       copyFixture(`${name}.md`);
       const r = await inspect();
