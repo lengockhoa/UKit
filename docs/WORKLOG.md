@@ -1,5 +1,25 @@
 # Worklog
 
+## 2026-10-09 — 3.4.27 release preparation: stop-gate evidence loop + worktree isolation
+
+- Candidate: branch `fix/stop-gate-evidence-loop` (14 commits over `v3.4.26`, no C100 commits); version bumped via `package.json` (no bump script exists), CHANGELOG `3.4.27` added.
+- First `yarn release:verify` (HEAD `1b02d816`, version still 3.4.26) failed at stage 1 `docs:render:check` (`DRIFT CLAUDE.md`, `DRIFT AGENTS.md`); stages 2-6 did not run. Not a code regression: renderer inputs are byte-identical to `v3.4.26`.
+- Root cause: `node bin/ukit install` (run for the template mirror sync at 01:26) rewrites the gitignored root `CLAUDE.md`/`AGENTS.md` in the *install* flavour (no `repo` overlay → missing Release Policy section, different header). `yarn docs:render` produces the repo flavour. Any `ukit install` after a render re-introduces the drift; `worktree-preflight` only repairs drift at its own invocation time.
+
+## 2026-10-08 — 3.4.26 P1 fix: Stop gate false `missing write-evidence` for Bash-made edits
+
+- Root cause: `recordExecutionReceipt` classified by tool name only (Edit/Write = write; Bash only as verification), so `sed`/`python`/`git commit` edits left `writeAttempted=false` and the Stop gate kept demanding write-evidence.
+- Fix (`8a7c156e`, `fa02b9f7`): Bash receipts carry a git workspace fingerprint (HEAD + `git diff HEAD` hash, tracked files); a changed fingerprint applies a synthetic write tiered `inferred` (`evidenceTier`), never `directWrite`, never verification. Read-only Bash and verification commands absorb the delta (no credit for background/subagent edits). Fail-closed on first observation, git failure, non-git dirs.
+- Measured cost: 2 git commands p50 14-21 ms, p95 17-26 ms (n=30, small repo and UKit).
+- Tests: `tests/hooks/bashMutationEvidence.test.js` (12 cases); `tests/hooks/` 82 files / 1456 tests green.
+- Branch `fix/stop-evidence-3.4.26` based on release/3.4.25 (`07f1999f`); no C100 commits.
+- Out of scope, still open: AWAITING_USER stop handling (second bug); `isVerificationCommand` does not recognise e.g. `yarn release:verify`.
+
+## 2026-10-08 — 3.4.25 P0 hotfix: Stop hook loop on user pause/cancel
+
+- Cherry-picked hotfix `13c2483c` (stop-coordinator user-interruption release + `stop_hook_active` handoff-cursor valve + 15 regression tests) onto `origin/main` as a minimal release; in-flight C100 commits and the uncommitted `docs/AI_HANDOFF/RUN.md` change were deliberately excluded.
+- Out of scope, still open: ledger does not count Bash-based file writes as mutation evidence (false "investigation ended without a mutation" notice); model routing.
+
 ## 2026-10-08 — Cycle C98 complete: honest per-category token usage record + report (3.4.24)
 
 - User-reported ~700M tokens / ~6.5K requests / 24h was an unverified external signal; producer scan proved no local producer exists (`emitModelAttempt`/`recordSubagentUsage` zero callers, no `ledger.model` writer, all persisted numbers are chars/4 estimates, `cache.*` is UKit internal). Per user P0 decision the cycle built the record+report capability with absolute honesty rules: absent = UNKNOWN/null, never 0, never estimated, provider-reported categories only; the 700M figure is neither confirmed nor refuted.

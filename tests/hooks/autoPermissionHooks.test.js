@@ -486,6 +486,70 @@ describe('auto-allow-bash hook', () => {
     ).rejects.toThrow();
   });
 
+  // Root cause of the lost rule under heavy fan-out: the lock acquisition slice (1.2s) is
+  // shorter than the queue a burst of hooks builds on a loaded host, so a waiter gives up
+  // ("busy") and — fail-closed — drops the rule. A holder that releases within the hook
+  // deadline must NOT cost the caller its rule.
+  it('applies the rule when a live holder releases the lock after the short default slice', async () => {
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+    const lockPath = `${usagePath}.lock`;
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(
+      path.join(lockPath, 'owner'),
+      JSON.stringify({ pid: process.pid, token: 'live-holder-token', ts: Date.now() }),
+    );
+    const release = setTimeout(() => {
+      fs.rm(lockPath, { recursive: true, force: true }).catch(() => {});
+    }, 1800);
+    try {
+      await new Promise((resolve, reject) => {
+        const child = execFile(
+          AUTO_ALLOW_HOOK,
+          [],
+          {
+            cwd: tmpDir,
+            env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_HOOK_DEADLINE_MS: '8000' },
+          },
+          (error) => (error ? reject(error) : resolve()),
+        );
+        child.stdin?.end(JSON.stringify({ tool_input: { command: 'ukitslow --arg' } }));
+      });
+    } finally {
+      clearTimeout(release);
+    }
+    const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settings.permissions.allow).toContain('Bash(ukitslow:*)');
+  }, 15_000);
+
+  it('journals a dropped rule with a safe diagnostic when the lock stays busy past the budget', async () => {
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+    const lockPath = `${usagePath}.lock`;
+    await fs.mkdir(lockPath, { recursive: true });
+    await fs.writeFile(
+      path.join(lockPath, 'owner'),
+      JSON.stringify({ pid: process.pid, token: 'live-holder-token', ts: Date.now() }),
+    );
+    try {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir, UKIT_HOOK_DEADLINE_MS: '2000' },
+        input: JSON.stringify({ tool_input: { command: 'ukitsecretcmd --token=hunter2' } }),
+      });
+      const journal = (await fs.readFile(`${usagePath}.lock-drops.jsonl`, 'utf8'))
+        .split('\n').filter(Boolean).map((line) => JSON.parse(line));
+      expect(journal).toHaveLength(1);
+      expect(journal[0]).toMatchObject({ file: 'permission-usage.json', reason: 'busy' });
+      // Diagnostic only: neither the rule nor any part of the command is recorded.
+      expect(JSON.stringify(journal)).not.toMatch(/ukitsecretcmd|hunter2/);
+      // Fail-closed: nothing was granted.
+      const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+      const settings = (await pathExists(settingsPath)) ? await readJson(settingsPath) : {};
+      expect(settings.permissions?.allow ?? []).not.toContain('Bash(ukitsecretcmd:*)');
+    } finally {
+      await fs.rm(lockPath, { recursive: true, force: true });
+    }
+  }, 15_000);
+
   it('does not reclaim a stale-looking permission lock owned by a live process', async () => {
     const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
     const lockPath = `${usagePath}.lock`;

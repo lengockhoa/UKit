@@ -282,6 +282,8 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+    local_only: true
+    notes: gitignored machine-local rotation target (created by the WORKLOG archive workflow); absent on a clean checkout is valid, validated normally when present
 
   # ── docs/ runtime + dir families ─────────────────────────────────────────
   - id: docs-status
@@ -405,6 +407,17 @@ entries:
     load_policy: never
     validation: [none]
     archive_policy: immutable
+  - id: docs-analysis-subagent-cost-audit
+    path: docs/analysis/SUBAGENT-COST-AUDIT.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/SUBAGENT-COST-AUDIT.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: C99 measurement-only sub-agent cost audit snapshot; registered in 3.4.25 (was unclassified on 3.4.24)
   - id: docs-skill-audits
     path: docs/skill-audits/
     class: archive

@@ -289,16 +289,34 @@ async function applyMutation() {
     // costs the normal permission prompt for this one command.
     return;
   }
+  // The default 1.2s slice is shorter than the queue a burst of parallel hooks builds on a
+  // loaded host, so waiters gave up "busy" and lost their rule (measured: 194 busy drops in
+  // 165 bursts of 30). A longer slice is still BOUNDED — lockBudgetMs takes the min with the
+  // remaining hook deadline minus the cleanup reserve — and exhaustion stays fail-closed.
   const deadlineMs = lockModule.lockBudgetMs({
     hookDeadlineMs: HOOK_DEADLINE_MS,
     startedAt: LOCK_STARTED_AT,
+    maxWaitMs: 3000,
   });
   const outcome = await lockModule.withAsyncLock(usagePath, { deadlineMs }, applyMutation);
   if (!outcome.ok) {
-    // busy or aborted: fail closed — write nothing unlocked, exit 0.
+    // busy or aborted: fail closed — write nothing unlocked, exit 0. The drop is journaled
+    // (reason + waited ms only — never the rule or command) so a lost allow rule is
+    // diagnosable instead of silent.
+    if (typeof lockModule.journalDroppedLockMutation === "function") {
+      await lockModule.journalDroppedLockMutation(usagePath, { reason: outcome.reason, waitedMs: outcome.waitedMs });
+    }
     return;
   }
-})().catch(() => {});
+})().catch(async (error) => {
+  // A throw inside the locked mutation (e.g. atomic rename failure) is also a dropped rule.
+  // Record only the errno-style code, never the message (it can embed paths/rule text).
+  try {
+    const code = /^[A-Z0-9_]{2,24}$/.test(String(error && error.code)) ? error.code : "UNKNOWN";
+    const lockModule = await import(pathToFileURL(path.join(process.env.UKIT_RUNTIME_DIR || "", "async-lock.mjs")).href);
+    await lockModule.journalDroppedLockMutation(process.argv[2], { reason: "error:" + code, waitedMs: Date.now() - LOCK_STARTED_AT });
+  } catch {}
+});
 ' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$RULE" "$NOW_UTC" "$MAX_RULES" >/dev/null 2>&1 || true
 
 exit 0

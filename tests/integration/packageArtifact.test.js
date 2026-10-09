@@ -369,7 +369,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   3,092,529 (2,529 over 3,090,000). Raise once with ~1% headroom.
     // + v3.4.18 block-breaker.mjs (repeated-block circuit breaker) + planner/guard contracts: measured
     //   packed 3,127,971 (2,971 over 3,125,000). Raise once with ~1% headroom.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_170_000);
+    // + C99 sub-agent cost audit tooling (scripts/audit/subagent-cost/*.mjs, 6 files, +40,528 raw
+    //   bytes; dev-only like the already-shipped scripts/bench/* and scripts/perf/*) landed on
+    //   main without raising this budget: origin/main packed 3,180,952 (10,952 over 3,170,000).
+    //   3.4.25 Stop-hook hotfix adds stop-coordinator.mjs +6,027 raw: packed 3,184,842
+    //   (14,842 over). Raise once to measured delta plus ~1% headroom. Budget only, not a
+    //   technical limit; packaging unchanged.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_220_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling

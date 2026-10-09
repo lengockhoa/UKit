@@ -956,13 +956,17 @@ async function bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs }) {
  *
  * Advisory lane: EVERY failure path returns { kind: 'none' }, never throws.
  */
-export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null, stopHookActive = false } = {}) {
+export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null, stopHookActive = false } = {}) {
+  // `runRoot` is the checkout whose RUN.md cursor this session may be held to: the
+  // git-verified linked worktree when the session runs in one, else `projectRoot`.
+  // Policy (gate config) stays with `projectRoot`; the cursor, its exit predicate
+  // and its stall state are per-checkout.
   const gate = await loadHandoffGateConfig(projectRoot);
   if (!gate.enabled) return { kind: 'none' };
 
   let text;
   try {
-    text = await fs.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    text = await fs.readFile(path.join(runRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
   } catch {
     return { kind: 'none' };
   }
@@ -988,7 +992,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
   if (terminal === 'done') {
     let predicate;
     try {
-      predicate = await evaluateExitPredicate(projectRoot, exitPredicate);
+      predicate = await evaluateExitPredicate(runRoot, exitPredicate);
     } catch {
       return { kind: 'none' }; // advisory lane: evaluator failure never wedges a stop
     }
@@ -1023,7 +1027,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
   }
 
   const signature = `${phase}|${cursor}|${next}`;
-  const streak = await bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs });
+  const streak = await bumpHandoffStallCount({ projectRoot: runRoot, signature, lockBudgetMs });
   // Reentrancy valve (stop_hook_active): Claude Code sets it when this Stop fires
   // inside the continuation turn WE forced. The same cursor signature seen again
   // (streak > 1) means that continuation made no cursor progress — blocking again
@@ -1042,7 +1046,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
     let predicateState = 'no ExitPredicate recorded';
     if (exitPredicate) {
       try {
-        predicateState = formatPredicateState(await evaluateExitPredicate(projectRoot, exitPredicate));
+        predicateState = formatPredicateState(await evaluateExitPredicate(runRoot, exitPredicate));
       } catch {
         predicateState = 'predicate evaluation failed';
       }
@@ -1206,6 +1210,16 @@ export async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now,
   }
 }
 
+// ─── Worktree scoping ─────────────────────────────────────────────────────
+// The resolver lives in the shared handoff-intent module (also used by the
+// SessionStart resume hook). Unavailable module → the primary `projectRoot`, i.e.
+// the pre-existing, stricter behaviour.
+async function resolveRunRoot(projectRoot, cwd) {
+  const mod = await loadHandoffIntentModule();
+  if (!mod || typeof mod.resolveHandoffRunRoot !== 'function') return projectRoot;
+  return mod.resolveHandoffRunRoot(projectRoot, cwd);
+}
+
 // ─── Orchestration ────────────────────────────────────────────────────────
 /**
  * One coordinator invocation: event guard → once-per-stop dedupe → completion
@@ -1276,6 +1290,7 @@ export async function runStopCoordinator({
   try {
     handoff = await evaluateHandoffCursor({
       projectRoot,
+      runRoot: await resolveRunRoot(projectRoot, payload?.cwd),
       now,
       lockBudgetMs,
       transcriptPath: typeof payload?.transcript_path === 'string' ? payload.transcript_path : null,
