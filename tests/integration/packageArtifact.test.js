@@ -46,6 +46,33 @@ async function walkFiles(rootDir) {
   return files;
 }
 
+// npm `files` negation matching: `**` spans whole path segments (including zero
+// segments), `*` stays within one segment, everything else is literal.
+function packGlobToRegExp(glob) {
+  const segments = glob.split('/');
+  let out = '';
+  segments.forEach((segment, index) => {
+    if (segment === '**') {
+      out += index === segments.length - 1 ? '(?:[^/]+/)*[^/]*' : '(?:[^/]+/)*';
+      return;
+    }
+    out += segment.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*');
+    if (index < segments.length - 1) out += '/';
+  });
+  return new RegExp(`^${out}$`);
+}
+
+function negationPatternsFor(files) {
+  return (files || [])
+    .filter((entry) => entry.startsWith('!'))
+    .map((entry) => entry.slice(1));
+}
+
+function negatedPaths(relativePaths, negationPatterns) {
+  const matchers = negationPatterns.map((pattern) => packGlobToRegExp(pattern));
+  return relativePaths.filter((filePath) => matchers.some((re) => re.test(filePath)));
+}
+
 async function getPackedFiles({ dryRun = true, packDestination = null }) {
   const cacheDir = path.join(tmpDir, 'npm-cache');
   await fs.mkdir(cacheDir, { recursive: true });
@@ -502,13 +529,30 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     expect(canvasFontBinaries.length).toBeLessThanOrEqual(22);
   });
 
-  it('includes every file from package.json publish directories in npm pack output', async () => {
+  // MB-1 exclusion contract: npm `files` negations (`!`-prefixed) subtract from
+  // the publish allowlist. The previous checker ignored negations entirely,
+  // which made file-level exclusions unrepresentable and recreated the C42 trap
+  // (an exclusion that was assumed but never actually effective). The three
+  // checks below are strictly stronger than the old single assertion.
+  const APPROVED_PACK_EXCLUSIONS = new Set([
+    // pre-existing: SMB/network-copy temp files must never ship
+    '!template_project/**/.smbdelete*',
+    '!template_project/.smbdelete*',
+    // MB-1 (user-approved): C100 dev-only audit extractors, not runtime
+    '!scripts/audit/c100/attribution-gap.mjs',
+    '!scripts/audit/c100/implementer-attribution.mjs',
+    '!scripts/audit/c100/trees-lifetimes.mjs',
+    '!scripts/audit/c100/usage-provenance.mjs',
+  ]);
+
+  it('includes every non-excluded file from package.json publish directories in npm pack output', async () => {
     const packageJson = JSON.parse(
       await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
     );
     const packedFiles = new Set(
       (await getPackedFiles({ dryRun: true }))[0].files.map((entry) => entry.path),
     );
+    const negationPatterns = negationPatternsFor(packageJson.files);
 
     const requiredRootFiles = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE'];
     const requiredPublishFiles = [];
@@ -526,9 +570,101 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
 
     const missing = [...requiredRootFiles, ...requiredPublishFiles]
       .filter((relativePath) => !packedFiles.has(relativePath))
+      .filter((relativePath) => negatedPaths([relativePath], negationPatterns).length === 0)
       .sort();
 
     expect(missing).toEqual([]);
+  });
+
+  it('keeps every declared package.json exclusion out of the npm pack output', async () => {
+    const packageJson = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    );
+    const packedFiles = (await getPackedFiles({ dryRun: true }))[0].files.map(
+      (entry) => entry.path,
+    );
+    const negationPatterns = negationPatternsFor(packageJson.files);
+    expect(
+      negationPatterns.length,
+      'no !-negations declared in package.json files — the negative-completeness check is vacuous',
+    ).toBeGreaterThan(0);
+
+    expect(negatedPaths(packedFiles, negationPatterns)).toEqual([]);
+  });
+
+  it('allowlists every package.json pack exclusion (governance)', async () => {
+    const packageJson = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    );
+    const declared = (packageJson.files || []).filter((entry) => entry.startsWith('!'));
+    const unapproved = declared.filter((entry) => !APPROVED_PACK_EXCLUSIONS.has(entry));
+    expect(
+      unapproved,
+      'unapproved pack exclusions — review them and add to APPROVED_PACK_EXCLUSIONS before shipping',
+    ).toEqual([]);
+  });
+
+  describe('pack exclusion contract regression (MB-1)', () => {
+    const regNegations = [
+      'scripts/audit/c100/attribution-gap.mjs',
+      'template_project/**/.smbdelete*',
+    ];
+
+    it('an approved exclusion subtracts exactly its target file', () => {
+      const required = [
+        'scripts/release/verify-release.mjs',
+        'scripts/audit/c100/attribution-gap.mjs',
+      ];
+      const remaining = required.filter(
+        (p) => negatedPaths([p], regNegations).length === 0,
+      );
+      expect(remaining).toEqual(['scripts/release/verify-release.mjs']);
+    });
+
+    it('an exclusion does not overmatch neighbouring files', () => {
+      expect(negatedPaths(['scripts/audit/c100/attribution-gap.mjs.map'], regNegations)).toEqual([]);
+      expect(negatedPaths(['scripts/audit/c100/sub/attribution-gap.mjs'], regNegations)).toEqual([]);
+    });
+
+    it('a file that leaks into the pack despite exclusion is flagged', () => {
+      const packed = ['bin/ukit', 'scripts/audit/c100/attribution-gap.mjs'];
+      expect(negatedPaths(packed, regNegations)).toEqual([
+        'scripts/audit/c100/attribution-gap.mjs',
+      ]);
+    });
+
+    it('a normal publish file missing from the pack is still flagged', () => {
+      const packed = new Set(['bin/ukit']);
+      const required = ['bin/ukit', 'src/cli/commands/install.js'];
+      const missing = required.filter(
+        (p) => !packed.has(p) && negatedPaths([p], regNegations).length === 0,
+      );
+      expect(missing).toEqual(['src/cli/commands/install.js']);
+    });
+
+    it('a required runtime file is never treated as excludable', () => {
+      const missing = ['bin/ukit'].filter(
+        (p) => negatedPaths([p], regNegations).length === 0,
+      );
+      expect(missing).toEqual(['bin/ukit']);
+    });
+
+    it('a negation outside the approved allowlist is rejected', () => {
+      const declared = [
+        '!scripts/audit/c100/attribution-gap.mjs',
+        '!scripts/some-new-tool.mjs',
+      ];
+      expect(declared.filter((e) => !APPROVED_PACK_EXCLUSIONS.has(e))).toEqual([
+        '!scripts/some-new-tool.mjs',
+      ]);
+    });
+
+    it('double-star negations match nested and zero-segment paths only', () => {
+      const pattern = ['template_project/**/.smbdelete*'];
+      expect(negatedPaths(['template_project/a/b/.smbdeleteABC'], pattern).length).toBe(1);
+      expect(negatedPaths(['template_project/.smbdeleteA'], pattern).length).toBe(1);
+      expect(negatedPaths(['template_project/.claude/x'], pattern).length).toBe(0);
+    });
   });
 
   it('ships readable regular files and executable entrypoints in the packed artifact metadata', async () => {
