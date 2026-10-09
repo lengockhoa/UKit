@@ -776,6 +776,7 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+    local_only: true
   - id: mirror-omp-dir
     path: .omp/
     class: derived
@@ -796,6 +797,7 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+    local_only: true
 
   # ── Same-wave additions (DOC-201 batch; files authored by TASK-208/212) ────
   - id: docs-host-capability-matrix

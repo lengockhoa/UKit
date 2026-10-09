@@ -100,8 +100,11 @@ jobs:
           git diff --exit-code
           yarn vitest run tests/consistency/docRegistry.test.js tests/manifest/shellLfAttributes.test.js
 
+      # One test is excluded by name: sensitiveDataGuard "keeps the dev mirror byte-identical" compares
+      # against the gitignored .claude/hooks/ dev mirror, which only exists on a developer machine.
       - name: Native gates (HOME isolation, Python, hooks)
         run: |
+          echo "EXCLUDED (local-dev only, needs gitignored .claude/ mirror): sensitiveDataGuard 'keeps the dev mirror byte-identical to the template'"
           yarn vitest run \
             tests/consistency/testHomeIsolation.test.js \
             tests/consistency/testHomeIsolationCrossPlatform.test.js \
@@ -110,6 +113,7 @@ jobs:
             tests/hooks/hookProcessWindowsBash.test.js \
             tests/hooks/sensitiveDataGuard.test.js \
             tests/hooks/blockDangerous.test.js \
+            -t '^(?!.*keeps the dev mirror byte-identical)' \
             --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
 
       # A missing JSON report (gate never ran) is reported but must not mask the original failure.
