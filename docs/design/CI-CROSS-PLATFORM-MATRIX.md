@@ -1,7 +1,9 @@
-# CI design: cross-platform test matrix (DESIGN ONLY — no workflow is installed)
+# CI design: cross-platform test matrix
 
-Status: proposal. Windows and Linux are **not** native-verified; only macOS arm64 / Python 3.9 has run the
-tests below. Nothing here is active until a workflow is added under `.github/workflows/` with explicit approval.
+Status: workflow implemented in `.github/workflows/cross-platform-ci.yml` (helpers in `.github/ci/`), **not yet run**.
+Triggers: push to `integration/c100-recovery` and manual dispatch only; no schedule, no PR trigger, no secrets,
+`contents: read`. Windows and Linux are **not** native-verified until that workflow passes on those runners;
+only macOS arm64 / Python 3.9 has run the tests below.
 
 ## Matrix
 | runner | node | python |
