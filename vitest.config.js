@@ -5,6 +5,10 @@ export default defineConfig({
     // The block circuit breaker (repeated-identical-block advisory) is stateful per project dir;
     // suites that replay the same deny many times must see raw verdicts. blockBreaker.test.js opts back in.
     env: { UKIT_BLOCK_BREAKER: '0' },
+    // P0 test isolation: every worker gets a throwaway HOME (tests/helpers/testHomeIsolation.mjs)
+    // so installer/pipeline tests can never seed the developer's real ~/.ukit.
+    // The setup throws (fail-closed) if isolation cannot be established; the production CLI is untouched.
+    setupFiles: ['tests/setup/isolated-home.mjs'],
     // C19 flake mitigation (2026-09-17): 100+ suites × spawn-heavy integration tests
     // saturate I/O on external volumes, starving hook spawns past their timeouts
     // (observed: oversize-refusal 20s hang, omp bridge ENOENT-class failures, and —
