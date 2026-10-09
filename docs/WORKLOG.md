@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-10-09 — 3.4.28 released; C100 closed; single-main workflow
+
+- 3.4.28 published to npm (latest) from `main`; tag/Release `v3.4.28`. Includes U1/U2 config preservation, F5 safe `ukit update`, OMP fail-closed hooks + eval default-deny, Run A/B and C100 loop-breaker/telemetry work.
+- C100 handoff closed (tasks 006-011 not completed, by owner decision) and archived in `docs/AI_HANDOFF/archive/cycle-100/`. Full pre-cleanup git bundle + manifest in `.ukit/archive/c100-closeout-20261009/` (git-ignored, local).
+- Workflow from now on: edit `main` → test → bump version → push → `npm publish` → team runs `ukit update`. No RC/staging/worktree-per-task.
+
 ## 2026-10-09 — C100 Zero Endless Loops: loop-breaker verification closed, READY FOR LIVE VERIFICATION (not shipped)
 
 - Baseline `0b20e285` vs candidate `b7dd7dec` full suite: identical 68 failures (EXISTING/ENVIRONMENT, mostly template↔installed mirror parity); 0 new, 0 fixed.
