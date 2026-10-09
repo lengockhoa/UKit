@@ -1,8 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } from '../../core/updateSafety.js';
 import { updateUkit, runInstallAfterUpdate, readInstalledGlobalVersion, UKIT_PACKAGE_NAME } from '../../core/update.js';
 
 const KNOWN_UPDATE_FLAGS = new Set(['--help', '-h', '--no-install']);
 
-export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd() }) {
+const projectHasUkit = (cwd) => ['.ukit', path.join('.claude', 'ukit')].some((m) => fs.existsSync(path.join(cwd, m)));
+const INSTALL_FAILURE = /^install-(failed|exited)/;
+
+export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd(), safety = { preflightUpdate, createUpdateSnapshot, restoreUpdateSnapshot } }) {
   if (argv.includes('--help') || argv.includes('-h')) {
     console.log('Usage: ukit update [--no-install]');
     console.log('');
@@ -28,9 +34,39 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
   }
 
   console.log(`[UKit] Version before update: ${packageVersion}`);
+
+  // F5: preflight + project snapshot BEFORE anything changes. A failed preflight aborts
+  // with nothing modified; the snapshot is what makes a failed project refresh recoverable.
+  const refreshWanted = !argv.includes('--no-install') && projectHasUkit(cwd);
+  let snapshot = null;
+  if (refreshWanted) {
+    const pre = await safety.preflightUpdate({ projectRoot: cwd });
+    if (!pre.ok) {
+      console.log('[UKit] Update NOT started — preflight failed, nothing was changed:');
+      for (const problem of pre.problems) console.log(`  - ${problem}`);
+      process.exitCode = 1;
+      return;
+    }
+    try {
+      snapshot = await safety.createUpdateSnapshot({ projectRoot: cwd, previousGlobalVersion: packageVersion });
+      console.log(`[UKit] Project snapshot saved: ${path.relative(cwd, snapshot.dir) || snapshot.dir}`);
+    } catch (error) {
+      console.log(`[UKit] Update NOT started — could not snapshot the project (${error.message}). Nothing was changed.`);
+      process.exitCode = 1;
+      return;
+    }
+  }
+
   console.log(`[UKit] Running: npm install -g ${UKIT_PACKAGE_NAME}`);
 
-  updateUkit();
+  try {
+    updateUkit();
+  } catch (error) {
+    console.log(`[UKit] npm update failed: ${error.message}`);
+    console.log('[UKit] The project was not touched. The global package may be partially installed — run `ukit --version` to check, then retry `ukit update`.');
+    process.exitCode = 1;
+    return;
+  }
 
   // This process still runs the OLD code, so report the version the update actually
   // installed (read from disk), never the stale `packageVersion`.
@@ -72,5 +108,26 @@ export async function runUpdate({ packageVersion, argv = [], cwd = process.cwd()
     return;
   }
   console.log(`[UKit] CLI upgraded, but the project refresh did not finish (${reason}).`);
+  process.exitCode = 1;
+  if (snapshot && INSTALL_FAILURE.test(reason || '')) {
+    let result;
+    try {
+      result = await safety.restoreUpdateSnapshot({ projectRoot: cwd, snapshotDir: snapshot.dir });
+    } catch (error) {
+      result = { ok: false, failures: [error.message], mismatches: [] };
+    }
+    if (result.ok) {
+      console.log(`[UKit] PROJECT files restored from the snapshot and verified (${result.restored} files).`);
+    } else {
+      console.log('[UKit] PROJECT restore was incomplete — snapshot kept for manual recovery:');
+      for (const item of [...result.failures, ...result.mismatches]) console.log(`  - ${item}`);
+      console.log(`[UKit] Snapshot: ${snapshot.dir}`);
+    }
+    // Never imply a full rollback: only project files were restored.
+    console.log(`[UKit] The GLOBAL package was NOT rolled back — it is still ${installedVersion ?? 'the new version'}, while this project is on the previous files.`);
+    console.log(`[UKit] To return to the old CLI as well: npm install -g ${UKIT_PACKAGE_NAME}@${packageVersion}`);
+    console.log('[UKit] To retry the migration with the new CLI: ukit install');
+    return;
+  }
   console.log('[UKit] Run `ukit install` to retry.');
 }

@@ -1,0 +1,174 @@
+import { createHash } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { spawnSync as defaultSpawnSync } from 'node:child_process';
+import { readInstallMetadata } from './metadata.js';
+import { writeFileAtomic } from './fileOps.js';
+
+// F5: safety net around `ukit update`.
+//
+//   preflight  -> before ANY change: npm answers, project metadata readable and project
+//                 writable. A failed preflight aborts with nothing modified.
+//   snapshot   -> copies every UKit-managed regular file (install.json ledger + the known
+//                 user-edited configs) plus a sha256 manifest, BEFORE `npm install -g`.
+//   restore    -> if the project refresh fails, puts the project back and VERIFIES hashes.
+//
+// Honest scope: the snapshot covers PROJECT files only. The global npm package is never
+// rolled back automatically — after a failed refresh the global CLI stays on the new
+// version while the project is back on the old files. The report says so and prints the
+// exact npm command to pin the previous version; it never claims a full rollback.
+
+const SNAPSHOT_REL_DIR = path.join('.claude', 'ukit', '.ukit', 'update-snapshots');
+const INSTALL_META_REL = path.join('.claude', 'ukit', '.ukit', 'install.json');
+const EXTRA_SNAPSHOT_PATHS = [
+  '.claude/settings.json',
+  '.ukit/storage/config.json',
+  '.omp/config.yml',
+  '.gitignore',
+  'CLAUDE.md',
+  'AGENTS.md',
+];
+export const SNAPSHOT_KEEP = 3;
+
+const toPosix = (p) => p.replace(/\\/g, '/');
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+
+function insideProject(projectRoot, rel) {
+  const abs = path.resolve(projectRoot, rel);
+  const relBack = path.relative(path.resolve(projectRoot), abs);
+  return relBack !== '' && !relBack.startsWith('..') && !path.isAbsolute(relBack) ? abs : null;
+}
+
+export async function preflightUpdate({ projectRoot, spawnSync = defaultSpawnSync, checkNpm = true } = {}) {
+  const problems = [];
+  if (checkNpm) {
+    const r = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 15_000, killSignal: 'SIGKILL' });
+    if (r.error || r.status !== 0) problems.push(`npm is not runnable (${r.error?.message ?? `exit ${r.status}`})`);
+  }
+  try {
+    await readInstallMetadata(path.join(projectRoot, INSTALL_META_REL));
+  } catch (error) {
+    problems.push(`install metadata unreadable: ${error.message}`);
+  }
+  try {
+    await fs.access(projectRoot, fs.constants.W_OK);
+  } catch {
+    problems.push(`project directory is not writable: ${projectRoot}`);
+  }
+  return { ok: problems.length === 0, problems };
+}
+
+async function listManagedFiles(projectRoot) {
+  const rels = new Set(EXTRA_SNAPSHOT_PATHS.map(toPosix));
+  rels.add(toPosix(INSTALL_META_REL));
+  try {
+    const meta = await readInstallMetadata(path.join(projectRoot, INSTALL_META_REL));
+    for (const entry of Array.isArray(meta?.files) ? meta.files : []) {
+      const p = typeof entry === 'string' ? entry : entry?.p;
+      if (typeof p === 'string' && p.trim()) rels.add(toPosix(p.trim()));
+    }
+  } catch {
+    // preflight already reported unreadable metadata
+  }
+  return [...rels].filter((rel) => !rel.startsWith(`${toPosix(SNAPSHOT_REL_DIR)}/`));
+}
+
+export async function createUpdateSnapshot({ projectRoot, previousGlobalVersion = null, now = Date.now() }) {
+  const dir = path.join(projectRoot, SNAPSHOT_REL_DIR, String(now));
+  const filesDir = path.join(dir, 'files');
+  await fs.mkdir(filesDir, { recursive: true });
+  const files = [];
+  for (const rel of await listManagedFiles(projectRoot)) {
+    const abs = insideProject(projectRoot, rel);
+    if (!abs) continue;
+    let stat;
+    try {
+      stat = await fs.lstat(abs);
+    } catch (error) {
+      if (error?.code === 'ENOENT') {
+        files.push({ rel, existed: false });
+        continue;
+      }
+      throw new Error(`snapshot failed: cannot stat ${rel}: ${error.message}`);
+    }
+    if (!stat.isFile()) continue; // links and directories are re-created by install
+    const content = await fs.readFile(abs);
+    const dest = path.join(filesDir, rel);
+    await fs.mkdir(path.dirname(dest), { recursive: true });
+    await fs.writeFile(dest, content);
+    files.push({ rel, existed: true, sha256: sha256(content), mode: stat.mode & 0o777 });
+  }
+  const manifest = { version: 1, createdAt: new Date(now).toISOString(), previousGlobalVersion, files };
+  await fs.writeFile(path.join(dir, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+  await pruneSnapshots(path.join(projectRoot, SNAPSHOT_REL_DIR));
+  return { dir, manifest };
+}
+
+async function pruneSnapshots(root) {
+  try {
+    const names = (await fs.readdir(root)).filter((n) => /^\d+$/.test(n)).sort((a, b) => Number(b) - Number(a));
+    for (const name of names.slice(SNAPSHOT_KEEP)) await fs.rm(path.join(root, name), { recursive: true, force: true });
+  } catch {
+    // advisory
+  }
+}
+
+// Restore the project to the snapshot and verify every file by hash. Files the failed
+// install created (tracked in the NEW ledger but absent from the snapshot ledger) are removed.
+export async function restoreUpdateSnapshot({ projectRoot, snapshotDir }) {
+  const manifest = JSON.parse(await fs.readFile(path.join(snapshotDir, 'manifest.json'), 'utf8'));
+  const failures = [];
+  let restored = 0;
+
+  for (const file of manifest.files) {
+    const abs = insideProject(projectRoot, file.rel);
+    if (!abs) continue;
+    try {
+      if (file.existed) {
+        const content = await fs.readFile(path.join(snapshotDir, 'files', file.rel));
+        await writeFileAtomic(abs, content);
+        if (typeof file.mode === 'number') await fs.chmod(abs, file.mode).catch(() => {});
+        restored += 1;
+      } else {
+        await fs.rm(abs, { force: true }); // created by the failed refresh
+      }
+    } catch (error) {
+      failures.push(`${file.rel}: ${error.message}`);
+    }
+  }
+
+  // Files tracked by the failed install but unknown to the snapshot: created by it.
+  const known = new Set(manifest.files.map((f) => f.rel));
+  try {
+    const meta = await readInstallMetadata(path.join(projectRoot, INSTALL_META_REL));
+    for (const entry of Array.isArray(meta?.files) ? meta.files : []) {
+      const rel = toPosix(typeof entry === 'string' ? entry : entry?.p ?? '');
+      if (!rel || known.has(rel)) continue;
+      const abs = insideProject(projectRoot, rel);
+      if (!abs) continue;
+      const stat = await fs.lstat(abs).catch(() => null);
+      if (stat?.isFile()) await fs.rm(abs, { force: true });
+    }
+  } catch {
+    // ledger itself was restored above; nothing more to reconcile
+  }
+
+  const mismatches = [];
+  for (const file of manifest.files) {
+    const abs = insideProject(projectRoot, file.rel);
+    if (!abs) continue;
+    if (file.existed) {
+      const now = await fs.readFile(abs).catch(() => null);
+      if (!now || sha256(now) !== file.sha256) mismatches.push(file.rel);
+    } else if (await fs.lstat(abs).then(() => true, () => false)) {
+      mismatches.push(file.rel);
+    }
+  }
+  return {
+    ok: failures.length === 0 && mismatches.length === 0,
+    restored,
+    failures,
+    mismatches,
+    previousGlobalVersion: manifest.previousGlobalVersion ?? null,
+  };
+}

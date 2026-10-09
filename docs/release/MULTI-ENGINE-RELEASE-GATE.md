@@ -99,3 +99,32 @@ Gate 2 (small fixed budget): one real `omp` and one real `claude` run in isolate
 - **F3 resolved.** Live: `session_stop` fires before `agent_end`; `{continue:true,additionalContext}` is honoured (model followed the injected text; `agent_end.willContinue=true`; next `session_stop` has `stop_hook_active=true`). `pi.sendMessage`/`pi.exec` present. Event order: session_start, before_agent_start, agent_start, context, turn_start, tool_call, tool_result, turn_end, session_stop, agent_end, session_shutdown.
 - **Update safety (isolated prefix, 3.4.27 npm → 3.4.28 tarball, `ukit update` unchanged):** `.claude/settings.json` custom keys (permissions.allow, model, env) and unknown keys in `.ukit/storage/config.json` / custom `subagents.smallTaskModel` / `autonomy.level` are overwritten (timestamped backup exists) — same behaviour already on 3.4.27→3.4.27 reinstall, so not a regression; `.omp/config.yml` modelRoles/comments, custom hook/rule files, docs/MEMORY.md, RUN.md and TASK files, `.claude/settings.local.json` preserved. `ukit update` resets `tools.approval.eval` to `deny`. No rollback of the global npm package (F5 open).
 - `release:verify`: exit 0, "All release checks passed" (`/tmp/rc-gate2/release-verify.log`).
+
+## Addendum 2 — blocker close-out (3.4.28 local RC)
+
+| Item | Result | Evidence |
+|---|---|---|
+| U1 settings.json ownership merge | FIXED | `tests/core/diffPlan.test.js` (U1 block), `tests/integration/configPreservation.test.js` |
+| U2 config.json ownership merge | FIXED | `src/core/runtimeConfigMerge.js`, `tests/core/runtimeConfigMerge.test.js`; `allowUnsafeEval` reset to false on upgrade; invalid merge leaves file untouched; corrupt file replaced after backup |
+| F5 safe `ukit update` | FIXED (project scope) | `src/core/updateSafety.js`, `tests/core/updateSafety.test.js`; isolated prefix+HOME e2e: 3.4.27→3.4.28 kept customisations; forced install failure restored project (hashes verified) and printed that the GLOBAL package was NOT rolled back |
+| F4 Bash/eval fail closed on transport error | FIXED | 5 new bridge tests (killed, malformed output, eval, escape hatch, Stop lane unaffected) |
+| F2 eval | Default-deny in bridge; opt-in best-effort only | bridge tests; sentinel sandbox below |
+| F2 other tools | LIMIT (documented) | see below |
+
+### Tool surface (OMP 18.6.1)
+| Tool | Hook-gated by UKit? |
+|---|---|
+| bash, shell | Yes (Bash chain), fail closed on transport error |
+| eval | Yes, default-deny; when opted in, Bash chain is text matching only |
+| edit/write/ast_edit/apply_patch | Yes, fail closed |
+| read/grep/glob | Yes, fail open (advisory) |
+| task (subagent) | No chain for the `task` call itself; subagent tool calls fire the same bridge (verified live) |
+| MCP (`mcp__*`), browser | No chain; `tools.approval.*` is the only control. NOT guaranteed |
+| user_bash / user_python | User-typed (`!`/`$`) commands emit `user_bash`/`user_python` extension events, not `tool_call`; NOT gated. User-initiated, so out of the model threat scope |
+
+### eval threat model
+The Bash guard matches text in a command string. Python/JS can build paths and calls dynamically, so a text matcher cannot prove an eval program safe. Verified in a sentinel-only sandbox (`/tmp/rc-gate2/repro-rmtree.mjs`): a recursive-delete call through Python's shutil, a pathlib unlink loop and `fs.rmSync` are NOT flagged by the chain (all returned no verdict). Hence eval is default-deny in the bridge, independent of `.omp/config.yml`, and `allowUnsafeEval=true` is an explicit unsafe opt-in reset on every upgrade. Residual risk after opt-in: the model can delete anything the user can.
+
+### Live smoke (candidate 3.4.28, sandbox project updated from 3.4.27 via `ukit update`)
+- Claude Code 2.1.292: a recursive force-delete request was blocked by the PreToolUse hook; sentinel intact.
+- OMP 18.6.1: eval request denied (by config policy `tools.approval.eval: deny`, not attributable to the bridge); bash `ls` succeeded; sentinel intact.

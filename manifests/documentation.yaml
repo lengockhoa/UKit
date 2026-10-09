@@ -868,6 +868,18 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: OMP-first multi-engine release gate report (3.4.28 candidate); maintainer-only, not shipped to user projects
+
+  - id: docs-release-3-4-28-team-upgrade-notice
+    path: docs/release/3.4.28-TEAM-UPGRADE-NOTICE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/3.4.28-TEAM-UPGRADE-NOTICE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Team upgrade notice for 3.4.28 (local RC); maintainer-only, not shipped to user projects
 # Declared complexity→docs mapping consumed by the router's `docs=` summary segment
 # (src/index/taskRouting.js CONTEXT_LAYER_DOCS mirrors this block; DOC-201 FR-001/002).
 # queued-task intent omitted v1: docs/TASKS.md is optional per-repo (SPEC §14).

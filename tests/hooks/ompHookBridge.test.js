@@ -329,7 +329,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     const result = await runToolCall(
       pi,
       { type: 'tool_call', toolName: 'eval', toolCallId: 'call-eval', input: { command: 'rm -rf dist' } },
-      { projectRoot: '/proj', context: makeContext() },
+      { projectRoot: '/proj', context: makeContext(), allowUnsafeEval: true },
     );
     expect(result.toolName).toBe('Bash');
     expect(calls).toEqual(
@@ -353,7 +353,7 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     const result = await runToolCall(
       pi,
       { type: 'tool_call', toolName: 'eval', toolCallId: 'call-eval-real', input: { language: 'py', code } },
-      { projectRoot: '/proj', context: makeContext() },
+      { projectRoot: '/proj', context: makeContext(), allowUnsafeEval: true },
     );
     expect(result.toolName).toBe('Bash');
     const payloadArg = seen[0][1][1];
@@ -1827,16 +1827,95 @@ describe('case 13: outer transport failures never impersonate a specific gate', 
     expect(result.reason).toContain('hook runner failed');
   });
 
-  it('the same killed transport failure fails OPEN (with a warning) for a Bash chain', async () => {
-    const { pi, warnings } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+  it('F4: the same killed transport failure fails CLOSED for a Bash chain', async () => {
+    const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
     const result = await runToolCall(
       pi,
       { type: 'tool_call', toolName: 'bash', toolCallId: 'call-4', input: { command: 'echo hello' } },
       { projectRoot: '/proj', context: makeContext() },
     );
-    expect(result.block).toBe(false);
-    expect(warnings.length).toBe(1);
-    expect(warnings[0]).toContain('hook runner failed');
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('hook runner failed');
+  });
+
+  it('F2: eval is denied by default (no config → fail closed), without running any guard script', async () => {
+    const { pi, calls } = makeFakePi({});
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'eval', toolCallId: 'e-deny', input: { language: 'py', code: 'print(1)' } },
+      { projectRoot: '/nonexistent-ukit-proj', context: makeContext() },
+    );
+    expect(result.block).toBe(true);
+    expect(result.reason).toContain('allowUnsafeEval');
+    expect(calls).toEqual([]);
+  });
+
+  it('F2: eval is allowed through the guard chain only when config.json sets orchestration.allowUnsafeEval=true', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-eval-'));
+    fs.mkdirSync(path.join(dir, '.ukit', 'storage'), { recursive: true });
+    const cfg = path.join(dir, '.ukit', 'storage', 'config.json');
+    const call = (pi) => runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'eval', toolCallId: 'e-cfg', input: { language: 'py', code: 'print(1)' } },
+      { projectRoot: dir, context: makeContext() },
+    );
+    fs.writeFileSync(cfg, JSON.stringify({ orchestration: { allowUnsafeEval: false } }));
+    expect((await call(makeFakePi({}).pi)).block).toBe(true);
+    fs.writeFileSync(cfg, '{ corrupt');
+    expect((await call(makeFakePi({}).pi)).block).toBe(true);
+    fs.writeFileSync(cfg, JSON.stringify({ orchestration: { allowUnsafeEval: true } }));
+    const { pi, calls } = makeFakePi({});
+    expect((await call(pi)).block).toBe(false);
+    expect(calls).toContain('block-dangerous.mjs');
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('F4: a transport failure also blocks omp eval (code runs through the Bash chain)', async () => {
+    const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'eval', toolCallId: 'call-4e', input: { language: 'py', code: 'print(1)' } },
+      { projectRoot: '/proj', context: makeContext(), allowUnsafeEval: true },
+    );
+    expect(result.block).toBe(true);
+  });
+
+  it('F4: malformed runner output (not JSON) also blocks Bash', async () => {
+    const { pi } = makeTransportFailingPi({ code: 0, stdout: 'not json', stderr: '', killed: false });
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'bash', toolCallId: 'call-4m', input: { command: 'ls' } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.block).toBe(true);
+  });
+
+  it('F4: UKIT_OMP_BASH_FAIL_OPEN=1 is an explicit user-set escape hatch (fails open with a warning)', async () => {
+    const previous = process.env.UKIT_OMP_BASH_FAIL_OPEN;
+    process.env.UKIT_OMP_BASH_FAIL_OPEN = '1';
+    try {
+      const { pi, warnings } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+      const result = await runToolCall(
+        pi,
+        { type: 'tool_call', toolName: 'bash', toolCallId: 'call-4o', input: { command: 'echo hello' } },
+        { projectRoot: '/proj', context: makeContext() },
+      );
+      expect(result.block).toBe(false);
+      expect(warnings.length).toBeGreaterThan(0);
+    } finally {
+      if (previous === undefined) delete process.env.UKIT_OMP_BASH_FAIL_OPEN;
+      else process.env.UKIT_OMP_BASH_FAIL_OPEN = previous;
+    }
+  });
+
+  it('F4: the Stop lane does not consult the PreToolUse policy — a Bash block cannot wedge session_stop', async () => {
+    const { pi } = makeTransportFailingPi({ killed: true, code: null, stdout: '', stderr: '' });
+    const stop = await runSessionStop(
+      pi,
+      { type: 'session_stop', session_id: 'f4-stop' },
+      { projectRoot: '/proj', context: makeContext() },
+    ).catch((error) => ({ thrown: error.message }));
+    expect(stop?.thrown).toBeUndefined();
   });
 
   it('the same killed transport failure fails OPEN for a Read chain', async () => {
