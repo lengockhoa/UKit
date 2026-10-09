@@ -1,8 +1,8 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-10-07
-- Updated by: C97 autonomous core repair on v3.4.22 — module 1 reviewed, module 2 executing, not shipped; historical v3.4.14 advisor-plan shipped
+- Last meaningful update: 2026-10-09
+- Updated by: v3.4.27 validation close-out + C100 recovery audit (report-only, chờ duyệt) — `docs/AI_HANDOFF/REPORT-C100-RECOVERY-AUDIT.md`; phát hiện local main mất nội dung release line (9 file + version + cap), kế hoạch MB-0..MB-5 chờ duyệt; C97 entry dưới đây đã stale
 - Status confidence: high
 - Stale after: 72h
 

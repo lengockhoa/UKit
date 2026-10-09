@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-10-09 — C100 Zero Endless Loops: loop-breaker verification closed, READY FOR LIVE VERIFICATION (not shipped)
+
+- Baseline `0b20e285` vs candidate `b7dd7dec` full suite: identical 68 failures (EXISTING/ENVIRONMENT, mostly template↔installed mirror parity); 0 new, 0 fixed.
+- Eviction risk confirmed and fixed (`5ce1e031`, branch `c100/loop-breaker`, `integration/c100-recovery` fast-forwarded): churn of >20 sessions/causes could drop a released loop's terminal record and re-arm it. Eviction now keeps the current record and evicts terminal records last; beyond 20 terminal entries the oldest gets one fresh bounded budget (bounded, not absolute). Tests 16d/16e; 29+ loop-breaker tests pass.
+- Packed-size cap raised once, 3,220,000 → 3,230,000 (owner-approved; packed 3,220,135). Pack contains stop-coordinator, loop-state, handoff-intent, handoff-resume.
+- Sandbox `/tmp/c100-sbx.6zl9` (final fix synced via the 4-file mirror script): backup/apply/rollback verified, Stop releases after 3 blocks, stays released across restart and 40-min gaps, PAUSED allowed. No live API; real project hooks untouched.
+- Not shipped — no push/merge/npm/CI. Live host verification awaits owner approval; not a live PASS.
+
 ## 2026-10-08 — Cycle C98 complete: honest per-category token usage record + report (3.4.24)
 
 - User-reported ~700M tokens / ~6.5K requests / 24h was an unverified external signal; producer scan proved no local producer exists (`emitModelAttempt`/`recordSubagentUsage` zero callers, no `ledger.model` writer, all persisted numbers are chars/4 estimates, `cache.*` is UKit internal). Per user P0 decision the cycle built the record+report capability with absolute honesty rules: absent = UNKNOWN/null, never 0, never estimated, provider-reported categories only; the 700M figure is neither confirmed nor refuted.
