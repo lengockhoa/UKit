@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'yaml';
 import {
-  assertManualOnly, budgetGuard, buildReport, DEFAULTS, parseArgs, parseTestCounts, readState, runCheck, statusCheck, writeState,
+  assertManualOnly, budgetGuard, buildReport, DEFAULTS, parseArgs, renderReport, parseTestCounts, readState, runCheck, statusCheck, writeState,
 } from '../../template_project/.claude/ukit/index/ci-check.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -351,6 +351,43 @@ describe('monitor robustness (review findings)', () => {
       const r = buildReport({ databaseId: 1, status: 'completed', conclusion: 'success', headSha: SHA, url: 'u', jobs: [job('windows-latest', 1, conclusion, okSteps), job('macos-latest', 2, 'success', okSteps), job('ubuntu-latest', 3, 'success', okSteps)] });
       expect(r.verdict, String(conclusion)).not.toBe('PASS');
     }
+  });
+});
+
+describe('reporting integrity (hardening)', () => {
+  const full = (steps) => ({ databaseId: 1, status: 'completed', conclusion: 'success', headSha: SHA, url: 'u', jobs: [job('windows-latest / n', 1, 'success', steps), job('macos-latest / n', 2, 'success', steps), job('ubuntu-latest / n', 3, 'success', steps)] });
+  it('RI-01: a renamed required step => stage evidence missing => INCOMPLETE, never PASS', () => {
+    const renamed = okSteps.map((s) => (s.name.startsWith('npm pack') ? { ...s, name: 'Pack check' } : s));
+    const r = buildReport(full(renamed));
+    expect(r.verdict).toBe('INCOMPLETE');
+    expect(r.platforms.LINUX.missingStages).toContain('npmPack');
+  });
+  it('RI-02: a stage that was skipped inside a green job => not PASS', () => {
+    const sk = okSteps.map((s) => (s.name.startsWith('Verify User Layer') ? { ...s, conclusion: 'skipped' } : s));
+    expect(buildReport(full(sk)).verdict).toBe('INCOMPLETE');
+  });
+  it('RI-03: renamed jobs (no windows/macos/ubuntu prefix) => INCOMPLETE, not PASS', () => {
+    const r = buildReport({ databaseId: 1, status: 'completed', conclusion: 'success', headSha: SHA, url: 'u', jobs: [job('build-a', 1, 'success', okSteps), job('build-b', 2, 'success', okSteps), job('build-c', 3, 'success', okSteps)] });
+    expect(r.verdict).toBe('INCOMPLETE');
+  });
+  it('RI-04: bootstrap stub run (one ubuntu no-op job) is never PASS', () => {
+    const noop = [{ name: 'Manual-only bootstrap stub', status: 'completed', conclusion: 'success' }];
+    const r = buildReport({ databaseId: 1, status: 'completed', conclusion: 'success', headSha: SHA, url: 'u', jobs: [job('ubuntu-latest', 1, 'success', noop)] });
+    expect(r.verdict).toBe('INCOMPLETE');
+    expect(r.platforms.WINDOWS.present).toBe(false);
+  });
+  it('RI-05: no jobs at all => INCOMPLETE', () => {
+    expect(buildReport({ databaseId: 1, status: 'completed', conclusion: 'success', headSha: SHA, url: 'u', jobs: [] }).verdict).toBe('INCOMPLETE');
+  });
+});
+
+describe('cost honesty (hardening)', () => {
+  it('CS-01: estimate is labelled unverified and never claims quota is guaranteed', () => {
+    const g = budgetGuard(WORKFLOW, DEFAULTS);
+    expect(g.ok).toBe(true);
+    expect(g.estimate.billingVerified).toBe(false);
+    expect(g.estimate.quotaNote).toMatch(/NOT verified/);
+    expect(renderReport({ estimate: g.estimate, blockers: [], checks: [] })).toMatch(/ESTIMATED \(not verified billing/);
   });
 });
 

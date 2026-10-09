@@ -62,6 +62,7 @@ const cliAsync = (args) => new Promise((resolve) => {
   const p = spawn(process.execPath, [CLI, ...args], { cwd: proj, env }); let out = '';
   p.stdout.on('data', (d) => { out += d; }); p.on('close', (code) => resolve({ code, out }));
 });
+const dead_pid = () => spawnSync(process.execPath, ['-e', '']).pid;
 const stateFile = () => path.join(proj, '.ukit/storage/ci-check/state.json');
 
 describe.skipIf(process.platform === 'win32')('ci-check CLI end-to-end (real git, fake gh)', () => {
@@ -126,6 +127,43 @@ describe.skipIf(process.platform === 'win32')('ci-check CLI end-to-end (real git
     const r = cli(['status', '--json']);
     expect(JSON.parse(r.stdout).runId, r.stdout).not.toBe(777);
     expect(dispatchCount()).toBe(0);
+  });
+  const lockFile = () => path.join(proj, '.ukit/storage/ci-check/dispatch.lock');
+  const plantLock = (pid, ageMs) => {
+    fs.mkdirSync(path.dirname(lockFile()), { recursive: true });
+    fs.writeFileSync(lockFile(), JSON.stringify({ pid, at: Date.now() - ageMs }));
+    const t = new Date(Date.now() - ageMs); fs.utimesSync(lockFile(), t, t);
+  };
+  it('CONC-01: a lock older than 10 min whose owner is still ALIVE is not stolen (no second dispatch)', () => {
+    plantLock(process.pid, 11 * 60 * 1000);
+    const r = cli(['--explicit', '--json']);
+    expect(JSON.parse(r.stdout).blockers.join(' ')).toMatch(/holds the dispatch lock/);
+    expect(dispatchCount()).toBe(0);
+    expect(fs.existsSync(lockFile())).toBe(true);
+  });
+  it('CONC-02: a lock whose owner is DEAD is recovered and dispatches exactly once', () => {
+    const dead = spawnSync(process.execPath, ['-e', '']); // exited child => its pid is gone
+    plantLock(dead.pid, 1000);
+    const r = cli(['--explicit', '--json']);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(dispatchCount()).toBe(1);
+    expect(fs.existsSync(lockFile())).toBe(false);
+  });
+  it('CONC-03: crash after dispatch, before run-id capture, then re-run: no second dispatch', () => {
+    const sha = JSON.parse(fs.readFileSync(path.join(fakeDir, 'scenario.json'), 'utf8')).sha;
+    fs.mkdirSync(path.dirname(stateFile()), { recursive: true });
+    fs.writeFileSync(stateFile(), JSON.stringify({ invocations: [{ id: 'ci-1', workflow: 'cross-platform-ci.yml', ref: 'feature/x', sha, status: 'dispatched', runId: null, dispatchedAt: new Date().toISOString(), startedAt: new Date().toISOString() }] }));
+    plantLock(dead_pid(), 1000);
+    const r = cli(['--explicit', '--json']);
+    expect(dispatchCount()).toBe(0);
+    expect(JSON.parse(r.stdout).outcome).toBe('BLOCKED');
+  });
+  it('CONC-04: legacy plain-pid lock file of a live process still blocks', () => {
+    fs.mkdirSync(path.dirname(lockFile()), { recursive: true });
+    fs.writeFileSync(lockFile(), String(process.pid));
+    const r = cli(['--explicit', '--json']);
+    expect(dispatchCount()).toBe(0);
+    expect(JSON.parse(r.stdout).outcome).toBe('BLOCKED');
   });
   it('E2E-09: explicit dispatch via the real CLI records the run id and a second call is refused', () => {
     const first = JSON.parse(cli(['--explicit', '--json']).stdout);

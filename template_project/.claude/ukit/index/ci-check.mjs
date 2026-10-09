@@ -180,6 +180,7 @@ export function budgetGuard(text, policy) {
       monthlyFreeMinutes: policy.monthlyFreeMinutes,
       shareOfMonthlyFree: policy.monthlyFreeMinutes ? Number((billed / policy.monthlyFreeMinutes).toFixed(3)) : null,
       billingVerified: false,
+      quotaNote: 'ESTIMATE ONLY (timeout x multiplier). Billing/quota is NOT verified: this does not guarantee the run fits in any free quota. Check Settings > Billing > Actions and set a spending budget with a hard stop yourself.',
     },
   };
 }
@@ -216,14 +217,31 @@ function updateRecord(root, id, patch) {
   writeState(root, state);
   return rec;
 }
+const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+};
+// A lock is only taken over when its owner process is gone. An old lock whose owner is still alive is a
+// slow dispatcher, not a crashed one: stealing it would allow two dispatches for one invocation.
 function acquireLock(root, policy, now) {
   fs.mkdirSync(stateDir(root), { recursive: true });
   const lock = path.join(stateDir(root), 'dispatch.lock');
-  try {
-    if (fs.existsSync(lock) && now() - fs.statSync(lock).mtimeMs > policy.lockStaleMs) fs.rmSync(lock);
-    fs.writeFileSync(lock, String(process.pid), { flag: 'wx' });
-    return () => { try { fs.rmSync(lock); } catch { /* already gone */ } };
-  } catch { return null; }
+  const mine = JSON.stringify({ pid: process.pid, at: now() });
+  const tryCreate = () => { fs.writeFileSync(lock, mine, { flag: 'wx' }); return true; };
+  try { tryCreate(); } catch (e) {
+    if (e.code !== 'EEXIST') return null;
+    let owner = null;
+    try { owner = JSON.parse(fs.readFileSync(lock, 'utf8')).pid; } catch { /* unreadable: treat as unknown owner */ }
+    const ageMs = (() => { try { return now() - fs.statSync(lock).mtimeMs; } catch { return 0; } })();
+    const dead = owner != null ? !pidAlive(owner) : ageMs > policy.lockStaleMs;
+    if (!dead) return null;
+    // Atomic takeover: only one contender can rename the stale lock away.
+    try { fs.renameSync(lock, `${lock}.stale.${process.pid}`); } catch { return null; }
+    try { fs.rmSync(`${lock}.stale.${process.pid}`, { force: true }); tryCreate(); } catch { return null; }
+  }
+  return () => {
+    try { if (JSON.parse(fs.readFileSync(lock, 'utf8')).pid === process.pid) fs.rmSync(lock); } catch { /* already gone */ }
+  };
 }
 
 // ---------------------------------------------------------------- deps
@@ -487,7 +505,7 @@ const STAGES = [
   ['documentationRegistry', /documentation registry/i],
   ['hooks', /native gates/i],
   ['artifactChecks', /artifact checks/i],
-  ['npmPack', /npm pack/i],
+  ['npmPack', /npm pack dry-run/i],
   ['userLayerSafety', /user layer/i],
 ];
 const rank = { failure: 4, timed_out: 4, cancelled: 3, skipped: 1, success: 0 };
@@ -532,13 +550,15 @@ export function buildReport(run, logs = {}) {
     }
     const failed = (job.steps || []).filter((s) => ['failure', 'timed_out'].includes(s.conclusion)).map((s) => s.name);
     const secs = job.startedAt && job.completedAt ? Math.max(0, Math.round((Date.parse(job.completedAt) - Date.parse(job.startedAt)) / 1000)) : null;
+    // PASS needs evidence of every required stage: a green job that lacks a stage (renamed/removed step, stub) is not a pass.
+    const missingStages = Object.entries(stages).filter(([, v]) => v === 'N/A').map(([k]) => k);
     const verdict = job.status !== 'completed' ? 'INCOMPLETE'
-      : job.conclusion === 'success' ? 'PASS'
+      : job.conclusion === 'success' ? (missingStages.length || Object.values(stages).some((v) => v !== 'PASS') ? 'INCOMPLETE' : 'PASS')
         : ['failure', 'timed_out'].includes(job.conclusion) ? 'FAIL' : 'INCOMPLETE';
     platforms[os.label] = {
       present: true, job: job.name, verdict, conclusion: job.conclusion || null, url: job.url || null, durationSeconds: secs,
       billedMinutes: secs == null ? null : Math.ceil(secs / 60) * MINUTE_MULTIPLIER[os.family],
-      stages, failedSteps: failed, tests: parseTestCounts(log), skippedTests: skippedTestNames(log),
+      stages, missingStages, failedSteps: failed, tests: parseTestCounts(log), skippedTests: skippedTestNames(log),
       evidence: verdict === 'FAIL' ? failureEvidence(log) : [],
     };
     for (const s of failed) failingStages.push(`${os.label}: ${s}`);
@@ -620,7 +640,7 @@ export function renderReport(result) {
   if (result.ref) L.push(`ref=${result.ref} sha=${String(result.sha || '').slice(0, 8)} workflow=${result.workflow}`);
   for (const b of result.blockers || []) L.push(`BLOCKER: ${b}`);
   for (const w of result.warnings || []) L.push(`warning: ${w}`);
-  if (result.estimate) L.push(`estimate: ${result.estimate.jobs} jobs, worst case ${result.estimate.worstCaseBilledMinutes} billed min (${JSON.stringify(result.estimate.perRunner)})`);
+  if (result.estimate) L.push(`ESTIMATED (not verified billing; no free-quota guarantee): ${result.estimate.jobs} jobs, worst case ${result.estimate.worstCaseBilledMinutes} billed min (${JSON.stringify(result.estimate.perRunner)})`);
   if (result.runId) L.push(`run: ${result.runId} ${result.url || ''}`);
   if (result.outcome === 'DISPATCHED_RUN_ID_PENDING') L.push('dispatched; run id not yet visible. Use `/ukit:ci-check status` (it will NOT dispatch again).');
   if (result.error) L.push(`error: ${result.error}`);
