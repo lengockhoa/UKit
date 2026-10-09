@@ -45,6 +45,16 @@ function safeResolve(basePath, relativePath) {
   return resolvedPath;
 }
 
+// Root instruction files are hand-curated canonical sources in the UKit repo itself (they carry
+// the repo-only Release Policy, rendered from instructions/ + the repo overlay), so a
+// self-install must seed them but never overwrite them.
+const SELF_INSTALL_PROTECTED_ROOT_FILES = new Set(['CLAUDE.md', 'AGENTS.md']);
+
+function isSelfInstallProtectedTarget(targetPath, projectRoot) {
+  return isDocsTarget(targetPath, projectRoot)
+    || SELF_INSTALL_PROTECTED_ROOT_FILES.has(path.relative(projectRoot, targetPath));
+}
+
 function isDocsTarget(targetPath, projectRoot) {
   const relative = path.relative(projectRoot, targetPath);
   return relative === 'docs' || relative.startsWith(`docs${path.sep}`);
@@ -88,7 +98,7 @@ async function downgradeSelfInstallDocOverwrites(planEntries, { templatesRoot, p
     if (entry.type === 'link' || entry.mergeStrategy !== 'overwrite_with_backup') {
       continue;
     }
-    if (isDocsTarget(entry.targetPath, projectRoot)) {
+    if (isSelfInstallProtectedTarget(entry.targetPath, projectRoot)) {
       entry.mergeStrategy = 'skip';
     }
   }

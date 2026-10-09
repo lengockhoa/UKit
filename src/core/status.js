@@ -146,7 +146,9 @@ export async function buildStatusReport(projectRoot) {
   const compactSummary = buildCompactSummary(compactHistory);
   const compactPressure = await buildCompactPressureState(
     await readStatusJson(runtimePaths.compactPressurePath),
-    config,
+    // Scope the negotiated-capacity record to the reported project; without projectRoot the
+    // reader falls back to CLAUDE_PROJECT_DIR/cwd and leaks another project's runtime cache.
+    { ...config, projectRoot },
   );
   const promptCacheStats = buildPromptCacheStats(await readStatusJson(runtimePaths.promptCachePath));
   const outputCompressionStats = summarizeOutputHistory(await readStatusJson(runtimePaths.outputHistoryPath));

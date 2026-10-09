@@ -299,8 +299,8 @@ describe('buildInstallPlan — self-install doc protection', () => {
     const docEntry = plan.entries.find((entry) => entry.id === 'docs-prompt-caching');
     const claudeEntry = plan.entries.find((entry) => entry.id === 'claude-md');
     expect(docEntry.mergeStrategy).toBe('skip');
-    // Non-doc canonical-adjacent files keep their overwrite behavior.
-    expect(claudeEntry.mergeStrategy).toBe('overwrite_with_backup');
+    // Root CLAUDE.md/AGENTS.md carry the repo-only Release Policy — never overwritten here.
+    expect(claudeEntry.mergeStrategy).toBe('skip');
   });
 
   it('downgrades docs overwrites when the target package.json declares the UKit package name', async () => {
@@ -325,7 +325,7 @@ describe('buildInstallPlan — self-install doc protection', () => {
     });
 
     expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('skip');
-    expect(plan.entries.find((entry) => entry.id === 'claude-md').mergeStrategy).toBe('overwrite_with_backup');
+    expect(plan.entries.find((entry) => entry.id === 'claude-md').mergeStrategy).toBe('skip');
   });
 
   it('keeps docs overwrite behavior for an ordinary downstream project', async () => {
@@ -348,6 +348,8 @@ describe('buildInstallPlan — self-install doc protection', () => {
     });
 
     expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('overwrite_with_backup');
+    // Downstream projects still get UKit-managed CLAUDE.md refreshed.
+    expect(plan.entries.find((entry) => entry.id === 'claude-md').mergeStrategy).toBe('overwrite_with_backup');
   });
 
   // A project that installs UKit locally has templates under
@@ -376,5 +378,7 @@ describe('buildInstallPlan — self-install doc protection', () => {
     });
 
     expect(plan.entries.find((entry) => entry.id === 'docs-prompt-caching').mergeStrategy).toBe('overwrite_with_backup');
+    // Downstream projects still get UKit-managed CLAUDE.md refreshed.
+    expect(plan.entries.find((entry) => entry.id === 'claude-md').mergeStrategy).toBe('overwrite_with_backup');
   });
 });

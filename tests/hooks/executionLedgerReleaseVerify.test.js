@@ -14,7 +14,7 @@ function ledgerReceipts(sessionId) {
   return JSON.parse(fs.readFileSync(file, 'utf8')).receipts || [];
 }
 
-async function recordBash(sessionId, command) {
+async function recordBash(sessionId, command, toolOutput = { output: 'ok' }) {
   const result = await recordExecutionReceipt({
     projectRoot: root,
     payload: {
@@ -23,7 +23,7 @@ async function recordBash(sessionId, command) {
       session_id: sessionId,
       tool_use_id: `tu-${sessionId}`,
       tool_input: { command },
-      tool_output: { output: 'ok' },
+      tool_output: toolOutput,
     },
     harness: 'claude-code',
   });
@@ -65,6 +65,24 @@ describe('execution ledger recognizes release:verify as verification', () => {
     expect(receipts).toHaveLength(1);
     expect(receipts[0].kind).toBe('verification');
     expect(receipts[0].verdict).toBeTruthy();
+  });
+
+  // The real-exit-code idiom: the runner is followed by a shell terminator, not whitespace/EOL.
+  it.each([
+    ['yarn release:verify; echo "exit=$?"'],
+    ['yarn release:verify && echo done'],
+    ['yarn release:verify|tee /tmp/out.log'],
+  ])('%s → still a verification receipt', async (command) => {
+    const receipts = await recordBash(`sess-term-${command.replace(/\W+/g, '-')}`, command);
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0].kind).toBe('verification');
+  });
+
+  it('a failing release:verify is recorded as a failed verification', async () => {
+    const receipts = await recordBash('sess-fail', 'yarn release:verify', { output: 'FAIL', exit_code: 1 });
+    expect(receipts).toHaveLength(1);
+    expect(receipts[0].kind).toBe('verification');
+    expect(receipts[0].success).toBe(false);
   });
 
   it('does not over-match: unrelated release scripts stay non-verification', async () => {
