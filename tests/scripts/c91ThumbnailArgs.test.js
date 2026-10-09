@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { cachedTestPythonSite } from '../helpers/testPythonSite.mjs';
 
 // TASK-C91-026 — C90-13: `thumbnail.py --cols 0` (or negative) crashed through
 // range(…, 0) ValueError inside create_grids once a real deck made it past the
@@ -21,10 +22,16 @@ const GENERATED_SCRIPT = path.resolve('.claude/skills/pptx/scripts/thumbnail.py'
 
 // deck.pptx intentionally does not exist — cols validation must fire before
 // the input check, and accepted values fall through to that exit-1 path.
+// thumbnail.py imports Pillow/python-pptx at module top level, so every spawn
+// needs the managed test site (tests/helpers/testPythonSite.mjs) on PYTHONPATH
+// — under P0 HOME isolation the developer's user site-packages is not visible.
+const pySite = cachedTestPythonSite();
+
 function runThumbnail(args) {
-  return spawnSync('python3', [TRACKED_SCRIPT, 'deck.pptx', ...args], {
+  return spawnSync(pySite.python, [TRACKED_SCRIPT, 'deck.pptx', ...args], {
     encoding: 'utf8',
     timeout: 30_000,
+    env: { ...process.env, ...pySite.env },
   });
 }
 
