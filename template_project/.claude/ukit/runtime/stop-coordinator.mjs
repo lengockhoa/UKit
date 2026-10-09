@@ -1327,6 +1327,14 @@ export async function runStopCoordinator({
     }
   } catch { /* advisory verdicts never affect the stop decision */ }
 
+  // C100 MB-1b: stage-gated (default off) shadow capture of per-call usage
+  // metadata from the host transcript. Observation only; never affects the
+  // stop decision and never throws.
+  try {
+    const { captureUsageShadow } = await import('./usage-capture.mjs');
+    await captureUsageShadow({ projectRoot, payload });
+  } catch { /* advisory */ }
+
   // TASK-005 (FR-005): the coordinator's terminal verdict lands ONE
   // `outcome.observed` record per coordinated stop — the merged evaluator
   // decision is the session's honest outcome at this stop. Fire-and-forget:
