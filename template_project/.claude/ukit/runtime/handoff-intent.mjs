@@ -34,6 +34,9 @@
 // new enum every consumer would have to learn (TASK-C97-004).
 
 import fs from 'node:fs/promises';
+import fsSync from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 // The `(?![\w-])` closer is the exact token boundary: a command name followed by
 // MORE name characters or a hyphen (`handoff-fullstack-custom`) is a different,
@@ -348,4 +351,62 @@ export async function transcriptShowsHandoffRun(transcriptPath, opts = {}) {
   const { intent, known } = await transcriptHandoffIntent(transcriptPath, opts);
   if (!known) return null;
   return intent === 'fullstack';
+}
+
+// ─── Worktree scoping ─────────────────────────────────────────────────────
+function gitOut(cwd, args) {
+  try {
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8', timeout: 800, stdio: ['ignore', 'pipe', 'ignore'] });
+    return r.error || r.status !== 0 ? null : String(r.stdout).trim();
+  } catch {
+    return null;
+  }
+}
+
+function realOrNull(p) {
+  try { return fsSync.realpathSync(p); } catch { return null; }
+}
+
+/**
+ * Which checkout's RUN.md may this Stop be held to? The host pins CLAUDE_PROJECT_DIR
+ * to the primary checkout even when the session works in a linked worktree, so the
+ * primary's cursor used to be enforced on an unrelated worktree session. `payload.cwd`
+ * is only a CANDIDATE: it is honoured solely when git itself proves it is inside a
+ * linked worktree of `projectRoot`'s own repository (same common git dir AND listed by
+ * `git worktree list`). Anything else — an unrelated repo, a plain directory, a
+ * missing path, a non-string — keeps `projectRoot`, so cwd can never be used to dodge
+ * the gate. Returns `projectRoot` unchanged for the primary checkout.
+ */
+export function resolveHandoffRunRoot(projectRoot, cwd) {
+  try {
+    if (typeof projectRoot !== 'string' || !projectRoot || typeof cwd !== 'string' || !cwd || !path.isAbsolute(cwd)) {
+      return projectRoot;
+    }
+    const top = gitOut(cwd, ['rev-parse', '--show-toplevel']);
+    const topReal = top && realOrNull(top);
+    const projectReal = realOrNull(projectRoot);
+    if (!topReal || !projectReal || topReal === projectReal) return projectRoot;
+    const commonOf = (dir) => {
+      const c = gitOut(dir, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+      return c && realOrNull(c);
+    };
+    const common = commonOf(projectReal);
+    if (!common || common !== commonOf(topReal)) return projectRoot;
+    const listing = gitOut(projectReal, ['worktree', 'list', '--porcelain']);
+    if (!listing) return projectRoot;
+    const listed = listing.split('\n')
+      .filter((l) => l.startsWith('worktree '))
+      .map((l) => realOrNull(l.slice('worktree '.length)));
+    return listed.includes(topReal) ? topReal : projectRoot;
+  } catch {
+    return projectRoot;
+  }
+}
+
+// Paused: `Paused: yes`, `Phase: paused`, or token PAUSED in Cursor/Next. Never resume/spawn; RUN.md untouched.
+export function runCursorPaused(text) {
+  const field = (name) => (String(text || '').match(new RegExp(`^${name}:\\s*(.+)$`, 'm'))?.[1] || '').trim();
+  if (/^(?:yes|true|1)\b/i.test(field('Paused'))) return true;
+  if (/^paused\b/i.test(field('Phase'))) return true;
+  return /\bPAUSED\b/.test(field('Cursor')) || /\bPAUSED\b/.test(field('Next'));
 }

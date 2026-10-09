@@ -1,0 +1,144 @@
+# C100 native cross-platform gate (see docs/design/CI-CROSS-PLATFORM-MATRIX.md).
+# MANUAL ONLY: workflow_dispatch is the sole trigger (no push, pull_request, schedule, workflow_run).
+# It runs only when the user invokes /ukit:ci-check. Cost control: standard GitHub-hosted runners
+# only, no secrets, read-only token. Guarded by tests/ci/ciCheck.test.js.
+# The full `yarn release:verify` is intentionally NOT part of this workflow.
+name: cross-platform-ci
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cross-platform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  native:
+    name: ${{ matrix.os }} / node ${{ matrix.node }} / py ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        node: ['22']
+        python: ['3.12']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Git for Windows defaults to core.autocrlf=true, which would CRLF-convert rendered
+      # CLAUDE.md/AGENTS.md and hook scripts. Pin LF before checkout (see also .gitattributes).
+      - name: Pin LF checkout
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: yarn
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Toolchain versions
+        run: |
+          node -v
+          yarn -v
+          python --version
+          echo "UKIT_TEST_PYTHON=$(python -c 'import sys;print(sys.executable)')" >> "$GITHUB_ENV"
+          # setup-test-venv.mjs keeps its pip wheel cache under os.tmpdir(), which differs from RUNNER_TEMP.
+          echo "UKIT_OS_TMP=$(node -p "require('os').tmpdir()")" >> "$GITHUB_ENV"
+
+      # Windows hook tests spawn `bash`. Make Git Bash explicit: System32 bash.exe is the WSL stub.
+      - name: Select Git Bash (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          GITBASH='C:\Program Files\Git\bin'
+          test -f "$GITBASH/bash.exe" || { echo "Git Bash not found at $GITBASH"; exit 1; }
+          echo 'C:\Program Files\Git\bin' >> "$GITHUB_PATH"
+          echo 'C:\Program Files\Git\usr\bin' >> "$GITHUB_PATH"
+          "$GITBASH/bash.exe" --version | head -1
+
+      - name: Confirm bash is Git Bash (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $first = (Get-Command bash -All | Select-Object -First 1).Source
+          Write-Host "first bash on PATH: $first"
+          if ($first -notlike '*\Git\*') { throw "bash resolves to $first, not Git Bash" }
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      # Cache wheels only (never the venv: venvs are not relocatable across OS/Python/paths).
+      - name: Restore pip wheel cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.UKIT_OS_TMP }}/ukit-test-pip-cache-*
+          key: ${{ runner.os }}-${{ runner.arch }}-py${{ matrix.python }}-${{ hashFiles('tests/python/requirements-test.txt') }}
+
+      # Explicit provisioning: venv, --only-binary --no-deps --require-hashes, TLS untouched.
+      - name: Provision test Python venv
+        run: yarn test:python:setup
+
+      - name: Snapshot real User Layer
+        run: node .github/ci/user-layer-guard.mjs snapshot "$RUNNER_TEMP/user-layer-before.txt"
+
+      # CLAUDE.md/AGENTS.md are gitignored generated files, absent on a fresh checkout: render them
+      # with the existing renderer, then run the drift gate. Tracked files must stay unchanged.
+      - name: Rendered instructions and documentation registry
+        run: |
+          yarn docs:render
+          yarn docs:render:check
+          git diff --exit-code
+          yarn vitest run tests/consistency/docRegistry.test.js tests/manifest/shellLfAttributes.test.js
+
+      # One test is excluded by name: sensitiveDataGuard "keeps the dev mirror byte-identical" compares
+      # against the gitignored .claude/hooks/ dev mirror, which only exists on a developer machine.
+      - name: Native gates (HOME isolation, Python, hooks)
+        run: |
+          echo "EXCLUDED (local-dev only, needs gitignored .claude/ mirror): sensitiveDataGuard 'keeps the dev mirror byte-identical to the template'"
+          yarn vitest run \
+            tests/consistency/testHomeIsolation.test.js \
+            tests/consistency/testHomeIsolationCrossPlatform.test.js \
+            tests/scripts/testPythonSite.test.js \
+            tests/scripts/c91ThumbnailArgs.test.js \
+            tests/hooks/hookProcessWindowsBash.test.js \
+            tests/hooks/sensitiveDataGuard.test.js \
+            tests/hooks/blockDangerous.test.js \
+            -t '^(?!.*keeps the dev mirror byte-identical)' \
+            --reporter=default --reporter=json --outputFile.json="$RUNNER_TEMP/native-report.json"
+
+      # A missing JSON report (gate never ran) is reported but must not mask the original failure.
+      - name: Report skipped tests and require native Windows tests ran
+        if: always()
+        run: |
+          if [ ! -f "$RUNNER_TEMP/native-report.json" ]; then
+            echo "no native-report.json: the gate step did not run to completion; see the earlier failure"
+            exit 0
+          fi
+          node .github/ci/assert-native-ran.mjs "$RUNNER_TEMP/native-report.json"
+
+      - name: Artifact checks (npm pack contents, exclusions, path separators)
+        run: yarn test:artifact
+
+      - name: npm pack dry-run
+        run: |
+          npm pack --dry-run --json --cache "$RUNNER_TEMP/npm-cache" > "$RUNNER_TEMP/pack.json"
+          node -e "const p=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'))[0];console.log(p.name+'@'+p.version, p.entryCount+' files', p.size+' bytes')" "$RUNNER_TEMP/pack.json"
+
+      # Runs on failure too, but only if the baseline snapshot was created.
+      - name: Verify User Layer unchanged
+        if: always()
+        run: |
+          if [ ! -f "$RUNNER_TEMP/user-layer-before.txt" ]; then
+            echo "no baseline snapshot was created; nothing to compare"
+            exit 0
+          fi
+          node .github/ci/user-layer-guard.mjs verify "$RUNNER_TEMP/user-layer-before.txt"

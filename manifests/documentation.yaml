@@ -282,6 +282,8 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+    local_only: true
+    notes: gitignored machine-local rotation target (created by the WORKLOG archive workflow); absent on a clean checkout is valid, validated normally when present
 
   # ── docs/ runtime + dir families ─────────────────────────────────────────
   - id: docs-status
@@ -405,6 +407,39 @@ entries:
     load_policy: never
     validation: [none]
     archive_policy: immutable
+  - id: docs-analysis-subagent-cost-audit
+    path: docs/analysis/SUBAGENT-COST-AUDIT.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/SUBAGENT-COST-AUDIT.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: C99 measurement-only sub-agent cost audit snapshot; registered in 3.4.25 (was unclassified on 3.4.24)
+  - id: docs-analysis-c100-frag-a-d
+    path: docs/analysis/c100/frag-A-D.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/c100/frag-A-D.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: C100 report fragment A+D (cache-accounting trace, model/provider confidence, telemetry gaps); landed pre-integration, registered during MB-1
+  - id: docs-analysis-c100-frag-b-c
+    path: docs/analysis/c100/frag-B-C.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/c100/frag-B-C.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: C100 report fragment B+C (127-agent fan-out findings, root cause, productive vs avoidable); landed pre-integration, registered during MB-1
   - id: docs-skill-audits
     path: docs/skill-audits/
     class: archive
@@ -741,6 +776,7 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+    local_only: true
   - id: mirror-omp-dir
     path: .omp/
     class: derived
@@ -761,6 +797,7 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: never
+    local_only: true
 
   # ── Same-wave additions (DOC-201 batch; files authored by TASK-208/212) ────
   - id: docs-host-capability-matrix
@@ -808,6 +845,41 @@ entries:
     archive_policy: never
     notes: C69 G7 operator doc — timeline render, support bundle contents/exclusions, replay limits
 
+  - id: docs-design-ci-cross-platform-matrix
+    path: docs/design/CI-CROSS-PLATFORM-MATRIX.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/design/CI-CROSS-PLATFORM-MATRIX.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: C100 native CI matrix design (macOS/Windows/Linux); maintainer-only, not shipped to user projects
+
+  - id: docs-release-multi-engine-release-gate
+    path: docs/release/MULTI-ENGINE-RELEASE-GATE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/MULTI-ENGINE-RELEASE-GATE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: OMP-first multi-engine release gate report (3.4.28 candidate); maintainer-only, not shipped to user projects
+
+  - id: docs-release-3-4-28-team-upgrade-notice
+    path: docs/release/3.4.28-TEAM-UPGRADE-NOTICE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/release/3.4.28-TEAM-UPGRADE-NOTICE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Team upgrade notice for 3.4.28 (local RC); maintainer-only, not shipped to user projects
 # Declared complexity→docs mapping consumed by the router's `docs=` summary segment
 # (src/index/taskRouting.js CONTEXT_LAYER_DOCS mirrors this block; DOC-201 FR-001/002).
 # queued-task intent omitted v1: docs/TASKS.md is optional per-repo (SPEC §14).

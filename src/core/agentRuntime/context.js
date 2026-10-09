@@ -15,6 +15,7 @@ import crypto from 'node:crypto';
 
 import { validateTaskContract } from './contract.js';
 import { eligible } from '../memory/policy.js';
+import { isSensitivePath } from '../../index/sensitivePath.js';
 
 const STALE_MS = 15 * 60 * 1000; // default freshness window for evidence
 
@@ -490,4 +491,81 @@ export async function buildSubagentContext({
     manifest: Object.freeze(manifest),
     contextRefs,
   };
+}
+
+// --- TASK-B3 (PLAN-ENDUR-B §B3): context pack → delegation candidates -------
+// Pure mapping from a buildContextPack result (TASK-B2, plain data) into
+// candidates for buildSubagentContext. No fs/config/network/LLM access here —
+// the pack is supplied by the caller; this module stays I/O-free.
+//
+// Freshness honesty (documented choice, TASK-B3 Discussion): the pack carries
+// no generation timestamp (B2 is clock-free), so "not fresh" is expressed via
+// the EXISTING observedAt/ttlMs staleness path of buildSubagentContext —
+// no new exclusion machinery, no change to its output shape:
+// - fresh pack (stale:false, fallback:null): observedAt = mapping `now`,
+//   ttlMs = STALE_MS → included while within the default evidence window.
+// - degraded pack (stale:true OR fallback set): observedAt = 0, ttlMs = 0 →
+//   excluded 'stale' by any real downstream clock (nowMs > 0). Candidates are
+//   still mapped (visible as excluded manifest items), never fresh-labeled.
+// Sensitive paths use the shared pure predicate src/index/sensitivePath.js
+// (same one contextPack.js uses — no mirrored copy) and map with
+// sensitivity:'sensitive' so the existing redaction path excludes them.
+
+// Deterministic content text over path/reason/outline only. Outline order is
+// authoritative from the pack (B2 emits line-sorted outlines).
+function packEntryText(entry) {
+  const lines = [
+    `path: ${entry.path}`,
+    `reason: ${isNonEmptyStr(entry.reason) ? entry.reason : 'unknown'}`,
+  ];
+  for (const symbol of Array.isArray(entry.outline) ? entry.outline : []) {
+    if (symbol == null || typeof symbol !== 'object' || !isNonEmptyStr(symbol.name)) {
+      continue;
+    }
+    const type = isNonEmptyStr(symbol.type) ? symbol.type : 'symbol';
+    const signature = isNonEmptyStr(symbol.signature) ? ` ${symbol.signature}` : '';
+    lines.push(`symbol: ${symbol.name} (${type})${signature}`);
+  }
+  return lines.join('\n');
+}
+
+/**
+ * Map a buildContextPack result to buildSubagentContext candidates (pure).
+ *
+ * @param {object|null} pack buildContextPack result; malformed input maps to [].
+ * @param {object} [options]
+ * @param {number} [options.now] Mapping clock; anchors fresh candidates'
+ *   observedAt (default Date.now(), matching module convention).
+ * @returns {Array<object>} One candidate per pack file: ref `pack:<path>`,
+ *   kind 'evidence', provenance 'context-pack', required:false, deterministic
+ *   content; degraded packs (stale/fallback) carry observedAt:0/ttlMs:0 so the
+ *   existing staleness path excludes them; sensitive paths carry
+ *   sensitivity:'sensitive' for the existing redaction path.
+ */
+export function contextPackToCandidates(pack, { now } = {}) {
+  const nowMs = typeof now === 'number' && Number.isFinite(now) ? now : Date.now();
+  const files = pack != null && typeof pack === 'object' && Array.isArray(pack.files)
+    ? pack.files
+    : [];
+  const degraded = pack?.stale === true || pack?.fallback != null;
+  const observedAt = degraded ? 0 : nowMs;
+  const ttlMs = degraded ? 0 : STALE_MS;
+
+  const candidates = [];
+  for (const entry of files) {
+    if (entry == null || typeof entry !== 'object' || !isNonEmptyStr(entry.path)) {
+      continue;
+    }
+    candidates.push({
+      ref: `pack:${entry.path}`,
+      content: packEntryText(entry),
+      required: false,
+      kind: 'evidence',
+      provenance: 'context-pack',
+      observedAt,
+      ttlMs,
+      ...(isSensitivePath(entry.path) ? { sensitivity: 'sensitive' } : {}),
+    });
+  }
+  return candidates;
 }

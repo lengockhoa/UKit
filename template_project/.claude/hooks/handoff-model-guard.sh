@@ -489,7 +489,8 @@ function shellWriteHit(rawCommand) {
   // fd duplication (`2>&1`, `>&2`, `>&-`) is excluded by the `(?!&)` target shape.
   for (const m of command.matchAll(/(^|[^>])&?>{1,2}\s*(?:&(?![0-9-]))?((?!&)\S+)/g)) {
     // `2>/dev/null;` / `2>/dev/null|` / `2>/dev/null)` glue the shell operator onto the target token.
-    if (!['/dev/null', '/dev/stdout', '/dev/stderr'].includes(m[2].replace(/[;&|)]+$/, ''))) return true;
+    // The target token ends at the first shell operator (`2>/dev/null||true`, `>/dev/null&&x`).
+    if (!['/dev/null', '/dev/stdout', '/dev/stderr'].includes(m[2].split(/[;&|)]/)[0])) return true;
   }
   return SHELL_WRITE_PATTERNS.some((re) => re.test(command));
 }
@@ -505,10 +506,16 @@ function patchTargets(input) {
     if (typeof body !== 'string') continue;
     const lines = body.split(/\r?\n/);
     const found = [];
-    for (const line of lines) {
+    for (let li = 0; li < lines.length; li++) {
+      const line = lines[li];
       let m = line.match(/^\*\*\*\s+(?:(?:Add|Update|Delete)\s+File|Move\s+to):\s*(.+?)\s*$/);
       if (!m) m = line.match(/^diff --git\s+(?:"?a\/)?(\S+)\s+"?b\/(\S+?)"?\s*$/);
       if (m) { found.push(...m.slice(1).filter(Boolean)); continue; }
+      // A `---`/`+++` line is a header only as an adjacent `--- a` / `+++ b` pair; a lone one is
+      // hunk content (`--- x` = deleted line `-- x`). Pairing keeps declared hunk counts from hiding a header.
+      const isOld = /^--- \S/.test(line) && /^\+\+\+ \S/.test(lines[li + 1] ?? '');
+      const isNew = /^\+\+\+ \S/.test(line) && /^--- \S/.test(lines[li - 1] ?? '');
+      if (!isOld && !isNew) continue;
       m = line.match(/^(?:---|\+\+\+)\s+(?:[ab]\/)?([^\t]+?)\s*(?:\t.*)?$/);
       if (m && m[1] !== '/dev/null') found.push(m[1]);
     }

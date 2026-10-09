@@ -103,7 +103,7 @@ setTimeout(() => {
 }, HOOK_DEADLINE_MS).unref();
 
 const projectRoot = process.env.PROJECT_ROOT;
-const runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');
+let runPath = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md');
 const runtimePath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs');
 const intentPath = path.join(projectRoot, '.claude', 'ukit', 'runtime', 'handoff-intent.mjs');
 
@@ -169,6 +169,17 @@ async function emitOrdinaryResume(payload, source) {
   })();
   const source = typeof payload.source === 'string' ? payload.source : 'startup';
 
+  // Worktree scoping: the host pins CLAUDE_PROJECT_DIR to the primary checkout, so a
+  // session in an independent linked worktree must not be handed the primary's
+  // cursor. Only a git-verified worktree of this repo re-scopes the cursor; any
+  // failure keeps the primary path.
+  try {
+    const mod = await import(pathToFileURL(intentPath).href);
+    if (typeof mod.resolveHandoffRunRoot === 'function') {
+      runPath = path.join(mod.resolveHandoffRunRoot(projectRoot, payload.cwd), 'docs', 'AI_HANDOFF', 'RUN.md');
+    }
+  } catch {}
+
   let text;
   try {
     text = await fs.promises.readFile(runPath, 'utf8');
@@ -187,6 +198,19 @@ async function emitOrdinaryResume(payload, source) {
     await emitOrdinaryResume(payload, source);
     process.exit(0);
   }
+
+  // Structured PAUSED (C100 P1): never inject a resume for a paused run, on any source.
+  try {
+    const mod = await import(pathToFileURL(intentPath).href);
+    if (typeof mod.runCursorPaused === 'function' && mod.runCursorPaused(text) === true) {
+      process.stdout.write([
+        'UKit note: docs/AI_HANDOFF/RUN.md has a handoff-fullstack run that is PAUSED '
+          + `(Phase: ${phase}; Cursor: ${field('Cursor') || 'not recorded'}).`,
+        'Not resumed or spawned; only an explicit user instruction lifts the pause. RUN.md untouched.',
+      ].join('\n') + '\n');
+      process.exit(0);
+    }
+  } catch {}
 
   const goal = field('Goal');
   const base = field('Base');

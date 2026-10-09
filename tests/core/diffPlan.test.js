@@ -311,7 +311,7 @@ describe('diffInstallPlan', () => {
       expect(results[0].action).toBe('update');
     });
 
-    it('marks update when a top-level key is removed from the template (regression: REMOVAL-drop bug)', async () => {
+    it('keeps a user top-level key the template no longer ships (user-owned, no drift)', async () => {
       // Template used to ship a `permissions` top-level key; the new template dropped it.
       // The diff MUST surface this as drift so the install reinstalls the new shape.
       const template = {
@@ -333,10 +333,10 @@ describe('diffInstallPlan', () => {
         ],
       };
       const results = await diffInstallPlan(plan);
-      expect(results[0].action).toBe('update');
+      expect(results[0].action).toBe('unchanged');
     });
 
-    it('marks update when an existing env key is not present in the template (template REMOVAL of env key)', async () => {
+    it('keeps a user env key the template does not ship (user-owned, no drift)', async () => {
       // The template dropped an env key it used to ship (e.g. CLAUDE_CODE_AUTO_COMPACT_WINDOW).
       // The file still has it. That drift must trigger reinstall, not be silently ignored.
       const template = {
@@ -355,7 +355,7 @@ describe('diffInstallPlan', () => {
         ],
       };
       const results = await diffInstallPlan(plan);
-      expect(results[0].action).toBe('update');
+      expect(results[0].action).toBe('unchanged');
     });
 
     it('marks unchanged when only permissions.defaultMode differs (user-owned key)', async () => {
@@ -458,7 +458,7 @@ describe('diffInstallPlan', () => {
       expect(written.permissions.allow).toEqual(['Edit', 'Write']);
     });
 
-    it('marks update when an existing top-level key is not present in the template', async () => {
+    it('keeps unknown user top-level keys (U1)', async () => {
       // A user-side custom top-level key (e.g. `theme`) is added by the user but not in
       // the template. The byte-level diff is what governs reinstall for non-managed keys.
       const template = {
@@ -478,7 +478,68 @@ describe('diffInstallPlan', () => {
         ],
       };
       const results = await diffInstallPlan(plan);
-      expect(results[0].action).toBe('update');
+      expect(results[0].action).toBe('unchanged');
+      expect(JSON.parse(results[0].renderedContent).theme).toBe('dark');
+    });
+
+    describe('U1 ownership merge', () => {
+      const tpl = {
+        model: 'sonnet',
+        env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' },
+        permissions: { defaultMode: 'bypassPermissions', allow: ['Read', 'Edit'], deny: ['Bash(curl:*)'] },
+        hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'new-hook' }] }] },
+        newFeature: true,
+      };
+      async function run(existing) {
+        await writeSettings(existing);
+        const results = await diffInstallPlan({
+          entries: [settingsEntry({ renderedContent: `${JSON.stringify(tpl, null, 2)}\n` })],
+        });
+        return { action: results[0].action, out: JSON.parse(results[0].renderedContent) };
+      }
+
+      it('preserves custom model and fills new template keys', async () => {
+        const { action, out } = await run({ model: 'opus', env: { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' }, hooks: tpl.hooks, permissions: tpl.permissions });
+        expect(action).toBe('update');
+        expect(out.model).toBe('opus');
+        expect(out.newFeature).toBe(true);
+      });
+
+      it('unions custom permissions.allow with the template and keeps template deny', async () => {
+        const { out } = await run({ permissions: { allow: ['Bash(make:*)'], deny: ['Read(./secret)'] } });
+        expect(out.permissions.allow).toEqual(['Read', 'Edit', 'Bash(make:*)']);
+        expect(out.permissions.deny).toEqual(['Bash(curl:*)', 'Read(./secret)']);
+      });
+
+      it('always takes hooks from the template (UKit-owned safety wiring)', async () => {
+        const { out } = await run({ hooks: { PreToolUse: [] } });
+        expect(out.hooks).toEqual(tpl.hooks);
+      });
+
+      it('merges user env keys with template env; template env keys win', async () => {
+        const { out } = await run({ env: { MY_VAR: '1', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '5' } });
+        expect(out.env).toEqual({ MY_VAR: '1', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '60' });
+      });
+
+      it('is idempotent: a merged file diffs as unchanged', async () => {
+        const first = await run({ model: 'opus', mcpServers: { x: { command: 'y' } } });
+        const second = await run(first.out);
+        expect(second.action).toBe('unchanged');
+        expect(second.out).toEqual(first.out);
+      });
+
+      it('drops prototype-pollution keys and survives wrong-shaped user sections', async () => {
+        await writeSettings({});
+        const raw = '{"__proto__":{"polluted":true},"permissions":"oops","env":[1]}';
+        await fs.writeFile(path.join(tmpDir, '.claude', 'settings.json'), raw, 'utf8');
+        const results = await diffInstallPlan({
+          entries: [settingsEntry({ renderedContent: `${JSON.stringify(tpl)}\n` })],
+        });
+        const out = JSON.parse(results[0].renderedContent);
+        expect(out.permissions).toEqual(tpl.permissions);
+        expect(out.env).toEqual(tpl.env);
+        expect({}.polluted).toBeUndefined();
+      });
     });
   });
 });

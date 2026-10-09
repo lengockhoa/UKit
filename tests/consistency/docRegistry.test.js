@@ -89,10 +89,13 @@ function validateRegistry(doc) {
       }
     }
     if (e.notes !== undefined && typeof e.notes !== 'string') problems.push(`${tag}: notes must be a string`);
+    if (e.local_only !== undefined && typeof e.local_only !== 'boolean') problems.push(`${tag}: local_only must be a boolean`);
   });
-  // cross-entry disk checks
+  // cross-entry disk checks (local_only entries are optional machine-local files:
+  // absent on a clean checkout is valid; when present they are checked like any other)
   for (const e of doc.entries) {
     if (typeof e.path !== 'string' || e.path.length === 0) continue;
+    if (e.local_only === true && !existsOnDisk(e.path)) continue;
     if (!existsOnDisk(e.path)) problems.push(`entry path '${e.path}' does not exist on disk`);
     if (typeof e.source_of_truth === 'string' && e.source_of_truth.length > 0 && !existsOnDisk(e.source_of_truth)) {
       problems.push(`entry '${e.path}': source_of_truth '${e.source_of_truth}' does not exist on disk`);
@@ -213,6 +216,32 @@ describe('docRegistry — manifest consistency (FR-002)', () => {
       }
     }
     expect(missing).toEqual([]);
+  });
+});
+
+describe('docRegistry — local_only (optional machine-local) entries', () => {
+  const missing = { ...baseEntry, id: 'local-doc', path: 'docs/NOPE_LOCAL.md', source_of_truth: 'docs/NOPE_LOCAL.md' };
+  it('a missing tracked entry is still rejected', () => {
+    expect(validateRegistry(fixtureDoc([missing])).some((p) => p.includes('does not exist on disk'))).toBe(true);
+  });
+  it('a missing local_only entry is accepted (clean checkout)', () => {
+    expect(validateRegistry(fixtureDoc([{ ...missing, local_only: true }]))).toEqual([]);
+  });
+  it('a present local_only entry is still validated like any other', () => {
+    const bad = { ...baseEntry, local_only: true, class: 'bogus' };
+    expect(validateRegistry(fixtureDoc([bad])).some((p) => p.includes('class'))).toBe(true);
+  });
+  it('local_only must be a boolean', () => {
+    expect(validateRegistry(fixtureDoc([{ ...baseEntry, local_only: 'yes' }])).some((p) => p.includes('local_only'))).toBe(true);
+  });
+  it('every local_only registry entry is gitignored (machine-local by construction)', () => {
+    const ignored = fs.readFileSync(abs('.gitignore'), 'utf8').split('\n').map((l) => l.trim());
+    const bad = loadRegistry().entries.filter((e) => e.local_only === true && !ignored.includes(e.path));
+    expect(bad.map((e) => e.path)).toEqual([]);
+  });
+  it('docs/WORKLOG_ARCHIVE.md is declared local_only', () => {
+    const e = loadRegistry().entries.find((x) => x.path === 'docs/WORKLOG_ARCHIVE.md');
+    expect(e && e.local_only).toBe(true);
   });
 });
 

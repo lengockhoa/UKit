@@ -956,13 +956,17 @@ async function bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs }) {
  *
  * Advisory lane: EVERY failure path returns { kind: 'none' }, never throws.
  */
-export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null, stopHookActive = false } = {}) {
+export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot, now = Date.now(), lockBudgetMs = LOCK_BUDGET_MS, transcriptPath = null, stopHookActive = false } = {}) {
+  // `runRoot` is the checkout whose RUN.md cursor this session may be held to: the
+  // git-verified linked worktree when the session runs in one, else `projectRoot`.
+  // Policy (gate config) stays with `projectRoot`; the cursor, its exit predicate
+  // and its stall state are per-checkout.
   const gate = await loadHandoffGateConfig(projectRoot);
   if (!gate.enabled) return { kind: 'none' };
 
   let text;
   try {
-    text = await fs.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    text = await fs.readFile(path.join(runRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
   } catch {
     return { kind: 'none' };
   }
@@ -988,7 +992,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
   if (terminal === 'done') {
     let predicate;
     try {
-      predicate = await evaluateExitPredicate(projectRoot, exitPredicate);
+      predicate = await evaluateExitPredicate(runRoot, exitPredicate);
     } catch {
       return { kind: 'none' }; // advisory lane: evaluator failure never wedges a stop
     }
@@ -1022,8 +1026,19 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
     return { kind: 'none' };
   }
 
+  // PAUSED run: never force continuation.
+  const intentMod = await loadHandoffIntentModule();
+  if (intentMod?.runCursorPaused?.(text) === true) {
+    return {
+      kind: 'advisory',
+      waitForApproval: true,
+      systemMessage: '[ukit-stop-coordinator] handoff run is PAUSED: stop allowed, nothing is resumed or forced. '
+        + 'Only an explicit user instruction (/ukit:handoff-fullstack or "continue") lifts the pause.',
+    };
+  }
+
   const signature = `${phase}|${cursor}|${next}`;
-  const streak = await bumpHandoffStallCount({ projectRoot, signature, lockBudgetMs });
+  const streak = await bumpHandoffStallCount({ projectRoot: runRoot, signature, lockBudgetMs });
   // Reentrancy valve (stop_hook_active): Claude Code sets it when this Stop fires
   // inside the continuation turn WE forced. The same cursor signature seen again
   // (streak > 1) means that continuation made no cursor progress — blocking again
@@ -1042,7 +1057,7 @@ export async function evaluateHandoffCursor({ projectRoot, now = Date.now(), loc
     let predicateState = 'no ExitPredicate recorded';
     if (exitPredicate) {
       try {
-        predicateState = formatPredicateState(await evaluateExitPredicate(projectRoot, exitPredicate));
+        predicateState = formatPredicateState(await evaluateExitPredicate(runRoot, exitPredicate));
       } catch {
         predicateState = 'predicate evaluation failed';
       }
@@ -1206,6 +1221,16 @@ export async function alreadyCoordinatedThisStop({ projectRoot, sessionKey, now,
   }
 }
 
+// ─── Worktree scoping ─────────────────────────────────────────────────────
+// The resolver lives in the shared handoff-intent module (also used by the
+// SessionStart resume hook). Unavailable module → the primary `projectRoot`, i.e.
+// the pre-existing, stricter behaviour.
+async function resolveRunRoot(projectRoot, cwd) {
+  const mod = await loadHandoffIntentModule();
+  if (!mod || typeof mod.resolveHandoffRunRoot !== 'function') return projectRoot;
+  return mod.resolveHandoffRunRoot(projectRoot, cwd);
+}
+
 // ─── Orchestration ────────────────────────────────────────────────────────
 /**
  * One coordinator invocation: event guard → once-per-stop dedupe → completion
@@ -1276,6 +1301,7 @@ export async function runStopCoordinator({
   try {
     handoff = await evaluateHandoffCursor({
       projectRoot,
+      runRoot: await resolveRunRoot(projectRoot, payload?.cwd),
       now,
       lockBudgetMs,
       transcriptPath: typeof payload?.transcript_path === 'string' ? payload.transcript_path : null,
@@ -1286,7 +1312,20 @@ export async function runStopCoordinator({
     process.stderr.write(`[ukit-stop-coordinator] handoff-cursor evaluator failed: ${failures.handoff}\n`);
   }
 
-  const merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+  let merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+
+  // Bounded loop detection (fail-closed infra block keeps its own cap).
+  try {
+    const loop = await import('./loop-state.mjs');
+    merged = await loop.applyLoopBreak({ merged, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs });
+  } catch { /* detector failure keeps the original decision */ }
+
+  // Termination contract (label only; no new hook, no LLM): every coordinated stop ends in one
+  // outcome. A loop-breaker release is BLOCKED_AND_STOP, never approval; a PAUSED run waits.
+  // Advisory label only (nothing consumes it); a gate block approves nothing.
+  merged.terminalOutcome = merged.decision === 'block' ? 'CONTINUE_REQUIRED'
+    : merged.loopBreak === true ? 'BLOCKED_AND_STOP'
+    : handoff?.waitForApproval === true ? 'WAIT_FOR_APPROVAL' : 'COMPLETE_AND_STOP';
 
   // C85 TASK-015 (BL-015): advisory review-policy verdict. The evaluator runs
   // only when a route record exists; its action + namedCheck are recorded on
@@ -1311,6 +1350,14 @@ export async function runStopCoordinator({
       }
     }
   } catch { /* advisory verdicts never affect the stop decision */ }
+
+  // C100 MB-1b: stage-gated (default off) shadow capture of per-call usage
+  // metadata from the host transcript. Observation only; never affects the
+  // stop decision and never throws.
+  try {
+    const { captureUsageShadow } = await import('./usage-capture.mjs');
+    await captureUsageShadow({ projectRoot, payload });
+  } catch { /* advisory */ }
 
   // TASK-005 (FR-005): the coordinator's terminal verdict lands ONE
   // `outcome.observed` record per coordinated stop — the merged evaluator

@@ -1174,6 +1174,18 @@ items:
     packs:
       - core
 
+  - id: command-ci-check
+    type: command
+    sourceTemplate: .claude/commands/ukit/ci-check.md
+    targetPath: .claude/commands/ukit/ci-check.md
+    requires:
+      - ukit-ci-check-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: command-handoff-fullstack
     type: command
     sourceTemplate: .claude/commands/ukit/handoff-fullstack.md
@@ -1623,6 +1635,18 @@ items:
     targetPath: .claude/ukit/index/safe-patch.mjs
     requires:
       - ukit-index-anchor-search-script
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-ci-check-script
+    type: config
+    sourceTemplate: .claude/ukit/index/ci-check.mjs
+    targetPath: .claude/ukit/index/ci-check.mjs
+    requires:
+      - ukit-index-safe-patch-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

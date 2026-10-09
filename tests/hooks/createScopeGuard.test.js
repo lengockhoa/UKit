@@ -394,4 +394,28 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
     expect(planned.status).toBe(2);
     expect(planned.stderr).toMatch(/PLAN\.md has no valid smart-tier PLANNER_MODEL/);
   });
+  it('15 defect (A2): /dev/null redirect glued to ||, && or a trailing command stays read-only; real writes still block', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const readOnly = ['ls 2>/dev/null||true', 'ls 2>/dev/null&&echo ok', 'ls >/dev/null||echo none', 'x=$(ls 2>/dev/null||true)'];
+    for (const cmd of readOnly) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status, stderr: r.stderr }).toEqual({ cmd, status: 0, stderr: '' });
+    }
+    const writes = ['ls 2>/dev/null||echo x > src/a.js', 'ls >/dev/null&&echo x >src/a.js', 'echo x >src/a.js||true', 'ls >src/a.js&&echo ok'];
+    for (const cmd of writes) {
+      const r = runHook({ input: bashPayload(cmd, t) });
+      expect({ cmd, status: r.status }).toEqual({ cmd, status: 2 });
+    }
+  });
+
+  it('16 defect (A2): a hunk body line "--- x" is content, not a target path; real header pairs still resolve', () => {
+    const t = writeTranscript([CREATE_ENTRY]);
+    const hunkBody = '--- a/docs/x.md\n+++ b/docs/x.md\n@@ -1,2 +1,1 @@\n keep\n--- x\n';
+    const ok = runHook({ input: { session_id: 's1', transcript_path: t, tool_name: 'Edit', tool_input: { patch: hunkBody } } });
+    expect({ status: ok.status, stderr: ok.stderr }).toEqual({ status: 0, stderr: '' });
+    const hidden = '--- a/docs/x.md\n+++ b/docs/x.md\n@@ -1,100 +1,100 @@\n keep\n--- a/src/evil.js\n+++ b/src/evil.js\n@@ -1 +1 @@\n-a\n+b\n';
+    const bad = runHook({ input: { session_id: 's1', transcript_path: t, tool_name: 'Edit', tool_input: { patch: hidden } } });
+    expect(bad.status).toBe(2);
+    expect(bad.stderr).toContain('handoff-create is planning-only');
+  });
 });

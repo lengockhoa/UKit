@@ -126,7 +126,10 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
+  // The router hook spawns a detached fire-and-forget `route-task.mjs --decision-shadow` child
+  // that may still be writing under tmpDir; retry so a late write cannot fail the cleanup with
+  // ENOTEMPTY.
+  await fs.rm(tmpDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 
 describe('route-audit schema (BL-003)', () => {

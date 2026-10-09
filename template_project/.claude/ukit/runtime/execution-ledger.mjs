@@ -505,11 +505,82 @@ function isVerificationCommand(command) {
   const text = String(command || '').trim();
   if (!text) return false;
   return [
-    /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)/i,
+    /(?:^|\s|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)/i,
     /(?:^|\s)(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+(?:test|lint|typecheck|check|build)(?:\s|$)/i,
-    /(?:^|\s)(?:tsc|eslint|biome|ruff|mypy)(?:\s|$)/i,
+    /(?:^|\s)(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+release:verify(?:\s|$)/i,
+    /(?:^|\s|\.bin\/)(?:tsc|eslint|biome|ruff|mypy)(?:\s|$)/i,
     /(?:^|\s)node\s+--check(?:\s|$)/i,
   ].some((pattern) => pattern.test(text));
+}
+
+// Split a shell command into pipelines of stages (quote/escape aware). `&&`, `||`, `;` and
+// newlines separate pipelines; a lone `|` (or `|&`) separates stages. Redirections such as
+// `2>&1` / `&>` are not separators.
+function shellPipelineStages(command) {
+  const text = String(command || '');
+  const pipelines = [];
+  let stages = [];
+  let buffer = '';
+  let quote = null;
+  let escaped = false;
+  const closeStage = () => {
+    if (buffer.trim()) stages.push(buffer.trim());
+    buffer = '';
+  };
+  const closePipeline = () => {
+    closeStage();
+    if (stages.length) pipelines.push(stages);
+    stages = [];
+  };
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i];
+    if (escaped) { escaped = false; buffer += char; continue; }
+    if (char === '\\') { escaped = true; buffer += char; continue; }
+    if (quote) { if (char === quote) quote = null; buffer += char; continue; }
+    if (char === "'" || char === '"') { quote = char; buffer += char; continue; }
+    if (char === '|') {
+      if (text[i + 1] === '|') { closePipeline(); i += 1; continue; }
+      closeStage();
+      if (text[i + 1] === '&') i += 1;
+      continue;
+    }
+    if (char === '&') {
+      if (text[i + 1] === '&') { closePipeline(); i += 1; continue; }
+      buffer += char; // `2>&1`, `&>file`, trailing background `&`
+      continue;
+    }
+    if (char === ';' || char === '\n') { closePipeline(); continue; }
+    buffer += char;
+  }
+  closePipeline();
+  return pipelines;
+}
+
+// A shell pipeline exits with its LAST stage's status, so `npx vitest run | tail` is exit 0
+// even when vitest failed. A verification command in a non-final stage therefore has an
+// unproven exit status — unless the command enables `pipefail` or reads `PIPESTATUS`.
+// Returns the masked verification stage (string) or null.
+function maskedVerificationStage(command) {
+  const text = String(command || '');
+  if (/\bpipefail\b|\bPIPESTATUS\b|\bpipestatus\b/.test(text)) return null;
+  for (const stages of shellPipelineStages(text)) {
+    for (const stage of stages.slice(0, -1)) {
+      if (isVerificationCommand(stage)) return stage;
+    }
+  }
+  return null;
+}
+
+// Announce through the in-proc hook emitter only (never fd 1 from library callers).
+function noteUnprovenExitStatus(stage) {
+  if (!ledgerMessageEmitter) return;
+  const message =
+    `UKit execution-ledger: \`${stage}\` ran in a pipeline, so the exit status belongs to the last pipe stage `
+    + '(e.g. tail/grep), not the test runner — it is NOT counted as passing verification. '
+    + 'Re-run with `set -o pipefail; <cmd> | tail` (or without the pipe) to prove the result.';
+  try {
+    ledgerMessageEmitter(`${JSON.stringify({ systemMessage: message })}\n`);
+  } catch { /* an emitter failure never loses the ledger event */ }
 }
 
 function compactReceipt(receipt) {
@@ -518,7 +589,7 @@ function compactReceipt(receipt) {
     kind: receipt.kind,
     success: receipt.success,
   };
-  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail']) {
+  for (const key of ['toolName', 'toolUseId', 'file', 'command', 'exitCode', 'scope', 'error', 'verdict', 'evidence', 'evidenceSurface', 'class', 'status', 'detail', 'exitStatusUnproven']) {
     if (receipt[key] !== undefined && receipt[key] !== null && receipt[key] !== '') {
       compact[key] = receipt[key];
     }
@@ -547,6 +618,80 @@ function gitOutput(args, cwd) {
   } catch {
     return null;
   }
+}
+
+// A Bash command may run in a sibling worktree of the session's repo (`cd ../repo-wt && ...`),
+// so the session root's fingerprint never moves for work done there. Only a LEADING `cd <dir>`
+// that lands in a checkout sharing this repo's git common dir redirects the fingerprint; an
+// unrelated repo, a missing dir or any git failure keeps the session root (fail-closed).
+function bashWorkspaceScope(command, projectRoot, shellCwd) {
+  const here = { root: projectRoot, foreign: false };
+  const match = String(command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
+  // The host reports the shell's cwd: a session that already `cd`-ed into a linked worktree
+  // runs bare commands there, with no leading `cd` to parse.
+  const cwdDir = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : null;
+  if ((!match && !cwdDir) || !projectRoot) return here;
+  const real = (dir) => { try { return fsSync.realpathSync(dir); } catch { return null; } };
+  const commonDir = (dir) => {
+    const out = gitOutput(['rev-parse', '--git-common-dir'], dir);
+    return out ? real(path.resolve(dir, out)) : null;
+  };
+  const sessionCommon = commonDir(projectRoot);
+  // A session outside any git repo has no checkout family to compare against: keep the
+  // pre-existing command-text behaviour rather than inventing a foreign verdict.
+  if (!sessionCommon) return here;
+  const target = real(match ? path.resolve(cwdDir || projectRoot, match[1] || match[2] || match[3]) : cwdDir);
+  const top = target ? gitOutput(['rev-parse', '--show-toplevel'], target) : null;
+  if (!top || commonDir(target) !== sessionCommon) return { root: projectRoot, foreign: true };
+  const topReal = real(top);
+  if (!topReal || topReal === real(projectRoot)) return here;
+  return { root: topReal, foreign: false };
+}
+
+// Verifiable Bash-mutation evidence: a Bash command is never a write by itself. It counts
+// only when the TRACKED git workspace fingerprint (HEAD + content hash of `git diff HEAD`)
+// differs from the one recorded at the previous receipt. Any git failure, timeout or
+// oversize diff yields null, and null never creates evidence (fail-closed). Untracked files
+// are deliberately excluded: runtime state under .ukit/ would otherwise look like a change.
+function workspaceFingerprint(cwd) {
+  if (!cwd) return null;
+  try {
+    const run = (args) => execFileSync('git', args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      timeout: 1500,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    const head = String(run(['rev-parse', 'HEAD'])).trim();
+    if (!head) return null;
+    const diffHash = crypto.createHash('sha256').update(run(['diff', 'HEAD', '--no-ext-diff'])).digest('hex');
+    return `${head.slice(0, 12)}:${diffHash.slice(0, 16)}`;
+  } catch {
+    return null;
+  }
+}
+
+// A workspace delta cannot be attributed to the Bash call that happened to observe it: a
+// background process or a subagent may have changed the tree in between. The classifier below
+// only ever REMOVES credit — a command it recognises as strictly read-only never receives a
+// delta write (the delta is absorbed into the baseline). It never grants credit by itself;
+// unrecognised commands are merely eligible, and their write stays tier "inferred".
+const READ_ONLY_BASH = new Set([
+  'ls', 'cat', 'head', 'tail', 'wc', 'pwd', 'echo', 'printf', 'grep', 'rg', 'cd', 'which',
+  'stat', 'file', 'diff', 'sort', 'uniq', 'date', 'env', 'true', 'test', '[', 'basename', 'dirname',
+]);
+const READ_ONLY_GIT = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'merge-base']);
+
+function isReadOnlyBashCommand(command) {
+  const text = String(command || '').trim();
+  if (!text || /[>`]|\$\(|<\(|\btee\b|\s-i\b|--in-place|-exec\b|-delete\b/.test(text)) return false;
+  return text.split(/&&|\|\||;|\||\n/).every((segment) => {
+    const words = segment.trim().split(/\s+/).filter(Boolean);
+    while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
+    if (words.length === 0) return false;
+    if (words[0] === 'git') return READ_ONLY_GIT.has(words.find((w, i) => i > 0 && !w.startsWith('-')) || '');
+    return READ_ONLY_BASH.has(words[0]);
+  });
 }
 
 // A diff whose changed paths are all tests/docs/lint-format config is
@@ -594,6 +739,14 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   if (!verdict || typeof verdict !== 'object') {
     return { status: 'untracked', current: false, headSha: null };
   }
+  if (verdict.workspaceRoot) {
+    // Verified inside a sibling checkout: judge currency there. A checkout that has since been
+    // removed proves nothing — stale, never fail-open.
+    if (!fsSync.existsSync(verdict.workspaceRoot)) {
+      return { status: 'stale', current: false, headSha: null };
+    }
+    cwd = verdict.workspaceRoot;
+  }
   const currentHead = gitOutput(['rev-parse', 'HEAD'], cwd);
   if (!currentHead) {
     // No git repo (or git unavailable): currency cannot be proven either way —
@@ -630,9 +783,9 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
 // (a hook or subagent can attest its own kind/verifier); otherwise the kind is
 // derived from the command shape — test runners prove `test-verified`, a run that
 // only type-checks/lints is honestly `check-only`.
-const TEST_RUNNER_COMMAND = /(?:^|\s)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
+const TEST_RUNNER_COMMAND = /(?:^|\s|\.bin\/)(?:vitest|jest|mocha|ava|pytest|py\.test)(?:\s|$)|(?:npm|pnpm|yarn|bun)(?:\s+run)?\s+test(?:\s|$)/i;
 
-function mintVerificationVerdict(receipt, payload, projectRoot) {
+function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = projectRoot) {
   const supplied = payload?.verdict && typeof payload.verdict === 'object' ? payload.verdict : {};
   const cwd = projectRoot || payload?.cwd || process.cwd();
   const headSha = supplied.headSha || gitOutput(['rev-parse', 'HEAD'], cwd);
@@ -650,6 +803,9 @@ function mintVerificationVerdict(receipt, payload, projectRoot) {
   }
   return {
     kind,
+    // The sibling checkout the verification ran in (absent for the session root): currency is
+    // judged against THAT checkout's HEAD, never the session root's.
+    ...(sessionRoot && projectRoot !== sessionRoot ? { workspaceRoot: projectRoot } : {}),
     evidence: supplied.evidence || receipt.command || null,
     verifier: supplied.verifier || 'self',
     headSha: headSha || null,
@@ -899,6 +1055,12 @@ function carriedEvidenceLedger(fresh, current) {
       || current.targetedVerificationSucceeded === true,
     sourceFiles: [...new Set([...(current.sourceFiles || []), ...(fresh.sourceFiles || [])])]
       .slice(-MAX_SOURCE_FILES),
+    // Workspace baseline for Bash-mutation attribution: same-prompt re-keys keep it (the router
+    // re-keys on every tool call); a different prompt returns `fresh` above and re-seeds.
+    workspaceFp: current.workspaceFp || fresh.workspaceFp || null,
+    workspaceFps: { ...(current.workspaceFps || {}), ...(fresh.workspaceFps || {}) },
+    inferredWrite: fresh.inferredWrite === true || current.inferredWrite === true,
+    directWrite: fresh.directWrite === true || current.directWrite === true,
     writeAttempted: fresh.writeAttempted || current.writeAttempted === true,
     writeSucceeded: fresh.writeSucceeded || current.writeSucceeded === true,
     verificationAttempted: fresh.verificationAttempted || current.verificationAttempted === true,
@@ -1007,6 +1169,7 @@ function freshLedger(payload, routeState, harness) {
     // TASK-005 (FR-005): OutcomeRecord dedupe ledger ({verdict, runKey, at}).
     // Emitted-once for INTERRUPTED survives re-keys via carriedEvidenceLedger.
     outcomes: [],
+    startedAt: Date.now(),
     updatedAt: Date.now(),
   };
 }
@@ -1032,7 +1195,7 @@ const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
 const MAX_JOURNAL_QUARANTINE_LINES = 32;
 const LEDGER_EVENT_TYPES = new Set(['receipt', 'continuation', 'notified', 'stop-progress', 'resumable-run']);
-const RECEIPT_KINDS = new Set(['source', 'write', 'verification', 'playbook-finding']);
+const RECEIPT_KINDS = new Set(['source', 'write', 'verification', 'playbook-finding', 'workspace']);
 
 function journalPathFor(target) {
   return `${target}.journal`;
@@ -1151,7 +1314,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -1605,7 +1768,50 @@ function applyBugFixFloorReceipt(ledger, receipt) {
   return receipt;
 }
 
-function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
+// Folds the workspace fingerprint into the ledger, then applies the receipt itself. A
+// successful Bash receipt whose fingerprint moved since the last receipt is additionally
+// applied as a synthetic write (fingerprint equality is the only evidence — never the
+// command text). A first observation only seeds the baseline.
+function applyReceiptToLedger(ledger, receipt, options = {}) {
+  if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
+  const fp = typeof receipt.workspaceFp === 'string' && receipt.workspaceFp ? receipt.workspaceFp : null;
+  let base = ledger;
+  if (fp) {
+    // One baseline per checkout: the session root keeps `workspaceFp`; a sibling worktree the
+    // command ran in is keyed by its path, so work in one checkout is never compared against
+    // another checkout's fingerprint.
+    const rootKey = typeof receipt.workspaceRoot === 'string' && receipt.workspaceRoot ? receipt.workspaceRoot : null;
+    const prior = rootKey ? ledger?.workspaceFps?.[rootKey] || null : ledger?.workspaceFp || null;
+    base = rootKey
+      ? { ...ledger, workspaceFps: { ...(ledger?.workspaceFps || {}), [rootKey]: fp } }
+      : { ...ledger, workspaceFp: fp };
+    if (rootKey) {
+      const keys = Object.keys(base.workspaceFps);
+      for (const key of keys.slice(0, Math.max(0, keys.length - 8))) delete base.workspaceFps[key];
+    }
+    // First sight of a linked worktree: no baseline to diff, so credit only a HEAD commit newer
+    // than this session's ledger (never a historical commit, never a read-only command).
+    const firstSeenNewCommit = Boolean(rootKey && !prior && receipt.workspaceHeadTs > 0
+      && ledger?.startedAt > 0 && receipt.workspaceHeadTs >= Math.floor(ledger.startedAt / 1000) * 1000); // %ct has 1 s resolution
+    if ((firstSeenNewCommit || (prior && prior !== fp)) && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
+      const applied = applyReceiptCore(base, {
+        ts: receipt.ts,
+        kind: 'write',
+        toolName: 'Bash',
+        toolUseId: receipt.toolUseId,
+        success: true,
+        exitCode: receipt.exitCode,
+        file: `bash-workspace:${fp}`,
+        detail: 'bash-workspace-delta',
+      }, options);
+      if (applied) base = applied.ledger;
+    }
+  }
+  if (receipt.kind === 'workspace') return { ledger: base, value: null };
+  return applyReceiptCore(base, receipt, options);
+}
+
+function applyReceiptCore(ledger, receipt, { vibecode = false } = {}) {
   if (!receipt || typeof receipt !== 'object' || !RECEIPT_KINDS.has(receipt.kind)) return null;
   const next = { ...ledger };
   if (receipt.kind === 'source') {
@@ -1616,6 +1822,10 @@ function applyReceiptToLedger(ledger, receipt, { vibecode = false } = {}) {
   } else if (receipt.kind === 'write') {
     next.writeAttempted = true;
     next.writeSucceeded = next.writeSucceeded || receipt.success;
+    // Evidence tier: a fingerprint-derived Bash delta is inferred (supporting) evidence; only a
+    // tool-attributed Edit/Write is direct.
+    if (receipt.detail === 'bash-workspace-delta') next.inferredWrite = true;
+    else if (receipt.success) next.directWrite = true;
     // A mutation attempt between failures breaks the "no change in between" loop shape.
     if (next.failedVerificationStreak) next.failedVerificationStreak = null;
     // TASK-026 fix round 1: bank the FIRST successful write to this target. Later replays of
@@ -2166,6 +2376,11 @@ export async function recordExecutionReceipt({
   const success = !failed && (exitCode === null || exitCode === 0);
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
+  const bashScope = toolName === 'Bash'
+    ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd)
+    : { root: projectRoot, foreign: false };
+  const workspaceRoot = bashScope.root;
+  const workspaceFp = workspaceFingerprint(workspaceRoot);
   const receipt = {
     ts: Date.now(),
     toolName,
@@ -2180,7 +2395,7 @@ export async function recordExecutionReceipt({
   } else if (toolName === 'Edit' || toolName === 'Write') {
     receipt.kind = 'write';
     receipt.file = toolInput.file_path || toolInput.path || toolInput.paths?.[0] || null;
-  } else if (toolName === 'Bash' && (isVerificationCommand(toolInput.command) || evidence)) {
+  } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
     // test runner — a repro command, a trace, a one-off check. The typed
@@ -2188,6 +2403,13 @@ export async function recordExecutionReceipt({
     // alone must never mint verification evidence.
     receipt.kind = 'verification';
     receipt.command = String(toolInput.command || '').trim();
+    // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
+    const maskedStage = isVerificationCommand(toolInput.command) ? maskedVerificationStage(toolInput.command) : null;
+    if (maskedStage && receipt.success) {
+      receipt.success = false;
+      receipt.exitStatusUnproven = true;
+      noteUnprovenExitStatus(maskedStage);
+    }
     // WS-C routed-verification receipt: a command counts as "targeted" when it matches the
     // routed plan (preferredOrder / primaryCommands). Off-plan verification still records
     // as broad — counted only when the route carried no commands at all. The resolved
@@ -2201,11 +2423,24 @@ export async function recordExecutionReceipt({
     // (kind/evidence/verifier/headSha/baseSha/patchId/ts). Explicit payload.verdict
     // fields win so a hook or subagent verifier can attest its own kind and identity.
     if (isVerificationCommand(toolInput.command)) {
-      receipt.verdict = mintVerificationVerdict(receipt, payload, projectRoot);
+      receipt.verdict = mintVerificationVerdict(receipt, payload, workspaceRoot, projectRoot);
     }
+  } else if (toolName === 'Bash' && workspaceFp) {
+    // Any other Bash: no evidence of its own. The receipt only carries the workspace
+    // fingerprint so a verifiable tracked-file change can be attributed at apply time.
+    receipt.kind = 'workspace';
   } else {
     // Untracked tool: no event, no lock, no write — same as the old unlocked early return.
     return { rejected: true, eventId: null };
+  }
+  if (workspaceFp) {
+    receipt.workspaceFp = workspaceFp;
+    if (workspaceRoot !== projectRoot) {
+      receipt.workspaceRoot = workspaceRoot;
+      const ct = Number(gitOutput(['log', '-1', '--format=%ct'], workspaceRoot));
+      if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;
+    }
+    if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
   }
   if (evidence) {
     receipt.evidence = evidence;
@@ -2474,6 +2709,12 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
   return instruction ?? 'Complete the current routed milestone before stopping.';
 }
 
+// Write evidence that exists only as a Bash workspace delta is supporting evidence, labelled so
+// consumers never mistake it for tool-attributed proof. It never satisfies verification.
+function writeEvidenceTier(ledger = {}) {
+  return ledger.inferredWrite === true && ledger.directWrite !== true ? { evidenceTier: 'inferred' } : {};
+}
+
 export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
   // Explicit vibecode autonomy: the user asked UKit to run one prompt to a finished result,
@@ -2581,6 +2822,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
         complete: true,
         outcome: 'verified',
         missingEvidence: [],
+        ...writeEvidenceTier(effectiveLedger),
       };
     }
   }
@@ -2588,7 +2830,7 @@ export function evaluateCompletion({ state = {}, ledger = {}, cwd } = {}) {
     // Silent success: the route is present and every required evidence is satisfied. Marked
     // `complete` so the CLI dispatch recognizes it BEFORE the loud final else — otherwise a
     // bare loud else would turn a clean stop into user-visible noise.
-    return { continue: false, notify: false, complete: true, missingEvidence: [] };
+    return { continue: false, notify: false, complete: true, missingEvidence: [], ...writeEvidenceTier(effectiveLedger) };
   }
 
   // `find-cause` can validly end clean: an investigation may establish that no actionable

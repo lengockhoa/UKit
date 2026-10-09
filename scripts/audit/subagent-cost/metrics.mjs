@@ -39,9 +39,21 @@ const totalFor = (calls) => ({
   uncached: calls.reduce((n, c) => n + uncached(c), 0),
   inputSide: calls.reduce((n, c) => n + inputSide(c), 0),
 });
+// Cache metadata is only trustworthy when the read key was recorded (present_zero/present_positive).
+// Absent/invalid calls are excluded from the hit-rate denominator — they are UNKNOWN, not a miss.
+// Calls without a status (historical corpora built before MB-1) are treated as recorded.
+const cacheKnown = (call) => call.cacheMetadataStatus == null
+  || call.cacheMetadataStatus === 'present_zero' || call.cacheMetadataStatus === 'present_positive';
 const cacheFor = (calls) => {
-  const totals = totalFor(calls);
-  return { hitRate: ratio(totals.cacheRead, totals.inputSide), cacheRead: totals.cacheRead, inputSide: totals.inputSide };
+  const known = calls.filter(cacheKnown);
+  const totals = totalFor(known);
+  return {
+    hitRate: ratio(totals.cacheRead, totals.inputSide),
+    cacheRead: totals.cacheRead,
+    inputSide: totals.inputSide,
+    knownCalls: known.length,
+    unknownCalls: calls.length - known.length,
+  };
 };
 const sortedTop = (items, getValue, getKey) => [...items]
   .map((item) => ({ ...item, uncached: getValue(item), inputSide: getKey(item) }))

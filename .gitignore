@@ -55,6 +55,9 @@ Thumbs.db
 /.codex/
 /.omp/
 /.ukit/
+# literal paths: tests/consistency/docRegistry.test.js requires each local_only registry entry verbatim here
+.codex/README.md
+.ukit/README.md
 /.worktrees/
 /opencode.json
 /AGENTS.md

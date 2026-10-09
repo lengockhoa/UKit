@@ -1,0 +1,20 @@
+# Default-branch bootstrap stub. NOT under .github/workflows/, so it registers nothing here.
+# Copy it to .github/workflows/cross-platform-ci.yml on `main` (via a reviewed PR) ONLY.
+# GitHub requires a workflow_dispatch workflow to exist on the default branch before it can be
+# dispatched; the real workflow body is then taken from whichever --ref the user chooses.
+# Manual only: no push / pull_request / schedule. The job is a no-op echo, safe if dispatched on main.
+name: cross-platform-ci
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: bootstrap stub (no-op)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Bootstrap stub on the default branch. Dispatch with --ref <branch> to run the real matrix."

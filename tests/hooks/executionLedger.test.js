@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -538,5 +539,90 @@ describe('BL-016 per-pair receipt fields on outcome records (case 7)', () => {
     expect(record.payload.reviewer).toBeNull();
     expect(record.payload.reviewVerdict).toBeNull();
     expect(record.payload.verdict).toBe('VERIFIED');
+  });
+});
+
+// Micro-fix #5: `npx vitest run … | tail` exits with `tail`'s status, so a failing runner
+// reads as exit 0 and was journaled as a passing verification. Without `pipefail` (or
+// PIPESTATUS) the exit status of a piped verification command is unproven.
+describe('piped verification exit status is unproven without pipefail (micro-fix #5)', () => {
+  const SESSION = 'sess-pipefail';
+  let root;
+  const ledgerFile = () => path.join(root, '.ukit', 'storage', 'cache', 'exec-ledger', `${SESSION}.json`);
+  const record = async (command, exitCode = 0) => {
+    await recordExecutionReceipt({
+      projectRoot: root,
+      payload: {
+        hook_event_name: 'PostToolUse',
+        tool_name: 'Bash',
+        session_id: SESSION,
+        tool_input: { command },
+        tool_output: { output: 'tail output', exitCode },
+      },
+      harness: 'claude-code',
+    });
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile(), 'utf8'));
+    return { ledger, receipt: ledger.receipts.find((r) => r.kind === 'verification') };
+  };
+
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-pipefail-'));
+    fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it('root cause: a pipeline reports its LAST command status unless pipefail is set', () => {
+    const plain = spawnSync('bash', ['-c', 'sh -c "exit 1" | tail -1']);
+    const strict = spawnSync('bash', ['-c', 'set -o pipefail; sh -c "exit 1" | tail -1']);
+    expect(plain.status).toBe(0);
+    expect(strict.status).toBe(1);
+  });
+
+  it('RED: runner failure masked by `| tail` (exit 0) is NOT journaled as a passing verification', async () => {
+    const { ledger, receipt } = await record('npx vitest run tests/foo.test.js 2>&1 | tail -20', 0);
+    expect(receipt.success).toBe(false);
+    expect(receipt.exitStatusUnproven).toBe(true);
+    expect(receipt.verdict.kind).toBe('failed');
+    expect(ledger.verificationSucceeded).toBeFalsy();
+  });
+
+  it.each([
+    'yarn test | grep -E "FAIL|Tests"',
+    'npx vitest run 2>&1 | tee out.log | tail -5',
+    'echo go && npx vitest run | tail',
+  ])('masked pipeline is unproven: %s', async (command) => {
+    const { receipt } = await record(command, 0);
+    expect(receipt.success).toBe(false);
+  });
+
+  it.each([
+    'set -o pipefail; npx vitest run tests/foo.test.js 2>&1 | tail -20',
+    'set -eo pipefail && yarn test | tail',
+    'npx vitest run | tail; exit ${PIPESTATUS[0]}',
+  ])('pipefail/PIPESTATUS keeps the exit code authoritative: %s', async (command) => {
+    const { receipt } = await record(command, 0);
+    expect(receipt.success).toBe(true);
+    expect(receipt.exitStatusUnproven).toBeUndefined();
+  });
+
+  it('unpiped verification and verification as the LAST pipe stage are unaffected', async () => {
+    expect((await record('npx vitest run tests/foo.test.js', 0)).receipt.success).toBe(true);
+    expect((await record('echo x | npx vitest run --stdin', 0)).receipt.success).toBe(true);
+  });
+
+  it('a non-verification pipeline (grep/tail/read) is untouched', async () => {
+    await recordExecutionReceipt({
+      projectRoot: root,
+      payload: { hook_event_name: 'PostToolUse', tool_name: 'Bash', session_id: SESSION,
+        tool_input: { command: 'git log --oneline | tail -5' }, tool_output: { output: 'x', exitCode: 0 } },
+      harness: 'claude-code',
+    });
+    const ledger = fs.existsSync(ledgerFile()) ? JSON.parse(fs.readFileSync(ledgerFile(), 'utf8')) : { receipts: [] };
+    expect(ledger.receipts.some((r) => r.kind === 'verification')).toBe(false);
+  });
+
+  it('a genuinely non-zero piped exit stays failed', async () => {
+    const { receipt } = await record('npx vitest run | tail', 1);
+    expect(receipt.success).toBe(false);
   });
 });
