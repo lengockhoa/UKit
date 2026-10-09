@@ -1026,6 +1026,16 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
     return { kind: 'none' };
   }
 
+  // PAUSED run: never force continuation.
+  const intentMod = await loadHandoffIntentModule();
+  if (intentMod?.runCursorPaused?.(text) === true) {
+    return {
+      kind: 'advisory',
+      systemMessage: '[ukit-stop-coordinator] handoff run is PAUSED: stop allowed, nothing is resumed or forced. '
+        + 'Only an explicit user instruction (/ukit:handoff-fullstack or "continue") lifts the pause.',
+    };
+  }
+
   const signature = `${phase}|${cursor}|${next}`;
   const streak = await bumpHandoffStallCount({ projectRoot: runRoot, signature, lockBudgetMs });
   // Reentrancy valve (stop_hook_active): Claude Code sets it when this Stop fires
@@ -1301,7 +1311,13 @@ export async function runStopCoordinator({
     process.stderr.write(`[ukit-stop-coordinator] handoff-cursor evaluator failed: ${failures.handoff}\n`);
   }
 
-  const merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+  let merged = coordinateStopDecisions({ completion, watchdog, handoff, failures });
+
+  // Bounded loop detection (fail-closed infra block keeps its own cap).
+  try {
+    const loop = await import('./loop-state.mjs');
+    merged = await loop.applyLoopBreak({ merged, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs });
+  } catch { /* detector failure keeps the original decision */ }
 
   // C85 TASK-015 (BL-015): advisory review-policy verdict. The evaluator runs
   // only when a route record exists; its action + namedCheck are recorded on

@@ -199,6 +199,19 @@ async function emitOrdinaryResume(payload, source) {
     process.exit(0);
   }
 
+  // Structured PAUSED (C100 P1): never inject a resume for a paused run, on any source.
+  try {
+    const mod = await import(pathToFileURL(intentPath).href);
+    if (typeof mod.runCursorPaused === 'function' && mod.runCursorPaused(text) === true) {
+      process.stdout.write([
+        'UKit note: docs/AI_HANDOFF/RUN.md has a handoff-fullstack run that is PAUSED '
+          + `(Phase: ${phase}; Cursor: ${field('Cursor') || 'not recorded'}).`,
+        'Not resumed or spawned; only an explicit user instruction lifts the pause. RUN.md untouched.',
+      ].join('\n') + '\n');
+      process.exit(0);
+    }
+  } catch {}
+
   const goal = field('Goal');
   const base = field('Base');
   const cursor = field('Cursor');
