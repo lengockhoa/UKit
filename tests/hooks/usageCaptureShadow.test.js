@@ -13,11 +13,13 @@ const setStage = (stage) => {
   fs.writeFileSync(path.join(root, '.ukit/storage/config.json'), JSON.stringify(stage ? { usageCapture: { stage } } : {}));
 };
 const logDir = () => path.join(root, '.ukit/storage/cache/usage-capture');
-const rows = () => {
+const allRecords = () => {
   if (!fs.existsSync(logDir())) return [];
   return fs.readdirSync(logDir()).filter((f) => f.endsWith('.jsonl'))
     .flatMap((f) => fs.readFileSync(path.join(logDir(), f), 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 };
+const rows = () => allRecords().filter((r) => r.kind === 'usage');
+const coverage = () => allRecords().filter((r) => r.kind === 'coverage');
 const run = (extra = {}) => mod.captureUsageShadow({ projectRoot: root, payload: { session_id: 's1', transcript_path: transcript }, ...extra });
 
 beforeEach(async () => {
@@ -66,7 +68,9 @@ describe('usage capture shadow', () => {
     expect(by.p0.providerId).toBeNull();
     expect(by.p0.provenance).toBe('HOST_TRANSCRIPT');
     expect(by.p1.providerId).toBe('openrouter');
-    expect(by.p1.provenance).toBe('PROVIDER');
+    // identity metadata is not source provenance: a transcript row stays HOST_TRANSCRIPT
+    expect(by.p1.provenance).toBe('HOST_TRANSCRIPT');
+    expect(rows().every((r) => r.kind !== 'usage' || r.provenance === 'HOST_TRANSCRIPT')).toBe(true);
     expect(by.p2.providerId).toBeNull();
     expect(raw).not.toMatch(/SECRET PROMPT|cred-LEAK|sk-abcdefgh/);
   });
@@ -91,6 +95,11 @@ describe('usage capture shadow', () => {
     const r = await run();
     expect(r.bytesRead).toBeLessThanOrEqual(mod.MAX_READ_BYTES);
     expect(rows().map((x) => x.messageId)).toContain('tail');
+    // history before the window was NOT read: must be declared, never silently complete
+    expect(r.coverage).toBe('partial');
+    expect(coverage()[0].reasons).toContain('initial-window');
+    expect(coverage()[0].skippedBytes).toBeGreaterThan(0);
+    expect(mod.summarizeUsageRows(allRecords())).toMatchObject({ coverage: 'partial', hitRate: null });
   });
 
   it('concurrent captures keep every log line valid JSON', async () => {
@@ -118,6 +127,7 @@ describe('usage capture shadow', () => {
       fs.appendFileSync(transcript, `${lines}\n`);
       await run();
     }
+    expect(coverage().some((c) => c.reasons.includes('log-rotated')) || fs.readdirSync(logDir()).some((n) => n.endsWith('.1'))).toBe(true);
     for (const f of fs.readdirSync(logDir()).filter((n) => /\.jsonl(\.1)?$/.test(n))) {
       expect(fs.statSync(path.join(logDir(), f)).size).toBeLessThanOrEqual(mod.MAX_LOG_BYTES + 64 * 1024);
     }
@@ -147,5 +157,99 @@ describe('usage capture shadow', () => {
     const on = await runStopCoordinator({ projectRoot: root, payload: { hook_event_name: 'Stop', session_id: 'w2', transcript_path: transcript } });
     expect(on.merged?.decision ?? null).toBe(off.merged?.decision ?? null);
     expect(rows().length).toBe(1);
+  });
+
+  it('small transcript from byte 0 is complete (no false partial)', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${asst('a', { input_tokens: 1, cache_read_input_tokens: 4 })}\n`);
+    const r = await run();
+    expect(r.coverage).toBe('complete');
+    expect(coverage()).toEqual([]);
+    expect(mod.summarizeUsageRows(allRecords())).toMatchObject({ coverage: 'complete', knownCalls: 1 });
+  });
+
+  it('>200 rows between two Stops are all captured (no silent drop)', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${asst('seed', { input_tokens: 1 })}\n`);
+    await run();
+    fs.appendFileSync(transcript, Array.from({ length: 450 }, (_, i) => asst(`b${i}`, { input_tokens: 1, cache_read_input_tokens: 1 })).join('\n') + '\n');
+    await run();
+    expect(rows().length).toBe(451);
+    expect(coverage()).toEqual([]);
+  });
+
+  it('backlog larger than the read window is drained across Stops and flagged partial', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${asst('seed', { input_tokens: 1 })}\n`);
+    await run();
+    const pad = `${asst('x', { input_tokens: 1 }).replace('SECRET PROMPT TEXT', 'p'.repeat(1500))}\n`;
+    let n = 0; const lines = [];
+    while (Buffer.byteLength(lines.join('')) < mod.MAX_READ_BYTES * 2.2) lines.push(pad.replace('"id":"x"', `"id":"g${n++}"`));
+    fs.appendFileSync(transcript, lines.join(''));
+    const r1 = await run();
+    expect(r1.pendingBytes).toBeGreaterThan(0);
+    expect(coverage().some((c) => c.reasons.includes('backlog'))).toBe(true);
+    let captured = r1.rows;
+    for (let i = 0; i < 6; i += 1) { const r = await run(); captured += r.rows; if (!r.pendingBytes) break; }
+    // the bounded log may rotate; per-Stop counts prove every row was consumed exactly once
+    expect(captured).toBe(n);
+    expect(mod.summarizeUsageRows(allRecords()).coverage).toBe('partial');
+  });
+
+  it('truncated/rotated transcript is detected, flagged partial, and read from the new start', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, Array.from({ length: 20 }, (_, i) => asst(`o${i}`, { input_tokens: 1 })).join('\n') + '\n');
+    await run();
+    fs.rmSync(transcript);
+    fs.writeFileSync(transcript, `${asst('new', { input_tokens: 1 })}\n`);
+    await run();
+    expect(rows().map((r) => r.messageId)).toContain('new');
+    expect(coverage().some((c) => c.reasons.includes('transcript-rotated-or-truncated'))).toBe(true);
+  });
+
+  it('message without id gets a stable content dedupeKey; replay does not duplicate', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${JSON.stringify({ type: 'assistant', message: { usage: { input_tokens: 7 } } })}\n`);
+    await run();
+    const [row] = rows();
+    expect(row.messageId).toBeNull();
+    expect(row.dedupeKey).toMatch(/^h:/);
+    fs.rmSync(path.join(logDir(), fs.readdirSync(logDir()).find((f) => f.endsWith('.cursor.json'))));
+    await run(); // restart/replay after cursor loss
+    expect(rows().length).toBe(1);
+  });
+
+  it('crash between log append and cursor write replays without duplicate rows', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${asst('a', { input_tokens: 1 })}\n${asst('b', { input_tokens: 1 })}\n`);
+    await run();
+    const cur = path.join(logDir(), fs.readdirSync(logDir()).find((f) => f.endsWith('.cursor.json')));
+    fs.writeFileSync(cur, JSON.stringify({ v: 1, offset: 0, ino: fs.statSync(transcript).ino })); // simulate lost cursor write
+    await run();
+    expect(rows().map((r) => r.messageId).sort()).toEqual(['a', 'b']);
+  });
+
+  it('streaming chunks of one message collapse to one row (last wins)', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${asst('s', { input_tokens: 1, output_tokens: 1 })}\n${asst('s', { input_tokens: 1, output_tokens: 9 })}\n`);
+    await run();
+    expect(rows().length).toBe(1);
+    expect(rows()[0].outputTokens).toBe(9);
+  });
+
+  it('unparsable usage line marks coverage partial', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `{"type":"assistant","usage": BROKEN\n${asst('a', { input_tokens: 1 })}\n`);
+    await run();
+    expect(coverage().some((c) => c.reasons.includes('unparsed-usage-lines'))).toBe(true);
+  });
+
+  it('never blocks: deadline returns promptly', async () => {
+    setStage('shadow');
+    fs.writeFileSync(transcript, `${asst('a', { input_tokens: 1 })}\n`);
+    const t = Date.now();
+    const r = await mod.captureUsageShadow({ projectRoot: root, payload: { session_id: 's1', transcript_path: transcript }, deadlineMs: 0 });
+    expect(Date.now() - t).toBeLessThan(200);
+    expect(['deadline', undefined]).toContain(r.skipped);
   });
 });
