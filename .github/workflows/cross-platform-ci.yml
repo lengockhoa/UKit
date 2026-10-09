@@ -1,0 +1,25 @@
+# BOOTSTRAP_ONLY - default-branch registration stub. This is NOT the cross-platform CI.
+# GitHub only lets workflow_dispatch target a workflow file that exists on the default branch; the
+# real matrix lives on the feature branch and is selected with `--ref <branch>`.
+# Manual only: no push / pull_request / schedule / workflow_run triggers.
+# Fail-closed: if this stub is ever dispatched (e.g. on main) it FAILS, so it can never be read as a green CI.
+name: cross-platform-ci
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap-only:
+    name: BOOTSTRAP_ONLY (not the real CI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Refuse to pass
+        run: |
+          echo "BOOTSTRAP_ONLY: this is the default-branch stub, not the cross-platform matrix."
+          echo "CROSS_PLATFORM_CI: NOT_TESTED"
+          echo "Dispatch with --ref <branch> that contains the real workflow."
+          exit 1
