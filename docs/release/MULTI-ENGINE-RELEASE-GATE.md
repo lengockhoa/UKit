@@ -92,3 +92,10 @@ Gate 2 (small fixed budget): one real `omp` and one real `claude` run in isolate
 - Test logs: `/tmp/rc-gate/` (`full.json`, `full2.json`, `release-verify.log`, `rollout.json`).
 - Audit sources: `template_project/.omp/hooks/pre/ukit-bridge.js`, `template_project/.claude/hooks/block-dangerous.mjs`, `template_project/.omp/config.yml`, `src/core/update.js`, `src/core/applyPlan.js`, `tests/hooks/ompHookBridge.test.js`.
 - Limitation: OMP's own extension type definitions were not found (compiled binary); event names come from `strings` on the binary, not from API docs.
+
+## Addendum — bounded final workstream (verified live, OMP 18.6.1 / Claude Code 2.1.292)
+
+- **F1 reproduced and fixed.** Real eval schema (binary): `{language:'py'|'js', code, title?, timeout?, reset?}`; live probe confirmed. The bridge passed it without `command`, so `block-dangerous` saw an empty command (simulated `os.system`/`subprocess`/`child_process` payloads: no verdict). Fix: `normalizeToolInput` copies `code` to `command` for Bash-mapped tools. After fix all dangerous variants return `ask`; benign passes. Regression test added (fails without the fix). Live end-to-end with `tools.approval.eval: allow`: a project on the OLD bridge deleted the sentinel dir (reproduced); the fixed bridge has NOT yet been re-run live (the live proj kept the old bridge because `ukit update` did not refresh it — see U2).
+- **F3 resolved.** Live: `session_stop` fires before `agent_end`; `{continue:true,additionalContext}` is honoured (model followed the injected text; `agent_end.willContinue=true`; next `session_stop` has `stop_hook_active=true`). `pi.sendMessage`/`pi.exec` present. Event order: session_start, before_agent_start, agent_start, context, turn_start, tool_call, tool_result, turn_end, session_stop, agent_end, session_shutdown.
+- **Update safety (isolated prefix, 3.4.27 npm → 3.4.28 tarball, `ukit update` unchanged):** see final report; blockers U1, U2, U3.
+- `release:verify`: exit 0, "All release checks passed" (`/tmp/rc-gate2/release-verify.log`).
