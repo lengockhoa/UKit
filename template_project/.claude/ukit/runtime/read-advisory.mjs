@@ -10,6 +10,13 @@
 //
 // Contract: advisory end-to-end (every failure returns ''), bounded state, metadata only (no file
 // content, no raw paths on disk: paths are sha1-hashed), kill switch UKIT_READ_ADVISORY=0.
+//
+// KNOWN LIMITS (A5 review): (1) emitted as `systemMessage`; on Claude Code that is documented as
+// user-visible, model visibility is UNVERIFIED (the model-visible channel is
+// hookSpecificOutput.additionalContext, but the chain runner treats any hookSpecificOutput as a
+// permission-verdict owner, so it is not used here). omp surfaces hook output in the tool result;
+// Codex is not wired. (2) One fingerprint per path: alternating regions A,B,A resets the count.
+// (3) Per-session state files are not pruned.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -71,7 +78,10 @@ export function readAdvisoryMessage({ payload, projectRoot, env = process.env } 
       for (const k of keys.slice(0, keys.length - MAX_ENTRIES)) delete state[k];
     }
     fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(file, JSON.stringify(state));
+    // temp + rename: parallel Reads must never leave a torn state file.
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(state));
+    fs.renameSync(tmp, file);
 
     if (!shouldNotify(count)) return '';
     const name = path.basename(abs);
