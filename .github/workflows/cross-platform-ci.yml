@@ -1,12 +1,11 @@
 # C100 native cross-platform gate (see docs/design/CI-CROSS-PLATFORM-MATRIX.md).
-# Cost control: standard GitHub-hosted runners only, no schedule, no PR trigger, no secrets,
-# read-only token. Runs on pushes to the single integration branch and on manual dispatch.
+# MANUAL ONLY: workflow_dispatch is the sole trigger (no push, pull_request, schedule, workflow_run).
+# It runs only when the user invokes /ukit:ci-check. Cost control: standard GitHub-hosted runners
+# only, no secrets, read-only token. Guarded by tests/ci/ciCheck.test.js.
 # The full `yarn release:verify` is intentionally NOT part of this workflow.
 name: cross-platform-ci
 
 on:
-  push:
-    branches: [integration/c100-recovery]
   workflow_dispatch:
 
 permissions:

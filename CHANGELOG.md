@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## Unreleased
+
+**`/ukit:ci-check`: manual-only cross-platform CI (not yet released; no version bump).**
+- `cross-platform-ci.yml` is now `workflow_dispatch` only (push trigger removed). No push/pull_request/schedule/workflow_run path can start CI.
+- New `/ukit:ci-check` command + `ci-check.mjs` helper (core pack): prechecks, fail-closed budget guard, local preflight, at most one dispatch per invocation, write-ahead run-id state, `status` (never dispatches), `--ref`, `--dry-run`, per-OS report. Never pushes, merges or publishes.
+- Default-branch bootstrap stub documented in `docs/design/CI-CROSS-PLATFORM-MATRIX.md` (requires separate approval).
+
 ## 3.4.27 - 2026-10-09
 
 **Stop-gate evidence loop hardening and linked-worktree isolation (follow-up to 3.4.26).**

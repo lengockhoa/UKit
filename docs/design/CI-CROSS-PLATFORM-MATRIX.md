@@ -1,8 +1,8 @@
 # CI design: cross-platform test matrix
 
 Status: workflow implemented in `.github/workflows/cross-platform-ci.yml` (helpers in `.github/ci/`), **not yet run**.
-Triggers: push to `integration/c100-recovery` and manual dispatch only; no schedule, no PR trigger, no secrets,
-`contents: read`. Windows and Linux are **not** native-verified until that workflow passes on those runners;
+Triggers: **`workflow_dispatch` only** (permanent; no push, pull_request, schedule or workflow_run). It runs only when
+the user invokes `/ukit:ci-check`. No secrets, `contents: read`. Windows and Linux are **not** native-verified until that workflow passes on those runners;
 only macOS arm64 / Python 3.9 has run the tests below.
 
 ## Matrix
@@ -27,6 +27,20 @@ every pin — verify per runner, see "Open verification").
    - `yarn test:artifact` (npm pack contents, exclusion globs, path separators)
 6. Before/after User Layer guard on the runner: hash `~/.ukit` and the Documents `UKit Support` dir; fail on any diff.
 7. Full `yarn release:verify` stays a separate, manually approved job (not part of this matrix).
+
+## Manual-only command: `/ukit:ci-check`
+- Helper `template_project/.claude/ukit/index/ci-check.mjs` (installed to `.claude/ukit/index/`); command doc `.claude/commands/ukit/ci-check.md`.
+- Modes: default run, `status [runId]` (never dispatches), `--ref <branch>`, `--dry-run` (preflight + cost estimate, never dispatches).
+- At most one `gh workflow run` per invocation, no retry; run id persisted write-ahead in `.ukit/storage/ci-check/state.json`; an interrupted run is resumed with `status`.
+- Fail-closed budget guard: standard runners only, explicit `timeout-minutes`, no `include`/`exclude` matrix, <= `ciCheck.maxJobs` (3) and <= `ciCheck.maxBilledMinutesPerRun` (400, worst case: Linux 1x / Windows 2x / macOS 10x multiplier). Billing is not verifiable from the CLI (`billingVerified:false`).
+- Never pushes: a branch/commit missing from origin is reported as a blocker needing separate approval.
+
+## Default-branch bootstrap (requires separate approval; not done)
+`workflow_dispatch` only works for a workflow file that exists on the default branch. Minimal path, without merging C100:
+1. Branch `ci/bootstrap-dispatch` from `main`; add ONE file, `.github/workflows/cross-platform-ci.yml`, copied from `.github/ci/bootstrap/cross-platform-ci.main-stub.yml` (manual-only, no-op job).
+2. Open a PR to `main`, review, merge by the owner (this is the only change to `main`; nothing else of C100 lands).
+3. Afterwards `/ukit:ci-check --ref <branch>` dispatches the workflow version found on `<branch>` (GitHub uses the workflow file at the selected ref, so the real matrix runs).
+Do not enable a push trigger as a workaround.
 
 ## Notes
 - Hook tests execute `skill-router.sh` directly: on windows-latest they need Git Bash or an explicit, reasoned skip.

@@ -518,7 +518,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   10,164,807 (14,807 over 10,150,000). Raise once with ~1% headroom.
     // + C98 token-usage slice (3.4.24): usageReadiness module + telemetry usage CLI + docs +
     //   CHANGELOG measured unpacked 10,299,570 (9,570 over 10,290,000). Raise once with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_400_000);
+    // + /ukit:ci-check (manual-only CI command): ci-check.mjs helper + command doc + design/CHANGELOG
+    //   measured unpacked 10,419,319 (19,319 over 10,400,000). Raise once with ~1% headroom.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_530_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
