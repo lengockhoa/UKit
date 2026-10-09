@@ -339,6 +339,31 @@ describe('case 4: ast_edit is gated exactly like edit', () => {
     expect(result.reason).toContain(reason);
   });
 
+  // F1 (omp 18.6.1 eval schema = {language, code, title?, timeout?, reset?}): the gate reads
+  // tool_input.command, so the real payload must reach block-dangerous as `command`.
+  it('a real eval payload ({language, code}) is handed to the Bash chain as tool_input.command', async () => {
+    const seen = [];
+    const { pi } = makeFakePi({});
+    const origExec = pi.exec;
+    pi.exec = async (...args) => {
+      seen.push(args);
+      return origExec(...args);
+    };
+    const code = 'import os\nos.system("echo hi")';
+    const result = await runToolCall(
+      pi,
+      { type: 'tool_call', toolName: 'eval', toolCallId: 'call-eval-real', input: { language: 'py', code } },
+      { projectRoot: '/proj', context: makeContext() },
+    );
+    expect(result.toolName).toBe('Bash');
+    const payloadArg = seen[0][1][1];
+    const staged = payloadArg.startsWith('@') ? null : JSON.parse(payloadArg);
+    if (staged) {
+      expect(staged.tool_input.command).toBe(code);
+      expect(staged.tool_input.language).toBe('py');
+    }
+  });
+
   it('an unmapped tool with mutation-shaped input runs the Edit guard chain instead of freezing the run', async () => {
     const { pi } = makeFakePi();
     const result = await runToolCall(

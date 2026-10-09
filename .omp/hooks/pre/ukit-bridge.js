@@ -751,6 +751,12 @@ function normalizeToolInput(toolName, input) {
     const paths = Array.isArray(normalized.paths) ? normalized.paths.filter(Boolean) : [];
     normalized.file_path = normalized.path || paths[0] || undefined;
   }
+  // omp's eval tool carries `{language, code}` (no `command`), but block-dangerous and the
+  // secret guard only read tool_input.command. Surface the code as the command so the same
+  // Bash chain scans it; otherwise an eval payload would reach the gate as an empty command.
+  if (toolName === 'Bash' && typeof normalized.command !== 'string' && typeof normalized.code === 'string') {
+    normalized.command = normalized.code;
+  }
   return normalized;
 }
 
