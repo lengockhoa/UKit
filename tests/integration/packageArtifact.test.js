@@ -402,7 +402,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   3.4.25 Stop-hook hotfix adds stop-coordinator.mjs +6,027 raw: packed 3,184,842
     //   (14,842 over). Raise once to measured delta plus ~1% headroom. Budget only, not a
     //   technical limit; packaging unchanged.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_220_000);
+    // + C100 loop-breaker: eviction that keeps terminal (released) records, so a released Stop
+    //   loop cannot be re-armed by churn. Packed 3,220,099 (99 over 3,220,000). Raised once to
+    //   3,230,000 by owner decision (~9.9 KB headroom); no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_230_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling

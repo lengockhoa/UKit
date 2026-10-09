@@ -333,6 +333,33 @@ describe('interruption, hooks, safety, progress', () => {
     expect(fs.readdirSync(cache).filter((f) => f.startsWith('loop-')).sort()).toEqual(['loop-metrics.json', 'loop-state.json']);
   });
 
+  it('16d eviction cannot re-arm a released loop (session and cause caps)', async () => {
+    const ls = await import(`${pathToFileURL(path.join(RUNTIME, 'loop-state.mjs')).href}?e=${Math.random()}`);
+    const rec = (sessionId, cause, extra = {}) => ls.recordBlock({ projectRoot: sandbox, sessionId, reasonCode: `o:${cause}`, cause, fingerprint: 'fp', now: (clock += 1000), stopHookActive: true, ...extra });
+    await rec('loopy', 'c0');
+    expect((await rec('loopy', 'c0')).limitReached).toBe(true);
+    for (let i = 0; i < 30; i += 1) await rec(`other-${i}`, 'x', { stopHookActive: false }); // session churn
+    for (let i = 1; i < 30; i += 1) await rec('loopy', `c${i}`, { stopHookActive: false }); // cause churn
+    expect(Object.keys(loopState().sessions).length).toBeLessThanOrEqual(20);
+    expect(Object.keys(loopState().sessions.loopy).length).toBeLessThanOrEqual(20);
+    const again = await rec('loopy', 'c0');
+    expect(again.limitReached).toBe(true);
+    expect(again.attemptCount).toBeGreaterThan(1); // not a fresh first block
+  });
+
+  it('16e retention: active terminal survives >20 terminal sessions; only the oldest terminal is dropped and re-bounded', async () => {
+    const ls = await import(`${pathToFileURL(path.join(RUNTIME, 'loop-state.mjs')).href}?r=${Math.random()}`);
+    const rec = (sessionId) => ls.recordBlock({ projectRoot: sandbox, sessionId, reasonCode: 'o:c', cause: 'c', fingerprint: 'fp', now: (clock += 1000), stopHookActive: true });
+    for (let i = 0; i < 25; i += 1) { await rec(`t-${i}`); expect((await rec(`t-${i}`)).limitReached).toBe(true); }
+    const ids = Object.keys(loopState().sessions);
+    expect(ids.length).toBe(20);
+    expect(ids).toContain('t-24');
+    expect(ids).not.toContain('t-0');
+    expect((await rec('t-24')).limitReached).toBe(true); // active session stays released
+    expect((await rec('t-0')).limitReached).toBe(false); // evicted: fresh first block ...
+    expect((await rec('t-0')).limitReached).toBe(true); // ... and bounded again immediately
+  });
+
   it('17 loop-breaker config can be disabled and no network/LLM modules are imported', async () => {
     await setup({ ledger: BLOCKING_LEDGER, config: { loopBreaker: { enabled: false } } });
     const stops = await until(5);

@@ -82,11 +82,12 @@ export async function recordBlock({ projectRoot, sessionId, hookEvent = 'Stop', 
     const limitReached = term || rec.attemptCount > config.maxNoProgressBlocks || quick;
     if (limitReached) rec.terminal = true;
     causes[key] = rec;
-    const ids = Object.keys(sessions);
-    const last = (s) => Math.max(0, ...Object.values(sessions[s]).map((v) => v.lastBlockedAt || 0));
-    for (const id of ids.sort((a, b) => last(b) - last(a)).slice(MAX_SESSIONS)) delete sessions[id];
-    const ck = Object.keys(causes).sort((a, b) => causes[b].lastBlockedAt - causes[a].lastBlockedAt);
-    for (const k of ck.slice(MAX_CAUSES)) delete causes[k];
+    // Retention: never evict the current record; terminal records go last. Beyond 20 terminal
+    // sessions/causes the oldest terminal one is dropped and gets one fresh bounded budget.
+    const keep = (o, cur, max) => Object.keys(o).sort((a, b) => (b === cur) - (a === cur) || rank(o[b]) - rank(o[a])).slice(max);
+    const rank = (v) => (v.terminal || Object.values(v).some((x) => x.terminal) ? 1e15 : 0) + (v.lastBlockedAt || Math.max(0, ...Object.values(v).map((x) => x.lastBlockedAt || 0)));
+    for (const id of keep(sessions, sid, MAX_SESSIONS)) delete sessions[id];
+    for (const k of keep(causes, key, MAX_CAUSES)) delete causes[k];
     await writeJson(stateFile, { sessions });
     const mf = cache(projectRoot, 'loop-metrics.json');
     const m = await readJson(mf, {});
