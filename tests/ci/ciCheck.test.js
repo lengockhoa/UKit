@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'yaml';
 import {
-  assertManualOnly, budgetGuard, buildReport, DEFAULTS, parseArgs, readState, runCheck, statusCheck, writeState,
+  assertManualOnly, budgetGuard, buildReport, DEFAULTS, parseArgs, parseTestCounts, readState, runCheck, statusCheck, writeState,
 } from '../../template_project/.claude/ukit/index/ci-check.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -152,6 +152,7 @@ describe('dispatch policy', () => {
   });
   it('TC09b: a failing local registry check does not dispatch', async () => {
     env.cfg.preflightOk = false;
+    fs.writeFileSync(path.join(env.tmp, 'package.json'), '{"scripts":{}}');
     fs.mkdirSync(path.join(env.tmp, 'tests/consistency'), { recursive: true });
     fs.writeFileSync(path.join(env.tmp, 'tests/consistency/docRegistry.test.js'), '');
     const r = await runCheck({ root: env.tmp, args: A(['--explicit']), deps: env.deps });
@@ -315,5 +316,63 @@ describe('safety + distribution (TC16-18)', () => {
     expect(doc).toMatch(/Only the user typing `\/ukit:ci-check`/);
     expect(doc).toMatch(/At most ONE dispatch/);
     expect(doc).toMatch(/status --wait/);
+  });
+});
+
+describe('monitor robustness (review findings)', () => {
+  const fullRun = (status) => ({ databaseId: 999, status, conclusion: status === 'completed' ? 'success' : '', headSha: SHA, url: 'u', jobs: [] });
+  it('OBS-01: --wait is bounded per call (fits one Bash call) and flags timedOutWaiting', async () => {
+    env.cfg.runView = fullRun('in_progress');
+    let t = 0;
+    env.deps.now = () => t;
+    env.deps.sleep = async (ms) => { t += ms; };
+    writeState(env.tmp, { version: 1, invocations: [{ id: 'i', workflow: 'cross-platform-ci.yml', ref: 'feature/x', sha: SHA, status: 'dispatched', runId: 999, startedAt: new Date().toISOString() }] });
+    const r = await statusCheck({ root: env.tmp, args: A(['status', '--wait']), deps: env.deps });
+    expect(r.outcome).toBe('INCOMPLETE');
+    expect(r.timedOutWaiting).toBe(true);
+    expect(t).toBeLessThanOrEqual(DEFAULTS.maxWaitPerCallMs + DEFAULTS.waitIntervalMs);
+    expect(env.dispatches()).toHaveLength(0);
+  });
+  it('OBS-02: transient gh read errors while polling are tolerated, a persistent one is reported', async () => {
+    writeState(env.tmp, { version: 1, invocations: [{ id: 'i', workflow: 'cross-platform-ci.yml', ref: 'feature/x', sha: SHA, status: 'dispatched', runId: 999, startedAt: new Date().toISOString() }] });
+    let n = 0;
+    const realGh = env.deps.gh;
+    env.deps.gh = (a) => (a[0] === 'run' && a[1] === 'view' && !a.includes('--log') && (n += 1) <= 2 ? { code: 1, stdout: '', stderr: 'HTTP 502' } : realGh(a));
+    env.cfg.runView = { ...fullRun('completed'), jobs: [job('windows-latest', 1, 'success', okSteps), job('macos-latest', 2, 'success', okSteps), job('ubuntu-latest', 3, 'success', okSteps)] };
+    const ok = await statusCheck({ root: env.tmp, args: A(['status', '--wait']), deps: env.deps });
+    expect(ok.outcome).toBe('PASS');
+    env.deps.gh = (a) => (a[0] === 'run' && a[1] === 'view' ? { code: 1, stdout: '', stderr: 'HTTP 502' } : realGh(a));
+    const bad = await statusCheck({ root: env.tmp, args: A(['status', '--wait']), deps: env.deps });
+    expect(bad.outcome).toBe('GH_ERROR');
+    expect(env.dispatches()).toHaveLength(0);
+  });
+  it('OBS-03: a skipped / cancelled job is never reported as PASS', () => {
+    for (const conclusion of ['skipped', 'cancelled', null]) {
+      const r = buildReport({ databaseId: 1, status: 'completed', conclusion: 'success', headSha: SHA, url: 'u', jobs: [job('windows-latest', 1, conclusion, okSteps), job('macos-latest', 2, 'success', okSteps), job('ubuntu-latest', 3, 'success', okSteps)] });
+      expect(r.verdict, String(conclusion)).not.toBe('PASS');
+    }
+  });
+});
+
+describe('bugs found during integration review (regressions)', () => {
+  it('BUG-01: test counts sum every vitest summary in a job log, not just the first', () => {
+    const log = '2026-01-01T00:00:00.0Z  Test Files  1 passed (1)\n2026-01-01T00:00:00.0Z       Tests  3 passed (3)\n'
+      + '2026-01-01T00:00:01.0Z  Test Files  2 failed | 5 passed (7)\n2026-01-01T00:00:01.0Z       Tests  2 failed | 40 passed | 1 skipped (43)\n';
+    expect(parseTestCounts(log)).toEqual({ passed: 43, failed: 2, skipped: 1, total: 46 });
+    expect(parseTestCounts('no summary')).toBeNull();
+  });
+  it('BUG-02: status with an unauthenticated/unreachable gh reports GH_ERROR (non-zero path), not NO_TRACKED_RUN', async () => {
+    env.deps.gh = () => ({ code: 1, stdout: '', stderr: 'gh auth login' });
+    const r = await statusCheck({ root: env.tmp, args: A(['status']), deps: env.deps });
+    expect(r.outcome).toBe('GH_ERROR');
+    expect(r.ok).toBe(false);
+  });
+  it('BUG-03: a repo with no commits is reported as such, not as detached HEAD', async () => {
+    const realGit = env.deps.git;
+    env.deps.git = (a) => (a.join(' ') === 'rev-parse --abbrev-ref HEAD' ? { code: 128, stdout: '', stderr: 'unknown revision' }
+      : a.join(' ') === 'symbolic-ref --short HEAD' ? { code: 0, stdout: 'main\n', stderr: '' } : realGit(a));
+    const r = await runCheck({ root: env.tmp, args: A(['--dry-run']), deps: env.deps });
+    expect(r.blockers.join(' ')).toMatch(/no commits yet/);
+    expect(r.blockers.join(' ')).not.toMatch(/detached/);
   });
 });

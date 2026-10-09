@@ -18,9 +18,9 @@ node .claude/ukit/index/ci-check.mjs [status [<runId>] | run] [--ref <branch>] [
 
 | User typed | You run | Dispatches? |
 |---|---|---|
-| `/ukit:ci-check` | `run --explicit --json` then `status --wait` | **max 1** |
-| `/ukit:ci-check status` | `status --wait` (read-only) | never |
-| `/ukit:ci-check --ref <branch>` | `run --explicit --ref <branch> --json` then `status --wait` | **max 1** |
+| `/ukit:ci-check` | `run --explicit --json` then `status --wait --max-wait 540` (repeat until complete) | **max 1** |
+| `/ukit:ci-check status` | `status --wait --max-wait 540` (read-only) | never |
+| `/ukit:ci-check --ref <branch>` | `run --explicit --ref <branch> --json` then `status --wait --max-wait 540` (repeat until complete) | **max 1** |
 | `/ukit:ci-check --dry-run` | `run --dry-run --json` (no `--explicit`) | never |
 
 `--explicit` is passed ONLY because the user typed the command in run mode. Never add it for status/dry-run, never from another workflow.
@@ -29,7 +29,7 @@ node .claude/ukit/index/ci-check.mjs [status [<runId>] | run] [--ref <branch>] [
 
 1. **Run the helper once.** It performs: A. precheck (git repo/remote/branch, `gh auth`, every workflow manual-only, commit exists on origin, no duplicate/in-flight run, default-branch registration, budget guard) → B. local preflight (referenced files tracked, docs registry; cheap only, no full suite) → C. exactly one `gh workflow run`, run id written to the project runtime storage (ci-check state file) *before and right after* the dispatch.
 2. **If it reports `BLOCKED` / `PREFLIGHT_FAILED` / `DISPATCH_FAILED`: stop and report the blockers verbatim.** No dispatch happened (or one failed). Do NOT retry, do NOT push, do NOT edit the workflow to work around it. A branch missing on origin, or a local commit not on origin, needs the user's separate approval to push. A missing default-branch registration needs the bootstrap PR (`docs/design/CI-CROSS-PLATFORM-MATRIX.md`, "Default-branch bootstrap"); propose it, never do it silently.
-3. **Monitor** with `status --wait` until the run completes (long wait: say `Waiting for GitHub Actions — run <id>`). If you are interrupted, the run id is on disk: resume with `/ukit:ci-check status` — it can never dispatch.
+3. **Monitor** with `status --wait --max-wait 540` (one Bash call is capped at 10 min; if the report is `INCOMPLETE` with `timedOutWaiting`, call it again, never dispatch) until the run completes (long wait: say `Waiting for GitHub Actions — run <id>`). If you are interrupted, the run id is on disk: resume with `/ukit:ci-check status` — it can never dispatch.
 4. **Report** exactly this shape (helper output already contains the data):
 
 ```

@@ -14,10 +14,13 @@ export const DEFAULTS = Object.freeze({
   maxBilledMinutesPerRun: 400,
   monthlyFreeMinutes: 2000,
   lockStaleMs: 10 * 60 * 1000,
+  staleInvocationMs: 6 * 60 * 60 * 1000,
   discoverAttempts: 6,
   discoverDelayMs: 5000,
   waitIntervalMs: 30000,
   waitTimeoutMs: 45 * 60 * 1000,
+  maxWaitPerCallMs: 9 * 60 * 1000,
+  pollErrorTolerance: 3,
 });
 
 const STANDARD_RUNNER = /^(ubuntu|windows|macos)-(latest|\d{2}(\.\d{2})?)$/;
@@ -124,7 +127,8 @@ export function assertManualOnly(text) {
 
 export function workflowReferencedPaths(text) {
   const out = new Set();
-  for (const m of text.matchAll(/(?:\.github\/ci\/[\w.-]+\.mjs|tests\/[\w/.-]+\.test\.js|tests\/python\/[\w.-]+\.(?:mjs|txt))/g)) out.add(m[0]);
+  const code = text.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+  for (const m of code.matchAll(/(?:\.github\/ci\/[\w.-]+\.mjs|tests\/[\w/.-]+\.test\.js|tests\/python\/[\w.-]+\.(?:mjs|txt))/g)) out.add(m[0]);
   return [...out].sort();
 }
 
@@ -184,8 +188,20 @@ export function budgetGuard(text, policy) {
 const stateDir = (root) => path.join(root, '.ukit', 'storage', 'ci-check');
 const statePath = (root) => path.join(stateDir(root), 'state.json');
 
+export class StateCorruptError extends Error {}
+// Missing file = empty history. An unreadable/corrupt file must NOT read as empty: that would forget a
+// past dispatch and allow a duplicate one (fail closed instead).
 export function readState(root) {
-  try { return JSON.parse(fs.readFileSync(statePath(root), 'utf8')); } catch { return { version: 1, invocations: [] }; }
+  let raw;
+  try { raw = fs.readFileSync(statePath(root), 'utf8'); } catch (e) {
+    if (e.code === 'ENOENT') return { version: 1, invocations: [] };
+    throw new StateCorruptError(`${statePath(root)} unreadable: ${e.message}`);
+  }
+  try {
+    const st = JSON.parse(raw);
+    if (!st || !Array.isArray(st.invocations)) throw new Error('missing invocations[]');
+    return st;
+  } catch (e) { throw new StateCorruptError(`${statePath(root)} is corrupt (${e.message}); inspect or move it aside, UKit will not guess`); }
 }
 export function writeState(root, state) {
   fs.mkdirSync(stateDir(root), { recursive: true });
@@ -233,7 +249,7 @@ const ghJson = (deps, args) => {
 
 // ---------------------------------------------------------------- args
 export function parseArgs(argv) {
-  const a = { mode: 'run', ref: null, dryRun: false, explicit: false, wait: false, json: false, runId: null, workflow: null, allowSameSha: false, errors: [] };
+  const a = { mode: 'run', ref: null, dryRun: false, explicit: false, wait: false, maxWaitMs: null, json: false, runId: null, workflow: null, allowSameSha: false, errors: [] };
   const args = [...argv];
   if (args[0] === 'status') { a.mode = 'status'; args.shift(); } else if (args[0] === 'run') args.shift();
   while (args.length) {
@@ -242,6 +258,7 @@ export function parseArgs(argv) {
     else if (t === '--dry-run') a.dryRun = true;
     else if (t === '--explicit') a.explicit = true;
     else if (t === '--wait') a.wait = true;
+    else if (t === '--max-wait') { const n = Number(args.shift()); if (Number.isFinite(n) && n > 0) a.maxWaitMs = n * 1000; else a.errors.push('--max-wait needs seconds > 0'); }
     else if (t === '--json') a.json = true;
     else if (t === '--allow-same-sha') a.allowSameSha = true;
     else if (t === '--workflow') a.workflow = args.shift() ?? '';
@@ -275,7 +292,9 @@ export function precheck({ root, deps, args, policy, policyError }) {
   if (!ref) {
     const b = deps.git(['rev-parse', '--abbrev-ref', 'HEAD']);
     ref = b.code === 0 ? b.stdout.trim() : '';
+    if (b.code !== 0) { const sym = deps.git(['symbolic-ref', '--short', 'HEAD']); ref = sym.code === 0 ? sym.stdout.trim() : ''; }
     if (!ref || ref === 'HEAD') { note('git-branch', false, 'detached HEAD; pass --ref <branch>'); ref = null; }
+    else if (b.code !== 0) { note('git-commits', false, `branch "${ref}" has no commits yet`); }
   }
   ctx.ref = ref;
   if (blockers.length) return { ...ctx, blockers, warnings, checks };
@@ -339,11 +358,20 @@ export function precheck({ root, deps, args, policy, policyError }) {
     if (elsewhere.length) warnings.push(`${elsewhere.length} other in-flight run(s) on other refs`);
   }
 
-  const state = readState(root);
-  for (const r of state.invocations) {
-    if (r.workflow === ctx.workflow && r.sha === remoteSha && ['dispatching', 'dispatched'].includes(r.status) && !r.concluded) {
-      note('duplicate-invocation', false, `invocation ${r.id} already ${r.status}${r.runId ? ` (run ${r.runId})` : ''}; use \`/ukit:ci-check status\``);
+  let state = null;
+  try { state = readState(root); } catch (e) { note('state-file', false, e.message); }
+  for (const r of state?.invocations || []) {
+    if (!(r.workflow === ctx.workflow && ['dispatching', 'dispatched'].includes(r.status) && !r.concluded)) continue;
+    if (r.sha !== remoteSha && !r.runId) continue;
+    const age = deps.now() - Date.parse(r.dispatchedAt || r.startedAt);
+    const staleAfter = r.status === 'dispatching' ? policy.lockStaleMs : policy.staleInvocationMs;
+    if (!r.runId && age > staleAfter) {
+      // Interrupted record. Read-only look for a run it may have created; only if none exists is it abandoned.
+      const found = findRunForRecord(deps, r, ctx.workflow);
+      if (!found) { warnings.push(`invocation ${r.id} was ${r.status} for ${Math.round(age / 60000)} min with no run visible on GitHub: treated as abandoned`); continue; }
     }
+    if (r.sha !== remoteSha && r.runId == null) continue;
+    note('duplicate-invocation', false, `invocation ${r.id} already ${r.status}${r.runId ? ` (run ${r.runId})` : ''}; use \`/ukit:ci-check status\``);
   }
 
   if (policyError) note('budget-guard', false, policyError);
@@ -351,7 +379,11 @@ export function precheck({ root, deps, args, policy, policyError }) {
     const g = budgetGuard(wfText, policy);
     ctx.estimate = g.estimate;
     if (!g.ok) for (const f of g.failures) note('budget-guard', false, f);
-    else checks.push({ name: 'budget-guard', ok: true, detail: `${g.estimate.jobs} jobs, worst case ${g.estimate.worstCaseBilledMinutes} billed min` });
+    else {
+      checks.push({ name: 'budget-guard', ok: true, detail: `${g.estimate.jobs} jobs, worst case ${g.estimate.worstCaseBilledMinutes} billed min` });
+      const missing = ['windows', 'macos', 'ubuntu'].filter((f) => !(f in g.estimate.perRunner));
+      if (missing.length) note('real-matrix', false, `workflow at the ref does not cover ${missing.join(', ')}: it looks like the bootstrap stub or an incomplete matrix, not the real cross-platform CI. Not dispatching`);
+    }
   }
   return { ...ctx, blockers, warnings, checks };
 }
@@ -367,8 +399,10 @@ export function localPreflight({ root, deps, ctx }) {
   if (fs.existsSync(path.join(root, 'package.json'))) add('tracked:yarn.lock', lock.code === 0, 'yarn.lock missing from remote commit (frozen-lockfile install fails)');
   let scripts = {};
   try { scripts = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).scripts || {}; } catch { /* no package.json */ }
-  if (scripts['docs:render:check']) { const r = deps.run('yarn', ['docs:render:check']); add('docs:render:check', r.code === 0, r.code === 0 ? '' : (r.stdout + r.stderr).trim().split('\n').slice(-8).join('\n')); }
-  if (fs.existsSync(path.join(root, 'tests/consistency/docRegistry.test.js'))) {
+  const hasPkg = fs.existsSync(path.join(root, 'package.json'));
+  if (!hasPkg) add('local-checks', true, 'SKIPPED: no package.json at the project root, docs/registry checks not run');
+  if (hasPkg && scripts['docs:render:check']) { const r = deps.run('yarn', ['docs:render:check']); add('docs:render:check', r.code === 0, r.code === 0 ? '' : (r.stdout + r.stderr).trim().split('\n').slice(-8).join('\n')); }
+  if (hasPkg && fs.existsSync(path.join(root, 'tests/consistency/docRegistry.test.js'))) {
     const r = deps.run('yarn', ['vitest', 'run', 'tests/consistency/docRegistry.test.js']);
     add('registry:docRegistry', r.code === 0, r.code === 0 ? '' : (r.stdout + r.stderr).trim().split('\n').slice(-8).join('\n'));
   }
@@ -376,16 +410,29 @@ export function localPreflight({ root, deps, ctx }) {
 }
 
 // ---------------------------------------------------------------- run discovery + dispatch
-async function discoverRun({ deps, workflow, ref, since, knownRunIds, policy }) {
+const CLOCK_SKEW_MS = 5 * 60 * 1000;
+const RUN_FIELDS = 'databaseId,headSha,createdAt,status,url';
+// Run created by THIS dispatch: a dispatch-event run that was not in the pre-dispatch snapshot. Identity
+// comes from the snapshot, not the local clock (GitHub/local clock skew must not lose the run).
+async function discoverRun({ deps, workflow, ref, knownRunIds, policy }) {
   for (let i = 0; i < policy.discoverAttempts; i += 1) {
-    const r = ghJson(deps, ['run', 'list', '--workflow', workflow, '--branch', ref, '--event', 'workflow_dispatch', '--limit', '10', '--json', 'databaseId,headSha,createdAt,status,url']);
+    const r = ghJson(deps, ['run', 'list', '--workflow', workflow, '--branch', ref, '--event', 'workflow_dispatch', '--limit', '10', '--json', RUN_FIELDS]);
     if (r.ok) {
-      const hit = r.data.find((x) => !knownRunIds.includes(x.databaseId) && Date.parse(x.createdAt) >= since - 10000);
-      if (hit) return hit;
+      const fresh = r.data.filter((x) => !knownRunIds.includes(x.databaseId));
+      if (fresh.length) return fresh.sort((a, b) => b.databaseId - a.databaseId)[0];
     }
     if (i < policy.discoverAttempts - 1) await deps.sleep(policy.discoverDelayMs);
   }
   return null;
+}
+// Resume path (no snapshot): same ref + the SHA recorded at dispatch + created after the dispatch (skew-tolerant).
+// Ambiguous (more than one candidate) => no guess.
+function findRunForRecord(deps, rec, workflow) {
+  const r = ghJson(deps, ['run', 'list', '--workflow', workflow, '--branch', rec.ref, '--event', 'workflow_dispatch', '--limit', '20', '--json', RUN_FIELDS]);
+  if (!r.ok) return null;
+  const since = Date.parse(rec.dispatchedAt || rec.startedAt) - CLOCK_SKEW_MS;
+  const cands = r.data.filter((x) => x.headSha === rec.sha && Date.parse(x.createdAt) >= since);
+  return cands.length === 1 ? cands[0] : null;
 }
 
 export async function runCheck({ root, args, deps = defaultDeps(root) }) {
@@ -406,12 +453,16 @@ export async function runCheck({ root, args, deps = defaultDeps(root) }) {
   if (!release) return { ...out, blockers: [...out.blockers, 'another /ukit:ci-check invocation holds the dispatch lock'], ok: false, outcome: 'BLOCKED' };
   try {
     // Re-read state under the lock so a concurrent invocation cannot slip through.
-    const dup = readState(root).invocations.find((r) => r.workflow === pre.workflow && r.sha === pre.sha && ['dispatching', 'dispatched'].includes(r.status) && !r.concluded);
+    let fresh;
+    try { fresh = readState(root); } catch (e) { return { ...out, blockers: [...out.blockers, `state-file: ${e.message}`], ok: false, outcome: 'BLOCKED' }; }
+    const dup = fresh.invocations.find((r) => r.workflow === pre.workflow && r.sha === pre.sha && ['dispatching', 'dispatched'].includes(r.status) && !r.concluded
+      && (r.runId || deps.now() - Date.parse(r.dispatchedAt || r.startedAt) <= (r.status === 'dispatching' ? policy.lockStaleMs : policy.staleInvocationMs)));
     if (dup) return { ...out, blockers: [...out.blockers, `invocation ${dup.id} already ${dup.status}`], ok: false, outcome: 'BLOCKED' };
 
     const id = `ci-${deps.now()}`;
     const dispatchedAt = deps.now();
-    const state = readState(root);
+    const state = fresh;
+    for (const r of state.invocations) if (!r.runId && !r.concluded && ['dispatching', 'dispatched'].includes(r.status)) { r.status = 'abandoned'; r.concluded = true; }
     state.invocations.push({ id, workflow: pre.workflow, ref: pre.ref, sha: pre.sha, repo: pre.repo, status: 'dispatching', runId: null, url: null, startedAt: new Date(dispatchedAt).toISOString() });
     writeState(root, state); // write-ahead: survives an interruption between dispatch and run-id capture
 
@@ -421,8 +472,9 @@ export async function runCheck({ root, args, deps = defaultDeps(root) }) {
       return { ...out, ok: false, outcome: 'DISPATCH_FAILED', error: (d.stderr || d.stdout).trim(), invocationId: id };
     }
     updateRecord(root, id, { status: 'dispatched', dispatchedAt: new Date(dispatchedAt).toISOString() });
-    const run = await discoverRun({ deps, workflow: pre.workflow, ref: pre.ref, since: dispatchedAt, knownRunIds: pre.knownRunIds || [], policy });
+    const run = await discoverRun({ deps, workflow: pre.workflow, ref: pre.ref, knownRunIds: pre.knownRunIds || [], policy });
     if (run) updateRecord(root, id, { runId: run.databaseId, url: run.url, runSha: run.headSha });
+    if (run && run.headSha !== pre.sha) out.warnings.push(`run ${run.databaseId} tests ${String(run.headSha).slice(0, 8)}, not the validated ${String(pre.sha).slice(0, 8)} (branch moved during dispatch)`);
     return { ...out, dispatched: true, ok: true, outcome: run ? 'DISPATCHED' : 'DISPATCHED_RUN_ID_PENDING', invocationId: id, runId: run?.databaseId ?? null, url: run?.url ?? null };
   } finally { release(); }
 }
@@ -446,11 +498,12 @@ const osOf = (jobName) => {
 };
 const stripAnsi = (s) => s.replace(/\u001b\[[0-9;]*m/g, '');
 
+// The workflow runs vitest several times per job: sum EVERY "Tests ..." summary, never just the first.
 export function parseTestCounts(log) {
-  const m = stripAnsi(log).match(/Tests\s+([^\n(]*?)\s*\((\d+)\)/);
-  if (!m) return null;
-  const n = (k) => Number((m[1].match(new RegExp(`(\\d+)\\s+${k}`)) || [0, 0])[1]);
-  return { passed: n('passed'), failed: n('failed'), skipped: n('skipped'), total: Number(m[2]) };
+  const all = [...stripAnsi(log).matchAll(/^\S*\s*Tests\s+([^\n(]*?)\s*\((\d+)\)/gm)];
+  if (!all.length) return null;
+  const n = (m, k) => Number((m[1].match(new RegExp(`(\\d+)\\s+${k}`)) || [0, 0])[1]);
+  return all.reduce((t, m) => ({ passed: t.passed + n(m, 'passed'), failed: t.failed + n(m, 'failed'), skipped: t.skipped + n(m, 'skipped'), total: t.total + Number(m[2]) }), { passed: 0, failed: 0, skipped: 0, total: 0 });
 }
 export function skippedTestNames(log) {
   return [...stripAnsi(log).matchAll(/(?:↓|SKIPPED|skipped)[:\s]+(.+)/g)].map((m) => m[1].trim()).filter((s) => s.length < 200).slice(0, 20);
@@ -503,23 +556,31 @@ export function buildReport(run, logs = {}) {
 
 export async function statusCheck({ root, args, deps = defaultDeps(root) }) {
   const { policy } = loadPolicy(root);
-  const state = readState(root);
+  let state;
+  try { state = readState(root); } catch (e) { return { mode: 'status', dispatched: false, ok: false, outcome: 'BLOCKED', blockers: [`state-file: ${e.message}`] }; }
   let rec = args.runId ? state.invocations.find((r) => String(r.runId) === args.runId) : [...state.invocations].reverse().find((r) => r.status !== 'dispatch-failed');
   let runId = args.runId || rec?.runId || null;
   const workflow = args.workflow || rec?.workflow || policy.workflow;
-  if (!runId && rec && rec.status === 'dispatched') { // interrupted before run-id capture: read-only discovery
-    const since = Date.parse(rec.dispatchedAt || rec.startedAt);
-    const found = await discoverRun({ deps, workflow, ref: rec.ref, since, knownRunIds: [], policy: { ...policy, discoverAttempts: 1 } });
+  if (!runId && rec && ['dispatched', 'dispatching'].includes(rec.status)) { // interrupted before run-id capture: read-only discovery
+    const found = findRunForRecord(deps, rec, workflow);
     if (found) { runId = found.databaseId; updateRecord(root, rec.id, { runId, url: found.url, runSha: found.headSha }); }
   }
   if (!runId) {
     const list = ghJson(deps, ['run', 'list', '--workflow', workflow, '--limit', '5', '--json', 'databaseId,status,conclusion,headSha,headBranch,event,url']);
-    return { mode: 'status', dispatched: false, ok: list.ok, outcome: 'NO_TRACKED_RUN', recentRuns: list.ok ? list.data : [], error: list.ok ? null : list.error };
+    return { mode: 'status', dispatched: false, ok: list.ok, outcome: list.ok ? 'NO_TRACKED_RUN' : 'GH_ERROR', recentRuns: list.ok ? list.data : [], error: list.ok ? null : list.error };
   }
-  const deadline = deps.now() + policy.waitTimeoutMs;
+  // One call must fit inside a single tool call (Bash tool caps at 10 min): bounded per-call wait, resumable by re-running status.
+  const deadline = deps.now() + Math.min(args.maxWaitMs ?? policy.maxWaitPerCallMs, policy.waitTimeoutMs);
+  let readErrors = 0;
   for (;;) {
     const v = ghJson(deps, ['run', 'view', String(runId), '--json', 'databaseId,status,conclusion,headSha,url,jobs']);
-    if (!v.ok) return { mode: 'status', dispatched: false, ok: false, outcome: 'GH_ERROR', runId, error: v.error };
+    if (!v.ok) {
+      readErrors += 1; // read-only poll: transient API errors are tolerated; dispatch is never retried
+      if (readErrors > policy.pollErrorTolerance || !args.wait) return { mode: 'status', dispatched: false, ok: false, outcome: 'GH_ERROR', runId, error: v.error };
+      await deps.sleep(policy.waitIntervalMs);
+      continue;
+    }
+    readErrors = 0;
     if (v.data.status === 'completed' || !args.wait || deps.now() >= deadline) {
       const logs = {};
       if (v.data.status === 'completed') {
@@ -530,7 +591,7 @@ export async function statusCheck({ root, args, deps = defaultDeps(root) }) {
       }
       const report = buildReport(v.data, logs);
       if (rec && v.data.status === 'completed') updateRecord(root, rec.id, { status: 'completed', concluded: true, conclusion: v.data.conclusion });
-      return { mode: 'status', dispatched: false, ok: true, outcome: report.verdict, runId, report };
+      return { mode: 'status', dispatched: false, ok: true, outcome: report.verdict, runId, report, timedOutWaiting: v.data.status !== 'completed' && args.wait };
     }
     await deps.sleep(policy.waitIntervalMs);
   }
@@ -576,6 +637,9 @@ export async function main(argv = process.argv.slice(2), root = process.cwd()) {
   return 0;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isEntry = () => {
+  try { return fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url)); } catch { return false; }
+};
+if (process.argv[1] && isEntry()) {
   main().then((c) => { process.exitCode = c; }, (e) => { process.stderr.write(`${e.stack || e}\n`); process.exitCode = 1; });
 }
