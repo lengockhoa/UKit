@@ -333,6 +333,21 @@ describe('interruption, hooks, safety, progress', () => {
     expect(fs.readdirSync(cache).filter((f) => f.startsWith('loop-')).sort()).toEqual(['loop-metrics.json', 'loop-state.json']);
   });
 
+  it('16f terminal outcome contract: CONTINUE -> BLOCKED_AND_STOP; PAUSED -> WAIT_FOR_APPROVAL; clean -> COMPLETE_AND_STOP', async () => {
+    await setup({ ledger: BLOCKING_LEDGER, routing: { mutationOrder: true } });
+    const first = await stop();
+    expect(first.terminalOutcome).toBe('CONTINUE_APPROVED_WORK');
+    const stops = await until(8);
+    expect(stops.at(-1).terminalOutcome).toBe('BLOCKED_AND_STOP');
+    expect(stops.at(-1).decision).toBeFalsy(); // released, but not approval
+    expect(stops.at(-1).systemMessage).toMatch(/NOT approval/);
+    await setup({ run: RUN_PAUSED });
+    expect((await stop()).terminalOutcome).toBe('WAIT_FOR_APPROVAL');
+    fs.unlinkSync(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'));
+    await setup({ ledger: '' });
+    expect((await stop()).terminalOutcome).toBe('COMPLETE_AND_STOP');
+  });
+
   it('16d eviction cannot re-arm a released loop (session and cause caps)', async () => {
     const ls = await import(`${pathToFileURL(path.join(RUNTIME, 'loop-state.mjs')).href}?e=${Math.random()}`);
     const rec = (sessionId, cause, extra = {}) => ls.recordBlock({ projectRoot: sandbox, sessionId, reasonCode: `o:${cause}`, cause, fingerprint: 'fp', now: (clock += 1000), stopHookActive: true, ...extra });

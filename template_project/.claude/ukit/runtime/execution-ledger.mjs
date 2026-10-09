@@ -624,10 +624,13 @@ function gitOutput(args, cwd) {
 // so the session root's fingerprint never moves for work done there. Only a LEADING `cd <dir>`
 // that lands in a checkout sharing this repo's git common dir redirects the fingerprint; an
 // unrelated repo, a missing dir or any git failure keeps the session root (fail-closed).
-function bashWorkspaceScope(command, projectRoot) {
+function bashWorkspaceScope(command, projectRoot, shellCwd) {
   const here = { root: projectRoot, foreign: false };
   const match = String(command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
-  if (!match || !projectRoot) return here;
+  // The host reports the shell's cwd: a session that already `cd`-ed into a linked worktree
+  // runs bare commands there, with no leading `cd` to parse.
+  const cwdDir = typeof shellCwd === 'string' && path.isAbsolute(shellCwd) ? shellCwd : null;
+  if ((!match && !cwdDir) || !projectRoot) return here;
   const real = (dir) => { try { return fsSync.realpathSync(dir); } catch { return null; } };
   const commonDir = (dir) => {
     const out = gitOutput(['rev-parse', '--git-common-dir'], dir);
@@ -637,7 +640,7 @@ function bashWorkspaceScope(command, projectRoot) {
   // A session outside any git repo has no checkout family to compare against: keep the
   // pre-existing command-text behaviour rather than inventing a foreign verdict.
   if (!sessionCommon) return here;
-  const target = real(path.resolve(projectRoot, match[1] || match[2] || match[3]));
+  const target = real(match ? path.resolve(cwdDir || projectRoot, match[1] || match[2] || match[3]) : cwdDir);
   const top = target ? gitOutput(['rev-parse', '--show-toplevel'], target) : null;
   if (!top || commonDir(target) !== sessionCommon) return { root: projectRoot, foreign: true };
   const topReal = real(top);
@@ -1166,6 +1169,7 @@ function freshLedger(payload, routeState, harness) {
     // TASK-005 (FR-005): OutcomeRecord dedupe ledger ({verdict, runKey, at}).
     // Emitted-once for INTERRUPTED survives re-keys via carriedEvidenceLedger.
     outcomes: [],
+    startedAt: Date.now(),
     updatedAt: Date.now(),
   };
 }
@@ -1310,7 +1314,7 @@ function newEventId() {
   return `${Date.now().toString(36)}-${crypto.randomBytes(8).toString('hex')}`;
 }
 
-const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'bashReadOnly', 'exitStatusUnproven'];
+const JOURNAL_RECEIPT_FIELDS = ['ts', 'kind', 'toolName', 'toolUseId', 'success', 'exitCode', 'file', 'command', 'scope', 'workspaceFp', 'workspaceRoot', 'workspaceHeadTs', 'bashReadOnly', 'exitStatusUnproven'];
 
 // TASK-009 (BL-011): evidence attestations are whitelisted verbatim — class /
 // surface / result / claim, the ARCH §Evidence Schema fields a receipt may
@@ -1785,7 +1789,11 @@ function applyReceiptToLedger(ledger, receipt, options = {}) {
       const keys = Object.keys(base.workspaceFps);
       for (const key of keys.slice(0, Math.max(0, keys.length - 8))) delete base.workspaceFps[key];
     }
-    if (prior && prior !== fp && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
+    // First sight of a linked worktree: no baseline to diff, so credit only a HEAD commit newer
+    // than this session's ledger (never a historical commit, never a read-only command).
+    const firstSeenNewCommit = Boolean(rootKey && !prior && receipt.workspaceHeadTs > 0
+      && ledger?.startedAt > 0 && receipt.workspaceHeadTs >= Math.floor(ledger.startedAt / 1000) * 1000); // %ct has 1 s resolution
+    if ((firstSeenNewCommit || (prior && prior !== fp)) && receipt.kind === 'workspace' && receipt.toolName === 'Bash' && receipt.success === true && receipt.bashReadOnly !== true) {
       const applied = applyReceiptCore(base, {
         ts: receipt.ts,
         kind: 'write',
@@ -2369,7 +2377,7 @@ export async function recordExecutionReceipt({
   const toolInput = payload.tool_input || {};
   const evidence = receiptEvidenceAttestation(payload, toolInput);
   const bashScope = toolName === 'Bash'
-    ? bashWorkspaceScope(toolInput.command, projectRoot)
+    ? bashWorkspaceScope(toolInput.command, projectRoot, payload.cwd)
     : { root: projectRoot, foreign: false };
   const workspaceRoot = bashScope.root;
   const workspaceFp = workspaceFingerprint(workspaceRoot);
@@ -2427,7 +2435,11 @@ export async function recordExecutionReceipt({
   }
   if (workspaceFp) {
     receipt.workspaceFp = workspaceFp;
-    if (workspaceRoot !== projectRoot) receipt.workspaceRoot = workspaceRoot;
+    if (workspaceRoot !== projectRoot) {
+      receipt.workspaceRoot = workspaceRoot;
+      const ct = Number(gitOutput(['log', '-1', '--format=%ct'], workspaceRoot));
+      if (Number.isFinite(ct) && ct > 0) receipt.workspaceHeadTs = ct * 1000;
+    }
     if (toolName === 'Bash' && isReadOnlyBashCommand(toolInput.command)) receipt.bashReadOnly = true;
   }
   if (evidence) {

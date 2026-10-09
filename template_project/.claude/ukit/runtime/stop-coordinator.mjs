@@ -1031,6 +1031,7 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   if (intentMod?.runCursorPaused?.(text) === true) {
     return {
       kind: 'advisory',
+      waitForApproval: true,
       systemMessage: '[ukit-stop-coordinator] handoff run is PAUSED: stop allowed, nothing is resumed or forced. '
         + 'Only an explicit user instruction (/ukit:handoff-fullstack or "continue") lifts the pause.',
     };
@@ -1318,6 +1319,12 @@ export async function runStopCoordinator({
     const loop = await import('./loop-state.mjs');
     merged = await loop.applyLoopBreak({ merged, projectRoot, runRoot: await resolveRunRoot(projectRoot, payload?.cwd), payload, sessionKey, now, lockBudgetMs });
   } catch { /* detector failure keeps the original decision */ }
+
+  // Termination contract (label only; no new hook, no LLM): every coordinated stop ends in one
+  // outcome. A loop-breaker release is BLOCKED_AND_STOP, never approval; a PAUSED run waits.
+  merged.terminalOutcome = merged.decision === 'block' ? 'CONTINUE_APPROVED_WORK'
+    : merged.loopBreak === true ? 'BLOCKED_AND_STOP'
+    : handoff?.waitForApproval === true ? 'WAIT_FOR_APPROVAL' : 'COMPLETE_AND_STOP';
 
   // C85 TASK-015 (BL-015): advisory review-policy verdict. The evaluator runs
   // only when a route record exists; its action + namedCheck are recorded on
