@@ -2,58 +2,83 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import {
-  REQUIRED_PACKAGES,
-  materializeSiteClosure,
+  IMPORT_PROBE,
+  READY_MARKER,
   cachedTestPythonSite,
+  findBasePython,
+  requirementsDigest,
+  resolveTestPythonSite,
+  venvPython,
 } from '../helpers/testPythonSite.mjs';
 
-// Companion coverage for tests/helpers/testPythonSite.mjs (C91-026 blocker A):
-// the managed test Python site must stay HOME-independent at runtime and fail
-// closed when the source site-packages lacks a required package.
+const execFileAsync = promisify(execFile);
 
-describe('managed test Python site', () => {
-  it('materializes a HOME-independent site that imports the full dependency closure', () => {
-    const pySite = cachedTestPythonSite();
+// Companion coverage for the provisioned test venv (C91-026): resolution is
+// read-only (never installs), independent of the developer HOME, and fails
+// closed with setup instructions.
 
-    expect(pySite.env.PYTHONPATH).toBeTruthy();
-    expect(pySite.managedDir.startsWith(os.tmpdir() + path.sep)).toBe(true);
+describe('provisioned test Python venv', () => {
+  it('runs the venv interpreter and imports the full closure under the isolated HOME', () => {
+    const site = cachedTestPythonSite();
+    expect(site.python).toBe(venvPython(site.venvDir));
+    expect(site.venvDir.startsWith(os.tmpdir() + path.sep)).toBe(true);
+    expect(site.marker.requirements).toBe(requirementsDigest());
 
-    const realHome = process.env.UKIT_TEST_REAL_HOME || os.homedir();
-    expect(pySite.managedDir.startsWith(realHome + path.sep)).toBe(false);
-
-    const manifest = JSON.parse(fs.readFileSync(path.join(pySite.managedDir, 'manifest.json'), 'utf8'));
-    for (const pkg of REQUIRED_PACKAGES) {
-      expect(manifest.versions[pkg.distName]).toBeTruthy();
-    }
-
-    // The same probe verifyManagedSite runs, now against the vitest-isolated
-    // HOME: children must import Pillow + python-pptx without the real home.
-    const res = spawnSync(pySite.python, ['-c', 'from PIL import Image, ImageDraw, ImageFont; import pptx, lxml'], {
-      encoding: 'utf8',
-      timeout: 30_000,
-      env: { ...process.env, ...pySite.env },
+    return execFileAsync(site.python, ['-I', '-c', `${IMPORT_PROBE}; import sys; print(sys.prefix)`], {
+      env: process.env,
+    }).then(({ stdout }) => {
+      expect(fs.realpathSync(stdout.trim())).toBe(fs.realpathSync(site.venvDir));
     });
-    expect(res.status, res.stderr).toBe(0);
   });
 
-  it('fails closed when the source site-packages is missing a required package', () => {
-    const emptySource = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-test-pysite-empty-'));
-    const target = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-test-pysite-target-'));
+  it('never resolves packages from the developer home / user site', async () => {
+    const site = cachedTestPythonSite();
+    const { stdout } = await execFileAsync(
+      site.python,
+      ['-c', 'import PIL, sys, site; print(PIL.__file__); print(site.ENABLE_USER_SITE)'],
+      { env: process.env },
+    );
+    const [pilFile] = stdout.trim().split('\n');
+    expect(fs.realpathSync(pilFile).startsWith(fs.realpathSync(site.venvDir) + path.sep)).toBe(true);
+    expect(pilFile.startsWith(process.env.UKIT_TEST_REAL_HOME + path.sep)).toBe(false);
+  });
+
+  it('two child processes share the same environment concurrently without interference', async () => {
+    const site = cachedTestPythonSite();
+    const run = () =>
+      execFileAsync(site.python, ['-I', '-c', `${IMPORT_PROBE}; print('ok')`], { env: process.env });
+    const results = await Promise.all([run(), run(), run(), run()]);
+    expect(results.map((r) => r.stdout.trim())).toEqual(['ok', 'ok', 'ok', 'ok']);
+  });
+
+  it('fails closed with setup instructions when the venv is not provisioned', () => {
+    const missing = path.join(os.tmpdir(), `ukit-test-venv-missing-${process.pid}-${Date.now()}`);
+    expect(() => resolveTestPythonSite({ env: { ...process.env, UKIT_TEST_VENV: missing } })).toThrow(
+      /missing or stale.*yarn test:python:setup/s,
+    );
+    expect(fs.existsSync(missing)).toBe(false); // resolution never creates or installs anything
+  });
+
+  it('fails closed when the venv exists but a dependency is missing (broken install)', () => {
+    const fake = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-test-venv-broken-'));
     try {
-      expect(() =>
-        materializeSiteClosure({
-          python: process.env.UKIT_TEST_PYTHON || 'python3',
-          env: process.env,
-          sourceDir: emptySource,
-          managedDir: target,
-          versions: Object.fromEntries(REQUIRED_PACKAGES.map((pkg) => [pkg.distName, '0.0.0-test'])),
-        }),
-      ).toThrow(/missing 'PIL'/);
+      // Ready marker claims success, but the interpreter has no packages: bare python.
+      const base = findBasePython();
+      fs.writeFileSync(path.join(fake, READY_MARKER), JSON.stringify({ requirements: requirementsDigest() }));
+      const interp = venvPython(fake);
+      fs.mkdirSync(path.dirname(interp), { recursive: true });
+      const exe = spawnSync(base.cmd, [...base.args, '-c', 'import sys;print(sys.executable)'], {
+        encoding: 'utf8',
+      }).stdout.trim();
+      fs.symlinkSync(fs.realpathSync(exe), interp);
+      expect(() => resolveTestPythonSite({ env: { ...process.env, UKIT_TEST_VENV: fake } })).toThrow(
+        /failed the import probe.*yarn test:python:setup/s,
+      );
     } finally {
-      fs.rmSync(emptySource, { recursive: true, force: true });
-      fs.rmSync(target, { recursive: true, force: true });
+      fs.rmSync(fake, { recursive: true, force: true });
     }
   });
 });

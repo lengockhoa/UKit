@@ -23,15 +23,16 @@ const GENERATED_SCRIPT = path.resolve('.claude/skills/pptx/scripts/thumbnail.py'
 // deck.pptx intentionally does not exist — cols validation must fire before
 // the input check, and accepted values fall through to that exit-1 path.
 // thumbnail.py imports Pillow/python-pptx at module top level, so every spawn
-// needs the managed test site (tests/helpers/testPythonSite.mjs) on PYTHONPATH
-// — under P0 HOME isolation the developer's user site-packages is not visible.
+// runs under the provisioned test venv interpreter (tests/helpers/testPythonSite.mjs,
+// `yarn test:python:setup`) — under P0 HOME isolation the developer's user
+// site-packages is neither visible nor a legitimate dependency source.
 const pySite = cachedTestPythonSite();
 
 function runThumbnail(args) {
   return spawnSync(pySite.python, [TRACKED_SCRIPT, 'deck.pptx', ...args], {
     encoding: 'utf8',
     timeout: 30_000,
-    env: { ...process.env, ...pySite.env },
+    env: process.env,
   });
 }
 
