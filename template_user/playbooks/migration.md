@@ -15,6 +15,10 @@ If the user says "new task", re-route — do not treat the message as the next s
    shape; the pin holds.
 5. Demonstrate rollback on a safe surface — run it or dry-run it and capture the
    output; then schedule the legacy path for removal — it does not linger.
+SQL discovery: when the move is a database shape change (column, table, view,
+stored procedure — "sửa cột", ALTER/DROP), pin the current schema and row
+counts before writing DDL, draft the change as a verifiable step, and inspect
+the live schema — never assume it matches the declared migrations.
 Reply: what moved, the verification evidence on the target, the rollback
 demonstration, and the legacy-path removal plan.
 Ask the human only for: irreversible writes, a genuine preference call no experiment

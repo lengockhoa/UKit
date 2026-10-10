@@ -1,5 +1,29 @@
 # Worklog
 
+## 2026-10-10 — 3.4.30 candidate: archive/Goal completion invariant (NOT shipped — still missing push/release/npm)
+
+- Root cause: F3 discarded the verified INDEX status and archived task headers kept `ready`, so the predicate bounced a finished run-all. Fix: `archive-cycle` snapshot + predicate reads it (fail-closed, immutable per cycle). Receipt detection: quoted literals ignored, `bash -c` wrappers seen. 19 + 32 focused tests. See ORCHESTRATION-FINAL-VERIFICATION.md §16.
+
+## 2026-10-10 — 3.4.30 candidate: final reliability closure (NOT shipped — still missing push/release/npm)
+
+- P0 Stop-gate false denial: root cause = subshell-wrapped verification command minted no receipt; fixed in execution-ledger (+ verdict retention, precise unproven-status message). 18 regression tests.
+- P1 F3/predicate consistency (`evalFinalizedCycles`), main-agent claim ownership + `claim|release` CLI, OMP Core-reuse verdict B (test asserted an over-specific error string; fixture test corrected).
+- handoff-fullstack F3 "predicate terms" paragraph reconciled with runtime. See docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md.
+
+## 2026-10-10 — 3.4.30 candidate: business-capability acceptance A–F (NOT shipped)
+
+- Live OMP/Claude fixtures for Core reuse, reference reuse, SQL identifier, feature clone; OMP real two-cycle run-all PASS (cycle 2 auto-started, goal closed, claims empty); playbook utilisation and OMP enforcement probes. Evidence: `docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md` §8–§13.
+- Fixed: router source-resolution advisory (+4 tests), widened `REFERENCE_TARGET_RE`, `handoff-fullstack` F3 predicate-compatible archive. Known limitation: main-session edits take no task claim.
+
+## 2026-10-09 — Handoff remediation (create authority + Stop verification), Claude Code + omp (NOT released)
+
+- RC-A: command authority now reaches the completion gate on both providers via shared `resolveStopPhase` (handoff-intent.mjs) → `evaluateCompletion({phase})`: create without source write → `planning-only` release; review/neutral without write → `phase-no-mutation`; source write, unknown or unreadable phase stay strict.
+- RC-B: `release:verify` and `test`/`test:<suite>` are `test-verified` on success; lint/types/tsc/format/snapshots/update*/watch/clean/setup stay check-only; pipe-masked status stays `failed`.
+- RC-C: intent enum adds `review` and `neutral` (status/clear); review no longer inherits an older create.
+- Guard: `Agent|Task|MultiEdit|NotebookEdit` now reach `handoff-model-guard.sh` (settings group + omp `HOOK_EVENT_MAP`/`TOOL_NAME_MAP`: task, vibe_spawn, hub start/restart, multi_edit, notebook_edit); create allow-lists planner/reviewer/explore-class agents only; session phase marker (`.ukit/storage/cache/handoff-phase/<session_id>.json`, 12 h TTL) covers subagent payloads and oversized/missing transcripts; bounded deny audit `handoff-phase-audit.jsonl` (200 rows).
+- Limits: Codex has no pre-tool hooks (guard advisory). Marker assumes subagent payloads reuse the parent `session_id`; real nested omp/Claude subagent payloads NOT captured (UNVERIFIED). No real-provider E2E run.
+- Tests: executionLedgerReleaseVerify, handoffIntentReviewNeutral, handoffPhaseCompletion, createDelegationGuard (+ ompHookBridge, hookChainBudget updated).
+
 ## 2026-10-09 — 3.4.28 released; C100 closed; single-main workflow
 
 - 3.4.28 published to npm (latest) from `main`; tag/Release `v3.4.28`. Includes U1/U2 config preservation, F5 safe `ukit update`, OMP fail-closed hooks + eval default-deny, Run A/B and C100 loop-breaker/telemetry work.
@@ -435,3 +459,6 @@ so no non-header line of a moved entry exists in both files.
 - Added re-runnable analyzer `scripts/audit/subagent-cost/` (reader, metrics, duplicates, render, check-doc, analyze CLI) over Claude Code transcripts + 27 vitest tests; deliverable `docs/analysis/SUBAGENT-COST-AUDIT.md` (17 sections, Q1–Q16) with snapshot `docs/analysis/subagent-cost-report.json`.
 - Headline (37.7k calls, snapshot): sub-agent share 52.0% of input-side, 67.9% of uncached; duplicate-context ratio 6.3%; avg 30.2 calls/turn (mean incl. zero-call turns; median 2); amplification 3,702× is a prompt-vs-replay ratio, not waste. Advisor 300–323k hypothesis: inconclusive. Codex/omp transcripts out of scope (telemetry gap).
 - Reviews: 6/6 approved (opus reviewer ≠ sonnet executor); 001 needed 1 fix round (call.depth). Tooling gap: `land-worktree.mjs` hardcodes `TASK-C97-NNN`, so tasks were landed manually (no receipts). Not shipped — no release/npm (docs + audit script only).
+
+## 2026-10-10 — Handoff final closure
+- Negated-list mutationOrder fix, omp `parentSession` inheritance in the create guard, non-gated no-write advisory; regression tests added. Live E2E partial (see `docs/analysis/HANDOFF-ROOT-CAUSE-AUDIT.md` §17). Not committed/published.

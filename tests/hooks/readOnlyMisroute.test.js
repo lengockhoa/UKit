@@ -86,6 +86,25 @@ describe('router stamps READ_ONLY prompts as non-mutating', () => {
     expect(route(prompt).mutationOrder).toBe(true);
   });
 
+  it.each([
+    'Do not implement, fix, or refactor anything. Just plan.',
+    'Do NOT implement, fix, refactor or edit source files.',
+    'Không được implement, sửa, refactor hay chỉnh source.',
+    'KHÔNG implement, KHÔNG fix, KHÔNG refactor, KHÔNG sửa source',
+    'Rules:\n- do NOT implement\n- do NOT fix\n- do NOT edit code',
+    'Tuyệt đối không implement, fix hay sửa code.',
+  ])('a negated verb LIST is not an order (handoff-create rules text): %s', (prompt) => {
+    expect(route(prompt).mutationOrder).toBe(false);
+  });
+
+  it.each([
+    'Do not implement, fix, or refactor — and then fix the login bug',
+    'Do not implement the dashboard. Fix the login bug.',
+    'Do not touch tests, and fix the login bug',
+  ])('a negated list never hides a later real order: %s', (prompt) => {
+    expect(route(prompt).mutationOrder).toBe(true);
+  });
+
   it('a new session/prompt does not inherit the previous prompt mode', () => {
     expect(route('implement the export feature', 'sess-1').mutationOrder).toBe(true);
     expect(route(SMOKE_PROMPT, 'sess-2').mutationOrder).toBe(false);

@@ -1,9 +1,18 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 
 import { getArtifactPath, getIndexDir, INDEX_ARTIFACTS, INDEX_SCHEMA_VERSION, isLikelyTestFilePath } from './paths.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
-import { buildSearchDescriptor } from './languageTools.js';
+import {
+  buildSearchDescriptor,
+  boundedDamerauDistance,
+  expandIdentifierQueryVariants,
+  isCompactCharSubsequence,
+  isOrderedTokenSubsequence,
+  normalizeIdentifierTokens,
+  FUZZY_EDIT_DISTANCE_MIN_LENGTH,
+} from './languageTools.js';
 
 const ARTIFACT_CACHE = new Map();
 const QUERY_SEARCH_BUNDLE_CACHE = new Map();
@@ -361,13 +370,28 @@ function scoreDirectFileMatch({ queryDescriptor, filePath, searchDescriptor }) {
       reasons.push(`symbol_compact:${symbolDescriptor.name}`);
     }
 
+    let symbolContributed = false;
+
     for (const token of queryDescriptor.tokens) {
       if (symbolDescriptor.descriptor.tokens.has(token)) {
         score += 3;
+        symbolContributed = true;
         reasons.push(`symbol_token:${symbolDescriptor.name}:${token}`);
       } else if (symbolDescriptor.descriptor.rawLower.includes(token)) {
         score += 1;
+        symbolContributed = true;
         reasons.push(`symbol_contains:${symbolDescriptor.name}`);
+      }
+    }
+
+    // Fuzzy floor for misspelt or compacted symbol queries ('custmer_code' →
+    // 'customer_code'): subsequence or bounded edit-distance match on the
+    // already-precomputed compacts. Only fires when the symbol earned nothing
+    // from the stronger tiers above.
+    if (!symbolContributed && queryDescriptor.compact.length >= 6) {
+      if (symbolFuzzyMatches(queryDescriptor.compact, symbolDescriptor.descriptor.compact)) {
+        score += 3;
+        reasons.push(`symbol_fuzzy:${symbolDescriptor.name}`);
       }
     }
   }
@@ -389,6 +413,396 @@ function groupBy(items, keyFn) {
     map.get(key).push(item);
   }
   return map;
+}
+
+// Fuzzy predicate shared by scoreDirectFileMatch and resolveSymbolCandidates:
+// ordered containment (either direction, on tokens or compacts) or a bounded
+// Damerau distance. Cheap length gates run first so the common non-fuzzy case
+// never builds a distance matrix.
+function symbolFuzzyMatches(queryCompact, symbolCompact) {
+  if (!queryCompact || !symbolCompact) {
+    return false;
+  }
+  if (Math.abs(queryCompact.length - symbolCompact.length) > 2) {
+    return false;
+  }
+  if (isCompactCharSubsequence(queryCompact, symbolCompact) || isCompactCharSubsequence(symbolCompact, queryCompact)) {
+    return true;
+  }
+  if (
+    queryCompact.length >= FUZZY_EDIT_DISTANCE_MIN_LENGTH
+    && symbolCompact.length >= FUZZY_EDIT_DISTANCE_MIN_LENGTH
+    && boundedDamerauDistance(queryCompact, symbolCompact, 2) <= 2
+  ) {
+    return true;
+  }
+  return false;
+}
+
+// ── Symbol-level resolution ──
+// Ranks symbol rows against a (possibly misspelt or phrase-form) query:
+// exact > normalized (case/underscore/hyphen/camel-insensitive) > ordered
+// token/compact subsequence > bounded edit distance. Fuzzy-only results never
+// auto-substitute: they carry confidence 'fuzzy' and needsConfirmation, and any
+// tie inside `scoreMargin` marks the whole leading band ambiguous.
+export function resolveSymbolCandidates(query, symbols, { limit = 8, scoreMargin = 5 } = {}) {
+  const normalizedQuery = String(query ?? '').trim();
+  if (!normalizedQuery || !Array.isArray(symbols)) {
+    return [];
+  }
+
+  const baseTokens = normalizeIdentifierTokens(normalizedQuery);
+  if (baseTokens.length === 0) {
+    return [];
+  }
+  const baseCompact = baseTokens.join('');
+  const variants = expandIdentifierQueryVariants(normalizedQuery);
+
+  const rows = [];
+  const seen = new Set();
+  for (const symbol of symbols) {
+    if (!symbol || typeof symbol?.name !== 'string') {
+      continue;
+    }
+    const symbolTokens = normalizeIdentifierTokens(symbol.name);
+    if (symbolTokens.length === 0) {
+      continue;
+    }
+    const dedupeKey = `${symbol.name}\u0000${symbol.filePath ?? ''}\u0000${symbol.parent ?? ''}\u0000${symbol.schema ?? ''}`;
+    if (seen.has(dedupeKey)) {
+      continue;
+    }
+    seen.add(dedupeKey);
+
+    const match = scoreSymbolCandidate({
+      query: normalizedQuery,
+      baseTokens,
+      baseCompact,
+      variants,
+      symbol,
+      symbolTokens,
+      symbolCompact: symbolTokens.join(''),
+    });
+    if (match) {
+      rows.push(match);
+    }
+  }
+
+  rows.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name) || String(a.filePath ?? '').localeCompare(String(b.filePath ?? '')));
+
+  const top = rows.slice(0, Math.max(limit, 0));
+  const topScore = top[0]?.score ?? 0;
+  const ambiguousBand = top.filter((candidate) => topScore - candidate.score <= scoreMargin);
+  const ambiguous = ambiguousBand.length > 1;
+
+  return top.map((candidate) => ({
+    ...candidate,
+    needsConfirmation: candidate.confidence === 'fuzzy' || ambiguous,
+  }));
+}
+
+function scoreSymbolCandidate({ query, baseTokens, baseCompact, variants, symbol, symbolTokens, symbolCompact }) {
+  const row = {
+    name: symbol.name,
+    filePath: symbol.filePath ?? null,
+    line: Number.isFinite(symbol.line) ? symbol.line : null,
+    kind: symbol.type ?? 'symbol',
+    parent: symbol.parent ?? null,
+    schema: symbol.schema ?? null,
+  };
+
+  if (symbol.name === query) {
+    return { ...row, score: 100, reason: 'exact', confidence: 'exact' };
+  }
+  if (symbolCompact === baseCompact) {
+    return { ...row, score: 90, reason: 'normalized', confidence: 'high' };
+  }
+
+  let best = null;
+  for (const variantTokens of variants) {
+    const variantCompact = variantTokens.join('');
+    if (isOrderedTokenSubsequence(variantTokens, symbolTokens)) {
+      const candidate = { score: 70, reason: 'token-subsequence' };
+      if (!best || candidate.score > best.score) {
+        best = candidate;
+      }
+    }
+    if (isCompactCharSubsequence(variantCompact, symbolCompact)) {
+      const candidate = { score: 65, reason: 'compact-subsequence' };
+      if (!best || candidate.score > best.score) {
+        best = candidate;
+      }
+    }
+    if (
+      variantCompact.length >= FUZZY_EDIT_DISTANCE_MIN_LENGTH
+      && symbolCompact.length >= FUZZY_EDIT_DISTANCE_MIN_LENGTH
+    ) {
+      const distance = boundedDamerauDistance(variantCompact, symbolCompact, 2);
+      if (distance <= 2) {
+        const candidate = { score: 60 - distance * 10, reason: `edit-distance:${distance}` };
+        if (!best || candidate.score > best.score) {
+          best = candidate;
+        }
+      }
+    }
+  }
+
+  if (!best) {
+    return null;
+  }
+  return { ...row, ...best, confidence: 'fuzzy' };
+}
+
+// Loads symbols.json (schema-gated, poisoned rows dropped) and resolves the
+// query against every indexed symbol row, including SQL columns and
+// global-registered frontend functions.
+export async function querySymbolCandidates({ rootDir = process.cwd(), query, limit = 8, scoreMargin = 5 } = {}) {
+  const normalizedQuery = String(query ?? '').trim();
+  if (!normalizedQuery) {
+    return [];
+  }
+
+  const absoluteRoot = path.resolve(rootDir);
+  const symbolsArtifact = await readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols);
+  const safeSymbolsArtifact = safeSchemaArtifact(symbolsArtifact);
+  return resolveSymbolCandidates(normalizedQuery, safeItems(safeSymbolsArtifact), { limit, scoreMargin });
+}
+
+// ── Fallback source search (index unavailable) ──
+// Bounded ripgrep-first text search so query-index / impact-context can answer
+// from source when the index is missing or its rebuild fails. `rg` runs via
+// child_process when present; otherwise (or on rg failure) a bounded node
+// directory walk honors the same ignore-dir set as the index builder. Rows are
+// { filePath, line } and require EVERY query token to appear in the file.
+export const FALLBACK_SEARCH_IGNORE_DIRS = [
+  'node_modules', '.git', '.cache', '.next', '.nuxt', '.output', '.vercel',
+  '.turbo', '.yarn', 'dist', 'build', 'out', 'coverage', 'tmp', 'temp',
+  'vendor', '.venv', 'venv',
+];
+const FALLBACK_SEARCH_IGNORE_DIR_SET = new Set(FALLBACK_SEARCH_IGNORE_DIRS);
+const FALLBACK_SEARCH_EXTENSIONS = new Set([
+  '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.vue', '.sql', '.json',
+  '.md', '.yaml', '.yml', '.sh', '.css', '.scss', '.sass', '.less', '.html',
+]);
+const FALLBACK_SEARCH_DEFAULTS = {
+  maxFiles: 2000,
+  maxFileBytes: 512 * 1024,
+  rgTimeoutMs: 5000,
+  // Traversal bounds: maxFiles caps MATCHED candidates only, so the walk also needs a cap on
+  // everything it merely visits (huge SQL/data trees, generated dirs not in the ignore set).
+  maxEntries: 20000,
+  maxDepth: 12,
+  maxVerify: 400,
+  walkBudgetMs: 3000,
+};
+
+export async function boundedSourceSearch({
+  rootDir = process.cwd(),
+  query,
+  limit = 8,
+  maxFiles = FALLBACK_SEARCH_DEFAULTS.maxFiles,
+  maxFileBytes = FALLBACK_SEARCH_DEFAULTS.maxFileBytes,
+  engine = 'auto',
+  maxEntries = FALLBACK_SEARCH_DEFAULTS.maxEntries,
+  maxDepth = FALLBACK_SEARCH_DEFAULTS.maxDepth,
+  maxVerify = FALLBACK_SEARCH_DEFAULTS.maxVerify,
+  walkBudgetMs = FALLBACK_SEARCH_DEFAULTS.walkBudgetMs,
+} = {}) {
+  const normalizedQuery = String(query ?? '').trim();
+  if (!normalizedQuery) {
+    return [];
+  }
+  const truncation = new Set();
+  const foldedQuery = buildSearchDescriptor(normalizedQuery).rawLower;
+  const tokens = [...new Set(normalizeIdentifierTokens(foldedQuery))];
+  if (tokens.length === 0) {
+    return [];
+  }
+
+  const absoluteRoot = path.resolve(rootDir);
+  let candidatePaths = null;
+  if (engine === 'auto') {
+    candidatePaths = await ripgrepCandidatePaths({ absoluteRoot, tokens, maxFileBytes });
+  }
+  if (candidatePaths === null) {
+    candidatePaths = await walkCandidatePaths({
+      absoluteRoot, maxFiles, maxFileBytes, maxEntries, maxDepth, walkBudgetMs, truncation,
+    });
+  }
+
+  const rows = [];
+  let verified = 0;
+  for (const relativePath of candidatePaths) {
+    if (verified >= maxVerify) {
+      truncation.add('verify-cap');
+      break;
+    }
+    verified += 1;
+    const verification = await readMatchingLine(absoluteRoot, relativePath, tokens, maxFileBytes);
+    if (!verification) {
+      continue;
+    }
+    rows.push({ filePath: relativePath, line: verification.line, reason: 'fallback-search' });
+    if (rows.length >= Math.max(limit, 0)) {
+      break;
+    }
+  }
+  // A partial scan must never read as exhaustive: callers that care read `rows.truncated`
+  // (non-enumerable, so array equality and JSON output are unchanged).
+  Object.defineProperty(rows, 'truncated', { value: [...truncation], enumerable: false });
+  return rows;
+}
+
+function execFileRipgrep(args, timeoutMs) {
+  return new Promise((resolve) => {
+    execFile('rg', args, { timeout: timeoutMs, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
+      if (error) {
+        // rg exit code 1 = "no matches" (a valid empty answer; error.code is the
+        // number 1). A spawn failure (code 'ENOENT'), a timeout, or exit ≥2
+        // means rg is unusable and the walk must take over.
+        resolve(error.code === 1 ? [] : null);
+        return;
+      }
+      resolve(String(stdout ?? ''));
+    });
+  });
+}
+
+async function ripgrepCandidatePaths({ absoluteRoot, tokens, maxFileBytes }) {
+  const stdout = await execFileRipgrep(
+    [
+      '-i', '--no-heading', '--line-number', '--max-count', '3',
+      '--max-filesize', String(Math.round(maxFileBytes / 1024)) + 'K',
+      ...FALLBACK_SEARCH_IGNORE_DIRS.flatMap((dir) => ['--glob', `!${dir}/**`]),
+      '--glob', '!**/*.min.*',
+      ...tokens.flatMap((token) => ['-e', token]),
+      absoluteRoot,
+    ],
+    FALLBACK_SEARCH_DEFAULTS.rgTimeoutMs,
+  );
+  if (stdout === null) {
+    return null;
+  }
+
+  const paths = [];
+  const seen = new Set();
+  for (const line of stdout.split('\n')) {
+    const separator = line.indexOf(':');
+    if (separator <= 0) {
+      continue;
+    }
+    const matchedPath = line.slice(0, separator);
+    if (!matchedPath || seen.has(matchedPath)) {
+      continue;
+    }
+    seen.add(matchedPath);
+    const relativePath = path.relative(absoluteRoot, matchedPath).replace(/\\/g, '/');
+    if (relativePath && !relativePath.startsWith('..')) {
+      paths.push(relativePath);
+    }
+  }
+  return paths;
+}
+
+// Depth-first walk collecting candidate text files (size- and count-bounded).
+// Token verification happens once in boundedSourceSearch, so the walk only
+// filters by ignore-set, extension, and size.
+async function walkCandidatePaths({
+  absoluteRoot, maxFiles, maxFileBytes, maxEntries, maxDepth, walkBudgetMs, truncation = new Set(),
+}) {
+  const results = [];
+  let visited = 0;
+  const deadline = Date.now() + walkBudgetMs;
+  const exhausted = () => {
+    if (results.length >= maxFiles) { truncation.add('max-files'); return true; }
+    if (visited >= maxEntries) { truncation.add('max-entries'); return true; }
+    if (Date.now() > deadline) { truncation.add('time-budget'); return true; }
+    return false;
+  };
+
+  const walk = async (dir, depth) => {
+    if (exhausted()) {
+      return;
+    }
+    if (depth > maxDepth) {
+      truncation.add('max-depth');
+      return;
+    }
+    let entries;
+    try {
+      entries = await fs.readdir(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (exhausted()) {
+        return;
+      }
+      visited += 1;
+      if (entry.isSymbolicLink()) {
+        continue; // never follow links out of the tree (cycles, escapes)
+      }
+      const entryPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (FALLBACK_SEARCH_IGNORE_DIR_SET.has(entry.name) || entry.name.startsWith('.')) {
+          continue;
+        }
+        await walk(entryPath, depth + 1);
+        continue;
+      }
+      if (!entry.isFile() || !FALLBACK_SEARCH_EXTENSIONS.has(path.extname(entry.name).toLowerCase())) {
+        continue;
+      }
+      try {
+        const stat = await fs.stat(entryPath);
+        if (stat.size > maxFileBytes) {
+          continue;
+        }
+      } catch {
+        continue;
+      }
+      results.push(path.relative(absoluteRoot, entryPath).replace(/\\/g, '/'));
+    }
+  };
+
+  await walk(absoluteRoot, 0);
+  return results;
+}
+
+async function readMatchingLine(absoluteRoot, relativePath, tokens, maxFileBytes) {
+  if (!relativePath) {
+    return null;
+  }
+  let content;
+  try {
+    content = await fs.readFile(path.join(absoluteRoot, relativePath), 'utf8');
+  } catch {
+    return null;
+  }
+  if (content.length > maxFileBytes) {
+    return null;
+  }
+  const foldedContent = buildSearchDescriptor(content.slice(0, 64 * 1024)).rawLower;
+  if (!tokens.every((token) => foldedContent.includes(token))) {
+    return null;
+  }
+  const rawLines = content.split('\n');
+  const foldedLines = foldedContent.split('\n');
+  for (const [index, rawLine] of rawLines.entries()) {
+    const foldedLine = foldedLines[index] ?? '';
+    if (tokens.every((token) => foldedLine.includes(token))) {
+      return { line: index + 1 };
+    }
+  }
+  // All tokens present in the file but never on one line — still a hit; point
+  // at the first line containing any token.
+  for (const [index, rawLine] of rawLines.entries()) {
+    const foldedLine = foldedLines[index] ?? '';
+    if (tokens.some((token) => foldedLine.includes(token))) {
+      return { line: index + 1 };
+    }
+  }
+  return { line: null };
 }
 
 function buildFileSearchDescriptors(files, symbolMap) {

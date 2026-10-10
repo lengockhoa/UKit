@@ -179,7 +179,9 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  await fs.rm(tmpDir, { recursive: true, force: true });
+  // Hook children spawn detached writers (decision shadow, run state) that can still be
+  // creating files under .ukit/storage when cleanup starts; retry instead of racing them.
+  await fs.rm(tmpDir, { recursive: true, force: true, maxRetries: 8, retryDelay: 50 });
 });
 
 describe('M03 6-row corpus — hook-vs-helper zero divergence', () => {

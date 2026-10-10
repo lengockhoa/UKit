@@ -216,7 +216,27 @@ describe('resolvePlaybookId — degrade paths', () => {
 
   it('an unresolved tie degrades to null + reason instead of guessing', async () => {
     // Create-verb trigger plus a data-move discriminator ⇒ small-feature and
-    // migration both match; the resolver refuses to guess.
+    // migration both match; the resolver refuses to guess. ('create a table
+    // migration' used to be the tie fixture — the SQL-schema yield added to
+    // the small-feature discriminator resolves it to migration now, so the
+    // tie pin moved to a prompt without schema vocabulary.)
+    const resolution = await resolvePlaybookId({
+      promptText: 'create a database migration',
+      executionMode: 'local-fix',
+      escalationTriggers: [],
+      projectRoot,
+      homeDir,
+      builtinDir,
+    });
+    expect(resolution.playbookId).toBeNull();
+    expect(resolution.reason).toBe('ambiguous-route');
+  });
+
+  it('a create ask with SQL schema vocabulary resolves migration, not the small fast path', async () => {
+    // The small-feature fast path yields on sqlSchemaChange (same escape as
+    // its !s.escalated guard) — schema work never routes small-feature. In
+    // this degrade-path block the migration.md file is not registered, so the
+    // row degrades with the work group named (never a small-feature claim).
     const resolution = await resolvePlaybookId({
       promptText: 'create a table migration',
       executionMode: 'local-fix',
@@ -226,7 +246,8 @@ describe('resolvePlaybookId — degrade paths', () => {
       builtinDir,
     });
     expect(resolution.playbookId).toBeNull();
-    expect(resolution.reason).toBe('ambiguous-route');
+    expect(resolution.workGroup).toBe('migration');
+    expect(resolution.reason).toBe('playbook-missing');
   });
 });
 

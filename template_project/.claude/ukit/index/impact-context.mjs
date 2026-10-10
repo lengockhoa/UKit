@@ -34,27 +34,82 @@ async function main() {
     return;
   }
 
-  await ensureFreshIndex(rootDir);
-
-  const impact = resolveImpactContext
-    ? await resolveImpactContext({ rootDir, changedFiles, changedSymbols })
-    : {
-        changedFiles,
-        changedSymbols,
-        riskLabels: [],
-        callees: [],
-        callers: [],
-        importers: [],
-        mirrorCounterparts: [],
-        relatedTests: [],
-        recommendedTestFiles: [],
-      };
+  let impact = null;
+  try {
+    await ensureFreshIndex(rootDir);
+    impact = resolveImpactContext
+      ? await resolveImpactContext({ rootDir, changedFiles, changedSymbols })
+      : {
+          changedFiles,
+          changedSymbols,
+          riskLabels: [],
+          callees: [],
+          callers: [],
+          importers: [],
+          mirrorCounterparts: [],
+          relatedTests: [],
+          recommendedTestFiles: [],
+        };
+  } catch (error) {
+    // Index missing, rebuild failed, or lock timed out — answer from source
+    // with a bounded search instead of exiting 1.
+    const answered = await runFallbackSearch(rootDir, changedFiles, changedSymbols);
+    if (!answered) {
+      throw error;
+    }
+    return;
+  }
 
   printCompact(impact);
+
+  if ((impact.unverifiedImpact ?? []).length > 0) {
+    console.log(`unverified-impact: ${impact.unverifiedImpact.slice(0, CALLER_CAP).join(', ')}`);
+    console.log('note: name-only matches without import proof — verify before acting');
+  }
+  const truncated = impact.truncated ?? {};
+  const truncatedParts = Object.entries(truncated).filter(([, count]) => count > 0).map(([key, count]) => `${key}:+${count}`);
+  if (truncatedParts.length > 0) {
+    console.log(`truncated: ${truncatedParts.join(', ')}`);
+  }
 
   if (formatImpactConfidenceSummary) {
     console.log('');
     console.log(formatImpactConfidenceSummary(impact));
+  }
+}
+
+// Bounded source search over the changed file basenames and symbol names.
+// Returns true when it produced output; false when the fallback itself is
+// unavailable so the original index error can surface.
+async function runFallbackSearch(rootDir, changedFiles, changedSymbols) {
+  if (typeof indexCore.boundedSourceSearch !== 'function') {
+    return false;
+  }
+  const queries = [
+    ...changedFiles.map((filePath) => String(filePath).split('/').pop().replace(/\.[^.]+$/, '')),
+    ...changedSymbols,
+  ].filter(Boolean).slice(0, 4);
+  try {
+    console.log('source: fallback-search');
+    let printed = 0;
+    for (const searchQuery of queries) {
+      const rows = await indexCore.boundedSourceSearch({ rootDir, query: searchQuery, limit: 5 });
+      console.log(`[ukit:impact:fallback] ${rows.length} source matches for: ${searchQuery}`);
+      for (const row of rows) {
+        console.log(`  ${row.filePath}${row.line ? `:${row.line}` : ''}`);
+      }
+      if (rows.truncated?.length) {
+        console.log(`[ukit:impact:fallback] search truncated (${rows.truncated.join(',')}) — NOT exhaustive`);
+      }
+      printed += rows.length;
+    }
+    if (printed === 0) {
+      console.log('[ukit:impact:fallback] no source matches — verify changed files manually');
+    }
+    return true;
+  } catch (fallbackError) {
+    console.error(`fallback-search failed: ${fallbackError && fallbackError.message ? fallbackError.message : fallbackError}`);
+    return false;
   }
 }
 

@@ -15,7 +15,11 @@ export const INDEX_ARTIFACTS = {
   codegraph: 'codegraph.json',
 };
 
-export const INDEX_SCHEMA_VERSION = 8;
+// v9: symbols.json gains global-registered ('global') and Vue 'method' rows,
+// SQL 'column' rows with parent/schema, and calls.json gains per-object SQL
+// reference records — a v8 cached artifact must not be reused for unchanged
+// files or the new extractions silently vanish.
+export const INDEX_SCHEMA_VERSION = 9;
 
 export function getIndexDir(rootDir) {
   return path.join(rootDir, '.cache', 'index');

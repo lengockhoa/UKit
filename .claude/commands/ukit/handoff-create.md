@@ -132,6 +132,11 @@ by reading, and record the resolution in `PLAN.md §3`.
 Record every answer verbatim in `PLAN.md §1 Intent`. Downstream phases treat that section as
 the human's own words and never re-ask.
 
+**Headless / non-interactive** (`-p`/print mode, no interactive question tool, or an unattended
+run): there is nobody to answer, so do not ask. Take each question's `(Recommended)` option,
+record every defaulted choice in `PLAN.md §1 Intent` as `Assumed (headless): …`, and continue.
+Ending the turn on a question with no plan written is a failed create.
+
 After the batched call, run Steps 1–2.5 to completion without further questions.
 
 ---

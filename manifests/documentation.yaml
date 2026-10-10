@@ -418,6 +418,94 @@ entries:
     validation: [none]
     archive_policy: immutable
     notes: C99 measurement-only sub-agent cost audit snapshot; registered in 3.4.25 (was unclassified on 3.4.24)
+  - id: docs-analysis-handoff-root-cause-audit
+    path: docs/analysis/HANDOFF-ROOT-CAUSE-AUDIT.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-ROOT-CAUSE-AUDIT.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-09 handoff root-cause audit (create-scope authority + Stop verification semantics)
+  - id: docs-analysis-handoff-remediation-plan
+    path: docs/analysis/HANDOFF-REMEDIATION-PLAN.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-REMEDIATION-PLAN.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-09 handoff remediation plan (create-scope authority + Stop verification semantics)
+  - id: docs-analysis-handoff-regression-test-plan
+    path: docs/analysis/HANDOFF-REGRESSION-TEST-PLAN.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-REGRESSION-TEST-PLAN.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-09 handoff regression test plan (create-scope authority + Stop verification semantics)
+  - id: docs-analysis-orchestration-root-cause-audit
+    path: docs/analysis/ORCHESTRATION-ROOT-CAUSE-AUDIT.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/ORCHESTRATION-ROOT-CAUSE-AUDIT.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-10 orchestration root-cause audit (routing, playbooks, discovery, goal cycles)
+  - id: docs-analysis-orchestration-spec
+    path: docs/analysis/ORCHESTRATION-SPEC.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/ORCHESTRATION-SPEC.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-10 orchestration behavior spec
+  - id: docs-analysis-orchestration-implementation-plan
+    path: docs/analysis/ORCHESTRATION-IMPLEMENTATION-PLAN.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/ORCHESTRATION-IMPLEMENTATION-PLAN.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-10 orchestration implementation plan
+  - id: docs-analysis-orchestration-regression-tests
+    path: docs/analysis/ORCHESTRATION-REGRESSION-TESTS.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/ORCHESTRATION-REGRESSION-TESTS.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-10 orchestration regression test inventory
+  - id: docs-analysis-orchestration-final-verification
+    path: docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-10 orchestration final verification and release readiness
   - id: docs-analysis-c100-frag-a-d
     path: docs/analysis/c100/frag-A-D.md
     class: archive

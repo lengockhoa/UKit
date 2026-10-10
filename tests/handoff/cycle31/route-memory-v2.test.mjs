@@ -23,6 +23,20 @@ const PROJECT_ID = 'demo-project';
 
 let workRoot;
 let routeTask;
+let prevHome;
+const registryRoots = [];
+
+// The route resolves project identity READ-ONLY from the host registry (M01-05): a repo-bound
+// record is eligible only when its project_id equals the registry-attested id for this root.
+async function writeRegistry() {
+  const regPath = path.join(process.env.HOME, '.ukit', 'storage', 'projects', 'registry.json');
+  await fs.mkdir(path.dirname(regPath), { recursive: true });
+  await fs.writeFile(regPath, JSON.stringify({
+    schemaVersion: 1,
+    projects: { [PROJECT_ID]: { roots: registryRoots, aliases: [], gitCommonDirs: [] } },
+    aliasIndex: {},
+  }));
+}
 
 async function seedFixtureRoot(name) {
   const root = path.join(workRoot, name);
@@ -33,6 +47,8 @@ async function seedFixtureRoot(name) {
     JSON.stringify({ name: PROJECT_ID }, null, 2) + '\n',
     'utf8',
   );
+  registryRoots.push(await fs.realpath(root));
+  await writeRegistry();
   return root;
 }
 
@@ -49,7 +65,7 @@ function makeRecord(overrides = {}) {
     created_at: Date.now(),
     valid_until: null,
     status: 'active',
-    project_id: null,
+    project_id: PROJECT_ID, // null project_id is denied by default (M01-05)
     meta: {},
     ...overrides,
   };
@@ -79,6 +95,8 @@ function route(root, promptText = 'apply the checkout idempotency rule') {
 
 before(async () => {
   workRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-route-memory-v2-'));
+  prevHome = process.env.HOME;
+  process.env.HOME = path.join(workRoot, 'home');
   const mod = await import(
     pathToFileURL(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs')).href
   );
@@ -86,6 +104,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
   await fs.rm(workRoot, { recursive: true, force: true });
 });
 

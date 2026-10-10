@@ -409,7 +409,11 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   runtimeConfigMerge.js + settings ownership merge, OMP bridge fail-closed/eval deny,
     //   CHANGELOG entry. Packed 3,230,637 (637 over 3,230,000). Raised once to 3,260,000
     //   (~29 KB headroom); no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_260_000);
+    // + orchestration wave (3.4.30 candidate): greeting fast-path + reference/clone/SQL/reuse routing
+    //   signals, symbol resolver + SQL/global symbol extraction + fallback search, goal-status/claims/
+    //   quota pause, playbook trace. Packed 3,279,780 (19,780 over 3,260,000). Raised once to
+    //   3,310,000 (~30 KB headroom); no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_310_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -527,7 +531,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   CHANGELOG measured unpacked 10,299,570 (9,570 over 10,290,000). Raise once with ~1% headroom.
     // + /ukit:ci-check (manual-only CI command): ci-check.mjs helper + command doc + design/CHANGELOG
     //   measured unpacked 10,419,319 (19,319 over 10,400,000). Raise once with ~1% headroom.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_530_000);
+    // + orchestration wave (3.4.30 candidate): measured unpacked 10,666,899 (136,899 over
+    //   10,530,000). Raise once to 10,780,000 (~1% headroom).
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_780_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

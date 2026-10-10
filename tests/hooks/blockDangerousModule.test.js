@@ -327,3 +327,28 @@ describe('block-dangerous.mjs — deadline-bounded canonicalization (TASK-007)',
     }
   });
 });
+
+// Heredoc false positive: a quoted-delimiter heredoc body is inert text, so
+// documentation that merely describes a dangerous command must pass, while the
+// same text executed (command line, unquoted heredoc, piped to a shell) is denied.
+describe('block-dangerous.mjs — quoted heredoc documentation', () => {
+  const RM = 'rm -' + 'rf /';
+  const PUSH = 'git push --' + 'force';
+  const doc = (body, delim = "'EOF'") => `cat > docs/x.md <<${delim}\n${body}\nEOF`;
+
+  it('quoted heredoc describing dangerous commands passes', async () => {
+    expect((await runModule(doc(`the guard blocks ${RM} and ${PUSH}`))).code).toBe(0);
+    expect((await runModule(doc(`never ${RM}`, '"EOF"'))).stdout).toBe('');
+  });
+
+  it('real dangerous commands are still denied, with or without a heredoc', async () => {
+    expect((await runModule(RM)).stdout).not.toBe('');
+    expect((await runModule(`${PUSH} origin main`)).stdout).not.toBe('');
+    expect((await runModule(`${RM} && ${doc('hello')}`)).stdout).not.toBe('');
+    expect((await runModule(`${doc('hello')}\n${RM}`)).stdout).not.toBe('');
+  });
+
+  it('heredoc piped to a shell is not scrubbed', async () => {
+    expect((await runModule(`bash <<'EOF'\n${RM}\nEOF`)).stdout).not.toBe('');
+  });
+});

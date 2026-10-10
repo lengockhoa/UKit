@@ -74,9 +74,32 @@ QuietScans: <n>/<required>   # only while sweeping for stragglers near the end
 ```
 
 `ExitPredicate` grammar: `all(<term>[,<term>...])` or a single term; terms are
-`index:all-done`, `git:clean`, `file-exists:<relpath>`. The stop gate evaluates it
-mechanically when the cursor claims `Phase: done` — a `done` claim with failing terms
-is bounced back with the per-term state. Keep the line verbatim on every rewrite.
+`index:all-done`, `git:clean`, `file-exists:<relpath>`; goal-level runs add
+`agents:none-running` and `verify:pass` (an unprovable term reads as unmet, never
+as an error). The stop gate evaluates it mechanically when the cursor claims
+`Phase: done` — a `done` claim with failing terms is bounced back with the
+per-term state. A `done` claim with NO `ExitPredicate` line evaluates the default
+`all(index:all-done)` over the current backlog (a project with no `INDEX.md` at
+all keeps the plain phase-only release). Keep the line verbatim on every rewrite.
+
+**Goal status vs cycle.** The run reports two layers: the CYCLE (the `Phase:`/
+`Cursor:` lines above) and the GOAL — `Status: RUNNING|PAUSED|BLOCKED|COMPLETED`,
+derived mechanically from the cursor, the current `INDEX.md` backlog (including
+review-created repair tasks and tasks added mid-run), running agents, and
+verification evidence. `COMPLETED` is only ever derived — cursor `Phase: done`,
+every in-scope task `done`/`cancelled_superseded`, `agents:none-running`,
+`verify:pass`, dependency-consistent (no task `done` behind an unfinished
+dependency), final snapshot consistent — never claimed from model text. An
+optional `Paused: yes` line marks a quota/user pause: the gate releases instead
+of forcing continuation, and nothing resumes until an explicit instruction.
+
+**Run-all rule.** When the invocation is a run-all instruction, the run cursor records `GoalScope: run-all`; a finalized (header-only `INDEX.md`) cycle then does NOT release the stop while consumable `queued/` blueprints remain or the queue is unreadable — open the next cycle. A run-all instruction ("run all remaining tasks", "finish
+everything", "chạy hết các task còn lại") binds the GOAL, not one cycle: a
+`Phase: done` cursor over an unfinished backlog is bounced straight back with the
+default `all(index:all-done)` until the backlog is empty. A single-task prompt
+("run task 3") never triggers the goal loop. The loop stays bounded: the stall
+breaker (unchanged cursor AND task snapshot) and the per-task
+`maxAttemptsPerFailure` cap release a run that keeps failing the same wall.
 
 This file is the resume contract. It costs one small write per step and is what turns an
 interrupted run into a continuable one.
@@ -349,6 +372,8 @@ git add docs/AI_HANDOFF/ && git commit -m "handoff: plan — <goal>"
 ```
 
 Replace `<goal>` with the one-sentence goal from ACTIVE.md. This locks the plan in git before any implementation begins.
+
+If the lite agent reports it has no shell/Bash tool (or its shell call is rejected), run the same two git commands yourself in the main session and continue — a missing shell on the sidecar lane is never a blocker for P3. Only `blocked` the run if the main session's own `git commit` fails.
 
 > **For the human operator, on a tool with no agent support (Codex) — not an instruction to the model:** manually switch to the lite model for P2/P3.
 
@@ -745,11 +770,24 @@ When `handoff.fullstack.autoArchive` is true (default), archive per `handoff-cle
 conventions so a future session needs no transcript to understand the cycle:
 
 1. Move the completed cycle's records (PLAN.md, SPEC.md, task files, ACTIVE.md snapshot)
-   into `docs/AI_HANDOFF/archive/cycle-<NN>/`.
+   into `docs/AI_HANDOFF/archive/cycle-<NN>/`, then — BEFORE resetting `INDEX.md` — run
+   `node .claude/ukit/runtime/resumable-run.mjs archive-cycle . <NN>`. It writes the verified
+   INDEX rows to `archive/cycle-<NN>/INDEX.md` and stamps each terminal task header, so the
+   stop predicate reads the INDEX status, not a stale executor-written header. It is
+   idempotent; after an interrupted archive just run it again.
 2. If `archive/` holds more than 3 cycle folders → fold the oldest into a one-line
    summary in `HISTORY.md` and remove it.
 3. Reset `ACTIVE.md` to its empty template; clear `INDEX.md` rows to a fresh header;
    remove `tasks/TASK-*.md`; clear `PLAN.md`/`SPEC.md` (templates stay).
+   **Predicate terms:** the stop gate's `index:all-done` accepts a header-only INDEX when
+   every task in `archive/cycle-<NN>/` is terminal-success (`done`/`cancelled_superseded`)
+   according to that cycle's INDEX snapshot (legacy archives without one fall back to the task
+   header). A finalized cycle is NOT run-all completion: under `GoalScope: run-all` the
+   predicate still fails while `queued/<slug>/` blueprints (not `QueueIntent:
+   deliberate-future`) remain. Keep archived task files until the goal is complete. When the
+   `ExitPredicate` contains `verify:pass`, run the final verification command through the
+   shell in THIS session after the last edit (the receipt is per-session; a pipe without
+   `pipefail` is unproven).
    Then **verify the write** on each reset file (read back the empty header /
    template marker).
 4. Commit the docs + archive changes:
@@ -759,6 +797,7 @@ conventions so a future session needs no transcript to understand the cycle:
 
 Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`, disarm any watchdog job armed at the
 start, and emit the Final Report below.
+
    Then **verify the write** (read back `Phase: done`) — a lost cursor write
    leaves the next session resuming a finished run.
 

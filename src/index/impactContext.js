@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-import { getArtifactPath, INDEX_ARTIFACTS } from './paths.js';
+import { getArtifactPath, INDEX_ARTIFACTS, isLikelyTestFilePath } from './paths.js';
 import { classifyImpactRisk, findMirrorCounterparts } from './impactCatalog.js';
 import { inferRelatedTestsFromArtifacts, loadRelatedTestArtifacts } from './relatedTests.js';
 import { importsNeedAliasContext, loadImportAliasContext, resolveImportSpecifier } from './importResolution.js';
@@ -98,10 +98,11 @@ export async function resolveImpactContext({
   const normalizedChangedFiles = unique(changedFiles.map(normalizePath));
   const normalizedChangedSymbols = unique(changedSymbols.map((symbol) => String(symbol ?? '').trim()));
 
-  const [callsArtifact, importsArtifact, filesArtifact, relatedArtifacts] = await Promise.all([
+  const [callsArtifact, importsArtifact, filesArtifact, symbolsArtifact, relatedArtifacts] = await Promise.all([
     readArtifact(absoluteRoot, INDEX_ARTIFACTS.calls),
     readArtifact(absoluteRoot, INDEX_ARTIFACTS.imports),
     readArtifact(absoluteRoot, INDEX_ARTIFACTS.files),
+    readArtifact(absoluteRoot, INDEX_ARTIFACTS.symbols),
     loadRelatedTestArtifacts({ rootDir: absoluteRoot }),
   ]);
   const callItems = safeItems(callsArtifact);
@@ -135,6 +136,15 @@ export async function resolveImpactContext({
     ...normalizedChangedSymbols,
     ...changedRecords.map((record) => record.symbol),
   ]);
+  // Global-registered symbols (window.X / app.config.globalProperties.$X /
+  // app.component(...)) are reachable without imports, so a bare-name call is
+  // already proof for them.
+  const changedGlobalSymbols = new Set(
+    safeItems(symbolsArtifact)
+      .filter((item) => item.type === 'global' && changedFileSet.has(normalizePath(item.filePath)))
+      .map((item) => item.name),
+  );
+  const candidateCallers = [];
   if (callerTargets.size > 0) {
     for (const record of callItems) {
       const matchedSymbol = (record.calls ?? []).find((name) => callerTargets.has(name));
@@ -146,7 +156,12 @@ export async function resolveImpactContext({
         continue;
       }
 
-      callers.push({ filePath: record.filePath, symbol: record.symbol, reason: `calls ${matchedSymbol}` });
+      candidateCallers.push({
+        filePath: record.filePath,
+        symbol: record.symbol,
+        reason: `calls ${matchedSymbol}`,
+        matchedSymbol,
+      });
     }
   }
 
@@ -179,46 +194,106 @@ export async function resolveImpactContext({
     }
   }
 
+  // Callers only count with proof: an import edge into a changed file
+  // (directly / re-export / alias), an explicit SQL reference record, or a
+  // global-registered changed symbol. Name-only matches are reported as
+  // unverifiedImpact instead of pretending exhaustive caller knowledge.
+  const importerSet = new Set(importers);
+  const isVerifiedCaller = (entry) => importerSet.has(entry.filePath)
+    || String(entry.filePath ?? '').toLowerCase().endsWith('.sql')
+    || changedGlobalSymbols.has(entry.matchedSymbol);
+  // Output rows keep the historical { filePath, symbol, reason } shape.
+  const toCallerRow = ({ filePath, symbol, reason }) => ({ filePath, symbol, reason });
+  const verifiedCallers = candidateCallers.filter(isVerifiedCaller).map(toCallerRow);
+  const unverifiedImpact = unique(
+    candidateCallers
+      .filter((entry) => !isVerifiedCaller(entry))
+      .map((entry) => entry.filePath),
+  );
+
   const candidateFiles = unique([
     ...normalizedChangedFiles,
     ...importers,
-    ...callers.map((item) => item.filePath),
+    ...verifiedCallers.map((item) => item.filePath),
     ...mirrorCounterparts.map((item) => item.filePath),
   ]);
-  const relatedTests = inferRelatedTestsFromArtifacts({
+  const relatedTestsFromArtifacts = inferRelatedTestsFromArtifacts({
     candidateFiles,
     analogsMap: relatedArtifacts.analogsMap,
     relationsMap: relatedArtifacts.relationsMap,
     limit: budget.maxTests,
   }).map((entry) => entry.filePath);
+  // Importer test files are related tests by definition: they import the
+  // changed file and live under a test directory.
+  const importerTestFiles = importers.filter((filePath) => isLikelyTestFilePath(filePath));
+  const relatedTests = unique([...importerTestFiles, ...relatedTestsFromArtifacts]);
 
   const recommendedTestFiles = unique([
     ...relatedTests,
     ...risk.riskLabels.flatMap((label) => RISK_TEST_RECOMMENDATIONS[label] ?? []),
   ]);
 
-  const dedupedCallers = dedupeCallers(callers).slice(0, budget.maxCallers);
+  // Stale-entry guard: a renamed/deleted file must not surface as impact.
+  // Only the capped output lists are stat-checked, so the cost stays bounded.
+  const existingRelatedTests = await filterExistingPaths(absoluteRoot, relatedTests);
+  const dedupedCallers = await filterExistingCallers(absoluteRoot, dedupeCallers(verifiedCallers));
+  const existingImporters = await filterExistingPaths(absoluteRoot, unique(importers));
+  const existingUnverifiedImpact = await filterExistingPaths(absoluteRoot, unverifiedImpact);
+
+  const dedupedCallerList = dedupedCallers.slice(0, budget.maxCallers);
+  const importerList = existingImporters.slice(0, budget.maxImporters);
+  const calleeList = unique(callees.map((item) => JSON.stringify(item))).map((value) => JSON.parse(value));
+  const relatedTestList = existingRelatedTests.slice(0, budget.maxTests);
+  const unverifiedList = existingUnverifiedImpact.slice(0, budget.maxCallers);
 
   return {
     changedFiles: normalizedChangedFiles,
     changedSymbols: normalizedChangedSymbols,
     riskLabels: risk.riskLabels,
     requiresImpactCheck: risk.requiresImpactCheck,
-    callees: unique(callees.map((item) => JSON.stringify(item))).map((value) => JSON.parse(value)).slice(0, budget.maxCallees),
-    callers: dedupedCallers,
-    importers: unique(importers).slice(0, budget.maxImporters),
+    callees: calleeList.slice(0, budget.maxCallees),
+    callers: dedupedCallerList,
+    importers: importerList,
     dependencies: unique(dependencies).slice(0, budget.maxImporters),
     mirrorCounterparts,
-    relatedTests,
+    relatedTests: relatedTestList,
     recommendedTestFiles,
+    unverifiedImpact: unverifiedList,
+    truncated: {
+      callers: Math.max(dedupedCallers.length - dedupedCallerList.length, 0),
+      importers: Math.max(existingImporters.length - importerList.length, 0),
+      callees: Math.max(calleeList.length - budget.maxCallees, 0),
+      relatedTests: Math.max(existingRelatedTests.length - relatedTestList.length, 0),
+      unverifiedImpact: Math.max(existingUnverifiedImpact.length - unverifiedList.length, 0),
+    },
     explanations: {
       callees: changedRecords.map((record) => `${record.filePath}:${record.symbol}`),
-      callers: dedupedCallers.map((entry) => `${entry.filePath}:${entry.symbol}`),
+      callers: dedupedCallerList.map((entry) => `${entry.filePath}:${entry.symbol}`),
       importers,
       relatedTests,
       mirrorCounterparts: mirrorCounterparts.map((entry) => `${entry.source} -> ${entry.filePath}`),
+      unverifiedImpact: unverifiedList,
     },
   };
+}
+
+async function pathExists(rootDir, relativePath) {
+  try {
+    await fs.access(path.join(rootDir, relativePath));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function filterExistingPaths(rootDir, values = []) {
+  const checks = await Promise.all(values.map(async (value) => ({ value, exists: await pathExists(rootDir, value) })));
+  return checks.filter((check) => check.exists).map((check) => check.value);
+}
+
+async function filterExistingCallers(rootDir, callers = []) {
+  const checks = await Promise.all(callers.map(async (entry) => ({ entry, exists: await pathExists(rootDir, entry.filePath) })));
+  return checks.filter((check) => check.exists).map((check) => check.entry);
 }
 
 export function formatImpactConfidenceSummary(impact = {}) {
@@ -252,6 +327,11 @@ export function formatImpactConfidenceSummary(impact = {}) {
   const mirrors = (impact.mirrorCounterparts ?? []).map((item) => item?.filePath).filter(Boolean).slice(0, 3);
   if (mirrors.length > 0) {
     lines.push(`- Mirrors: ${mirrors.join(', ')}`);
+  }
+
+  const unverified = (impact.unverifiedImpact ?? []).slice(0, 3);
+  if (unverified.length > 0) {
+    lines.push(`- Unverified impact (name-only): ${unverified.join(', ')}`);
   }
 
   const relatedTests = (impact.relatedTests ?? []).slice(0, 4);

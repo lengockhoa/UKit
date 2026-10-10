@@ -131,12 +131,14 @@ describe('case 1: event table matches settings.json exactly', () => {
       tool_call: {
         'Read|Grep|Glob': scriptsForMatcher(settings.hooks.PreToolUse, 'Read|Grep|Glob'),
         'Edit|Write': scriptsForMatcher(settings.hooks.PreToolUse, 'Edit|Write'),
+        'MultiEdit|NotebookEdit|Agent|Task': scriptsForMatcher(settings.hooks.PreToolUse, 'MultiEdit|NotebookEdit|Agent|Task'),
         Bash: scriptsForMatcher(settings.hooks.PreToolUse, 'Bash'),
       },
       tool_result: {
         'Read|Grep|Glob': scriptsForMatcher(settings.hooks.PostToolUse, 'Read|Grep|Glob'),
         'Edit|Write': scriptsForMatcher(settings.hooks.PostToolUse, 'Edit|Write'),
         Bash: scriptsForMatcher(settings.hooks.PostToolUse, 'Bash'),
+        'MultiEdit|NotebookEdit|Agent|Task': scriptsForMatcher(settings.hooks.PostToolUse, 'MultiEdit|NotebookEdit|Agent|Task'),
       },
       before_agent_start: scriptsForNoMatcher(settings.hooks.UserPromptSubmit),
       'session.compacting': scriptsForNoMatcher(settings.hooks.PreCompact),

@@ -2028,4 +2028,41 @@ export async function resolveContext({ targetFile, taskType }) {
     const added = median(onDurations) - median(offDurations);
     expect(added).toBeLessThan(100);
   }, 300_000);
+
+  describe('source-resolution advisory (reuse / reference / SQL asks that match no skill)', () => {
+    async function installRuntime() {
+      await fs.cp(path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit'), path.join(tmpDir, '.claude', 'ukit'), { recursive: true });
+      await fs.mkdir(path.join(tmpDir, 'core'), { recursive: true });
+      await fs.writeFile(path.join(tmpDir, 'core', 'validators.js'), 'export function check_if_is_null(v) { return v == null; }\n');
+    }
+    const run = (prompt) => runHookSync({ cwd: tmpDir, input: { session_id: `adv-${Math.random()}`, prompt } });
+
+    it('names the real-symbol resolver for "use checknull from Core" instead of staying silent', async () => {
+      await installRuntime();
+      const output = run('use checknull from Core to validate the name field');
+      expect(output).toContain('Reuse-first');
+      expect(output).toContain('query-index.mjs --symbol checknull');
+      expect(output).toContain('never invent a module');
+    });
+
+    it('flags "exactly like the reviewed Customer dropdown" as a reference ask', async () => {
+      await installRuntime();
+      const output = run('Make the Supplier dropdown work exactly like the reviewed Customer dropdown, including master loading');
+      expect(output).toContain('Reference/clone');
+      expect(output).toContain('leave the reference untouched');
+    });
+
+    it('SQL ask names the identifier resolver and the alias-vs-column rule', async () => {
+      await installRuntime();
+      const output = run('Add so_created_date to the sale order view (c/sql).');
+      expect(output).toContain('SQL: resolve the identifier');
+      expect(output).toContain('query-index.mjs --symbol so_created_date');
+    });
+
+    it('stays silent for greetings and for questions that order no mutation', async () => {
+      await installRuntime();
+      expect(run('hello')).not.toContain('Reuse-first');
+      expect(run('How do I use checknull from Core?')).not.toContain('Reuse-first');
+    });
+  });
 });

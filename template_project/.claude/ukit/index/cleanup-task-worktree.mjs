@@ -167,7 +167,7 @@ const APPROVAL_KEYS = [
   'schemaVersion', 'taskId', 'receiptSha256', 'verdict', 'executorModel',
   'reviewerModel', 'reviewedResultTree',
 ];
-const TASK_TOKEN = /^TASK-C97-\d{3}$/;
+const TASK_TOKEN = /^TASK-(?:[A-Z]\d{1,3}-)?\d{3,4}$/;
 const OID = /^[0-9a-f]{40}$/;
 
 function readJson(p, taskId, label) {

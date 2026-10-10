@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import * as indexCore from './lib/index-core.mjs';
@@ -23,12 +24,15 @@ const args = process.argv.slice(2);
 const rootDir = getRootDir(args);
 const limitArg = readFlagValue(args, '--limit');
 const limit = Number.parseInt(limitArg ?? '5', 10);
+const symbolQuery = readFlagValue(args, '--symbol');
 const showOutline = !args.includes('--no-outline');
 const query = collectPositionalArgs(args, ['--no-outline']);
 
-if (!query) {
-  console.error('Usage: node .claude/ukit/index/query-index.mjs "<error|symbol|path>"');
+if (!query && !symbolQuery) {
+  console.error('Usage: node .claude/ukit/index/query-index.mjs "<error|symbol|path>" [--symbol <name>]');
   process.exitCode = 1;
+} else if (symbolQuery) {
+  await runSymbolMode(symbolQuery);
 } else try {
   const indexGeneratedAtMs = await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
   const effectiveLimit = Number.isNaN(limit) ? 5 : limit;
@@ -60,11 +64,16 @@ if (!query) {
     });
   }
 
-  if (results.length === 0) {
+  // Stale-entry guard: entries for files that no longer exist (renamed/deleted
+  // after the last build) are dropped from the output instead of pointing at
+  // ghosts.
+  const existingResults = await filterExistingResults(results);
+
+  if (existingResults.length === 0) {
     console.log('[ukit:index:query] no matches');
   } else {
-    console.log(`[ukit:index:query] top ${results.length} matches for: ${query}`);
-    for (const [idx, item] of results.entries()) {
+    console.log(`[ukit:index:query] top ${existingResults.length} matches for: ${query}`);
+    for (const [idx, item] of existingResults.entries()) {
       console.log(`${idx + 1}. ${item.filePath} (score=${item.score})`);
       if ((item.tests ?? []).length > 0) {
         console.log(`   tests: ${item.tests.slice(0, 2).join(', ')}`);
@@ -80,8 +89,92 @@ if (!query) {
 }
 
 catch (error) {
-  console.error(error && error.message ? error.message : error);
-  process.exit(1);
+  // Index missing, rebuild failed, or lock timed out — answer from source with
+  // a bounded search instead of exiting 1.
+  const fallbackRows = await runFallbackSearch(query);
+  if (fallbackRows === null) {
+    console.error(error && error.message ? error.message : error);
+    process.exit(1);
+  }
+}
+
+async function runSymbolMode(symbolQuery) {
+  try {
+    await ensureFreshIndex({ rootDir, logPrefix: 'index:query' });
+    const effectiveLimit = Number.isNaN(limit) ? 8 : limit;
+    const resolveSymbolCandidates = typeof indexCore.querySymbolCandidates === 'function'
+      ? indexCore.querySymbolCandidates
+      : null;
+    if (!resolveSymbolCandidates) {
+      throw new Error('querySymbolCandidates unavailable in index-core');
+    }
+    const candidates = await resolveSymbolCandidates({ rootDir, query: symbolQuery, limit: effectiveLimit });
+    printSymbolCandidates(candidates, 'index');
+  } catch (error) {
+    const fallbackRows = await runFallbackSearch(symbolQuery);
+    if (fallbackRows === null) {
+      console.error(error && error.message ? error.message : error);
+      process.exit(1);
+    }
+  }
+}
+
+function printSymbolCandidates(candidates, origin) {
+  if (!candidates || candidates.length === 0) {
+    console.log('[ukit:index:symbol] no matches');
+    return;
+  }
+  console.log(`[ukit:index:symbol] top ${candidates.length} candidates`);
+  console.log(`source: ${origin === 'fallback' ? 'fallback-search' : 'index'}`);
+  for (const [idx, candidate] of (candidates ?? []).entries()) {
+    const location = candidate.line ? `${candidate.filePath}:${candidate.line}` : String(candidate.filePath ?? '');
+    const parentLabel = candidate.parent ? ` parent=${candidate.parent}${candidate.schema ? `.${candidate.schema}` : ''}` : '';
+    console.log(`${idx + 1}. ${candidate.name} ${location} kind=${candidate.kind} score=${candidate.score} reason=${candidate.reason}${parentLabel}`);
+    if (candidate.needsConfirmation) {
+      console.log('   needs-confirmation: true (candidate, not a substitution)');
+    }
+  }
+}
+
+async function runFallbackSearch(searchQuery) {
+  if (typeof indexCore.boundedSourceSearch !== 'function' || !searchQuery) {
+    return null;
+  }
+  try {
+    const effectiveLimit = Number.isNaN(limit) ? 5 : limit;
+    const rows = await indexCore.boundedSourceSearch({ rootDir, query: searchQuery, limit: effectiveLimit });
+    console.log(`[ukit:index:query] index unavailable — source: fallback-search (${rows.length} matches for: ${searchQuery})`);
+    for (const [idx, row] of rows.entries()) {
+      console.log(`${idx + 1}. ${row.filePath}${row.line ? `:${row.line}` : ''} (reason=${row.reason})`);
+    }
+    if (rows.truncated?.length) {
+      console.log(`[ukit:index:query] search truncated (${rows.truncated.join(',')}) — results are NOT exhaustive`);
+    }
+    return rows;
+  } catch (fallbackError) {
+    console.error(`fallback-search failed: ${fallbackError && fallbackError.message ? fallbackError.message : fallbackError}`);
+    return null;
+  }
+}
+
+async function filterExistingResults(results) {
+  if (!Array.isArray(results)) {
+    return [];
+  }
+  const checks = await Promise.all(results.map(async (item) => ({
+    item,
+    exists: await fileExists(path.join(rootDir, item.filePath)),
+  })));
+  return checks.filter((check) => check.exists).map((check) => check.item);
+}
+
+async function fileExists(absolutePath) {
+  try {
+    await fs.access(absolutePath);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 async function printOutlineForFile(root, filePath) {

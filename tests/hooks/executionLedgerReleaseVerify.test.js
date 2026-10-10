@@ -89,4 +89,39 @@ describe('execution ledger recognizes release:verify as verification', () => {
     const receipts = await recordBash('sess-nomatch', 'yarn release:publish');
     expect(receipts.every((r) => r.kind !== 'verification')).toBe(true);
   });
+
+  // RC-B: the typed verdict, not just the receipt, must satisfy the gate for real test gates.
+  function lastVerdictKind(sessionId) {
+    const file = path.join(root, '.ukit/storage/cache/exec-ledger', `${sessionId}.json`);
+    const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return (j.receipts || []).filter((r) => r.kind === 'verification').pop()?.verdict?.kind;
+  }
+
+  it.each([
+    ['yarn release:verify'],
+    ['yarn release:verify; echo "exit=$?"'],
+    ['yarn test:release-core'],
+    ['npm run test:unit'],
+    ['yarn test'],
+  ])('%s (success) → test-verified verdict', async (command) => {
+    const id = `sess-v-${command.replace(/\W+/g, '-')}`;
+    await recordBash(id, command);
+    expect(lastVerdictKind(id)).toBe('test-verified');
+  });
+
+  it.each([
+    ['yarn lint'],
+    ['yarn build'],
+    ['yarn test:types'],
+    ['yarn test:update-snapshots'],
+  ])('%s stays check-only (not every test:* is a test gate)', async (command) => {
+    const id = `sess-c-${command.replace(/\W+/g, '-')}`;
+    await recordBash(id, command);
+    expect(lastVerdictKind(id)).toBe('check-only');
+  });
+
+  it('failing release:verify mints a failed verdict, never test-verified', async () => {
+    await recordBash('sess-vfail', 'yarn release:verify', { output: 'FAIL', exit_code: 1 });
+    expect(lastVerdictKind('sess-vfail')).toBe('failed');
+  });
 });

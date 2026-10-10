@@ -312,21 +312,16 @@ check('all 7 contract modelTiers unchanged', () => {
       assert.ok(['lite', 'code', 'smart'].includes(match[1]), `modelTier must be valid, got ${match[1]}`);
     }
   }
-  // Direct assertion against the source of truth used by cycle-3/TASK-001 tests.
-  const routeSource = fs.readFileSync(routeTaskPath, 'utf8');
+  // Source of truth moved to src/core/executionContracts.js (MODEL_TIER_BY_CONTRACT).
+  const src = fs.readFileSync(path.join(worktreeRoot, 'src', 'core', 'executionContracts.js'), 'utf8');
   const expectedTiers = {
-    'tiny-fix': 'lite',
-    'local-fix': 'code',
-    'local-build': 'code',
-    'find-cause': 'code',
-    'shared-edit': 'code',
-    'map-impact': 'code',
-    'review-release': 'smart',
+    'tiny-fix': 'lite', 'local-fix': 'code', 'local-build': 'code', 'find-cause': 'code',
+    'shared-edit': 'code', 'map-impact': 'code', 'review-release': 'smart',
   };
   for (const [contract, tier] of Object.entries(expectedTiers)) {
-    const re = new RegExp(`'${contract}':\\s*\\{[^}]*modelTier:\\s*'${tier}'`, 's');
-    assert.match(routeSource, re, `contract "${contract}" must still declare modelTier: '${tier}'`);
+    assert.match(src, new RegExp(`'${contract}':\\s*'${tier}'`), `contract "${contract}" must map to '${tier}'`);
   }
+
 });
 
 // --- Test 15: mirror parity ---------------------------------------------------

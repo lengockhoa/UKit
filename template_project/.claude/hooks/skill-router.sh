@@ -1132,6 +1132,35 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     }
   }
 
+  // Reuse/reference/clone/SQL asks name an EXISTING source (function, approved page, DDL
+  // column). Live runs showed agents guessing without it (OMP: "use checknull from Core" ->
+  // `import … from 'Core'`, an invented module). Emit one bounded line per detected signal
+  // naming the deterministic resolver. Advisory only — never blocks, never throws.
+  async function emitSourceResolutionAdvisory({ promptText, commandText, skip }) {
+    try {
+      if (skip) return;
+      const registry = await loadPlaybookRegistry();
+      if (!registry || typeof registry.deriveRouteOrchestrationSignals !== 'function') return;
+      const sig = registry.deriveRouteOrchestrationSignals({ promptText, commandText });
+      const text = String(promptText || '');
+      const advice = [];
+      if (sig.reuseFirst) {
+        const named = text.match(/\buse\s+([A-Za-z_][\w.]*)\s+from\b/i)?.[1];
+        advice.push(`Reuse-first: the ask names an existing function${named ? ` ("${named}")` : ''} — resolve the REAL definition with \`node .claude/ukit/index/query-index.mjs --symbol ${named || '<name>'}\`, read its signature/semantics, import it; never invent a module or re-implement it. A needs-confirmation candidate is a lookup result, not a substitution: state which symbol you chose.`);
+      }
+      if (sig.referenceTarget || sig.cloneIntent) {
+        advice.push('Reference/clone: locate the named source page/component with `node .claude/ukit/index/resolve-context.mjs "<ask>"`, read it and its API/loader dependencies first, reuse the existing component, change only target-specific parts, and leave the reference untouched.');
+      }
+      if (sig.sqlIntent) {
+        const ids = [...new Set(text.match(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g) || [])].slice(0, 3);
+        advice.push(`SQL: resolve the identifier in the real DDL${ids.length ? ` (${ids.map((i) => `\`query-index.mjs --symbol ${i}\``).join(', ')})` : ''}; an exact alias match is not proof of a source column — verify table/schema, never invent a column, keep the requested output alias distinct from the source column, then check dependent objects.`);
+      }
+      for (const line of advice) {
+        process.stdout.write(`[ukit-skill-router] ${line}\n`);
+      }
+    } catch {}
+  }
+
   async function readProjectPackage(projectRoot) {
     return readJson(path.join(projectRoot, 'package.json'), null);
   }
@@ -1990,6 +2019,38 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return questionSignal || consultShape;
   }
 
+  // Greeting fast-path (parity with route-task.mjs isPureGreetingPrompt): a
+  // bare "hi" / "xin chào" / "thanks" (≤6 tokens, no command, no target) is an
+  // informational turn — no mutating lane, no task debt. Any non-greeting
+  // word ("hi, fix the login bug") disqualifies the prompt.
+  function isPureGreetingPrompt({ promptText = '', commandText = '', targetFile = null } = {}) {
+    const raw = String(promptText ?? '').trim();
+    if (!raw || String(commandText ?? '').trim() || targetFile) return false;
+    if (raw.length > 64) return false;
+    const tokens = raw.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\u0111/g, 'd')
+      .replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(Boolean);
+    if (tokens.length === 0 || tokens.length > 6) return false;
+    const core = new Set([
+      'hi', 'hello', 'hey', 'yo', 'chao', 'xin', 'good',
+      'morning', 'afternoon', 'evening',
+      'thanks', 'thank', 'cam', 'on', 'bye', 'tam', 'biet',
+    ]);
+    const filler = new Set([
+      'you', 'u', 'there', 'guys', 'everyone', 'all',
+      'ban', 'cac', 'minh', 'moi', 'nguoi', 'nhe', 'nha', 'nhieu',
+      'ok', 'okay', 'again', 'still',
+    ]);
+    let coreHit = false;
+    for (const token of tokens) {
+      if (core.has(token)) {
+        coreHit = true;
+      } else if (!filler.has(token)) {
+        return false; // any non-greeting word means this is a task wearing a greeting
+      }
+    }
+    return coreHit;
+  }
+
   // TASK-C85-019: an explicit no-change/advisory assertion overrides the signal
   // scores. A report or advisory question carrying fix vocabulary as SUBJECT
   // MATTER ("không tạo thay đổi", "giữ nguyên mã", "do not change anything",
@@ -2053,6 +2114,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving
     // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
     // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
+    const MUT_VERBS = 'implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh';
     const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
     // C89-008: WAIT_TAIL ends a waiting-clause strip before any coordinating
     // conjunction ('và/and/nhưng/rồi/then/later/sau đó') followed by anything
@@ -2061,7 +2123,12 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     const WAIT_TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and|nhung|roi|then|later|sau\\s+do)\\s+[^.,;\\n]*?\\b(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
     const residue = trimmed
       .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
+      // "tạo plan" / "create a plan": the plan is the deliverable, not a mutation order.
+      .replace(/\b(?:tao|lap|create|make|write|draft)\s+(?:cho\s+toi\s+)?(?:a\s+|an\s+|the\s+|1\s+|mot\s+)?(?:plan|ke\s+hoach|phuong\s+an|lo\s+trinh|roadmap)\b/g, ' ')
       .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
+      // A negated LIST ("do not implement, fix, or refactor"; "khong implement, sua, refactor hay chinh") negates every
+    // verb in the list: the TAIL strip below stops at the first comma, which would leave the later verbs as orders.
+    .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|must\\s+not|never|not|khong(?:\\s+duoc)?|tuyet\\s+doi\\s+khong)\\s+(?:${MUT_VERBS})(?![A-Za-z0-9_])(?:\\s*(?:,|,?\\s+(?:or|and|nor|hay|hoac|va))\\s*(?:(?:${MUT_VERBS})(?![A-Za-z0-9_])|(?:${MUT_VERBS})\\s))*[^.,;\\n\u2014]*?(?=\\s+(?:va|and|then|roi|nhung|but)\\s|[.,;\u2014\\n]|\\s*$)`, 'g'), ' ')
       .replace(new RegExp(`\\bgiu\\s+nguyen\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bmuon\\s+giu\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bkhong\\s+(?!chi\\b)${TAIL}`, 'g'), ' ')
@@ -2081,7 +2148,6 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       .replace(new RegExp(`\\b(?:de|cho)\\s+${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:yeu\\s+cau|doi\\s+hoi|ep\\s+phai|bat\\s+buoc|bat\\s+phai)\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
-      .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|not|never|no)\\s+(?!only\\b)${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
       .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
       .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
@@ -2111,6 +2177,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving
     // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
     // TAIL = lazy strip ending before 'và'/'and' (folded va|and) or EOS.
+    const MUT_VERBS = 'implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh';
     const TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and)\\s+(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
     // C89-008: WAIT_TAIL ends a waiting-clause strip before a coordinating
     // conjunction ('và/and/nhưng/rồi/then/later/sau đó') followed by anything
@@ -2118,10 +2185,15 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     const WAIT_TAIL = '[^.,;\\n]*?(?=\\s+(?:va|and|nhung|roi|then|later|sau\\s+do)\\s+[^.,;\\n]*?\\b(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh)(?![A-Za-z0-9_])|[.,;]|\\s*$)';
     const residue = trimmed
       .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
+      // "tạo plan" / "create a plan": the plan is the deliverable, not a mutation order.
+      .replace(/\b(?:tao|lap|create|make|write|draft)\s+(?:cho\s+toi\s+)?(?:a\s+|an\s+|the\s+|1\s+|mot\s+)?(?:plan|ke\s+hoach|phuong\s+an|lo\s+trinh|roadmap)\b/g, ' ')
       // Descriptive state, not an order: "đã/vừa [được] + verb" ("hooks vừa được cài đặt") reports
       // something already done. Only the verb is stripped, so a later imperative still survives.
       .replace(/(?<![a-z0-9_])(?:da|vua)\s+(?:duoc\s+)?(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![a-z0-9_])/g, ' ')
       .replace(/\bwrite-evidence\b|\bverification-evidence\b|\bimpact-evidence\b|\broot-cause\b/g, ' ')
+      // A negated LIST ("do not implement, fix, or refactor"; "khong implement, sua, refactor hay chinh") negates every
+    // verb in the list: the TAIL strip below stops at the first comma, which would leave the later verbs as orders.
+    .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|must\\s+not|never|not|khong(?:\\s+duoc)?|tuyet\\s+doi\\s+khong)\\s+(?:${MUT_VERBS})(?![A-Za-z0-9_])(?:\\s*(?:,|,?\\s+(?:or|and|nor|hay|hoac|va))\\s*(?:(?:${MUT_VERBS})(?![A-Za-z0-9_])|(?:${MUT_VERBS})\\s))*[^.,;\\n\u2014]*?(?=\\s+(?:va|and|then|roi|nhung|but)\\s|[.,;\u2014\\n]|\\s*$)`, 'g'), ' ')
       .replace(new RegExp(`\\bgiu\\s+nguyen\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bmuon\\s+giu\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\bkhong\\s+(?!chi\\b)${TAIL}`, 'g'), ' ')
@@ -2143,7 +2215,6 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       .replace(new RegExp(`\\b(?:de|cho)\\s+${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:yeu\\s+cau|doi\\s+hoi|ep\\s+phai|bat\\s+buoc|bat\\s+phai)\\b${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:demand(?:ed|s)?|require(?:d|s)?|forcing|forced|forcibly|must|has\\s+to|have\\s+to)\\b${TAIL}`, 'g'), ' ')
-      .replace(new RegExp(`\\b(?:do\\s+not|don't|dont|not|never|no)\\s+(?!only\\b)${TAIL}`, 'g'), ' ')
       .replace(new RegExp(`\\b(?:can|nen|phai|duoc)\\s+(?:duoc\\s+)?(?:sua|cau\\s+hinh|thay\\s+doi|cap\\s+nhat|edit|fix|config)\\b${TAIL}`, 'g'), ' ')
       .replace(/\bco\s+(?:can|nen)\s+sua\b[^.,;\n?]*/g, ' ')
       .replace(/(?:^|[.,;\n]\s*)(?:should|shall)\s+(?:i|we|you)\b[^.,;\n?]*/g, ' ')
@@ -2239,6 +2310,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       /\b(?:chi|just|only)\s+(?:len|lap|vach|lam)\b[^.,;\n]{0,40}\b(?:plan|ke\s+hoach|phuong\s+an|lo\s+trinh|roadmap|blueprint)\b/.test(trimmed)
       || /\b(?:len|lap|vach|de\s+xuat|draft)\s+(?:ke\s+hoach|plan|phuong\s+an|lo\s+trinh|roadmap)\b/.test(trimmed)
       || /\b(?:plan|planning)\s+(?:only|first|mode)\b/.test(trimmed)
+      || /\b(?:chi|just|only)\s+(?:tao|create|make|write|draft)\s+(?:a\s+|an\s+|1\s+|mot\s+)?(?:plan|ke\s+hoach|phuong\s+an|roadmap)\b/.test(trimmed)
       || /\b(?:ke\s+hoach|plan|phuong\s+an|lo\s+trinh|roadmap)\b[^.,;\n]{0,40}\b(?:khong|chua|khong\s+can)\s+(?:implement|code|thuc\s+hien|thuc\s+thi|sua|lam|build|viet)\b/.test(trimmed)
       || (/\b(?:khong|chua|dung)\s+(?:implement|code|thuc\s+hien|thuc\s+thi|sua|lam|viet\s+code)\b/.test(trimmed)
         && /\b(?:plan|ke\s+hoach|phuong\s+an|roadmap)\b/.test(trimmed));
@@ -3509,6 +3581,26 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   const sessionId = sessionCandidate === undefined || sessionCandidate === null
     ? null
     : String(sessionCandidate).trim() || null;
+
+  // Per-session sidecar next to the shared single-slot state: a concurrent session routing
+  // after this one overwrites the shared file, and this session's Stop would then see a
+  // foreign owner and report its route as lost. Best-effort — the shared write is authoritative.
+  async function persistRouteState(text) {
+    await writeJsonFileAtomic(statePath, text);
+    if (!sessionId) return;
+    try {
+      const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state');
+      await writeJsonFileAtomic(path.join(dir, `${String(sessionId).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), text);
+      if (Math.random() < 0.05) {
+        const cutoff = Date.now() - 14 * 24 * 3600 * 1000;
+        for (const name of await fsp.readdir(dir)) {
+          const file = path.join(dir, name);
+          const st = await fsp.stat(file).catch(() => null);
+          if (st && st.mtimeMs < cutoff) await fsp.rm(file, { force: true });
+        }
+      }
+    } catch {}
+  }
   const storedPrevious = await readJson(statePath, {});
   // Route state is project-local, while hook ledgers are session-local. Do not let a
   // differently-bound snapshot become the contract for a new session.
@@ -3584,6 +3676,9 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   const previousTs = Number(previous?.ts || 0);
   const informationalNoTargetPrompt = (isInformationalPrompt({ promptText, commandText })
     || hasAdvisoryOnlyAssertion({ promptText, commandText })) && !filePath;
+  // Greeting fast-path: a pure greeting gets the same read-only stamp as an
+  // informational question — never a mutating lane, never task debt.
+  const greetingFastPath = !filePath && isPureGreetingPrompt({ promptText, commandText });
   // A delivery-only prompt ("push this to git", "đẩy bộ này lên git") starts a new,
   // mutation-free action and typically matches no skill. It must not inherit the
   // previous request's completion contract — carrying find-cause/map-impact debt
@@ -3629,7 +3724,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       targetFile: filePath,
       contextIntent: '',
       taskType: '',
-      ...((informationalNoTargetPrompt || deliveryOnlyNoRoute) ? { executionMode: 'informational' } : {}),
+      ...((informationalNoTargetPrompt || deliveryOnlyNoRoute || greetingFastPath) ? { executionMode: 'informational' } : {}),
       // Read-only/carried contexts: stamp whether THIS prompt ordered a
       // mutation so the Stop gate can release a misrouted write-debt instead
       // of looping "make an Edit" on an answer-only question.
@@ -3659,12 +3754,14 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       process.exit(0);
     }
 
+    await emitSourceResolutionAdvisory({ promptText, commandText, skip: informationalNoTargetPrompt || greetingFastPath || deliveryOnlyNoRoute });
+
     await ensureDir(statePath);
     // A no-route prompt (short nudge, informational question) must not wipe the last full
     // route: completion-gate.sh reads routeSummary/requestKey from this state to decide
     // whether a Stop is premature. Downgrading to a route-less state here silently disarms
     // the gate mid-task, so carry the previous route forward until a real route replaces it.
-    await writeJsonFileAtomic(statePath, JSON.stringify({
+    await persistRouteState(JSON.stringify({
       ...(sessionId ? { sessionId } : {}),
       fingerprint,
       ts: now,
@@ -3809,7 +3906,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   };
   provisionalState.fingerprint = buildRouteStateFingerprint(provisionalState);
   await ensureDir(statePath);
-  await writeJsonFileAtomic(statePath, JSON.stringify(provisionalState));
+  await persistRouteState(JSON.stringify(provisionalState));
 
   let cacheUtils = null;
   if (await pathExists(cacheUtilsPath)) {
@@ -3882,7 +3979,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     }
 
     await ensureDir(statePath);
-    await writeJsonFileAtomic(statePath, JSON.stringify(reusedState));
+    await persistRouteState(JSON.stringify(reusedState));
     await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
       routingContext: reusedState.routingContext || {},
       routeSummary: rescuedRouteSummary || {},
@@ -4007,7 +4104,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     ...(helpers ? { helpers } : {}),
     routeSummary: compactRouteSummary(routeSummary),
   };
-  await writeJsonFileAtomic(statePath, JSON.stringify(sharedState));
+  await persistRouteState(JSON.stringify(sharedState));
   await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
     routingContext,
     routeSummary,
@@ -4032,6 +4129,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
 
   process.stdout.write(`[ukit-skill-router] Read skills: ${getActiveSkillPaths(selected).join(', ')}\n`);
   process.stdout.write(`[ukit-skill-router] Route: ${formatDisplayRouteSummary(routeSummary, routingContext)}\n`);
+  await emitSourceResolutionAdvisory({ promptText, commandText, skip: false });
   const nextDisplay = formatDisplayNextAction(routeSummary);
   if (nextDisplay) {
     process.stdout.write(`[ukit-skill-router] Next: ${nextDisplay}\n`);

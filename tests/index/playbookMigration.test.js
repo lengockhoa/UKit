@@ -238,21 +238,23 @@ describe('case 5 (edge — boundary): dataMove signal discriminates, not the ver
 
   it('planner-gap pins: literals needing a frozen-trigger edit claim no row (never refactor)', async () => {
     // Task §1/§5 literals the SPEC-frozen trigger set cannot reach — "v2
-    // format" lacks a dataMove noun; bare "rename column" has no pinned
-    // trigger word. Pinned to the current contract so a future trigger edit
-    // (T-030 or later) updates this assertion explicitly, not silently.
-    // Neither may route refactor: pair 7's !s.dataMove still holds on both.
+    // format" lacks a dataMove noun. Pinned to the current contract so a
+    // future trigger edit updates this assertion explicitly, not silently.
+    // It may never route refactor: pair 7's !s.dataMove still holds.
     const ledgerV2 = await resolve('move the ledger data to v2 format');
     expect(ledgerV2.playbookId).not.toBe('refactor');
     expect(ledgerV2.workGroup).not.toBe('refactor');
     expect(ledgerV2.workGroup).not.toBe('migration');
     expect(ledgerV2.reason).toBe('no-route-match');
 
+    // The routing-orchestration trigger edit (verb+shape-noun compound —
+    // "rename column", "sửa cột") is the T-030-class edit this pin
+    // anticipated: a bare "rename column" now claims migration on the
+    // dataMove noun instead of degrading. Still never refactor.
     const bareRenameColumn = await resolve('rename column `uid` to `user_id`');
-    expect(bareRenameColumn.playbookId).not.toBe('refactor');
+    expect(bareRenameColumn.playbookId).toBe('migration');
+    expect(bareRenameColumn.workGroup).toBe('migration');
     expect(bareRenameColumn.workGroup).not.toBe('refactor');
-    expect(bareRenameColumn.workGroup).not.toBe('migration');
-    expect(bareRenameColumn.reason).toBe('no-route-match');
   });
 });
 

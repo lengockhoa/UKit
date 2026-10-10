@@ -390,7 +390,9 @@ describe('vibecode breaker progress bookkeeping on the real ledger', () => {
 
     expect(count).toBe(40);
     expect(count).toBeGreaterThanOrEqual(20); // reaches (past) the breaker cap
-  });
+    // ~250 ledger CLI spawns: ~2.7s alone, so the default 5s budget flakes under a parallel
+    // full-suite run. The work is fixed, not a hang — give this one test explicit headroom.
+  }, 30_000);
 });
 
 // --- F-15: an explicitly-approved broad suite satisfies routed verification evidence ----

@@ -28,7 +28,9 @@
 //        could not complete (missing/unreadable path, budget overrun) — callers keep
 //        their fail-closed posture on `known=false`.
 //
-// Intent values stay the historical pair 'create' | 'fullstack': an exact
+// Intent values: 'create' | 'fullstack' | 'review' | 'neutral' (status/clear); every
+// consumer compares by equality with 'create' / 'fullstack', so the added values are
+// non-matching by construction. An exact
 // `handoff-implement` invocation CLAIMS the run (the fullstack command says so
 // itself), so it maps onto the existing 'fullstack' intent instead of adding a
 // new enum every consumer would have to learn (TASK-C97-004).
@@ -48,7 +50,7 @@ export const HANDOFF_RESUME_BANNER = 'UKIT HANDOFF RESUME — an unfinished hand
 
 // Sweeper for "which command tag came LAST in this entry": finds every exact
 // command-name tag occurrence with its position so the newest one wins.
-const COMMAND_TAG_SWEEP = /<command-name>\/?(?:ukit:)?handoff-(create|fullstack|implement)(?![\w-])/g;
+const COMMAND_TAG_SWEEP = /<command-name>\/?(?:ukit:)?handoff-(create|fullstack|implement|review|status|clear)(?![\w-])/g;
 
 // omp and Codex do NOT wrap a slash command in `<command-name>` tags the way
 // Claude Code's user turn does. Their native evidence is the command *expansion*:
@@ -58,7 +60,7 @@ const COMMAND_TAG_SWEEP = /<command-name>\/?(?:ukit:)?handoff-(create|fullstack|
 // the FIRST line only (not any heading in the body) keeps prose references to the
 // command inside the document from being mistaken for an invocation. The same
 // exact token boundary applies: `-custom` suffixed headings are not commands.
-const NATIVE_COMMAND_HEADING = /^\s{0,3}#{1,3}\s+\/?(?:ukit:)?(handoff-create|handoff-fullstack|handoff-implement)(?![\w-])/;
+const NATIVE_COMMAND_HEADING = /^\s{0,3}#{1,3}\s+\/?(?:ukit:)?(handoff-create|handoff-fullstack|handoff-implement|handoff-review|handoff-status|handoff-clear)(?![\w-])/;
 
 // The unique customType the omp bridge stamps on host-injected UKit hook context
 // (`sendContext` → `hookContextMessage`). A resume banner only counts as intent
@@ -89,6 +91,10 @@ function commandTokenIntent(token) {
   const t = String(token).toLowerCase().replace(/^handoff-/, '');
   if (t === 'create') return 'create';
   if (t === 'fullstack' || t === 'implement') return 'fullstack';
+  // review is its own phase (scoped fix + re-review); status/clear are neutral. They
+  // must SUPERSEDE an older create, otherwise the create-scope guard leaks forward.
+  if (t === 'review') return 'review';
+  if (t === 'status' || t === 'clear') return 'neutral';
   return null;
 }
 
@@ -182,14 +188,14 @@ function classifyAssistantBlocks(blocks) {
     if (!b || typeof b !== 'object') continue;
     if (b.type === 'tool_use' && b.name === 'Skill') {
       const skill = String(b.input?.skill ?? '');
-      const m = /^(?:ukit:)?handoff-(create|fullstack|implement)$/.exec(skill);
+      const m = /^(?:ukit:)?handoff-(create|fullstack|implement|review|status|clear)$/.exec(skill);
       if (m) latest = commandTokenIntent(m[1]);
       continue;
     }
     if (b.type === 'toolCall') {
       const name = String(b.name ?? '');
       const skill = String(b.arguments?.skill ?? '');
-      const m = /^(?:ukit:)?handoff-(create|fullstack|implement)$/i.exec(name) || /^(?:ukit:)?handoff-(create|fullstack|implement)$/.exec(skill);
+      const m = /^(?:ukit:)?handoff-(create|fullstack|implement|review|status|clear)$/i.exec(name) || /^(?:ukit:)?handoff-(create|fullstack|implement|review|status|clear)$/.exec(skill);
       if (m) latest = commandTokenIntent(m[1]);
     }
   }
@@ -307,7 +313,7 @@ export async function transcriptHandoffIntent(transcriptPath, {
       // Cheap prefilter — skip JSON.parse for lines that cannot be evidence.
       // `handoff-implement` is included: an implement invocation after a create
       // must be seen as the NEWEST intent, not lost to the older create line.
-      if (!line.includes('handoff-create') && !line.includes('handoff-fullstack') && !line.includes('handoff-implement') && !line.includes('HANDOFF RESUME')) {
+      if (!line.includes('handoff-create') && !line.includes('handoff-fullstack') && !line.includes('handoff-implement') && !line.includes('handoff-review') && !line.includes('handoff-status') && !line.includes('handoff-clear') && !line.includes('HANDOFF RESUME')) {
         continue;
       }
       // This is the NEWEST line carrying intent evidence. A host append can be
@@ -409,4 +415,114 @@ export function runCursorPaused(text) {
   if (/^(?:yes|true|1)\b/i.test(field('Paused'))) return true;
   if (/^paused\b/i.test(field('Phase'))) return true;
   return /\bPAUSED\b/.test(field('Cursor')) || /\bPAUSED\b/.test(field('Next'));
+}
+
+// ─── Run-all intent (goal-level loop phrase) ──────────────────────────────
+// A run-all instruction ("run all remaining tasks", "finish everything",
+// "chạy hết các task còn lại") binds the GOAL, not one cycle: the executor
+// keeps cycling until no in-scope task remains. This is TEXT evidence for the
+// goal loop ONLY — it never feeds classifyHandoffEntry, whose structured-only
+// rule (TASK-007) keeps raw phrases from minting command ownership, so
+// "handoff-create + run-all" stays planning. Every alternative below demands a
+// totality quantifier (all/every/everything/hết/toàn bộ/…) next to the task
+// word, so a single-task prompt ("run task 3", "TASK-003") never matches.
+export const RUN_ALL_RE = new RegExp(
+  [
+    // EN verb … all/every … tasks ("run all remaining tasks", "execute every open task").
+    String.raw`\b(?:run|execute|do|process|implement|finish|complete|handle|work\s+through)\b[^.\n]{0,40}?\b(?:all|every)\b[^.\n]{0,40}?\btasks?\b`,
+    // EN bare quantifier over tasks ("all remaining tasks", "every queued task", "all of the tasks").
+    String.raw`\b(?:all|every)\s+(?:the\s+)?(?:(?:remaining|pending|open|unfinished|authorized|queued|outstanding|in-scope)\s+)?tasks?\b|\b(?:all|every)\b[^.\n]{0,20}?\bof\s+the\b[^.\n]{0,20}?\btasks?\b`,
+    // EN totality idioms ("run all", "finish everything", "complete the whole goal",
+    // "continue until no tasks remain", "until all tasks are done").
+    String.raw`\brun\s+(?:all|everything)\b(?!\s+(?:of\s+)?(?:the\s+)?(?:(?:unit|e2e|integration|smoke)\s+)?(?:tests?|specs?|checks?|lint|builds?|suites?|migrations?)\b)|\b(?:finish|complete|do)\s+(?:everything|all\s+of\s+it|the\s+(?:whole|entire)\s+(?:goal|backlog|list|plan))\b|\b(?:continue|keep\s+going|work)\s+until\s+(?:all\s+tasks?\s+(?:are\s+)?done|no\s+tasks?\s+(?:remain|are\s+left))\b|\buntil\s+(?:all\s+)?tasks?\s+(?:are\s+)?(?:done|complete[d]?|finished)\b|\bcontinue\s+until\s+nothing\s+(?:is\s+)?left\b`,
+    // VN (diacritic + ascii fallbacks): chạy hết / chạy tất cả task / làm hết các task còn lại /
+    // hoàn thành toàn bộ / cho đến khi không còn task.
+    String.raw`ch(?:ạy|ay)\s+h(?:ế|e)t|ch(?:ạy|ay)\s+t(?:ấ|a)t\s+c(?:ả|a)|l(?:à|a)m\s+h(?:ế|e)t|ho(?:à|a)n\s+th(?:à|a)nh\s+(?:to(?:à|a)n\s+b(?:ộ|o)|h(?:ế|e)t)|t(?:ấ|a)t\s+c(?:ả|a)\s+(?:c(?:á|a)c\s+)?tasks?|to(?:à|a)n\s+b(?:ộ|o)\s+(?:c(?:á|a)c\s+)?tasks?|cho\s+đ(?:ế|e)n\s+khi\s+kh(?:ô|o)ng\s+c(?:ò|o)n\s+tasks?`,
+  ].join('|'),
+  'iu',
+);
+
+/**
+ * Goal-level loop phrase detector. Pure text matching — deliberately separate
+ * from the structured intent classification above.
+ * @returns {boolean}
+ */
+export function isRunAllRequest(text) {
+  const t = String(text ?? '');
+  if (!t.trim()) return false;
+  // Read/list requests and plan-only / negated asks never authorize a backlog run.
+  if (RUN_ALL_READ_RE.test(t) || RUN_ALL_VETO_RE.test(t)) return false;
+  if (SINGLE_TASK_REF_RE.test(t)) return false;
+  return RUN_ALL_RE.test(t);
+}
+
+const RUN_ALL_READ_RE = /^\s*(?:please\s+)?(?:show|list|view|display|print|count|xem|liệt\s+kê|hiển\s+thị)\b/iu;
+const RUN_ALL_VETO_RE = new RegExp(
+  [
+    String.raw`\b(?:do\s+not|don'?t|dont|never|no\s+need\s+to|without|not)\b[^.\n]{0,30}?\b(?:run|execute|do|process|implement|finish|complete|handle)\b`,
+    String.raw`\b(?:plan|planning)[\s-]+only\b|\bonly\s+(?:create|write|make|draft)\s+(?:a\s+|the\s+)?plan`,
+    String.raw`(?:kh(?:ô|o)ng|đ(?:ừ|u)ng|dung|ch(?:ư|u)a)\s+(?:được\s+|duoc\s+|cần\s+|can\s+)?(?:ch(?:ạ|a)y|l(?:à|a)m|th(?:ự|u)c\s+hi(?:ệ|e)n|implement)`,
+    String.raw`ch(?:ỉ|i)\s+(?:t(?:ạ|a)o|vi(?:ế|e)t|l(?:ậ|a)p)\s+(?:plan|k(?:ế|e)\s+ho(?:ạ|a)ch)`,
+  ].join('|'),
+  'iu',
+);
+const SINGLE_TASK_REF_RE = /\b(?:task|việc|viec)[\s_-]*#?\d+\b|\bTASK-\d+\b/i;
+
+/**
+ * Shared phase lookup for BOTH Stop paths (Claude `execution-ledger --evaluate-stop` and the
+ * omp bridge's in-process `runSessionStop`). Returns the current intent only when the scan
+ * is conclusive and it is one of create/review/neutral — the phases that change what the
+ * completion gate may demand. fullstack/implement, unknown and unreadable all return null,
+ * which keeps the normal (strict) gate: a lost read never relaxes enforcement.
+ */
+export async function resolveStopPhase(transcriptPath, opts = {}) {
+  try {
+    const { intent, known } = await transcriptHandoffIntent(transcriptPath, opts);
+    if (!known) return null;
+    return intent === 'create' || intent === 'review' || intent === 'neutral' ? intent : null;
+  } catch {
+    return null;
+  }
+}
+
+// Subagent inheritance. A delegated omp session is its own transcript (own session id, no command
+// tag) whose first record is `{type:"session", parentSession:<parent transcript path>}`; the
+// parent's command authority must follow the delegation. Walks at most `maxDepth` parents, each
+// scan bounded by the normal budget; a missing/unreadable link is `known:false` (never relaxed).
+export async function transcriptHandoffIntentInherited(transcriptPath, { maxDepth = 3, ...opts } = {}) {
+  let current = transcriptPath;
+  for (let depth = 0; depth <= maxDepth; depth += 1) {
+    const scan = await transcriptHandoffIntent(current, opts);
+    // A parent link that cannot be read is reported (never relaxed): the caller fails closed
+    // against the parent's session marker instead of treating the child as unrestricted.
+    if (!scan.known) return depth > 0 ? { ...scan, unresolvedParent: current } : scan;
+    if (scan.intent) return scan;
+    const parent = await readParentSession(current);
+    if (!parent) return scan;
+    current = parent;
+  }
+  return { intent: null, known: false, unresolvedParent: current };
+}
+
+async function readParentSession(transcriptPath) {
+  let handle;
+  try {
+    handle = await fs.open(transcriptPath, 'r');
+    const buf = Buffer.allocUnsafe(8192);
+    const { bytesRead } = await handle.read(buf, 0, buf.length, 0);
+    for (const line of buf.toString('utf8', 0, bytesRead).split('\n').slice(0, 4)) {
+      if (!line.includes('"parentSession"')) continue;
+      try {
+        const rec = JSON.parse(line);
+        if (rec?.type === 'session' && typeof rec.parentSession === 'string' && rec.parentSession.trim()) {
+          return rec.parentSession;
+        }
+      } catch { /* header larger than the probe window: treat as no link */ }
+    }
+    return null;
+  } catch {
+    return null;
+  } finally {
+    await handle?.close().catch(() => {});
+  }
 }

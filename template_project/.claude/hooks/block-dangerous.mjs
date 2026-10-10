@@ -207,7 +207,13 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const cmdHead = normalizeExecWord(head);
   let scan = command;
   if (SAFE_TEXT_HEADS.has(cmdHead) && !PIPE_TO_SHELL_RE.test(command)) {
-    scan = command.replace(/'[^']*'/g, "'Q'").replace(/"[^"]*"/g, '"Q"');
+    // A quoted-delimiter heredoc body (<<'EOF') is inert literal text — no
+    // expansion, no execution. Unquoted delimiters expand $(...) so they stay
+    // scanned. Only the body is dropped; the command line itself is still scanned.
+    scan = command
+      .replace(/(<<-?[ \t]*(['"])([A-Za-z_][\w]*)\2[^\n]*\n)[\s\S]*?\n[ \t]*\3[ \t]*(?=\n|$)/g, '$1Q')
+      .replace(/'[^']*'/g, "'Q'")
+      .replace(/"[^"]*"/g, '"Q"');
   }
 
   for (const literal of DANGEROUS_LITERALS) {

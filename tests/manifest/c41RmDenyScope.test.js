@@ -75,7 +75,7 @@ const DESTRUCTIVE_DENIES_CLAUDE = [
   'Bash(git checkout .:*)',
   'Bash(git restore .:*)',
   'Bash(dd if=/dev/:*)',
-  'Bash(*> /dev/sda:*)',
+  'Bash(*> /dev/sda*)',
   'Bash(mkfs:*)',
   'Bash(:(){ :|:& };::*)',
 ];

@@ -42,12 +42,35 @@ function parsePayload(rawInput) {
   }
 }
 
+// Goal-loop claim release: the delegation guard acquired a per-task claim on PreToolUse; the
+// tool result (success OR failure) hands the task back so it is retryable/recoverable.
+// Owner-checked inside releaseTaskClaim; any error is swallowed (TTL expiry is the backstop).
+async function releaseDelegatedClaims(payload, projectRoot) {
+  try {
+    const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'resumable-run.mjs')).href);
+    // Lease renewal: any tool event of the owning session proves its delegated agent is alive.
+    if (typeof mod.renewSessionClaims === 'function' && payload.session_id) {
+      await mod.renewSessionClaims(projectRoot, String(payload.session_id));
+    }
+    if (payload.tool_name !== 'Agent' && payload.tool_name !== 'Task') return;
+    const owner = mod.delegatedClaimOwner(payload);
+    if (!owner) return;
+    for (const { taskId } of mod.delegatedClaimTargets(payload.tool_input)) {
+      await mod.releaseTaskClaim(projectRoot, taskId, { owner });
+    }
+  } catch { /* advisory */ }
+}
+
 // Shared advisory body for both modes. `rawInput` that fails to parse is a
 // silent pass — identical to the .sh piping garbage into `node … --record`,
 // which JSON.parse-falls back to `{}` and early-returns on the missing
 // tool_name.
 async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
   const payload = parsePayload(rawInput) ?? {};
+  await releaseDelegatedClaims(payload, projectRoot);
+  // A failed delegation never reaches PostToolUse; the claim is already handed back above and
+  // there is no successful receipt to record.
+  if (payload.hook_event_name === 'PostToolUseFailure') return { code: 0, stdout: '', stderr: '' };
   const ledgerPath = env.UKIT_EXECUTION_LEDGER_PATH || DEFAULT_LEDGER_PATH;
   let ledger;
   try {

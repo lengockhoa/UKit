@@ -18,8 +18,10 @@
 //   - ≥4 Vietnamese prompts (≥1 per floor band)
 //   - ≥3 Fast-Path-eligible cases
 //
-// VI prompts use mixed phrasing with English technical terms (real usage) or
-// rely on targetFile signals — the FR-003 detectors are English-keyword-based.
+// VI prompts use mixed phrasing with English technical terms (real usage).
+// Core VN edit verbs (sửa/đổi/thay/chỉnh, "đổi X thành Y") are recognized by
+// the detectors since the routing-orchestration edit; longer VI phrasing may
+// still rely on targetFile signals.
 // Where a case overlaps an ORCHESTRATION_LADDER_CASES entry, its proven
 // prompt/target pairing is reused.
 export const V3_ROUTE_CORPUS = [
@@ -81,14 +83,18 @@ export const V3_ROUTE_CORPUS = [
     expectedFastPathEligible: false,
   },
   {
-    name: 'vi local-fix label replacement',
+    name: 'vi tiny-fix label replacement',
     lang: 'vi',
     prompt: 'Đổi label "Retry" thành "Run again" trong component này',
     targetFile: 'src/pages/AdminHome.js',
-    expectedMode: 'local-fix',
+    expectedMode: 'tiny-fix',
     expectedRiskFloor: 'none',
-    expectedFastPathEligible: false,
-    notes: 'VI phrasing lands one rung up on local-fix',
+    expectedFastPathEligible: true,
+    // The routing-orchestration VN-verb edit (sửa/đổi/thay/chỉnh small-fix
+    // signals + "đổi X thành Y" direct transform) anticipated this pin: the
+    // VI prompt now resolves exactly like its EN twin above instead of one
+    // rung up on the signal-less local-fix floor.
+    notes: 'VI phrasing lands tiny-fix like the EN twin — VN edit verbs recognized',
   },
   {
     name: 'en local-fix auth token guard',

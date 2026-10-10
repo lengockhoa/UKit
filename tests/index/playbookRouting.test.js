@@ -183,7 +183,7 @@ describe('hook path emission parity (case 6)', () => {
     // index-core.mjs → runtime/token-utils.mjs → async-lock.mjs chain.
     const runtimeDir = path.join(root, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
-    for (const file of ['token-utils.mjs', 'async-lock.mjs']) {
+    for (const file of ['token-utils.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
       await fs.copyFile(
         path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', file),
         path.join(runtimeDir, file),
@@ -353,7 +353,7 @@ describe('small-feature fast path end-to-end (BL-010)', () => {
     );
     const runtimeDir = path.join(hookRoot, '.claude', 'ukit', 'runtime');
     await fs.mkdir(runtimeDir, { recursive: true });
-    for (const file of ['token-utils.mjs', 'async-lock.mjs']) {
+    for (const file of ['token-utils.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
       await fs.copyFile(
         path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', file),
         path.join(runtimeDir, file),

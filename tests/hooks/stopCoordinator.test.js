@@ -699,10 +699,23 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     expect(result.reason).toContain('TASK-002');
   });
 
-  it('predicate: Phase done without an ExitPredicate line keeps legacy release', async () => {
+  it('predicate: Phase done WITHOUT ExitPredicate defaults to all(index:all-done) over an INDEX backlog', async () => {
+    // Goal-completion floor: a run-all goal cannot claim done over an unfinished
+    // backlog. The default predicate is stamped as such in the block reason.
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'done', Next: '-' });
     await writeIndexMd(['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('index:all-done');
+    expect(result.reason).toContain('TASK-001');
+    expect(result.reason).toContain('default');
+  });
+
+  it('predicate: Phase done without ExitPredicate and NO INDEX.md keeps the legacy release', async () => {
+    const { evaluateHandoffCursor } = await importCoordinator();
+    await writeRunMd({ Phase: 'done', Next: '-' });
 
     expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
   });

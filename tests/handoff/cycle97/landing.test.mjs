@@ -783,3 +783,21 @@ test('case 6g — command docs reference the shared helper; no unsafe cp-landing
     );
   }
 });
+
+test('case taskId — plain TASK-001 / TASK-C12-003 land; traversal-style ids stay refused', () => {
+  for (const taskId of ['TASK-001', 'TASK-C12-003']) {
+    const fx = makeFixture(`tid-${taskId}`.replace(/[^A-Za-z0-9-]/g, '_'));
+    const targets = seedExecutorDelta(fx.src);
+    const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, targets, { taskId }));
+    const { res, json } = landJson(['--scope', scope, '--receipt', path.join(fx.base, 'receipts', 'r.json')]);
+    assert.equal(res.status, 0, `${taskId}: ${res.stderr}`);
+    assert.equal(json.taskId, taskId);
+  }
+  for (const [i, taskId] of ['TASK-../x', 'TASK-001/..', 'task-001', 'TASK-1', 'TASK-001 ', 'TASK-C97-009\n..'].entries()) {
+    const fx = makeFixture(`tidbad${i}`);
+    const targets = seedExecutorDelta(fx.src);
+    const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, targets, { taskId }));
+    const { res } = landJson(['--scope', scope, '--receipt', path.join(fx.base, 'receipts', 'r.json')]);
+    assert.notEqual(res.status, 0, `${JSON.stringify(taskId)} must be refused`);
+  }
+});

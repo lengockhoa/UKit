@@ -94,7 +94,9 @@ function writeConfig(sandbox, compact) {
     writeRun(sandbox, 'I2');
     const live = runHook(sandbox, 'handoff-resume.sh', { source: 'startup', session_id: 's1' });
     check('handoff-resume: live phase still resumes (control)', () => {
-      assert.match(live.stdout, /UKIT HANDOFF RESUME/);
+      // v3.4.12 session-scoped contract: a live cursor from an earlier session is surfaced as a
+      // non-binding note (never a resume directive); terminal phases emit nothing.
+      assert.match(live.stdout, /UKit note: docs\/AI_HANDOFF\/RUN\.md has an unfinished handoff-fullstack run \(Phase: I2/);
     });
 
     writeRun(sandbox, 'done — merged');

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
   evaluateCompletion,
+  resolveStopPhase,
   evidencePromptKey,
   incrementContinuation,
   markNotified,
@@ -47,6 +48,9 @@ export const HOOK_EVENT_MAP = {
       'handoff-model-guard.sh',
       'context-hardcap-gate.sh',
     ],
+    // Delegation + multi-file mutation tools. Only the create-scope guard applies: it denies
+    // implementation-capable subagents / source writes while a handoff-create session is live.
+    'MultiEdit|NotebookEdit|Agent|Task': ['handoff-model-guard.sh'],
     Bash: [
       'auto-allow-bash.sh',
       'block-dangerous.mjs',
@@ -60,6 +64,8 @@ export const HOOK_EVENT_MAP = {
     'Read|Grep|Glob': ['record-execution.mjs'],
     'Edit|Write': ['post-edit-verify.sh', 'record-execution.mjs', 'task-watchdog.sh'],
     Bash: ['compress-output.sh', 'record-execution.mjs'],
+    // Delegation result: releases the per-task execution claim taken by the pre-call guard.
+    'MultiEdit|NotebookEdit|Agent|Task': ['record-execution.mjs'],
   },
   before_agent_start: ['sensitive-data-guard.mjs', 'skill-router.sh', 'vision-router.sh', 'context-window-guard.sh'],
   'session.compacting': ['reinject-context.sh'],
@@ -87,10 +93,26 @@ const TOOL_NAME_MAP = {
   eval: 'Bash',
   bash: 'Bash',
   shell: 'Bash',
+  multi_edit: 'MultiEdit',
+  multiedit: 'MultiEdit',
+  notebook_edit: 'NotebookEdit',
+  notebookedit: 'NotebookEdit',
+  // omp delegation surface (observed in real omp sessions): `task` = subagent fan-out with
+  // input {context, tasks:[{agent,name,task}]}; `vibe_spawn` starts a worker; `hub` with
+  // op:'start' launches an external process (see mapToolName's input-aware branch).
+  task: 'Task',
+  vibe_spawn: 'Task',
+  agent: 'Task',
 };
 
-export function mapToolName(ompToolName) {
+export function mapToolName(ompToolName, input) {
   const normalized = String(ompToolName ?? '').trim().toLowerCase().replaceAll('-', '_');
+  // `hub` multiplexes wait/send/list/... (harmless) and start/restart (spawns a process that is
+  // outside every other guard): only the spawning ops are delegation.
+  if (normalized === 'hub') {
+    const op = String(input?.op ?? '').toLowerCase();
+    return op === 'start' || op === 'restart' ? 'Task' : null;
+  }
   return TOOL_NAME_MAP[normalized] ?? null;
 }
 
@@ -103,6 +125,9 @@ function matcherGroupFor(claudeToolName) {
   }
   if (claudeToolName === 'Bash') {
     return 'Bash';
+  }
+  if (claudeToolName === 'MultiEdit' || claudeToolName === 'NotebookEdit' || claudeToolName === 'Agent' || claudeToolName === 'Task') {
+    return 'MultiEdit|NotebookEdit|Agent|Task';
   }
   return null;
 }
@@ -828,7 +853,7 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
       };
     }
   }
-  const mappedToolName = mapToolName(rawToolName);
+  const mappedToolName = mapToolName(rawToolName, event.input);
   // An unmapped tool that LOOKS like a file mutation must not sail past the guards — but
   // hard-blocking it froze the run whenever omp renamed or added a tool, because the model
   // cannot add a host adapter mapping mid-run and the block had no recovery path. Run the
@@ -857,7 +882,7 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
   // so a blocked Bash call cannot create a Stop-hook loop.
   const group = matcherGroupFor(toolName);
   const bashFailOpenOverride = process.env.UKIT_OMP_BASH_FAIL_OPEN === '1';
-  const failClosedOnTransportError = group === 'Edit|Write' || (group === 'Bash' && !bashFailOpenOverride);
+  const failClosedOnTransportError = group === 'Edit|Write' || group === 'MultiEdit|NotebookEdit|Agent|Task' || (group === 'Bash' && !bashFailOpenOverride);
   const result = await runScriptChain(pi, scriptsForToolCall(toolName), payload, {
     projectRoot,
     failClosedOnTransportError,
@@ -1141,7 +1166,10 @@ export async function runSessionStop(
   const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
   let evaluation;
   try {
-    evaluation = evaluateCompletion({ state, ledger });
+    // Command authority (RC-A): same shared phase signal the Claude Stop path uses, so a
+    // handoff-create/review session is never pushed toward Edit/Write on omp either.
+    const phase = await resolveStopPhase(payload.transcript_path);
+    evaluation = evaluateCompletion({ state, ledger, phase });
   } catch (error) {
     // BUG-C22-05: fail-closed like the shell gate (continue the turn), but only up
     // to the configured consecutive-crash cap — a persistently broken evaluator
