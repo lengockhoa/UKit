@@ -1,5 +1,9 @@
 # Worklog
 
+## 2026-10-10 — 3.4.30 RELEASED
+
+- Commit `cb25e8a9`, tag `v3.4.30`, GitHub Release, npm `@ngockhoale/ukit@3.4.30` (latest); post-publish verifier + install/update/doctor smoke PASS. Record: ORCHESTRATION-FINAL-VERIFICATION.md §17. Earlier 'NOT shipped' entries below describe the pre-release state.
+
 ## 2026-10-10 — 3.4.30 candidate: archive/Goal completion invariant (NOT shipped — still missing push/release/npm)
 
 - Root cause: F3 discarded the verified INDEX status and archived task headers kept `ready`, so the predicate bounced a finished run-all. Fix: `archive-cycle` snapshot + predicate reads it (fail-closed, immutable per cycle). Receipt detection: quoted literals ignored, `bash -c` wrappers seen. 19 + 32 focused tests. See ORCHESTRATION-FINAL-VERIFICATION.md §16.

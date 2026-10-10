@@ -206,7 +206,7 @@ Status vocabulary: PASS / FAIL / BLOCKED / NOT VERIFIED. **Not shipped — still
 
 ## 16. Final Goal-completion invariant fix (archive status) — supersedes §15.8 items 4–6 and §15.9
 
-Status vocabulary: PASS / FAIL / BLOCKED / NOT VERIFIED. **Not shipped** — version 3.4.29, nothing committed, pushed, tagged or published.
+Status vocabulary: PASS / FAIL / BLOCKED / NOT VERIFIED. **Shipped on 2026-10-10 — see §17** (this sentence described the pre-release state; the evidence below was gathered before the version bump).
 
 ### 16.1 Exact root cause
 - The task lifecycle is owned by `INDEX.md` (`ready → in_progress → pending_review → approved* → done`). The executor writes `- Status:` in the task file once, at the start; nothing updates it afterwards. F3 then *moved* the file to `archive/cycle-NN/` and *reset* INDEX to a header-only table — so the only live copy of the verified terminal status was discarded, and the archived header kept `ready` (this repo's own archives: 22 `ready`, 37 `pending_review`, 0 `done`).
@@ -259,3 +259,26 @@ Hook/ledger/coordinator code is shared by Claude Code and OMP; the archive step 
 Two consolidated reviews ran; the second found 2 HIGH false-completion holes (cross-cycle id reuse, partial snapshot falling back to a header) and 1 MEDIUM false-PASS (wrapper inside a quoted literal) — all fixed with tests AR-13/14/15 and receipt cases, then the affected tests and both final gates re-run (table above, taken after the last code change).
 
 **READY FOR RELEASE as 3.4.30** on correctness and safety: stale archived status is reconciled from the INDEX snapshot, no false Goal completion path remains known, completed work does not trigger an archive repair round, the Stop/Handoff protections and all mandatory tests pass, and no release-blocking finding is open. Residual items are §16.9 (non-blocking, fail-closed or stall-only; OMP live permission denial NOT VERIFIED). **Not shipped:** version 3.4.29, no commit/push/tag/publish — awaiting the owner's explicit approval for the ship chain (git → GitHub Release → npm).
+
+
+---
+
+## 17. Release record — UKit 3.4.30 SHIPPED (2026-10-10)
+
+Supersedes every "not shipped / pending owner" statement above (they described the pre-release tree). Owner authorized the full ship chain.
+
+| Step | Result | Evidence |
+|---|---|---|
+| Version bump 3.4.29 → 3.4.30, CHANGELOG `## 3.4.30 - 2026-10-10` | PASS | `package.json`; `yarn docs:render` (rendered CLAUDE/AGENTS version) |
+| `yarn test:handoff` (after bump) | PASS | exit 0, 184/184 |
+| `yarn release:verify` (after bump + render) | PASS | exit 0 (first run exit 1 on stale rendered instructions → `yarn docs:render` → rerun exit 0) |
+| `npm publish --dry-run` | PASS | 748 files, 3.3 MB packed; only tracked empty seed caches under `template_project/ukit/storage/` |
+| Commit | PASS | `cb25e8a9` `chore(release): 3.4.30` on `main` (82 files; no caches, logs, secrets or temp projects) |
+| Push | PASS | local = `origin/main` = `cb25e8a9` |
+| Tag | PASS | `v3.4.30` (annotated) peels to `cb25e8a9`, present on origin |
+| GitHub Release | PASS | https://github.com/lengockhoa/UKit/releases/tag/v3.4.30 (Latest, not draft/pre-release) |
+| `npm publish` | PASS | `@ngockhoale/ukit@3.4.30`, dist-tag `latest`; registry lagged ~1 min after the command succeeded (no republish) |
+| `verify-release.mjs --post-publish` | PASS | package.json = npm registry = 3.4.30, exit 0 |
+| Install smoke (disposable dirs) | PASS | `npm i @ngockhoale/ukit@3.4.30` → `ukit --version` 3.4.30; `ukit install`, `ukit update`, `ukit doctor` all exit 0; installed runtime contains `archive-cycle` / `evalFinalizedCycles`; `archive-cycle` CLI stamped a stale `ready` header to `done` |
+
+Rollback: `3.4.29` stays on npm and GitHub. Limitations are unchanged from §16.9 (OMP permission denial verified through the hook bridge only; Codex ownership instruction-level). This section was committed after the release commit as a docs-only follow-up; the tag stays on `cb25e8a9`.
