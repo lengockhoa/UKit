@@ -299,11 +299,11 @@ describe('skill router liveness: fingerprint cache (TASK-030)', () => {
     const startedAt = Date.now();
     const result = await mod.routeTask(routeInput(root), {
       cache: hangingCache,
-      deadlineMs: 1500,
+      deadlineMs: 100,
     });
     const elapsedMs = Date.now() - startedAt;
 
-    expect(elapsedMs).toBeLessThan(3_500);
+    expect(elapsedMs).toBeLessThan(2_000);
     expect(result.cacheHit).toBe(false);
     expect(result.routeMeta.reduced).toBe(false);
     expect(result.routeSummary.executionMode).toBeTruthy();
