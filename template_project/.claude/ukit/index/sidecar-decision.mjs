@@ -393,65 +393,9 @@ export async function runSidecarDecision({ decision, context = {}, rootDir, home
     fallbackPolicy: spec.fallbackPolicy,
   };
 
-  if (stage === 'off') {
-    return { ...base, answer: deterministic, source: 'deterministic', outcomeClass: 'deterministic' };
-  }
-
-  const result = runAdapterBatch({
-    spec, context: ctx, rootDir: rootDir ?? process.cwd(), config: mergedConfig,
-    batchId: `sidecar-${decision}-${Date.now().toString(36)}`,
-  });
-  const modelAnswer = validModelAnswer(result, spec.decisionKey);
-  const outcomeClass = result?.status ?? 'unavailable';
-  const agreement = modelAnswer === null
-    ? 'unknown'
-    : modelAnswer.toLowerCase() === String(deterministic).toLowerCase()
-      ? 'agree'
-      : 'disagree';
-
-  if (outcomeClass === 'unavailable' || outcomeClass === 'unsupported' || outcomeClass === 'invalid') {
-    return {
-      ...base,
-      answer: deterministic,
-      source: 'deterministic-fallback',
-      outcomeClass: 'unavailable',
-      modelAnswer,
-      agreement,
-      fallbackCode: result?.fallbackCode ?? outcomeClass,
-    };
-  }
-  if (stage === 'shadow') {
-    return {
-      ...base,
-      answer: deterministic,
-      source: 'deterministic',
-      outcomeClass,
-      modelAnswer,
-      agreement,
-      fallbackCode: result?.fallbackCode ?? null,
-    };
-  }
-  // canary/default: valid model answer wins; invalid → deterministic fallback.
-  if (modelAnswer !== null) {
-    return {
-      ...base,
-      answer: modelAnswer,
-      source: 'unic-decision',
-      outcomeClass,
-      modelAnswer,
-      agreement,
-      fallbackCode: result?.fallbackCode ?? null,
-    };
-  }
-  return {
-    ...base,
-    answer: deterministic,
-    source: 'deterministic-fallback',
-    outcomeClass,
-    modelAnswer,
-    agreement,
-    fallbackCode: result?.fallbackCode ?? 'missing-answer',
-  };
+  // All six sidecar decisions have complete deterministic rules. A model vote
+  // cannot waive their constraints; skip inference rather than ask and clamp.
+  return { ...base, answer: deterministic, source: 'deterministic', outcomeClass: 'deterministic' };
 }
 
 // ---------------------------------------------------------------------------

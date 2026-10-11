@@ -253,8 +253,8 @@ describe('sidecar-decision.mjs non-off stage (adapter batch)', () => {
     );
     expect(run.status).toBe(0);
     const out = JSON.parse(run.stdout);
-    expect(out.outcomeClass).toBe('unavailable');
-    expect(out.source).toBe('deterministic-fallback');
+    expect(out.outcomeClass).toBe('deterministic');
+    expect(out.source).toBe('deterministic');
     expect(out.answer).toBe('fast');
     expect(out.answer).toBe(out.deterministic);
   });
@@ -290,11 +290,11 @@ process.stdin.on('end',()=>{
     expect(run.status).toBe(0);
     const out = JSON.parse(run.stdout);
     expect(out.stage).toBe('canary');
-    expect(out.outcomeClass).toBe('accepted');
-    expect(out.source).toBe('unic-decision');
-    expect(out.answer).toBe('slow');
+    expect(out.outcomeClass).toBe('deterministic');
+    expect(out.source).toBe('deterministic');
+    expect(out.answer).toBe('fast');
     expect(out.deterministic).toBe('fast');
-    expect(out.agreement).toBe('disagree');
+    expect(out.modelAnswer).toBeUndefined();
   });
 
   it('shadow stage: model answer is advisory, deterministic stays authoritative', async () => {
@@ -326,8 +326,8 @@ process.stdin.on('end',()=>{
     expect(out.stage).toBe('shadow');
     expect(out.source).toBe('deterministic');
     expect(out.answer).toBe('safe');
-    expect(out.modelAnswer).toBe('risky');
-    expect(out.agreement).toBe('disagree');
+    expect(out.modelAnswer).toBeUndefined();
+    expect(out.outcomeClass).toBe('deterministic');
   });
 });
 

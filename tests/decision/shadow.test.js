@@ -76,7 +76,7 @@ function baselineCalls() {
     toolCall('preflight.execution-lane.v1', { value: 'local-fix', confidence: 0.9 }),
     toolCall('preflight.model-role.v1', { value: 'code', confidence: 0.9 }),
     toolCall('preflight.reasoning-effort.v1', { value: 'medium', confidence: 0.8 }),
-    toolCall('preflight.rigor.v1', { value: 2, confidence: 0.7 }),
+    toolCall('preflight.rigor.v1', { value: 'r1', confidence: 0.7 }),
     toolCall('preflight.capabilities.v1', { value: 'none', confidence: 0.9 }),
     toolCall('preflight.verification-depth.v1', { value: 'targeted', confidence: 0.8 }),
     toolCall('preflight.lease.v1', { value: '1', confidence: 0.9 }),

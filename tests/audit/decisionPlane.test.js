@@ -360,7 +360,7 @@ describe('defect regressions', () => {
           toolCall(key, {
             value:
               key === 'preflight.rigor.v1'
-                ? 2
+                ? 'r1'
                 : key === 'preflight.lease.v1'
                   ? '1'
                   : key === 'preflight.capabilities.v1'

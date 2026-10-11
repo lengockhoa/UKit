@@ -71,11 +71,10 @@ describe('encodeQuestion', () => {
       candidates: ['shallow', 'standard', 'deep'],
     });
     const value = tool.function.parameters.properties.value;
-    expect(value.type).toBe('integer');
-    expect(value.minimum).toBe(1);
-    expect(value.maximum).toBe(3);
-    expect(value.description).toContain('shallow');
-    expect(value.description).toContain('deep');
+    expect(value.type).toBe('string');
+    expect(value.enum).toEqual(['shallow', 'standard', 'deep']);
+    expect(tool.function.description).toContain('1="shallow"');
+    expect(tool.function.description).toContain('3="deep"');
   });
 });
 

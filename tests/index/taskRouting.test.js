@@ -2298,7 +2298,7 @@ describe('decisionPlane stage gating (FR-008/FR-009)', () => {
       'preflight.execution-lane.v1': 'tiny-fix',
       'preflight.model-role.v1': 'lite',
       'preflight.reasoning-effort.v1': 'low',
-      'preflight.rigor.v1': 2,
+      'preflight.rigor.v1': 'r1',
       'preflight.capabilities.v1': 'none',
       'preflight.verification-depth.v1': 'targeted',
       'preflight.lease.v1': '1',

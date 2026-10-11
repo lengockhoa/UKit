@@ -368,6 +368,21 @@ export function createDecisionClient({
       return outcome('invalid', { fallbackCode: 'empty-batch' });
     }
 
+    const maxBatch = dp.maxBatchQuestions ?? 8;
+    const maxEnum = dp.maxEnumLabels ?? 11;
+    if (![maxBatch, maxEnum].every(n => Number.isInteger(n) && n > 0)) {
+      return outcome('unsupported', { fallbackCode: 'invalid-decision-limits' });
+    }
+    if (questions.length > maxBatch) {
+      return outcome('unsupported', { fallbackCode: 'max-batch-questions' });
+    }
+    if (questions.some(q => Array.isArray(q.candidates) && q.candidates.length > maxEnum)) {
+      return outcome('unsupported', { fallbackCode: 'max-enum-labels' });
+    }
+    if (new Set(questions.map(q => q.decisionKey)).size !== questions.length) {
+      return outcome('invalid', { fallbackCode: 'duplicate-question' });
+    }
+
     // Language classification covers state + question text; the English
     // checkpoint is reachable only when the whole request proves English.
     // Malformed batch input (cyclic state, non-serializable values, internal

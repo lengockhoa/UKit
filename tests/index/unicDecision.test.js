@@ -112,7 +112,7 @@ describe('unic-decision.mjs --fixture (offline replay)', () => {
           probabilities: { mutation: 0.8, investigation: 0.2 },
           confidence: 0.9,
         }),
-        toolCall('route.rigor.v1', { value: 2 }),
+        toolCall('route.rigor.v1', { value: 'r1' }),
       ]),
     });
 
@@ -149,8 +149,8 @@ describe('unic-decision.mjs --fixture (offline replay)', () => {
       questions: threeQuestions,
       response: okResponse([
         { id: 'c1', type: 'function', function: { name: 'route.intent-kind.v1', arguments: '{bad json' } },
-        toolCall('route.rigor.v1', { value: 3 }),
-        toolCall('route.rigor.v1', { value: 4 }),
+        toolCall('route.rigor.v1', { value: 'r2' }),
+        toolCall('route.rigor.v1', { value: 'r3' }),
         toolCall('capability.impact.v1', { value: true }),
       ]),
     });
@@ -218,11 +218,11 @@ describe('protocol parity — mirror vs src/decision/protocol.js', () => {
     const fixtures = [
       okResponse([
         toolCall('route.intent-kind.v1', { value: 'mutation', probabilities: { mutation: 0.9 } }),
-        toolCall('route.rigor.v1', { value: 2 }),
+        toolCall('route.rigor.v1', { value: 'r1' }),
       ]),
       okResponse([
         { id: 'x', type: 'function', function: { name: 'route.intent-kind.v1', arguments: 'not-json' } },
-        toolCall('route.rigor.v1', { value: 99 }),
+        toolCall('route.rigor.v1', { value: 'r99' }),
       ]),
       okResponse([]),
       { choices: [{ finish_reason: 'stop', message: { content: 'text only' } }] },
@@ -714,7 +714,7 @@ describe('unic-decision.mjs requestBatch — deadline + retry budget (TASK-C91-0
       }
       return textResponse(JSON.stringify(okResponse([
         toolCall('route.intent-kind.v1', { value: 'mutation' }),
-        toolCall('route.rigor.v1', { value: 2 }),
+        toolCall('route.rigor.v1', { value: 'r1' }),
       ])));
     };
     const result = await requestBatch(batch(), {
@@ -739,7 +739,7 @@ describe('unic-decision.mjs requestBatch — deadline + retry budget (TASK-C91-0
     const frames = [
       'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"role":"assistant","tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"route.intent-kind.v1","arguments":"{\\"val"}}]}}]}',
       'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"function":{"arguments":"ue\\":\\"mutation\\"}"}}]}}]}',
-      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_2","type":"function","function":{"name":"route.rigor.v1","arguments":"{\\"value\\":2}"}}]},"finish_reason":"tool_calls"}]}',
+      'data: {"id":"x","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"tool_calls":[{"index":1,"id":"call_2","type":"function","function":{"name":"route.rigor.v1","arguments":"{\\"value\\":\\"r1\\"}"}}]},"finish_reason":"tool_calls"}]}',
       'data: [DONE]',
       '',
     ].join('\n');

@@ -184,13 +184,13 @@ describe('review-verdict.mjs --fixture (offline replay)', () => {
     const out = JSON.parse(run.stdout);
     expect(out).toMatchObject({
       outcomeClass: 'accepted',
-      verdict: 'APPROVED-WITH-MINOR',
-      verdictSource: 'model',
-      fallbackCode: null,
+      verdict: 'CHANGES-REQUESTED',
+      verdictSource: 'deterministic',
+      fallbackCode: 'safety-floor',
     });
     expect(out.buckets).toEqual([
       { findingId: 'F1', bucket: 'Act on', bucketStatus: 'valid' },
-      { findingId: 'F2', bucket: 'Consider', bucketStatus: 'valid' },
+      { findingId: 'F2', bucket: 'Act on', bucketStatus: 'clamp:safety-floor' },
       { findingId: 'F3', bucket: 'Dismissed', bucketStatus: 'valid' },
     ]);
   });

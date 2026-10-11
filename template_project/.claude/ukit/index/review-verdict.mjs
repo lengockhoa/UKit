@@ -407,6 +407,17 @@ const VERDICT_SEVERITY_RANK = {
 
 function foldBatchResult(result, built, mode, stage) {
   const folded = parseVerdictAnswer(result, { findings: built.findings });
+  if (stage === 'shadow') {
+    return deterministicResult({ mode, stage, outcomeClass: folded.status,
+      findings: built.findings, batchId: built.batch.batchId,
+      fallbackCode: 'shadow-observation-only',
+      verdictOverride: deriveDeterministicVerdict(built.fullFindings ?? built.findings) });
+  }
+  folded.buckets = folded.buckets.map((bucket, index) => {
+    const floor = deriveDeterministicBucket(built.findings[index]);
+    return floor === 'Act on' && bucket.bucket !== floor
+      ? { ...bucket, bucket: floor, bucketStatus: 'clamp:safety-floor' } : bucket;
+  });
   const modelVerdict = folded.verdict;
   // W3-RV1: the batch may be display-truncated at MAX_FINDINGS — the model
   // verdict was computed on `built.findings` only, so when truncation
@@ -415,8 +426,7 @@ function foldBatchResult(result, built, mode, stage) {
   const fullVerdict = deriveDeterministicVerdict(
     built.fullFindings ?? built.findings,
   );
-  const clamped = built.truncated
-    && modelVerdict !== null
+  const clamped = modelVerdict !== null
     && (VERDICT_SEVERITY_RANK[fullVerdict] ?? 0)
        > (VERDICT_SEVERITY_RANK[modelVerdict] ?? 0);
   // Parse-level classes (accepted/partial/invalid/abstained) pass through;
@@ -431,12 +441,12 @@ function foldBatchResult(result, built, mode, stage) {
     verdict: clamped ? fullVerdict : (modelVerdict ?? fullVerdict),
     verdictStatus: modelVerdict === null
       ? `fallback:${folded.verdictStatus}`
-      : (clamped ? 'clamp:truncated-findings' : folded.verdictStatus),
+      : (clamped ? 'clamp:safety-floor' : folded.verdictStatus),
     verdictSource: modelVerdict === null || clamped ? 'deterministic' : 'model',
     buckets: folded.buckets,
     batchId: built.batch.batchId,
     fallbackCode: clamped
-      ? 'truncated-findings'
+      ? 'safety-floor'
       : (modelVerdict === null
           ? (result?.fallbackCode ?? folded.status)
           : null),
