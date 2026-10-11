@@ -3240,6 +3240,12 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     // success — there is nothing to report. The CLI's lost-route path handles the case where
     // THIS session has ledger activity but the state vanished; callers that pass no state
     // (e.g. the omp bridge for a session it does not own) must not be force-notified.
+    // A prompt that ORDERED a mutation but routed no contract (no skill matched) was never
+    // verified — release, but say so; read-only/informational prompts stay silent.
+    if (state?.routingContext?.mutationOrder === true) {
+      return { continue: false, notify: true, complete: false, gateRelease: 'no-routable-contract', missingEvidence: [],
+        reason: 'UKit completion gate: this request ordered a change but no completion contract was routed, so nothing was verified. Treat the work as unverified; if it is unfinished, re-send the task in a new message.' };
+    }
     return { continue: false, notify: false, complete: false, gateRelease: 'no-routable-contract', missingEvidence: [] };
   }
   // An informational turn carries no completion contract of its own. Two paths land here:

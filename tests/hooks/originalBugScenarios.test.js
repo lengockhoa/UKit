@@ -88,3 +88,21 @@ describe('original bug: real classify -> record -> Stop', () => {
     expect(c?.taskKind ?? 'READ_ONLY').toBe('READ_ONLY');
   });
 });
+
+describe('ordered mutation with no routed contract is never a silent verified stop', () => {
+  const noSkillStop = (prompt) => {
+    fs.rmSync(path.join(root, '.claude/skills'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(root, '.claude/skills'), { recursive: true });
+    route(prompt);
+    return execFileSync(process.execPath, [ledger, '--evaluate-stop'], { cwd: root, env: env(),
+      input: JSON.stringify({ session_id: sessionId, hook_event_name: 'Stop' }), encoding: 'utf8' }).trim();
+  };
+  it.each(['Implement the cron cancellation feature.', 'Fix the login bug'])('warns loudly, never blocks or verifies: %s', (prompt) => {
+    const out = JSON.parse(noSkillStop(prompt));
+    expect(out.decision).toBeUndefined();
+    expect(out.systemMessage).toMatch(/no completion contract was routed/);
+  });
+  it.each(['What is UKit?', 'ok do it'])('stays silent for non-mutation prompts: %s', (prompt) => {
+    expect(noSkillStop(prompt)).toBe('');
+  });
+});
