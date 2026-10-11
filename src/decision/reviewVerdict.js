@@ -135,7 +135,7 @@ function stableBatchId(findings) {
  *            findings: object[], verdictDecisionKey: string}}
  *          Never throws — garbage input sanitizes to an empty finding list.
  */
-export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
+export function buildReviewVerdictBatch({ findings = [], mode = 'solo', maxQuestions = Infinity } = {}) {
   const usedIds = new Set();
   // Sanitize the FULL finding set — MAX_FINDINGS is a display/transport bound
   // for the batch, not a verdict bound. The deterministic verdict and the
@@ -144,6 +144,19 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
     .map((raw, index) => sanitizeFinding(raw, index, usedIds));
   const batchFindings = sanitized.slice(0, MAX_FINDINGS);
   const truncated = sanitized.length > batchFindings.length;
+
+  // Request-cap handling (no extra call): when verdict + one bucket question per
+  // finding would exceed `maxQuestions`, ask only findings whose bucket the model
+  // can actually change. `Act on` is a deterministic floor the model cannot
+  // lower, so critical/important/unknown findings carry no semantic value in the
+  // batch; the rest keep their deterministic bucket and are reported as skipped.
+  const slots = Number.isInteger(maxQuestions) && maxQuestions > 0
+    ? maxQuestions - 1 : Infinity;
+  const askedFindings = batchFindings.length <= slots
+    ? batchFindings
+    : batchFindings.filter((f) => deriveDeterministicBucket(f) !== 'Act on').slice(0, slots);
+  const askedIds = new Set(askedFindings.map((f) => f.id));
+  const skippedFindingIds = batchFindings.filter((f) => !askedIds.has(f.id)).map((f) => f.id);
 
   const verdictDecisionKey = mode === 'panel'
     ? REVIEW_VERDICT_KEYS.panel
@@ -169,7 +182,7 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
   // One bucket question per finding. The shared registered key cannot repeat
   // in one batch (name-based reconciliation), so each wire name carries
   // `#<findingId>`; parseVerdictAnswer splits it back off.
-  const bucketQuestions = batchFindings.map((f) => ({
+  const bucketQuestions = askedFindings.map((f) => ({
     decisionKey: `${REVIEW_VERDICT_KEYS.bucket}#${f.id}`,
     schemaVersion: 1,
     family: 'review',
@@ -207,6 +220,7 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
     findings: batchFindings,
     fullFindings: sanitized,
     truncated,
+    skippedFindingIds,
     verdictDecisionKey,
   };
 }

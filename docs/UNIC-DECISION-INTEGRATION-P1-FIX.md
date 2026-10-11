@@ -29,6 +29,13 @@ The four `template_project/.claude/ukit/index` modules were synced byte-for-byte
 - **Sidecar** is deterministic-only: result schema keys are unchanged except `modelAnswer`/`agreement`/`fallbackCode` are no longer emitted; the six answers equal the deterministic oracle.
 - New tests (`tests/decision/integrationP1.test.js`, 31 passing): escalation off/shadow/canary/default for both twins (no lower depth, no lane swap, call count), review critical/important/minor + shadow, shadow cap trimming with a single spawn, unsupported fallback, and an offline round trip through the Laya server translator (`laya-mlx/tests/ukit_server_contract_offline.py`, read-only, skipped if absent) for 3 and 5 levels plus choice/noul.
 
+## Finalization pass (batch handling, sidecar cleanup, package size)
+
+- **Route shadow**: selection is semantic, not positional. Enums over `maxEnumLabels` are skipped (`enum-cap`, never truncated: `playbook.select.v1`), `verification.depth.v1` is skipped as `redundant` (asked authoritatively by the fix-loop escalation batch and has no route baseline), the rest is ranked baseline-comparable first and cut at `maxBatchQuestions` (`batch-cap`). One batch, no extra call. The receipt carries `skippedDecisions[{decisionKey, reason}]`, `coverage {asked,total,complete:false}` and `outcomeClass: 'partial'` (never `accepted`). Today: 8 of 10 asked, 2 skipped.
+- **Review**: when verdict + one bucket question per finding exceeds the cap, ONE batch asks the verdict plus only findings whose bucket the model can change (non-`Act on` findings). `Act on` findings (critical/important/unknown) are a deterministic floor the model cannot lower, so they are not sent; their buckets read `deterministic:not-asked`. Output adds `coverage {asked,total,skippedFindingIds,reason:'batch-cap',complete:false}` and `outcomeClass: 'partial'`. The verdict floor still runs on ALL findings, including unsent ones. Within the cap nothing changes (no `coverage` key). Cap source: `decisionPlane.maxBatchQuestions` (default 8). Both `review-verdict.mjs` and `src/decision/reviewVerdict.js` builders accept `maxQuestions` (default unlimited, so existing callers are unchanged).
+- **Sidecar**: unused adapter helpers (`runAdapterBatch`, `validModelAnswer`) removed after grepping for consumers (none). `--fixture` passthrough, `--list`, result schema keys unchanged.
+- **Package size** (npm pack, measured from `git archive` trees, no checkout changes): pre-P1 `9971eac0~1` 3,298,683; `9971eac0` 3,299,194; `2b1d38f8` 3,307,895; HEAD + this pass's P1 files only 3,308,308 (under the 3,310,000 budget); working tree including uncommitted OMP files 3,314,199. The overage comes from the uncommitted OMP compaction work (`src/core/ompProjectConfig.js` and related) and was already accompanied by an uncommitted budget raise in `tests/integration/packageArtifact.test.js` by the OMP owner; that file and the OMP files are NOT part of these commits. No dead or duplicate files were found in the pack (largest groups: `template_project/.claude` 6.5 MB, `src/core` 1.8 MB, `src/index` 0.6 MB; bench/perf/audit scripts are pinned by existing tests). P1 alone stays within budget.
+
 ## Tests and evidence
 
 - New: `tests/decision/integrationP1.test.js` (score 3/5 round trip, invalid/missing/duplicate, caps with throwing transport, critical review).
@@ -39,8 +46,7 @@ The four `template_project/.claude/ukit/index` modules were synced byte-for-byte
 
 ## Limits / not done
 
-- No request splitting; unsupported requests fall back.
-- `sidecar-decision.mjs` still contains now-unused adapter helpers.
+- No request splitting: oversize non-review/non-shadow requests are `unsupported` and fall back deterministically.
 - Escalation lane model answers are never applied (conservative).
 - Several helper worktrees were accidentally created under `LAYA_DECISION/.claude/worktrees/` by mistaken tool calls; none edited anything. They are left in place for the owner to remove.
 

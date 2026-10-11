@@ -296,67 +296,12 @@ export function buildStatePacket(decision, context) {
   return packet;
 }
 
-// ---------------------------------------------------------------------------
-// Adapter spawn — one bounded single-question batch to unic-decision.mjs.
-// Never throws: every failure resolves to a typed 'unavailable' result.
-// ---------------------------------------------------------------------------
-
-function runAdapterBatch({ spec, context, rootDir, config, batchId }) {
-  const cliPath = process.env.UKIT_DECISION_CLI_PATH || UNIC_DECISION_CLI_PATH;
-  const timeoutMs = Math.min(
-    (isFiniteNumber(config?.decisionPlane?.timeoutMs)
-      ? config.decisionPlane.timeoutMs
-      : ADAPTER_TIMEOUT_CAP_MS) + 1000,
-    ADAPTER_TIMEOUT_CAP_MS + 1000,
-  );
-  const batch = {
-    batchId,
-    boundary: 'sidecar',
-    deadlineMs: Math.max(500, timeoutMs - 1000),
-    statePacket: buildStatePacket(spec.decision, context),
-    questions: [spec.question],
-  };
-  let result = null;
-  try {
-    const spawned = spawnSync(
-      process.execPath,
-      [cliPath, '--root', rootDir],
-      {
-        cwd: rootDir,
-        input: JSON.stringify(batch),
-        encoding: 'utf8',
-        timeout: timeoutMs,
-      },
-    );
-    if (spawned && !spawned.error && spawned.status === 0 && spawned.stdout) {
-      result = JSON.parse(spawned.stdout);
-    } else {
-      result = { status: 'unavailable', fallbackCode: 'adapter-spawn-failed' };
-    }
-  } catch {
-    result = { status: 'unavailable', fallbackCode: 'adapter-spawn-failed' };
-  }
-  if (!result || typeof result !== 'object') {
-    result = { status: 'unavailable', fallbackCode: 'malformed-response' };
-  }
-  return result;
-}
-
-function validModelAnswer(result, decisionKey) {
-  const answers = Array.isArray(result?.answers) ? result.answers : [];
-  const answer = answers.find(
-    (a) => a?.decisionKey === decisionKey && a.validationStatus === 'valid',
-  );
-  return typeof answer?.value === 'string' ? answer.value : null;
-}
-
 /**
  * Resolve one sidecar decision. Returns a typed result; never throws.
  *   {decision, decisionKey, stage, answer, deterministic, source,
- *    outcomeClass, modelAnswer?, agreement?, fallbackCode}
- * `answer` is the authoritative value: the deterministic rule at 'off' and
- * 'shadow', the model's valid answer at 'canary'/'default', and the
- * deterministic rule again on any adapter failure (outcomeClass 'unavailable').
+ *    outcomeClass, fallbackPolicy}
+ * `answer` is always the deterministic rule at every stage: no model call is
+ * made, so there is no model answer, agreement or adapter fallback to report.
  */
 export async function runSidecarDecision({ decision, context = {}, rootDir, homeDir, config } = {}) {
   // Own-property lookup (W3-SD1): `SIDECAR_DECISIONS[name]` would also resolve

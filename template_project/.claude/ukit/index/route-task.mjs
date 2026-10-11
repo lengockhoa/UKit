@@ -1663,6 +1663,11 @@ function probabilityBand(value) {
 // executionMode. The review/cross-check/verification-depth baselines are
 // produced by later wave modules; until then their baseline stays null and
 // receipts record bands + agreement 'unknown' — real data, not fabricated.
+// Route-shadow questions that add no observation: asked authoritatively by the
+// fix-loop escalation batch (verification.depth.v1) and without a route-level
+// baseline to compare against here.
+const SHADOW_REDUNDANT_KEYS = new Set(['verification.depth.v1']);
+
 function shadowBaselineFor(decisionKey, routeSummary) {
   if (decisionKey === 'route.intent-kind.v1') return routeSummary?.intent?.kind ?? null;
   if (decisionKey === 'route.rigor.v1') return routeSummary?.execution?.rigor ?? null;
@@ -1819,10 +1824,13 @@ export async function runRouteDecisionShadow({
   // Greeting fast-path: a social turn carries nothing the decision plane could
   // answer — never spawn the adapter shadow for one.
   if (routingContext?.greetingFastPath) return null;
-  // Observation-only batch: honour the adapter request caps up front instead of
-  // letting the whole batch fall to `unsupported`. Oversize-label questions are
-  // skipped, then the table order is kept up to maxBatchQuestions; every
-  // skipped key is recorded on the receipt (never silently truncated).
+  // Observation-only batch: honour the adapter request caps without a second
+  // call. Selection is semantic, not positional: (1) enums over maxEnumLabels
+  // are never truncated, they are skipped (`enum-cap`); (2) questions the route
+  // cannot compare to a deterministic baseline AND that another stage already
+  // asks authoritatively are redundant here; (3) the remainder is ranked
+  // baseline-comparable first, table order within a rank, and cut at
+  // maxBatchQuestions (`batch-cap`). Every skip is reported with its reason.
   const shadowCaps = {
     batch: Number.isInteger(config?.decisionPlane?.maxBatchQuestions) && config.decisionPlane.maxBatchQuestions > 0
       ? config.decisionPlane.maxBatchQuestions : 8,
@@ -1830,11 +1838,28 @@ export async function runRouteDecisionShadow({
       ? config.decisionPlane.maxEnumLabels : 11,
   };
   const wanted = buildShadowDecisionQuestions(config);
-  const fitting = wanted.filter((q) => (q.candidates?.length ?? 0) <= shadowCaps.labels);
-  const questions = fitting.slice(0, shadowCaps.batch);
-  const skippedDecisionKeys = wanted
-    .filter((q) => !questions.includes(q))
-    .map((q) => q.decisionKey);
+  const skippedDecisions = [];
+  const candidatesForBatch = [];
+  for (const q of wanted) {
+    if ((q.candidates?.length ?? 0) > shadowCaps.labels) {
+      skippedDecisions.push({ decisionKey: q.decisionKey, reason: 'enum-cap' });
+    } else if (SHADOW_REDUNDANT_KEYS.has(q.decisionKey)) {
+      skippedDecisions.push({ decisionKey: q.decisionKey, reason: 'redundant' });
+    } else {
+      candidatesForBatch.push(q);
+    }
+  }
+  const hasBaseline = (q) => shadowBaselineFor(q.decisionKey, routeSummary) != null;
+  const ranked = [
+    ...candidatesForBatch.filter(hasBaseline),
+    ...candidatesForBatch.filter((q) => !hasBaseline(q)),
+  ];
+  const picked = new Set(ranked.slice(0, shadowCaps.batch));
+  for (const q of candidatesForBatch) {
+    if (!picked.has(q)) skippedDecisions.push({ decisionKey: q.decisionKey, reason: 'batch-cap' });
+  }
+  const questions = candidatesForBatch.filter((q) => picked.has(q));
+  const skippedDecisionKeys = skippedDecisions.map((d) => d.decisionKey);
   if (questions.length === 0) {
     return { stage, outcomeClass: 'skipped', decisionKeys: [], probabilityBands: {},
       checkpoint: null, latencyClass: 'unknown', fallbackCode: 'no-enabled-families',
@@ -1919,6 +1944,10 @@ export async function runRouteDecisionShadow({
     };
   }
 
+  // Partial coverage is never reported as full success.
+  if (skippedDecisions.length > 0 && result.status === 'accepted') {
+    result = { ...result, status: 'partial' };
+  }
   const receipt = buildDecisionShadowReceipt({
     stage,
     result,
@@ -1975,7 +2004,14 @@ export async function runRouteDecisionShadow({
       // Receipt loss is advisory — never fail the route over telemetry.
     }
   }
-  return skippedDecisionKeys.length > 0 ? { ...receipt, skippedDecisionKeys } : receipt;
+  return skippedDecisions.length > 0
+    ? {
+        ...receipt,
+        skippedDecisionKeys,
+        skippedDecisions,
+        coverage: { asked: questions.length, total: wanted.length, complete: false },
+      }
+    : receipt;
 }
 
 // BL-018 (SPEC FR-006): the bounded-question `ask` seam — one batch through

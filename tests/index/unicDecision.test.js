@@ -366,7 +366,10 @@ describe('route-task decision-plane shadow hook', () => {
     const receipt = result.routeSummary.decisionPlane;
     expect(receipt).toBeTruthy();
     expect(receipt.stage).toBe('shadow');
-    expect(receipt.outcomeClass).toBe('accepted');
+    // Default caps (8 questions / 11 labels) skip playbook.select.v1 (enum-cap) and
+    // verification.depth.v1 (redundant): partial coverage is never reported as accepted.
+    expect(receipt.outcomeClass).toBe('partial');
+    expect(receipt.coverage).toEqual({ asked: 8, total: 10, complete: false });
     expect(receipt.decisionKeys).toContain('route.intent-kind.v1');
     expect(receipt.checkpoint).toBe('unic-decision/laya-multilingual');
     // Deterministic policy stays authoritative — the shadow answer never
@@ -386,7 +389,7 @@ describe('route-task decision-plane shadow hook', () => {
     // Codes/bands only — no prompt text, no state, no raw probabilities.
     expect(tsv).not.toContain('fix the typo');
     expect(tsv).not.toContain('0.9');
-    expect(row[5]).toContain('accepted');
+    expect(row[5]).toContain('partial');
   });
 
   // Regression (fix round 1, reviewer finding 1): the rigor baseline lives at

@@ -8,7 +8,7 @@ import * as adapter from '../../template_project/.claude/ukit/index/unic-decisio
 import * as escMjs from '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs';
 import * as escSrc from '../../src/index/fixLoopEscalation.js';
 import { runRouteDecisionShadow } from '../../template_project/.claude/ukit/index/route-task.mjs';
-import { runFixture } from '../../template_project/.claude/ukit/index/review-verdict.mjs';
+import { runReviewVerdict, runFixture } from '../../template_project/.claude/ukit/index/review-verdict.mjs';
 
 const response = calls => ({ choices: [{ message: { tool_calls: calls }, finish_reason: 'tool_calls' }] });
 const call = (name, args) => ({ function: { name, arguments: JSON.stringify(args) } });
@@ -131,6 +131,10 @@ describe('P1 route shadow honours request caps without an extra call', () => {
     expect(sent[0].questions.length).toBeLessThanOrEqual(8);
     expect(sent[0].questions.every(q => (q.candidates?.length ?? 0) <= 11)).toBe(true);
     expect(receipt.skippedDecisionKeys).toContain('playbook.select.v1');
+    expect(receipt.skippedDecisions).toContainEqual({ decisionKey: 'playbook.select.v1', reason: 'enum-cap' });
+    expect(receipt.skippedDecisions).toContainEqual({ decisionKey: 'verification.depth.v1', reason: 'redundant' });
+    expect(receipt.coverage).toEqual({ asked: 8, total: 10, complete: false });
+    expect(receipt.outcomeClass).toBe('partial');
     expect(sent[0].questions.some(q => q.decisionKey === 'playbook.select.v1')).toBe(false);
   });
 });
@@ -170,4 +174,45 @@ describe.skipIf(!fs.existsSync(py) || !fs.existsSync(harness))('P1 score round t
       });
     });
   }
+});
+
+describe('P1 review partial evaluation under the batch cap (single call)', () => {
+  const many = () => [
+    { id: 'C1', severity: 'critical', summary: 'unsafe' },
+    { id: 'I1', severity: 'important', summary: 'bug' },
+    ...Array.from({ length: 12 }, (_, i) => ({ id: `M${i}`, severity: 'minor', summary: `nit ${i}` })),
+  ];
+  const cfg = { decisionPlane: { enabled: true, stage: 'default' } };
+  const approveAll = (batch) => response(batch.questions.map(q => call(q.decisionKey, { value: q.candidates.includes('APPROVED') ? 'APPROVED' : 'Dismissed' })));
+
+  it('asks verdict + semantically changeable findings in ONE batch of at most 8; skipped keep deterministic buckets', async () => {
+    const sent = [];
+    const transport = async (_url, init) => {
+      const wire = JSON.parse(init.body);
+      sent.push(wire);
+      const body = response(wire.tools.map(t => call(t.function.name, { value: t.function.parameters.properties.value.enum.includes('APPROVED') ? 'APPROVED' : 'Dismissed' })));
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+    };
+    const r = await runReviewVerdict({ findings: many(), config: cfg, transport });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].tools.length).toBeLessThanOrEqual(8);
+    expect(r.coverage).toMatchObject({ asked: 7, total: 14, reason: 'batch-cap', complete: false });
+    expect(r.outcomeClass).not.toBe('accepted');
+    // Safety floor sees ALL findings, including ones never sent.
+    expect(r.verdict).toBe('CHANGES-REQUESTED');
+    const bucket = id => r.buckets.find(b => b.findingId === id);
+    expect(bucket('C1').bucket).toBe('Act on');
+    expect(bucket('I1').bucket).toBe('Act on');
+    expect(r.coverage.skippedFindingIds).toEqual(expect.arrayContaining(['C1', 'I1']));
+    expect(bucket('C1').bucketStatus).toBe('deterministic:not-asked');
+  });
+
+  it('transport failure keeps the deterministic verdict; only the client\'s existing single retry, same batch', async () => {
+    const bodies = [];
+    const r = await runReviewVerdict({ findings: many(), config: cfg, transport: async (_u, init) => { bodies.push(init.body); throw new Error('network prohibited'); } });
+    expect(bodies.length).toBeLessThanOrEqual(2);
+    expect(new Set(bodies).size).toBe(1);
+    expect(r.verdict).toBe('CHANGES-REQUESTED');
+    expect(r.verdictSource).toBe('deterministic');
+  });
 });

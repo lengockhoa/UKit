@@ -146,7 +146,7 @@ function stableBatchId(findings) {
   return `rv-${(h >>> 0).toString(16).padStart(8, '0')}`;
 }
 
-export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
+export function buildReviewVerdictBatch({ findings = [], mode = 'solo', maxQuestions = Infinity } = {}) {
   const usedIds = new Set();
   // Sanitize the FULL finding set — MAX_FINDINGS is a display/transport bound
   // for the batch, not a verdict bound. The deterministic verdict and the
@@ -155,6 +155,19 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
     .map((raw, index) => sanitizeFinding(raw, index, usedIds));
   const batchFindings = sanitized.slice(0, MAX_FINDINGS);
   const truncated = sanitized.length > batchFindings.length;
+
+  // Request-cap handling (no extra call): when verdict + one bucket question per
+  // finding would exceed `maxQuestions`, ask only findings whose bucket the model
+  // can actually change. `Act on` is a deterministic floor the model cannot
+  // lower, so critical/important/unknown findings carry no semantic value in the
+  // batch; the rest keep their deterministic bucket and are reported as skipped.
+  const slots = Number.isInteger(maxQuestions) && maxQuestions > 0
+    ? maxQuestions - 1 : Infinity;
+  const askedFindings = batchFindings.length <= slots
+    ? batchFindings
+    : batchFindings.filter((f) => deriveDeterministicBucket(f) !== 'Act on').slice(0, slots);
+  const askedIds = new Set(askedFindings.map((f) => f.id));
+  const skippedFindingIds = batchFindings.filter((f) => !askedIds.has(f.id)).map((f) => f.id);
 
   const verdictDecisionKey = mode === 'panel'
     ? REVIEW_VERDICT_KEYS.panel
@@ -177,7 +190,7 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
     hardConstraintRefs: ['verdict-vocabulary'],
   };
 
-  const bucketQuestions = batchFindings.map((f) => ({
+  const bucketQuestions = askedFindings.map((f) => ({
     decisionKey: `${REVIEW_VERDICT_KEYS.bucket}#${f.id}`,
     schemaVersion: 1,
     family: 'review',
@@ -213,6 +226,7 @@ export function buildReviewVerdictBatch({ findings = [], mode = 'solo' } = {}) {
     findings: batchFindings,
     fullFindings: sanitized,
     truncated,
+    skippedFindingIds,
     verdictDecisionKey,
   };
 }
@@ -362,7 +376,7 @@ function readMergedConfig(rootDir, homeDir) {
 // Deterministic output object. Field order is fixed so the printed JSON is
 // byte-identical for identical findings on the off/failure paths.
 function emitVerdict({ mode, stage, outcomeClass, verdict, verdictStatus,
-  verdictSource, buckets, batchId, fallbackCode }) {
+  verdictSource, buckets, batchId, fallbackCode, coverage }) {
   return {
     schema: 'review-verdict/v1',
     mode,
@@ -374,6 +388,7 @@ function emitVerdict({ mode, stage, outcomeClass, verdict, verdictStatus,
     buckets,
     batchId,
     fallbackCode: fallbackCode ?? null,
+    ...(coverage ? { coverage } : {}),
   };
 }
 
@@ -413,11 +428,19 @@ function foldBatchResult(result, built, mode, stage) {
       fallbackCode: 'shadow-observation-only',
       verdictOverride: deriveDeterministicVerdict(built.fullFindings ?? built.findings) });
   }
+  const skipped = new Set(built.skippedFindingIds ?? []);
   folded.buckets = folded.buckets.map((bucket, index) => {
     const floor = deriveDeterministicBucket(built.findings[index]);
+    if (skipped.has(bucket.findingId)) {
+      return { findingId: bucket.findingId, bucket: floor, bucketStatus: 'deterministic:not-asked' };
+    }
     return floor === 'Act on' && bucket.bucket !== floor
       ? { ...bucket, bucket: floor, bucketStatus: 'clamp:safety-floor' } : bucket;
   });
+  const coverage = skipped.size > 0
+    ? { asked: built.findings.length - skipped.size, total: built.findings.length,
+        skippedFindingIds: [...skipped], reason: 'batch-cap', complete: false }
+    : null;
   const modelVerdict = folded.verdict;
   // W3-RV1: the batch may be display-truncated at MAX_FINDINGS — the model
   // verdict was computed on `built.findings` only, so when truncation
@@ -433,8 +456,10 @@ function foldBatchResult(result, built, mode, stage) {
   // every transport/gateway class surfaces as 'unavailable' — the fallback
   // code carries the finer-grained reason for receipts.
   const PARSE_CLASSES = new Set(['accepted', 'partial', 'invalid', 'abstained']);
-  const outcomeClass = PARSE_CLASSES.has(folded.status) ? folded.status : 'unavailable';
+  let outcomeClass = PARSE_CLASSES.has(folded.status) ? folded.status : 'unavailable';
+  if (coverage && outcomeClass === 'accepted') outcomeClass = 'partial';
   return emitVerdict({
+    coverage,
     mode,
     stage,
     outcomeClass,
@@ -460,7 +485,11 @@ function foldBatchResult(result, built, mode, stage) {
  */
 export async function runReviewVerdict({ findings, mode = 'solo', config,
   projectRoot, homeDir, env, transport } = {}) {
-  const built = buildReviewVerdictBatch({ findings, mode });
+  const capValue = config?.decisionPlane?.maxBatchQuestions;
+  const built = buildReviewVerdictBatch({
+    findings, mode,
+    maxQuestions: Number.isInteger(capValue) && capValue > 0 ? capValue : 8,
+  });
   const normalizedMode = mode === 'panel' ? 'panel' : 'solo';
   const stage = resolveReviewStage(config);
 
