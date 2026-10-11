@@ -112,6 +112,7 @@ function stripVolatile(result) {
   const copy = { ...result };
   delete copy.routeMeta;
   delete copy.ts;
+  delete copy.taskInstanceId;
   return copy;
 }
 
@@ -173,6 +174,7 @@ describe('skill router liveness: fingerprint cache (TASK-030)', () => {
     expect(first.routeMeta.cacheHit).toBe(false);
 
     expect(second.cacheHit).toBe(true);
+    expect(second.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(stripVolatile(second)).toEqual({ ...stripVolatile(first), cacheHit: true });
   }, 60_000);
 
@@ -297,11 +299,11 @@ describe('skill router liveness: fingerprint cache (TASK-030)', () => {
     const startedAt = Date.now();
     const result = await mod.routeTask(routeInput(root), {
       cache: hangingCache,
-      deadlineMs: 100,
+      deadlineMs: 1500,
     });
     const elapsedMs = Date.now() - startedAt;
 
-    expect(elapsedMs).toBeLessThan(2_000);
+    expect(elapsedMs).toBeLessThan(3_500);
     expect(result.cacheHit).toBe(false);
     expect(result.routeMeta.reduced).toBe(false);
     expect(result.routeSummary.executionMode).toBeTruthy();

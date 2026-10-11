@@ -288,6 +288,9 @@ describe('TASK-007: execution-ledger resumable-run journal event', () => {
 
   it('journals a resumable-run event under lock timeout and reconciles it on the next lock', async () => {
     const sessionId = 'sess-run-journal';
+    await fs.mkdir(path.join(workRoot, '.claude/ukit'), { recursive: true });
+    await fs.writeFile(path.join(workRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({ sessionId, requestKey: 'run-request', taskInstanceId: 'run-instance' }));
     const ledgerFile = ledgerFileFor(sessionId);
     await fs.mkdir(path.dirname(ledgerFile), { recursive: true });
     await holdLock(ledgerFile);

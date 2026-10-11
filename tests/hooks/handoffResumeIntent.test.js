@@ -29,7 +29,7 @@ beforeEach(() => {
   hookPath = path.join(sandbox, '.claude', 'hooks', 'handoff-resume.sh');
   fs.copyFileSync(TEMPLATE_HOOK, hookPath);
   // The hook imports the shared classifier and (for the ordinary lane) the ledger.
-  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'async-lock.mjs']) {
+  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'async-lock.mjs']) {
     fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
   }
 });

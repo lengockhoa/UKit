@@ -106,7 +106,7 @@ afterEach(() => {
 
 async function installRuntime() {
   await fsp.mkdir(path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
-  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'async-lock.mjs']) {
+  for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'async-lock.mjs']) {
     fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
   }
 }

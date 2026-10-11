@@ -1,3 +1,4 @@
+import { classifyTaskSemantics, applyTaskSemantics } from '../core/executionContracts.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
@@ -669,10 +670,11 @@ export function buildRouteSummary({
     executionScores,
     executionCandidates,
   });
-  const executionContract = buildExecutionContract(executionMode);
+  const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const completionState = buildCompletionState({
     executionMode,
+    executionContract,
     verificationRecommendation,
   });
   const continuationState = buildContinuationState({

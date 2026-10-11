@@ -73,6 +73,7 @@ beforeEach(() => {
   realRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-ledger-'));
   fs.mkdirSync(path.join(realRoot, 'runtime'), { recursive: true });
   fs.copyFileSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
+  for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(realRoot, 'runtime', dep));
   // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
     path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
@@ -1516,6 +1517,8 @@ describe('verification-loop blocker', () => {
 
 describe('ledger lock waits stay under the hook child budget', () => {
   it('journals evidence fail-closed inside 4s when the lock is held, then reconciles on the next acquired lock', async () => {
+    fs.writeFileSync(path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({ ...ROUTE_STATE, sessionId: 'sess-lock', taskInstanceId: 'lock-instance' }));
     const ledgerFile = path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-lock.json');
     fs.mkdirSync(path.dirname(ledgerFile), { recursive: true });
     // Simulate a live holder: a fresh lock directory that is far from stale.
@@ -1948,6 +1951,7 @@ describe('resume intent identity', () => {
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
       fs.copyFileSync(
         path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),
@@ -1990,6 +1994,7 @@ describe('resume intent identity', () => {
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
       fs.copyFileSync(
         path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),

@@ -5697,7 +5697,7 @@ export async function getIndexArtifactGeneratedAt() {
     expect(await fs.readFile(writeCountPath, 'utf8')).toBe('1');
   });
 
-  it('does not rewrite shared routed state on an immediate same-request route-task reuse', async () => {
+  it('reuses route policy while persisting a fresh task identity on an identical new request', async () => {
     await runInstallPipeline({
       packageVersion: '0.1.0-test',
       pathConfig: pathConfig(),
@@ -5809,9 +5809,13 @@ export async function getIndexArtifactGeneratedAt() {
     };
 
     await execFileAsync('node', routeArgs, { cwd: tmpDir, env });
+    const first = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
     await execFileAsync('node', routeArgs, { cwd: tmpDir, env });
+    const second = JSON.parse(await fs.readFile(path.join(tmpDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
 
-    expect(await fs.readFile(writeCountPath, 'utf8')).toBe('1');
+    expect(await fs.readFile(writeCountPath, 'utf8')).toBe('2');
+    expect(second.taskInstanceId).not.toBe(first.taskInstanceId);
+    expect(second.routeSummary).toEqual(first.routeSummary);
   });
 
   it('seeds resolve-context and verify-context helper caches from a fresh route-task computation', async () => {

@@ -68,9 +68,7 @@ async function releaseDelegatedClaims(payload, projectRoot) {
 async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
   const payload = parsePayload(rawInput) ?? {};
   await releaseDelegatedClaims(payload, projectRoot);
-  // A failed delegation never reaches PostToolUse; the claim is already handed back above and
-  // there is no successful receipt to record.
-  if (payload.hook_event_name === 'PostToolUseFailure') return { code: 0, stdout: '', stderr: '' };
+  // Failed native invocations retain their real identity and never mint success evidence.
   const ledgerPath = env.UKIT_EXECUTION_LEDGER_PATH || DEFAULT_LEDGER_PATH;
   let ledger;
   try {

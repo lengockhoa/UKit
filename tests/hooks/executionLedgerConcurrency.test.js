@@ -88,6 +88,7 @@ function releaseLock(ledgerFile) {
 }
 
 function record(sessionId, toolName, toolInput, toolUseId, toolOutput = { output: 'ok' }) {
+  fs.writeFileSync(routeStatePath(), JSON.stringify({ ...ROUTE_STATE, sessionId }));
   return recordExecutionReceipt({
     projectRoot: realRoot,
     payload: {

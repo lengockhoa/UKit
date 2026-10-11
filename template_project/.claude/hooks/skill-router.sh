@@ -1790,6 +1790,39 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return null;
   }
 
+
+// Task semantics are independent of source execution strategy and observed progress.
+function classifyTaskSemantics({ promptText = '', targetFile = '' } = {}) {
+  const text = String(promptText).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+  const clauses = text.split(/\s*(?:[;\n]|\band\b|\bthen\b|\bva\b)\s*/);
+  const actionable = clauses.map((clause) => clause.split(/\bwithout\b/)[0]).filter((clause) => !/\b(?:do not|don't|never|khong|dung)\b/.test(clause)
+    && !/^\s*(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(clause));
+  const sourceOrder = actionable.some((clause) => /\b(?:implement|fix|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause)
+    && /\b(?:source|code|logic|scheduler|implementation|ma nguon)\b|\.[cm]?[jt]sx?\b/.test(clause));
+  const operation = actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy|ensure|dam bao)\b/.test(clause)
+    && /\bcron\b|scheduled\s+(?:cron\s+)?(?:task|job)|tac vu\s+(?:cron|dinh ky)/.test(clause));
+  const config = actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh)\b/.test(clause));
+  const repository = Boolean(targetFile) || /[\w.-]+\.(?:json|ya?ml|toml|ini)\b/.test(text);
+  const readOnly = /\b(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(text)
+    && !sourceOrder && !operation && !config;
+  const taskKind = operation ? (sourceOrder ? 'MIXED' : 'OPERATIONAL')
+    : config ? 'CONFIGURATION' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
+  const id = text.match(/\b[a-f0-9]{8}(?:[a-f0-9-]{0,28})\b/)?.[0] || null;
+  return { taskKind, ...(config ? { configurationScope: repository ? 'repository' : 'external' } : {}),
+    ...(operation ? { operationGoal: { domain: 'scheduled-job', target: id, desiredState: /\b(?:delete|remove|cancel|xoa|huy|absent|removed|deleted|no longer|khong con)\b/.test(actionable.join(' ')) ? 'absent' : 'present',
+      completionSemantics: /\b(?:ensure|dam bao)\b/.test(text) ? 'ensure-state' : 'execute-and-verify' } } : {}) };
+}
+
+function applyTaskSemantics(contract, semantic) {
+  const evidence = contract?.completionEvidence || [];
+  const operationOnly = semantic.taskKind === 'OPERATIONAL'
+    || (semantic.taskKind === 'CONFIGURATION' && semantic.configurationScope === 'external');
+  return { ...(contract || {}), ...semantic,
+    completionEvidence: operationOnly ? ['operation-verification']
+      : semantic.taskKind === 'MIXED' ? [...new Set([...evidence, 'write-evidence', 'operation-verification'])]
+        : semantic.taskKind === 'READ_ONLY' ? (evidence.length === 1 && evidence[0] === 'verification-evidence' ? evidence : ['impact-evidence']) : evidence };
+}
+
   function buildRouteSummary({
     activeSkills = [],
     routingContext = {},
@@ -1830,9 +1863,10 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
       executionScores,
       executionCandidates,
     });
-    const executionContract = buildExecutionContract(executionMode);
+    const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
     const completionState = buildCompletionState({
       executionMode,
+    executionContract,
       verificationRecommendation,
     });
     const continuationState = buildContinuationState({
@@ -2698,12 +2732,12 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     };
   }
 
-  function buildCompletionState({ executionMode = null, verificationRecommendation = null } = {}) {
+  function buildCompletionState({ executionMode = null, verificationRecommendation = null, executionContract = null } = {}) {
     if (!executionMode || executionMode === 'informational') {
       return null;
     }
 
-    const contract = buildExecutionContract(executionMode);
+    const contract = executionContract || buildExecutionContract(executionMode);
     const missingEvidence = [...(contract?.completionEvidence ?? [])];
     const requiresVerification = missingEvidence.includes('verification-evidence');
     if (
@@ -3586,6 +3620,34 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   // after this one overwrites the shared file, and this session's Stop would then see a
   // foreign owner and report its route as lost. Best-effort — the shared write is authoritative.
   async function persistRouteState(text) {
+    const persisted = JSON.parse(text);
+    persisted.taskInstanceId = taskInstanceId;
+    if (continuingTask && previous.routingContext?.lastExplicitUserPromptText) {
+      persisted.routingContext ||= {};
+      persisted.routingContext.lastExplicitUserPromptText = previous.routingContext.lastExplicitUserPromptText;
+    }
+    const semantic = continuingTask && previous.routeSummary?.executionContract?.taskKind
+      ? previous.routeSummary.executionContract
+      : classifyTaskSemantics({ promptText: extractPrompt(payload) || persisted.routingContext?.lastExplicitUserPromptText, targetFile: persisted.routingContext?.targetFile });
+    const informationalTurn = !continuingTask && persisted.routingContext?.executionMode === 'informational'
+      && semantic.taskKind === 'CODE_IMPLEMENTATION';
+    if (informationalTurn) {
+      delete persisted.routeSummary;
+      delete persisted.requestKey;
+    } else if (semantic.taskKind !== 'CODE_IMPLEMENTATION' || persisted.routeSummary) {
+      persisted.routeSummary ||= { executionMode: 'local-build' };
+      persisted.routeSummary.executionContract = applyTaskSemantics(
+        persisted.routeSummary.executionContract || buildExecutionContract(persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode), semantic);
+      if (semantic.taskKind === 'OPERATIONAL' || semantic.taskKind === 'READ_ONLY'
+        || (semantic.taskKind === 'CONFIGURATION' && semantic.configurationScope === 'external')) {
+        persisted.routeSummary.completionState = buildCompletionState({
+          executionMode: persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode,
+          executionContract: persisted.routeSummary.executionContract,
+        });
+        persisted.routeSummary.continuationState = buildContinuationState({ completionState: persisted.routeSummary.completionState });
+      }
+    }
+    text = JSON.stringify(persisted);
     await writeJsonFileAtomic(statePath, text);
     if (!sessionId) return;
     try {
@@ -3602,13 +3664,19 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     } catch {}
   }
   const storedPrevious = await readJson(statePath, {});
-  // Route state is project-local, while hook ledgers are session-local. Do not let a
-  // differently-bound snapshot become the contract for a new session.
+  // The shared slot may belong to another session; recover only our owned sidecar.
+  const sidecarPrevious = sessionId && String(storedPrevious?.sessionId || '').trim() !== sessionId
+    ? await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
+    : {};
   const previous = sessionId
-    ? (storedPrevious?.sessionId && String(storedPrevious.sessionId).trim() === sessionId
-      ? storedPrevious
-      : {})
+    ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId) || {}
     : storedPrevious;
+  const continuationPrompt = /^(?:continue|resume|keep going|proceed|tiep tuc)(?:\s+(?:the task|this task|previous task))?[.!]?$/i.test(
+    extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
+  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || continuationPrompt));
+  const taskInstanceId = continuingTask
+    ? previous.taskInstanceId
+    : `task-${crypto.randomBytes(16).toString("hex")}`;
   const runtimeConfig = await loadRuntimeConfig(projectRoot);
   // BL-013: the hook/bridge payload's transcript pointer (ukit-bridge.js:217,228
   // forwards transcriptPath; Claude Code payloads carry transcript_path). The
@@ -3745,7 +3813,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     });
 
     if (
-      previous?.fingerprint === fingerprint
+      payload.tool_name && previous?.fingerprint === fingerprint
       && !previous?.routeSummary
       && Array.isArray(previous?.activeSkills)
       && previous.activeSkills.length === 0
@@ -4084,6 +4152,11 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
   });
 
   if (previous?.fingerprint === fingerprint && now - previousTs < debounceMs) {
+    await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
+      routingContext,
+      routeSummary,
+      state: { requestKey, fingerprint, source: 'skill-router' },
+    }));
     process.exit(0);
   }
 

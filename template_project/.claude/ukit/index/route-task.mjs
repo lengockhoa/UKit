@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { classifyTaskSemantics, applyTaskSemantics } from './route-resolver.mjs';
 import fs from 'node:fs/promises';
 // `fsSync` aliases the SAME fs module — used ONLY by the process.on('exit')
 // audit-sidecar fold below (event loop is gone; async cannot run) and by the
@@ -799,6 +800,7 @@ function buildRouteHotCacheState(sharedState = {}) {
   delete routingContext.lastExplicitUserPromptText;
   delete routingContext.commandText;
   delete state.sessionId;
+  delete state.taskInstanceId;
   state.routingContext = routingContext;
   return state;
 }
@@ -895,6 +897,7 @@ function buildReducedRouteState({ input, reason }) {
     source: 'task-route',
     requestKey: null,
     sessionId: input.sessionId ?? null,
+    taskInstanceId: input.taskInstanceId || undefined,
   });
 }
 
@@ -911,7 +914,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
   const absoluteRoot = path.resolve(input.rootDir ?? process.cwd());
   const budget = createRouteBudget({ signal, deadlineMs });
   const hotCache = cache ?? createDefaultRouteHotCache({ rootDir: absoluteRoot });
-  const normalizedInput = { ...input, rootDir: absoluteRoot };
+  const normalizedInput = { ...input, rootDir: absoluteRoot, taskInstanceId: input.taskInstanceId || `task-${crypto.randomBytes(16).toString('hex')}` };
   const baseMeta = {
     cacheHit: false,
     reduced: false,
@@ -929,7 +932,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
       elapsedMs: Date.now() - budget.startedAt,
       ioReads: budget.ioReads,
     };
-    return { ...state, cacheHit: routeMeta.cacheHit, routeMeta };
+    return { ...state, taskInstanceId: normalizedInput.taskInstanceId || state.taskInstanceId || `task-${crypto.randomBytes(16).toString('hex')}`, cacheHit: routeMeta.cacheHit, routeMeta };
   };
   const reduce = (reason) => finish(
     buildReducedRouteState({ input: normalizedInput, reason }),
@@ -1079,6 +1082,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     requestKey,
     indexGeneratedAtMs,
     sessionId: normalizedInput.sessionId ?? null,
+    taskInstanceId: normalizedInput.taskInstanceId || undefined,
   });
 
   // Phase 3 — store under a POST-route fingerprint so the next identical call (whose own
@@ -1126,7 +1130,12 @@ async function main() {
   const sessionId = normalizeSessionId(readFlagValue(args, '--session-id'));
   const previousStateOwnershipBlocked = hasRouteStateOwner(persistedPreviousState)
     && !isRouteStateCompatible(persistedPreviousState, sessionId);
-  const previousState = previousStateOwnershipBlocked ? {} : persistedPreviousState;
+  const sessionSidecar = previousStateOwnershipBlocked && sessionId
+    ? await readJson(path.join(rootDir, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
+    : {};
+  const previousState = previousStateOwnershipBlocked
+    ? (isRouteStateCompatible(sessionSidecar, sessionId) && sessionSidecar.sessionId === sessionId ? sessionSidecar : {})
+    : persistedPreviousState;
   const escalationConfig = await readMergedConfig(rootDir);
   const targetFile = readFlagValue(args, '--target');
   const taskType = readFlagValue(args, '--type');
@@ -1144,7 +1153,7 @@ async function main() {
   const commandNamespace = adapter === 'codex'
     ? '.codex'
     : (adapter === 'antigravity' ? '.antigravity' : '.claude');
-  const promptText = args
+  let promptText = args
     .filter((arg, index) => !isFlagOrValue(args, index))
     .join(' ')
     .trim();
@@ -1155,6 +1164,15 @@ async function main() {
     return;
   }
 
+  const continuingTask = Boolean(previousState.taskInstanceId && lastPrompt
+    && /^(?:continue|resume|keep going|proceed|tiep tuc)(?:\s+(?:the task|this task|previous task))?[.!]?$/i.test(
+      promptText.normalize('NFD').replace(/[̀-ͯ]/g, '').trim()));
+  const taskInstanceId = readFlagValue(args, '--task-instance-id')
+    || (((['skill-router', 'skill-router-provisional'].includes(previousState.source)
+      && previousState.routingContext?.lastExplicitUserPromptText === promptText) || continuingTask)
+      && previousState.taskInstanceId
+      ? previousState.taskInstanceId : `task-${crypto.randomBytes(16).toString('hex')}`);
+  if (continuingTask) promptText = lastPrompt;
   const preparedRoute = await prepareTaskRoute({
     rootDir,
     promptText,
@@ -1249,7 +1267,12 @@ async function main() {
         historySignals,
       };
     }
-    printRouteState(reusableState);
+    const sharedState = { ...reusableState, taskInstanceId, source: 'task-route', ts: Date.now() };
+    if (canPersistRouteState) {
+      try { await persistSharedRouteState(sharedStatePath, sharedState); }
+      catch (error) { console.error(`route-task: state persist degraded — ${error?.message ?? error}`); }
+    }
+    printRouteState(sharedState);
     return;
   }
 
@@ -1331,6 +1354,7 @@ async function main() {
     }
     const sharedState = {
       ...cachedRouteState,
+      taskInstanceId,
       ...(sessionId ? { sessionId } : {}),
       source: 'task-route',
       ts: Date.now(),
@@ -1391,6 +1415,7 @@ async function main() {
     requestKey,
     indexGeneratedAtMs,
     sessionId,
+    taskInstanceId,
   });
   if (canPersistRouteState) {
     // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
@@ -3775,11 +3800,12 @@ function buildRouteSummary({
     executionScores,
     executionCandidates,
   });
-  const executionContract = buildExecutionContract(executionMode);
+  const executionContract = applyTaskSemantics(buildExecutionContract(executionMode), classifyTaskSemantics({ promptText: routingContext.lastExplicitUserPromptText || routingContext.promptText, targetFile: routingContext.targetFile }));
   const continuousExecution = buildContinuousExecutionPolicy(autonomyLevel);
   const tierLane = buildTierLane({ modelTier: executionContract?.modelTier ?? null });
   const completionState = buildCompletionState({
     executionMode,
+    executionContract,
     verificationRecommendation,
   });
   const continuationState = buildContinuationState({
@@ -5417,7 +5443,7 @@ function isFlagOrValue(argv, index) {
   const arg = argv[index];
   if (!arg.startsWith('--')) {
     const prev = argv[index - 1];
-    return Boolean(prev && ['--root', '--target', '--type', '--tool-command', '--last-prompt', '--session-id', '--adapter', '--transcript'].includes(prev));
+    return Boolean(prev && ['--root', '--target', '--type', '--tool-command', '--last-prompt', '--session-id', '--task-instance-id', '--adapter', '--transcript'].includes(prev));
   }
   return true;
 }
@@ -5550,6 +5576,7 @@ function createSharedRouteState({
   source = 'task-route',
   requestKey = null,
   sessionId = null,
+  taskInstanceId = `task-${crypto.randomBytes(16).toString('hex')}`,
 }) {
   const helpers = compactHelpers({
     verificationRecommendation: route.verificationRecommendation ?? null,
@@ -5559,6 +5586,7 @@ function createSharedRouteState({
   return {
     ...(sessionId ? { sessionId } : {}),
     requestKey,
+    taskInstanceId,
     fingerprint: buildRouteStateFingerprint(route),
     ts: Date.now(),
     source,

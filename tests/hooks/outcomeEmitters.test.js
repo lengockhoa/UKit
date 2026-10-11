@@ -28,7 +28,7 @@ const RUNTIME_FILES = [
   'observability-emit.mjs',
   'sensitive-value-scanner.mjs',
   'async-lock.mjs',
-  'token-utils.mjs',
+  'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs',
   'task-watchdog.mjs',
   'stop-coordinator.mjs',
 ];

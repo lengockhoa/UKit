@@ -1,0 +1,87 @@
+// Adapter-normalized proof only; neither native output nor agent prose is evidence here.
+const MAX_OPERATIONS = 16;
+export function compactOperation(operation) {
+  if (!operation || typeof operation !== 'object' || Array.isArray(operation)) return { invalid: true };
+  const bounded = (value) => typeof value === 'string' && value.length > 0 && value.length <= 256;
+  if (!bounded(operation.domain) || !bounded(operation.scope)
+    || !['mutation', 'state'].includes(operation.role)
+    || (operation.target !== null && !bounded(operation.target))
+    || (operation.state !== undefined && !bounded(operation.state))
+    || (operation.presentTargets != null && (!Array.isArray(operation.presentTargets)
+      || operation.presentTargets.length > 256 || !operation.presentTargets.every(bounded)))) return { invalid: true };
+  return { domain: operation.domain, scope: operation.scope, role: operation.role, target: operation.target,
+    ...(operation.state !== undefined ? { state: operation.state } : {}),
+    ...(operation.presentTargets !== undefined ? { presentTargets: operation.presentTargets === null ? null : [...operation.presentTargets] } : {}),
+    complete: operation.complete === true };
+}
+export function foldOperationEvidence(bank = {}, receipt, ledger) {
+  const raw = receipt?.operation;
+  if (raw?.invalid === true) return { ...bank, overflow: true };
+  const op = raw?.presentTargets === null && receipt.success !== true
+    ? { ...raw, presentTargets: undefined } : raw;
+  if (!op || !ledger.taskInstanceId || receipt.taskInstanceId !== ledger.taskInstanceId
+    || receipt.sessionKey !== ledger.sessionKey || typeof op.domain !== 'string'
+    || typeof op.scope !== 'string' || !['mutation', 'state'].includes(op.role)) return bank;
+  const bounded = (value) => typeof value === 'string' && value.length > 0 && value.length <= 256;
+  if (!bounded(op.domain) || !bounded(op.scope)
+    || (op.target !== null && !bounded(op.target))
+    || (op.state !== undefined && !bounded(op.state))
+    || (op.presentTargets !== undefined && (!Array.isArray(op.presentTargets)
+      || op.presentTargets.length > 256 || !op.presentTargets.every(bounded)))) {
+    return { ...bank, overflow: true };
+  }
+  const key = JSON.stringify([op.domain, op.scope, op.role === 'state' ? null : op.target]);
+  if (!Object.hasOwn(bank, key) && Object.keys(bank).filter((entry) => !['overflow', 'seenToolUseIds'].includes(entry)).length >= MAX_OPERATIONS) {
+    return { ...bank, overflow: true }; // Never evict a known failure to make room for success.
+  }
+  const prior = bank[key] || {};
+  const seen = Array.isArray(bank.seenToolUseIds) ? bank.seenToolUseIds : [];
+  if (receipt.toolUseId && (seen.includes(receipt.toolUseId) || Object.values(bank).some((entry) =>
+    [entry?.mutation, entry?.state].some((proof) => proof?.toolUseId === receipt.toolUseId)))) return bank;
+  if (receipt.toolUseId && (!bounded(receipt.toolUseId) || seen.length >= 256)) return { ...bank, overflow: true };
+  const proof = { success: receipt.success === true, sequence: receipt.sequence,
+    toolUseId: receipt.toolUseId, taskInstanceId: receipt.taskInstanceId,
+    sessionKey: receipt.sessionKey, operation: {
+      domain: op.domain, scope: op.scope, role: op.role, target: op.target,
+      ...(op.state !== undefined ? { state: op.state } : {}),
+      ...(op.presentTargets !== undefined ? { presentTargets: [...op.presentTargets] } : {}),
+      complete: op.complete === true,
+    } };
+  return { ...bank, seenToolUseIds: receipt.toolUseId ? [...seen, receipt.toolUseId] : seen,
+    [key]: { ...prior, [op.role]: proof } };
+}
+
+export function operationEvidenceStatus(goal, ledger = {}) {
+  if (!goal || typeof goal.domain !== 'string' || !goal.domain || typeof goal.desiredState !== 'string'
+    || !goal.desiredState || (goal.target !== null && (typeof goal.target !== 'string' || !goal.target))
+    || !['ensure-state', 'execute-and-verify'].includes(goal.completionSemantics)) return null;
+  const incomplete = { complete: false, operationProof: null };
+  if (!ledger.taskInstanceId || !ledger.sessionKey || !goal.scope || ledger.operationBank?.overflow) return incomplete;
+  const entries = Object.values(ledger.operationBank || {});
+  const matches = (r) => r?.taskInstanceId === ledger.taskInstanceId && r.sessionKey === ledger.sessionKey
+    && r.operation?.domain === goal.domain && r.operation.scope === goal.scope;
+  const attempts = entries.map((e) => e.mutation).filter(matches);
+  const attempt = attempts.filter((r) => r.operation.target === goal.target).sort((a, b) => b.sequence - a.sequence)[0];
+  const observation = entries.map((e) => e.state).filter(matches).sort((a, b) => b.sequence - a.sequence)[0];
+  const op = observation?.operation;
+  const absent = goal.desiredState === 'absent' && Array.isArray(op?.presentTargets)
+    && op.presentTargets.every((id) => typeof id === 'string')
+    && (goal.target === null ? op.presentTargets.length === 0 : !op.presentTargets.includes(goal.target));
+  const stateMatches = op?.state === goal.desiredState
+    && (absent || (!Object.hasOwn(op || {}, 'presentTargets') && op?.target === goal.target));
+  if (!observation?.success || !observation.toolUseId || !Number.isSafeInteger(observation.sequence)
+    || op.complete !== true || !stateMatches) return incomplete;
+  if (goal.completionSemantics === 'ensure-state' && attempts.length === 0) {
+    return { complete: true, operationProof: 'desired-state-only' };
+  }
+  if (!attempt?.success || !attempt.toolUseId || !observation.toolUseId
+    || !(observation.sequence > attempt.sequence)) return incomplete;
+  return { complete: true, operationProof: 'executed-and-verified' };
+}
+
+export function operationCompletionPolicy(contract, _adapterGoal, ledger) {
+  const kind = String(contract?.taskKind || '').toUpperCase();
+  if (!['OPERATIONAL', 'MIXED', 'CONFIGURATION'].includes(kind)
+    || (kind === 'CONFIGURATION' && contract.configurationScope !== 'external')) return null;
+  return operationEvidenceStatus(contract.operationGoal, ledger) || { complete: false, operationProof: null };
+}
