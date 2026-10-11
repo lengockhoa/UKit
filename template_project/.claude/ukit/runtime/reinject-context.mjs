@@ -115,6 +115,13 @@ async function buildResumableRunLines(projectRoot, state, config) {
     if (phase) lines.push(`- Resumed run phase: ${phase}`);
     const nextAction = typeof record.nextAction === 'string' ? record.nextAction.trim() : '';
     if (nextAction) lines.push(`- Resumed next action: ${nextAction}`);
+    const plan = (Array.isArray(record.decisions) ? record.decisions : []).find((d) => d && d.type === 'decomposition');
+    if (plan && Array.isArray(plan.tasks)) {
+      lines.push(`- Resumed decomposition plan (${plan.tasks.length} steps, parent acceptance preserved): dispatch scoped subtasks, do not replan unless sources change`);
+      for (const t of plan.tasks.slice(0, 6)) {
+        lines.push(`  - ${t.id}: ${(t.files ?? []).join(', ') || 'integration'} deps=[${(t.deps ?? []).join(',')}]`);
+      }
+    }
     for (const hypothesis of (Array.isArray(record.hypotheses) ? record.hypotheses : []).slice(0, 3)) {
       const text = String(hypothesis ?? '').trim();
       if (text) lines.push(`- Resumed hypothesis: ${text}`);

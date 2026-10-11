@@ -1,5 +1,8 @@
 import { loadShippedCompactBudget } from '../core/compact/contextBudget.js';
 
+// Starting omp compaction threshold; capped by the shared auto-compact window above.
+const OMP_COMPACTION_THRESHOLD_TOKENS = 90_000;
+
 const CODEGRAPH_SECTION = `
 ## CodeGraph Integration (active)
 
@@ -76,6 +79,7 @@ export function buildTemplateVariables({ projectContext, stackContext, packageVe
     },
     omp: {
       evalApproval,
+      compactionThresholdTokens: String(Math.min(OMP_COMPACTION_THRESHOLD_TOKENS, autoCompactWindow)),
     },
     codegraphSection: withCodegraph ? CODEGRAPH_SECTION : '',
   };

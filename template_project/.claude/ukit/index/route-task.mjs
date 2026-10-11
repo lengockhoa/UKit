@@ -73,6 +73,7 @@ import {
 import { applyMeasuredTier, loadTierMap } from './tier-selection.mjs';
 import { resolvePlaybookRoute, loadRegistry, deriveRouteOrchestrationSignals } from './playbook-registry.mjs';
 import { extractHistorySignalsAsync } from './session-history-extractor.mjs';
+import { carryProgress, buildDecompositionPlan, estimateContextWindow, MIN_AUTO_SPLIT_CONFIDENCE } from '../runtime/context-budget-policy.mjs';
 import {
   applyFixLoopEscalation,
   isFixLoopEscalationDue,
@@ -1060,6 +1061,7 @@ export async function routeTask(input = {}, { signal = null, deadlineMs = null, 
     preparedRoute,
     projectVerification,
     cachedContextResult: helperCacheSnapshot.contextResult,
+    transcriptPath: normalizedInput.transcriptPath ?? process.env.UKIT_TRANSCRIPT_PATH ?? null,
     cachedVerificationPlan: helperCacheSnapshot.verificationPlan,
     useIndexedContext,
     previousContextSnapshot,
@@ -1390,6 +1392,7 @@ async function main() {
     commandNamespace,
     preparedRoute,
     projectVerification,
+    transcriptPath,
     cachedContextResult: helperCacheSnapshot.contextResult,
     cachedVerificationPlan: helperCacheSnapshot.verificationPlan,
     useIndexedContext,
@@ -2116,12 +2119,26 @@ function resumableTaskId({ sessionId = null, taskBoundary }) {
 // (hypotheses/decisions/failures) and completed receipts carry forward; a new
 // boundary starts a fresh record. The phase that just completed is appended to
 // completedBlocks when it changes.
+// The adaptive-decomposition plan rides the record as ONE `decisions` entry
+// (type 'decomposition'), replaced in place so replans never accumulate. Loop
+// state (depth/attempts/seenFingerprints) lives in it, so a re-route of the same
+// task reads it back and shouldDecompose refuses an unchanged split.
+export function findDecompositionDecision(decisions) {
+  return (Array.isArray(decisions) ? decisions : []).find((d) => d && typeof d === 'object' && d.type === 'decomposition') ?? null;
+}
+function mergeDecompositionDecision(decisions, decomposition) {
+  if (!decomposition?.decompose) return decisions;
+  const rest = decisions.filter((d) => !(d && typeof d === 'object' && d.type === 'decomposition'));
+  return [...rest, { type: 'decomposition', ...decomposition }].slice(-12);
+}
+
 function buildResumableRunRecord({
   taskId,
   taskBoundary,
   routeSummary,
   previousRecord = null,
   sourceSnapshot,
+  decomposition = null,
 }) {
   const previous = previousRecord && previousRecord.taskBoundary === taskBoundary
     ? previousRecord
@@ -2162,7 +2179,7 @@ function buildResumableRunRecord({
     },
     invariants: previous?.invariants ?? [],
     hypotheses: previous?.hypotheses ?? [],
-    decisions: previous?.decisions ?? [],
+    decisions: mergeDecompositionDecision(previous?.decisions ?? [], decomposition),
     evidenceRefs: previous?.evidenceRefs ?? [],
     escalationHistory: previous?.escalationHistory ?? [],
     unresolvedFailures: previous?.unresolvedFailures ?? [],
@@ -2186,6 +2203,7 @@ export async function emitResumableRun({
   projectVerification = null,
   signal = null,
   deadlineMs = null,
+  decomposition = null,
 } = {}) {
   const stage = resolveResumableRunStage(config);
   if (stage === 'off') return null;
@@ -2212,6 +2230,7 @@ export async function emitResumableRun({
       routeSummary,
       previousRecord,
       sourceSnapshot,
+      decomposition,
     });
     const write = await writeResumableRun(rootDir, record, {
       signal,
@@ -2251,6 +2270,63 @@ export async function emitResumableRun({
   }
 }
 
+// Runtime caller of the decomposition policy. Context size = newest provider usage in the
+// transcript tail (high confidence); bytes/4 is only a LOW-confidence fallback that never
+// auto-splits (no LLM, no tokenizer). Runs only when the stage is on and a transcript
+// pointer exists; returns null otherwise. Pricing metadata comes from
+// config.contextBudget.pricing when present — without it the 100K boundary is still
+// used as the planning threshold (shouldDecompose default) but nothing is claimed
+// about billing. Never throws.
+export async function planAdaptiveDecomposition({ rootDir, config, routeSummary, routingContext, contextRecommendation, transcriptPath, sessionId }) {
+  try {
+    if (resolveResumableRunStage(config) === 'off' || routingContext?.greetingFastPath || !transcriptPath) return null;
+    const st = await fs.stat(transcriptPath).catch(() => null);
+    if (!st?.isFile()) return null;
+    const preview = contextRecommendation?.preview ?? contextRecommendation ?? {};
+    const primaryTargets = (preview.primaryTargets ?? []).filter((f) => typeof f === 'string').slice(0, 24);
+    const relatedTests = (preview.relatedTests ?? []).filter((f) => typeof f === 'string').slice(0, 24);
+    const fileTokens = {};
+    for (const f of [...primaryTargets, ...relatedTests]) {
+      const fst = await fs.stat(path.resolve(rootDir, f)).catch(() => null);
+      if (fst?.isFile()) fileTokens[f] = Math.ceil(fst.size / 4);
+    }
+    let tailLines = [];
+    try {
+      const fh = await fs.open(transcriptPath, 'r');
+      try {
+        const len = Math.min(st.size, 512 * 1024);
+        const buf = Buffer.alloc(len);
+        await fh.read(buf, 0, len, st.size - len);
+        tailLines = buf.toString('utf8').split('\n').filter(Boolean).slice(-200);
+      } finally { await fh.close(); }
+    } catch { /* fall back to the byte estimate */ }
+    const estimate = estimateContextWindow({ tailLines, transcriptBytes: st.size });
+    const taskBoundary = resumableTaskBoundary(routingContext);
+    const taskId = resumableTaskId({ sessionId, taskBoundary });
+    const resumed = await readResumableRun(rootDir, { taskId, taskBoundary });
+    const previous = findDecompositionDecision(resumed.record?.decisions);
+    const sharedFiles = new Set(primaryTargets).size < primaryTargets.length;
+    const plan = buildDecompositionPlan({
+      parentId: taskId,
+      goal: String(routingContext?.lastExplicitUserPromptText ?? routingContext?.promptText ?? '').slice(0, 200),
+      contextTokens: MIN_AUTO_SPLIT_CONFIDENCE.has(estimate.confidence) ? estimate.tokens : null,
+      primaryTargets,
+      relatedTests,
+      fileTokens,
+      acceptance: routeSummary?.executionContract?.completionEvidence ?? [],
+      coupled: sharedFiles || primaryTargets.length < 2,
+      pricing: config?.contextBudget?.pricing ?? null,
+      previous,
+    });
+    if (!plan.decompose && plan.reason === 'unknown-size') {
+      return { ...plan, reason: `low-confidence-estimate:${estimate.source}`, estimatedTokens: estimate.tokens };
+    }
+    return carryProgress(previous, { ...plan, estimateSource: estimate.source, estimateConfidence: estimate.confidence });
+  } catch {
+    return null;
+  }
+}
+
 async function finalizeTaskRoute({
   rootDir = process.cwd(),
   commandNamespace = '.claude',
@@ -2275,6 +2351,7 @@ async function finalizeTaskRoute({
   // BL-013: precomputed bounded history struct from the caller's transcript
   // extraction — merged into the route record additively + decisions.tsv.
   historySignals = null,
+  transcriptPath = null,
 } = {}) {
   const absoluteRoot = path.resolve(rootDir);
   const activeSkills = preparedRoute?.activeSkills ?? [];
@@ -2537,7 +2614,20 @@ async function finalizeTaskRoute({
   // persisted/updated under .ukit/storage/runs/ and a bounded pointer lands on
   // the execution ledger. The pointer rides routeSummary.resumableRun so the
   // shared route state carries the taskId reinject-context resumes from.
+  const decomposition = await planAdaptiveDecomposition({
+    rootDir: absoluteRoot,
+    config: escalationConfig,
+    routeSummary,
+    routingContext,
+    contextRecommendation,
+    transcriptPath,
+    sessionId,
+  });
+  if (decomposition?.decompose) {
+    routeSummary.decompositionPlan = decomposition;
+  }
   const resumableRun = await emitResumableRun({
+    decomposition,
     rootDir: absoluteRoot,
     config: escalationConfig,
     routeSummary,
@@ -2593,6 +2683,12 @@ function printRouteState(state) {
     );
   }
   console.log(`summary: ${compactSummary}`);
+  const plan = state.routeSummary?.decompositionPlan;
+  if (plan?.decompose) {
+    console.log(`plan: decomposed into ${plan.tasks.length} steps (est ${plan.estimatedTokens} tok, savings ${plan.costs?.savingsRatio}) — dispatch each scoped subtask to a subagent with only its files + handoff, then integrate`);
+    const doneIds = new Set(plan.done ?? []);
+    for (const t of plan.tasks) console.log(`  - ${t.id}: ${t.files.join(', ') || 'integration'} deps=[${t.deps.join(',')}]${doneIds.has(t.id) ? ' DONE' : ''} — start the Agent prompt with "[ukit-subtask ${t.id}]"`);
+  }
   if (state.routeSummary?.executionContract?.modelTier) {
     console.log(`modelTier: ${state.routeSummary.executionContract.modelTier}`);
   }

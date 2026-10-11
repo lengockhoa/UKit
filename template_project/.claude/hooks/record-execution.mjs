@@ -53,6 +53,15 @@ async function releaseDelegatedClaims(payload, projectRoot) {
       await mod.renewSessionClaims(projectRoot, String(payload.session_id));
     }
     if (payload.tool_name !== 'Agent' && payload.tool_name !== 'Task') return;
+    try {
+      const dispatch = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'plan-dispatch.mjs')).href);
+      const subtaskId = dispatch.subtaskIdFromInput(payload.tool_input);
+      if (subtaskId) {
+        const r = payload.tool_response ?? payload.tool_output ?? payload.tool_result ?? {};
+        const failed = [payload.is_error, r?.is_error, r?.isError, payload.tool_response?.isError].some((v) => v === true);
+        await dispatch.completeSubtask(projectRoot, subtaskId, { success: !failed });
+      }
+    } catch { /* advisory */ }
     const owner = mod.delegatedClaimOwner(payload);
     if (!owner) return;
     for (const { taskId } of mod.delegatedClaimTargets(payload.tool_input)) {

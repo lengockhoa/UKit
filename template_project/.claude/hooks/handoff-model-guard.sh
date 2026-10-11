@@ -135,6 +135,12 @@ if printf '%s' "$INPUT" | grep -qE '"tool_name"[[:space:]]*:[[:space:]]*"(Agent|
   && printf '%s' "$INPUT" | grep -qE 'TASK-([Cc][0-9]+-)?[0-9]+'; then
   TASK_CLAIM_RUN=1
 fi
+# Adaptive task-graph pre-filter: a delegation tagged [ukit-subtask <id>] needs the dependency gate.
+SUBTASK_RUN=0
+if printf '%s' "$INPUT" | grep -qE '"tool_name"[[:space:]]*:[[:space:]]*"(Agent|Task)"' \
+  && printf '%s' "$INPUT" | grep -qF '[ukit-subtask '; then
+  SUBTASK_RUN=1
+fi
 # Main-agent ownership pre-filter: a source Edit/Write only needs the node gate while a
 # handoff-fullstack run sits in an implement phase (cheap RUN.md grep, no node spawn otherwise).
 MAIN_OWNER_RUN=0
@@ -142,11 +148,11 @@ if printf '%s' "$INPUT" | grep -qE '"tool_name"[[:space:]]*:[[:space:]]*"(Edit|W
   && grep -qE '^Phase:[[:space:]]*I[1-4]\b' "$PROJECT_ROOT/docs/AI_HANDOFF/RUN.md" 2>/dev/null; then
   MAIN_OWNER_RUN=1
 fi
-if [ "$CREATE_SCOPE_RUN" != 1 ] && [ "$TASK_CLAIM_RUN" != 1 ] && [ "$MAIN_OWNER_RUN" != 1 ] && ! printf '%s' "$INPUT" | grep -qE 'AI_HANDOFF|git[[:space:]]+push'; then
+if [ "$CREATE_SCOPE_RUN" != 1 ] && [ "$TASK_CLAIM_RUN" != 1 ] && [ "$SUBTASK_RUN" != 1 ] && [ "$MAIN_OWNER_RUN" != 1 ] && ! printf '%s' "$INPUT" | grep -qE 'AI_HANDOFF|git[[:space:]]+push'; then
   exit 0
 fi
 
-INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" CREATE_SCOPE_RUN="$CREATE_SCOPE_RUN" TASK_CLAIM_RUN="$TASK_CLAIM_RUN" HOOK_DIR="$SCRIPT_DIR" node <<'NODE'
+INPUT_FILE="$UKIT_INPUT_FILE" PROJECT_ROOT="$PROJECT_ROOT" CREATE_SCOPE_RUN="$CREATE_SCOPE_RUN" TASK_CLAIM_RUN="$TASK_CLAIM_RUN" SUBTASK_RUN="$SUBTASK_RUN" HOOK_DIR="$SCRIPT_DIR" node <<'NODE'
 const HOOK_DEADLINE_MS = Number.parseInt(process.env.UKIT_HOOK_DEADLINE_MS || '', 10) || 3000;
 // SPEC §8: a timed-out gate silently passes work it never evaluated — announce the
 // degrade (fail-open posture kept: still exit 0).
@@ -792,6 +798,35 @@ async function taskClaimGate() {
   }
 }
 await taskClaimGate();
+
+// Adaptive-decomposition task graph: a delegation tagged `[ukit-subtask <id>]` is dispatched only
+// when its dependencies are done and it is neither running nor already done (resume never
+// re-dispatches finished work). Untagged delegations and IO trouble pass through untouched.
+async function subtaskGate() {
+  if (process.env.SUBTASK_RUN !== '1' || toolName !== 'Agent' && toolName !== 'Task') return;
+  try {
+    const dispatch = await import(require('url').pathToFileURL(path.resolve(process.env.HOOK_DIR || '.', '../ukit/runtime/plan-dispatch.mjs')).href);
+    const subtaskId = dispatch.subtaskIdFromInput(input);
+    if (!subtaskId) return;
+    const verdict = await dispatch.dispatchSubtask(projectRoot, subtaskId, input);
+    if (verdict.ok) {
+      const b = verdict.budget;
+      if (b && (b.status === 'over-soft-budget' || b.status === 'over-cost-boundary')) {
+        process.on('exit', (code) => {
+          if (code !== 0) return;
+          try { fs.writeSync(1, `${JSON.stringify({ systemMessage: `UKit: subtask ${subtaskId} scoped context (over the ${b.role} soft budget of ${b.softBudget} tokens) — consider splitting it further. Advisory only; dispatch proceeds.` })}\n`); } catch {}
+        });
+      }
+      return;
+    }
+    const why = verdict.reason === 'deps-pending' ? `dependencies not done yet: ${(verdict.missing || []).join(', ')}`
+      : verdict.reason === 'already-done' ? 'it is already done (resume never re-dispatches completed subtasks)'
+        : verdict.reason === 'already-running' ? 'it is already running'
+          : verdict.reason;
+    block(`Subtask ${subtaskId} not dispatched: ${why}. Dispatch the ready subtasks first (see the route "plan:" lines); integrate last.`);
+  } catch { /* fail-open on IO trouble */ }
+}
+await subtaskGate();
 
 // Main-agent task ownership. handoff-fullstack contracts implementation to claim-bearing
 // executor subagents ("Do NOT implement the tasks yourself in the current session"). The

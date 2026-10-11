@@ -68,6 +68,7 @@ export async function writeInstallMetadata({
   projectRoot,
   managedRelativePaths = null,
   retainedManagedRelativePaths = [],
+  ompConfigOwnership = null,
   lockStaleMs,
   lockMaxWaitMs,
 }) {
@@ -133,6 +134,10 @@ export async function writeInstallMetadata({
       summary,
       files: allFiles,
     };
+    // Ownership record for .omp/config.yml (what UKit installed vs what was there
+    // before) — lets uninstall revert only UKit's changes. Kept across runs.
+    const ownership = ompConfigOwnership ?? (previousData?.tool === 'ukit' ? previousData.ompConfigOwnership : null);
+    if (ownership) metadata.ompConfigOwnership = ownership;
 
     await ensureDir(path.dirname(installMetaPath));
     await writeJson(installMetaPath, metadata);

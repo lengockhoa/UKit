@@ -418,6 +418,17 @@ entries:
     validation: [none]
     archive_policy: immutable
     notes: C99 measurement-only sub-agent cost audit snapshot; registered in 3.4.25 (was unclassified on 3.4.24)
+  - id: docs-analysis-context-threshold-simulation
+    path: docs/analysis/CONTEXT-THRESHOLD-SIMULATION.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/CONTEXT-THRESHOLD-SIMULATION.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: Corrected compaction-threshold simulation (observed vs hypothetical, LIMITED validity)
   - id: docs-analysis-handoff-root-cause-audit
     path: docs/analysis/HANDOFF-ROOT-CAUSE-AUDIT.md
     class: archive

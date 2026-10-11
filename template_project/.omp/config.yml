@@ -124,18 +124,34 @@ bash:
 memory:
   backend: off
 
-# Auto-compact must trigger BEFORE context-hardcap-gate.sh starts blocking tool
-# calls (compact.hardCapTokens, default 500000). Rendered at install time from the
-# same derived number as env.CLAUDE_CODE_AUTO_COMPACT_WINDOW in
-# template_project/.claude/settings.json (70% of hardCapTokens), so omp and Claude Code
-# cannot drift apart and retuning both is a single edit to
-# template_project/ukit/storage/config.json.
-#
-# Key VERIFIED against omp v17.4.2 (2026-08-22): `compaction.thresholdTokens` is a
-# fixed token limit for context maintenance and overrides the percentage threshold
-# when set; omp's own default is -1 ("use compaction.thresholdPercent"). The key this
-# file shipped with in 2.2.1 — `compact.autoCompactWindow` — was a plan-time guess and
-# omp rejects it outright (`omp config get compact.autoCompactWindow` → "Unknown
-# setting"), so auto-compact never moved off omp's default. See PLAN.md §3 D13.
+# omp-side auto-compaction, project-scoped (omp reads <project>/.omp/config.yml and it
+# takes precedence over ~/.omp/agent/config.yml, which UKit never touches).
+# Keys VERIFIED against omp v18.8.9 (`omp config get compaction.<key>`):
+# thresholdTokens is a fixed token limit that overrides thresholdPercent when > 0
+# (omp default -1).
+# thresholdTokens = min(90000, Claude Code auto-compact window), so a small-context
+# budget is never exceeded by the omp threshold. Starting default, not a hard limit:
+# edit any value here and `ukit update` keeps it. The legacy shipped 350000 is migrated
+# only when UKit's install ledger proves UKit wrote it; `ukit uninstall` reverts just
+# UKit's own additions and keeps your edits. Auto-compact must still trigger BEFORE
+# context-hardcap-gate blocks tool calls.
 compaction:
-  thresholdTokens: {{compact.autoCompactWindow}}
+  enabled: true
+  thresholdTokens: {{omp.compactionThresholdTokens}}
+  midTurnEnabled: true
+  keepRecentTokens: 20000
+
+# Per-agent native compaction thresholds (omp v18.8.9 `task.agentCompactionThresholdOverrides`,
+# keyed by agent name, positive integer tokens). SOFT targets for scoped subagent context:
+# omp compacts the agent's session when it grows past the value — this is NOT a request
+# hard cap (one step can still jump past it). Per-key merge: any agent key you set stays;
+# your other `task:` settings are never touched; `ukit uninstall` removes only these keys
+# when they still carry the shipped value.
+task:
+  agentCompactionThresholdOverrides:
+    feature-implementer: 80000
+    bug-debugger: 80000
+    code-reviewer: 80000
+    handoff-planner: 60000
+    ukit-small-task-maintainer: 40000
+    ukit-vision-analyst: 40000

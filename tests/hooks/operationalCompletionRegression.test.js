@@ -7,6 +7,7 @@ import { recordExecutionReceipt, recordLedgerEvent, readExecutionLedger, evaluat
 import { runHook as recordHook } from '../../template_project/.claude/hooks/record-execution.mjs';
 import { foldOperationEvidence } from '../../template_project/.claude/ukit/runtime/operation-evidence.mjs';
 import { applyLoopBreak } from '../../template_project/.claude/ukit/runtime/loop-state.mjs';
+import { classifyTaskSemantics } from '../../template_project/.claude/ukit/index/route-resolver.mjs';
 import { runHook as securityHook } from '../../template_project/.claude/hooks/sensitive-data-guard.mjs';
 
 let root;
@@ -211,10 +212,92 @@ describe('verification workspace currency', () => {
     await record('Bash', { command: 'yarn test' }, { exitCode: 0, output: 'passed' });
     expect(verdictCurrent((await readExecutionLedger(root, payload)).verdict, { cwd: root }).current).toBe(true);
   });
+  it('REG-GATE-1: bookkeeping docs edited after verification do not stale it; source edits still do, with the real cause', async () => {
+    git('init'); git('config', 'user.name', 'Regression'); git('config', 'user.email', 'test@example.invalid');
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 1;\n');
+    fs.writeFileSync(path.join(root, 'docs', 'WORKLOG.md'), '# log\n');
+    fs.writeFileSync(path.join(root, 'docs', 'GUIDE.md'), '# guide\n');
+    git('add', '.'); git('commit', '-m', 'baseline');
+    await record('Bash', { command: 'yarn test' }, { exitCode: 0, output: 'passed' });
+    const { verdict } = await readExecutionLedger(root, payload);
+    expect(verdictCurrent(verdict, { cwd: root }).current).toBe(true);
+    // Living-status bookkeeping (required by project rules after work) is not a test input.
+    fs.appendFileSync(path.join(root, 'docs', 'WORKLOG.md'), '- done\n');
+    expect(verdictCurrent(verdict, { cwd: root }).current).toBe(true);
+    // Any other doc stays fingerprinted (conservative), and names the real cause.
+    fs.appendFileSync(path.join(root, 'docs', 'GUIDE.md'), 'more\n');
+    const other = verdictCurrent(verdict, { cwd: root });
+    expect(other).toMatchObject({ current: false, reason: 'workspace-changed' });
+    fs.writeFileSync(path.join(root, 'docs', 'GUIDE.md'), '# guide\n');
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 2;\n');
+    expect(verdictCurrent(verdict, { cwd: root })).toMatchObject({ current: false, reason: 'workspace-changed' });
+  });
+  it('REG-GATE-2: verdict stores the full HEAD sha and unchanged HEAD is never reported as head-moved', async () => {
+    git('init'); git('config', 'user.name', 'Regression'); git('config', 'user.email', 'test@example.invalid');
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 1;\n');
+    git('add', '.'); git('commit', '-m', 'baseline');
+    await record('Bash', { command: 'yarn test' }, { exitCode: 0, output: 'passed' });
+    const { verdict } = await readExecutionLedger(root, payload);
+    expect(verdict.headSha).toMatch(/^[0-9a-f]{40}$/);
+    for (let i = 0; i < 3; i += 1) {
+      expect(verdictCurrent(verdict, { cwd: root })).toMatchObject({ status: 'current', current: true });
+    }
+  });
+  it('REG-GATE-3: concurrent sessions keep separate verdicts; one session cannot overwrite or satisfy the other', async () => {
+    git('init'); git('config', 'user.name', 'Regression'); git('config', 'user.email', 'test@example.invalid');
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 1;\n');
+    git('add', '.'); git('commit', '-m', 'baseline');
+    await Promise.all([
+      record('Bash', { command: 'yarn test' }, { exitCode: 0, output: 'passed' }),
+      record('Bash', { command: 'yarn test' }, { exitCode: 1, output: 'failed' }, { session_id: 'other-session' }),
+    ]);
+    const mine = await readExecutionLedger(root, payload);
+    const theirs = await readExecutionLedger(root, { session_id: 'other-session' });
+    expect(mine.verdict.kind).not.toBe('failed');
+    expect(theirs.verdict.kind).toBe('failed');
+    expect(verdictCurrent(mine.verdict, { cwd: root }).current).toBe(true);
+  });
+  it('REG-GATE-4: read-only continuation on an unchanged snapshot keeps the verdict current without any write', async () => {
+    git('init'); git('config', 'user.name', 'Regression'); git('config', 'user.email', 'test@example.invalid');
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 1;\n');
+    git('add', '.'); git('commit', '-m', 'baseline');
+    await record('Bash', { command: 'yarn test' }, { exitCode: 0, output: 'passed' });
+    await record('Read', { file_path: path.join(root, 'source.js') }, 'export const value = 1;');
+    await record('Grep', { pattern: 'value' }, 'source.js');
+    const ledger = await readExecutionLedger(root, payload);
+    expect(ledger.writeAttempted).toBe(false);
+    expect(verdictCurrent(ledger.verdict, { cwd: root })).toMatchObject({ current: true });
+    // a real source change after the read-only turn still invalidates (no bypass)
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 2;\n');
+    expect(verdictCurrent(ledger.verdict, { cwd: root }).current).toBe(false);
+  });
   it('REG-015/016: masked pipeline and actual test failures never mint a passing verdict', async () => {
     await record('Bash', { command: 'yarn test | grep PASS' }, { exitCode: 0 });
     expect((await readExecutionLedger(root, payload)).verdict.kind).toBe('failed');
     await record('Bash', { command: 'yarn test' }, { exitCode: 1 });
     expect((await readExecutionLedger(root, payload)).verdict.kind).toBe('failed');
+  });
+});
+
+describe('task classification: mentions are not operations (REG-CLS)', () => {
+  it.each([
+    'Implement the dispatcher; ensure the cron wakeup scheduler stays working',
+    'Fix the code that cancels a scheduled job in scheduler.js',
+    'Completion Gate phân loại coding task thành operational. Agent đã chạy CronList, nhận No scheduled jobs. Sửa root cause, không tạo fake writes.',
+  ])('code task stays CODE_IMPLEMENTATION: %s', (promptText) => {
+    expect(classifyTaskSemantics({ promptText }).taskKind).toBe('CODE_IMPLEMENTATION');
+  });
+  it('a concrete cron mutation stays operational, and mixed with a source edit stays fail-closed MIXED', () => {
+    expect(classifyTaskSemantics({ promptText: 'Cancel scheduled cron abcd1234. Do not modify source code or Git.' }).taskKind).toBe('OPERATIONAL');
+    expect(classifyTaskSemantics({ promptText: 'Cancel scheduled cron abcd1234. Also update scheduler.js.' }).taskKind).toBe('MIXED');
+  });
+
+  it('REG-CLS: a config-lifecycle TEST mention inside a coding task is not a CONFIGURATION/operation task', async () => {
+    const { classifyTaskSemantics } = await import('../../template_project/.claude/ukit/index/route-resolver.mjs');
+    const prompt = 'Implement the dispatcher executor.\n\nFinal tests: targeted tests, OMP config lifecycle tests, role-based enforcement tests.\nNo commit.';
+    expect(classifyTaskSemantics({ promptText: prompt }).taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(classifyTaskSemantics({ promptText: 'Audit the module, read the logs, then implement the fix and update the dispatcher' }).taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(classifyTaskSemantics({ promptText: 'Set runtime configuration toggle to false' })).toMatchObject({ taskKind: 'CONFIGURATION' });
   });
 });

@@ -432,7 +432,14 @@ export async function runInstallPipeline({
     });
   }
 
-  const diffResults = await diffInstallPlan(plan);
+  // Ownership proof for .omp/config.yml: the ledger record, or — for installs that
+  // predate it — a synthetic proof that UKit shipped the legacy 350000 default
+  // (only when UKit tracked the file). Never touches the user's other values.
+  const trackedOmpConfig = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
+    .some((e) => (typeof e === 'string' ? e : e?.p) === '.omp/config.yml');
+  const ompOwnership = installMetaData?.ompConfigOwnership
+    ?? (trackedOmpConfig ? { originalText: null, installedText: 'compaction:\n  thresholdTokens: 350000\n' } : null);
+  const diffResults = await diffInstallPlan(plan, { ompOwnership });
   const plannedSummary = summarizeDiff(diffResults);
 
   if (!dryRun) {
@@ -440,6 +447,22 @@ export async function runInstallPipeline({
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
     });
+
+    for (const entry of diffResults) {
+      const parseError = entry?.migrationReport?.parseError;
+      if (!parseError || !/\.omp\/config\.yml$/.test(String(entry.targetPath).replace(/\\/g, '/'))) continue;
+      console.warn(`[UKit] Warning: .omp/config.yml was left untouched (cannot merge: ${parseError}). Fix the YAML and rerun \`ukit install\` to apply UKit's OMP settings.`);
+    }
+
+    let ompConfigOwnership = null;
+    for (const entry of diffResults) {
+      if (!entry.ompOwnership) continue;
+      if (entry.ompOwnershipWarning) console.warn(`[UKit] .omp/config.yml: ${entry.ompOwnershipWarning}`);
+      if (entry.action === 'create' || entry.action === 'update' || entry.action === 'unchanged') {
+        const written = writes.some((w) => w.targetPath === entry.targetPath);
+        if (written || entry.action === 'unchanged') ompConfigOwnership = entry.ompOwnership;
+      }
+    }
 
     // SPEC §7 step 9: surface the .omp/config.yml unattended migration result.
     for (const entry of diffResults) {
@@ -522,6 +545,7 @@ export async function runInstallPipeline({
       projectRoot: pathConfig.projectRoot,
       managedRelativePaths: [...trackedManagedRelativePaths],
       retainedManagedRelativePaths,
+      ompConfigOwnership,
     });
 
     // 3.3.0: hooks spawn the CLI (episodes, self-improve) from a GUI-launched

@@ -21,6 +21,8 @@ function emptyReport() {
     coercedPromptPatterns: [],
     preservedModelRoles: false,
     addedModelRoleKeys: [],
+    preservedCompactionKeys: [],
+    migratedCompactionKeys: [],
     preservedTopLevelKeys: [],
     preservedPatterns: [],
     // TASK-002 / FR-002 — every `{{token}}` left in the merged output. A token
@@ -200,6 +202,64 @@ export function mergeOmpConfig(existingText, renderedText) {
         .map((line) => `  ${line}`);
       lines.splice(renderedRoles.start, renderedRoles.end - renderedRoles.start, 'modelRoles:', ...fragment);
       report.preservedModelRoles = true;
+    }
+  }
+
+  // compaction per-key union: existing keys always win (user overrides, thresholdPercent,
+  // unknown keys). The legacy 350000 migration needs ownership proof and lives in
+  // ompProjectConfig.js (applied before this merge). Absent keys come from the defaults.
+  const renderedCompaction = extractScalarMapSpan(lines, 'compaction');
+  if (renderedCompaction && isPlainObject(existing.compaction) && isPlainObject(rendered?.compaction)) {
+    const merged = { ...rendered.compaction };
+    for (const [key, value] of Object.entries(existing.compaction)) {
+      // A non-scalar/unresolved-token value is never a deliberate user choice.
+      if (value !== null && typeof value === 'object' && key in merged) continue;
+      merged[key] = value;
+      if (key in rendered.compaction && value !== rendered.compaction[key]) {
+        report.preservedCompactionKeys.push(key);
+      }
+    }
+    const renderedKeys = Object.keys(rendered.compaction);
+    const mergedKeys = Object.keys(merged);
+    const identical = mergedKeys.length === renderedKeys.length
+      && mergedKeys.every((k) => merged[k] === rendered.compaction[k]);
+    if (!identical) {
+      const fragment = YAML.stringify(merged, { indent: 2 })
+        .trimEnd()
+        .split('\n')
+        .map((line) => `  ${line}`);
+      lines.splice(renderedCompaction.start, renderedCompaction.end - renderedCompaction.start, 'compaction:', ...fragment);
+    }
+  }
+
+  // task per-key union: the only UKit-shipped task key is the per-agent compaction override
+  // map. User task keys (effort, isolation, …) and user-set agent entries win verbatim;
+  // agents UKit ships but the file lacks are added. A non-map user `task` value is kept.
+  const renderedTask = extractScalarMapSpan(lines, 'task');
+  if (renderedTask && isPlainObject(rendered?.task) && existing.task !== undefined) {
+    const baseTask = rendered.task;
+    const userTask = existing.task === null ? {} : existing.task;
+    let merged;
+    if (isPlainObject(userTask)) {
+      merged = { ...userTask };
+      for (const k of Object.keys(baseTask)) if (!(k in merged)) merged[k] = baseTask[k];
+      const userOverrides = userTask.agentCompactionThresholdOverrides;
+      if (userOverrides !== undefined) {
+        merged.agentCompactionThresholdOverrides = isPlainObject(userOverrides)
+          ? { ...userOverrides, ...Object.fromEntries(Object.entries(baseTask.agentCompactionThresholdOverrides ?? {}).filter(([k]) => !(k in userOverrides))) }
+          : userOverrides === null
+            ? { ...(baseTask.agentCompactionThresholdOverrides ?? {}) }
+            : userOverrides;
+      }
+    } else {
+      merged = userTask;
+    }
+    if (JSON.stringify(merged) !== JSON.stringify(baseTask)) {
+      const fragment = YAML.stringify(merged, { indent: 2 })
+        .trimEnd()
+        .split('\n')
+        .map((line) => `  ${line}`);
+      lines.splice(renderedTask.start, renderedTask.end - renderedTask.start, 'task:', ...fragment);
     }
   }
 

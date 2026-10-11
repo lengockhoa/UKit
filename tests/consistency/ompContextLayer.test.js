@@ -185,6 +185,7 @@ describe('omp context layer', () => {
     const budget = loadShippedCompactBudget();
     const rendered = renderTemplateString(readText(configPath), {
       compact: { autoCompactWindow: String(budget.autoCompactWindow) },
+      omp: { compactionThresholdTokens: String(Math.min(90000, budget.autoCompactWindow)) },
     });
     const config = YAML.parse(rendered);
     const activeConfig = JSON.parse(readText(activeConfigJsonPath));

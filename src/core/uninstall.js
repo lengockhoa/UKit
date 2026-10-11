@@ -9,6 +9,7 @@ import {
   resolveProjectRelativePath,
 } from './fileOps.js';
 import { readInstallMetadata } from './metadata.js';
+import { cleanupOmpProjectConfig } from './ompProjectConfig.js';
 import { removeGitignoreBlock } from './ensureGitignore.js';
 import { PROJECT_IMPORTANT_FILENAME } from './projectImportant.js';
 
@@ -424,6 +425,29 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   }
 
 
+  // .omp/config.yml is user-shared: revert only what UKit owns instead of deleting it.
+  const ompConfigAbs = path.join(projectRoot, '.omp', 'config.yml');
+  let ompConfigRewrite = null;
+  const ompIdx = regularPaths.findIndex((p) => p.abs === ompConfigAbs);
+  if (ompIdx !== -1) {
+    const currentText = await fs.readFile(ompConfigAbs, 'utf8').catch(() => null);
+    if (currentText !== null) {
+      let outcome;
+      try {
+        outcome = cleanupOmpProjectConfig(currentText, installData.ompConfigOwnership ?? null);
+      } catch (error) {
+        outcome = { text: currentText, warning: `cleanup skipped: ${error?.message ?? error}` };
+      }
+      if (outcome.warning) {
+        console.warn(`[UKit] .omp/config.yml kept: ${outcome.warning}`);
+      }
+      if (outcome.text !== null) {
+        regularPaths.splice(ompIdx, 1); // not deleted: rewritten (or kept) below
+        if (outcome.text !== currentText) ompConfigRewrite = outcome.text;
+      }
+    }
+  }
+
   const allEntries = [
     ...regularPaths.map(({ abs, recursive }) => ({ abs, useLink: false, recursive })),
     ...linkPaths.map((abs) => ({ abs, useLink: true, recursive: false })),
@@ -485,7 +509,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     backupPaths.push(importantPlan.backupPath); // existing byte-identical backup
   }
 
-  // Remove all paths in parallel
+  if (ompConfigRewrite !== null) {
+    await fs.writeFile(ompConfigAbs, ompConfigRewrite, 'utf8');
+  }
+
   // Remove all paths in parallel. Tracked file entries use removeFileOrLinkOnly:
   // a real directory at a tracked path is user content (the user replaced the
   // managed file) and is refused — same protection link entries already had.

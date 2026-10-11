@@ -1799,16 +1799,27 @@ function classifyTaskSemantics({ promptText = '', targetFile = '' } = {}) {
     && !/^\s*(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(clause));
   const sourceOrder = actionable.some((clause) => /\b(?:implement|fix|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause)
     && /\b(?:source|code|logic|scheduler|implementation|ma nguon)\b|\.[cm]?[jt]sx?\b/.test(clause));
+  const codeChangeVerb = actionable.some((clause) => /\b(?:implement|fix|refactor|modify|edit|write|update|sua|viet|chinh)\b/.test(clause));
+  const hasOperationId = /\b[a-f0-9]{8}(?:[a-f0-9-]{0,28})\b/.test(text);
+  // A cron/job MENTION is not an operation: with a code-change verb in the request, an
+  // operation needs a concrete target id; otherwise it is a coding task about scheduling.
   const operation = actionable.some((clause) => /\b(?:delete|remove|cancel|xoa|huy|ensure|dam bao)\b/.test(clause)
-    && /\bcron\b|scheduled\s+(?:cron\s+)?(?:task|job)|tac vu\s+(?:cron|dinh ky)/.test(clause));
-  const config = actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh)\b/.test(clause));
+    && /\bcron\b|scheduled\s+(?:cron\s+)?(?:task|job)|tac vu\s+(?:cron|dinh ky)/.test(clause))
+    && (!codeChangeVerb || hasOperationId);
+  const config = !sourceOrder && actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh)\b/.test(clause)
+    && /\b(?:set|change|toggle|enable|disable|switch|turn|configure|modify|update|edit|doi|bat|tat|chinh)\b/.test(clause));
   const repository = Boolean(targetFile) || /[\w.-]+\.(?:json|ya?ml|toml|ini)\b/.test(text);
-  const readOnly = /\b(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(text)
-    && !sourceOrder && !operation && !config;
+  // A status/result lookup ("check the suite output and report") orders no change: it needs a
+  // lookup verb AND no mutation vocabulary anywhere in the request (fail-closed otherwise).
+  const mutationWord = /\b(?:implement|fix|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/.test(text);
+  const statusReport = !mutationWord && !operation && !config
+    && /\b(?:check|status|report|show|summari[sz]e|result|results|kiem tra|bao cao|trang thai|ket qua)\b/.test(text);
+  const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|kiem tra|phan tich)\b/.test(text) || statusReport)
+    && !sourceOrder && !codeChangeVerb && !operation && !config;
   const taskKind = operation ? (sourceOrder ? 'MIXED' : 'OPERATIONAL')
     : config ? 'CONFIGURATION' : readOnly ? 'READ_ONLY' : 'CODE_IMPLEMENTATION';
   const id = text.match(/\b[a-f0-9]{8}(?:[a-f0-9-]{0,28})\b/)?.[0] || null;
-  return { taskKind, ...(config ? { configurationScope: repository ? 'repository' : 'external' } : {}),
+  return { taskKind, ...(taskKind === 'READ_ONLY' && statusReport ? { statusReport: true } : {}), ...(config ? { configurationScope: repository ? 'repository' : 'external' } : {}),
     ...(operation ? { operationGoal: { domain: 'scheduled-job', target: id, desiredState: /\b(?:delete|remove|cancel|xoa|huy|absent|removed|deleted|no longer|khong con)\b/.test(actionable.join(' ')) ? 'absent' : 'present',
       completionSemantics: /\b(?:ensure|dam bao)\b/.test(text) ? 'ensure-state' : 'execute-and-verify' } } : {}) };
 }
@@ -1820,6 +1831,7 @@ function applyTaskSemantics(contract, semantic) {
   return { ...(contract || {}), ...semantic,
     completionEvidence: operationOnly ? ['operation-verification']
       : semantic.taskKind === 'MIXED' ? [...new Set([...evidence, 'write-evidence', 'operation-verification'])]
+        : semantic.taskKind === 'READ_ONLY' && semantic.statusReport ? []
         : semantic.taskKind === 'READ_ONLY' ? (evidence.length === 1 && evidence[0] === 'verification-evidence' ? evidence : ['impact-evidence']) : evidence };
 }
 
@@ -3626,17 +3638,48 @@ function applyTaskSemantics(contract, semantic) {
       persisted.routingContext ||= {};
       persisted.routingContext.lastExplicitUserPromptText = previous.routingContext.lastExplicitUserPromptText;
     }
+    if (continuingTask && !persisted.suspendedContract && previous.suspendedContract) {
+      persisted.suspendedContract = previous.suspendedContract;
+    }
     const semantic = continuingTask && previous.routeSummary?.executionContract?.taskKind
       ? previous.routeSummary.executionContract
       : classifyTaskSemantics({ promptText: extractPrompt(payload) || persisted.routingContext?.lastExplicitUserPromptText, targetFile: persisted.routingContext?.targetFile });
     const informationalTurn = !continuingTask && persisted.routingContext?.executionMode === 'informational'
       && semantic.taskKind === 'CODE_IMPLEMENTATION';
     if (informationalTurn) {
+      // An answer-only turn must not enforce carried write debt, but it must not ERASE the
+      // contract either: park it (session- and task-bound) so a continuation or the next
+      // tool event of the same session restores it instead of finding "no contract routed".
+      const parked = previous.routeSummary?.executionContract?.completionEvidence?.length
+        ? { sessionId, taskInstanceId: previous.taskInstanceId, requestKey: previous.requestKey,
+            routeSummary: previous.routeSummary, routingContext: previous.routingContext, ts: Date.now() }
+        : previous.suspendedContract;
+      if (parked) persisted.suspendedContract = parked;
       delete persisted.routeSummary;
       delete persisted.requestKey;
-    } else if (semantic.taskKind !== 'CODE_IMPLEMENTATION' || persisted.routeSummary) {
+    } else if (semantic.statusReport && !continuingTask) {
+      // A status/result lookup is a read-only turn with its own task id: it carries no write
+      // debt, but it must not erase a running implementation's contract — park it for `continue`.
+      const prior = previous.routeSummary?.executionContract;
+      const parked = prior && !prior.statusReport && prior.completionEvidence?.length
+        ? { sessionId, taskInstanceId: previous.taskInstanceId, requestKey: previous.requestKey,
+            routeSummary: previous.routeSummary, routingContext: previous.routingContext, ts: Date.now() }
+        : previous.suspendedContract;
+      if (parked) persisted.suspendedContract = parked;
       persisted.routeSummary ||= { executionMode: 'local-build' };
       persisted.routeSummary.executionContract = applyTaskSemantics(
+        persisted.routeSummary.executionContract || buildExecutionContract('local-build'), semantic);
+      delete persisted.routeSummary.completionState;
+      delete persisted.routeSummary.continuationState;
+    } else if (semantic.taskKind !== 'CODE_IMPLEMENTATION' || persisted.routeSummary) {
+      persisted.routeSummary ||= { executionMode: 'local-build' };
+      // A carried status-report contract must not leak its empty evidence / flag onto a
+      // turn that is not itself a status lookup: rebuild the base contract instead.
+      const carriedStatus = persisted.routeSummary.executionContract?.statusReport === true && !semantic.statusReport;
+      if (carriedStatus && persisted.routingContext?.mutationOrder === true) {
+        delete persisted.routeSummary.executionContract;
+      }
+      if (!carriedStatus || persisted.routingContext?.mutationOrder === true) persisted.routeSummary.executionContract = applyTaskSemantics(
         persisted.routeSummary.executionContract || buildExecutionContract(persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode), semantic);
       if (semantic.taskKind === 'OPERATIONAL' || semantic.taskKind === 'READ_ONLY'
         || (semantic.taskKind === 'CONFIGURATION' && semantic.configurationScope === 'external')) {
@@ -3646,6 +3689,12 @@ function applyTaskSemantics(contract, semantic) {
         });
         persisted.routeSummary.continuationState = buildContinuationState({ completionState: persisted.routeSummary.completionState });
       }
+    }
+    // Keep a parked implementation contract alive across further answer/status turns of the
+    // same session (previous is already session-scoped); a fresh implementation route drops it.
+    if (!persisted.suspendedContract && previous.suspendedContract
+      && (!persisted.routeSummary || persisted.routeSummary.executionContract?.statusReport)) {
+      persisted.suspendedContract = previous.suspendedContract;
     }
     text = JSON.stringify(persisted);
     await writeJsonFileAtomic(statePath, text);
@@ -3668,11 +3717,22 @@ function applyTaskSemantics(contract, semantic) {
   const sidecarPrevious = sessionId && String(storedPrevious?.sessionId || '').trim() !== sessionId
     ? await readJson(path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${sessionId.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), {})
     : {};
-  const previous = sessionId
+  let previous = sessionId
     ? [storedPrevious, sidecarPrevious].find((state) => String(state?.sessionId || '').trim() === sessionId) || {}
     : storedPrevious;
   const continuationPrompt = /^(?:continue|resume|keep going|proceed|tiep tuc)(?:\s+(?:the task|this task|previous task))?[.!]?$/i.test(
     extractPrompt(payload).normalize('NFD').replace(/[̀-ͯ]/g, '').trim());
+  // Restore a contract parked by an informational turn: only for the SAME session, and only
+  // on an explicit continuation or a mutating tool event (never a fresh prompt, which routes on its own,
+  // and never a read during an answer/status turn: that must not resurrect write debt).
+  const parkedContract = previous.suspendedContract;
+  if ((!previous.routeSummary || previous.routeSummary?.executionContract?.statusReport) && parkedContract?.routeSummary && parkedContract.taskInstanceId
+    && sessionId && parkedContract.sessionId === sessionId
+    && (continuationPrompt || /^(?:Edit|Write|MultiEdit|NotebookEdit)$/.test(String(payload.tool_name || '')))) {
+    previous = { ...previous, taskInstanceId: parkedContract.taskInstanceId, routeSummary: parkedContract.routeSummary,
+      requestKey: parkedContract.requestKey, routingContext: parkedContract.routingContext || previous.routingContext };
+    delete previous.suspendedContract;
+  }
   const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || continuationPrompt));
   const taskInstanceId = continuingTask
     ? previous.taskInstanceId

@@ -126,18 +126,19 @@ bash:
 memory:
   backend: off
 
-# Auto-compact must trigger BEFORE context-hardcap-gate.sh starts blocking tool
-# calls (compact.hardCapTokens, default 500000). Rendered at install time from the
-# same derived number as env.CLAUDE_CODE_AUTO_COMPACT_WINDOW in
-# template_project/.claude/settings.json (70% of hardCapTokens), so omp and Claude Code
-# cannot drift apart and retuning both is a single edit to
-# template_project/ukit/storage/config.json.
-#
-# Key VERIFIED against omp v17.4.2 (2026-08-22): `compaction.thresholdTokens` is a
-# fixed token limit for context maintenance and overrides the percentage threshold
-# when set; omp's own default is -1 ("use compaction.thresholdPercent"). The key this
-# file shipped with in 2.2.1 — `compact.autoCompactWindow` — was a plan-time guess and
-# omp rejects it outright (`omp config get compact.autoCompactWindow` → "Unknown
-# setting"), so auto-compact never moved off omp's default. See PLAN.md §3 D13.
+# omp-side auto-compaction, project-scoped (omp reads <project>/.omp/config.yml and it
+# takes precedence over ~/.omp/agent/config.yml, which UKit never touches).
+# Keys VERIFIED against omp v18.8.9 (`omp config get compaction.<key>`):
+# thresholdTokens is a fixed token limit that overrides thresholdPercent when > 0
+# (omp default -1).
+# thresholdTokens = min(90000, Claude Code auto-compact window), so a small-context
+# budget is never exceeded by the omp threshold. Starting default, not a hard limit:
+# edit any value here and `ukit update` keeps it. The legacy shipped 350000 is migrated
+# only when UKit's install ledger proves UKit wrote it; `ukit uninstall` reverts just
+# UKit's own additions and keeps your edits. Auto-compact must still trigger BEFORE
+# context-hardcap-gate blocks tool calls.
 compaction:
+  enabled: true
   thresholdTokens: 350000
+  midTurnEnabled: true
+  keepRecentTokens: 20000

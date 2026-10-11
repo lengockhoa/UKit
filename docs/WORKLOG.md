@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-10-11 — Completion contract lifecycle repair (NOT shipped)
+
+- Root cause: an answer-only reroute (informational turn on a task that was already routed) deleted `routeSummary`/`requestKey` from the route state, so the next Stop saw "no completion contract was routed" and exited 0 as an advisory. Fix in `skill-router.sh` (+ mirror): the contract is parked as `suspendedContract` bound to session + task id, and restored only for the same session on a continuation or tool event. A fresh prompt, or another session, never inherits it. The Stop evaluator stays fail-closed.
+- Classifier: a coding task that merely mentions config/OMP is `CODE_IMPLEMENTATION` (write + verification evidence), never `operation-verification`.
+- Tests: `tests/hooks/completionContractLifecycle.test.js` (8) plus the REG-GATE/REG-CLS cases in `operationalCompletionRegression.test.js`. `hangScenarios` passes 3/3 in isolation and its source is untouched, so it is treated as load-sensitive. Not shipped.
+
 ## 2026-10-11 — Completion Gate task-scoped correction (IN PROGRESS, NOT shipped)
 
 - Added independent task kinds, task-instance evidence ownership, bounded operation proof bank, strict native-result normalization, Claude failure-event recording and OMP result adaptation. Source/mixed obligations remain enforced; old-task journals quarantine instead of satisfying new work. Reviewed pre-existing native adapter/settings/fixture dependencies and dirty-workspace verification currency are included as required fix dependencies, not attributed as newly authored work; unrelated docs/benchmark/loop wording remain outside the commit scope.
@@ -473,3 +479,22 @@ so no non-header line of a moved entry exists in both files.
 
 ## 2026-10-10 — Handoff final closure
 - Negated-list mutationOrder fix, omp `parentSession` inheritance in the create guard, non-gated no-write advisory; regression tests added. Live E2E partial (see `docs/analysis/HANDOFF-ROOT-CAUSE-AUDIT.md` §17). Not committed/published.
+
+## 2026-10-11 — OMP project-level compaction (90K start) with ownership-safe lifecycle
+- `.omp/config.yml` ships `compaction` {enabled, thresholdTokens=min(90000, autoCompactWindow), midTurnEnabled, keepRecentTokens 20000}; keys verified against omp 18.8.9 via extracted source + no-LLM harness (no live compaction fired, no token saving measured).
+- `ompProjectConfig.js`: surgical, comment-preserving merge; existing user keys win; legacy 350000 migrates only with ownership proof (UKit-tracked file / ledger record). Ledger `install.json.ompConfigOwnership {originalText, installedText}`.
+- Uninstall no longer deletes `.omp/config.yml` blindly: fresh unchanged file removed, pre-existing restored, user edits kept, no record → kept with warning. Invalid YAML is never rewritten on install.
+- Global `~/.omp` untouched (sha verified). Tests: ompProjectConfig (27), ompCompactionMerge, ompConfigLifecycle (install/reinstall/override/350K/uninstall), uninstall omp cases; pack-size budgets raised once (3.34M packed / 10.81M unpacked). Not committed/published.
+- Verification (head e2c2c825 + uncommitted OMP changes): full suite 8467 passed / 2 failed / 1 skipped; failures were `shadowRun` (5s timeout under load) and `unicDecision` (+ `rollout`, which nests it) while another commit landed mid-run. Re-run alone: unicDecision 23/23 (also on a clean HEAD checkout), rollout + shadowRun 26/26. No single fully green run exists.
+- Open: role-based limits (orchestrator vs subagents via `modelThresholds` / `task.agentCompactionThresholdOverrides`), live compaction firing, measured token saving, 2-engine checks for Claude Code/Codex, and the 3.4.32 ship decision.
+- Role-based limits (audit only, NOT shipped): OMP 18.8.9 supports `task.agentCompactionThresholdOverrides` (agent name → token count or `%`; fixed `f<n>` rejected; default `{}`) and `compaction.modelThresholds` (`provider/model-id` or `provider/…*` → count, `f<n>` or `%`; gated by `compaction.modelThresholdsEnabled`, currently true). The orchestrator uses `compaction.thresholdTokens` (90K). Not added to the template because (1) no measured per-role numbers exist, and (2) `mergeOmpConfig` treats a template-owned top-level key as rendered-wins, so shipping a `task:` section would overwrite a user's existing `task:` settings unless a per-key merge is added first. Next step if wanted: add the per-key merge for `task.agentCompactionThresholdOverrides`, then pick values from measured subagent usage (see docs/analysis/SUBAGENT-COST-AUDIT.md).
+
+## 2026-10-11 — Context budget/decomposition policy (advisory module) + gate fingerprint fix
+- Added `template_project/.claude/ukit/runtime/context-budget-policy.mjs` (+ installed mirror): pure `evaluateContextBudget`, `summarizeUsage` (cached vs uncached), `shouldDecompose` (cost-benefit, depth/attempt limits, stable fingerprint). 100K boundary applies only when pricing metadata supplies it; otherwise `unknown`. Not yet wired into route-task (no runtime caller) — tests C01–C09/P01–P10 in `tests/hooks/contextBudgetPolicy.test.js`.
+- Execution ledger: verification fingerprint ignores living-status docs; stale reason `workspace-changed` vs `head-moved` (mirror synced).
+- Not shipped: OMP role-based `task.agentCompactionThresholdOverrides` (only the 90K project default is configured). Token saving NOT MEASURED; pricing UNKNOWN.
+
+## 2026-10-11 — Adaptive decomposition wired into route finalize
+- `route-task.mjs` `planAdaptiveDecomposition` (exported) calls `buildDecompositionPlan` → `shouldDecompose` at route finalize (needs transcript pointer, resumable-run stage != off); plan (subtasks with files/tests/deps/acceptance/handoff + integrate step, parent acceptance copied) persists as a `decisions` entry `type: decomposition` in the C10 record, printed as `plan:` in route state, and re-rendered by `reinject-context.mjs`. Loop state (depth/attempts/fingerprints) is read back so identical splits are refused.
+- Context size = transcript bytes/4 (estimate); targets come from the resolver preview; single/coupled targets fall back to the main orchestrator.
+- Gate tests REG-GATE-3 (concurrent sessions) and REG-GATE-4 (read-only continuation). NOT done: per-role OMP `task.agentCompactionThresholdOverrides` and dispatch-time enforcement of subagent budgets. Token saving NOT MEASURED.

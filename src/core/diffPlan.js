@@ -1,7 +1,9 @@
 import fs from 'node:fs/promises';
+import YAML from 'yaml';
 import { isSymlinkTo } from './fileOps.js';
 import { GATEWAY_RESILIENCE_ENV_DEFAULTS } from './gatewayResilienceEnv.js';
 import { isOmpConfigTarget, mergeOmpConfig } from './ompConfigMerge.js';
+import { mergeOmpProjectConfig } from './ompProjectConfig.js';
 import { mergeRuntimeConfigText } from './runtimeConfigMerge.js';
 
 const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAULTS));
@@ -163,13 +165,65 @@ function canonicalize(value) {
   return value;
 }
 
-function resolveFileAction(entry, existingContent) {
+// What UKit itself ensured in the file: the merged text, but with compaction values
+// the user overrode shown as UKit's rendered defaults — so uninstall can tell a
+// user-owned override (differs → kept) from a UKit-installed value (same → removed).
+function ukitInstalledText(mergedText, renderedText) {
+  try {
+    const merged = YAML.parseDocument(mergedText);
+    const defaults = YAML.parse(renderedText)?.compaction;
+    const current = merged.get('compaction');
+    if (!isPlainObject(defaults) || !current || typeof current.get !== 'function') return mergedText;
+    let differs = false;
+    for (const [key, value] of Object.entries(defaults)) {
+      if (current.get(key) !== value) {
+        differs = true;
+        current.set(key, value);
+      }
+    }
+    // Same rule for UKit's per-agent task compaction overrides: a user-set value is
+    // shown as the shipped default so uninstall treats it as user-owned.
+    const defaultOverrides = YAML.parse(renderedText)?.task?.agentCompactionThresholdOverrides;
+    if (isPlainObject(defaultOverrides)) {
+      for (const [agent, value] of Object.entries(defaultOverrides)) {
+        const currentValue = merged.getIn(['task', 'agentCompactionThresholdOverrides', agent]);
+        if (currentValue !== undefined && currentValue !== value) {
+          differs = true;
+          merged.setIn(['task', 'agentCompactionThresholdOverrides', agent], value);
+        }
+      }
+    }
+    // Agents the user added are not UKit's: drop them from the installed view.
+    const userMap = merged.getIn(['task', 'agentCompactionThresholdOverrides']);
+    if (isPlainObject(defaultOverrides) && userMap && typeof userMap.items !== 'undefined') {
+      const extra = userMap.items.filter((p) => !(String(p.key?.value ?? p.key) in defaultOverrides));
+      for (const p of extra) {
+        differs = true;
+        merged.deleteIn(['task', 'agentCompactionThresholdOverrides', String(p.key?.value ?? p.key)]);
+      }
+    }
+    return differs ? String(merged) : mergedText;
+  } catch {
+    return mergedText;
+  }
+}
+
+function resolveFileAction(entry, existingContent, ompOwnership = null) {
   const exists = existingContent !== null;
   const binaryEntry = Buffer.isBuffer(entry.renderedContent);
 
   let action;
   if (!exists) {
     action = 'create';
+    if (isOmpConfigTarget(entry.targetPath) && typeof entry.renderedContent === 'string') {
+      return {
+        ...entry,
+        exists,
+        action,
+        existingContent,
+        ompOwnership: { originalText: null, installedText: entry.renderedContent },
+      };
+    }
   } else if (entry.mergeStrategy === 'append' && !binaryEntry) {
     action = existingContent.endsWith(entry.renderedContent) ? 'unchanged' : 'update';
   } else if (entry.mergeStrategy === 'prepend' && !binaryEntry) {
@@ -184,9 +238,34 @@ function resolveFileAction(entry, existingContent) {
     // SPEC §7 step 9: `.omp/config.yml` gets a semantic, comment-safe migration
     // merge — the action compares the MERGED text against the existing file, so
     // preserved user regions do not count as drift.
-    const merged = mergeOmpConfig(existingContent, entry.renderedContent);
+    // Compaction first (ownership-aware, surgical, comment-preserving); the approval
+    // merge then runs over that text, so user compaction values survive verbatim.
+    let projectMerge = null;
+    try {
+      projectMerge = mergeOmpProjectConfig(existingContent, entry.renderedContent, ompOwnership);
+    } catch {
+      projectMerge = null; // unparsable → mergeOmpConfig reports parseError below
+    }
+    const merged = mergeOmpConfig(projectMerge ? projectMerge.text : existingContent, entry.renderedContent);
+    if (merged.report.parseError) {
+      // Unparseable existing file (or broken template): never replace the user's file
+      // with the template — leave it untouched and let install report it.
+      return { ...entry, renderedContent: existingContent, migrationReport: merged.report, exists, action: 'unchanged', existingContent };
+    }
     action = merged.text === existingContent ? 'unchanged' : 'update';
-    return { ...entry, renderedContent: merged.text, migrationReport: merged.report, exists, action, existingContent };
+    const ownership = projectMerge
+      ? { originalText: projectMerge.ownership.originalText, installedText: ukitInstalledText(merged.text, entry.renderedContent) }
+      : null;
+    return {
+      ...entry,
+      renderedContent: merged.text,
+      migrationReport: merged.report,
+      ompOwnership: ownership,
+      ompOwnershipWarning: projectMerge?.warning ?? null,
+      exists,
+      action,
+      existingContent,
+    };
   } else if (entry.mergeStrategy === 'merge_env_overwrite_with_backup' && typeof existingContent === 'string') {
     // Settings.json: ignore UKit-managed gateway resilience env keys (post-apply written
     // and may carry user overrides). All other top-level keys — and the rest of the env
@@ -222,7 +301,7 @@ function resolveFileAction(entry, existingContent) {
 // write then crashes mid-install on a target that may have been there all along.
 // Existence for skip entries is decided by lstat (no symlink follow, no device open —
 // reading a FIFO would hang).
-async function resolveSkipEntryAction(entry) {
+async function resolveSkipEntryAction(entry, ompOwnership = null) {
   let stat;
   try {
     stat = await fs.lstat(entry.targetPath);
@@ -250,10 +329,10 @@ async function resolveSkipEntryAction(entry) {
     // means present-but-inaccessible. Either way: owner territory, skip it.
     return { ...entry, exists: read.status === 'unreadable', action: 'skip', existingContent: null };
   }
-  return resolveFileAction(entry, read.content);
+  return resolveFileAction(entry, read.content, ompOwnership);
 }
 
-export async function diffInstallPlan(plan) {
+export async function diffInstallPlan(plan, { ompOwnership = null } = {}) {
   // Check all entries in parallel
   const results = await Promise.all(
     plan.entries.map(async (entry) => {
@@ -263,7 +342,7 @@ export async function diffInstallPlan(plan) {
       }
 
       if (entry.mergeStrategy === 'skip') {
-        return resolveSkipEntryAction(entry);
+        return resolveSkipEntryAction(entry, ompOwnership);
       }
 
       const read = await readFileOrStatus(
@@ -273,7 +352,7 @@ export async function diffInstallPlan(plan) {
       if (read.status === 'unreadable') {
         return conflictResult(entry, read.error);
       }
-      return resolveFileAction(entry, read.status === 'ok' ? read.content : null);
+      return resolveFileAction(entry, read.status === 'ok' ? read.content : null, ompOwnership);
     }),
   );
 

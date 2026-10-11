@@ -413,7 +413,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   signals, symbol resolver + SQL/global symbol extraction + fallback search, goal-status/claims/
     //   quota pause, playbook trace. Packed 3,279,780 (19,780 over 3,260,000). Raised once to
     //   3,310,000 (~30 KB headroom); no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_310_000);
+    // + OMP project compaction ownership (ompProjectConfig.js, ownership-aware uninstall).
+    //   Packed 3,312,932 (2,932 over 3,310,000). Raised once to 3,340,000 (~27 KB headroom);
+    //   no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_340_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -533,7 +536,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   measured unpacked 10,419,319 (19,319 over 10,400,000). Raise once with ~1% headroom.
     // + orchestration wave (3.4.30 candidate): measured unpacked 10,666,899 (136,899 over
     //   10,530,000). Raise once to 10,780,000 (~1% headroom).
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_780_000);
+    // + OMP project compaction ownership: unpacked 10,782,063; raised once to 10,810,000.
+    // + adaptive task-graph executor (plan-dispatch), layered estimator, per-agent OMP overrides:
+    //   unpacked 10,820,996; raised once to 10,850,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_850_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

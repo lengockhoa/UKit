@@ -740,10 +740,22 @@ function workspaceFingerprint(cwd) {
   }
 }
 
-// Verification currency excludes UKit's mutable receipts/router state, not source files.
+// Verification currency excludes UKit's mutable receipts/router state and the living
+// bookkeeping docs (never test inputs; the project rules REQUIRE agents to update them after
+// work, so counting them made every wrap-up edit invalidate a still-valid verdict). Source,
+// tests and every other doc stay in the fingerprint.
+const VERIFICATION_FINGERPRINT_EXCLUDES = [
+  ':(exclude).ukit/storage/**',
+  ':(exclude).claude/ukit/skill-router-state.json',
+  ':(exclude)docs/WORKLOG.md',
+  ':(exclude)docs/STATUS.md',
+  ':(exclude)docs/TASKS.md',
+  ':(exclude)docs/MEMORY.md',
+];
+
 function verificationDirtyFingerprint(cwd) {
   try {
-    const paths = ['.', ':(exclude).ukit/storage/**', ':(exclude).claude/ukit/skill-router-state.json'];
+    const paths = ['.', ...VERIFICATION_FINGERPRINT_EXCLUDES];
     const options = { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500, maxBuffer: 16 * 1024 * 1024 };
     const diff = execFileSync('git', ['diff', 'HEAD', '--no-ext-diff', '--', ...paths], options);
     const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z', '--', ...paths], options);
@@ -824,6 +836,8 @@ function gitPatchId(diffText) {
 // SPEC §2.2 — is this verdict still valid at the current head?
 // Returns { status, current, headSha } where status is one of:
 //   'current' | 'stale' | 'stale-recoverable' | 'untracked' (no git / no sha data).
+// `reason` names WHY a stale verdict is stale: 'workspace-changed' (same HEAD, tracked/untracked
+// content differs from what was verified) vs 'head-moved'.
 // Cost: rev-parse plus a bounded diff/untracked snapshot for new verdicts;
 // when head moved, the existing diff/patch-id comparison also applies.
 export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
@@ -840,7 +854,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   }
   const currentHead = gitOutput(['rev-parse', 'HEAD'], cwd);
   if (verdict.headSha && Object.hasOwn(verdict, 'dirtyFp') && (!verdict.dirtyFp || verificationDirtyFingerprint(cwd) !== verdict.dirtyFp)) {
-    return { status: 'stale', current: false, headSha: currentHead };
+    return { status: 'stale', current: false, headSha: currentHead, reason: 'workspace-changed' };
   }
   if (!currentHead) {
     // No git repo (or git unavailable): currency cannot be proven either way —
@@ -855,7 +869,7 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
   }
   // Head moved. With no base/patch-id recorded there is nothing to compare — stale.
   if (!verdict.baseSha || !verdict.patchId) {
-    return { status: 'stale', current: false, headSha: currentHead };
+    return { status: 'stale', current: false, headSha: currentHead, reason: 'head-moved' };
   }
   const diff = gitOutput(['diff', `${verdict.baseSha}..${currentHead}`], cwd);
   const patchId = gitPatchId(diff);
@@ -3073,7 +3087,10 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
         const currency = verdictCurrent(ledger.verdict, { cwd });
         if (currency.current !== true) {
           const sha = ledger.verdict.headSha ? String(ledger.verdict.headSha).slice(0, 12) : 'unknown';
-          instruction = `Verification verdict is stale (head moved since ${sha}). Re-run the routed verification at current head.`;
+          const cause = currency.reason === 'workspace-changed'
+            ? `source/test files changed since it ran at ${sha} (HEAD unchanged or not the cause)`
+            : `head moved since ${sha}`;
+          instruction = `Verification verdict is stale (${cause}). Re-run the routed verification at current head.`;
         }
       }
     }
@@ -3262,6 +3279,12 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     !routeSummary.executionContract?.taskKind && (mode === 'informational'
     || state?.routingContext?.executionMode === 'informational')
   ) {
+    return { continue: false, notify: false, complete: true, missingEvidence: [] };
+  }
+  // A status/result lookup (READ_ONLY + statusReport) orders no change: there is no write or
+  // verification debt to enforce, and exiting here must not hide a mutation contract —
+  // statusReport is only ever stamped when the request carried no mutation vocabulary.
+  if (routeSummary.executionContract?.taskKind === 'READ_ONLY' && routeSummary.executionContract.statusReport === true) {
     return { continue: false, notify: false, complete: true, missingEvidence: [] };
   }
   if (evidence.length === 0) {

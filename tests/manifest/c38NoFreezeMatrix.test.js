@@ -283,7 +283,8 @@ describe('FR-007 — mergeOmpConfig idempotent (case 5)', () => {
     const rendered = readFileSync(OMP_CONFIG, 'utf8')
       .replace('"{{omp.evalApproval}}"', '"deny"')
       .replace('{{omp.evalApproval}}', 'deny')
-      .replace(/\{\{compact\.autoCompactWindow\}\}/g, '131072');
+      .replace(/\{\{compact\.autoCompactWindow\}\}/g, '131072')
+      .replace(/\{\{omp\.compactionThresholdTokens\}\}/g, '90000');
     const existing = [
       '# user file',
       'tools:',

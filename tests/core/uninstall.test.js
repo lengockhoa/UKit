@@ -36,8 +36,9 @@ const DEFAULT_TRACKED_FILES = [
   { p: '.claude/ukit/.env.example', t: 'config' },
 ];
 
-async function markAsInstalled(files = DEFAULT_TRACKED_FILES) {
+async function markAsInstalled(files = DEFAULT_TRACKED_FILES, extra = {}) {
   const meta = {
+    ...extra,
     tool: 'ukit',
     version: '0.0.0-test',
     installedAt: new Date().toISOString(),
@@ -593,12 +594,26 @@ describe('uninstallUkit — omp adapter (TASK-007)', () => {
     '.omp/agents/ukit-vision-analyst.md',
   ];
 
+  // config.yml is deleted only when ownership proves UKit created it unchanged.
+  const OMP_OWNERSHIP = { ompConfigOwnership: { originalText: null, installedText: 'x: 1\n' } };
+  async function createOmpFile(relPath) {
+    await createFile(relPath);
+    if (relPath === '.omp/config.yml') await fs.writeFile(path.join(tmpDir, relPath), 'x: 1\n');
+  }
+
+  it('keeps .omp/config.yml when there is no ownership record', async () => {
+    await createFile('.omp/config.yml');
+    await markAsInstalled([{ p: '.omp/config.yml', t: 'config' }]);
+    await uninstallUkit({ projectRoot: tmpDir });
+    expect(await exists('.omp/config.yml')).toBe(true);
+  });
+
   // case 3
   it('removes every managed omp file', async () => {
     for (const relPath of OMP_FILES) {
-      await createFile(relPath);
+      await createOmpFile(relPath);
     }
-    await markAsInstalled(OMP_FILES.map((p) => ({ p, t: 'config' })));
+    await markAsInstalled(OMP_FILES.map((p) => ({ p, t: 'config' })), OMP_OWNERSHIP);
 
     await uninstallUkit({ projectRoot: tmpDir });
 
@@ -612,10 +627,10 @@ describe('uninstallUkit — omp adapter (TASK-007)', () => {
   // case 4: the failure mode here destroys user data rather than failing a test.
   it('never deletes an unmanaged file under .omp/, and keeps .omp/ alive for it', async () => {
     for (const relPath of OMP_FILES) {
-      await createFile(relPath);
+      await createOmpFile(relPath);
     }
     await createFile('.omp/notes.md');
-    await markAsInstalled(OMP_FILES.map((p) => ({ p, t: 'config' })));
+    await markAsInstalled(OMP_FILES.map((p) => ({ p, t: 'config' })), OMP_OWNERSHIP);
 
     await uninstallUkit({ projectRoot: tmpDir });
 
