@@ -933,6 +933,18 @@ entries:
     archive_policy: never
     notes: C69 G7 operator doc — timeline render, support bundle contents/exclusions, replay limits
 
+  - id: docs-unic-decision-integration-p1-fix
+    path: docs/UNIC-DECISION-INTEGRATION-P1-FIX.md
+    class: canonical
+    audience: [maintainer]
+    owner: runtime
+    source_of_truth: docs/UNIC-DECISION-INTEGRATION-P1-FIX.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: P1 safety-floor / ordinal choice score / request-cap fix record for the unic-decision integration (9971eac0)
+
   - id: docs-design-ci-cross-platform-matrix
     path: docs/design/CI-CROSS-PLATFORM-MATRIX.md
     class: canonical
