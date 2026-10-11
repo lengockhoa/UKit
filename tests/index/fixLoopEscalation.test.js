@@ -103,7 +103,7 @@ describe('applyFixLoopEscalation — lane deepening', () => {
     expect(receipts[0].decisionKeys).toContain('verification.depth.v1');
   });
 
-  it('model laneDeepening answer wins when it differs from the current lane', async () => {
+  it('model cannot replace the deterministic lane; it may only raise verification depth', async () => {
     const { applyFixLoopEscalation } = await loadCanonical();
     const routeSummary = loopSummary({ fixLoopCount: 3, executionMode: 'local-fix' });
     const asked = [];
@@ -123,7 +123,7 @@ describe('applyFixLoopEscalation — lane deepening', () => {
       },
     });
 
-    expect(routeSummary.escalatedLane).toBe('map-impact');
+    expect(routeSummary.escalatedLane).toBe('find-cause');
     expect(routeSummary.escalatedVerificationDepth).toBe('review-round');
     // The batch carries the BL-017 family questions + bounded history counters.
     expect(asked).toHaveLength(1);

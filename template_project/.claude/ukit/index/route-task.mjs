@@ -1819,7 +1819,22 @@ export async function runRouteDecisionShadow({
   // Greeting fast-path: a social turn carries nothing the decision plane could
   // answer — never spawn the adapter shadow for one.
   if (routingContext?.greetingFastPath) return null;
-  const questions = buildShadowDecisionQuestions(config);
+  // Observation-only batch: honour the adapter request caps up front instead of
+  // letting the whole batch fall to `unsupported`. Oversize-label questions are
+  // skipped, then the table order is kept up to maxBatchQuestions; every
+  // skipped key is recorded on the receipt (never silently truncated).
+  const shadowCaps = {
+    batch: Number.isInteger(config?.decisionPlane?.maxBatchQuestions) && config.decisionPlane.maxBatchQuestions > 0
+      ? config.decisionPlane.maxBatchQuestions : 8,
+    labels: Number.isInteger(config?.decisionPlane?.maxEnumLabels) && config.decisionPlane.maxEnumLabels > 0
+      ? config.decisionPlane.maxEnumLabels : 11,
+  };
+  const wanted = buildShadowDecisionQuestions(config);
+  const fitting = wanted.filter((q) => (q.candidates?.length ?? 0) <= shadowCaps.labels);
+  const questions = fitting.slice(0, shadowCaps.batch);
+  const skippedDecisionKeys = wanted
+    .filter((q) => !questions.includes(q))
+    .map((q) => q.decisionKey);
   if (questions.length === 0) {
     return { stage, outcomeClass: 'skipped', decisionKeys: [], probabilityBands: {},
       checkpoint: null, latencyClass: 'unknown', fallbackCode: 'no-enabled-families',
@@ -1960,7 +1975,7 @@ export async function runRouteDecisionShadow({
       // Receipt loss is advisory — never fail the route over telemetry.
     }
   }
-  return receipt;
+  return skippedDecisionKeys.length > 0 ? { ...receipt, skippedDecisionKeys } : receipt;
 }
 
 // BL-018 (SPEC FR-006): the bounded-question `ask` seam — one batch through

@@ -1,7 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { encodeBatch, encodeQuestion, parseBatchResponse } from '../../src/decision/protocol.js';
 import { createDecisionClient } from '../../src/decision/client.js';
 import * as adapter from '../../template_project/.claude/ukit/index/unic-decision.mjs';
+import * as escMjs from '../../template_project/.claude/ukit/index/fix-loop-escalation.mjs';
+import * as escSrc from '../../src/index/fixLoopEscalation.js';
+import { runRouteDecisionShadow } from '../../template_project/.claude/ukit/index/route-task.mjs';
 import { runFixture } from '../../template_project/.claude/ukit/index/review-verdict.mjs';
 
 const response = calls => ({ choices: [{ message: { tool_calls: calls }, finish_reason: 'tool_calls' }] });
@@ -51,4 +57,117 @@ it('critical full finding cannot be approved or dismissed', () => {
   const result = runFixture({ findings, response: response(built.questions.map(q => call(q.decisionKey, { value: q.candidates.includes('APPROVED') ? 'APPROVED' : 'Dismissed' }))) });
   expect(result.verdict).toBe('CHANGES-REQUESTED');
   expect(result.buckets[0].bucket).toBe('Act on');
+});
+
+const answers = (lane, depth) => ({ status: 'accepted', answers: [
+  { decisionKey: 'lane.deepening.v1', value: lane, validationStatus: 'valid' },
+  { decisionKey: 'verification.depth.v1', value: depth, validationStatus: 'valid' },
+] });
+const loop = () => ({ executionMode: 'local-fix', historySignals: { priorAttemptCount: 2, fixLoopCount: 2, sameSymptomReask: true, correctionEvents: 0, degraded: false } });
+
+describe('P1 escalation floors across off/shadow/canary/default', () => {
+  for (const [name, mod] of [['template', escMjs], ['src', escSrc]]) {
+    for (const stage of ['off', 'shadow', 'canary', 'default']) {
+      const config = { routing: { escalation: { stage: 'default' } }, decisionPlane: { enabled: stage !== 'off', stage, timeoutMs: 500 } };
+      it(`${name}/${stage}: model cannot lower depth or swap lane`, async () => {
+        const floor = mod.resolveEscalationVerificationDepth({ routeSummary: loop(), config });
+        for (const reply of [answers('map-impact', 'none'), answers('find-cause', 'none'), { status: 'unavailable', answers: [] }]) {
+          const summary = loop();
+          let asked = 0;
+          await mod.applyFixLoopEscalation({ routeSummary: summary, config, ask: async () => { asked++; return reply; } });
+          expect(summary.escalatedLane).toBe('find-cause');
+          expect(summary.escalatedVerificationDepth).toBe(floor);
+          expect(asked).toBe(stage === 'off' ? 0 : 1);
+        }
+      });
+      it(`${name}/${stage}: model may only raise depth, never in off/shadow`, async () => {
+        const summary = loop();
+        await mod.applyFixLoopEscalation({ routeSummary: summary, config, ask: async () => answers('find-cause', 'escalate') });
+        const floor = mod.resolveEscalationVerificationDepth({ routeSummary: loop(), config });
+        expect(summary.escalatedVerificationDepth).toBe(stage === 'canary' || stage === 'default' ? 'escalate' : floor);
+      });
+    }
+  }
+});
+
+describe('P1 review floors', () => {
+  const run = (findings, verdict, bucket) => {
+    const built = runFixture({ findings });
+    return runFixture({ findings, response: response(built.questions.map(q => call(q.decisionKey, { value: q.candidates.includes('APPROVED') ? verdict : bucket }))) });
+  };
+  for (const severity of ['critical', 'important']) {
+    it(`${severity} finding: APPROVED/Dismissed cannot win`, () => {
+      const r = run([{ id: 'f1', severity, summary: 'x' }], 'APPROVED', 'Dismissed');
+      expect(r.verdict).not.toBe('APPROVED');
+      if (severity === 'critical') expect(r.verdict).toBe('CHANGES-REQUESTED');
+      expect(r.buckets[0].bucket).toBe('Act on');
+    });
+  }
+  it('minor-only finding: model APPROVED-WITH-MINOR is accepted (floor is not over-strict)', () => {
+    const r = run([{ id: 'f1', severity: 'minor', summary: 'x' }], 'APPROVED-WITH-MINOR', 'Noted');
+    expect(r.verdict).toBe('APPROVED-WITH-MINOR');
+  });
+  it('shadow stage is observation-only: deterministic verdict stays authoritative', () => {
+    const findings = [{ id: 'f1', severity: 'critical', summary: 'x' }];
+    const built = runFixture({ findings });
+    const r = runFixture({ findings, stage: 'shadow', response: response(built.questions.map(q => call(q.decisionKey, { value: q.candidates.includes('APPROVED') ? 'APPROVED' : 'Dismissed' }))) });
+    expect(r.verdict).not.toBe('APPROVED');
+  });
+});
+
+describe('P1 route shadow honours request caps without an extra call', () => {
+  it('sends one batch within 8 questions / 11 labels and reports skipped keys', async () => {
+    const sent = [];
+    const spawnImpl = (_node, _args, opts) => {
+      sent.push(JSON.parse(opts.input));
+      return { status: 0, stdout: JSON.stringify({ status: 'accepted', answers: [] }) };
+    };
+    const receipt = await runRouteDecisionShadow({
+      rootDir: process.cwd(), spawnImpl, appendDecisionImpl: async () => {},
+      config: { decisionPlane: { enabled: true, stage: 'shadow' } },
+      routeSummary: {}, routingContext: {},
+    });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].questions.length).toBeLessThanOrEqual(8);
+    expect(sent[0].questions.every(q => (q.candidates?.length ?? 0) <= 11)).toBe(true);
+    expect(receipt.skippedDecisionKeys).toContain('playbook.select.v1');
+    expect(sent[0].questions.some(q => q.decisionKey === 'playbook.select.v1')).toBe(false);
+  });
+});
+
+describe('P1 unsupported/timeout fallbacks stay deterministic', () => {
+  it('review: oversize batch and transport failure keep the deterministic verdict', async () => {
+    const findings = Array.from({ length: 25 }, (_, i) => ({ id: `f${i}`, severity: i === 0 ? 'critical' : 'minor', summary: 's' }));
+    const built = runFixture({ findings });
+    expect(built.questions.length).toBeGreaterThan(8);
+    const r = await adapter.requestBatch({ statePacket: {}, questions: built.questions }, { transport: () => { throw new Error('network prohibited'); } });
+    expect(r.status).toBe('unsupported');
+    expect(r.answers).toEqual([]);
+  });
+});
+
+// Offline server translator (read-only use of the Laya checkout; no server import,
+// no network). Skipped when the checkout/venv is absent; UKIT_LAYA_ROOT overrides.
+const layaRoot = process.env.UKIT_LAYA_ROOT || '/Volumes/KHOA_EXTENAL/DOCKER_CREATE/LAYA_DECISION';
+const py = path.join(layaRoot, 'laya-mlx/.venv/bin/python');
+const harness = path.join(layaRoot, 'laya-mlx/tests/ukit_server_contract_offline.py');
+describe.skipIf(!fs.existsSync(py) || !fs.existsSync(harness))('P1 score round trip through the Laya server translator (offline)', () => {
+  const choice = { decisionKey: 'choice', kind: 'choice', instruction: 'pick', candidates: ['a', 'b'] };
+  const noul = { decisionKey: 'noul', kind: 'noul', instruction: 'p' };
+  for (const n of [3, 5]) {
+    it(`${n}-level ordinal survives as labels; choice and noul unchanged`, () => {
+      const labels = Array.from({ length: n }, (_, i) => `r${i}`);
+      const score = { decisionKey: 'score', kind: 'score', instruction: 'Select rigor', candidates: labels };
+      const wire = encodeBatch({ model: 'offline-only', statePacket: { synthetic: true }, questions: [choice, noul, score] });
+      labels.forEach((label, i) => {
+        const run = spawnSync(py, ['-I', harness], { input: JSON.stringify({ wire, answers: { choice: { choice: 'b' }, noul: { noul: 0.75 }, score: { choice: label } } }), encoding: 'utf8', timeout: 30000 });
+        expect(run.status).toBe(0);
+        const mapped = JSON.parse(run.stdout);
+        expect(mapped.questions.score.criteria).toEqual(labels);
+        expect(mapped.questions.score.instructions).toMatch(/Ordered ordinal rubric/);
+        const parsed = parseBatchResponse(mapped.response, [choice, noul, score]);
+        expect(parsed.answers.map(a => a.value)).toEqual(['b', 0.75, i + 1]);
+      });
+    });
+  }
 });
