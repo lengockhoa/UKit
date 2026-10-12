@@ -523,3 +523,5 @@ so no non-header line of a moved entry exists in both files.
 - 2026-10-12 3.4.39: git state observations minted only from a single unmasked command (compound stdout no longer overwrites remote-parity proof); seals void on later mutation / failed observation / remote != HEAD.
 
 - 2026-10-12 handoff: removed the stale RUN.md cursor of owner-closed cycle C100 (RULES.md handoff-clear: delete RUN.md). The 11 C100 tasks stay `archived` (006-009, 011 never completed; 001-003, 005, 010 were pending_review) in INDEX.md and archive/cycle-100/ — not marked done. No source change, no version bump.
+
+- 2026-10-13 3.4.41: Completion Gate release-evidence fix (git status no longer erases ls-remote parity proof; divergence guard), completion hook tests isolated from real HOME playbooks (full-suite-only failures), integrationP1 stale external harness reported as loud skip. Full `yarn test` exit 0: 8678 passed, 3 skipped.

@@ -24,7 +24,7 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 function route(prompt) {
-  execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp },
+  execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, HOME: path.join(tmp, ".home-empty"), USERPROFILE: path.join(tmp, ".home-empty") },
     input: JSON.stringify({ session_id: SID, prompt }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
   return JSON.parse(fs.readFileSync(path.join(tmp, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
 }
@@ -110,5 +110,25 @@ describe('request scope', () => {
     const r = await gate(s);
     expect(r.missingEvidence).not.toContain('operation-verification');
     expect(r.missingEvidence).not.toContain('write-evidence');
+  });
+  it('R09/T20: analysis of user-supplied text after an implementation request completes with no tool call', async () => {
+    route(IMPL);
+    await rec('Edit', { file_path: path.join(tmp, 'src/a.js') });
+    const p = 'Analyze this text and summarize the risks: "the cache is never invalidated and the retry loop is unbounded".';
+    const r = await gate(withContract(p, route(p)));
+    expect(r.continue).toBe(false);
+    expect(r.missingEvidence).toEqual([]);
+  });
+  it('R10: a read-only request that names a source file still needs that file read', async () => {
+    const s = withContract(READ_ONLY, route(READ_ONLY));
+    s.routeSummary.expectedSourceFiles = ['src/target.js'];
+    expect((await gate(s)).continue).toBe(true);
+    await rec('Read', { file_path: path.join(tmp, 'src/target.js') }, { content: 'x' });
+    expect((await gate(s)).missingEvidence).not.toContain('impact-evidence');
+  });
+  it('D: a routed mutation order always carries a completion contract with write evidence', () => {
+    const s = route(IMPL);
+    expect(s.routingContext.mutationOrder).toBe(true);
+    expect(s.routeSummary?.executionContract?.completionEvidence ?? ['write-evidence']).toContain('write-evidence');
   });
 });

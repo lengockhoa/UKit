@@ -19,7 +19,7 @@ let root; let side; let remote; let n = 0;
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
 const run = (hook, input) => spawnSync('bash', [path.join(root, '.claude/hooks', hook)], {
-  cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
+  cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOME: path.join(root, ".home-empty"), USERPROFILE: path.join(root, ".home-empty") }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
 const route = (sid, extra) => run('skill-router.sh', { session_id: sid, ...extra });
 const stop = (sid) => {
   fs.rmSync(path.join(root, '.ukit/storage/cache/stop-coordinator/state.json'), { force: true });
