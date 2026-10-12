@@ -3413,6 +3413,16 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const operationalTask = operationStatus !== null;
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
+  // A READ_ONLY request's deliverable is the reply: it may be answered from Markdown, logs or
+  // text already in the prompt, none of which yields a source-read receipt, so impact-evidence
+  // is NOT_APPLICABLE to it when no target files were named (request-scoped — never inherited from an earlier edit request in
+  // the same session). Any attempted write keeps the obligation: an unauthorized side effect
+  // of a read-only request is never treated as irrelevant.
+  if (routeSummary.executionContract?.taskKind === 'READ_ONLY' && effectiveLedger.writeAttempted !== true
+    && !(Array.isArray(routeSummary.expectedSourceFiles) && routeSummary.expectedSourceFiles.length > 0)) {
+    const at = missingEvidence.indexOf('impact-evidence');
+    if (at !== -1) missingEvidence.splice(at, 1);
+  }
   const releaseMissing = releasePublicationMissing(state, effectiveLedger, cwd);
   if (releaseMissing) missingEvidence.push(releaseMissing);
   // TASK-009 (BL-011): the bug-fix floor. On a `playbookId: bug-fix` route a

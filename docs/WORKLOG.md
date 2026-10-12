@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-10-12 — 3.4.40 Completion Gate: read-only requests owe no impact-evidence
+
+- Reproduced (A/C): a `READ_ONLY` contract (docs/log analysis, HTTP/PID/git/sqlite inspection) still required `impact-evidence`; with no source-read receipt Stop looped to the loop breaker. Now not applicable for READ_ONLY with no named target and no attempted write (unauthorized writes and named targets keep the obligation). Cases B/D/E were already covered by 3.4.36–3.4.39 (compound-command proof, contract routing, seals); new regressions in `completionGateRequestScope.test.js` confirm they hold.
+- External failure: `tests/decision/integrationP1.test.js` (offline Laya harness NameError `ROUTER_NAME` in the separate LAYA_DECISION checkout) fails independent of this change; verified with the change stashed.
+
 ## 2026-10-11 — Completion contract lifecycle repair (NOT shipped)
 
 - Root cause: an answer-only reroute (informational turn on a task that was already routed) deleted `routeSummary`/`requestKey` from the route state, so the next Stop saw "no completion contract was routed" and exited 0 as an advisory. Fix in `skill-router.sh` (+ mirror): the contract is parked as `suspendedContract` bound to session + task id, and restored only for the same session on a continuation or tool event. A fresh prompt, or another session, never inherits it. The Stop evaluator stays fail-closed.

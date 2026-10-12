@@ -32,6 +32,7 @@ const ALLOWLIST = {
   '.codex/skills/': 'symlink mirror directory created at install, not a packed file',
   '.ukit/storage/cache/tee/': 'runtime-generated raw tool-output dir, created at session time',
   '.ukit/storage/cache/vision/': 'runtime-generated vision-analysis cache dir, created at session time',
+  'docs/AI_HANDOFF/RUN.md': 'runtime handoff run cursor created per cycle in the consumer project and deleted at close, never shipped',
   '.ukit/playbooks/': 'project-level playbook dir seeded/managed at runtime, not a packed file',
   '.ukit/storage/memory/v2/records.json': 'runtime-generated memory store, created at session time',
 
