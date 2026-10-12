@@ -509,3 +509,6 @@ so no non-header line of a moved entry exists in both files.
 ## 2026-10-12 — 3.4.36 Completion Gate durability
 - Root cause: new task id per injected turn (wakeup/compaction) blanked ledger + re-derived MIXED git-integrity contract; no release receipts; verdict staled by commit.
 - Fix: system-origin turns resume the same task; sealed completion (content fingerprint); release postcondition from npm publish/view receipts + dereferenced tag; content-fingerprint verdict currency. Tests: tests/hooks/completionDurability.test.js (17). release:verify passed. Wakeups are harness-owned (ScheduleWakeup); no real Windows run.
+
+## 2026-10-12 — 3.4.37 git-integrity synced-state postcondition
+- Verified 3.4.36 canonical/installed/published hashes identical (not a stale mirror). Stop still blocked: masked commit+push receipt (exitStatusUnproven) could never be discharged. Added trusted `git status -sb` synced-state proof + 12 regressions (RED on 3.4.36). No real Windows run.
