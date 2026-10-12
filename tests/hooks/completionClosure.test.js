@@ -187,6 +187,39 @@ describe('issue 2: masked commit/push needs authoritative remote proof', () => {
     await rec('S', 'Bash', { command: real.command }, { stdout: real.stdout, exit_code: 1 });
     expect(blocked(stop('S'))).toBe(true);
   });
+  it('an unrelated compound/masked command never erases valid remote proof (full sequence)', async () => {
+    await shipped();
+    expect(blocked(stop('S'))).toBe(true);                       // 1. masked ship alone
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(false);                      // 2. standalone remote parity
+    const head = git('rev-parse', 'HEAD');
+    await rec('S', 'Bash', { command: 'git rev-parse HEAD && git status --porcelain && npm view @x/pkg version' }, { stdout: `${head}\n1.2.3\n`, exit_code: 0 });
+    await rec('S', 'Bash', { command: 'git status --porcelain; echo done' }, { stdout: ' M x\ndone\n', exit_code: 0 });
+    expect(blocked(stop('S'))).toBe(false);                      // 3. not erased
+    expect(blocked(stop('S'))).toBe(false);                      // 7. stable
+    // 4. actual remote divergence is still caught at the gate
+    const old = git('rev-parse', 'HEAD~1');
+    execFileSync('git', ['--git-dir', remote, 'update-ref', 'refs/heads/main', old]);
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(true);
+  });
+  it('a standalone dirty `git status --porcelain` is a real conflicting state and invalidates earlier success', async () => {
+    await shipped();
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(false);
+    fs.writeFileSync(path.join(root, 'stray.txt'), 'x');
+    await rec('S', 'Bash', { command: 'git status --porcelain' }, { stdout: '?? stray.txt\n', exit_code: 0 });
+    expect(blocked(stop('S'))).toBe(true);
+  });
+  it('a new mutation after remote verification -> BLOCK until re-verified', async () => {
+    await shipped();
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(false);
+    await rec('S', 'Bash', { command: 'git push origin main' }, { stdout: 'Everything up-to-date', exit_code: 0 });
+    expect(blocked(stop('S'))).toBe(true);
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(false);
+  });
   it('another task / session never inherits the proof', async () => {
     await shipped();
     await observe('S', lsRemote());

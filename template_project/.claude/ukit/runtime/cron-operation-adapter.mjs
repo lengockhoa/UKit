@@ -115,6 +115,11 @@ export function bashOperationReceipt(command, response, transportSuccess, goal, 
     }
   }
   if (!role) return null;
+  // A git STATE observation is attributable only when it is one unmasked, transport-successful command: in a
+  // compound/masked chain the stdout of its parts is mixed, so it can neither prove nor refute the state and
+  // must not overwrite earlier authoritative evidence. (A standalone dirty status still records as failed.)
+  if (domain === 'git-integrity' && role === 'state'
+    && (masked || transportSuccess !== true || real.filter((seg) => seg && !/^cd\s+\S+$/.test(seg)).length !== 1)) return null;
   const ok = transportSuccess === true && !masked && Boolean(scope) && (role === 'mutation' || proven);
   return { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness,
     ...(masked ? { exitStatusUnproven: true } : {}),

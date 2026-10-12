@@ -3793,14 +3793,39 @@ async function readSeal(projectRoot, payload, taskInstanceId) {
   return seal && typeof seal === 'object' ? seal : null;
 }
 
-async function writeSeal(projectRoot, payload, state, result) {
+// Operation freshness of a seal: the newest operation-proof sequence at seal time. After it, any NEW mutation
+// attempt, any failed state observation, or a remote observation whose sha is no longer HEAD voids the seal
+// (successful unrelated observations do not). Content fingerprint alone cannot see remote/mutation changes.
+function operationSeq(ledger) {
+  let max = 0;
+  for (const [key, entry] of Object.entries(ledger?.operationBank || {})) {
+    if (key === 'seenToolUseIds' || key === 'overflow') continue;
+    for (const proof of [entry?.mutation, entry?.state]) if (Number.isSafeInteger(proof?.sequence)) max = Math.max(max, proof.sequence);
+  }
+  return max;
+}
+function sealOperationsFresh(seal, ledger, projectRoot) {
+  const since = Number.isSafeInteger(seal?.opSeq) ? seal.opSeq : 0;
+  const head = gitOutput(['rev-parse', 'HEAD'], projectRoot);
+  for (const [key, entry] of Object.entries(ledger?.operationBank || {})) {
+    if (key === 'seenToolUseIds' || key === 'overflow') continue;
+    if (entry?.mutation?.sequence > since) return false;
+    const st = entry?.state;
+    if (!st) continue;
+    if (st.sequence > since && st.success !== true) return false;
+    if (st.operation?.remoteSync && st.operation.remoteSync.sha !== head) return false;
+  }
+  return !ledger?.operationBank?.overflow;
+}
+
+async function writeSeal(projectRoot, payload, state, result, ledger) {
   const taskInstanceId = state?.taskInstanceId;
   const contentFp = contentFingerprint(projectRoot);
   if (!taskInstanceId || !contentFp || result.complete !== true) return;
   if (!(requiredEvidence(state).length > 0)) return;
   const file = sealPath(projectRoot, payload);
   const seals = await readJson(file, {}) || {};
-  seals[taskInstanceId] = { contentFp, headSha: gitOutput(['rev-parse', 'HEAD'], projectRoot), ts: Date.now() };
+  seals[taskInstanceId] = { contentFp, headSha: gitOutput(['rev-parse', 'HEAD'], projectRoot), opSeq: operationSeq(ledger), ts: Date.now() };
   const keep = Object.entries(seals).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, SEAL_MAX);
   await fs.mkdir(path.dirname(file), { recursive: true });
   await writeJsonAtomic(file, Object.fromEntries(keep));
@@ -3843,12 +3868,12 @@ async function runEvaluateStop() {
   if (result.continue === true && !result.finalNotice) {
     try {
       const seal = await readSeal(projectRoot, payload, state?.taskInstanceId);
-      if (seal?.contentFp && contentFingerprint(projectRoot) === seal.contentFp) {
+      if (seal?.contentFp && contentFingerprint(projectRoot) === seal.contentFp && sealOperationsFresh(seal, ledger, projectRoot)) {
         result = { continue: false, notify: false, complete: true, missingEvidence: [], gateRelease: 'sealed-complete' };
       }
     } catch { /* a seal read failure keeps the strict gate */ }
   } else if (result.complete === true && (!result.gateRelease || result.gateRelease === 'native-operation-verified')) {
-    try { await writeSeal(projectRoot, payload, state, result); } catch { /* advisory */ }
+    try { await writeSeal(projectRoot, payload, state, result, ledger); } catch { /* advisory */ }
   }
 
   // TASK-C85-019 fix C: a mutating-mode route released by a no-mutation valve

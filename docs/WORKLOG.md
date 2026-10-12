@@ -514,3 +514,5 @@ so no non-header line of a moved entry exists in both files.
 - Verified 3.4.36 canonical/installed/published hashes identical (not a stale mirror). Stop still blocked: masked commit+push receipt (exitStatusUnproven) could never be discharged. Added trusted `git status -sb` synced-state proof + 12 regressions (RED on 3.4.36). No real Windows run.
 
 - 2026-10-12 3.4.38: Completion Gate closure — consult-shape no longer demotes a mutation order (contract always routed); masked commit/push recovered only by authoritative `git ls-remote` == HEAD + clean tree (replaces `git status -sb` synced-state). Tests: completionClosure.test.js, gitSyncPostcondition.test.js.
+
+- 2026-10-12 3.4.39: git state observations minted only from a single unmasked command (compound stdout no longer overwrites remote-parity proof); seals void on later mutation / failed observation / remote != HEAD.

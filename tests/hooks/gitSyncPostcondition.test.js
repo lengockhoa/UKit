@@ -46,6 +46,17 @@ describe('git-integrity remote-parity postcondition', () => {
     ['empty output', [MASKED_SHIP, ['git ls-remote origin refs/heads/main', '', true]], auth],
     ['observed BEFORE the mutation attempt', [ls(), MASKED_SHIP], auth],
   ])('%s → incomplete', (_n, steps, a) => expect(done(steps, a).complete).toBe(false));
+  it.each([
+    ['compound with unrelated stdout', 'git rev-parse HEAD && git status --porcelain && npm view x version', `${SHA}\n1.2.3\n`],
+    ['masked status', 'git status --porcelain; echo done', ' M a\ndone\n'],
+    ['transport-failed ls-remote', 'git ls-remote origin refs/heads/main', ''],
+  ])('%s mints no state receipt, so it cannot overwrite valid proof', (n, cmd, out) => {
+    const transport = !n.startsWith('transport-failed');
+    expect(bashOperationReceipt(cmd, out, transport, goal, ctx)).toBeNull();
+    expect(done([MASKED_SHIP, ls(), [cmd, out, transport]])).toMatchObject({ complete: true, operationProof: 'remote-parity' });
+  });
+  it('a standalone dirty status still overrides earlier success', () =>
+    expect(done([MASKED_SHIP, ls(), ['git status --porcelain', ' M a\n', true]]).complete).toBe(false));
   it('another task does not inherit the observation', () =>
     expect(operationEvidenceStatus(goalWithScope, { ...ledgerFrom([MASKED_SHIP, ls()]), taskInstanceId: 't2' }).complete).toBe(false));
   it('does not cover non commit/push goals', () => {
