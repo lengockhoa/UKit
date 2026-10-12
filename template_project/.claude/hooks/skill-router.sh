@@ -2068,6 +2068,9 @@ function applyTaskSemantics(contract, semantic) {
       || /\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi)\s*[.!?]*\s*$/.test(folded)
       || (!politeAsk && /\b(?:khong|không)\s*[?.!]?\s*$/.test(folded))
       || /\bchi\s+(?:hoi|tu\s+van|giai\s+thich|xem)\b/.test(folded);
+      // P1: a consult-shaped clause ("Should I also bump…?", a Vietnamese tail) must never demote a prompt that
+      // still carries a real imperative order — otherwise the order loses its completion contract.
+      if (consultShape && hasMutationOrder({ promptText, commandText })) return false;
     if (scores) {
       if (!consultShape && (
         scores.implementSignal

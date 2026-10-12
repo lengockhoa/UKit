@@ -3004,7 +3004,7 @@ function requiredEvidence(state = {}) {
 function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
   if (evidence === 'operation-verification') {
-    return operationCompletionPolicy(scopedContract(state, ledger), null, ledger)?.complete === true;
+    return operationCompletionPolicy(scopedContract(state, ledger), null, withGitAuthority(ledger, cwd))?.complete === true;
   }
   if (evidence === 'write-evidence') {
     const expected = routeSummary.expectedSourceFiles || [];
@@ -3272,6 +3272,21 @@ function scopedContract(state, ledger) {
     scope: contract.operationGoal.scope || (session ? `session:${session}` : null) } };
 }
 
+// Gate-time local git truth for the remote-parity proof (cwd-bound, so it lives here, not in the pure evidence module).
+function gitAuthority(cwd) {
+  if (!cwd) return null;
+  const head = gitOutput(['rev-parse', 'HEAD'], cwd);
+  const branch = gitOutput(['symbolic-ref', '--short', 'HEAD'], cwd);
+  if (!head || !branch) return null;
+  const remote = gitOutput(['config', `branch.${branch}.remote`], cwd);
+  const dirty = gitOutput(['status', '--porcelain'], cwd);
+  return { head, branch, remote, clean: dirty === null && gitOutput(['rev-parse', '--git-dir'], cwd) !== null };
+}
+function withGitAuthority(ledger, cwd) {
+  const gitAuth = ledger && Object.keys(ledger).length ? gitAuthority(cwd) : null;
+  return gitAuth ? { ...ledger, gitAuthority: gitAuth } : ledger;
+}
+
 function effectiveRequestLedger(state = {}, ledger = {}) {
   if (state?.sessionId && ledger?.sessionId && state.sessionId !== ledger.sessionId) return {};
   if (state?.taskInstanceId || ledger?.taskInstanceId) {
@@ -3394,7 +3409,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // continuation budget — the request already accumulated. A different prompt keeps a clean slate.
   const effectiveLedger = effectiveRequestLedger(state, ledger);
   const operationStatus = operationCompletionPolicy(scopedContract(state, effectiveLedger),
-    null, effectiveLedger);
+    null, withGitAuthority(effectiveLedger, cwd));
   const operationalTask = operationStatus !== null;
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');

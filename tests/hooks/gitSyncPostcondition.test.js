@@ -2,17 +2,20 @@ import { describe, it, expect } from 'vitest';
 import { bashOperationReceipt } from '../../template_project/.claude/ukit/runtime/cron-operation-adapter.mjs';
 import { foldOperationEvidence, operationEvidenceStatus } from '../../template_project/.claude/ukit/runtime/operation-evidence.mjs';
 
-// A commit+push run inside a masked (heredoc / `;` / pipe) chain mints a failed, exit-unproven mutation
-// receipt. A LATER standalone whole-tree `git status -sb` that shows a clean, in-sync branch is an independent
-// postcondition observation and must discharge the git-integrity goal; nothing weaker may.
+// Unit level (pure evaluator). A masked commit+push mints a failed, exit-unproven mutation receipt. It is only
+// discharged by an AUTHORITATIVE remote observation (`git ls-remote`) equal to live HEAD on the tracking remote
+// with a clean tree (gate-time `gitAuthority`). `git status -sb` (local tracking ref) is never proof.
+// The full hook-chain behavior lives in completionClosure.test.js.
 const goal = { domain: 'git-integrity', target: null, desiredState: 'verified', completionSemantics: 'execute-and-verify', requiredTargets: ['commit', 'push'] };
 const ctx = { sessionId: 's1', harness: 'claude' };
 const base = { taskInstanceId: 't1', sessionKey: 's1' };
 const goalWithScope = { ...goal, scope: 'session:s1' };
+const SHA = 'a'.repeat(40);
+const auth = { head: SHA, branch: 'main', remote: 'origin', clean: true };
 
-function ledgerFrom(steps) {
+function ledgerFrom(steps, gitAuthority = auth) {
   let bank = {}; let sequence = 0;
-  const ledger = { ...base, operationBank: bank };
+  const ledger = { ...base, operationBank: bank, gitAuthority };
   for (const [command, response, ok = true] of steps) {
     const r = bashOperationReceipt(command, response, ok, goal, ctx);
     if (!r) continue;
@@ -23,40 +26,30 @@ function ledgerFrom(steps) {
   return ledger;
 }
 const MASKED_SHIP = ['git add -A && git commit -qm x && git push -q origin main; npm publish --dry-run | tail -3', '', true];
-const status = (out) => ['git status -sb', out, true];
+const ls = (sha = SHA, ref = 'refs/heads/main', remote = 'origin') => [`git ls-remote ${remote} ${ref}`, `${sha}\t${ref}\n`, true];
+const done = (steps, a) => operationEvidenceStatus(goalWithScope, ledgerFrom(steps, a));
 
-describe('git-integrity synced-state postcondition', () => {
-  it('masked ship alone stays incomplete', () => {
-    expect(operationEvidenceStatus(goalWithScope, ledgerFrom([MASKED_SHIP])).complete).toBe(false);
-  });
-  it('masked ship + later standalone clean in-sync status → complete', () => {
-    const l = ledgerFrom([MASKED_SHIP, status('## main...origin/main\n')]);
-    expect(operationEvidenceStatus(goalWithScope, l)).toMatchObject({ complete: true, operationProof: 'synced-state' });
-  });
+describe('git-integrity remote-parity postcondition', () => {
+  it('masked ship alone stays incomplete', () => expect(done([MASKED_SHIP]).complete).toBe(false));
+  it('masked ship + ls-remote == HEAD, clean tree → complete', () =>
+    expect(done([MASKED_SHIP, ls()])).toMatchObject({ complete: true, operationProof: 'remote-parity' }));
+  it('git status -sb is never remote proof', () =>
+    expect(done([MASKED_SHIP, ['git status -sb', '## main...origin/main\n', true]]).complete).toBe(false));
   it.each([
-    ['ahead of remote', '## main...origin/main [ahead 1]\n'],
-    ['behind remote', '## main...origin/main [behind 2]\n'],
-    ['dirty tree', '## main...origin/main\n M src/a.js\n'],
-    ['no upstream', '## main\n'],
-    ['gone upstream', '## main...origin/main [gone]\n'],
-    ['empty output', ''],
-  ])('%s → still incomplete', (_n, out) => {
-    expect(operationEvidenceStatus(goalWithScope, ledgerFrom([MASKED_SHIP, status(out)])).complete).toBe(false);
-  });
-  it('a piped status is masked and never trusted', () => {
-    const l = ledgerFrom([MASKED_SHIP, ['git status -sb | cat', '## main...origin/main\n', true]]);
-    expect(operationEvidenceStatus(goalWithScope, l).complete).toBe(false);
-  });
-  it('status observed BEFORE a later mutation attempt does not cover it', () => {
-    const l = ledgerFrom([status('## main...origin/main\n'), MASKED_SHIP]);
-    expect(operationEvidenceStatus(goalWithScope, l).complete).toBe(false);
-  });
-  it('another task does not inherit the observation', () => {
-    const l = ledgerFrom([MASKED_SHIP, status('## main...origin/main\n')]);
-    expect(operationEvidenceStatus(goalWithScope, { ...l, taskInstanceId: 't2' }).complete).toBe(false);
-  });
-  it('a failed transport never counts', () => {
-    const l = ledgerFrom([MASKED_SHIP, ['git status -sb', '## main...origin/main\n', false]]);
-    expect(operationEvidenceStatus(goalWithScope, l).complete).toBe(false);
+    ['remote behind HEAD', [MASKED_SHIP, ls('b'.repeat(40))], auth],
+    ['dirty tree', [MASKED_SHIP, ls()], { ...auth, clean: false }],
+    ['wrong remote', [MASKED_SHIP, ls(SHA, 'refs/heads/main', 'other')], auth],
+    ['wrong branch', [MASKED_SHIP, ls(SHA, 'refs/heads/dev')], auth],
+    ['no gate-time authority', [MASKED_SHIP, ls()], null],
+    ['piped ls-remote', [MASKED_SHIP, [`git ls-remote origin refs/heads/main | cat`, `${SHA}\trefs/heads/main\n`, true]], auth],
+    ['failed transport', [MASKED_SHIP, [`git ls-remote origin refs/heads/main`, `${SHA}\trefs/heads/main\n`, false]], auth],
+    ['empty output', [MASKED_SHIP, ['git ls-remote origin refs/heads/main', '', true]], auth],
+    ['observed BEFORE the mutation attempt', [ls(), MASKED_SHIP], auth],
+  ])('%s → incomplete', (_n, steps, a) => expect(done(steps, a).complete).toBe(false));
+  it('another task does not inherit the observation', () =>
+    expect(operationEvidenceStatus(goalWithScope, { ...ledgerFrom([MASKED_SHIP, ls()]), taskInstanceId: 't2' }).complete).toBe(false));
+  it('does not cover non commit/push goals', () => {
+    const g = { ...goalWithScope, requiredTargets: ['reset'] };
+    expect(operationEvidenceStatus(g, ledgerFrom([MASKED_SHIP, ls()])).complete).toBe(false);
   });
 });
