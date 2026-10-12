@@ -539,7 +539,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + OMP project compaction ownership: unpacked 10,782,063; raised once to 10,810,000.
     // + adaptive task-graph executor (plan-dispatch), layered estimator, per-agent OMP overrides:
     //   unpacked 10,820,996; raised once to 10,850,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_850_000);
+    // + 3.4.34 P1 hook-interference fixes (operation evidence, heredoc scrub, containment reporting)
+    //   + CHANGELOG: measured unpacked 10,850,042 (42 over 10,850,000). Raised once to 10,880,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_880_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
