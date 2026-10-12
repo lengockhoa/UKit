@@ -1,6 +1,7 @@
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnNpm } from './npmCommand.js';
 
 export const UKIT_PACKAGE_NAME = '@ngockhoale/ukit';
 
@@ -50,11 +51,11 @@ export function resolveGlobalUkitBin({ spawnSync = defaultSpawnSync } = {}) {
 // a timeout as actionable ("npm query timed out — is the network/proxy wedged?")
 // instead of misattributing it to a missing file.
 function resolveGlobalUkitBinDetailed({ spawnSync = defaultSpawnSync } = {}) {
-  const result = spawnSync('npm', ['root', '-g'], {
+  const result = spawnNpm(['root', '-g'], {
     encoding: 'utf8',
     timeout: NPM_QUERY_TIMEOUT_MS,
     killSignal: KILL_ON_TIMEOUT,
-  });
+  }, { spawnSync });
   if (result.error || result.status !== 0 || typeof result.stdout !== 'string') {
     return { binPath: null, timedOut: result.error?.code === 'ETIMEDOUT' };
   }
@@ -113,11 +114,11 @@ export function runInstallAfterUpdate({
 }
 
 export function updateUkit({ spawnSync = defaultSpawnSync } = {}) {
-  const result = spawnSync('npm', ['install', '-g', UKIT_PACKAGE_NAME], {
+  const result = spawnNpm(['install', '-g', UKIT_PACKAGE_NAME], {
     stdio: 'inherit',
     timeout: NPM_INSTALL_TIMEOUT_MS,
     killSignal: KILL_ON_TIMEOUT,
-  });
+  }, { spawnSync });
 
   if (result.error) {
     throw new Error(`Failed to run npm install -g ${UKIT_PACKAGE_NAME}: ${result.error.message}`);

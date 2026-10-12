@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { spawnSync as defaultSpawnSync } from 'node:child_process';
 import { readInstallMetadata } from './metadata.js';
+import { spawnNpm } from './npmCommand.js';
 import { writeFileAtomic } from './fileOps.js';
 
 // F5: safety net around `ukit update`.
@@ -42,8 +43,9 @@ function insideProject(projectRoot, rel) {
 export async function preflightUpdate({ projectRoot, spawnSync = defaultSpawnSync, checkNpm = true } = {}) {
   const problems = [];
   if (checkNpm) {
-    const r = spawnSync('npm', ['--version'], { encoding: 'utf8', timeout: 15_000, killSignal: 'SIGKILL' });
-    if (r.error || r.status !== 0) problems.push(`npm is not runnable (${r.error?.message ?? `exit ${r.status}`})`);
+    const r = spawnNpm(['--version'], { encoding: 'utf8', timeout: 15_000, killSignal: 'SIGKILL' }, { spawnSync });
+    const detail = typeof r.stderr === 'string' ? r.stderr.trim().split(/\r?\n/)[0] : '';
+    if (r.error || r.status !== 0) problems.push(`npm is not runnable (${r.error?.message ?? `exit ${r.status}`}${detail ? `: ${detail}` : ''})`);
   }
   try {
     await readInstallMetadata(path.join(projectRoot, INSTALL_META_REL));
