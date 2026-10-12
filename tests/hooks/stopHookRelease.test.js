@@ -132,6 +132,34 @@ describe('Stop hook: release completion (field command shapes)', () => {
   });
 });
 
+describe('Stop hook: ordered `git tag` whose command was masked', () => {
+  const TAGGED = 'Fix the bug in src/a.js, run the tests, git commit, git push origin main, git tag v1.2.3 and run npm publish, then verify the release.';
+  const prep = async ({ tag }) => {
+    route(TAGGED);
+    expect(JSON.parse(fs.readFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), 'utf8')).routeSummary.executionContract.operationGoal.requiredTargets).toContain('tag');
+    fs.writeFileSync(path.join(root, 'src/a.js'), 'b\n');
+    await rec('Edit', { file_path: path.join(root, 'src/a.js') });
+    await bash(`cd ${root}; yarn vitest run tests/a`, 'ok');
+    git('add', '-A'); git('commit', '-qm', 'fix'); git('push', '-q', 'origin', 'main');
+    if (tag) { git('tag', '-a', 'v1.2.3', '-m', 'v'); git('push', '-q', 'origin', 'v1.2.3'); }
+    // the whole ship chain was one masked command, as agents really send it
+    await bash(`cd ${root}; git add -A && git commit -qm fix && git push -q origin main && git tag -a v1.2.3 -m v; echo rc=$?`, 'rc=0\n');
+    await bash(`cd ${root}; npm publish`, '+ @x/pkg@1.2.3');
+    await bash(`cd ${root}; npm view @x/pkg version`, '1.2.3\n');
+    await bash(`cd ${root}; git ls-remote origin refs/heads/main`, line());
+    await bash(`cd ${root}; git status --porcelain`, '');
+  };
+  it('an annotated tag that dereferences to HEAD discharges the masked tag mutation -> ACCEPT', async () => {
+    await prep({ tag: true });
+    expect(blocked(stop())).toBe(false);
+    expect(blocked(stop())).toBe(false);
+  });
+  it('no tag at HEAD -> BLOCK (a masked command alone proves nothing)', async () => {
+    await prep({ tag: false });
+    expect(blocked(stop())).toBe(true);
+  });
+});
+
 describe('Bash receipt shapes', () => {
   const goal = { domain: 'git-integrity', requiredTargets: ['tag'], desiredState: 'verified', completionSemantics: 'execute-and-verify' };
   it('strips exactly one leading cd and nothing else', () => {

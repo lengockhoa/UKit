@@ -527,3 +527,5 @@ so no non-header line of a moved entry exists in both files.
 - 2026-10-13 3.4.41: Completion Gate release-evidence fix (git status no longer erases ls-remote parity proof; divergence guard), completion hook tests isolated from real HOME playbooks (full-suite-only failures), integrationP1 stale external harness reported as loud skip. Full `yarn test` exit 0: 8678 passed, 3 skipped.
 
 - 2026-10-13 3.4.42: live-runtime root cause of the repeated release false block: `cd <repo>; cmd` was classified as masked so no registry/remote/status receipts were minted. One leading cd is now stripped; other masking unchanged. Real Stop-hook tests (stopHookRelease.test.js).
+
+- 2026-10-13 3.4.43: ordered `git tag` inside a masked compound could never be discharged (remote-parity recovery only knew commit/push). Gate authority now lists tags at HEAD; tag target recovers via tag-at-HEAD + remote parity.
