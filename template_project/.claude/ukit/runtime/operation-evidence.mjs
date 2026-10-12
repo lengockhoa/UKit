@@ -61,7 +61,11 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   const matches = (r) => r?.taskInstanceId === ledger.taskInstanceId && r.sessionKey === ledger.sessionKey
     && r.operation?.domain === goal.domain && r.operation.scope === goal.scope;
   const attempts = entries.map((e) => e.mutation).filter(matches);
-  const attempt = attempts.filter((r) => r.operation.target === goal.target).sort((a, b) => b.sequence - a.sequence)[0];
+  // Named verbs/services are ALL required: a receipt for another target never stands in for one.
+  const requiredTargets = Array.isArray(goal.requiredTargets) && goal.requiredTargets.length > 0 ? goal.requiredTargets : [goal.target];
+  const latestFor = (target) => attempts.filter((r) => r.operation.target === target).sort((a, b) => b.sequence - a.sequence)[0];
+  const proofs = requiredTargets.map(latestFor);
+  const attempt = proofs[0];
   const observation = entries.map((e) => e.state).filter(matches).sort((a, b) => b.sequence - a.sequence)[0];
   const op = observation?.operation;
   const absent = goal.desiredState === 'absent' && Array.isArray(op?.presentTargets)
@@ -74,8 +78,8 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   if (goal.completionSemantics === 'ensure-state' && attempts.length === 0) {
     return { complete: true, operationProof: 'desired-state-only' };
   }
-  if (!attempt?.success || !attempt.toolUseId || !observation.toolUseId
-    || !(observation.sequence > attempt.sequence)) return incomplete;
+  if (!proofs.every((proof) => proof?.success && proof.toolUseId && observation.toolUseId
+    && observation.sequence > proof.sequence)) return incomplete;
   return { complete: true, operationProof: 'executed-and-verified' };
 }
 

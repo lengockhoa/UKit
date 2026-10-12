@@ -206,6 +206,21 @@ async function evaluate({ command, projectRoot, env, deadlineMs, signal }) {
   const head = (command.trimStart().split(/\s+/)[0] || '');
   const cmdHead = normalizeExecWord(head);
   let scan = command;
+  // A quoted-delimiter heredoc body is inert literal text (no expansion, no execution) when the
+  // command that RECEIVES it is a pure text tool — wherever it sits in a compound command
+  // (`cd x && cat > f <<'EOF'`). An interpreter (`python3 - <<'EOF'`, `bash <<'EOF'`) executes its
+  // body, and a pipe on the heredoc line can forward it to one, so those stay scanned. Unquoted
+  // delimiters expand $(...) and stay scanned too. Only the body is dropped.
+  if (!PIPE_TO_SHELL_RE.test(command)) {
+    scan = scan.replace(/^([^\n]*?)(<<-?[ \t]*(['"])([A-Za-z_]\w*)\3([^\n]*)\n)[\s\S]*?\n[ \t]*\4[ \t]*(?=\n|$)/gm,
+      (whole, before, opener, _q, _d, after) => {
+        if (/[|`]|\$\(/.test(before) && !/[;&]/.test(before.split(/[|`]/).pop() || '')) return whole;
+        if (/[|`]|\$\(/.test(after)) return whole;
+        const last = before.split(/&&|\|\||[;&]/).pop().trim();
+        const word = normalizeExecWord(last.split(/\s+/)[0] || '');
+        return SAFE_TEXT_HEADS.has(word) ? `${before}${opener}Q` : whole;
+      });
+  }
   if (SAFE_TEXT_HEADS.has(cmdHead) && !PIPE_TO_SHELL_RE.test(command)) {
     // A quoted-delimiter heredoc body (<<'EOF') is inert literal text — no
     // expansion, no execution. Unquoted delimiters expand $(...) so they stay

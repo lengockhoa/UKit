@@ -1235,6 +1235,15 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     // '…nhưng sửa phần này' order survives.
     .replace(new RegExp(`\\bchua\\s+(?:can|nen|phai)\\s+${WAIT_TAIL}`, 'g'), ' ')
     .replace(new RegExp(`\\b(?:neu|if)\\s+${TAIL}`, 'g'), ' ')
+    // 'đối chiếu' (cross-check) folds to 'doi chieu' and is not the verb 'đổi' (change).
+.replace(/\bdoi\s+chieu\b/g, ' ')
+// R2: a deferred/future clause ("chua sua", "how we would later implement", "R2 onward: ...",
+    // "fix strategy ...") describes work for a LATER round, not an order for this turn.
+    .replace(new RegExp(`\\bchua\\s+(?:sua|fix|implement|trien\\s+khai|viet|thay\\s+doi)\\b${WAIT_TAIL}`, 'g'), ' ')
+    .replace(/\bhow\s+(?:we|i|you|they)\s+(?:would|will|could|should|might)\b[^.,;\n?]*/g, ' ')
+    .replace(/\b(?:would|will|could|might)\s+later\b[^.,;\n?]*/g, ' ')
+    .replace(/\b(?:r\d+|round\s*\d+)\s+onward\b[^\n]*/g, ' ')
+    .replace(/\bfix\s+strategy\b[^\n]*/g, ' ')
     // C85-019b: a "khi <subject> <verb>" when-clause is temporal context —
     // "khi tôi cài hệ thống này" narrates WHEN something happens; the verb
     // inside it is never the order.

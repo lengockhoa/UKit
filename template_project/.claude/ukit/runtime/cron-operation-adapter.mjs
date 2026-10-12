@@ -41,3 +41,70 @@ export function cronOperationReceipt(toolName, input, response, transportSuccess
     transportSuccess: transportSuccess === true, harness,
     operation: { domain: capability.domain, role: capability.role, scope, ...state } };
 }
+
+// R2/R3: non-source operations (git integrity, service restart + HTTP check). A Bash command is
+// proof only when it IS the checked command (not text inside echo/quotes) and its exit status
+// is the command's own: no pipe without pipefail, no `;`/newline/`||` chain that can mask it.
+// The goal names WHAT was ordered (verbs, services, probe path/status): a receipt for another
+// verb, service, repo or endpoint never discharges it, and a dry run is not the operation.
+const GIT_MUTATION = /^git\s+(?:push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
+const GIT_VERB = /^git\s+(push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
+const GIT_STATE = /^git\s+(?:fsck\b|diff\s+(?:--check|--exit-code|--quiet)\b|status\s+(?:--porcelain|-s|--short)\b)/;
+const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart|up|down|stop|start|build)\b|^(?:sudo\s+)?systemctl\s+(?:restart|start|stop|reload)\b|^pm2\s+(?:restart|reload|start)\b|^kubectl\s+(?:rollout|apply)\b|^launchctl\s+kickstart\b|^(?:\.\/)?(?:scripts\/)?deploy[\w.-]*(?:\s|$)|^(?:npm|yarn|pnpm)\s+(?:run\s+)?deploy\b/;
+const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
+const CURL = /^curl\s/;
+function requiredTargetOf(segment, required) {
+  if (!required.length) return null;
+  const tokens = segment.split(/\s+/);
+  return required.find((name) => tokens.some((tok) => tok === name || tok.endsWith(`/${name}`))) || '(other)';
+}
+export function bashOperationReceipt(command, response, transportSuccess, goal, { sessionId, harness } = {}) {
+  const domain = goal?.domain;
+  const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;
+  if (!['git-integrity', 'service-runtime'].includes(domain) || typeof command !== 'string') return null;
+  const required = Array.isArray(goal.requiredTargets) ? goal.requiredTargets : [];
+  const bare = command.replace(/'[^']*'|"[^"]*"/g, '""');
+  const masked = /;|\n|\|\|/.test(bare) || (/\|/.test(bare) && !/\bpipefail\b/.test(command));
+  const real = command.split('&&').map((seg) => seg.trim());
+  const text = responseText(response);
+  const hasOutputField = typeof response === 'string' || typeof response?.stdout === 'string' || typeof response?.output === 'string';
+  let role = null; let proven = false; let target = null;
+  for (const seg of real) {
+    if (!seg || /^cd\s+\S+$/.test(seg) || DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))) continue;
+    if (domain === 'git-integrity') {
+      if (GIT_STATE.test(seg)) {
+        const wanted = goal.check;
+        const kind = /\bfsck\b/.test(seg) ? 'fsck' : /\bdiff\b/.test(seg) ? 'diff-check' : 'status';
+        // `-- <pathspec>` / extra paths narrow the check; only a whole-tree status proves a clean tree.
+        const wholeTree = kind !== 'status' || !/\s--\s|\s--porcelain=\S*\s+\S|(?:--porcelain|-s|--short)\s+[^\s-]/.test(seg);
+        if (!wholeTree || (wanted && kind !== wanted)) continue;
+        role = 'state';
+        proven = kind === 'status' ? hasOutputField && text === '' : true;
+      } else if (GIT_VERB.test(seg) && role !== 'state') {
+        role = 'mutation';
+        target = seg.match(GIT_VERB)[1];
+      }
+    } else if (SERVICE_MUTATION.test(seg) && role !== 'state') {
+      role = 'mutation';
+      target = requiredTargetOf(seg, required);
+    } else if (CURL.test(seg)) {
+      const url = seg.match(/https?:\/\/\S+/)?.[0];
+      if (!url) continue;
+      let pathname = null;
+      try { pathname = new URL(url.replace(/["']/g, '')).pathname; } catch { continue; }
+      const probe = goal.probe || {};
+      if (probe.path && pathname.replace(/\/$/, '') !== probe.path.replace(/\/$/, '')) continue;
+      const code = /%\{http_code\}/.test(seg) ? text.match(/(\d{3})\s*$/)?.[1] || null : null;
+      const failFlag = /(?:^|\s)(?:-[a-zA-Z]*f[a-zA-Z]*|--fail(?:-with-body)?)(?:\s|$)/.test(seg);
+      role = 'state';
+      if (code) proven = probe.status ? code === probe.status : /^2/.test(code);
+      else proven = failFlag && (!probe.status || probe.status.startsWith('2'));
+    }
+  }
+  if (!role) return null;
+  const ok = transportSuccess === true && !masked && Boolean(scope) && (role === 'mutation' || proven);
+  return { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness,
+    ...(masked ? { exitStatusUnproven: true } : {}),
+    operation: { domain, role, scope, target: role === 'state' ? null : target,
+      ...(role === 'state' ? { state: 'verified', complete: ok } : {}) } };
+}

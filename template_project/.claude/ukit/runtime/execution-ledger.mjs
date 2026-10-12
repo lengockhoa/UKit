@@ -7,7 +7,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
-import { cronOperationReceipt } from './cron-operation-adapter.mjs';
+import { cronOperationReceipt, bashOperationReceipt } from './cron-operation-adapter.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation } from './operation-evidence.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
@@ -693,6 +693,15 @@ function gitOutput(args, cwd) {
 // so the session root's fingerprint never moves for work done there. Only a LEADING `cd <dir>`
 // that lands in a checkout sharing this repo's git common dir redirects the fingerprint; an
 // unrelated repo, a missing dir or any git failure keeps the session root (fail-closed).
+// The router stamps CODE_IMPLEMENTATION on every mutating lane, so the read-only valves must
+// treat it like an absent kind; MIXED/OPERATIONAL/CONFIGURATION keep their own evidence.
+// A stamped CODE_IMPLEMENTATION only opens a valve when the prompt carried no mutation order.
+function plainCodeContract(contract, state) {
+  if (!contract?.taskKind) return true;
+  return contract.taskKind === 'CODE_IMPLEMENTATION'
+    && (state?.routingContext?.mutationOrder === false || state?.routingContext?.planOnly === true);
+}
+
 function bashWorkspaceScope(command, projectRoot, shellCwd) {
   const here = { root: projectRoot, foreign: false };
   const match = String(command || '').match(/^\s*cd\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|<>$`~]+))\s*(?:&&|;)/);
@@ -2792,7 +2801,12 @@ export async function recordExecutionReceipt({
     exitCode,
   };
 
-  const operationReceipt = cronOperationReceipt(toolName, toolInput, payload.tool_response ?? payload.tool_output ?? payload.tool_result, success, { sessionId: explicitSessionId(payload), harness });
+  const toolResponse = payload.tool_response ?? payload.tool_output ?? payload.tool_result;
+  const nativeGoal = routeState?.routeSummary?.executionContract?.operationGoal;
+  const operationReceipt = cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
+    || (toolName === 'Bash' && !bashScope.foreign
+      ? bashOperationReceipt(toolInput.command, toolResponse, success, nativeGoal, { sessionId: explicitSessionId(payload), harness })
+      : null);
   if (operationReceipt) {
     Object.assign(receipt, operationReceipt);
   } else if (toolName === 'Read' || toolName === 'Grep' || toolName === 'Glob') {
@@ -3377,7 +3391,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
       || routeSummary.executionContract.completionRule === 'never-claim-fixed-without-write-and-verification');
   if (
     findCauseNoMutationContract
-    && !routeSummary.executionContract?.taskKind
+    && plainCodeContract(routeSummary.executionContract, state)
     && playbookId !== BUGFIX_PLAYBOOK_ID
     && !effectiveLedger.writeAttempted
     && !effectiveLedger.verificationFailed
@@ -3400,7 +3414,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   // satisfied), no mutation was attempted, and no verification failed; anything less has
   // concrete unfinished work and keeps recovering.
   if (
-    !routeSummary.executionContract?.taskKind
+    plainCodeContract(routeSummary.executionContract, state)
     && mode === 'map-impact'
     && !missingEvidence.includes('impact-evidence')
     && effectiveLedger.writeAttempted !== true
@@ -3428,7 +3442,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const readOnlyPrompt = state?.routingContext?.mutationOrder === false
     || state?.routingContext?.planOnly === true;
   if (
-    !routeSummary.executionContract?.taskKind
+    plainCodeContract(routeSummary.executionContract, state)
     && readOnlyPrompt
     && !effectiveLedger.writeAttempted
     && missingEvidence.some((item) => item === 'write-evidence' || item === 'verification-evidence')

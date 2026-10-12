@@ -276,6 +276,15 @@ if (process.argv[1] && path.basename(fileURLToPath(import.meta.url)) === path.ba
     process.stderr.write(`[ukit-safe-patch] post-edit ERROR: ${error?.message || error}\n`);
     // BUG-C23-01: stderr-only crash announces nothing to the user — §8 requires
     // the paired stdout systemMessage before the non-zero exit.
+    // A containment refusal is the guard working, not a crash: the target is outside the
+    // project (and any listed linked worktree), so it is still refused and never read.
+    if (/^Path escapes project root:/.test(String(error?.message || ''))) {
+      emitSystemMessage(
+        `UKit Safe Patch refused an out-of-project edit target (${error.message}); `
+        + 'post-edit verification was NOT run for it. This is a scope refusal, not a hook crash.',
+      );
+      process.exit(1);
+    }
     emitSystemMessage(
       `UKit post-edit-verify crashed before it could verify the edit (${error?.message || error}); `
       + 'the Safe Patch check was skipped this pass. Run `ukit doctor` if this repeats.',

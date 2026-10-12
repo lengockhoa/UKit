@@ -142,3 +142,18 @@ compaction:
   thresholdTokens: 350000
   midTurnEnabled: true
   keepRecentTokens: 20000
+
+# Per-agent native compaction thresholds (omp v18.8.9 `task.agentCompactionThresholdOverrides`,
+# keyed by agent name, positive integer tokens). SOFT targets for scoped subagent context:
+# omp compacts the agent's session when it grows past the value — this is NOT a request
+# hard cap (one step can still jump past it). Per-key merge: any agent key you set stays;
+# your other `task:` settings are never touched; `ukit uninstall` removes only these keys
+# when they still carry the shipped value.
+task:
+  agentCompactionThresholdOverrides:
+    feature-implementer: 80000
+    bug-debugger: 80000
+    code-reviewer: 80000
+    handoff-planner: 60000
+    ukit-small-task-maintainer: 40000
+    ukit-vision-analyst: 40000

@@ -498,3 +498,10 @@ so no non-header line of a moved entry exists in both files.
 - `route-task.mjs` `planAdaptiveDecomposition` (exported) calls `buildDecompositionPlan` → `shouldDecompose` at route finalize (needs transcript pointer, resumable-run stage != off); plan (subtasks with files/tests/deps/acceptance/handoff + integrate step, parent acceptance copied) persists as a `decisions` entry `type: decomposition` in the C10 record, printed as `plan:` in route state, and re-rendered by `reinject-context.mjs`. Loop state (depth/attempts/fingerprints) is read back so identical splits are refused.
 - Context size = transcript bytes/4 (estimate); targets come from the resolver preview; single/coupled targets fall back to the main orchestrator.
 - Gate tests REG-GATE-3 (concurrent sessions) and REG-GATE-4 (read-only continuation). NOT done: per-role OMP `task.agentCompactionThresholdOverrides` and dispatch-time enforcement of subagent budgets. Token saving NOT MEASURED.
+
+## 2026-10-12 — UKit P1 hook interference (R2–R4, uncommitted)
+- Task intent: negated/deferred/forensic prompts are not mutation orders (`hasMutationOrder`, 3 copies); `persistRouteState` keeps `mutationOrder` across tool events/"continue". Native operation goals (git push/clean, service restart + probe) complete on matching operation receipts (`cron-operation-adapter.mjs`, `operation-evidence.mjs`), not source edits; MIXED keeps write evidence.
+- Evidence integrity: git state must be whole-tree and after the mutation, probe path/status must match, dry-run/masked-exit/other-session receipts are ignored.
+- `block-dangerous.mjs`: quoted heredoc to a pure text tool behind `cd x;`/`&&` is data; interpreters, unquoted delimiters, substitution, pipe-to-shell stay blocked.
+- `post-edit-verify.mjs`: "Path escapes project root" is reported as a scope refusal (still non-zero, target never read), not as a crash. Does not widen scope.
+- Verified: 24 targeted files / 568 tests + installPipeline 148 pass. Not run: full suite; `rollout.test.js` (nested yarn/docs, 308s timeout, not attributed to these changes).
