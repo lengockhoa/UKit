@@ -108,3 +108,44 @@ export function bashOperationReceipt(command, response, transportSuccess, goal, 
     operation: { domain, role, scope, target: role === 'state' ? null : target,
       ...(role === 'state' ? { state: 'verified', complete: ok } : {}) } };
 }
+
+// Release evidence: `npm publish` and `npm view <pkg> version` as REAL Bash tool results. The command must
+// be the checked command (no pipe/`;`/`||` masking), a dry run is not a publish, and a view only counts when
+// the registry actually printed a semver. Agent prose is never evidence; the completion gate compares the
+// recorded version with package.json and live Git state before it treats a release as published.
+const NPM_PUBLISH = /^npm\s+publish(?:\s|$)/;
+const NPM_VIEW = /^npm\s+view\s+(\S+?)(?:@\S+)?\s+version(?:\s+2>&1)?\s*$/;
+const SEMVER_LINE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+export function releaseReceipt(command, response, transportSuccess) {
+  if (typeof command !== 'string') return null;
+  const masked = /;|\n|\|/.test(command.replace(/'[^']*'|"[^"]*"/g, '""'));
+  const segments = command.split('&&').map((seg) => seg.trim()).filter((seg) => seg && !/^cd\s+\S+$/.test(seg));
+  if (segments.length !== 1) return null;
+  const [seg] = segments;
+  const ok = transportSuccess === true && !masked;
+  if (NPM_PUBLISH.test(seg)) {
+    if (DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))) return null;
+    return { type: 'publish', success: ok };
+  }
+  const view = seg.match(NPM_VIEW);
+  if (view) {
+    const text = responseText(response);
+    const version = SEMVER_LINE.test(text) ? text : null;
+    return { type: 'view', success: ok && version !== null, version, package: view[1] };
+  }
+  return null;
+}
+
+export function releaseOperationReceipt(command, response, transportSuccess, { sessionId, harness } = {}) {
+  const found = releaseReceipt(command, response, transportSuccess);
+  if (!found) return null;
+  const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;
+  const ok = found.success === true && Boolean(scope);
+  const base = { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness };
+  if (found.type === 'publish') {
+    return { ...base, operation: { domain: 'release', role: 'mutation', scope, target: 'npm-publish' } };
+  }
+  const state = ok && `published:${found.package}@${found.version}`.length <= 200
+    ? `published:${found.package}@${found.version}` : 'unproven';
+  return { ...base, operation: { domain: 'release', role: 'state', scope, target: null, state, complete: ok && state !== 'unproven' } };
+}

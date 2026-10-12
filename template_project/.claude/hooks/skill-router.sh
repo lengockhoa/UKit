@@ -3683,12 +3683,23 @@ function applyTaskSemantics(contract, semantic) {
       // A tool event or a bare "continue" carries no order of its own: mutationOrder recomputed
       // from a file path / the word "continue" says nothing about what the user ordered, so the
       // original prompt's stamp stays authoritative.
-      if ((!extractPrompt(payload) || continuationPrompt) && typeof previous.routingContext.mutationOrder === 'boolean') {
+      if ((!extractPrompt(payload) || continuationPrompt || systemOriginTurn) && typeof previous.routingContext.mutationOrder === 'boolean') {
         persisted.routingContext.mutationOrder = previous.routingContext.mutationOrder;
       }
     }
     if (continuingTask && !persisted.suspendedContract && previous.suspendedContract) {
       persisted.suspendedContract = previous.suspendedContract;
+    }
+    if (systemOriginTurn && previous.routeSummary?.executionContract?.taskKind) {
+      // A harness wakeup / compaction continuation resumes the SAME task: its contract is the
+      // original request's, never one re-derived from the injected prompt's wording.
+      persisted.routeSummary ||= {};
+      persisted.routeSummary.executionContract = previous.routeSummary.executionContract;
+      for (const key of ['expectedSourceFiles', 'completionState', 'continuationState', 'executionMode']) {
+        if (previous.routeSummary[key] !== undefined) persisted.routeSummary[key] = previous.routeSummary[key];
+        else delete persisted.routeSummary[key];
+      }
+      if (previous.requestKey) persisted.requestKey = previous.requestKey;
     }
     const semantic = continuingTask && previous.routeSummary?.executionContract?.taskKind
       ? previous.routeSummary.executionContract
@@ -3782,7 +3793,43 @@ function applyTaskSemantics(contract, semantic) {
       requestKey: parkedContract.requestKey, routingContext: parkedContract.routingContext || previous.routingContext };
     delete previous.suspendedContract;
   }
-  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || continuationPrompt));
+  // A turn the SYSTEM injected (a harness /loop wakeup, or the post-compaction "session is being
+  // continued" summary) is not a new user task: it resumes the previous one. Minting a fresh task id
+  // here dropped the task's evidence and re-derived a contract from the wakeup's own wording
+  // (a prompt that lists "git push / npm publish" became a new MIXED git-integrity operation that a
+  // verification-only turn can never satisfy). Only transcript metadata set by the harness or the
+  // fixed compaction preamble counts - never the prompt's claims about itself.
+  const systemOriginTurn = (() => {
+    const promptTrim = extractPrompt(payload).trim();
+    if (!promptTrim) return false;
+    if (/^This session is being continued from a previous conversation/i.test(promptTrim)) return true;
+    const tp = payload.transcript_path ?? payload.transcriptPath;
+    if (!tp || typeof tp !== 'string') return false;
+    try {
+      const fd = fs.openSync(tp, 'r');
+      try {
+        const size = fs.fstatSync(fd).size;
+        const len = Math.min(size, 128 * 1024);
+        const buf = Buffer.alloc(len);
+        fs.readSync(fd, buf, 0, len, size - len);
+        const lines = buf.toString('utf8').split('\n');
+        for (let i = lines.length - 1; i >= 0; i -= 1) {
+          const line = lines[i];
+          if (!line || !line.includes('"type":"user"')) continue;
+          let entry; try { entry = JSON.parse(line); } catch { continue; }
+          if (entry.type !== 'user' || entry.isSidechain === true) continue;
+          const content = entry.message?.content;
+          const text = (typeof content === 'string' ? content
+            : Array.isArray(content) ? content.map((b) => (b?.type === 'tool_result' ? '\u0000' : b?.text || '')).join('\n') : '').trim();
+          if (!text || text.includes('\u0000') || /^Stop hook feedback/i.test(text)) continue;
+          return entry.isMeta === true && (entry.turnOrigin === 'scheduled' || entry.promptSource === 'system')
+            && text === promptTrim;
+        }
+      } finally { fs.closeSync(fd); }
+    } catch {}
+    return false;
+  })();
+  const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || continuationPrompt || systemOriginTurn));
   const taskInstanceId = continuingTask
     ? previous.taskInstanceId
     : `task-${crypto.randomBytes(16).toString("hex")}`;

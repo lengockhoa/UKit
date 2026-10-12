@@ -416,7 +416,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + OMP project compaction ownership (ompProjectConfig.js, ownership-aware uninstall).
     //   Packed 3,312,932 (2,932 over 3,310,000). Raised once to 3,340,000 (~27 KB headroom);
     //   no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_340_000);
+    // 3.4.36: Completion Gate durability (sealed completion, release receipts, wakeup lineage) packed 3,340,384;
+    //   raised once to 3,360,000, no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_360_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling

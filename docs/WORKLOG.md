@@ -505,3 +505,7 @@ so no non-header line of a moved entry exists in both files.
 - `block-dangerous.mjs`: quoted heredoc to a pure text tool behind `cd x;`/`&&` is data; interpreters, unquoted delimiters, substitution, pipe-to-shell stay blocked.
 - `post-edit-verify.mjs`: "Path escapes project root" is reported as a scope refusal (still non-zero, target never read), not as a crash. Does not widen scope.
 - Verified: 24 targeted files / 568 tests + installPipeline 148 pass. Not run: full suite; `rollout.test.js` (nested yarn/docs, 308s timeout, not attributed to these changes).
+
+## 2026-10-12 — 3.4.36 Completion Gate durability
+- Root cause: new task id per injected turn (wakeup/compaction) blanked ledger + re-derived MIXED git-integrity contract; no release receipts; verdict staled by commit.
+- Fix: system-origin turns resume the same task; sealed completion (content fingerprint); release postcondition from npm publish/view receipts + dereferenced tag; content-fingerprint verdict currency. Tests: tests/hooks/completionDurability.test.js (17). release:verify passed. Wakeups are harness-owned (ScheduleWakeup); no real Windows run.

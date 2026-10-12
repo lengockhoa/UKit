@@ -7,7 +7,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
-import { cronOperationReceipt, bashOperationReceipt } from './cron-operation-adapter.mjs';
+import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt } from './cron-operation-adapter.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation } from './operation-evidence.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
@@ -762,6 +762,48 @@ const VERIFICATION_FINGERPRINT_EXCLUDES = [
   ':(exclude)docs/MEMORY.md',
 ];
 
+// Content fingerprint: path -> blob map of the WORKING TREE (index blobs, overridden by the real bytes of
+// modified/untracked files), bookkeeping excluded. Unlike HEAD+diff it is identical before and after
+// committing the same content, so a commit/push of already-verified work does not stale a verdict.
+// A read-only git view; null whenever it cannot be proven (no git, oversized, odd paths).
+const CONTENT_FP_MAX_HASHED = 5000;
+function fingerprintExcluded(file) {
+  const p = String(file).replace(/\\/g, '/');
+  return p.startsWith('.ukit/storage/') || p === '.claude/ukit/skill-router-state.json'
+    || ['docs/WORKLOG.md', 'docs/STATUS.md', 'docs/TASKS.md', 'docs/MEMORY.md'].includes(p);
+}
+
+function contentFingerprint(cwd) {
+  if (!cwd) return null;
+  try {
+    const opts = { cwd, stdio: ['ignore', 'pipe', 'ignore'], timeout: 4000, maxBuffer: 64 * 1024 * 1024 };
+    const list = (args) => String(execFileSync('git', args, opts)).split('\0').filter(Boolean);
+    const blobs = new Map();
+    for (const line of list(['ls-files', '-s', '-z'])) {
+      const m = line.match(/^\d+ ([0-9a-f]+) \d\t([\s\S]*)$/);
+      if (m) blobs.set(m[2], m[1]);
+    }
+    const toHash = [];
+    for (const file of [...list(['ls-files', '-m', '-z']), ...list(['ls-files', '-o', '--exclude-standard', '-z'])]) {
+      if (fingerprintExcluded(file)) continue;
+      if (/[\n\r]/.test(file)) return null;
+      let stat = null;
+      try { stat = fsSync.lstatSync(path.resolve(cwd, file)); } catch { /* deleted */ }
+      if (stat && (stat.isFile() || stat.isSymbolicLink())) toHash.push(file);
+      else blobs.delete(file);
+    }
+    if (toHash.length > CONTENT_FP_MAX_HASHED) return null;
+    if (toHash.length > 0) {
+      const hashes = String(execFileSync('git', ['hash-object', '--stdin-paths'], { ...opts, stdio: ['pipe', 'pipe', 'ignore'], input: `${toHash.join('\n')}\n` })).split('\n').filter(Boolean);
+      if (hashes.length !== toHash.length) return null;
+      toHash.forEach((file, i) => blobs.set(file, hashes[i]));
+    }
+    const hash = crypto.createHash('sha256');
+    for (const file of [...blobs.keys()].filter((f) => !fingerprintExcluded(f)).sort()) hash.update(`${file}\0${blobs.get(file)}\n`);
+    return hash.digest('hex');
+  } catch { return null; }
+}
+
 function verificationDirtyFingerprint(cwd) {
   try {
     const paths = ['.', ...VERIFICATION_FINGERPRINT_EXCLUDES];
@@ -862,6 +904,10 @@ export function verdictCurrent(verdict, { cwd = process.cwd() } = {}) {
     cwd = verdict.workspaceRoot;
   }
   const currentHead = gitOutput(['rev-parse', 'HEAD'], cwd);
+  if (verdict.contentFp && verdict.dirtyFp && contentFingerprint(cwd) === verdict.contentFp) {
+    // Same verified content (e.g. the verified work was committed/pushed since): still current.
+    return { status: 'current', current: true, headSha: currentHead };
+  }
   if (verdict.headSha && Object.hasOwn(verdict, 'dirtyFp') && (!verdict.dirtyFp || verificationDirtyFingerprint(cwd) !== verdict.dirtyFp)) {
     return { status: 'stale', current: false, headSha: currentHead, reason: 'workspace-changed' };
   }
@@ -942,7 +988,7 @@ function mintVerificationVerdict(receipt, payload, projectRoot, sessionRoot = pr
     headSha: headSha || null,
     baseSha: baseSha || null,
     patchId,
-    ...(headSha ? { dirtyFp: verificationDirtyFingerprint(cwd) } : {}),
+    ...(headSha ? { dirtyFp: verificationDirtyFingerprint(cwd), contentFp: contentFingerprint(cwd) } : {}),
     ts: supplied.ts || new Date().toISOString(),
   };
 }
@@ -2805,7 +2851,8 @@ export async function recordExecutionReceipt({
   const nativeGoal = routeState?.routeSummary?.executionContract?.operationGoal;
   const operationReceipt = cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
     || (toolName === 'Bash' && !bashScope.foreign
-      ? bashOperationReceipt(toolInput.command, toolResponse, success, nativeGoal, { sessionId: explicitSessionId(payload), harness })
+      ? (bashOperationReceipt(toolInput.command, toolResponse, success, nativeGoal, { sessionId: explicitSessionId(payload), harness })
+        || releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness }))
       : null);
   if (operationReceipt) {
     Object.assign(receipt, operationReceipt);
@@ -3236,6 +3283,36 @@ function effectiveRequestLedger(state = {}, ledger = {}) {
   return sameRequest ? ledger : {};
 }
 
+// Release postcondition. A request that ORDERS `npm publish` is complete only when trusted receipts
+// (real Bash results recorded by the adapter - never agent prose) show the registry serving exactly the
+// package.json version, and the local Git state agrees: a local release tag, if present, must DEREFERENCE
+// (`^{commit}`, never the annotated tag-object SHA) to HEAD. A failed/missing publish with no registry proof
+// stays missing. A registry that already serves the version counts as published, so a finished release is
+// never re-published just to satisfy the gate.
+function promptOrdersNpmPublish(state = {}) {
+  const text = String(state?.routingContext?.lastExplicitUserPromptText || '').toLowerCase();
+  if (!/\bnpm\s+publish\b/.test(text)) return false;
+  return text.split(/[\n;.,]|\bthen\b|\band\b/).some((clause) => /\bnpm\s+publish\b/.test(clause)
+    && !/\b(?:do not|don't|never|without|not yet|dry-run|khong|dung)\b|--dry-run/.test(clause));
+}
+
+function releasePublicationMissing(state, ledger, cwd) {
+  if (!promptOrdersNpmPublish(state)) return null;
+  let pkg = null;
+  try { pkg = JSON.parse(fsSync.readFileSync(path.join(cwd || process.cwd(), 'package.json'), 'utf8')); } catch { return null; }
+  if (!pkg?.version) return null;
+  const release = Object.values(ledger?.operationBank || {}).filter((entry) => entry && typeof entry === 'object');
+  const view = release.map((entry) => entry.state).filter((proof) => proof?.operation?.domain === 'release'
+    && proof.success === true && proof.operation.complete === true)
+    .sort((a, b) => b.sequence - a.sequence)[0];
+  const wanted = `published:${pkg.name}@${pkg.version}`;
+  if (view?.operation?.state !== wanted) return 'release-publication';
+  const tagCommit = gitOutput(['rev-parse', '--verify', '--quiet', `v${pkg.version}^{commit}`], cwd);
+  const head = gitOutput(['rev-parse', 'HEAD'], cwd);
+  if (tagCommit && head && tagCommit !== head) return 'release-publication';
+  return null;
+}
+
 function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null } = {}) {
   const routeSummary = state?.routeSummary || {};
   // Explicit vibecode autonomy: the user asked UKit to run one prompt to a finished result,
@@ -3321,6 +3398,8 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const operationalTask = operationStatus !== null;
   const missingEvidence = evidence.filter((item) => !evidenceSatisfied(item, effectiveLedger, state, { cwd }));
   if (operationalTask && !operationStatus.complete && !missingEvidence.includes('operation-verification')) missingEvidence.push('operation-verification');
+  const releaseMissing = releasePublicationMissing(state, effectiveLedger, cwd);
+  if (releaseMissing) missingEvidence.push(releaseMissing);
   // TASK-009 (BL-011): the bug-fix floor. On a `playbookId: bug-fix` route a
   // green verdict requires verbatim repro-before (fail) + repro-after (pass)
   // receipts on the same surface plus a named root cause in the exec-ledger —
@@ -3536,7 +3615,9 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   }
 
   const finalAttempt = !vibecode && continuationCount === MAX_CONTINUATIONS - 1;
-  const instruction = operationalTask
+  const instruction = missingEvidence.includes('release-publication')
+    ? 'The release is not proven published: run `npm publish` once if the registry does not yet serve this version, then confirm with `npm view <package> version` (must equal package.json) and that the release tag dereferences to HEAD. Do not republish a version the registry already serves.'
+    : operationalTask
     ? 'Inspect native mutation receipts and verify the requested operational state; do not fabricate source edits or source-test evidence.'
     : recoveryInstruction(missingEvidence, effectiveLedger, routeSummary, { cwd });
   return {
@@ -3679,6 +3760,37 @@ async function resetGateCrashCounter(projectRoot) {
   }
 }
 
+// Sealed completion: when a Stop evaluates COMPLETE from the ledger's trusted receipts, the task instance
+// is sealed with the verified content fingerprint. A later Stop for the SAME task instance (a
+// post-release check, a continuation, a task id re-adopted via "continue" after a status turn) is accepted
+// without re-demanding write/test/operation debt - until the verified content really changes. The seal
+// is keyed by taskInstanceId, so a different task never inherits it, and it is only ever minted from a
+// complete evaluation, never from agent prose.
+const SEAL_MAX = 8;
+function sealPath(projectRoot, payload) {
+  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'exec-ledger-seals', `${sessionIdentity(payload)}.json`);
+}
+
+async function readSeal(projectRoot, payload, taskInstanceId) {
+  if (!taskInstanceId) return null;
+  const seals = await readJson(sealPath(projectRoot, payload), {});
+  const seal = seals?.[taskInstanceId];
+  return seal && typeof seal === 'object' ? seal : null;
+}
+
+async function writeSeal(projectRoot, payload, state, result) {
+  const taskInstanceId = state?.taskInstanceId;
+  const contentFp = contentFingerprint(projectRoot);
+  if (!taskInstanceId || !contentFp || result.complete !== true) return;
+  if (!(requiredEvidence(state).length > 0)) return;
+  const file = sealPath(projectRoot, payload);
+  const seals = await readJson(file, {}) || {};
+  seals[taskInstanceId] = { contentFp, headSha: gitOutput(['rev-parse', 'HEAD'], projectRoot), ts: Date.now() };
+  const keep = Object.entries(seals).sort((a, b) => (b[1]?.ts || 0) - (a[1]?.ts || 0)).slice(0, SEAL_MAX);
+  await fs.mkdir(path.dirname(file), { recursive: true });
+  await writeJsonAtomic(file, Object.fromEntries(keep));
+}
+
 async function runEvaluateStop() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   let payload;
@@ -3712,7 +3824,17 @@ async function runEvaluateStop() {
   }
 
   const phase = await resolveStopPhase(payload?.transcript_path);
-  const result = evaluateCompletion({ state, ledger, cwd: projectRoot, phase });
+  let result = evaluateCompletion({ state, ledger, cwd: projectRoot, phase });
+  if (result.continue === true && !result.finalNotice) {
+    try {
+      const seal = await readSeal(projectRoot, payload, state?.taskInstanceId);
+      if (seal?.contentFp && contentFingerprint(projectRoot) === seal.contentFp) {
+        result = { continue: false, notify: false, complete: true, missingEvidence: [], gateRelease: 'sealed-complete' };
+      }
+    } catch { /* a seal read failure keeps the strict gate */ }
+  } else if (result.complete === true && (!result.gateRelease || result.gateRelease === 'native-operation-verified')) {
+    try { await writeSeal(projectRoot, payload, state, result); } catch { /* advisory */ }
+  }
 
   // TASK-C85-019 fix C: a mutating-mode route released by a no-mutation valve
   // while evidence is missing is the anomaly signal for misrouted advisory
