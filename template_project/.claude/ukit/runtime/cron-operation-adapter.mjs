@@ -57,12 +57,20 @@ const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart
 const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
 const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
 const CURL = /^curl\s/;
+// A leading `cd <dir>;` / `cd <dir> &&` only selects the working directory: it prints nothing and the shell's
+// exit status is the next command's, so it must not turn an otherwise single, checked command into a "masked"
+// compound. Only ONE leading cd is dropped; any other `;`, `||`, pipe or extra segment still masks.
+const LEADING_CD = /^\s*cd\s+(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|<>$`()]+)\s*(?:;|&&)\s*(?=\S)/;
+export function stripLeadingCd(command) {
+  return typeof command === 'string' ? command.replace(LEADING_CD, '') : command;
+}
 function requiredTargetOf(segment, required) {
   if (!required.length) return null;
   const tokens = segment.split(/\s+/);
   return required.find((name) => tokens.some((tok) => tok === name || tok.endsWith(`/${name}`))) || '(other)';
 }
-export function bashOperationReceipt(command, response, transportSuccess, goal, { sessionId, harness } = {}) {
+export function bashOperationReceipt(rawCommand, response, transportSuccess, goal, { sessionId, harness } = {}) {
+  const command = stripLeadingCd(rawCommand);
   const domain = goal?.domain;
   const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;
   if (!['git-integrity', 'service-runtime'].includes(domain) || typeof command !== 'string') return null;
@@ -134,8 +142,9 @@ export function bashOperationReceipt(command, response, transportSuccess, goal, 
 const NPM_PUBLISH = /^npm\s+publish(?:\s|$)/;
 const NPM_VIEW = /^npm\s+view\s+(\S+?)(?:@\S+)?\s+version(?:\s+2>&1)?\s*$/;
 const SEMVER_LINE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
-export function releaseReceipt(command, response, transportSuccess) {
-  if (typeof command !== 'string') return null;
+export function releaseReceipt(rawCommand, response, transportSuccess) {
+  if (typeof rawCommand !== 'string') return null;
+  const command = stripLeadingCd(rawCommand);
   const masked = /;|\n|\|/.test(command.replace(/'[^']*'|"[^"]*"/g, '""'));
   const segments = command.split('&&').map((seg) => seg.trim()).filter((seg) => seg && !/^cd\s+\S+$/.test(seg));
   if (segments.length !== 1) return null;
