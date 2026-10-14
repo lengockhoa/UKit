@@ -78,7 +78,12 @@ On 2026-10-14, set only these keys in VS Code's default User settings
 Both installed manifests (2.1.283 and 2.1.292) declare these machine-scoped
 settings and the bypass enum. Other settings are preserved. This is a
 new-conversation startup preference, not a running-session lock or policy bypass.
-JSON validation passed; active-profile/host adoption is a separate observation.
+JSON validation passed. Retained Code profile metadata shows the default profile
+only (no User/profiles directory, empty profileAssociations); no relevant workspace
+override was found. Host adoption is unverified: the latest retained extension
+launch is Oct 11 in EMBEDDING_SERVICE, preceding this edit. Retained logs and
+workspaceStorage contain no UKit extension launch; this does not prove UKit was
+never used in an extension elsewhere or before log retention.
 No IDE restart or vendor modification was performed.
 
 ## Verification
@@ -122,6 +127,53 @@ Allow dangerously skip permissions toggle and remains subject to managed policy.
 distinguishes CLI, SDK and VS Code resume paths; CLI behavior must not be used as
 proof of extension behavior. These references are not proof that a particular
 resume/reload caused the owner's reported transition.
+
+## Targeted bundle trace (read-only, not a reproduced incident)
+
+Directly inspected the installed **2.1.283** minified bundle. Byte offsets are
+navigation aids for this on-disk build, not stable source lines:
+
+- `extension.js` offset 1241183: `getInitialPermissionMode()` reads
+  `inspect("initialPermissionMode").globalValue`, normalizes manual→default,
+  then falls back to remembered default. Bypass is downgraded if allow-bypass
+  is off. This verifies User scope for the startup setting in this version.
+- `extension.js` offset 2618721: launch guard logs `Downgrading launch to
+  default mode on channel ...` when requested bypass meets an off allow toggle.
+- `webview/index.js` offsets 3118006, 3417880–3421000: bypass predicate requires
+  `allowDangerouslySkipPermissions===true` and effective managed bypass disable
+  not equal to `"disable"`. `watchKickOut` → `kickOutAttempts` calls
+  `setPermissionMode("default", true, false, {kickOut:true,...})` when barred;
+  this is an automatic, non-user-initiated mode-change source in vendor code.
+  Undefined config is treated as unknown, not barred. This path is real, but
+  no incident evidence establishes that the predicate became barred in the
+  owner's session. Setting the supported toggle removes its off-toggle condition;
+  managed restrictions still apply.
+- `webview/index.js` offsets 3415317 and 3147404: mode sender carries
+  `userInitiated`; `extension.js` offset 2694294 validates mode, checks bypass
+  availability and calls `query.setPermissionMode(mode)`. A UI label can also
+  reconcile to the last CLI-confirmed mode after refusal.
+- Init/resume uses current UI mode in launch and receives runtime
+  `current_permission_mode` through a system/status snapshot. Later status frames
+  can update the UI. These are separate from UKit workflow PLAN. The UI level
+  selector calls SDK `set_level`; it does not establish what an actual
+  EnterPlanMode/ExitPlanMode tool invocation did. Native tool enforcement remains
+  an opaque runtime boundary, not ruled out by missing bundle literals.
+
+## Minimal next-incident capture
+
+Supported in both installed manifests: **Claude Code: Show Logs**
+(`claude-vscode.showLogs`), which opens the existing `Claude VSCode` log channel.
+No additional debug environment variables, broad prompt logging, hooks, polling
+or mode-enforcement watchdog are enabled.
+
+At the next switch, retain only the time, workspace, conversation/session ID,
+before/after mode labels and whether the immediately preceding event was a
+plan tool, UI selection, or reconnect. In Show Logs, extract only mode-related
+launch/refusal/error lines near that time: `Downgrading launch to default mode`,
+`Refusing set_permission_mode`, `Failed to set permission mode`, `Failed to set
+level`, and launch version/resume metadata. Do not paste the entire log, prompts,
+tool inputs or environment. No matching line means the event still requires
+runtime/frame evidence; it must not be treated as a negative runtime test.
 
 ## Delivery
 

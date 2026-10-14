@@ -4,7 +4,7 @@
 
 - Surgically restored template `defaultMode: bypassPermissions`; removal in `84d0058f` had no demonstrated connection to the reported in-session switch. Kept internal PLAN/host boundary instructions as prevention only, not a runtime fix. Updated the newly introduced test expectations without reverting unrelated commit changes.
 - Owner-authorized VS Code default User settings: official `claudeCode.initialPermissionMode=bypassPermissions` and `claudeCode.allowDangerouslySkipPermissions=true`; other settings preserved. Both installed extension manifests support these machine-scoped keys. Startup preference is not a running-session lock; no vendor edit or restart.
-- RED restored-default assertion: expected undefined to be bypassPermissions. GREEN: 41 targeted template/merge/install tests; renderer and whitespace checks pass. Configuration validation is not runtime proof. Investigation of actual extension handlers/session evidence continues.
+- RED restored-default assertion: expected undefined to be bypassPermissions. GREEN: 41 targeted template/merge/install tests; renderer and whitespace checks pass. Configuration validation is not runtime proof. Read-only 2.1.283 bundle trace confirms automatic watchKickOut→setPermissionMode(default, non-userInitiated) when bypass is barred by allow toggle/policy; no recorded incident proves that path caused the owner's symptom. Supported Show Logs capture is documented without enabling broad debug logging.
 - No version bump/push/release/npm; not shipped — still missing push/release/npm, intentionally outside this request.
 
 ## 2026-10-14 — Host permission choice preservation (historical; template removal superseded)
