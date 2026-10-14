@@ -86,6 +86,29 @@ describe('native operational completion receipts', () => {
     await record('CronList', {}, 'No scheduled jobs.');
     expect(await gate(ensured)).toMatchObject({ complete: true, operationProof: 'desired-state-only' });
   });
+  it('an in-flight conditional cancellation contract survives a runtime upgrade', async () => {
+    // Old router persisted execute-and-verify before conditional cancellation was supported.
+    const carried = { ...state, routingContext: { ...state.routingContext,
+      lastExplicitUserPromptText: 'Hủy cron abcd1234 nếu còn tồn tại, rồi xác minh đã không còn.' } };
+    await record('CronDelete', { id: 'abcd1234' }, 'Error: already absent', { is_error: true });
+    await record('CronList', {}, 'No scheduled jobs.');
+    expect(await gate(carried)).toMatchObject({ complete: true, operationProof: 'desired-state-only' });
+  });
+  it('in-flight reconciliation never substitutes another target or removes code verification', async () => {
+    await record('CronDelete', { id: 'abcd1234' }, 'Error: absent', { is_error: true });
+    await record('CronList', {}, 'No scheduled jobs.');
+    const other = { ...state, routingContext: { ...state.routingContext,
+      lastExplicitUserPromptText: 'Cancel cron aaaaaaaa if it exists' } };
+    expect((await gate(other)).complete).not.toBe(true);
+    const mixed = { ...state, routingContext: { ...state.routingContext,
+      lastExplicitUserPromptText: 'Cancel cron abcd1234 if it exists. Fix scheduler.js.' },
+      routeSummary: { ...state.routeSummary, executionContract: { ...state.routeSummary.executionContract,
+        taskKind: 'MIXED', completionEvidence: ['write-evidence', 'verification-evidence', 'operation-verification'] } } };
+    const result = await gate(mixed);
+    expect(result.complete).not.toBe(true);
+    expect(result.missingEvidence).toContain('write-evidence');
+    expect(result.missingEvidence).toContain('verification-evidence');
+  });
   it('conditional cancellation cannot use a stale or failed state check', async () => {
     const promptText = 'Cancel cron abcd1234 if it exists';
     const ensured = { ...state, routingContext: { ...state.routingContext, lastExplicitUserPromptText: promptText },

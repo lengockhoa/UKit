@@ -66,6 +66,17 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
     [key]: { ...prior, [op.role]: proof } };
 }
 
+export function conditionalAbsenceGoal(promptText, target) {
+  if (typeof target !== 'string' || !/^[a-f0-9]{8}(?:[a-f0-9-]{0,28})$/.test(target)) return false;
+  const text = String(promptText || '').normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
+  return text.split(/[\n;.,]/).some((clause) => clause.split(/\s+/).some((word) => word === target)
+    && /\b(?:cron|scheduled\s+job)\b/.test(clause)
+    && /\b(?:delete|remove|cancel|xoa|huy)\b/.test(clause)
+    && !/\b(?:do not|don't|never|khong|dung)\b/.test(clause)
+    && /\b(?:if\s+(?:it\s+)?(?:still\s+)?exists|if\s+present|neu\s+(?:van\s+|con\s+)?ton tai)\b/.test(clause));
+}
+
 export function operationEvidenceStatus(goal, ledger = {}) {
   if (!goal || typeof goal.domain !== 'string' || !goal.domain || typeof goal.desiredState !== 'string'
     || !goal.desiredState || (goal.target !== null && (typeof goal.target !== 'string' || !goal.target))

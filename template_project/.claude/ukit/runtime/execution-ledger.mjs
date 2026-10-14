@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
 import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt } from './cron-operation-adapter.mjs';
-import { operationCompletionPolicy, foldOperationEvidence, compactOperation } from './operation-evidence.mjs';
+import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal } from './operation-evidence.mjs';
 
 // Hook-context self-deadline (2.4.1 orphan-leak class): armed ONLY on direct
 // CLI invocation (see isDirectRun below) — never at import time. An import-time
@@ -3269,8 +3269,18 @@ function scopedContract(state, ledger) {
   const contract = state?.routeSummary?.executionContract;
   if (!contract?.operationGoal) return contract;
   const session = state?.sessionId || ledger?.sessionId;
-  return { ...contract, operationGoal: { ...contract.operationGoal,
-    scope: contract.operationGoal.scope || (session ? `session:${session}` : null) } };
+  let goal = contract.operationGoal;
+  // In-flight contracts retain their original semantics across tool reroutes. Reconcile
+  // the conditional-absence correction only for the same native goal; never change
+  // targets or discard the contract's existing code/verification obligations.
+  if (goal.domain === 'scheduled-job' && goal.desiredState === 'absent'
+    && goal.completionSemantics === 'execute-and-verify') {
+    if (conditionalAbsenceGoal(state?.routingContext?.lastExplicitUserPromptText, goal.target)) {
+      goal = { ...goal, completionSemantics: 'ensure-state' };
+    }
+  }
+  return { ...contract, operationGoal: { ...goal,
+    scope: goal.scope || (session ? `session:${session}` : null) } };
 }
 
 // Gate-time local git truth for the remote-parity proof (cwd-bound, so it lives here, not in the pure evidence module).

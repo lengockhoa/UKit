@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-10-14 — Completion Gate in-flight contract follow-up (verified, NOT shipped)
+
+- Stop after `31b52566` still required cron operation verification: same-task router persistence retained the pre-fix execute-and-verify contract. No cross-task leakage. Added narrowly scoped reconciliation for the original positive conditional cancellation clause, same scheduled-job target and absence goal; no ledger/route-state override and no source obligations removed.
+- RED: carried contract failed despite fresh native absence proof. Initial resolver import broke standalone runtime fixture (`ERR_MODULE_NOT_FOUND`); removed that dependency and placed bounded recognition in the existing operation-evidence module. Final GREEN: 17 files / 355 tests, log `/tmp/ukit-gate-final4.log`; target mismatch and mixed verification stay fail-closed. Mirrors synchronized; no release or schedule.
+
 ## 2026-10-14 — Completion Gate scope repair (verified, NOT shipped)
 
 - Traced incident session `15f01993-9491-4bb7-978c-875cbe2d0f53`, task `task-47b9ec0e687e4d9038795f8ca2baf6b6`: contract held only cron `d7d7bec4` absence verification. Publication debt was injected by `promptOrdersNpmPublish`, not inherited: it lacked accent normalization and `chua`, so negated Vietnamese publish mentions became orders. Fixed normalization/negation; genuine publish still requires registry/tag proof.
