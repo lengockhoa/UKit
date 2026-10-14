@@ -407,6 +407,17 @@ entries:
     load_policy: never
     validation: [none]
     archive_policy: immutable
+  - id: docs-analysis-claude-permission-mode
+    path: docs/analysis/CLAUDE_PERMISSION_MODE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/CLAUDE_PERMISSION_MODE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: owner-decides
+    notes: bounded investigation evidence; extension transition remains OPEN
   - id: docs-analysis-subagent-cost-audit
     path: docs/analysis/SUBAGENT-COST-AUDIT.md
     class: archive

@@ -1,5 +1,11 @@
 # Worklog
 
+## 2026-10-14 — 3.4.44 release (publication in progress)
+
+- Owner explicitly authorized full release, superseding prior no-release limits. Selected unused 3.4.44 after registry versions/dist-tags and remote tag checks (baseline 3.4.43). Includes verified permission preservation and gate commits through `53b8da7b`; extension spontaneous mode switch remains OPEN; VS Code User settings are local only.
+- Release blockers repaired without weakening gates: version-rendered root instructions refreshed; permission investigation registered; STATUS freshness/version and line budget corrected. Packed runtime/template bytes match release inputs. Mandatory release verifier runs local; no GitHub Actions dispatch/schedule.
+- Registry install/update smoke uses an isolated npm global prefix and clean temporary projects, starting with 3.4.43 from npm; user mode/model/env/runtime preferences seeded for preservation checks. Local release gate PASS: core 587 files / 8698 passed, 3 skipped; consistency 868 passed, 1 skipped; artifact 28 passed; doc contracts 35 passed; packaging dry-run passed (`/tmp/ukit-3.4.44-release-verify3.log`). Publication/parity/final smoke results recorded below after execution.
+
 ## 2026-10-14 — Completion Gate review correction (verified, NOT shipped)
 
 - Independent review found uppercase `Đ` survived lowercase-only stroke conversion, making `ĐỪNG/Đừng release/npm publish` affirmative. RED: both new cases generated publication debt. Fixed stroke conversion to cover both cases; no shared refactor or unrelated heuristic changes.

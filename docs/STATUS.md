@@ -2,16 +2,13 @@
 
 ## Freshness
 - Last meaningful update: 2026-10-14
-- Updated by: completion-gate scope repair (commit-only); prior C97/C100 entries below are historical, not this task's run cursor
+- Updated by: v3.4.44 release; prior C97/C100 entries below are historical, not this task's run cursor
 - Status confidence: medium
 - Stale after: 72h
 
 ## Archive pointer
 
-The full historical body of this file (previous work, shipped-version debug
-threads, autonomy preferences, handoff notes) was moved **verbatim** — not
-summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
-That archive is frozen history; the sections below are the only live state.
+Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` (frozen history); sections below are live state.
 
 ## Current permission-mode result
 
@@ -19,7 +16,7 @@ That archive is frozen history; the sections below are the only live state.
 - Authorized VS Code default User startup preference set to bypass with official allow-bypass toggle; startup configuration does not lock a running session.
 - Actual transition/adoption unverified; investigation paused by request, bug OPEN pending actual observation. No replacement reminder/resume. Existing evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
 - Gate repair verified (355 targeted tests, including in-flight contract reconciliation): Vietnamese no-publish negation, conditional cron absence, mixed-code obligations and task-scoped blocked stops. Cron canceled/list empty; no schedule created. Commit-only, no release.
-- Commit-only by request; not shipped — still missing push/release/npm. No active handoff run was started for this task.
+- 3.4.44 release authorized 2026-10-14; local verification/publication/registry install-update checks in progress. No active handoff run or schedule.
 
 ## Active work
 
@@ -149,5 +146,4 @@ longer fall to `minimal` (gpt-6-luna 400 class fixed).
   `manifests/documentation.yaml`) — rotate oldest live body into
   `docs/archive/status/STATUS-<date>.md` when the cap is next exceeded.
 
-## Historical follow-up notes
-- The v3.4.15–3.4.19 tail is preserved verbatim in `docs/archive/status/STATUS-2026-10-07-legacy-tail.md`; later closure notes supersede earlier TODOs. Do not pop historical stashes automatically.
+Historical follow-up: v3.4.15–3.4.19 tail preserved verbatim in `docs/archive/status/STATUS-2026-10-07-legacy-tail.md`; later closures supersede TODOs. Do not pop historical stashes automatically.
