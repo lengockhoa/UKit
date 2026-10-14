@@ -15,7 +15,8 @@ That archive is frozen history; the sections below are the only live state.
 
 ## Current permission-mode result
 
-- UKit no longer supplies an implicit host bypass mode; explicit user settings survive install/update, and workflow PLAN/review/handoff must not change host permissions. 171 targeted tests + renderer/whitespace checks pass.
+- Bug remains open. Restored template bypass default: its removal in `84d0058f` had no demonstrated causal relation. Explicit choices survive merge; PLAN/host boundary instructions are prevention only. Corrective tests: 41 passed + renderer/whitespace checks.
+- Authorized VS Code default User startup preference set to bypass with official allow-bypass toggle; startup configuration does not lock a running session.
 - Actual extension mode transition is not reproduced; configuration/instruction tests are not runtime PASS. Evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
 - Commit-only by request; not shipped — still missing push/release/npm. No active handoff run was started for this task.
 

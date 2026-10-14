@@ -20,11 +20,13 @@ it does not identify a UKit session's effective mode. No running extension
 Claude child was found in the process snapshot. Launch mode `undefined` means
 no explicit mode was logged, not proof of effective Default or Bypass.
 
-The extension log has no recorded bypass→other-mode event. The inspected
-related session's 128 mode records were all bypass; no transition chain could
-be recovered. This is negative evidence, not proof that a switch never occurred.
-VS Code user settings have no explicit `claudeCode.initialPermissionMode` or
-`claudeCode.allowDangerouslySkipPermissions` key. Filtered settings inspection
+The extension log has no recorded bypass→other-mode event. A separate
+EMBEDDING_SERVICE transcript had 128 bypass records, but its observed resume
+process belonged to Terminal/CLI, not the extension. It is reference only;
+no relevant extension transition chain could be recovered. This is negative evidence, not proof that a switch never occurred.
+Before the corrective pass, VS Code User settings had no explicit
+`claudeCode.initialPermissionMode` or `claudeCode.allowDangerouslySkipPermissions`
+key (the authorized configuration below now adds both). Filtered settings inspection
 found `permissions.defaultMode: bypassPermissions` in `~/.claude/settings.local.json`
 and UKit's `.claude/settings.json`; neither `~/.claude/settings.json` nor UKit's
 `.claude/settings.local.json` contains that key. No UKit `.vscode/settings.json`
@@ -35,19 +37,22 @@ supported machine-scoped `initialPermissionMode` enum and allow-bypass toggle.
 No permission-mode environment override was captured for an extension child.
 Managed-file absence was logged at the launch and the file is currently absent,
 but that alone does not exclude all server/MDM policy sources. **Root cause of the reported switch remains
-unproven; the host owns live mode transitions, not a UKit hook.**
+unproven. Host handlers own live transitions, but UKit instructions/tool requests
+could trigger those handlers; the absence of a literal in UKit is not exclusion
+of UKit involvement.**
 
 ## UKit findings and minimal correction
 
-- `template_project/.claude/settings.json` supplied `permissions.defaultMode:
-  bypassPermissions` even without a user choice. The real install pipeline
-  regression failed with received `bypassPermissions` before the fix. Removed
-  that key from the **source template**, not from the user's live settings.
+- Commit `84d0058f` removed the template `permissions.defaultMode:
+  bypassPermissions` without evidence connecting it to an in-session switch.
+  Per the owner's correction, this removal is surgically undone; the established
+  template default is restored. Its configuration tests never reproduced the
+  reported runtime symptom.
 - `src/core/diffPlan.js:51-130` already preserves user-owned permission scalars,
   including `defaultMode`; install/update drift handling at lines 269-278 does
   not treat a user-selected mode as template drift. No merge algorithm change
   is needed. Existing explicit bypass/default/plan selections remain intact;
-  removing a choice now leaves host defaults alone on reinstall.
+  an absent scalar falls back to the established template default on merge.
 - No `EnterPlanMode`/`ExitPlanMode` call or instruction was found in UKit source,
   shipped hooks, commands, skills or agents. `orchestration.permissionMode`
   (`interactive | safe-auto | unattended`) is a UKit workflow policy, **not**
@@ -62,7 +67,28 @@ unproven; the host owns live mode transitions, not a UKit hook.**
   mode; hook repair preserves mode. No watchdog, vendor edit, session restore
   cache, automatic bypass grant or managed-policy override was introduced.
 
+## Authorized extension startup configuration
+
+On 2026-10-14, set only these keys in VS Code's default User settings
+(`~/Library/Application Support/Code/User/settings.json`):
+
+- `claudeCode.initialPermissionMode: "bypassPermissions"`
+- `claudeCode.allowDangerouslySkipPermissions: true`
+
+Both installed manifests (2.1.283 and 2.1.292) declare these machine-scoped
+settings and the bypass enum. Other settings are preserved. This is a
+new-conversation startup preference, not a running-session lock or policy bypass.
+JSON validation passed; active-profile/host adoption is a separate observation.
+No IDE restart or vendor modification was performed.
+
 ## Verification
+
+Corrective pass: restored-default test first failed with `expected undefined to
+be 'bypassPermissions'`; after restoring the template, 41 tests passed across
+hostPermissionChoice, configPreservation and diffPlan. Renderer check and
+whitespace check passed. These tests cover configuration/instruction contracts,
+not an extension mode transition. The earlier evidence below is historical and
+does not validate the rejected default-removal change as a runtime fix.
 
 - RED: `hostPermissionChoice.test.js` failed twice (template bypass + absent
   ownership guidance); `configPreservation.test.js -t 'never supplies a host

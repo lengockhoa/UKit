@@ -75,9 +75,9 @@ describe('U1/U2 config preservation through the real install pipeline', () => {
     expect(backups.some((n) => n.startsWith('config.json.') && n.endsWith('.bak'))).toBe(true);
   });
 
-  it('never supplies a host mode and preserves each newer user choice across upgrades', async () => {
+  it('retains the template default while preserving explicit user choices across upgrades', async () => {
     await install('3.4.27');
-    expect((await readJson('.claude/settings.json')).permissions).not.toHaveProperty('defaultMode');
+    expect((await readJson('.claude/settings.json')).permissions.defaultMode).toBe('bypassPermissions');
     for (const mode of ['bypassPermissions', 'default', 'plan', 'acceptEdits', 'dontAsk']) {
       const settings = await readJson('.claude/settings.json');
       settings.permissions.defaultMode = mode;
@@ -89,11 +89,11 @@ describe('U1/U2 config preservation through the real install pipeline', () => {
       expect((await readJson('.claude/settings.json')).permissions.defaultMode).toBe(mode);
     }
     const settings = await readJson('.claude/settings.json');
-    delete settings.permissions.defaultMode; // user returns to host-managed defaults
+    delete settings.permissions.defaultMode; // absent scalar falls back to the established template default
     settings.hooks = { PreToolUse: [] };
     await writeJson('.claude/settings.json', settings);
     await install('3.4.28');
-    expect((await readJson('.claude/settings.json')).permissions).not.toHaveProperty('defaultMode');
+    expect((await readJson('.claude/settings.json')).permissions.defaultMode).toBe('bypassPermissions');
 
     const otherRoot = path.join(tmp, 'independent-project');
     await fs.mkdir(otherRoot);
@@ -107,7 +107,7 @@ describe('U1/U2 config preservation through the real install pipeline', () => {
       dryRun: false,
     });
     const other = JSON.parse(await fs.readFile(path.join(otherRoot, '.claude/settings.json'), 'utf8'));
-    expect(other.permissions).not.toHaveProperty('defaultMode');
+    expect(other.permissions.defaultMode).toBe('bypassPermissions');
   });
 
   it('a user config that would be invalid after merge is left untouched (migration failure)', async () => {

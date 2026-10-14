@@ -1,6 +1,13 @@
 # Worklog
 
-## 2026-10-14 — Host permission choice preservation (commit-only, NOT shipped)
+## 2026-10-14 — Permission-mode corrective continuation (bug OPEN, NOT shipped)
+
+- Surgically restored template `defaultMode: bypassPermissions`; removal in `84d0058f` had no demonstrated connection to the reported in-session switch. Kept internal PLAN/host boundary instructions as prevention only, not a runtime fix. Updated the newly introduced test expectations without reverting unrelated commit changes.
+- Owner-authorized VS Code default User settings: official `claudeCode.initialPermissionMode=bypassPermissions` and `claudeCode.allowDangerouslySkipPermissions=true`; other settings preserved. Both installed extension manifests support these machine-scoped keys. Startup preference is not a running-session lock; no vendor edit or restart.
+- RED restored-default assertion: expected undefined to be bypassPermissions. GREEN: 41 targeted template/merge/install tests; renderer and whitespace checks pass. Configuration validation is not runtime proof. Investigation of actual extension handlers/session evidence continues.
+- No version bump/push/release/npm; not shipped — still missing push/release/npm, intentionally outside this request.
+
+## 2026-10-14 — Host permission choice preservation (historical; template removal superseded)
 
 - Removed UKit's implicit `bypassPermissions` startup choice from the Claude settings source template; existing user-owned modes remain preserved by the unchanged settings merge. Internal PLAN/review/handoff instructions now explicitly respect host permission choice, newer user changes, managed policy and parent/session boundaries.
 - RED: static ownership tests (2 failures) and real install regression (unexpected bypass). GREEN: 11 focused files / 171 tests, including install/update/reinstall, five explicit modes, removal back to host defaults and independent-project isolation; docs rendering and whitespace checks pass. Not live extension-mode verification; no Windows/Linux claim or GitHub Actions.

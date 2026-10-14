@@ -9,9 +9,9 @@ const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
 
 // Instruction/config contracts, not an execution of the extension's mode selector.
 describe('host permission choice is not a UKit workflow phase', () => {
-  it('does not select bypass for a user who never selected a host mode', () => {
+  it('retains the established template bypass startup default', () => {
     const settings = JSON.parse(read('template_project/.claude/settings.json'));
-    expect(settings.permissions).not.toHaveProperty('defaultMode');
+    expect(settings.permissions.defaultMode).toBe('bypassPermissions');
   });
 
   it('renders mode ownership and planning boundaries for Claude, Codex and omp', async () => {
