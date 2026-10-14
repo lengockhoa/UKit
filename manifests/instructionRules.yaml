@@ -120,7 +120,10 @@ rules:
       Under orchestration.permissionMode: unattended there is no human in the
       loop — the loop is UNDERSTAND → PLAN → IMPLEMENT → VERIFY → FIX →
       REVERIFY → COMPLETE, and a turn ends only on COMPLETE evidence, a real
-      external blocker, or a deny decision.
+      external blocker, or a deny decision. Workflow phases do not authorize
+      changing the user-owned host permission mode: internal PLAN is not host
+      Plan Mode. Honor managed policy, newer user choices, and parent/subagent
+      and session boundaries.
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'no human in the loop'
   - id: UNATTENDED-02

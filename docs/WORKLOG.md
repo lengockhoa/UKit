@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-10-14 — Host permission choice preservation (commit-only, NOT shipped)
+
+- Removed UKit's implicit `bypassPermissions` startup choice from the Claude settings source template; existing user-owned modes remain preserved by the unchanged settings merge. Internal PLAN/review/handoff instructions now explicitly respect host permission choice, newer user changes, managed policy and parent/session boundaries.
+- RED: static ownership tests (2 failures) and real install regression (unexpected bypass). GREEN: 11 focused files / 171 tests, including install/update/reinstall, five explicit modes, removal back to host defaults and independent-project isolation; docs rendering and whitespace checks pass. Not live extension-mode verification; no Windows/Linux claim or GitHub Actions.
+- The reported spontaneous extension transition is not yet reproduced. Installed extension versions are not evidence of which runtime was launched; investigation separates CLI and extension logs. Evidence/limits: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
+- No version bump/push/release/npm. **Not shipped — still missing push/release/npm**, explicitly outside this request.
+
 ## 2026-10-12 — 3.4.40 Completion Gate: read-only requests owe no impact-evidence
 
 - Reproduced (A/C): a `READ_ONLY` contract (docs/log analysis, HTTP/PID/git/sqlite inspection) still required `impact-evidence`; with no source-read receipt Stop looped to the loop breaker. Now not applicable for READ_ONLY with no named target and no attempted write (unauthorized writes and named targets keep the obligation). Cases B/D/E were already covered by 3.4.36–3.4.39 (compound-command proof, contract routing, seals); new regressions in `completionGateRequestScope.test.js` confirm they hold.

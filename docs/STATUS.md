@@ -1,9 +1,9 @@
 # STATUS
 
 ## Freshness
-- Last meaningful update: 2026-10-09
-- Updated by: v3.4.27 validation close-out + C100 recovery audit (report-only, chờ duyệt) — `docs/AI_HANDOFF/REPORT-C100-RECOVERY-AUDIT.md`; phát hiện local main mất nội dung release line (9 file + version + cap), kế hoạch MB-0..MB-5 chờ duyệt; C97 entry dưới đây đã stale
-- Status confidence: high
+- Last meaningful update: 2026-10-14
+- Updated by: permission-choice preservation (commit-only); prior C97/C100 entries below are historical and not this task's run cursor
+- Status confidence: medium
 - Stale after: 72h
 
 ## Archive pointer
@@ -12,6 +12,12 @@ The full historical body of this file (previous work, shipped-version debug
 threads, autonomy preferences, handoff notes) was moved **verbatim** — not
 summarized — to `docs/archive/status/STATUS-2026-09-19.md` on 2026-09-19.
 That archive is frozen history; the sections below are the only live state.
+
+## Current permission-mode result
+
+- UKit no longer supplies an implicit host bypass mode; explicit user settings survive install/update, and workflow PLAN/review/handoff must not change host permissions. 171 targeted tests + renderer/whitespace checks pass.
+- Actual extension mode transition is not reproduced; configuration/instruction tests are not runtime PASS. Evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
+- Commit-only by request; not shipped — still missing push/release/npm. No active handoff run was started for this task.
 
 ## Active work
 

@@ -75,6 +75,41 @@ describe('U1/U2 config preservation through the real install pipeline', () => {
     expect(backups.some((n) => n.startsWith('config.json.') && n.endsWith('.bak'))).toBe(true);
   });
 
+  it('never supplies a host mode and preserves each newer user choice across upgrades', async () => {
+    await install('3.4.27');
+    expect((await readJson('.claude/settings.json')).permissions).not.toHaveProperty('defaultMode');
+    for (const mode of ['bypassPermissions', 'default', 'plan', 'acceptEdits', 'dontAsk']) {
+      const settings = await readJson('.claude/settings.json');
+      settings.permissions.defaultMode = mode;
+      settings.hooks = { PreToolUse: [] }; // force the actual merge/write path
+      await writeJson('.claude/settings.json', settings);
+      await install('3.4.28');
+      expect((await readJson('.claude/settings.json')).permissions.defaultMode).toBe(mode);
+      await install('3.4.28');
+      expect((await readJson('.claude/settings.json')).permissions.defaultMode).toBe(mode);
+    }
+    const settings = await readJson('.claude/settings.json');
+    delete settings.permissions.defaultMode; // user returns to host-managed defaults
+    settings.hooks = { PreToolUse: [] };
+    await writeJson('.claude/settings.json', settings);
+    await install('3.4.28');
+    expect((await readJson('.claude/settings.json')).permissions).not.toHaveProperty('defaultMode');
+
+    const otherRoot = path.join(tmp, 'independent-project');
+    await fs.mkdir(otherRoot);
+    await runInstallPipeline({
+      packageVersion: '3.4.28',
+      pathConfig: {
+        ...pc(), projectRoot: otherRoot,
+        installMetaPath: path.join(otherRoot, '.claude/ukit/.ukit/install.json'),
+        backupRoot: path.join(otherRoot, '.claude/ukit/.ukit/backups'),
+      },
+      dryRun: false,
+    });
+    const other = JSON.parse(await fs.readFile(path.join(otherRoot, '.claude/settings.json'), 'utf8'));
+    expect(other.permissions).not.toHaveProperty('defaultMode');
+  });
+
   it('a user config that would be invalid after merge is left untouched (migration failure)', async () => {
     await install('3.4.27');
     const config = await readJson('.ukit/storage/config.json');
