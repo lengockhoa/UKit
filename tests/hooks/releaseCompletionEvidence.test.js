@@ -60,6 +60,10 @@ describe('release completion evidence', () => {
   it.each([
     'Inspect, fix src/a.js and commit. Chưa release/npm publish.',
     'Inspect, fix src/a.js and commit. Không release/npm publish.',
+    'Inspect, fix src/a.js and commit. ĐỪNG release/npm publish.',
+    'Inspect, fix src/a.js and commit. Đừng release/npm publish.',
+    'Inspect, fix src/a.js and commit. CHƯA release/npm publish.',
+    'Inspect, fix src/a.js and commit. KHÔNG release/npm publish.',
     'Inspect, fix src/a.js and commit. Do not release/npm publish.',
     'Sửa gate đang đòi release-publication trái với phạm vi “chưa release/npm publish”. Không release/npm publish.',
   ])('no-release request creates no publication debt: %s', async (prompt) => {

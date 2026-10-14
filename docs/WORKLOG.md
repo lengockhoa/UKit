@@ -1,5 +1,10 @@
 # Worklog
 
+## 2026-10-14 — Completion Gate review correction (verified, NOT shipped)
+
+- Independent review found uppercase `Đ` survived lowercase-only stroke conversion, making `ĐỪNG/Đừng release/npm publish` affirmative. RED: both new cases generated publication debt. Fixed stroke conversion to cover both cases; no shared refactor or unrelated heuristic changes.
+- GREEN: 5 focused files / 128 tests, including actual release requirements, operation/blocker regressions and shared-engine conformance (`/tmp/ukit-gate-uppercase-green.log`). Runtime mirror synchronized. No release/scheduling; permission bug remains OPEN.
+
 ## 2026-10-14 — Completion Gate in-flight contract follow-up (verified, NOT shipped)
 
 - Stop after `31b52566` still required cron operation verification: same-task router persistence retained the pre-fix execute-and-verify contract. No cross-task leakage. Added narrowly scoped reconciliation for the original positive conditional cancellation clause, same scheduled-job target and absence goal; no ledger/route-state override and no source obligations removed.
