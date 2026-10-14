@@ -15,8 +15,8 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - Bug remains open. Restored template bypass default: its removal in `84d0058f` had no demonstrated causal relation. Explicit choices survive merge; PLAN/host boundary instructions are prevention only. Corrective tests: 41 passed + renderer/whitespace checks.
 - Authorized VS Code default User startup preference set to bypass with official allow-bypass toggle; startup configuration does not lock a running session.
 - Actual transition/adoption unverified; investigation paused by request, bug OPEN pending actual observation. No replacement reminder/resume. Existing evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
-- Gate repair verified (355 targeted tests, including in-flight contract reconciliation): Vietnamese no-publish negation, conditional cron absence, mixed-code obligations and task-scoped blocked stops. Cron canceled/list empty; no schedule created. Commit-only, no release.
-- 3.4.44 release authorized 2026-10-14; local verification/publication/registry install-update checks in progress. No active handoff run or schedule.
+- Gate repair shipped in 3.4.44 (355 targeted tests, including in-flight contract reconciliation): Vietnamese no-publish negation, conditional cron absence, mixed-code obligations and task-scoped blocked stops. Cron canceled/list empty; no schedule created.
+- 3.4.44 released 2026-10-14: main/tag `v3.4.44` release commit `ff3e63b1`, GitHub Release published, npm latest/parity verified. Registry fresh install and supported 3.4.43→3.4.44 update PASS; explicit user settings preserved. macOS/Node 22 only; no active handoff run or schedule.
 
 ## Active work
 
