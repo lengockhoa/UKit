@@ -1,5 +1,13 @@
 # Worklog
 
+## 2026-10-14 — Completion Gate scope repair (verified, NOT shipped)
+
+- Traced incident session `15f01993-9491-4bb7-978c-875cbe2d0f53`, task `task-47b9ec0e687e4d9038795f8ca2baf6b6`: contract held only cron `d7d7bec4` absence verification. Publication debt was injected by `promptOrdersNpmPublish`, not inherited: it lacked accent normalization and `chua`, so negated Vietnamese publish mentions became orders. Fixed normalization/negation; genuine publish still requires registry/tag proof.
+- Conditional cancellation now routes as ensure-state: a trusted state check after every attempt proves absence without inventing successful deletion. Unconditional mutation failures, stale/failed lists and mixed code verification remain gated. Cron+fix now stays MIXED rather than dropping code obligations.
+- Request-scoped blocker handling in Stop and unfinished-work detection prevents old-task blockers releasing new work; current blockers return explicit `complete:false, outcome:blocked`. Regression models unavailable external runtime evidence and repeated truthful stops; it is not live host reproduction or a new prose-based bypass.
+- RED: 6 negation/conditional regressions failed as expected; mixed classifier failed OPERATIONAL vs MIXED; sidecar blocker RED 6 failures. GREEN consolidated: 17 targeted files / 353 tests, including shared-engine conformance, legitimate release debt, request lifecycle/isolation and verification safety. Logs: `/tmp/ukit-gate-{red,mixed-red,resume-red,final2}.log`. Installed/template runtime mirrors synchronized. No ledger deletion or gate disable.
+- Cron `d7d7bec4` canceled/absence confirmed; no replacement schedule. Permission-mode bug remains OPEN, startup settings retained, further vendor investigation paused. No version bump/push/tag/release/npm; not shipped — still missing push/release/npm, outside this request.
+
 ## 2026-10-14 — Permission-mode corrective continuation (bug OPEN, NOT shipped)
 
 - Surgically restored template `defaultMode: bypassPermissions`; removal in `84d0058f` had no demonstrated connection to the reported in-session switch. Kept internal PLAN/host boundary instructions as prevention only, not a runtime fix. Updated the newly introduced test expectations without reverting unrelated commit changes.

@@ -104,7 +104,10 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   if (goal.domain === 'git-integrity' && validRemoteSync(op.remoteSync) && auth
     && (op.remoteSync.sha !== auth.head || op.remoteSync.ref !== `refs/heads/${auth.branch}`
       || (auth.remote && op.remoteSync.remote !== auth.remote))) return incomplete;
-  if (goal.completionSemantics === 'ensure-state' && attempts.length === 0) {
+  // Ensuring a state does not promise execution. A fresh native observation after
+  // every attempt proves the postcondition even when an already-absent delete failed.
+  if (goal.completionSemantics === 'ensure-state'
+    && attempts.every((proof) => Number.isSafeInteger(proof.sequence) && observation.sequence > proof.sequence)) {
     return { complete: true, operationProof: 'desired-state-only' };
   }
   if (!proofs.every((proof) => proof?.success && proof.toolUseId && observation.toolUseId

@@ -57,6 +57,33 @@ async function deliver({ view = '1.0.1\n', publishExit = 0, lsRemote = remoteLin
 }
 
 describe('release completion evidence', () => {
+  it.each([
+    'Inspect, fix src/a.js and commit. Chưa release/npm publish.',
+    'Inspect, fix src/a.js and commit. Không release/npm publish.',
+    'Inspect, fix src/a.js and commit. Do not release/npm publish.',
+    'Sửa gate đang đòi release-publication trái với phạm vi “chưa release/npm publish”. Không release/npm publish.',
+  ])('no-release request creates no publication debt: %s', async (prompt) => {
+    state = { ...state, routingContext: { ...state.routingContext, lastExplicitUserPromptText: prompt } };
+    expect((await gate()).missingEvidence).not.toContain('release-publication');
+  });
+  it('a new task never inherits prior publication obligations or proof', async () => {
+    await deliver();
+    const oldLedger = await readExecutionLedger(tmp, { session_id: SID });
+    state = { ...state, taskInstanceId: 'next-task', routingContext: { ...state.routingContext,
+      lastExplicitUserPromptText: 'Fix src/a.js and commit. Chưa release/npm publish.' },
+      routeSummary: { ...state.routeSummary, executionContract: {
+        taskKind: 'CODE_IMPLEMENTATION', completionEvidence: ['write-evidence', 'verification-evidence'],
+      } } };
+    const result = evaluateCompletion({ state, ledger: oldLedger, cwd: tmp });
+    expect(result.missingEvidence).not.toContain('release-publication');
+    expect(result.missingEvidence).toContain('write-evidence');
+    expect(result.complete).not.toBe(true);
+  });
+  it('Vietnamese explicit publication request still requires registry proof', async () => {
+    state.routingContext.lastExplicitUserPromptText = 'Sửa src/a.js, commit rồi chạy npm publish.';
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
   it('R01/R07/R11: publish, view, tag, remote and status in separate calls converge to PASS without extra checks', async () => {
     await deliver();
     for (let i = 0; i < 3; i += 1) {

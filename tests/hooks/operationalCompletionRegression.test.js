@@ -74,6 +74,29 @@ describe('native operational completion receipts', () => {
     await record('CronList', {}, { jobs: [{ id: 'aaaaaaaa', cron: '7 * * * *', prompt: 'other' }] });
     expect(await gate()).toMatchObject({ complete: true, operationProof: 'executed-and-verified' });
   });
+  it.each([
+    'Hủy cron abcd1234 nếu còn tồn tại, rồi xác minh đã không còn.',
+    'Cancel cron abcd1234 if it exists, then verify it is absent.',
+  ])('conditional cancellation ensures absence without inventing execution: %s', async (promptText) => {
+    const semantic = classifyTaskSemantics({ promptText });
+    expect(semantic.operationGoal.completionSemantics).toBe('ensure-state');
+    const ensured = { ...state, routingContext: { ...state.routingContext, lastExplicitUserPromptText: promptText },
+      routeSummary: { ...state.routeSummary, executionContract: { ...state.routeSummary.executionContract, ...semantic } } };
+    await record('CronDelete', { id: 'abcd1234' }, 'Error: job already absent', { is_error: true });
+    await record('CronList', {}, 'No scheduled jobs.');
+    expect(await gate(ensured)).toMatchObject({ complete: true, operationProof: 'desired-state-only' });
+  });
+  it('conditional cancellation cannot use a stale or failed state check', async () => {
+    const promptText = 'Cancel cron abcd1234 if it exists';
+    const ensured = { ...state, routingContext: { ...state.routingContext, lastExplicitUserPromptText: promptText },
+      routeSummary: { ...state.routeSummary, executionContract: { ...state.routeSummary.executionContract,
+        ...classifyTaskSemantics({ promptText }) } } };
+    await record('CronList', {}, 'No scheduled jobs.');
+    await record('CronDelete', { id: 'abcd1234' }, 'Error: failed', { is_error: true });
+    expect((await gate(ensured)).complete).not.toBe(true);
+    await record('CronList', {}, 'No scheduled jobs.', { is_error: true });
+    expect((await gate(ensured)).complete).not.toBe(true);
+  });
   it('empty native list proves desired state but never invents execution', async () => {
     await record('CronList', {}, 'No scheduled jobs.');
     const ensured = { ...state, routeSummary: { ...state.routeSummary, executionContract: { ...state.routeSummary.executionContract, operationGoal: { ...state.routeSummary.executionContract.operationGoal, completionSemantics: 'ensure-state' } } } };
@@ -287,6 +310,9 @@ describe('task classification: mentions are not operations (REG-CLS)', () => {
     'Completion Gate phân loại coding task thành operational. Agent đã chạy CronList, nhận No scheduled jobs. Sửa root cause, không tạo fake writes.',
   ])('code task stays CODE_IMPLEMENTATION: %s', (promptText) => {
     expect(classifyTaskSemantics({ promptText }).taskKind).toBe('CODE_IMPLEMENTATION');
+  });
+  it('conditional cron cancellation alongside a gate fix retains code verification', () => {
+    expect(classifyTaskSemantics({ promptText: 'Hủy cron abcd1234 nếu còn tồn tại. Sửa Completion Gate, thêm regression và commit. Không release/npm publish.' }).taskKind).toBe('MIXED');
   });
   it('a concrete cron mutation stays operational, and mixed with a source edit stays fail-closed MIXED', () => {
     expect(classifyTaskSemantics({ promptText: 'Cancel scheduled cron abcd1234. Do not modify source code or Git.' }).taskKind).toBe('OPERATIONAL');

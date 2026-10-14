@@ -348,6 +348,7 @@ function explicitPromptKey(routeState = {}) {
 }
 
 export function hasUnfinishedCompletion(state = {}, ledger = {}, { cwd } = {}) {
+  ledger = effectiveRequestLedger(state, ledger);
   if (state?.routeSummary?.executionContract?.taskKind) {
     const result = evaluateCompletion({ state, ledger, cwd });
     return result.complete !== true && (result.missingEvidence || []).length > 0 && !ledger.blocker;
@@ -3308,10 +3309,11 @@ function effectiveRequestLedger(state = {}, ledger = {}) {
 // stays missing. A registry that already serves the version counts as published, so a finished release is
 // never re-published just to satisfy the gate.
 function promptOrdersNpmPublish(state = {}) {
-  const text = String(state?.routingContext?.lastExplicitUserPromptText || '').toLowerCase();
+  const text = String(state?.routingContext?.lastExplicitUserPromptText || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
   if (!/\bnpm\s+publish\b/.test(text)) return false;
   return text.split(/[\n;.,]|\bthen\b|\band\b/).some((clause) => /\bnpm\s+publish\b/.test(clause)
-    && !/\b(?:do not|don't|never|without|not yet|dry-run|khong|dung)\b|--dry-run/.test(clause));
+    && !/\b(?:do not|don't|never|without|not yet|dry-run|khong|dung|chua)\b|--dry-run/.test(clause));
 }
 
 function releasePublicationMissing(state, ledger, cwd) {
@@ -3338,17 +3340,26 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
   const vibecode = routeSummary.autonomyLevel === 'vibecode';
   const mode = routeSummary.executionMode || routeSummary.approachSelector?.executionMode || null;
   const evidence = requiredEvidence(state);
-  if (ledger?.blocker) {
+  // Request-scoped blocker: the stored session ledger persists until the new request's first
+  // receipt re-keys it, so the RAW `ledger.blocker` can still be the PREVIOUS task's escape.
+  // Scope the check to the effective request ledger — a stale blocker must never release the
+  // new task's gate (its verification debt stays enforced below) — while the current task's
+  // own blocker still ends the run truthfully: complete:false + outcome:'blocked', never a
+  // fabricated complete and never another continuation loop.
+  const requestLedger = effectiveRequestLedger(state, ledger);
+  if (requestLedger?.blocker) {
     // A blocker minted by the gate itself (verification loop) is the run's exit path — it
     // must be user-visible or the release is indistinguishable from a stall. A blocker
     // minted by a permission decision is already named in the model's own reply and stays
     // silent here.
-    if (ledger.blocker.visible === true) {
+    if (requestLedger.blocker.visible === true) {
       return {
         continue: false,
         notify: true,
+        complete: false,
+        outcome: 'blocked',
         missingEvidence: [],
-        reason: `UKit stopped automatic recovery: ${ledger.blocker.detail || 'a recorded blocker ended this run.'}`,
+        reason: `UKit stopped automatic recovery: ${requestLedger.blocker.detail || 'a recorded blocker ended this run.'}`,
       };
     }
     // An invisible blocker (e.g. a permission decision the model already named in its own
@@ -3357,8 +3368,10 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     return {
       continue: false,
       notify: true,
+      complete: false,
+      outcome: 'blocked',
       missingEvidence: [],
-      reason: `UKit stopped automatic recovery: ${ledger.blocker.detail || 'a recorded blocker ended this run.'}`,
+      reason: `UKit stopped automatic recovery: ${requestLedger.blocker.detail || 'a recorded blocker ended this run.'}`,
     };
   }
   if (!state || !state.routeSummary) {
