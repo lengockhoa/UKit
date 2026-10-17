@@ -1,0 +1,438 @@
+UKit — DEEP ROOT CAUSE INVESTIGATION: OMP STALL / FREEZE AFTER MULTIPLE ROUNDS
+
+OBJECTIVE
+
+Điều tra chuyên sâu lỗi OMP thường xuyên đứng im sau khi hoạt động được một số round/turn.
+
+Đây là lỗi ảnh hưởng nghiêm trọng đến khả năng sử dụng UKit trong thực tế.
+
+Mục tiêu số 1: Tìm được root cause thực sự có bằng chứng, không phải chỉ tìm một lỗi có vẻ liên quan.
+
+Không chấp nhận kết luận kiểu:
+
+* OMP có vẻ bị treo.
+* Context quá dài.
+* Provider có thể bị timeout.
+* UKit có thể chặn Stop.
+* Subagent có thể mất quá nhiều thời gian.
+
+Mọi kết luận phải được chứng minh bằng timeline, event, log và code path cụ thể.
+
+Không được giả định Completion Gate là nguyên nhân duy nhất. Người dùng báo OMP đứng im ngay cả khi đang thực hiện task, sau một vài round, không chỉ lúc chuẩn bị kết thúc.
+
+CONTEXT
+
+Repository UKit:
+
+/Volumes/KHOA_EXTENAL/WORKING_PROJECT/WORKING/UKit
+
+Dự án xuất hiện lỗi thường xuyên:
+
+/Volumes/KHOA_EXTENAL/DOCKER_CREATE/BAGuide
+
+OMP logs:
+
+~/.omp/logs/
+
+OMP sessions:
+
+~/.omp/agent/sessions/
+
+Phiên BAGuide gần đây có session JSONL khoảng 118 MB.
+
+Những hiện tượng đã từng xuất hiện:
+
+1. Completion Gate từ chối Stop mặc dù release thực tế đã thành công.
+2. Loop Breaker báo BLOCKED/ESCALATED.
+3. Subagent ReviewCowork vẫn Still Running trong thời gian dài.
+4. Provider trả 503 No available models in pool.
+5. Provider stream đóng trước terminal response.
+6. Todo báo Task not found.
+7. OMP cảnh báo Transcript retirement pinned by unfinalized frontier block.
+8. Một phiên OMP trước đây từng có maxTurns=30, turnCount=31, exitCommitted=false.
+9. Có những tác vụ chủ động chuyển sang WAITING ON OPERATOR.
+
+Các điểm trên chỉ là manh mối. KHÔNG được tự động xem chúng là nguyên nhân của tình trạng freeze hiện tại.
+
+SAFETY / SCOPE
+
+* Điều tra READ-ONLY trước.
+* Không sửa BAGuide.
+* Không restart Docker hoặc service.
+* Không thay đổi gateway, provider, account hay quota.
+* Không npm publish, git push, release, version bump.
+* Không sửa source OMP hoặc global settings.
+* Không xóa hoặc reset session/ledger.
+* Không tự động resume phiên đang dừng.
+* Không chạy full test suite khi chưa có lý do.
+* Không tự tạo vòng lặp retry.
+* Không in credential, token, cookie hay dữ liệu nhạy cảm từ session.
+
+Có thể tạo script phân tích tạm trong /tmp và lưu bằng chứng đã được lọc thông tin nhạy cảm.
+
+Không đọc toàn bộ session JSONL 118 MB vào model context. Sử dụng streaming parser và lọc dữ liệu cục bộ.
+
+Ưu tiên kiểm tra có mục tiêu, dùng ít token nhưng không hy sinh độ chính xác.
+
+⸻
+
+PHASE 1 — RECONSTRUCT ACTUAL STALLS
+
+Không bắt đầu bằng việc sửa code.
+
+Tìm ít nhất 3 trường hợp OMP thực sự ngừng tiến triển gần đây, ưu tiên các session đang chạy BAGuide và UKit.
+
+Đối với từng trường hợp, xác định:
+
+* Session ID.
+* Process ID nếu có thể liên kết đáng tin cậy.
+* Project path.
+* OMP version.
+* UKit version.
+* Model/provider tại thời điểm lỗi.
+* Round/turn cuối cùng còn hoạt động.
+* Tool call gần nhất.
+* Timestamp của event cuối.
+* Event tiếp theo hoặc sự vắng mặt của event.
+* Thời gian không có tiến triển.
+* Trạng thái cuối cùng của session.
+* Có người dùng chủ động dừng hay không.
+
+Phân biệt rõ:
+
+A. Model request còn đang chờ provider.
+
+B. Provider stream bị lỗi hoặc không kết thúc.
+
+C. Tool hoặc child process chưa hoàn tất.
+
+D. Subagent đang chạy nhưng parent không nhận được kết quả.
+
+E. Hook đang chặn execution.
+
+F. Stop Hook từ chối kết thúc.
+
+G. Completion Gate hoặc Loop Breaker làm agent lặp lại.
+
+H. Context compaction/retirement khiến session không tiếp tục được.
+
+I. Host OMP đã ngừng scheduling turn tiếp theo.
+
+J. OMP chủ động dừng vì operator gate, maxTurns hoặc workflow.
+
+K. UI không cập nhật nhưng backend vẫn chạy.
+
+L. Process bị lỗi, crash, deadlock hoặc đã thoát.
+
+Đặc biệt: phải phân biệt không có output với không có execution.
+
+Tạo timeline bằng timestamp thực tế, không dựa trên cảm giác hoặc mô tả UI.
+
+PHASE 2 — TRACE THE LAST SUCCESSFUL EVENT
+
+Với mỗi stall:
+
+1. Xác định event cuối cùng hoàn thành thành công.
+2. Xác định operation đáng lẽ phải xảy ra tiếp theo.
+3. Tìm component chịu trách nhiệm kích hoạt operation đó.
+4. Kiểm tra component có được gọi không.
+5. Nếu được gọi, kiểm tra có trả kết quả không.
+6. Nếu trả kết quả, kiểm tra kết quả có được tiêu thụ không.
+7. Nếu kết quả đã được tiêu thụ, tìm lý do turn tiếp theo không được schedule.
+
+Phải phân biệt ba trường hợp:
+
+* Không có invocation.
+* Invocation xảy ra nhưng không hoàn thành.
+* Invocation hoàn thành nhưng state transition bị mất hoặc bị chặn.
+
+Điều tra event chain:
+
+Model → Tool → Hook → Ledger → Gate → Host → Next Turn
+
+Không được mặc định đường đi trên là cấu trúc implementation thực tế. Hãy xác minh đường đi đúng bằng source code/runtime.
+
+Xác định chính xác transition đầu tiên không xảy ra như mong đợi.
+
+PHASE 3 — UKIT HOOK AND GATE FORENSICS
+
+Đọc các hook và runtime thực sự được cài trong BAGuide, đối chiếu với UKit source và package 3.4.45.
+
+Tìm chính xác code path liên quan:
+
+* PreToolUse
+* PostToolUse
+* Stop
+* SubagentStop
+* Completion Gate
+* Loop Breaker
+* Stop Coordinator
+* Execution Ledger
+* Handoff orchestration
+* Model handoff guard
+* Context/compaction integration
+
+Kiểm tra:
+
+1. Hook nào có thể chặn round/turn tiếp theo?
+2. Hook nào có thể trả exit code hoặc payload không đúng contract của OMP?
+3. Hook nào có khả năng chạy quá lâu?
+4. Hook nào có retry hoặc loop không giới hạn?
+5. Hook nào có thể đợi bằng chứng không thể tạo ra?
+6. Hook nào đọc stale state từ round/task trước?
+7. Có task-instance ownership bị sai không?
+8. Có event được ghi vào ledger nhưng gate không nhận ra không?
+9. Có false-negative verification khi command dùng pipeline không?
+10. Có race condition hoặc state persistence không đồng bộ không?
+11. Có nhiều hook trả các verdict mâu thuẫn không?
+12. Có Stop được giải phóng nhưng next action không xảy ra không?
+
+Phân tích riêng tình huống release UKit 3.4.45:
+
+* Registry đã chứng minh version tồn tại.
+* Tag đã khớp HEAD.
+* Post-publish verification thành công.
+* Completion Gate vẫn yêu cầu release-publication.
+
+Truy đúng nơi receipt bị mất, bị từ chối, bị gán sai task hoặc không được parse.
+
+Không được dùng trường hợp release này để giải thích tất cả những lần OMP đứng giữa task nếu không tìm được quan hệ nhân quả.
+
+PHASE 4 — OMP HOST / MODEL / SUBAGENT INVESTIGATION
+
+Kiểm tra lifecycle thực tế của OMP.
+
+Không suy đoán API hay kiến trúc từ tên file. Đọc source hoặc tài liệu tương ứng với phiên bản OMP đang chạy, nếu có sẵn.
+
+Điều tra:
+
+Turn scheduling
+
+* Turn kết thúc bằng event nào?
+* Ai kích hoạt turn tiếp theo?
+* Điều kiện nào khiến turn không được schedule?
+* Max-turn limit và exit state có liên quan không?
+* Có pending continuation hoặc unresolved promise không?
+
+Provider
+
+* Thời điểm request bắt đầu và kết thúc.
+* Có terminal event hay không.
+* Có retry/backoff không.
+* Timeout và cancellation.
+* Khả năng provider error làm host rơi vào trạng thái không tiến triển.
+* Phân biệt lỗi usage polling 402 với lỗi inference thực sự.
+
+Subagent
+
+* Parent và child session mapping.
+* Child process còn chạy hay đã thoát.
+* Parent đang đợi event nào.
+* Kết quả child có được chuyển về parent không.
+* Cơ chế timeout/cancel.
+* Vì sao ReviewCowork từng ở Still Running lâu.
+* Có trường hợp child hoàn thành nhưng parent không thức dậy không?
+
+Context/compaction
+
+* Số turn và kích thước session trước stall.
+* Context gần giới hạn không.
+* Có compaction được yêu cầu không.
+* Compaction hoàn thành hay bị treo.
+* retirement pinned by unfinalized frontier block có thật sự ngăn tiến triển không.
+* Có bằng chứng parser/replay của session lớn trở nên quá chậm không.
+
+Tools
+
+* Có child process tồn tại sau khi tool trả kết quả không?
+* Có command nào đang đợi stdin hoặc input tương tác không?
+* Có timeout xảy ra nhưng promise vẫn pending không?
+* Có callback/event bị mất không?
+
+Không gộp tất cả thành một lỗi nếu các session cho thấy các cơ chế dừng khác nhau.
+
+PHASE 5 — ISOLATE UKIT VS OMP
+
+Nếu bằng chứng chưa đủ, thực hiện differential reproduction có giới hạn trong môi trường cách ly.
+
+So sánh:
+
+A. OMP không có UKit hook.
+
+B. OMP có UKit hook.
+
+C. UKit hook được kích hoạt độc lập bằng fixture/event replay.
+
+Giữ model/provider và workload tương đương khi có thể.
+
+Không sửa global installation hoặc dự án BAGuide để làm thí nghiệm.
+
+Chỉ chạy reproduction nhỏ, có giới hạn rõ ràng về số turn, thời gian và chi phí. Không tạo vòng lặp liên tục để chờ lỗi.
+
+Mục đích: xác định liệu lỗi thuộc:
+
+* UKit.
+* OMP host.
+* Provider.
+* Subagent/tool.
+* Tương tác giữa các thành phần.
+
+Nếu không đủ điều kiện chạy reproduction an toàn, chỉ rõ lý do và dựa vào forensic evidence hiện có.
+
+PHASE 6 — ADD DIAGNOSTIC VISIBILITY IF NEEDED
+
+Nếu log hiện tại không đủ chứng minh root cause, thiết kế instrumentation tối thiểu.
+
+Mỗi lifecycle operation cần có:
+
+* timestamp
+* session_id
+* task_instance_id
+* turn_id
+* operation_id
+* component
+* event_type
+* state_before
+* state_after
+* duration_ms
+* outcome
+* reason_code
+* parent_operation_id nếu có
+
+Event cần quan sát:
+
+* turn_started / turn_finished
+* model_request_started / finished / failed
+* tool_started / finished / failed
+* hook_started / finished / blocked / failed
+* subagent_started / finished / waiting
+* compaction_started / finished / failed
+* stop_requested / blocked / released
+* next_turn_scheduled
+* session_waiting_operator
+* session_terminated
+
+Các tên trên là yêu cầu về khả năng quan sát, không bắt buộc dùng chính xác tên nếu codebase đã có event tương đương.
+
+Ưu tiên telemetry vốn có. Không tạo hệ thống logging song song nếu không cần.
+
+Nếu phải thêm instrumentation, chỉ chỉnh code UKit trong phạm vi nhỏ nhất, kèm test; không triển khai sang các dự án khác và không release.
+
+Yêu cầu quan trọng:
+
+Lần sau khi OMP đứng, log phải chỉ ra được operation cuối cùng, operation đang chờ, owner của operation đó và lý do chưa hoàn thành.
+
+Không được biến việc ghi log thành một blocking hook mới.
+
+PHASE 7 — ROOT CAUSE PROOF
+
+Với từng nguyên nhân nghi ngờ, yêu cầu bằng chứng:
+
+1. Symptom: chính xác đã xảy ra gì.
+2. Trigger: điều kiện nào kích hoạt.
+3. Source: file/function/line.
+4. Runtime evidence: event và timestamp.
+5. Mechanism: vì sao khiến tiến trình dừng.
+6. Causal proof: vì sao đây là nguyên nhân chứ không chỉ là warning xuất hiện cùng lúc.
+7. Reproduction: tái hiện được hay không.
+8. Counterexample: có session tương tự nhưng không bị đứng không.
+9. Confidence: CONFIRMED / PROBABLE / UNPROVEN.
+
+Không đánh dấu CONFIRMED chỉ bằng cách tìm thấy code có khả năng gây lỗi.
+
+Nếu có thể, chứng minh bằng controlled reproduction hoặc deterministic event replay.
+
+Nếu nhiều bug độc lập, báo cáo riêng từng bug.
+
+PHASE 8 — RESULT AND REMEDIATION
+
+Xuất báo cáo theo thứ tự:
+
+A. Executive diagnosis
+
+Vấn đề thực sự khiến OMP đứng sau nhiều round.
+
+B. Stall timeline
+
+Bảng thời gian của ít nhất 3 trường hợp nếu có đủ dữ liệu.
+
+C. Root cause
+
+File/function/line và cơ chế chính xác.
+
+D. UKit vs OMP responsibility
+
+Phân chia trách nhiệm theo bằng chứng.
+
+E. Evidence
+
+Log snippets đã lọc, event IDs, timestamps và source references.
+
+F. Corrective design
+
+Phương án sửa tối thiểu và cách ngăn tái phát.
+
+G. Regression tests
+
+Các test cụ thể:
+
+* Completion Gate nhận receipt hợp lệ.
+* Stop không lặp vô hạn.
+* Subagent hoàn thành thì parent nhận được kết quả.
+* Provider error được xử lý đúng.
+* Tool timeout không để continuation treo.
+* Context compaction không làm mất state.
+* Session lớn không gây nghẽn không giới hạn.
+* Operator wait được thể hiện rõ, không giả làm freeze.
+* Stale task/ledger không ảnh hưởng round mới.
+* Hook failure không khiến session mất khả năng chẩn đoán.
+
+H. Residual unknowns
+
+Những gì vẫn chưa chứng minh được và bằng chứng chính xác còn thiếu.
+
+I. Final verdict
+
+Chỉ dùng một trong ba trạng thái:
+
+* ROOT_CAUSE_CONFIRMED
+* MULTIPLE_ROOT_CAUSES_CONFIRMED
+* INSUFFICIENT_EVIDENCE
+
+Không dùng PASS khi chưa chứng minh được root cause.
+
+⸻
+
+EXECUTION DISCIPLINE
+
+Đây là forensic investigation, không phải general code audit.
+
+* Không mở rộng roadmap.
+* Không chạy sửa lỗi hàng loạt.
+* Không release.
+* Không chạy lại một check thất bại nếu không thay đổi điều kiện hoặc không có lý do mới.
+* Không đọc đi đọc lại cùng log.
+* Không tạo subagent nếu không đem lại bằng chứng bổ sung.
+* Không kết luận chỉ dựa vào số lượng test PASS.
+* Không đợi vô hạn để xác nhận một session treo.
+* Không tự điều chỉnh Completion Gate để ép investigation PASS.
+
+Ưu tiên hoàn thành forensic pass dựa trên dữ liệu đã tồn tại.
+
+Nếu thiếu bằng chứng, đưa ra instrumentation hoặc reproduction tối thiểu cần thiết.
+
+SUCCESS CRITERION
+
+Tôi cần biết chính xác:
+
+1. OMP đứng tại operation nào?
+2. Ai sở hữu operation đó?
+3. Nó đang đợi sự kiện gì?
+4. Vì sao sự kiện đó không đến?
+5. UKit có gây ra lỗi hay không?
+6. Sửa đúng component nào để hết lỗi?
+7. Dùng test nào để chứng minh lỗi không tái diễn?
+
+Nếu chưa trả lời được, không được tuyên bố đã tìm ra bug.
+
+Bắt đầu bằng việc dựng timeline từ session thực tế, sau đó mới đọc source theo đường đi đã xác định.
