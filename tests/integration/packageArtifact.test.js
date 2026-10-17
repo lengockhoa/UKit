@@ -544,7 +544,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + 3.4.34 P1 hook-interference fixes (operation evidence, heredoc scrub, containment reporting)
     //   + CHANGELOG: measured unpacked 10,850,042 (42 over 10,850,000). Raised once to 10,880,000.
     // + 3.4.35-3.4.41 Completion Gate fixes, regressions' changelog: measured unpacked 10,881,379. Raised once to 10,910,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_910_000);
+    // + P1 correctness repair (READ_ONLY negation, release-identity drift, incremental intent scan): measured 10,919,431 (+28,473 B, all shipped runtime/src code; no test or stray files packed). Raised once to 10,940,000.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_940_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

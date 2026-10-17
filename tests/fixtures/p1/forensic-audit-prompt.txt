@@ -1,0 +1,146 @@
+UKit / OMP — Forensic Stall & Orchestration Audit
+
+Objective
+
+Investigate why OMP sessions in BAGuide experienced repeated apparent stalls on 2026-10-16 and 2026-10-17.
+
+This is a READ-ONLY FORENSIC INVESTIGATION.
+
+Do not implement fixes, modify source code, restart services, change provider configurations, manipulate sessions, or create commits/releases.
+
+Do not resume BAGuide tasks.
+
+Scope
+
+Investigate the interaction between:
+
+* OMP session execution and compaction
+* UKit hooks, guards, task state, and Completion Gate
+* Provider retry/error handling
+* Long-session transcript growth
+* Todo orchestration and state consistency
+
+Use existing logs, source code, session records, and available execution receipts.
+
+Investigation 1 — Stall timeline
+
+Identify the 20 longest inactivity intervals during active agent work.
+
+Exclude periods clearly waiting for user input or operator approval.
+
+For every interval, determine:
+
+* Timestamp and duration
+* Previous event
+* Next event
+* Active model/provider, if known
+* Active tool/hook, if known
+* Whether compaction or retry occurred
+* Most likely responsible component
+* Evidence path and timestamp
+* Confidence level
+
+Do not infer causes solely from elapsed time.
+
+Investigation 2 — Context and compaction
+
+Inspect:
+
+* Actual context size and input tokens per request, when recorded
+* Total cumulative tokens versus active context
+* Compaction frequency and duration
+* Repeated post-compaction tool calls
+* Repeated reading of identical files
+* Session size and transcript growth
+* Context restoration and stale state
+
+Determine whether compaction introduces redundant work or unexpected latency.
+
+Investigation 3 — UKit safety guards
+
+Trace the exact implementation of the 32 MiB transcript scan limit.
+
+Determine:
+
+* Why the limit exists
+* What happens when exceeded
+* Which security checks are skipped
+* Whether behavior is fail-open
+* Whether bounded incremental checks are architecturally feasible
+
+Do not weaken or bypass existing guards.
+
+Investigation 4 — Todo consistency
+
+Investigate the 34 observed todo failures.
+
+Classify root causes:
+
+* Invalid task identity
+* Stale task state
+* Compaction-related state loss
+* Agent-generated incorrect arguments
+* API contract mismatch
+* Repeated retries without recovery
+
+Identify whether the same error repeats without meaningful state change.
+
+Investigation 5 — Completion Gate
+
+Investigate two separate observations:
+
+A. UKit 3.4.44 publication was verified, but Stop Gate rejected it because HEAD differed from release tag.
+
+B. BAGuide read-only analysis received write/verification advisory messages.
+
+Determine whether these are independent defects or share a task-contract/evidence lifecycle issue.
+
+Do not modify tags, registry versions, Git history or execution ledgers.
+
+Investigation 6 — Provider 503
+
+Analyze bao-sonnet failures and OMP retry behavior.
+
+Determine:
+
+* Retry count and actual delays
+* Whether request context is resent
+* Whether retries may create unnecessary token usage
+* Whether recovery changes task execution state
+* Which intervals can be attributed to upstream versus local processing
+
+Avoid ungrounded claims about billing or token consumption.
+
+Output
+
+Produce one structured forensic report containing:
+
+1. Executive summary
+2. Top 20 stall timeline
+3. Confirmed root causes
+4. Strong hypotheses requiring verification
+5. False leads eliminated
+6. Component ownership: OMP, UKit, provider, BAGuide
+7. Severity and performance impact
+8. Proposed minimal fixes, without implementing
+9. Regression test cases for each proposed fix
+10. Recommended implementation order
+
+Every material finding must have source evidence.
+
+Distinguish confirmed defects from hypotheses.
+
+Do not claim cross-platform verification without Windows/Linux evidence.
+
+Constraints
+
+* Read-only
+* No unrelated repo changes
+* No test loops or repeated failed commands
+* No full transcript dump into model context
+* Analyze large logs with bounded scripts and compact output
+* Keep investigation context small
+* No automatic CI, deployment, publishing or release
+* No background agents or scheduled follow-ups
+
+Stop after producing the report. Do not begin implementation.

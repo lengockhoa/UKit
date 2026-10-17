@@ -154,3 +154,135 @@ describe('release completion evidence', () => {
     expect((await gate()).complete).toBe(true);
   });
 });
+
+describe('P1-B publication identity is the immutable tag, not the moving HEAD', () => {
+  const commitFile = (file, body = 'x') => {
+    fs.mkdirSync(path.dirname(path.join(tmp, file)), { recursive: true });
+    fs.writeFileSync(path.join(tmp, file), body); g('add', '-f', file); g('commit', '-qm', `touch ${file}`);
+    g('push', '-q', 'origin', 'main');
+  };
+  const verified = async () => { await deliver(); return gate(); };
+  // package.json gains a files allow-list at the tagged commit, as in the real package.
+  const withFilesAllowList = async () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: '@x/pkg', version: '1.0.1', files: ['src/', 'bin/', '!src/internal-notes.md'] }));
+    g('add', 'package.json'); g('commit', '-qm', 'files'); g('push', '-q', 'origin', 'main');
+    g('tag', '-f', 'v1.0.1'); // pre-release fixture setup only; the tests below never move the tag
+    g('push', '-q', '-f', 'origin', 'v1.0.1');
+  };
+
+  it('UKit 3.4.44 shape: a docs-only follow-up commit keeps the verified publication valid', async () => {
+    await withFilesAllowList();
+    const tagBefore = g('rev-parse', 'v1.0.1^{commit}');
+    await deliver();
+    commitFile('docs/STATUS.md'); commitFile('docs/WORKLOG.md'); commitFile('tests/new.test.js');
+    expect(g('rev-parse', 'HEAD')).not.toBe(tagBefore);
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    const r = await gate();
+    expect(r.missingEvidence).not.toContain('release-publication');
+    expect(g('rev-parse', 'v1.0.1^{commit}')).toBe(tagBefore); // the gate never moves or recreates the tag
+  });
+
+  it('negative: an unshipped-looking commit that touches shipped source is NOT a published release', async () => {
+    await withFilesAllowList();
+    await deliver();
+    commitFile('src/a.js', 'changed after publish');
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('negative: shipped metadata (CHANGELOG.md, package.json) changed after the tag is drift', async () => {
+    await withFilesAllowList();
+    await deliver();
+    commitFile('CHANGELOG.md', 'new entry');
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('negative: a file excluded by a ! pattern stays unshipped, a sibling that is included does not', async () => {
+    await withFilesAllowList();
+    await deliver();
+    commitFile('src/internal-notes.md');
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    expect((await gate()).missingEvidence).not.toContain('release-publication');
+    commitFile('src/real.js');
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('negative: a tag that is not an ancestor of HEAD (diverged history) is drift', async () => {
+    await withFilesAllowList();
+    await deliver();
+    g('checkout', '-q', '-b', 'other', 'HEAD~1');
+    commitFile('docs/other.md');
+    g('checkout', '-q', 'main'); g('reset', '-q', '--hard', 'other'); g('push', '-q', '-f', 'origin', 'main');
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('negative: registry serving another version still blocks even when HEAD is only docs-ahead', async () => {
+    await withFilesAllowList();
+    await deliver({ view: '1.0.0\n' });
+    commitFile('docs/STATUS.md');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('negative: no publish receipt at all still blocks (a docs-only HEAD never fabricates publication)', async () => {
+    await withFilesAllowList();
+    await edit();
+    commitFile('docs/STATUS.md');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('negative: a tag whose commit carries a different package.json version is not this release', async () => {
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: '@x/pkg', version: '1.0.0' }));
+    g('add', 'package.json'); g('commit', '-qm', 'old'); g('tag', '-f', 'v1.0.1');
+    fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: '@x/pkg', version: '1.0.1' }));
+    g('add', 'package.json'); g('commit', '-qm', 'bump'); g('push', '-q', 'origin', 'main');
+    await bash('npm publish', '+ @x/pkg@1.0.1', 0);
+    await bash('npm view @x/pkg version', '1.0.1\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('missing tag: a repo that tags releases but has no tag for THIS version is not a proven release', async () => {
+    await withFilesAllowList();
+    await deliver();
+    g('tag', 'v0.9.0', 'HEAD~1'); // the repo demonstrably tags releases
+    g('tag', '-d', 'v1.0.1');
+    commitFile('docs/STATUS.md');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('a repo that never tags keeps the registry receipt as its proof (no tag = no identity to drift from)', async () => {
+    await withFilesAllowList();
+    await deliver();
+    for (const t of g('tag', '--list').split('\n').filter(Boolean)) g('tag', '-d', t);
+    commitFile('docs/STATUS.md');
+    expect((await gate()).missingEvidence).not.toContain('release-publication');
+  });
+
+  it('negative: an uncommitted edit to a shipped file after the tag is not the published artifact', async () => {
+    await withFilesAllowList();
+    await deliver();
+    commitFile('docs/STATUS.md');
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true }); fs.writeFileSync(path.join(tmp, 'src', 'a.js'), 'uncommitted change');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
+  it('an uncommitted edit to an unshipped file does not invalidate the publication', async () => {
+    await withFilesAllowList();
+    await deliver();
+    commitFile('docs/STATUS.md');
+    fs.writeFileSync(path.join(tmp, 'docs', 'scratch.md'), 'notes');
+    expect((await gate()).missingEvidence).not.toContain('release-publication');
+  });
+
+  it('exact-match HEAD still passes unchanged', async () => {
+    expect((await verified()).complete).toBe(true);
+  });
+});

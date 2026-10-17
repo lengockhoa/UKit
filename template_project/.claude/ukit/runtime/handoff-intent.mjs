@@ -38,6 +38,8 @@
 import fs from 'node:fs/promises';
 import fsSync from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
 // The `(?![\w-])` closer is the exact token boundary: a command name followed by
@@ -273,15 +275,164 @@ export function classifyHandoffLine(line) {
   }
 }
 
+const SCAN_CHUNK = 4 * 1024 * 1024;
+const INTENT_CACHE_VERSION = 1;
+const RUNTIME_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+// The shipped template tree must never grow runtime state: only an installed project gets a default cache.
+const DEFAULT_INTENT_CACHE_DIR = path.basename(RUNTIME_ROOT) === 'template_project' ? null : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '.ukit', 'storage', 'cache', 'handoff-intent');
+const EVIDENCE_MARKERS = ['handoff-create', 'handoff-fullstack', 'handoff-implement', 'handoff-review', 'handoff-status', 'handoff-clear', 'HANDOFF RESUME'];
+
+/**
+ * Walk the byte range [lo, hi) NEWEST line first, in bounded chunks, and stop at the
+ * first line that carries a handoff intent. `hi` must be EOF or a line boundary. `lo`
+ * is a line boundary only when `loIsBoundary`; otherwise the fragment cut by `lo` is
+ * not a whole entry and is dropped. `reached` is the lowest absolute byte offset up to
+ * which every line was fully examined; `lastNL` the highest newline seen (so callers
+ * can persist a line-aligned offset and never cache a half-written trailing record).
+ * @returns {{status:'found'|'done'|'torn'|'timeout', intent?:string, evidence?:{pos:number,len:number}, reached:number, lastNL:number}}
+ */
+async function scanBack(handle, hi, lo, loIsBoundary, deadline) {
+  let pos = hi;
+  let carry = Buffer.alloc(0);
+  let lastNL = -1;
+  let reached = hi;
+  while (pos > lo) {
+    if (Date.now() > deadline) return { status: 'timeout', reached, lastNL };
+    const start = Math.max(lo, pos - SCAN_CHUNK);
+    const chunk = Buffer.allocUnsafe(pos - start);
+    const { bytesRead } = await handle.read(chunk, 0, chunk.length, start);
+    if (bytesRead !== chunk.length) return { status: 'timeout', reached, lastNL };
+    const buf = carry.length ? Buffer.concat([chunk, carry]) : chunk;
+    if (lastNL < 0) {
+      const i = buf.lastIndexOf(10);
+      if (i >= 0) lastNL = start + i;
+    }
+    let base = start;
+    let region = buf;
+    if (start > 0 && !(loIsBoundary && start === lo)) {
+      // This chunk begins mid-line: the head fragment belongs to the next lower chunk.
+      const nl = buf.indexOf(10);
+      if (nl < 0) { carry = buf; pos = start; continue; }
+      carry = buf.subarray(0, nl);
+      region = buf.subarray(nl + 1);
+      base = start + nl + 1;
+      reached = base;
+    } else {
+      carry = Buffer.alloc(0);
+      reached = start;
+    }
+    let end = region.length;
+    for (;;) {
+      const i = end > 0 ? region.lastIndexOf(10, end - 1) : -1;
+      const lineBuf = region.subarray(i + 1, end);
+      if (lineBuf.length) {
+        const line = lineBuf.toString('utf8');
+        // Cheap prefilter — skip JSON.parse for lines that cannot be evidence.
+        if (EVIDENCE_MARKERS.some((m) => line.includes(m))) {
+          // This is the NEWEST line carrying intent evidence. A host append can be
+          // cut mid-record (killed turn, torn write), leaving it unparseable. Skipping
+          // it would fall through to an OLDER — possibly OPPOSITE — intent (a torn
+          // `handoff-implement` after a create released a real fullstack run). An
+          // incomplete newest evidence-bearing record is UNDETERMINED, not "no
+          // intent": the caller stays fail-closed (MODULE02-SPEC FR-M2-002).
+          let entry;
+          try { entry = JSON.parse(line); } catch { return { status: 'torn', reached, lastNL }; }
+          const intent = classifyHandoffEntry(entry);
+          if (intent) return { status: 'found', intent, evidence: { pos: base + i + 1, len: lineBuf.length }, reached, lastNL };
+          // Complete record with no recognised intent (tool output, foreign envelope):
+          // not evidence — keep walking older lines.
+        }
+      }
+      if (i < 0) break;
+      end = i;
+    }
+    pos = start;
+  }
+  return { status: 'done', reached, lastNL };
+}
+
+const fp = (buf) => createHash('sha1').update(buf).digest('hex');
+
+async function readBytes(handle, pos, len) {
+  const buf = Buffer.allocUnsafe(len);
+  const { bytesRead } = await handle.read(buf, 0, len, pos);
+  return bytesRead === len ? buf : null;
+}
+
+/**
+ * Load the per-transcript incremental state and prove it still describes THIS file:
+ * same head bytes (rotation / session reuse), same bytes just below the cached offset
+ * (in-place rewrite), size not below the offset (truncation), and any cached intent
+ * line re-read and re-classified. Anything malformed, stale or unverifiable returns
+ * null so the caller re-scans from scratch — a bad cache can only cost time, and can
+ * never turn an inconclusive scan into a conclusive one.
+ */
+async function loadIntentCache(file, handle, size, maxBytes) {
+  try {
+    const c = JSON.parse(await fs.readFile(file, 'utf8'));
+    if (!c || c.v !== INTENT_CACHE_VERSION) return null;
+    const ints = [c.offset, c.coveredFrom, c.headLen, c.tailLen];
+    if (!ints.every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
+    if (c.offset > size || size - c.offset > maxBytes || c.coveredFrom > c.offset) return null;
+    if (c.headLen > Math.min(size, 4096) || c.tailLen > c.offset) return null;
+    const head = await readBytes(handle, 0, c.headLen);
+    if (!head || fp(head) !== c.headFp) return null;
+    const tail = await readBytes(handle, c.offset - c.tailLen, c.tailLen);
+    if (!tail || fp(tail) !== c.tailFp) return null;
+    let intent = null;
+    let evidence = null;
+    if (c.intent) {
+      const ev = c.evidence;
+      if (!ev || !Number.isSafeInteger(ev.pos) || !Number.isSafeInteger(ev.len) || ev.pos < c.coveredFrom || ev.pos + ev.len >= c.offset) return null;
+      const raw = await readBytes(handle, ev.pos, ev.len);
+      if (!raw || classifyHandoffLine(raw.toString('utf8')) !== c.intent) return null;
+      intent = c.intent;
+      evidence = { pos: ev.pos, len: ev.len };
+    }
+    return { offset: c.offset, coveredFrom: c.coveredFrom, intent, evidence };
+  } catch {
+    return null;
+  }
+}
+
+async function saveIntentCache(file, handle, st) {
+  try {
+    if (!(st.coveredFrom <= st.offset)) return;
+    const headLen = Math.min(4096, st.offset);
+    const tailLen = Math.min(256, st.offset);
+    const head = await readBytes(handle, 0, headLen);
+    const tail = await readBytes(handle, st.offset - tailLen, tailLen);
+    if (!head || !tail) return;
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify({
+      v: INTENT_CACHE_VERSION, offset: st.offset, coveredFrom: st.coveredFrom,
+      headLen, headFp: fp(head), tailLen, tailFp: fp(tail),
+      intent: st.intent || null, evidence: st.intent ? st.evidence : null,
+    }), 'utf8');
+    await fs.rename(tmp, file);
+  } catch { /* best effort: the next call just re-scans */ }
+}
+
 /**
  * Read a session transcript and return its MOST RECENT handoff intent.
+ *
+ * Bounded per call: at most `maxBytes` examined within `budgetMs`. When `cacheDir` is
+ * given, progress is kept per transcript as a line-aligned offset + the newest intent
+ * line found + the lowest byte covered, so later calls scan only the appended bytes and
+ * (for a transcript larger than `maxBytes`) backfill one more window below the covered
+ * region until the whole file is proven to hold no intent. Hooks never rescan the whole
+ * transcript, yet an oversized session still becomes conclusive. Without `cacheDir` the
+ * scan is stateless (tail window only).
  * @returns {Promise<{ intent: 'fullstack'|'create'|null, known: boolean }>}
  *   `known=false` means the scan could not be completed (no path, unreadable,
- *   budget overrun); callers keep their existing blocking behaviour there.
+ *   budget overrun, torn newest evidence, region not yet covered); callers keep
+ *   their existing blocking behaviour there.
  */
 export async function transcriptHandoffIntent(transcriptPath, {
   budgetMs = INTENT_SCAN_BUDGET_MS,
   maxBytes = INTENT_SCAN_MAX_BYTES,
+  cacheDir = undefined,
 } = {}) {
   if (typeof transcriptPath !== 'string' || !transcriptPath.trim()) {
     return { intent: null, known: false };
@@ -289,58 +440,60 @@ export async function transcriptHandoffIntent(transcriptPath, {
   let handle;
   try {
     handle = await fs.open(transcriptPath, 'r');
-    const stat = await handle.stat();
-    const size = Number(stat.size) || 0;
-    const start = Math.max(0, size - maxBytes);
+    const size = Number((await handle.stat()).size) || 0;
     const deadline = Date.now() + budgetMs;
-    const chunk = Buffer.allocUnsafe(Math.min(Math.max(1, size - start), 4 * 1024 * 1024));
-    let text = '';
-    let pos = start;
-    while (pos < size) {
-      if (Date.now() > deadline) return { intent: null, known: false };
-      const toRead = Math.min(chunk.length, size - pos);
-      const { bytesRead } = await handle.read(chunk, 0, toRead, pos);
-      if (!bytesRead) break;
-      text += chunk.toString('utf8', 0, bytesRead);
-      pos += bytesRead;
-    }
-    let lines = text.split('\n');
-    // A tail window starts mid-line: the first fragment is not a whole entry.
-    if (start > 0) lines = lines.slice(1);
-    for (let i = lines.length - 1; i >= 0; i -= 1) {
-      const line = lines[i];
-      if (!line) continue;
-      // Cheap prefilter — skip JSON.parse for lines that cannot be evidence.
-      // `handoff-implement` is included: an implement invocation after a create
-      // must be seen as the NEWEST intent, not lost to the older create line.
-      if (!line.includes('handoff-create') && !line.includes('handoff-fullstack') && !line.includes('handoff-implement') && !line.includes('handoff-review') && !line.includes('handoff-status') && !line.includes('handoff-clear') && !line.includes('HANDOFF RESUME')) {
-        continue;
-      }
-      // This is the NEWEST line carrying intent evidence. A host append can be
-      // cut mid-record (killed turn, torn write), leaving this line as unparseable
-      // JSON. Skipping it like any other non-qualifying line would fall through to
-      // an OLDER — possibly OPPOSITE — intent and misreport the session's current
-      // ownership (a torn `handoff-implement` after a create released a real
-      // fullstack run). An incomplete newest evidence-bearing record is therefore
-      // UNDETERMINED, not "no intent": return unknown so fail-closed callers keep
-      // their blocking/conservative posture (MODULE02-SPEC FR-M2-002).
-      let entry;
-      try {
-        entry = JSON.parse(line);
-      } catch {
+    // One shared mechanism for every caller (Claude hook, omp bridge, Stop coordinator):
+    // an oversized transcript gets the incremental cache by default, rooted at this
+    // runtime's own project (<root>/.claude/ukit/runtime -> <root>/.ukit/storage/cache).
+    // `cacheDir:false|null` forces a stateless scan; small transcripts never need one.
+    if (cacheDir === undefined) cacheDir = size > maxBytes ? (process.env.UKIT_INTENT_CACHE_DIR || DEFAULT_INTENT_CACHE_DIR) : null;
+    const cacheFile = cacheDir ? path.join(cacheDir, `${fp(Buffer.from(path.resolve(transcriptPath))).slice(0, 24)}.json`) : null;
+    const cache = cacheFile ? await loadIntentCache(cacheFile, handle, size, maxBytes) : null;
+
+    let offset;
+    let covered;
+    let intent = null;
+    let evidence = null;
+    let persist = false;
+    // Step A: bytes the cache has not seen (the whole tail window on a cold start).
+    const a = await scanBack(handle, size, cache ? cache.offset : Math.max(0, size - maxBytes), Boolean(cache), deadline);
+    if (a.status === 'torn') return { intent: null, known: false };
+    if (cache) {
+      offset = a.lastNL >= 0 ? a.lastNL + 1 : cache.offset;
+      covered = cache.coveredFrom;
+      if (a.status === 'found') {
+        if (a.evidence.pos + a.evidence.len < offset) { intent = a.intent; evidence = a.evidence; persist = true; }
+        else intent = a.intent; // still being appended: answer now, cache once the line is complete
+      } else if (a.status === 'done') {
+        intent = cache.intent; evidence = cache.evidence; persist = offset !== cache.offset;
+      } else {
         return { intent: null, known: false };
       }
-      const intent = classifyHandoffEntry(entry);
-      if (intent) return { intent, known: true };
-      // Complete record that carries no recognised intent (tool output, a foreign
-      // envelope, a malformed-but-whole unrelated line): not evidence — keep
-      // walking older lines.
+    } else {
+      offset = a.lastNL >= 0 ? a.lastNL + 1 : size;
+      covered = a.status === 'found' ? a.evidence.pos : a.reached;
+      if (a.status === 'found') { intent = a.intent; evidence = a.evidence; persist = a.evidence.pos + a.evidence.len < offset; }
+      else persist = a.lastNL >= 0 && covered <= offset;
+      if (a.status === 'timeout') {
+        if (persist && cacheFile) await saveIntentCache(cacheFile, handle, { offset, coveredFrom: covered, intent: null });
+        return { intent: null, known: false };
+      }
     }
-    // Nothing found. Only a scan of the WHOLE transcript proves "no handoff
-    // intent"; a tail window that missed it (the invoking turn usually appears
-    // once, near the start of an omp session) cannot, so it stays unknown and
-    // callers keep blocking.
-    return { intent: null, known: start === 0 };
+    // Step B: nothing newer — extend coverage one bounded window further down.
+    if (!intent && covered > 0) {
+      const room = Math.max(0, maxBytes - (size - (cache ? cache.offset : Math.max(0, size - maxBytes))));
+      if (room > 0) {
+        const b = await scanBack(handle, covered, Math.max(0, covered - room), false, deadline);
+        if (b.status === 'torn') return { intent: null, known: false };
+        if (b.status === 'found') { intent = b.intent; evidence = b.evidence; covered = b.evidence.pos; persist = true; }
+        else { covered = b.reached; persist = true; }
+      }
+    }
+    if (persist && cacheFile) await saveIntentCache(cacheFile, handle, { offset, coveredFrom: covered, intent, evidence });
+    // Only a scan of the WHOLE transcript proves "no handoff intent"; an uncovered
+    // region (the invoking turn usually appears once, near the start of an omp
+    // session) stays unknown and callers keep blocking.
+    return { intent, known: Boolean(intent) || covered === 0 };
   } catch {
     return { intent: null, known: false };
   } finally {

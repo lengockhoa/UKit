@@ -1,0 +1,123 @@
+UKit — P1 Correctness Repair After Forensic Audit
+
+Objective
+
+Implement and verify three confirmed UKit defects found during the BAGuide forensic investigation.
+
+This is an IMPLEMENTATION task. Source changes and targeted tests are authorized inside UKit.
+
+Do not modify BAGuide, OMP source, gateway/provider configuration or production services.
+
+P1-A — READ_ONLY Completion Gate false blocking
+
+Reproduce the exact forensic prompt that produced:
+
+missing write-evidence, verification-evidence, operation-verification
+
+Trace the complete lifecycle:
+
+* Prompt classification
+* routingContext.mutationOrder
+* planOnly
+* task classification and contract creation
+* contract ownership and freshness
+* inherited/stale obligations
+* evidence evaluation
+* Stop Gate final verdict
+
+Inspect the actual contract/state instead of assuming the issue comes from prompt keywords.
+
+Determine and fix the root cause.
+
+Requirements:
+
+* Pure READ_ONLY investigation requires no source mutation.
+* Analysis reports must be allowed to finish.
+* No fabricated write evidence.
+* Mixed analysis + implementation tasks still require mutation and verification evidence.
+* Explicit negation must be understood correctly.
+* No obligations may leak from earlier tasks.
+* Existing legitimate blockers must remain enforced.
+
+Add regression tests using the complete forensic prompt and representative Vietnamese/English variants.
+
+P1-B — Release publication false blocking
+
+Reproduce UKit 3.4.44:
+
+* Release commit ff3e63b1
+* Tag v3.4.44
+* Post-release docs commit e46f6d5a
+* npm package successfully published
+* HEAD differs from tag
+
+Fix publication verification so release evidence is tied to the immutable published release identity rather than requiring the current HEAD to equal the tag.
+
+Requirements:
+
+* Never republish an existing version as a workaround.
+* Never move an existing release tag.
+* Preserve artifact/version/parity verification.
+* A later commit must not invalidate previously verified publication.
+* A release containing unshipped code changes must not be falsely declared published.
+* Handle missing tag, missing package and mismatched artifacts correctly.
+
+Add positive and negative regression cases.
+
+P1-C — Transcript scan above 32 MiB
+
+Investigate and repair the 32 MiB create-scope/intent check behavior.
+
+Requirements:
+
+* Preserve bounded latency.
+* Avoid scanning the complete transcript on every hook invocation.
+* Prefer incremental evidence tracking where justified.
+* Handle append, truncate, rotation, session reuse and stale cache.
+* Do not silently weaken authorization/scope enforcement.
+* Do not merely suppress advisory messages while leaving the check inconclusive.
+* Preserve valid explicit user permissions.
+* Ensure no security-relevant operation is permitted solely because scanning became inconclusive.
+
+Add fixtures for transcripts below and above 32 MiB, including malformed or truncated state.
+
+Verification
+
+For each defect:
+
+1. Reproduce RED before the fix.
+2. Identify the exact root cause.
+3. Apply the smallest complete architectural correction.
+4. Run targeted regression tests.
+5. Run relevant integration/consistency tests.
+6. Verify Claude Code and OMP adapters where applicable.
+7. Test negative and mixed-task scenarios.
+8. Confirm no gate weakening or infinite Stop loops.
+
+Do not assume Windows/Linux PASS from macOS tests.
+
+Scope and efficiency
+
+* No unrelated refactoring.
+* No repeated failing commands without a meaningful change.
+* Use bounded log inspection.
+* Keep subagent context compact.
+* Avoid redundant scans of the 98 MB BAGuide transcript.
+* No automatic GitHub Actions.
+* No version bump, npm publish or release in this task.
+
+Deliverable
+
+Report:
+
+* Root cause for each P1
+* Exact implementation changes
+* Test coverage and results
+* Remaining limitations
+* Release readiness
+
+Finish with one definitive verdict:
+
+P1_FIX_VERIFIED or BLOCKED, with evidence.
+
+Do not stop after writing only a plan. Implement the authorized fixes.

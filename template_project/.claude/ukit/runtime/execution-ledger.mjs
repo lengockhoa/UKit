@@ -3315,7 +3315,8 @@ function effectiveRequestLedger(state = {}, ledger = {}) {
 // Release postcondition. A request that ORDERS `npm publish` is complete only when trusted receipts
 // (real Bash results recorded by the adapter - never agent prose) show the registry serving exactly the
 // package.json version, and the local Git state agrees: a local release tag, if present, must DEREFERENCE
-// (`^{commit}`, never the annotated tag-object SHA) to HEAD. A failed/missing publish with no registry proof
+// (`^{commit}`, never the annotated tag-object SHA) to HEAD, or to an ancestor of HEAD with no shipped change
+// since (publishedReleaseDrifted). A failed/missing publish with no registry proof
 // stays missing. A registry that already serves the version counts as published, so a finished release is
 // never re-published just to satisfy the gate.
 function promptOrdersNpmPublish(state = {}) {
@@ -3339,8 +3340,71 @@ function releasePublicationMissing(state, ledger, cwd) {
   if (view?.operation?.state !== wanted) return 'release-publication';
   const tagCommit = gitOutput(['rev-parse', '--verify', '--quiet', `v${pkg.version}^{commit}`], cwd);
   const head = gitOutput(['rev-parse', 'HEAD'], cwd);
-  if (tagCommit && head && tagCommit !== head) return 'release-publication';
+  // A repository that tags its releases (any v<semver> tag exists) must have tagged THIS version: without the
+  // tag there is no immutable identity to tie the published artifact to. A repository that never tags keeps
+  // the registry receipt as its only proof (the pre-P1 behaviour) instead of being blocked forever.
+  if (!tagCommit && head && repoTagsReleases(cwd)) return 'release-publication';
+  if (tagCommit && head && (tagCommit !== head || workingTreeShippedChange(pkg, tagCommit, cwd)) && publishedReleaseDrifted(pkg, tagCommit, head, cwd)) return 'release-publication';
   return null;
+}
+
+// P1-B: the published release is identified by the IMMUTABLE tag commit, not by the moving HEAD. A later
+// commit must not invalidate a verified publication, but HEAD may only be ahead of the tag when (a) the tag
+// commit is an ancestor of HEAD, (b) package.json AT THE TAG carries the published version, and (c) nothing
+// the package ships changed between tag and HEAD (docs/tests/ledger-only follow-ups are fine; unshipped
+// source is not). Every git failure is fail-closed: unknown means drifted.
+function gitSucceeds(args, cwd) {
+  try {
+    execFileSync('git', args, { cwd, stdio: ['ignore', 'ignore', 'ignore'], timeout: 5000 });
+    return true;
+  } catch { return false; }
+}
+
+function packageFilePattern(entry) {
+  const negated = entry.startsWith('!');
+  let body = (negated ? entry.slice(1) : entry).replace(/^\.?\//, '');
+  const dir = body.endsWith('/');
+  if (dir) body = body.slice(0, -1);
+  const source = body.split('**').map((part) => part.split('*')
+    .map((seg) => seg.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')).join('.*');
+  return { negated, regex: new RegExp(`^${source}(?:/.*)?$`) };
+}
+
+function shippedByPackage(pkg, file) {
+  if (/^(?:package\.json|readme(?:\.[a-z]+)?|license(?:\.[a-z]+)?|licence(?:\.[a-z]+)?|changelog(?:\.[a-z]+)?)$/i.test(file)) return true;
+  if (!Array.isArray(pkg?.files)) return true; // no allow-list: npm ships everything, so any change is shipped code
+  const patterns = pkg.files.filter((entry) => typeof entry === 'string' && entry.trim()).map(packageFilePattern);
+  const included = patterns.some((p) => !p.negated && p.regex.test(file));
+  return included && !patterns.some((p) => p.negated && p.regex.test(file));
+}
+
+function publishedReleaseDrifted(pkg, tagCommit, head, cwd) {
+  if (!gitSucceeds(['merge-base', '--is-ancestor', tagCommit, head], cwd)) return true;
+  let taggedVersion = null;
+  try {
+    taggedVersion = JSON.parse(gitOutput(['show', `${tagCommit}:package.json`], cwd) || 'null')?.version ?? null;
+  } catch { return true; }
+  if (taggedVersion !== pkg.version) return true;
+  let changed = null;
+  try {
+    changed = execFileSync('git', ['diff', '--name-only', '-z', tagCommit, head], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+  } catch { return true; }
+  if (String(changed).split('\0').filter(Boolean).some((file) => shippedByPackage(pkg, file))) return true;
+  return workingTreeShippedChange(pkg, tagCommit, cwd);
+}
+
+function repoTagsReleases(cwd) {
+  const tags = gitOutput(['tag', '--list', 'v[0-9]*'], cwd);
+  return Boolean(tags && tags.trim());
+}
+
+// Uncommitted edits (tracked or untracked) to shipped files are not the published artifact either.
+function workingTreeShippedChange(pkg, tagCommit, cwd) {
+  try {
+    const tracked = execFileSync('git', ['diff', '--name-only', '-z', tagCommit], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd, encoding: 'utf8', timeout: 5000, stdio: ['ignore', 'pipe', 'ignore'] });
+    return `${tracked}${untracked}`.split('\0').filter(Boolean).some((file) => shippedByPackage(pkg, file));
+  } catch { return true; }
 }
 
 function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null } = {}) {
@@ -3667,7 +3731,7 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
 
   const finalAttempt = !vibecode && continuationCount === MAX_CONTINUATIONS - 1;
   const instruction = missingEvidence.includes('release-publication')
-    ? 'The release is not proven published: run `npm publish` once if the registry does not yet serve this version, then confirm with `npm view <package> version` (must equal package.json) and that the release tag dereferences to HEAD. Do not republish a version the registry already serves.'
+    ? 'The release is not proven published: run `npm publish` once if the registry does not yet serve this version, then confirm with `npm view <package> version` (must equal package.json) and that the release tag dereferences to HEAD (or to an ancestor of HEAD with no shipped change since). Never move the tag. Do not republish a version the registry already serves.'
     : operationalTask
     ? 'Inspect native mutation receipts and verify the requested operational state; do not fabricate source edits or source-test evidence.'
     : recoveryInstruction(missingEvidence, effectiveLedger, routeSummary, { cwd });
