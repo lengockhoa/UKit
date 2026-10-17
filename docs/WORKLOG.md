@@ -1,11 +1,15 @@
 # Worklog
 
-## 2026-10-18 — Conditional release branch and artifact correction (in progress, not shipped)
+## 2026-10-18 — Conditional release branch and artifact correction (3.4.46 shipped)
+
+- Release commit/tag `1a72f3dd` pushed; GitHub Release v3.4.46 published; npm dry-run then one real publish accepted. Registry processing initially returned E404/old latest, then converged to 3.4.46 without republishing. Post-publish verifier and GitHub/tag/npm parity PASS.
+- Full gate PASS: core 598 files / 8851 passed, 3 skipped; consistency 883 passed, 1 skipped; artifact 28 passed; doc contracts 35 passed. Version-only artifact 28 passed. Final metadata check initially found STATUS 154 >150 lines, compacted to budget and recheck 67 passed. Logs `/tmp/ukit-p0-final/`.
+- Published supported 3.4.45→3.4.46 update and fresh install PASS in isolated npm prefix/projects. Runtime/resolver/OMP bridge bytes match release inputs; explicit permission mode, env and autonomy preserved. macOS/Node 22 only.
 
 - Added explicit named `release:verify` conditional policy and task-owned native preflight receipts. An attributable failed preflight can terminate MIXED/OPERATIONAL release as `RELEASE_NO_GO`, `complete:false`; it is never publication success. Missing writes still block. Missing/stale/masked/arbitrary preflight evidence cannot select this branch; passing branch retains publication debt.
 - Targeted lifecycle/release/parity: 6 files / 101 tests passed; subsequent real OMP conditional child-chain and receipt recheck: 2 files / 7 passed (overlapping counts). Full final acceptance remains pending.
 - Pack excludes only repository decision-coverage scanner and offline transcript-cost audit tools; retained in Git, zero runtime imports. Compared to npm 3.4.45: exactly these eight files removed, no runtime/templates removed. Measured compressed size 3,343,465 bytes before final runtime additions; threshold unchanged. Initial artifact test 28 passed before the second exclusion; final gate pending.
-- No bump, push, tag, GitHub Release or npm publication yet. OMP mid-task freeze OPEN; UNIC Decision unchanged.
+- Initial preparation had no release operations; subsequent verified shipping is recorded above. OMP mid-task freeze OPEN; UNIC Decision unchanged.
 
 ## 2026-10-18 — Final P0 acceptance (release NO-GO)
 

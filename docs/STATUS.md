@@ -15,9 +15,9 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - 3.4.44 released 2026-10-14: main/tag `v3.4.44` release commit `ff3e63b1`, GitHub Release published, npm latest/parity verified. Registry fresh install and supported 3.4.43→3.4.44 update PASS; explicit user settings preserved. macOS/Node 22 only; no active handoff run or schedule.
 
 ## Current P0 release
-- 3.4.46 prepared, not yet shipped: conditional named-preflight NO-GO and forensic/report/evidence corrections; OMP mid-task freeze OPEN. UNIC Decision unchanged/off.
+- 3.4.46 shipped: main/tag `1a72f3dd`, GitHub Release and npm latest verified; conditional named-preflight NO-GO and forensic/report/evidence corrections. OMP mid-task freeze OPEN; UNIC Decision unchanged/off.
 - Consolidated local release gate PASS: core 598 files / 8851 passed, 3 skipped; artifact 28 passed; consistency 883 passed, 1 skipped. Version-only render/artifact recheck PASS. macOS/Node 22 only.
-- Awaiting push/tag, GitHub Release, npm publication and published install/update parity. Historical release ledger replay remains PARTIAL.
+- Published 3.4.45→3.4.46 supported update and fresh install PASS; runtime bytes match and explicit permission/env/autonomy preserved. Post-publish verifier PASS. Historical release ledger replay remains PARTIAL.
 
 ## Active work
 
