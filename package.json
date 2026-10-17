@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "3.4.45",
+  "version": "3.4.46",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
@@ -34,6 +34,8 @@
     "!scripts/audit/c100/implementer-attribution.mjs",
     "!scripts/audit/c100/trees-lifetimes.mjs",
     "!scripts/audit/c100/usage-provenance.mjs",
+    "!scripts/audit/decision-coverage.mjs",
+    "!scripts/audit/subagent-cost/**",
     "template_project/",
     "template_user/",
     "!template_project/**/.smbdelete*",

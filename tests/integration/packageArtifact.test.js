@@ -570,6 +570,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!scripts/audit/c100/implementer-attribution.mjs',
     '!scripts/audit/c100/trees-lifetimes.mjs',
     '!scripts/audit/c100/usage-provenance.mjs',
+    // Repository-only coverage scanner; its docs allowlist is not distributed.
+    '!scripts/audit/decision-coverage.mjs',
+    // Offline maintainer transcript analysis; no consumer/runtime imports.
+    '!scripts/audit/subagent-cost/**',
   ]);
 
   it('includes every non-excluded file from package.json publish directories in npm pack output', async () => {

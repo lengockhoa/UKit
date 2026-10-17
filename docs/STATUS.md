@@ -1,15 +1,11 @@
 # STATUS
-
 ## Freshness
-- Last meaningful update: 2026-10-14
-- Updated by: v3.4.44 release; prior C97/C100 entries below are historical, not this task's run cursor
+- Last meaningful update: 2026-10-18
+- Updated by: v3.4.46 P0 release preparation; prior C97/C100 entries below are historical, not this task's run cursor
 - Status confidence: medium
 - Stale after: 72h
-
 ## Archive pointer
-
 Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` (frozen history); sections below are live state.
-
 ## Current permission-mode result
 
 - Bug remains open. Restored template bypass default: its removal in `84d0058f` had no demonstrated causal relation. Explicit choices survive merge; PLAN/host boundary instructions are prevention only. Corrective tests: 41 passed + renderer/whitespace checks.
@@ -17,6 +13,11 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - Actual transition/adoption unverified; investigation paused by request, bug OPEN pending actual observation. No replacement reminder/resume. Existing evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
 - Gate repair shipped in 3.4.44 (355 targeted tests, including in-flight contract reconciliation): Vietnamese no-publish negation, conditional cron absence, mixed-code obligations and task-scoped blocked stops. Cron canceled/list empty; no schedule created.
 - 3.4.44 released 2026-10-14: main/tag `v3.4.44` release commit `ff3e63b1`, GitHub Release published, npm latest/parity verified. Registry fresh install and supported 3.4.43→3.4.44 update PASS; explicit user settings preserved. macOS/Node 22 only; no active handoff run or schedule.
+
+## Current P0 release
+- 3.4.46 prepared, not yet shipped: conditional named-preflight NO-GO and forensic/report/evidence corrections; OMP mid-task freeze OPEN. UNIC Decision unchanged/off.
+- Consolidated local release gate PASS: core 598 files / 8851 passed, 3 skipped; artifact 28 passed; consistency 883 passed, 1 skipped. Version-only render/artifact recheck PASS. macOS/Node 22 only.
+- Awaiting push/tag, GitHub Release, npm publication and published install/update parity. Historical release ledger replay remains PARTIAL.
 
 ## Active work
 

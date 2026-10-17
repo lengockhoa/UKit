@@ -53,6 +53,14 @@ describe('P0 real OMP adapter isolated acceptance', () => {
       await runToolResult(pi, { toolName: 'write', input: { path: path.join(root, 'docs/report.md'), content: 'INSUFFICIENT_EVIDENCE\n' }, toolCallId: 'report', content: [{ type: 'text', text: 'ok' }] }, { projectRoot: root, context });
       // Host process cwd is the UKit repo, not the isolated project: Stop must use projectRoot.
       expect(await runSessionStop(pi, { session_id: sid }, { projectRoot: root, context, dedupeWindowMs: 0 })).toBeUndefined();
+      await runBeforeAgentStart(pi, { prompt: 'Implement source code and git push. Run yarn release:verify. If verification PASS release and publish. If verification FAIL do not publish.', session_id: sid }, { projectRoot: root, context });
+      expect(route().routeSummary.executionContract.releasePolicy?.preflight).toBe('yarn release:verify');
+      await runToolResult(pi, { toolName: 'write', input: { path: path.join(root, 'src/a.js'), content: '// changed' }, toolCallId: 'conditional-write', content: [{ type: 'text', text: 'ok' }] }, { projectRoot: root, context });
+      await runToolResult(pi, { toolName: 'bash', input: { command: 'yarn release:verify' }, toolCallId: 'failed-preflight', isError: true, details: { exitCode: 1 }, content: [{ type: 'text', text: 'preflight failed' }] }, { projectRoot: root, context });
+      const noGoLedger = await readExecutionLedger(root, { session_id: sid });
+      expect(noGoLedger.releasePreflight?.failed).toBe(true);
+      expect(await runSessionStop(pi, { session_id: sid }, { projectRoot: root, context, dedupeWindowMs: 0 })).toBeUndefined();
+      expect(JSON.stringify(messages)).toContain('RELEASE_NO_GO');
       await runBeforeAgentStart(pi, { prompt: 'Implement retry logic in src/b.js and add tests', session_id: sid }, { projectRoot: root, context });
       expect(route().routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
       let released = false;

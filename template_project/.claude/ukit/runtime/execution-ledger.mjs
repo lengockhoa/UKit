@@ -2225,6 +2225,8 @@ function applyReceiptCore(ledger, receipt, { vibecode = false } = {}) {
   if (receipt.kind === 'operation') {
     next.operationBank = foldOperationEvidence(ledger.operationBank, receipt, ledger);
   }
+  if (receipt.releasePreflight) next.releasePreflight = { ...receipt.releasePreflight, sequence: next.receiptSequence };
+  if (receipt.kind === 'write' && receipt.success) next.releasePreflight = null;
   if (receipt.kind === 'source') {
     next.sourceSucceeded = next.sourceSucceeded || receipt.success;
     if (receipt.success && receipt.file) {
@@ -2848,6 +2850,12 @@ export async function recordExecutionReceipt({
     exitCode,
   };
 
+  const policy = routeState?.routeSummary?.executionContract?.releasePolicy;
+  if (toolName === 'Bash' && !bashScope.foreign && policy?.kind === 'conditional-release'
+    && String(toolInput.command || '').trim() === policy.preflight && Number.isInteger(exitCode)) {
+    receipt.releasePreflight = { command: policy.preflight, failed: exitCode !== 0, exitCode,
+      taskInstanceId: routeState.taskInstanceId, workspaceFp };
+  }
   const toolResponse = payload.tool_response ?? payload.tool_output ?? payload.tool_result;
   const nativeGoal = routeState?.routeSummary?.executionContract?.operationGoal;
   const operationReceipt = cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
@@ -3528,6 +3536,23 @@ function evaluateCompletionContract({ state = {}, ledger = {}, cwd, phase = null
     && !(Array.isArray(routeSummary.expectedSourceFiles) && routeSummary.expectedSourceFiles.length > 0)) {
     const at = missingEvidence.indexOf('impact-evidence');
     if (at !== -1) missingEvidence.splice(at, 1);
+  }
+  const releasePolicy = routeSummary.executionContract?.releasePolicy;
+  const preflight = effectiveLedger?.releasePreflight;
+  if (['MIXED', 'OPERATIONAL'].includes(routeSummary.executionContract?.taskKind)
+    && releasePolicy?.kind === 'conditional-release' && preflight?.failed === true
+    && preflight.command === releasePolicy.preflight && preflight.taskInstanceId === state.taskInstanceId
+    && (!preflight.workspaceFp || preflight.workspaceFp === workspaceFingerprint(cwd))
+    && !missingEvidence.some((item) => item !== 'operation-verification' && item !== 'verification-evidence')) {
+    return { continue: false, notify: true, complete: false, outcome: 'blocked',
+      releaseOutcome: 'RELEASE_NO_GO', missingEvidence: [],
+      reason: `RELEASE_NO_GO: owned preflight ${preflight.command} failed (exit ${preflight.exitCode}); publication is prohibited by this task's conditional release policy. No release was completed.` };
+  }
+  if (releasePolicy?.kind === 'conditional-release'
+    && !(preflight?.failed === false && preflight.command === releasePolicy.preflight
+      && preflight.taskInstanceId === state.taskInstanceId
+      && (!preflight.workspaceFp || preflight.workspaceFp === workspaceFingerprint(cwd)))) {
+    missingEvidence.push('release-preflight');
   }
   const releaseMissing = releasePublicationMissing(state, effectiveLedger, cwd);
   if (releaseMissing) missingEvidence.push(releaseMissing);
