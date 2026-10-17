@@ -1176,7 +1176,7 @@ export async function runSessionStop(
     // Command authority (RC-A): same shared phase signal the Claude Stop path uses, so a
     // handoff-create/review session is never pushed toward Edit/Write on omp either.
     const phase = await resolveStopPhase(payload.transcript_path);
-    evaluation = evaluateCompletion({ state, ledger, phase });
+    evaluation = evaluateCompletion({ state, ledger, phase, cwd: projectRoot });
   } catch (error) {
     // BUG-C22-05: fail-closed like the shell gate (continue the turn), but only up
     // to the configured consecutive-crash cap — a persistently broken evaluator

@@ -20,6 +20,17 @@ describe('CASE B: published-release evidence is unmasked and the gate says so', 
   it('N7: registry error output never proves publication', () => {
     expect(rx('npm view @p/k version', 'npm ERR! 404').operation.state).toBe('unproven');
   });
+  it('historical 3.4.45 command shapes cannot fabricate attributable publication proof', () => {
+    // Faithful command-shape replay; original session ledger was rekeyed and its release receipt window is gone.
+    for (const command of [
+      'npm view @ngockhoale/ukit version dist-tags --json',
+      'cd /repo; npm publish --access public 2>&1 | tail -4; npm view @ngockhoale/ukit version dist-tags --json',
+      'for i in 1 2 3; do v=$(npm view @ngockhoale/ukit version --prefer-online); done; echo registry=$v',
+      "cd /repo; npm view @ngockhoale/ukit version --prefer-online; git rev-parse HEAD 'v3.4.45^{}'",
+    ]) expect(rx(command, '3.4.45\n')?.success).not.toBe(true);
+    expect(rx('npm view @ngockhoale/ukit version --prefer-online', '3.4.45\n').operation.state)
+      .toBe('published:@ngockhoale/ukit@3.4.45');
+  });
   it('the missing-release verdict names accepted and rejected evidence', () => {
     expect(ledger).toMatch(/Accepted evidence: a Bash result of exactly `npm view/);
     expect(ledger).toMatch(/Rejected as unproven: the same command behind/);

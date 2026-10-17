@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-10-18 — Final P0 acceptance (release NO-GO)
+
+- Real isolated OMP bridge/child-chain replay PASS: historical forensic prompt starts fresh READ_ONLY contract, read receipts persist, external scratch grants no write proof, Stop releases, new implementation still blocks and recovery is bounded. Fixed OMP completion call to pass project cwd; report artifact check now uses isolated project, not host repo.
+- Historical release replay PARTIAL: original session ledger rekeyed (9 current receipts, zero release receipts); faithful command-shape fixture rejects compounds/pipelines/loops and accepts standalone prefer-online observation. No republish of 3.4.45.
+- Final hooks+consistency: 201 files / 3115 passed, 1 skipped. `release:verify` failed Artifact smoke: 3,361,269 compressed bytes vs strict <3,360,000 budget; 27 artifact tests passed, 1 failed. Release-core/final pack not reached; no duplicate broad run. NO-GO, no bump/push/tag/release/publish. Packed install tests passed in artifact suite; published upgrade smoke not run. macOS only. Details: [acceptance record](COMPLETION_DECISION_ASSESSMENT.md).
+
+
 ## 2026-10-18 — P0 completion contracts + semantic decision assessment (not shipped)
 
 - Classifier corrections and initial diagnostics committed as `4e24d07b`; follow-up fixes add negated `chưa`, status question handling, explicit report-artifact obligations, outside-workspace scratch exclusion, attributable `npm view ... --prefer-online` receipts and task-scoped verdict diagnostics. No publication/push/version bump authorized in this task.

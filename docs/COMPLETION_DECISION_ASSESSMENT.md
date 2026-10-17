@@ -6,6 +6,16 @@ IMPLEMENTED: classifier negation/quoted-text corrections, Vietnamese status look
 
 This is not a claim that the OMP mid-task freeze is fixed. Explicit `docs/` or `reports/` Markdown/text report contracts now require an owned successful write and a nonempty file. A two-harness-label multi-task forensic/scratch replay passes; it exercises the shared recorder, not a live OMP session. The exact historical release ledger replay and arbitrary report destinations remain unverified.
 
+## Final acceptance attempt (2026-10-18)
+
+- Historical CASE A: PASS through real OMP adapter exports and real child hook chains in an isolated template copy, using the original forensic prompt. PreToolUse/PostToolUse, ledger, read-only Stop, report artifact and bounded implementation Stop recovery exercised; no provider call. Found and fixed missing `cwd: projectRoot` in OMP's completion evaluator call (artifact/git checks otherwise used no explicit project cwd).
+- Historical CASE B: PARTIAL. The session ledger now has a different task ID, 9 current receipts and no release receipts; original release ledger snapshot is unavailable. Deterministic command-shape replay rejects historical compound/pipeline/loop checks and accepts standalone prefer-online view. No 3.4.45 publish was run.
+- Full hooks + consistency: 201 files passed, 3115 tests passed / 1 skipped (`/tmp/stall/p0-acceptance-suite.log`). Focused replay: 2 files / 7 passed (`/tmp/stall/p0-replay-final.log`). Counts overlap; do not sum them.
+- Release NO-GO: `yarn release:verify` failed at Artifact smoke: compressed artifact 3,361,269 bytes exceeds strict <3,360,000 budget. 27 artifact tests passed, 1 failed; core release suite and final pack step were not reached. Consistency inside verifier passed 883 tests / 1 skipped. Log: `/tmp/stall/p0-release-verify.log`.
+- Watchdog: BENIGN defensive mechanism; exact field trigger UNDETERMINED. `hook-input.sh` emits the warning on a staging-cap overflow or a reader not finishing within its existing 2-second budget. `task-watchdog.sh` uses a 64 KiB cap; large Edit/Write payloads can exceed it. Its skipped advisory task-budget pass does not record execution evidence. Production PostToolUse receipt recording is the separate in-process `record-execution.mjs` chain step, so skipping task-watchdog does not itself drop ledger receipts. Shell record-execution fallback could lose a receipt if its own staging degraded; no such event is proven here. Existing hookInputBounds coverage passed in the full suite. No timeout/cap changes applied; no causal proof of the reported multi-round freeze.
+- No version bump/push/tag/GitHub Release/npm publish. No Windows/Linux native verification, no live OMP host verification, no claim of fixing mid-task freeze. UNIC Decision assessment/benchmark unchanged.
+- Remaining bounded release work: inspect package contents to reduce artifact size without removing required runtime assets or raising the gate; then rerun the failed artifact gate, complete release verification and isolated install/update smoke before considering GO. Exact historical ledger reconstruction remains unavailable; retain PARTIAL disclosure.
+
 ## A — Verified findings and limits
 
 ### CASE A
