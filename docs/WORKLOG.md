@@ -1,5 +1,12 @@
 # Worklog
 
+## 2026-10-18 — P0 completion contracts + semantic decision assessment (not shipped)
+
+- Classifier corrections and initial diagnostics committed as `4e24d07b`; follow-up fixes add negated `chưa`, status question handling, explicit report-artifact obligations, outside-workspace scratch exclusion, attributable `npm view ... --prefer-online` receipts and task-scoped verdict diagnostics. No publication/push/version bump authorized in this task.
+- Historical 3.4.45 command shapes rejected by collection: compound JSON checks, publish pipeline, shell loop and compound prefer-online check. Standalone prefer-online was also unsupported; fixed without accepting masked exit status or republishing. Full historical ledger replay remains unverified.
+- Targeted first gate: 13 files / 296 tests passed; reconcile + Stop Coordinator: 4 files / 103 passed. Final hooks/consistency: 3107 passed, 4 failed, 1 skipped; failures were two doc-registration errors plus nullable diagnostic handling and diagnostic wording assertion, repaired: focused recheck 6 files / 125 passed (`/tmp/stall/p0-recheck.log`). Final adapter/lifecycle/parity recheck: 4 files / 157 passed (`/tmp/stall/p0-adapters.log`). Added two-harness-label forensic/scratch/new-implementation replay, artifact existence/receipt checks and Safe Patch rejection checks. Before/after prefer-online probe: null → successful view receipt. macOS only.
+- [Assessment and remaining acceptance work](COMPLETION_DECISION_ASSESSMENT.md): existing Decision client/protocol/shadow inspected, 12-case offline benchmark added. No inference calls, shadow activation, UNIC server/gateway/OMP/BAGuide edits. Stage C/D deferred; no OMP freeze-fix claim.
+
 ## 2026-10-14 — 3.4.44 release (shipped; consumer verification PASS)
 
 - Owner explicitly authorized full release, superseding prior no-release limits. Selected unused 3.4.44 after registry versions/dist-tags and remote tag checks (baseline 3.4.43). Includes verified permission preservation and gate commits through `53b8da7b`; extension spontaneous mode switch remains OPEN; VS Code User settings are local only.

@@ -955,6 +955,18 @@ entries:
     archive_policy: never
     notes: C69 G7 operator doc — timeline render, support bundle contents/exclusions, replay limits
 
+  - id: docs-completion-decision-assessment
+    path: docs/COMPLETION_DECISION_ASSESSMENT.md
+    class: canonical
+    audience: [maintainer]
+    owner: runtime
+    source_of_truth: docs/COMPLETION_DECISION_ASSESSMENT.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: P0 completion contract corrections and offline semantic decision architecture assessment
+
   - id: docs-unic-decision-integration-p1-fix
     path: docs/UNIC-DECISION-INTEGRATION-P1-FIX.md
     class: canonical

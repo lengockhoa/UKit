@@ -2863,6 +2863,14 @@ export async function recordExecutionReceipt({
   } else if (toolName === 'Edit' || toolName === 'Write') {
     receipt.kind = 'write';
     receipt.file = toolInput.file_path || toolInput.path || toolInput.paths?.[0] || null;
+    // External scratch artifacts are not product mutations. Keep them out of write debt/proof entirely;
+    // otherwise a /tmp report resurrects implementation obligations on a read-only investigation.
+    if (typeof receipt.file === 'string') {
+      const relative = path.relative(path.resolve(projectRoot), path.resolve(projectRoot, receipt.file));
+      if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+        return { rejected: true, eventId: null, reason: 'outside-product-workspace' };
+      }
+    }
   } else if (toolName === 'Bash' && !bashScope.foreign && (isVerificationCommand(toolInput.command) || evidence)) {
     // TASK-009 (BL-011): a Bash command carrying an evidence attestation
     // records as a verification receipt even when the command is not a known
@@ -3004,6 +3012,14 @@ function requiredEvidence(state = {}) {
 
 function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
   const routeSummary = state?.routeSummary || {};
+  if (evidence === 'report-artifact') {
+    const artifact = routeSummary.executionContract?.reportArtifact;
+    if (!cwd || typeof artifact !== 'string') return false;
+    const target = path.resolve(cwd, artifact);
+    const bank = evidenceBank(ledger, 'bankedWrites');
+    if (bank[evidenceBankKey(artifact)] !== true && bank[evidenceBankKey(target)] !== true) return false;
+    try { return fsSync.statSync(target).isFile() && fsSync.statSync(target).size > 0; } catch { return false; }
+  }
   if (evidence === 'operation-verification') {
     return operationCompletionPolicy(scopedContract(state, ledger), null, withGitAuthority(ledger, cwd))?.complete === true;
   }
@@ -3770,6 +3786,20 @@ function playbookStopAdvisory({ state = {}, ledger = {} } = {}, result = {}) {
 
 export function evaluateCompletion(args = {}) {
   const result = evaluateCompletionContract(args);
+  // Explain the verdict from the SAME task-scoped snapshot used by the verifier. These are proof summaries,
+  // not an alternative evidence source; a diagnostic must never satisfy or relax an obligation.
+  const owned = effectiveRequestLedger(args.state, args.ledger) || {};
+  const diagnostics = {
+    taskInstanceId: args.state?.taskInstanceId || null,
+    contract: args.state?.routeSummary?.executionContract?.taskKind || args.state?.routeSummary?.taskKind || args.state?.routeSummary?.executionMode || null,
+    unmetObligations: result.missingEvidence || [],
+    acceptedEvidence: result.complete === true || result.missingEvidence?.length
+      ? requiredEvidence(args.state).filter((item) => !(result.missingEvidence || []).includes(item)) : [],
+    observedEvidence: [owned.sourceSucceeded && 'source-read', owned.writeSucceeded && 'write-receipt', owned.verificationSucceeded && 'verification-receipt'].filter(Boolean),
+    rejectedEvidence: args.ledger && owned !== args.ledger ? ['ledger-task-ownership-mismatch'] : [],
+  };
+  result.diagnostics = diagnostics;
+  if (result.reason) result.reason += ` [task=${diagnostics.taskInstanceId || 'unknown'} contract=${diagnostics.contract || 'unknown'} accepted-count=${diagnostics.acceptedEvidence.length} rejected=${diagnostics.rejectedEvidence.join(',') || 'none'}]`;
   try {
     const advisory = playbookStopAdvisory(args, result);
     if (advisory) return { ...result, playbookAdvisory: advisory };

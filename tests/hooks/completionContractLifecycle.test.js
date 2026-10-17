@@ -57,6 +57,30 @@ describe('completion contract lifecycle', () => {
     expect(shared().routeSummary).toBeUndefined();
     expect(shared().sessionId).toBe('S2');
   });
+  it('implementation -> forensic with scratch -> new implementation keeps contracts isolated for Claude and omp', async () => {
+    for (const harness of ['claude-code', 'omp']) {
+      const sid = `chain-${harness}`;
+      route({ session_id: sid, prompt: CODING });
+      const original = shared();
+      route({ session_id: sid, prompt: 'Investigate logs and report the root cause. Không sửa code, git push, npm publish. INSUFFICIENT_EVIDENCE is an acceptable report.' });
+      const forensic = shared();
+      expect(forensic.taskInstanceId).not.toBe(original.taskInstanceId);
+      expect(forensic.routeSummary.executionContract.taskKind).toBe('READ_ONLY');
+      const scratch = await recordExecutionReceipt({ projectRoot: root, harness, payload: {
+        session_id: sid, tool_name: 'Write', tool_input: { file_path: path.join(os.tmpdir(), 'stall-probe.mjs') }, tool_response: 'ok',
+      } });
+      expect(scratch.rejected).toBe(true);
+      const report = evaluateCompletion({ state: forensic, ledger: {}, cwd: root });
+      expect(report.complete).toBe(true);
+      expect(evaluateCompletion({ state: forensic, ledger: {}, cwd: root })).toEqual(report);
+      route({ session_id: sid, prompt: 'Implement retry handling in src/retry.js and add tests' });
+      const next = shared();
+      expect(next.taskInstanceId).not.toBe(forensic.taskInstanceId);
+      const missing = evaluateCompletion({ state: next, ledger: { taskInstanceId: original.taskInstanceId, writeSucceeded: true, verificationSucceeded: true }, cwd: root });
+      expect(missing.complete).not.toBe(true);
+      expect(missing.missingEvidence).toEqual(expect.arrayContaining(['write-evidence', 'verification-evidence']));
+    }
+  });
   it('a fresh implementation prompt replaces the contract with a new task id', () => {
     route({ session_id: 'S1', prompt: CODING });
     const first = shared().taskInstanceId;
@@ -76,11 +100,42 @@ describe('Stop evaluator on coding contracts', () => {
   const initRepo = () => { seedState(); git('init'); git('config', 'user.name', 't'); git('config', 'user.email', 't@example.invalid');
     fs.mkdirSync(path.join(root, 'src')); fs.writeFileSync(path.join(root, 'src/a.js'), 'export const a = 1;\n'); git('add', '.'); git('commit', '-m', 'base'); };
 
+  it('diagnostics expose task, contract and rejected cross-task ledger without changing the verdict', () => {
+    const r = evaluateCompletion({ state, ledger: { taskInstanceId: 'old-task', sourceSucceeded: true, verificationSucceeded: true }, cwd: root });
+    expect(r.complete).not.toBe(true);
+    expect(r.diagnostics).toMatchObject({ taskInstanceId: 'task-code', contract: 'CODE_IMPLEMENTATION', acceptedEvidence: [], rejectedEvidence: ['ledger-task-ownership-mismatch'] });
+    expect(r.reason).toContain('task=task-code contract=CODE_IMPLEMENTATION');
+  });
   it('missing contract on a mutation order is reported unverified, never complete', async () => {
     const r = await evaluateCompletion({ state: { routingContext: { mutationOrder: true } }, ledger: {}, cwd: root });
     expect(r.complete).toBe(false);
     expect(r.notify).toBe(true);
     expect(r.reason).toMatch(/no completion contract/);
+  });
+  it('requested report requires a successful owned artifact write and a real nonempty file, not source tests', async () => {
+    initRepo();
+    state.routeSummary.executionContract = { taskKind: 'DOCUMENTATION_OUTPUT', reportArtifact: 'docs/report.md', completionEvidence: ['report-artifact'] };
+    seedState();
+    expect((await gate()).missingEvidence).toContain('report-artifact');
+    fs.mkdirSync(path.join(root, 'docs'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'docs/report.md'), 'INSUFFICIENT_EVIDENCE\n');
+    expect((await gate()).complete).not.toBe(true);
+    await rec('Write', { file_path: path.join(root, 'docs/report.md') }, 'ok');
+    expect((await gate()).complete).toBe(true);
+    fs.unlinkSync(path.join(root, 'docs/report.md'));
+    expect((await gate()).complete).not.toBe(true);
+    state.routeSummary.executionContract = { taskKind: 'CODE_IMPLEMENTATION', completionEvidence: ['write-evidence', 'verification-evidence'] };
+  });
+  it('scratch writes outside the workspace cannot satisfy implementation write debt', async () => {
+    initRepo();
+    const receipt = await rec('Write', { file_path: path.join(os.tmpdir(), 'forensic-report.md') }, 'ok');
+    expect(receipt).toMatchObject({ rejected: true, reason: 'outside-product-workspace' });
+    expect((await gate()).missingEvidence).toContain('write-evidence');
+  });
+  it('Safe Patch rejection is never successful write evidence', async () => {
+    initRepo();
+    await rec('Edit', { file_path: path.join(root, 'src/a.js') }, { error: 'Safe Patch rejected: anchor missing', is_error: true });
+    expect((await gate()).missingEvidence).toContain('write-evidence');
   });
   it('source write plus passing test is accepted, with no operation-verification demand', async () => {
     initRepo();

@@ -104,6 +104,15 @@ describe('release completion evidence', () => {
     await deliver();
     expect((await gate()).complete).toBe(true);
   });
+  it('CASE B: already-published version is reconciled by prefer-online view without another publish', async () => {
+    await edit();
+    await bash('git push origin main', '', 0);
+    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git status --porcelain', '');
+    await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
+    expect((await gate()).complete).toBe(true);
+    expect((await gate()).complete).toBe(true); // same task, unchanged state, stable verdict
+  });
   it('R03: registry serving another version blocks', async () => {
     await deliver({ view: '1.0.0\n' });
     expect((await gate()).missingEvidence).toContain('release-publication');

@@ -10,6 +10,9 @@ describe('CASE B: published-release evidence is unmasked and the gate says so', 
     for (const c of ['npm view @p/k version', 'npm view @p/k version 2>&1', 'cd /r && npm view @p/k version'])
       expect(rx(c, '3.4.45\n').operation.state).toBe('published:@p/k@3.4.45');
   });
+  it('a transport-successful prefer-online view is also a registry observation', () => {
+    expect(rx('npm view @p/k version --prefer-online', '3.4.45\n').operation.state).toBe('published:@p/k@3.4.45');
+  });
   it('N7: a pipeline hides the exit status, so the view is not accepted as proof', () => {
     for (const c of ['npm view @p/k version 2>&1 | tail -1', 'npm view @p/k version | cat'])
       expect(rx(c, '3.4.45\n')).toBeNull();

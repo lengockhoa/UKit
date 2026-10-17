@@ -34,6 +34,15 @@ describe('P0 read-only investigation is not an order', () => {
       expect(c.taskKind).toBe('READ_ONLY');
     }
   });
+  it('an explicitly requested report artifact has an artifact obligation, not source-code verification', () => {
+    for (const c of both('Investigate logs and write a report to docs/report.md')) {
+      expect(c.taskKind).toBe('DOCUMENTATION_OUTPUT');
+      expect(applyTaskSemantics({}, c).completionEvidence).toEqual(['report-artifact']);
+    }
+  });
+  it('a report artifact never downgrades an accompanying code-change order', () => {
+    for (const c of both('Fix the bug and write a report to docs/report.md')) expect(c.taskKind).toBe('CODE_IMPLEMENTATION');
+  });
   it('R10: src and installed classifiers agree on every case', () => {
     for (const p of [INVESTIGATION, 'Fix the bug in src/a.js', 'Không npm publish, git push. Điều tra log.']) {
       expect(classifySrc({ promptText: p }).taskKind).toBe(classifyInstalled({ promptText: p }).taskKind);
