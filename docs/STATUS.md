@@ -23,16 +23,15 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - `WRONG_PROJECT_TASK_CONTEXT`: in BAGuide after soft compaction 69K→27K, an attachment asked to continue the UKit collector; agent searched BAGuide for UKit files and stopped. Available UKit hook-payload cache is empty and checkpoint logs contain no source attribution; sender/continuation/auto-recovery origin is unknown. This is not evidence of deadlock or cross-session context leak. No BAGuide or TASK-022/M2 change.
 - Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
 
-## Current release
-- npm currently serves 3.4.46; tag/GitHub Release parity for that version was verified previously. C101 release candidate is 3.4.47 locally; not pushed/tagged/released/published.
-- Candidate changes: supervisor subagent usage caller, read-only rendered-instruction parity, and already existing manual-only CI tooling. No version release claim until the full ship chain completes.
-- C101 targeted checks passed: supervisor/flag-off 30/30, parity 6/6, usage/stop 70/70, mirror 4/4, docs render check and `PARITY OK 2 files`.
-- Initial release verification found rendered root drift; `yarn docs:render` restored byte parity. Second run found docs line-budget/version assertion failures; repaired within budgets and targeted consistency checks passed 66/66. Full release gate still needs rerun before any release operation.
+## Current release — v3.4.47
+- Commit `900e72f8` pushed to `main`; tag `v3.4.47` and GitHub Release created; npm publish accepted. Full `yarn release:verify` and npm dry-run passed.
+- Post-publish check at 2026-10-18 06:15 UTC still observed npm latest `3.4.46`; `npm view @ngockhoale/ukit@3.4.47 version` returned E404. Release is not complete until registry propagation is visible and `node scripts/release/verify-release.mjs --post-publish` passes.
+- C101 targeted checks passed: supervisor/flag-off 30/30, parity 6/6, usage/stop 70/70, mirror 4/4, docs render check and `PARITY OK 2 files`. Release gate: consistency 889 passed/1 skipped; artifact 28/28; doc contracts 35/35; core suite and package dry-run passed.
 - OMP mid-task freeze remains OPEN; no root-cause or fix claim. Q-C98-1/Q-C98-3 remain blocked on provider-authenticated data/privacy approval.
 
 ## Active work
-- No active handoff cursor: C101 is archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
-- Release 3.4.47 is not shipped; finish quality-gate repair before push/release/npm. Preserve immutable 3.4.46.
+- No active handoff cursor: C101 archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
+- Only remaining release step: verify npm 3.4.47 propagation and all-source parity; do not republish the immutable version.
 
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 
