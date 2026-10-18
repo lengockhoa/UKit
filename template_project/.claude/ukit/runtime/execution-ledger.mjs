@@ -1363,6 +1363,7 @@ function freshLedger(payload, routeState, harness) {
     notified: false,
     // TASK-005 (FR-005): OutcomeRecord dedupe ledger ({verdict, runKey, at}).
     // Emitted-once for INTERRUPTED survives re-keys via carriedEvidenceLedger.
+    model: null,
     outcomes: [],
     startedAt: Date.now(),
     updatedAt: Date.now(),

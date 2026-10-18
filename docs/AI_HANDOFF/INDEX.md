@@ -52,10 +52,19 @@ Cycle: none active — C100 closed 2026-10-09 (archive/cycle-100/); older rows k
 | TASK-C98-005 | usageReadiness pure report module | - | M | done | c98-exec-005 | c98-review-A | tasks/TASK-C98-005.md |
 | TASK-C98-006 | ukit telemetry usage CLI subcommand + docs (depends TASK-C98-001, 002, 005) | - | M | done | c98-exec-006 | c98-review-A | tasks/TASK-C98-006.md |
 | TASK-C98-007 | Correct stale C97-007/011/013 task-file statuses (carried deferred) | - | S | done | c98-exec-007 | c98-review-B | tasks/TASK-C98-007.md |
-| Q-C98-1 | Producer contract: host usage reader that calls emitModelAttempt / writes ledger.model with provider categories; needs host evidence first | - | - | queued | - | - | - |
-| Q-C98-2 | Real caller for recordSubagentUsage with provider usage | - | - | queued | - | - | - |
-| Q-C98-3 | Provider/model identity fields + any price/cache-ratio model; needs separate privacy review and PROVIDER-sourced data | - | - | queued | - | - | - |
-| Q-C98-4 | Installed (gitignored) root CLAUDE/AGENTS render-drift surfaced at C98 wave gate: `yarn docs:render` fixed it (no tracked diff); attribution of what staleified the installed files inconclusive — installer-vs-render parity check for installed instructions is future work | - | - | queued | - | - | - |
+| Q-C98-1 | Producer contract: host usage reader → ledger.model with provider categories | - | - | superseded → TASK-C101-001 (C101) | - | - | tasks/TASK-C101-001.md |
+| Q-C98-2 | Real caller for recordSubagentUsage with provider usage | - | - | superseded → TASK-C101-002 (C101) | - | - | tasks/TASK-C101-002.md |
+| Q-C98-3 | Provider/model identity fields + any price/cache-ratio model | - | - | blocked — needs PROVIDER-authenticated usage export + separate privacy review (evidence list: docs/AI_HANDOFF/SPEC.md §14) | - | - | - |
+| Q-C98-4 | Installer-vs-render parity check for installed instructions | - | - | superseded → TASK-C101-003 (C101) | - | - | tasks/TASK-C101-003.md |
+
+## Cycle C101 (2026-10-18)
+
+| ID | Title | Priority | Size | Status | Owner | Reviewer | File |
+|----|-------|----------|------|--------|-------|----------|------|
+| TASK-C101-001 | Usage→ledger producer bridge (Q-C98-1): stage-gated forwardUsageToLedger + ledger.model typing | - | M | pending_review | ExecuteC101001 | - | tasks/TASK-C101-001.md |
+| TASK-C101-002 | Real recordSubagentUsage caller in supervisor finalizeExit (Q-C98-2) | - | S | ready | - | - | tasks/TASK-C101-002.md |
+| TASK-C101-003 | Installer-vs-render instruction parity check (Q-C98-4): --parity flag + consistency test | - | M | ready | - | - | tasks/TASK-C101-003.md |
+| Q-C98-3 | Provider/model identity fields + any price/cache-ratio model | - | - | blocked — needs PROVIDER-authenticated usage export + separate privacy review (evidence list: docs/AI_HANDOFF/SPEC.md §14) | - | - | - |
 
 ## C98 note (2026-10-08)
 Plan: `PLAN.md` / `SPEC.md` (C98). Waves inferred from Dependencies: wave 1 = 001, 002, 005, 007; wave 2 = 003, 004, 006. `Q-C98-*` rows are `queued` placeholders (not TASK rows, never executable this cycle; a future cycle expands them). Carried from C97 and NOT revived: TASK-C97-007, TASK-C97-011, TASK-C97-013 (`cancelled_superseded`; TASK-C98-007 only corrects their stale per-task Status lines). Any future attempt = new `-R1` record.
