@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-18
-- Updated by: OMP Stall Forensic Collector continuation
+- Updated by: C101 / v3.4.47 release candidate (not shipped)
 - Status confidence: medium
 - Stale after: 72h
 ## Archive pointer
@@ -14,7 +14,7 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - Gate repair shipped in 3.4.44 (355 targeted tests, including in-flight contract reconciliation): Vietnamese no-publish negation, conditional cron absence, mixed-code obligations and task-scoped blocked stops. Cron canceled/list empty; no schedule created.
 - 3.4.44 released 2026-10-14: main/tag `v3.4.44` release commit `ff3e63b1`, GitHub Release published, npm latest/parity verified. Registry fresh install and supported 3.4.43→3.4.44 update PASS; explicit user settings preserved. macOS/Node 22 only; no active handoff run or schedule.
 
-## OMP stall capture — active 2026-10-18
+## OMP stall capture — evidence outcome 2026-10-18
 - Goal: capture real mid-task pending operation; no release/production/routing changes. INSUFFICIENT_EVIDENCE. Existing /tmp/stall/REPORT.md reused; no full118MB scan.
 - Development-only collector is implemented in `scripts/dev/capture-omp-stall.mjs` and `src/diagnostics/ompStallSnapshot.js`; targeted test `tests/liveness/ompStallSnapshot.test.js` now has 16 tests. No release, routing, OMP, or 90K compaction-threshold changes.
 - Session is active only with transcript/UUID identity + unique owner-lock PID + live `omp` process + PID-matched OMP log. Bounded tail/discovery/process probes; unknowns stay `NOT_OBSERVABLE`; sanitized private output with eight fixed snapshot slots and a one-shot worker deadline. Newest transcript alone is never active.
@@ -23,26 +23,16 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - `WRONG_PROJECT_TASK_CONTEXT`: in BAGuide after soft compaction 69K→27K, an attachment asked to continue the UKit collector; agent searched BAGuide for UKit files and stopped. Available UKit hook-payload cache is empty and checkpoint logs contain no source attribution; sender/continuation/auto-recovery origin is unknown. This is not evidence of deadlock or cross-session context leak. No BAGuide or TASK-022/M2 change.
 - Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
 
-## Current P0 release
-- 3.4.46 shipped: main/tag `1a72f3dd`, GitHub Release and npm latest verified; conditional named-preflight NO-GO and forensic/report/evidence corrections. OMP mid-task freeze OPEN; UNIC Decision unchanged/off.
-- Consolidated local release gate PASS: core 598 files / 8851 passed, 3 skipped; artifact 28 passed; consistency 883 passed, 1 skipped. Version-only render/artifact recheck PASS. macOS/Node 22 only.
-- Published 3.4.45→3.4.46 supported update and fresh install PASS; runtime bytes match and explicit permission/env/autonomy preserved. Post-publish verifier PASS. Historical release ledger replay remains PARTIAL.
+## Current release
+- npm currently serves 3.4.46; tag/GitHub Release parity for that version was verified previously. C101 release candidate is 3.4.47 locally; not pushed/tagged/released/published.
+- Candidate changes: supervisor subagent usage caller, read-only rendered-instruction parity, and already existing manual-only CI tooling. No version release claim until the full ship chain completes.
+- C101 targeted checks passed: supervisor/flag-off 30/30, parity 6/6, usage/stop 70/70, mirror 4/4, docs render check and `PARITY OK 2 files`.
+- Initial release verification found rendered root drift; `yarn docs:render` restored byte parity. Second run found docs line-budget/version assertion failures; repaired within budgets and targeted consistency checks passed 66/66. Full release gate still needs rerun before any release operation.
+- OMP mid-task freeze remains OPEN; no root-cause or fix claim. Q-C98-1/Q-C98-3 remain blocked on provider-authenticated data/privacy approval.
 
 ## Active work
-
-### 2026-10-07 — C97 core hook repair active (module 1 landed / not shipped)
-
-- User requests urgent core repair through handoff-fullstack with complete RED/GREEN + independent review evidence, goal >=15 distinct real bugs; never inflate findings.
-- Baseline v3.4.22; distinct confirmed count11 in `docs/AI_HANDOFF/benchmark/C97-evidence.json`. Tasks001–006,008,009,012 independently approved (minor findings recorded); executor worktrees retained. Modules4–6 plans reviewed; module4 round2 findings applied with same-model limitation disclosed. Not shipped.
-- Native screenshots read: planning-only RUN Phase planning, Next STOP await separate implementation authorization, yet Stop enforces fullstack continuation. Investigate `stop-coordinator.mjs:959-1050` (Command ignored, unknown transcript intent blocks) and `handoff-intent.mjs` bounded scan/Skill names; source evidence is not yet regression proof.
-- Actual Write to host plan path `/Users/lenk/.claude/plans/synthetic-splashing-scott.md` denied twice: `UKit hook chain broke before fail-closed gate(s) ran: handoff-model-guard.sh, context-hardcap-gate.sh`. Do not bypass deny via shell/agent. Read-only telemetry/source traced out-of-project resolveProjectFile throw -> stale-spec-check exit 1 -> chain skips gates and hides original stderr. Add regression tests before fixing.
-- Next: collect007 auto-fix round1 (review caught false-negative safety-gate regressions) and013 concurrency repair; land/review, then010 cleanup and011 patch-hunk parsing as slots permit;016 integration and017 ship. Earlier full `yarn test` exit0:500/500 files,7446/7446 tests,478.39s (`C97-module1-wave-reverify.log`); later changes have targeted GREEN evidence, consolidated release gate still pending. No duplicate long run; worktrees retained.
-- Audit lanes: Stop/intent/resume; chain failure diagnostics + stale-spec external paths; context/vision/router hot-path noise and latency; handoff model guard false positives; Windows paths and Claude/Codex/omp adapters; install/update; fullstack committed/deleted-file copy-back safety.
-- Each confirmed bug requires source/fixture/expected-actual/actual RED log/minimal fix/actual GREEN log/reviewer rerun. Measure matched hook elapsed time and output bytes before/after, not invented token savings. Reject duplicates/unproven candidates explicitly.
-- Verification: targeted existing tests first (`tests/hooks`, `tests/consistency/handoffIntentSeparation.test.js`, installed mirror/adapter tests), then one consolidated `yarn release:verify`; real installed-project smoke and all three engine-shaped fixtures. Keep full logs on disk, short chat summaries.
-- Ship only after reviewed verification: version/changelog/docs -> Git push/tag -> GitHub Release -> npm dry-run/publish -> post-publish verifier plus explicit GitHub/tag/npm parity. No release done now.
-- Preserve exploration worktrees; never force-remove unrelated/pre-existing work. Copy-back must use immutable base-relative changes including milestone commits, additions/deletions/renames and verify landing before cleanup.
-
+- No active handoff cursor: C101 is archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
+- Release 3.4.47 is not shipped; finish quality-gate repair before push/release/npm. Preserve immutable 3.4.46.
 
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 

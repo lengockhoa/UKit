@@ -1,3 +1,3 @@
 # Active Handoff Cycle
 
-None. C100 (sub-agent cost validation) was closed on 2026-10-09 and archived in `archive/cycle-100/` (tasks, plan, spec, index, forensics and recovery reports). Historical only — not an active handoff.
+None. C101 closed on 2026-10-18 and archived in `archive/cycle-101/`. Q-C98-1/Q-C98-3 remain evidence-blocked; no active cycle.

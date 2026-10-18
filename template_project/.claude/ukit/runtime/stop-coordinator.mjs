@@ -1966,11 +1966,6 @@ export async function runStopCoordinator({
     await captureUsageShadow({ projectRoot, payload });
   } catch { /* advisory */ }
 
-  // C101: forward captured host usage into the matching ledger doc, advisory only.
-  try {
-    const { forwardUsageToLedger } = await import('./usage-bridge.mjs');
-    await forwardUsageToLedger({ projectRoot, payload });
-  } catch { /* advisory */ }
 
   // TASK-005 (FR-005): the coordinator's terminal verdict lands ONE
   // `outcome.observed` record per coordinated stop — the merged evaluator
