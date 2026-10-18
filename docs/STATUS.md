@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-18
-- Updated by: v3.4.46 P0 release preparation; prior C97/C100 entries below are historical, not this task's run cursor
+- Updated by: OMP Stall Forensic Collector continuation
 - Status confidence: medium
 - Stale after: 72h
 ## Archive pointer
@@ -13,6 +13,15 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - Actual transition/adoption unverified; investigation paused by request, bug OPEN pending actual observation. No replacement reminder/resume. Existing evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.
 - Gate repair shipped in 3.4.44 (355 targeted tests, including in-flight contract reconciliation): Vietnamese no-publish negation, conditional cron absence, mixed-code obligations and task-scoped blocked stops. Cron canceled/list empty; no schedule created.
 - 3.4.44 released 2026-10-14: main/tag `v3.4.44` release commit `ff3e63b1`, GitHub Release published, npm latest/parity verified. Registry fresh install and supported 3.4.43→3.4.44 update PASS; explicit user settings preserved. macOS/Node 22 only; no active handoff run or schedule.
+
+## OMP stall capture — active 2026-10-18
+- Goal: capture real mid-task pending operation; no release/production/routing changes. INSUFFICIENT_EVIDENCE. Existing /tmp/stall/REPORT.md reused; no full118MB scan.
+- Development-only collector is implemented in `scripts/dev/capture-omp-stall.mjs` and `src/diagnostics/ompStallSnapshot.js`; targeted test `tests/liveness/ompStallSnapshot.test.js` now has 16 tests. No release, routing, OMP, or 90K compaction-threshold changes.
+- Session is active only with transcript/UUID identity + unique owner-lock PID + live `omp` process + PID-matched OMP log. Bounded tail/discovery/process probes; unknowns stay `NOT_OBSERVABLE`; sanitized private output with eight fixed snapshot slots and a one-shot worker deadline. Newest transcript alone is never active.
+- Current CLI fixtures return `CAPTURE_PARTIAL`: synthetic/available evidence does not establish a live lock→PID→process→log session. No live OMP freeze was captured; root cause remains `INSUFFICIENT_EVIDENCE`.
+- macOS targeted run exercised; Linux/Windows process parsers are fixture-tested, not run on those OSes. Windows lock-holder discovery depends on Sysinternals `handle.exe`; if absent, association is `NOT_OBSERVABLE`.
+- `WRONG_PROJECT_TASK_CONTEXT`: in BAGuide after soft compaction 69K→27K, an attachment asked to continue the UKit collector; agent searched BAGuide for UKit files and stopped. Available UKit hook-payload cache is empty and checkpoint logs contain no source attribution; sender/continuation/auto-recovery origin is unknown. This is not evidence of deadlock or cross-session context leak. No BAGuide or TASK-022/M2 change.
+- Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
 
 ## Current P0 release
 - 3.4.46 shipped: main/tag `1a72f3dd`, GitHub Release and npm latest verified; conditional named-preflight NO-GO and forensic/report/evidence corrections. OMP mid-task freeze OPEN; UNIC Decision unchanged/off.

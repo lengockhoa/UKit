@@ -57,6 +57,7 @@
 - `src/core/sensitiveValueScanner.js` — high-confidence secret scan (returns labels only, never values) gating mandate injection; installed mirror `sensitive-value-scanner.mjs`
 - `src/core/gatewayProbe.js` + `src/core/gatewayResilienceEnv.js` — gateway health probe + managed env posture (fail-fast stream + non-streaming fallback)
 - `src/diagnostics/classifyHang.js` — evidence-only hang classifier backing `tests/liveness/`
+- `src/diagnostics/ompStallSnapshot.js` — development-only bounded OMP incident snapshot: sanitized transcript summary, owner-lock/process/log association, and explicit `NOT_OBSERVABLE` evidence states; CLI `scripts/dev/capture-omp-stall.mjs`, tests `tests/liveness/ompStallSnapshot.test.js`
 - `src/core/memory/store.js`       — pattern-candidate propose/approve/reject + memory item storage
 - `src/core/memory/hygiene.js`     — `detectConflict`/`runHygiene`: supersede stale decisions, consolidate session notes; wired into the live memory flow (v2.0.0)
 - `src/core/memory/retrieval.js`   — `search`/`getContextInjection` for recall
