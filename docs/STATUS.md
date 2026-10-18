@@ -24,8 +24,8 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
 
 ## Current release — v3.4.47
-- Commit `900e72f8` pushed to `main`; tag `v3.4.47` and GitHub Release created; npm publish accepted. Full `yarn release:verify` and npm dry-run passed.
-- Post-publish check at 2026-10-18 06:15 UTC still observed npm latest `3.4.46`; `npm view @ngockhoale/ukit@3.4.47 version` returned E404. Release is not complete until registry propagation is visible and `node scripts/release/verify-release.mjs --post-publish` passes.
+- Release commit `900e72f8` pushed to `main`; annotated tag `v3.4.47` points to that immutable release commit; GitHub Release is latest. Documentation follow-up commits are ahead of the release tag. npm publish returned HTTP 202 and was accepted for processing.
+- Latest direct npm checks (06:17 UTC) still return 3.4.46; `npm view @ngockhoale/ukit@3.4.47 version` returns E404. `--post-publish` parity has failed; release is not complete until npm serves 3.4.47 and verification passes.
 - C101 targeted checks passed: supervisor/flag-off 30/30, parity 6/6, usage/stop 70/70, mirror 4/4, docs render check and `PARITY OK 2 files`. Release gate: consistency 889 passed/1 skipped; artifact 28/28; doc contracts 35/35; core suite and package dry-run passed.
 - OMP mid-task freeze remains OPEN; no root-cause or fix claim. Q-C98-1/Q-C98-3 remain blocked on provider-authenticated data/privacy approval.
 
