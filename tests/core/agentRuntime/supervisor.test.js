@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
+import { buildDefaultRuntimeConfig } from '../../../src/core/runtimeConfig.js';
 import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
 import { appendEvent, deriveOperationState, readJournal } from '../../../src/core/agentRuntime/eventStore.js';
 import { isTerminal } from '../../../src/core/agentRuntime/contract.js';
@@ -787,6 +788,93 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       // Every kill targets the survivor's own group; nothing else exists.
       expect(killCalls.length).toBeGreaterThan(0);
       for (const c of killCalls) expect(c.target).toBe(-pgidA);
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+});
+describe('supervisor subagent usage provenance', () => {
+  it('emits one subagent usage record from typed spec provenance on completion', async () => {
+    const runtimeDir = await tmpdir();
+    const emitted = [];
+    const recorder = { emit(record) { emitted.push(record); return { status: 'accepted' }; } };
+    try {
+      const config = buildDefaultRuntimeConfig({
+        subagentOrchestrator: { telemetry: { stage: 'shadow' } },
+      });
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { ...config, enabled: true },
+        telemetry: { recorder, projectRoot: runtimeDir },
+      });
+      await sup.start({
+        operationId: 'op-subagent-usage',
+        command: 'echo ok',
+        sideEffectClass: 'read_only',
+        attempt: 1,
+        subagentUsage: { components: [{ ref: 'f1', text: 'abc' }, { ref: 'f1', text: 'abc' }] },
+        parentRunId: 'run-parent',
+      });
+      expect(await waitForTerminal(runtimeDir, 'op-subagent-usage')).toBe('completed');
+      const records = emitted.filter((record) => record.semantic_name === 'subagent.usage');
+      expect(records).toHaveLength(1);
+      expect(records[0].payload.kind).toBe('child-run');
+      expect(records[0].payload.components).toHaveLength(1);
+      expect(records[0].payload.components[0].count).toBe(2);
+      expect(records[0].payload.parent_run_ref).toBe('run-parent');
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('emits empty subagent provenance rather than fabricating absent inputs', async () => {
+    const runtimeDir = await tmpdir();
+    const emitted = [];
+    const recorder = { emit(record) { emitted.push(record); return { status: 'accepted' }; } };
+    try {
+      const config = buildDefaultRuntimeConfig({
+        subagentOrchestrator: { telemetry: { stage: 'shadow' } },
+      });
+      const sup = createSupervisor({
+        runtimeDir,
+        config: { ...config, enabled: true },
+        telemetry: { recorder, projectRoot: runtimeDir },
+      });
+      await sup.start({ operationId: 'op-subagent-absent', command: 'echo ok', sideEffectClass: 'read_only', attempt: 1 });
+      expect(await waitForTerminal(runtimeDir, 'op-subagent-absent')).toBe('completed');
+      const records = emitted.filter((record) => record.semantic_name === 'subagent.usage');
+      expect(records).toHaveLength(1);
+      expect(records[0].payload.components).toEqual([]);
+      expect(records[0].payload.parent_run_ref).toBeNull();
+      expect(records[0].payload.count).toBe(0);
+      await sup.close();
+    } finally {
+      await fs.rm(runtimeDir, { recursive: true, force: true });
+    }
+  });
+
+  it('emits one subagent usage record for a cancelled operation', async () => {
+    const runtimeDir = await tmpdir();
+    const emitted = [];
+    const recorder = { emit(record) { emitted.push(record); return { status: 'accepted' }; } };
+    const config = buildDefaultRuntimeConfig({ subagentOrchestrator: { telemetry: { stage: 'shadow' } } });
+    const sup = createSupervisor({
+      runtimeDir,
+      config: { ...config, enabled: true },
+      telemetry: { recorder, projectRoot: runtimeDir },
+      limits: { pollIntervalMs: 20, killGraceMs: 50 },
+    });
+    try {
+      await sup.start({ operationId: 'op-subagent-cancel', command: 'sleep 30', sideEffectClass: 'pure', attempt: 1 });
+      expect((await sup.cancel('op-subagent-cancel')).ok).toBe(true);
+      expect(await waitForTerminal(runtimeDir, 'op-subagent-cancel')).toBe('cancelled');
+      const deadline = Date.now() + 2_000;
+      while (!emitted.some((record) => record.semantic_name === 'subagent.usage') && Date.now() < deadline) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(emitted.filter((record) => record.semantic_name === 'subagent.usage')).toHaveLength(1);
+      await sup.close();
     } finally {
       await fs.rm(runtimeDir, { recursive: true, force: true });
     }

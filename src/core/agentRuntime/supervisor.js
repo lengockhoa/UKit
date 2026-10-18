@@ -47,8 +47,8 @@ import {
   durationMs,
   reasonCodeForFailure,
   projectRootFromRuntimeDir,
+  recordSubagentUsage,
 } from './telemetry.js';
-
 const SUPERVISOR_FLAG = 'decisionRuntime.supervisor.stage';
 // G6 (DR-09): `decisionRuntime.promotion.stage` — absent/malformed → 'off';
 // 'shadow' consults selectWaitPolicy at the caller-wait decision and records a
@@ -396,6 +396,13 @@ export function createSupervisor(opts = {}) {
             errorCode: reasonCodeForFailure({ cancelReason: op.cancelReason ?? 'cancel_requested' }),
             exitCode: op.exitInfo?.code,
           });
+          if (op.spansClosed) {
+            recordSubagentUsage(telemetry, op.telemetryCtx, {
+              components: op.spec?.subagentUsage?.components,
+              parentRunId: op.spec?.parentRunId,
+              usage: op.spec?.subagentUsage?.usage,
+            });
+          }
         });
       }
     }, limits.killGraceMs));
@@ -519,6 +526,13 @@ export function createSupervisor(opts = {}) {
           code: artErr != null ? undefined : (op.cancelRequested ? 'cancelled' : 'exit_nonzero'),
         }),
         exitCode: op.exitInfo?.code,
+      });
+    }
+    if (op.spansClosed) {
+      recordSubagentUsage(telemetry, op.telemetryCtx, {
+        components: op.spec?.subagentUsage?.components,
+        parentRunId: op.spec?.parentRunId,
+        usage: op.spec?.subagentUsage?.usage,
       });
     }
   }

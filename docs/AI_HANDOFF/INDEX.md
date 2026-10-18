@@ -61,8 +61,8 @@ Cycle: none active — C100 closed 2026-10-09 (archive/cycle-100/); older rows k
 
 | ID | Title | Priority | Size | Status | Owner | Reviewer | File |
 |----|-------|----------|------|--------|-------|----------|------|
-| TASK-C101-001 | Usage→ledger producer bridge (Q-C98-1): stage-gated forwardUsageToLedger + ledger.model typing | - | M | pending_review | ExecuteC101001 | - | tasks/TASK-C101-001.md |
-| TASK-C101-002 | Real recordSubagentUsage caller in supervisor finalizeExit (Q-C98-2) | - | S | ready | - | - | tasks/TASK-C101-002.md |
+| TASK-C101-001 | Usage→ledger producer bridge (Q-C98-1): stage-gated forwardUsageToLedger + ledger.model typing | - | M | done | ExecuteC101001 | unic-smart | tasks/TASK-C101-001.md |
+| TASK-C101-002 | Real recordSubagentUsage caller in supervisor finalizeExit (Q-C98-2) | - | S | pending_review | ExecuteC101002 | - | tasks/TASK-C101-002.md |
 | TASK-C101-003 | Installer-vs-render instruction parity check (Q-C98-4): --parity flag + consistency test | - | M | ready | - | - | tasks/TASK-C101-003.md |
 | Q-C98-3 | Provider/model identity fields + any price/cache-ratio model | - | - | blocked — needs PROVIDER-authenticated usage export + separate privacy review (evidence list: docs/AI_HANDOFF/SPEC.md §14) | - | - | - |
 
@@ -75,4 +75,4 @@ Shipped 3.4.23. 007 (shell scope) and 013 (decision-log lock) failed final revie
 ## Previous note
 Module rows are planning placeholders, NOT executable tasks. Expand next module into grounded SPEC/PLAN/tasks after reviewed module 1; no overall completion claim while actionable modules remain. Legacy evidence-gated rows stay deferred explicitly; final close-out must mechanically resolve queue state per RULES, never relax ExitPredicate. Windows protect-files candidate is carried by module 3. C91–C96 archived done references remain in HISTORY/archive; no old task was overwritten.
 
-Updated: 2026-10-07
+Updated: 2026-10-18

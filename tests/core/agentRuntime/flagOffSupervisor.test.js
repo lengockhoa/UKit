@@ -11,6 +11,7 @@ import {
 } from '../../../src/core/runtimeConfig.js';
 import { createSupervisor } from '../../../src/core/agentRuntime/supervisor.js';
 
+import { isTerminal } from '../../../src/core/agentRuntime/contract.js';
 const FLAG_PATH = 'decisionRuntime.supervisor.stage';
 const AGENT_RUNTIME_DIR = path.join('.ukit', 'storage', 'agent-runtime');
 
@@ -78,5 +79,44 @@ describe('decisionRuntime.supervisor flag (G2-FR07/08, shadow default in 3.3.0)'
 
     expect(resolveConfigStage(config, 'decisionRuntime.contract.stage')).toBe('shadow');
     expect(resolveConfigStage(config, FLAG_PATH)).toBe('default');
+  });
+
+  it('subagent usage stage off completes without touching the recorder', async () => {
+    const projectRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-supflagoff-'));
+    const runtimeDir = path.join(projectRoot, '.ukit', 'storage', 'agent-runtime');
+    const emitted = [];
+    const config = buildDefaultRuntimeConfig({
+      decisionRuntime: { supervisor: { stage: 'default' } },
+      subagentOrchestrator: { telemetry: { stage: 'off' } },
+    });
+    const supervisor = createSupervisor({
+      runtimeDir,
+      config,
+      telemetry: { recorder: { emit(record) { emitted.push(record); return { status: 'accepted' }; } }, projectRoot },
+    });
+    try {
+      await supervisor.start({
+        operationId: 'op-stage-off',
+        command: 'echo ok',
+        sideEffectClass: 'read_only',
+        attempt: 1,
+        subagentUsage: { components: [{ ref: 'f1', text: 'abc' }] },
+      });
+      const stateFile = path.join(runtimeDir, 'state', 'op-stage-off.json');
+      const deadline = Date.now() + 15_000;
+      let state;
+      while (Date.now() < deadline) {
+        try {
+          state = JSON.parse(await fs.readFile(stateFile, 'utf8')).state;
+          if (isTerminal(state)) break;
+        } catch {}
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(state).toBe('completed');
+      expect(emitted.some((record) => record.semantic_name === 'subagent.usage')).toBe(false);
+      await supervisor.close?.();
+    } finally {
+      await fs.rm(projectRoot, { recursive: true, force: true });
+    }
   });
 });
