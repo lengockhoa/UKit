@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.48 - 2026-10-19
+
+**Completion evidence closure and reproducible multi-host installation.**
+- Recognize standalone `git diff --check` as native Git verification rather than a dry-run mutation. Failed/masked mutations, piped verification, foreign-task evidence and release remote/tag divergence still block.
+- Preserve task ownership through host-consumed coordination notices and continuations; bound Stop diagnostics without accepting incomplete work. Explicit no-publication lists and quoted/report-only references do not authorize a release.
+- Integrate verified OMP child-session/model-ownership safeguards, delegation runtime, installer defaults migration, runtime package dependencies and reproducible scaffolds.
+- Verified locally on macOS/Node 22. Claude/Codex/OMP asset installation is covered; OMP Full Playbook live correctness and trusted worker/dispatch attribution remain UNVERIFIED. No paid OMP smoke or cross-platform live PASS is claimed.
+
 ## 3.4.47 - 2026-10-18
 
 **Supervisor subagent usage attribution and rendered-instruction parity checks.**

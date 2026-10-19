@@ -82,7 +82,9 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
   const hasOutputField = typeof response === 'string' || typeof response?.stdout === 'string' || typeof response?.output === 'string';
   let role = null; let proven = false; let target = null; let remoteSync = null;
   for (const seg of real) {
-    if (!seg || /^cd\s+\S+$/.test(seg) || DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))) continue;
+    // `git diff --check` is a real verification, not a dry-run mutation.
+    if (!seg || /^cd\s+\S+$/.test(seg) || (DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))
+      && !(domain === 'git-integrity' && /^git\s+diff\s+--check(?:\s|$)/.test(seg)))) continue;
     if (domain === 'git-integrity') {
       const lsRemote = seg.match(GIT_LS_REMOTE);
       if (lsRemote) {

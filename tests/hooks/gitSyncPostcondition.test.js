@@ -29,6 +29,32 @@ const MASKED_SHIP = ['git add -A && git commit -qm x && git push -q origin main;
 const ls = (sha = SHA, ref = 'refs/heads/main', remote = 'origin') => [`git ls-remote ${remote} ${ref}`, `${sha}\t${ref}\n`, true];
 const done = (steps, a) => operationEvidenceStatus(goalWithScope, ledgerFrom(steps, a));
 
+describe('local Git integration postcondition', () => {
+  const localGoal = { ...goal, requiredTargets: ['commit'], check: 'diff-check' };
+  const local = (steps) => {
+    let ledger = { ...base, operationBank: {} };
+    steps.forEach(([command, response, success = true], i) => {
+      const receipt = bashOperationReceipt(command, response, success, localGoal, ctx);
+      if (receipt) ledger.operationBank = foldOperationEvidence(ledger.operationBank,
+        { ...receipt, ...base, toolUseId: `local-${i}`, sequence: i + 1 }, ledger);
+    });
+    return operationEvidenceStatus({ ...localGoal, scope: 'session:s1' }, ledger);
+  };
+  it('recognizes native git diff --check after a successful local commit', () => {
+    expect(local([['git commit -m integration', '[main abc1234] integration'], ['git diff --check', '']]))
+      .toMatchObject({ complete: true, operationProof: 'executed-and-verified' });
+  });
+  it.each([
+    [['git commit -m integration', 'failed', false], ['git diff --check', '']],
+    [['git commit -m integration', 'ok']],
+    [['git commit -m integration', 'ok'], ['git diff --check | cat', '']],
+    [['git commit -m integration; echo ok', 'ok'], ['git diff --check', '']],
+    [['git commit -m integration', 'ok'], ['git diff --check', 'whitespace error', false]],
+  ])('missing, masked or failed native evidence stays incomplete: %j', (...steps) => {
+    expect(local(steps).complete).toBe(false);
+  });
+});
+
 describe('git-integrity remote-parity postcondition', () => {
   it('masked ship alone stays incomplete', () => expect(done([MASKED_SHIP]).complete).toBe(false));
   it('masked ship + ls-remote == HEAD, clean tree → complete', () =>

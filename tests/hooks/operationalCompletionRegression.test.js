@@ -240,6 +240,39 @@ describe('hook pipeline and honest reporting', () => {
   });
 });
 
+describe('local integration native Git verification', () => {
+  it('records commit, HEAD and clean-tree verification without inventing source writes', async () => {
+    git('init'); git('config', 'user.name', 'Regression'); git('config', 'user.email', 'test@example.invalid');
+    fs.writeFileSync(path.join(root, 'source.js'), 'export const value = 1;\n');
+    git('add', 'source.js');
+    const promptText = 'Run git commit for the integration, then verify git diff --check and the clean working tree.';
+    const integration = { ...state, routingContext: { mutationOrder: true, lastExplicitUserPromptText: promptText },
+      routeSummary: { executionContract: { ...classifyTaskSemantics({ promptText }), completionEvidence: ['operation-verification'] } } };
+    fs.writeFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), JSON.stringify(integration));
+    const native = async (...args) => record('Bash', { command: `git ${args.join(' ')}` }, { stdout: git(...args), exit_code: 0 });
+    await native('commit', '-m', 'integration');
+    const head = git('rev-parse', 'HEAD');
+    await native('rev-parse', 'HEAD');
+    expect(head).toMatch(/^[a-f0-9]{40}$/);
+    expect((await gate(integration)).missingEvidence).toContain('operation-verification');
+    await native('diff', '--check');
+    expect(await gate(integration)).toMatchObject({ complete: true, operationProof: 'executed-and-verified' });
+    // With a whole-tree status contract, the separate clean status also proves the state.
+    fs.writeFileSync(path.join(root, '.gitignore'), '.claude/\n.ukit/\n');
+    git('add', '.gitignore');
+    await native('commit', '-m', 'ignore-runtime');
+    const statusContract = { ...integration, routeSummary: { executionContract: { ...integration.routeSummary.executionContract,
+      operationGoal: { ...integration.routeSummary.executionContract.operationGoal, check: null } } } };
+    statusContract.routingContext = { mutationOrder: true, lastExplicitUserPromptText: 'Run git commit for the integration, then verify the clean working tree.' };
+    fs.writeFileSync(path.join(root, '.claude/ukit/skill-router-state.json'), JSON.stringify(statusContract));
+    await native('status', '--porcelain');
+    expect(await gate(statusContract)).toMatchObject({ complete: true, operationProof: 'executed-and-verified' });
+    const ledger = await readExecutionLedger(root, payload);
+    expect(ledger.writeAttempted).toBe(false);
+    expect(evaluateCompletion({ state: { ...statusContract, taskInstanceId: 'another-task' }, ledger, cwd: root }).complete).not.toBe(true);
+  });
+});
+
 describe('verification workspace currency', () => {
   it('REG-009/010: fresh HEAD receipt passes, uncommitted source change invalidates it', async () => {
     git('init'); git('config', 'user.name', 'Regression'); git('config', 'user.email', 'test@example.invalid');
