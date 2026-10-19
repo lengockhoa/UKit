@@ -73,4 +73,191 @@ Changed in this follow-up: canonical + installed `execution-ledger.mjs`, two hoo
 
 ## Remaining capability / readiness limits
 
-Fresh OMP explicit-default-equal model choice is host-unobservable; live child model stability is not reverified; trusted per-worker executor/dispatch correlation is unavailable. No post-fix live OMP full Playbook PASS. Offline runtime P0 passes; release readiness is **NOT READY** while runtime files remain untracked and live OMP capability claims remain unverified. No release is claimed.
+Fresh OMP explicit-default-equal model choice is host-unobservable; live child model stability is not reverified; trusted per-worker executor/dispatch correlation is unavailable. No post-fix live OMP full Playbook PASS. Release readiness is not established; source integration below resolves the tracking gap only. No release is claimed.
+
+## Final source integration / clean checkout — 2026-10-19
+
+Local source commit `76e284b44c33923679372cf43e77ddf388b66008` integrates 108 explicitly inventoried paths (8,256 insertions / 259 deletions). No concurrent UKit writer was observed: peer sessions had no UKit writer and process working directories showed only this session in the canonical root. SHA-256 freeze inventory was checked before staging. Git reported the already-tracked `.omp` directory as ignored and returned 1 during explicit staging; inspection proved all and only the intended 108 paths staged, then the local commit succeeded. No force-add, blind add-all, cleanup or stash changes.
+
+The exact source inventory is `git diff-tree --no-commit-id --name-status -r 76e284b44c33923679372cf43e77ddf388b66008`; grouped path inventory follows. All three previously untracked critical runtime sources and byte-identical template PLAN/SPEC scaffolds are now committed. All other files in that initial working-tree inventory belonged to the completed fixes; no unrelated visible WIP remains. Existing stash@{0} is preserved.
+
+A genuinely independent disposable `git clone --no-local --no-hardlinks` of this commit began clean; no source, fixture or node_modules symlink was borrowed from the canonical working directory. `yarn install --frozen-lockfile --ignore-scripts --offline` succeeded (exit 0), using locked dependencies from the package cache. Clean-clone `ukit install` selected Claude Code, Codex and omp; instruction rendering left tracked bytes unchanged; mirror check reported 292 clean targets; decision coverage reported 12 covered points (all exit 0).
+
+One targeted integration gate: **54 files / 1,210 passed / 2 skipped, native exit 0**. Selected all 46 changed/new test suites plus artifactReferenceIntegrity, installPipeline, releaseCompletionEvidence, executionLedgerReleaseVerify, conditionalReleaseNoGo, installedMirrorSync, liveStateDocs and docRegistry. No full 5,000+ suite or paid host run. Artifact smoke 30/30, artifact reference integrity 6/6, installation pipeline 148/148, worktree-preflight 11/11; captured no-publication Stop replays, real release proof enforcement, task ownership, delegation/handback acceptance, bounded diagnostics, orchestration/default migration and fixture compatibility all pass. Two liveStateDocs checks skip because the intentionally local-only, gitignored WORKLOG_ARCHIVE.md is absent in a clean checkout; they are not claimed passes. Expected injected evaluator failure diagnostics (status 3/13) are successful negative-path tests.
+
+Clean-clone npm pack dry-run: **3,300,147 packed / 10,669,275 unpacked bytes / 728 files**, exit 0; unchanged limits 3,390,000 / 10,940,000. All three critical runtime sources plus evaluation.js and its re-included decision-runtime-metrics dependency are packed. Actual extracted-artifact evaluation.js import and packed Claude/Codex/omp installation tests pass. Both repositories stayed clean after testing; git diff --check clean. No version change, push, tag, publish, GitHub CI or live OMP smoke.
+
+Integration verdict: **READY_FOR_SINGLE_OMP_LIVE_SMOKE**. This is permission for the next evidence-gathering phase only, not a live PASS or authorization to run it in this task. Trusted worker/dispatch attribution remains a documented host limitation; Full Playbook acceptance is not weakened.
+
+### Exact integrated path inventory (108 paths)
+
+#### .omp (6)
+
+- `.omp/agents/bug-debugger.md`
+- `.omp/agents/code-reviewer.md`
+- `.omp/agents/feature-implementer.md`
+- `.omp/agents/handoff-planner.md`
+- `.omp/agents/ukit-small-task-maintainer.md`
+- `.omp/hooks/pre/ukit-bridge.js`
+
+#### docs (7)
+
+- `docs/AI_HANDOFF/PLAN.md`
+- `docs/AI_HANDOFF/SPEC.md`
+- `docs/STATUS.md`
+- `docs/WORKLOG.md`
+- `docs/analysis/COMPLETION-TASK-OWNERSHIP.md`
+- `docs/analysis/OMP-RUNTIME-CLOSURE.md`
+- `docs/pstack/decision-coverage-allowlist.json`
+
+#### manifests (2)
+
+- `manifests/documentation.yaml`
+- `manifests/platform.full.yaml`
+
+#### package.json (1)
+
+- `package.json`
+
+#### scripts (2)
+
+- `scripts/audit/decision-coverage.mjs`
+- `scripts/dev/worktree-preflight.mjs`
+
+#### src/core (5)
+
+- `src/core/diffPlan.js`
+- `src/core/executionContracts.js`
+- `src/core/metadata.js`
+- `src/core/runInstallPipeline.js`
+- `src/core/runtimeConfig.js`
+
+#### src/index (2)
+
+- `src/index/playbookRegistry.js`
+- `src/index/taskRouting.js`
+
+#### template_project/.claude/agents (5)
+
+- `template_project/.claude/agents/bug-debugger.md`
+- `template_project/.claude/agents/code-reviewer.md`
+- `template_project/.claude/agents/feature-implementer.md`
+- `template_project/.claude/agents/handoff-planner.md`
+- `template_project/.claude/agents/ukit-small-task-maintainer.md`
+
+#### template_project/.claude/hooks (3)
+
+- `template_project/.claude/hooks/completion-gate.sh`
+- `template_project/.claude/hooks/delegation-gate.mjs`
+- `template_project/.claude/hooks/skill-router.sh`
+
+#### template_project/.claude/settings.json (1)
+
+- `template_project/.claude/settings.json`
+
+#### template_project/.claude/ukit (10)
+
+- `template_project/.claude/ukit/index/playbook-registry.mjs`
+- `template_project/.claude/ukit/index/route-resolver.mjs`
+- `template_project/.claude/ukit/index/route-task.mjs`
+- `template_project/.claude/ukit/index/tier-lane.mjs`
+- `template_project/.claude/ukit/runtime/execution-ledger.mjs`
+- `template_project/.claude/ukit/runtime/hook-chain-runner.mjs`
+- `template_project/.claude/ukit/runtime/loop-state.mjs`
+- `template_project/.claude/ukit/runtime/observability-emit.mjs`
+- `template_project/.claude/ukit/runtime/playbook-execution.mjs`
+- `template_project/.claude/ukit/runtime/stop-coordinator.mjs`
+
+#### template_project/.omp (6)
+
+- `template_project/.omp/agents/bug-debugger.md`
+- `template_project/.omp/agents/code-reviewer.md`
+- `template_project/.omp/agents/feature-implementer.md`
+- `template_project/.omp/agents/handoff-planner.md`
+- `template_project/.omp/agents/ukit-small-task-maintainer.md`
+- `template_project/.omp/hooks/pre/ukit-bridge.js`
+
+#### template_project (1)
+
+- `template_project/ukit/storage/config.json`
+
+#### tests/consistency (1)
+
+- `tests/consistency/playbookStepMapDrift.test.js`
+
+#### tests/core (2)
+
+- `tests/core/decisionTableV2.test.js`
+- `tests/core/runtimeConfig.test.js`
+
+#### tests/fixtures (11)
+
+- `tests/fixtures/omp/observed-ledgers.json`
+- `tests/fixtures/omp/observed-lifecycle.json`
+- `tests/fixtures/omp/slugify-delegation-prompt.txt`
+- `tests/fixtures/p1/completion-ownership-no-release-prompt.txt`
+- `tests/fixtures/p1/false-publication-no-release-prompt.txt`
+- `tests/fixtures/p1/final-e2e-confirmation-prompt.txt`
+- `tests/fixtures/p1/pilot-ellipsize-feature-prompt.txt`
+- `tests/fixtures/p1/round3-readonly-audit-prompt.txt`
+- `tests/fixtures/p1/round5-closure-prompt.txt`
+- `tests/fixtures/p1/round5-playbook-execution-prompt.txt`
+- `tests/fixtures/p1/tier-orchestration-audit-prompt.txt`
+
+#### tests/hooks (29)
+
+- `tests/hooks/bookkeepingWriteEvidence.test.js`
+- `tests/hooks/c97ImplementConsumers.test.js`
+- `tests/hooks/c97PlanningCursorOwnership.test.js`
+- `tests/hooks/chainTimeoutSuffixes.test.js`
+- `tests/hooks/chainWiringModuleSteps.test.js`
+- `tests/hooks/completionDurability.test.js`
+- `tests/hooks/createScopeGuard.test.js`
+- `tests/hooks/delegationGate.test.js`
+- `tests/hooks/executionLedgerCli.test.js`
+- `tests/hooks/handoffResumeHook.test.js`
+- `tests/hooks/handoffResumeIntent.test.js`
+- `tests/hooks/loopBreaker.test.js`
+- `tests/hooks/nounRestartNotOperation.test.js`
+- `tests/hooks/ompHookBridge.test.js`
+- `tests/hooks/outcomeEmitters.test.js`
+- `tests/hooks/playbookCompleteness.test.js`
+- `tests/hooks/playbookEvidence.test.js`
+- `tests/hooks/playbookHandback.test.js`
+- `tests/hooks/playbookJournalReplay.test.js`
+- `tests/hooks/playbookReview.test.js`
+- `tests/hooks/readOnlyVietnameseAudit.test.js`
+- `tests/hooks/recordExecutionModule.test.js`
+- `tests/hooks/releaseIntentNegation.test.js`
+- `tests/hooks/routeStateSessionSidecar.test.js`
+- `tests/hooks/stopCoordinatorPlaybook.test.js`
+- `tests/hooks/stopHookRelease.test.js`
+- `tests/hooks/taskIntentOwnership.test.js`
+- `tests/hooks/verificationGuardPlaybook.test.js`
+- `tests/hooks/verificationOnlyRequest.test.js`
+
+#### tests/index (3)
+
+- `tests/index/featureSpecRouting.test.js`
+- `tests/index/routeTaskRiskEscalation.test.js`
+- `tests/index/taskIdentityContinuity.test.js`
+
+#### tests/integration (1)
+
+- `tests/integration/packageArtifact.test.js`
+
+#### tests/orchestration (8)
+
+- `tests/orchestration/agentTierMirrorParity.test.js`
+- `tests/orchestration/delegationOrderRouting.test.js`
+- `tests/orchestration/featurePlaybookTierLane.test.js`
+- `tests/orchestration/mainTierLane.test.js`
+- `tests/orchestration/ompLifecycleReplay.test.js`
+- `tests/orchestration/ompOrchestratorModel.test.js`
+- `tests/orchestration/settingsDefaultsMigration.test.js`
+- `tests/orchestration/tierRiskIndependence.test.js`
+
+#### tests/scripts (2)
+
+- `tests/scripts/decisionCoverage.test.js`
+- `tests/scripts/worktreePreflight.test.js`

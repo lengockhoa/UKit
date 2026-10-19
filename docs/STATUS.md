@@ -1,8 +1,8 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-19
-- Updated by: Completion Gate false-publication P0 (offline verified; shipping prohibited)
-- Status confidence: medium; false-publication P0 473/473 focused tests exit 0; captured-request real hook replays no longer demand publication. Bare push/tag list items incorrectly cleared No; affirmative intent now required, explicit prohibitions win; genuine release proof retained. [Evidence + limits + untracked runtime inventory](analysis/COMPLETION-TASK-OWNERSHIP.md). Ownership/Stop bounds preserved; release NOT READY (untracked dependencies; OMP live PASS unverified).
+- Updated by: Final local source integration / clean checkout (no shipping)
+- Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer
 Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` (frozen history); sections below are live state.
