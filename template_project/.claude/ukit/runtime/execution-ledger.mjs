@@ -3532,8 +3532,32 @@ export function promptOrdersNpmPublish(state = {}) {
   return ordered && !prohibited;
 }
 
+// Conditional repair is not a publication order until owned project source actually changes.
+// Reuse the affirmative publication parser on the taken branch, including its negation rules.
+function conditionalRepairOrdersPublish(state, ledger, cwd) {
+  if (ledger?.substantiveWrite !== true || !cwd) return false;
+  const text = String(state?.routingContext?.lastExplicitUserPromptText || '')
+    .normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+    .replace(/```[^]*?```|~~~[^]*?~~~/g, '').replace(/^[ \t]*>.*$/gm, '');
+  if (!/(?:^|\n)[ \t*#_-]*(?:muc tieu|goal|purpose|objective)\s*:[^\n]*\b(?:xac nhan|verify|confirm|validate)\b/.test(text)) return false;
+  const branch = text.match(/(?:^|\n|\.\s+)[ \t]*(?:\d+[.)]\s*)?(?:neu\s+co\s+source fix|if\s+(?:there is a\s+)?source fix)\s*:[^\n]*/)?.[0];
+  if (!branch) return false;
+  const writes = [...(ledger.receipts || []), ...Object.keys(ledger.bankedWrites || {}).map((file) => ({ kind: 'write', success: true, file }))];
+  const projectWrite = writes.some((receipt) => {
+    if (receipt.kind !== 'write' || receipt.success !== true || !receipt.file || isBookkeepingWrite(receipt.file)) return false;
+    if (receipt.detail === 'bash-workspace-delta' && /^bash-workspace:/.test(receipt.file)) return true;
+    const relative = path.relative(path.resolve(cwd), path.resolve(cwd, receipt.file));
+    return relative && !relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative)
+      && !/^(?:\.ukit|\.cache|node_modules|tests?|fixtures?|tmp)(?:[\\/]|$)/.test(relative);
+  });
+  if (!projectWrite) return false;
+  // Explicit task-wide publication prohibitions still dominate the conditional branch.
+  if (/(?:do not|never|khong|chua)\s+(?:npm\s+)?publish\b|\bno\s+(?:release|publication)\b/.test(text)) return false;
+  return promptOrdersNpmPublish({ routingContext: { lastExplicitUserPromptText: branch.replace(/^.*?:/, 'Run ') } });
+}
+
 function releasePublicationMissing(state, ledger, cwd) {
-  if (!promptOrdersNpmPublish(state)) return null;
+  if (!promptOrdersNpmPublish(state) && !conditionalRepairOrdersPublish(state, ledger, cwd)) return null;
   let pkg = null;
   try { pkg = JSON.parse(fsSync.readFileSync(path.join(cwd || process.cwd(), 'package.json'), 'utf8')); } catch { return null; }
   if (!pkg?.version) return null;

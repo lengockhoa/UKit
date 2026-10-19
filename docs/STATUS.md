@@ -32,7 +32,7 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 
 ## Active work
 - No active handoff cursor: C101 archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
-- v3.4.48 publication and fresh consumer verification complete; no pending release action. OMP live Full Playbook/worker attribution remains UNVERIFIED; no paid run authorized.
+- v3.4.49 conditional-verification false-block fix prepared; ship chain (commit/tag/release/npm/consumer) in progress. OMP live attribution UNVERIFIED; no paid run authorized.
 
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 

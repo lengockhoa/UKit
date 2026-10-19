@@ -1,0 +1,15 @@
+UKit — FINAL COMPLETION GATE CONSUMER REGRESSION
+
+Mục tiêu: xác nhận Completion Gate đã hoạt động đúng trên bản npm @ngockhoale/ukit@3.4.48, đặc biệt lỗi `missing operation-verification` từng xảy ra với task `task-1fc38a9948afc6c26fb8b932fc9b9489`.
+
+Không audit lại toàn bộ hệ thống. Không chạy OMP paid smoke hoặc GitHub Actions.
+
+1. Tạo project thử nghiệm độc lập và cài UKit 3.4.48 thực sự từ npm registry. Không dùng symlink hoặc runtime từ dev repository.
+2. Replay các trường hợp: `git commit` thành công + `git diff --check` native exit 0; `git status --porcelain` sạch; Git mutation thất bại; pipeline che exit status; foreign-task receipts; verification-only task; CODE_IMPLEMENTATION thiếu write/verification.
+3. Dùng đúng hook/Stop lifecycle, kiểm tra receipt ownership, evidence và final verdict. Không tự tạo fake receipts hoặc reset ledger.
+4. Xác nhận task đầy đủ bằng chứng được ACCEPT; task thiếu bằng chứng vẫn BLOCK. Kiểm tra Stop không lặp vô hạn.
+5. Nếu phát hiện false-block thực sự, tái hiện RED, sửa đúng root cause, chạy focused regression và affected integration tests. Không nới policy.
+6. Nếu có source fix: thực hiện release end-to-end phiên bản npm mới, bao gồm commit, push, tag, GitHub Release, npm publish, registry parity, fresh consumer install và workspace clean. Preserve stash.
+7. Nếu không phát hiện lỗi: kết luận PASS trên npm 3.4.48, không bump version hoặc publish lại vô ích.
+
+Báo cáo native exit codes, task/evidence attribution, chính xác trường hợp PASS/BLOCK và npm version cuối cùng. Không kết thúc bằng code chỉ nằm trong Git khi có sửa đổi cần phát hành.

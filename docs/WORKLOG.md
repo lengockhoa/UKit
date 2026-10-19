@@ -1,4 +1,6 @@
 # Worklog
+- 2026-10-19 — 3.4.49: npm 3.4.48 consumer reproduced false write-evidence block on a conditional-repair verification request (real `npm test` exit 0). RED→GREEN: classifier narrowing (+`xac nhan` verify lead) in 3 mirrored copies, evaluator re-activates release proof after an owned in-project source write (repair-branch replay BLOCKs on release-publication). 3 new test files, focused 166/166. WORKLOG rotated C59–C62 to archive. Limits: macOS/Node 22, OMP attribution UNVERIFIED, no paid smoke/CI.
+- 2026-10-19 — Consumer regression on npm 3.4.48: real router/record/Stop hooks ACCEPT native commit+diff-check, commit+clean status, verification-only npm test and MIXED source+test+commit+diff-check; BLOCK failed mutation, masked pipeline, missing verification, foreign task and missing code evidence; Stop bounded at 3 blocks then explicit NOT approval. Follow-up live Stop for this regression task falsely required write-evidence: exact prompt contains conditional repair/release only. Independent npm consumer reproduced missing write-evidence despite real npm test exit 0 (task-0f425b52dd785c107426d1706245f53f); original native external node harness also was not a recognized verification runner. No real ledger edits/resets; conditional-intent correction in progress, source fix requires subsequent npm release. Evidence held in isolated /tmp consumer; no paid OMP/CI.
 - 2026-10-19 — v3.4.48 published once (native exit 0), registry propagation verified by bare `npm view @ngockhoale/ukit version` = 3.4.48; official post-publish verifier PASS. Release fcd8b9f0d56f4cd0f0cb85e6e0282105402d094b / annotated v3.4.48 pushed; GitHub Release published. Fresh npm consumer `/tmp` fixture resolved registry tarball (integrity equals dry-run), no dev symlink; CLI 3.4.48/install + all three host assets and runtime/evaluation imports + corrected diff-check receipt PASS. Consumer-check script initially assumed wrong lock key/OMP/evaluation paths; corrected against actual lock/manifest, no package changes. Isolated HOME, no global config writes, no paid smoke/CI dispatch. Stash 13c030f640f0d57d1f4cb4de71b5636f647be4b0 preserved. OMP live Full Playbook/worker attribution remains UNVERIFIED; macOS Node 22 only.
 - 2026-10-19 — v3.4.48 preflight: official gate consistency 913 passed / 1 failed / 1 skipped (missing `v` in new STATUS label), corrected label + affected 4/4 PASS; resumed remaining steps without restarting gate: artifact 36/36, docs 35/35, core 622 files / 9,248 passed / 3 skipped, native exit 0 (550.65s). Core rollout test itself invokes the release verifier; no manual duplicate launched. Mirrors 292 clean; npm publish dry-run PASS, 3,300,527 packed / 10,670,398 unpacked bytes, shasum 6d625f62115ae951aa7bb06560390cd457e0a867. Publication/consumer acceptance still pending at this commit.
 - 2026-10-19 — 3.4.48 preparation: reproduced native `git diff --check` false-negative (1 failed / 23 passed, exit 1); dry-run filter mistook verification `--check` for a mutation simulation. Narrow adapter fix; 222 targeted regressions passed, exit 0. Actual integration request selects MIXED/git-integrity, commit + diff-check; masked commit commands lack attributable exit proof and clean status cannot substitute for its named diff-check. Use standalone `git commit`, then `git diff --check`; also standalone HEAD/status for consumer/release postconditions. No real ledger reset or receipt reassignment. Release authorized separately; OMP live Full Playbook and worker attribution remain UNVERIFIED.
@@ -379,43 +381,6 @@ this file's order) as contiguous blocks — entries are moved, never copied. Ove
 after each move, stated concretely: every moved entry title is grepped verbatim
 (`grep -Fc "<entry title>"`) and must show exactly 1 hit in the archive and 0 in this file,
 so no non-header line of a moved entry exists in both files.
-
-## 2026-09-24 — Cycle C59: ukit-memory W3 (storage/retrieval benchmark, gate G3)
-
-- **Corpus** (`scripts/bench/memory-corpus.mjs`): synthetic generator, seeded deterministic, tiers small/medium/large, planted relevant/stale/foreign records; no real user data.
-- **Metrics** (`memory-metrics.mjs`): precisionAtK, scopeLeakRate, falseAuthorityRate, staleHitRate, summarizeRuns p50/p95/p99, footprintBytes.
-- **Runner** (`memory-bench.mjs`): cold/warm, write burst (40/40 persisted, 0 lost), inproc+cli surfaces, report.json+md.
-- **Ablation** (`memory-ablation.mjs`): lexical vs inverted-index vs sqlite-fts5 variants + compare report.
-- **SQLite spike** (`sqlite-spike.mjs`): node:sqlite unflagged on v22.22.1; WAL ok; busy_timeout ok; 2×25 burst 0 lost; **backup() unsupported**; footprint 1.30× JSON; CREATE TABLE race noted.
-- **Gate G3 verdict: `json`** — correctness breaches identical across variants (shared eligible()/corpus issue, recorded in ADR) + backup unsupported → inconclusive gap resolves to json per FR-011. CLI p95 70ms ≤150ms budget. Artifacts: inventory/c59-*.{json,md}, g3-verdict.{md,json}.
-- 6/6 approved (0 fix rounds); pushed 06a08400. W4 = JSON-hardening branch (G3 chose JSON); W5–W6 remain.
-
-## 2026-09-24 — Cycle C60: ukit-memory W4 (JSON hardening + migration separation)
-
-- **Migration mapping** (`migrateMapping.js`): v1→v2 separated from store migration; deterministic `v1-<sha1>` ids; dry-run full plan; tombstone precedence; alias collision→conflict; pending candidates→trust_tier candidate+stale; legacy-unverified backfill; corrupt files counted never empty.
-- **RMW hardening** (`recordStore.js`/`fileOps.js`): generation = max(supplied,on-disk)+1 monotonic; crash hooks pre-rename/post-doc-write; bypass audit clean (all writes via mutateMemory).
-- **Inverted index** (`recordIndex.js`): bounded in-process, generation-keyed invalidation, scan fallback; retrieval p95 0.54ms vs lexical 2.64ms, identical p@5.
-- **Backup/restore** (`storeBackup.js`): createBackup/restoreBackup via mutateMemory op:'restore' (tombstone precedence); diagnoseStore read-only; copies 0600; dry-run zero-write.
-- **Policy floor fix** (`policy.js` + mirror): trust_tier now narrows eligibility (candidate/observation not admitted as authority); POLICY_VERSION w1-2; corpus labeling fixed → bench medium p@5=1.0, scopeLeak=0, falseAuth=0, stale=0.
-- **CLI** (`memory.js`): backup/restore/doctor/v2 migrate --dry-run; doctor never mutates; medium CLI p95 82ms ≤150ms G3 budget.
-- 6/6 approved (0 fix rounds); pushed 2028fdd2. W5–W6 remain queued.
-
-## 2026-09-24 — Cycle C61: ukit-memory W5 (provenance recall, freshness, dual-score)
-
-- **Freshness** (`memoryFreshness.js`): fs:<mtime>:<size> fingerprints + sha1 + watermarks (string vs locator, numeric vs observed_at/revision); ≤8 stats, escapes never followed, never rejects; label not verdict.
-- **MemoryHit** (`memoryHit.js`): schema (id/type/scope/citation/observedAt/freshness/reasons); rankHits = eligible() gate + scope narrowing (shared LEGACY_SCOPE_MATCH/RECORD_TYPE_WEIGHTS exports) + composite lexical+type+evidence+recency; confidence never read; dedup by id.
-- **Retrieval integration** (`retrieval.js`): rankHits owns ranking both paths; scan pre-filters score>0 for index≡scan parity; freshness post-limit; command watermark lazy getHeadSha; bench p@5=1.0, p95 0.04ms inverted.
-- **Surfaces** (`memory-freshness.mjs` mirror + reinject/route labels + CLI): [stale] tags on rendered items; new `expand` op; mirror watermark-free (non-file→unknown); parity tests.
-- M05-04/05 EXP deferred (need own canary/ablation gates). 4/4 approved (0 fix rounds); pushed 007c7f05. W6 remains.
-
-## 2026-09-24 — Cycle C62: ukit-memory W6 (rollout, e2e, security, canary, release prep) — FINAL WAVE
-
-- **Rollout flags** (`memoryFlags.js` + `memory-flags.mjs` mirror): per-plane stages off/shadow/canary/default on resolveConfigStage; killSwitch absolute; canaryProjects exact-id opt-in; shadow receipts bounded JSONL counts/codes/bands only; eligibility off→legacy lane, shadow→measure-only; decision plane off. Fix round: writer canary projectId threading (was dead lane).
-- **E2E matrix** (`memoryE2e.test.js` + install/uninstall/artifact/hook ext): install/update/uninstall, corrupt DB, concurrent write, invalidation, offline, hook budget; artifact ceilings raised ~1% (memory/decision growth).
-- **Security review** (`memorySecurity.test.js` + w6-security-review.md): 11 tests; fixed 2 real vulns — symlink locator followed (→lstat+realpath containment), restore manifest traversal (→boundary check); recordIndexes ReferenceError. 0 high-severity open.
-- **Canary + G6** (`memory-canary.mjs` + g6-verdict.md + c62-canary.json): delta tracking counts/latency/codes only; kill-switch drill pass; storage downgrade = config revert documented.
-- **Release prep** (CHANGELOG 3.0.9 draft + c62-release-readiness.md): evidence-only, NOT shipped — verify-release doc-contracts + render-check drift are pre-existing; pack 618 files OK.
-- 5/5 approved (1 fix round); pushed 65cc0db2. ukit-memory roadmap COMPLETE (W0-W6). Remaining queued: decision-first-runtime G1-G7.
 
 ## 2026-09-24 — Cycle C63: decision-first-runtime G1 (event/operation contract, omp-scoped)
 
