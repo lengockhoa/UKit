@@ -152,9 +152,9 @@ describe('case 1: event table matches settings.json exactly', () => {
 // --- Case 2: a passing Edit gate chain allows the tool -----------------------
 
 describe('case 2: a passing Edit gate chain allows the tool', () => {
-  it('resolves to a non-blocking result and invokes all 6 Edit|Write scripts in declared order', async () => {
+  it('resolves to a non-blocking result and invokes all 7 Edit|Write scripts in declared order', async () => {
     const scripts = HOOK_EVENT_MAP.tool_call['Edit|Write'];
-    expect(scripts.length).toBe(6);
+    expect(scripts.length).toBe(7);
     const { pi, calls } = makeFakePi();
     const result = await runScriptChain(pi, scripts, buildEditPayload(), { projectRoot: '/proj' });
     expect(result.block).toBe(false);
@@ -2377,7 +2377,10 @@ describe('live/template bridge parity', () => {
 describe('default export', () => {
   // omp v17.4.2 provides the prompt on before_agent_start, not turn_start. The
   // latter only carries turnIndex/timestamp, so it cannot emulate UserPromptSubmit.
-  it('is a function that wires the 7 consumed omp events onto pi.on', () => {
+  // session_switch added: omp 18.10.4's extension host dispatches {session_start,
+  // session_switch, session_branch}; the bridge runs its idempotent orchestrator-model
+  // guard on switches too (context chains stay exact-once on session_start only).
+  it('is a function that wires the 9 consumed omp events onto pi.on', () => {
     const registered = [];
     const fakePi = {
       on: (eventName) => registered.push(eventName),
@@ -2388,10 +2391,12 @@ describe('default export', () => {
     expect(registered.sort()).toEqual(
       [
         'before_agent_start',
+        'before_subagent_spawn',
         'session.compacting',
         'session_compact',
         'session_start',
         'session_stop',
+        'session_switch',
         'tool_call',
         'tool_result',
       ].sort(),
@@ -3377,5 +3382,46 @@ describe('TASK-002 (cycle 45): session_stop → session-episode.sh chain', () =>
     expect(ADVISORY_SCRIPTS.has('session-episode.sh')).toBe(true);
     expect(FAIL_CLOSED_SCRIPTS.has('session-episode.sh')).toBe(false);
     expect(HOOK_EVENT_MAP.session_stop).toEqual(['session-episode.sh']);
+  });
+});
+
+// ── Real-capture provenance: child session identity comes from host session data only ───────
+// The real run (tests/fixtures/omp/observed-ledgers.json, omp 18.10.4) shows per-session ledger
+// FILES keyed by each session own random UUID (parent and child differ), so payload session_id
+// resolved from host data even pre-fix. This locks the contract: a child context (parentSession
+// header + its own sessionManager) yields payloads carrying the CHILD id — never the parent and
+// never anything env-derived (the bridge reads no env for identity) — flagged
+// ukit_subagent_session so the owner-ledger writer and gates can scope their reads.
+describe("real-capture provenance: child payloads carry the child host id only", () => {
+  const LEDGERS = JSON.parse(fs.readFileSync(path.join(repoRoot, "tests", "fixtures", "omp", "observed-ledgers.json"), "utf8"));
+
+  it("a child tool_result payload keys session_id/transcript from the child sessionManager, never the parent or env", async () => {
+    const previousDecoy = process.env.UKIT_DECOY_SESSION_ID;
+    process.env.UKIT_DECOY_SESSION_ID = LEDGERS.ledgers.main.sessionKey; // decoy: must never be read
+    try {
+      const childManager = {
+        getSessionId: () => LEDGERS.ledgers.child.sessionKey,
+        getSessionFile: () => LEDGERS.ledgers.child.transcriptPath,
+        getHeader: () => ({ type: "session", id: LEDGERS.ledgers.child.sessionKey, parentSession: LEDGERS.ledgers.main.transcriptPath }),
+      };
+      const { pi, execCalls } = makeFakePi();
+      await runToolResult(
+        pi,
+        { type: "tool_result", toolName: "bash", toolCallId: "call-child", input: { command: "echo hi" }, content: [{ type: "text", text: "hi" }], isError: false },
+        { projectRoot: "/proj", context: makeContext({ sessionManager: childManager, cwd: "/p" }) },
+      );
+      const payload = JSON.parse(execCalls[0].args[1]);
+      expect(payload.session_id).toBe(LEDGERS.ledgers.child.sessionKey);
+      expect(payload.session_id).not.toBe(LEDGERS.ledgers.main.sessionKey);
+      expect(payload.session_id).not.toBe(process.env.UKIT_DECOY_SESSION_ID);
+      expect(payload.transcript_path).toBe(LEDGERS.ledgers.child.transcriptPath);
+      expect(payload.ukit_subagent_session).toBe(true);
+      expect(payload.ukit_harness).toBe("omp");
+      // per-session ledger files stay distinct (observed on disk in the real run)
+      expect(LEDGERS.ledgers.main.file).not.toBe(LEDGERS.ledgers.child.file);
+    } finally {
+      if (previousDecoy === undefined) delete process.env.UKIT_DECOY_SESSION_ID;
+      else process.env.UKIT_DECOY_SESSION_ID = previousDecoy;
+    }
   });
 });

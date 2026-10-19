@@ -16,6 +16,14 @@ const git = (args, cwd = repoRoot) => spawnSync('git', args, { cwd, encoding: 'u
 const run = (root, extra = []) =>
   spawnSync(process.execPath, [preflight, '--root', root, '--json', ...extra], { encoding: 'utf8', timeout: 90_000 });
 
+const VISIBLE_STATUS = ['status', '--porcelain', '--untracked-files=all'];
+// Paths newly visible in `git status` between two snapshots (sorted).
+const visibleDelta = (before, after) => {
+  const seen = new Set(before.split('\n').filter(Boolean));
+  return after.split('\n').filter((l) => l && !seen.has(l)).map((l) => l.slice(3)).sort();
+};
+const SCAFFOLDS = ['docs/AI_HANDOFF/PLAN.md', 'docs/AI_HANDOFF/SPEC.md'];
+
 let sandbox;
 let wt;
 
@@ -30,6 +38,7 @@ beforeAll(() => {
 
 afterAll(() => {
   git(['worktree', 'remove', '--force', wt]);
+  git(['worktree', 'remove', '--force', path.join(sandbox, 'wt-scaffolds')]);
   fs.rmSync(sandbox, { recursive: true, force: true });
 });
 
@@ -48,8 +57,8 @@ describe('worktree-preflight', () => {
     expect(fs.existsSync(path.join(wt, '.claude/settings.json'))).toBe(false);
   });
 
-  it('bootstraps the worktree, writes only ignored files, and never touches HOME', () => {
-    const before = git(['status', '--porcelain'], wt).stdout;
+  it('bootstraps the worktree, reports only missing handoff scaffolds as visible writes, and never touches HOME', () => {
+    const before = git(VISIBLE_STATUS, wt).stdout;
     const res = run(wt);
     expect(res.status, res.stderr).toBe(0);
     const out = JSON.parse(res.stdout);
@@ -57,8 +66,20 @@ describe('worktree-preflight', () => {
     for (const rel of ['.claude/settings.json', '.claude/ukit/runtime/execution-ledger.mjs', '.ukit/storage/config.json', 'CLAUDE.md']) {
       expect(fs.existsSync(path.join(wt, rel)), rel).toBe(true);
     }
-    // Only gitignored paths were written: tracked/untracked-visible status is unchanged.
-    expect(git(['status', '--porcelain'], wt).stdout).toBe(before);
+    // Only gitignored paths were written, except template-owned scaffolds that this checkout's HEAD
+    // does not track (docs/AI_HANDOFF/PLAN.md, SPEC.md — `docs-ai-handoff`, mergeStrategy skip, are
+    // created when missing; handoff-clear restores them to template, never deletes them). Every such
+    // visible write must be reported truthfully by the preflight and be template-owned: nothing else.
+    const newVisible = visibleDelta(before, git(VISIBLE_STATUS, wt).stdout);
+    expect(out.visibleWrites.slice().sort()).toEqual(newVisible);
+    const missingScaffolds = SCAFFOLDS.filter((rel) => git(['ls-files', '--error-unmatch', '--', rel], wt).status !== 0);
+    expect(newVisible).toEqual(missingScaffolds.slice().sort());
+    for (const rel of newVisible) {
+      expect(fs.readFileSync(path.join(wt, rel), 'utf8')).toBe(
+        fs.readFileSync(path.join(wt, 'template_project', rel), 'utf8'),
+      );
+    }
+    if (newVisible.length > 0) expect(out.warnings.join('\n')).toMatch(/non-ignored file\(s\) missing from this checkout/);
     // install's user-level writes were redirected inside the worktree, not the real HOME.
     expect(out.home.startsWith(wt)).toBe(true);
   });
@@ -113,6 +134,32 @@ describe('worktree-preflight', () => {
     const res = run(primaryCheckout());
     expect(res.status).toBe(2);
     expect(JSON.parse(res.stdout).error).toMatch(/linked worktree/i);
+  });
+});
+
+describe('worktree-preflight — tracked handoff scaffolds', () => {
+  // Regression: the 3.4.47 cycle close removed PLAN.md/SPEC.md from HEAD, so the bootstrap's
+  // "only ignored files" contract broke for a reason unrelated to the preflight. With the scaffolds
+  // tracked the bootstrap must write nothing visible, and report nothing.
+  it('bootstrap writes no visible file and reports no visibleWrites when the scaffolds are tracked', () => {
+    const wt2 = path.join(sandbox, 'wt-scaffolds');
+    expect(git(['worktree', 'add', '--detach', wt2, 'HEAD']).status).toBe(0);
+    fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(wt2, 'node_modules'));
+    for (const rel of SCAFFOLDS) {
+      if (fs.existsSync(path.join(wt2, rel))) continue;
+      fs.copyFileSync(path.join(repoRoot, 'template_project', rel), path.join(wt2, rel));
+      expect(git(['add', '--', rel], wt2).status).toBe(0); // index of the throwaway worktree only
+    }
+    const before = git(VISIBLE_STATUS, wt2).stdout;
+    const res = run(wt2);
+    expect(res.status, res.stderr).toBe(0);
+    const out = JSON.parse(res.stdout);
+    expect(out).toMatchObject({ ok: true, bootstrapped: true, visibleWrites: [] });
+    expect(git(VISIBLE_STATUS, wt2).stdout).toBe(before);
+  });
+
+  it('this checkout keeps the scaffolds the installer would otherwise create (handoff-clear restores, never deletes)', () => {
+    for (const rel of SCAFFOLDS) expect(fs.existsSync(path.join(repoRoot, rel)), rel).toBe(true);
   });
 });
 

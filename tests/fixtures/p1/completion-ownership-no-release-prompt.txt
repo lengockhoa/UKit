@@ -1,0 +1,149 @@
+UKit — P0 Completion Gate Task Ownership & Stop Loop Closure
+
+Context
+
+Two parallel Claude Code sessions have finished their technical work on the same canonical UKit repository.
+
+Verified results:
+
+* OMP lifecycle/routing: 70/70 PASS.
+* Acceptance/handback/verification: 103/103 PASS.
+* Stable package/bridge/worktree/decision gate: 188/188 PASS.
+* Installed mirrors: 292 clean.
+* npm pack dry-run: 3,299,202 packed bytes, 728 files.
+* No live post-fix OMP Full Playbook PASS.
+* No release performed.
+
+The remaining issue is Completion Gate task ownership and Stop lifecycle behavior.
+
+Observed failures:
+
+1. task-b37a8622...: CODE_IMPLEMENTATION, accepted-count=0.
+2. task-84a10881...: CODE_IMPLEMENTATION, accepted-count=0, rejected=ledger-task-ownership-mismatch.
+3. Existing original and post-fix test evidence was available under /tmp/gate9.* and /tmp/final-stable-closure.*.
+4. A cross-session coordination message preceded the task ownership problem.
+5. Stop hook entered BLOCKED/ESCALATED behavior with extensively repeated text.
+6. Loop-breaker eventually released Stop without accepting completion evidence.
+
+Do not assume the cross-session message is the root cause until the actual event and task-boundary code prove it.
+
+Objective
+
+Fix the smallest demonstrable root cause so Completion Gate:
+
+* Recognizes task boundaries correctly.
+* Preserves real task ownership across continuation, compaction, handback and Stop events.
+* Does not mistakenly reinterpret coordination/status messages as new implementation orders.
+* Never accepts foreign-task receipts as evidence for a new implementation task.
+* Does not create a repeated Stop/escalation loop.
+* Preserves all existing safety policies.
+
+Execution
+
+1. Reproduce and trace
+
+Inspect the actual event and identity flow through:
+
+* Task-instance creation and ownership.
+* User prompt classification.
+* Cross-session coordination or injected status messages.
+* Execution ledger.
+* Completion Gate.
+* Stop coordinator.
+* Loop-breaker.
+
+Use existing captured evidence where available.
+
+Construct one deterministic reproduction of the observed ownership mismatch.
+
+Distinguish:
+
+* Legitimate new user request.
+* Continuation of the existing task.
+* Cross-session status notification.
+* Foreign session/task evidence.
+
+Do not guess identity from model-generated prose.
+
+2. Minimal correction
+
+Fix only the component that demonstrably creates the incorrect state transition.
+
+A new explicit implementation request must still require its own write and verification evidence.
+
+A verification-only or status-only event must not be converted into CODE_IMPLEMENTATION merely because it mentions code fixes from another session.
+
+Do not:
+
+* Reassign old receipts to new task IDs.
+* Disable Completion Gate.
+* Treat test output as proof of source edits.
+* Invent implementation or repro evidence.
+* Reset ledgers just to obtain PASS.
+* Relax delegation, review or release policies.
+
+3. Stop-loop behavior
+
+Verify that repeated Stop evaluations with an unchanged blocked state terminate predictably.
+
+Loop-breaker output must be bounded and must not recursively amplify previous escalation text.
+
+A forced or bounded Stop release must report BLOCKED, never PASS.
+
+4. Focused regression tests
+
+Cover at least:
+
+* Cross-session status notification does not silently create a new implementation contract.
+* Real new user task receives a fresh task identity.
+* Same-task continuation retains valid evidence.
+* Foreign-task evidence remains rejected.
+* A real implementation without write evidence still BLOCKS.
+* Verification-only tasks do not require unrelated writes.
+* Stop retries are bounded.
+* Loop-breaker does not amplify its own diagnostics.
+* Existing Claude Code Playbook PASS behavior remains unchanged.
+
+Run the relevant targeted tests with native runner exit status.
+
+Do not launch repeated broad suites.
+
+5. Worktree and packaging integrity
+
+Once the runtime is stable:
+
+* Inspect git status and git ls-files.
+* Identify all newly created runtime files and handoff scaffolds that are still untracked.
+* Verify essential runtime sources will exist in a clean committed checkout.
+* Check mirror parity, git diff --check, docs budgets and targeted package smoke if affected.
+* Preserve the existing stash and unrelated work.
+
+Do not change package size thresholds merely to obtain PASS.
+
+Strict boundaries
+
+* One active coding session; no parallel editors.
+* No paid OMP/Claude live smoke.
+* No GitHub CI.
+* No commit, push, tag, npm publish or release.
+* No destructive cleanup.
+* No arbitrary timeout increases.
+* No repeated Stop/retry attempts to force acceptance.
+* If host limitations prevent reliable attribution, report UNVERIFIED and stop.
+
+Final report
+
+Provide:
+
+1. Root cause, with exact source location and observed evidence.
+2. Before/after reproduction.
+3. Files changed.
+4. Task identity behavior before/after.
+5. Completion Gate PASS/BLOCKED matrix.
+6. Loop-breaker behavior.
+7. Targeted test count and native exit code.
+8. Worktree/untracked runtime inventory.
+9. Remaining OMP capability limitations.
+10. Release readiness verdict.
+
+Stop when this P0 is correctly resolved and verified. Do not expand into another architecture audit.

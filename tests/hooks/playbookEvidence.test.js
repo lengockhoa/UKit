@@ -418,7 +418,7 @@ describe('playbook trace CLI reporting', () => {
     root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-playbook-cli-'));
     fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
     fs.copyFileSync(ledgerScript, path.join(root, 'runtime', 'execution-ledger.mjs'));
-    for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
+    for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
     fs.copyFileSync(lockScript, path.join(root, 'runtime', 'async-lock.mjs'));
     fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });
     fs.writeFileSync(

@@ -152,7 +152,7 @@ describe('C97-004 create→implement through the real Stop gate (transcript bool
 describe('C97-004 create→implement through the real SessionStart resume hook', () => {
   beforeEach(async () => {
     fs.mkdirSync(path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
-    for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'async-lock.mjs']) {
+    for (const name of ['handoff-intent.mjs', 'execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
       fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(sandbox, '.claude', 'ukit', 'runtime', name));
     }
   });

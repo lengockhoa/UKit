@@ -517,6 +517,28 @@ entries:
     validation: [none]
     archive_policy: immutable
     notes: 2026-10-10 orchestration regression test inventory
+  - id: docs-analysis-completion-task-ownership
+    path: docs/analysis/COMPLETION-TASK-OWNERSHIP.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/COMPLETION-TASK-OWNERSHIP.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-19 task boundary reproduction and bounded Stop verification
+  - id: docs-analysis-omp-runtime-closure
+    path: docs/analysis/OMP-RUNTIME-CLOSURE.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/OMP-RUNTIME-CLOSURE.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-19 captured OMP lifecycle closure and offline verification boundaries
   - id: docs-analysis-orchestration-final-verification
     path: docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md
     class: archive

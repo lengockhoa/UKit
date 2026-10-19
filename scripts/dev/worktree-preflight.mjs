@@ -7,6 +7,8 @@
 //   - already bootstrapped            → no-op
 //   - missing prerequisites           → run `ukit install` once, re-check
 //   - not a linked worktree           → refuse (the primary checkout's .claude/ is the maintainer runtime)
+// Install can also create template-owned scaffolds missing from the checkout (docs/AI_HANDOFF/PLAN.md, SPEC.md);
+// those are not gitignored, so they are reported as `visibleWrites` + a warning, never hidden or deleted.
 // `ukit install` writes the install flavour of root CLAUDE.md/AGENTS.md, but those files are
 // gitignored *render outputs* of template_project/instructions (docs:render). The preflight
 // re-renders them when they drift — never a tracked render target, which is only reported.
@@ -57,6 +59,15 @@ function isTracked(root, rel) {
 
 const RENDER_CLI = 'scripts/docs/render-instructions.mjs';
 
+// Visible (non-ignored) paths in `git status`. `ukit install` creates template-owned scaffolds that
+// are missing from the checkout (docs/AI_HANDOFF/PLAN.md, SPEC.md — mergeStrategy skip, handoff-clear
+// restores them to template, never deletes them). They are not gitignored, so a HEAD that lost them
+// turns the bootstrap into a visible write. Report it truthfully instead of hiding or deleting it.
+function visibleStatus(root) {
+  const res = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], { cwd: root, encoding: 'utf8', timeout: GIT_TIMEOUT_MS });
+  return res.status === 0 ? new Set(res.stdout.split('\n').filter(Boolean)) : null;
+}
+
 // → rel paths whose rendered bytes differ from disk (`DRIFT <target>` lines of --check).
 export function renderDrift(root) {
   const res = spawnSync(process.execPath, [path.join(root, RENDER_CLI), '--check'], { cwd: root, encoding: 'utf8', timeout: RENDER_TIMEOUT_MS });
@@ -71,7 +82,7 @@ export function missingPrerequisites(root) {
 
 export function preflight({ root, check = false } = {}) {
   const projectRoot = fs.realpathSync(root);
-  const result = { root: projectRoot, ok: false, bootstrapped: false, missing: [], rendered: [], warnings: [], home: null, error: null };
+  const result = { root: projectRoot, ok: false, bootstrapped: false, missing: [], rendered: [], visibleWrites: [], warnings: [], home: null, error: null };
 
   if (!fs.existsSync(path.join(projectRoot, 'bin/ukit'))) {
     return { ...result, exitCode: 2, error: `not a UKit checkout (no bin/ukit): ${projectRoot}` };
@@ -91,6 +102,7 @@ export function preflight({ root, check = false } = {}) {
     // worktree's ignored .cache/ so a preflight never mutates the real home or leaks from it.
     result.home = path.join(projectRoot, '.cache/worktree-preflight-home');
     fs.mkdirSync(result.home, { recursive: true });
+    const visibleBefore = visibleStatus(projectRoot);
     const install = spawnSync(process.execPath, [path.join(projectRoot, 'bin/ukit'), 'install'], {
       cwd: projectRoot,
       encoding: 'utf8',
@@ -98,6 +110,13 @@ export function preflight({ root, check = false } = {}) {
       timeout: 120_000,
     });
     result.bootstrapped = true;
+    const visibleAfter = visibleStatus(projectRoot);
+    if (visibleBefore && visibleAfter) {
+      result.visibleWrites = [...visibleAfter].filter((l) => !visibleBefore.has(l)).map((l) => l.slice(3));
+      if (result.visibleWrites.length > 0) {
+        result.warnings.push(`ukit install created non-ignored file(s) missing from this checkout: ${result.visibleWrites.join(', ')} — template-owned scaffolds; restore/commit them (not deleted)`);
+      }
+    }
     result.missing = missingPrerequisites(projectRoot);
     if (install.status !== 0 || result.missing.length > 0) {
       const tail = `${install.stdout || ''}${install.stderr || ''}`.trim().split('\n').slice(-5).join('\n');

@@ -62,6 +62,15 @@ async function checkLinkStatus(targetPath, linkTarget) {
 //   Template-filled:                    keys the user does not have take the template value.
 // Gateway-resilience env keys are post-apply managed (applyGatewayResilienceEnv) and are
 // ignored by the drift comparison.
+//
+// One-time defaults migration (orchestrator tier + effort): UKit used to ship `model: "sonnet"`
+// and `effortLevel: "high"`; it now ships `opus` / `medium` (main orchestrator = Tier 3, effort
+// Medium unless the task is high-risk). A key is migrated ONLY when the file is UKit-tracked, the
+// user's value still equals the old shipped default, and the migration has not run before
+// (install.json `settingsDefaultsMigration`) — so a later deliberate choice is never touched
+// again, and settings.local.json / user settings (never edited by UKit) always win at runtime.
+export const SETTINGS_DEFAULTS_MIGRATION_ID = 'orchestrator-opus-medium-v1';
+const LEGACY_SHIPPED_SETTINGS = { model: 'sonnet', effortLevel: 'high' };
 const UKIT_OWNED_TOP_LEVEL_KEYS = new Set(['hooks']);
 const PERMISSION_LIST_KEYS = new Set(['allow', 'deny', 'ask', 'additionalDirectories']);
 const BLOCKED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
@@ -94,7 +103,22 @@ function unionList(templateList, userList) {
   return out;
 }
 
-function mergeSettingsObjects(existing, rendered) {
+// Keys whose old shipped default is still in place and should take the new template value.
+function legacyDefaultKeys(existing, rendered, migrate) {
+  if (!migrate) return [];
+  return Object.keys(LEGACY_SHIPPED_SETTINGS).filter((key) => (
+    existing[key] === LEGACY_SHIPPED_SETTINGS[key] && key in rendered && rendered[key] !== existing[key]
+  ));
+}
+
+export function settingsDefaultsMigrationKeys(existingContent, renderedContent) {
+  const existing = parseSettingsJson(existingContent);
+  const rendered = parseSettingsJson(renderedContent);
+  return existing && rendered ? legacyDefaultKeys(existing, rendered, true) : [];
+}
+
+function mergeSettingsObjects(existing, rendered, { migrateDefaults = false } = {}) {
+  const migrated = new Set(legacyDefaultKeys(existing, rendered, migrateDefaults));
   const merged = {};
   for (const key of Object.keys(rendered)) {
     if (BLOCKED_KEYS.has(key)) continue;
@@ -124,7 +148,7 @@ function mergeSettingsObjects(existing, rendered) {
       // user value has the wrong shape (e.g. permissions: "x") — template shape wins
       merged[key] = templateValue;
     } else {
-      merged[key] = userValue; // user-owned scalar/section (model, effortLevel, …)
+      merged[key] = migrated.has(key) ? templateValue : userValue; // user-owned scalar/section (model, effortLevel, …)
     }
   }
   return merged;
@@ -133,11 +157,11 @@ function mergeSettingsObjects(existing, rendered) {
 // Merge rendered settings.json with the user's existing file per the ownership model above.
 // Returns the merged JSON as a string, or the rendered content unchanged when either side is
 // unparseable (the caller still takes a timestamped backup before writing).
-export function mergeSettingsJson(existingContent, renderedContent) {
+export function mergeSettingsJson(existingContent, renderedContent, options = {}) {
   const existing = parseSettingsJson(existingContent);
   const rendered = parseSettingsJson(renderedContent);
   if (!existing || !rendered) return renderedContent;
-  return `${JSON.stringify(mergeSettingsObjects(existing, rendered), null, 2)}\n`;
+  return `${JSON.stringify(mergeSettingsObjects(existing, rendered, options), null, 2)}\n`;
 }
 
 function withoutGatewayEnv(settings) {
@@ -147,11 +171,11 @@ function withoutGatewayEnv(settings) {
   return { ...settings, env };
 }
 
-function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent) {
+function settingsJsonIgnoresGatewayEnvDiff(existingContent, renderedContent, options = {}) {
   const existing = parseSettingsJson(existingContent);
   const rendered = parseSettingsJson(renderedContent);
   if (!existing || !rendered) return false;
-  const merged = mergeSettingsObjects(existing, rendered);
+  const merged = mergeSettingsObjects(existing, rendered, options);
   return JSON.stringify(canonicalize(withoutGatewayEnv(merged)))
     === JSON.stringify(canonicalize(withoutGatewayEnv(existing)));
 }
@@ -208,7 +232,7 @@ function ukitInstalledText(mergedText, renderedText) {
   }
 }
 
-function resolveFileAction(entry, existingContent, ompOwnership = null) {
+function resolveFileAction(entry, existingContent, ompOwnership = null, settingsMigration = null) {
   const exists = existingContent !== null;
   const binaryEntry = Buffer.isBuffer(entry.renderedContent);
 
@@ -273,9 +297,11 @@ function resolveFileAction(entry, existingContent, ompOwnership = null) {
     // User-owned permission keys (permissions.defaultMode) are excluded from the drift
     // check AND merged back into the content that gets written, so install/update can
     // never flip the user's chosen permission mode.
-    const merged = mergeSettingsJson(existingContent, entry.renderedContent);
-    action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent) ? 'unchanged' : 'update';
-    return { ...entry, renderedContent: merged, exists, action, existingContent };
+    const mergeOptions = { migrateDefaults: settingsMigration?.pending === true };
+    const merged = mergeSettingsJson(existingContent, entry.renderedContent, mergeOptions);
+    action = settingsJsonIgnoresGatewayEnvDiff(existingContent, entry.renderedContent, mergeOptions) ? 'unchanged' : 'update';
+    const migratedKeys = mergeOptions.migrateDefaults ? settingsDefaultsMigrationKeys(existingContent, entry.renderedContent) : [];
+    return { ...entry, renderedContent: merged, exists, action, existingContent, ...(migratedKeys.length ? { settingsDefaultsMigrated: migratedKeys } : {}) };
   } else if (entry.id === 'runtime-config' && typeof existingContent === 'string' && typeof entry.renderedContent === 'string') {
     // U2: .ukit/storage/config.json is user-owned state seeded from the template — merge
     // by ownership instead of overwriting (see runtimeConfigMerge.js).
@@ -332,7 +358,7 @@ async function resolveSkipEntryAction(entry, ompOwnership = null) {
   return resolveFileAction(entry, read.content, ompOwnership);
 }
 
-export async function diffInstallPlan(plan, { ompOwnership = null } = {}) {
+export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigration = null } = {}) {
   // Check all entries in parallel
   const results = await Promise.all(
     plan.entries.map(async (entry) => {
@@ -352,7 +378,7 @@ export async function diffInstallPlan(plan, { ompOwnership = null } = {}) {
       if (read.status === 'unreadable') {
         return conflictResult(entry, read.error);
       }
-      return resolveFileAction(entry, read.status === 'ok' ? read.content : null, ompOwnership);
+      return resolveFileAction(entry, read.status === 'ok' ? read.content : null, ompOwnership, settingsMigration);
     }),
   );
 

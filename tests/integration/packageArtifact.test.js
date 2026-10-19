@@ -62,15 +62,59 @@ function packGlobToRegExp(glob) {
   return new RegExp(`^${out}$`);
 }
 
-function negationPatternsFor(files) {
-  return (files || [])
-    .filter((entry) => entry.startsWith('!'))
-    .map((entry) => entry.slice(1));
-}
-
 function negatedPaths(relativePaths, negationPatterns) {
   const matchers = negationPatterns.map((pattern) => packGlobToRegExp(pattern));
   return relativePaths.filter((filePath) => matchers.some((re) => re.test(filePath)));
+}
+
+// npm `files` negation matching, with LAST-MATCH-WINS ordering applied on top
+// as this repo's pack contract. Empirically (npm 10.9.4 packlist, verified
+// against pack output 2026-10-19): a positive entry re-includes its files even
+// when declared BEFORE the negation, but this contract pins the canonical
+// exclusion-first/reinclusion-after order so the declaration stays unambiguous
+// and a future strict-order packlist cannot silently swallow the runtime file.
+// `**` spans whole path segments (including zero segments), `*` stays within
+// one segment, everything else is literal (packGlobToRegExp below).
+function orderedPackPatternsFor(files) {
+  return (files || []).map((entry) => ({
+    pattern: entry.startsWith('!') ? entry.slice(1) : entry,
+    negated: entry.startsWith('!'),
+  }));
+}
+
+function lastMatchingPackPattern(relativePath, orderedPatterns) {
+  let last = null;
+  for (const entry of orderedPatterns) {
+    if (packGlobToRegExp(entry.pattern).test(relativePath)) {
+      last = entry;
+    }
+  }
+  return last;
+}
+
+// A packed path violates the exclusion contract only when its LAST matching
+// pattern is still a negation; a positive entry after the negation is an
+// intentional reinclusion, governed by APPROVED_PACK_REINCLUSIONS instead.
+function effectivelyExcludedPaths(relativePaths, orderedPatterns) {
+  return relativePaths.filter(
+    (filePath) => lastMatchingPackPattern(filePath, orderedPatterns)?.negated === true,
+  );
+}
+
+// Positive entries that override an earlier negation. Each one is a deliberate
+// runtime re-include and must be individually allowlisted (governance), so a
+// hostile reinclusion cannot ride in behind an approved blanket exclusion.
+function reinclusionPatternsFor(files) {
+  const orderedPatterns = orderedPackPatternsFor(files);
+  const reinclusions = [];
+  orderedPatterns.forEach((entry, index) => {
+    if (entry.negated) return;
+    const overridesNegation = orderedPatterns
+      .slice(0, index)
+      .some((earlier) => earlier.negated && packGlobToRegExp(earlier.pattern).test(entry.pattern));
+    if (overridesNegation) reinclusions.push(entry.pattern);
+  });
+  return reinclusions;
 }
 
 async function getPackedFiles({ dryRun = true, packDestination = null }) {
@@ -418,7 +462,10 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   no safety code removed to fit.
     // 3.4.36: Completion Gate durability (sealed completion, release receipts, wakeup lineage) packed 3,340,384;
     //   raised once to 3,360,000, no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_360_000);
+    // + main-orchestrator ownership (main-tier resolver, OMP session model selection, settings default
+    //   migration, orchestration audit block). Packed 3,360,690 (690 over 3,360,000). Raised once to
+    //   3,390,000 (~29 KB headroom); no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_390_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -574,6 +621,30 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!scripts/audit/decision-coverage.mjs',
     // Offline maintainer transcript analysis; no consumer/runtime imports.
     '!scripts/audit/subagent-cost/**',
+    // Round 5 closure: repo-only perf audit tooling (documented dev-only in .npmignore, no
+    // src/bin/manifests/runtime import; its tests run from the repo checkout).
+    '!scripts/perf/**',
+    // Dev-only benchmark harnesses (decision A/B runs, eval + corpus scripts): nothing
+    // shipped imports them — except decision-runtime-metrics.mjs, which a shipped src
+    // module imports and which is re-included by the ordered entry after this negation
+    // (see APPROVED_PACK_REINCLUSIONS).
+    '!scripts/bench/**',
+  ]);
+
+  // Ordered reinclusions: positive package.json entries declared AFTER a matching
+  // negation. The blanket exclusion is dev-only hygiene, so only files a shipped
+  // runtime module actually imports may override it — every override must be
+  // individually approved here, and a hostile extra reinclusion behind the same
+  // blanket negation fails governance instead of silently shipping.
+  const APPROVED_PACK_REINCLUSIONS = new Set([
+    // src/core/agentRuntime/evaluation.js (G6 gate comparison; imported by
+    // src/core/agentRuntime/promotion.js) does
+    // `import { UNKNOWN } from '../../../scripts/bench/decision-runtime-metrics.mjs'`.
+    // Drop the reinclusion and every published install throws
+    // ERR_MODULE_NOT_FOUND the first time the agent-runtime evaluation gate
+    // loads; reorder it above the negation and the leak check rejects the
+    // declaration order.
+    'scripts/bench/decision-runtime-metrics.mjs',
   ]);
 
   it('includes every non-excluded file from package.json publish directories in npm pack output', async () => {
@@ -583,7 +654,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const packedFiles = new Set(
       (await getPackedFiles({ dryRun: true }))[0].files.map((entry) => entry.path),
     );
-    const negationPatterns = negationPatternsFor(packageJson.files);
+    const orderedPatterns = orderedPackPatternsFor(packageJson.files);
 
     const requiredRootFiles = ['package.json', 'README.md', 'CHANGELOG.md', 'LICENSE'];
     const requiredPublishFiles = [];
@@ -599,9 +670,15 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       }
     }
 
+    // Ordered npm semantics: only files whose LAST matching pattern is a
+    // negation are exempt from shipping. A file re-included by a later positive
+    // entry is REQUIRED here — that is what makes the agent-runtime reinclusion
+    // load-bearing instead of decorative.
     const missing = [...requiredRootFiles, ...requiredPublishFiles]
       .filter((relativePath) => !packedFiles.has(relativePath))
-      .filter((relativePath) => negatedPaths([relativePath], negationPatterns).length === 0)
+      .filter(
+        (relativePath) => effectivelyExcludedPaths([relativePath], orderedPatterns).length === 0,
+      )
       .sort();
 
     expect(missing).toEqual([]);
@@ -614,13 +691,17 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     const packedFiles = (await getPackedFiles({ dryRun: true }))[0].files.map(
       (entry) => entry.path,
     );
-    const negationPatterns = negationPatternsFor(packageJson.files);
+    const orderedPatterns = orderedPackPatternsFor(packageJson.files);
     expect(
-      negationPatterns.length,
+      orderedPatterns.filter((entry) => entry.negated).length,
       'no !-negations declared in package.json files — the negative-completeness check is vacuous',
     ).toBeGreaterThan(0);
 
-    expect(negatedPaths(packedFiles, negationPatterns)).toEqual([]);
+    // Ordered npm semantics: a packed file violates the contract only when its
+    // last matching pattern is still a negation. A file deliberately
+    // re-included by a later positive entry is governed by the
+    // APPROVED_PACK_REINCLUSIONS governance check below instead.
+    expect(effectivelyExcludedPaths(packedFiles, orderedPatterns)).toEqual([]);
   });
 
   it('allowlists every package.json pack exclusion (governance)', async () => {
@@ -633,6 +714,36 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       unapproved,
       'unapproved pack exclusions — review them and add to APPROVED_PACK_EXCLUSIONS before shipping',
     ).toEqual([]);
+  });
+
+  it('allowlists every ordered reinclusion overriding a pack exclusion (governance)', async () => {
+    const packageJson = JSON.parse(
+      await fs.readFile(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+    );
+    const reinclusions = reinclusionPatternsFor(packageJson.files);
+    const unapproved = reinclusions.filter((entry) => !APPROVED_PACK_REINCLUSIONS.has(entry));
+    expect(
+      unapproved,
+      'unapproved ordered reinclusions — a positive files entry overriding a negation must be added to APPROVED_PACK_REINCLUSIONS with a runtime-import justification before shipping',
+    ).toEqual([]);
+  });
+
+  // G6 runtime lane: shipped src code imports exactly one scripts/bench module.
+  // Only a real pack proves the reinclusion survived — dropping the line from
+  // package.json silently breaks every published install's agent-runtime
+  // evaluation gate. (Declaring the entry above the negation would still pack
+  // on npm 10.9.4, but is rejected by the leak check's pinned ordering.)
+  it('ships the ordered reinclusion imported by the agent-runtime evaluation gate', async () => {
+    const packedFiles = new Set(
+      (await getPackedFiles({ dryRun: true }))[0].files.map((entry) => entry.path),
+    );
+
+    expect(packedFiles.has('src/core/agentRuntime/evaluation.js')).toBe(true);
+    expect(packedFiles.has('scripts/bench/decision-runtime-metrics.mjs')).toBe(true);
+    const artifactRoot = await preparePackedArtifact();
+    // Membership alone cannot prove the runtime dependency graph loads from the artifact.
+    await execFileAsync(process.execPath, ['--input-type=module', '-e',
+      "await import('./src/core/agentRuntime/evaluation.js');"], { cwd: artifactRoot });
   });
 
   describe('pack exclusion contract regression (MB-1)', () => {
@@ -695,6 +806,85 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       expect(negatedPaths(['template_project/a/b/.smbdeleteABC'], pattern).length).toBe(1);
       expect(negatedPaths(['template_project/.smbdeleteA'], pattern).length).toBe(1);
       expect(negatedPaths(['template_project/.claude/x'], pattern).length).toBe(0);
+    });
+  });
+
+  // Ordered reinclusion contract (G6 runtime lane): this repo requires the LAST
+  // matching pattern to win (stricter than npm 10.9.4), so the runtime reinclusion
+  // of scripts/bench/decision-runtime-metrics.mjs behind !scripts/bench/** is
+  // intentional and effective — while any OTHER file re-included behind the same
+  // blanket negation must stay governed.
+  describe('ordered reinclusion contract (G6 runtime lane)', () => {
+    const orderedReinclusion = [
+      { pattern: 'scripts/bench/**', negated: true },
+      { pattern: 'scripts/bench/decision-runtime-metrics.mjs', negated: false },
+    ];
+    const invertedOrder = [
+      { pattern: 'scripts/bench/decision-runtime-metrics.mjs', negated: false },
+      { pattern: 'scripts/bench/**', negated: true },
+    ];
+
+    it('a reincluded runtime file is not treated as an exclusion leak', () => {
+      expect(
+        effectivelyExcludedPaths(['scripts/bench/decision-runtime-metrics.mjs'], orderedReinclusion),
+      ).toEqual([]);
+    });
+
+    it('contract pins the order: a negation after the reinclusion marks the runtime file excluded', () => {
+      // npm 10.9.4 packs the file either way; the contract deliberately does
+      // not — the reinclusion must stay declared AFTER the blanket negation.
+      expect(
+        effectivelyExcludedPaths(['scripts/bench/decision-runtime-metrics.mjs'], invertedOrder),
+      ).toEqual(['scripts/bench/decision-runtime-metrics.mjs']);
+    });
+
+    it('sibling bench files stay excluded under the blanket negation', () => {
+      expect(
+        effectivelyExcludedPaths(
+          [
+            'scripts/bench/decision-runtime-baseline.mjs',
+            'scripts/bench/decision-runtime-variant.mjs',
+          ],
+          orderedReinclusion,
+        ),
+      ).toEqual([
+        'scripts/bench/decision-runtime-baseline.mjs',
+        'scripts/bench/decision-runtime-variant.mjs',
+      ]);
+    });
+
+    it('only positive entries overriding an earlier negation count as reinclusions', () => {
+      expect(
+        reinclusionPatternsFor([
+          'src/',
+          '!scripts/bench/**',
+          'scripts/bench/decision-runtime-metrics.mjs',
+        ]),
+      ).toEqual(['scripts/bench/decision-runtime-metrics.mjs']);
+      // ordinary publish directories declared after a negation are not reinclusions
+      expect(
+        reinclusionPatternsFor(['!scripts/audit/subagent-cost/**', 'template_project/']),
+      ).toEqual([]);
+    });
+
+    it('a hostile reinclusion behind the approved bench exclusion fails governance', () => {
+      const hostile = reinclusionPatternsFor([
+        '!scripts/bench/**',
+        'scripts/bench/decision-runtime-metrics.mjs',
+        'scripts/bench/decision-runtime-variant.mjs',
+      ]).filter((entry) => !APPROVED_PACK_REINCLUSIONS.has(entry));
+      expect(hostile).toEqual(['scripts/bench/decision-runtime-variant.mjs']);
+    });
+
+    it('runtime absence: a required reincluded file missing from the pack is flagged', () => {
+      // mirrors the completeness filter: a reincluded file is REQUIRED to ship,
+      // never silently skipped as "excluded"
+      const packed = new Set(['bin/ukit']);
+      const required = ['bin/ukit', 'scripts/bench/decision-runtime-metrics.mjs'];
+      const missing = required.filter(
+        (p) => !packed.has(p) && effectivelyExcludedPaths([p], orderedReinclusion).length === 0,
+      );
+      expect(missing).toEqual(['scripts/bench/decision-runtime-metrics.mjs']);
     });
   });
 

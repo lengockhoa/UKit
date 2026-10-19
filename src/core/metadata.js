@@ -69,6 +69,7 @@ export async function writeInstallMetadata({
   managedRelativePaths = null,
   retainedManagedRelativePaths = [],
   ompConfigOwnership = null,
+  settingsDefaultsMigration = null,
   lockStaleMs,
   lockMaxWaitMs,
 }) {
@@ -138,6 +139,9 @@ export async function writeInstallMetadata({
     // before) — lets uninstall revert only UKit's changes. Kept across runs.
     const ownership = ompConfigOwnership ?? (previousData?.tool === 'ukit' ? previousData.ompConfigOwnership : null);
     if (ownership) metadata.ompConfigOwnership = ownership;
+    // One-time .claude/settings.json defaults migration marker (see diffPlan.js). Kept across runs.
+    const migrationMarker = settingsDefaultsMigration ?? (previousData?.tool === 'ukit' ? previousData.settingsDefaultsMigration : null);
+    if (migrationMarker) metadata.settingsDefaultsMigration = migrationMarker;
 
     await ensureDir(path.dirname(installMetaPath));
     await writeJson(installMetaPath, metadata);

@@ -1,0 +1,145 @@
+UKit — Round 3: Runtime Closure & Playbook Execution Verification
+
+Objective
+
+Verify the recently implemented 3-tier orchestration and adaptive effort changes. Focus on actual playbook execution, not feature inventory.
+
+READ-ONLY investigation. Do not modify code, config, docs, tests, settings, hooks or task ledgers manually. No commit, release, publish, CI, paid model calls or automatic environment changes.
+
+Do not repeat previous audits.
+
+A. Worktree integrity — FIRST
+
+Before any test:
+
+* Inspect current git status, diff, untracked files and stash list.
+* Confirm the previous git stash -u did not lose or leave behind project changes.
+* Confirm all reported source and test changes are present.
+* Identify any unintended changes to settings, WORKLOG, test thresholds or generated files.
+* Check whether the package-size limit increase preserves its original quality constraint.
+* Do not auto-pop stashes, reset, clean or overwrite files.
+
+B. Three-tier runtime verification
+
+Using existing code and bounded mock/no-network tests, verify:
+
+1. Claude Code main = Tier 3; coding worker = Tier 2; small chores = Tier 1.
+2. OMP main = slow; coding worker = default; small chores = smol.
+3. Model aliases resolve to intended logical tiers, without mistaking authorized gateway mapping for an error.
+4. Existing explicit user model overrides are preserved.
+5. High-risk coding does not accidentally make a Tier 3 orchestrator become an implementation worker.
+6. Resume, fallback and compaction preserve role ownership or explicitly report unsupported behavior.
+
+Distinguish configured, resolved, requested and observed values. Do not claim real-provider verification from mocks.
+
+C. Adaptive effort — important
+
+Resolve the discrepancy:
+
+Previous audit: task.enableEffort=true in OMP global effective settings.
+
+Recent implementation report: per-task OMP effort was deferred because it requires that setting.
+
+Inspect the real merged config and implementation path.
+
+Determine exactly whether per-task effort can be applied today without introducing new settings.
+
+Model tier and reasoning effort must remain independent.
+
+Required policy:
+
+* Normal playbook step → Medium.
+* Complex/high-risk step → High when supported.
+* Small chores → Low when appropriate and supported.
+* A difficult step must not automatically promote the entire playbook to High.
+* Effort should be stable within a step/epoch.
+* Existing verified failure evidence can justify escalation.
+* Continuation prompts inherit the active playbook context.
+
+Report actual host limitations instead of implementing workarounds.
+
+D. Playbook execution proof — HIGHEST PRIORITY
+
+Choose three representative existing playbooks:
+
+* Small/local task.
+* Standard coding task.
+* Multi-step, high-risk or multi-module task.
+
+For each, trace a complete hypothetical execution using existing playbook definitions and local runtime/mock evidence.
+
+Verify:
+
+* Required playbook steps.
+* Dependencies and execution order.
+* Step-specific model tier and effort.
+* Whether delegation is required or optional.
+* Acceptance criteria and evidence for every required step.
+* Worker result handback.
+* Integration of multiple worker results.
+* Verification AFTER integration.
+* Independent reviewer decision and trigger.
+* Final acceptance only when the entire playbook is satisfied.
+
+A worker PASS does not imply integration PASS.
+
+Mark every stage IMPLEMENTED, MOCK-VERIFIED, ADVISORY, MISSING or UNKNOWN.
+
+If playbook completeness is not verified, explicitly say so.
+
+E. Historical-log optimization feasibility
+
+Inspect only a bounded representative sample of completed execution records, not all transcripts.
+
+Determine whether UKit already has enough data to measure:
+
+* Number of workers per task.
+* Sequential versus parallel execution.
+* Delegation overhead.
+* Context duplication.
+* Worker retries.
+* Integration failures.
+* Independent review findings.
+* Tokens per verified completed task.
+* Requested and effective effort.
+
+Do not invent optimal concurrency numbers.
+
+Propose how UKit could learn to choose worker count dynamically using its existing playbook and telemetry infrastructure.
+
+Quality and playbook completeness must remain hard constraints.
+
+F. Completion Gate and evidence ownership
+
+Verify that correcting a stale route does not create a new task instance which loses valid mutation/verification evidence.
+
+Examine the recent case where a WORKLOG edit was used to obtain a write receipt.
+
+Distinguish valid implementation evidence from incidental documentation edits.
+
+Do not weaken any gate or fabricate evidence.
+
+G. Verification
+
+Use targeted, bounded, local commands. No piped tests unless the test runner’s actual exit code is preserved.
+
+Do not run release:verify, full CI or broad recursive test suites.
+
+Preserve baseline failures as separate findings.
+
+Final report
+
+Provide only:
+
+1. Confirmed fixes versus still-unverified fixes.
+2. Playbook end-to-end compliance matrix.
+3. Effort-binding and tier-independence verdict.
+4. Worktree/stash integrity verdict.
+5. Main blockers ranked P0/P1/P2.
+6. The smallest safe next implementation changes.
+7. Existing UKit components to reuse.
+8. Evidence needed to measure dynamic worker count and savings.
+
+No speculative redesign. No new configuration framework.
+
+Stop after the evidence-backed report.

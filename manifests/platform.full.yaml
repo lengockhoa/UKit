@@ -1222,6 +1222,7 @@ items:
       - hook-auto-allow-bash
       - hook-block-dangerous
       - hook-handoff-model-guard
+      - hook-delegation-gate-module
       - hook-auto-prune-bash
       - hook-project-important
     # Env block is post-merged by applyGatewayResilienceEnv (TASK-011) to add managed
@@ -1422,6 +1423,20 @@ items:
     packs:
       - core
 
+  # P0 delegation enforcement: in-proc PreToolUse chain step (Edit|Write, MultiEdit, Bash). Claude Code
+  # only (agent_id main/worker identity); reads route state + ledger from ukit-runtime-scripts.
+  - id: hook-delegation-gate-module
+    type: hook
+    sourceTemplate: .claude/hooks/delegation-gate.mjs
+    targetPath: .claude/hooks/delegation-gate.mjs
+    requires:
+      - ukit-runtime-scripts
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: hook-handoff-model-guard
     type: hook
     sourceTemplate: .claude/hooks/handoff-model-guard.sh
@@ -1442,6 +1457,7 @@ items:
       - ukit-runtime-scripts
       - ukit-index-route-resolver-script
       - ukit-index-tier-selection-script
+      - ukit-index-tier-lane-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1865,6 +1881,16 @@ items:
     packs:
       - core
 
+  - id: ukit-index-tier-lane-script
+    type: config
+    sourceTemplate: .claude/ukit/index/tier-lane.mjs
+    targetPath: .claude/ukit/index/tier-lane.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-session-history-extractor-script
     type: config
     sourceTemplate: .claude/ukit/index/session-history-extractor.mjs
@@ -2012,6 +2038,7 @@ items:
       - ukit-index-session-history-extractor-script
       - ukit-index-fix-loop-escalation-script
       - ukit-index-tier-selection-script
+      - ukit-index-tier-lane-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true

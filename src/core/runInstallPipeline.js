@@ -7,7 +7,7 @@ import { detectProjectContext } from '../context/detectProjectContext.js';
 import { detectProviders } from '../context/detectProviders.js';
 import { buildTemplateVariables } from '../render/buildVariables.js';
 import { buildInstallPlan } from './buildPlan.js';
-import { diffInstallPlan } from './diffPlan.js';
+import { diffInstallPlan, SETTINGS_DEFAULTS_MIGRATION_ID } from './diffPlan.js';
 import { applyDiffResults, pruneOldBackups } from './applyPlan.js';
 import { summarizeDiff, toDiffRows } from './report.js';
 import { writeInstallMetadata, writeCliLocator, readInstallMetadata } from './metadata.js';
@@ -439,7 +439,10 @@ export async function runInstallPipeline({
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.omp/config.yml');
   const ompOwnership = installMetaData?.ompConfigOwnership
     ?? (trackedOmpConfig ? { originalText: null, installedText: 'compaction:\n  thresholdTokens: 350000\n' } : null);
-  const diffResults = await diffInstallPlan(plan, { ompOwnership });
+  const trackedSettings = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
+    .some((e) => (typeof e === 'string' ? e : e?.p) === '.claude/settings.json');
+  const settingsMigration = { pending: trackedSettings && !installMetaData?.settingsDefaultsMigration };
+  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration });
   const plannedSummary = summarizeDiff(diffResults);
 
   if (!dryRun) {
@@ -461,6 +464,19 @@ export async function runInstallPipeline({
       if (entry.action === 'create' || entry.action === 'update' || entry.action === 'unchanged') {
         const written = writes.some((w) => w.targetPath === entry.targetPath);
         if (written || entry.action === 'unchanged') ompConfigOwnership = entry.ompOwnership;
+      }
+    }
+
+    // One-time settings.json defaults migration: report it explicitly (never silent) and mark it
+    // done once the settings entry was processed, so later user edits are never migrated again.
+    let settingsDefaultsMigration = null;
+    for (const entry of diffResults) {
+      if (!/(^|[\\/])\.claude[\\/]settings\.json$/.test(String(entry.targetPath))) continue;
+      if (!['create', 'update', 'unchanged'].includes(entry.action)) continue;
+      if (entry.action !== 'unchanged' && !writes.some((w) => w.targetPath === entry.targetPath)) continue;
+      settingsDefaultsMigration = SETTINGS_DEFAULTS_MIGRATION_ID;
+      if (entry.settingsDefaultsMigrated?.length) {
+        console.log(`[UKit] .claude/settings.json: migrated old default ${entry.settingsDefaultsMigrated.join(' + ')} to model "opus" (main orchestrator) / effortLevel "medium"; previous file backed up. To pin your own, set it in .claude/settings.local.json (UKit never edits it).`);
       }
     }
 
@@ -546,6 +562,7 @@ export async function runInstallPipeline({
       managedRelativePaths: [...trackedManagedRelativePaths],
       retainedManagedRelativePaths,
       ompConfigOwnership,
+      settingsDefaultsMigration,
     });
 
     // 3.3.0: hooks spawn the CLI (episodes, self-improve) from a GUI-launched

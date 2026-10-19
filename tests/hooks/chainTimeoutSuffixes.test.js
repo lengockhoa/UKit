@@ -25,6 +25,7 @@ const SCRIPT_TIMEOUTS = {
   'reset-compact-pressure.sh': 12,
   'vision-router.sh': 12,
   'context-window-guard.sh': 10,
+  'delegation-gate.mjs': 10, // in-proc Claude Code-only delegation gate (3 PreToolUse chains)
 };
 const DEFAULT_TIMEOUT = 8; // all other scripts keep their original 8s
 

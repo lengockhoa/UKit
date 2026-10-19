@@ -407,6 +407,45 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     return tierSelectionModule;
   }
 
+  // Tier lane: who performs the edit for the routed task (worker hand-off vs inline) for the MAIN
+  // session's tier. Same lazy pattern; a missing module degrades to no tier lane (legacy behavior).
+  let tierLaneModule = null;
+  let tierLaneLoadAttempted = false;
+  async function loadTierLane() {
+    if (!tierLaneLoadAttempted) {
+      tierLaneLoadAttempted = true;
+      try {
+        const modulePath = path.join(projectRoot, '.claude', 'ukit', 'index', 'tier-lane.mjs');
+        if (await pathExists(modulePath)) {
+          tierLaneModule = await import(pathToFileURL(modulePath).href);
+        }
+      } catch {
+        tierLaneModule = null;
+      }
+    }
+    return tierLaneModule;
+  }
+  // The persisted `tierLane` is what the Stop-side playbook acceptance reads (delegationRequired);
+  // the printed lines are what tell the model to dispatch the worker and tag its prompt.
+  function writeTierLaneLines(summary, taskId) {
+    const lane = summary?.tierLane;
+    if (!lane?.instruction) {
+      return;
+    }
+    process.stdout.write(`[ukit-skill-router] Tier lane: ${lane.instruction}\n`);
+    if (lane.delegationRequired === true && taskId) {
+      process.stdout.write(`[ukit-skill-router] Handback: start each worker prompt with "[ukit-task ${taskId}]" so its result binds to this task\n`);
+      const hostHarness = process.env.UKIT_HARNESS || 'claude-code';
+      if (summary.playbookId === 'feature-implementation' && hostHarness !== 'claude-code') {
+        // omp/codex expose no agent identity to hooks: the gate cannot refuse orchestrator writes there,
+        // so say what is actually enforced instead of promising a refusal.
+        process.stdout.write('[ukit-skill-router] Delegation required: dispatch the worker; do not implement inline. This host gives hooks no worker identity, so orchestrator writes are NOT refused and worker attribution is reported UNVERIFIED (never a full PASS). Verify with a bare runner command (no pipe/tail/grep) and read its exit status.\n');
+      } else if (summary.playbookId === 'feature-implementation') {
+        process.stdout.write('[ukit-skill-router] Delegation gate: source/test writes from this orchestrator (Edit/Write/Bash heredoc) are refused until a native Tier 2 worker has handed back; repeated attempts end the run BLOCKED. Verify with a bare runner command (no pipe/tail/grep) and read its exit status.\n');
+      }
+    }
+  }
+
   // BL-013: session-history extractor — same lazy pathToFileURL pattern as the
   // shared resolver. Async extraction (fsp tail read ≤16KiB) so a stalled mount
   // never parks the event loop under the armed deadline (BUG-C21-04 posture);
@@ -620,6 +659,27 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     }
   }
 
+  // A PreToolUse/continuation pass routes from the tool call alone (no prompt text), so the playbook
+  // the originating prompt selected resolves to null and would erase the task's playbook + delegation
+  // requirement from state — leaving the acceptance NOT_APPLICABLE. Within the SAME task instance the
+  // playbook is task-owned: carry it (and its tier lane) forward; never across task instances.
+  function inheritTaskPlaybook(routeSummary, previousState, taskId) {
+    const prev = previousState?.routeSummary;
+    if (!routeSummary || !prev?.playbookId) return;
+    if (!taskId || previousState.taskInstanceId !== taskId) return;
+    if (!routeSummary.playbookId) {
+      for (const key of ['playbookId', 'workGroup', 'playbookReason', 'playbookLoad', 'path', 'fastPathKind']) {
+        if (prev[key] !== undefined && prev[key] !== null) routeSummary[key] = prev[key];
+      }
+    }
+    // The delegation demand is task-owned too: a later per-tool route (e.g. a docs Edit) derives its own
+    // lane from its own contract, and must not erase the demand the feature prompt established.
+    if (routeSummary.playbookId === prev.playbookId && prev.tierLane?.delegationRequired === true
+        && routeSummary.tierLane?.delegationRequired !== true) {
+      routeSummary.tierLane = prev.tierLane;
+    }
+  }
+
   async function existsSkill(projectRoot, relativePath) {
     return pathExists(path.join(projectRoot, relativePath));
   }
@@ -750,7 +810,7 @@ setTimeout(() => process.exit(0), HOOK_DEADLINE_MS).unref();
     }
 
     if (concreteTask) {
-      if (/\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|timeout)\b/.test(lower)) {
+      if (/\b(bug|debug|error|crash|broken|failing|stack trace|triage|fix|timeout)\b/.test(lower.replace(/\b(?:throw|raise|emit|reject|return|log|show|surface)(?:s|es|ing)?\s+(?:an?\s+|the\s+)?(?:[a-z-]+\s+){0,2}[a-z]*(?:error|exception)s?\b/g, ' '))) {
         return 'debug-specific';
       }
       if (/\b(review|audit|diff|pr feedback|code review|kiem tra|soat)\b/.test(raw)) {
@@ -1828,10 +1888,32 @@ function neutralizeNonOrders(text) {
     .replace(/"[^"\n]*\s[^"\n]*"|`[^`\n]*\s[^`\n]*`|\u201c[^\u201d\n]*\u201d/g, ' ')
     .replace(/\b(?:neu\s+(?:phai|can|thieu|khong du|bang chung chua du)|if\s+(?:needed|necessary|required|evidence is insufficient))\b[^.;\n]*/g, ' ')
     .replace(/[^.;\n]*\b(?:nao|gi|sao|the nao|bao nhieu)\b[^.;\n]*\?/g, ' ')
-    .replace(/\bchinh\s+xac\b|\b(?:phuong an|cach|de xuat|ban)\s+(?:sua|fix)\b/g, ' ')
+    .replace(/\bchinh\s+(?:xac|sach)\b|\b(?:phuong an|cach|de xuat|ban)\s+(?:sua|fix)\b|\b(?:diem|cho|muc|phan)\s+(?:phai|can|nen)\s+(?:sua|fix)\b/g, ' ')
     .replace(/\bwrite\s*\/\s*verification\b|\bverification\s*\/\s*write\b|\bwrite\s+(?:or|and)\s+verification\b/g, ' ')
     .replace(/\b(?:state|status)\s+changes?\b/g, ' ')
     .replace(/\b(?:proposed|suggested|recommended|minimal|each|the|an?|any|that|this|no|which|exact|smallest|possible)\s+fix(?:es)?\b/g, ' ');
+}
+
+const ORDER_VERBS = 'implement|fix|apply|refactor|modify|edit|write|update|add|create|build|install|deploy|redeploy|restart|push|commit|rename|remove|delete|replace|change|sua|viet|chinh|them|tao|xoa|enable|disable|set|toggle|configure|migrate|upgrade|publish|release|trien khai|khoi dong lai|(?:run|execute)\\s+(?:git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)|(?:npm|yarn)\\s+publish)|git\\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)';
+const IMPERATIVE_ORDER = new RegExp(`^(?:[-*+\\u2022>\\d.)\\s]*)(?:(?:please|hay|vui long|now|also|first|then)\\s+)*(?:${ORDER_VERBS})\\b\\s+\\S`);
+const MODAL_ORDER = new RegExp(`\\b(?:please|hay|vui long|need to|needs to|must|should|want(?:\\s+you)? to|toi muon|can phai|yeu cau)\\s+(?:[\\w-]+\\s+){0,2}(?:${ORDER_VERBS})\\b`);
+function hasExplicitOrder(clauses) {
+  return clauses.some((clause) => IMPERATIVE_ORDER.test(clause) || MODAL_ORDER.test(clause));
+}
+// Verification-only request. Root cause of a false `write-evidence` block on a "verify / re-run /
+// confirm" prompt: the vocabulary scans counted nouns and compounds ("coordinator fix", "re-run",
+// "template/install", "source change") as mutation orders. Order is structural: a request whose
+// command-position verbs are verification verbs, with no explicit order (hasExplicitOrder) and no
+// change-leading clause, orders no change - it owes verification evidence, not a write.
+const VERIFY_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then)\s+)*(?:verify|re-?run|confirm|validate|double-?check)\b/;
+const CHANGE_LEAD = /^(?:[-*+•>\d.)\s]*)(?:(?:please|hay|vui long|now|also|first|then)\s+)*(?:make|rebuild|redo|rewrite|restore|revert|correct|clean|patch|resolve|ensure|run(?!(?=[^.]*\b(?:tests?|suite|gate|checks?|lint|typecheck|pilot|smoke|e2e|verif\w*|vitest|jest|audit)\b)))\b/;
+function isVerificationOnlyRequest(promptText) {
+  const plain = String(promptText ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase()
+    .replace(/```[\s\S]*?```/g, ' ').replace(/^[ \t]*>.*$/gm, ' ');
+  const clauses = neutralizeNonOrders(plain).split(/\s*(?:[;\n,]|\.(?:\s+|$)|\band\b|\bthen\b|\bva\b)\s*/)
+    .map((clause) => clause.split(/\bwithout\b/)[0]);
+  return clauses.some((clause) => VERIFY_LEAD.test(clause)) && !hasExplicitOrder(clauses)
+    && !clauses.some((clause) => CHANGE_LEAD.test(clause));
 }
 
 function classifyTaskSemantics({ promptText = '', targetFile = '' } = {}) {
@@ -1862,10 +1944,15 @@ function classifyTaskSemantics({ promptText = '', targetFile = '' } = {}) {
   // runtime are separate domains with separate proof; a prompt naming both stays a coding
   // task rather than being half-verified. A code-change verb anywhere keeps write evidence.
   const gitOperation = actionable.some((clause) => /\bgit\s+(?:push|clean|commit|reset|rebase|merge|tag|stash|checkout|restore|cherry-pick)\b|\bpush\s+(?:to\s+)?origin\b/.test(clause));
-  const runtimeOperation = actionable.some((clause) => /\b(?:restart|redeploy|deploy|khoi dong lai|trien khai)\b/.test(clause)
+  // 'trien khai' is Vietnamese for both "deploy" and "implement": it orders a runtime operation only
+  // when it names a runtime target; bare it describes work ("Tier 3 truc tiep trien khai thay Tier 2").
+  // "restart"/"deploy" after a noun modifier ("process restart", "after redeploy") is a scenario, not an order.
+  const runtimeOperation = actionable.some((clause) => /(?<!\b(?:process|crash|hard|soft|graceful|after|upon|during|across|following)\s)\b(?:restart|redeploy|deploy|khoi dong lai|trien khai\s+(?:len\s+)?(?:service|server|production|prod|staging|dich vu|may chu|moi truong))\b/.test(clause)
     && !/\.[cm]?[jt]sx?\b/.test(clause) && !/\bgit\b/.test(clause));
   const nativeDomain = cronOperation ? 'scheduled-job' : gitOperation !== runtimeOperation ? (gitOperation ? 'git-integrity' : 'service-runtime') : null;
   const operation = Boolean(nativeDomain);
+  // A verification-only request orders no change; a concrete operation order (cancel/restart/push) stays operational.
+  if (!releasePolicy && !operation && isVerificationOnlyRequest(promptText)) return { taskKind: 'READ_ONLY', verificationOnly: true };
   // A config MENTION is not a config change: the same clause needs a mutation verb, and a
   // request that also changes source/code is a coding task (config is part of its tests/fixtures).
   const config = !sourceOrder && actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh)\b/.test(clause)
@@ -1895,7 +1982,7 @@ function applyTaskSemantics(contract, semantic) {
     completionEvidence: semantic.taskKind === 'DOCUMENTATION_OUTPUT' ? ['report-artifact'] : operationOnly ? ['operation-verification']
       : semantic.taskKind === 'MIXED' ? [...new Set([...evidence, 'write-evidence', 'operation-verification'])]
         : semantic.taskKind === 'READ_ONLY' && semantic.statusReport ? []
-        : semantic.taskKind === 'READ_ONLY' ? (evidence.length === 1 && evidence[0] === 'verification-evidence' ? evidence : ['impact-evidence']) : evidence };
+        : semantic.taskKind === 'READ_ONLY' ? (semantic.verificationOnly || (evidence.length === 1 && evidence[0] === 'verification-evidence') ? ['verification-evidence'] : ['impact-evidence']) : evidence };
 }
 
   function buildRouteSummary({
@@ -2002,7 +2089,7 @@ function applyTaskSemantics(contract, semantic) {
     const buildSignal = /\b(build|create|add|implement|feature)\b/.test(raw);
     const debugSignal = intentMode === 'debug-specific' || /\b(root cause|debug|triage|flaky|investigate|why)\b/.test(raw);
     const reviewSignal = intentMode === 'review-specific' || /\b(review|audit|verify|release readiness)\b/.test(raw);
-    const failureSignal = /\b(failing|failed|broken|error|crash|timeout|undefined|exception|eacces|trace)\b/.test(raw);
+    const failureSignal = /\b(failing|failed|broken|error|crash|timeout|undefined|exception|eacces|trace)\b/.test(raw.replace(/\b(?:throw|raise|emit|reject|return|log|show|surface)(?:s|es|ing)?\s+(?:an?\s+|the\s+)?(?:[a-z-]+\s+){0,2}[a-z]*(?:error|exception)s?\b/g, ' '));
     const impactSignal = /\b(map impact|impact|blast radius|all affected|across (?:runtime|templates|helpers|adapters|mirrors)|affected adapters|affected mirrors|inspect impact)\b/.test(raw);
     const boundedEditSignal = /\b(one[- ]line|small|tiny|single|local|guard|log line|loading message|label)\b/.test(raw);
     const implementSignal = /\b(implement|apply|update|modify|add|create|ship|deliver|fix)\b/.test(raw)
@@ -2294,6 +2381,7 @@ function applyTaskSemantics(contract, semantic) {
       .replace(/\u0111/g, 'd');
     const trimmed = folded.trim();
     if (!trimmed) return false;
+    if (!String(commandText ?? '').trim() && classifyTaskSemantics({ promptText }).verificationOnly === true) return false;
     // C85-019c: clause strips must stop BEFORE a conjunction-joined imperative
     // — "giữ nguyên header và sửa lỗi login" keeps 'và sửa lỗi' as a surviving
     // order; an unbounded [^.,;\n]* swallows it and the order escapes the gate.
@@ -3218,6 +3306,9 @@ function applyTaskSemantics(contract, semantic) {
       // no-map routes keep the pre-BL-019 compact shape (identical to
       // route-task.mjs compactRouteSummary).
       ...(routeSummary.measuredTier != null ? { measuredTier: routeSummary.measuredTier } : {}),
+      // The tier lane survives compaction: the Stop-side playbook acceptance reads
+      // tierLane.delegationRequired off the persisted state (identical to route-task.mjs).
+      ...(routeSummary.tierLane ? { tierLane: routeSummary.tierLane } : {}),
       ...(routeSummary.routeVersion !== undefined
         ? {
             routeVersion: routeSummary.routeVersion,
@@ -3296,6 +3387,22 @@ function applyTaskSemantics(contract, semantic) {
       // BL-013: bounded history counters on the audit row — identical to the
       // helper's buildRouteAuditEntry emission.
       historySignals: routeSummary.historySignals ?? null,
+      // Orchestration telemetry — identical to the helper's buildOrchestrationAudit: requested
+      // lane/effort next to host evidence; effective model is never inferred (UNKNOWN).
+      orchestration: routeSummary?.tierLane && typeof routeSummary.tierLane === 'object'
+        ? {
+            mainTier: routeSummary.tierLane.mainTier ?? null,
+            mainTierSource: routeSummary.tierLane.mainTierSource ?? null,
+            requestedTier: routeSummary.tierLane.tier ?? null,
+            lane: routeSummary.tierLane.instruction
+              ? (routeSummary.tierLane.mainTier === 'smart' ? 'dispatch-worker' : 'handoff')
+              : 'inline',
+            requestedEffort: routeSummary.tierLane.effort ?? null,
+            effortBinding: routeSummary.tierLane.effortBinding ?? null,
+            effectiveEffort: process.env.CLAUDE_EFFORT || 'UNKNOWN',
+            effectiveModel: 'UNKNOWN',
+          }
+        : null,
     };
   }
 
@@ -3849,6 +3956,7 @@ function applyTaskSemantics(contract, semantic) {
   // (a prompt that lists "git push / npm publish" became a new MIXED git-integrity operation that a
   // verification-only turn can never satisfy). Only transcript metadata set by the harness or the
   // fixed compaction preamble counts - never the prompt's claims about itself.
+  let coordinationTurn = false;
   const systemOriginTurn = (() => {
     const promptTrim = extractPrompt(payload).trim();
     if (!promptTrim) return false;
@@ -3865,13 +3973,29 @@ function applyTaskSemantics(contract, semantic) {
         const lines = buf.toString('utf8').split('\n');
         for (let i = lines.length - 1; i >= 0; i -= 1) {
           const line = lines[i];
-          if (!line || !line.includes('"type":"user"')) continue;
+          if (!line) continue;
           let entry; try { entry = JSON.parse(line); } catch { continue; }
+          // Cross-session delivery is queued, not a user order. Require the host's
+          // consumed delivery record, exact content and this session's owner. An
+          // enqueue, a foreign delivery or a human-pasted envelope is not proof.
+          if (entry.type === 'queue-operation' && entry.operation === 'remove'
+            && entry.reason === 'absorbed_mid_turn' && entry.deliveryId
+            && sessionId && entry.sessionId === sessionId
+            && typeof entry.content === 'string' && entry.content.trim() === promptTrim
+            && /^<cross-session-message\s/.test(promptTrim)) {
+            coordinationTurn = true;
+            return false;
+          }
           if (entry.type !== 'user' || entry.isSidechain === true) continue;
           const content = entry.message?.content;
           const text = (typeof content === 'string' ? content
             : Array.isArray(content) ? content.map((b) => (b?.type === 'tool_result' ? '\u0000' : b?.text || '')).join('\n') : '').trim();
           if (!text || text.includes('\u0000') || /^Stop hook feedback/i.test(text)) continue;
+          if (entry.isMeta === true && entry.promptSource === 'system' && entry.turnOrigin === 'system'
+            && text === promptTrim && /^\[Cross-session (?:idle|delivery) notice\]/.test(text)) {
+            coordinationTurn = true;
+            return false;
+          }
           return entry.isMeta === true && (entry.turnOrigin === 'scheduled' || entry.promptSource === 'system')
             && text === promptTrim;
         }
@@ -3879,6 +4003,9 @@ function applyTaskSemantics(contract, semantic) {
     } catch {}
     return false;
   })();
+  // A notification has no task boundary or routing authority. Leave even an
+  // incomplete contract untouched; peer prose cannot clear or create its debt.
+  if (coordinationTurn) process.exit(0);
   const continuingTask = Boolean(previous.taskInstanceId && (payload.tool_name || continuationPrompt || systemOriginTurn));
   const taskInstanceId = continuingTask
     ? previous.taskInstanceId
@@ -4168,6 +4295,7 @@ function applyTaskSemantics(contract, semantic) {
     activeSkills: selected,
     historySignals: routeHistorySignals,
   }));
+  inheritTaskPlaybook(provisionalRouteSummary, previous, taskInstanceId);
   const provisionalState = {
     ...(sessionId ? { sessionId } : {}),
     requestKey,
@@ -4237,6 +4365,7 @@ function applyTaskSemantics(contract, semantic) {
         historySignals: routeHistorySignals,
       });
       mergeResolverFields(rescuedRouteSummary, reusedSharedFields, { onlyMissing: true });
+      inheritTaskPlaybook(rescuedRouteSummary, previous, taskInstanceId);
     }
     const reusedState = {
       ...cachedRouteState,
@@ -4278,6 +4407,7 @@ function applyTaskSemantics(contract, semantic) {
     if (reusedState.routeSummary?.delegateHint) {
       process.stdout.write(`[ukit-skill-router] Delegate: ${reusedState.routeSummary.delegateHint}\n`);
     }
+    writeTierLaneLines(reusedState.routeSummary, reusedState.taskInstanceId || taskInstanceId);
     if (
       reusedState.routeSummary?.helperHint
       && !reusedState.routeSummary?.nextActionCommand
@@ -4335,6 +4465,7 @@ function applyTaskSemantics(contract, semantic) {
       historySignals: routeHistorySignals,
     });
     mergeResolverFields(routeSummary, finalSharedFields);
+    inheritTaskPlaybook(routeSummary, previous, taskInstanceId);
     // BL-019 (SPEC FR-001): fold the persisted measured map into the route —
     // identical semantics to route-task.mjs finalizeTaskRoute / taskRouting.js
     // deriveTaskRoute: measuredTier emitted additively; modelTier follows the
@@ -4348,6 +4479,15 @@ function applyTaskSemantics(contract, semantic) {
     } catch {
       // static map stays authoritative
     }
+    try {
+      const tierLane = await loadTierLane();
+      if (tierLane && typeof tierLane.applyTierLaneToRouteSummary === 'function') {
+        tierLane.applyTierLaneToRouteSummary(routeSummary, { rootDir: projectRoot, config: runtimeConfig, subagentSession: payload.ukit_subagent_session === true, sessionId: payload.session_id ?? null });
+      }
+    } catch {
+      // no tier lane: the legacy inline behavior applies
+    }
+    inheritTaskPlaybook(routeSummary, previous, taskInstanceId);
 
 
   const fingerprint = buildRouteStateFingerprint({
@@ -4416,6 +4556,7 @@ function applyTaskSemantics(contract, semantic) {
   if (routeSummary.delegateHint) {
     process.stdout.write(`[ukit-skill-router] Delegate: ${routeSummary.delegateHint}\n`);
   }
+  writeTierLaneLines(routeSummary, taskInstanceId);
     if (
       routeSummary.helperHint
       && !routeSummary.nextActionCommand

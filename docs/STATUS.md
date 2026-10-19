@@ -1,13 +1,14 @@
 # STATUS
 ## Freshness
-- Last meaningful update: 2026-10-18
-- Updated by: C101 / v3.4.47 release candidate (not shipped)
-- Status confidence: medium
+- Last meaningful update: 2026-10-19
+- Updated by: Completion Gate false-publication P0 (offline verified; shipping prohibited)
+- Status confidence: medium; false-publication P0 473/473 focused tests exit 0; captured-request real hook replays no longer demand publication. Bare push/tag list items incorrectly cleared No; affirmative intent now required, explicit prohibitions win; genuine release proof retained. [Evidence + limits + untracked runtime inventory](analysis/COMPLETION-TASK-OWNERSHIP.md). Ownership/Stop bounds preserved; release NOT READY (untracked dependencies; OMP live PASS unverified).
 - Stale after: 72h
 ## Archive pointer
 Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` (frozen history); sections below are live state.
+## P0 delegation enforcement + one E2E pilot — 2026-10-18 (not shipped)
+- Claude-only `delegation-gate.mjs` (PreToolUse; host `agent_id` identity; bounded 3 violations → sticky `delegation-required` BLOCKED; Bash parser boundary documented, not absolute) + same-task Playbook/obligation carry + omp `before_subagent_spawn` worker pin (`@default` inherited the slow parent model; unverified live; omp identity stays UNVERIFIED). Live pilot: Opus 5.5 → 1 native Sonnet 5.5 worker, handback + root `npm test` verified, but live Stop = `NOT_PASS` (`review-targeted-check-pending`, coordinator defect, fixed in `stop-coordinator.mjs`; offline replay of the real ledger = PASS, NOT a live PASS). Pilot 2 (fresh project, current UKit, $0.32, 52s): Opus 5.5 → native Sonnet 5.5 worker `a49c10ac2abea39fb`, 0 inline writes, root `npm test` 7/7, live Stop = `PASS` full-playbook (READY_FOR_CLAUDE_PILOT; Claude Code only — omp identity still UNVERIFIED). Closure 2026-10-19: verification-only requests no longer demand an implementation write (structural `verificationOnly` contract; real prompt fixture). OMP offline closure: child initialization skips main promotion/state writes; main-model readers require native session ownership, and switches are observation-only. Exact request/per-tool routing retains feature-implementation + Tier 2 delegation (23 tests). Async ACKs are not handbacks; unsupported handbacks cannot excuse inline edits (57 acceptance regressions, preserved Claude-native PASS). Historical scope-guard cause remains unproven; deadline sensitivity has a separate control. OMP = NOT_PASS/UNVERIFIED, not live PASS. No paid re-run or shipping authorized. Evidence/limits: [closure record](analysis/OMP-RUNTIME-CLOSURE.md).
 ## Current permission-mode result
-
 - Bug remains open. Restored template bypass default: its removal in `84d0058f` had no demonstrated causal relation. Explicit choices survive merge; PLAN/host boundary instructions are prevention only. Corrective tests: 41 passed + renderer/whitespace checks.
 - Authorized VS Code default User startup preference set to bypass with official allow-bypass toggle; startup configuration does not lock a running session.
 - Actual transition/adoption unverified; investigation paused by request, bug OPEN pending actual observation. No replacement reminder/resume. Existing evidence: `docs/analysis/CLAUDE_PERMISSION_MODE.md`.

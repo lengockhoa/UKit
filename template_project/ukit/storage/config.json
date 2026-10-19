@@ -155,7 +155,7 @@
   },
   "orchestration": {
     "enabled": true,
-    "orchestratorModel": "claude-sonnet-5",
+    "orchestratorModel": "claude-opus-5",
     "permissionMode": "unattended",
     "allowUnsafeEval": false,
     "contracts": {

@@ -98,7 +98,7 @@ describe('small-feature escalation triggers (case 3)', () => {
 describe('verification-guard playbook-finding receipts (case 5)', () => {
   async function stageGuardProject(root) {
     await fs.mkdir(path.join(root, '.claude', 'ukit', 'runtime'), { recursive: true });
-    for (const file of ['execution-ledger.mjs', 'async-lock.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs']) {
+    for (const file of ['execution-ledger.mjs', 'async-lock.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) {
       await fs.copyFile(
         path.join(RUNTIME_DIR, file),
         path.join(root, '.claude', 'ukit', 'runtime', file),
@@ -281,7 +281,7 @@ const RECIPE_STATE = {
 const RUNTIME_FILES = [
   'execution-ledger.mjs',
   'async-lock.mjs',
-  'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs',
+  'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs',
   'observability-emit.mjs',
   'sensitive-value-scanner.mjs',
 ];

@@ -1,0 +1,28 @@
+{
+  "_provenance": "Sanitized facts from the SAME real OMP v18.10.4 run as observed-lifecycle.json (disposable project; .ukit storage captured on disk after the run). Session ids are the run own random UUIDs; the capture path is reduced to /p and task-instance ids are truncated. harnessOnDisk is the PRE-FIX mislabel found in both ledger files: hook children inherited the host env snapshot, so both say claude-code although the host was omp. The main-model record on disk is the post-defect state: no writer-session stamp, so the child overwrite of the main session record was unattributable.",
+  "host": "omp 18.10.4",
+  "ledgers": {
+    "main": {
+      "file": "01a1500e-2ee5-772a-a246-53731a72495f.json",
+      "sessionKey": "01a1500e-2ee5-772a-a246-53731a72495f",
+      "transcriptPath": "/p/.omp-sessions/2026-10-18T17-27-49-221Z_01a1500e-2ee5-772a-a246-53731a72495f.jsonl",
+      "harnessOnDisk": "claude-code",
+      "taskInstanceIdPrefix": "task-b9f382a6"
+    },
+    "child": {
+      "file": "01a1500f-0475-73e9-b483-16c4697b776a.json",
+      "sessionKey": "01a1500f-0475-73e9-b483-16c4697b776a",
+      "transcriptPath": "/p/.omp-sessions/2026-10-18T17-27-49-221Z_01a1500e-2ee5-772a-a246-53731a72495f/SlugifyWorker.jsonl",
+      "harnessOnDisk": "claude-code",
+      "taskInstanceIdPrefix": "task-eca1fc5a"
+    }
+  },
+  "mainModelRecordOnDisk": {
+    "harness": "omp",
+    "ts": "2026-10-18T17:28:43.915Z",
+    "model": "unic-smart",
+    "selected": true,
+    "role": "slow",
+    "reason": "fresh-session-default-role"
+  }
+}

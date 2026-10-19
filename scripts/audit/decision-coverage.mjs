@@ -38,6 +38,7 @@ const SCAN_FILES = [
   'src/index/taskRouting.js',
   'src/core/executionContracts.js',
   'template_project/.claude/ukit/index/route-task.mjs',
+  'template_project/.claude/ukit/index/tier-lane.mjs', // tier-lane dispatch was extracted from route-task.mjs
 ];
 const SCAN_GLOBS = ['src/decision/'];
 const DEFAULT_ALLOWLIST = 'docs/pstack/decision-coverage-allowlist.json';

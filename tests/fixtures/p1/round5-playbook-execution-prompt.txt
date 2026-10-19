@@ -1,0 +1,239 @@
+UKit — ROUND 5: Playbook Execution Vertical Slice
+
+Objective
+
+Build and verify the smallest complete Playbook-driven execution lifecycle on top of the existing UKit foundation.
+
+Start with feature-implementation only.
+
+The objective is NOT to build a new orchestration engine. It is to connect existing playbook, tier routing, execution ledger, evidence, verification and review capabilities into one coherent end-to-end workflow.
+
+Preserve all confirmed Round 4 fixes.
+
+Non-negotiable architecture
+
+* Tier 3: Opus / slow / unic-smart — main orchestrator.
+* Tier 2: Sonnet / default / unic-code — primary coding executor.
+* Tier 1: Haiku / smol / unic-lite — support chores.
+* Medium reasoning effort by default.
+* High effort only when justified by reasoning complexity or relevant failure evidence.
+* Risk, reasoning effort, model tier and verification rigor must be independently evaluated.
+* The selected Playbook defines mandatory work and acceptance criteria.
+* Execution strategy may change; mandatory Playbook requirements may not be skipped.
+
+Do not add a new user-facing configuration system, router, classifier, agent framework or duplicate Playbook registry.
+
+Reuse existing UKit components.
+
+Phase 0 — Close the remaining correctness questions
+
+Before building the vertical slice:
+
+1. Reproduce local-fix + high-risk with a Tier 3 main session.
+2. Determine whether inline, code tier actually causes the Tier 3 model to perform coding.
+3. If so, repair the narrow dispatch path so implementation goes to Tier 2.
+4. Inspect reuseOrMintTaskInstanceId and verify that its task-ownership decision remains covered by the appropriate regression and decision-coverage mechanisms. Do not evade a coverage policy through naming.
+5. Verify planner/reviewer effort defaults against the owner’s Medium-by-default policy. Do not blindly change them; determine how to select effort per role or step using native capabilities.
+
+Do not reopen completed Round 4 fixes unless evidence demonstrates a regression.
+
+Phase 1 — Feature-implementation Playbook steps
+
+Inspect the existing:
+
+* playbookRegistry.js
+* feature-implementation Playbook
+* PLAYBOOK_STEP_MAPS
+* buildPlaybookTrace
+* playbookTraceMissingSteps
+* executionContracts
+* verification-map
+
+Use the existing Playbook as the source of truth.
+
+Define the smallest necessary mapping between Playbook requirements and runtime execution steps.
+
+Each mapped step must identify or derive:
+
+* Step ID and required/conditional status.
+* Dependencies.
+* Assigned role/tier.
+* Reasoning complexity and effort selection.
+* Delegation requirement.
+* Expected evidence.
+* Acceptance criteria.
+* Completion status.
+
+Avoid duplicating prose requirements in multiple registries. Add consistency tests to detect drift.
+
+Do not assume every Playbook step requires a separate subagent. A worker may execute multiple compatible steps, provided dependencies, evidence and acceptance criteria remain traceable.
+
+Phase 2 — Worker handback
+
+Reuse the current execution ledger and native Claude Code/OMP subagent lifecycle integration.
+
+Add the minimal trusted worker-handback receipt.
+
+The receipt must distinguish:
+
+* Parent taskInstanceId.
+* Playbook ID and step ID.
+* Worker identity and logical tier.
+* Native invocation/tool ID where available.
+* Assigned scope.
+* Actual evidence references.
+* Worker outcome.
+* Source revision or change fingerprint where available.
+
+Never treat a worker’s textual PASS claim as proof of code modification or passing tests.
+
+Reject cross-task receipts.
+
+Preserve existing task ownership rules.
+
+Handle repeated and concurrent event delivery safely.
+
+If an engine lacks a reliable handback event, report UNKNOWN/UNSUPPORTED rather than fabricate a receipt.
+
+Phase 3 — Integration verification
+
+Worker PASS and Integration PASS must be separate facts.
+
+After handback:
+
+1. Determine which changes are present in the main integration state.
+2. Detect missing or conflicting work.
+3. Verify the combined code state using appropriate existing verification commands.
+4. Persist an integration-verification result tied to the task and relevant source state.
+5. Invalidate stale verification when relevant code changes afterward.
+
+Verification performed before integration cannot satisfy the integration gate.
+
+Use existing verification/evidence mechanisms wherever possible.
+
+Do not create another independent verification framework.
+
+Phase 4 — Risk-based independent review
+
+Reuse reviewPolicy.js and the existing reviewer agent.
+
+Evaluate review decisions based on:
+
+* Playbook requirements.
+* Verification outcome.
+* Impact/risk.
+* Uncertainty and suspicious evidence.
+* Integration conflicts.
+* Prior failure/retry history.
+
+Only dispatch an independent reviewer when the Playbook requires one or the review policy has a justified trigger.
+
+A reviewer must evaluate the requested behavior, actual diff and verification evidence, not merely agree with the implementation worker.
+
+Persist the review decision and findings.
+
+Do not add unconditional review to every task.
+
+Respect existing bounded review/retry limits.
+
+Phase 5 — Playbook acceptance
+
+The final result must distinguish:
+
+1. Required Playbook steps completed.
+2. Worker execution evidenced where delegated.
+3. Integration verification passed.
+4. Required review obligations satisfied.
+5. All acceptance criteria satisfied.
+
+A missing mandatory step must prevent a false Playbook PASS.
+
+For this supported vertical slice, test actual final-acceptance behavior, not only advisory text.
+
+Preserve compatibility with non-delegated and unrelated Playbooks. Do not globally enforce new receipt requirements on engines or workflows that cannot yet supply the evidence.
+
+Report unsupported coverage explicitly; never silently claim complete Playbook acceptance.
+
+Phase 6 — Telemetry foundation for future optimization
+
+Reuse the existing observability recorder, route-audit and recordSubagentUsage.
+
+Capture minimal non-sensitive metadata when available:
+
+* Playbook/step/task identifiers.
+* Number of workers.
+* Sequential or concurrent execution.
+* Requested tier/model/effort.
+* Observed tier/model/effort only with real evidence.
+* Worker duration, retries and outcomes.
+* Token/cache usage when available.
+* Integration verification outcomes.
+* Review decisions and findings.
+* Final Playbook acceptance.
+
+Preserve existing privacy controls, user-owned telemetry settings and storage limits. Do not enable broader collection silently.
+
+Do not build a learning algorithm or dynamic-concurrency optimizer yet.
+
+Instead, demonstrate how the recorded data can eventually compare strategies based on cost per VERIFIED Playbook completion.
+
+Tests and acceptance criteria
+
+Mandatory scenarios:
+
+1. Tier 3 remains orchestrator for normal and high-risk implementation.
+2. Tier 2 is the actual coding executor.
+3. Medium effort for ordinary steps.
+4. High only with justified complexity and native host support.
+5. A required step is missing → Playbook NOT PASS.
+6. Worker says PASS but has no valid evidence → NOT VERIFIED.
+7. Worker evidence belongs to another task → REJECT.
+8. Worker passes but integration fails → Playbook NOT PASS.
+9. Verification predates integrated changes → NOT VALID.
+10. New relevant edits invalidate stale integration evidence.
+11. Valid full execution → Playbook PASS.
+12. Independent review triggers only when justified or explicitly required.
+13. Claude Code and OMP behave equivalently where capabilities overlap.
+14. No false Completion Gate demands and no new Stop loops.
+15. Existing unrelated Playbooks retain their previous behavior.
+
+Use bounded tests with actual runner exit codes.
+
+Prefer deterministic tests and local host lifecycle simulations. Do not make paid model calls without owner approval.
+
+Scope control
+
+* No new framework.
+* No new public settings unless proven unavoidable.
+* No global configuration changes.
+* No unrelated refactoring.
+* No artificial edits to satisfy Completion Gate.
+* No stash/pop/reset/clean without owner authorization.
+* No raising package-size or test thresholds just to make tests pass.
+* No release, npm publish or CI.
+* Do not repeat broad audits already completed.
+
+Avoid accidentally invoking nested release:verify through broad test globs.
+
+Required final report
+
+1. Implemented versus still advisory/unsupported.
+2. Exact source changes.
+3. Feature-implementation Playbook step coverage.
+4. Worker handback evidence semantics.
+5. Integration-verification semantics.
+6. Playbook final-acceptance verdict.
+7. Tier/effort correctness.
+8. Claude Code and OMP parity results.
+9. Genuine test exit codes and remaining failures.
+10. Worktree integrity and deferred issues.
+11. Minimal next steps to extend this pattern to other Playbooks.
+12. Which telemetry is sufficient to begin evaluating automatic worker allocation.
+
+Finish the vertical slice and its verification within this round. Do not stop merely to ask about already-approved architecture decisions.
+
+The success criterion is not “more agents” or “more intelligent routing.”
+
+The success criterion is:
+
+One Playbook executed completely, with correct model roles, appropriate effort, trustworthy worker evidence, verified integration and defensible final acceptance.

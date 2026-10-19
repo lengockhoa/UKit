@@ -298,7 +298,7 @@ describe('--evaluate-stop emits the bug-fix INCONCLUSIVE outcome', () => {
     for (const name of [
       'execution-ledger.mjs',
       'async-lock.mjs',
-      'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs',
+      'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs',
       'observability-emit.mjs',
       'sensitive-value-scanner.mjs',
     ]) {

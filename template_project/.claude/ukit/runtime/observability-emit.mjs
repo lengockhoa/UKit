@@ -1110,6 +1110,43 @@ function linkageField(...candidates) {
  * derivation, the session-boot request_key join, and the envelope session_id.
  * `enforcement` derives per FR-006 unless the emitter overrode it.
  */
+// Round 5: minimal, non-sensitive Playbook-execution telemetry riding the existing
+// outcome.observed record. Closed field set, bounded strings/numbers; ids and counts only
+// (no prompts, paths or reply text). `observed.*` stays null unless the host really reported it.
+export function outcomePlaybook(value) {
+  if (!isPlainObject(value) || !isNonEmptyString(value.playbookId)) return null;
+  const text = (v, max = 64) => (isNonEmptyString(v) ? v.slice(0, max) : null);
+  const num = (v) => (Number.isFinite(v) && v >= 0 ? Math.trunc(v) : null);
+  const obj = (v) => (isPlainObject(v) ? v : {});
+  const tokens = isPlainObject(value.tokens) ? {
+    input: num(value.tokens.input), output: num(value.tokens.output), cacheRead: num(value.tokens.cacheRead),
+    cacheCreate: num(value.tokens.cacheCreate), total: num(value.tokens.total),
+    provenance: ['PROVIDER', 'ESTIMATED', 'UNKNOWN'].includes(value.tokens.provenance) ? value.tokens.provenance : 'UNKNOWN',
+  } : null;
+  const outcomes = obj(value.workerOutcomes);
+  return {
+    playbookId: text(value.playbookId),
+    taskInstanceId: text(value.taskInstanceId, 96),
+    host: text(value.host, 16),
+    stepsRequired: num(value.stepsRequired),
+    stepsDone: num(value.stepsDone),
+    workerCount: num(value.workerCount),
+    executionMode: ['none', 'single', 'sequential', 'concurrent', 'unknown'].includes(value.executionMode) ? value.executionMode : 'unknown',
+    requested: { tier: text(obj(value.requested).tier, 16), model: text(obj(value.requested).model), effort: text(obj(value.requested).effort, 16) },
+    observed: { model: text(obj(value.observed).model), effort: text(obj(value.observed).effort, 16) },
+    resolved: { tier: text(obj(value.resolved).tier, 16), effort: text(obj(value.resolved).effort, 16), effortBinding: text(obj(value.resolved).effortBinding, 24) },
+    effective: { model: text(obj(value.effective).model) || 'UNKNOWN', effort: text(obj(value.effective).effort, 16) || 'UNKNOWN' },
+    durationMs: num(value.durationMs),
+    retries: num(value.retries),
+    workerOutcomes: { evidenced: num(outcomes.evidenced), claimOnly: num(outcomes.claimOnly), unobservable: num(outcomes.unobservable), failed: num(outcomes.failed) },
+    tokens,
+    integration: text(value.integration, 24),
+    review: text(value.review, 32),
+    reviewState: text(value.reviewState, 32),
+    acceptance: ['PASS', 'NOT_PASS', 'UNVERIFIED'].includes(value.acceptance) ? value.acceptance : null,
+  };
+}
+
 export function buildOutcomeObservedRecord({
   outcome = null,
   projectRoot = null,
@@ -1156,6 +1193,7 @@ export function buildOutcomeObservedRecord({
     source: isNonEmptyString(safe.source) ? safe.source.slice(0, 96) : null,
     request_key: sessionBootRequestKey({ projectRoot, sessionId: resolvedSessionId }),
     ts: isNonEmptyString(safe.ts) ? safe.ts : new Date().toISOString(),
+    ...(outcomePlaybook(safe.playbook) ? { playbook: outcomePlaybook(safe.playbook) } : {}),
   };
   return {
     semantic_name: SEMANTIC_OUTCOME_OBSERVED,

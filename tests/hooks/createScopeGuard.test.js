@@ -30,6 +30,11 @@ let tmpDir;
 function runHook({ input, env = {} } = {}) {
   const cleanEnv = { ...process.env, CLAUDE_PROJECT_DIR: tmpDir };
   delete cleanEnv.UKIT_TIER_OVERRIDE; // never let an ambient env var fake the anchor
+  // Isolate classification from the hook's separate fail-open deadline. An ambient 1ms
+  // deadline deterministically releases expected denies; the historical broad-run failure
+  // lacks assertion output, so its exact cause is unproven. Use the existing spawn budget
+  // (unchanged) for these verdict checks; production deadline behavior is tested separately.
+  cleanEnv.UKIT_HOOK_DEADLINE_MS = String(SPAWN_TIMEOUT_MS);
   const started = Date.now();
   const result = spawnSync('bash', [HOOK], {
     cwd: tmpDir,
@@ -88,6 +93,18 @@ afterEach(() => {
 });
 
 describe('handoff-model-guard — create write-scope (C94)', () => {
+  it('announces deadline degradation separately from classification', () => {
+    const transcript = writeTranscript([CREATE_ENTRY]);
+    const result = runHook({
+      input: editPayload(path.join(tmpDir, 'src/x.js'), transcript),
+      env: { UKIT_HOOK_DEADLINE_MS: '1' },
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('evaluation exceeded its 1ms deadline');
+    expect(result.stdout).toContain('proceeded without the model check');
+  });
+
   it('1 happy: create intent allows docs and tests writes', () => {
     const t = writeTranscript([CREATE_ENTRY]);
     for (const rel of ['docs/notes/a.md', 'tests/foo/a.test.js']) {
@@ -372,7 +389,10 @@ describe('handoff-model-guard — create write-scope (C94)', () => {
     fs.mkdirSync(shimDir);
     fs.writeFileSync(
       path.join(shimDir, 'node'),
-      `#!/bin/sh\necho call >> "${log}"\nexec "${process.execPath}" "$@"\n`,
+      // The armed (direct-invocation) hook also spawns the advisory `node hook-telemetry.mjs --finish`
+      // child, bounded by a 250 ms SIGKILL watchdog; whether its shim line lands is a timing race and
+      // says nothing about the scope path. Only a non-telemetry node spawn is the invariant under test.
+      `#!/bin/sh\ncase "$*" in *hook-telemetry.mjs*) ;; *) echo call >> "${log}" ;; esac\nexec "${process.execPath}" "$@"\n`,
       { mode: 0o755 },
     );
     const env = { PATH: `${shimDir}${path.delimiter}${process.env.PATH}` };

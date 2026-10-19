@@ -26,7 +26,7 @@ beforeEach(() => {
   hookPath = path.join(sandbox, '.claude', 'hooks', 'handoff-resume.sh');
   fs.copyFileSync(TEMPLATE_HOOK, hookPath);
   fs.copyFileSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'));
-  for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(RUNTIME_SRC), dep), path.join(sandbox, '.claude', 'ukit', 'runtime', dep));
+  for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(RUNTIME_SRC), dep), path.join(sandbox, '.claude', 'ukit', 'runtime', dep));
   // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
     path.join(path.dirname(RUNTIME_SRC), 'token-utils.mjs'),

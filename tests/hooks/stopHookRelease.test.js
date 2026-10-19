@@ -126,7 +126,7 @@ describe('Stop hook: release completion (field command shapes)', () => {
     expect(out ? JSON.parse(out).decision === 'block' : false).toBe(true);
   });
   it('S08: the hook runs the module shipped in .claude/ukit/runtime (template byte-identical)', () => {
-    for (const f of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'execution-ledger.mjs']) {
+    for (const f of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'execution-ledger.mjs']) {
       expect(fs.readFileSync(path.join(root, '.claude/ukit/runtime', f), 'utf8')).toBe(fs.readFileSync(path.join(TEMPLATE, 'ukit/runtime', f), 'utf8'));
     }
   });

@@ -1,0 +1,9 @@
+Implement a new public feature in this project: an `ellipsize(str, max, suffix = '…')` text helper, added across files — implement it in src/text.js, re-export it from a new src/index.js public entry point, and document it in a new README.md usage section.
+
+Functional requirements:
+- If `str` is a string whose length is <= `max`, return it unchanged.
+- Otherwise return the first (max - suffix.length) characters followed by `suffix`, so the result length is exactly `max`.
+- Non-string `str` returns ''.
+- Throw RangeError when `max` is not a non-negative integer, or when `max` < suffix.length.
+
+Add tests for each requirement in test/text.test.js following the existing style, then run `npm test` and confirm it passes.

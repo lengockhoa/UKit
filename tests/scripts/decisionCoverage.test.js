@@ -90,6 +90,19 @@ describe('decision-coverage guard', () => {
     expect(result.status).toBe(0);
   });
 
+  it('task ownership and tier-lane dispatch are annotated decision points: dropping their allowlist entry fails the guard', () => {
+    const full = JSON.parse(fs.readFileSync(ALLOWLIST, 'utf8'));
+    const keys = ['task.instance-id-ownership', 'orchestration.tier-lane-dispatch', 'tier-lane.mjs:resolveMainTier'];
+    for (const key of keys) {
+      expect(full.some((entry) => entry.key === key && entry.reason === 'deterministic'), key).toBe(true);
+      const trimmed = path.join(tmpDir, `without-${key}.json`);
+      fs.writeFileSync(trimmed, JSON.stringify(full.filter((entry) => entry.key !== key)), 'utf8');
+      const result = runGuard(['--allowlist', trimmed]);
+      expect(result.status, key).toBe(1);
+      expect(result.stdout + result.stderr, key).toContain(`UNCOVERED ${key}`);
+    }
+  });
+
   it('an allowlist entry with an invalid reason exits 1', () => {
     const badAllowlist = path.join(tmpDir, 'bad-allowlist.json');
     fs.writeFileSync(

@@ -393,6 +393,22 @@ describe('interruption, hooks, safety, progress', () => {
     expect((await rec('t-0')).limitReached).toBe(true); // ... and bounded again immediately
   });
 
+  it('loop-breaker feedback cannot recursively amplify previous diagnostics', async () => {
+    const { applyLoopBreak } = await import(pathToFileURL(path.join(RUNTIME, 'loop-state.mjs')).href);
+    let prior = 'prior escalation\n'.repeat(2000);
+    for (let i = 0; i < 8; i += 1) {
+      const result = await applyLoopBreak({ projectRoot: sandbox, runRoot: sandbox,
+        payload: { session_id: 'feedback', stop_hook_active: true }, sessionKey: 'feedback', now: (clock += 10000),
+        merged: { decision: 'block', policyOwner: 'completion-gate', reason: 'missing write-evidence', systemMessage: prior } });
+      if (result.loopBreak) {
+        expect(result.systemMessage.length).toBeLessThan(1200);
+        expect(result.systemMessage.match(/\[ukit-loop-breaker\]/g)).toHaveLength(1);
+        expect(result.systemMessage).toMatch(/NOT approval/);
+      }
+      prior = result.systemMessage;
+    }
+  });
+
   it('17 loop-breaker config can be disabled and no network/LLM modules are imported', async () => {
     await setup({ ledger: BLOCKING_LEDGER, config: { loopBreaker: { enabled: false } } });
     const stops = await until(5);

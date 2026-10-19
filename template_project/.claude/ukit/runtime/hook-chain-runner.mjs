@@ -325,6 +325,14 @@ async function run(payloadText, scriptArgs, { chainMarker = true, decisionShortC
   const parsedArgs = scriptArgs.map(parseScriptArg);
   const scriptPaths = parsedArgs.map((a) => a.scriptPath);
   const payload = JSON.parse(payloadText || '{}');
+  // The omp bridge stamps `ukit_harness` on every payload it builds. pi.exec drops its environment
+  // option and the host's spawn inherits the launch-time snapshot, so a runtime process.env write in
+  // the bridge never reaches hook children (live: omp ledger harness 'claude-code', main tier read
+  // from .claude/settings.json). Setting it here covers this runner, its in-proc .mjs steps and the
+  // .sh children (stepEnv spreads process.env).
+  if (typeof payload?.ukit_harness === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(payload.ukit_harness)) {
+    process.env.UKIT_HARNESS = payload.ukit_harness;
+  }
   const firstScript = scriptPaths[0] || '';
   const projectRoot = firstScript
     ? path.resolve(path.dirname(firstScript), '../..')

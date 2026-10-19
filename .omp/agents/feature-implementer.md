@@ -2,6 +2,7 @@
 name: feature-implementer
 description: "Implementation specialist for clear, self-contained coding tasks. Use proactively when the approach is clear and the work can be completed in a bounded pass with a concise summary. Do not use for trivial one-file tweaks or tightly coupled exploratory work."
 model: "@default"
+thinking-level: medium
 tools: ["read","edit","write","ast_edit","grep","glob","bash"]
 ---
 

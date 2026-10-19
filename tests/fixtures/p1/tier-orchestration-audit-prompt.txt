@@ -1,0 +1,173 @@
+# UKit — Audit 3-Tier Orchestration & Reasoning Effort
+
+## Mục tiêu
+
+Audit implementation và runtime hiện tại của UKit để xác định chính xác 3-tier orchestration đang hoạt động như thế nào và vì sao reasoning effort có thể đang tiêu tốn nhiều token.
+
+**READ-ONLY AUDIT. Không sửa code, config, hooks, templates, tests hoặc tài liệu. Không commit, push, release, restart services hay chạy CI.**
+
+Không giả định UKit chưa hỗ trợ các tính năng này. Ưu tiên tìm và kiểm tra cơ chế đang có.
+
+## 1. Kiến trúc chủ sở hữu mong muốn
+
+| Tier | Claude Code | OMP | UniC | Trách nhiệm |
+|---|---|---|---|---|
+| Tier 1 | Haiku | smol | unic-lite | Read files, search, git inspection, simple chores |
+| Tier 2 | Sonnet | default | unic-code | Coding, implementation, bug fixing, tests |
+| Tier 3 | Opus | slow | unic-smart | Main orchestrator, planning, dispatch, review, final decision |
+
+Chính sách mong muốn:
+
+- Main orchestrator luôn dùng Tier 3 trong workflow UKit.
+- Coding worker chủ yếu sử dụng Tier 2.
+- Các tác vụ nhỏ dùng Tier 1 theo logic UKit hiện có.
+- Tier 3 không tự làm toàn bộ coding khi đã có worker phù hợp.
+- Kết quả thực thi quay về Tier 3 để quyết định hoàn thành.
+- Không thay thế hoặc viết lại foundation 3-tier hiện tại.
+
+## 2. Audit model routing
+
+Truy vết từ nguồn cấu hình đến runtime thực tế:
+
+- UKit templates, project config, global config và generated config.
+- OMP `modelRoles`, agent frontmatter, model resolution.
+- Claude Code agent definitions và model selection.
+- UKit task delegation, orchestration, handoff, subagent dispatch.
+- Cơ chế fallback, escalation, task classification, capability routing.
+- Precedence của config, CLI flags, environment variables, session overrides và persisted state.
+
+Xác định:
+
+1. Khi bắt đầu một nhiệm vụ UKit, model nào thực sự đóng vai orchestrator?
+2. Coding tasks hiện được giao cho Tier 2 hay có trường hợp Tier 3 tự làm?
+3. Tier 1 đang xử lý những việc gì?
+4. Role mapping có bị bỏ qua tại đường thực thi nào không?
+5. Việc resume, compaction, continuation hoặc fallback có làm thay đổi tier không?
+6. Có cơ chế nào hiện đã tự động chọn tier theo complexity không?
+
+Với mỗi kết luận, dẫn `file:line` hoặc runtime evidence. Phân biệt rõ cấu hình dự kiến và hành vi đã chứng minh.
+
+## 3. Audit reasoning effort — ưu tiên cao nhất
+
+Tìm toàn bộ đường cấu hình liên quan đến:
+
+`reasoningEffort`, `reasoning_effort`, `effort`, `thinking`, `thinkingLevel`, `@slow`, `@default`, model-specific reasoning configuration và các tên tương đương thực tế.
+
+Không chỉ grep một tên biến. Trace đến provider request adapter.
+
+Xác định:
+
+- Effort mặc định hiện là gì?
+- High được hardcode tại đâu, nếu có?
+- Những giá trị nào là user override, default, hoặc giá trị kế thừa?
+- Effort có khác nhau giữa Tier 1, 2, 3 không?
+- Effort của main session có tự truyền sang worker không?
+- Có thể cấu hình Medium mặc định nhưng tự nâng High khi cần không?
+- OMP/provider hiện tại hỗ trợ thay effort ở cấp session, request, turn hay subagent?
+- Có giới hạn nào khiến đổi effort phải restart hoặc tạo session mới?
+- Nếu model/provider không hỗ trợ effort yêu cầu thì runtime làm gì?
+- Runtime có âm thầm bỏ qua, chuyển đổi hoặc fallback giá trị effort không?
+
+Đặc biệt kiểm tra đường chạy thực tế OMP → provider → AI Gateway/router nếu repo có đủ bằng chứng; phần hệ thống bên ngoài không truy cập được thì đánh dấu UNKNOWN, không tự giả định.
+
+**Chưa thay High thành Medium. Chỉ audit.**
+
+## 4. Dynamic Effort — nghiên cứu khả thi
+
+Đánh giá khả năng tự chọn reasoning effort dựa trên độ khó:
+
+- Easy → Low hoặc Minimal nếu model hỗ trợ.
+- Normal → Medium.
+- Complex → High.
+- Critical → High hoặc chế độ mạnh hơn chỉ khi provider hỗ trợ và có căn cứ.
+
+Điểm quan trọng: **Model tier và reasoning effort là hai quyết định riêng biệt.**
+
+Tier 3 vẫn là orchestrator dù effort đang Medium.
+
+Kiểm tra UKit có thể tái sử dụng task classifier, intent resolver, UniC Decision hoặc telemetry hiện có để ước lượng complexity hay không.
+
+Không tạo classifier mới nếu hệ thống đã có.
+
+Xác định khả năng đổi effort:
+
+1. Trước khi bắt đầu task.
+2. Khi dispatch subagent.
+3. Khi task phát sinh complexity mới.
+4. Khi kiểm chứng không đạt.
+5. Khi context dài hoặc token budget có nguy cơ vượt ngưỡng.
+
+Không đề xuất retry vô hạn, tự tăng effort liên tục hoặc thay đổi model ngoài ý muốn.
+
+## 5. Token consumption
+
+Phân tích khả năng tốn token do:
+
+- High effort được áp dụng quá rộng.
+- Tier 3 trực tiếp triển khai thay Tier 2.
+- Worker kế thừa model/effort không mong muốn.
+- Prompt/context được gửi lặp lại.
+- Subagents phải đọc lại file và tài liệu.
+- Các hook hoặc completion gate tạo vòng lặp.
+- Số lượt review hoặc retry quá nhiều.
+
+Nếu không có usage telemetry, ghi `NOT MEASURED`. Không suy đoán tỷ lệ tiết kiệm token.
+
+## 6. Verification
+
+Ưu tiên static inspection và existing logs/receipts.
+
+Chỉ thực hiện bounded local, no-network probes nếu thật sự cần và không phát sinh phí API. Không chạy hàng loạt model hoặc gây tải cho production.
+
+Không tự khởi động benchmark, CI, thay config hoặc gọi model trả phí.
+
+Kiểm tra riêng OMP và Claude Code; không suy kết quả của nền tảng này sang nền tảng kia.
+
+## 7. Báo cáo bắt buộc
+
+Trả về theo cấu trúc:
+
+### A. Current Architecture
+- Sơ đồ thực tế.
+- Model routing hiện hành.
+- Cấu hình đã có.
+- Các đường runtime đã được xác minh.
+
+### B. Three-Tier Compliance Matrix
+- Tier 1 / Tier 2 / Tier 3.
+- Expected vs Actual.
+- PASS / FAIL / UNKNOWN.
+- Evidence: `file:line`.
+
+### C. Reasoning Effort Matrix
+- Main orchestrator.
+- Coding worker.
+- Lite worker.
+- OMP / Claude Code.
+- Configured vs Effective vs Unknown.
+- Nguồn precedence và đường truyền xuống provider.
+
+### D. Root Causes
+- Lỗi cấu hình thực sự.
+- Lỗi routing/delegation thực sự.
+- Thiết kế đã đúng nhưng chưa tối ưu.
+- Phần thiếu telemetry hoặc chưa kiểm chứng.
+
+### E. Minimal Improvement Plan
+- Những gì nên giữ nguyên.
+- Những điểm phải sửa.
+- Phương án Medium mặc định, High theo complexity.
+- Tận dụng infrastructure UKit hiện có.
+- Regression tests cần bổ sung.
+
+### F. Open Questions
+Chỉ hỏi chủ sở hữu những quyết định thật sự không thể xác định từ repository.
+
+### G. Final Verdict
+1. UKit đã đạt kiến trúc 3-tier mong muốn chưa?
+2. Effort hiện tại thực sự là High ở đâu?
+3. Có thể sử dụng Medium mặc định an toàn không?
+4. Có thể điều chỉnh effort tự động không?
+5. Top 3 cải tiến có lợi ích lớn nhất, chi phí thay đổi thấp nhất?
+
+**Dừng sau báo cáo. Không implement cho đến khi owner review và phê duyệt.**

@@ -1,0 +1,91 @@
+UKit — P0 Fix False Release-Publication Obligation
+
+Incident
+
+The latest Completion Gate rejected a completed non-release implementation task:
+
+task=task-e65242d5424ffed36b9480ea421a29da
+contract=CODE_IMPLEMENTATION
+accepted-count=1
+rejected=none
+missing release-publication
+
+The original task explicitly prohibited commit, push, tag, release and npm publish.
+
+The agent completed 327 targeted tests (all PASS), but the real Stop Gate still demanded npm publication.
+
+This is a release-obligation false-blocker until proven otherwise.
+
+Objective
+
+Fix the root cause so release-publication evidence is required only when the current authoritative user task positively requests publication/release.
+
+Do not weaken legitimate release verification.
+
+Required investigation
+
+1. Trace the actual failing task ID, initial user request, route state, execution contract, persisted obligations and Stop evaluation.
+2. Identify exactly where release-publication is introduced.
+3. Distinguish:
+    * Explicit release/publish order.
+    * Explicit prohibition of release/publish.
+    * Release readiness analysis or verification only.
+    * Historical release instructions quoted in documentation or transcript.
+    * Cross-session coordination messages.
+    * Stale obligations from another task.
+4. Reproduce the observed false-block before modifying production logic.
+
+Use the real captured prompt and Stop inputs where available, not only invented fixtures.
+
+Fix requirements
+
+* Release-publication must be tied to a positive, authorized release intent owned by the current task.
+* Negative instructions must take precedence over references to release terminology.
+* Status messages, documentation, examples and prior-task history must not create a publication obligation.
+* A legitimate end-to-end release task must still require full Git/tag/npm/install verification.
+* Do not delete legitimate receipts, reset ledgers, reassign task IDs, or bypass the Completion Gate.
+* Preserve existing task ownership and bounded Stop-loop fixes.
+
+Regression matrix
+
+Prove these outcomes:
+
+1. “Fix this bug; do not release or publish” → implementation verification, no publication obligation.
+2. “Audit release readiness; do not publish” → no publication obligation.
+3. “Not shipped — still missing release/npm” in a report → no publication obligation.
+4. Cross-session status mentioning release → no new release task.
+5. “Release UKit end-to-end” → publication evidence remains mandatory.
+6. “Fix this issue and release it” → implementation and release obligations both apply.
+7. Genuine release without publication proof → BLOCKED.
+8. Stale release obligation from a different task → not inherited.
+9. Replayed real Stop input for this incident → no missing release-publication false-block.
+10. No unrelated write or evidence fabrication is needed to close the task.
+
+Verification
+
+* Run focused tests for release-intent classification, execution contracts, Completion Gate lifecycle, task ownership and Stop coordination.
+* Replay the actual failing Stop event through the real hook chain where locally possible.
+* Verify mirror parity and git diff --check.
+* Check that essential untracked runtime files remain intact.
+* Run additional affected tests only if source changes justify them.
+
+Avoid another complete 5,000+ test run. Do not run paid OMP smoke.
+
+Boundaries
+
+* One coding session, no parallel editors.
+* No CI, commit, push, tag, npm publish or release.
+* Preserve the existing stash and all legitimate uncommitted changes.
+* Never execute npm publish to satisfy this incident.
+* Do not change release governance or safety policy to force PASS.
+* No repeated Stop attempts without state changes.
+
+Completion
+
+Report the actual root cause, exact changed files, before/after evidence, targeted test results and the real Stop replay verdict.
+
+The task is complete only when the false release-publication obligation no longer appears and actual release requests remain protected.
+
+If Stop remains blocked, report the exact remaining obligation and terminate without loops.
+
+Do not expand the task into another general architecture audit.

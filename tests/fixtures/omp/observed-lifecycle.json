@@ -1,0 +1,28 @@
+{
+  "_provenance": "Captured from ONE real OMP v18.10.4 run (disposable project, model roles smol=unic-lite default=unic-code slow=unic-smart). Session-file facts (ids, timestamps, model_change/thinking_level_change entries, the worker header's parentSession) are verbatim; `spawnPatterns` is DERIVED from the progress event resolvedModel 'unic/unic-smart:medium' because the before_subagent_spawn payload itself was not persisted. A replay of this order proves the extension's decisions for these inputs, not live model correctness.",
+  "host": "omp 18.10.4",
+  "main": {
+    "sessionId": "01a1500e-2ee5-772a-a246-53731a72495f",
+    "sessionFile": "/p/.omp-sessions/2026-10-18T17-27-49-221Z_01a1500e-2ee5-772a-a246-53731a72495f.jsonl",
+    "header": { "type": "session", "version": 3, "id": "01a1500e-2ee5-772a-a246-53731a72495f", "timestamp": "2026-10-18T17:27:49.221Z" },
+    "entriesAtSessionStart": [
+      { "type": "model_change", "model": "unic/unic-code", "timestamp": "2026-10-18T17:27:49.349Z" },
+      { "type": "thinking_level_change", "thinkingLevel": "medium", "timestamp": "2026-10-18T17:27:49.349Z" }
+    ],
+    "hostPromotionEntry": { "type": "model_change", "model": "unic/unic-smart", "role": "default", "timestamp": "2026-10-18T17:27:49.433Z" }
+  },
+  "spawn": {
+    "at": "2026-10-18T17:28:43.8Z",
+    "event": { "type": "before_subagent_spawn", "agent": "feature-implementer", "invocationKind": "task", "spawnKey": "derived-not-captured", "spawnPatterns": ["unic/unic-smart:medium"] },
+    "progressResolved": { "resolvedModel": "unic/unic-smart:medium", "resolvedModelRoute": "ukit: @default coding worker pinned to modelRoles.default (session orchestrator is on slow)" }
+  },
+  "worker": {
+    "sessionId": "01a1500f-0475-73e9-b483-16c4697b776a",
+    "header": { "type": "session", "version": 3, "id": "01a1500f-0475-73e9-b483-16c4697b776a", "timestamp": "2026-10-18T17:28:43.893Z", "parentSession": "/p/.omp-sessions/2026-10-18T17-27-49-221Z_01a1500e-2ee5-772a-a246-53731a72495f.jsonl" },
+    "entriesAtSessionStart": [
+      { "type": "model_change", "model": "unic/unic-code", "timestamp": "2026-10-18T17:28:43.907Z" },
+      { "type": "thinking_level_change", "thinkingLevel": "medium", "timestamp": "2026-10-18T17:28:43.907Z" }
+    ],
+    "observedDefectPromotion": { "type": "model_change", "model": "unic/unic-smart", "role": "default", "timestamp": "2026-10-18T17:28:43.913Z", "note": "pre-fix behaviour: 6 ms after the worker model_change, 4 ms before the record rewrite at 17:28:43.915" }
+  }
+}

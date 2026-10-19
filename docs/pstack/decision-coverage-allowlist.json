@@ -98,5 +98,20 @@
     "key": "taskRouting.js:deriveTypedDelegationAdvice",
     "reason": "deterministic",
     "owner": "src/index/taskRouting.js"
+  },
+  {
+    "key": "task.instance-id-ownership",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/route-task.mjs"
+  },
+  {
+    "key": "orchestration.tier-lane-dispatch",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/tier-lane.mjs"
+  },
+  {
+    "key": "tier-lane.mjs:resolveMainTier",
+    "reason": "deterministic",
+    "owner": "template_project/.claude/ukit/index/tier-lane.mjs"
   }
 ]

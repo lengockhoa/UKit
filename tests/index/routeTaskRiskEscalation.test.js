@@ -74,7 +74,7 @@ describe('computeRiskEscalation (FR-005)', () => {
     expect(routeSummary.escalationReason).toMatch(/^risk-floor:/);
   });
 
-  it('level high raises the effective cap to smart', async () => {
+  it('stuck-risk (failure evidence) raises the effective cap to smart', async () => {
     const { computeRiskEscalation, applyEscalationToRouteSummary } = await loadRouteTaskModule();
     const config = {
       routing: { escalation: { stage: 'shadow' } },
@@ -82,6 +82,7 @@ describe('computeRiskEscalation (FR-005)', () => {
     };
     const routeSummary = highRiskSummary({
       executionContract: { modelTier: 'code' },
+      continuationState: { repeatCount: 0, stuckRisk: 'high' },
     });
 
     routeSummary.riskEscalation = computeRiskEscalation({
@@ -89,8 +90,20 @@ describe('computeRiskEscalation (FR-005)', () => {
       previousRouteSummary: null,
       config,
     });
+    expect(routeSummary.riskEscalation.sources).toContain('stuck-risk');
     applyEscalationToRouteSummary(routeSummary, { config });
     expect(routeSummary.escalatedTier).toBe('smart');
+    expect(routeSummary.escalationReason).toMatch(/^stuck-risk:/);
+  });
+
+  it('risk-floor alone never promotes a code route to smart (risk is rigor, not tier)', async () => {
+    const { computeRiskEscalation, applyEscalationToRouteSummary } = await loadRouteTaskModule();
+    const routeSummary = highRiskSummary({ executionContract: { modelTier: 'code' } });
+    routeSummary.riskEscalation = computeRiskEscalation({ routeSummary, previousRouteSummary: null, config: SHADOW_CONFIG });
+    applyEscalationToRouteSummary(routeSummary, { config: SHADOW_CONFIG });
+    expect(routeSummary.riskEscalation.level).toBe('high');
+    expect(routeSummary.escalatedTier).toBeUndefined();
+    expect(routeSummary.tierLane?.tier).toBe('code');
   });
 
   it('stuck-risk fires from the advanced continuationState', async () => {
@@ -224,9 +237,9 @@ describe('routeTask — escalate= segment (FR-005)', () => {
 
     expect(result.routeSummary.riskEscalation).toEqual({ level: 'high', sources: ['risk-floor'], stage: 'shadow' });
     expect(result.routeSummary.line).toContain('escalate=high(risk-floor)');
-    // Advisory surface is not enforcement: shadow still emits the tier escalation lane.
-    expect(result.routeSummary.escalatedTier).toBeTruthy();
-    expect(result.routeSummary.tierLane?.tier).toBe(result.routeSummary.escalatedTier);
+    // Risk raises verification rigor, never the model tier above the executor: no smart relabel.
+    expect(result.routeSummary.escalatedTier).not.toBe('smart');
+    expect(result.routeSummary.tierLane?.tier).not.toBe('smart');
   });
 
   it('decisionPlane stage=off leaves the route byte-identical (TASK-005 FR-008)', async () => {

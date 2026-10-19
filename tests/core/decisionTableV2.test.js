@@ -23,25 +23,40 @@ describe('resolveModelTier — decision table v2', () => {
     })).toEqual({ tier: 'code', effort: 'medium', advisoryOnly: false });
   });
 
-  it('escalates one band on a high-risk floor, capped at smart, effort high', () => {
-    // review-release is already smart — the cap must hold, no overflow.
+  it('high risk lifts a chore to the Tier 2 executor at most and never sets effort', () => {
+    // review-release is already smart — risk neither moves it nor raises effort.
     expect(resolveModelTier({
       executionMode: 'review-release',
       riskFloor: { floor: 'high-risk' },
       hostCapabilities: fullCaps,
-    })).toEqual({ tier: 'smart', effort: 'high', advisoryOnly: false });
-    // lite → code on high-risk.
+    })).toEqual({ tier: 'smart', effort: 'medium', advisoryOnly: false });
+    // lite → code on high-risk (a Tier 1 chore never performs a dangerous edit); effort follows the tier.
     expect(resolveModelTier({
       executionMode: 'tiny-fix',
       riskFloor: { floor: 'high-risk' },
       hostCapabilities: fullCaps,
-    })).toEqual({ tier: 'code', effort: 'high', advisoryOnly: false });
-    // code → smart on high-risk.
-    expect(resolveModelTier({
-      executionMode: 'local-build',
-      riskFloor: { floor: 'high-risk' },
-      hostCapabilities: fullCaps,
-    })).toEqual({ tier: 'smart', effort: 'high', advisoryOnly: false });
+    })).toEqual({ tier: 'code', effort: 'medium', advisoryOnly: false });
+    // code stays code: risk must not promote the executor to the orchestrator tier.
+    for (const executionMode of ['local-fix', 'local-build', 'find-cause', 'shared-edit', 'map-impact']) {
+      expect(resolveModelTier({
+        executionMode,
+        riskFloor: { floor: 'high-risk' },
+        hostCapabilities: fullCaps,
+      })).toEqual({ tier: 'code', effort: 'medium', advisoryOnly: false });
+    }
+  });
+
+  it('tier and effort are selected independently: only complexity evidence asks for High', () => {
+    const modes = ['tiny-fix', 'local-fix', 'review-release'];
+    for (const executionMode of modes) {
+      for (const floor of ['none', 'high-risk']) {
+        const base = resolveModelTier({ executionMode, riskFloor: { floor }, hostCapabilities: fullCaps });
+        const hard = resolveModelTier({ executionMode, riskFloor: { floor }, hostCapabilities: fullCaps, complexityEvidence: true });
+        expect(hard.tier, `${executionMode}/${floor}`).toBe(base.tier);
+        expect(hard.effort).toBe('high');
+        expect(base.effort).not.toBe('high');
+      }
+    }
   });
 
   it('returns nulls + advisoryOnly for an unknown execution mode', () => {
@@ -122,7 +137,7 @@ describe('execution.effort emission (FR-002)', () => {
     expect(validateResolvedRoute(summary).valid).toBe(true);
   });
 
-  it('escalates execution.modelTier and effort on a high-risk floor', () => {
+  it('a high-risk floor keeps the executor tier and Medium effort (risk raises rigor, not tier)', () => {
     const summary = stageOnSummary({
       routingContext: {
         executionMode: 'local-build',
@@ -132,8 +147,8 @@ describe('execution.effort emission (FR-002)', () => {
       runtimeConfig: { routing: { rigor: { stage: 'shadow' } } },
     });
     expect(summary.riskFloor.floor).toBe('high-risk');
-    expect(summary.execution.modelTier).toBe('smart');
-    expect(summary.execution.effort).toBe('high');
+    expect(summary.execution.modelTier).toBe('code');
+    expect(summary.execution.effort).toBe('medium');
     expect(validateResolvedRoute(summary).valid).toBe(true);
   });
 

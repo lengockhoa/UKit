@@ -1,0 +1,32 @@
+UKit — Final E2E Acceptance Confirmation
+
+The previous real pilot has already proven:
+
+* Main: Opus 5.5
+* Worker: Sonnet 5.5, native Agent invocation
+* Main inline writes: zero
+* Worker handback: observed
+* Post-integration npm test: 8/8 PASS
+* Live acceptance: NOT_PASS due to a Stop Coordinator defect
+* Offline replay after the fix: PASS
+
+Do not repeat architecture audits or rebuild existing components.
+
+Task
+
+1. Verify the Stop Coordinator fix and affected regression tests.
+2. Re-run the final targeted gate, ensuring the corrected STATUS.md budget passes.
+3. Verify template/install mirror parity and package integrity.
+4. If deterministic checks are green, run ONE fresh Claude Code E2E feature-implementation pilot with the current local UKit, hard budget cap USD 1.
+5. Capture the actual host events, native worker identity, source change provenance, post-integration verification and final Playbook verdict.
+6. If PASS, report READY_FOR_CLAUDE_PILOT. If NOT_PASS or UNVERIFIED, report the exact blocker and stop.
+
+Do not retry paid calls, modify unrelated code, weaken gates or fabricate evidence to obtain PASS.
+
+Preserve the existing worktree and stash.
+
+Do not release, publish, version-bump or run GitHub CI.
+
+Keep the known OMP identity limitation explicit; do not equate Claude Code success with full OMP parity.
+
+The only remaining goal for this round is to demonstrate a genuine live full-playbook PASS using the corrected implementation.

@@ -585,6 +585,16 @@ function loadReviewPolicyModule() {
   return reviewPolicyModulePromise;
 }
 
+// One advisory line for a delegated feature run's acceptance verdict (null when nothing to say).
+function playbookExecutionNote(acceptance) {
+  if (!acceptance?.applicable) return null;
+  if (!acceptance.delegated && !(acceptance.reasons || []).includes('delegation-required-not-performed')) return null;
+  const parts = [`[ukit-stop-coordinator] playbook acceptance (advisory): ${acceptance.verdict}`];
+  if (acceptance.reasons?.length) parts.push(`reasons: ${acceptance.reasons.slice(0, 4).join('; ')}`);
+  if (acceptance.unsupported?.length) parts.push(`unsupported: ${acceptance.unsupported.join(', ')}`);
+  return parts.join(' — ');
+}
+
 let ledgerReceiptModulePromise = null;
 function loadLedgerReceiptModule() {
   if (!ledgerReceiptModulePromise) {
@@ -607,7 +617,7 @@ function loadLedgerReceiptModule() {
  * `completionKind` ('block'|'advisory'|'complete'|null) is the completion
  * evaluator's verdict, used only to mark which done criteria are evidenced.
  */
-export async function evaluateStopReviewPolicy({ projectRoot, completionKind = null } = {}) {
+export async function evaluateStopReviewPolicy({ projectRoot, completionKind = null, payload = {} } = {}) {
   try {
     const policyModule = await loadReviewPolicyModule();
     if (!policyModule || typeof policyModule.evaluateReviewPolicy !== 'function') return null;
@@ -647,6 +657,35 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
       : 0;
 
     const ledgerModule = await loadLedgerReceiptModule();
+    // Round 5: a feature-implementation run contributes its OWN facts (worker evidence,
+    // integration state, scope/conflict signals, retry history) as inputs to this one policy
+    // call — no second decision plane. Non-feature playbooks and non-delegated runs add nothing.
+    let featureReport = null;
+    try {
+      if (routeSummary.playbookId === 'feature-implementation' && typeof ledgerModule?.featureRunReport === 'function') {
+        const ledger = (await ledgerModule.readExecutionLedger(projectRoot, payload)) || {};
+        featureReport = ledgerModule.featureRunReport({ state, ledger, cwd: projectRoot });
+      }
+    } catch { featureReport = null; }
+    // The completion evaluator's stdout is `advisory` (not `complete`) whenever it attached the
+    // playbook acceptance note, so completionKind alone marks every route criterion 'missing' on a
+    // released feature run and pins review at run-targeted-check (acceptance NOT_PASS forever). The
+    // run's own contract-evidence facts come from the same receipt predicates the gate uses — a
+    // criterion they prove is verified; one they do not prove keeps the completionKind status.
+    const contractEvidence = featureReport?.acceptance?.facts?.contractEvidence;
+    if (contractEvidence?.known === true && Array.isArray(contractEvidence.required)) {
+      const unproven = new Set(Array.isArray(contractEvidence.missing) ? contractEvidence.missing : []);
+      for (const criterion of doneCriteria) {
+        if (criterion.status !== 'verified' && contractEvidence.required.includes(criterion.name) && !unproven.has(criterion.name)) {
+          criterion.status = 'verified';
+        }
+      }
+    }
+    const extra = featureReport?.reviewInputs?.applicable ? featureReport.reviewInputs : null;
+    if (extra) {
+      const known = new Set(doneCriteria.map((c) => c.name));
+      for (const criterion of extra.doneCriteria) if (!known.has(criterion.name)) doneCriteria.push(criterion);
+    }
     // The policy fires its calibration receipt without awaiting it; collect the promises so
     // the receipt is on disk before this evaluator returns (a loaded host otherwise leaves
     // the write racing the next reader).
@@ -660,10 +699,11 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
       : undefined;
 
     const decision = policyModule.evaluateReviewPolicy({
-      signals: routeSummary.suspicionSignals ?? {},
+      signals: extra ? { ...(routeSummary.suspicionSignals ?? {}), ...extra.signals } : (routeSummary.suspicionSignals ?? {}),
       doneCriteria,
       evidenceClasses: [],
-      fixLoopCount: Number.isFinite(historySignals.fixLoopCount) ? historySignals.fixLoopCount : 0,
+      fixLoopCount: Math.max(Number.isFinite(historySignals.fixLoopCount) ? historySignals.fixLoopCount : 0, extra?.fixLoopCount ?? 0),
+      ...(extra?.escalationDepth ? { escalationDepth: extra.escalationDepth } : {}),
       round,
       cap: policyModule.DEFAULT_REVIEW_ROUND_CAP,
       projectRoot,
@@ -683,6 +723,27 @@ export async function evaluateStopReviewPolicy({ projectRoot, completionKind = n
       at: new Date().toISOString(),
     };
     await writeJsonAtomicLocal(statePath, state);
+
+    // Round 5: persist the decision on the ledger (delegated runs only) and fold the final
+    // acceptance + dispatch hint + telemetry summary onto the returned decision. Advisory:
+    // none of this changes the completion gate's own verdict.
+    if (featureReport?.applicable) {
+      try {
+        if (featureReport.delegated) {
+          await ledgerModule.recordReviewDecision({ projectRoot, payload, decision });
+        }
+        const refreshed = (await ledgerModule.readExecutionLedger(projectRoot, payload)) || {};
+        const finalReport = ledgerModule.featureRunReport({
+          state, ledger: refreshed, cwd: projectRoot,
+          reviewDecision: { action: decision.action, namedCheck: decision.namedCheck ?? null, signalsHit: decision.signalsHit || [] },
+        });
+        decision.playbook = {
+          acceptance: finalReport.acceptance,
+          telemetry: finalReport.telemetry,
+          reviewDispatch: finalReport.reviewDispatch,
+        };
+      } catch { /* advisory */ }
+    }
 
     return decision;
   } catch {
@@ -1939,13 +2000,27 @@ export async function runStopCoordinator({
   // the output and a review-policy receipt lands in decisions.tsv. The gate's
   // own block logic is unchanged — a non-finish verdict only surfaces as a
   // systemMessage note, never a block.
+  let playbookTelemetry = null;
   try {
     const reviewPolicy = await evaluateStopReviewPolicy({
       projectRoot,
       completionKind: completion?.kind ?? null,
+      payload,
     });
     if (reviewPolicy) {
       merged.reviewPolicy = reviewPolicy;
+      playbookTelemetry = reviewPolicy.playbook?.telemetry ?? null;
+      if (reviewPolicy.playbook?.acceptance?.applicable) {
+        merged.playbookAcceptance = reviewPolicy.playbook.acceptance;
+        const dispatch = reviewPolicy.playbook.reviewDispatch;
+        const notes = [
+          playbookExecutionNote(reviewPolicy.playbook.acceptance),
+          dispatch ? `review dispatch (advisory): Agent subagent_type=${dispatch.subagent_type} effort=${dispatch.effort} — ${dispatch.reason}. ${dispatch.brief}` : null,
+        ].filter(Boolean);
+        if (notes.length) {
+          merged.systemMessage = merged.systemMessage ? `${merged.systemMessage}\n${notes.join('\n')}` : notes.join('\n');
+        }
+      }
       if (reviewPolicy.action !== 'finish') {
         const note = `[ukit-stop-coordinator] review policy (advisory): ${reviewPolicy.action}`
           + (reviewPolicy.namedCheck ? ` — ${reviewPolicy.namedCheck}` : '')
@@ -2001,6 +2076,7 @@ export async function runStopCoordinator({
           evidenceIds: [],
           cost: { latencyMs: null, rounds: null },
           reviewActions: [],
+          ...(playbookTelemetry ? { playbook: playbookTelemetry } : {}),
         },
         projectRoot,
         payload: typeof payload?.session_id === 'string' && payload.session_id ? payload : outcomePayload,

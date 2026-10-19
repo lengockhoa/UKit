@@ -73,7 +73,7 @@ beforeEach(() => {
   realRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-ledger-'));
   fs.mkdirSync(path.join(realRoot, 'runtime'), { recursive: true });
   fs.copyFileSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
-  for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(realRoot, 'runtime', dep));
+  for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(realRoot, 'runtime', dep));
   // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
     path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
@@ -1951,7 +1951,7 @@ describe('resume intent identity', () => {
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
-      for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
+      for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
       fs.copyFileSync(
         path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),
@@ -1994,7 +1994,7 @@ describe('resume intent identity', () => {
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
       fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
-      for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
+      for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
       fs.copyFileSync(
         path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
         path.join(root, 'runtime/token-utils.mjs'),

@@ -1,0 +1,177 @@
+UKit — ROUND 5 CLOSURE: Playbook Correctness & Runtime Reliability
+
+Mission
+
+Close the remaining correctness gaps from Round 5 in ONE focused implementation pass.
+
+Do not restart the project, repeat previous audits, redesign the architecture, or start dynamic worker-count optimization.
+
+The goal is trustworthy Playbook completion, not merely passing unit tests.
+
+Non-negotiable policy
+
+* Tier 3 remains the main orchestrator.
+* Tier 2 performs normal coding.
+* Tier 1 handles small chores.
+* Medium effort by default; High only for justified complex reasoning.
+* Model tier, reasoning effort, risk and verification rigor remain independent.
+* Playbook mandatory requirements are never dropped to save tokens.
+* Reuse current UKit components and settings.
+* No release, npm publish, GitHub CI, version bump or unrelated global changes.
+
+Preserve the existing uncommitted worktree and old stash. Do not reset, stash/pop or clean.
+
+P0 — Full Playbook completeness
+
+Inspect the actual feature-implementation.md requirements against the new execution registry.
+
+Round 5 currently maps steps 2/4/5, while steps 1/3/6 are advisory.
+
+For each unmapped step, determine whether it is:
+
+* a mandatory verifiable obligation,
+* a conditional obligation,
+* guidance or a constraint,
+* or genuinely not applicable.
+
+Do not invent receipts for prose.
+
+Use existing evidence and predicates where possible.
+
+A full-playbook PASS must not be returned while any mandatory obligation remains unverified.
+
+Distinguish runtime-slice PASS from full-playbook PASS when necessary.
+
+Add tests proving that omitted mandatory requirements cannot produce a false final PASS.
+
+Do not duplicate the Playbook specification in a second independent registry.
+
+P0 — OMP worker attribution
+
+Round 5 reports OMP worker handbacks as UNVERIFIED because native agent_id is unavailable.
+
+Inspect the actual installed OMP task-tool lifecycle, invocation records, parent-child IDs and existing UKit bridge.
+
+Determine whether stable worker attribution can be derived from genuine host-provided identifiers.
+
+Do not fabricate agent IDs or use untrusted prompt text as proof of identity.
+
+If reliable attribution is possible, connect it to existing handback receipts with task-instance isolation and duplicate-event protection.
+
+If it is impossible with the current host capability, preserve UNVERIFIED and document the exact limitation.
+
+Do not sacrifice evidence integrity to force Claude/OMP parity.
+
+P0 — Unauthorized release-publication gate
+
+Round 5 explicitly prohibited release and publish, yet Completion Gate demanded release-publication.
+
+Find the exact root cause.
+
+The release obligation must depend on the canonical user task contract and explicit release intent, not incidental text in:
+
+* WORKLOG or source files,
+* test output,
+* assistant reports,
+* phrases such as “not shipped” or “no release/publish”.
+
+A genuine release request must still require full publication verification.
+
+A non-release coding task must never acquire a publication requirement.
+
+Add positive and negative regression tests using the real Round 5 prompt and observed Stop event.
+
+No fake evidence, no weakening genuine release gates, and no publishing anything.
+
+P1 — Durable integration evidence
+
+Round 5 reports journal replay losing verdict state.
+
+Investigate persistence and replay of:
+
+* worker handback,
+* integration verification,
+* review decision,
+* final acceptance.
+
+Ensure replay does not transform UNKNOWN into PASS or lose valid task ownership.
+
+Test duplicate delivery, concurrent workers, stale source revisions and process restart.
+
+Keep the design minimal and reuse the existing ledger/journal.
+
+P1 — Tier and effort truthfulness
+
+Confirm the Round 4 local-fix inline ambiguity is resolved in the actual execution path.
+
+Check that a Tier 3 main does not perform ordinary Tier 2 implementation merely because a lane says “inline code tier”.
+
+Validate step-level effort selection.
+
+A textual hint must not be reported as effective reasoning effort.
+
+Record requested, resolved and effective model/effort separately when observable.
+
+Where host support is missing, report UNKNOWN or UNSUPPORTED.
+
+Do not enable paid-model probes without approval.
+
+P1 — Package size
+
+Current report:
+
+* unpacked size: 10,990,929 bytes;
+* ceiling: 10,940,000 bytes;
+* excess: 50,929 bytes.
+
+Investigate the packed artifact contents and identify real causes of growth, including accidental packaged fixtures, redundant files or duplicated artifacts.
+
+First attempt safe size reduction that preserves required runtime functionality and tests.
+
+Do not weaken package tests, silently raise the ceiling or remove necessary runtime components just to obtain PASS.
+
+If the required functionality genuinely needs a larger package, report the evidence and smallest justified ceiling adjustment for owner approval.
+
+Do not initiate release.
+
+Verification
+
+Run narrowly targeted tests first.
+
+Mandatory scenarios:
+
+1. Missing mandatory Playbook obligation cannot PASS.
+2. Full evidenced execution can PASS.
+3. Worker PASS without integration verification cannot PASS.
+4. Wrong-task handback is rejected.
+5. OMP attribution uses only trusted observable identity.
+6. Journal replay preserves valid verdicts and rejects stale ones.
+7. Non-release implementation does not require publication.
+8. Genuine release still requires publication proof.
+9. Smart remains orchestrator; coding stays with Tier 2.
+10. No new Completion Gate or Stop loops.
+11. Templates and installed mirrors remain consistent.
+12. Package limits and source integrity remain enforced.
+
+Preserve test-runner exit codes. Do not launch broad globs that invoke nested release:verify.
+
+Final report
+
+Provide:
+
+* What is fully verified.
+* What remains advisory.
+* What is unsupported by the actual host.
+* Full-playbook versus runtime-slice acceptance status.
+* Claude Code versus OMP evidence parity.
+* Exact root cause of the false release demand.
+* Package-size disposition.
+* Test exit codes and remaining failures.
+* Worktree status.
+* Whether UKit is ready for real pilot execution.
+
+Do not claim readiness from mocks alone.
+
+Do not publish, release or ask the owner to repeat decisions already established.
+
+The success condition is reliable, verifiable, playbook-complete execution — not simply more tests or more code.
