@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-19
-- Updated by: v3.4.48 RELEASED_AND_CONSUMER_VERIFIED — release fcd8b9f0, npm registry parity + fresh registry CLI/install/runtime PASS; core 9,248 passed / 3 skipped, artifact 36/36; mirrors 292 clean; OMP live attribution UNVERIFIED
+- Updated by: v3.4.49 RELEASED_AND_CONSUMER_VERIFIED — release 7fea444a, npm registry parity 3.4.49 + fresh registry consumer (12/12 matrix, exact request ACCEPT, repair branch BLOCK release-publication); macOS/Node 22 only; OMP live attribution UNVERIFIED
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer
@@ -24,15 +24,15 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - `WRONG_PROJECT_TASK_CONTEXT`: in BAGuide after soft compaction 69K→27K, an attachment asked to continue the UKit collector; agent searched BAGuide for UKit files and stopped. Available UKit hook-payload cache is empty and checkpoint logs contain no source attribution; sender/continuation/auto-recovery origin is unknown. This is not evidence of deadlock or cross-session context leak. No BAGuide or TASK-022/M2 change.
 - Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
 
-## Current release — v3.4.48
-- Release commit `fcd8b9f0` pushed to `main`; annotated tag `v3.4.48` dereferences to that immutable commit; GitHub Release published. npm publish ran once, exit 0; registry now serves 3.4.48 and official `--post-publish` parity PASS.
-- Fresh consumer fetched npm tarball (not a dev symlink), CLI 3.4.48 + `ukit install` PASS; Claude/Codex/OMP assets, critical runtime imports and corrected diff-check receipt PASS. macOS/Node 22 only; isolated HOME; no paid OMP smoke. Stash unchanged.
+## Current release — v3.4.49
+- Release commit `7fea444a` pushed to `main`; annotated tag `v3.4.49`; GitHub Release published; npm publish ran once and registry serves 3.4.49 (verify-release --post-publish PASS). Fresh npm consumer: CLI 3.4.49 + install + assets/runtime imports PASS.
+- Fresh consumer fetched npm tarball (not a dev symlink), CLI 3.4.49 + `ukit install` PASS; Claude/Codex/OMP assets, critical runtime imports and corrected diff-check receipt PASS. macOS/Node 22 only; isolated HOME; no paid OMP smoke. Stash unchanged.
 - C101 targeted checks passed: supervisor/flag-off 30/30, parity 6/6, usage/stop 70/70, mirror 4/4, docs render check and `PARITY OK 2 files`. Release gate: consistency 889 passed/1 skipped; artifact 28/28; doc contracts 35/35; core suite and package dry-run passed.
 - OMP mid-task freeze remains OPEN; no root-cause or fix claim. Q-C98-1/Q-C98-3 remain blocked on provider-authenticated data/privacy approval.
 
 ## Active work
 - No active handoff cursor: C101 archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
-- v3.4.49 conditional-verification false-block fix prepared; ship chain (commit/tag/release/npm/consumer) in progress. OMP live attribution UNVERIFIED; no paid run authorized.
+- v3.4.49 shipped (commit 7fea444a, tag v3.4.49, GitHub Release, npm 3.4.49 parity, fresh consumer 12/12 + exact-request ACCEPT + repair-branch BLOCK release-publication). OMP live attribution UNVERIFIED; no paid run authorized.
 
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 
