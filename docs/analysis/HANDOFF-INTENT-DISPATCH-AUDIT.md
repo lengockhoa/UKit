@@ -1,7 +1,7 @@
 # Handoff intent and dispatch audit
 
 Date: 2026-10-21. Baseline: UKit 3.4.50, commit `21f2970a`.
-Status: investigation in progress; not a release receipt.
+Status: released in 3.4.51; historical CKit wrapper/contract origin remains unknown.
 
 ## Scope and evidence rules
 
@@ -145,4 +145,4 @@ cannot observe/control it; never ask for invented configuration path/key/value/s
 
 ## Shipping evidence
 
-Pending fixes, regression, independent review and release verification. No version bump yet.
+Released as 3.4.51: commit 3ac1e5a4, tag v3.4.51, GitHub Release, npm 3.4.51 (post-publish parity PASS), fresh registry consumer smoke PASS. Independent review of the final classifier delta APPROVED. Offline replay on macOS/Node 22 only; no live host proof.

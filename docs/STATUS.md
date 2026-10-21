@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-21
-- Updated by: v3.4.50 RELEASED_AND_CONSUMER_VERIFIED — release aaa9c570, npm/tag/GitHub3.4.50 parity + fresh registry consumer CLI/install/three-host-assets/runtime/six simulated receipt cases PASS; macOS/Node22 only; live hosts/OMP attribution UNVERIFIED
+- Updated by: v3.4.51 RELEASED_AND_CONSUMER_VERIFIED (handoff orchestration fixes); prior v3.4.50 RELEASED_AND_CONSUMER_VERIFIED — release aaa9c570, npm/tag/GitHub3.4.50 parity + fresh registry consumer CLI/install/three-host-assets/runtime/six simulated receipt cases PASS; macOS/Node22 only; live hosts/OMP attribution UNVERIFIED
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer
@@ -31,9 +31,8 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 
 ## Active work
 - No active handoff cursor: C101 archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
-- v3.4.50 remains published; no bump/commit/release yet. Active handoff repair: exact-task ownership and OMP preflight integrated (latest guard37 + public bridge4 PASS); compatibility209, boundaries65, artifact31, docs37 PASS before final fixes. No CKit probes/edits or CI dispatch. [Evidence/limits](analysis/HANDOFF-INTENT-DISPATCH-AUDIT.md).
-- NEXT: provenance, marker-lock, classifier and review-verdict fixes are in MAIN. Independent re-review (review-bounded) APPROVED the latest classifier delta: original Add/Create prompts stay CODE_IMPLEMENTATION with write-evidence and Stop blocks; bare debugging-only fixture is baseline-equal (no contract, explicit unverified notice); 12 suites/214 tests PASS. Installed-runtime parity and release not certified yet; earlier 325/356 batches are stale for final source; broad gate pending.
-- THEN: signal review-bounded for final re-review; fix findings → sync managed mirrors (current5drift, preserve .omp/config.yml + AUTO-002 hashes in /tmp/ukit-handoff-owner-preservation.json) → version/changelog likely3.4.51 → one full release verifier (not started) → Git push/tag → GitHub Release → npm dry-run/publish → parity + fresh isolated registry consumer. Scripts: /tmp/ukit-handoff-freeze.mjs and /tmp/ukit-handoff-consumer-smoke.mjs; notes /tmp/ukit-handoff-release-notes.md. Compact is not completion; retain P00 closed/T01-01 unstarted.
+- v3.4.51 RELEASED_AND_CONSUMER_VERIFIED: commit 3ac1e5a4 on main, tag v3.4.51, GitHub Release, npm 3.4.51 (verify-release --post-publish PASS), fresh registry consumer smoke PASS (integrity, CLI, install --tools=all, three-engine assets, dispatch/provenance replays). Full verifier exit 0 (consistency 947/1 skip, docs 37, artifact/doc contracts 35). macOS/Node22 replay only; live OMP/CKit attribution UNVERIFIED. Owner .omp/config.yml and AUTO-002.md byte-preserved, uncommitted. [Evidence](analysis/HANDOFF-INTENT-DISPATCH-AUDIT.md).
+
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 
 - New `advisor-plan` skill (planning-only; ledger + bounded tasks + queue), `createScopeVerdict` create-scope guard in `handoff-model-guard.sh` (Claude Code + omp enforced, Codex advisory; kill switch `handoff.createScopeGuard`), `classifyAdvisorRequest` routing (`advisorIntent`), deliberate-future queue contract (`QueueIntent`/`QueueOrder`/`QueueDrain`/`QueueSource`).
