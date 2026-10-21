@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
-- Last meaningful update: 2026-10-19
-- Updated by: v3.4.49 RELEASED_AND_CONSUMER_VERIFIED — release 7fea444a, npm registry parity 3.4.49 + fresh registry consumer (12/12 matrix, exact request ACCEPT, repair branch BLOCK release-publication); macOS/Node 22 only; OMP live attribution UNVERIFIED
+- Last meaningful update: 2026-10-21
+- Updated by: v3.4.50 RELEASED_AND_CONSUMER_VERIFIED — release aaa9c570, npm/tag/GitHub3.4.50 parity + fresh registry consumer CLI/install/three-host-assets/runtime/six simulated receipt cases PASS; macOS/Node22 only; live hosts/OMP attribution UNVERIFIED
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer
@@ -24,15 +24,15 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - `WRONG_PROJECT_TASK_CONTEXT`: in BAGuide after soft compaction 69K→27K, an attachment asked to continue the UKit collector; agent searched BAGuide for UKit files and stopped. Available UKit hook-payload cache is empty and checkpoint logs contain no source attribution; sender/continuation/auto-recovery origin is unknown. This is not evidence of deadlock or cross-session context leak. No BAGuide or TASK-022/M2 change.
 - Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
 
-## Current release — v3.4.49
-- Release commit `7fea444a` pushed to `main`; annotated tag `v3.4.49`; GitHub Release published; npm publish ran once and registry serves 3.4.49 (verify-release --post-publish PASS). Fresh npm consumer: CLI 3.4.49 + install + assets/runtime imports PASS.
+## Current release — v3.4.50
+- Release commit `aaa9c570` pushed to `main`; annotated tag `v3.4.50`; GitHub Release published; npm publish ran once and registry serves 3.4.50 (verify-release --post-publish PASS). Fresh npm consumer: CLI 3.4.50 + install + assets/runtime imports + six simulated receipt cases PASS; final evidence below.
 - Fresh consumer fetched npm tarball (not a dev symlink), CLI 3.4.49 + `ukit install` PASS; Claude/Codex/OMP assets, critical runtime imports and corrected diff-check receipt PASS. macOS/Node 22 only; isolated HOME; no paid OMP smoke. Stash unchanged.
 - C101 targeted checks passed: supervisor/flag-off 30/30, parity 6/6, usage/stop 70/70, mirror 4/4, docs render check and `PARITY OK 2 files`. Release gate: consistency 889 passed/1 skipped; artifact 28/28; doc contracts 35/35; core suite and package dry-run passed.
 - OMP mid-task freeze remains OPEN; no root-cause or fix claim. Q-C98-1/Q-C98-3 remain blocked on provider-authenticated data/privacy approval.
 
 ## Active work
 - No active handoff cursor: C101 archived at `docs/AI_HANDOFF/archive/cycle-101/`; `RUN.md` is closed.
-- v3.4.49 shipped (commit 7fea444a, tag v3.4.49, GitHub Release, npm 3.4.49 parity, fresh consumer 12/12 + exact-request ACCEPT + repair-branch BLOCK release-publication). OMP live attribution UNVERIFIED; no paid run authorized.
+- v3.4.50 shipped (commit aaa9c570, tag v3.4.50, GitHub Release, npm3.4.50 parity, fresh isolated consumer PASS). No unfinished release work; OMP live attribution UNVERIFIED; no paid run authorized.
 
 ### 2026-10-04 — v3.4.14: advisor-plan skill + create-scope guard (prepared, ship pending)
 
@@ -141,9 +141,9 @@ longer fall to `minimal` (gpt-6-luna 400 class fixed).
   `docs/archive/status/STATUS-<date>.md` when the cap is next exceeded.
 
 Historical follow-up: v3.4.15–3.4.19 tail preserved verbatim in `docs/archive/status/STATUS-2026-10-07-legacy-tail.md`; later closures supersede TODOs. Do not pop historical stashes automatically.
-## 3.4.50 candidate — NOT SHIPPED (2026-10-21 20:55)
+## v3.4.50 — RELEASED_AND_CONSUMER_VERIFIED (2026-10-21)
 - Fix: exit-proof in template_project/.claude/ukit/runtime/execution-ledger.mjs (V-01/V-02, interrupted:true=failure); mirror synced; tests/hooks/verificationExitProof.test.js; independent review APPROVED-WITH-MINOR (minors fixed). Targeted tests green earlier (179/179).
-- Uncommitted: package.json 3.4.50, CHANGELOG, audit report, WORKLOG/MEMORY, manifests, test fixes (crash.test.js stale date, supervisor.test.js usage wait, skillRouterLiveness deadline 1500 — owner should review). Do NOT stage .omp/config.yml or docs/AI_HANDOFF/tasks/AUTO-002.md.
-- release:verify run12 PASS REAL_EXIT=0 (790.29s), before final review fix rejecting `runner; echo "exit=$?"`/if-then consumers. Final targeted 111/111 + 57/57 PASS; no final-tree full-verifier proof yet. Earlier runs: rotating load flakes, STATUS budget overflow (v3.4.13 archived verbatim); Python venv corrupt then re-provisioned. Background launcher receipts correctly remain unproven; no hand-edited receipts.
+- Release commit aaa9c570ee500313765c3b18ceff0aa98d452050 pushed main + annotated v3.4.50; GitHub Release published; npm publish once, exact verified728-entry tarball. Registry3.4.50 + official --post-publish PASS after processing delay. Owner .omp/config.yml and AUTO-002.md excluded and byte-preserved.
+- Final verification: run15 native exit0,712.62s; core626files/9319pass/3skip, consistency918/1skip, artifact36/36, docs35/35; final focused148/148 and independent review APPROVED. Run12 PASS predates final false-PASS fix; only run15 proves final source/tests. No receipts edited/gates disabled.
 - RUN14 native exit1:9318 pass/3skip/1 timeout (26-target replay at5040ms). Diagnosed fixed78receipt writes: candidate1721ms/baseline1776ms isolated native0, no observed slowdown; owner-authorized per-test15s only, all assertions/targets unchanged. Focused148/148 PASS (replay2727ms), independent final-delta review APPROVED. Run13 masked-echo fixtures corrected+negative gates. RUN15 PASS native exit0 task b58wsvl9f, `/tmp/release-verify15.out`,712.62s; core626files/9319pass/3skip, consistency918/1skip, artifact36/36, docs35/35; frozen source/tests unchanged.
-- NEXT: native exit0+completed log prove run15; launcher receipt was optimistically minted early (known missing-exit limitation), not used as completion proof; never edit receipts/disable gates. Report§9+WORKLOG updated; cheap doc checks after evidence-only edits. Explicit scoped commit excluding owner files → push main +annotated v3.4.50 → gh release → npm publish --dry-run then publish → official --post-publish + npm/gh/tag parity → fresh isolated npm consumer install/CLI/runtime smoke (HOME isolated,no global writes). Remove baseline worktree /tmp/ukit-base-80144 via git worktree remove; leave agent worktrees/stash. No BAGuide/CI dispatch/unsafe eval. Not shipped — still missing push/release/npm.
+- Fresh isolated registry consumer PASS: matching verified integrity, resolved CLI3.4.50, ukit install --tools=all, three-host assets/runtime imports and six simulated receipt cases. No global writes/BAGuide/CI dispatch/unsafe eval. macOS/Node22 only; live host ordering/OMP attribution unverified. Known missing-exit launcher limitation documented, not used as proof. Release complete; evidence docs sync only; preserve owner files/stash.
