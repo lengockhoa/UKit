@@ -202,7 +202,7 @@ describe('issue 2: masked commit/push needs authoritative remote proof', () => {
     execFileSync('git', ['--git-dir', remote, 'update-ref', 'refs/heads/main', old]);
     await observe('S', lsRemote());
     expect(blocked(stop('S'))).toBe(true);
-  });
+  }, 20_000); // ~6 spawned stop-hook/git runs: measured 3.8-5.1s on pristine HEAD too, so the 5s default has no headroom under load
   it('a standalone dirty `git status --porcelain` is a real conflicting state and invalidates earlier success', async () => {
     await shipped();
     await observe('S', lsRemote());

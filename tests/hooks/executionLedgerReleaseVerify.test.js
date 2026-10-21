@@ -67,7 +67,7 @@ describe('execution ledger recognizes release:verify as verification', () => {
     expect(receipts[0].verdict).toBeTruthy();
   });
 
-  // The real-exit-code idiom: the runner is followed by a shell terminator, not whitespace/EOL.
+  // Recognition is distinct from exit proof: these are attempts, not necessarily passes.
   it.each([
     ['yarn release:verify; echo "exit=$?"'],
     ['yarn release:verify && echo done'],
@@ -99,7 +99,6 @@ describe('execution ledger recognizes release:verify as verification', () => {
 
   it.each([
     ['yarn release:verify'],
-    ['yarn release:verify; echo "exit=$?"'],
     ['yarn test:release-core'],
     ['npm run test:unit'],
     ['yarn test'],
@@ -118,6 +117,13 @@ describe('execution ledger recognizes release:verify as verification', () => {
     const id = `sess-c-${command.replace(/\W+/g, '-')}`;
     await recordBash(id, command);
     expect(lastVerdictKind(id)).toBe('check-only');
+  });
+
+  it('printing the runner exit without propagating it cannot mint test-verified', async () => {
+    const receipts = await recordBash('sess-printed-exit', 'yarn release:verify; echo "exit=$?"');
+    expect(receipts[0].exitStatusUnproven).toBe(true);
+    expect(receipts[0].success).toBe(false);
+    expect(lastVerdictKind('sess-printed-exit')).toBe('failed');
   });
 
   it('failing release:verify mints a failed verdict, never test-verified', async () => {

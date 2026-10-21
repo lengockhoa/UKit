@@ -81,15 +81,22 @@ describe('case 1 — ARCH case (a): trusted implementer, strong evidence, low ri
   it('added latency on case (a) is <10% of the policy evaluation it feeds', () => {
     const criteria = [{ name: 'ok', status: 'verified' }];
     const ITERATIONS = 5000;
+    const ROUNDS = 5;
     for (let i = 0; i < 100; i += 1) evaluateReviewPolicy({ doneCriteria: criteria }); // warm
-    const t0 = performance.now();
-    for (let i = 0; i < ITERATIONS; i += 1) evaluateReviewPolicy({ doneCriteria: criteria });
-    const policyMs = performance.now() - t0;
-    const t1 = performance.now();
-    for (let i = 0; i < ITERATIONS; i += 1) {
-      evaluateReviewPolicy({ doneCriteria: criteria, escalationDepth: resolveCrossCheckDepth(input) });
+    // Interleave baseline/with-resolve per round and keep the best round of each: a load
+    // spike or GC pause during one back-to-back loop must not read as "added latency".
+    let policyMs = Infinity;
+    let withResolveMs = Infinity;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const t0 = performance.now();
+      for (let i = 0; i < ITERATIONS; i += 1) evaluateReviewPolicy({ doneCriteria: criteria });
+      policyMs = Math.min(policyMs, performance.now() - t0);
+      const t1 = performance.now();
+      for (let i = 0; i < ITERATIONS; i += 1) {
+        evaluateReviewPolicy({ doneCriteria: criteria, escalationDepth: resolveCrossCheckDepth(input) });
+      }
+      withResolveMs = Math.min(withResolveMs, performance.now() - t1);
     }
-    const withResolveMs = performance.now() - t1;
     const added = withResolveMs - policyMs;
     // ARCH bound: case (a) added latency <10%. Absolute floor of 15ms absorbs
     // timer jitter on slow CI; the ratio is what the spec actually constrains.

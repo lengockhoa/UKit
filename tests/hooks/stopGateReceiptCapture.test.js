@@ -42,14 +42,12 @@ describe('Stop gate receipt capture — command shapes that really ran', () => {
 
   const write = () => post('Edit', { file_path: path.join(root, 'app.js') });
 
-  // Observed failure: `(yarn release:verify > log 2>&1; echo "exit $?" >> log); tail log` — the
-  // subshell paren hugs the runner, so no verification receipt was minted and Stop kept denying.
+  // Recognize grouped runners without crediting a consumer's exit as the runner's.
   it.each([
-    '(yarn release:verify > /tmp/g.log 2>&1; echo "exit $?" >> /tmp/g.log); tail -5 /tmp/g.log',
-    '(npx vitest run tests/a.test.js); echo done',
+    '(yarn release:verify > /tmp/g.log 2>&1)',
+    '(npx vitest run tests/a.test.js)',
     '{ yarn test:handoff; }',
-    'cd ROOT && (yarn test:handoff > /tmp/g.log 2>&1; echo "exit $?" >> /tmp/g.log)',
-    'if yarn test:handoff; then echo ok; fi',
+    'cd ROOT && (yarn test:handoff > /tmp/g.log 2>&1)',
     'FOO=1 npx vitest run tests/a.test.js',
   ])('records a subshell/group/env-prefixed runner as verification: %s', async (cmd) => {
     await write();
@@ -58,6 +56,21 @@ describe('Stop gate receipt capture — command shapes that really ran', () => {
     expect(ledger.verificationAttempted).toBe(true);
     expect(ledger.verificationSucceeded).toBe(true);
     expect((await verdict()).continue).toBe(false);
+  });
+
+  it.each([
+    '(yarn release:verify > /tmp/g.log 2>&1; echo "exit $?" >> /tmp/g.log); tail -5 /tmp/g.log',
+    '(npx vitest run tests/a.test.js); echo done',
+    'cd ROOT && (yarn test:handoff > /tmp/g.log 2>&1; echo "exit $?" >> /tmp/g.log)',
+    'if yarn test:handoff; then echo ok; fi',
+  ])('records a masked runner attempt but blocks PASS credit: %s', async (cmd) => {
+    await write();
+    await bash(cmd.replace('ROOT', root));
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.verificationAttempted).toBe(true);
+    expect(ledger.verificationSucceeded).toBe(false);
+    expect(ledger.receipts.at(-1).exitStatusUnproven).toBe(true);
+    expect((await verdict()).continue).toBe(true);
   });
 
   it('valid direct test with exit 0 → Stop allowed', async () => {

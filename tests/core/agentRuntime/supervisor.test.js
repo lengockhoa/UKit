@@ -33,6 +33,16 @@ async function waitForTerminal(runtimeDir, operationId, timeoutMs = 15_000) {
   }
 }
 
+/** The usage record is emitted at the terminal boundary, which can trail the derived terminal state under load. */
+async function waitForUsageRecords(emitted, timeoutMs = 5_000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const records = emitted.filter((record) => record.semantic_name === 'subagent.usage');
+    if (records.length > 0 || Date.now() > deadline) return records;
+    await new Promise((r) => setTimeout(r, 20));
+  }
+}
+
 /** Poll the persisted state file until it reports a terminal state. */
 async function waitForStateFile(runtimeDir, operationId, timeoutMs = 15_000) {
   const file = path.join(runtimeDir, 'state', `${operationId}.json`);
@@ -736,7 +746,7 @@ describe('C92 regressions — kill target, spawn-fail edge, launch metadata', ()
       expect(done.processStartTime).toBe(running.processStartTime);
       expect(done.exitStatus).toBe(0);
     } finally {
-      await fs.rm(runtimeDir, { recursive: true, force: true });
+      await fs.rm(runtimeDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     }
   });
 
@@ -816,7 +826,7 @@ describe('supervisor subagent usage provenance', () => {
         parentRunId: 'run-parent',
       });
       expect(await waitForTerminal(runtimeDir, 'op-subagent-usage')).toBe('completed');
-      const records = emitted.filter((record) => record.semantic_name === 'subagent.usage');
+      const records = await waitForUsageRecords(emitted);
       expect(records).toHaveLength(1);
       expect(records[0].payload.kind).toBe('child-run');
       expect(records[0].payload.components).toHaveLength(1);
@@ -843,7 +853,7 @@ describe('supervisor subagent usage provenance', () => {
       });
       await sup.start({ operationId: 'op-subagent-absent', command: 'echo ok', sideEffectClass: 'read_only', attempt: 1 });
       expect(await waitForTerminal(runtimeDir, 'op-subagent-absent')).toBe('completed');
-      const records = emitted.filter((record) => record.semantic_name === 'subagent.usage');
+      const records = await waitForUsageRecords(emitted);
       expect(records).toHaveLength(1);
       expect(records[0].payload.components).toEqual([]);
       expect(records[0].payload.parent_run_ref).toBeNull();

@@ -328,7 +328,7 @@ describe('readCrashReports ordering', () => {
     const root = tmp();
     const dir = path.join(root, 'crashes');
     fs.mkdirSync(dir, { recursive: true });
-    const stamp = new Date('2026-09-20T00:00:00Z');
+    const stamp = new Date(Date.now() - 24 * 60 * 60 * 1000); // inside CRASH_EXPIRY_MS regardless of today's date
     for (const seq of [9, 10, 2]) {
       const f = path.join(dir, `crash-b-${seq}.json`);
       fs.writeFileSync(f, JSON.stringify({ semantic_name: 'telemetry.crashed', seq }) + '\n');

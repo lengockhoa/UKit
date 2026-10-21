@@ -267,8 +267,8 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
       let outcome;
       try {
         outcome = await observeDiscoveryOutcome(
-          discoverProjectFiles(root, { deadlineMs: 50 }),
-          500,
+          discoverProjectFiles(root, { deadlineMs: 400 }), // must outlast the readdir walk under load so the stalled stat is reached
+          3_000,
         );
       } finally {
         releaseStat();
@@ -342,8 +342,8 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
       let outcome;
       try {
         outcome = await observeDiscoveryOutcome(
-          discoverProjectFiles(root, { deadlineMs: 50 }),
-          500,
+          discoverProjectFiles(root, { deadlineMs: 400 }), // must outlast the readdir walk under load so the stalled stat is reached
+          3_000,
         );
       } finally {
         releaseStat();

@@ -78,10 +78,19 @@ describe('Stop gate evidence scope (session checkout vs sibling worktree)', () =
   });
 
   it('records a path-qualified runner (node_modules/.bin/vitest) as verification evidence', async () => {
-    await bash(`cd ${sibling} && node_modules/.bin/vitest run tests/a.test.js; echo VITEST_EXIT=$?`);
+    await bash(`cd ${sibling} && node_modules/.bin/vitest run tests/a.test.js`);
     const ledger = await readExecutionLedger(root, PAYLOAD);
     expect(ledger.verificationSucceeded).toBe(true);
     expect(ledger.verdict?.kind).toBe('test-verified');
+  });
+
+  it.each(['VITEST_EXIT', 'EXIT'])('does not credit a path runner followed by echo %s=$?', async (label) => {
+    await bash(`cd ${sibling} && node_modules/.bin/vitest run tests/a.test.js; echo ${label}=$?`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.verificationAttempted).toBe(true);
+    expect(ledger.verificationSucceeded).toBe(false);
+    expect(ledger.receipts.at(-1).exitStatusUnproven).toBe(true);
+    expect((await evaluate()).continue).toBe(true);
   });
 
   it('still records nothing for a path that merely contains a runner name', async () => {
@@ -139,7 +148,7 @@ describe('Stop gate evidence scope (session checkout vs sibling worktree)', () =
     fs.writeFileSync(path.join(sibling, 'new.test.js'), 'export {};\n');
     commitIn(sibling, 'new.test.js');
     await bash(`cd ${sibling} && git add new.test.js && git commit -q -m "add test"`);
-    await bash(`cd ${sibling} && node_modules/.bin/vitest run new.test.js; echo EXIT=$?`);
+    await bash(`cd ${sibling} && node_modules/.bin/vitest run new.test.js`);
     const result = await evaluate();
     expect(result.continue).toBe(false);
     expect(result.complete).toBe(true);

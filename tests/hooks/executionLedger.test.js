@@ -353,7 +353,7 @@ describe('vibecode breaker progress bookkeeping on the real ledger', () => {
     for (const file of targets) await recordEdit(file);
     await bumpContinuation();
     expect(readLedger().noProgressCount).toBe(2);
-  });
+  }, 15_000); // 78 real receipt writes: baseline 1.78s, patched 1.72s isolated; full-suite I/O exceeded the 5s default.
 
   it('read-only churn that evicts the write window is not progress either', async () => {
     for (let i = 0; i < 26; i += 1) await recordEdit(`src/churn-${i}.js`);

@@ -71,6 +71,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: release record
+  - id: root-long-run-orchestration-audit
+    path: UKIT_LONG_RUN_ORCHESTRATION_AUDIT.md
+    class: canonical
+    audience: [owner, maintainer]
+    owner: runtime
+    source_of_truth: UKIT_LONG_RUN_ORCHESTRATION_AUDIT.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual, test:tests/hooks/executionLedger.test.js, test:tests/hooks/verificationExitProof.test.js]
+    archive_policy: replace-with-snapshot
+    notes: evidence-based long-run field audit; current reproductions are distinct from incident attribution
   - id: registry-self
     path: manifests/documentation.yaml
     class: canonical

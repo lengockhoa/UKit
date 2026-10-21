@@ -20,7 +20,7 @@ const readJson = async (rel) => JSON.parse(await fs.readFile(path.join(tmp, rel)
 const writeJson = (rel, v) => fs.writeFile(path.join(tmp, rel), `${JSON.stringify(v, null, 2)}\n`);
 
 beforeEach(async () => { tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'ukit-cfgpres-')); });
-afterEach(async () => { await fs.rm(tmp, { recursive: true, force: true }); });
+afterEach(async () => { await fs.rm(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); });
 
 describe('U1/U2 config preservation through the real install pipeline', () => {
   it('default install, then same-version reinstall, leaves both configs byte-identical', async () => {
