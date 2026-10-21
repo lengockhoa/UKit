@@ -1965,14 +1965,46 @@ function classifyTaskSemantics({ promptText = '', targetFile = '' } = {}) {
   if (!releasePolicy && !operation && isVerificationOnlyRequest(promptText)) return { taskKind: 'READ_ONLY', verificationOnly: true };
   // A config MENTION is not a config change: the same clause needs a mutation verb, and a
   // request that also changes source/code is a coding task (config is part of its tests/fixtures).
-  const config = !sourceOrder && actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh)\b/.test(clause)
-    && /\b(?:set|change|toggle|enable|disable|switch|turn|configure|modify|update|edit|doi|bat|tat|chinh)\b/.test(clause));
+  // A DIAGNOSTIC report of past changes ("which parameters/configuration has changed, if any" /
+  // "tham so/cau hinh nao da thay doi, neu co") is a question about history, never an authorization
+  // to mutate: only a forward order ("change X to Y") stays a config mutation.
+  const CONFIG_CHANGE_REPORT_CLAUSE = /\b(?:da|has|have|had|already)\s+(?:doi|thay doi|changed?|updated?)\b|\b(?:nao|gi|which|what|report|bao cao)\b[^.;]*?\b(?:doi|thay doi|changed?|updated?)\b/;
+  // A relative past-change clause inside a FORWARD imperative ("Set the config that
+  // has changed to dark mode") names WHICH config — it does not make the sentence a
+  // report. The override holds only when the clause's FIRST mutation word precedes
+  // the config noun AND no reporting/question frame opens the clause or precedes
+  // that word: in "Report what change was made to the config" the mutation word is
+  // a question's noun, never an order.
+  const CONFIG_MUTATION_VERB = /\b(?:set|change|toggle|enable|disable|switch|turn|configure|modify|update|edit|doi|bat|tat|chinh)\b/;
+  const CONFIG_NOUN = /\b(?:configuration|config|toggle|cau hinh)\b/;
+  const CONFIG_REPORT_FRAME = /^\s*(?:report|show|tell|list|describe|explain|summari[sz]e|bao cao|cho biet|liet ke|mo ta)\b/;
+  const CONFIG_QUESTION_FRAME_PREFIX = /\b(?:what|which|how|report|bao cao|nao|gi)\b/;
+  const config = !sourceOrder && actionable.some((clause) => {
+    if (!CONFIG_NOUN.test(clause) || !CONFIG_MUTATION_VERB.test(clause)) return false;
+    if (CONFIG_REPORT_FRAME.test(clause)) return false;
+    const verb = CONFIG_MUTATION_VERB.exec(clause);
+    if (CONFIG_QUESTION_FRAME_PREFIX.test(clause.slice(0, verb.index))) return false;
+    const noun = CONFIG_NOUN.exec(clause);
+    return !CONFIG_CHANGE_REPORT_CLAUSE.test(clause) || Boolean(noun && noun.index > verb.index);
+  });
   const repository = Boolean(targetFile) || /[\w.-]+\.(?:json|ya?ml|toml|ini)\b/.test(text);
   // A status/result lookup ("check the suite output and report") orders no change: it needs a
   // lookup verb AND no mutation vocabulary anywhere in the request (fail-closed otherwise).
   const mutationWord = /\b(?:implement|fix|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/.test(text);
-  const statusReport = !mutationWord && !operation && !config
-    && /\b(?:check|status|report|show|summari[sz]e|result|results|kiem tra|bao cao|trang thai|ket qua|da len chua)\b/.test(text);
+  // A bounded, recognizable reporting QUESTION about what changed ("Tham số/cấu hình
+  // nào đã thay đổi, nếu có." / "which configuration has changed, if any") is a
+  // status report even without a lookup verb — but ONLY when no actionable clause
+  // actually orders a mutation: a mixed request ("Add a dark-mode button; report
+  // which configuration changed") keeps its implementation contract and evidence.
+  // The two lookbehinds keep a question's noun ("what change was made") and the
+  // Vietnamese past-tense verb "thay đổi" from counting as mutation orders.
+  const ACTIONABLE_MUTATION_ORDER = /(?<!\b(?:what|which|how|nao|gi)\s)(?<!thay )\b(?:implement|fix(?:es)?|refactor|modify|edit|write|update|add|create|build|make|install|deploy|remove|delete|rename|replace|change|sua|viet|chinh|them|tao|xoa|doi|cai|cap nhat)\b/;
+  const configReportQuestion = !actionable.some((clause) => ACTIONABLE_MUTATION_ORDER.test(clause))
+    && actionable.some((clause) => /\b(?:configuration|config|toggle|cau hinh|tham so)\b/.test(clause)
+      && CONFIG_CHANGE_REPORT_CLAUSE.test(clause));
+  const statusReport = (configReportQuestion || (!mutationWord
+      && /\b(?:check|status|report|show|summari[sz]e|result|results|kiem tra|bao cao|trang thai|ket qua|da len chua)\b/.test(text)))
+    && !operation && !config;
   const readOnly = (/\b(?:audit|inspect|review|analyze|analyse|explain|read|investigate|debug|forensic|root cause|kiem tra|phan tich|dieu tra|doc log|tim hieu)\b/.test(text) || statusReport)
     && !sourceOrder && !codeChangeVerb && !operation && !config;
   const taskKind = operation ? (sourceOrder || (nativeDomain !== 'scheduled-job' && codeChangeVerb) ? 'MIXED' : 'OPERATIONAL')
@@ -3346,6 +3378,14 @@ function applyTaskSemantics(contract, semantic) {
       ts: Date.now(),
       source: state?.source || 'skill-router',
       requestKey: state?.requestKey || null,
+      // Continuation-identity audit join: which task this row served and where its
+      // id/contract came from (gate continuation vs fresh route). Telemetry only —
+      // deliberately excluded from the dedupe key. The hook passes the PERSISTED
+      // route state here, so these mirror the state's own audit stamps.
+      taskInstanceId: state?.taskInstanceId || null,
+      taskIdOrigin: state?.taskIdOrigin || null,
+      taskKind: routeSummary?.executionContract?.taskKind || null,
+      contractOrigin: state?.contractOrigin || null,
       adapter: routingContext.adapter || 'claude',
       promptFingerprint: stableMachineDigest({
         prompt: routingContext.lastExplicitUserPromptText || '',
@@ -3844,6 +3884,10 @@ function applyTaskSemantics(contract, semantic) {
   async function persistRouteState(text) {
     const persisted = JSON.parse(text);
     persisted.taskInstanceId = taskInstanceId;
+    // Bounded audit metadata (short strings, additive): where this turn's task id and
+    // contract came from — 'system' marks a synthetic continuation that resumed the
+    // previous task instead of minting a fresh one. No consumer branches on these yet.
+    persisted.taskIdOrigin = continuingTask ? (systemOriginTurn ? 'system' : 'continue') : 'fresh';
     if (continuingTask && previous.routingContext?.lastExplicitUserPromptText) {
       persisted.routingContext ||= {};
       persisted.routingContext.lastExplicitUserPromptText = previous.routingContext.lastExplicitUserPromptText;
@@ -3862,6 +3906,7 @@ function applyTaskSemantics(contract, semantic) {
       // original request's, never one re-derived from the injected prompt's wording.
       persisted.routeSummary ||= {};
       persisted.routeSummary.executionContract = previous.routeSummary.executionContract;
+      persisted.contractOrigin = 'carried-system';
       for (const key of ['expectedSourceFiles', 'completionState', 'continuationState', 'executionMode']) {
         if (previous.routeSummary[key] !== undefined) persisted.routeSummary[key] = previous.routeSummary[key];
         else delete persisted.routeSummary[key];
@@ -3896,6 +3941,7 @@ function applyTaskSemantics(contract, semantic) {
       persisted.routeSummary ||= { executionMode: 'local-build' };
       persisted.routeSummary.executionContract = applyTaskSemantics(
         persisted.routeSummary.executionContract || buildExecutionContract('local-build'), semantic);
+      if (persisted.contractOrigin !== 'carried-system') persisted.contractOrigin = 'classified';
       delete persisted.routeSummary.completionState;
       delete persisted.routeSummary.continuationState;
     } else if (semantic.taskKind !== 'CODE_IMPLEMENTATION' || persisted.routeSummary) {
@@ -3906,8 +3952,11 @@ function applyTaskSemantics(contract, semantic) {
       if (carriedStatus && persisted.routingContext?.mutationOrder === true) {
         delete persisted.routeSummary.executionContract;
       }
-      if (!carriedStatus || persisted.routingContext?.mutationOrder === true) persisted.routeSummary.executionContract = applyTaskSemantics(
-        persisted.routeSummary.executionContract || buildExecutionContract(persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode), semantic);
+      if (!carriedStatus || persisted.routingContext?.mutationOrder === true) {
+        persisted.routeSummary.executionContract = applyTaskSemantics(
+          persisted.routeSummary.executionContract || buildExecutionContract(persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode), semantic);
+        if (persisted.contractOrigin !== 'carried-system') persisted.contractOrigin = 'classified';
+      }
       if (semantic.taskKind === 'OPERATIONAL' || semantic.taskKind === 'READ_ONLY'
         || (semantic.taskKind === 'CONFIGURATION' && semantic.configurationScope === 'external')) {
         persisted.routeSummary.completionState = buildCompletionState({
@@ -3925,7 +3974,7 @@ function applyTaskSemantics(contract, semantic) {
     }
     text = JSON.stringify(persisted);
     await writeJsonFileAtomic(statePath, text);
-    if (!sessionId) return;
+    if (!sessionId) return persisted;
     try {
       const dir = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state');
       await writeJsonFileAtomic(path.join(dir, `${String(sessionId).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96) || 'default'}.json`), text);
@@ -3938,6 +3987,7 @@ function applyTaskSemantics(contract, semantic) {
         }
       }
     } catch {}
+    return persisted;
   }
   const storedPrevious = await readJson(statePath, {});
   // The shared slot may belong to another session; recover only our owned sidecar.
@@ -3967,10 +4017,38 @@ function applyTaskSemantics(contract, semantic) {
   // verification-only turn can never satisfy). Only transcript metadata set by the harness or the
   // fixed compaction preamble counts - never the prompt's claims about itself.
   let coordinationTurn = false;
+  // Provenance: our OWN gate block re-injected as a prompt. Trust only the exact pending marker
+  // the gate recorded for this session + task + EXACT reason text (hash) within TTL (consumed on
+  // match), and only when the host did not declare the prompt user-originated: a user quoting the
+  // gate text is a genuine fresh request even while a marker is still fresh. Ledger module loads
+  // only for gate-shaped prompts, so ordinary turns pay nothing.
+  const promptOrigin = String(payload.ukit_prompt_origin ?? '').trim().toLowerCase();
+  let boundGateContinuation = false;
+  {
+    const gatePrompt = extractPrompt(payload).trim();
+    if (gatePrompt && sessionId && promptOrigin === 'system' && /^UKit completion gate:/.test(gatePrompt)) {
+      try {
+        const ledgerRuntime = await import(pathToFileURL(path.join(projectRoot, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs')).href);
+        const gateTaskId = ledgerRuntime.completionContinuationTaskId(gatePrompt);
+        if (gateTaskId && previous.taskInstanceId === gateTaskId) {
+          const taken = await ledgerRuntime.takePendingCompletionContinuation(projectRoot, {
+            sessionId,
+            taskInstanceId: gateTaskId,
+            reasonHash: ledgerRuntime.completionContinuationReasonHash(gatePrompt),
+          });
+          boundGateContinuation = Boolean(taken);
+        }
+      } catch { boundGateContinuation = false; }
+    }
+  }
   const systemOriginTurn = (() => {
     const promptTrim = extractPrompt(payload).trim();
     if (!promptTrim) return false;
     if (/^This session is being continued from a previous conversation/i.test(promptTrim)) return true;
+    // Bridge-owned metadata only (ukit-bridge.js maps the host's session-stop-continuation
+    // attribution); an arbitrary prompt prefix proves nothing and is never trusted here.
+    if (payload.ukit_harness === 'omp' && promptOrigin === 'system') return true;
+    if (boundGateContinuation) return true;
     const tp = payload.transcript_path ?? payload.transcriptPath;
     if (!tp || typeof tp !== 'string') return false;
     try {
@@ -4392,11 +4470,11 @@ function applyTaskSemantics(contract, semantic) {
     }
 
     await ensureDir(statePath);
-    await persistRouteState(JSON.stringify(reusedState));
+    const persistedReused = await persistRouteState(JSON.stringify(reusedState));
     await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
       routingContext: reusedState.routingContext || {},
       routeSummary: rescuedRouteSummary || {},
-      state: reusedState,
+      state: persistedReused || reusedState,
     }));
 
     // BL-017: detached decisions.tsv shadow emission for the reused route —
@@ -4533,11 +4611,11 @@ function applyTaskSemantics(contract, semantic) {
     ...(helpers ? { helpers } : {}),
     routeSummary: compactRouteSummary(routeSummary),
   };
-  await persistRouteState(JSON.stringify(sharedState));
+  const persistedRouteState = await persistRouteState(JSON.stringify(sharedState));
   await appendRouteAuditEntry(routeAuditPath, buildRouteAuditEntry({
     routingContext,
     routeSummary,
-    state: sharedState,
+    state: persistedRouteState || sharedState,
   }));
 
   // BL-017: detached decisions.tsv shadow emission — fire-and-forget child

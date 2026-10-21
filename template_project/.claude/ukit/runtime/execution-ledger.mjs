@@ -456,6 +456,110 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
   return intent;
 }
 
+// ─── Gate-continuation provenance ───────────────────────────────────────────
+// When the Stop gate blocks, the harness re-injects the block reason as the next
+// prompt (omp emits it as an agent-attributed `session-stop-continuation`). That
+// text is the gate's OWN voice, not a user order. Reproducible defect shape when
+// such a prompt is routed as a new task: a fresh taskInstanceId is minted, a
+// contract is re-derived from the gate's own wording, and the gate text is
+// stamped as the explicit user prompt — evidence recorded under the original
+// task then fails ownership and the gate can loop on its own feedback.
+//
+// Provenance is NOT content-based: the shape check below only recognizes our own
+// envelope. Trust comes from (a) the host declaring POSITIVE system provenance
+// (ukit_prompt_origin=system — a marker may then be consumed on an exact
+// session+task+reason-hash match within TTL) or (b) native adapter provenance
+// (ukit_harness=omp + origin=system), which resumes with or without a marker.
+// A marker is a CORRELATION binding, never proof of the speaker: without positive
+// provenance the prompt is conservatively treated as the user's own, so a real
+// user paste of the gate text stays a genuine fresh request even with a live
+// marker, and a user-declared origin never consumes a marker at all.
+export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
+const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
+// The exact diagnostics tail evaluateCompletion appends to every gate reason.
+const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*\]\s*$/;
+const GATE_CONTINUATION_MAX_CHARS = 2000;
+
+export function isCompletionGateContinuationText(text) {
+  const value = String(text ?? '').trim();
+  if (!value || value.length > GATE_CONTINUATION_MAX_CHARS) return false;
+  return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
+}
+
+export function completionContinuationTaskId(text) {
+  if (!isCompletionGateContinuationText(text)) return null;
+  return String(text).trim().match(/\[task=([^\]\s]+) contract=/)?.[1] || null;
+}
+
+// Binds a marker to the EXACT reason text the gate emitted (hash only — the
+// marker record never carries prompt text). Prevents a different gate-shaped
+// message about the same task from being mistaken for our own continuation.
+export function completionContinuationReasonHash(text) {
+  return crypto.createHash('sha256').update(String(text ?? '').trim(), 'utf8').digest('hex');
+}
+
+function completionContinuationPath(projectRoot) {
+  return path.join(projectRoot, '.ukit', 'storage', 'cache', 'completion-continuation.json');
+}
+
+// Bounded ring (newest first): session, task id, contract kind and reason hash
+// only — never prompt text. Fail-closed: no task id or no reason text, no
+// marker. Advisory: a failed write degrades to today's behavior (the envelope
+// is then just an unbound user turn), never breaks the gate. Read-modify-write
+// runs under the ledger lock so concurrent recorders/takers serialize —
+// unlocked, two takes could both "win" and parallel records could clobber the
+// ring down to a single entry. A lock failure is conservative on both sides:
+// record nothing, resume nothing.
+export async function recordPendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, contract, reason }, { now = Date.now() } = {}) {
+  if (!taskInstanceId || !String(reason ?? '').trim()) return null;
+  const file = completionContinuationPath(projectRoot);
+  try {
+    const outcome = await withLedgerLock(file, {}, async () => {
+      const store = await readJson(file, {}) || {};
+      const entries = Array.isArray(store.entries) ? store.entries : [];
+      const next = [
+        { sessionId: sessionId == null ? null : String(sessionId), taskInstanceId: String(taskInstanceId), contract: contract == null ? null : String(contract), reasonHash: completionContinuationReasonHash(reason), ts: now },
+        ...entries.filter((entry) => entry?.taskInstanceId !== taskInstanceId),
+      ].slice(0, 4);
+      await writeJsonAtomic(file, { entries: next });
+      return next[0];
+    });
+    return outcome?.ok === true ? outcome.value ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
+// Exact-bound take: the envelope's own task id AND the consuming session AND
+// the reason hash must all match a fresh marker, otherwise nothing is returned
+// and nothing is consumed (an unbound or re-worded quote of the gate text stays
+// a genuine user turn). A call without the reason hash never consumes. The
+// matched entry is removed under the same lock that read it, so of N concurrent
+// takers exactly one wins.
+export async function takePendingCompletionContinuation(projectRoot, { sessionId, taskInstanceId, reasonHash }, { now = Date.now(), consume = true } = {}) {
+  if (!taskInstanceId || !reasonHash) return null;
+  const file = completionContinuationPath(projectRoot);
+  try {
+    const outcome = await withLedgerLock(file, {}, async () => {
+      const store = await readJson(file, {}) || {};
+      const entries = Array.isArray(store.entries) ? store.entries : [];
+      const index = entries.findIndex((entry) => entry?.taskInstanceId === String(taskInstanceId)
+        && (entry.sessionId ?? null) === (sessionId == null ? null : String(sessionId))
+        && typeof entry.reasonHash === 'string' && entry.reasonHash === String(reasonHash)
+        && Number.isFinite(entry.ts) && now - entry.ts <= GATE_CONTINUATION_TTL_MS);
+      if (index < 0) return null;
+      if (consume) {
+        const next = entries.filter((_, i) => i !== index);
+        await writeJsonAtomic(file, { entries: next });
+      }
+      return entries[index];
+    });
+    return outcome?.ok === true ? outcome.value ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 function explicitError(payload = {}) {
   return [
     payload.isError,
@@ -4442,6 +4546,17 @@ async function runEvaluateStop() {
   if (result.continue) {
     if (result.finalNotice) await markNotified(projectRoot, payload, ledger);
     else await incrementContinuation(projectRoot, payload, ledger, state?.requestKey || null, evidencePromptKey(state));
+    // Provenance: the harness will re-inject this reason as a prompt. Bind it to this
+    // session+task+exact-reason (hash) so the router can recognise our own continuation
+    // (advisory — a failed write only leaves it unbound).
+    try {
+      await recordPendingCompletionContinuation(projectRoot, {
+        sessionId: explicitSessionId(payload),
+        taskInstanceId: state?.taskInstanceId || null,
+        contract: state?.routeSummary?.executionContract?.taskKind || null,
+        reason: result.reason,
+      });
+    } catch { /* advisory */ }
     process.stdout.write(`${JSON.stringify({ decision: 'block', reason: result.reason })}\n`);
     return;
   }

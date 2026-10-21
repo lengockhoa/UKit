@@ -519,6 +519,14 @@ export async function readResumableRun(projectRoot, {
     };
   }
 
+  // The filename is a lossy sanitization of taskId (path chars normalized, length
+  // truncated to 80), so distinct task ids can share one record file. A record
+  // whose stored taskId is not the exact requested id belongs to another task and
+  // must never be borrowed — its evidence and failures are not this task's.
+  if (taskId !== undefined && parsed.taskId !== taskId) {
+    return { status: 'absent', record: null, warnings: [] };
+  }
+
   // A new explicit task boundary resets the record — the persisted state belongs
   // to a different logical task.
   if (typeof taskBoundary === 'string' && taskBoundary.length > 0

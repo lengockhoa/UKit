@@ -1131,13 +1131,29 @@ const HOOK_STATE_SOURCES = ['skill-router', 'skill-router-provisional'];
  * or any state the hook did not own, so a repeated request still mints a new id and unrelated evidence
  * stays rejected. An explicit --task-instance-id is honored when well-formed.
  */
+// Mirror of execution-ledger.mjs isCompletionGateContinuationText (kept local so the CLI stays
+// import-free). Shape only: trust is decided by the caller's bound pending marker, never by this match.
+const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
+const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*\]\s*$/;
+export function isCompletionGateContinuationText(text) {
+  const value = String(text ?? '').trim();
+  if (!value || value.length > 2000) return false;
+  return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
+}
+
 export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '', commandText = '', targetFile = null, explicitId = null, continuingTask = false } = {}) {
   const explicit = typeof explicitId === 'string' ? explicitId.trim() : '';
   if (explicit && TASK_INSTANCE_ID_SHAPE.test(explicit)) return { id: explicit, origin: null };
   const prevId = previousState?.taskInstanceId;
   if (prevId) {
+    // 'system' (a gate continuation the HOOK verified via positive provenance —
+    // marker or native origin metadata — and stamped into route state) keeps the
+    // same-prompt refresh rights as a hook-owned id: the task must persist across
+    // the synthetic continuation, resolve-context and tool receipts until a real
+    // new request. The CLI itself is not a provenance source: it only honors the
+    // origin the hook already established.
     const hookTurn = HOOK_STATE_SOURCES.includes(previousState.source)
-      || (previousState.source === 'task-route' && previousState.taskIdOrigin === 'hook');
+      || (previousState.source === 'task-route' && (previousState.taskIdOrigin === 'hook' || previousState.taskIdOrigin === 'system'));
     const stored = previousState.routingContext?.lastExplicitUserPromptText;
     const samePrompt = Boolean(stored) && stored === promptText;
     const promptlessRefresh = Boolean(stored) && !promptText && Boolean(commandText || targetFile);
@@ -6125,6 +6141,13 @@ function buildRouteAuditEntry({ route = null, state = null } = {}) {
     fastPathKind: routeSummary.fastPathKind ?? null,
     source: state?.source ?? 'task-route',
     requestKey: state?.requestKey ?? null,
+    // Continuation-identity audit join: which task this row served and where its
+    // id/contract came from (gate continuation vs fresh route). Telemetry only —
+    // deliberately excluded from dedupeKey/fingerprint inputs.
+    taskInstanceId: state?.taskInstanceId ?? null,
+    taskIdOrigin: state?.taskIdOrigin ?? null,
+    taskKind: routeSummary?.executionContract?.taskKind ?? null,
+    contractOrigin: state?.contractOrigin ?? null,
     adapter: routingContext.adapter ?? 'claude',
     promptFingerprint: stableMachineDigest({
       prompt: routingContext.lastExplicitUserPromptText ?? '',

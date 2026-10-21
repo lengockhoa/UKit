@@ -216,6 +216,13 @@ async function emitOrdinaryResume(payload, source) {
   const base = field('Base');
   const cursor = field('Cursor');
   const next = field('Next');
+  // Compact-resume carry (bounded): the goal/acceptance, current task and retry
+  // fingerprint+count survive compaction without re-reading the full prompt or the
+  // whole command file. Absent fields are simply omitted.
+  const acceptance = field('Acceptance');
+  const currentTask = field('CurrentTask');
+  const retryFingerprint = field('RetryFingerprint');
+  const retryCount = field('RetryCount');
 
   // The session's CURRENT handoff intent — structured transcript evidence, the
   // same shared module the Stop gate uses. A session whose latest request is
@@ -287,15 +294,22 @@ async function emitOrdinaryResume(payload, source) {
     `  Phase:  ${phase}`,
     `  Cursor: ${cursor || '(not recorded)'}`,
     `  Next:   ${next || '(not recorded)'}`,
+    ...(acceptance ? [`  Acceptance: ${acceptance}`] : []),
+    ...(currentTask ? [`  CurrentTask: ${currentTask}`] : []),
+    ...(retryFingerprint ? [`  RetryFingerprint: ${retryFingerprint} (RetryCount: ${retryCount || '0'})`] : []),
     '',
     'This is a CONTINUATION, not a new cycle. Do not re-plan, do not overwrite PLAN.md or the',
     'task files, and do not ask the user whether to continue — they already asked for a',
     'one-shot run and the pipeline was interrupted, not cancelled.',
     '',
     'Read docs/AI_HANDOFF/RUN.md and docs/AI_HANDOFF/INDEX.md, then execute the `Next:` step',
-    'above using .claude/commands/ukit/handoff-fullstack.md as the procedure. Skip tasks',
-    'already `done` or `pending_review`; pick up `ready`, `in_progress`, `changes_requested`',
-    'and `blocked` ones. Keep writing the cursor after every step.',
+    'above with a bounded read of only the section for the active phase in',
+    '.claude/commands/ukit/handoff-fullstack.md — never a full re-read of the file. Route',
+    'tasks by status: `done` is skipped; `pending_review` goes to the R-phase review (it is',
+    'reviewed there, not re-implemented); `ready`, `in_progress`, `changes_requested` and',
+    '`blocked` are picked up for implementation/fix. Keep writing the cursor after every step.',
+    'If a retry loop was live (RetryFingerprint + RetryCount above), continue it: same',
+    'fingerprint at/over two attempts requires a changed strategy, never the same edit again.',
   ];
 
   if (source === 'compact') {

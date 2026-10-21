@@ -528,6 +528,17 @@ entries:
     validation: [none]
     archive_policy: immutable
     notes: 2026-10-10 orchestration regression test inventory
+  - id: docs-analysis-handoff-intent-dispatch-audit
+    path: docs/analysis/HANDOFF-INTENT-DISPATCH-AUDIT.md
+    class: archive
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-INTENT-DISPATCH-AUDIT.md
+    merge_strategy: none
+    load_policy: never
+    validation: [none]
+    archive_policy: immutable
+    notes: 2026-10-21 retained CKit intent/dispatch evidence, repair verification and recovery limits
   - id: docs-analysis-completion-task-ownership
     path: docs/analysis/COMPLETION-TASK-OWNERSHIP.md
     class: archive

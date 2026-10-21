@@ -30,11 +30,72 @@ const SEVERITIES = ['critical', 'important', 'minor'];
 // counted as absent and named in `unparsed`.
 export function parseVerdictBlock(text) {
   const src = String(text ?? '');
-  const verdictMatch = src.match(/^VERDICT\s*:\s*(APPROVED-WITH-MINOR|APPROVED|CHANGES-REQUESTED|CRITICAL)\s*$/im);
+  // `-` and `_` are one vocabulary: the handoff commands and some reviewers
+  // write `changes_requested` / `critical_block` while others write the hyphen
+  // forms — both spellings parse to the same canonical verdict so a blocking
+  // reviewer can never be dropped as unparsed while the panel approves.
+  // `[ \t]` (not `\s`) around the colon: `\s` would swallow the newline and
+  // let a stray word on the next line fabricate a verdict.
+  const verdictMatch = src.match(
+    /^VERDICT[ \t]*:[ \t]*(APPROVED[-_]WITH[-_]MINOR|APPROVED|CHANGES[-_]REQUESTED|CRITICAL[-_]BLOCK|CRITICAL)[ \t]*\r?$/im,
+  );
   if (!verdictMatch) return null;
+  const rawVerdict = verdictMatch[1].toUpperCase().replace(/_/g, '-');
+  const verdict = rawVerdict === 'CRITICAL-BLOCK' ? 'CRITICAL' : rawVerdict;
 
   const memberMatch = src.match(/^PANEL_MEMBER\s*:\s*(\S+)\s*$/im);
   const member = memberMatch && memberMatch[1] !== '-' ? memberMatch[1] : null;
+
+  // VERIFICATION_RERUN status (PASS | FAIL | NOT_RUN | N/A). The status may
+  // sit inline on the heading line AND/OR under the indented `result:` line —
+  // both positions are read, and an explicit FAIL or NOT_RUN in either wins
+  // over a PASS elsewhere (fail closed on contradiction). Bare prose
+  // (`N pass / M fail`) and a literal template echo (`VERIFICATION_RERUN:
+  // PASS | FAIL | …` — still carrying the `|` vocabulary) parse as no status,
+  // leaving the field null (= no required metadata → pre-existing behavior).
+  // FAIL = the re-run executed and failed; NOT_RUN = the required verification
+  // never executed — either blocks approval.
+  //
+  // Layout is read exhaustively and conservatively: `[ \t]` (not `\s`) after
+  // the heading colon so the match cannot swallow the newline before an
+  // indented child (a `result:` FIRST child used to be hidden this way), the
+  // global match reads REPEATED VERIFICATION_RERUN headers, and every
+  // `result:` child line of each header is collected so a contradictory
+  // second line cannot hide behind the first. FAIL/NOT_RUN dominate.
+  const STATUS_RANK = { FAIL: 3, NOT_RUN: 2, PASS: 1, 'N/A': 0 };
+  const statuses = [];
+  const commands = [];
+  const vrRe = /^VERIFICATION_RERUN[ \t]*:[ \t]*(.*)$/img;
+  let vr;
+  while ((vr = vrRe.exec(src)) !== null) {
+    const inline = vr[1].trim();
+    const inlineStatus = inline.includes('|') ? null : inline.match(/^(PASS|FAIL|NOT_RUN|N\/A)\b/i);
+    if (inlineStatus) statuses.push(inlineStatus[1].toUpperCase());
+    for (const line of src.slice(vr.index + vr[0].length).split('\n')) {
+      if (/^\S/.test(line)) break; // next top-level field ends this header's children
+      const result = line.match(/^[ \t]*result[ \t]*:[ \t]*(.*)$/i);
+      if (result) {
+        const status = result[1].trim().match(/^(PASS|FAIL|NOT_RUN|N\/A)\b/i);
+        if (status) statuses.push(status[1].toUpperCase());
+        continue; // keep reading — a contradictory later `result:` must still block
+      }
+      const command = line.match(/^[ \t]*command[ \t]*:[ \t]*(.*)$/i);
+      if (command) commands.push(command[1].trim());
+    }
+  }
+  const dominant = statuses.length > 0
+    ? [...statuses].sort((a, b) => STATUS_RANK[b] - STATUS_RANK[a])[0]
+    : null;
+  // Fail closed on applicability: an N/A claim beside a DECLARED executable
+  // command contradicts the block's own evidence — the required check exists,
+  // so the N/A counts as NOT_RUN (the check was not run). A placeholder
+  // command (`-`, `none`, `(none …)`, `n/a …`) or no command line keeps N/A
+  // legitimate for genuinely check-free reviews.
+  const hasExecutableCommand = commands.some((c) => {
+    const t = c.trim().toLowerCase();
+    return t !== '' && t !== '-' && t !== 'none' && !t.startsWith('(none') && !t.startsWith('n/a');
+  });
+  const verificationRerun = dominant === 'N/A' && hasExecutableCommand ? 'NOT_RUN' : dominant;
 
   const findings = { critical: [], important: [], minor: [] };
   const findingsMatch = src.match(/^FINDINGS:\s*$/im);
@@ -70,7 +131,7 @@ export function parseVerdictBlock(text) {
     }
   }
 
-  return { member, verdict: verdictMatch[1].toUpperCase(), findings };
+  return { member, verdict, findings, verificationRerun };
 }
 
 // Normalize a finding bullet for identity comparison: two members report the
@@ -120,8 +181,15 @@ export function aggregatePanelVerdicts(verdicts) {
   const hasCritical =
     parsed.some((p) => p.verdict === 'CRITICAL') || parsed.some((p) => p.findings.critical.length > 0);
 
+  // Fail closed on explicit verification evidence: a re-run that FAILED, or
+  // one never executed (NOT_RUN), cannot sit behind an approving prose
+  // verdict — the block stops counting toward approval entirely.
+  const hasBlockingVerification = parsed.some(
+    (p) => p.verificationRerun === 'FAIL' || p.verificationRerun === 'NOT_RUN',
+  );
+
   let verdict;
-  if (hasCritical || changeRequests >= 1 || parsed.length === 0) verdict = 'changes_requested';
+  if (hasCritical || changeRequests >= 1 || hasBlockingVerification || parsed.length === 0) verdict = 'changes_requested';
   else if (approvals >= 2) verdict = 'approved';
   else verdict = 'approved_minor';
 

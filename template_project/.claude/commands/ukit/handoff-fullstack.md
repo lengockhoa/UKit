@@ -59,8 +59,8 @@ resumable. If compaction does happen, the run resumes from the cursor automatica
 
 ### Run cursor — write after every step
 
-Maintain `docs/AI_HANDOFF/RUN.md`. Rewrite it (whole file, 7 lines) immediately after every
-numbered step completes:
+Maintain `docs/AI_HANDOFF/RUN.md`. Rewrite it (whole file — the fixed field block below,
+exactly as many lines as the fields in play) immediately after every numbered step completes:
 
 ```
 Command: handoff-fullstack
@@ -71,7 +71,20 @@ Cursor: wave <N> batch <M> — <what just finished>
 Next: <the exact next step to run>
 ExitPredicate: all(<term>[,<term>...])   # written once at P2; never relaxed
 QuietScans: <n>/<required>   # only while sweeping for stragglers near the end
+Acceptance: <the acceptance line the CurrentTask must satisfy>   # optional
+CurrentTask: <TASK-xxx>   # optional; the single task mid-flight right now
+RetryFingerprint: <stable id of the failing step>   # optional; retry-loop identity
+RetryCount: <n>   # optional; consecutive attempts of that fingerprint
 ```
+
+**Compact-carry fields.** `Acceptance`, `CurrentTask`, `RetryFingerprint` and `RetryCount`
+are what a compacted session carries forward — these four lines plus `Goal`/`Next:`, never
+the full subagent prompts. The SessionStart resume hook prints them verbatim after a
+compact. On resume, work from the cursor: read `RUN.md` + `INDEX.md` and make a bounded
+read of only the section for the active phase in this file — never a full re-read of the
+whole command. Retry rule: a `RetryFingerprint` whose `RetryCount` has reached
+`orchestration.maxAttemptsPerFailure` (2) must continue with a changed strategy, never the
+same edit again.
 
 `ExitPredicate` grammar: `all(<term>[,<term>...])` or a single term; terms are
 `index:all-done`, `git:clean`, `file-exists:<relpath>`; goal-level runs add
@@ -126,8 +139,10 @@ Wherever a step below says **verify the write**, it means this rule.
 If `docs/AI_HANDOFF/RUN.md` exists with `Phase:` not `done` or `blocked`, this is a
 **continuation, not a new cycle**. Do NOT re-plan, do NOT overwrite `PLAN.md`, do NOT ask
 the human whether to continue. Read the cursor, then jump straight to `Next:` and carry on.
-Tasks already `done` or `pending_review` are skipped; only `ready`, `in_progress`,
-`changes_requested` and `blocked` tasks are picked up.
+Tasks already `done` are skipped. `pending_review` tasks are NOT re-implemented — they go to
+the R-phase review (R2–R4). `ready`, `in_progress`, `changes_requested` and `blocked` tasks
+are routed to implementation/fix (I-phase). Any nonterminal state gets a branch; none is
+skipped silently.
 
 `Phase: blocked` is terminal for the run — the machinery (Stop gate, hooks, stop-coordinator)
 all treats it as closed. It is *paused*, not abandoned: an explicit `/ukit:handoff-fullstack`
@@ -387,7 +402,15 @@ If the lite agent reports it has no shell/Bash tool (or its shell call is reject
 - `docs/AI_HANDOFF/ACTIVE.md` → get `Base: <BASE>`
 - `docs/AI_HANDOFF/INDEX.md` → collect all `ready` tasks
 
-If no ready tasks → report and stop.
+Branch on the nonterminal states — never report-and-stop while work is nonterminal:
+- `pending_review` tasks exist → route to R1/R2 (review), do not implement them.
+- `changes_requested` tasks exist → route to the I-phase fix round for those tasks.
+- `in_progress` / stale `blocked` tasks exist → apply the Recovery rule below (finish in place
+  or supersede with `-R1`).
+- No `ready` task but any of the above exists → continue the independent authorized work
+  in the other branches; a blocked branch does not block unrelated tasks.
+- Only when every task is `done`/`cancelled_superseded` (or dependency-blocked with a recorded
+  reason) does this step end the wave with nothing to implement, and the run moves to R/F.
 
 Verify working tree is clean after the plan commit:
 ```bash
@@ -625,7 +648,12 @@ PLAN_COMMIT=$(git log --format=%H --grep='^handoff: plan' -n 1)
 git diff $PLAN_COMMIT   # all handoff changes: committed waves + anything uncommitted
 ```
 
-If that diff is empty → implement was not completed. Do not stop: re-enter Phase 3 from the run cursor with the remaining `ready` tasks.
+Classify the review by what the diff can show — an empty diff is NOT automatically "implement incomplete":
+- **Product review** (the tasks change source/tests): an empty diff means implementation did not land. Re-enter Phase 3 from the run cursor with the remaining `ready` tasks.
+- **Integration-evidence review** (the tasks verify behaviour, docs or runtime evidence without source edits): an empty diff is expected. Review the executor reports and the verification output on disk; a read-only evidence verdict is legitimate.
+- **Status-only recording** (the task only moves status / records a verdict): an empty diff is expected. Write the status through the verify-the-write rule; do not edit source to make the diff non-empty.
+
+Never make fake edits or fake tests to satisfy an empty diff, and never lower acceptance criteria to pass a review. Declaring P00 complete is not implied by any of the above. The review verdict and the original task acceptance are separate judgments: an integration-evidence review may approve the evidence chain while explicitly reporting product acceptance unmet or pending external observation — that report must not flip the product task to done — and a status-only recording is bookkeeping, never an independent review pass.
 
 > Orchestrator (this session) handles the R1 guard check directly.
 
@@ -650,7 +678,7 @@ The spawned reviewer agent reads `EXECUTOR_MODEL` from each task file `## Execut
 <each command from §Verification Commands across all pending_review tasks>
 ```
 
-If any command fails → verdict `critical_block`. Stop. Do NOT proceed to R4.
+If any command fails → `VERDICT: CRITICAL` (`NEXT_STATUS_FOR_INDEX: critical_block`) for this task. This task's R4 write-up stops here — task-local, not run-local: the task enters the R4.5 auto-fix loop and the remaining batch tasks continue. Do NOT proceed to R4 for this task.
 
 ### R4 — Review unified diff + append verdict (strong model)
 
@@ -666,25 +694,29 @@ Stage gate (unic-decision): reviewers still generate findings; when `decisionPla
 Append verdict to each task file:
 ```
 ## Reviewer Verdict
-VERDICT: approved | approved_minor | changes_requested | critical_block
+VERDICT: APPROVED | APPROVED-WITH-MINOR | CHANGES-REQUESTED | CRITICAL
 REVIEWER_MODEL: <your exact model ID>
 EXECUTOR_MODEL: <from Executor Report>
-VERIFICATION_RERUN: PASS | FAIL
+REVIEW_KIND: product | integration-evidence | status-only
+VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A
 FINDINGS:
   critical: <file:line — what fails> | none
   important: <file:line — risk> | none
   minor: <style/naming> | none
-NEXT_STATUS_FOR_INDEX: <status>
+NEXT_STATUS_FOR_INDEX: approved | approved_minor | changes_requested | critical_block
 ```
+
+`VERDICT:` uses the aggregator's canonical hyphen vocabulary — underscore spellings (`changes_requested`, `critical_block`, `approved_with_minor`) parse to the same verdicts, so a blocking reviewer is never dropped as unparsed. `NOT_RUN` = the required re-run never executed in your session; `FAIL` = it executed and failed; either blocks approval. `N/A` is legitimate only when this review has no executable required checks (`command: -` or none) — an `N/A` beside a declared executable `command:` counts as `NOT_RUN`. `REVIEW_KIND` comes from the R1 classification; it scopes only the implementation-TDD evidence (new tests + RED_OUTPUT) — required executable checks and the task's original acceptance criteria are never waived, and approving an evidence review never marks product acceptance met.
 
 Then return to the orchestrator **at most 6 lines** — the full verdict is already on disk:
 ```
 TASK: TASK-xxx
 VERDICT: approved | approved_minor | changes_requested | critical_block
 REVIEWER_MODEL: <exact model ID>
-VERIFICATION_RERUN: PASS | FAIL
+VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A (+ one-line reason)
 BLOCKING: <one line per critical/important finding, or "none">
 ```
+The return `VERDICT:` carries the NEXT_STATUS_FOR_INDEX vocabulary; the on-disk block's `VERDICT:` field uses the canonical hyphen vocabulary above.
 Do not paste the diff, the findings prose, or verification logs back into the orchestrator.
 
 ### R4.5 — Auto-fix loop (max 2 rounds)

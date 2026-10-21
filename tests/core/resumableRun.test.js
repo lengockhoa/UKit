@@ -240,6 +240,65 @@ describe('freshness and selective invalidation', () => {
   });
 });
 
+describe('record ownership by exact taskId', () => {
+  it('does not lend a sanitized-name neighbour record to a different taskId in the same boundary', async () => {
+    await writeResumableRun(projectRoot, validRecord({
+      taskId: 'TASK/1',
+      taskBoundary: 'boundary-1',
+      evidenceRefs: ['receipt:write:owner-only'],
+    }));
+    // 'TASK 1' and 'TASK/1' both sanitize to the same filename.
+    expect(resumableRunPath(projectRoot, 'TASK 1')).toBe(resumableRunPath(projectRoot, 'TASK/1'));
+
+    const borrowed = await readResumableRun(projectRoot, { taskId: 'TASK 1', taskBoundary: 'boundary-1' });
+    expect(borrowed.status).toBe('absent');
+    expect(borrowed.record).toBeNull();
+
+    const unbounded = await readResumableRun(projectRoot, { taskId: 'TASK 1' });
+    expect(unbounded.status).toBe('absent');
+    expect(unbounded.record).toBeNull();
+
+    const exact = await readResumableRun(projectRoot, { taskId: 'TASK/1', taskBoundary: 'boundary-1' });
+    expect(exact.status).toBe('fresh');
+    expect(exact.record.taskId).toBe('TASK/1');
+  });
+
+  it('does not lend a truncated-name neighbour record (shared 80-char prefix)', async () => {
+    const prefix = `TASK-C9-${'x'.repeat(80)}`;
+    const owner = `${prefix}-alpha`;
+    const neighbour = `${prefix}-beta`;
+    await writeResumableRun(projectRoot, validRecord({ taskId: owner, taskBoundary: 'boundary-1' }));
+    expect(resumableRunPath(projectRoot, neighbour)).toBe(resumableRunPath(projectRoot, owner));
+
+    const borrowed = await readResumableRun(projectRoot, { taskId: neighbour, taskBoundary: 'boundary-1' });
+    expect(borrowed.status).toBe('absent');
+    expect(borrowed.record).toBeNull();
+
+    const exact = await readResumableRun(projectRoot, { taskId: owner, taskBoundary: 'boundary-1' });
+    expect(exact.status).toBe('fresh');
+    expect(exact.record.taskId).toBe(owner);
+  });
+
+  it('suspend for a sanitized-name neighbour starts clean instead of carrying prior evidence and failures', async () => {
+    await writeResumableRun(projectRoot, validRecord({
+      taskId: 'TASK/2',
+      taskBoundary: 'boundary-1',
+      evidenceRefs: ['receipt:verify:owner-only'],
+      unresolvedFailures: ['owner-failure'],
+    }));
+
+    const result = await suspendResumableRun(projectRoot, {
+      taskId: 'TASK 2',
+      taskBoundary: 'boundary-1',
+      phase: 'suspended',
+    });
+    expect(result.ok).toBe(true);
+    expect(result.record.taskId).toBe('TASK 2');
+    expect(result.record.evidenceRefs).toEqual([]);
+    expect(result.record.unresolvedFailures).toEqual([]);
+  });
+});
+
 describe('fail-closed lock discipline', () => {
   it('journals the mutation on lock timeout, never writes unlocked, and reconciles on the next lock', async () => {
     const record = validRecord({ nextAction: 'journaled-record' });

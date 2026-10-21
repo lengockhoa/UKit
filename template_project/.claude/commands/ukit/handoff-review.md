@@ -47,8 +47,9 @@ git diff --stat $PLAN_COMMIT   # every handoff change: wave commits + working tr
 git status                     # no handoff branches/worktrees should remain
 ```
 
-If that diff is empty → handoff-implement was not completed. Report which tasks are still
-`ready` and stop; there is nothing to review yet.
+Classify by what the diff can show. An empty diff is NOT automatically "implement incomplete":
+- If `pending_review` tasks exist and the diff is empty, check the task kind first. A product task (changes source/tests) with an empty diff means implementation did not land — report those tasks as still `ready`, do not review them. An evidence-only or status-only task with an empty diff is a legitimate read-only review: review the executor report and verification output on disk, never create fake edits or fake tests to make the diff non-empty, and never lower acceptance criteria.
+- If there are no `pending_review` tasks at all, report which tasks are still `ready` and stop; there is nothing to review yet.
 
 ## Step 2 — Review the diff
 
@@ -57,6 +58,20 @@ If that diff is empty → handoff-implement was not completed. Report which task
 **Spawn the review panel — MANDATORY, do this before anything else:** read `modelRoles['review-panel']` from `.ukit/storage/config.json` → `modelRoles` (default `['smart','code','lite']`; omp tier aliases `@smol`/`@default`/`@slow`). For each `pending_review` task in the batch, call the Agent tool **once per panel entry** (in parallel, bounded by `handoff.maxParallelAgents`), each with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`, likewise invoked once per panel entry per task) — each member bound to its panel tier and setting `PANEL_MEMBER: <tier>` in its verdict. Reviewer agents only read the diff and append a verdict to their own task file — no worktree, no shared write target — so running them in parallel carries none of Phase 3's file-conflict risk. Do NOT review the diff yourself in the current session — this step is contracted to the panel tiers and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees. Pass each agent: the task file path, the executor's report, and the diff.
 
 Degenerate panel: if `modelRoles['review-panel']` is empty or has one entry, spawn a single reviewer and require `PANEL_MEMBER: solo` in its verdict.
+
+**omp `tasks[]` dispatch — ordinary entries only.** When batching reviewers through the omp `task` tool, every `tasks[]` entry carries only the fields ordinary dispatch supports — `agent`, `name`, `task` — and nothing else:
+
+```yaml
+tasks:
+  - agent: "code-reviewer"
+    name: "TASK-001-smart"
+    task: "Review docs/AI_HANDOFF/tasks/TASK-001.md per /ukit:handoff-review Step 2a-2d. PANEL_MEMBER: smart. Return at most 6 lines."
+  - agent: "code-reviewer"
+    name: "TASK-001-code"
+    task: "Review docs/AI_HANDOFF/tasks/TASK-001.md per /ukit:handoff-review Step 2a-2d. PANEL_MEMBER: code. Return at most 6 lines."
+```
+
+Never add fields ordinary dispatch does not support: `sourceSession` and a per-task `model` are not supported there — omp 18.12.5 batch validation rejects them deterministically (confirmed in the installed binary's validator; not advertised as a live-probe pass) — and model binding comes from agent frontmatter via `modelRoles`, never from a task field. There is no seance workaround for reviewer dispatch. A deterministic validation rejection is never retried with identical args. A retry is allowed only after a relevant argument changes — `agent`, or the `tasks[]` entry's unsupported-field set (removing `sourceSession`/`model`). Prompt reword, `read`, and `status` text are NOT relevant changes: they never make a retry legitimate and never reset the failure budget, which stays the existing `maxAttemptsPerFailure: 2`. When that budget is spent, preserve across resume — in the task's `## Discussion` or the `RUN.md` cursor — a compact normalized error (prose stripped) plus the relevant key fingerprint and the attempt count, mark that task's verification `NOT_RUN` (never `PASS` — unverified work is not verified), and continue with independent tasks. Host pre-hook rejection behavior is unknown: never assume a hook will or will not catch the same call.
 
 Each spawned reviewer agent performs 2a–2d below per task:
 
@@ -77,7 +92,7 @@ Read `EXECUTOR_MODEL` from each task file `## Executor Report`.
 <each command from §Verification Commands across all tasks>
 ```
 
-If any command fails → verdict: `critical_block` for this task. That ends **this task's**
+If any command fails → `VERDICT: CRITICAL` with `NEXT_STATUS_FOR_INDEX: critical_block` for this task. That ends **this task's**
 review, not the run — the orchestrator picks it up in Step 3's auto-fix loop.
 
 ### 2c — Review unified diff
@@ -97,26 +112,30 @@ matches the task file's wording.
 
 ```
 ## Reviewer Verdict
-VERDICT: approved | approved_minor | changes_requested | critical_block
+VERDICT: APPROVED | APPROVED-WITH-MINOR | CHANGES-REQUESTED | CRITICAL
 REVIEWER_MODEL: <your exact model ID>
 EXECUTOR_MODEL: <from Executor Report>
+REVIEW_KIND: product | integration-evidence | status-only
 PANEL_MEMBER: <panel tier | solo | ->
-VERIFICATION_RERUN: PASS | FAIL
+VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A
 FINDINGS:
   critical: <file:line — what fails> | none
   important: <file:line — risk> | none
   minor: <style/naming> | none
-NEXT_STATUS_FOR_INDEX: <status>
+NEXT_STATUS_FOR_INDEX: approved | approved_minor | changes_requested | critical_block
 ```
+
+`VERDICT:` uses the aggregator's canonical hyphen vocabulary — underscore spellings (`changes_requested`, `critical_block`, `approved_with_minor`) parse to the same verdicts, so a blocking reviewer is never dropped as unparsed. `NOT_RUN` = the required re-run never executed in your session; `FAIL` = it executed and failed; either blocks approval. `N/A` is legitimate only when this review has no executable required checks (`command: -` or none) — an `N/A` beside a declared executable `command:` counts as `NOT_RUN`. `REVIEW_KIND` comes from the Step 1 classification; it scopes only the implementation-TDD evidence (new tests + RED_OUTPUT) — required executable checks and the task's original acceptance criteria are never waived, and approving an evidence review never marks product acceptance met.
 
 Then return to the orchestrator **at most 6 lines** — the full verdict is already on disk:
 ```
 TASK: TASK-xxx
 VERDICT: approved | approved_minor | changes_requested | critical_block
 REVIEWER_MODEL: <exact model ID>
-VERIFICATION_RERUN: PASS | FAIL
+VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A (+ one-line reason)
 BLOCKING: <one line per critical/important finding, or "none">
 ```
+The return `VERDICT:` carries the NEXT_STATUS_FOR_INDEX vocabulary; the on-disk block's `VERDICT:` field uses the canonical hyphen vocabulary above.
 Do not paste the diff, the findings prose, or verification logs back into the orchestrator.
 
 ### 2e — Aggregate the panel + lead bucketing
@@ -135,7 +154,14 @@ changes, or zero parseable verdict blocks — it fails closed; else
 (round N)` blocks supersede earlier rounds.
 `consensus≥2 identical findings = high signal` — a finding reported by two or more
 members is high-signal. The consensus verdict, not any single member's vote, drives
-`NEXT_STATUS_FOR_INDEX`.
+`NEXT_STATUS_FOR_INDEX`. The aggregate reads every `VERIFICATION_RERUN` header and
+`result:` line in a block and fails closed: `FAIL`/`NOT_RUN` in any position —
+including repeated or contradicting headers — block approval, and an `N/A` beside a
+declared executable command counts as `NOT_RUN` (a placeholder `command: -` or no
+command line keeps a genuine no-check review legitimate). Underscore verdict aliases
+parse to the canonical hyphen verdicts, so a member following the template always
+votes; a genuinely unparsable block never votes (named in `UNPARSED`), and zero
+parseable blocks fail closed to `changes_requested`.
 
 Then the **lead member** (first entry in `modelRoles['review-panel']` = the judgment
 tier) applies the lead-judgment buckets to every finding — **Act on** / **Consider** /

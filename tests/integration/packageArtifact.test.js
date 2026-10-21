@@ -1182,6 +1182,17 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     expect(opencodeEntries).toEqual([]);
   });
 
+  it('ships the OMP dispatch guard and its bridge/runtime dependencies', async () => {
+    const [packMeta] = await getPackedFiles({ dryRun: true });
+    const packedPaths = new Set(packMeta.files.map((entry) => entry.path));
+    for (const file of [
+      'template_project/.omp/hooks/pre/ukit-bridge.js',
+      'template_project/.claude/ukit/runtime/omp-task-dispatch-guard.mjs',
+      'template_project/.claude/ukit/runtime/async-lock.mjs',
+      'template_project/.claude/ukit/runtime/execution-ledger.mjs',
+    ]) expect(packedPaths.has(file), file).toBe(true);
+  });
+
   // TASK-002 (M06-02) — the memory stack must ship complete in the release
   // tarball: src/core/memory modules, the decision client, and the shipped
   // .mjs runtime mirrors the installed hooks shell out to. All live under

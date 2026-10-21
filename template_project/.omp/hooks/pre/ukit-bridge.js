@@ -29,6 +29,7 @@ import {
 // drift apart (a configured 60-120s chain used to be killed here at 14-20s, which
 // for Edit|Write is a fail-closed transport failure = every edit blocked).
 import { resolveChainExecTimeoutMs } from '../../../.claude/ukit/runtime/hook-chain-budget.mjs';
+import { preflightOmpTaskDispatch } from '../../../.claude/ukit/runtime/omp-task-dispatch-guard.mjs';
 
 // OMP-3 (TASK-002): pi.exec forwards only {cwd, signal, timeout} to its spawn —
 // an environment option is dropped (verified against the bundled omp exec), and the host's
@@ -276,6 +277,27 @@ function runtimeMetadata(event = {}, context = {}) {
   };
 }
 
+// OMP 18.12.5 before_agent_start has no origin field. Recover only the nearest
+// native prompt-bearing branch entry, never a prefix claimed by prompt text.
+export function promptOriginFromBranch(prompt, context = {}) {
+  try {
+    const branch = context?.sessionManager?.getBranch?.();
+    if (!Array.isArray(branch)) return 'user';
+    for (let i = branch.length - 1; i >= Math.max(0, branch.length - 64); i -= 1) {
+      const entry = branch[i];
+      if (entry?.type === 'message' && entry.message?.role === 'user') return 'user';
+      const custom = entry?.type === 'custom_message' ? entry
+        : entry?.type === 'message' && entry.message?.role === 'custom' ? entry.message : null;
+      if (!custom || custom.customType !== 'session-stop-continuation') continue;
+      return custom.attribution === 'agent' && typeof custom.content === 'string'
+        && custom.content.trim() === String(prompt ?? '').trim() ? 'system' : 'user';
+    }
+  } catch {
+    // Older hosts or a closed session may not expose branch metadata.
+  }
+  return 'user';
+}
+
 function buildHookPayload(hookEventName, fields = {}) {
   const payload = { hook_event_name: hookEventName, ukit_harness: 'omp' };
   const mappings = [
@@ -290,6 +312,7 @@ function buildHookPayload(hookEventName, fields = {}) {
     ['prompt', 'prompt'],
     ['transcriptPath', 'transcript_path'],
     ['source', 'source'],
+    ['promptOrigin', 'ukit_prompt_origin'],
     ['subagentSession', 'ukit_subagent_session'],
   ];
   for (const [field, payloadField] of mappings) {
@@ -892,6 +915,20 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
     : [];
 
   const metadata = runtimeMetadata(event, extensionContext);
+  // Only the native OMP task tool uses this schema. Block, never rewrite: ordinary
+  // agents must omit seance-only fields, including empty/null placeholders. Some
+  // host versions may reject arguments before tool_call; that remains native-owned.
+  if (String(rawToolName ?? '').trim().toLowerCase() === 'task') {
+    const state = await readRouteState(projectRoot, { session_id: metadata.sessionId });
+    const dispatch = await preflightOmpTaskDispatch({
+      projectRoot, sessionId: metadata.sessionId, taskInstanceId: state?.taskInstanceId,
+      args: event.input,
+    });
+    if (dispatch.action === 'block') {
+      return { block: true, toolName: 'Task', invoked: [], context: [],
+        reason: `UKit OMP task preflight: ${dispatch.guidance}` };
+    }
+  }
   const payload = buildHookPayload('PreToolUse', {
     toolName,
     toolInput: normalizeToolInput(toolName, event.input),
@@ -981,6 +1018,7 @@ export async function runBeforeAgentStart(pi, event, { projectRoot, context: ext
   const metadata = runtimeMetadata(event, extensionContext);
   const payload = buildHookPayload('UserPromptSubmit', {
     prompt: event.prompt,
+    promptOrigin: promptOriginFromBranch(event.prompt, extensionContext),
     ...metadata,
   });
   const result = await runScriptChain(pi, HOOK_EVENT_MAP.before_agent_start, payload, { projectRoot });
