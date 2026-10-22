@@ -1,5 +1,30 @@
 # UKit — Agent Concurrency Audit (Phase A, read-only)
 
+## Revision 3 (2026-10-22) — governs where it conflicts with Revision 2
+
+**Still not sufficient to choose a pilot.** Revision 3 closes one Revision 2 unknown (the 46 "undelivered" jobs) and adds the UKit-side dispatch review; the BAGuide-side questions (R4) remain open and only the owner can send them.
+
+### R3.1. The 46 accepted-but-undelivered jobs are NOT a delivery loss (verified, read-only, same 612,424,624-byte snapshot)
+- Method: for each of the 46 job ids, searched the session file for every other record that names it (`/tmp/und.mjs`, `/tmp/wait.mjs`, `/tmp/one.mjs`).
+- **45 of 46** appear in a `wait` tool result whose snapshot reads `Completed … Delivery: not auto-delivered; recovered by this snapshot.` with a `<task-result … status="completed" duration=…>`. They finished; the orchestrator received the result through `wait`, not through an `async-result` message.
+- **1 of 46** (`ReviewP110FollowupAfterReport`) has no `wait` record; the host's job listing (rows dated 2026-10-21 → 2026-10-22) shows it as `aborted`.
+- Consequence: "46 undelivered" must not be read as lost work or a delivery bug. Result-delivery accounting for this run = 910 auto-delivered + 45 recovered via `wait` + 1 aborted = 956 accepted.
+- **Still unknown [U]:** why those 45 were not auto-delivered (host behaviour while the orchestrator was blocked in `wait`, compaction boundaries, or another cause). The spawn acknowledgement text says "Results auto-deliver; NEVER poll. Completely blocked? Call `wait`", so `wait` is the documented recovery path. Not a UKit-code defect from this evidence; not proven to be host-side either.
+
+### R3.2. UKit-side dispatch review (what UKit code can and cannot throttle)
+- `handoff.maxParallelAgents` (default 2) has exactly one kind of consumer: **prompt text** in `handoff-implement.md`, `handoff-fullstack.md` (I3 implement waves, R2–R4 review batches, fix-round spawns) and `handoff-review.md` ("split into consecutive batches of at most that many; finish one batch … before starting the next"), plus an advisory line in `context-window-guard.sh` under context pressure. No hook, gate or router code counts live agents or blocks a spawn.
+- The batching text is **barrier-style**: a batch must finish (including copy-back / verdict append) before the next starts. With cap 2 and uneven durations (reviews: median 557 s, long tail 43 min) the barrier leaves a free slot idle until the slowest member returns. This is a **design property of the prompt**, measured nowhere yet as lost time [U]; it is the only UKit-owned mechanism found that could serialize independent tasks.
+- Distinguishing the three layers: **host hard cap** (OMP `task.maxConcurrency`, default 32 inferred; Claude Code unknown) — not binding in the observed run (≥14 executing). **UKit policy cap** — a prompt-level instruction; whether the BAGuide orchestrator obeyed it is R4 question 1. **Orchestrator behaviour** — observed 3–5 concurrent ~25% of the time, i.e. not held to 2.
+- No reproduced bug that serializes independent tasks or holds slots wrongly was found. Nothing was changed for concurrency; no number was raised.
+
+### R3.3. If configuration alone is the lever (not yet justified — do not apply)
+- Key/path: `.ukit/storage/config.json` → `handoff.maxParallelAgents` (per project; also `template_project/ukit/storage/config.json` for new installs). Scope: read by the handoff command prompts at the start of each wave/review batch, so it takes effect for the **next batch**, not mid-batch; a running orchestrator that already read it keeps its value until it re-reads. Do not edit it in the running BAGuide session; apply it to the next session.
+- Verification: confirm what the orchestrator reports it will use (R4 q1) and read the spawn log after the change.
+- Rollback: restore the previous number; no other state is written.
+
+### R3.4. Pilot (needs owner-approved budget; not started)
+Unchanged from R6 below, with one addition: arm B should also test **rolling dispatch** (start the next ready task as soon as a slot frees) only if R4 shows barrier idling; otherwise B = `maxParallelAgents: 4` alone. Dollar budget and per-token cost remain the owner's input **[U]**. The R4 prompt below is the first step.
+
 ## Revision 2 (2026-10-22) — governs where it conflicts with §1–§18 below (first pass)
 
 **Is Phase A sufficient to choose a pilot? No — not yet.** Host-side activity is now measured, but three things are still unverified: (a) which OMP version/config the 74 h session actually loaded, (b) what the BAGuide agent itself understood `maxParallelAgents` to mean, (c) any runnable-but-waiting task. Do not start Phase B on this report alone; send the prompt below first.
