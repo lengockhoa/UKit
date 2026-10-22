@@ -1509,6 +1509,145 @@ describe('verification-loop blocker', () => {
   });
 });
 
+// The fd digit of a redirection (`2>&1`) used to leak into the loop fingerprint
+// (`…tests/a.test.js 2`), so a masked-exit-0 rerun (`… 2>&1 | tail`) was counted as a
+// DEFINITE failure, minted a sticky verification-loop blocker, and a later valid pass of
+// the same check — a different spelled command over the same identity — cleared neither
+// the counts nor the blocker. Contract under test:
+//   * a redirection's IO number is stripped from the loop identity only when it is an
+//     actual unquoted IO number (whole trailing word adjacent to the operator); quoted
+//     and ordinary numeric arguments keep their digits;
+//   * an UNPROVEN verification (masked wrapper exit 0) is neither pass nor definite
+//     failure — no counts, no streak, no blocker, no `verificationFailed`, and the
+//     verdict kind is `unproven`, never `failed`, and never a satisfying kind;
+//   * a valid, newer pass of the SAME check clears its OWN verification-loop blocker on
+//     this task's ledger — never unrelated command evidence, never a foreign task;
+//   * a definite failure still blocks exactly as before.
+
+describe('verification-loop blocker: fd-digit identity, unproven runs, self-clearing pass', () => {
+  const seedState = (overrides = {}) => {
+    fs.writeFileSync(
+      path.join(realRoot, '.claude/ukit/skill-router-state.json'),
+      JSON.stringify({
+        sessionId: 'sess-vl2',
+        requestKey: 'req-vl2',
+        routingContext: { lastExplicitUserPromptText: 'fix the failing gate end to end' },
+        routeSummary: {
+          executionMode: 'local-fix',
+          executionContract: { completionEvidence: ['write-evidence', 'verification-evidence'] },
+          preferredOrder: ['yarn test'],
+        },
+        ...overrides,
+      }),
+    );
+  };
+  const recordVerification = async (command, exitCode) => recordExecutionReceipt({
+    projectRoot: realRoot,
+    payload: {
+      hook_event_name: 'PostToolUse',
+      tool_name: 'Bash',
+      session_id: 'sess-vl2',
+      tool_input: { command },
+      tool_output: { output: 'out', exitCode },
+    },
+    harness: 'claude-code',
+  });
+  const readLedger = () => JSON.parse(
+    fs.readFileSync(path.join(realRoot, '.ukit/storage/cache/exec-ledger/sess-vl2.json'), 'utf8'),
+  );
+  const lastVerification = () => [...readLedger().receipts].reverse().find((r) => r.kind === 'verification');
+
+  it('a redirect fd digit never pollutes the loop fingerprint, and a valid pass of the same check clears its own blocker', async () => {
+    seedState();
+    await recordVerification('npx vitest run tests/a.test.js > /tmp/vl-out 2>&1', 1);
+    await recordVerification('npx vitest run tests/a.test.js > /tmp/vl-out 2>&1', 1);
+    const blocked = readLedger();
+    expect(blocked.blocker?.kind).toBe('verification-loop');
+    // The IO numbers of `> … 2>&1` are stream plumbing, not command words.
+    expect(blocked.blocker?.command).toBe('npx vitest run tests/a.test.js');
+
+    await recordVerification('npx vitest run tests/a.test.js', 0);
+    const cleared = readLedger();
+    expect(cleared.blocker).toBeNull();
+    expect(cleared.failedVerificationStreak).toBeNull();
+    expect(cleared.verificationFailureCounts['npx vitest run tests/a.test.js']).toBeUndefined();
+  });
+
+  it('an ordinary numeric argument separated by whitespace keeps its digit in the loop identity', async () => {
+    seedState();
+    await recordVerification('npx vitest run tests/a.test.js --testTimeout 2 > /tmp/vl-out', 1);
+    await recordVerification('npx vitest run tests/a.test.js --testTimeout 2 > /tmp/vl-out', 1);
+    const ledger = readLedger();
+    expect(ledger.blocker?.kind).toBe('verification-loop');
+    expect(ledger.blocker?.command).toBe('npx vitest run tests/a.test.js --testTimeout 2');
+  });
+
+  it('a quoted numeric argument keeps its digit in the loop identity', async () => {
+    seedState();
+    await recordVerification('npx vitest run tests/a.test.js -t "2" > /tmp/vl-out', 1);
+    await recordVerification('npx vitest run tests/a.test.js -t "2" > /tmp/vl-out', 1);
+    const ledger = readLedger();
+    expect(ledger.blocker?.kind).toBe('verification-loop');
+    expect(ledger.blocker?.command).toBe('npx vitest run tests/a.test.js -t "2"');
+  });
+
+  it('an unproven (masked exit 0) verification is neither pass nor failure: no counts, no streak, no blocker', async () => {
+    seedState();
+    await recordVerification('npx vitest run tests/a.test.js 2>&1 | tail -3', 0);
+    await recordVerification('npx vitest run tests/a.test.js 2>&1 | tail -3', 0);
+    const ledger = readLedger();
+    expect(ledger.blocker).toBeNull();
+    expect(ledger.failedVerificationStreak).toBeFalsy();
+    // No failure was ever recorded, so no per-command count may exist.
+    expect(ledger.verificationFailureCounts || {}).toEqual({});
+    expect(ledger.verificationFailed).toBe(false);
+    // Still never a pass — fail-closed acceptance is untouched.
+    expect(ledger.verificationSucceeded).toBe(false);
+    const unproven = lastVerification();
+    expect(unproven.success).toBe(false);
+    expect(unproven.exitStatusUnproven).toBe(true);
+    expect(unproven.verdict.kind).toBe('unproven');
+    expect(['test-verified', 'live-verified']).not.toContain(unproven.verdict.kind);
+  });
+
+  it('a definite failure still blocks; an unproven rerun of the same check neither clears nor grows the streak', async () => {
+    seedState();
+    await recordVerification('npx vitest run tests/a.test.js', 1);
+    await recordVerification('npx vitest run tests/a.test.js', 1);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+
+    // Same check through a masked pipe: proves nothing in either direction.
+    await recordVerification('npx vitest run tests/a.test.js 2>&1 | tail -3', 0);
+    const ledger = readLedger();
+    expect(ledger.blocker?.kind).toBe('verification-loop');
+    expect(ledger.failedVerificationStreak?.count).toBe(2);
+    expect(ledger.verificationFailureCounts['npx vitest run tests/a.test.js']).toBe(2);
+  });
+
+  it('unrelated command evidence never clears another check\'s verification-loop blocker', async () => {
+    seedState();
+    await recordVerification('npx vitest run tests/a.test.js', 1);
+    await recordVerification('npx vitest run tests/a.test.js', 1);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+
+    await recordVerification('yarn lint', 0);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+  });
+
+  it('a different task instance starts a fresh ledger — a foreign task never inherits the blocker', async () => {
+    seedState({ taskInstanceId: 'task-a' });
+    await recordVerification('npx vitest run tests/a.test.js', 1);
+    await recordVerification('npx vitest run tests/a.test.js', 1);
+    expect(readLedger().blocker?.kind).toBe('verification-loop');
+
+    seedState({ taskInstanceId: 'task-b' });
+    await recordVerification('npx vitest run tests/a.test.js', 0);
+    const ledger = readLedger();
+    expect(ledger.taskInstanceId).toBe('task-b');
+    expect(ledger.blocker).toBeNull();
+  });
+});
+
 // --- Lock waits must fit inside the hook-chain child budget ------------------------------------
 // hook-chain-runner.mjs gives every script a 4s child budget and omp blocks Edit|Write when
 // a chain script is killed. A ledger lock wait longer than that budget got the recording

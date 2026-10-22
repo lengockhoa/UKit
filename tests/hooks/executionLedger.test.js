@@ -584,8 +584,10 @@ describe('piped verification exit status is unproven without pipefail (micro-fix
     const { ledger, receipt } = await record('npx vitest run tests/foo.test.js 2>&1 | tail -20', 0);
     expect(receipt.success).toBe(false);
     expect(receipt.exitStatusUnproven).toBe(true);
-    expect(receipt.verdict.kind).toBe('failed');
+    // UNPROVEN is its own verdict kind — the runner may have passed or failed.
+    expect(receipt.verdict.kind).toBe('unproven');
     expect(ledger.verificationSucceeded).toBeFalsy();
+    expect(ledger.verificationFailed).toBe(false);
   });
 
   it.each([
@@ -626,5 +628,16 @@ describe('piped verification exit status is unproven without pipefail (micro-fix
   it('a genuinely non-zero piped exit stays failed', async () => {
     const { receipt } = await record('npx vitest run | tail', 1);
     expect(receipt.success).toBe(false);
+  });
+
+  it.each([
+    ['yarn vitest run tests/foo.test.js 2>&1', 'yarn vitest run tests/foo.test.js'],
+    ['yarn vitest run tests/foo.test.js 2>/dev/null', 'yarn vitest run tests/foo.test.js'],
+    ['yarn vitest run tests/foo.test.js > out.log 2>&1', 'yarn vitest run tests/foo.test.js'],
+    ['yarn vitest run tests/foo.test.js 3', 'yarn vitest run tests/foo.test.js 3'],
+  ])('loop fingerprint never keeps a redirection fd as an argument: %s', async (command, fingerprint) => {
+    await record(command, 1);
+    const ledger = JSON.parse(fs.readFileSync(ledgerFile(), 'utf8'));
+    expect(ledger.failedVerificationStreak.fingerprint).toBe(fingerprint);
   });
 });

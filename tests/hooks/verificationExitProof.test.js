@@ -117,9 +117,11 @@ describe('verification exit-proof: unproven shapes are never journaled as passes
     await expectUnproven('npx vitest run tests/foo.test.js || echo done', { output: 'out', details: { exitCode: 0 } });
   });
 
-  it('unproven receipts consume as failed, with the unproven marker on the verdict path', async () => {
+  it('unproven receipts carry their own verdict kind — never failed, never satisfying', async () => {
     const receipt = await record(root, 'npx vitest run tests/foo.test.js || echo done');
-    expect(receipt.verdict.kind).toBe('failed');
+    expect(receipt.verdict.kind).toBe('unproven');
+    expect(receipt.success).toBe(false);
+    expect(receipt.exitStatusUnproven).toBe(true);
   });
 });
 

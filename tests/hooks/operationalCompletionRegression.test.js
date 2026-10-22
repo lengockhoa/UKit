@@ -353,7 +353,8 @@ describe('verification workspace currency', () => {
   });
   it('REG-015/016: masked pipeline and actual test failures never mint a passing verdict', async () => {
     await record('Bash', { command: 'yarn test | grep PASS' }, { exitCode: 0 });
-    expect((await readExecutionLedger(root, payload)).verdict.kind).toBe('failed');
+    // A masked run is UNPROVEN — never a satisfying (passing) kind, never 'failed'.
+    expect((await readExecutionLedger(root, payload)).verdict.kind).toBe('unproven');
     await record('Bash', { command: 'yarn test' }, { exitCode: 1 });
     expect((await readExecutionLedger(root, payload)).verdict.kind).toBe('failed');
   });

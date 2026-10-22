@@ -123,7 +123,8 @@ describe('execution ledger recognizes release:verify as verification', () => {
     const receipts = await recordBash('sess-printed-exit', 'yarn release:verify; echo "exit=$?"');
     expect(receipts[0].exitStatusUnproven).toBe(true);
     expect(receipts[0].success).toBe(false);
-    expect(lastVerdictKind('sess-printed-exit')).toBe('failed');
+    // Unproven is its own kind — the runner may have passed or failed.
+    expect(lastVerdictKind('sess-printed-exit')).toBe('unproven');
   });
 
   it('failing release:verify mints a failed verdict, never test-verified', async () => {
