@@ -1,5 +1,43 @@
 # UKit — Agent Concurrency Audit (Phase A, read-only)
 
+## Revision 5 (2026-10-22) — runtime-verified from the BAGuide session log; governs where it conflicts with R3/R4
+
+Source: `~/.omp/agent/sessions/--Volumes-KHOA_EXTENAL-DOCKER_CREATE-BAGuide--/2026-10-19T00-29-03-509Z_01a1518f-….jsonl` (read-only, streamed; 68,633 lines, 2026-10-19 → 2026-10-22, 77.5 h span). BAGuide queue read at `/Volumes/KHOA_EXTENAL/DOCKER_CREATE/BAGuide/docs/AI_HANDOFF/queue/project-intelligence/` (R4 wrongly said it was not on disk: the search path was wrong). Evidence copies: `/tmp/gate-evidence/r5/`.
+
+### R5.1 Observed concurrency (runtime data, not agent report)
+- 848 child jobs settled (async-result events with durations): code-reviewer 420, scout 201, feature-implementer 129, reviewer 37, task 33, sonic 16, bug-debugger 7, security-reviewer 4, planner 1; 842 completed, 6 failed(exit 1). 839 `task` calls (711 with 1 task, 70 with 2, 40 with 3, 9 with 4, a few up to 10), 66 `wait` calls.
+- Active-job time, rebuilt from each job's end time minus its reported duration (a lower bound; start events without a matching settle make a start/end count meaningless, it gave a bogus peak of 157): peak **9** concurrent; of the 77.5 h span, 0 active 24.4 h, 1–2 active 35.0 h, 3–4 active 15.5 h, 5–8 active 2.5 h. The 0-active share includes owner/overnight gaps and cannot be split from real idleness without the session's turn timeline.
+- Consequence: the session ran well above 2 children (up to 9) so **the configured cap of 2 was not what limited it**: either it is not applied to this workflow or it was not followed. That settles "cap=2 bound the workers": **no**. It does not show the host's hard limit (if any) is above 9.
+- Roles: ~half of settled jobs are code reviewers (median 571 s, p90 1,645 s) against implementers (median 148 s, p90 517 s) and scouts (median 60 s). Review is the long pole per task, in line with the 4 tasks waiting on verdicts.
+
+### R5.2 The four candidates (queue read, read-only)
+| Task | Status in INDEX | Dependencies | Runnable now? |
+|---|---|---|---|
+| PIP-P4-06 | BLOCKED_EXTERNAL | P4-02 IN_PROGRESS, P4-03 DONE | **No** (hard dep not done) |
+| PIP-P10-06 | queued | P10-05 IMPLEMENTED_LOCAL_PENDING_LIVE, **P9-03 BLOCKED_EXTERNAL**, P1-11 (not checked) | **No** |
+| PIP-P3-15 | DONE_VERIFIED | — | Already done |
+| PIP-P8-07 | ready (task file) | **P8-04 BLOCKED_EXTERNAL, P8-06 BLOCKED_EXTERNAL**, P5-06 DONE | **No** |
+None of the four is a safe extra task now; the agent calling them candidates was an unverified assumption. Ownership/shared-resource overlap was not assessed beyond dependency status (P1-11 unchecked).
+
+### R5.3 Review freshness
+UKit text still binds no verdict to a source state. BAGuide's queue handles it by process instead: INDEX rows record "round-1 CHANGES-REQUESTED -> remediated -> round-2 re-review APPROVED-WITH-MINOR" with the rerun result and independence note (e.g. P9-04). That is a convention in their ledger, not enforcement; a same-tree guarantee remains unproven. Reproduction of "stale verdict reused after source change" was not done; no UKit patch made.
+
+### R5.4 Service-mode error — resolved to a deterministic call-shape rule
+- 1,771 real tool-result errors (not compaction text), 750/687/264/70 per day, out of 6,541 bash calls (~27%). Every failing call carries `name` (the supervised-service mode) together with `async` or `timeout` (e.g. `{"async":false,"name":"p502-regression-test-run","timeout":300,"ready":{"log":"pytest","port":0,"host":"127.0.0.1","timeout":30}}`). Calls with `name` + filled `ready` + async=false: 1,245 failed, 1 ok; calls **without** `name`: 0 failed out of >4,700. 66 immediate same-command retries without `name` succeeded. The host's own loop detector fired 77 times on repeats.
+- Attribution: host contract violated by the agent's call shape (service mode takes `ready.timeout`, not `async`/`timeout`). No UKit template, hook, skill or BAGuide instruction file mentions `ready.timeout` or tells the agent to set `name`. UKit cause: **not found**. Cost: roughly one in four bash round-trips wasted on a self-inflicted error (latency/tokens not measured).
+- Proposal (not shipped): an omp-only guidance line "set `name` only for a long-lived service; then use `ready.timeout`, never `async`/`timeout`". Needs a decision because the same tool schema is owned by the host.
+
+### R5.5 Completion-gate blocker (task-1deeed0c…)
+- At 05:33:13 Stop said `missing verification-evidence` while verifier `bxie1tu7x` was still running (host exit notification at 05:39:23). That block was **correct at that time**, not a capture failure. After the exit, the next Stop (05:46:06) passed with no hook error. The old task's ledger was replaced by the next task, so the exact receipt accepted after the Read at 05:39:27 can no longer be shown (UNKNOWN); no receipt was edited and no cap was reset.
+- Real bug found while checking: 3.4.59 trusted `[exited with code N]` at the end of the task output file. That file is runner-controlled stdout. Reproduced: 4 of 6 forgery cases passed the old code (footer while still running; footer imitated in a tool result; footer disagreeing with the host; notification for another id). **Fixed in 3.4.60**: completion needs the host `<task-notification>` (queue event / plain user turn) for the same id, and its exit code must equal the footer. Verified: targeted 16/16, full `yarn release:verify` exit 0 (395.65 s, one run), npm/tag/GitHub parity, clean consumer replay `forged -> rejected`, `0/0 -> test-verified/true`, `0 vs 1 -> rejected`. Limit: needs `transcript_path` in the payload; Claude Code only.
+
+### R5.6 Recommendation
+1. **Do not raise the cap**; the session already ran 3–9 children with no slot-bound waiting, and the four candidates are blocked by dependencies, not by slots.
+2. **Review latency first**: code reviewers are ~50% of jobs with p90 ~27 min. Measure provider wait vs code reading vs test run vs duplicate verification before changing worker counts.
+3. **Rolling dispatch**: only the barrier hypothesis remains; no observed case; defer.
+4. Cheap wins: the service-mode guidance line (R5.4); make `maxParallelAgents` scope text explicit (main outside, per total children).
+5. Smallest pilot: unchanged from R4.8; still not run and still needs your token budget.
+
 ## Revision 4 (2026-10-22) — governs where it conflicts with Revision 3
 
 **Evidence labels:** [AGENT] = reported by the BAGuide agent, not cross-checked against runtime data. [CODE] = read in UKit source/prompts this revision. [OFFLINE] = deterministic logic model, not a host measurement. [U] = unknown.
