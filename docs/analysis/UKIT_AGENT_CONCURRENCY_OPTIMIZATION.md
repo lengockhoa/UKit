@@ -1,6 +1,65 @@
 # UKit — Agent Concurrency Audit (Phase A, read-only)
 
-> **STATUS: PROVISIONAL — superseded in part by the revision in progress.** The peak-9 / histogram figures below used a spawn matcher that missed multi-task spawn results (656 of 910 deliveries were matched). Re-parsed on the same fixed snapshot (612,424,624 bytes): 956 spawned, 910 delivered, 0 deliveries without a spawn, 46 spawned never delivered; outstanding peak 15 (not 9); time share with 0/1/2 running jobs 31.3/25.7/17.7%. These are *outstanding/delivery-derived* intervals, not host-confirmed active workers. The sequential-dispatch, review-bottleneck and "blocked explains idle" inferences are withdrawn pending the revision. Do not use this file to pick a pilot yet.
+## Revision 2 (2026-10-22) — governs where it conflicts with §1–§18 below (first pass)
+
+**Is Phase A sufficient to choose a pilot? No — not yet.** Host-side activity is now measured, but three things are still unverified: (a) which OMP version/config the 74 h session actually loaded, (b) what the BAGuide agent itself understood `maxParallelAgents` to mean, (c) any runnable-but-waiting task. Do not start Phase B on this report alone; send the prompt below first.
+
+### R1. Parser semantics (one fixed snapshot: 612,424,624 bytes of the session file; one pass; `/tmp/ev3.jsonl`)
+| Event | Source record | Meaning |
+|---|---|---|
+| spawn request | assistant `task` toolCall | main asked; not proof of start |
+| host accepted | `toolResult` "Spawned N background agents … (job X)" / "Spawned agent X" | job id exists, immediate return |
+| worker finished | `<task-result id agent status duration>`: `delivery_time − duration` ≈ start | duration is host-reported execution time |
+| result delivered | `async-result` custom message timestamp | main saw it |
+
+- First-pass defect: the matcher only parsed the single-agent form, so 296 multi-task deliveries had no spawn ("613/909 matched"). Re-parsed: **956 accepted, 910 delivered, 0 deliveries without a spawn, 46 accepted but never delivered, 907 completed / 3 `failed (exit 1)`, no duplicate ids.** The 46 undelivered are spread across the 74 h (not one session boundary); cause **[U]** (candidates: delivery expiry ~5 min if unconsumed, cancel, nested job). Treated as unknown, excluded from intervals.
+- Metric renamed. "Active jobs" → **outstanding** (accept→delivery) and **executing** (delivery−duration→delivery). Window 74.3 h (first→last event, last = 2026-10-22T02:47Z).
+- **Peak is NOT 9.** Outstanding peak 15, executing peak 14; both are from a few moments (≥10 executing ≈0.2% of time). Peak reliability: single-timestamp, depends on clock alignment between records; treat as "≥ ~9, order of 10–15", not exact.
+- Executing-share of time: 0 → 31.3%, 1 → 25.7%, 2 → 17.7%, 3 → 13.1%, 4 → 7.0%, 5 → 3.3%, ≥6 → 1.9%. Mean 1.58. Outstanding is within ~2 points of this. **Manual spot check:** `P108Backend`/`P108Frontend` (call `call_2b29…`, 00:41:08): both accepted 00:41:08, delivered 00:50:02 / 01:24:19 with durations 8m52s / 43m10s — consistent with the table.
+- Start lag (delivery − duration − accept): p50 7 s, p90 57 s, p99 193 s, max 2,499 s; 81 jobs >60 s. For the 81, others executing at mid-lag: 0 for 12 jobs, 1 for 15 … ; the five longest (>1,800 s) had 0–1 others running. **Lag with an idle host cannot be slot-waiting.** Cause **[U]** (model/provider queue, `duration` excluding startup, or main-side timing).
+
+### R2. Corrected inferences
+| First-pass claim | Status |
+|---|---|
+| "Peak 9, 0/1/2-active shares 37.7/28.3/17.6" | **Withdrawn**; replaced by R1 numbers |
+| "677 single-task calls ⇒ sequential dispatch" | **Withdrawn.** 600 of 803 `task` calls were issued while ≥1 job was already outstanding; median gap between calls 160 s. Single-task calls overlap. |
+| "488 code-reviewer vs 149 implementer ⇒ review bottleneck" | **Downgraded to workload composition.** Unique jobs: code-reviewer 444 (median 557 s, 86.2 job-hours), feature-implementer 134 (median 147 s, 11.4 h), scout 229 (5.1 h), reviewer 40 (11.7 h). Reviews are ~7× implementer job-hours; whether reviews *delayed* implementation is **[U]**. |
+| "Idle time explained by blocked-on-operator" | **Withdrawn as an explanation for the window.** BAGuide `RUN.md` is `Phase: blocked`, mtime 2026-10-22 03:36 (inside the session), Cursor names the Cycle-132 merge `e2330007…`; the earlier "2026-10-17" was the cycle date, not file age. It describes the *end* state; it does not date the idle periods. Idle causes **[U]**. |
+| "Cap 2 is not binding because peak > 2" | **Stands, stronger**: the orchestrator ran 3–5 concurrent for ~25% of the time, so it was not holding itself to 2. This does not show what it understood the key to mean (ask, below). |
+
+### R3. Config provenance (five separate things)
+| Layer | Finding |
+|---|---|
+| On disk now | BAGuide `.ukit/storage/config.json` `handoff.maxParallelAgents: 2`; `~/.omp/agent/config.yml` has no `task.maxConcurrency` |
+| Loaded by the session | **[U].** The session started 2026-10-19; the file may have changed since; no load-time record |
+| Prompt policy the orchestrator received | **[U].** Handoff prompts say "batches of at most that many"; whether this orchestrator saw them depends on which command it ran. Absence of code enforcement ≠ no effect: the C97 note (UKit repo) shows an orchestrator obeying it |
+| Host hard cap | OMP `task.maxConcurrency` default 32 from binary strings (evidence: strings of the on-disk omp binary, 18.12.5 and the .bak 18.10.4). The session ran the **older** binary (18.10.4), so applicability of "32" to that run is **inferred, not verified**. Claude Code cap: **unknown** (no verified key) |
+| Observed | ≥14 executing at once ⇒ host cap ≥14 held in that run |
+
+### R4. Prompt for the BAGuide agent (owner sends; session not stopped or changed; answer from existing evidence only)
+> Without pausing or changing anything, answer from what you already know: (1) How did you interpret `handoff.maxParallelAgents` — a limit you apply to yourself, a host limit, or something you did not use? Did you ever hold a spawn back to stay at 2 (give 1–3 examples with task ids/times), or never? (2) Give examples of tasks that were eligible (dependency-free, file-disjoint, unblocked) yet waited, and say what they waited *for*: a free worker slot, a reviewer verdict, an owner decision, a shared file, tests/DB/ports, or your own turn. If you cannot name a slot-only wait, say so. (3) For the long stretches with 0–1 jobs running, what were you doing/waiting for? (4) Which file or queue do you treat as the current source of truth for what to do next (RUN.md, ACTIVE.md, INDEX.md, other), and which did you last update? (5) Which omp version and config were loaded when this session started, if you can see it?
+
+### R5. Completion Gate false-block (logged verbatim; fixed in 3.4.55)
+- Stop-hook text: `UKit completion gate: missing operation-verification. … [task=task-0c7425cb80fb831789b0fce334bfeab8 contract=CONFIGURATION accepted-count=0 rejected=none]`.
+- Classifier verdict on the real prompt (replayed): `CONFIGURATION`, `configurationScope: external`. Triggering clauses: line 23 "Ưu tiên configuration change; chỉ patch code khi có evidence cần thiết." (preference) and line 478 "Nếu chỉ cần configuration change:" (conditional future branch). Mapping `CONFIGURATION`+external → `operation-verification`. A separate coarse detector `hasMutationOrder` set `mutationOrder=true` ⇒ loop-breaker reported IMPLEMENTATION; it is not an acceptance signal and was left unchanged (**limit**).
+- Follow-up prompt misclassified `MIXED`/service-runtime by the "không cho phép:" bullet list and "Negative controls" bullets. Both now classify `CODE_IMPLEMENTATION` in src, installed mirror and hook-inline copy; genuine config/restart/deploy and mixed orders unchanged (48 regression cases). Contract leakage across tasks: not observed (later tasks received new ids); the `continue` path reuses the prior contract by design — **not changed, not proven safe in every case**.
+
+### R6. Bounded pilot plan (Phase B — needs owner-approved budget; not started)
+- Run only after R4 answers show a slot-only wait. Otherwise skip: nothing here shows a cap is binding.
+- Environment: throwaway repo copy, not BAGuide; OMP only; same models/effort; frozen task list.
+- Workload: 8 independent small implementation tasks (file-disjoint) + 4 independent reviews + 2 scouts, one fixed decomposition.
+- Arms: A = current behaviour (`maxParallelAgents: 2`), B = `maxParallelAgents: 4`. No 6 unless B wins with no new contention.
+- Runs: 3 per arm, alternating A/B order; 6 runs total.
+- Max time: 90 min wall per run (hard stop); total ≤ 9 h wall.
+- Proposed cap: token budget per run = 1.5 × the first arm-A run's measured tokens; total ≤ 6 × that. The dollar figure is **the owner's** — no cost-per-token or per-task cost has been measured here **[U]**.
+- Stop conditions: any file conflict ≥2; any provider throttling/429; a run exceeding the per-run token cap; a failed verification that is not reproducible; owner stop.
+- Success (proposed): ≥25 % more verified tasks/hour, ≤20 % more tokens/task, no more rework/conflicts than A.
+
+### R7. Pre-existing dirty files
+`.omp/config.yml` (modified) and `docs/AI_HANDOFF/tasks/AUTO-002.md` (untracked) were already dirty before this work; source of change **unknown**; not touched or committed.
+
+---
+**Everything below is the first-pass text; Revision 2 above overrides it.**
 
 Date: 2026-10-22 · Canonical UKit 3.4.54 (git HEAD c5ca0815; npm `@ngockhoale/ukit` = 3.4.54).
 Scope: Phase A only. No pilot run, no code change, no BAGuide mutation, no npm publish.
