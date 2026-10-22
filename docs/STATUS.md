@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-22
-- Updated by: v3.4.63 RELEASED — 091b98a1, npm/tag/GitHub parity and fresh npm consumer behavior PASS; final bare release verifier b3qn5qs6x exit 0 (427.66s), gate regressions 61/61, liveness 20/20. Independent fixture pilot and whole-workflow budget prepared, NOT paid-run; see [checkpoint](analysis/CONCURRENCY-CHECKPOINT-2026-10-22.md) §7/§12. OMP valid-service live path remains UNVERIFIED.
+- Updated by: v3.4.63 RELEASED — 091b98a1, npm/tag/GitHub parity and fresh npm consumer behavior PASS; final bare release verifier b3qn5qs6x exit 0 (427.66s), gate regressions 61/61, liveness 20/20. Independent fixture pilot owner-approved but preflight NOT_READY; no arms started: exact-request admission, hard token reservations, provider usage contract and real-host cap/cancellation unverified. [Preflight](analysis/concurrency-pilot/README.md); [release checkpoint](analysis/CONCURRENCY-CHECKPOINT-2026-10-22.md) §12. OMP valid-service live path remains UNVERIFIED.
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer

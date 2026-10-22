@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.64 - 2026-10-22
+
+**Completion Gate: defect-contingent repair/release is not an unconditional publish order.**
+- Exact approved pilot prompt reproduced false `release-publication`: line/comma splitting detached `release npm` from the preceding wrapped “Nếu gặp bug UKit…” condition. Standing policy/carryover is not needed to reproduce it.
+- Preserve defect-repair sentence scope across line wraps; activate its release branch only after owned runtime writes. Direct publish commands still require registry verification, and foreign-task proofs remain rejected.
+- Do not interpret hashed write-bank keys as paths; bank the runtime-write classification separately across same-task rekeys. Docs/test-only direct writes do not activate repair publication. Legacy pathless Bash deltas remain conservative (may demand release); no new path-attribution architecture added.
+- Pilot preflight narrowed to existing host interfaces and exact condition-change options; no paid arms, no relaxed limits adopted, no BAGuide/default changes.
+
 ## 3.4.63 - 2026-10-22
 
 **Completion recovery: background pending is not a pipeline.**

@@ -1,0 +1,47 @@
+Tôi duyệt pilot concurrency đã đề xuất, với giới hạn:
+
+- Hai arm: 2 và 4 tổng child workers; main không tính vào worker cap.
+- Mỗi arm: tối đa 600k non-cache input + output,
+  4M cache-read, 200k cache-write.
+- Budget bao gồm main, implementation, review và retries.
+- Mỗi arm tối đa 45 phút, tổng hai arm tối đa 90 phút.
+- Full input mỗi request dưới 100k tokens.
+- Không tự chạy thêm arm, lặp benchmark hoặc thử 6 workers.
+
+Trước khi tiêu quota, hoàn tất preflight khả năng đo usage, áp cap
+thực tế và dừng dispatch. Nếu không đủ khả năng bảo đảm các giới hạn,
+báo đúng phần thiếu; không âm thầm chạy best-effort.
+
+Dùng fixture độc lập đã chuẩn bị, cùng snapshot, model, reasoning effort,
+acceptance criteria và review requirements. Không mang lời giải/context
+của arm trước sang arm sau. Không thay đổi BAGuide đang chạy.
+
+Chạy tuần tự hai arm, ghi actual concurrency theo thời gian.
+Giữ cùng dispatch policy để chỉ so sánh biến số worker cap.
+Không tính mock semaphore là bằng chứng host đã thực thi đúng cap.
+
+Đo:
+- Số tasks được accept sau review/verification.
+- End-to-end wall-clock và verified tasks/hour.
+- Usage toàn workflow theo từng loại token.
+- Rework, tool errors, retries và conflicts.
+- Thời gian chờ review và thời gian slot rảnh có runnable work.
+
+Nếu hết budget/thời gian, ghi incomplete; không so tốc độ bằng cách
+bỏ các task chưa xong hoặc hạ acceptance criteria.
+
+Mốc giảm wall-clock 20% là tiêu chí pilot, không phải kết luận thống kê
+từ một cặp chạy. Báo rõ mức độ đại diện với BAGuide.
+
+Không mở lại các ca gate đã đóng nếu không có evidence mới.
+Nếu gặp bug UKit thực sự, bảo toàn reproduction, sửa và kiểm chứng,
+release npm theo authorization đã có. Không tự chạy lại paid pilot
+vượt budget đã duyệt.
+
+Kết quả cuối cần trả lời:
+1. 4 workers có thực sự tốt hơn 2 trên workload thử không?
+2. Chi phí token và rework thay đổi thế nào?
+3. Có nên đề xuất cấu hình per-project 4 workers cho session kế tiếp?
+4. Còn điều kiện nào cần kiểm chứng trước khi áp dụng cho BAGuide?
+
+Chưa đổi global defaults hoặc cấu hình session BAGuide hiện tại.
