@@ -462,6 +462,17 @@ entries:
     validation: [manual]
     archive_policy: replace-with-snapshot
     notes: continuity checkpoint for the concurrency audit (R6 corrections, bash guard, prepared unpaid pilot)
+  - id: docs-analysis-concurrency-pilot
+    path: docs/analysis/concurrency-pilot/README.md
+    class: canonical
+    audience: [owner, maintainer]
+    owner: runtime
+    source_of_truth: docs/analysis/concurrency-pilot/README.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: replace-with-snapshot
+    notes: independent frozen fixture pilot proposal; no paid run
   - id: docs-analysis-subagent-cost-audit
     path: docs/analysis/SUBAGENT-COST-AUDIT.md
     class: archive

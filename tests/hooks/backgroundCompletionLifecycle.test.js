@@ -5,6 +5,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { recordExecutionReceipt, readExecutionLedger, evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
 let root; let tasks; let transcript; let n = 0;
@@ -30,6 +31,66 @@ const out = (id, body) => {
 const read = (file, sid = 'S', response) => rec({ tool_name: 'Read', tool_input: { file_path: file },
   tool_response: response ?? { file: { content: fs.readFileSync(file, 'utf8') } } }, sid);
 const verifs = async (sid = 'S') => ((await readExecutionLedger(root, { session_id: sid })) || {}).receipts?.filter((r) => r.kind === 'verification') || [];
+
+const state = { sessionId: 'S', routingContext: { mutationOrder: true }, routeSummary: {
+  executionMode: 'local-build', executionContract: { taskKind: 'CODE_IMPLEMENTATION', completionEvidence: ['verification-evidence'] },
+} };
+const gate = async () => evaluateCompletion({ state, ledger: await readExecutionLedger(root, { session_id: 'S' }), cwd: root });
+
+describe('background recovery diagnostics', () => {
+  it('pending launch asks to wait for the SAME job, never calls it a pipeline or requests a duplicate', async () => {
+    await launch('pending', 'yarn release:verify');
+    const r = await gate();
+    expect(r.reason).toContain('pending');
+    expect(r.reason).toContain('Wait for the same job');
+    expect(r.reason).not.toContain('ran in a pipeline');
+    expect(r.reason).not.toContain('Re-run');
+  });
+  it('host completion plus Bash/grep is not ingestion; recovery names Read, then Read releases Stop', async () => {
+    await launch('bk1n4wpks', 'yarn release:verify');
+    const f = out('bk1n4wpks', 'passed\n[exited with code 0]\n');
+    await rec({ tool_name: 'Bash', tool_input: { command: `grep passed ${f}` }, tool_response: { stdout: 'passed', exitCode: 0 } });
+    expect(await verifs()).toHaveLength(1);
+    const r = await gate();
+    expect(r.reason).toContain('host completion exit 0');
+    expect(r.reason).toContain('Read');
+    expect(r.reason).not.toContain('pipeline');
+    await read(f);
+    expect((await gate()).complete).toBe(true);
+    // A later unproven launch cannot mask an already valid completion.
+    await launch('next');
+    expect((await gate()).complete).toBe(true);
+  });
+  it('failed runner gets failure recovery, not pending or pipeline', async () => {
+    await launch('failed');
+    await read(out('failed', 'FAIL\n[exited with code 1]\n'));
+    expect((await gate()).reason).toContain('failed verification output');
+    expect((await gate()).complete).not.toBe(true);
+  });
+  it('completion stays bound to launch content: analysis docs stale it, living STATUS does not', async () => {
+    const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
+    fs.mkdirSync(path.join(root, 'docs/analysis'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'docs/analysis/checkpoint.md'), 'before\n');
+    fs.writeFileSync(path.join(root, '.gitignore'), '.ukit/\ntmp/\nsession.jsonl\n');
+    git('init', '-q'); git('config', 'user.email', 'test@example.invalid'); git('config', 'user.name', 'Test');
+    git('add', '.'); git('commit', '-qm', 'fixture');
+    await launch('fresh');
+    await read(out('fresh', 'ok\n[exited with code 0]\n'));
+    expect((await gate()).complete).toBe(true);
+    fs.writeFileSync(path.join(root, 'docs/STATUS.md'), 'bookkeeping\n');
+    expect((await gate()).complete).toBe(true);
+    fs.writeFileSync(path.join(root, 'docs/analysis/checkpoint.md'), 'after\n');
+    const r = await gate();
+    expect(r.complete).not.toBe(true);
+    expect(r.reason).toContain('stale');
+    expect(r.reason).not.toContain('pipeline');
+  });
+  it('a masked wrapper is not called a pipeline without actual pipeline evidence', async () => {
+    await rec({ tool_name: 'Bash', tool_input: { command: 'yarn test; true' }, tool_response: { exitCode: 0 } });
+    expect((await gate()).reason).toContain('shell wrapper');
+    expect((await gate()).reason).not.toContain('ran in a pipeline');
+  });
+});
 
 describe('background completion capture', () => {
   it('launch ack alone is unproven; the host output footer exit 0 then proves a pass for THAT launch', async () => {

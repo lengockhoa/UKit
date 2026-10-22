@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import {
@@ -306,15 +306,31 @@ describe.skipIf(process.platform === 'win32')('liveness scenarios: edge (grandch
       wrapper,
       `#!/bin/bash
 echo "$$" > "${pidDir}/wrapper.pid"
-"${NODE_BIN}" -e 'require("fs").writeFileSync(process.argv[1], String(process.pid)); process.on("SIGTERM", () => {}); setInterval(() => {}, 1000)' "${pidDir}/grandchild.pid" &
+"${NODE_BIN}" -e 'process.on("SIGTERM", () => {}); setInterval(() => {}, 1000); require("fs").writeFileSync(process.argv[1], String(process.pid)); console.log("GRANDCHILD_READY")' "${pidDir}/grandchild.pid" &
 wait
 `,
       { mode: 0o755 },
     );
 
-    const startedAt = Date.now();
+    // Start the REAL process tree before arming the measured runner. A loaded host may
+    // take >400ms to start Node: only a post-handler handshake proves the TERM-ignore
+    // posture. spawnImpl attaches the already-ready child; production timing is unchanged.
+    const child = spawn(wrapper, [], { cwd: root, detached: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    trackedPids.add(child.pid);
+    await new Promise((resolve, reject) => {
+      let output = '';
+      const timer = setTimeout(() => { cleanup(); reject(new Error('grandchild readiness timed out')); }, 10_000);
+      const cleanup = () => { clearTimeout(timer); child.stdout.off('data', onData); child.off('error', onError); child.off('exit', onExit); };
+      const onData = (chunk) => { output += chunk; if (output.includes('GRANDCHILD_READY')) { cleanup(); resolve(); } };
+      const onError = (error) => { cleanup(); reject(error); };
+      const onExit = () => { cleanup(); reject(new Error('wrapper exited before readiness')); };
+      child.stdout.on('data', onData); child.once('error', onError); child.once('exit', onExit);
+    });
+    trackPidFile(path.join(pidDir, 'grandchild.pid'));
+    const startedAt = performance.now();
     const result = await runHookProcess({
       command: wrapper,
+      spawnImpl: () => child,
       args: [],
       input: '{}',
       deadlineMs: 400,
@@ -322,7 +338,7 @@ wait
       maxBuffer: 1024 * 1024,
       cwd: root,
     });
-    const elapsedMs = Date.now() - startedAt;
+    const elapsedMs = performance.now() - startedAt;
 
     expect(result.failureKind).toBe('deadline');
     // The escalation is what makes the wrapper case safe: the wrapper dies on the group
