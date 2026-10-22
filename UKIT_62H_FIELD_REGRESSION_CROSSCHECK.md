@@ -68,3 +68,7 @@ Guard is evaluated per operation occurrence: a clause orders nothing only if eve
 | Tool-mode errors | CONFIRMED HOST LIMITATION / MODEL BEHAVIOR (hook visibility unknown) |
 
 No registry, scheduler or telemetry was built. Release is covered by the project release contract after review.
+
+## 7. Release outcome (3.4.54)
+
+Shipped as commit `efe5bd74`, tag/GitHub Release `v3.4.54`, npm 3.4.54; post-publish parity PASS after registry propagation; installed-copy classifier replay PASS. Bare `yarn release:verify` exit 0 at the release head. The ledger receipt/invocation ID/verdict for that run could not be read (**U**). Scope: prohibition statements no longer create an operational obligation; pure-prohibition prompts classifying as CODE_IMPLEMENTATION is not claimed as solved intent classification. macOS/Node 22, replay only; Windows/Linux and live hosts not run.

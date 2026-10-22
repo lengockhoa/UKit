@@ -1,6 +1,6 @@
 # STATUS
 ## Freshness
-- Last meaningful update: 2026-10-21
+- Last meaningful update: 2026-10-22
 - Updated by: v3.4.51 RELEASED_AND_CONSUMER_VERIFIED (handoff orchestration fixes); prior v3.4.50 RELEASED_AND_CONSUMER_VERIFIED — release aaa9c570, npm/tag/GitHub3.4.50 parity + fresh registry consumer CLI/install/three-host-assets/runtime/six simulated receipt cases PASS; macOS/Node22 only; live hosts/OMP attribution UNVERIFIED
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
@@ -22,6 +22,13 @@ Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` 
 - macOS targeted run exercised; Linux/Windows process parsers are fixture-tested, not run on those OSes. Windows lock-holder discovery depends on Sysinternals `handle.exe`; if absent, association is `NOT_OBSERVABLE`.
 - `WRONG_PROJECT_TASK_CONTEXT`: in BAGuide after soft compaction 69K→27K, an attachment asked to continue the UKit collector; agent searched BAGuide for UKit files and stopped. Available UKit hook-payload cache is empty and checkpoint logs contain no source attribution; sender/continuation/auto-recovery origin is unknown. This is not evidence of deadlock or cross-session context leak. No BAGuide or TASK-022/M2 change.
 - Compaction remains 90K. No 118 MB BAGuide history rescan. No OMP freeze fix is claimed.
+
+## Current release — v3.4.54 (2026-10-22)
+- Shipped: commit `efe5bd74` on `main`, tag `v3.4.54`, GitHub Release Latest, npm `@ngockhoale/ukit` 3.4.54. `verify-release --post-publish` PASS once the registry propagated (a first run right after `npm publish` saw 3.4.53; publish ran once, not repeated). Fresh npm consumer install of 3.4.54 loaded; classifier replay on the installed `route-resolver.mjs`: "Production deploy/restart vẫn bị cấm…" and "Deploy and restart are banned" -> CODE_IMPLEMENTATION; "Restart api service - deploy is prohibited" and "Please restart the api service and verify" -> OPERATIONAL.
+- Scope: a prohibition statement or bare production-operation list noun no longer creates an operational obligation (MIXED + `operation-verification`). That a pure prohibition prompt classifies as CODE_IMPLEMENTATION is NOT treated as solved intent classification; only the false operational obligation is fixed.
+- Verification: bare `yarn release:verify` exit 0 twice via host background task (before release, and again at head `efe5bd74`, 364.74s); wider suites 482 files / 7468 passed / 1 skipped. The ledger holds a seal for the task at head `efe5bd74` (opSeq 3), but the receipt, invocation ID and verdict of the last verifier run could not be read from disk: UNKNOWN. Not claimed as a ledger-accepted receipt.
+- Limits: macOS/Node 22 only; classifier replay, not a live OMP/Claude Code/Codex session; Windows/Linux not run. Open: "Forbidden: deploy, restart the api service" is read as a pure prohibition list (real order missed, minor). 62h BAGuide items (authorization loss, false global blocker) remain INSUFFICIENT EVIDENCE; failure retention is reproduced at ledger level with a synthetic payload only. Report: `UKIT_62H_FIELD_REGRESSION_CROSSCHECK.md`.
+- Untouched: `.omp/config.yml` (owner edit), `docs/AI_HANDOFF/tasks/AUTO-002.md` (untracked), `stash@{0}`.
 
 ## Current release — v3.4.50
 - Release commit `aaa9c570` pushed to `main`; annotated tag `v3.4.50`; GitHub Release published; npm publish ran once and registry serves 3.4.50 (verify-release --post-publish PASS). Fresh npm consumer: CLI 3.4.50 + install + assets/runtime imports + six simulated receipt cases PASS; final evidence below.
