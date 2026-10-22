@@ -1,10 +1,14 @@
 {
   "updated": "2026-10-22",
   "release": {
-    "version": "3.4.64",
+    "version": "3.4.65",
     "state": "RELEASED_AND_CONSUMER_VERIFIED",
-    "commit": "b0bdd893",
-    "evidenceCommit": "268e9e1c"
+    "commit": "5a0a1d6d",
+    "tag": "v3.4.65",
+    "githubRelease": "https://github.com/lengockhoa/UKit/releases/tag/v3.4.65",
+    "npmParity": true,
+    "consumerRoot": "/tmp/ukit-365-consumer.SfoUQN",
+    "consumer": "registry integrity equals dry-run; CLI/install all adapters; five classifier copies + Stop reconciliation PASS; macOS/Node22 replay, not live host"
   },
   "authorization": {
     "state": "APPROVED_WITH_PILOT_ONLY_RELAXATIONS",
@@ -86,13 +90,10 @@
     "finalIntegrity": "Protected owner SHA256 and all five execution hashes unchanged after pair.",
     "postArmControls": "Node controls18/18PASS; renamed standalone pilot-process.test.mjs to test-process.mjs unchanged to avoid Vitest collection. Accidental pre-arm missing-module check after pair failed2vs0 as expected; no frozen test edit."
   },
-  "state": "PAIR_EXECUTED_GATE_FIX_VERIFIED_RELEASE_PENDING",
+  "state": "COMPLETE_SINGLE_PAIR_REPORTED_GATE_REPAIR_SHIPPED",
   "blocker": null,
-  "resumeCondition": "Pair consumed; never restart either arm. Finish only v3.4.65 shipping and registry consumer verification.",
-  "next": [
-    "Push reviewed v3.4.65 repair, GitHub Release, npm publish once, registry parity and fresh consumer replay.",
-    "Deliver terminal report; no extra arm."
-  ],
+  "resumeCondition": "Terminal. Pair consumed, no further arm or retry authorized.",
+  "next": [],
   "constraints": [
     "Do not change running BAGuide or global defaults or OMP binary.",
     "Leave owner .omp/config.yml and docs/AI_HANDOFF/tasks/AUTO-002.md untouched/uncommitted.",
@@ -115,6 +116,13 @@
       "docContracts": "35pass"
     },
     "originalLiveSeal": "UNAVAILABLE_ROTATED_NOT_RECONSTRUCTED",
-    "ledgerOrCapReset": false
+    "ledgerOrCapReset": false,
+    "state": "RELEASED_AND_CONSUMER_VERIFIED"
+  },
+  "pilotFixtureRelease": {
+    "version": "3.4.64",
+    "state": "RELEASED_AND_CONSUMER_VERIFIED",
+    "commit": "b0bdd893",
+    "evidenceCommit": "268e9e1c"
   }
 }

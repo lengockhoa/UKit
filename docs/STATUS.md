@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-22
-- Updated by: v3.4.64 RELEASED_AND_CONSUMER_VERIFIED. [Single pair result](analysis/concurrency-pilot/RESULT.md): cap2 COMPLETE4/4,peak2,24m19s; cap4 INCOMPLETE2/4,peak4,17m29s. Both12/12 final usage, observed overshoot0; all24 owned groups gone. Cap4 quality floor failed, no adoption/default change. Pair consumed; never restart. [Checkpoint](analysis/concurrency-pilot/CHECKPOINT.json) retains evidence + bounded old-gate capture follow-up. Execution/owner bytes preserved; no global/BAGuide changes.
+- Updated by: v3.4.65 RELEASED_AND_CONSUMER_VERIFIED (5a0a1d6d/tag/GitHub/npm parity; fresh registry consumer five classifier copies + Stop reconciliation PASS). Original gate prompt: “đối chiếu” compare mistaken for “đổi” change; narrow fix, no scope/gate weakening or ledger reset. [Single pair result](analysis/concurrency-pilot/RESULT.md): cap2 COMPLETE4/4,peak2,24m19s; cap4 INCOMPLETE2/4,peak4,17m29s. Both12/12 final usage, overshoot0; all24 owned groups gone. No four-worker adoption/default change. Pair consumed; never restart. [Checkpoint](analysis/concurrency-pilot/CHECKPOINT.json). Owner bytes preserved; no global/BAGuide changes.
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer
