@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-22
-- Updated by: v3.4.51 RELEASED_AND_CONSUMER_VERIFIED (handoff orchestration fixes); prior v3.4.50 RELEASED_AND_CONSUMER_VERIFIED — release aaa9c570, npm/tag/GitHub3.4.50 parity + fresh registry consumer CLI/install/three-host-assets/runtime/six simulated receipt cases PASS; macOS/Node22 only; live hosts/OMP attribution UNVERIFIED
+- Updated by: v3.4.56 prepared (stale-contract re-derive fix, verification in progress); v3.4.51 RELEASED_AND_CONSUMER_VERIFIED (handoff orchestration fixes); prior v3.4.50 RELEASED_AND_CONSUMER_VERIFIED — release aaa9c570, npm/tag/GitHub3.4.50 parity + fresh registry consumer CLI/install/three-host-assets/runtime/six simulated receipt cases PASS; macOS/Node22 only; live hosts/OMP attribution UNVERIFIED
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer

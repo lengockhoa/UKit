@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.56 - 2026-10-22
+
+**Completion Gate: a stale self-classified contract is re-derived from the task's own prompt on continuation.**
+- Field case: after the 3.4.55 classifier fix, an in-flight task kept its previously stored MIXED contract (continuations reused `routeSummary.executionContract` verbatim), so the gate still demanded `operation-verification` the user's prompt never ordered.
+- Fix (`persistRouteState` in `skill-router.sh`): on a non-system continuation whose stored contract was classified by the router (`contractOrigin` != `carried-system`, not a status report), the contract is re-classified from `lastExplicitUserPromptText`; it is replaced only when the taskKind differs. Genuine contracts re-classify identically and are kept; system-carried contracts are never touched. No gate loosening, no receipts added.
+- Regression: `tests/hooks/staleContractRederive.test.js` (stale MIXED corrected, genuine MIXED retained, carried-system untouched, new task classified on its own).
+- Verified offline on macOS/Node 22; hook replay, not a live host.
+
 ## 3.4.55 - 2026-10-22
 
 **Completion Gate: preference, conditional-future and prohibition-list text is not an order (field false-block).**

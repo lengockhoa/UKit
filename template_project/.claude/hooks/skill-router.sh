@@ -3920,7 +3920,22 @@ function applyTaskSemantics(contract, semantic) {
       }
       if (previous.requestKey) persisted.requestKey = previous.requestKey;
     }
-    const semantic = continuingTask && previous.routeSummary?.executionContract?.taskKind
+    // A stored contract this router classified itself (never a carried-system one) is a cache of
+    // classifyTaskSemantics(lastExplicitUserPromptText): when the classifier has since been fixed
+    // the cache is stale and would keep enforcing evidence the user's own prompt never ordered.
+    // Re-derive from the task's own prompt; genuine contracts re-classify identically and stay.
+    let semanticFromPrompt = null;
+    const storedContract = previous.routeSummary?.executionContract;
+    if (continuingTask && !systemOriginTurn && storedContract?.taskKind && previous.contractOrigin !== 'carried-system'
+      && !storedContract.statusReport && previous.routingContext?.lastExplicitUserPromptText) {
+      try {
+        const fresh = classifyTaskSemantics({ promptText: previous.routingContext.lastExplicitUserPromptText, targetFile: persisted.routingContext?.targetFile });
+        if (fresh?.taskKind && fresh.taskKind !== storedContract.taskKind) semanticFromPrompt = fresh;
+      } catch {}
+    }
+    const semantic = semanticFromPrompt
+      ? semanticFromPrompt
+      : continuingTask && previous.routeSummary?.executionContract?.taskKind
       ? previous.routeSummary.executionContract
       : classifyTaskSemantics({ promptText: extractPrompt(payload) || persisted.routingContext?.lastExplicitUserPromptText, targetFile: persisted.routingContext?.targetFile });
     const informationalTurn = !continuingTask && persisted.routingContext?.executionMode === 'informational'
