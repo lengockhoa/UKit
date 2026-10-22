@@ -9,7 +9,9 @@ Not AUTO-002 (owner's file, untouched). Companion to `UKIT_AGENT_CONCURRENCY_OPT
 
 ## 2. Releases
 - 3.4.60 (da3ddc85, tag, GitHub Release, npm parity, clean-consumer replay PASS): background completion needs the host `<task-notification>`; the output-file footer is only a cross-check. Background capture produced a receipt in the previous session.
-- 3.4.61: omp bash call-shape guard (see §3). Status: see §8 (filled after publish).
+- 3.4.61: omp bash call-shape guard (see §3). Status: see §8 - 3.4.61 RELEASED 2026-10-22: commit `d99d92e1` on main, tag `v3.4.61`, GitHub Release (latest), npm `@ngockhoale/ukit@3.4.61` (`dist-tags.latest` = 3.4.61). `node scripts/release/verify-release.mjs --post-publish` exit 0 (package.json = registry = 3.4.61). The first `npm view` after publish still showed 3.4.60 (cache/propagation; publish ran once); `--prefer-online` showed 3.4.61.
+- Verifier: one bare `yarn release:verify` run as a host background task, host task-notification exit 0, log footer `[exited with code 0]`, 642 files / 9674 passed / 3 skipped, 432 s. The Stop gate repeatedly reported the verification as "ran in a pipeline" even though the command had no pipe (it reads the `cd ...;` prefix); not loosened, noted as a gate false-positive candidate.
+- Consumer check (clean `npm i @ngockhoale/ukit@3.4.61`): guard blocks name+timeout and name+async, allows finite+timeout, service+ready and the corrected retry; `withTransientFsRetry` with a 5 ms deadline rethrows after 1 call; STALL-02 text present in shipped CLAUDE/AGENTS templates. macOS/Node 22 only; the live omp service-allowed path is still unverified..
 
 ## 3. Bug closed — omp bash `name` + `async`/`timeout`
 - Evidence: BAGuide 1,771 service-mode errors / 6,541 bash calls; failing calls all carry `name` + `async`/`timeout`; 0 failures out of >4,700 calls without `name`; 66 retries that dropped `name` succeeded.
@@ -42,7 +44,9 @@ R5.1's "peak 9, lower bound" is RETRACTED: it assumed delivery == completion. Re
 - Needs from owner: approval, token ceiling, task set (>= 4 mutually independent tasks).
 
 ## 8. Release status
-(filled after publish)
+- 3.4.61 RELEASED 2026-10-22: commit `d99d92e1` on main, tag `v3.4.61`, GitHub Release (latest), npm `@ngockhoale/ukit@3.4.61` (`dist-tags.latest` = 3.4.61). `node scripts/release/verify-release.mjs --post-publish` exit 0 (package.json = registry = 3.4.61). The first `npm view` after publish still showed 3.4.60 (cache/propagation; publish ran once); `--prefer-online` showed 3.4.61.
+- Verifier: one bare `yarn release:verify` run as a host background task, host task-notification exit 0, log footer `[exited with code 0]`, 642 files / 9674 passed / 3 skipped, 432 s. The Stop gate repeatedly reported the verification as "ran in a pipeline" even though the command had no pipe (it reads the `cd ...;` prefix); not loosened, noted as a gate false-positive candidate.
+- Consumer check (clean `npm i @ngockhoale/ukit@3.4.61`): guard blocks name+timeout and name+async, allows finite+timeout, service+ready and the corrected retry; `withTransientFsRetry` with a 5 ms deadline rethrows after 1 call; STALL-02 text present in shipped CLAUDE/AGENTS templates. macOS/Node 22 only; the live omp service-allowed path is still unverified.
 
 ## 9. Timeline and review-latency evidence
 Source: fork report `/tmp/gate-evidence/r6/report.md` (one pass over the 654,955,846-byte log; BAGuide untouched).
