@@ -3930,7 +3930,10 @@ function applyTaskSemantics(contract, semantic) {
       && !storedContract.statusReport && previous.routingContext?.lastExplicitUserPromptText) {
       try {
         const fresh = classifyTaskSemantics({ promptText: previous.routingContext.lastExplicitUserPromptText, targetFile: persisted.routingContext?.targetFile });
-        if (fresh?.taskKind && fresh.taskKind !== storedContract.taskKind) semanticFromPrompt = fresh;
+        // Compare every classifier-owned obligation field, not just the kind: a stale operationGoal /
+        // configurationScope / releasePolicy under an unchanged kind is the same false-obligation bug.
+        const sig = (c) => JSON.stringify([c?.taskKind, c?.operationGoal ?? null, c?.configurationScope ?? null, c?.releasePolicy?.kind ?? null, c?.reportArtifact ?? null]);
+        if (fresh?.taskKind && sig(fresh) !== sig(storedContract)) semanticFromPrompt = fresh;
       } catch {}
     }
     const semantic = semanticFromPrompt
@@ -3968,6 +3971,13 @@ function applyTaskSemantics(contract, semantic) {
       delete persisted.routeSummary.continuationState;
     } else if (semantic.taskKind !== 'CODE_IMPLEMENTATION' || persisted.routeSummary) {
       persisted.routeSummary ||= { executionMode: 'local-build' };
+      if (semanticFromPrompt && persisted.routeSummary.executionContract) {
+        // Re-derivation replaces the classifier-owned obligation fields wholesale: applyTaskSemantics
+        // spreads the old contract first, so a stale operationGoal / releasePolicy would survive.
+        const kept = { ...persisted.routeSummary.executionContract };
+        for (const key of ['operationGoal', 'configurationScope', 'releasePolicy', 'reportArtifact', 'verificationOnly', 'statusReport']) delete kept[key];
+        persisted.routeSummary.executionContract = kept;
+      }
       // A carried status-report contract must not leak its empty evidence / flag onto a
       // turn that is not itself a status lookup: rebuild the base contract instead.
       const carriedStatus = persisted.routeSummary.executionContract?.statusReport === true && !semantic.statusReport;

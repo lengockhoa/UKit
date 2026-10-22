@@ -774,12 +774,24 @@ function maskedVerificationStage(command, depth = 0) {
 }
 
 // Announce through the in-proc hook emitter only (never fd 1 from library callers).
+// Host launch acknowledgement of a backgrounded Bash call (Claude Code: structured
+// `backgroundTaskId`, or the fixed "running in background" text). Structured field first.
+function isBackgroundLaunchAck(response) {
+  if (response && typeof response === 'object' && !Array.isArray(response)) {
+    if (typeof response.backgroundTaskId === 'string' && response.backgroundTaskId) return true;
+    if (response.exitCode !== undefined && response.exitCode !== null) return false;
+    return isBackgroundLaunchAck(response.stdout ?? response.output ?? response.content);
+  }
+  return typeof response === 'string'
+    && /^\s*Command running in background with ID: \S+/.test(response);
+}
+
 function noteUnprovenExitStatus(stage) {
   if (!ledgerMessageEmitter) return;
   const message =
     `UKit execution-ledger: runner exit status is unproven for \`${stage}\` — `
     + 'the shell wrapper may mask or skip the runner; it is NOT counted as passing verification. '
-    + 'Re-run the bare verification command in the same workspace, without loops, backgrounding or status-swallowing consumers.';
+    + 'Re-run the bare verification command in the same workspace, in the foreground (a host background launch acknowledgement carries no exit status), without loops or status-swallowing consumers.';
   try {
     ledgerMessageEmitter(`${JSON.stringify({ systemMessage: message })}\n`);
   } catch { /* an emitter failure never loses the ledger event */ }
@@ -3134,8 +3146,12 @@ export async function recordExecutionReceipt({
       taskInstanceId: routeState.taskInstanceId, workspaceFp };
   }
   const toolResponse = payload.tool_response ?? payload.tool_output ?? payload.tool_result;
+  // A host-backgrounded Bash call answers immediately with a launch acknowledgement: the
+  // command has not finished, so that response carries no exit status. It must never mint
+  // verification or operation evidence (completion arrives later, outside this tool event).
+  const backgroundLaunchAck = toolName === 'Bash' && isBackgroundLaunchAck(toolResponse);
   const nativeGoal = routeState?.routeSummary?.executionContract?.operationGoal;
-  const operationReceipt = cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
+  const operationReceipt = backgroundLaunchAck ? null : cronOperationReceipt(toolName, toolInput, toolResponse, success, { sessionId: explicitSessionId(payload), harness })
     || (toolName === 'Bash' && !bashScope.foreign
       ? (bashOperationReceipt(toolInput.command, toolResponse, success, nativeGoal, { sessionId: explicitSessionId(payload), harness })
         || releaseOperationReceipt(toolInput.command, toolResponse, success, { sessionId: explicitSessionId(payload), harness }))
@@ -3166,7 +3182,11 @@ export async function recordExecutionReceipt({
     receipt.command = String(toolInput.command || '').trim();
     // A pipe-masked runner status (exit 0 from `| tail`) is not evidence of a pass.
     const maskedStage = isVerificationCommand(toolInput.command) ? maskedVerificationStage(toolInput.command) : null;
-    if (maskedStage && receipt.success) {
+    if (backgroundLaunchAck && receipt.success) {
+      receipt.success = false;
+      receipt.exitStatusUnproven = true;
+      noteUnprovenExitStatus(`${String(toolInput.command || '').trim().slice(0, 60)} (background launch)`);
+    } else if (maskedStage && receipt.success) {
       receipt.success = false;
       receipt.exitStatusUnproven = true;
       noteUnprovenExitStatus(maskedStage);
@@ -4467,6 +4487,26 @@ async function writeSeal(projectRoot, payload, state, result, ledger) {
   await writeJsonAtomic(file, Object.fromEntries(keep));
 }
 
+const CLASSIFIER_OWNED_FIELDS = ['operationGoal', 'configurationScope', 'releasePolicy', 'reportArtifact', 'verificationOnly', 'statusReport'];
+const contractSignature = (c) => JSON.stringify([c?.taskKind, c?.operationGoal ?? null, c?.configurationScope ?? null, c?.releasePolicy?.kind ?? null, c?.reportArtifact ?? null]);
+
+// Re-derive a router-classified contract from the task's own explicit prompt. Only a contract
+// this router classified itself (contractOrigin 'classified') is eligible: system-carried,
+// status-report and prompt-less states keep their stored contract. Fail-safe: any error keeps it.
+export async function reconcileStaleContract(projectRoot, state) {
+  try {
+    const stored = state?.routeSummary?.executionContract;
+    const prompt = state?.routingContext?.lastExplicitUserPromptText;
+    if (!stored?.taskKind || stored.statusReport || state.contractOrigin !== 'classified' || typeof prompt !== 'string' || !prompt.trim()) return state;
+    const resolver = await import(new URL('../index/route-resolver.mjs', import.meta.url).href);
+    const fresh = resolver.classifyTaskSemantics({ promptText: prompt, targetFile: state.routingContext?.targetFile });
+    if (!fresh?.taskKind || contractSignature(fresh) === contractSignature(stored)) return state;
+    const base = { ...stored };
+    for (const key of CLASSIFIER_OWNED_FIELDS) delete base[key];
+    return { ...state, routeSummary: { ...state.routeSummary, executionContract: resolver.applyTaskSemantics(base, fresh) } };
+  } catch { return state; }
+}
+
 async function runEvaluateStop() {
   const projectRoot = process.env.CLAUDE_PROJECT_DIR || process.cwd();
   let payload;
@@ -4500,7 +4540,11 @@ async function runEvaluateStop() {
   }
 
   const phase = await resolveStopPhase(payload?.transcript_path);
-  let result = evaluateCompletion({ state, ledger, cwd: projectRoot, phase });
+  // The router only re-runs on prompt submit and Edit/Write, so a read-only / Bash-only task
+  // never heals a contract classified by an older classifier. Reconcile it from the task's own
+  // prompt at the gate boundary (in memory; the stored route state is left untouched).
+  const reconciled = await reconcileStaleContract(projectRoot, state);
+  let result = evaluateCompletion({ state: reconciled, ledger, cwd: projectRoot, phase });
   if (result.continue === true && !result.finalNotice) {
     try {
       const seal = await readSeal(projectRoot, payload, state?.taskInstanceId);

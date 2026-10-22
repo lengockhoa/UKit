@@ -27,6 +27,7 @@ beforeEach(() => {
   fs.cpSync(RUNTIME, path.join(root, '.claude/ukit/runtime'), { recursive: true });
   fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+  fs.cpSync(path.resolve('template_project/.claude/ukit/index'), path.join(root, '.claude/ukit/index'), { recursive: true });
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
@@ -72,5 +73,62 @@ describe('stale classified contract is re-derived on continuation', () => {
     const next = shared();
     expect(next.taskInstanceId).not.toBe(first.taskInstanceId);
     expect(next.routeSummary.executionContract.completionEvidence).not.toContain('operation-verification');
+  });
+
+  it('same kind but a stale operationGoal / requiredTargets is corrected (no leaked obligation)', () => {
+    route({ session_id: 'S1', prompt: READ_ONLY });
+    const goodKind = shared().routeSummary.executionContract.taskKind;
+    tamper((s) => { Object.assign(s.routeSummary.executionContract, { operationGoal: { domain: 'service-runtime', target: null, desiredState: 'verified', completionSemantics: 'execute-and-verify', requiredTargets: ['baguide'] } }); });
+    toolEvent('S1');
+    const c = shared().routeSummary.executionContract;
+    expect(c.taskKind).toBe(goodKind);
+    expect(c.operationGoal).toBeUndefined();
+  });
+
+  it('same kind and same obligations: contract object is left untouched (genuine OPERATIONAL kept)', () => {
+    route({ session_id: 'S1', prompt: 'restart the BAGuide service and verify it is healthy' });
+    const first = shared().routeSummary.executionContract;
+    expect(first.taskKind).toBe('OPERATIONAL');
+    toolEvent('S1');
+    const after = shared().routeSummary.executionContract;
+    expect(after.operationGoal).toEqual(first.operationGoal);
+    expect(after.completionEvidence).toEqual(first.completionEvidence);
+  });
+
+  it('authorized code fix + real npm publish keeps its release obligation; BAGuide prohibition adds none', () => {
+    const prompt = 'Fix the bug in src/auth/login.js and add regression tests, then npm publish the package. Prohibitions:\n- do not restart BAGuide\n- do not deploy BAGuide';
+    route({ session_id: 'S1', prompt });
+    const first = shared().routeSummary.executionContract;
+    toolEvent('S1');
+    const after = shared().routeSummary.executionContract;
+    expect(after.taskKind).toBe(first.taskKind);
+    expect(after.completionEvidence).toEqual(first.completionEvidence);
+    expect(JSON.stringify(after.operationGoal || {})).not.toMatch(/baguide/i);
+  });
+
+  it('status turn then user continuation returns to the original task contract', () => {
+    route({ session_id: 'S1', prompt: MIXED });
+    const first = shared();
+    route({ session_id: 'S1', prompt: 'status?' });
+    route({ session_id: 'S1', prompt: 'continue' });
+    const back = shared();
+    expect(back.taskInstanceId).toBe(first.taskInstanceId);
+    expect(back.routeSummary.executionContract.taskKind).toBe(first.routeSummary.executionContract.taskKind);
+    expect(back.routeSummary.executionContract.completionEvidence).toEqual(first.routeSummary.executionContract.completionEvidence);
+  });
+
+  it('read-only/Bash-only task: the Stop gate reconciles a stale contract itself (router never re-runs without Edit/Write)', () => {
+    route({ session_id: 'S1', prompt: READ_ONLY });
+    tamper((s) => { s.routeSummary.executionContract.taskKind = 'MIXED'; s.routeSummary.executionContract.completionEvidence = ['write-evidence', 'operation-verification']; });
+    const stop = (id) => JSON.parse(String(spawnSync('node', [path.join(root, '.claude/ukit/runtime/execution-ledger.mjs'), '--evaluate-stop'], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: id }), encoding: 'utf8' }).stdout || '{}').trim().split('\n')[0] || '{}');
+    const verdict = stop('S1');
+    expect(String(verdict.reason || '')).not.toMatch(/operation-verification/);
+  });
+
+  it('negative control at Stop: a genuine MIXED contract still demands operation-verification', () => {
+    route({ session_id: 'S1', prompt: MIXED });
+    const stop = JSON.parse(String(spawnSync('node', [path.join(root, '.claude/ukit/runtime/execution-ledger.mjs'), '--evaluate-stop'], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify({ session_id: 'S1' }), encoding: 'utf8' }).stdout || '{}').trim().split('\n')[0] || '{}');
+    expect(stop.decision).toBe('block');
+    expect(String(stop.reason)).toMatch(/operation-verification/);
   });
 });
