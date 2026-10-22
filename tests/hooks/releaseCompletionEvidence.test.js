@@ -295,3 +295,46 @@ describe('P1-B publication identity is the immutable tag, not the moving HEAD', 
     expect((await verified()).complete).toBe(true);
   });
 });
+
+describe('plain publish prompts create and keep the registry obligation (resolver -> contract -> gate)', () => {
+  const route = (prompt) => {
+    execFileSync(HOOK, [], { cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp, HOME: path.join(tmp, '.home-empty'), USERPROFILE: path.join(tmp, '.home-empty') },
+      input: JSON.stringify({ session_id: SID, prompt }), encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+    state = JSON.parse(fs.readFileSync(path.join(tmp, '.claude', 'ukit', 'skill-router-state.json'), 'utf8'));
+  };
+  it.each([
+    'npm publish the package',
+    'Please npm publish the package',
+    'Now npm publish the package',
+    'Publish the package to npm and verify the registry version',
+    'Đưa package lên npm',
+    'Phát hành bản này lên npm',
+  ])('code + tests PASS without publishing does not complete: %s', async (prompt) => {
+    route(prompt);
+    await edit();
+    await bash('npx vitest run', 'Tests 3 passed', 0);
+    const r = await gate();
+    expect(r.complete).not.toBe(true);
+    expect(r.missingEvidence).toContain('release-publication');
+  });
+  it('obligation survives a continuation prompt and clears only with registry proof', async () => {
+    route('npm publish the package');
+    route('continue');
+    await edit();
+    await bash('npx vitest run', 'Tests 3 passed', 0);
+    expect((await gate()).missingEvidence).toContain('release-publication');
+    await deliver();
+    const done = await gate();
+    expect({ m: done.missingEvidence, c: done.complete }).toEqual({ m: [], c: true });
+  });
+  it('a registry version that differs from package.json is not proof', async () => {
+    route('npm publish the package');
+    await deliver({ view: '1.0.0\n' });
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+  it.each(['Do not npm publish the package', 'Run npm publish --dry-run only', 'Fix the bug. Không npm publish.'])('negative control creates no debt: %s', async (prompt) => {
+    route(prompt);
+    await edit();
+    expect((await gate()).missingEvidence).not.toContain('release-publication');
+  });
+});

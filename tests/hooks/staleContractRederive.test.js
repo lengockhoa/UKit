@@ -132,3 +132,34 @@ describe('stale classified contract is re-derived on continuation', () => {
     expect(String(stop.reason)).toMatch(/operation-verification/);
   });
 });
+
+describe('stale CONFIGURATION/operation evidence does not survive re-derivation to a code task', () => {
+  it('in-flight CONFIGURATION/external contract re-derived to CODE_IMPLEMENTATION drops operation-verification', () => {
+    route({ session_id: 'S9', prompt: 'Fix the bug in src/auth/login.js and add a regression test.' });
+    const good = shared().routeSummary.executionContract.completionEvidence;
+    expect(good).not.toContain('operation-verification');
+    tamper((s) => { Object.assign(s.routeSummary.executionContract, { taskKind: 'CONFIGURATION', configurationScope: 'external', completionEvidence: ['operation-verification'] }); });
+    toolEvent('S9');
+    const c = shared().routeSummary.executionContract;
+    expect(c.taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(c.configurationScope).toBeUndefined();
+    expect(c.completionEvidence).toEqual(good);
+  });
+});
+
+describe('Stop-boundary reconcile resets stale operation evidence', () => {
+  it('CONFIGURATION/external stored for a plain code prompt reconciles to base code evidence', async () => {
+    const { reconcileStaleContract } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const state = {
+      contractOrigin: 'classified',
+      routingContext: { lastExplicitUserPromptText: 'Fix the bug in src/auth/login.js and add a regression test.' },
+      routeSummary: { executionMode: 'local-fix', executionContract: { taskKind: 'CONFIGURATION', configurationScope: 'external', completionEvidence: ['operation-verification'] } },
+    };
+    const out = await reconcileStaleContract(root, state);
+    const c = out.routeSummary.executionContract;
+    expect(c.taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(c.configurationScope).toBeUndefined();
+    expect(c.completionEvidence).not.toContain('operation-verification');
+    expect(c.completionEvidence.length).toBeGreaterThan(0);
+  });
+});

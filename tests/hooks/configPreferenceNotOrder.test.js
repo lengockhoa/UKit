@@ -99,3 +99,18 @@ describe.each(COPIES)('%s classifier: preference / conditional / prohibition-lis
     expect(r.taskKind).toBe('MIXED');
   });
 });
+
+describe.each(COPIES)('%s classifier: a Vietnamese status line about a config is not a config order', (_n, classify) => {
+  it('real BAGuide-reply prompt ("OMP version/config ... vẫn unknown") is not CONFIGURATION', () => {
+    const r = classify({ promptText: fixture('baguide-reply-config-unknown-report-prompt.txt') });
+    expect(r.taskKind).not.toBe('CONFIGURATION');
+    expect(r.configurationScope).toBeUndefined();
+  });
+  it.each(['OMP version/config đã load lúc bắt đầu vẫn unknown.', 'Bắt đầu từ config hiện tại, tắt cả các dòng log'])(
+    'bat/tat as part of "bắt đầu"/"tất cả" is not a toggle verb: %s', (promptText) => {
+      expect(classify({ promptText }).taskKind).not.toBe('CONFIGURATION');
+    });
+  it.each(['Bật config strict mode', 'Tắt config cache'])('a real Vietnamese toggle order stays CONFIGURATION: %s', (promptText) => {
+    expect(classify({ promptText }).taskKind).toBe('CONFIGURATION');
+  });
+});

@@ -3712,8 +3712,12 @@ export function promptOrdersNpmPublish(state = {}) {
           const releaseOrder = /^(?:please\s+|just\s+|now\s+|also\s+)*(?:release|ship|publish)\s+(?!readiness\b|verification\b|evidence\b|policy\b|intent\b|notes\b|terminology\b)\S/.test(item);
           const releaseReference = /\b(?:release|publish|publication)\b/.test(item);
           if (negated && releaseReference && !/--dry-run/.test(item)) prohibited = true;
-          if (!negated && (releaseOrder || (publication && (
-            /^npm\s+publish\b/.test(item) || PUBLISH_ORDER_IMPERATIVE.test(item)
+          // Politeness/sequencing prefixes ("please npm publish ...") and Vietnamese verbs ("dua ... len npm",
+          // "phat hanh ... len npm") are still affirmative orders when nothing negates them.
+          const politeItem = item.replace(/^(?:(?:please|just|now|also|then|vui long|hay)\s+)+/, '');
+          const viPublish = /^(?:dua|phat hanh|xuat ban|deploy|day)\b[^.]{0,60}\b(?:len|to|vao)\s+npm\b/.test(politeItem);
+          if (!negated && (releaseOrder || viPublish || (publication && (
+            /^npm\s+publish\b/.test(politeItem) || PUBLISH_ORDER_IMPERATIVE.test(item)
             || /\b(?:chay|run)\s+`?npm\s+publish\b/.test(item)
             || /continue the release workflow:/.test(item))))) ordered = true;
         }
@@ -4503,6 +4507,14 @@ export async function reconcileStaleContract(projectRoot, state) {
     if (!fresh?.taskKind || contractSignature(fresh) === contractSignature(stored)) return state;
     const base = { ...stored };
     for (const key of CLASSIFIER_OWNED_FIELDS) delete base[key];
+    // Evidence tags added by the stale classification (operation-verification, report-artifact, ...) do not
+    // describe the re-derived kind: restart from the execution mode's base evidence unless the fresh kind
+    // sets its own (MIXED/OPERATIONAL/DOCUMENTATION/READ_ONLY are rewritten by applyTaskSemantics).
+    if (fresh.taskKind === 'CODE_IMPLEMENTATION' || (fresh.taskKind === 'CONFIGURATION' && fresh.configurationScope !== 'external')) {
+      const mode = state.routeSummary?.executionMode === 'informational' ? 'local-build' : state.routeSummary?.executionMode;
+      const baseEvidence = resolver.buildExecutionContract(mode)?.completionEvidence;
+      if (Array.isArray(baseEvidence)) base.completionEvidence = baseEvidence;
+    }
     return { ...state, routeSummary: { ...state.routeSummary, executionContract: resolver.applyTaskSemantics(base, fresh) } };
   } catch { return state; }
 }

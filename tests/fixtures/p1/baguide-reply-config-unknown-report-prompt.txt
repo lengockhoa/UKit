@@ -1,0 +1,120 @@
+Đây là phản hồi trực tiếp từ agent BAGuide. Hãy đưa vào concurrency
+audit như evidence thực tế, phân biệt lời agent báo cáo với dữ liệu
+runtime đã đối chiếu.
+
+Các thông tin mới:
+- Agent báo đã chạy khoảng 4–5 reviewers đồng thời.
+- Chưa có ví dụ task chờ chỉ vì cap=2.
+- PIP-P9-04, PIP-P6-09, PIP-P4-09, PIP-P3-09 đang chờ review verdict.
+- Agent tiếp tục làm việc trong lúc reviewers chạy.
+- Queue hiện hành:
+  docs/AI_HANDOFF/queue/project-intelligence/INDEX.md
+  cùng tasks/*.md và EXECUTION_LEDGER.md.
+- OMP version/config đã load lúc bắt đầu vẫn unknown.
+- Các implementation candidates chưa được xác minh đầy đủ dependencies.
+- Cuối log có lỗi:
+  “Service mode does not accept async or timeout;
+   use ready.timeout for readiness.”
+
+Tiếp tục nhiệm vụ gốc, không dừng ở việc nhận báo cáo:
+
+1. Đối chiếu hành vi và policy
+
+Xác minh handoff.maxParallelAgents thực tế có được load và áp dụng
+trong workflow này không, scope là batch, role hay toàn bộ child workers.
+
+Không đọc config trong đoạn context hiện tại chưa chứng minh session
+chưa từng đọc nó. Quan sát 4–5 reviewers cũng chưa tự chứng minh vi phạm
+nếu scope của policy chưa được xác định.
+
+Phân biệt policy không được thực thi, policy mơ hồ và workflow không
+thuộc phạm vi policy. Nếu có bug UKit, tái hiện và sửa.
+
+2. Chuẩn hóa số lượng workers
+
+Mọi đề xuất phải ghi rõ:
+- Tổng child workers đang active.
+- Số coding/review/scout/test workers.
+- Main có nằm ngoài cap không.
+- Đang đề xuất 4 tổng cộng hay thêm 4.
+
+BAGuide đã hiểu “4 slots” thành “4 slots thêm”.
+Không dùng sự hiểu nhầm này để tự nâng lên 8.
+Chưa thay đổi session BAGuide hiện tại.
+
+3. Kiểm chứng rolling dispatch ở đúng workflow
+
+Agent báo vẫn làm việc khi reviewers chạy, nên chưa thể kết luận
+batch barrier đang chặn toàn bộ workflow thực tế.
+
+Tìm đoạn cụ thể có:
+worker hoàn tất → còn slot → có task thực sự runnable → task vẫn chờ
+chỉ vì batch barrier.
+
+Nếu chưa có, giữ batch-barrier cost là giả thuyết.
+Có thể dùng offline harness kiểm tra logic, nhưng không gọi kết quả
+mô phỏng là throughput đo trên BAGuide.
+
+Kiểm tra read-only các candidates:
+PIP-P4-06, PIP-P10-06, PIP-P3-15, PIP-P8-07.
+Xác minh dependency acceptance, ownership và tài nguyên dùng chung.
+Không dispatch hoặc sửa queue BAGuide.
+
+4. Bảo toàn review independence và freshness
+
+Read-only reviewer không có nghĩa implementation đồng thời luôn an toàn.
+
+Xác minh cơ chế gắn review verdict với source snapshot/commit/content
+được review. Nếu source liên quan thay đổi, verdict phải được đánh giá
+lại đúng phạm vi trước acceptance.
+
+Không hạ dependency requirement từ “đã được accept” xuống “file đã có”
+để tạo thêm runnable tasks.
+
+5. Đánh giá review/test latency
+
+Phân biệt:
+- Provider/queue waiting.
+- Đọc và phân tích code.
+- Test execution.
+- Test contention.
+- Duplicate verification.
+- Rework/re-review.
+
+Ưu tiên targeted tests khi đủ coverage; giữ integration/full-suite
+checks tại các điểm bắt buộc. Không bỏ verification để tăng throughput.
+
+6. Triage lỗi service mode vừa xuất hiện
+
+Bảo toàn invocation arguments, tool response, host version nếu có
+và nguồn tạo các tham số service/async/timeout.
+
+Xác minh lỗi do:
+- Agent gọi sai schema.
+- UKit instruction/adapter sinh tham số sai.
+- Host runtime.
+- Hoặc nguồn khác.
+
+Tái hiện an toàn trong môi trường độc lập nếu cần.
+Không lặp lại cùng invocation lỗi.
+Nếu là bug UKit, sửa root cause, regression cho host liên quan,
+rồi release npm theo authorization đã có.
+
+7. Tiếp tục các khoảng trống gate còn mở
+
+Hoàn tất background completion → ledger → Stop verification
+và npm publish obligation đã yêu cầu trước đó.
+
+Không quên concurrency sau khi release bug fixes.
+
+Đầu ra cần chốt:
+- Cap hiện tại có thực sự cản trở không?
+- Có policy mismatch cần sửa không?
+- Task nào có thể chạy thêm an toàn, tại thời điểm quan sát nào?
+- Nên tăng tổng workers, cải thiện rolling dispatch hay xử lý review
+  latency trước?
+- Pilot nhỏ nhất để kiểm chứng là gì?
+
+Chưa chạy paid pilot khi budget chưa được duyệt.
+Hoàn tất các bước read-only/offline đã được cho phép mà không cần
+hỏi lại owner.

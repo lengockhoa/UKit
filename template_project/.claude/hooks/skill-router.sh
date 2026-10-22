@@ -1982,7 +1982,7 @@ function classifyTaskSemantics({ promptText = '', targetFile = '' } = {}) {
   // the config noun AND no reporting/question frame opens the clause or precedes
   // that word: in "Report what change was made to the config" the mutation word is
   // a question's noun, never an order.
-  const CONFIG_MUTATION_VERB = /\b(?:set|change|toggle|enable|disable|switch|turn|configure|modify|update|edit|doi|bat|tat|chinh)\b/;
+  const CONFIG_MUTATION_VERB = /\b(?:set|change|toggle|enable|disable|switch|turn|configure|modify|update|edit|doi|bat(?!\s+dau\b)|tat(?!\s+ca\b)|chinh)\b/;
   const CONFIG_NOUN = /\b(?:configuration|config|toggle|cau hinh)\b/;
   const CONFIG_REPORT_FRAME = /^\s*(?:report|show|tell|list|describe|explain|summari[sz]e|bao cao|cho biet|liet ke|mo ta)\b/;
   const CONFIG_QUESTION_FRAME_PREFIX = /\b(?:what|which|how|report|bao cao|nao|gi)\b/;
@@ -3971,11 +3971,24 @@ function applyTaskSemantics(contract, semantic) {
       delete persisted.routeSummary.continuationState;
     } else if (semantic.taskKind !== 'CODE_IMPLEMENTATION' || persisted.routeSummary) {
       persisted.routeSummary ||= { executionMode: 'local-build' };
-      if (semanticFromPrompt && persisted.routeSummary.executionContract) {
-        // Re-derivation replaces the classifier-owned obligation fields wholesale: applyTaskSemantics
+      if ((semanticFromPrompt || !continuingTask) && persisted.routeSummary.executionContract) {
+        // A NEW task never inherits the previous task's classifier-owned obligations either (e.g. a stale
+        // git-integrity push goal under "npm publish the package"). Re-derivation replaces them wholesale: applyTaskSemantics
         // spreads the old contract first, so a stale operationGoal / releasePolicy would survive.
         const kept = { ...persisted.routeSummary.executionContract };
-        for (const key of ['operationGoal', 'configurationScope', 'releasePolicy', 'reportArtifact', 'verificationOnly', 'statusReport']) delete kept[key];
+        // statusReport / verificationOnly are only stripped on re-derivation: for a NEW task they drive the
+        // carried-status rebuild below, so they must survive to be recognised there.
+        const staleKeys = semanticFromPrompt ? ['operationGoal', 'configurationScope', 'releasePolicy', 'reportArtifact', 'verificationOnly', 'statusReport']
+          : ['operationGoal', 'configurationScope', 'releasePolicy', 'reportArtifact'];
+        for (const key of staleKeys) delete kept[key];
+        // MIXED/OPERATIONAL evidence tags belong to the previous task's classification: a new task starts from
+        // the mode's base evidence so it is not asked for operation proof its own prompt never ordered.
+        if ((!continuingTask || semanticFromPrompt) && semantic.taskKind !== 'MIXED' && semantic.taskKind !== 'OPERATIONAL'
+          && Array.isArray(kept.completionEvidence) && kept.completionEvidence.includes('operation-verification')) {
+          const baseMode = persisted.routeSummary.executionMode === 'informational' ? 'local-build' : persisted.routeSummary.executionMode;
+          const base = buildExecutionContract(baseMode);
+          if (Array.isArray(base?.completionEvidence)) kept.completionEvidence = base.completionEvidence;
+        }
         persisted.routeSummary.executionContract = kept;
       }
       // A carried status-report contract must not leak its empty evidence / flag onto a
