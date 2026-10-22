@@ -803,6 +803,29 @@ function flattenText(value, depth = 0) {
   return ['content', 'text', 'stdout', 'output', 'file'].map((k) => flattenText(value[k], depth + 1)).filter(Boolean).join('\n');
 }
 
+// Exit status the HOST reported for a background task: a `<task-notification>` delivered as a queue event or a
+// plain user turn. Tool results (runner-controlled text, including a Read of the output file) never count.
+function hostCompletionExit(transcriptPath, id) {
+  if (!transcriptPath || !id) return null;
+  let raw;
+  try { raw = fsSync.readFileSync(transcriptPath, 'utf8'); } catch { return null; }
+  const marker = `<task-id>${id}</task-id>`;
+  let found = null;
+  for (const line of raw.split('\n')) {
+    if (!line.includes(marker)) continue;
+    let o;
+    try { o = JSON.parse(line); } catch { continue; }
+    let text = null;
+    if (o?.type === 'queue-operation' && o.operation === 'enqueue' && typeof o.content === 'string') text = o.content;
+    else if (o?.type === 'user' && typeof o.message?.content === 'string') text = o.message.content;
+    if (!text || !text.trimStart().startsWith('<task-notification>')) continue;
+    if (!text.includes(marker)) continue;
+    const m = /\(exit code (-?\d+)\)/.exec(text);
+    if (m) found = Number(m[1]);
+  }
+  return found;
+}
+
 // A host-backgrounded run completes OUTSIDE any tool event the hooks see (a task-notification system
 // event). The supported capture is the host-written task output file: when the agent Reads
 // `.../tasks/<id>.output` and its LAST line is the host footer `[exited with code N]`, that status is the
@@ -816,6 +839,11 @@ async function backgroundCompletionFor({ projectRoot, payload, toolInput, toolRe
   const tail = flattenText(toolResponse).replace(/\s+$/, '');
   const footer = /\[exited with code (-?\d+)\]$/.exec(tail);
   if (!footer) return { rejected: 'no-exit-footer' };
+  // The footer lives in a file the runner can write to, so it is only a cross-check. The authority is the
+  // host's own task-notification in the session transcript (a runner cannot write there).
+  const hostExit = hostCompletionExit(payload?.transcript_path || payload?.transcriptPath, id);
+  if (hostExit === null) return { rejected: 'no-host-notification' };
+  if (hostExit !== Number(footer[1])) return { rejected: 'host-footer-mismatch' };
   const ledger = await readExecutionLedger(projectRoot, payload);
   const receipts = ledger?.receipts || [];
   const launch = receipts.find((r) => r.kind === 'verification' && r.backgroundTaskId === id && !r.backgroundCompletion);

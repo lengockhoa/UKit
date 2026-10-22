@@ -7,17 +7,26 @@ import os from 'node:os';
 import path from 'node:path';
 import { recordExecutionReceipt, readExecutionLedger, evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
-let root; let tasks; let n = 0;
+let root; let tasks; let transcript; let n = 0;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-bgc-'));
   tasks = path.join(root, 'tmp', 'tasks'); fs.mkdirSync(tasks, { recursive: true });
+  transcript = path.join(root, 'session.jsonl'); fs.writeFileSync(transcript, '');
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 const rec = (payload, sid = 'S') => recordExecutionReceipt({ projectRoot: root, harness: 'claude-code',
-  payload: { session_id: sid, tool_use_id: `u${++n}`, ...payload } });
+  payload: { session_id: sid, transcript_path: transcript, tool_use_id: `u${++n}`, ...payload } });
 const launch = (id, command = 'yarn vitest run', sid = 'S') => rec({ tool_name: 'Bash', tool_input: { command, run_in_background: true },
   tool_response: { stdout: '', stderr: '', interrupted: false, backgroundTaskId: id } }, sid);
-const out = (id, body) => { const f = path.join(tasks, `${id}.output`); fs.writeFileSync(f, body); return f; };
+// The host delivers a task-notification (transcript, not runner-writable) when a backgrounded run exits; mirror
+// it for any output body that ends with the host footer.
+const out = (id, body) => {
+  const f = path.join(tasks, `${id}.output`); fs.writeFileSync(f, body);
+  const m = /\[exited with code (-?\d+)\]\s*$/.exec(body);
+  if (m) fs.appendFileSync(transcript, `${JSON.stringify({ type: 'queue-operation', operation: 'enqueue',
+    content: `<task-notification> <task-id>${id}</task-id> <status>${m[1] === '0' ? 'completed' : 'failed'}</status> <summary>x (exit code ${m[1]})</summary> </task-notification>` })}\n`);
+  return f;
+};
 const read = (file, sid = 'S', response) => rec({ tool_name: 'Read', tool_input: { file_path: file },
   tool_response: response ?? { file: { content: fs.readFileSync(file, 'utf8') } } }, sid);
 const verifs = async (sid = 'S') => ((await readExecutionLedger(root, { session_id: sid })) || {}).receipts?.filter((r) => r.kind === 'verification') || [];
