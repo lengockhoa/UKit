@@ -1,7 +1,7 @@
 # STATUS
 ## Freshness
 - Last meaningful update: 2026-10-22
-- Updated by: v3.4.64 RELEASED — b0bdd893, tag/GitHub/npm parity PASS, clean npm consumer conditional-release behavior PASS; full verifier biwvdxbkh exit 0 (452.23s), targeted 71/71, independent review APPROVED. Pilot owner-approved, NOT_READY/no arms: missing pre-send host admission and token reservation guarantees. [Narrow decision + exact false-release trace](analysis/concurrency-pilot/README.md). No relaxed conditions adopted; no BAGuide/global/binary changes. OMP valid-service live path remains UNVERIFIED.
+- Updated by: v3.4.64 RELEASED_AND_CONSUMER_VERIFIED. [Single pair result](analysis/concurrency-pilot/RESULT.md): cap2 COMPLETE4/4,peak2,24m19s; cap4 INCOMPLETE2/4,peak4,17m29s. Both12/12 final usage, observed overshoot0; all24 owned groups gone. Cap4 quality floor failed, no adoption/default change. Pair consumed; never restart. [Checkpoint](analysis/concurrency-pilot/CHECKPOINT.json) retains evidence + bounded old-gate capture follow-up. Execution/owner bytes preserved; no global/BAGuide changes.
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
 ## Archive pointer

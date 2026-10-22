@@ -1,6 +1,18 @@
-# Independent concurrency pilot — approved, NOT executed
+# Independent concurrency pilot — single pair executed
 
-Owner approved one sequential pair on 2026-10-22, conditional on strict preflight: child caps 2 then 4 (main excluded), per arm 600k non-cache input+output / 4M cache-read / 200k cache-write, all roles and retries included, 45 minutes/arm and 90 minutes/pair, full input <100k/request. No extra arm, repeat or 6-worker run. The mock semaphore probe is NOT a paid 2-vs-4 result.
+## Current authorization — pilot-only relaxation adopted (2026-10-22)
+
+The owner subsequently approved **observed-usage stop thresholds**, not hard caps: per arm 600k non-cache input + output, 4M cache-read, 200k cache-write, including main, implementation, review and retries. Full input <100k/request is now a context-design target and post-hoc check, not pre-send admission. Delayed/missing usage, in-flight consumption and currently unknown maximum overshoot are accepted for this pilot only; cancellation is not a refund. This does not change UKit's general token policy.
+
+[Actual result](RESULT.md): the single sequential pair finished: cap2 COMPLETE (4/4 verified,24m19s), cap4 INCOMPLETE (2/4,17m29s). Peaks2/4; all24 CLI sessions closed with complete final aggregates. Cap4's earlier termination is not a quality-preserving speedup. Do not change per-project defaults/BAGuide or run another arm. [CHECKPOINT.json](CHECKPOINT.json) retains the consumed pair and evidence root; never restart. No gateway/direct API worker substitution or development-history transfer.
+
+The strict preflight discussion below is **historical**. Its hard reservation and exact pre-send counting requirements, and statements that the relaxation is unadopted, are superseded by this authorization. Fixture, models/effort, isolation, review quality, deadlines and remaining controls still apply. The old full-ID failure has been superseded by evidence-based configuration correction: [model/config comparison](model-config.md). Corrected real CLI probes using configured `opus -> unic-opus` and `sonnet -> unic-sonnet` both succeeded. Required category usage is available at final CLI result, not complete per-message usage; observe thresholds at that delayed boundary without double counting. Per-request input and hidden backend identity remain UNKNOWN. Supervisor/lifecycle controls passed and the approved pair ran once; [RESULT.md](RESULT.md) now contains actual acceptance/usage/limits. The strict sections below remain historical, not current execution state.
+
+Supporting records: [frozen specification](PILOT_SPEC.md), [historical host preflight plan](host-preflight-plan.md), [integration verification](integration-verification.md), [gate repair evidence](gate-obligation.md), [measurement boundaries](measurement-notes.md).
+
+## Historical strict preflight
+
+Owner initially approved one sequential pair on 2026-10-22, conditional on strict preflight: child caps 2 then 4 (main excluded), per arm 600k non-cache input+output / 4M cache-read / 200k cache-write, all roles and retries included, 45 minutes/arm and 90 minutes/pair, full input <100k/request. No extra arm, repeat or 6-worker run. The mock semaphore probe is NOT a paid 2-vs-4 result.
 
 ## Preflight decision — NOT_READY (2026-10-22)
 
@@ -69,7 +81,7 @@ Reviewers may add scoped tests, not weaken frozen AC. Implementers must document
 ## Controls and dispatch
 
 - Sequential arms A cap=2 and B cap=4; one pair is preliminary, not statistical evidence. Same rolling dispatch policy and task order F1..F4, reviews become ready after implementation. Main outside cap; all child roles and retries inside cap.
-- Pin identical host/model versions: main and review `claude-opus-5-5`, implementation `claude-sonnet-5-5`, high reasoning effort in both arms. If unavailable, do not substitute silently: record a revised proposal before any paid run.
+- Pin identical host/version and configured mappings: main/review request `opus` resolved `unic-opus`; implementation/fix request `sonnet` resolved `unic-sonnet`; high effort both arms. These replace agent-selected full IDs before either arm started, following owner's current instruction. Pin env mappings/endpoint and record init/assistant identifiers; backend identity remains UNKNOWN. No tier/provider fallback.
 - Every child is a separate supervised host process with nested task spawning disabled. External process admission must use the probe's semaphore abstraction; a prompt/config alone is not enforcement. Log real process spawn/close and role/id. A separate negative-control mock saturates the cap before releasing slots; queued jobs must not start early.
 - `node run-probe.mjs` demonstrates only mock process admission. It is NOT the paid harness. Before a paid run, connect actual host processes to the same admission boundary, test spawn failure/cancellation, and prove there is no alternate/nested spawn path. No claim that omp's native task cap is verified.
 

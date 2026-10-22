@@ -148,6 +148,22 @@ describe('stale CONFIGURATION/operation evidence does not survive re-derivation 
 });
 
 describe('Stop-boundary reconcile resets stale operation evidence', () => {
+  it('original pilot comparison prompt reconciles without resetting task identity or counters', async () => {
+    const { reconcileStaleContract } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
+    const state = {
+      taskInstanceId: 'preserved-pilot-task', opSeq: 7,
+      contractOrigin: 'classified',
+      routingContext: { lastExplicitUserPromptText: fs.readFileSync(path.resolve('tests/fixtures/p1/pilot-model-config-preflight-prompt.txt'), 'utf8') },
+      routeSummary: { executionMode: 'shared-edit', executionContract: { taskKind: 'CONFIGURATION', configurationScope: 'external', completionEvidence: ['operation-verification'] } },
+    };
+    const out = await reconcileStaleContract(root, state);
+    expect(out.taskInstanceId).toBe(state.taskInstanceId);
+    expect(out.opSeq).toBe(7);
+    expect(out.routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(out.routeSummary.executionContract.configurationScope).toBeUndefined();
+    expect(out.routeSummary.executionContract.completionEvidence).toContain('write-evidence');
+    expect(out.routeSummary.executionContract.completionEvidence).not.toContain('operation-verification');
+  });
   it('CONFIGURATION/external stored for a plain code prompt reconciles to base code evidence', async () => {
     const { reconcileStaleContract } = await import('../../template_project/.claude/ukit/runtime/execution-ledger.mjs');
     const state = {

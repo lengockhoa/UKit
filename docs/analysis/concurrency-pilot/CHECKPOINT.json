@@ -1,0 +1,120 @@
+{
+  "updated": "2026-10-22",
+  "release": {
+    "version": "3.4.64",
+    "state": "RELEASED_AND_CONSUMER_VERIFIED",
+    "commit": "b0bdd893",
+    "evidenceCommit": "268e9e1c"
+  },
+  "authorization": {
+    "state": "APPROVED_WITH_PILOT_ONLY_RELAXATIONS",
+    "tokenRule": "Observed-usage stop thresholds, not hard caps; maximum overshoot unknown and accepted by owner for this pilot only.",
+    "inputRule": "Full input under 100000 tokens is a context design target and post-hoc check, not pre-send enforcement.",
+    "perArmThresholds": {
+      "nonCacheInputPlusOutput": 600000,
+      "cacheRead": 4000000,
+      "cacheWrite": 200000
+    },
+    "usageScope": "main, implementation, review, retries; missing fields UNKNOWN, never zero",
+    "arms": [
+      2,
+      4
+    ],
+    "mainOutsideChildCap": true,
+    "minutesPerArm": 45,
+    "minutesPair": 90,
+    "extraArmsOrWholeBenchmarkRetry": false,
+    "providerCancellationRefund": false
+  },
+  "execution": {
+    "arm2": {
+      "state": "COMPLETE",
+      "elapsedMinutes": 24.321001293749998,
+      "allocatedMinutesRemaining": 20.678998706250002,
+      "observedUsage": {
+        "input": 201298,
+        "output": 50228,
+        "noncache": 251526,
+        "cacheRead": 259520,
+        "cacheWrite": 0
+      },
+      "thresholdAllocationUnspent": false,
+      "startedAt": "2026-10-22T11:00:23.563Z",
+      "evidenceRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-pilot-control-mwoj6b52/results-arm2"
+    },
+    "arm4": {
+      "state": "INCOMPLETE",
+      "elapsedMinutes": 17.489136957633335,
+      "allocatedMinutesRemaining": 27.510863042366665,
+      "observedUsage": {
+        "input": 243530,
+        "output": 45912,
+        "noncache": 289442,
+        "cacheRead": 366912,
+        "cacheWrite": 0
+      },
+      "thresholdAllocationUnspent": false,
+      "startedAt": "2026-10-22T11:24:42.821Z",
+      "evidenceRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-pilot-control-mwoj6b52/results-arm4"
+    },
+    "pairMinutesRemaining": 48.18976689513333,
+    "pilotGenerationRequestsStarted": 24,
+    "hostCapabilityInvocations": 5,
+    "validHostGenerationMessagesObserved": 3,
+    "note": "Exactly one pair executed, native background bolhz6x6e exit0. cap2 COMPLETE4/4; cap4 INCOMPLETE2/4. No arm retry. Unused time/threshold headroom does not authorize additional work.",
+    "backgroundTask": "bolhz6x6e",
+    "pairConsumed": true,
+    "actualPairWallMs": 2508608.2950830003
+  },
+  "preparation": {
+    "controlRoot": "/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-pilot-control-mwoj6b52",
+    "fixtureTag": "v3.4.64",
+    "fixtureSha256": "6f4b9c2b6e888005f1440e045fe821f5bc6a765c3d032ea27f4597a1d2d4e594",
+    "fixtureTrees": [
+      "arm2/fixtures",
+      "arm4/fixtures"
+    ],
+    "pythonEnvironment": "controlRoot/venv (pytest 8.4.2); same environment for both arms",
+    "baseline": "RED as expected: four ModuleNotFoundError missing implementations, exit 2, 0.08s",
+    "hostProbe": "PASS with delayed final-result-only usage. opus->unic-opus:3459input/8output/0read/0write; sonnet->unic-sonnet:3785input/47output/0read/0write. Message usage partial/placeholder; per-request UNKNOWN; backend identity UNKNOWN.",
+    "evidence": "controlRoot/host-preflight/corrected-{opus,sonnet}/{stream.jsonl,lifecycle.json,assessment.json}; no credentials copied",
+    "spec": "PILOT_SPEC.md SHA256 4261134da6ea27bb275bd17a3559bb045552eacf2c13b2347789f72da81f8849; model-config.md explains correction",
+    "verification": "Targeted21/21 PASS; latest supervisor10/10 (sink failure added) PASS; runner3/3 PASS; real CLI non-generation3/3 PASS. Existing probe init per_turn_effort_active=false both aliases; requested high, effective server effort UNKNOWN. Preparation was pre-arm; pair now consumed.",
+    "evidenceManifest": "controlRoot/host-evidence-manifest.json (11 non-config files hashed; credentials/config excluded)",
+    "supervisor": "Canonical pilot-process.mjs integrated by main from preserved draft; helper scope limitation honored, no helper canonical writes. Cap2/4, supervised main outside cap, actual-close release, owned descendants cleanup, deadline/threshold/missing-final stop, immediate init controls. Main targeted21/21 and real CLI non-generation3/3 PASS.",
+    "orphanCleanup": "Original draft leak PID1624/PGID1623 verified by lsof cwd af10e887 worktree and exact node script, then TERM/grace cleanup. No foreign group signalled.",
+    "finalIntegrity": "Protected owner SHA256 and all five execution hashes unchanged after pair.",
+    "postArmControls": "Node controls18/18PASS; renamed standalone pilot-process.test.mjs to test-process.mjs unchanged to avoid Vitest collection. Accidental pre-arm missing-module check after pair failed2vs0 as expected; no frozen test edit."
+  },
+  "state": "PAIR_EXECUTED_GATE_FIX_VERIFIED_RELEASE_PENDING",
+  "blocker": null,
+  "resumeCondition": "Pair consumed; never restart either arm. Finish only v3.4.65 shipping and registry consumer verification.",
+  "next": [
+    "Push reviewed v3.4.65 repair, GitHub Release, npm publish once, registry parity and fresh consumer replay.",
+    "Deliver terminal report; no extra arm."
+  ],
+  "constraints": [
+    "Do not change running BAGuide or global defaults or OMP binary.",
+    "Leave owner .omp/config.yml and docs/AI_HANDOFF/tasks/AUTO-002.md untouched/uncommitted.",
+    "Do not reopen closed gate cases without new evidence.",
+    "No repeat approval needed after compaction; resume from this checkpoint.",
+    "Read current README for fixture and previous findings, but this owner authorization supersedes its old strict NOT_READY conditions and unadopted relaxation status."
+  ],
+  "gateRepair": {
+    "version": "3.4.65",
+    "cause": "doi chieu/compare mistaken for doi/change after accent normalization; no scope heuristic change",
+    "originalPromptTimestamp": "2026-10-22T10:05:55.755Z",
+    "tests": "12 RED -> classifier/parity130PASS; reconciliation/continuation/isolation57PASS; independent review APPROVED",
+    "fullVerifier": {
+      "task": "b1utsmn1e",
+      "exit": 0,
+      "seconds": 466.25,
+      "core": "643files/9719pass/3skip",
+      "consistency": "947pass/1skip",
+      "artifact": "37pass",
+      "docContracts": "35pass"
+    },
+    "originalLiveSeal": "UNAVAILABLE_ROTATED_NOT_RECONSTRUCTED",
+    "ledgerOrCapReset": false
+  }
+}

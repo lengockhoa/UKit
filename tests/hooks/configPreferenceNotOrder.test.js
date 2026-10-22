@@ -27,6 +27,7 @@ function loadHookClassifier() {
   return mod.exports.classifyTaskSemantics;
 }
 const classifyHook = loadHookClassifier();
+const PILOT_PREFLIGHT = fixture('pilot-model-config-preflight-prompt.txt');
 
 const AUDIT = fixture('concurrency-audit-config-preference-prompt.txt');
 const BOUNDARY = fixture('authorization-boundary-bullets-prompt.txt');
@@ -97,6 +98,32 @@ describe.each(COPIES)('%s classifier: preference / conditional / prohibition-lis
   it('mixed implementation + real restart order stays MIXED', () => {
     const r = classify({ promptText: 'Fix the bug in src/server.js and restart the api service.' });
     expect(r.taskKind).toBe('MIXED');
+  });
+});
+
+describe.each(COPIES)('%s classifier: Vietnamese comparison is not a config mutation', (_n, classify) => {
+  it('original pilot preflight prompt retains implementation rather than a false external config obligation', () => {
+    const r = classify({ promptText: PILOT_PREFLIGHT });
+    expect(r.taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(r.configurationScope).toBeUndefined();
+    expect(r.operationGoal).toBeUndefined();
+  });
+  it.each([
+    'Đối chiếu cấu hình đang hoạt động',
+    'Hãy đối chiếu config hiện tại với spec.',
+    'Đối chiếu configuration trước khi chạy.',
+  ])('comparison alone is not a config order: %s', (promptText) => {
+    expect(classify({ promptText }).taskKind).not.toBe('CONFIGURATION');
+  });
+  it.each([
+    'Đổi cấu hình sang dark mode.',
+    'Đối chiếu config rồi đổi config sang dark mode.',
+    'Đối chiếu cấu hình. Change the global config to dark mode.',
+    'Change the global config. Do not change BAGuide defaults.',
+  ])('genuine mutation retains external verification even alongside comparison/prohibition: %s', (promptText) => {
+    const r = classify({ promptText });
+    expect(r.taskKind).toBe('CONFIGURATION');
+    expect(r.configurationScope).toBe('external');
   });
 });
 

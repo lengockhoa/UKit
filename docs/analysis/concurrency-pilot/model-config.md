@@ -1,0 +1,19 @@
+# Model/config correction — 2026-10-22
+
+Owner's preserved approval (`tests/fixtures/p1/pilot-approved-conditional-release-prompt.txt:15-16`) requires the same model/effort across arms, not specific vendor identifiers. Full IDs `claude-opus-5-5`/`claude-sonnet-5-5` were agent-selected in the proposal/spec, not an owner-mandated immutable identifier. The latest owner instruction explicitly authorizes using the verified current environment mapping in the same tiers for both arms before either starts.
+
+Read-only allowlisted inspection of user/project/local settings and inherited process env:
+
+- User settings: `model: opus`; `ANTHROPIC_DEFAULT_OPUS_MODEL=unic-opus`, `ANTHROPIC_DEFAULT_SONNET_MODEL=unic-sonnet`, `ANTHROPIC_DEFAULT_HAIKU_MODEL=unic-lite`.
+- Project settings: `model: opus`; no model env overrides. Local settings: no model/env override. Standard macOS managed-settings/managed-mcp files absent. Inherited ANTHROPIC_MODEL, CLAUDE_CODE_SUBAGENT_MODEL and Bedrock/Vertex/Foundry provider selectors absent.
+- Inherited process env contains the same default model mappings and `ANTHROPIC_BASE_URL=https://anthropic.unicjsc.com`.
+- Auth: existing `ANTHROPIC_AUTH_TOKEN` bearer mechanism configured in user settings and inherited env. `ANTHROPIC_API_KEY` absent. No credential value copied or printed.
+- Explicit `--model` selects session model ahead of settings `model`; `opus`/`sonnet` aliases resolve through their corresponding default-model env mappings. Explicit full IDs do not ask for those tier aliases. Env mapping presence is verified; actual host init and assistant model observations must confirm the corrected invocation.
+
+Previous bare/non-bare probes both passed literal `--model claude-opus-5-5` in argv and reported that literal in init. No raw outbound request was captured, so exact transmitted HTTP identifier is not independently proven. Fresh `CLAUDE_CONFIG_DIR` and `--setting-sources ''` removed user/project/local settings and memory, but inherited env still contained the mapping variables. The direct full ID bypassed use of the configured tier alias. Bare additionally documented API_KEY/apiKeyHelper-only auth, incompatible with relying on the configured bearer mechanism; the non-bare error alone does not prove the actual auth or routing failure.
+
+Correction for both arms: request CLI aliases **opus** (main/review) and **sonnet** (implementation/fix), preserve existing env mapping/auth/endpoint, non-bare, fresh config/cwd, no settings sources or prior history. Pin the verified mapping values `unic-opus` / `unic-sonnet` and fail drift. Use `--safe-mode` + `--restricted`, explicit tool inventory and empty MCP configuration. These are per-process controls, not global changes. All roles use effort high; no provider/tier fallback.
+
+Corrected real main probe succeeded in 2.570s: requested opus, init unic-opus, assistant reported gpt-6.1-sol, final usage 3459 input / 8 output / 0 cache-read / 0 cache-write. Child succeeded in 12.080s: requested sonnet, init unic-sonnet, assistant reported glm-5.3-flash, final usage 3785 / 47 / 0 / 0. Both requested `--effort high`, with Read-only tool inventory and no MCP/native children. Corrected init reports `per_turn_effort_active:false`; requested effort is pinned but effective server-side effort is UNKNOWN (do not reuse the earlier failed invocation's true flag). Assistant usage was partial/placeholder; complete categories came from final result, counted once separately from message/modelUsage. Probe accounting is outside arms. A final result counter is host-reported aggregate, not independently verified billing; per-request usage remains UNKNOWN.
+
+Requested CLI alias, init model and genuine assistant message model are recorded separately. UNIC backend identity/version and server-side effort remain UNKNOWN; alias matching does not prove a particular upstream backend. Stream usage/schema assumptions remain explicit. No direct API worker substitution.

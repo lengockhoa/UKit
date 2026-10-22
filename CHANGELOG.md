@@ -2,6 +2,13 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.65 - 2026-10-22
+
+**Configuration capture: Vietnamese comparison is not a mutation order.**
+- Original pilot prompt reproduced CONFIGURATION/external with no operationGoal: “Đối chiếu cấu hình đang hoạt động” normalized to `doi chieu`, then `doi` was mistaken for “đổi” (change). Exclude only `doi chieu` from config mutation verbs in the three shared classifier copies; do not change repository detection, operation receipts or completion gates.
+- Exact prompt fixture, comparison variants and genuine change commands (including comparison followed by change) retain regression coverage. Existing Stop-boundary reconciliation corrects the stale classified contract without resetting task identity/counters; original rotated live contract is not reconstructed or sealed.
+- Authorized one-pair CLI-worker experiment: cap2 COMPLETE 4/4; cap4 INCOMPLETE 2/4. No four-worker adoption, extra arm, global/BAGuide/default change or native OMP throughput claim. Experiment harness/report are repository evidence, not installed runtime.
+
 ## 3.4.64 - 2026-10-22
 
 **Completion Gate: defect-contingent repair/release is not an unconditional publish order.**

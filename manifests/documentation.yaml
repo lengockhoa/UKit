@@ -472,7 +472,18 @@ entries:
     load_policy: on-demand
     validation: [manual]
     archive_policy: replace-with-snapshot
-    notes: independent frozen fixture pilot proposal; no paid run
+    notes: one authorized pair executed; cap2 complete, cap4 quality incomplete; no default adoption
+  - id: docs-analysis-concurrency-pilot-support
+    path: docs/analysis/concurrency-pilot/
+    class: canonical
+    audience: [owner, maintainer]
+    owner: runtime
+    source_of_truth: docs/analysis/concurrency-pilot/RESULT.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: replace-with-snapshot
+    notes: frozen specification, actual result, preparation and gate evidence for the single CLI-worker pair
   - id: docs-analysis-subagent-cost-audit
     path: docs/analysis/SUBAGENT-COST-AUDIT.md
     class: archive

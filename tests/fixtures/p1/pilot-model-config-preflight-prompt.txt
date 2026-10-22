@@ -1,0 +1,80 @@
+Tiếp tục pilot đã được duyệt. Không cần duyệt lại budget hoặc hai
+nới lỏng đã chấp thuận.
+
+Blocker hiện tại là real-host model/config preflight, chưa phải
+concurrency. Hãy điều tra cấu hình trước khi gọi thêm generation.
+
+1. Đối chiếu cấu hình đang hoạt động
+
+Session UKit hiện tại dùng alias unic-opus, còn pilot pin
+claude-opus-5-5 rồi nhận model_not_found/404.
+
+Xác minh:
+- Identifier claude-opus-5-5 được lấy từ đâu, do owner chỉ định
+  hay do agent tự chọn?
+- CLI đang hoạt động dùng model identifier, endpoint, auth mechanism,
+  settings precedence và model mapping nào?
+- Profile cô lập đã bỏ mất setting/env/mapping nào?
+- Bare và non-bare thực sự gửi identifier nào?
+
+Chỉ đọc cấu hình liên quan. Không in token, không sao chép credential
+vào repo, checkpoint hoặc evidence files. Dùng cơ chế credentials
+đã cấu hình cho workflow này; không dò account/model hàng loạt.
+
+404 chưa đủ để phân biệt sai model mapping, route hoặc auth.
+Không suy diễn root cause chỉ từ thông báo CLI.
+
+2. Pin đúng cấu hình cho hai arm
+
+Yêu cầu của owner là hai arm dùng cùng model/effort, không phải giữ
+một model ID chưa được chứng minh hoạt động.
+
+Nếu claude-opus-5-5 là identifier bạn tự chọn và cấu hình thực tế
+dùng unic-opus, hãy dùng mapping đã xác minh của môi trường hiện hành
+cho CẢ HAI arm. Ghi requested/resolved identifier và giới hạn quan sát.
+
+Không tự đổi sang model tier khác hoặc provider khác.
+Nếu alias không chứng minh được backend identity, ghi rõ unknown;
+không tuyên bố tương đương backend khi chưa biết.
+
+Vì chưa arm nào chạy, cập nhật spec và freeze lại trước benchmark,
+bảo đảm cả hai arm vẫn bắt đầu cùng điều kiện.
+
+3. Capability probe có giới hạn
+
+Sau khi có correction dựa trên evidence:
+- Chạy một main probe nhỏ qua CLI thật.
+- Nếu thành công và có usage cần thiết, chạy một child probe nhỏ.
+- Ghi usage probes riêng; không tính là một benchmark arm.
+- Nếu vẫn lỗi, không retry nguyên cấu hình hoặc thử tên model ngẫu nhiên.
+  Báo đúng request/config difference còn chưa giải thích được.
+
+Không dùng direct API workers thay host agents.
+
+4. Hoàn tất supervisor trong lúc xử lý blocker
+
+Bảo toàn draft trong worktree hiện có, đọc và hoàn thiện phần cần thiết,
+kiểm thử rồi tích hợp về canonical repo theo quy trình.
+Không tạo thêm worktrees chỉ để làm lại phần đã có.
+
+Hoàn tất các kiểm tra cục bộ:
+- Worker lifecycle và cap 2/4.
+- Main được theo dõi riêng.
+- Deadline, ngừng dispatch và cleanup đúng process.
+- Usage thiếu được ghi unknown và xử lý theo pilot policy.
+- Không nested dispatch ngoài phạm vi kiểm soát.
+
+Local tests không thay thế live-host evidence, nhưng API 404 không phải
+lý do bỏ dở phần supervisor có thể hoàn thiện độc lập.
+
+5. Tiếp tục đến phép thử
+
+Khi main/child preflight và supervisor đạt yêu cầu, chạy đúng một cặp
+đã duyệt, giữ nguyên observed-usage thresholds, thời gian và acceptance.
+
+Không đổi BAGuide hoặc global defaults.
+Không mở lại gate bugs đã đóng khi không có evidence mới.
+Nếu có bug UKit mới được tái hiện, sửa và release npm theo quyền đã có.
+
+Chỉ hỏi owner khi còn một lựa chọn model/provider thực sự chưa được
+xác định từ cấu hình hiện hành, không hỏi lại những thông tin có thể đọc.
