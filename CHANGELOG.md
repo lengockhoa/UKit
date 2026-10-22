@@ -2,6 +2,12 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.62 - 2026-10-22
+
+**Handoff commands: state what `handoff.maxParallelAgents` counts (wording only).**
+- The cap is child workers of ONE batch or review set, summed across roles (implementers and reviewers together); the main session is outside it; it is not a session-wide limit; it is prompt-level guidance (no hook counts children) and the host's own concurrency limit is separate. Added to `handoff-implement`, `handoff-fullstack` (implement batch + review set) and `handoff-review`.
+- No default, config key, scope or behavior change. Basis: BAGuide field audit (peak 14 concurrent children while the cap text said 2, never refused), see `docs/analysis/CONCURRENCY-CHECKPOINT-2026-10-22.md`.
+
 ## 3.4.61 - 2026-10-22
 
 **omp bash: stop sending the call shape the host rejects (`name` + `async`/`timeout`).**

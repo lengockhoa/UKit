@@ -103,7 +103,7 @@ when it is missing required fields — never merely for sharing a file.
 Read `handoff.maxParallelAgents` from `.ukit/storage/config.json`. A wave
 with more tasks than that is split into consecutive batches of at most that many; finish
 one batch completely (including 3c copy-back and worktree deletion) before starting the
-next.
+next. The cap counts child workers of ONE batch/review set, summed across roles (implementers and reviewers together); the main session is outside it, and it is not a session-wide limit. It is prompt-level guidance: no hook counts children, and the host's own concurrency limit is separate.
 
 Never spawn a whole wide wave at once. Every background agent carries its own context
 window, and each finished report is injected back into this session — a wave of 20+ is
