@@ -3483,7 +3483,9 @@ function recoveryInstruction(missingEvidence, ledger = {}, routeSummary = {}, { 
     if (!instruction && ledger.verdict && typeof ledger.verdict === 'object') {
       if (ledger.verdict.kind === 'check-only') {
         instruction = 'check-only does not satisfy this lane; verify on the real surface (run the feature / inspect the artifact).';
-      } else {
+      } else if (ledger.verdict.kind !== 'unproven') {
+        // An UNPROVEN verdict never satisfied the gate, so its currency is irrelevant: the
+        // gap is the missing exit status (named below), not a stale head.
         const currency = verdictCurrent(ledger.verdict, { cwd });
         if (currency.current !== true) {
           const sha = ledger.verdict.headSha ? String(ledger.verdict.headSha).slice(0, 12) : 'unknown';

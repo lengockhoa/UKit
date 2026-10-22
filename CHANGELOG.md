@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.53 - 2026-10-22
+
+**Stop-level closure of the UNPROVEN verdict (follow-up to 3.4.52).**
+- `recoveryInstruction`: a non-current `unproven` verdict no longer yields "verdict is stale, re-run at current head"; it names the real gap (masked pipe, exit status unproven) and never "fix the failure".
+- `stop-coordinator`: the `verify:pass` predicate and `goalVerificationVerdict` treat `unproven` as unmet but report "unproven (exit status not proven)", not a verified failure; `unproven` never counts as a pass.
+- New Stop-level regressions (`tests/hooks/executionLedgerStopLifecycle.test.js`, GC-03e): UNPROVEN neither failure nor PASS; exhausted retry budget ends visibly without a recovery loop or write demand; same-task same-command PASS clears its own blocker, a different command / UNPROVEN rerun / another task does not; a superseded failure stops producing recovery text.
+- Note: `tests/handoff/**` is excluded from `vitest`; run `tests/handoff/goalCompletion.test.js` with `node --test` (vitest exits 1 with "No test files found").
+- Verified offline on macOS/Node 22; no live host proof.
+
 ## 3.4.52 - 2026-10-22
 
 **Verification-loop ledger integrity (post-3.4.51 follow-up).**

@@ -553,6 +553,28 @@ test('GC-03d verify:pass: newest verification receipt governs; no receipt or a f
   assert.match(failed.reason, /last verification failed/);
 });
 
+test('GC-03e verify:pass: an UNPROVEN (masked-pipe) receipt is unmet but never reported as a verified failure', async (t) => {
+  const dir = await makeSandbox(t);
+  const { evaluateHandoffCursor, deriveGoalStatus } = await importCoordinator();
+  await writeRunMd(dir, { Phase: 'done', Next: '-', ExitPredicate: 'verify:pass' });
+  const ledgerDir = path.join(dir, '.ukit', 'storage', 'cache', 'exec-ledger');
+  await fsp.mkdir(ledgerDir, { recursive: true });
+  await fsp.writeFile(path.join(ledgerDir, 'run-s1.json'), `${JSON.stringify({
+    receipts: [
+      { ts: 1, kind: 'verification', success: true, verdict: { kind: 'test-verified' } },
+      { ts: 2, kind: 'verification', success: false, exitStatusUnproven: true, command: 'yarn vitest run 2>&1 | tail', verdict: { kind: 'unproven' } },
+    ],
+  })}\n`, 'utf8');
+  const unproven = await evaluateHandoffCursor({ projectRoot: dir });
+  assert.equal(unproven.kind, 'block');
+  assert.match(unproven.reason, /last verification unproven/);
+  assert.doesNotMatch(unproven.reason, /last verification failed/);
+
+  const goal = deriveGoalStatus({ runCursor: { phase: 'done' }, tasks: [{ id: 'TASK-001', status: 'done' }], ledger: { verdict: 'unproven' } });
+  assert.notEqual(goal.status, 'COMPLETED');
+  assert.ok(goal.reasons.some((r) => /unproven/.test(r)), goal.reasons.join('|'));
+});
+
 // ─── GC-12: handoff-create + run-all stays planning-only ─────────────────────
 
 test('GC-12 classification stays structured: a create turn carrying run-all text classifies as create', async (t) => {

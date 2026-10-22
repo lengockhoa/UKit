@@ -1065,8 +1065,13 @@ async function evalVerifyPass(projectRoot) {
   for (let i = receipts.length - 1; i >= 0; i -= 1) {
     const r = receipts[i];
     if (!r || typeof r !== 'object' || r.kind !== 'verification') continue;
-    if (r.success === true && r.verdict?.kind !== 'failed') {
+    if (r.success === true && r.verdict?.kind !== 'failed' && r.verdict?.kind !== 'unproven') {
       return { pass: true, detail: 'last verification passed' };
+    }
+    // A masked-pipe run (exit status unproven) is not a verified failure: same fail-closed
+    // result, but the detail must say what is actually missing.
+    if (r.exitStatusUnproven === true || r.verdict?.kind === 'unproven') {
+      return { pass: false, detail: 'last verification unproven (exit status not proven)' };
     }
     return { pass: false, detail: 'last verification failed' };
   }
@@ -1136,6 +1141,7 @@ function goalVerificationVerdict(ledger) {
   const verdict = typeof ledger.verdict === 'string' ? ledger.verdict.trim().toLowerCase() : null;
   if (verdict === 'pass' || verdict === 'passed' || verdict === 'verified') return { pass: true, detail: 'verification verdict: pass' };
   if (verdict === 'fail' || verdict === 'failed') return { pass: false, detail: 'verification verdict: fail' };
+  if (verdict === 'unproven') return { pass: false, detail: 'verification verdict: unproven (exit status not proven)' };
   if (ledger.verified === true) return { pass: true, detail: 'verification: verified' };
   if (ledger.verified === false) return { pass: false, detail: 'verification: not verified' };
   if (typeof ledger.verify === 'string' && ledger.verify.trim().toLowerCase() === 'pass') return { pass: true, detail: 'verify: pass' };
