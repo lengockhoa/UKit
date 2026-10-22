@@ -113,7 +113,10 @@ export const TRANSIENT_FS_CODES = new Set(['EAGAIN', 'EBUSY', 'EMFILE', 'ENFILE'
  *   maxDelayMs?: number,
  *   deadlineMs?: number,
  *   signal?: AbortSignal,
- * }} [options]
+ *   now?: () => number,
+ *   sleep?: (ms: number, signal?: AbortSignal) => Promise<boolean>,
+ * }} [options] `now` (monotonic ms) and `sleep` (resolves true when it elapsed fully)
+ *   are injectable so deadline semantics can be tested without wall-clock timing.
  * @returns {Promise<*>} op's resolved value
  */
 export async function withTransientFsRetry(op, {
@@ -122,8 +125,10 @@ export async function withTransientFsRetry(op, {
   maxDelayMs = 150,
   deadlineMs = Infinity,
   signal,
+  now = () => performance.now(),
+  sleep = sleepWithAbort,
 } = {}) {
-  const startedAt = Date.now();
+  const startedAt = now();
   const maxAttempts = Number.isFinite(retries) && retries >= 0 ? Math.floor(retries) + 1 : 1;
   let lastError = null;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
@@ -135,12 +140,18 @@ export async function withTransientFsRetry(op, {
     } catch (error) {
       lastError = error;
       if (!TRANSIENT_FS_CODES.has(error?.code) || attempt + 1 >= maxAttempts) throw error;
-      const remaining = deadlineMs - (Date.now() - startedAt);
+      const remaining = deadlineMs - (now() - startedAt);
       if (remaining <= 0) throw error;
       const backoff = Math.min(baseDelayMs * (2 ** attempt), maxDelayMs);
-      const waitMs = Math.min(backoff * (0.5 + Math.random()), remaining);
-      const sleptFully = await sleepWithAbort(Math.max(0, waitMs), signal);
-      if (!sleptFully || Date.now() - startedAt >= deadlineMs) throw error;
+      const wanted = backoff * (0.5 + Math.random());
+      const waitMs = Math.min(wanted, remaining);
+      // A sleep clamped to `remaining` consumes the whole deadline BY CONSTRUCTION. Re-reading a
+      // clock afterwards is wrong: timers (libuv, ms-truncated) and the clock can disagree by a
+      // millisecond, so a fired 5 ms timer can read as 4 ms elapsed and grant one extra attempt
+      // past the deadline (observed: setTimeout(5) woke with Date.now() +4 ms in ~0.4% of runs).
+      const exhaustsDeadline = wanted >= remaining;
+      const sleptFully = await sleep(Math.max(0, waitMs), signal);
+      if (!sleptFully || exhaustsDeadline || now() - startedAt >= deadlineMs) throw error;
     }
   }
   throw lastError;

@@ -1,0 +1,66 @@
+# Concurrency / throughput checkpoint — 2026-10-22 (continuity record)
+
+Not AUTO-002 (owner's file, untouched). Companion to `UKIT_AGENT_CONCURRENCY_OPTIMIZATION.md` (R1–R5). Where this file and R5 differ, this file governs.
+
+## 1. Goal and authorization
+- Original goal: debug and improve active-agent throughput of the BAGuide/OMP workflow; fix identified errors first, then decide on concurrency.
+- Owner authorized: a UKit guidance/validation patch compatible with OMP for the bash-call error (no further question needed); no OMP binary edits, no change to the meaning of user commands, no hot patch into the running BAGuide session; any code/instruction fix must reach npm plus a consumer check. **No paid pilot before owner approval. No dispatch or edit in BAGuide.**
+- Closed gate cases (3.4.57–3.4.60) are not reopened without new evidence.
+
+## 2. Releases
+- 3.4.60 (da3ddc85, tag, GitHub Release, npm parity, clean-consumer replay PASS): background completion needs the host `<task-notification>`; the output-file footer is only a cross-check. Background capture produced a receipt in the previous session.
+- 3.4.61: omp bash call-shape guard (see §3). Status: see §8 (filled after publish).
+
+## 3. Bug closed — omp bash `name` + `async`/`timeout`
+- Evidence: BAGuide 1,771 service-mode errors / 6,541 bash calls; failing calls all carry `name` + `async`/`timeout`; 0 failures out of >4,700 calls without `name`; 66 retries that dropped `name` succeeded.
+- Schema (omp 18.12.5, read from `/Users/lenk/.local/bin/omp` strings, bash `execute`): `name` non-empty = service mode; `async===true` or any `timeout` => "Service mode does not accept async or timeout; use ready.timeout for readiness."; no `name` => `async`/`timeout` valid, `ready` only ignored with a warning. Readiness field is `ready: {log|port, timeout}` (seconds). Service output is read via `proc://<name>`.
+- Fix: `template_project/.claude/ukit/runtime/omp-bash-call-guard.mjs` + bridge `tool_call` hook (block-only, stateless) + STALL-02 instruction line in core.md (rendered to CLAUDE/AGENTS). Tests: `tests/hooks/ompBashCallGuard.test.js`.
+- Live smoke (isolated temp project, omp 18.12.5): hook runs BEFORE the host validator (name+timeout blocked with the UKit text); finite command and the corrected retry ran. Genuine service NOT verified live (model kept adding `timeout`; one attempt hung, stopped, no leftover process).
+- Flaky `transientFsRetry` root cause: `Date.now()` deadline vs early `setTimeout` -> extra attempt; fixed with `performance.now()` + injected clock tests.
+- Earlier capability statement: the bridge can block (`runToolCall` returns `{block, reason}`), proven by the existing `task` preflight. Whether omp runs `tool_call` hooks before its own validator for every call is unverified live; where it validates first, this is guidance only, not hard enforcement. The session running in BAGuide keeps its old UKit until it is updated and restarted.
+
+## 4. Review freshness (R5.3 follow-up)
+- Reproduced at UKit level: review PASS, then a later product edit, then Stop. Existing test `tests/hooks/playbookReview.test.js` "an approval that predates a later product edit is stale" (12/12 pass): `review-stale`, verdict NOT_PASS, because `reviewer.seq > changeSeq` is required. So for the feature-implementation playbook a source change after approval does NOT stay accepted.
+- Bash-mutation path now reproduced for real (git fixture): `sed -i` via Bash -> changeSeq up -> `review-stale` + `edited-after-verification`; test `playbookReviewBashMutation.test.js`.
+- Not reproduced: a false PASS. Limit: this is ordering by ledger sequence (any later successful write invalidates, including unrelated files); there is no per-diff hash. The BAGuide INDEX queue is a separate process-level ledger and is not UKit-enforced. No patch made.
+
+## 5. Concurrency timeline reliability
+R5.1's "peak 9, lower bound" is RETRACTED: it assumed delivery == completion. Real start/end exist in the child transcripts (child starts 0-5 s after launch; child's last assistant message = real end; reported duration matches within 1 s). Measured: delivery lags completion for auto-delivered jobs (median 5.8 s, p90 57 s, max 2,498 s, 18 jobs > 120 s); jobs collected via `wait` do not (median 0.0 s, max 0.5 s). Details in §9.
+
+## 6. Decision (concrete)
+- Shipped to cut waste: the bash guard (about 27% of BAGuide bash calls were self-inflicted errors).
+- Cap: keep `handoff.maxParallelAgents` as is. Config=2 was not what limited the session (it ran up to 9 children by the delivery-based estimate; actual maximum depends on §9). Raising the cap is not justified by slot-bound waiting.
+- Instruction clarity: `maxParallelAgents` text should state (a) main is outside the cap, (b) the cap is total children across roles, (c) it applies per wave/review set in handoff commands only. Prompt-level text only, no hook counts children. Not yet edited (see §10).
+- Rolling dispatch: weak evidence now exists (steps with 0-1 children while 5 candidate tasks were queued), but runnability is unverified and the main may have been legitimately busy. Treat as a pilot question, not a finding.
+- Cap: do not raise on throughput grounds; the session ran up to 14 children without the cap acting. The open question is the cost/benefit of many reviewers, not a higher cap.
+
+## 7. Pilot (prepared, NOT run; needs owner approval)
+- Question: does total children 2 vs 4 (main excluded) change wall-clock for one bounded set of runnable tasks with no dependency/ownership conflict?
+- Design: two arms on the same fixed task set, one variable (children), dispatch policy identical, run sequentially in a throwaway copy, never the live BAGuide tree.
+- Caps: wall-clock <= 45 min per arm (<= 1.5 h total, no overnight); token ceiling proposed per arm = 1.5x the median of past comparable task sets, to be filled by the owner from the host's usage records (price unknown -> report tokens, not dollars); abort on any file collision, stale-review reuse, or ceiling reached.
+- Acceptance: both arms finish all tasks with identical review verdict outcomes; report wall-clock, tokens, max observed concurrent children measured from real start/end (not delivery), review wait vs tool time; the 4-arm result counts as better only if wall-clock improves >= 20% with no extra rework rounds.
+- Needs from owner: approval, token ceiling, task set (>= 4 mutually independent tasks).
+
+## 8. Release status
+(filled after publish)
+
+## 9. Timeline and review-latency evidence
+Source: fork report `/tmp/gate-evidence/r6/report.md` (one pass over the 654,955,846-byte log; BAGuide untouched).
+- Peak concurrent children: **14** from real child intervals (827 unique-id jobs); 15 launch->delivery (upper bound); 14 by the R5 method. Peak 2026-10-20T06:25:04Z (10 reviewers in one call at 06:24:04Z, a scout, then 4 more reviewers). >2 children ran ~22.4 h of the 62.2 h with any child active (36%).
+- Unknown: 5 ids without usable child timestamps, 2 without a delivery record, 70 reused ids without a transcript interval; `ScoutPipQueue` 27.4 h span vs 89 s duration unresolved.
+- Cap binding: **no**. No task call was refused or queued (844 results; only 28 "Unknown eval tool(s)" + 2 invalid-JSON errors). `handoff.maxParallelAgents: 2` exists in BAGuide only as planner-agent text, a hook warning string and PLAN docs; no `task.maxConcurrency` key in project/user omp config. OMP's built-in default is UNKNOWN. So: >2 workers occurred (yes), cap=2 bound (no), config=2 applied to this workflow (not enforced; text-only; not shown to have been followed).
+- Review latency (420 code-reviewer jobs): median 623 s (R5's 571 s superseded), p90 1,641 s, max 4,200 s. Six sampled jobs: observed tool time 0.5-11% of wall time; the remainder is assistant-message generation time, NOT labelled provider wait (no telemetry). Only 2/6 ran tests, none repeating an implementer/sibling test command. Main-supplied prompts are small (204-1,116 chars); reviewers re-read 11-126 files themselves. Consecutive reviews of one task overlap in ~2-14 files. Biggest lever candidate: reviewer re-reading, not tests or prompt size (hypothesis, not proven).
+- Slot use: of 21,008 main assistant steps, 2,966 had 0 children running, 4,581 had 1, 5,182 had 2, 8,279 had >2. Idle moments with <2 children while main worked: 2026-10-22T03:30:45Z, 04:16:10Z, 06:01:45Z, 06:21:58Z (0 children).
+- Runnable backlog now (INDEX read at the time of the fork): 5 queued tasks with all deps done: PIP-X-09, PIP-X-11, PIP-P11-06, PIP-P10-08, PIP-P4-10; targets look disjoint except PIP-X-09 and PIP-P10-08 both touch `usePipTelemetry.ts` (uncommitted changes in that tree). Gates, locks and owner decisions not checked: 5 candidates, not a verified runnable set. The earlier four (P4-06, P10-06, P3-15, P8-07) were not runnable/done at the earlier snapshot and are not used to judge the backlog.
+
+## 10. Next concrete steps
+1. Publish 3.4.61, verify parity, consumer replay of the guard on the npm copy.
+2. R5.1 corrected in the audit report (R6 note added).
+3. Clarify `maxParallelAgents` semantics in instructions only if §9 supports it.
+4. Wait for owner approval before any pilot.
+
+## 11. Paths
+- BAGuide session log: `~/.omp/agent/sessions/--Volumes-KHOA_EXTENAL-DOCKER_CREATE-BAGuide--/2026-10-19T00-29-03-509Z_01a1518f-d695-77c0-a934-0f3bf597d109.jsonl` (654,955,846 bytes at last stat; R5 snapshot prefix 612,424,624 bytes).
+- BAGuide queue (read-only): `/Volumes/KHOA_EXTENAL/DOCKER_CREATE/BAGuide/docs/AI_HANDOFF/queue/project-intelligence/` (INDEX.md, tasks/).
+- Evidence copies: `/tmp/gate-evidence/r5/`, `/tmp/gate-evidence/r6/`, `/tmp/ev3.jsonl` (temp, may vanish).
+- R4 reply from the BAGuide agent was received and is recorded in R4.1; it must not be requested again.

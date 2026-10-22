@@ -1,5 +1,9 @@
 # UKit — Agent Concurrency Audit (Phase A, read-only)
 
+## Revision 6 (2026-10-22) — corrects R5.1; see `CONCURRENCY-CHECKPOINT-2026-10-22.md`
+- R5.1's "peak 9" and "lower bound" are retracted. Real child start/end (child transcripts) give peak **14** (launch->delivery 15 as an upper bound); delivery lags completion for auto-delivered jobs (median 5.8 s, max 2,498 s) but not for `wait` jobs. Review median is 623 s (not 571 s), p90 1,641 s. The cap of 2 never refused or queued a call; OMP's built-in default is unknown.
+- Shipped: 3.4.61 omp bash call-shape guard (R5.4 proposal implemented; guidance + bridge block, not host enforcement).
+
 ## Revision 5 (2026-10-22) — runtime-verified from the BAGuide session log; governs where it conflicts with R3/R4
 
 Source: `~/.omp/agent/sessions/--Volumes-KHOA_EXTENAL-DOCKER_CREATE-BAGuide--/2026-10-19T00-29-03-509Z_01a1518f-….jsonl` (read-only, streamed; 68,633 lines, 2026-10-19 → 2026-10-22, 77.5 h span). BAGuide queue read at `/Volumes/KHOA_EXTENAL/DOCKER_CREATE/BAGuide/docs/AI_HANDOFF/queue/project-intelligence/` (R4 wrongly said it was not on disk: the search path was wrong). Evidence copies: `/tmp/gate-evidence/r5/`.

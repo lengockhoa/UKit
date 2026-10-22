@@ -82,18 +82,91 @@ describe('withTransientFsRetry (TASK-001)', () => {
     expect(op).toHaveBeenCalledTimes(1);
   });
 
+  // Deadline semantics run on an injected clock/sleeper: the contract is about ORDER (deadline
+  // before/after an attempt), not about how fast this machine's timers fire. Observed flake:
+  // setTimeout(5) woke with Date.now() reading 4 ms in ~0.4% of runs, which granted a 2nd attempt.
+  function controlledClock({ skewMs = 0 } = {}) {
+    let t = 0;
+    const sleeps = [];
+    return {
+      sleeps,
+      advance: (ms) => { t += ms; },
+      now: () => t,
+      // The timer "fires" but the clock advances by (ms - skewMs): models timer/clock disagreement.
+      sleep: async (ms) => { sleeps.push(ms); t += Math.max(0, ms - skewMs); return true; },
+    };
+  }
+
   it('aborts when the deadline is shorter than one backoff and rethrows the last error', async () => {
     const { withTransientFsRetry } = await loadLockModule();
     const op = vi.fn(async () => {
       throw transientError('EAGAIN');
     });
+    const clock = controlledClock();
 
+    await expect(
+      withTransientFsRetry(op, { deadlineMs: 5, baseDelayMs: 50, now: clock.now, sleep: clock.sleep }),
+    ).rejects.toMatchObject({ code: 'EAGAIN' });
+    expect(op).toHaveBeenCalledTimes(1);
+    expect(clock.sleeps).toHaveLength(1);
+    expect(clock.sleeps[0]).toBeLessThanOrEqual(5);
+  });
+
+  it('a sleep clamped to the remaining deadline never grants another attempt, even when the clock reads short', async () => {
+    const { withTransientFsRetry } = await loadLockModule();
+    const op = vi.fn(async () => {
+      throw transientError('EAGAIN');
+    });
+    // 1 ms of timer/clock disagreement: after the clamped sleep the clock reads 4 of 5 ms.
+    const clock = controlledClock({ skewMs: 1 });
+
+    await expect(
+      withTransientFsRetry(op, { deadlineMs: 5, baseDelayMs: 50, now: clock.now, sleep: clock.sleep }),
+    ).rejects.toMatchObject({ code: 'EAGAIN' });
+    expect(op).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not sleep at all when the first attempt already consumed the deadline', async () => {
+    const { withTransientFsRetry } = await loadLockModule();
+    const clock = controlledClock();
+    const op = vi.fn(async () => {
+      clock.advance(10);
+      throw transientError('EBUSY');
+    });
+
+    await expect(
+      withTransientFsRetry(op, { deadlineMs: 5, now: clock.now, sleep: clock.sleep }),
+    ).rejects.toMatchObject({ code: 'EBUSY' });
+    expect(op).toHaveBeenCalledTimes(1);
+    expect(clock.sleeps).toEqual([]);
+  });
+
+  it('still retries within a deadline that is longer than the backoff, and every sleep fits the remaining budget', async () => {
+    const { withTransientFsRetry } = await loadLockModule();
+    const op = vi.fn()
+      .mockRejectedValueOnce(transientError('EAGAIN'))
+      .mockRejectedValueOnce(transientError('EAGAIN'))
+      .mockResolvedValue('ok');
+    const clock = controlledClock();
+
+    await expect(
+      withTransientFsRetry(op, { deadlineMs: 1000, baseDelayMs: 15, now: clock.now, sleep: clock.sleep }),
+    ).resolves.toBe('ok');
+    expect(op).toHaveBeenCalledTimes(3);
+    expect(clock.sleeps).toHaveLength(2);
+    expect(clock.sleeps.every((ms) => ms <= 1000)).toBe(true);
+  });
+
+  it('with the real clock and real timers a tiny deadline stays bounded and rethrows (integration smoke, no call-count claim)', async () => {
+    const { withTransientFsRetry } = await loadLockModule();
+    const op = vi.fn(async () => {
+      throw transientError('EAGAIN');
+    });
     const startedAt = Date.now();
     await expect(
       withTransientFsRetry(op, { deadlineMs: 5, baseDelayMs: 50 }),
     ).rejects.toMatchObject({ code: 'EAGAIN' });
     expect(Date.now() - startedAt).toBeLessThan(2000);
-    expect(op).toHaveBeenCalledTimes(1);
   });
 
   it('stops retrying when the signal aborts mid-backoff', async () => {

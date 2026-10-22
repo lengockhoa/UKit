@@ -30,6 +30,7 @@ import {
 // for Edit|Write is a fail-closed transport failure = every edit blocked).
 import { resolveChainExecTimeoutMs } from '../../../.claude/ukit/runtime/hook-chain-budget.mjs';
 import { preflightOmpTaskDispatch } from '../../../.claude/ukit/runtime/omp-task-dispatch-guard.mjs';
+import { preflightOmpBashCall } from '../../../.claude/ukit/runtime/omp-bash-call-guard.mjs';
 
 // OMP-3 (TASK-002): pi.exec forwards only {cwd, signal, timeout} to its spawn —
 // an environment option is dropped (verified against the bundled omp exec), and the host's
@@ -927,6 +928,15 @@ export async function runToolCall(pi, event, { projectRoot, context: extensionCo
     if (dispatch.action === 'block') {
       return { block: true, toolName: 'Task', invoked: [], context: [],
         reason: `UKit OMP task preflight: ${dispatch.guidance}` };
+    }
+  }
+  // omp bash: `name` = service mode, which the host rejects together with async/timeout.
+  // Block-only (the host return cannot rewrite input); stateless, so a corrected call is allowed.
+  if (String(rawToolName ?? '').trim().toLowerCase() === 'bash') {
+    const bashCall = preflightOmpBashCall(event.input);
+    if (bashCall.action === 'block') {
+      return { block: true, toolName: 'Bash', invoked: [], context: [],
+        reason: `UKit OMP bash preflight: ${bashCall.guidance}` };
     }
   }
   const payload = buildHookPayload('PreToolUse', {
