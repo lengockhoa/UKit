@@ -1,5 +1,53 @@
 # UKit — Agent Concurrency Audit (Phase A, read-only)
 
+## Revision 4 (2026-10-22) — governs where it conflicts with Revision 3
+
+**Evidence labels:** [AGENT] = reported by the BAGuide agent, not cross-checked against runtime data. [CODE] = read in UKit source/prompts this revision. [OFFLINE] = deterministic logic model, not a host measurement. [U] = unknown.
+
+### R4.1 BAGuide agent reply (kept separate from runtime data)
+- [AGENT] ~4–5 reviewers ran concurrently; no example of a task that waited only because cap=2; PIP-P9-04, PIP-P6-09, PIP-P4-09, PIP-P3-09 waiting on review verdicts; the agent kept working while reviewers ran; current queue = `docs/AI_HANDOFF/queue/project-intelligence/INDEX.md` + `tasks/*.md` + `EXECUTION_LEDGER.md`; omp version/config loaded at session start [U]; implementation candidates' dependencies not fully verified; log ends with "Service mode does not accept async or timeout; use ready.timeout for readiness."
+- Not cross-checked: the BAGuide queue files are outside this checkout and the session was not touched. PIP-P4-06, PIP-P10-06, PIP-P3-15, PIP-P8-07 are **not** assessed here (their dependency acceptance, ownership and shared resources need a read-only look at that queue).
+- Consequence for the cap question: "no slot-only wait" [AGENT] is consistent with the cap not binding, but is a self-report; the waits it does name (review verdicts) are not slot waits.
+
+### R4.2 `handoff.maxParallelAgents` scope [CODE]
+- Consumers are prompt text only (handoff-implement, handoff-fullstack I3 / R2–R4 / fix rounds, handoff-review) plus an advisory line in `context-window-guard.sh`. Scope = the batch of one wave or one review set (including the review panel's per-task members); consecutive batches of at most N; a batch finishes before the next starts.
+- It does **not** say whether the orchestrator itself is inside N, whether N is per role or across roles, or what applies to workflows that are not these commands. Shipped default 2.
+- Therefore 4–5 concurrent reviewers is **not** a demonstrated violation: the observed workflow may be outside the policy's scope, the agent may not have followed a prompt-level rule, or the config may differ. Policy not enforced vs policy ambiguous vs out of scope: **ambiguous AND unenforced by code** (no hook counts children against it) — [U] which of the three applies to BAGuide. Config loaded at session start [U]; reading it later proves nothing about earlier.
+
+### R4.3 Worker-count vocabulary (mandatory in every proposal)
+State: (a) total concurrently active child workers; (b) split coding / review / scout / test; (c) whether main is inside the cap (UKit text: main is outside; children are counted); (d) "N total" vs "N additional". BAGuide read "4 slots" as 4 **additional**; this report means **4 total children, main excluded**, nothing is raised to 8, and no BAGuide setting was changed.
+
+### R4.4 Rolling dispatch vs barrier [OFFLINE + CODE]
+- `tests/orchestration/schedulingHarness.js` models slot filling, acceptance-gated dependencies, file ownership, integration gate and the cap in abstract ticks (8 tests). It shows only that barrier batching **can** idle a free slot behind the slowest member and rolling dispatch cannot, and that a serial dependency chain is insensitive to the cap. It says nothing about real OMP/Claude Code throughput.
+- Barrier cost on BAGuide stays a **hypothesis**: the agent kept working while reviewers ran, and no observed moment of "worker finished → slot free → runnable task waiting only for the batch" is documented. Needed: one such timestamped instance, or conclude it does not occur.
+- Do not lower the dependency rule from "accepted" to "file exists" to create runnable work.
+
+### R4.5 Review independence and freshness [CODE]
+- A read-only reviewer does not make concurrent implementation safe. In the UKit reviewer/panel prompts and aggregate script no field binds a verdict to the reviewed commit/diff hash was found by search (negative result, moderate confidence). If a task's source changes after a verdict, nothing in UKit visibly invalidates it; the BAGuide queue ledger may do so itself [U].
+- Proposal (not implemented; needs design): verdicts record `reviewedHead` + diff hash; acceptance compares to the task's current diff, otherwise re-review only the changed scope.
+
+### R4.6 Review/test latency
+Components to separate in the BAGuide session file (not done; needs timestamps): provider/queue wait, code reading, test execution, test contention (shared DB/ports), duplicate verification, rework/re-review. Prefer targeted tests when coverage suffices; keep integration/full-suite at the required gates. Unmeasured here.
+
+### R4.7 Service-mode error
+"Service mode does not accept async or timeout; use ready.timeout for readiness." exists in the omp host binary (omp 18.12.5 on this machine; the BAGuide session's version [U]). No UKit template, hook or source in this repo emits async/timeout service parameters. Most likely the agent's own call shape against that host schema; UKit-caused is **not supported** by anything found. Not reproduced; the failing invocation was not repeated. Needed: the exact invocation + tool response from the BAGuide log.
+
+### R4.8 Smallest pilot (still not run — no approved budget)
+Two single-variable comparisons, run **separately**, small first:
+- **A (worker count):** same dispatch policy, total children 2 vs 4 (main excluded).
+- **B (dispatch):** same cap, barrier vs rolling.
+- Round 1 = A only, 2 runs (one per arm) of one bounded task set with a fixed ≤45 min wall-clock cap per run (≤1.5 h total) and a per-run token ceiling set by the owner [U]; stop early on: any cap breach, a shared-file collision, a review verdict made stale by a later change, or token ceiling reached. Round 2 (B) only if round 1 or the R4.4 hunt shows idle runnable work.
+- Cost: sum the per-session usage records from the host; USD stays **unknown** unless the owner supplies trusted per-token prices — no invented dollars.
+
+### R4.9 Gate fixes shipped during this audit (UKit correctness first)
+3.4.57 background ack not evidence; 3.4.58 plain/polite/Vietnamese publish orders create the registry obligation, new tasks do not inherit prior evidence, status line "…config… unknown" not a config order; 3.4.59 provenance-bound background completion capture. All npm/tag/GitHub parity verified; replay on macOS/Node 22, not live hosts.
+
+### R4.10 Answers
+- Is the cap binding? Not demonstrated; [AGENT] says never slot-bound.
+- Policy mismatch to fix? Ambiguity yes (counting rules); enforcement none — a proposal only.
+- Which tasks can run more safely, when? Not assessable until the four candidates' dependencies/ownership are read in the BAGuide queue.
+- Raise workers, fix dispatch, or address review latency first? Evidence points to review-verdict waits, so measure review latency (R4.6) and run the timestamp hunt (R4.4) before raising any cap.
+
 ## Revision 3 (2026-10-22) — governs where it conflicts with Revision 2
 
 **Still not sufficient to choose a pilot.** Revision 3 closes one Revision 2 unknown (the 46 "undelivered" jobs) and adds the UKit-side dispatch review; the BAGuide-side questions (R4) remain open and only the owner can send them.
