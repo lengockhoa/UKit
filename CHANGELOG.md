@@ -2,6 +2,14 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.54 - 2026-10-22
+
+**Completion Gate: a stated prohibition is not an operation order (field false-block).**
+- Fix: `classifyTaskSemantics` (src + shipped `route-resolver.mjs` mirror) treated "Production deploy/restart vẫn bị cấm", "production deploy vẫn bị chặn", "forbidden deploy/publish" and a bare list item "Production restart." as actionable runtime operations, so an audit/report prompt became MIXED + service-runtime and the Stop gate demanded `operation-verification` for a restart nobody ordered.
+- New guard `operationNotOrdered` applies to the git/runtime operation checks only: a prohibition attached to the operation, or a bare production-operation noun item, orders nothing. Lift/past markers ("was prohibited, owner now allows", "even though it is not allowed", "khong bi chan") keep the clause an order. Real orders (restart + verify, deploy to production, fix + restart) are unchanged.
+- Regression: `tests/hooks/prohibitionNotOrder.test.js` (78 cases across src + installed copies) with the real field prompt fixture. Ledger, gates and release logic untouched.
+- Verified offline on macOS/Node 22; OMP/Claude Code coverage is classifier replay, not live host.
+
 ## 3.4.53 - 2026-10-22
 
 **Stop-level closure of the UNPROVEN verdict (follow-up to 3.4.52).**

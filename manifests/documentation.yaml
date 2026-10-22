@@ -82,6 +82,17 @@ entries:
     validation: [manual, test:tests/hooks/executionLedger.test.js, test:tests/hooks/verificationExitProof.test.js]
     archive_policy: replace-with-snapshot
     notes: evidence-based long-run field audit; current reproductions are distinct from incident attribution
+  - id: root-62h-field-regression-crosscheck
+    path: UKIT_62H_FIELD_REGRESSION_CROSSCHECK.md
+    class: canonical
+    audience: [owner, maintainer]
+    owner: runtime
+    source_of_truth: UKIT_62H_FIELD_REGRESSION_CROSSCHECK.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual, test:tests/hooks/prohibitionNotOrder.test.js]
+    archive_policy: replace-with-snapshot
+    notes: BAGuide 62h field cross-check; observed/reproduced/hypothesis/unknown labelled, gate false-block root cause
   - id: registry-self
     path: manifests/documentation.yaml
     class: canonical

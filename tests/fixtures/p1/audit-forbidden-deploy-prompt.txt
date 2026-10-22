@@ -1,0 +1,384 @@
+lại có bug báo về từ đội BA
+
+UKit — P1 Long-Run Orchestration Regression Cross-Check
+
+MISSION
+
+Tôi là UKit Project Owner.
+
+Tôi yêu cầu đội UKit cross-check các vấn đề mới phát hiện từ phiên triển khai BAGuide bằng OMP kéo dài hơn 62 giờ.
+
+Đây là field evidence từ một execution thực tế, không phải test mô phỏng.
+
+Mục tiêu:
+
+1. Xác minh UKit có lỗi làm mất hoặc diễn giải sai owner authorization sau context compaction hay không.
+2. Kiểm tra vì sao agent nhiều lần quay lại trạng thái BLOCKED dù vẫn có executable tasks.
+3. Kiểm tra độ tin cậy của verification receipts và failure-output retention.
+4. Đánh giá khả năng self-recovery và tránh vòng lặp tiêu tốn tokens.
+5. Nếu xác nhận bug, tìm root cause trong canonical UKit source và đề xuất bản sửa tối thiểu, có regression tests.
+
+Không mặc định mọi vấn đề đều do UKit. Phân loại rõ lỗi UKit, OMP host, project configuration hoặc model behavior.
+
+⸻
+
+1. FIELD EVIDENCE
+
+Môi trường quan sát:
+
+* Project: BAGuide.
+* Host: OMP v18.10.4.
+* Execution duration: hơn 62 giờ.
+* Repository có khoảng 323 modified và 83 untracked files tại checkpoint gần nhất.
+* Canonical AI_HANDOFF RUN blocked tại TASK-022/M2.
+* Owner đã nhiều lần cấp phép local implementation/testing/review cho các queue độc lập.
+* Production deploy/restart vẫn bị cấm cho đến khi đủ prerequisites.
+
+Lưu ý: v18.10.4 là version hiển thị của OMP, không phải UKit version.
+
+Phải xác minh UKit CLI, npm package, project-local runtime, template và source revision thật sự được sử dụng.
+
+Không sửa hoặc restart phiên BAGuide đang chạy.
+
+⸻
+
+2. P1 — OWNER AUTHORIZATION PRECEDENCE
+
+Observed problem
+
+Ban đầu, tài liệu Project Intelligence có quy định D-P14 giới hạn pre-activation execution ở PIP-P0-01.
+
+Sau đó owner đã cấp quyền mới, rõ ràng:
+
+* Cho phép queue-local implementation.
+* Cho phép tests, reviews và tạo task contracts.
+* Không cần đợi canonical RUN hoàn tất.
+* Không cho phép production deploy.
+* Không được vượt M2.
+* Không được tự quyết định yêu cầu nghiệp vụ chưa được duyệt.
+
+OMP đã sử dụng quyền đó để triển khai nhiều tasks trong P2–P10.
+
+Tuy nhiên, sau nhiều lần compaction, OMP lại kết luận:
+
+“The PIP index says pre-activation execution is limited to PIP-P0-01, already complete. No next queue task is authorized.”
+
+Đáng chú ý, giao diện cùng giai đoạn lại cho thấy:
+
+“Start PIP-P5-05 implementation”
+
+Investigation required
+
+Xác định liệu có xảy ra:
+
+* Owner authorization bị mất sau compaction.
+* Historical document rule được ưu tiên hơn quyết định owner mới.
+* Authorization chỉ tồn tại trong context text, không có durable execution state.
+* Queue scheduler và handoff gate sử dụng hai nguồn authorization khác nhau.
+* Task selection được thực hiện trước khi authorization reconciliation hoàn tất.
+* Subagent không nhận đúng authorization scope.
+* Model tự diễn giải sai dù UKit cung cấp context chính xác.
+
+Proposed direction
+
+Đánh giá một Durable Authorization & Scope Registry cho execution cycle.
+
+Registry phải phân biệt:
+
+* Local coding.
+* Local verification.
+* Queue execution.
+* Canonical promotion.
+* Git operations.
+* Production deployment.
+* Production restart.
+* Destructive operations.
+
+Chỉ ghi các quyền có nguồn owner authorization hợp lệ. Không được xem nội dung bất kỳ file hoặc agent summary nào là quyền mới.
+
+Authorization cần có scope, origin, timestamp/sequence, task context và revocation semantics.
+
+Không được tự mở rộng quyền do suy luận của model.
+
+Required reproductions
+
+TC-01: Historical queue policy chỉ cho phép task A. Owner sau đó cấp phép local tasks B/C. Scheduler phải nhận ra B/C executable trong phạm vi quyền mới.
+
+TC-02: Sau context compaction, quyền B/C vẫn được diễn giải chính xác.
+
+TC-03: Owner cho phép local coding nhưng production deploy vẫn bị chặn.
+
+TC-04: Subagent không được kế thừa quyền vượt parent.
+
+TC-05: Một owner directive mới thu hồi quyền cũ; scheduler phải áp dụng đúng.
+
+TC-06: Canonical RUN blocked nhưng queue-local tasks độc lập vẫn chạy.
+
+TC-07: Nếu quyền không thể xác minh, fail closed đối với thao tác nguy hiểm mà không khóa các thao tác độc lập đã được phép.
+
+⸻
+
+3. P1 — LONG-RUN PROGRESS & FALSE BLOCKER DETECTION
+
+Phiên BAGuide đã có nhiều lần agent báo:
+
+* Zero locally actionable work.
+* WAITING ON OPERATOR.
+* No next task authorized.
+
+Nhưng sau owner clarification, nhiều tasks tiếp tục được triển khai.
+
+Tôi muốn UKit kiểm tra có thể xác định false global blocker hay không.
+
+Yêu cầu:
+
+* Blocker được gắn theo task/dependency/operation, không mặc định toàn project.
+* Scheduler tìm runnable tasks khác sau khi một task blocked.
+* Không lặp lại cùng kết luận blocker khi chưa kiểm tra owner authorization hiện hành.
+* Không tự làm yếu các safety gates.
+* Không tạo vòng lặp vô tận giữa RUN, INDEX, STATUS và HANDOFF.
+
+Đề xuất có structured WHY_NOT_RUNNABLE evidence cho từng task.
+
+Ví dụ:
+
+* Missing dependency.
+* Missing owner decision.
+* Missing security authorization.
+* External environment unavailable.
+* Reviewer blocking finding.
+* Deferred by owner.
+* Truly completed.
+* Runnable now.
+
+Một kết luận “No executable work” phải được chứng minh bằng toàn bộ task inventory thích hợp, không chỉ canonical RUN.
+
+⸻
+
+4. P1 — VERIFICATION RECEIPT & FAILURE RETENTION
+
+Observed evidence
+
+Một full-suite run ghi:
+
+* 1,351 passed.
+* 5 failed.
+* 13 deselected.
+* Exit code 1.
+
+Nhưng retained output chỉ cho phép truy xuất chi tiết một failure. Bốn failure còn lại không được xác định từ dữ liệu hiện có.
+
+Điều này làm agent phải điều tra lại và có nguy cơ chạy những test suites rất tốn thời gian.
+
+Cross-check
+
+Xác minh UKit có thể:
+
+1. Giữ đúng runner exit code.
+2. Giữ danh sách mọi failing test.
+3. Retain failure summaries kể cả khi output bị truncate.
+4. Phân biệt output summary với full execution receipt.
+5. Phát hiện test bị timeout/cancelled.
+6. Nhận biết zero-tests-executed.
+7. Gắn verification với source fingerprint thực tế, không chỉ HEAD khi working tree dirty.
+8. Truy xuất lại artifact sau compaction/session recovery.
+
+Nếu tool host chỉ cung cấp truncated output, phải ghi chính xác đó là host limitation, không tự tuyên bố đầy đủ evidence.
+
+Đề xuất lưu test result manifest nhỏ gọn, gồm test identities, statuses, exit code, source identity và artifact pointer; không phải lưu vô hạn toàn bộ stdout.
+
+Regression tests
+
+* Full suite có 5 failures → manifest phải ghi đủ 5 test identities nếu runner cung cấp.
+* Process exit 1 không được biến thành PASS do shell wrapper.
+* Partial stdout không được đánh dấu complete receipt.
+* pytest | tail không có exit proof không được PASS.
+* Test rerun trên source khác phải được nhận diện.
+* Không chạy lại toàn suite chỉ vì mất phần output có thể giữ từ đầu.
+
+⸻
+
+5. P1 — TOOL MODE ERROR CIRCUIT BREAKER
+
+Đã quan sát nhiều lần:
+
+Service mode does not accept async or timeout; use ready.timeout for readiness.
+
+Lỗi lặp lại khi gọi:
+
+* refresh-index.mjs
+* ruff check
+
+Ngoài ra có tình huống command lookup thấy timeout khả dụng, nhưng execution environment sau đó báo command not found.
+
+Đội UKit cần điều tra nguyên nhân:
+
+* Tool schema mismatch.
+* Shell/PATH mismatch.
+* Host execution-mode confusion.
+* Compaction làm mất thông tin tool capability.
+* Retry engine không phân biệt deterministic và transient failure.
+
+Đề xuất:
+
+Bounded Tool Protocol Circuit Breaker
+
+Sau lỗi deterministic, không tiếp tục gửi cùng invalid invocation nguyên trạng.
+
+Cho phép sửa argument/mode nếu contract hỗ trợ.
+
+Không tự bật unsafe eval.
+
+Không chặn một tool mãi mãi nếu environment hoặc invocation thực sự đã thay đổi.
+
+Cần regression cho OMP và Claude Code, đồng thời xem xét macOS/Linux/Windows.
+
+⸻
+
+6. P1 — REVIEW FINDINGS MUST SURVIVE COMPACTION
+
+Trong BAGuide, một review phát hiện vấn đề cross-database atomicity giữa intel.db và baguide.db.
+
+Sau đó có một patch sửa NameError và các tests PASS.
+
+Patch đó không đương nhiên giải quyết atomicity finding.
+
+Cross-check xem UKit có đang quản lý reviewer verdict theo từng lần review, thay vì toàn bộ tập findings còn mở hay không.
+
+Đề xuất:
+
+* Stable finding IDs.
+* OPEN/FIXED/VERIFIED/ACCEPTED_EXCEPTION status.
+* Exact task ownership.
+* Fix references.
+* Regression evidence.
+* Independent re-review.
+* Scope-aware completion gate.
+
+Task không được DONE_VERIFIED nếu còn blocking findings thuộc acceptance scope chưa được giải quyết.
+
+Không làm completion gate quá chặt đối với findings ngoài scope hoặc minor đã được chấp thuận.
+
+⸻
+
+7. P2 — LONG-RUN TELEMETRY
+
+Không được xem execution kéo dài 62 giờ là bug tự thân.
+
+Tôi muốn đánh giá hiệu quả vận hành theo kết quả thực tế:
+
+* Implemented tasks/hour.
+* Verified acceptance criteria.
+* Coding vs review vs investigation vs waiting.
+* Repeated tool errors.
+* Repeated source reads.
+* Repeated test runs.
+* Tokens per completed task.
+* Compaction count and recovery overhead.
+* Subagent dispatch failures.
+* Time spent in blocked-state loops.
+* Failure-attribution completeness.
+
+Không cần tạo hệ telemetry quá phức tạp ngay.
+
+Ưu tiên dữ liệu tối thiểu giúp phát hiện unproductive loops và tránh lãng phí context.
+
+Duy trì chính sách hạn chế input context khoảng 100K tokens cho routine subagents; chỉ main orchestrator phức tạp mới được vượt khi có lý do chính đáng.
+
+⸻
+
+8. IMPORTANT SAFETY & REPRODUCTION CONSTRAINTS
+
+Không làm ảnh hưởng đến BAGuide active execution.
+
+* Không chạy lệnh mutate trong repository BAGuide.
+* Không dùng sync_server.sh.
+* Không restart production.
+* Không reset/clean dirty worktree.
+* Không sửa generated project-local UKit runtime rồi gọi đó là canonical fix.
+* Không tự trigger GitHub Actions CI.
+* Không tự chạy broad destructive integration tests.
+* Không bật unsafe eval.
+
+Nếu cần reproduction, dựng isolated fixtures trong UKit repo.
+
+Đối với UKit canonical source, xác minh package provenance trước khi thay đổi.
+
+Cross-check cả OMP và Claude Code. Không kết luận cross-platform PASS khi chưa có evidence tương ứng.
+
+⸻
+
+9. REQUIRED OUTPUT
+
+Tạo báo cáo bổ sung:
+
+UKIT_62H_FIELD_REGRESSION_CROSSCHECK.md
+
+Báo cáo gồm:
+
+A. Finding matrix
+
+Mỗi finding có:
+
+* Observation.
+* Evidence.
+* Root cause hoặc hypothesis.
+* Component owner: UKit / OMP / configuration / model / unknown.
+* Reproduction result.
+* Severity.
+* Scope.
+* Recommended fix.
+
+B. Minimal remediation plan
+
+Ưu tiên sửa tận gốc các lỗi đã reproduce.
+
+Không thiết kế lại toàn bộ UKit chỉ vì một phiên BAGuide.
+
+Không tạo nhiều wrappers và fallbacks chồng chéo.
+
+C. Regression test matrix
+
+Bao gồm:
+
+* OMP.
+* Claude Code.
+* Long-run compaction.
+* Task authorization.
+* Safety gates.
+* Test evidence.
+* Stop/Completion Gate interaction.
+* Cross-platform assumptions.
+
+D. Final decision
+
+Với từng vấn đề:
+
+* CONFIRMED BUG.
+* CONFIRMED HOST LIMITATION.
+* CONFIGURATION ISSUE.
+* MODEL BEHAVIOR.
+* WORKING AS DESIGNED.
+* INSUFFICIENT EVIDENCE.
+
+Kèm GO/NO-GO recommendation cho patch.
+
+Nếu bug đã xác nhận và có giải pháp an toàn, đưa ra implementation plan cụ thể cùng tests để triển khai.
+
+Không tự npm publish trong audit. Khi owner duyệt remediation, việc sửa phải kết thúc bằng release npm thực sự, xác minh package đã publish, install/version và repository clean theo UKit release contract.
+
+⸻
+
+10. START
+
+Đầu tiên kiểm tra existing UKit audit/report và những fixes đã có, tránh làm lại việc đã được giải quyết.
+
+Sau đó tập trung vào vấn đề nghiêm trọng nhất:
+
+Owner authorized local queue execution → compaction → old D-P14 rule incorrectly blocks queue execution?
+
+Reproduce, xác định component gây lỗi và báo evidence.
+
+Không giả định câu trả lời trước khi điều tra.
+
+BEGIN CROSS-CHECK.
