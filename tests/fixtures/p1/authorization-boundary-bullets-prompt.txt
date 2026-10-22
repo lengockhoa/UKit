@@ -1,0 +1,111 @@
+Bổ sung ưu tiên của owner cho toàn bộ công việc hiện tại:
+
+UKit là lõi của bộ development tôi sử dụng cho các dự án.
+Ưu tiên số 1 là tính đúng đắn và độ ổn định của UKit.
+Tối ưu throughput và tăng active agents đứng sau.
+
+Tôi chấp nhận thời gian điều tra, sửa và kiểm chứng cần thiết.
+Không đánh đổi correctness lấy tốc độ hoàn thành.
+Điều này không có nghĩa được chạy benchmark, retry hoặc tiêu quota
+vô hạn: mọi phép thử vẫn phải có mục tiêu và điều kiện dừng rõ ràng.
+
+Đây là authorization để điều tra và sửa các bug UKit phát hiện
+trong phạm vi audit này, bao gồm Completion Gate, classification,
+dispatch, concurrency và agent lifecycle, rồi release npm.
+Không cần hỏi lại quyền sửa từng bug đã xác định trong phạm vi đó.
+
+1. Ưu tiên xử lý Completion Gate false-block vừa xuất hiện
+
+Audit/report task bị gán:
+- contract=CONFIGURATION
+- missing operation-verification
+- loop-breaker báo mode IMPLEMENTATION
+
+Hãy bảo toàn prompt, task ID, contract, classifier trace và receipts
+của ca lỗi trước khi bắt đầu task sửa mới.
+
+Tái hiện bằng đúng prompt thực tế, trace root cause và kiểm tra:
+- Yêu cầu hiện tại so với bước tương lai có điều kiện.
+- Audit config so với lệnh thay đổi config.
+- Viết báo cáo so với thực hiện operational mutation.
+- Prohibition/authorization boundaries.
+- Task-instance ownership và khả năng contract cũ bị rò sang task mới.
+- Sự nhất quán giữa classifier, completion gate và loop-breaker.
+
+Không mặc định đây chỉ là thiếu một keyword.
+Không vá riêng chuỗi prompt này để test PASS.
+
+Sửa ở đúng component, bổ sung regression cho:
+- Ca thực tế.
+- Các biến thể tương đương.
+- Negative controls: yêu cầu thực sự chỉnh config/restart/deploy
+  vẫn phải giữ đúng nghĩa vụ verification.
+- Mixed tasks có implementation thật vẫn phải được kiểm tra đầy đủ.
+
+Không nới gate, giả receipts, tạo mutation thừa hoặc dùng loop-breaker
+như bằng chứng task đã đạt acceptance.
+
+2. Hoàn thiện concurrency audit sau khi xử lý blocker nền tảng
+
+Tiếp tục kiểm chứng các điểm còn yếu đã nêu:
+- Spawn/queued/running/completed/result-delivered semantics.
+- Matched/unmatched events và độ tin cậy của peak concurrency.
+- Single-task calls không mặc nhiên là sequential dispatch.
+- Reviewer entry counts không mặc nhiên là review bottleneck.
+- RUN.md có đúng session và còn hiện hành không.
+- Config trên đĩa, config đã load và runtime provenance.
+
+Đối chiếu evidence từ agent thực tế đang dùng UKit trong BAGuide.
+Không coi static source là đủ để phủ nhận hành vi thực tế.
+
+Nếu phát hiện bug dispatch, lifecycle, slot release hoặc ownership:
+Tạo reproduction, sửa root cause và thêm regression phù hợp.
+Không gộp các giả thuyết chưa chứng minh thành một refactor lớn.
+
+3. Quy tắc hoàn thành
+
+Không bỏ qua bug đã xác nhận chỉ vì không phải mục tiêu tối ưu ban đầu.
+Nếu phát hiện vấn đề ngoài phạm vi có ảnh hưởng lớn, báo rõ phạm vi
+và tác động để owner quyết định; không âm thầm bỏ qua hoặc mở rộng vô hạn.
+
+Ưu tiên patch nhỏ nhưng đầy đủ về hành vi.
+Không dừng ở workaround khi root cause trong UKit còn tồn tại.
+Không tuyên bố “không còn bug”; nêu chính xác các lỗi đã xử lý,
+evidence kiểm chứng và giới hạn còn lại.
+
+Giữ compatibility OMP và Claude Code.
+Phân biệt live host verification với replay/unit tests.
+Không tuyên bố Windows/macOS/Linux PASS khi chưa kiểm chứng tương ứng.
+
+4. Bảo vệ công việc đang chạy
+
+Authorization sửa UKit không cho phép:
+- Chỉnh sửa/restart/cancel phiên BAGuide đang chạy.
+- Deploy/restart BAGuide production.
+- Tự thay đổi global config.
+- Tự dispatch GitHub Actions CI.
+- Chạy paid concurrency pilot chưa có budget được duyệt.
+
+Không ghi đè hoặc gom vào commit các thay đổi có sẵn không thuộc task.
+Không tạo worktrees tràn lan.
+
+5. Release là một phần bắt buộc của bug fix
+
+Sau khi patch đạt verification và review cần thiết:
+- Hoàn tất release workflow của UKit.
+- Version bump.
+- Push/tag.
+- Publish npm.
+- Cài package đã phát hành vào consumer environment độc lập.
+- Kiểm tra lại hành vi sửa lỗi trên package npm.
+- Báo version, kết quả verification và các giới hạn còn lại.
+
+Tôi đã cho phép release npm cho các bug fix trong phạm vi này.
+Không dừng ở commit, GitHub release hoặc “ready to publish”.
+Không tự update/restart BAGuide hiện tại để kiểm tra bản mới.
+
+Nếu bị chặn bởi quyền truy cập hoặc một blocker thực sự,
+ghi rõ bước đã hoàn tất và bước chưa hoàn tất; không báo “xong”.
+
+Bắt đầu bằng việc bảo toàn evidence và tái hiện Completion Gate
+false-block, sửa sạch nguyên nhân, sau đó tiếp tục audit concurrency.

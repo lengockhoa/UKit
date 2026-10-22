@@ -440,6 +440,17 @@ entries:
     validation: [manual]
     archive_policy: owner-decides
     notes: bounded investigation evidence; extension transition remains OPEN
+  - id: docs-analysis-agent-concurrency-optimization
+    path: docs/analysis/UKIT_AGENT_CONCURRENCY_OPTIMIZATION.md
+    class: canonical
+    audience: [owner, maintainer]
+    owner: runtime
+    source_of_truth: docs/analysis/UKIT_AGENT_CONCURRENCY_OPTIMIZATION.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: replace-with-snapshot
+    notes: Phase A read-only concurrency audit; provisional metrics labelled, pilot not run
   - id: docs-analysis-subagent-cost-audit
     path: docs/analysis/SUBAGENT-COST-AUDIT.md
     class: archive

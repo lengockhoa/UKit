@@ -1,0 +1,516 @@
+# UKit — Evidence-Based Agent Concurrency Audit & Throughput Optimization
+
+## 0. Mục tiêu và nguồn đề xuất
+
+Tôi muốn UKit điều tra liệu giới hạn active agents hiện tại có đang làm giảm throughput thực tế của các workflow dài trên OMP và Claude Code hay không, rồi đề xuất và kiểm chứng phương án cải thiện phù hợp.
+
+Bối cảnh thực tế:
+- BAGuide đang có một execution session kéo dài hơn 65 giờ.
+- Session xử lý nhiều hàng đợi công việc, implementation, review, tests và documentation.
+- Công việc vẫn có tiến triển tốt, nhưng có nghi vấn số active agents thấp đang khiến các task độc lập phải chờ.
+- Agent/advisor trực tiếp làm việc trong BAGuide và sử dụng UKit đã đưa ra đề xuất nghiên cứu tăng concurrency. Đây là nguồn quan sát thực tế cần được đối chiếu nghiêm túc.
+- Không phủ nhận quan sát của agent thực tế chỉ vì thiết kế UKit trên giấy nói rằng scheduler đã hỗ trợ concurrency. Ngược lại, không coi mọi suy luận từ quan sát đó là root cause đã được chứng minh.
+
+Cần giữ đầy đủ các ý tưởng từ đề xuất advisor:
+1. Audit concurrency thực tế và quyền kiểm soát giữa UKit/host.
+2. So sánh các mức tương đương 2, 4, 6 child workers.
+3. Nghiên cứu adaptive concurrency theo runnable tasks, dependencies,
+   file ownership, reviewer demand và resource/provider pressure.
+4. Xem xét cấu hình khoảng 4 workers ngoài main:
+   2 implementation + 1 independent reviewer + 1 scout/test/docs linh hoạt.
+5. Đo verified throughput, thời gian, token, cost, rework và contention.
+6. Bảo vệ session BAGuide hiện tại, compatibility và safety gates.
+7. Ưu tiên configuration change; chỉ patch code khi có evidence cần thiết.
+
+Mục tiêu không phải spawn càng nhiều agents càng tốt.
+Mục tiêu là hoàn thành nhiều verified tasks hơn với thời gian, chi phí,
+rủi ro và tài nguyên hợp lý.
+
+Không mặc định 4 hoặc 6 workers sẽ tốt hơn baseline.
+Không bắt đầu bằng một refactor kiến trúc lớn.
+
+## 1. Phạm vi thực hiện và quyền hạn
+
+Thực hiện theo các giai đoạn có điều kiện.
+
+### Giai đoạn A — Read-only cross-check ngay
+
+Được thực hiện ngay:
+- Đọc canonical UKit source và project-local installation liên quan.
+- Đọc cấu hình host/runtime có liên quan.
+- Đối chiếu logs, telemetry, task queues và agent lifecycle đã tồn tại.
+- Thực hiện các kiểm tra read-only có giới hạn.
+- Tạo báo cáo audit trong canonical UKit repo theo convention của repo.
+
+Đối với BAGuide đang chạy:
+- Chỉ quan sát read-only với tải thấp.
+- Không sửa source, config, runtime state, queues, ledger hoặc ownership.
+- Không restart, resume, cancel hoặc điều khiển agents của session.
+- Không attach debugger gây pause hoặc thay đổi hành vi.
+- Không deploy/restart production.
+- Không chạy lại backlog để lấy benchmark.
+- Không yêu cầu restart session chỉ để phục vụ audit.
+
+Giới hạn độ lớn và khoảng thời gian log scan; ưu tiên dữ liệu gần đây
+và các đoạn đại diện. Không quét vô hạn toàn bộ lịch sử 65+ giờ.
+
+### Giai đoạn B — Controlled pilot
+
+Chỉ chạy pilot sau khi đã xác định:
+- Cơ chế điều chỉnh được host hỗ trợ.
+- Môi trường thử độc lập, không tác động session BAGuide.
+- Workload, acceptance criteria và cách đo.
+- Giới hạn thời gian, token, chi phí và số lần chạy.
+- Stop conditions và rollback.
+- Budget đã được owner phê duyệt cho pilot này.
+
+Nếu chưa có budget được duyệt:
+Hoàn tất Giai đoạn A, chuẩn bị kế hoạch pilot cụ thể để owner duyệt.
+Không tự chạy paid agent benchmark hoặc dò quota hàng loạt.
+Không hỏi lại quyền làm các bước read-only đã được cho phép.
+
+### Giai đoạn C — Implementation và release nếu cần
+
+Chỉ triển khai thay đổi UKit code sau khi owner duyệt phạm vi dựa trên
+audit/reproduction/verification plan cụ thể.
+
+Không coi yêu cầu nghiên cứu adaptive concurrency là lệnh xây scheduler mới.
+
+Nếu được duyệt triển khai, phải hoàn thành tới npm release dùng được,
+không dừng ở code, commit, tag hoặc GitHub release.
+
+## 2. Xác minh nguồn evidence và runtime provenance
+
+Phân biệt rõ các nguồn:
+- Quan sát của agent/advisor thực tế sử dụng UKit.
+- Canonical UKit source.
+- Project-local UKit installation.
+- Host OMP hoặc Claude Code runtime.
+- Live/session logs và telemetry.
+- Replay, simulation hoặc test harness.
+
+Với mỗi kết luận quan trọng, ghi:
+- Nguồn, file/config key hoặc log reference.
+- Version/commit nếu xác định được.
+- Thời điểm hoặc session liên quan.
+- Đây là measured fact, inference, estimate hay unknown.
+
+Không tự giả định canonical source, npm version, local installation
+và runtime đang chạy là cùng một phiên bản.
+
+Nếu project-local installation lệch canonical/npm:
+- Ghi rõ độ lệch và ảnh hưởng có thể có.
+- Không tự update phiên BAGuide đang hoạt động.
+
+Nếu cần thêm thông tin từ agent BAGuide:
+- Tận dụng evidence hiện có trước.
+- Sau đó đưa một prompt ngắn để owner chuyển cho agent thực tế,
+  hỏi đúng các dữ liệu còn thiếu.
+- Không yêu cầu agent dừng công việc hoặc thay đổi session để trả lời.
+
+Không cần chờ đủ mọi nguồn mới hoàn thành được phần audit có bằng chứng.
+
+## 3. Audit concurrency hiện tại
+
+Xác minh riêng cho OMP và Claude Code:
+
+1. Configured concurrency limit là bao nhiêu?
+2. Effective limit thực sự áp dụng là bao nhiêu?
+3. Observed peak active workers là bao nhiêu?
+4. Số workers active ở thời điểm quan sát là bao nhiêu?
+5. Có bao nhiêu tasks thực sự runnable nhưng đang chờ?
+6. UKit hay host kiểm soát từng giới hạn?
+7. Có giới hạn theo session, project, process, account hoặc provider không?
+8. Main orchestrator có tính vào limit không?
+9. Reviewer/scout/coding/test/docs có dùng chung pool không?
+10. Nested agents có dùng cùng pool hay chịu limit riêng?
+11. Worker chờ tool/provider/user có còn chiếm slot không?
+12. Lifecycle completion/cancellation/failure có giải phóng slot đúng không?
+13. Có stale slots, orphaned workers hoặc leaked ownership không?
+14. Có cap từ configuration, prompt policy hoặc dispatch implementation không?
+15. Concurrency có bị giới hạn bởi chính main dispatch tuần tự không?
+
+Không suy ra max concurrency từ việc chỉ nhìn thấy hai active agents.
+Không suy ra runnable queue chỉ từ số task pending.
+
+Đối chiếu đường đi:
+task eligibility → dispatch → host acceptance → active execution
+→ completion/failure/cancellation → slot/ownership release.
+
+Phân biệt task:
+- Chờ dependency.
+- Chờ file ownership.
+- Chờ review/verification.
+- Chờ provider/tool/resource.
+- Đủ điều kiện nhưng chờ agent slot.
+- Đủ điều kiện, còn slot nhưng chưa được dispatch.
+
+## 4. Bottleneck analysis
+
+Điều tra các bottleneck có evidence:
+- Thiếu worker slots.
+- Main orchestration/dispatch tuần tự.
+- Dependency critical path.
+- Shared-file ownership hoặc merge/integration contention.
+- Reviewer backlog.
+- Test queue và tài nguyên dùng chung.
+- Provider quota/rate limit hoặc latency.
+- Memory/CPU pressure.
+- Shell/tool concurrency limits.
+- Database locks.
+- Context compaction và context reconstruction.
+- Repeated verification hoặc review loops.
+- Agent lifecycle/slot leaks.
+
+Ưu tiên trả lời câu hỏi:
+“Có các task độc lập, đủ điều kiện thực thi đang chờ chỉ vì hết slots không?”
+
+Nếu có:
+- Chỉ ra ví dụ và thời gian chờ quan sát được.
+- Ước lượng cơ hội tăng throughput, ghi rõ giả định.
+
+Nếu không:
+- Nêu bottleneck thực tế.
+- Không đề xuất tăng workers như một giải pháp mặc định.
+
+Không khẳng định tăng concurrency sẽ giúp rút ngắn toàn bộ session
+nếu phần lớn thời gian nằm trên critical path không thể chạy song song.
+
+## 5. Định nghĩa benchmark và verified task
+
+Verified task là một đơn vị công việc:
+- Có scope và acceptance criteria được chốt trước benchmark.
+- Hoàn tất implementation/research/docs theo yêu cầu.
+- Hoàn tất review và verification bắt buộc.
+- Được main orchestrator accept.
+- Không còn rework bắt buộc để đạt acceptance.
+
+Không dùng số agents spawned, số commits hoặc số task tự chia nhỏ
+làm đại diện cho throughput.
+
+Giữ cùng task decomposition và acceptance requirements giữa các lần chạy.
+Không làm đẹp kết quả bằng cách chia task nhỏ hơn ở mức concurrency cao.
+
+Tính chi phí của toàn bộ workflow:
+- Main orchestrator.
+- Workers.
+- Reviewers.
+- Retries.
+- Failed attempts.
+- Rework và re-review.
+- Compaction/reconstruction nếu có dữ liệu.
+
+Phân biệt:
+- Dispatch waiting time.
+- Agent execution time.
+- Tool/provider waiting time.
+- Review waiting time.
+- Verification/integration time.
+- End-to-end completion time.
+
+## 6. Controlled concurrency pilot
+
+Baseline là concurrency thực tế đã xác minh của từng host.
+
+Các mức 2, 4, 6 được hiểu là số child workers đồng thời,
+không tính main orchestrator.
+
+Nếu host tính main vào limit hoặc có pool semantics khác:
+- Ghi rõ cách quy đổi.
+- Chỉ thử những mức được host hỗ trợ.
+- Không sửa host runtime để ép mức concurrency.
+
+Trình tự:
+1. Chọn workload nhỏ đại diện cho bottleneck quan sát được.
+2. Đo baseline.
+3. Thử 4 workers nếu khác baseline và phù hợp khả năng host.
+4. Chỉ thử 6 khi mức 4 có lợi và chưa xuất hiện bottleneck mới.
+5. Nếu baseline thực tế không phải 2, giải thích cách chọn comparisons;
+   không tự đổi baseline thành 2.
+
+Các nhóm workload cần đánh giá coverage:
+1. Independent implementation tasks.
+2. Coding + independent review.
+3. Research/scout + implementation.
+4. Shared-file dependent tasks.
+5. Test-heavy workflows.
+6. Long-run workflows có context compaction.
+
+Không bắt buộc chạy toàn bộ ma trận:
+6 workload groups × 3 concurrency levels × 2 hosts ngay vòng đầu.
+
+Dùng coverage matrix để ghi:
+measured / replayed / simulated / not run / not applicable.
+
+Giữ tương đương:
+- Input snapshot và workload.
+- Task decomposition.
+- Models và reasoning effort.
+- Acceptance criteria.
+- Review independence.
+- Tool permissions.
+- Cache conditions hoặc ghi rõ khác biệt.
+- Resource environment.
+
+Giới hạn số lần chạy từ trước.
+Ghi rõ số mẫu, nhiễu và độ bất định.
+Không kết luận chắc chắn từ một lần chạy ngắn.
+Không chạy benchmark 65 giờ chỉ để mô phỏng session hiện tại.
+
+## 7. Metrics bắt buộc đánh giá
+
+Thu thập khi nguồn dữ liệu cho phép:
+- Verified tasks/hour.
+- End-to-end wall-clock time per verified task.
+- Total tokens per verified task.
+- Total cost per verified task.
+- Agent utilization.
+- Runnable queue waiting time.
+- Context compaction overhead.
+- Rework/re-review rate.
+- Concurrent file conflicts.
+- Duplicate/redundant test runs.
+- Tool errors và retries.
+- Provider throttling.
+- Memory/CPU pressure.
+
+Không có dữ liệu thì ghi unavailable.
+Ước tính thì ghi estimated, công thức và giả định.
+Không bịa cost, utilization, throttling hoặc resource pressure.
+
+Không dùng replay/simulation để tuyên bố live host performance.
+Không suy ra chi phí từ token nếu thiếu pricing/accounting phù hợp.
+
+Trước pilot, đề xuất decision criteria rõ ràng:
+- Mức cải thiện throughput đáng kể.
+- Cost/token increase chấp nhận được.
+- Quality/rework/conflict limits.
+- Resource pressure limits.
+- Conditions để dừng hoặc quay về baseline.
+
+Owner duyệt budget và criteria trước khi thực hiện pilot.
+
+## 8. Suggested allocation: khoảng 4 workers
+
+Đánh giá giả thuyết:
+- 2 implementation workers.
+- 1 independent reviewer.
+- 1 scout/testing/documentation worker linh hoạt.
+- Main orchestrator ở ngoài 4 worker slots, nếu host hỗ trợ.
+
+Không cố định role khi không cần.
+Không giữ một slot rảnh chỉ để đúng sơ đồ.
+Không tăng tổng cap ngoài ý muốn khi cấp reviewer capacity.
+
+Review independence phải dựa trên người thực hiện task:
+worker không được tự review phần mình vừa implement nếu workflow
+yêu cầu independent review.
+
+Main vẫn chịu trách nhiệm:
+- Task decomposition.
+- Dependency resolution.
+- Ownership.
+- Dispatch.
+- Safety.
+- Integration.
+- Final acceptance.
+
+Phân biệt worker slots với số subprocess/test processes:
+4 workers không có nghĩa là được chạy vô hạn test runners.
+
+## 9. Adaptive concurrency — chỉ nghiên cứu khi cần
+
+Ưu tiên cấu hình tĩnh per-project được host hỗ trợ trước.
+
+Chỉ đề xuất adaptive scheduler khi evidence cho thấy:
+- Bottleneck thay đổi theo workload.
+- Cấu hình tĩnh không đủ.
+- Lợi ích dự kiến tương xứng với độ phức tạp và regression risk.
+
+Các tín hiệu có thể dùng:
+- Runnable task count.
+- Dependency graph.
+- File ownership.
+- Reviewer backlog.
+- Tool/test resource pressure.
+- Provider throttling.
+- Conflict/rework/verification thrashing.
+- Available budget.
+
+Hành vi mong muốn:
+- Ít runnable tasks → giảm dispatch.
+- Nhiều tasks độc lập → có thể tăng workers trong hard cap.
+- Tasks bị chặn shared files/dependencies → không tăng vô ích.
+- Thiếu reviewer → điều chỉnh allocation trong cap.
+- Test contention/provider throttling → giảm dispatch tương ứng.
+- Conflict hoặc rework tăng → quay về mức an toàn.
+
+Nếu đề xuất adaptive, phải có:
+- Hard cap theo host và budget.
+- Observation window.
+- Cooldown/hysteresis chống tăng giảm liên tục.
+- Safe default.
+- Bounded retries.
+- Explainable decision logs.
+- Cách disable/rollback.
+- Quy tắc xử lý stale/lost workers.
+- Ownership release sau completion/cancel/failure.
+
+Giảm concurrency bằng cách hạn chế dispatch mới.
+Không tự hủy workers đang làm chỉ để đạt target thấp hơn.
+
+Không thêm scheduler cạnh tranh với scheduler host nếu host đã đủ khả năng.
+Không dùng concurrency để vượt safety/completion gates.
+
+## 10. Dependency và file ownership safeguards
+
+Không cho hai coding workers đồng thời sửa shared files nếu chưa có
+cơ chế phối hợp được chứng minh an toàn.
+
+Cần xét cả tài nguyên dùng chung:
+- Lockfiles.
+- Generated files.
+- Build output.
+- Test fixtures.
+- Database/test database.
+- Ports.
+- Integration branch/workspace state.
+
+Không tạo worktrees tràn lan chỉ để tăng agents.
+Ưu tiên convention hiện có và canonical repo.
+Chỉ đề xuất isolation khi cần, có lifecycle và cleanup rõ ràng.
+
+Không dùng blanket lock toàn repo nếu điều đó vô tình tuần tự hóa
+mọi task độc lập; cần xác minh granularity phù hợp từ evidence.
+
+Không chỉnh ledger, giả receipts hoặc đổi acceptance criteria để
+làm benchmark PASS.
+
+## 11. Compatibility và các ràng buộc giữ nguyên
+
+- OMP và Claude Code compatibility.
+- Windows/macOS/Linux support.
+- GitHub Actions CI manual-only.
+- Không tự dispatch CI.
+- Không auto retry CI.
+- Không restart/chỉnh session BAGuide đang chạy.
+- Không deploy/restart BAGuide production.
+- Không bật unsafe eval.
+- Không nới completion gates.
+- Không tăng global defaults ngoài ý muốn.
+- Ưu tiên cấu hình per-project.
+- Không tăng token budget subagents chỉ vì tăng concurrency.
+
+Giữ context nhỏ theo scope.
+Routine tasks và subagents cần giữ input prompt dưới 100.000 tokens;
+chỉ main orchestrator ở task phức tạp/critical mới có thể cần vượt mức đó.
+Không chia task quá vụn đến mức coordination overhead làm giảm chất lượng.
+
+Không tuyên bố cross-platform PASS nếu chưa chạy trên OS tương ứng.
+Không tuyên bố live OMP/Claude Code PASS chỉ từ classifier replay
+hoặc unit tests.
+
+Nếu host không hỗ trợ thay đổi concurrency an toàn giữa session:
+- Ghi rõ giới hạn.
+- Đề xuất áp dụng từ session kế tiếp.
+- Không workaround bằng cách sửa runtime đang chạy.
+
+## 12. Nếu phát hiện lỗi UKit
+
+Nếu phát hiện scheduler/lifecycle/dispatch bug:
+- Tách bug khỏi optimization proposal.
+- Đưa reproduction tối thiểu.
+- Xác định root cause bằng evidence.
+- Đề xuất patch nhỏ ở đúng component.
+- Nêu regression tests tương ứng.
+- Nêu tác động OMP/Claude Code và các OS.
+- Không mở rộng thành refactor lớn ngoài phạm vi.
+
+Ví dụ cần phân biệt:
+- Configured cap thấp nhưng hoạt động đúng.
+- Host có hard limit.
+- UKit không dispatch dù còn slots và runnable work.
+- Slots không được release.
+- Ownership bị giữ sau failure.
+- Main vô tình serialize tasks độc lập.
+- Thiếu telemetry khiến chưa thể xác định nguyên nhân.
+
+Không sửa code chỉ để tạo cảm giác đã có tiến triển.
+
+## 13. Deliverable
+
+Tạo:
+UKIT_AGENT_CONCURRENCY_OPTIMIZATION.md
+
+Đặt tại vị trí phù hợp convention tài liệu của canonical UKit repo,
+nêu rõ đường dẫn trong kết quả.
+
+Báo cáo gồm:
+1. Executive finding: có evidence cần tăng concurrency hay chưa.
+2. Quan sát/đề xuất của agent advisor thực tế và kết quả đối chiếu.
+3. Version/runtime provenance.
+4. Configured/effective/observed concurrency của từng host.
+5. Task queue, dispatch và lifecycle analysis.
+6. Bottleneck analysis và critical path.
+7. Benchmark baseline/2/4/6:
+   measured results nếu đã được duyệt chạy;
+   nếu chưa, ghi not run và đưa bounded pilot plan.
+8. Throughput/token/cost/quality trade-offs.
+9. Đánh giá allocation 2 coding + 1 reviewer + 1 flexible.
+10. Adaptive proposal nếu evidence đủ; nếu chưa, ghi deferred.
+11. Dependency/file/resource ownership safeguards.
+12. OMP/Claude Code và OS verification matrix.
+13. Safe default và rollback.
+14. Recommended per-project configuration cho BAGuide.
+15. Áp dụng được khi nào: session hiện tại hay session kế tiếp.
+16. Minimal implementation plan nếu cần patch.
+17. npm release requirements nếu thay đổi code.
+18. Unknowns, limitations và dữ liệu cần bổ sung.
+
+Mọi recommendation về config phải dùng đúng key/path/cơ chế đã xác minh.
+Không tự tạo config key hoặc lệnh chưa tồn tại.
+Nếu chưa có cơ chế cấu hình, ghi rõ đó là proposed implementation.
+
+## 14. Completion và npm release
+
+Phân biệt rõ hoàn tất audit với hoàn tất implementation.
+
+Nếu chỉ cần configuration change:
+- Đưa cấu hình chính xác, phạm vi hiệu lực, verification và rollback.
+- Không tự áp dụng vào session BAGuide đang chạy.
+- Không bump version chỉ để có release.
+
+Nếu cần UKit code change:
+- Trong lượt audit, đưa reproduction + patch scope + verification plan
+  để owner duyệt.
+- Sau khi owner duyệt triển khai, phải hoàn thành:
+  implementation → regression → cross-check → version bump
+  → push/tag → npm publish → xác minh cài từ npm
+  → kiểm tra hành vi liên quan trên package đã phát hành.
+- Tuân thủ release workflow hiện có.
+- Không coi source commit hoặc GitHub release là deliverable dùng được.
+- Với tôi, code fix chỉ hoàn tất khi bản npm đã sẵn sàng để người dùng dùng.
+- Nếu release bị chặn, ghi đúng blocker và trạng thái chưa hoàn tất;
+  không báo “xong”.
+
+Không publish npm trong giai đoạn audit này.
+
+## 15. Final response
+
+Kết quả trả lời cần chốt:
+- Hiện giới hạn thật là bao nhiêu, ai quản lý?
+- Có runnable tasks bị chặn vì hết slots không?
+- Bottleneck chính là gì?
+- Đề xuất advisor được xác nhận, bác bỏ hoặc chưa đủ evidence ở đâu?
+- Có nên thử tăng lên 4 workers không, vì sao?
+- Có cơ sở thử 6 workers chưa?
+- Chỉ cần config hay cần patch UKit?
+- Có cần adaptive scheduler thật không?
+- Áp dụng an toàn từ session nào?
+- Phần nào measured, phần nào estimated, phần nào chưa chạy?
+- Bước tiếp theo cụ thể và nội dung owner cần duyệt, nếu có.
+
+Không dừng ở một kế hoạch chung khi các bước audit read-only còn làm được.
+Không tự mở rộng sang benchmark tốn quota hoặc sửa runtime hiện tại.
+
+START READ-ONLY CONCURRENCY CROSS-CHECK NOW.
