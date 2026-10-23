@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.67 - 2026-10-23
+
+- Fix: a wait/monitor/hold-only request ("keep waiting on the verifier job, read output to the footer, do not edit while the candidate is frozen") is now classified verification-only (`READ_ONLY`, `verification-evidence`) instead of the `CODE_IMPLEMENTATION` default that demanded `write-evidence` and forced an Edit/Write. A wait that also carries a real order ("wait, then fix src/app.js") stays an implementation. Vietnamese "rồi" now splits clauses for this check. Both classifier copies (`src/core/executionContracts.js`, installed `route-resolver.mjs`) changed together; regression in `tests/hooks/gateIntentClassification.test.js`.
+- Test-only: `hookProcessTree` escapee regression budget no longer races a cold Node start under full-suite load.
+
 ## 3.4.66 - 2026-10-23
 
 **Handoff hardening: scope-frozen runs, completed-only ARCHIVE, bounded repair, isolated verification.**

@@ -1,13 +1,14 @@
 # STATUS
 ## Freshness
-- Last meaningful update: 2026-10-22
+- Last meaningful update: 2026-10-23
 - Updated by: v3.4.65 RELEASED_AND_CONSUMER_VERIFIED (5a0a1d6d/tag/GitHub/npm parity; fresh registry consumer five classifier copies + Stop reconciliation PASS). Original gate prompt: “đối chiếu” compare mistaken for “đổi” change; narrow fix, no scope/gate weakening or ledger reset. [Single pair result](analysis/concurrency-pilot/RESULT.md): cap2 COMPLETE4/4,peak2,24m19s; cap4 INCOMPLETE2/4,peak4,17m29s. Both12/12 final usage, overshoot0; all24 owned groups gone. No four-worker adoption/default change. Pair consumed; never restart. [Checkpoint](analysis/concurrency-pilot/CHECKPOINT.json). Owner bytes preserved; no global/BAGuide changes.
 - Status confidence: high for offline source integration; commit 76e284b4 contains all 108 scoped paths including critical runtime/scaffolds. Independent clean clone: 54 files, 1,210 passed / 2 skipped, exit 0; packed imports/install across Claude/Codex/omp PASS; 292 mirror targets clean; 3,300,147 packed bytes. [Exact inventory + evidence + limits](analysis/COMPLETION-TASK-OWNERSHIP.md). READY_FOR_SINGLE_OMP_LIVE_SMOKE only; live OMP correctness/worker attribution UNVERIFIED; no publication.
 - Stale after: 72h
-## Current release — v3.4.66 (2026-10-23, in progress until npm + consumer parity verified)
-- Handoff hardening (no redesign): scope queue/Cycle continuity across plans, pause without completion, uppercase `ARCHIVE/` lossless writer, bounded repair/Recovery exception, isolated `yarn test:handoff` lane wired into `verify-release`. Details: `docs/analysis/HANDOFF-HARDENING.md`, CHANGELOG 3.4.66.
-- Evidence: isolated lane 198/198; bare `yarn test` 653 files / 9895 passed; `node scripts/release/verify-release.mjs` native exit 0 (second run; first failed on a load-timing `hookProcessTree` fixture budget, fixed test-only). Limits: contract/fixture evidence, not live-host; Linux/Windows not run.
-- Pending: commit/tag/push, GitHub Release, npm publish, parity, registry consumer verification.
+## Current release — v3.4.67 (2026-10-23, in progress until npm parity + consumer verified)
+- 3.4.66 (released, parity confirmed): hardening of scope continuity, pause, `ARCHIVE/`, Recovery exception, isolated `test:handoff` lane. 3.4.67 patch: wait/monitor/hold-only prompts are verification-only (reproduced on 3.4.66: classified CODE_IMPLEMENTATION → demanded write-evidence); test-only hookProcessTree budget fix.
+- Verified on the 3.4.66 npm package (macOS, Node 22, Claude Code 2.1.292): real 3.4.65→3.4.66 update on a fresh fixture, seed hashes unchanged, runtime refreshed; live Claude Code create×3 (A canonical, B/C queued, none overwritten) and ONE `handoff-fullstack` finished A→B→C, 15/15 tests, each reviewed by a different model, archived to `ARCHIVE/cycle-01..03` (committed uppercase), re-invocation did not reimplement (HEAD/src unchanged).
+- Observed friction (not fixed): Plan C's first create was refused by a Bash-heredoc hook and needed a Write-only retry; landing was refused twice (scope, in-repo worktree) before succeeding; task IDs restart per cycle so a stale claim blocked the next plan until manually released; fullstack left `handoff/task-*` branches. Not claimed as defects without reproduction in isolation.
+- NOT verified: omp live lifecycle, Codex live, session resume across a real interruption, Windows/Linux. Lowercase task stamp on case-sensitive FS: static finding only (see HANDOFF-HARDENING.md).
 ## Archive pointer
 Rotated 2026-10-22 verbatim: OMP stall capture, v3.4.50 release notes -> `docs/archive/status/STATUS-2026-10-22-v3.4.50-tail.md`.
 Historical body archived verbatim at `docs/archive/status/STATUS-2026-09-19.md` and `docs/archive/status/STATUS-2026-10-04-v3.4.13.md` (frozen history); sections below are live state.

@@ -64,3 +64,24 @@ describe('P0 real implementation orders stay gated', () => {
     for (const c of both('Fix src/a.js then git push origin main')) expect(c.taskKind).toBe('MIXED');
   });
 });
+
+describe('wait/hold-only requests order no change', () => {
+  it.each([
+    ['Vietnamese wait + freeze', 'Tiếp tục chờ đúng job b16fp5buj, không chạy trùng. Đọc output tới footer, phân biệt exit wrapper và exit runner. Giữ candidate đóng băng, không sửa thêm trong lúc verify.'],
+    ['English wait', 'Keep waiting on the single yarn test job. Read the output to the footer and report the exit status.'],
+    ['monitor', 'Monitor the release verifier until it finishes, then report its exit code.'],
+  ])('%s is verification-only, not a write order', (_n, p) => {
+    for (const c of both(p)) {
+      expect(c.taskKind).toBe('READ_ONLY');
+      expect(applyTaskSemantics({ completionEvidence: ['write-evidence', 'verification-evidence'] }, c).completionEvidence)
+        .toEqual(['verification-evidence']);
+    }
+  });
+  it.each([
+    'Wait for the build, then fix the failing test.',
+    'Chờ verifier xong rồi sửa lỗi trong src/app.js.',
+    'Keep waiting and then update the changelog.',
+  ])('a wait that carries a real order stays an implementation: %s', (p) => {
+    for (const c of both(p)) expect(c.taskKind).not.toBe('READ_ONLY');
+  });
+});

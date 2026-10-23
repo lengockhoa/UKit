@@ -59,3 +59,8 @@ Protected initial changes: `.omp/config.yml` (owner compaction threshold) and un
 - Scoped commit behavior (not merely prose): `tests/scripts/handoffScopedCommit.test.js` 1/1 verifies a real isolated Git index retains unrelated staged blob, staged+unstaged split and owner working files while only the run path enters HEAD.
 - Main archive r3 9/9 and independent rerun 9/9; ENOTDIR and partial-enumeration REDs proved before fixes. Cycle/task/INDEX symlink cases preserve targets. Remaining minor: lowercase task filename stamp on case-sensitive OS (pre-existing); no adversarial TOCTOU claim; native Linux/Windows unrun.
 - No required bare `yarn test`, release verifier, version bump, push, GitHub release or npm publish yet. This checkpoint is not completion.
+
+## Known minor — lowercase task stamp on case-sensitive filesystems (not reproduced)
+- Where: `archiveCycleSnapshot` in `resumable-run.mjs` (stamp loop): INDEX ids are upper-cased, and the loop opens `<dir>/<ID>.md`. A task file saved lowercase (`task-001.md`) is not found on a case-sensitive filesystem (typical Linux), the read error is swallowed by `continue`, and that archived task's `Status:` header keeps its pre-archive value.
+- Impact: cosmetic and bounded. The terminal status is still recorded in the immutable INDEX snapshot, the file is neither lost nor moved, and nothing is re-queued. Stale header text only.
+- Evidence level: static reading. Not reproduced: macOS is case-insensitive, so the file resolves; no Linux/Windows run. Pre-existing, not introduced by 3.4.66; no fix shipped.
