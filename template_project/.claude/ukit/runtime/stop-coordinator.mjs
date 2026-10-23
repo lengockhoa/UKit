@@ -797,7 +797,29 @@ function parseRunCursor(text) {
     next: field('Next'),
     exitPredicate: field('ExitPredicate'),
     goalScope: field('GoalScope').toLowerCase(),
+    scopeQueue: field('ScopeQueue'),
+    cycle: field('Cycle'),
   };
+}
+
+// Additive optional RUN field `Cycle:` (e.g. `cycle-02` or `02`) pins the archived cycle this
+// run owns. Blank → null (legacy: every archived cycle counts). Normalised to `cycle-NN`.
+function parseRunCycle(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  const m = raw.match(/^(?:cycle-)?(\d+)$/i);
+  return m ? `cycle-${m[1].padStart(2, '0')}` : `invalid:${raw}`;
+}
+
+// Frozen queue membership (optional RUN field `ScopeQueue:`). Comma-separated blueprint slugs
+// the run agreed to consume. Absent/blank → null (legacy: every queued blueprint counts).
+// `none` → empty set (nothing in scope). A blueprint queued later is NOT in the set and so
+// never extends this run's scope.
+export function parseScopeQueue(value) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return null;
+  if (/^none$/i.test(raw)) return new Set();
+  return new Set(raw.split(',').map((s) => s.trim()).filter(Boolean));
 }
 
 // ─── Goal backlog beyond the active cycle ──────────────────────────────────
@@ -807,7 +829,9 @@ function parseRunCursor(text) {
 // docs/AI_HANDOFF/queued/<slug>/ — excluding `QueueIntent: deliberate-future` ones (separate
 // backlog by contract) and blueprints already moved to archive/. Unreadable → null (unknown is
 // never "nothing left").
-export async function pendingQueuedBlueprints(runRoot) {
+// `scope` (optional Set from parseScopeQueue): when given, only the frozen slugs count, so a
+// blueprint queued after the run froze its scope never extends that run. null = legacy, all count.
+export async function pendingQueuedBlueprints(runRoot, scope = null) {
   const dir = path.join(runRoot, 'docs', 'AI_HANDOFF', 'queued');
   let entries;
   try {
@@ -818,6 +842,7 @@ export async function pendingQueuedBlueprints(runRoot) {
   const pending = [];
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
+    if (scope && !scope.has(entry.name)) continue;
     let header = '';
     try {
       header = await fs.readFile(path.join(dir, entry.name, 'HANDOFF.md'), 'utf8');
@@ -860,21 +885,23 @@ export function parseExitPredicate(expr) {
  * terminal-success status (`done` or `cancelled_superseded`). An unreadable or
  * taskless INDEX cannot prove all-done, so the term fails.
  */
-async function evalIndexAllDone(projectRoot, { goalScope = '' } = {}) {
+async function evalIndexAllDone(projectRoot, { goalScope = '', scopeQueue = '', cycleField = '' } = {}) {
   let text;
   try {
     text = await fs.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'INDEX.md'), 'utf8');
   } catch {
     return { pass: false, detail: 'INDEX.md unreadable' };
   }
-  const rows = String(text)
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => /^\|\s*TASK-/i.test(line));
-  if (rows.length === 0) return evalFinalizedCycles(projectRoot, goalScope);
+  const rows = indexTaskRows(text);
+  if (rows.length === 0) return evalFinalizedCycles(projectRoot, goalScope, scopeQueue, cycleField);
   const failing = [];
   for (const row of rows) {
-    const cells = row.split('|').map((c) => c.trim()).filter(Boolean);
+    if (!indexTaskRowIsWellFormed(row)) {
+      const shape = row.startsWith('|') ? 'malformed task row' : 'unsupported task row (missing outer leading pipe)';
+      failing.push(`${shape} (expected ${INDEX_TASK_COLUMNS} columns): ${row.slice(0, 60)}`);
+      continue;
+    }
+    const cells = indexTaskCells(row);
     const status = (cells[4] || '').toLowerCase();
     if (status !== 'done' && status !== 'cancelled_superseded') {
       failing.push(`${cells[0]}=${cells[4] || '?'}`);
@@ -886,12 +913,16 @@ async function evalIndexAllDone(projectRoot, { goalScope = '' } = {}) {
 }
 
 /** Task id → lower-cased status from the rows of an INDEX.md (or archive INDEX snapshot). */
+// Returns Map<id, status>, or null when any TASK row is not the 8-column writer shape: a
+// malformed snapshot proves nothing and must fail closed rather than shift Status onto
+// another column.
 function parseIndexStatuses(text) {
   const map = new Map();
   for (const line of String(text).split('\n')) {
     const row = line.trim();
     if (!/^\|\s*TASK-/i.test(row)) continue;
-    const cells = row.split('|').slice(1, -1).map((c) => c.trim()); // keep empty cells: columns must not shift
+    if (!indexTaskRowIsWellFormed(row)) return null;
+    const cells = indexTaskCells(row);
     map.set(String(cells[0]).toUpperCase(), String(cells[4] || '').toLowerCase());
   }
   return map;
@@ -904,26 +935,62 @@ function parseIndexStatuses(text) {
  * least one archived task exists, every archived task is terminal-success, and — for a run-all
  * goal — no consumable queued blueprint remains. No archive evidence → still unprovable (fail).
  */
-async function evalFinalizedCycles(projectRoot, goalScope) {
-  const base = path.join(projectRoot, 'docs', 'AI_HANDOFF', 'archive');
-  let cycles;
-  try {
-    cycles = (await fs.readdir(base, { withFileTypes: true })).filter((e) => e.isDirectory() && /^cycle-\d+$/.test(e.name));
-  } catch {
-    return { pass: false, detail: 'INDEX.md has no task rows' };
+async function evalFinalizedCycles(projectRoot, goalScope, scopeQueue = '', cycleField = '') {
+  const cycles = [];
+  const seen = new Set();
+  const assignedCycle = parseRunCycle(cycleField);
+  if (assignedCycle && assignedCycle.startsWith('invalid:')) {
+    return { pass: false, detail: `RUN Cycle field is not a cycle id: ${assignedCycle.slice(8)}` };
+  }
+  // Read legacy history without migrating it. Case-insensitive hosts alias both roots;
+  // realpath de-duplicates those aliases while Linux retains distinct histories.
+  for (const spelling of ['ARCHIVE', 'archive']) {
+    const base = path.join(projectRoot, 'docs', 'AI_HANDOFF', spelling);
+    try {
+      const real = await fs.realpath(base);
+      if (seen.has(real)) continue;
+      seen.add(real);
+      for (const entry of await fs.readdir(base, { withFileTypes: true })) {
+        if (entry.isDirectory() && /^cycle-\d+$/.test(entry.name)) {
+          // Explicit Cycle pins the run to its own archive; other histories are unrelated.
+          if (assignedCycle && entry.name.toLowerCase() !== assignedCycle) continue;
+          cycles.push({ name: entry.name, dir: path.join(base, entry.name) });
+        }
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') return { pass: false, detail: 'archive history unreadable' };
+    }
+  }
+  if (cycles.length === 0) {
+    return assignedCycle
+      ? { pass: false, detail: `assigned archive ${assignedCycle} not found` }
+      : { pass: false, detail: 'INDEX.md has no task rows' };
   }
   let total = 0;
   const failing = [];
   for (const cycle of cycles) {
     let files;
-    try { files = await fs.readdir(path.join(base, cycle.name)); } catch { continue; }
+    // A cycle was ENUMERATED above, so it is evidence we owe its obligations. Any readdir failure
+    // here — including ENOENT (the directory vanished after listing) — cannot prove them and must
+    // fail closed; silently skipping it would let an unrelated done cycle release this one.
+    try { files = await fs.readdir(path.join(cycle.dir)); } catch {
+      return { pass: false, detail: `archive cycle unreadable: ${cycle.name}` };
+    }
     // Authoritative status = the INDEX snapshot taken at archive time (resumable-run.mjs
     // archive-cycle). A task file's own `- Status:` header is executor-written and goes stale
     // (`ready`) once INDEX.md owns the lifecycle; it is only the fallback for legacy archives
     // that carry no snapshot. A snapshot row that is NOT terminal always wins (fail closed).
     let snapshot = null;
     if (files.includes('INDEX.md')) {
-      try { snapshot = parseIndexStatuses(await fs.readFile(path.join(base, cycle.name, 'INDEX.md'), 'utf8')); } catch { /* unreadable → header fallback */ }
+      // The snapshot was listed, so it exists as evidence. Any read failure — including ENOENT
+      // (vanished after listing) — or a malformed snapshot fails closed; only a snapshot that was
+      // never listed (the no-INDEX.md branch below) is the legacy header fallback.
+      let raw;
+      try { raw = await fs.readFile(path.join(cycle.dir, 'INDEX.md'), 'utf8'); } catch {
+        return { pass: false, detail: `archive INDEX snapshot unreadable: ${cycle.name}` };
+      }
+      snapshot = parseIndexStatuses(raw);
+      if (snapshot === null) return { pass: false, detail: `archive INDEX snapshot malformed: ${cycle.name}` };
     }
     for (const file of files.filter((f) => /^TASK-[\w.-]+\.md$/i.test(f))) {
       total += 1;
@@ -933,7 +1000,7 @@ async function evalFinalizedCycles(projectRoot, goalScope) {
       let status = snapshot ? (snapshot.get(id) || '') : '';
       if (!snapshot) {
         let body = '';
-        try { body = await fs.readFile(path.join(base, cycle.name, file), 'utf8'); } catch { /* unreadable → not proven */ }
+        try { body = await fs.readFile(path.join(cycle.dir, file), 'utf8'); } catch { /* unreadable → not proven */ }
         status = (body.match(/^-\s*Status:\s*`?([\w-]+)`?/im)?.[1] || '').toLowerCase();
       }
       if (status !== 'done' && status !== 'cancelled_superseded') {
@@ -944,7 +1011,7 @@ async function evalFinalizedCycles(projectRoot, goalScope) {
   if (total === 0) return { pass: false, detail: 'INDEX.md has no task rows' };
   if (failing.length > 0) return { pass: false, detail: `archived task not done: ${failing.join(', ')}` };
   if (String(goalScope).toLowerCase() === 'run-all') {
-    const remaining = await pendingQueuedBlueprints(projectRoot);
+    const remaining = await pendingQueuedBlueprints(projectRoot, parseScopeQueue(scopeQueue));
     if (!Array.isArray(remaining)) return { pass: false, detail: 'queued backlog unreadable' };
     if (remaining.length > 0) return { pass: false, detail: `queued blueprint(s) remain: ${remaining.join(', ')}` };
   }
@@ -1084,7 +1151,7 @@ async function evalVerifyPass(projectRoot) {
  * malformed (unsatisfiable). Advisory like the rest of the lane — a thrown
  * error becomes a failed term, never an exception.
  */
-async function evaluateExitPredicate(projectRoot, expr, { goalScope = '' } = {}) {
+async function evaluateExitPredicate(projectRoot, expr, { goalScope = '', scopeQueue = '', cycleField = '' } = {}) {
   const terms = parseExitPredicate(expr);
   if (!terms) {
     return { ok: false, terms: [{ term: String(expr || '').trim() || '(empty)', pass: false, detail: 'malformed predicate' }] };
@@ -1093,7 +1160,7 @@ async function evaluateExitPredicate(projectRoot, expr, { goalScope = '' } = {})
   for (const term of terms) {
     let r;
     try {
-      if (term === 'index:all-done') r = await evalIndexAllDone(projectRoot, { goalScope });
+      if (term === 'index:all-done') r = await evalIndexAllDone(projectRoot, { goalScope, scopeQueue, cycleField });
       else if (term === 'git:clean') r = evalGitClean(projectRoot);
       else if (term === 'agents:none-running') r = await evalAgentsNoneRunning(projectRoot);
       else if (term === 'verify:pass') r = await evalVerifyPass(projectRoot);
@@ -1235,19 +1302,31 @@ export function deriveGoalStatus({ runCursor = null, tasks = null, ledger = null
 // reconciled in, so the stall signature tracks goal progress, not just cursor
 // wording.
 
+// A task row is any line that starts with a TASK id, with or without the outer leading pipe.
+// The outer-less form is not a supported writer shape: it is still returned here so the
+// well-formedness check below rejects it clearly, instead of silently dropping the task.
 function indexTaskRows(text) {
   return String(text)
     .split('\n')
     .map((line) => line.trim())
-    .filter((line) => /^\|\s*TASK-/i.test(line));
+    .filter((line) => /^\|?\s*TASK-/i.test(line));
 }
 
 function indexTaskCells(row) {
-  return row.split('|').map((c) => c.trim()).filter(Boolean);
+  return row.split('|').slice(1, -1).map((c) => c.trim());
+}
+
+// The writer (INDEX.md header + resumable-run indexRows) emits exactly 8 positional columns.
+// Any other width means a dropped or extra delimiter, so every positional read after it
+// (Status especially) would be shifted onto the wrong column: such a row is malformed.
+const INDEX_TASK_COLUMNS = 8;
+function indexTaskRowIsWellFormed(row) {
+  return indexTaskCells(row).length === INDEX_TASK_COLUMNS;
 }
 
 function indexTasks(indexText) {
   return indexTaskRows(indexText).map((row) => {
+    if (!indexTaskRowIsWellFormed(row)) return { id: '', status: 'malformed' };
     const cells = indexTaskCells(row);
     return { id: cells[0] || '', status: (cells[4] || '').toLowerCase() };
   });
@@ -1414,7 +1493,7 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   } catch {
     return { kind: 'none' };
   }
-  const { command, goal, phase, cursor, next, exitPredicate, goalScope } = parseRunCursor(text);
+  const { command, goal, phase, cursor, next, exitPredicate, goalScope, scopeQueue, cycle: cycleField } = parseRunCursor(text);
   // Shared terminal predicate — tests/handoff/cycle21 greps this exact shape across
   // all four RUN.md consumers; keep `^(done|blocked)` as one expression.
   const terminal = String(phase).match(/^(done|blocked)\b/i)?.[1]?.toLowerCase() || '';
@@ -1426,6 +1505,27 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   // task index — the default `all(index:all-done)` applies so a run-all goal
   // cannot claim done over an unfinished backlog. No INDEX.md at all → the
   // legacy phase-only release (nothing in scope to prove).
+  // Session scope: a run owned by another session must not hijack an unrelated session. Decided
+  // before pause and before every `done` branch, so a non-owner session never receives the pause
+  // advisory. Only a positive "not fullstack" releases; unknown (null) keeps the block.
+  const transcriptOwner = gate.scope === 'session' ? await transcriptShowsHandoffRun(transcriptPath) : true;
+  if (gate.scope === 'session' && transcriptOwner === false) {
+    return { kind: 'none' };
+  }
+
+  // PAUSED run: never force continuation. Pause outranks every `done` branch below — the
+  // default-predicate early returns (empty/header-only INDEX → `none`) included — so a user-paused
+  // run is never reported as completed. Advisory, never `none`: no completion is minted here.
+  const pausedIntent = await loadHandoffIntentModule();
+  if (pausedIntent?.runCursorPaused?.(text) === true) {
+    return {
+      kind: 'advisory',
+      waitForApproval: true,
+      systemMessage: '[ukit-stop-coordinator] handoff run is PAUSED: stop allowed, nothing is resumed or forced. '
+        + 'Only an explicit user instruction (/ukit:handoff-fullstack or "continue") lifts the pause.',
+    };
+  }
+
   let effectivePredicate = exitPredicate;
   let predicateIsDefault = false;
   let openNextCycle = null;
@@ -1438,7 +1538,7 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
       // Header-only INDEX = this CYCLE is finalized, not necessarily the GOAL: a run-all goal
       // continues while consumable queued blueprints remain (or the backlog is unreadable).
       if (goalScope !== 'run-all') return { kind: 'none' };
-      const remaining = await pendingQueuedBlueprints(runRoot);
+      const remaining = await pendingQueuedBlueprints(runRoot, parseScopeQueue(scopeQueue));
       if (Array.isArray(remaining) && remaining.length === 0) return { kind: 'none' };
       openNextCycle = { remaining };
     } else {
@@ -1452,11 +1552,6 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   // must not be bounced into a stale run. Only a positive "scanned the whole
   // transcript, latest intent is not fullstack" releases; unknown (null) keeps
   // the block, so a real run is never released by a lost read.
-  const transcriptOwner = gate.scope === 'session' ? await transcriptShowsHandoffRun(transcriptPath) : true;
-  if (gate.scope === 'session' && transcriptOwner === false) {
-    return { kind: 'none' };
-  }
-
   if (terminal === 'done' && openNextCycle) {
     const names = openNextCycle.remaining;
     return {
@@ -1477,7 +1572,7 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
   if (terminal === 'done') {
     let predicate;
     try {
-      predicate = await evaluateExitPredicate(runRoot, effectivePredicate, { goalScope });
+      predicate = await evaluateExitPredicate(runRoot, effectivePredicate, { goalScope, scopeQueue, cycleField });
     } catch {
       return { kind: 'none' }; // advisory lane: evaluator failure never wedges a stop
     }
@@ -1528,17 +1623,6 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
     return { kind: 'none' };
   }
 
-  // PAUSED run: never force continuation.
-  const intentMod = await loadHandoffIntentModule();
-  if (intentMod?.runCursorPaused?.(text) === true) {
-    return {
-      kind: 'advisory',
-      waitForApproval: true,
-      systemMessage: '[ukit-stop-coordinator] handoff run is PAUSED: stop allowed, nothing is resumed or forced. '
-        + 'Only an explicit user instruction (/ukit:handoff-fullstack or "continue") lifts the pause.',
-    };
-  }
-
   // No-progress breaker inputs: the stall signature now carries the INDEX
   // ids+statuses hash, so an unchanged task snapshot accrues toward the cap even
   // when the cursor wording keeps moving — and reconciling a new task or moving
@@ -1573,7 +1657,7 @@ export async function evaluateHandoffCursor({ projectRoot, runRoot = projectRoot
     let predicateState = 'no ExitPredicate recorded';
     if (effectivePredicate) {
       try {
-        predicateState = formatPredicateState(await evaluateExitPredicate(runRoot, effectivePredicate, { goalScope }));
+        predicateState = formatPredicateState(await evaluateExitPredicate(runRoot, effectivePredicate, { goalScope, scopeQueue, cycleField }));
       } catch {
         predicateState = 'predicate evaluation failed';
       }

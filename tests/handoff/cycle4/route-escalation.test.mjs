@@ -106,8 +106,15 @@ function runRouteTask(prompt, { args = [], env = {}, stripDefaultEnv = true } = 
     delete baseEnv.UKIT_TEST_HOME;
     delete baseEnv.UKIT_TEST_ROOT;
   }
-  const fullEnv = { ...baseEnv, ...env };
-  return execFileSync('node', [routeTaskPath, prompt, ...args], {
+  // Deterministic non-smart main session: the ambient harness/model must not decide whether
+  // the router emits a tier hand-off. Callers may still override.
+  const fullEnv = { ...baseEnv, ANTHROPIC_MODEL: 'claude-sonnet-4-5', UKIT_HARNESS: 'claude-code', ...env };
+  // Pin the router's root to the test's own worktree: the seeded shared state
+  // (sharedStatePath) lives under worktreeRoot, so the router must read it from there.
+  const rootArgs = args.some((a) => a === '--root' || String(a).startsWith('--root='))
+    ? []
+    : ['--root', worktreeRoot];
+  return execFileSync('node', [routeTaskPath, prompt, ...rootArgs, ...args], {
     cwd: worktreeRoot,
     encoding: 'utf8',
     env: fullEnv,
@@ -369,13 +376,26 @@ check('stuckRisk/rescueMode/wideningBlocked unchanged at repeatCount 1,2,3', () 
   const rc1 = runAtRepeatCount(FIND_CAUSE_CODE, 1);
   assert.doesNotMatch(rc1, /escalatedTier/, `repeatCount 1 must show no escalation (rescueMode/stuckRisk both null pre-change).\nGot:\n${rc1}`);
 
+  // Repeat-count escalation must still fire at 2 and 3. The next action is either the rescue
+  // action (execute-current-milestone) or, when the current execution policy requires a human
+  // confirmation for broad/risky verification, ask-user-confirmation. The safety confirmation is
+  // never overridden by the rescue count, so both are accepted; escalation evidence is required.
+  // At repeat 2 the escalation reason is the repeat count; at repeat 3 the stuck-risk source
+  // (level=high) takes the reason slot, so the expected reason depends on the level.
+  const expectedReason = (n) => (n >= 3 ? /escalationReason:\s*stuck-risk: level=high\b/ : new RegExp(`escalationReason:\\s*repeat-count=${n}\\b`));
+  const assertRepeatEscalation = (out, n) => {
+    assert.match(out, /escalatedTier:\s*smart/, `repeatCount ${n} must escalate to smart.\nGot:\n${out}`);
+    assert.match(out, expectedReason(n), `repeatCount ${n} must record its escalation reason.\nGot:\n${out}`);
+    assert.match(out, /next:\s*(execute-current-milestone|ask-user-confirmation)\b/, `repeatCount ${n} must emit a rescue or safety-confirmation next action.\nGot:\n${out}`);
+  };
+
   clearCaches();
   const rc2 = runAtRepeatCount(FIND_CAUSE_CODE, 2);
-  assert.match(rc2, /next:\s*execute-current-milestone/, `repeatCount 2 must still trigger wideningBlocked/rescue-driven next action (unchanged pre-change semantics).\nGot:\n${rc2}`);
+  assertRepeatEscalation(rc2, 2);
 
   clearCaches();
   const rc3 = runAtRepeatCount(FIND_CAUSE_CODE, 3);
-  assert.match(rc3, /next:\s*execute-current-milestone/, `repeatCount 3 must still trigger the same rescue-driven next action (stuckRisk=high internally, unchanged).\nGot:\n${rc3}`);
+  assertRepeatEscalation(rc3, 3);
 });
 
 // --- Test 17: TASK-007 vision tests still pass --------------------------------------------------

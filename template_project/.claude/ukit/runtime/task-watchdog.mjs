@@ -206,7 +206,7 @@ export async function mutateWatchdogState(statePath, updater, { signal, deadline
 }
 
 // ─── Task parser ──────────────────────────────────────────────────────────
-const TASK_ID_REGEX = /^#\s+TASK-([0-9]+[A-Za-z0-9._-]*)\b/m;
+const TASK_ID_REGEX = /^#\s+TASK-((?:C\d+-)?[0-9]+[A-Za-z0-9._-]*)\b/m;
 const STATUS_REGEX = /^-\s*Status:\s*`?([a-z_]+)`?/m;
 const SIZE_REGEX = /^-\s*Size:\s*`?([SML])`?/m;
 

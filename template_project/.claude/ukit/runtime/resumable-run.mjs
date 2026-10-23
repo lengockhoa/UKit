@@ -1014,7 +1014,7 @@ export async function countActiveTaskClaims(projectRoot, { now = Date.now() } = 
 // --- Archive-time status snapshot ---------------------------------------------------
 // INDEX.md owns the task lifecycle; a task file's own `- Status:` header is executor-written
 // and goes stale (`ready`) once the task is archived. `archiveCycleSnapshot` persists the
-// verified terminal INDEX rows beside the archived task files (`archive/cycle-NN/INDEX.md`),
+// current INDEX rows beside the archived task files (`ARCHIVE/cycle-NN/INDEX.md`),
 // which is what the Stop predicate (stop-coordinator `evalFinalizedCycles`) reads. Idempotent,
 // crash-safe (run it BEFORE the INDEX reset; a retry after a partial archive just re-derives),
 // and fail-closed: a non-terminal live row is recorded as-is, never promoted.
@@ -1033,20 +1033,49 @@ function indexRows(text) {
 }
 
 /**
- * Snapshot the live INDEX rows of the tasks that belong to `archive/cycle-<NN>/` (task files
- * already moved there, or still in `tasks/` and about to move) and stamp each archived task
+ * Snapshot the live INDEX rows of tasks already moved into `ARCHIVE/cycle-<NN>/`
+ * (or an existing legacy lowercase cycle) and stamp each archived task
  * header with its terminal INDEX status. Returns `{ ok, cycle, snapshotted, stamped, unchanged }`.
  */
 export async function archiveCycleSnapshot(projectRoot, cycle) {
   const nn = String(cycle).padStart(2, '0');
   if (!/^\d{2,}$/.test(nn)) return { ok: false, reason: 'bad-cycle' };
   const ai = path.join(projectRoot, 'docs', 'AI_HANDOFF');
-  const dir = path.join(ai, 'archive', `cycle-${nn}`);
+  let dir = path.join(ai, 'ARCHIVE', `cycle-${nn}`);
+  // Recovery of an already-moved legacy cycle must not lose its task records on
+  // case-sensitive hosts. New cycles are created by F3 under ARCHIVE only.
+  try {
+    await fs.access(dir);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') return { ok: false, reason: 'archive-unreadable' };
+    const legacy = path.join(ai, 'archive', `cycle-${nn}`);
+    try { await fs.access(legacy); dir = legacy; } catch (legacyError) {
+      if (legacyError?.code !== 'ENOENT') return { ok: false, reason: 'legacy-archive-unreadable' };
+    }
+  }
+  // Archive writes must never follow a project record symlink into another workspace.
+  for (const target of [path.join(projectRoot, 'docs'), ai, path.dirname(dir), dir, path.join(dir, 'INDEX.md')]) {
+    try {
+      if ((await fs.lstat(target)).isSymbolicLink()) return { ok: false, reason: 'archive-symlink' };
+    } catch (error) {
+      if (error?.code !== 'ENOENT') return { ok: false, reason: 'archive-unreadable' };
+    }
+  }
   const snapPath = path.join(dir, 'INDEX.md');
   let live = new Map();
   try { live = indexRows(await fs.readFile(path.join(ai, 'INDEX.md'), 'utf8')); } catch { /* header-only / missing → rely on prior snapshot */ }
   let prior = new Map();
-  try { prior = indexRows(await fs.readFile(snapPath, 'utf8')); } catch { /* first run */ }
+  try {
+    const priorText = await fs.readFile(snapPath, 'utf8');
+    const taskRows = priorText.split('\n').map((line) => line.trim()).filter((line) => /^\|\s*TASK-/i.test(line));
+    if (taskRows.length === 0 || taskRows.some((row) => !row.endsWith('|') || row.split('|').slice(1, -1).length !== 8)) {
+      return { ok: false, reason: 'prior-snapshot-malformed' };
+    }
+    prior = indexRows(priorText);
+    if (prior.size !== taskRows.length) return { ok: false, reason: 'prior-snapshot-malformed' };
+  } catch (error) {
+    if (error?.code !== 'ENOENT') return { ok: false, reason: 'prior-snapshot-unreadable' };
+  }
   // Only task files already inside THIS cycle's archive folder are snapshotted (F3 moves them
   // first). Task ids restart per cycle, so the live `tasks/` and live INDEX rows of a LATER
   // cycle must never be attributed here: an existing snapshot row is immutable (prior wins);
@@ -1054,9 +1083,13 @@ export async function archiveCycleSnapshot(projectRoot, cycle) {
   const ids = new Set();
   try {
     for (const f of await fs.readdir(dir)) {
-      if (/^TASK-[\w.-]+\.md$/i.test(f)) ids.add(f.replace(/\.md$/i, '').toUpperCase());
+      if (!/^TASK-[\w.-]+\.md$/i.test(f)) continue;
+      if ((await fs.lstat(path.join(dir, f))).isSymbolicLink()) return { ok: false, reason: 'archive-symlink' };
+      ids.add(f.replace(/\.md$/i, '').toUpperCase());
     }
-  } catch { /* absent dir */ }
+  } catch (error) {
+    return { ok: false, reason: error?.code === 'ENOENT' ? 'no-task-files' : 'archive-unreadable' };
+  }
   if (ids.size === 0) return { ok: false, reason: 'no-task-files' };
   const merged = new Map();
   for (const id of [...ids].sort()) {

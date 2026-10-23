@@ -20,11 +20,16 @@ Dispositions (exactly one per row):
 - `deferred` - intentionally later; names its queue entry (the blueprint slug).
 - `blocker` - cannot proceed; names the missing precondition. An unreadable or empty source is `R-000 | blocker`.
 
+Prohibitions are confirmed exclusions: a source "must not" / "never" rule is recorded as a confirmed exclusion with its rationale. If it is enforceable in scope, it is a `feasible` or `adapted` row whose acceptance includes a referenced negative test (a test that proves the forbidden behaviour is absent). No new taxonomy is needed for this.
+
+The `10` limit is a dispatch and context window, not a classification. Queued drafts carry no runnable rows; their INDEX rows are `queued_blueprint`.
+
 Footer (required, last lines of the file):
 
 ```
 Coverage: N/N rows dispositioned
-Note: disposition coverage is not implementation coverage.
+Executable coverage: M/K feasible|adapted rows carry an executable acceptance and test/verification command
+Note: disposition coverage is not implementation coverage; executable coverage is counted separately.
 ```
 
 A row without a disposition means the ledger is unfinished. A claim of "100% implemented" is a defect.
@@ -68,7 +73,33 @@ QueueDrain: separate-backlog
 QueueSource: <ledger R-IDs or epic ids, e.g. R-003, R-007 / COW-300>
 ```
 
-A blueprint with `QueueIntent: deliberate-future` is reported as backlog by fullstack and is not folded into the current cycle. A blueprint without the line keeps the legacy fold-in behaviour. The contract is documented in `docs/AI_HANDOFF/queued/README.md`.
+Two queue kinds share the `queued/` lane and must not be confused:
+
+- **Mandatory overflow** (`feasible`/`adapted` rows beyond the 10-task threshold): queued WITHOUT `QueueIntent` (no `Queue*` header line at all). Fullstack folds it into the cycle like a legacy blueprint; it is consumable work, never excluded.
+- **Deliberate-future** (`deferred` rows only): carries the four `Queue*` lines above. Fullstack reports it as `Backlog: <slug>`, never folds it, and drains it only when the human names the slug.
+
+A blueprint without the line keeps the legacy fold-in behaviour. The contract is documented in `docs/AI_HANDOFF/queued/README.md`.
+
+**Mandatory overflow naming (default):** group overflow tasks by dependency chain (a task and everything it depends on that is also overflow form one group). Each group is one blueprint: `queued/<plan-slug>-overflow-<NN>/`, where `<plan-slug>` is the plan's slug and `<NN>` is the next unused two-digit index under that plan (scan existing `overflow-*` dirs, take max+1). Never reuse or overwrite an existing blueprint dir; on any collision append `-2`, `-3`, … to the directory name. Each blueprint's `HANDOFF.md` lists its R-IDs and task IDs.
+
+## Source snapshot
+
+Before chunking, persist the original verbatim: `${OUTPUT_ROOT}SOURCE.md` holds the original path, the `sha256` of the original file's bytes (not of this wrapper or any metadata header), and an unmodified copy of those bytes. For chat or pasted input with no file, record the durable verbatim message origin (message id or transcript path plus the exact text) in place of the path. Gatherers and planners cite `SOURCE.md` lines; no model paraphrase replaces it. The reviewer starts its chain from `SOURCE.md` and re-hashes the original bytes.
+
+## Source-only notes
+
+File: `${OUTPUT_ROOT}NOTES.md` (the semantic record is mandatory: every classification, exclusion, and rationale is recorded durably, and this file is the default home for the non-task items; an equivalent name is acceptable, and the file is written only when such items exist). Non-requirement material that a ledger row cannot carry. Each entry names its source (`doc §… L…`, or the human's words) and one kind:
+
+| Kind | Meaning |
+|------|---------|
+| `confirmed` | requirement or exclusion the human confirmed, with its rationale and a verbatim owner quote |
+| `example` | illustration only; not a requirement |
+| `proposal` | suggested approach not yet chosen |
+| `assumption` | default taken where the source is silent; names the default |
+| `question` | open question; names the resolution used or "open" |
+| `rejected` / `superseded` | choice dropped, with the reason and the replacing row or task |
+
+Rules: never drop an entry because it is not a task; a `rejected`/`superseded` entry stays so the rationale survives a replan. Replans append, never rewrite, prior entries.
 
 ## Chunking
 

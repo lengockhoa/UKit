@@ -268,9 +268,11 @@ wait
         cwd: dir,
         env: {
           ...process.env,
-          UKIT_HOOK_CHAIN_BASE_MS: '600',
-          UKIT_HOOK_CHILD_BUDGET_MS: '600',
-          UKIT_HOOK_CHAIN_CEILING_MS: '1000',
+          // Budget must outlast a cold Node start under full-suite load, or the wrapper is
+          // killed before it spawns the escapee and the fixture never exists.
+          UKIT_HOOK_CHAIN_BASE_MS: '2000',
+          UKIT_HOOK_CHILD_BUDGET_MS: '2000',
+          UKIT_HOOK_CHAIN_CEILING_MS: '3000',
         },
       });
     } finally {

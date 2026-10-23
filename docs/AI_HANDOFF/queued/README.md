@@ -38,3 +38,10 @@ Semantics:
 - No new INDEX status exists for this. The metadata lives in the blueprint header only;
   the status vocabulary in `RULES.md` is unchanged.
 - Blueprints WITHOUT `QueueIntent` keep the legacy fold-in behaviour.
+
+## Mandatory overflow (consumable, not backlog)
+
+When `/ukit:handoff-create` plans more than 10 tasks, the overflow of `feasible`/`adapted`
+(mandatory) LEDGER rows is queued here WITHOUT any `QueueIntent`/`Queue*` header line.
+It is consumable work: `/ukit:handoff-fullstack` folds it into the cycle like any legacy
+blueprint. Only `deferred` rows carry the deliberate-future header above.

@@ -42,11 +42,14 @@ is **not** `done`/`blocked`, a fullstack run is live and owns the canonical plan
   executed.
 - Report the queued path; the live run continues untouched.
 
-**Explicit abandonment is the only way to replace a live run.** Only when the human
-explicitly says to abandon/clear the current run, first run `/ukit:handoff-clear`
-(sets `Phase: done` / removes `RUN.md`), then plan against the canonical files. A mere
-mention of the new work is not abandonment — absent that explicit instruction, always
-take the queued path.
+**Explicit abandonment never overwrites an unfinished canonical run.** Only when the human
+explicitly says to abandon/clear the current run, first run `/ukit:handoff-clear`, which
+sets `Paused: yes` in `RUN.md` and keeps its actual phase and scope, recording the
+cancellation reason and next recovery action (it never sets `Phase: done` and never erases
+`RUN.md`). The paused canonical files are still unfinished: the new request is written under
+the queued root `docs/AI_HANDOFF/queued/<slug>/` and the canonical task files, INDEX, and
+SPEC/PLAN are not overwritten. A mere mention of the new work is not abandonment — absent
+that explicit instruction, always take the queued path.
 
 ### Planning-only output root (decided here, passed to the planner)
 
@@ -102,11 +105,16 @@ the document into a LEDGER, a bounded task set and a queue, and never implements
   under `/ukit:handoff-fullstack` or `/ukit:handoff-implement`.
 - **Queue threshold:** at most 10 tasks in total: all active (`ready`). More than 10: the
   first 10 by dependency order are active and the rest become queued blueprints under
-  `docs/AI_HANDOFF/queued/<slug>/` whose `HANDOFF.md` header carries
-  `QueueIntent: deliberate-future`. Queue contract: the header also carries `QueueOrder: <int>`
-  (drain order, lowest first), `QueueDrain: separate-backlog` and `QueueSource: <R-IDs/epics>`;
-  `/ukit:handoff-fullstack` reports such a blueprint as `Backlog: <slug>`, never folds it into
-  the current cycle, and drains it only when the human names the slug (one blueprint per invocation).
+  `docs/AI_HANDOFF/queued/<slug>/`. Only rows the LEDGER dispositions `deferred` (intentionally
+  later) get a `HANDOFF.md` header carrying `QueueIntent: deliberate-future`. Overflow of
+  `feasible`/`adapted` (mandatory) rows is queued **without** `QueueIntent: deliberate-future`,
+  so the fullstack sweep still folds it in — mandatory work is never silently excluded as
+  deliberate-future. Mandatory overflow carries none of the `Queue*` header lines; it is a legacy
+  blueprint and is consumed like any other queued plan. Queue contract for the deliberate-future kind
+  (LEDGER `deferred` rows only): the header also carries `QueueOrder: <int>` (drain order, lowest
+  first), `QueueDrain: separate-backlog` and `QueueSource: <R-IDs/epics>`; `/ukit:handoff-fullstack`
+  reports such a blueprint as `Backlog: <slug>` and never folds it into the current cycle; it drains
+  only when the human names the slug (one blueprint per invocation).
 
 Model split on Claude Code: haiku/`unic-lite` gathers, opus/`unic-smart` decides, and
 sonnet/`unic-code` implements later; omp maps these to `@smol`/`@slow`/`@default`.
@@ -167,14 +175,16 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 0. **Live-run guard — decide OUTPUT_ROOT first (see "A live fullstack run is never
    overwritten").** If Step 1 reported `RUN.md` with a `Phase:` that is not `done`/`blocked`,
    a fullstack run is live: set `OUTPUT_ROOT = docs/AI_HANDOFF/queued/<slug>/` (`<slug>` =
-   a short kebab name for this work), write ONLY there, and skip steps 1, 6 and 7 — the
-   canonical `RUN.md`/`INDEX.md`/`PLAN.md`/`SPEC.md`/`ACTIVE.md`/`tasks/` stay untouched.
+   a short kebab name for this work; if that directory already exists, append `-2`, `-3`, … —
+   never overwrite an existing blueprint), write ONLY there, and skip steps 1 and 7. Step 6
+   writes the queued root's own draft `INDEX.md`, whose rows are `queued_blueprint`, never
+   `ready`. The canonical `RUN.md`/`INDEX.md`/`PLAN.md`/`SPEC.md`/`ACTIVE.md`/`tasks/` stay untouched.
    Otherwise `OUTPUT_ROOT = docs/AI_HANDOFF/`. Everything below writes under `OUTPUT_ROOT`.
 
 1. Check INDEX.md task statuses (canonical root only — skip when the live-run guard routed
    you to the queued root):
-   - All tasks are `ready` (planning only) → **re-run allowed**: overwrite PLAN.md and TASK-xxx.md freely — this is iterative refinement.
-   - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **do not overwrite**: that cycle is mid-flight and its task files carry executor reports and verdicts. Report which tasks are in flight and point the human at `/ukit:handoff-review` (to finish the cycle) or `/ukit:handoff-clear` (to abandon it). Planning is the one phase where stopping is correct — there is nothing safe to do automatically here.
+   - All tasks are `ready` (planning only) → **only an explicit amendment may overwrite**: when the human names the existing plan to refine: first copy every prior file (PLAN.md, SPEC.md, LEDGER.md, NOTES.md, SOURCE.md, tasks/TASK-*.md, when present) to the next unused `amendments/rev-<NN>/` under the same root (scan existing rev dirs and take max+1; never reuse or overwrite an existing rev dir). Then compose the revised PLAN.md in full: carry the existing `## Amendment History` forward and append this amendment's entry (prior review rounds and verdicts; prior requirement, decision and task versions with what changed and why; each change's `invalidated` evidence: tasks, executor reports, verdicts that no longer hold). Write the revised PLAN.md only after that entry is in the composed text, so the overwrite can never drop the history. An **independent new request** (a different goal, even when the old tasks are all `ready`) is NOT an amendment: write it under the queued root `docs/AI_HANDOFF/queued/<slug>/` and never overwrite the existing canonical plan.
+   - Any task is `pending_review`, `changes_requested`, `merge_conflict`, or `blocked` → **do not overwrite** the in-flight cycle: its task files carry executor reports and verdicts. An **independent new request** is still planned and written under the queued root `docs/AI_HANDOFF/queued/<slug>/` (it is never refused for this reason); report which tasks are in flight and point the human at `/ukit:handoff-review` (to finish the cycle) or `/ukit:handoff-clear` (to abandon it). Only an explicit amendment of the in-flight plan is refused, with that pointer.
    - No tasks → fresh cycle, proceed normally.
 
 2. Resolve base branch:
@@ -221,9 +231,12 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
    - Acceptance Criteria (verifiable checklist)
    Missing any field → status: `needs_breakdown`, never `ready`
 
-6. Update `${OUTPUT_ROOT}INDEX.md` — one row per task, `status=ready`. **Skip entirely when
-   the live-run guard routed you to the queued root** — a blueprint carries no runnable
-   `ready` row; its `HANDOFF.md` activation notes are the record instead.
+6. Update `${OUTPUT_ROOT}INDEX.md` — one row per task. Canonical root: `status=ready`.
+   **Queued root: a draft index with `status=queued_blueprint` rows, never `ready`.** The queued
+   blueprint's own `INDEX.md` and `tasks/` are a draft only: they are not canonical runnable
+   admission. The "first 10 active" rule applies to the canonical root alone; a blueprint's tasks
+   become runnable only when `/ukit:handoff-fullstack` folds them into `docs/AI_HANDOFF/tasks/`
+   and the canonical `INDEX.md`. Its `HANDOFF.md` activation notes are the record of intent.
 
 7. Update `ACTIVE.md` (canonical root only — **skip when queued**; the queued blueprint's
    `HANDOFF.md` replaces it):
@@ -249,14 +262,20 @@ The planner agent does the following (use Step 1 summary — do NOT re-read file
 
 - count = 0 → run the review below.
 - count = 1 and the round returned `Issues Found` → planner revises once, then run **one** more review round.
-- count ≥ 2 → do NOT invoke the reviewer again, and do not stop. Have the planner apply every outstanding finding directly to `PLAN.md` and the affected `TASK-xxx.md` files, append `### Round <N> — findings applied without re-review` listing what changed, then finish.
+- Count completed reviewer verdicts = `### Round` entries that carry a `PLAN_REVIEW:` or verdict line (repair-only `### Round <N> — findings applied …` markers are NOT counted).
+- count ≥ 2 and no escalation recorded yet → **bounded escalation, once, in this run.** Record the escalation in the log as `### Escalation 1 — <reason>` before the reviewer runs. The planner applies the outstanding findings with a **changed strategy** (different decomposition or task split, not a re-run of the same edit) and appends `### Repair <N> — changed strategy`. Then invoke the reviewer as a fresh independent smart-tier review (new agent, no prior context) and append its verdict as `### Round <N>`.
+- count ≥ 2 and an escalation is already recorded → the escalation is spent. No further reviewer round runs except the **Recovery exception** below. Do not wait: continue the independent work (the other tasks, the queued requests), and mark each still-flagged task `needs_breakdown` with its open finding named unless the Recovery exception runs.
+- Verdict `Approved` (in the escalation round or earlier) → append `PLAN_REVIEW: Approved by <reviewer model>` as in step 3 below.
+- Verdict `Issues Found` after the escalation, or an escalation that cannot run → the planner applies the findings to the affected tasks only. Any task still carrying an open finding is `needs_breakdown` (never `ready`), and the footer reads `PLAN_REVIEW: Unresolved — round cap reached, findings applied without independent verification`, never `Approved`. The run then ends the planning step with that explicit state in the report; the `Plan Review Log` and the `needs_breakdown` marks name what is open. Nothing is left silently pending, and no later invocation is required to make progress.
+- Finding signature: each open finding is identified by `<location>` (the file and section or line the reviewer cites) plus its normalized claim (lowercased, whitespace collapsed, first 120 characters). The reviewer's verdict lists each finding with that location and claim, and after every verdict the planner appends `### Signatures Round <N>: <sig>; <sig>; …` to the Plan Review Log, so the set is persisted per plan.
+- Non-progress rule: a repair whose open-signature set equals the previous round's `### Signatures` set is non-progress and triggers the Unresolved path immediately; it is never retried in a loop and never marked DONE. **Recovery exception (explicit, at most once per plan):** it runs only when the escalation is spent, the latest verdict is still `Issues Found`, the latest repair changed the signature set, and the Plan Review Log has no `### Recovery 1 — consumed` marker. Then, in order: (1) append `### Recovery 1 — consumed <YYYY-MM-DD>` before any other work; (2) run a root-cause investigation and a different decomposition (at most one further recovery round); (3) run one fresh independent review of the changed artifact and append its verdict as `### Round <N>`. The marker is never removed or re-created. If the marker already exists, or the signature set is unchanged, no further review runs: retain Unresolved with a precise diagnostic and stop the loop. An owner conflict routes an owner decision.
 
-Two independent strong-model passes shape the plan before any code is written — that gate is
-intact. What it no longer does is hand a stalled plan back and wait.
+Two independent strong-model passes shape the plan before any code is written, and the escalation
+round gives one more fresh pass on anything still open. A stalled plan is never approved by the cap.
 
 **Claude Code — MANDATORY, do this before anything else:** call the Agent tool with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`), passing `REVIEW_TARGET_TYPE=plan` and the paths to `${OUTPUT_ROOT}PLAN.md` AND `${OUTPUT_ROOT}SPEC.md` (canonical root, or the queued root when one was chosen). This MUST be a separate agent invocation from Step 2's `handoff-planner` call (fresh context) — same-session self-review defeats the purpose of an independent gate.
 
-1. Reviewer reads `SPEC.md` + `PLAN.md` (no diff, no task files, no executor report), checks Completeness / Consistency / Clarity / Scope / YAGNI plus the spec quality gate — every requirement testable, every fullstack layer covered, dependencies explicit, no vague instruction left — see `.claude/agents/code-reviewer.md` → Spec/Plan Review — and appends its verdict to PLAN.md's `## Plan Review Log` (new round entry, prior rounds kept).
+1. Reviewer reads `SPEC.md` + `PLAN.md` plus the plan's sources, starting from the original: `SOURCE.md` (the verbatim original bytes; verify the recorded sha256 against them; for chat input, the durable verbatim message origin stands in for the file), then `LEDGER.md` (classification of every requirement), `NOTES.md` (optional source-only notes, when present; a missing note is caught because the chain starts at SOURCE, not at NOTES), the `tasks/TASK-*.md` files of the plan, and the current source the plan's Target Files touch (no executor report, no diff). It compares the chain SOURCE → classification (LEDGER) → tasks (acceptance and verification), and NOTES are checked against the same chain. Each `feasible`/`adapted` row maps to a task with acceptance and a verification command. It checks that every `feasible`/`adapted` row and every requirement not explicitly deferred, blocked, or classified as rejected/proposal/example is covered by a task with acceptance and verification, that no feasible/adapted row lacks evidence, and Completeness / Consistency / Clarity / Scope / YAGNI plus the spec quality gate — every requirement testable, every fullstack layer covered, dependencies explicit, no vague instruction left — see `.claude/agents/code-reviewer.md` → Spec/Plan Review — and appends its verdict to PLAN.md's `## Plan Review Log` (new round entry, prior rounds kept).
 2. `Issues Found` → route back to Step 2: planner revises `PLAN.md` and the affected `TASK-xxx.md` files to address every finding, then re-submit for another Step 2.5 review (this becomes the next round). Do NOT commit or hand off to executor on `Issues Found`.
 3. `Approved` → append `PLAN_REVIEW: Approved by <reviewer model>` to PLAN.md's `## Planner Report` footer, then proceed.
 

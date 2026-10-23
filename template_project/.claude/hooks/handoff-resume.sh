@@ -223,6 +223,11 @@ async function emitOrdinaryResume(payload, source) {
   const currentTask = field('CurrentTask');
   const retryFingerprint = field('RetryFingerprint');
   const retryCount = field('RetryCount');
+  // Optional durable scope carry (additive). Printed verbatim so compact never re-derives the
+  // authorized scope; the hook only echoes them — it never widens authority from them.
+  const scopePlans = field('ScopePlans');
+  const scopeQueue = field('ScopeQueue');
+  const authorization = field('Authorization');
 
   // The session's CURRENT handoff intent — structured transcript evidence, the
   // same shared module the Stop gate uses. A session whose latest request is
@@ -297,6 +302,9 @@ async function emitOrdinaryResume(payload, source) {
     ...(acceptance ? [`  Acceptance: ${acceptance}`] : []),
     ...(currentTask ? [`  CurrentTask: ${currentTask}`] : []),
     ...(retryFingerprint ? [`  RetryFingerprint: ${retryFingerprint} (RetryCount: ${retryCount || '0'})`] : []),
+    ...(scopePlans ? [`  ScopePlans: ${scopePlans}`] : []),
+    ...(scopeQueue ? [`  ScopeQueue: ${scopeQueue}`] : []),
+    ...(authorization ? [`  Authorization: ${authorization}`] : []),
     '',
     'This is a CONTINUATION, not a new cycle. Do not re-plan, do not overwrite PLAN.md or the',
     'task files, and do not ask the user whether to continue — they already asked for a',

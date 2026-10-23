@@ -94,6 +94,13 @@ const steps = [
     env: process.env,
   },
   {
+    // Bounded behavioral lane: runs the handoff suite in a disposable copy (never the checkout).
+    label: 'Handoff isolated lane',
+    command: 'yarn',
+    args: ['test:handoff'],
+    env: process.env,
+  },
+  {
     label: 'Core test suite',
     command: 'yarn',
     args: ['test:release-core', '--bail', '5'], // stop after 5 failures instead of finishing a doomed 4 min run

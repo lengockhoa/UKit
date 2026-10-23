@@ -206,25 +206,33 @@ For round in 1..2:
      to the task file;
    - a ≤10-line return contract (`TASK` / `STATUS` / `EXECUTOR_MODEL` / `FILES` / `VERIFY` /
      `NOTE`) — no pasted logs.
-3. Copy changes back, delete worktrees, then checkpoint:
+3. Copy changes back, then checkpoint only the fix-round paths (never `git add -A`). Worktree
+   removal is a separate receipt-gated step (`cleanup-task-worktree.mjs`), not a forced delete:
    ```bash
-   git add -A && git commit -m "handoff: fix round <N> — TASK-00x"
+   git add -- <fix-round landed paths>
+   git commit --only -m "handoff: fix round <N> — TASK-00x" -- <fix-round landed paths>
    ```
 4. Re-review **only the tasks touched this round**, in parallel, per 2a–2f — panel spawn, aggregation, and lead bucketing included. The reviewers must
    still differ from the executor model and still re-runs verification itself.
 5. Update `INDEX.md` and `RUN.md`. Exit when everything is approved.
 
-After round 2, a task still failing is genuinely stuck: leave it `blocked`, record why in its
-`## Discussion` thread, and name it in the report. **Every other task still proceeds to Step
+After round 2, a task still failing gets one bounded investigate/replan pass (a new strategy or a
+`TASK-xxx-R<n>` replacement, never a silent loop). Only an external blocker or a genuine
+requirement conflict that needs the owner justifies `blocked`; record the reason in its
+`## Discussion` thread and name it in the report. A local test or review failure alone is not
+`blocked`. **Every other task still proceeds to Step
 4** — one stubborn task must not hold the rest hostage.
 
 ## Step 4 — Commit + push
 
-Update `INDEX.md`: approved tasks → `done`; still-failing tasks → `blocked`.
+Update `INDEX.md`: approved tasks with acceptance met → `done`; still-failing tasks stay at their last non-approved
+status (`changes_requested`/`critical_block`) with the bounded investigate/replan reason in `## Discussion`.
+`blocked` is set only for an external blocker or a genuine requirement conflict that needs the owner.
 
-Commit anything left uncommitted, then push once:
+Commit only the review-owned paths that are still uncommitted (never `git add -A`), then push once:
 ```bash
-git add -A && git commit -m "handoff: review <goal>"   # skip if nothing left to commit
+git add -- <review-owned paths>
+git commit --only -m "handoff: review <goal>" -- <review-owned paths>   # skip if nothing left to commit
 git push origin $BASE
 ```
 
@@ -234,7 +242,9 @@ run never stalls at the last step. Force-push stays denied, so this can only fas
 If some tasks are `blocked`, still push: the approved work is reviewed, tested and
 committed, and the per-wave commits make any subset revertible.
 
-Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`.
+Set `Phase: done` in `docs/AI_HANDOFF/RUN.md` only after all assigned work and required
+integration/delivery verification are complete. Otherwise retain the actual phase, scope and
+next repair step; a partial review or push does not complete the run.
 
 ## Step 5 — Report
 

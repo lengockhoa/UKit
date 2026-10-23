@@ -71,8 +71,17 @@ describe('test suite health — runner wiring (case 1)', () => {
   it('package.json test:handoff glob covers every tests/handoff file', () => {
     const script = pkg.scripts['test:handoff'];
     expect(script).toBeTruthy();
-    for (const g of HANDOFF_GLOBS) {
-      expect(script, `test:handoff must include glob ${g}`).toContain(g);
+    // Either explicit globs, or the isolated runner, which recursively collects every
+    // tests/handoff/**/*.test.{mjs,js} file inside a disposable copy.
+    const RUNNER_REL = 'scripts/test/run-handoff-isolated.mjs';
+    if (script.includes(RUNNER_REL)) {
+      const runner = fs.readFileSync(path.join(ROOT, RUNNER_REL), 'utf8');
+      expect(runner).toContain("'tests', 'handoff'");
+      expect(runner).toContain(String.raw`\.test\.(mjs|js)`);
+    } else {
+      for (const g of HANDOFF_GLOBS) {
+        expect(script, `test:handoff must include glob ${g}`).toContain(g);
+      }
     }
     const handoffFiles = ALL_TEST_FILES.filter((f) => f.startsWith('tests/handoff/'));
     expect(handoffFiles.length).toBeGreaterThan(0);

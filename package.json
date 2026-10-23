@@ -1,6 +1,6 @@
 {
   "name": "@ngockhoale/ukit",
-  "version": "3.4.65",
+  "version": "3.4.66",
   "description": "Install/update an index-first AI workspace for Claude Code, OpenAI Codex and omp (Oh My Pi).",
   "license": "MIT",
   "type": "module",
@@ -74,7 +74,7 @@
     "release:verify": "node ./scripts/release/verify-release.mjs",
     "test": "vitest run",
     "test:liveness": "vitest run tests/liveness/",
-    "test:handoff": "node ./bin/ukit install >/dev/null && node --test --test-concurrency=1 'tests/handoff/**/*.test.mjs' 'tests/handoff/**/*.test.js'",
+    "test:handoff": "node ./scripts/test/run-handoff-isolated.mjs",
     "test:watch": "vitest"
   },
   "engines": {

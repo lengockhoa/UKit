@@ -25,9 +25,9 @@ resolution — take it, and note it in the wave summary:
 
 | Situation | Required behavior |
 |-----------|------------------|
-| Working tree dirty at Step 1 | commit a checkpoint, continue |
+| Working tree dirty at Step 1 | scoped checkpoint of run-owned paths only (`git commit --only -- <paths>`), unrelated changes untouched, continue |
 | Two same-wave tasks share a file | move the later task to the next wave, continue |
-| A task's agent reports FAIL | leave it `blocked`, finish every other task, report at the end |
+| A task's agent reports FAIL | bounded local fix/investigate (max 2 distinct strategies, then replan); `blocked` only for external blocker or genuine owner-decision conflict; finish every other task, report at the end |
 | Context warning fires | collapse the finished wave to one line per task, continue |
 | No `ready` tasks but `changes_requested` ones exist | treat those as the work — this is a fix pass |
 
@@ -71,11 +71,16 @@ Verify working tree state:
 git status
 ```
 
-If the working tree is dirty, do not stop — commit a checkpoint so the wave copy-back starts
-from a known state and the pre-existing edits stay recoverable:
+If the working tree is dirty, do not stop — checkpoint **only the run-owned paths** (the Target
+Files of the `ready` tasks plus `RUN.md`/`INDEX.md`/task files). Never `git add -A`: unrelated
+modified or already-staged owner changes stay exactly as they are.
 ```bash
-git add -A && git commit -m "handoff: checkpoint before implement"
+git status --porcelain
+git add -- <run-owned paths>
+git commit --only -m "handoff: checkpoint before implement" -- <run-owned paths>
 ```
+`--only` commits just the listed paths and leaves other index entries staged. Do not unstage,
+revert or commit unrelated changes.
 
 ## Step 2 — Build wave groups
 
@@ -210,7 +215,8 @@ node .claude/ukit/index/land-worktree.mjs \
 # After each exit-0 landing, checkpoint-commit the landed paths (receipt stays outside the target set)
 # BEFORE landing the next task: the helper refuses a destination with tracked modifications
 # (destination-dirty), so uncommitted landed work would block every later task in the wave.
-git add -- <landed paths> && git commit -m "checkpoint: $TASK landed"
+git add -- <landed paths>
+git commit --only -m "checkpoint: $TASK landed" -- <landed paths>
 
 # update INDEX.md: status → pending_review
 ```
@@ -218,7 +224,11 @@ git add -- <landed paths> && git commit -m "checkpoint: $TASK landed"
 **FAIL:**
 ```bash
 # No landing for a FAIL report — retain the worktree and branch as recovery evidence.
-# update INDEX.md: status → blocked
+# Bounded local recovery first: diagnose from the executor report, then retry with a
+# different strategy (max 2 distinct strategies), or replan the task as TASK-xxx-R<n>.
+# update INDEX.md: status → in_progress (fix round) — NOT blocked for a local failure.
+# `blocked` only when the blocker is external (credential, dead service, network) or a
+# genuine requirement conflict needs the owner; record that reason in ## Discussion.
 ```
 
 **EXECUTOR_MODEL missing:**
@@ -236,10 +246,13 @@ never an unconditional forced removal or branch deletion sitting next to the lan
 A wave boundary is the only safe place to shed context, because everything of value is
 already on disk (task files hold the full logs, git holds the code). Do all four, in order:
 
-1. **Checkpoint the code** — one commit per wave, so every wave is independently revertible:
+1. **Checkpoint the code** — one commit per wave, so every wave is independently revertible.
+   Stage and commit only this wave's landed paths (the receipt-listed targets), never `git add -A`:
    ```bash
-   git add -A && git commit -m "handoff: wave <N> — TASK-00x, TASK-00y"
+   git add -- <wave landed paths>
+   git commit --only -m "handoff: wave <N> — TASK-00x, TASK-00y" -- <wave landed paths>
    ```
+   Unrelated staged or modified owner changes are left as they are.
    Do not push. `/ukit:handoff-review` owns that decision.
 
 2. **Update the run cursor** — rewrite `docs/AI_HANDOFF/RUN.md` with `Cursor: wave <N> done`,
@@ -273,8 +286,10 @@ snapshot, unmerged history. Unexplained leftovers fail the gate; nothing is remo
 An eligible task is retired only through the shared, receipt-gated helper
 (`node .claude/ukit/index/cleanup-task-worktree.mjs --receipt <json> --approval <json> --apply`).
 
-All changes are committed as **one commit per wave on `$BASE`**, nothing pushed. No branches
-or worktrees remain. Set `Phase: done` in `docs/AI_HANDOFF/RUN.md`.
+All changes are committed as **one commit per wave on `$BASE`**, nothing pushed. Worktrees and
+branches are retired only through the receipt-gated helper; any that remain are named in the
+retained-reason report. Set `Phase: done` in `docs/AI_HANDOFF/RUN.md` only when no task is
+still open.
 
 ## Step 5 — Report
 
@@ -283,7 +298,7 @@ Wave summary:
   Wave 1: TASK-001 [pending_review], TASK-002 [blocked]
   Wave 2: TASK-003 [pending_review]
 Commits: <K> wave commits on <BASE>, not pushed
-All worktrees and branches removed.
+Retained (receipt-gated cleanup): <worktree/branch — reason> | none
 Blocked (needs you): <TASK-xxx — one-line reason> | none
 ```
 

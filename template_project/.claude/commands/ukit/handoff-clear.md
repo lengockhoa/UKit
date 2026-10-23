@@ -37,54 +37,53 @@ git branch | grep handoff  # every handoff/* branch must be named in the retaine
 An unmerged `handoff/integration` branch is retained the same way: report it with its reason
 (`unmerged history`), never delete it with `-D`.
 
-## Step 2 — Unstage any pending changes
+## Step 2 — Preserve staged owner work
 
-```bash
-git restore --staged . 2>/dev/null || true
-```
+Inspect `git diff --cached --name-only`. Unstage only explicitly identified run-owned
+paths when necessary; leave unrelated staged changes untouched. Clearing does not authorize
+reverting source, discarding dirty files, or changing host permissions.
 
-## Step 3 — Archive whatever is done (best-effort)
+## Step 3 — Preserve open work; archive only verified completion
 
-Read `docs/AI_HANDOFF/INDEX.md` for any tasks that were completed.
-Write `docs/AI_HANDOFF/archive/cycle-NNN.md` (if there is anything worth archiving):
-```
-# Cycle NNN — <YYYY-MM-DD> — ABORTED
-## Summary: cycle was cleared before completion
-## Spec: <copy SPEC.md — or note its path if archived separately>
-## Tasks: <copy INDEX.md table as-is>
-```
-If `archive/` has > 3 files → delete oldest, append 1-line summary to `HISTORY.md`.
+Clearing is cancellation or pause, **not completion**. Read INDEX, PLAN, review reports and
+verification/release evidence together. Pending, blocked, pending-review, changes-requested,
+pending-release and failed integration obligations remain open under `docs/AI_HANDOFF/`.
+A `done` summary alone is not proof. Do not move an incomplete cycle into completed history.
 
-After writing the archive file, **verify the write** — read it back and confirm
-the `ABORTED` heading is present; on mismatch or read failure retry once, on
-second failure stop and report (same rule as handoff-fullstack's "State-file
-write verification").
+Only when every assigned obligation has independently verified terminal-success evidence,
+use the fullstack F3 procedure: move the completed task records to
+`docs/AI_HANDOFF/ARCHIVE/cycle-NN/`, run `archive-cycle` before resetting INDEX, preserve
+SPEC/PLAN/LEDGER/source/review/evidence, and verify the resulting snapshot. Never prune prior
+history. Legacy lowercase `archive/` and single-file histories are read-only provenance,
+not authorization to resume old work or proof that the current cycle completed.
 
-## Step 4 — Reset state files
+## Step 4 — Pause, or reset state files, without losing the backlog
 
-```
-PLAN.md  → "# PLAN\n_(empty)_"
-SPEC.md  → restore the untouched template (keep section headings, clear content)
-INDEX.md → empty table header only
-ACTIVE.md → "# ACTIVE\n_(no active cycle)_"
-RUN.md   → set `Phase: done` (or delete) — a live cursor that is neither `done` nor `blocked`
-           makes the Stop gate refuse the next session's stops; clearing a cycle MUST close the cursor.
-tasks/TASK-*.md → delete all (keep _TEMPLATE.md)
-```
+If unfinished work remains open, keep SPEC, PLAN, LEDGER, INDEX and task reports intact.
+Set `Paused: yes` in RUN.md, keep its actual phase and scope, and record the cancellation
+reason plus the next recovery action. Update ACTIVE.md to say paused, not completed.
+The existing pause marker releases continuation safely; do not manufacture `Phase: done`
+or erase RUN.md to evade a completion predicate.
 
-Every file rewritten above is a state file — **verify the write** on each:
-read it back and confirm the marker you just wrote (empty INDEX header,
-`_(no active cycle)_`, `Phase: done`). On mismatch or read failure retry the
-write once; on second failure STOP and report — never leave unverified state
-files behind, or the next cycle resumes from stale bytes.
+Only after the completed-cycle archive and evidence are verified may the active planning
+files be reset to their templates and INDEX to its empty header. Preserve `_TEMPLATE.md`,
+queued plans, amendments and every record not included in that completed archive.
+
+Every file rewritten above is a state file — **verify the write** on each: read it back and
+confirm the marker you just wrote (`Paused: yes`, the paused ACTIVE.md line, or, after a
+verified completed archive, the empty INDEX header). On mismatch or read failure retry the
+write once; on second failure STOP, report the actual error and retain all recovery records —
+never leave unverified state files behind (same rule as handoff-fullstack's "State-file write
+verification").
 
 ## Step 5 — Report
 
 ```
-Cleared: X receipt-gated tasks removed, staged changes unstaged.
+Cleared: X receipt-gated worktrees removed; unrelated staged changes preserved.
 Retained with reason: <list each surviving worktree/branch and why — receipt missing,
 not approved, FAIL, missing model, dirty vs snapshot, unmerged history>.
-Handoff docs reset. Ready for new cycle.
+Open obligations: <IDs and recovery action; paused, not completed>.
+Completed archive: <verified path, or none>.
 ```
 
 > Claude Code: spawn `ukit-small-task-maintainer` (haiku). omp: the `task` tool with `agent: "ukit-small-task-maintainer"`.

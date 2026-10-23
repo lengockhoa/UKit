@@ -172,6 +172,14 @@ function copyRuntimeTo(sandbox) {
   // watchdog's split instruction.
   fs.copyFileSync(TEMPLATE_RUNTIME_COORDINATOR, path.join(path.dirname(dest), 'stop-coordinator.mjs'));
   fs.copyFileSync(TEMPLATE_RUNTIME_LEDGER, path.join(path.dirname(dest), 'execution-ledger.mjs'));
+  // execution-ledger.mjs statically imports these siblings; a missing one makes the
+  // evaluator exit 1 before it can answer, which the coordinator reports fail-closed.
+  for (const sibling of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) {
+    fs.copyFileSync(
+      path.join(path.dirname(TEMPLATE_RUNTIME), sibling),
+      path.join(path.dirname(dest), sibling),
+    );
+  }
   return dest;
 }
 
@@ -360,7 +368,7 @@ async function main() {
         assert.match(result.stdout, /TASK-901/, `advisory must name the task id; got ${result.stdout}`);
         assert.doesNotMatch(result.stdout, /undefined/, `advisory must not leak undefined; got ${result.stdout}`);
         const parsed = tryParseStdoutJson(result.stdout);
-        assert.equal(parsed?.decision, undefined, 'soft zone must NEVER emit decision');
+        assert.equal(parsed?.decision, undefined, `soft zone must NEVER emit decision; stdout=${result.stdout}; stderr=${result.stderr}`);
       });
 
       await check('case 2b — evaluateBudgets at exactly hardMin (30min for M) returns phase=soft (strict >)', async () => {
@@ -434,7 +442,7 @@ async function main() {
         assert.equal(result.status, 0, `expected exit 0, got ${result.status}; stderr=${result.stderr}`);
         assert.match(result.stdout, /pause|advisory/i, `must show pause advisory; got ${result.stdout}`);
         const parsed = tryParseStdoutJson(result.stdout);
-        assert.equal(parsed?.decision, undefined, 'pause policy must never emit decision=block');
+        assert.equal(parsed?.decision, undefined, `pause policy must never emit decision=block; stdout=${result.stdout}; stderr=${result.stderr}`);
       });
     } finally {
       try { fs.rmSync(sandbox, { recursive: true, force: true }); } catch {}

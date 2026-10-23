@@ -616,6 +616,17 @@ entries:
     validation: [none]
     archive_policy: immutable
     notes: 2026-10-19 captured OMP lifecycle closure and offline verification boundaries
+  - id: docs-analysis-handoff-hardening
+    path: docs/analysis/HANDOFF-HARDENING.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-HARDENING.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Current owner scope, hardening evidence and remaining release obligations; not runtime state
   - id: docs-analysis-orchestration-final-verification
     path: docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md
     class: archive

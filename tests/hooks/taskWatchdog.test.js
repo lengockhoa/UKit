@@ -435,6 +435,18 @@ describe('task-watchdog evaluateStopWatchdog (TASK-025 evaluator extraction)', (
     expect(await readHardBlocks('TASK-901')).toBe(2);
   });
 
+  it('cycle-prefixed task IDs participate in the same budget enforcement', async () => {
+    const { evaluateStopWatchdog, parseTaskFile } = await loadRuntimeModule();
+    expect(parseTaskFile('# TASK-C101-009-R2\n- Status: `in_progress`\n').id).toBe('TASK-C101-009-R2');
+    await writeTaskFile('TASK-C101-009');
+    await seedFirstSeen('TASK-C101-009', 35);
+
+    const result = await evaluateStopWatchdog({ projectRoot });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('TASK-C101-009');
+    expect(await readHardBlocks('TASK-C101-009')).toBe(1);
+  });
+
   it('soft overrun stays advisory and never blocks or bumps', async () => {
     const { evaluateStopWatchdog } = await loadRuntimeModule();
     await writeTaskFile('TASK-902');
