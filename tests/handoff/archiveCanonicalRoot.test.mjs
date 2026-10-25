@@ -35,6 +35,17 @@ test('new archive snapshot uses exact canonical ARCHIVE spelling', async (t) => 
   assert.equal((await evaluateHandoffCursor({ projectRoot: root })).kind, 'none');
 });
 
+test('archive snapshot stamps the enumerated lowercase task filename', async (t) => {
+  const { root, write } = await fixture(t);
+  await write('INDEX.md', HEAD + '| TASK-001 | title | - | S | done | - | - | x |\n');
+  await write('ARCHIVE/cycle-08/task-001.md', '# TASK-001\n- Status: ready\n');
+  const result = await archiveCycleSnapshot(root, 8);
+  assert.equal(result.ok, true);
+  assert.equal(result.stamped, 1);
+  assert.match(await fs.readFile(path.join(root, 'docs/AI_HANDOFF/ARCHIVE/cycle-08/task-001.md'), 'utf8'), /Status: done/);
+  assert.equal((await archiveCycleSnapshot(root, 8)).stamped, 0, 'recovery is idempotent');
+});
+
 test('archive recovery refuses a malformed prior snapshot without overwriting it', async (t) => {
   const { root, write } = await fixture(t);
   await write('INDEX.md', HEAD + '| TASK-001 | title | - | S | done | - | - | x |\n');

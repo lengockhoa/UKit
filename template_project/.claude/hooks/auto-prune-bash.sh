@@ -227,4 +227,14 @@ async function pruneMutation() {
 });
 ' "$SETTINGS_LOCAL" "$USAGE_FILE" "$AUDIT_FILE" "$TTL_DAYS" "$NOW_UTC" 2>/dev/null || true
 
+# LA-02: remove denylisted auto-minted rules (cd/for/while/...) that earlier UKit
+# versions wrote. The sanitizer removes ONLY rules with proven UKit provenance
+# (managedRules added:true or an audit auto_add event) AND a token in the shared
+# auto-allow denylist; owner-authored and unproven rules stay. It takes the same
+# usage lock, fails closed, and never blocks the session (exit 0 regardless).
+SANITIZER="$SCRIPT_DIR/../ukit/index/reset-auto-permissions.mjs"
+if [ -f "$SANITIZER" ] && command -v node >/dev/null 2>&1; then
+  (cd "$PROJECT_ROOT" && node "$SANITIZER" --sanitize --quiet) >/dev/null 2>&1 || true
+fi
+
 exit 0

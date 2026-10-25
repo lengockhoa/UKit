@@ -388,7 +388,9 @@ describe('route-task decision-plane shadow hook', () => {
     expect(row[2]).toBe('route-shadow');
     // Codes/bands only — no prompt text, no state, no raw probabilities.
     expect(tsv).not.toContain('fix the typo');
-    expect(tsv).not.toContain('0.9');
+    // ISO timestamps can contain `0.9` (e.g. seconds 00.903); inspect only payload cells.
+    const payload = lines.slice(1).map((line) => line.split('\t').slice(1).join('\t')).join('\n');
+    expect(payload).not.toContain('0.9');
     expect(row[5]).toContain('partial');
   });
 

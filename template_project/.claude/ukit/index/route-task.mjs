@@ -1134,11 +1134,153 @@ const HOOK_STATE_SOURCES = ['skill-router', 'skill-router-provisional'];
 // Mirror of execution-ledger.mjs isCompletionGateContinuationText (kept local so the CLI stays
 // import-free). Shape only: trust is decided by the caller's bound pending marker, never by this match.
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
-const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*\]\s*$/;
+// Mirrors execution-ledger.mjs: observed=/unmet=/cover= are optional so gate text
+// emitted by an older runtime (bare accepted-count/rejected tail) still binds.
+const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*(?:\sobserved=[^\]\s]*)?(?:\sunmet=[^\]\s]*)?(?:\scover=\d+\/\d+)?\]\s*$/;
 export function isCompletionGateContinuationText(text) {
   const value = String(text ?? '').trim();
   if (!value || value.length > 2000) return false;
   return GATE_CONTINUATION_PREFIX.test(value) && GATE_CONTINUATION_DIAGNOSTICS.test(value);
+}
+
+// Guidance-only supplement (hook mirror): order-free note on open work appends to the same task;
+// anything not provably order-free mints fresh. Regression: tests/hooks/guidanceSupplementBinding.test.js.
+const GUIDANCE_MAX_CHARS = 2000;
+const GUIDANCE_LOOKUP_ORDER = /\b(?:audit|inspect|review|analy[sz]e|explain|read|investigate|debug|forensic|check|status|report|show|summari[sz]e|result|results|translate|compare|kiem tra|phan tich|dieu tra|trang thai|ket qua|bao cao|tim hieu|dich|so sanh)\b/;
+// Linkage: the note must presuppose in-flight work; framing alone never binds.
+const GUIDANCE_LINKAGE = /\b(?:this|current|in-flight|ongoing|active)\s+(?:task|work|change|scope|one)\b|\bthis\s+one\b|\bthay doi thuc te\b|\bactual changes\b|\bban sua\b|\bviec dang lam\b|\bdang lam\b|\bhien tai\b|\bsau audit\b|\bafter audit\b|\b(?:thay doi|viec|task|lan|cong viec)\s+nay\b/;
+// Shared mutation vocabulary (= hook MUT_VERBS).
+const GUIDANCE_MUTATION_VERBS = 'implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\\s+the|cap\\s+nhat|viet|chay|cai|chinh|trien\\s+khai|cau\\s+hinh';
+const GUIDANCE_MUTATION_VERB = new RegExp(`\\b(?:${GUIDANCE_MUTATION_VERBS})\\b`);
+// Noun-framed "thay đổi" is a measurement, not the imperative; the frame must sit immediately before.
+const GUIDANCE_NOUN_FRAME_CHANGE = /\b(?:theo|sau|khoi luong|so luong|quy mo|volume|amount|scope|pham vi)\s+thay doi\b/g;
+// Framing (raw text): needs policy evidence (version, policy/release noun, preservation verb, negation).
+const GUIDANCE_FRAME = /(?:\d+\.\d+)|\b(?:guidance|policy|release|publish|patch|minor|major|breaking|scope|version|keep|remains?|stays?|preserve|unchanged|giu|bao toan|phien ban|phat hanh|khong|dung|chua|do not|does not|don't|cannot|must not)\b/;
+// Questions are answer-only turns.
+const GUIDANCE_QUESTION = /\?|^(?:what|which|when|who|whom|whose|how|why|where|is|are|am|do|does|did|can|could|should|would|will|shall|may|co|ai|gi|sao|nao|the nao|khi nao)\b/;
+// Order vocabularies are named once; residue predicates and the temporal head share them.
+const GUIDANCE_ANY_ORDER_VERBS = 'bump|upgrade|downgrade|publish|deploy|nang\\s+cap';
+const GUIDANCE_LEADING_ORDER_VERBS = 'bump|upgrade|downgrade|nang(?:\\s+cap)?|ha|giam|raise|publish|deploy|ship|release|phat\\s+hanh|update|cap\\s+nhat';
+const GUIDANCE_ANY_ORDER = new RegExp(`\\b(?:${GUIDANCE_ANY_ORDER_VERBS})\\b`);
+// A residue opening with a version/imperative verb is a direct order.
+const GUIDANCE_LEADING_ORDER = new RegExp(`^\\s*(?:please\\s+)?(?:${GUIDANCE_LEADING_ORDER_VERBS})\\b`);
+// Start-anchored order head of a temporal reference (full vocabulary); LOOKUP verbs stay absent.
+const GUIDANCE_TEMPORAL_ORDER_HEAD = new RegExp(`^(?:sau|after)\\s+(?:${GUIDANCE_MUTATION_VERBS}|${GUIDANCE_ANY_ORDER_VERBS}|${GUIDANCE_LEADING_ORDER_VERBS})\\b`);
+// Execution tail: sau/after + optional đó/that/thì/then + an order verb. Checked before reference removal.
+const GUIDANCE_TEMPORAL_EXECUTION = new RegExp(`\\b(?:sau|after)\\s+(?:(?:do|that)[\\s,:;]+)?(?:(?:thi|then)[\\s,:;]+)?(?:please\\s+)?(?:${GUIDANCE_MUTATION_VERBS}|${GUIDANCE_ANY_ORDER_VERBS}|${GUIDANCE_LEADING_ORDER_VERBS})\\b`);
+// Short conditional version-policy supplement: consequent uses only glue words; else fails closed.
+const SHORT_POLICY_MAX_CHARS = 120;
+const SHORT_POLICY_MARKER = /\b(?:neu|if|khi|when)\b/;
+const SHORT_POLICY_CLAUSE_SPLIT = /[;\n]|\.(?!\d)/;
+// The conditional strip hides the head, so the head is checked against the full vocabulary.
+const CONDITION_HEAD_ORDER = new RegExp(`\\b(?:${GUIDANCE_MUTATION_VERBS}|publish|release|push|commit|bump|upgrade|downgrade)\\b`);
+// Noun/policy frames strip from the head only; subject+verb ("bạn sửa config") never strips.
+const CONDITION_HEAD_NOUN_FRAME = /\b(?:(?:vai|mot|may|nhung|cac|hai|ba|bon|nam|\d+)\s+ban|(?:the|an?|this))\s+(?:sua|cap\s+nhat|fix|update|change|run|add)\b|\b(?:update|cap\s+nhat)\s+nhieu\b(?=\s*(?:thi|then|[,.;:]|$))|\bthay\s+doi\s+(?:lon|nho)\b(?=\s*(?:thi|then|[,.;:]|$))/g;
+// A slash compound is neutral only inside one local nominal chain; otherwise it fails closed.
+const GUIDANCE_COMPOUND_NOUN = /\b[a-z]+\/[a-z]+\b/g;
+const GUIDANCE_COMPOUND_WORK_AREA = /\b(?:neu|if|khi|when)\b[^.!?\n]*(?:\bchanges\b|\bthay\s+doi\b)[^.!?\n]*\b(?:lon|nho|nhieu)\b\s*:\s*hoan\s+thien\s+(?:dang\s+ke\s+)?$/;
+const guidanceCompoundOrKeep = (compound, offset, text) => {
+  const separator = compound.indexOf('/');
+  if (GUIDANCE_MUTATION_VERB.test(compound.slice(0, separator)) && GUIDANCE_MUTATION_VERB.test(compound.slice(separator + 1))) return compound;
+  const construction = GUIDANCE_COMPOUND_WORK_AREA.exec(text.slice(0, offset));
+  if (!construction || /\b(?:thi|then)\b/.test(construction[0]) || !/^\s*(?:$|[,.;:)\n])/.test(text.slice(offset + compound.length))) return compound;
+  return ' ';
+};
+const CONDITION_HEAD_SPAN = /\b(?:if|neu)\s+[^.,;:\n]*?(?:\b(?:thi|then)\b|(?=[.,;:\n]|$))/g;
+const SHORT_POLICY_TERMINATOR = /\b(?:thi|then)\b|[,;]|\.(?!\d)/;
+const SHORT_POLICY_GLUE = /\b(?:go|to|len|make|bump|use|dung|switch|move|up)\b/;
+const SHORT_POLICY_VERSION_TEST = /\d+\.(?:\d+|x)/;
+const SHORT_POLICY_VERSION_ALL = /\b(?:ban\s+|version\s+)?\d+\.(?:\d+|x)(?:\.\d+)?\b/g;
+const SHORT_POLICY_CONDITION_ORDER = /\b(?:publish|deploy|release|push|commit|ship|bump|upgrade|sua|edit|fix|change|config)\b/;
+// 'update' is not bare-allowlisted; it survives only via the magnitude frame strip.
+const SHORT_POLICY_ALLOWED = new Set(['neu', 'khi', 'if', 'when', 'thi', 'then', 'can', 'need', 'needs', 'needed', 'updates', 'nhieu', 'many', 'it', 'this', 'grows', 'thay', 'doi', 'lon', 'big', 'len', 'go', 'to', 'make', 'bump', 'use', 'dung', 'switch', 'move', 'up', 'only', 'cu', 'luon', 'nhe', 'ban', 'minor', 'patch']);
+export function shortVersionPolicyText(folded) {
+  if (folded.length > SHORT_POLICY_MAX_CHARS) return false;
+  // Clause structure: every clause must itself be conditional. An unconditional clause
+  // ("Update this.", "Bump to 3.5;") is a direct order even when a later clause is a condition.
+  const clauses = folded.split(SHORT_POLICY_CLAUSE_SPLIT).map((clause) => clause.trim()).filter(Boolean);
+  if (clauses.some((clause) => !SHORT_POLICY_MARKER.test(clause))) return false;
+  const marker = SHORT_POLICY_MARKER.exec(folded);
+  if (!marker) return false;
+  const tail = folded.slice(marker.index + marker[0].length);
+  const term = SHORT_POLICY_TERMINATOR.exec(tail);
+  let consequent;
+  if (term) consequent = tail.slice(term.index + term[0].length);
+  else if (marker.index > 0) consequent = folded.slice(0, marker.index);
+  else {
+    const glue = SHORT_POLICY_GLUE.exec(tail);
+    if (!glue) return false;
+    // The skipped condition span must not carry an order verb ("if you publish, go to 3.5").
+    if (SHORT_POLICY_CONDITION_ORDER.test(tail.slice(0, glue.index))) return false;
+    consequent = tail.slice(glue.index);
+  }
+  if (!SHORT_POLICY_VERSION_TEST.test(consequent)) return false;
+  // Judge the WHOLE sentence, not only the consequent ("Publish 3.4.70 now. ..." is an
+  // order); magnitude noun frames (update nhiều / thay đổi lớn) are stripped first.
+  const words = folded.replace(SHORT_POLICY_VERSION_ALL, ' ').replace(CONDITION_HEAD_NOUN_FRAME, ' ').split(/[^a-z]+/).filter(Boolean);
+  return words.every((word) => SHORT_POLICY_ALLOWED.has(word));
+}
+
+export function isGuidanceOnlySupplementText(text) {
+  const value = String(text ?? '').trim();
+  if (!value || value.length > GUIDANCE_MAX_CHARS) return false;
+  if (GATE_CONTINUATION_PREFIX.test(value)) return false;
+  const folded = value.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase();
+  if (/^(?:hi|hello|hey|ok|okay|thanks|thank you|cam on|chao|alo)\b[\s,!.]*$/.test(folded)) return false;
+  if (GUIDANCE_QUESTION.test(folded)) return false;
+  // A short conditional version-policy note is self-describing (its consequent allowlist is
+  // the order check) and needs no linkage phrase; everything else takes the gated path.
+  if (shortVersionPolicyText(folded)) return true;
+  if (!GUIDANCE_FRAME.test(folded)) return false;
+  if (!GUIDANCE_LINKAGE.test(folded)) return false;
+  // Compound nouns (create/coverage) stripped so head check + residue see names, not verbs;
+  // execution compounds (implement/apply) survive the strip and reach the order checks.
+  const probe = folded.replace(GUIDANCE_NOUN_FRAME_CHANGE, ' changes ').replace(GUIDANCE_COMPOUND_NOUN, guidanceCompoundOrKeep);
+  // Conditional HEADS run against the COMPLETE supported vocabulary before the conditional
+  // strip below removes them; noun frames are stripped from the HEAD text only.
+  for (const head of probe.match(CONDITION_HEAD_SPAN) || []) {
+    if (CONDITION_HEAD_ORDER.test(head.replace(CONDITION_HEAD_NOUN_FRAME, ' '))) return false;
+  }
+  // Quoted context and nonexecuting negations are neutralized FIRST, so a quoted or
+  // negated "after release" never reaches the temporal execution check.
+  // A negation's scope is a CLAUSE, not a token run: it ends at a clause boundary (. , ; :
+  // em dash, newline), and at a sequencing or contrast word that starts a new clause
+  // (then / rồi / và sau / sau đó / after that / but / nhưng ...). Coordination ("or publish",
+  // "and publish") stays inside the negation, so a negated coordinated verb keeps its binding.
+  // "do not change config and then after that publish" negates only "change config"; the
+  // affirmative later clause stays visible to the effective order checks.
+  const sanitized = probe
+    .replace(/"[^"\n]*"|«[^»\n]*»/g, ' ')
+    .replace(/\b(?:do not|don't|dont|must not|never|not|khong(?:\s+duoc)?|dung|chua)\b(?:(?!\b(?:but|nhung|tuy nhien|however|although|then|roi|va\s+sau|sau\s+do|after\s+that)\b)[^.,;:\n—])*/g, ' ');
+  // Effective temporal execution tail rejects BEFORE the reference strip below removes it.
+  if (GUIDANCE_TEMPORAL_EXECUTION.test(sanitized)) return false;
+  const residue = sanitized
+    .replace(/\b(?:if|neu)\s+[^.,;:\n]*?(?:\b(?:thi|then)\b|(?=[.,;:\n]|$))/g, ' ')
+    // Temporal framing is stripped ONLY when the suffix beginning at sau/after does not
+    // START with a recognized order phrase from the COMPLETE vocabulary ("sau nâng cấp
+    // config" keeps the order whole; "sau đó/audit" strips) — a temporal reference must
+    // never consume a recognized order of any class.
+    .replace(/\b(?:sau|after)\s+[a-z]+/g, (temporal, offset, text) => (GUIDANCE_TEMPORAL_ORDER_HEAD.test(text.slice(offset)) ? temporal : ' '));
+  // LEADING is start-anchored, so it is also applied to the head of each AFFIRMATIVE clause
+  // (the text after a sequence word, colon, em dash, comma/semicolon/period, or contrast word):
+  // "do not change config then release 3.5" opens a new order after "then".
+  // A clause head whose order verb is the SUBJECT of a declarative predicate ("release policy
+  // remains unchanged", "phát hành vẫn theo policy") is a preservation note, not an imperative:
+  // the verb is followed by a declarative predicate word, so that head is not an order. Any
+  // other head (object tail, version, imperative) stays an order.
+  // Declarative subject + FINITE predicate only (remains/stays/van/giu nguyen/khong doi); a bare
+  // participle ("unchanged") is an object complement and never exempts.
+  const DECLARATIVE_SUBJECT_PREDICATE = new RegExp(`^\\s*(?:policy|version|config|chinh\\s+sach)\\s+(?:remains?|stays?|van|se\\s+giu\\s+nguyen|giu\\s+nguyen|khong\\s+doi)\\b|^\\s*(?:release|phat\\s+hanh)\\s+(?:notes?|policy|chinh\\s+sach)\\s+(?:remains?|stays?|van|giu\\s+nguyen|khong\\s+doi)\\b|^\\s*(?:phat\\s+hanh|release)\\s+van\\s+theo\\s+(?:policy|chinh\\s+sach)\\b`);
+  // An "and/và" clause headed by an order verb is an affirmative execution tail.
+  const AFFIRMATIVE_COORDINATED_TAIL = new RegExp(`\\b(?:and|va)\\s+(?:please\\s+)?(?:${GUIDANCE_LEADING_ORDER_VERBS}|${GUIDANCE_ANY_ORDER_VERBS})\\b(?!\\s+(?:notes?|policy|chinh\\s+sach)\\s+(?:remains?|stays?|van|giu\\s+nguyen|khong\\s+doi)\\b)`);
+  const residueHeads = [residue, ...[...residue.matchAll(/[.,;:\n—]|\b(?:then|roi|va\s+sau|sau\s+do|after\s+that|but|nhung|tuy\s+nhien|however|although)\b/g)].map((m) => residue.slice(m.index + m[0].length))];
+  // A preservation head stays exempt only when no affirmative order tail follows it.
+  if (residueHeads.some((head) => GUIDANCE_LEADING_ORDER.test(head) && !(DECLARATIVE_SUBJECT_PREDICATE.test(head) && !AFFIRMATIVE_COORDINATED_TAIL.test(head)))) return false;
+  if (AFFIRMATIVE_COORDINATED_TAIL.test(residue) && residueHeads.some((head) => DECLARATIVE_SUBJECT_PREDICATE.test(head))) return false;
+  if (GUIDANCE_ANY_ORDER.test(residue)) return false;
+  if (GUIDANCE_MUTATION_VERB.test(residue)) return false;
+  if (GUIDANCE_LOOKUP_ORDER.test(residue)) return false;
+  return true;
 }
 
 export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '', commandText = '', targetFile = null, explicitId = null, continuingTask = false } = {}) {
@@ -1146,18 +1288,29 @@ export function reuseOrMintTaskInstanceId({ previousState = {}, promptText = '',
   if (explicit && TASK_INSTANCE_ID_SHAPE.test(explicit)) return { id: explicit, origin: null };
   const prevId = previousState?.taskInstanceId;
   if (prevId) {
-    // 'system' (a gate continuation the HOOK verified via positive provenance —
-    // marker or native origin metadata — and stamped into route state) keeps the
-    // same-prompt refresh rights as a hook-owned id: the task must persist across
-    // the synthetic continuation, resolve-context and tool receipts until a real
-    // new request. The CLI itself is not a provenance source: it only honors the
-    // origin the hook already established.
+    // A 'system' origin (verified gate continuation stamped by the hook) keeps same-prompt refresh
+    // rights like a hook-owned id; the CLI honors the origin the hook established, never mints it.
     const hookTurn = HOOK_STATE_SOURCES.includes(previousState.source)
       || (previousState.source === 'task-route' && (previousState.taskIdOrigin === 'hook' || previousState.taskIdOrigin === 'system'));
     const stored = previousState.routingContext?.lastExplicitUserPromptText;
     const samePrompt = Boolean(stored) && stored === promptText;
     const promptlessRefresh = Boolean(stored) && !promptText && Boolean(commandText || targetFile);
-    if (hookTurn && (samePrompt || promptlessRefresh)) return { id: prevId, origin: 'hook' };
+    // Guidance-only supplement (hook mirror): order-free owner note on open active work appends to
+    // the same task; work orders, lookups, gate text and sealed contracts mint fresh.
+    const guidanceOnly = !targetFile && !commandText
+      && Boolean(stored) && Boolean(previousState?.routeSummary?.executionContract?.taskKind)
+      && isGuidanceOnlySupplementText(promptText)
+      && Array.isArray(previousState?.routeSummary?.executionContract?.completionEvidence)
+      && previousState.routeSummary.executionContract.completionEvidence.length > 0
+      && previousState?.routeSummary?.continuationState?.required !== false;
+    if (hookTurn && (samePrompt || promptlessRefresh || guidanceOnly)) {
+      return guidanceOnly && !samePrompt
+        ? { id: prevId, origin: 'hook', guidance: true }
+        : { id: prevId, origin: 'hook' };
+    }
+    // Native CLI-only owner note: never stamps origin 'hook'; reuses the id only with open obligations.
+    const cliGuidance = previousState.source === 'task-route' && Boolean(stored) && guidanceOnly;
+    if (cliGuidance) return { id: prevId, origin: null, guidance: true };
     if (continuingTask) return { id: prevId, origin: null };
   }
   return { id: `task-${crypto.randomBytes(16).toString('hex')}`, origin: null };
@@ -1223,7 +1376,7 @@ async function main() {
   const continuingTask = Boolean(previousState.taskInstanceId && lastPrompt
     && /^(?:continue|resume|keep going|go on|proceed|tiep tuc|lam tiep)(?:\s+(?:with\s+)?(?:the\s+|this\s+)?(?:previous\s+|last\s+|current\s+|same\s+)?(?:implementation\s+)?(?:task|work))?(?:\s+(?:thoi|di|đi|nhe|nao|nua|a|ha|please|pls|now|then))*\s*[.!]?$/i.test(
       promptText.normalize('NFD').replace(/[̀-ͯ]/g, '').trim()));
-  const { id: taskInstanceId, origin: taskIdOrigin } = reuseOrMintTaskInstanceId({
+  const { id: taskInstanceId, origin: taskIdOrigin, guidance: guidanceReuse } = reuseOrMintTaskInstanceId({
     previousState,
     promptText,
     commandText,
@@ -1231,7 +1384,21 @@ async function main() {
     explicitId: readFlagValue(args, '--task-instance-id'),
     continuingTask,
   });
-  if (continuingTask) promptText = lastPrompt;
+  // Guidance is neither a new request nor a progress event; restore live obligations at each emission.
+  const guidanceRefresh = Boolean(guidanceReuse) && Boolean(lastPrompt);
+  if (continuingTask || guidanceRefresh) promptText = lastPrompt;
+  const carryGuidanceState = (state) => {
+    if (!guidanceRefresh || state.taskInstanceId !== previousState.taskInstanceId) return state;
+    state.requestKey = previousState.requestKey;
+    state.routingContext = { ...previousState.routingContext };
+    state.routeSummary ||= {};
+    for (const key of ['executionContract', 'expectedSourceFiles', 'completionState', 'continuationState', 'executionMode']) {
+      if (previousState.routeSummary[key] !== undefined) state.routeSummary[key] = previousState.routeSummary[key];
+      else delete state.routeSummary[key];
+    }
+    state.fingerprint = buildRouteStateFingerprint(state);
+    return state;
+  };
   const preparedRoute = await prepareTaskRoute({
     rootDir,
     promptText,
@@ -1326,7 +1493,7 @@ async function main() {
         historySignals,
       };
     }
-    const sharedState = { ...reusableState, taskInstanceId, taskIdOrigin, source: 'task-route', ts: Date.now() };
+    const sharedState = carryGuidanceState({ ...reusableState, taskInstanceId, taskIdOrigin, source: 'task-route', ts: Date.now() });
     if (canPersistRouteState) {
       try { await persistSharedRouteState(sharedStatePath, sharedState); }
       catch (error) { console.error(`route-task: state persist degraded — ${error?.message ?? error}`); }
@@ -1423,6 +1590,7 @@ async function main() {
       requestKey,
       routeSummary: rescuedRouteSummary,
     };
+    carryGuidanceState(sharedState);
     sharedState.fingerprint = buildRouteStateFingerprint(sharedState);
     if (canPersistCachedRouteState) {
       // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
@@ -1481,6 +1649,7 @@ async function main() {
     taskInstanceId,
   });
   if (taskIdOrigin) sharedState.taskIdOrigin = taskIdOrigin;
+  carryGuidanceState(sharedState);
   if (canPersistRouteState) {
     // Advisory persistence — an EACCES/ENOSPC under the lock must never lose
     // the printed route; degrade to stderr and print anyway.

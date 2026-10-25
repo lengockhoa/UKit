@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // C94 (advisor-plan) living-state docs must name what shipped: the WORKLOG entry,
-// the CODE_MAP symbols, and a STATUS that says 3.4.14 is prepared (not released)
+// the CODE_MAP symbols, and linked release history preserved outside current STATUS
 // while the queued backlog stays listed. Prose docs, so the pin is on the markers.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -24,10 +24,11 @@ describe('C94 advisor-plan living docs', () => {
     }
   });
 
-  it('STATUS reports 3.4.14 (prepared or shipped) and keeps the queued backlog listed', () => {
+  it('STATUS links preserved release history and keeps the queued backlog listed', () => {
     const text = read('docs/STATUS.md');
-    expect(text).toContain('3.4.14');
-    expect(text).toMatch(/3\.4\.14[^\n]*(?:prepared|shipped)/i);
+    expect(text).toContain('analysis/HANDOFF-POST-3467-TRACE.md');
+    const history = read('docs/analysis/HANDOFF-POST-3467-TRACE.md');
+    expect(history).toMatch(/3\.4\.14[^\n]*(?:prepared|shipped)/i);
     expect(text).toContain('SO-008');
     expect(text).toContain('SO-009');
     expect(text).toMatch(/GO[- ]?(?:criteria )?measurement|GO criteria/i);

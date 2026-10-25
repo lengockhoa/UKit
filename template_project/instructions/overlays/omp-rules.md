@@ -9,8 +9,7 @@ nothing else is loaded. Keep this short: every line here is a per-turn tax.
 - **Non-trivial / risky** (auth, migration, shared runtime, data-loss, flaky) — index-first, then
   activate the matching skill, then verify.
 
-Pick the lane before the first tool call. Skipping this is what turns a direct chat into a
-scattershot one.
+Pick the lane before the first tool call — skipping this is what turns a direct chat into a scattershot one.
 
 ## 2. Execution Contract
 
@@ -30,9 +29,9 @@ files before widening further. These node scripts work unchanged under omp.
 
 ## 5. Auto-activate skills
 
-Skills live in `.claude/skills/` and omp reads them through its `claude` discovery provider — no
-mirror under `.omp/`. On any non-trivial task, and again after the first tool calls reveal what the
-work really is, read the matching `SKILL.md` without being asked. Users never name skills.
+Skills live in `.claude/skills/`, read by omp through its `claude` discovery provider — no mirror under
+`.omp/`. On any non-trivial task — and again after the first tool calls reveal the real work — read the
+matching `SKILL.md` without being asked. Users never name skills.
 
 ## 6. Delegate to bind a model tier
 
@@ -40,36 +39,37 @@ Your own model does not change mid-turn. A tier only applies when work is handed
 `.omp/agents/`, whose `model:` field (`@smol` / `@default` / `@slow` / `@vision`) resolves through
 `modelRoles` in `.omp/config.yml`.
 
-- `tiny-fix` → `@smol` · `local-fix`, `local-build`, `shared-edit`, `find-cause`, `map-impact` →
-  `@default` · `review-release` → `@slow`
-- Images: `@vision` only. `@default`/`@slow` cannot see images on the UNIC gateway and must never
-  guess at their contents — hand every image to `ukit-vision-analyst` first.
+- `tiny-fix` → `@smol` · `local-fix`/`local-build`/`shared-edit`/`find-cause`/`map-impact` → `@default` · `review-release` → `@slow`
+- Images: `@vision` only — `@default`/`@slow` cannot see images on the UNIC gateway; hand every image to `ukit-vision-analyst` first.
 
 Doing everything inline is what makes UKit look like it only has one model. Keep direct execution
 for trivial/simple work; delegate when the tier differs or a noisy lane would flood this context.
 
 ## 7. Safe Patch
 
-Prefer unique current-file anchors over line numbers or stale pasted blocks. Never silently merge a
-stale spec — re-read current source and confirm before applying. Preserve existing BOM and line
-endings.
+Prefer unique current-file anchors over line numbers or stale pasted blocks; never silently merge a
+stale spec — re-read current source and confirm before applying. Preserve existing BOM and line endings.
 
 ## 8. Handoff runs never park mid-cycle
 
 While `docs/AI_HANDOFF/RUN.md` `Phase:` is not `done`/`blocked`, a handoff-fullstack run is
 still in flight: a recap or checkpoint is progress output, never a stopping point. Continue
 the cursor's `Next:` step; only `HANDOFF FULLSTACK COMPLETE` or `HANDOFF FULLSTACK BLOCKED`
-ends the run. `handoff-clear` must close the cursor (`Phase: done` or delete) or the gate
-keeps the next session running too.
+ends the run; `handoff-clear` must close the cursor or the gate keeps the next session running.
+Before any stop, reconcile task/AC/findings/jobs/independent work/integration/release/consumer/
+pause/blocker; the Stop gate is the backstop; a turn wait is not run done; a blocker releases only
+with no READY independent work. Planning gates are mechanical, disk-read: `needs_breakdown`
+tasks flip `ready` only on a recorded validator `VERDICT: ok` + `PLAN_REVIEW: Approved`, with
+`node .claude/ukit/index/ready-gate.mjs docs/AI_HANDOFF` printing `READY_GATE: ok` before the
+flip; owner docs persist via `source-snapshot.mjs`, work lands via `land-worktree.mjs` — all bare
+single `node` commands.
 
 ## 9. Never end a turn silently
 
 Ending a turn with no output is a defect, not a pause. If you stop before the work is finished, the
-last thing you emit is one short line naming what is unfinished and what you need. Silence is never
-a status — the user cannot distinguish it from a crash.
+last line you emit names what is unfinished and what you need. Silence is never a status.
 
-> Maintainer note, not a per-turn rule: `modelRoles` in `.omp/config.yml` ships UNIC gateway names.
-> On a non-UNIC provider, edit only the cost tiers `smol`/`default`/`slow` — never `vision`
-> (`unic-vision`) or `decision` (`unic-decision`, the LOCAL JEV/Lava typed-decision model —
-> `docs/pstack/UNIC_DECISION_GUIDE.md`); both are capability lanes. Aliases `lite`/`code`/`smart`
-> map smol↔lite, default↔code, slow↔smart — edit each alongside its tier.
+> Maintainer note, not a per-turn rule: `modelRoles` ships UNIC gateway names; on a non-UNIC
+> provider edit only cost tiers `smol`/`default`/`slow` — never `vision` (`unic-vision`) or
+> `decision` (`unic-decision`, LOCAL JEV/Lava typed-decision — `docs/pstack/UNIC_DECISION_GUIDE.md`);
+> both capability lanes. Aliases lite/code/smart = smol/default/slow — edit alongside its tier.

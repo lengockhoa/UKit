@@ -1,4 +1,6 @@
 import path from 'node:path';
+import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { ensureDir, writeJson, readJsonIfExists, withFileLock } from './fileOps.js';
 
 // FR-015 (W2-C2): install.json is the project's install ledger — a corrupt
@@ -70,6 +72,8 @@ export async function writeInstallMetadata({
   retainedManagedRelativePaths = [],
   ompConfigOwnership = null,
   settingsDefaultsMigration = null,
+  managedHashes = null,
+  sidecarHashes = null,
   lockStaleMs,
   lockMaxWaitMs,
 }) {
@@ -121,6 +125,17 @@ export async function writeInstallMetadata({
       return !newPaths.has(p);
     });
     const allFiles = [...retained, ...newEntries];
+    // CR-13: optional content hash (`h`) for managed templates; absent = legacy entry.
+    const hashEntries = Object.entries(managedHashes ?? {});
+    if (hashEntries.length > 0) {
+      const normalized = allFiles.map((e) => (typeof e === 'string' ? { p: e, t: 'config' } : e));
+      for (const [p, h] of hashEntries) {
+        const found = normalized.find((e) => normalizeTrackedRelativePath(e.p) === p);
+        if (found) found.h = h;
+        else normalized.push({ p, t: 'config', h });
+      }
+      allFiles.splice(0, allFiles.length, ...normalized);
+    }
 
     const metadata = {
       tool: 'ukit',
@@ -142,6 +157,36 @@ export async function writeInstallMetadata({
     // One-time .claude/settings.json defaults migration marker (see diffPlan.js). Kept across runs.
     const migrationMarker = settingsDefaultsMigration ?? (previousData?.tool === 'ukit' ? previousData.settingsDefaultsMigration : null);
     if (migrationMarker) metadata.settingsDefaultsMigration = migrationMarker;
+
+    // CR-13 provenance for `.ukit-new` sidecars. Only hashes recorded for a sidecar
+    // UKit actually created this run are kept; every other recorded sidecar is
+    // re-verified against disk so a record never outlives (or claims) owner content.
+    // A sidecar whose bytes changed is dropped — it is owner-modified from then on.
+    const previousSidecars = previousData?.tool === 'ukit' && previousData.sidecars && typeof previousData.sidecars === 'object'
+      ? previousData.sidecars
+      : {};
+    const mergedSidecars = { ...previousSidecars };
+    for (const [relPath, hash] of Object.entries(sidecarHashes ?? {})) {
+      if (typeof hash === 'string') mergedSidecars[normalizeTrackedRelativePath(relPath)] = hash;
+    }
+    const verifiedSidecars = {};
+    if (projectRoot) {
+      for (const [relPath, hash] of Object.entries(mergedSidecars)) {
+        if (typeof hash !== 'string' || !relPath) continue;
+        const absPath = path.join(projectRoot, relPath);
+        try {
+          const stat = await fs.lstat(absPath);
+          if (stat.isSymbolicLink() || !stat.isFile()) continue;
+          const current = await fs.readFile(absPath);
+          if (createHash('sha256').update(current).digest('hex') === hash) {
+            verifiedSidecars[relPath] = hash;
+          }
+        } catch {
+          // vanished/unreadable — forget the record
+        }
+      }
+    }
+    if (Object.keys(verifiedSidecars).length > 0) metadata.sidecars = verifiedSidecars;
 
     await ensureDir(path.dirname(installMetaPath));
     await writeJson(installMetaPath, metadata);

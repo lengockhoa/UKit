@@ -18,6 +18,63 @@ import * as playbook from '../../template_project/.claude/ukit/runtime/playbook-
 // that, not model text, separates main from worker. Block-level tests drive the real gate module and
 // the real ledger; the end-to-end block drives the real skill-router + hook-chain-runner.
 
+describe('existing-only worktree dispatch policy', () => {
+  it.each(['claude-code', 'omp', 'codex'])('enforces a runner-owned restrictive policy without a planning cursor on %s', async (harness) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-runner-policy-'));
+    try {
+      const invoke = (tool_name, tool_input) => runHook({ projectRoot: dir, env: { UKIT_HARNESS: harness, UKIT_WORKTREE_POLICY: 'existing-only' }, payload: { tool_name, tool_input } });
+      expect((await invoke('Agent', { isolation: 'remote' })).code).toBe(2);
+      expect((await invoke('Task', { tasks: [{ isolation: 'worktree' }] })).code).toBe(2);
+      expect((await invoke('Bash', { command: 'git worktree add /tmp/forbidden' })).code).toBe(2);
+      expect((await invoke('Agent', { subagent_type: 'Explore' })).code).toBe(0);
+      expect(fs.existsSync(path.join(dir, 'docs/AI_HANDOFF/RUN.md'))).toBe(false);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+  it.each(['claude-code', 'omp', 'codex'])('refuses direct allocation on %s even with task exceptions', async (harness) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-allocation-gate-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'docs/AI_HANDOFF'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'docs/AI_HANDOFF/RUN.md'), 'Worktree-Policy: existing-only\nWorktree-Allow: TASK-003 handoff/task-003 .worktrees/task-003 owner-20261025\n');
+      for (const command of ['git worktree add -b handoff/task-003 .worktrees/task-003 main', 'git -C /tmp/p worktree add /tmp/x', 'git worktree remove .worktrees/task-001']) {
+        const result = await runHook({ projectRoot: dir, env: { UKIT_HARNESS: harness }, payload: { tool_name: 'Bash', tool_input: { command } } });
+        expect(result.code, command).toBe(2);
+      }
+      expect((await runHook({ projectRoot: dir, payload: { tool_name: 'Agent', tool_input: { isolation: 'worktree', prompt: 'TASK-003' } } })).code).toBe(2);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('refuses all dispatches when the run policy is unreadable', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-unreadable-policy-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'docs/AI_HANDOFF/RUN.md'), { recursive: true });
+      const result = await runHook({ projectRoot: dir, payload: { tool_name: 'Agent', tool_input: { subagent_type: 'Explore' } } });
+      expect(result.code).toBe(2);
+      expect(result.stderr).toContain('refusing all Agent/Task dispatches');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it('honors an existing-only policy with a trailing owner comment', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-comment-policy-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'docs/AI_HANDOFF'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'docs/AI_HANDOFF/RUN.md'), 'Worktree-Policy: existing-only # owner restriction\n');
+      const result = await runHook({ projectRoot: dir, payload: { tool_name: 'Task', tool_input: { isolation: 'worktree' } } });
+      expect(result.code).toBe(2);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it.each(['claude-code', 'omp', 'codex'])('refuses isolation before dispatch on %s, including read-only investigators', async (harness) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-isolation-policy-'));
+    try {
+      fs.mkdirSync(path.join(dir, 'docs/AI_HANDOFF'), { recursive: true });
+      fs.writeFileSync(path.join(dir, 'docs/AI_HANDOFF/RUN.md'), 'Phase: blocked\nWorktree-Policy: existing-only\n');
+      const invoke = (input) => runHook({ projectRoot: dir, env: { UKIT_HARNESS: harness }, payload: { tool_name: 'Agent', tool_input: input } });
+      expect((await invoke({ subagent_type: 'Explore', isolation: 'worktree' })).code).toBe(2);
+      expect((await invoke({ tasks: [{ agent: 'investigator', isolation: 'worktree' }] })).code).toBe(2);
+      expect((await invoke({ subagent_type: 'Explore' })).code).toBe(0);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TASK = 'task-gate-A';
 const SESSION = 'sess-gate';

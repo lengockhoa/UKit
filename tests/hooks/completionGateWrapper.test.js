@@ -114,7 +114,7 @@ describe('completion-gate.sh / record-execution.sh fail-loud wrappers', () => {
     // the coordinator's own deadline, not the ledger child's budget, ends the run.
     const runtimeDirName = path.join('.claude', 'ukit', 'runtime');
     const templateRuntime = path.join(PROJECT_ROOT, 'template_project', '.claude', 'ukit', 'runtime');
-    for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
+    for (const name of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
       const dest = path.join(sandbox, runtimeDirName, name);
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       fs.copyFileSync(path.join(templateRuntime, name), dest);

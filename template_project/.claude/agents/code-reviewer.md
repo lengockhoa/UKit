@@ -102,7 +102,13 @@ decision owned by the local decision model when staged. Read
 Model isolation is preserved: the verdict pass runs on the local unic-decision
 model, so reviewer ≠ executor still stands.
 
-### Output (append to task file as `## Reviewer Verdict`)
+### Output (return `## Reviewer Verdict` to the orchestrator)
+
+You are read-only: return the complete verdict block below, never shell-append it (`cat >>`,
+heredoc, `tee`, `sed -i`). The orchestrator appends your complete verdict block with `Edit`
+to the task file, preserving prior rounds, then updates INDEX serially. Do not edit INDEX.
+Use Read/Grep/Glob for inspection; Bash verification is one simple command per call with
+absolute paths (no `cd … &&`/`;` prefix, loops or compound writes).
 
 ```
 ## Reviewer Verdict
@@ -128,9 +134,11 @@ NEXT_STATUS_FOR_INDEX: approved | approved_minor | changes_requested | critical_
 NOTES: [1-2 sentences for human reviewer if needed]
 ```
 
-After writing the verdict, update `docs/AI_HANDOFF/INDEX.md` row for this task: set Status = NEXT_STATUS_FOR_INDEX, set Reviewer = your model name.
+The orchestrator persists this block before aggregation or status changes; it sets the INDEX
+status from NEXT_STATUS_FOR_INDEX and Reviewer from your model name. No independent verdict
+is on disk until that append succeeds.
 
-**Then return to the orchestrator at most 6 lines** — the full verdict is already on disk:
+**Include this short routing header before your complete verdict block**:
 
 ```
 TASK: TASK-xxx
@@ -140,10 +148,9 @@ VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A (+ one-line reason for NOT_RUN/N
 BLOCKING: <one line per critical/important finding, or "none">
 ```
 
-Do not paste the diff, the findings prose, or verification output into the returned message.
-The orchestrator is driving a whole pipeline in one context window and re-reads what it needs
-from the task file; pasted reviewer logs are a common reason a run exhausts its context and
-dies before the cycle finishes.
+Return the bounded verdict block (≤30 lines) with actionable findings, not the diff or raw
+verification logs. The complete block is necessary for persistence by the read-only caller contract.
+For panel lead bucketing, likewise return the Panel Consensus block for serial persistence.
 
 **You may be running unattended.** Findings do not end the run — the caller feeds them to an
 auto-fix round and re-review. So write findings that a fresh executor can act on with no human
@@ -211,7 +218,7 @@ verdict block — with these additions:
 ### Inputs you expect
 
 - Path to the spec/plan document (e.g. `docs/plans/*.md`). No diff and no executor report.
-- When invoked from the handoff pipeline you get BOTH `docs/AI_HANDOFF/SPEC.md` and `docs/AI_HANDOFF/PLAN.md`. Review them as one unit: the spec is the contract, the plan is the decomposition. Verdicts still append to PLAN.md's `## Plan Review Log`.
+- When invoked from the handoff pipeline you get BOTH `docs/AI_HANDOFF/SPEC.md` and `docs/AI_HANDOFF/PLAN.md`. Review them as one unit: the spec is the contract, the plan is the decomposition. Return the verdict for the planner to append to PLAN.md's `## Plan Review Log`.
 - A plan is not reviewable from SPEC+PLAN alone. Start from the original: `SOURCE.md` (verbatim original bytes; verify the recorded sha256 against them, and for chat input the durable verbatim message origin stands in for the file), then the classification in `LEDGER.md` (every row dispositioned, feasible/adapted rows carry evidence), `NOTES.md` when present (optional source-only notes; a missing note is caught because the chain starts at SOURCE, not at NOTES), the `tasks/TASK-*.md` files of that plan (spec references, acceptance and verification), and the current source the Target Files touch (index-first). Compare the chain SOURCE → classification (LEDGER) → tasks; check NOTES against the same chain. A `feasible`/`adapted` requirement that the ledger or source shows but no task covers is a Completeness finding, unless it is exempt when their queue entry, owner decision, or classification is recorded (deferred, blocker, rejected, proposal, and example rows are not tasks); a task whose verification does not prove its acceptance is a Clarity finding.
 
 ### Review order
@@ -236,9 +243,15 @@ verdict block — with these additions:
 
 Only flag issues that would cause real problems during implementation planning. Approve unless there are serious gaps that would lead to a flawed plan.
 
+### Inspection commands (plan/spec review)
+
+Read documents with `Read`/`Grep`/`Glob`. When Bash is needed, issue one simple read-only command per call
+using absolute paths: no `cd … ;`/`cd … &&` prefixes, `for` loops, `;` or `&&` sequences, or `{a,b}` globs.
+The host permission layer asks approval for such compound commands and an unattended review cannot answer it.
+
 ### Output
 
-Append (do NOT overwrite) this block to the end of the reviewed document under a `## Plan Review Log` section — create the section if it doesn't exist yet, keep all prior round entries:
+Produce this block as the final part of your reply, verbatim. You have no `Write`/`Edit` tool and must not append it with a shell command (`cat >>`, heredoc, `tee`, `sed -i`): the planning-only guard refuses shell writes. The calling planner appends it (append, do NOT overwrite) to the end of the reviewed document under a `## Plan Review Log` section — creating the section if it doesn't exist yet, keeping all prior round entries:
 
 Every finding bullet is written as `<location> :: <claim>` (location = the SOURCE/LEDGER/NOTES/TASK/SPEC/PLAN line or section it cites; claim = the defect in one sentence). The planner derives the finding signature from this exact pair (lowercased, whitespace collapsed, claim truncated to 120 characters), so keep it stable across rounds for an unchanged defect.
 

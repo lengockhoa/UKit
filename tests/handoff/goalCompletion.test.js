@@ -170,6 +170,8 @@ test('GC-05 failed or absent verification evidence prevents COMPLETED', async (t
   const tasks = [
     { id: 'TASK-001', status: 'done' },
     { id: 'TASK-002', status: 'cancelled_superseded' },
+    // GC-05 fixture: TASK-002-R1 is a repair row that is already `done`; the goal-completion predicate must treat it as closed, not as pending work.
+    { id: 'TASK-002-R1', status: 'done' },
   ];
   const failed = deriveGoalStatus({ runCursor: { phase: 'done' }, tasks, ledger: { verdict: 'fail' } });
   assert.equal(failed.status, 'RUNNING');
@@ -312,7 +314,7 @@ test('GC-10 a newly added task is reconciled from the CURRENT snapshot, not a ca
 
 // ─── GC-09: no-progress breakers (snapshot hash + maxAttempts) ───────────────
 
-test('GC-09 an unchanged task snapshot accrues toward the stall cap; snapshot movement resets it', async (t) => {
+test('GC-09 an unchanged task snapshot accrues toward the stall cap; the release pauses the run; snapshot movement after an explicit resume blocks again', async (t) => {
   const dir = await makeSandbox(t);
   const { evaluateHandoffCursor } = await importCoordinator();
   await writeGateConfig(dir, { stopGateEnabled: true, stopGateMaxStalledBlocks: 2 });
@@ -324,14 +326,23 @@ test('GC-09 an unchanged task snapshot accrues toward the stall cap; snapshot mo
   const third = await evaluateHandoffCursor({ projectRoot: dir });                  // 3 > cap
   assert.equal(third.kind, 'advisory');
   assert.match(third.systemMessage, /stalled/);
+  // FS-05: the liveness release is unfinished, not completed — the durable
+  // `Paused: yes` marker is persisted (Phase untouched) and the gate stands down
+  // (paused advisory) until an explicit resume.
+  assert.match(await fsp.readFile(path.join(dir, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8'), /^Paused: yes$/m);
+  const paused = await evaluateHandoffCursor({ projectRoot: dir });
+  assert.equal(paused.kind, 'advisory');
+  assert.match(paused.systemMessage, /PAUSED/);
 
-  // The snapshot MOVED (task progressed ready → done): the streak resets and
-  // the gate blocks again instead of staying released.
+  // An explicit resume lifts the machine pause (RUN.md rewritten without the
+  // marker) and the snapshot MOVED (task progressed ready → done): the streak
+  // resets and the gate blocks again instead of staying released.
+  await writeRunMd(dir, { Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
   await writeIndexMd(dir, ['|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|']);
   assert.equal((await evaluateHandoffCursor({ projectRoot: dir })).kind, 'block');
 });
 
-test('GC-09b the same failing task releases after maxAttemptsPerFailure; progress resets the counter', async (t) => {
+test('GC-09b the same failing task releases after maxAttemptsPerFailure; the release pauses the run; progress after an explicit resume resets the counter', async (t) => {
   const dir = await makeSandbox(t);
   const { evaluateHandoffCursor } = await importCoordinator();
   await writeRunMd(dir, { Phase: 'I3', Cursor: 'c', Next: 'fix TASK-001' });
@@ -344,8 +355,13 @@ test('GC-09b the same failing task releases after maxAttemptsPerFailure; progres
   assert.equal(second.kind, 'advisory');
   assert.match(second.systemMessage, /TASK-001/);
   assert.match(second.systemMessage, /maxAttemptsPerFailure/);
+  // FS-05: the release persists the durable unfinished marker — never a done.
+  assert.match(second.systemMessage, /unfinished/);
+  assert.match(await fsp.readFile(path.join(dir, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8'), /^Paused: yes$/m);
 
-  // A moved snapshot (new task reconciled) resets the failure counter: blocks resume.
+  // An explicit resume lifts the machine pause; a moved snapshot (new task
+  // reconciled) resets the failure counter: blocks resume.
+  await writeRunMd(dir, { Phase: 'I3', Cursor: 'c', Next: 'fix TASK-001' });
   await writeIndexMd(dir, [
     '|TASK-001|a|P1|M|in_progress|-|-|tasks/TASK-001.md|',
     '|TASK-002|b|P2|M|ready|-|-|tasks/TASK-002.md|',
@@ -369,7 +385,7 @@ test('GC-07b quota signal releases the stop, marks the cursor PAUSED, never repo
   const dir = await makeSandbox(t);
   const { runStopCoordinator } = await importCoordinator();
   const { runCursorPaused } = await importIntent();
-  for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'resumable-run.mjs', 'token-utils.mjs', 'sensitive-value-scanner.mjs']) {
+  for (const name of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'resumable-run.mjs', 'token-utils.mjs', 'sensitive-value-scanner.mjs']) {
     copyRuntime(dir, name);
   }
   await fsp.writeFile(path.join(dir, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'), '', 'utf8');
@@ -603,7 +619,7 @@ test('GC-12 classification stays structured: a create turn carrying run-all text
 
 test('GC-INT an in-flight cursor without quota signals still blocks via the handoff lane', async (t) => {
   const dir = await makeSandbox(t);
-  for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'resumable-run.mjs', 'token-utils.mjs', 'sensitive-value-scanner.mjs']) {
+  for (const name of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'resumable-run.mjs', 'token-utils.mjs', 'sensitive-value-scanner.mjs']) {
     copyRuntime(dir, name);
   }
   await fsp.writeFile(path.join(dir, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'), '', 'utf8');

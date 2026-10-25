@@ -231,6 +231,14 @@ A task is `ready` only when it has:
 
 Missing any → `needs_breakdown`, `blocked`, or `needs_human`.
 
+**`ready` là verdict, không phải default:** planner viết task với `needs_breakdown`; task chỉ
+được chuyển `ready` khi CẢ hai gate đã pass — (1) `node .claude/ukit/index/task-budget-validator.mjs
+docs/AI_HANDOFF/tasks/TASK-xxx.md` (một lệnh đơn giản mỗi file, đường dẫn literal, không `cd`/loop/
+biến shell/pipe) in `VERDICT: ok` (hoặc dismissal được ghi trong `## Discussion`), và (2) plan review
+độc lập kết thúc `Approved`. Budget cạn / lệnh bị denial / gián đoạn trước khi đủ gate → task vẫn
+`needs_breakdown`, và `INDEX.md` + `ACTIVE.md` phải ghi rõ gate nào còn thiếu — executor chỉ bao giờ
+pick `ready`.
+
 
 ## Clear Handoff
 

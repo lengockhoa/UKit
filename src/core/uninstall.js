@@ -1,5 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { loadManifest } from '../manifest/loadManifest.js';
 import {
   cleanupEmptyParents,
   copyFileRawExclusive,
@@ -243,6 +246,76 @@ async function hasSymlinkedParent(projectRoot, absolutePath) {
   return false;
 }
 
+// CR-13: managed AI_HANDOFF templates are tracked with an optional sha256 (`h`). An
+// owner-edited copy (hash differs, or no hash and bytes differ from the shipped template)
+// must survive uninstall. The managed set is DERIVED from the manifest's
+// managedChildStrategies, never hardcoded, so a new managed child is covered automatically.
+const PACKAGE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+async function managedTemplateMap() {
+  const manifest = await loadManifest(path.join(PACKAGE_ROOT, 'manifests', 'platform.full.yaml'));
+  const map = new Map(); // project-relative target path -> shipped template absolute path
+  for (const item of manifest.items ?? manifest.files ?? []) {
+    for (const [childKey, strategy] of Object.entries(item.managedChildStrategies ?? {})) {
+      if (strategy !== 'managed_template') continue;
+      map.set(
+        path.posix.join(item.targetPath, childKey),
+        path.join(PACKAGE_ROOT, 'template_project', item.sourceTemplate, childKey),
+      );
+    }
+  }
+  return map;
+}
+
+const sha256Hex = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+
+// lstat-first sidecar inspection shared by the tracked-entry loop and dry-run listing:
+// a symlink/non-regular file is never read through or claimed as UKit's.
+async function readSidecarState(sidecarPath) {
+  let stat;
+  try {
+    stat = await fs.lstat(sidecarPath);
+  } catch (error) {
+    return error?.code === 'ENOENT' ? { state: 'absent' } : { state: 'unreadable' };
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    return { state: 'non-regular' };
+  }
+  try {
+    const bytes = await fs.readFile(sidecarPath);
+    return { state: 'file', hash: sha256Hex(bytes) };
+  } catch {
+    return { state: 'unreadable' };
+  }
+}
+
+// true = owner-edited (keep it). Missing/non-regular entries are not "owner content"
+// and fall through to the normal removal path (which refuses real directories).
+async function isOwnerEditedManagedFile(absolutePath, relativePath, managedMap, recordedHash) {
+  const isManaged = managedMap.has(relativePath);
+  if (!isManaged && typeof recordedHash !== 'string') {
+    return false;
+  }
+  let stat;
+  try {
+    stat = await fs.lstat(absolutePath);
+  } catch {
+    return false;
+  }
+  if (!stat.isFile()) {
+    return false;
+  }
+  const current = await fs.readFile(absolutePath);
+  if (typeof recordedHash === 'string') {
+    return sha256Hex(current) !== recordedHash;
+  }
+  // Legacy managed entry with no recorded hash: compare against the shipped template bytes.
+  // If the template cannot be read, keep the file rather than risk deleting owner content.
+  const templateAbs = managedMap.get(relativePath);
+  const shipped = await fs.readFile(templateAbs).catch(() => null);
+  return shipped === null || !current.equals(shipped);
+}
+
 // Hardcoded fallback for installs that predate file tracking (no 'files' field
 // in install.json). New installs always have a 'files' list, so this fallback
 // only applies when upgrading from a very old UKit version.
@@ -349,6 +422,8 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
   // actually created. Fall back to the hardcoded list for old installs.
   let regularPaths;
   let linkPaths;
+  const preservedOwnerEdited = [];
+  const preservedSidecars = [];
 
   const stateDir = path.join(projectRoot, '.claude', 'ukit', '.ukit');
 
@@ -383,8 +458,10 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         continue;
       }
 
-      trackedEntries.push({ absolutePath, normalizedRelative, type });
+      const recordedHash = typeof entry === 'object' && typeof entry?.h === 'string' ? entry.h : null;
+      trackedEntries.push({ absolutePath, normalizedRelative, type, recordedHash });
     }
+    const managedMap = await managedTemplateMap();
 
     const trackedLinkRelativePaths = [
       ...new Set(trackedEntries.filter((entry) => entry.type === 'link').map((entry) => entry.normalizedRelative)),
@@ -405,7 +482,30 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
         continue;
       }
 
-      regularPaths.push({ abs: entry.absolutePath, recursive: false });
+      // CR-13: an owner-edited managed template is kept byte-identical and reported.
+      const ownerEdited = await isOwnerEditedManagedFile(
+        entry.absolutePath,
+        entry.normalizedRelative,
+        managedMap,
+        entry.recordedHash,
+      );
+      if (ownerEdited) {
+        preservedOwnerEdited.push(entry.absolutePath);
+      } else {
+        regularPaths.push({ abs: entry.absolutePath, recursive: false });
+      }
+      // CR-13: a `.ukit-new` sidecar is removed ONLY when install.json recorded the
+      // sha256 of exactly these bytes. The filename is not provenance: an owner-authored
+      // or owner-modified `.ukit-new` is preserved (and reported), never deleted.
+      const sidecarAbs = `${entry.absolutePath}.ukit-new`;
+      const sidecarRel = `${entry.normalizedRelative}.ukit-new`;
+      const recordedSidecarHash = installData.sidecars?.[sidecarRel];
+      const sidecarState = await readSidecarState(sidecarAbs);
+      if (sidecarState.state === 'file' && typeof recordedSidecarHash === 'string' && recordedSidecarHash === sidecarState.hash) {
+        regularPaths.push({ abs: sidecarAbs, recursive: false });
+      } else if (sidecarState.state !== 'absent') {
+        preservedSidecars.push(sidecarAbs);
+      }
     }
 
     if (invalidPaths.length > 0) {
@@ -492,6 +592,8 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
       preservedPaths: importantPlan.preservedPaths,
       backupWarnings: importantPlan.backupWarnings,
       skippedSymlinkParents,
+      preservedOwnerEdited,
+      preservedSidecars,
     };
   }
 
@@ -569,5 +671,7 @@ export async function uninstallUkit({ projectRoot, dryRun = false }) {
     preservedPaths: importantPlan.preservedPaths,
     backupWarnings: importantPlan.backupWarnings,
     skippedSymlinkParents,
+    preservedOwnerEdited,
+    preservedSidecars,
   };
 }

@@ -442,13 +442,26 @@ export async function runInstallPipeline({
   const trackedSettings = (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
     .some((e) => (typeof e === 'string' ? e : e?.p) === '.claude/settings.json');
   const settingsMigration = { pending: trackedSettings && !installMetaData?.settingsDefaultsMigration };
-  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration });
+  const recordedManagedHashes = new Map(
+    (Array.isArray(installMetaData?.files) ? installMetaData.files : [])
+      .filter((e) => e && typeof e === 'object' && typeof e.h === 'string')
+      .map((e) => [path.join(pathConfig.projectRoot, e.p), e.h]),
+  );
+  // CR-13 provenance: sha256 of each `.ukit-new` sidecar UKit itself wrote.
+  // Absent record = the file is not UKit's; never overwrite or remove it.
+  const recordedSidecarHashes = new Map(
+    Object.entries(installMetaData?.sidecars ?? {})
+      .filter(([p, h]) => typeof p === 'string' && typeof h === 'string')
+      .map(([p, h]) => [path.join(pathConfig.projectRoot, p), h]),
+  );
+  const diffResults = await diffInstallPlan(plan, { ompOwnership, settingsMigration, recordedManagedHashes });
   const plannedSummary = summarizeDiff(diffResults);
 
   if (!dryRun) {
-    const { writes, skippedUpdates, skippedByAction } = await applyDiffResults(diffResults, {
+    const { writes, skippedUpdates, skippedByAction, sidecarHashes } = await applyDiffResults(diffResults, {
       backupRoot: pathConfig.backupRoot,
       projectRoot: pathConfig.projectRoot,
+      recordedSidecarHashes,
     });
 
     for (const entry of diffResults) {
@@ -550,8 +563,23 @@ export async function runInstallPipeline({
     // adjusted counts never go negative.
     const summary = adjustSummaryForSkips(plannedSummary, skippedByAction, skippedUpdates);
 
+    const managedHashes = Object.fromEntries(
+      diffResults
+        .filter((e) => e.managedHash && ['create', 'update', 'unchanged'].includes(e.action))
+        .map((e) => [path.relative(pathConfig.projectRoot, e.targetPath).split(path.sep).join('/'), e.managedHash]),
+    );
+    // Sidecar provenance map (relative path → sha256 UKit wrote this run). Written
+    // only after apply succeeded, so a failed create never claims ownership.
+    const sidecarRecords = Object.fromEntries(
+      Object.entries(sidecarHashes).map(([absPath, h]) => [
+        path.relative(pathConfig.projectRoot, absPath).split(path.sep).join('/'),
+        h,
+      ]),
+    );
     await writeInstallMetadata({
       installMetaPath: pathConfig.installMetaPath,
+      managedHashes,
+      sidecarHashes: sidecarRecords,
       packageVersion,
       manifest,
       stackContext,

@@ -171,6 +171,9 @@ items:
     type: config
     sourceTemplate: docs/AI_HANDOFF
     targetPath: docs/AI_HANDOFF
+    managedChildStrategies:
+      RULES.md: managed_template
+      queued/README.md: managed_template
     requires:
       - docs-project
       - docs-memory
@@ -2089,6 +2092,70 @@ items:
     type: config
     sourceTemplate: .claude/ukit/index/task-budget-validator.mjs
     targetPath: .claude/ukit/index/task-budget-validator.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # Roadmap-create field regression (2026-10-24): create runs recorded no SOURCE.md /
+  # sha256. The planner docs call this snapshot helper as ONE simple command — same
+  # manifest rule as the validator above, or autoDiscoverTemplates:false skips it and
+  # the documented command 404s on installs.
+  - id: ukit-index-source-snapshot-script
+    type: config
+    sourceTemplate: .claude/ukit/index/source-snapshot.mjs
+    targetPath: .claude/ukit/index/source-snapshot.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # CR-06: the flip-to-ready gate reads both readiness gates from disk. The create /
+  # fullstack / planner docs invoke it before every flip — same manifest rule as the
+  # validator above, or the documented command 404s on installs.
+  - id: ukit-index-allocate-task-worktree-script
+    type: config
+    sourceTemplate: .claude/ukit/index/allocate-task-worktree.mjs
+    targetPath: .claude/ukit/index/allocate-task-worktree.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  - id: ukit-index-ready-gate-script
+    type: config
+    sourceTemplate: .claude/ukit/index/ready-gate.mjs
+    targetPath: .claude/ukit/index/ready-gate.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # CR-10: the amendments/rev copy check that must run before PLAN/SPEC/LEDGER rewrites.
+  - id: ukit-index-amend-guard-script
+    type: config
+    sourceTemplate: .claude/ukit/index/amend-guard.mjs
+    targetPath: .claude/ukit/index/amend-guard.mjs
+    requires: []
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
+  # CR-11: verifies an owner-stated plan count is delivered as that many real plan units.
+  - id: ukit-index-plan-count-script
+    type: config
+    sourceTemplate: .claude/ukit/index/plan-count.mjs
+    targetPath: .claude/ukit/index/plan-count.mjs
     requires: []
     mergeStrategy: overwrite_with_backup
     variables: []

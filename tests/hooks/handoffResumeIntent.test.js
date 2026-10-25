@@ -117,6 +117,148 @@ describe('handoff-resume × handoff intent (create only plans)', () => {
     expect(res.stdout).toContain('wave 2 batch 1');
   });
 
+  it('carries every TaskScope mapping unchanged across compaction', () => {
+    writeLiveRun();
+    const mappings = ['TaskScope: TASK-001 = queue:alpha', 'TaskScope: TASK-001-R1 = repair:TASK-001'];
+    fs.appendFileSync(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'), `${mappings.join('\n')}\n`);
+    const transcriptPath = writeTranscript([fullstackTurn]);
+
+    const res = runHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    for (const mapping of mappings) expect(res.stdout).toContain(mapping);
+  });
+
+  it('a large TaskScope map stays bounded: CurrentTask cycle scope shown, remainder points at RUN.md, disk bytes untouched', () => {
+    // 1000+ preserved mapping lines across cycles: stale unqualified lines from earlier
+    // cycles, cycle-01 qualified history, and the CURRENT cycle-02 mappings (including
+    // the CurrentTask and its repair ancestor). The resume injection must stay bounded,
+    // show the current-cycle scope for the CurrentTask, and never rewrite the disk.
+    const runPath = path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md');
+    fs.writeFileSync(
+      runPath,
+      [
+        'Command: handoff-fullstack',
+        'Goal: ship it',
+        'Base: main',
+        'Phase: I3',
+        'Cursor: wave 1 done',
+        'Next: wave 2 batch 1',
+        'Cycle: 02',
+        'CurrentTask: TASK-007-R1',
+        'ScopeQueue: beta',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const stale = Array.from({ length: 600 }, (_, i) => `TaskScope: TASK-${String(100 + i).padStart(3, '0')} = queue:q${i}`);
+    const history = Array.from({ length: 600 }, (_, i) => `TaskScope: cycle-01/TASK-${String(100 + i).padStart(3, '0')} = queue:q${i}`);
+    const current = [
+      'TaskScope: TASK-007 = queue:stale-old-cycle',
+      'TaskScope: cycle-02/TASK-007 = queue:beta',
+      'TaskScope: cycle-02/TASK-007-R1 = repair:TASK-007',
+      'TaskScope: cycle-02/TASK-008 = queue:beta',
+    ];
+    const mappings = [...stale, ...history, ...current];
+    fs.appendFileSync(runPath, `${mappings.join('\n')}\n`, 'utf8');
+    const before = fs.readFileSync(runPath);
+    const transcriptPath = writeTranscript([fullstackTurn]);
+
+    const res = runHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT HANDOFF RESUME/);
+    // The CurrentTask's CURRENT-cycle mapping and its repair chain are shown…
+    expect(res.stdout).toContain('TaskScope: cycle-02/TASK-007 = queue:beta');
+    expect(res.stdout).toContain('TaskScope: cycle-02/TASK-007-R1 = repair:TASK-007');
+    // …the stale same-id line and unrelated history are withheld…
+    expect(res.stdout).not.toContain('TaskScope: TASK-007 = queue:stale-old-cycle');
+    expect(res.stdout).not.toContain('cycle-01/TASK-100');
+    // …the injection stays bounded (no thousands-of-lines mapping dump)…
+    const shown = res.stdout.split('\n').filter((l) => l.trim().startsWith('TaskScope:'));
+    expect(shown.length).toBeLessThanOrEqual(30);
+    // …and the remainder is retrievable from RUN.md on disk, which is byte-identical.
+    expect(res.stdout).toMatch(/docs\/AI_HANDOFF\/RUN\.md/);
+    expect(res.stdout).toMatch(/more TaskScope/);
+    expect(fs.readFileSync(runPath).equals(before)).toBe(true);
+  });
+
+  it('a repair ancestor after an explicit qualified hop shows the inherited cycle, never the run-cycle same-id line', () => {
+    // cycle-03 CurrentTask TASK-002 → repair:cycle-01/TASK-001 → its bare parent
+    // TASK-003 must resolve in the INHERITED cycle-01 (queue:alpha), not in the run
+    // cycle-03 (queue:beta) — showing cycle-03/TASK-003 here would misstate the chain.
+    const runPath = path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md');
+    const chain = [
+      'TaskScope: cycle-03/TASK-002 = repair:cycle-01/TASK-001',
+      'TaskScope: cycle-01/TASK-001 = repair:TASK-003',
+      'TaskScope: cycle-01/TASK-003 = queue:alpha',
+      'TaskScope: cycle-03/TASK-003 = queue:beta',
+    ];
+    const filler = Array.from({ length: 15 }, (_, i) => `TaskScope: cycle-00/TASK-${100 + i} = queue:old`);
+    fs.writeFileSync(
+      runPath,
+      [
+        'Command: handoff-fullstack',
+        'Goal: frozen scope probe',
+        'Base: main',
+        'Phase: I3',
+        'Cursor: repair in flight',
+        'Next: repair TASK-002',
+        'Cycle: 03',
+        'CurrentTask: TASK-002',
+        'ScopeQueue: alpha',
+        ...chain,
+        ...filler,
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const before = fs.readFileSync(runPath);
+    const transcriptPath = writeTranscript([fullstackTurn]);
+
+    const res = runHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    expect(res.stdout).toMatch(/UKIT HANDOFF RESUME/);
+    expect(res.stdout).toContain('TaskScope: cycle-03/TASK-002 = repair:cycle-01/TASK-001');
+    expect(res.stdout).toContain('TaskScope: cycle-01/TASK-001 = repair:TASK-003');
+    expect(res.stdout).toContain('TaskScope: cycle-01/TASK-003 = queue:alpha');
+    expect(res.stdout).not.toContain('TaskScope: cycle-03/TASK-003 = queue:beta');
+    expect(res.stdout).not.toContain('cycle-00/TASK-100');
+    const shown = res.stdout.split('\n').filter((l) => l.trim().startsWith('TaskScope:'));
+    expect(shown.length).toBeLessThanOrEqual(30);
+    expect(res.stdout).toMatch(/more TaskScope/);
+    expect(fs.readFileSync(runPath).equals(before)).toBe(true);
+  });
+
+  it('the bounded map still shows a small frozen scope verbatim, including a repair ancestor chain', () => {
+    const runPath = path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md');
+    fs.writeFileSync(
+      runPath,
+      [
+        'Command: handoff-fullstack',
+        'Goal: ship it',
+        'Base: main',
+        'Phase: I3',
+        'Cursor: wave 1 done',
+        'Next: wave 2 batch 1',
+        'Cycle: 02',
+        'CurrentTask: TASK-007-R1',
+      ].join('\n') + '\n',
+      'utf8',
+    );
+    const mappings = [
+      'TaskScope: TASK-006 = queue:alpha',
+      'TaskScope: cycle-02/TASK-007 = queue:beta',
+      'TaskScope: cycle-02/TASK-007-R1 = repair:TASK-007',
+    ];
+    fs.appendFileSync(runPath, `${mappings.join('\n')}\n`, 'utf8');
+    const transcriptPath = writeTranscript([fullstackTurn]);
+
+    const res = runHook({ source: 'compact', session_id: 's1', transcript_path: transcriptPath });
+
+    expect(res.status).toBe(0);
+    for (const mapping of mappings) expect(res.stdout).toContain(mapping);
+  });
+
   it('a session that received the resume injection is still resumed', () => {
     writeLiveRun();
     const transcriptPath = writeTranscript([resumeInjection]);

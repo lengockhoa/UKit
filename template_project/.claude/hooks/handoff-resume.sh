@@ -155,6 +155,86 @@ async function emitOrdinaryResume(payload, source) {
   }
 }
 
+// ── Bounded TaskScope carry ─────────────────────────────────────────────────
+// RUN.md may carry a frozen TaskScope map with THOUSANDS of preserved mapping lines
+// (every cycle's lines stay on disk verbatim across cycle transitions). The resume
+// injection stays bounded: a small map prints verbatim (unchanged legacy carry); a
+// large one shows the CurrentTask's current-cycle mapping plus its repair ancestor
+// chain and the current cycle's mappings, then points at RUN.md on disk for the
+// remainder. RUN.md itself is never rewritten or truncated — it stays the full-map
+// authority.
+const TASK_SCOPE_FULL_BUDGET = 12;
+const TASK_SCOPE_MAX_SHOWN = 24;
+
+// Cycle identity — the same shape stop-coordinator's parseRunCycle defines.
+function normalizeScopeCycle(value) {
+  const m = String(value ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
+  return m ? `cycle-${m[1].padStart(2, '0')}` : null;
+}
+
+// `cycle-1/TASK-007` → `cycle-01/task-007`; a bare id stays unqualified.
+function normalizeScopeKey(raw) {
+  const key = String(raw ?? '').trim().toLowerCase();
+  const m = key.match(/^(?:cycle-)?(\d+)\/(.+)$/);
+  return m ? `cycle-${m[1].padStart(2, '0')}/${m[2]}` : key;
+}
+
+function parseTaskScopeLine(line) {
+  const m = line.match(/^TaskScope:\s*(\S+)\s*=\s*(queue|plan|repair):(\S.*)$/i);
+  if (!m) return null;
+  return { line, key: normalizeScopeKey(m[1]), kind: m[2].toLowerCase(), value: normalizeScopeKey(m[3]) };
+}
+
+function boundedTaskScopeLines(all, runCycle, currentTask) {
+  if (all.length <= TASK_SCOPE_FULL_BUDGET) return all;
+  const parsed = all.map(parseTaskScopeLine).filter(Boolean);
+  const byKey = new Map(parsed.map((p) => [p.key, p]));
+  const chosen = [];
+  const seen = new Set();
+  const take = (p) => { if (p && !seen.has(p.line)) { seen.add(p.line); chosen.push(p.line); } };
+  // The CurrentTask's mapping — the current cycle's qualified key wins over a stale
+  // unqualified line — then its repair ancestor chain. An unqualified parent resolves
+  // in the CURRENT HOP's cycle: an explicit `cycle-NN/...` parent re-anchors the
+  // context for everything below it, so the run cycle never mislabels an inherited one.
+  const chainBases = new Set();
+  if (currentTask) {
+    const taskKey = normalizeScopeKey(currentTask);
+    let hopCycle = runCycle;
+    let node = (runCycle && byKey.get(`${runCycle}/${taskKey}`)) || byKey.get(taskKey) || null;
+    for (let depth = 0; node && depth < 8; depth += 1) {
+      take(node);
+      const base = node.key.includes('/') ? node.key.slice(node.key.indexOf('/') + 1) : node.key;
+      chainBases.add(base);
+      if (node.kind !== 'repair') break;
+      const parentKey = node.value;
+      if (parentKey.includes('/')) {
+        hopCycle = parentKey.slice(0, parentKey.indexOf('/'));
+        node = byKey.get(parentKey) || null;
+      } else {
+        node = (hopCycle && byKey.get(`${hopCycle}/${parentKey}`)) || byKey.get(parentKey) || null;
+      }
+    }
+  }
+  // The current cycle's own mappings, in file order — except ids the chain already
+  // resolved under another cycle (showing both would misstate which line governs).
+  if (runCycle) {
+    for (const p of parsed) {
+      if (!p.key.startsWith(`${runCycle}/`)) continue;
+      if (chainBases.has(p.key.slice(p.key.indexOf('/') + 1))) continue;
+      take(p);
+    }
+  }
+  const shown = chosen.slice(0, TASK_SCOPE_MAX_SHOWN);
+  const withheld = all.length - shown.length;
+  if (withheld > 0) {
+    shown.push(
+      `… ${withheld} more TaskScope mapping line(s) withheld — the full frozen map is on disk in `
+      + 'docs/AI_HANDOFF/RUN.md (never truncated); this resume shows the current cycle and the CurrentTask repair chain.',
+    );
+  }
+  return shown;
+}
+
 (async () => {
   // Async on purpose — a sync read on a stalled mount would block the watchdog timer.
   let rawInput = '';
@@ -169,7 +249,47 @@ async function emitOrdinaryResume(payload, source) {
   })();
   const source = typeof payload.source === 'string' ? payload.source : 'startup';
 
-  // Worktree scoping: the host pins CLAUDE_PROJECT_DIR to the primary checkout, so a
+  // Explicit-pause lift. Only a transcript whose latest handoff intent is `fullstack`
+// may clear `Paused: yes`. The shared classifier does not split the user `<command-name>`
+// tag from the resume banner, so both count as this lift's evidence; a paused run never
+// gets a banner (the pause returns before any banner is written), so a banner in the
+// transcript only comes from an earlier resume. The rewrite changes only the `Paused:`
+// line (atomic tmp+rename) and is read back before it is trusted; any failure returns
+// { ok:false } and the pause stays.
+async function liftExplicitPause(mod, payload, runFile, text) {
+  try {
+    const transcript = typeof payload.transcript_path === 'string' ? payload.transcript_path : null;
+    if (!transcript || typeof mod.transcriptHandoffIntent !== 'function') return { ok: false };
+    const { intent, known } = await mod.transcriptHandoffIntent(transcript);
+    if (!known || intent !== 'fullstack') return { ok: false };
+    // The banner also classifies as fullstack, so require the user's explicit command tag to be
+    // the LAST evidence: a `<command-name>` tag for fullstack/implement must appear after the last
+    // resume banner. A banner from an earlier resume never lifts a later pause.
+    const tail = await fs.promises.readFile(transcript, 'utf8');
+    const lastTag = Math.max(
+      tail.lastIndexOf('<command-name>/ukit:handoff-fullstack</command-name>'),
+      tail.lastIndexOf('<command-name>/ukit:handoff-implement</command-name>'),
+      tail.lastIndexOf('<command-name>ukit:handoff-fullstack</command-name>'),
+      tail.lastIndexOf('<command-name>ukit:handoff-implement</command-name>'),
+      tail.lastIndexOf('<command-name>/handoff-fullstack</command-name>'),
+      tail.lastIndexOf('<command-name>/handoff-implement</command-name>'),
+    );
+    const lastBanner = tail.lastIndexOf('UKIT HANDOFF RESUME');
+    if (lastTag < 0 || lastTag < lastBanner) return { ok: false };
+    const next = text.replace(/^Paused:.*$/m, 'Paused: no');
+    if (next === text) return { ok: false };
+    const tmp = `${runFile}.tmp-unpause-${process.pid}-${Date.now()}`;
+    await fs.promises.writeFile(tmp, next, 'utf8');
+    await fs.promises.rename(tmp, runFile);
+    const readBack = await fs.promises.readFile(runFile, 'utf8');
+    if (!/^Paused:\s*no\b/m.test(readBack) || /^Paused:\s*yes\b/m.test(readBack)) return { ok: false };
+    return { ok: true, text: readBack };
+  } catch {
+    return { ok: false };
+  }
+}
+
+// Worktree scoping: the host pins CLAUDE_PROJECT_DIR to the primary checkout, so a
   // session in an independent linked worktree must not be handed the primary's
   // cursor. Only a git-verified worktree of this repo re-scopes the cursor; any
   // failure keeps the primary path.
@@ -200,15 +320,26 @@ async function emitOrdinaryResume(payload, source) {
   }
 
   // Structured PAUSED (C100 P1): never inject a resume for a paused run, on any source.
+  // The one lift: an EXPLICIT /ukit:handoff-fullstack in this session's transcript (a
+  // user `<command-name>` tag, never the banner this hook injects) clears `Paused: yes`
+  // back to `Paused: no`, verified by read-back, Phase/scope untouched, then the resume
+  // continues below. Startup/clear and non-explicit prompts never lift a pause.
   try {
     const mod = await import(pathToFileURL(intentPath).href);
     if (typeof mod.runCursorPaused === 'function' && mod.runCursorPaused(text) === true) {
+      const lift = source !== 'startup' && source !== 'clear'
+        ? await liftExplicitPause(mod, payload, runPath, text)
+        : null;
+      if (lift?.ok) {
+        text = lift.text;
+      } else {
       process.stdout.write([
         'UKit note: docs/AI_HANDOFF/RUN.md has a handoff-fullstack run that is PAUSED '
           + `(Phase: ${phase}; Cursor: ${field('Cursor') || 'not recorded'}).`,
         'Not resumed or spawned; only an explicit user instruction lifts the pause. RUN.md untouched.',
       ].join('\n') + '\n');
       process.exit(0);
+      }
     }
   } catch {}
 
@@ -227,6 +358,14 @@ async function emitOrdinaryResume(payload, source) {
   // authorized scope; the hook only echoes them — it never widens authority from them.
   const scopePlans = field('ScopePlans');
   const scopeQueue = field('ScopeQueue');
+  // Bounded TaskScope carry: a small map prints verbatim; a preserved multi-cycle map
+  // shows the current cycle + CurrentTask repair chain and points at RUN.md on disk
+  // for the remainder — never a thousands-line injection, never a disk truncation.
+  const taskScope = boundedTaskScopeLines(
+    text.split(/\r?\n/).filter((line) => /^TaskScope:/i.test(line)),
+    normalizeScopeCycle(field('Cycle')),
+    currentTask || '',
+  );
   const authorization = field('Authorization');
 
   // The session's CURRENT handoff intent — structured transcript evidence, the
@@ -304,6 +443,7 @@ async function emitOrdinaryResume(payload, source) {
     ...(retryFingerprint ? [`  RetryFingerprint: ${retryFingerprint} (RetryCount: ${retryCount || '0'})`] : []),
     ...(scopePlans ? [`  ScopePlans: ${scopePlans}`] : []),
     ...(scopeQueue ? [`  ScopeQueue: ${scopeQueue}`] : []),
+    ...taskScope.map((line) => `  ${line}`),
     ...(authorization ? [`  Authorization: ${authorization}`] : []),
     '',
     'This is a CONTINUATION, not a new cycle. Do not re-plan, do not overwrite PLAN.md or the',

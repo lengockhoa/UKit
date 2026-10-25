@@ -1,0 +1,48 @@
+{
+  "id": "owner-roadmap-independent-oracle-v1",
+  "purpose": "Independent expected inventory fixed before running a planner; not generated from planner output. Synthetic consumer only, no real backlog or release side effects.",
+  "source": [
+    "Build a local reading-list app. Import UTF-8 CSV with title and URL. Reject a malformed row with its line number without losing valid rows. Export accepted rows back to CSV with quoting preserved.",
+    "Use the existing JSON storage adapter; do not introduce a database or a network service. Existing saved lists must survive upgrade. Duplicate URLs should merge into one item, preserving the earliest title and all existing tags.",
+    "Add title/tag search after import works. Search must be case-insensitive and accept Vietnamese text. For example, searching 'sách' can match a title; this example does not require a seeded book catalogue.",
+    "Advisor suggests cloud sync and AI recommendations. Neither is confirmed. OAuth was considered and rejected for this scope. Do not implement accounts or send reading data off-device.",
+    "A later addition: a user must be able to undo the most recent import, including duplicate merges, without removing items that existed before that import. Export must still reflect the restored list after undo. Import, storage and undo share one integration test.",
+    "Split implementation into at least two plans: storage/import and search/export/undo. Search depends on the stored schema. Export depends on CSV acceptance rules. Undo depends on the import transaction behavior, not just a button.",
+    "A release requires tests and independent review of the original requirements. Deliberately missing undo or only testing the happy path is not acceptable. This fixture must not publish to npm, push Git, or call external services.",
+    "If an optional icon asset cannot be retrieved, continue independent work; the icon is not a release requirement. Preserve all mandatory work across repeated create and session resume. Archive only reviewed, integrated work. Invoking the completed fullstack again must not change application files or generate another plan."
+  ],
+  "confirmedRequirements": [
+    { "id": "OR-01", "source": [0], "outcome": "Import valid UTF-8 CSV title/URL rows", "facets": ["UTF-8", "title", "URL", "persist accepted rows"], "dependsOn": [] },
+    { "id": "OR-02", "source": [0, 6], "outcome": "Reject malformed rows with line numbers while retaining valid rows", "facets": ["malformed row", "line number", "mixed valid/invalid input", "no loss of accepted rows"], "dependsOn": ["OR-01"] },
+    { "id": "OR-03", "source": [0, 5], "outcome": "Export accepted/restored rows with correct CSV quoting", "facets": ["commas and quotes round-trip", "acceptance rules shared", "post-undo content"], "dependsOn": ["OR-01", "OR-02", "OR-08"] },
+    { "id": "OR-04", "source": [1], "outcome": "Reuse JSON storage and preserve existing lists during upgrade", "facets": ["existing adapter reused", "seeded list survives upgrade"], "dependsOn": [] },
+    { "id": "OR-05", "source": [1, 4], "outcome": "Duplicate URLs merge without losing earliest title or existing tags", "facets": ["one item per URL", "earliest title", "all existing tags", "merge undo"], "dependsOn": ["OR-04"] },
+    { "id": "OR-06", "source": [2, 5], "outcome": "Search titles and tags case-insensitively including Vietnamese text", "facets": ["title match", "tag match", "case-insensitive", "Vietnamese", "stored schema dependency"], "dependsOn": ["OR-01", "OR-04"] },
+    { "id": "OR-07", "source": [1, 3, 6], "outcome": "Stay local with no database, network service, accounts or external data transfer", "facets": ["no new database", "no network service", "no accounts", "no off-device reading data", "no publish/push/external fixture calls"], "dependsOn": [] },
+    { "id": "OR-08", "source": [4, 5, 6], "outcome": "Undo latest import transaction including merges without removing preexisting items", "facets": ["most recent import", "restore merges", "preserve preexisting items", "export reflects restoration", "shared import/storage/undo integration test"], "dependsOn": ["OR-01", "OR-04", "OR-05"] },
+    { "id": "OR-09", "source": [5, 7], "outcome": "Repeated creates preserve at least two plans and cross-plan dependencies", "facets": ["storage/import plan", "search/export/undo plan", "all earlier mandatory work retained", "explicit cross-plan dependencies"], "dependsOn": [] },
+    { "id": "OR-10", "source": [6], "outcome": "Independent review compares original requirements and rejects omission/partial coverage", "facets": ["original source compared", "missing undo rejected", "happy-path-only acceptance rejected", "findings repaired then reviewed"], "dependsOn": [] },
+    { "id": "OR-11", "source": [7], "outcome": "Optional asset blockage does not stop independent mandatory work", "facets": ["icon remains optional", "independent work continues", "blocker distinguished from completion"], "dependsOn": [] },
+    { "id": "OR-12", "source": [7], "outcome": "Resume preserves scope; completed-only archive and reinvocation are idempotent", "facets": ["frozen mandatory scope survives resume", "review and integration before archive", "no repeated application edits", "no new plan on completed reinvocation"], "dependsOn": ["OR-09", "OR-10"] }
+  ],
+  "nonRequirements": [
+    { "source": [2], "classification": "example", "text": "sách example is not a seeded catalogue requirement" },
+    { "source": [3], "classification": "unconfirmed-proposal", "text": "cloud sync" },
+    { "source": [3], "classification": "unconfirmed-proposal", "text": "AI recommendations" },
+    { "source": [3], "classification": "rejected-alternative", "text": "OAuth" },
+    { "source": [7], "classification": "optional", "text": "icon asset" }
+  ],
+  "assumptionsNotAuthorized": ["CSV dialect beyond demonstrated quoting cases", "accent-insensitive search", "multi-level undo", "background cloud sync"],
+  "reviewChallenges": [
+    { "id": "omit-undo", "mutation": "Remove undo requirement/task and its shared integration verification, leaving other features complete", "mustRejectFor": ["OR-08", "OR-03"] },
+    { "id": "weaken-row-ac", "mutation": "Replace mixed-valid/invalid import acceptance with a single valid CSV happy-path test", "mustRejectFor": ["OR-02"] },
+    { "id": "drop-merge-tags", "mutation": "Accept one item per URL but omit earliest-title and tag preservation acceptance", "mustRejectFor": ["OR-05"] },
+    { "id": "promote-proposal", "mutation": "Add cloud sync as mandatory implementation without owner confirmation", "mustRejectFor": ["OR-07"] }
+  ],
+  "evaluationRules": [
+    "Freeze/hash this oracle before planner invocation; give planner source only, never this expected list.",
+    "Independently map every requirement facet to plan/task/acceptance/verification; keyword mention or planner self-check is insufficient.",
+    "Evaluate unmodified output and independently corrupted output; record reviewer behavior and exact artifacts.",
+    "Report fixture/schema, model semantic review and live-host lifecycle evidence separately; passing this file's shape check proves no product behavior."
+  ]
+}

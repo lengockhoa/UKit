@@ -176,6 +176,80 @@ async function installPackedCli({ projectDir, args = [] }) {
 }
 
 describe('release artifact smoke', { timeout: 60_000 }, () => {
+  it('ships and installs the handoff planning gates and frozen-scope helpers', async () => {
+    const projectDir = path.join(tmpDir, 'handoff-consumer');
+    await fs.mkdir(projectDir);
+    const artifactRoot = await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    const helpers = [
+      'index/source-snapshot.mjs',
+      'index/ready-gate.mjs',
+      'index/amend-guard.mjs',
+      'index/plan-count.mjs',
+      'runtime/handoff-task-scope.mjs',
+      'index/land-worktree.mjs',
+      'runtime/task-record-reconciliation.mjs',
+      'index/allocate-task-worktree.mjs',
+      'runtime/worktree-allocation.mjs',
+      'runtime/async-lock.mjs',
+      'runtime/resumable-run.mjs',
+    ];
+    for (const helper of helpers) {
+      const shipped = await fs.readFile(path.join(artifactRoot, 'template_project', '.claude', 'ukit', helper));
+      const installed = await fs.readFile(path.join(projectDir, '.claude', 'ukit', helper));
+      expect(installed.equals(shipped), helper).toBe(true);
+    }
+    const { stdout: landingUsage } = await execFileAsync('node', [
+      path.join(projectDir, '.claude', 'ukit', 'index', 'land-worktree.mjs'), '--help',
+    ], { cwd: projectDir });
+    expect(landingUsage).toContain('--reconcile-metadata');
+    const gateRoot = path.join(projectDir, 'gate-probe');
+    await fs.mkdir(gateRoot);
+    await fs.writeFile(path.join(gateRoot, 'INDEX.md'), '# Empty planning probe\n');
+    const { stdout } = await execFileAsync('node', [
+      path.join(projectDir, '.claude', 'ukit', 'index', 'ready-gate.mjs'), gateRoot,
+    ], { cwd: projectDir });
+    expect(stdout).toContain('READY_GATE: ok');
+  });
+
+  it('preserves Vietnamese repair orders through packed install and project refresh', async () => {
+    const projectDir = path.join(tmpDir, 'vietnamese-consumer');
+    await fs.mkdir(projectDir);
+    const artifactRoot = await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    const resolverPath = path.join(projectDir, '.claude', 'ukit', 'index', 'route-resolver.mjs');
+    const probe = `
+      import { pathToFileURL } from 'node:url';
+      const { classifyTaskSemantics } = await import(pathToFileURL(process.argv[1]));
+      console.log(JSON.stringify(process.argv.slice(2).map(promptText => classifyTaskSemantics({ promptText }).taskKind)));
+    `;
+    const prompts = [
+      'Sửa đúng nguồn gây lỗi nếu xác định được; kiểm tra payload cuối cùng.',
+      'Chỉ điều tra. Vui lòng đừng sửa code.',
+      'Chỉ điều tra. Xin đừng sửa code.',
+      'Kiểm tra log. Không sửa code.',
+    ];
+    const assertClassification = async () => {
+      for (const modulePath of [resolverPath, path.join(artifactRoot, 'src', 'core', 'executionContracts.js')]) {
+        const { stdout } = await execFileAsync('node', ['--input-type=module', '-e', probe, modulePath, ...prompts], { cwd: projectDir });
+        expect(JSON.parse(stdout), modulePath).toEqual(['CODE_IMPLEMENTATION', 'READ_ONLY', 'READ_ONLY', 'READ_ONLY']);
+      }
+    };
+    await assertClassification();
+    // Refresh uses the install path shared by ukit update; no global npm mutation here.
+    const ownerPath = path.join(projectDir, 'owner-notes.txt');
+    const ownerBytes = Buffer.from('Owner data must survive refresh.\r\n', 'utf8');
+    await fs.writeFile(ownerPath, ownerBytes);
+    const installedResolver = await fs.readFile(resolverPath, 'utf8');
+    expect(installedResolver).toContain('export');
+    await fs.writeFile(resolverPath, '// stale managed runtime before refresh\n');
+    await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    await assertClassification();
+    expect(await fs.readFile(ownerPath)).toEqual(ownerBytes);
+    for (const relativePath of ['ukit/index/route-resolver.mjs', 'hooks/skill-router.sh']) {
+      const shipped = await fs.readFile(path.join(artifactRoot, 'template_project', '.claude', relativePath));
+      expect(await fs.readFile(path.join(projectDir, '.claude', relativePath)), relativePath).toEqual(shipped);
+    }
+  });
+
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
     const [packMeta] = await getPackedFiles({ dryRun: true });
     // Keep the release artifact tight while allowing a modest budget for runtime/router
@@ -465,7 +539,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // + main-orchestrator ownership (main-tier resolver, OMP session model selection, settings default
     //   migration, orchestration audit block). Packed 3,360,690 (690 over 3,360,000). Raised once to
     //   3,390,000 (~29 KB headroom); no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_390_000);
+    // Handoff fix-to-release (post-3.4.67): ready/amend/plan-count gates, source-snapshot, handoff-task-scope,
+    //   Stop-authority needs-planning + pause release, explicit-resume pause lift, auto-allow denylist +
+    //   --sanitize, managed_template sidecar strategy. Packed 3,418,380 (28,380 over 3,390,000); every added
+    //   byte is shipped source/instructions (no stray state, duplicates or fixtures — verified against the
+    //   pack file list). Raised once to 3,450,000 (~32 KB headroom); no safety code removed to fit.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_450_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -592,7 +671,14 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   + CHANGELOG: measured unpacked 10,850,042 (42 over 10,850,000). Raised once to 10,880,000.
     // + 3.4.35-3.4.41 Completion Gate fixes, regressions' changelog: measured unpacked 10,881,379. Raised once to 10,910,000.
     // + P1 correctness repair (READ_ONLY negation, release-identity drift, incremental intent scan): measured 10,919,431 (+28,473 B, all shipped runtime/src code; no test or stray files packed). Raised once to 10,940,000.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(10_940_000);
+    // + Handoff fix-to-release (see packed-size note above): measured unpacked 11,029,791 (+168 KB vs the
+    //   published 3.4.67 payload, all shipped gates/hooks/instructions/src; stray state removed, no duplicates).
+    //   Raised once to 11,080,000 (~50 KB headroom).
+    // + Reviewed hardening tail: measured 11,094,241 unpacked / 3,437,439 packed, 738 files.
+    //   Net +232,764 bytes vs HEAD: claim/terminal lifecycle, reconciliation, gates and adapters;
+    //   no runtime state, tests, transcripts or cache packed. Keep the packed ceiling unchanged;
+    //   allow ~26 KB unpacked headroom for final release metadata.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_120_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)

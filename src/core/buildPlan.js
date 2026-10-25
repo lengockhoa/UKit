@@ -231,8 +231,10 @@ export async function buildInstallPlan({
           const targetPath = safeResolve(projectRoot, path.join(item.targetPath, relativeChildPath));
           manifestSourcePaths.add(nestedSourcePath);
           explicitTargetPaths.add(targetPath);
+          const childKey = relativeChildPath.split(path.sep).join('/');
           fileItems.push({
             item,
+            mergeStrategy: item.managedChildStrategies?.[childKey],
             sourcePath: nestedSourcePath,
             targetPath,
             sourceMode: nestedStats[index].mode & 0o777,
@@ -270,7 +272,7 @@ export async function buildInstallPlan({
       type: item.type,
       sourcePath,
       targetPath,
-      mergeStrategy: item.mergeStrategy,
+      mergeStrategy: fileItems[i].mergeStrategy ?? item.mergeStrategy,
       renderedContent,
       requires: item.requires ?? [],
       mode: fileItems[i].sourceMode,

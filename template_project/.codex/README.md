@@ -177,3 +177,28 @@ Skills are shared from `.claude/skills/` via symlink at `.codex/skills/`.
 - No unrelated changes
 - Verification executed and reported
 - Docs updated when source truth changed
+
+## Handoff Planning Gates
+
+When a handoff create/planner/fullstack session plans work under `docs/AI_HANDOFF/`, the
+gates are mechanical and read from disk, never from session memory:
+
+- Tasks are born `needs_breakdown`. A task flips to `ready` only after BOTH gates: the
+  task-budget validator's `VERDICT: ok` recorded on disk (the tool writes it —
+  `node .claude/ukit/index/task-budget-validator.mjs --record docs/AI_HANDOFF/tasks/TASK-001.md`)
+  AND the independent plan review's `PLAN_REVIEW: Approved` in PLAN.md.
+- Before any flip, `node .claude/ukit/index/ready-gate.mjs docs/AI_HANDOFF` must print
+  `READY_GATE: ok` — it re-checks both gates plus INDEX/task agreement from disk.
+- An owner document is persisted verbatim BEFORE planning reads it:
+  `node .claude/ukit/index/source-snapshot.mjs <original-path> docs/AI_HANDOFF/SOURCE.md`
+  (exclusive create, never overwrites; if it cannot run, state `source snapshot MISSING`).
+- Implementation lands through the receipt-backed helper, never a manual copy:
+  `node .claude/ukit/index/land-worktree.mjs --scope <scope.json> --receipt <receipt.json>`.
+- Overwriting PLAN/SPEC/LEDGER needs an `amendments/rev-<NN>/` copy first, verified with
+  `node .claude/ukit/index/amend-guard.mjs`.
+
+Every one of these is a bare single `node` command — no `cd`, no `$()` substitution, no
+compound — so the same instructions pass host permission checks on Claude Code, Codex and
+omp alike. On Codex this whole gate set is instruction-mediated only: there is no pre-tool
+hook surface, so nothing is hard-blocked — follow the verdicts recorded on disk instead of
+trusting session memory.

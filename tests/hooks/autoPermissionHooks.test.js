@@ -297,6 +297,341 @@ describe('auto-allow-bash hook', () => {
     expect(settingsExists).toBe(false);
   });
 
+  // Shell reserved words / control constructs and state-only builtins are not
+  // binaries. A `Bash(for:*)` or `Bash(cd:*)` rule is a broad shell-construct
+  // grant: Claude Code prefix-matches it against any command string starting
+  // with the keyword (loop bodies and compound tails included), and the owner
+  // explicitly does not want those auto-minted. Nothing is minted — the command
+  // falls back to the normal permission prompt (fail-open, exit 0).
+  it('does not mint rules for shell reserved words, compound openers, or state-only builtins', async () => {
+    for (const command of [
+      'for i in 1 2; do node x; done',
+      'while true; do :; done',
+      'until false; do :; done',
+      'if true; then :; fi',
+      'case x in a) : ;; esac',
+      'select v in a b; do :; done',
+      'function f { :; }',
+      'coproc ls',
+      '{ ls; }',
+      '[[ -d . ]]',
+      '! grep -q pattern file',
+      'cd /tmp && ls',
+      'pushd /tmp',
+      'popd',
+      'source ./env.sh',
+      '. ./env.sh',
+      'exec ls',
+      'export FOO=bar',
+      'set -e',
+      'unset FOO',
+      'alias ll="ls -la"',
+      'trap "cleanup" EXIT',
+      './cd /tmp',
+      '/bin/cd /tmp',
+    ]) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+    }
+
+    const settingsExists = await pathExists(path.join(tmpDir, '.claude', 'settings.local.json'));
+    expect(settingsExists).toBe(false);
+  });
+
+  // LA-01m1/m2/m3: the deny must hold for every PREFIX shape the token loop can
+  // walk through — env-assignment prefixes (`FOO=1 for ...`), the `time` and
+  // `command` skip-prefixed keywords, and the `builtin` executor (which wraps
+  // ANY builtin, eval/source included) — and for the extended state-only
+  // builtin class (declare/typeset/local/readonly/let/shopt/umask/ulimit/
+  // wait/return/exit/shift/break/continue). Each command is asserted
+  // individually: nothing may be minted, so neither settings.local.json nor
+  // permission-usage.json may exist after any single invocation.
+  it('does not mint rules for prefixed keywords, builtin, or extended state-only builtins (per-command)', async () => {
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+
+    const cases = [
+      // LA-01m3 prefix shapes over already-denied keywords:
+      ['FOO=1 for i in 1 2; do ls; done', 'Bash(for:*)'],
+      ['FOO=1 cd /tmp', 'Bash(cd:*)'],
+      ['time for i in 1 2; do ls; done', 'Bash(for:*)'],
+      ['time cd /tmp', 'Bash(cd:*)'],
+      ['command cd /tmp', 'Bash(cd:*)'],
+      // LA-01m1: `builtin` wraps any builtin (eval/source included):
+      ['builtin cd /tmp', 'Bash(builtin:*)'],
+      ['builtin eval "ls -la"', 'Bash(builtin:*)'],
+      ['builtin source ./env.sh', 'Bash(builtin:*)'],
+      ['builtin', 'Bash(builtin:*)'],
+      // LA-01m2: extended state-only builtins:
+      ['declare -x FOO=1', 'Bash(declare:*)'],
+      ['BAR=2 declare -i n=0', 'Bash(declare:*)'],
+      ['typeset -i i', 'Bash(typeset:*)'],
+      ['local v=1', 'Bash(local:*)'],
+      ['readonly RO=1', 'Bash(readonly:*)'],
+      ['let "n=n+1"', 'Bash(let:*)'],
+      ['shopt -s nullglob', 'Bash(shopt:*)'],
+      ['umask 022', 'Bash(umask:*)'],
+      ['ulimit -n 1024', 'Bash(ulimit:*)'],
+      ['wait', 'Bash(wait:*)'],
+      ['return 0', 'Bash(return:*)'],
+      ['exit 0', 'Bash(exit:*)'],
+      ['shift', 'Bash(shift:*)'],
+      ['break', 'Bash(break:*)'],
+      ['continue', 'Bash(continue:*)'],
+    ];
+
+    for (const [command, forbiddenRule] of cases) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+
+      // Per-command assertion (not just an end-of-loop aggregate):
+      const settingsExists = await pathExists(settingsPath);
+      expect(settingsExists, `command minted a settings file: ${command}`).toBe(false);
+      if (settingsExists) {
+        const settings = await readJson(settingsPath);
+        expect(settings.permissions?.allow ?? []).not.toContain(forbiddenRule);
+      }
+      const usageExists = await pathExists(usagePath);
+      expect(usageExists, `command minted usage metadata: ${command}`).toBe(false);
+    }
+  });
+
+  // LA-01m2 guard: the state-builtin denylist must NOT swallow ordinary
+  // binaries that happen to share names with builtins — /usr/bin/test,
+  // /bin/echo, /usr/bin/printf and /bin/pwd keep minting, and the `time` /
+  // `command` / env-assignment prefixes still resolve to the real operand.
+  it('still mints rules for builtin-twin real binaries and prefixed operands', async () => {
+    for (const [command, expectedRule] of [
+      ['test -f package.json', 'Bash(test:*)'],
+      ['echo hi', 'Bash(echo:*)'],
+      ['printf "%s\\n" hi', 'Bash(printf:*)'],
+      ['pwd', 'Bash(pwd:*)'],
+      ['time ls -la', 'Bash(ls:*)'],
+      ['command grep -rn pattern .', 'Bash(grep:*)'],
+      ['FOO=1 ls -la', 'Bash(ls:*)'],
+    ]) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+
+      // Per-command assertion: exactly this command's rule is minted.
+      const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+      expect(settings.permissions.allow, `command did not mint: ${command}`).toContain(expectedRule);
+      // Clean the state so the next command's assertion is its own.
+      await fs.rm(path.join(tmpDir, '.claude'), { recursive: true, force: true });
+      await fs.mkdir(path.join(tmpDir, '.claude'), { recursive: true });
+    }
+  });
+
+  // LA-02 (1): provenance must only be recorded when the hook ITSELF added the
+  // rule. A rule that already existed in settings.local.json is user-authored;
+  // writing a managedRules record for it falsely attributes an owner rule to
+  // UKit and would let reset/sanitizers delete it.
+  it('does not attribute managedRules provenance to a pre-existing user allow rule', async () => {
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+    const auditPath = path.join(tmpDir, '.claude', 'ukit', 'permission-audit.log');
+
+    await fs.mkdir(path.dirname(settingsPath), { recursive: true });
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify({ permissions: { allow: ['Bash(ls:*)'] } }, null, 2) + '\n',
+      'utf8',
+    );
+
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'ls -la' },
+      }),
+    });
+
+    // The rule was already allowed: no push, no duplicate, no audit claim.
+    const settings = await readJson(settingsPath);
+    expect(settings.permissions.allow).toEqual(['Bash(ls:*)']);
+
+    const usageExists = await pathExists(usagePath);
+    if (usageExists) {
+      const usage = await readJson(usagePath);
+      expect(usage.managedRules?.['Bash(ls:*)']).toBeUndefined();
+    }
+    const auditExists = await pathExists(auditPath);
+    expect(auditExists, 'an auto_add audit event was written for a rule the hook did not add').toBe(false);
+  });
+
+  // LA-02 (1): freshly minted rules carry an explicit provenance marker so a
+  // later sanitizer can distinguish hook-minted rules from owner rules.
+  it('marks freshly minted managed rules with added:true provenance', async () => {
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'pnpm test' },
+      }),
+    });
+
+    const usage = await readJson(path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json'));
+    const meta = usage.managedRules['Bash(pnpm:*)'];
+    expect(meta).toBeTruthy();
+    expect(meta.added).toBe(true);
+    expect(String(meta.addedBy)).toContain('auto-allow-bash');
+    expect(meta.firstSeen).toBeTruthy();
+    expect(meta.lastSeen).toBeTruthy();
+  });
+
+  // Refresh-on-use stays: an already hook-managed rule keeps its lastSeen fresh
+  // for TTL pruning — but a legacy record (no `added` flag) must never be
+  // laundered into "proven" by mere usage.
+  it('refreshes lastSeen for managed rules without fabricating provenance', async () => {
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+
+    await fs.mkdir(path.dirname(usagePath), { recursive: true });
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify({ permissions: { allow: ['Bash(ls:*)'] } }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      usagePath,
+      JSON.stringify(
+        {
+          managedRules: {
+            'Bash(ls:*)': {
+              firstSeen: '2020-01-01T00:00:00Z',
+              lastSeen: '2020-01-01T00:00:00Z',
+              added: true,
+              addedBy: 'auto-allow-bash/prov2',
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'ls -la' },
+      }),
+    });
+
+    const usage = await readJson(usagePath);
+    const meta = usage.managedRules['Bash(ls:*)'];
+    expect(meta).toBeTruthy();
+    expect(meta.firstSeen).toBe('2020-01-01T00:00:00Z');
+    expect(meta.lastSeen).not.toBe('2020-01-01T00:00:00Z');
+    expect(meta.added).toBe(true);
+    expect(meta.addedBy).toBe('auto-allow-bash/prov2');
+  });
+
+  it('keeps legacy managed records unproven when refreshing their recency', async () => {
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+
+    await fs.mkdir(path.dirname(usagePath), { recursive: true });
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify({ permissions: { allow: ['Bash(ls:*)'] } }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      usagePath,
+      JSON.stringify(
+        {
+          managedRules: {
+            'Bash(ls:*)': {
+              firstSeen: '2020-01-01T00:00:00Z',
+              lastSeen: '2020-01-01T00:00:00Z',
+            },
+          },
+        },
+        null,
+        2,
+      ) + '\n',
+      'utf8',
+    );
+
+    runHookSync(AUTO_ALLOW_HOOK, {
+      cwd: tmpDir,
+      env: {
+        ...process.env,
+        CLAUDE_PROJECT_DIR: tmpDir,
+      },
+      input: JSON.stringify({
+        tool_input: { command: 'ls -la' },
+      }),
+    });
+
+    const usage = await readJson(usagePath);
+    const meta = usage.managedRules['Bash(ls:*)'];
+    expect(meta).toBeTruthy();
+    expect(meta.lastSeen).not.toBe('2020-01-01T00:00:00Z');
+    expect(meta.firstSeen).toBe('2020-01-01T00:00:00Z');
+    expect(meta.added).toBeUndefined();
+    expect(meta.addedBy).toBeUndefined();
+  });
+
+  it('still mints rules for ordinary binaries alongside the keyword denials', async () => {
+    for (const [command, expectedRule] of [
+      ['ls -la', 'Bash(ls:*)'],
+      ['cat README.md', 'Bash(cat:*)'],
+      ['grep -rn pattern .', 'Bash(grep:*)'],
+      ['head -n 5 file.txt', 'Bash(head:*)'],
+      ['yarn test', 'Bash(yarn:*)'],
+    ]) {
+      runHookSync(AUTO_ALLOW_HOOK, {
+        cwd: tmpDir,
+        env: {
+          ...process.env,
+          CLAUDE_PROJECT_DIR: tmpDir,
+        },
+        input: JSON.stringify({
+          tool_input: { command },
+        }),
+      });
+
+      const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
+      expect(settings.permissions.allow).toContain(expectedRule);
+    }
+  });
+
   it('still auto-allows a path-qualified allowed local script', async () => {
     runHookSync(AUTO_ALLOW_HOOK, {
       cwd: tmpDir,
@@ -475,6 +810,13 @@ describe('auto-allow-bash hook', () => {
     const settings = await readJson(path.join(tmpDir, '.claude', 'settings.local.json'));
     const usage = await readJson(path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json'));
 
+    const missing = commands.map((_, i) => `Bash(ukitcmd${i}:*)`)
+      .filter(rule => !settings.permissions.allow.includes(rule) || !usage.managedRules[rule]);
+    if (missing.length) {
+      const journalPath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json.lock-drops.jsonl');
+      const journal = await fs.readFile(journalPath, 'utf8').catch(error => error.code === 'ENOENT' ? '(no lock-drop journal)' : Promise.reject(error));
+      throw new Error(`Concurrent permission mutations lost ${missing.join(', ')}; hook deadline=${process.env.UKIT_HOOK_DEADLINE_MS ?? 'default'}; lock drops=${journal}`);
+    }
     for (let i = 0; i < total; i += 1) {
       expect(settings.permissions.allow).toContain(`Bash(ukitcmd${i}:*)`);
       expect(usage.managedRules[`Bash(ukitcmd${i}:*)`]).toBeTruthy();
@@ -643,6 +985,44 @@ describe('auto-prune-bash hook', () => {
 
     const auditRaw = await fs.readFile(path.join(tmpDir, '.claude', 'ukit', 'permission-audit.log'), 'utf8');
     expect(auditRaw).toContain('"event":"auto_prune_ttl"');
+  });
+
+  // LA-02: SessionStart sanitizes denylisted rules earlier UKit versions minted, but
+  // only with proven UKit provenance — owner-authored/unproven rules stay.
+  it('sanitizes proven denylisted auto-minted rules at session start and keeps owner/unproven rules', async () => {
+    const settingsPath = path.join(tmpDir, '.claude', 'settings.local.json');
+    const usagePath = path.join(tmpDir, '.claude', 'ukit', 'permission-usage.json');
+    await fs.mkdir(path.dirname(usagePath), { recursive: true });
+    await fs.writeFile(
+      settingsPath,
+      JSON.stringify({ permissions: { allow: ['Bash(cd:*)', 'Bash(for:*)', 'Bash(while:*)', 'Bash(ls:*)'] } }, null, 2) + '\n',
+      'utf8',
+    );
+    await fs.writeFile(
+      usagePath,
+      JSON.stringify({
+        managedRules: {
+          'Bash(cd:*)': { firstSeen: '2999-01-01T00:00:00Z', lastSeen: '2999-01-01T00:00:00Z', added: true },
+          'Bash(while:*)': { lastSeen: '2999-01-01T00:00:00Z' },
+          'Bash(ls:*)': { lastSeen: '2999-01-01T00:00:00Z', added: true },
+        },
+      }, null, 2) + '\n',
+      'utf8',
+    );
+
+    runHookSync(AUTO_PRUNE_HOOK, {
+      cwd: tmpDir,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: tmpDir },
+    });
+
+    const settings = await readJson(settingsPath);
+    // proven + denylisted -> removed
+    expect(settings.permissions.allow).not.toContain('Bash(cd:*)');
+    // denylisted but owner/unproven (no record / legacy record without added) -> kept
+    expect(settings.permissions.allow).toContain('Bash(for:*)');
+    expect(settings.permissions.allow).toContain('Bash(while:*)');
+    // proven but NOT denylisted -> kept
+    expect(settings.permissions.allow).toContain('Bash(ls:*)');
   });
 
   it('does not reclaim a stale-looking permission lock owned by a live process', async () => {

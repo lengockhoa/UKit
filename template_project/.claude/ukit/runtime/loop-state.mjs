@@ -38,7 +38,9 @@ export async function progressFingerprint(root, runRoot = root, payload = {}) {
   let cur = 'no-run';
   try {
     const t = await fs.readFile(path.join(runRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
-    cur = ['Phase', 'Cursor', 'Next'].map((n) => t.match(new RegExp(`^${n}:\\s*(.+)$`, 'm'))?.[1] || '').join('|');
+    // Cycle is part of progress identity: a reused task id under a new cycle is a new cycle's
+    // progress, not the previous cycle's stalled fingerprint carried over.
+    cur = ['Cycle', 'Phase', 'Cursor', 'Next'].map((n) => t.match(new RegExp(`^${n}:\\s*(.+)$`, 'm'))?.[1] || '').join('|');
   } catch {}
   const id = payload.session_id ? String(payload.session_id).trim().replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 96)
     : payload.transcript_path ? `transcript-${crypto.createHash('sha256').update(String(payload.transcript_path)).digest('hex').slice(0, 20)}` : 'default';

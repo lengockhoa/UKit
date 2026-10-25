@@ -181,6 +181,59 @@ describe('adaptive decomposition — runtime wiring', () => {
     expect((await stored()).parentAcceptance).toEqual(routeSummary.executionContract.completionEvidence);
   });
 
+  it('async host notification completes only the original running subtask attempt', async () => {
+    const tp = await transcript(480_000, 160_000);
+    const args = {
+      rootDir: root, config: { continuity: { resumableRun: { stage: 'shadow' } } },
+      sessionId: 'sess-async', transcriptPath: tp,
+      routeSummary: {}, routingContext: { promptText: 'Fix both modules' },
+      contextRecommendation: { preview: { primaryTargets: ['src/a/m.js', 'src/b/m.js'], relatedTests: [] } },
+    };
+    const plan = await planAdaptiveDecomposition(args);
+    expect(plan.decompose).toBe(true);
+    const pointer = await emitResumableRun({ ...args, decomposition: plan });
+    const id = plan.tasks[0].id;
+    const input = { subagent_type: 'feature-implementer', prompt: `[ukit-subtask ${id}] work` };
+    const GUARD = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../template_project/.claude/hooks/handoff-model-guard.sh');
+    const dispatch = (tool_use_id) => spawnSync('bash', [GUARD], {
+      input: JSON.stringify({ tool_name: 'Agent', tool_use_id, session_id: 'sess-async', tool_input: input }),
+      cwd: root, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: root },
+    });
+    const stored = async () => (await readResumableRun(root, { taskId: pointer.taskId })).record.decisions.find(d => d.type === 'decomposition');
+    const launch = async tool_use_id => {
+      expect(dispatch(tool_use_id).status).toBe(0);
+      await fs.appendFile(tp, JSON.stringify({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: tool_use_id, name: 'Agent', input }] } }) + '\n');
+      await runHook({ projectRoot: root, env: {}, payload: { tool_name: 'Agent', tool_use_id, session_id: 'sess-async', tool_input: input, tool_response: { agentId: 'worker', status: 'running' } } });
+    };
+    const notify = async (tool_use_id, status, session_id = 'sess-async') => {
+      await fs.appendFile(tp, JSON.stringify({ type: 'queue-operation', operation: 'enqueue', content: `<task-notification><tool-use-id>${tool_use_id}</tool-use-id><status>${status}</status></task-notification>` }) + '\n');
+      await runHook({ projectRoot: root, env: {}, payload: { hook_event_name: 'UserPromptSubmit', session_id, transcript_path: tp } });
+    };
+    await launch('async-1');
+    expect((await stored()).running).toContain(id);
+    await notify('async-1', 'failed', 'wrong-session');
+    expect((await stored()).running).toContain(id);
+    await notify('async-1', 'failed');
+    expect((await stored()).running).not.toContain(id);
+    expect((await stored()).done ?? []).not.toContain(id);
+    await launch('async-2');
+    // Replaying the earlier failure must not reset a newer attempt.
+    await notify('async-1', 'completed');
+    expect((await stored()).running).toContain(id);
+    await fs.appendFile(tp, (JSON.stringify({ type: 'irrelevant', content: 'x'.repeat(1024) }) + '\n').repeat(2200));
+    await fs.rm(path.join(root, '.ukit/storage/cache/delegation-transcripts'), { recursive: true, force: true });
+    await fs.appendFile(tp, JSON.stringify({ type: 'queue-operation', operation: 'enqueue', content: '<task-notification><tool-use-id>async-2</tool-use-id><status>completed</status></task-notification>' }) + '\n');
+    await fs.appendFile(tp, (JSON.stringify({ type: 'irrelevant', content: 'x'.repeat(1024) }) + '\n').repeat(2200));
+    for (let i = 0; i < 16; i++) await runHook({ projectRoot: root, env: {}, payload: { session_id: 'sess-async', transcript_path: tp } });
+    expect((await stored()).done).toContain(id);
+    expect((await stored()).running).not.toContain(id);
+    const { dispatchSubtask, completeSubtask } = await import('../../template_project/.claude/ukit/runtime/plan-dispatch.mjs');
+    const siblings = plan.tasks.slice(1).filter(t => !t.id.endsWith('.integrate'));
+    for (const t of siblings) await dispatchSubtask(root, t.id, input, { toolUseId: t.id, sessionId: 'sess-async' });
+    await Promise.all(siblings.map(t => completeSubtask(root, t.id, { success: true, toolUseId: t.id, sessionId: 'sess-async', authenticated: true })));
+    for (const t of siblings) expect((await stored()).done).toContain(t.id);
+  });
+
   it('estimator: provider usage wins; bytes/4 alone is low confidence and never auto-splits', async () => {
     const { estimateContextWindow } = await import('../../template_project/.claude/ukit/runtime/context-budget-policy.mjs');
     expect(estimateContextWindow({ tailLines: ['{"message":{"usage":{"input":10,"cacheRead":90000,"cacheWrite":500}}}'], transcriptBytes: 9e6 }))

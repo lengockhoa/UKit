@@ -476,8 +476,10 @@ export async function writeResumeIntent(projectRoot, payload = {}, { now = Date.
 // marker, and a user-declared origin never consumes a marker at all.
 export const GATE_CONTINUATION_TTL_MS = 30 * 60 * 1000;
 const GATE_CONTINUATION_PREFIX = /^UKit completion gate:/;
-// The exact diagnostics tail evaluateCompletion appends to every gate reason.
-const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*\]\s*$/;
+// The exact diagnostics tail evaluateCompletion appends to every gate reason. The
+// observed=/unmet=/cover= fields are optional in the shape so gate text emitted by an
+// older runtime (bare accepted-count/rejected tail) still binds.
+const GATE_CONTINUATION_DIAGNOSTICS = /\s\[task=\S+ contract=\S+ accepted-count=\d+ rejected=[^\]\s]*(?:\sobserved=[^\]\s]*)?(?:\sunmet=[^\]\s]*)?(?:\scover=\d+\/\d+)?\]\s*$/;
 const GATE_CONTINUATION_MAX_CHARS = 2000;
 
 export function isCompletionGateContinuationText(text) {
@@ -4443,7 +4445,22 @@ export function evaluateCompletion(args = {}) {
     rejectedEvidence: args.ledger && owned !== args.ledger ? ['ledger-task-ownership-mismatch'] : [],
   };
   result.diagnostics = diagnostics;
-  if (result.reason) result.reason += ` [task=${diagnostics.taskInstanceId || 'unknown'} contract=${diagnostics.contract || 'unknown'} accepted-count=${diagnostics.acceptedEvidence.length} rejected=${diagnostics.rejectedEvidence.join(',') || 'none'}]`;
+  // Field 3.4.67 (narrow diagnostic hardening): accepted-count counts satisfied
+  // obligation CLASSES and rejected= is ledger-task ownership only — a bare
+  // "accepted-count=0 rejected=none" was misread as "the gate saw nothing / is
+  // broken", sending the agent to re-read the same files. The tail now exposes
+  // what the LEDGER observed (observed=) and which obligations remain unmet
+  // (unmet=, plus expected source-path coverage cover=matched/total when the
+  // route names files). Ledger-scoped only: "none" means no LEDGER-captured
+  // evidence — never a claim about reads a host hook may not have captured, and
+  // Bash workspace activity is never counted as source evidence.
+  const diagExpectedFiles = Array.isArray(args.state?.routeSummary?.expectedSourceFiles)
+    ? args.state.routeSummary.expectedSourceFiles
+    : [];
+  const diagCoveredCount = diagExpectedFiles.length
+    ? diagExpectedFiles.filter((expected) => (Array.isArray(owned.sourceFiles) ? owned.sourceFiles : []).some((file) => fileMatchesExpected(file, expected))).length
+    : 0;
+  if (result.reason) result.reason += ` [task=${diagnostics.taskInstanceId || 'unknown'} contract=${diagnostics.contract || 'unknown'} accepted-count=${diagnostics.acceptedEvidence.length} rejected=${diagnostics.rejectedEvidence.join(',') || 'none'} observed=${diagnostics.observedEvidence.join(',') || 'none'} unmet=${diagnostics.unmetObligations.join(',') || 'none'}${diagExpectedFiles.length ? ` cover=${diagCoveredCount}/${diagExpectedFiles.length}` : ''}]`;
   try {
     const acceptance = evaluateFeatureAcceptance({ state: args.state, ledger: args.ledger, cwd: args.cwd });
     if (acceptance.applicable) result.playbookAcceptance = acceptance;

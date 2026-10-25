@@ -171,6 +171,9 @@ function copyRuntimeTo(sandbox) {
   // both or the merged decision is a fail-closed infrastructure block, not the
   // watchdog's split instruction.
   fs.copyFileSync(TEMPLATE_RUNTIME_COORDINATOR, path.join(path.dirname(dest), 'stop-coordinator.mjs'));
+  // stop-coordinator.mjs statically imports the frozen TaskScope selector; a missing one
+  // makes the coordinator fail to load and every stop reports a fail-closed block.
+  fs.copyFileSync(path.join(path.dirname(TEMPLATE_RUNTIME), 'handoff-task-scope.mjs'), path.join(path.dirname(dest), 'handoff-task-scope.mjs'));
   fs.copyFileSync(TEMPLATE_RUNTIME_LEDGER, path.join(path.dirname(dest), 'execution-ledger.mjs'));
   // execution-ledger.mjs statically imports these siblings; a missing one makes the
   // evaluator exit 1 before it can answer, which the coordinator reports fail-closed.

@@ -22,7 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const LAND = path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'land-worktree.mjs');
@@ -426,6 +426,49 @@ test('case 3a — tracked-dirty destination is refused, all bytes/index/refs unc
   assert.deepEqual(fingerprint(fx.src), srcBefore, 'source unchanged');
 });
 
+// LA-03 close-out: the guard is correct-by-design (MODULE04-SPEC FR-M4-002:
+// "no tracked modification or staged change anywhere" — a patch applied over
+// unrelated tracked edits would bake them into the receipt resultTree via the
+// verify snapshot, silently mixing owner content with landed content). What the
+// contract additionally requires is an ACTIONABLE refusal: the diagnostic names
+// every dirty path (not just the first) and the supported recovery — the owner
+// commits or stashes those paths, or the coordinator lands into a clean
+// destination worktree.
+test('case 3a-message — destination-dirty refusal names every dirty path and the supported recovery', () => {
+  const fx = makeFixture('c3a-msg');
+  const targets = seedExecutorDelta(fx.src);
+  // Two unrelated dirty paths plus one staged path: all three must be named.
+  // The paths must first be TRACKED in the destination (an owner checkpoint),
+  // otherwise porcelain reports them as untracked (tolerated) rather than dirty.
+  fs.writeFileSync(path.join(fx.dst, 'owner-a.txt'), 'owner base a\n');
+  fs.writeFileSync(path.join(fx.dst, 'owner-b.txt'), 'owner base b\n');
+  fs.writeFileSync(path.join(fx.dst, 'owner-staged.txt'), 'owner base s\n');
+  git(fx.dst, ['add', '-A']);
+  git(fx.dst, ['commit', '-qm', 'owner checkpoint']);
+  fs.writeFileSync(path.join(fx.dst, 'owner-a.txt'), 'owner edit a\n');
+  fs.writeFileSync(path.join(fx.dst, 'owner-b.txt'), 'owner edit b\n');
+  fs.writeFileSync(path.join(fx.dst, 'owner-staged.txt'), 'owner staged\n');
+  git(fx.dst, ['add', 'owner-staged.txt']);
+
+  const dstBefore = fingerprint(fx.dst);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, targets));
+  const receipt = path.join(fx.base, 'receipts', 'r.json');
+  const { res, json } = landJson(['--scope', scope, '--receipt', receipt]);
+
+  assert.equal(res.status, 2, `dirty destination must refuse exit 2: ${res.stdout}`);
+  assert.equal(json.status, 'refused');
+  assert.equal(json.reason, 'destination-dirty');
+  assert.ok(!fs.existsSync(receipt), 'no receipt on refusal');
+  assert.deepEqual(fingerprint(fx.dst), dstBefore, 'refusal must not mutate the destination');
+
+  // Actionability: every dirty path is named, and the message says what to do.
+  for (const p of ['owner-a.txt', 'owner-b.txt', 'owner-staged.txt']) {
+    assert.ok(res.stderr.includes(p), `diagnostic must name the dirty path ${p}: ${res.stderr}`);
+  }
+  assert.match(res.stderr, /commit|stash/i, 'diagnostic must name the owner recovery (commit/stash)');
+  assert.match(res.stderr, /clean/i, 'diagnostic must name landing into a clean worktree');
+});
+
 test('case 3b — an untracked destination file colliding with a target path is refused', () => {
   const fx = makeFixture('c3b');
   const targets = seedExecutorDelta(fx.src);
@@ -444,6 +487,28 @@ test('case 3b — an untracked destination file colliding with a target path is 
   assert.ok(!fs.existsSync(receipt));
   assert.deepEqual(fingerprint(fx.dst), dstBefore);
   assertBytesEqual(treeBytes(fx.dst), dstBytesBefore);
+});
+
+test('case 3c2 — a nested linked worktree inside the destination (.worktrees/<task>) is tolerated, not an unexpected landed path', () => {
+  // Live fullstack run (2026-10-24): the coordinator keeps executor worktrees under
+  // <destination>/.worktrees/. git status reports such a nested repo as "dir/" and
+  // `git add -A` records it as a gitlink "dir" — verify must treat them as the same path.
+  const fx = makeFixture('c3c2');
+  const targets = seedExecutorDelta(fx.src);
+  git(fx.common, ['worktree', 'add', '-q', '-b', 'handoff/nested-c3c2', path.join(fx.dst, '.worktrees', 'task-nested'), fx.baseCommit]);
+
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, targets));
+  const receipt = path.join(fx.base, 'receipts', 'r.json');
+  const { res, json } = landJson(['--scope', scope, '--receipt', receipt]);
+
+  assert.equal(res.status, 0, `nested worktree must be tolerated: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'landed');
+  assert.ok(fs.existsSync(path.join(fx.dst, '.worktrees', 'task-nested', 'seed.txt')), 'nested worktree untouched');
+  const dstTree = worktreeTree(fx.dst, tmp);
+  const srcTree = worktreeTree(fx.src, tmp);
+  for (const t of targets) {
+    assert.equal(treeEntry(fx.dst, dstTree, t), treeEntry(fx.src, srcTree, t), `blob mismatch at ${t}`);
+  }
 });
 
 test('case 3c — an unrelated untracked destination file is tolerated and untouched', () => {
@@ -800,4 +865,385 @@ test('case taskId — plain TASK-001 / TASK-C12-003 land; traversal-style ids st
     const { res } = landJson(['--scope', scope, '--receipt', path.join(fx.base, 'receipts', 'r.json')]);
     assert.notEqual(res.status, 0, `${JSON.stringify(taskId)} must be refused`);
   }
+});
+
+// ===========================================================================
+// Case 7 — sibling-untracked tolerance vs true overlap (landing preflight)
+// ===========================================================================
+
+// Regression (live finding): the untracked-collision check built a protected
+// set from every ANCESTOR directory of a target and refused any untracked path
+// under it, so a destination-owned file that merely shares a directory prefix
+// with a target — docs/AI_HANDOFF/RUN.md beside a landing of
+// docs/AI_HANDOFF/tasks/TASK-001.md, or src/probe.js beside src/slug.js — was
+// refused as destination-collision (exit 2, changedPaths [], receiptPath null).
+// A real collision is a true overlap: equal paths, or one path an ancestor
+// directory of the other. Cases 7c/7d pin the overlap protections that must
+// survive the fix.
+
+function seedNestedTaskSource(src) {
+  fs.mkdirSync(path.join(src, 'docs', 'AI_HANDOFF', 'tasks'), { recursive: true });
+  fs.writeFileSync(path.join(src, 'docs', 'AI_HANDOFF', 'tasks', 'TASK-001.md'), 'task body\n');
+  git(src, ['add', '-A']);
+  git(src, ['commit', '-qm', 'task work']);
+}
+
+test('case 7a — untracked sibling under a shared ancestor is tolerated, not a destination-collision', () => {
+  const fx = makeFixture('c7a');
+  seedNestedTaskSource(fx.src);
+
+  // Destination-owned unrelated untracked file under the shared ancestor.
+  fs.mkdirSync(path.join(fx.dst, 'docs', 'AI_HANDOFF'), { recursive: true });
+  fs.writeFileSync(path.join(fx.dst, 'docs', 'AI_HANDOFF', 'RUN.md'), 'destination owned\n');
+
+  const dstIndexBefore = fingerprint(fx.dst).index;
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, ['docs/AI_HANDOFF/tasks/TASK-001.md']));
+  const receipt = path.join(fx.base, 'receipts', 'r.json');
+  const { res, json } = landJson(['--scope', scope, '--receipt', receipt]);
+
+  assert.equal(res.status, 0, `unrelated sibling untracked must land: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'landed');
+  assert.deepEqual(json.changedPaths, ['docs/AI_HANDOFF/tasks/TASK-001.md']);
+  assert.equal(json.receiptPath, receipt);
+  // The sibling is untouched; the target landed byte-exact; HEAD/index unmoved.
+  assert.equal(fs.readFileSync(path.join(fx.dst, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8'), 'destination owned\n');
+  assert.equal(fs.readFileSync(path.join(fx.dst, 'docs', 'AI_HANDOFF', 'tasks', 'TASK-001.md'), 'utf8'), 'task body\n');
+  assert.equal(headOf(fx.dst), fx.baseCommit);
+  assert.deepEqual(fingerprint(fx.dst).index, dstIndexBefore);
+});
+
+test('case 7b — untracked sibling in the target directory is tolerated (src/slug.js vs src/probe.js)', () => {
+  const fx = makeFixture('c7b');
+  fs.mkdirSync(path.join(fx.src, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(fx.src, 'src', 'slug.js'), 'export default 1;\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['commit', '-qm', 'add slug']);
+
+  // Destination-owned untracked sibling in the same directory.
+  fs.mkdirSync(path.join(fx.dst, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(fx.dst, 'src', 'probe.js'), 'probe\n');
+
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, ['src/slug.js']));
+  const receipt = path.join(fx.base, 'receipts', 'r.json');
+  const { res, json } = landJson(['--scope', scope, '--receipt', receipt]);
+
+  assert.equal(res.status, 0, `same-directory sibling must land: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'landed');
+  assert.equal(fs.readFileSync(path.join(fx.dst, 'src', 'probe.js'), 'utf8'), 'probe\n');
+  assert.equal(fs.readFileSync(path.join(fx.dst, 'src', 'slug.js'), 'utf8'), 'export default 1;\n');
+});
+
+test('case 7c — an untracked directory occupying a target path still refuses (true overlap)', () => {
+  const fx = makeFixture('c7c');
+  fs.mkdirSync(path.join(fx.src, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(fx.src, 'src', 'slug.js'), 'export default 1;\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['commit', '-qm', 'add slug']);
+
+  // The destination has a DIRECTORY where the target file must land: its files
+  // sit under the target path (`src/slug.js/...` inside `src/slug.js`).
+  fs.mkdirSync(path.join(fx.dst, 'src', 'slug.js'), { recursive: true });
+  fs.writeFileSync(path.join(fx.dst, 'src', 'slug.js', 'probe.txt'), 'shadow\n');
+
+  const dstBytesBefore = treeBytes(fx.dst);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, ['src/slug.js']));
+  const receipt = path.join(fx.base, 'receipts', 'r.json');
+  const { res, json } = landJson(['--scope', scope, '--receipt', receipt]);
+
+  assert.equal(res.status, 2, `directory occupying the target path must refuse: ${res.stdout}`);
+  assert.equal(json.status, 'refused');
+  assert.equal(json.reason, 'destination-collision');
+  assert.deepEqual(json.changedPaths, []);
+  assert.equal(json.receiptPath, null);
+  assert.ok(!fs.existsSync(receipt));
+  assertBytesEqual(treeBytes(fx.dst), dstBytesBefore, 'refusal must not mutate the destination');
+});
+
+test('case 7d — an untracked file occupying a needed parent directory still refuses', () => {
+  const fx = makeFixture('c7d');
+  seedNestedTaskSource(fx.src);
+
+  // A regular FILE at `docs` — landing would need it to be a directory.
+  fs.writeFileSync(path.join(fx.dst, 'docs'), 'obstructing file\n');
+
+  const dstBytesBefore = treeBytes(fx.dst);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, ['docs/AI_HANDOFF/tasks/TASK-001.md']));
+  const receipt = path.join(fx.base, 'receipts', 'r.json');
+  const { res, json } = landJson(['--scope', scope, '--receipt', receipt]);
+
+  assert.equal(res.status, 2, `obstructing parent file must refuse: ${res.stdout}`);
+  assert.equal(json.status, 'refused');
+  assert.equal(json.reason, 'destination-collision');
+  assert.ok(!fs.existsSync(receipt));
+  assertBytesEqual(treeBytes(fx.dst), dstBytesBefore, 'refusal must not mutate the destination');
+});
+
+test('case 3c3 — the SOURCE worktree itself nested under <destination>/.worktrees/<task> (live fixture layout) lands', () => {
+  const fx = makeFixture('c3c3');
+  const nested = path.join(fx.dst, '.worktrees', 'task-001');
+  git(fx.common, ['worktree', 'add', '-q', '-b', 'handoff/nested-src-c3c3', nested, fx.baseCommit]);
+  const targets = seedExecutorDelta(nested);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor({ ...fx, src: nested }, targets));
+  const { res, json } = landJson(['--scope', scope, '--receipt', path.join(fx.base, 'receipts', 'nested-src.json')]);
+  assert.equal(res.status, 0, `nested source worktree must land: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'landed');
+});
+
+// ===========================================================================
+// Stale-worker landing fence. The real caller is the coordinator running the documented
+// `--scope --receipt` command AFTER worker handback, so authority is derived from the trusted
+// claims store (hook-written), not from caller-supplied flags, and is checked under the claims
+// lock that also serializes claim transitions around the landing mutation.
+// ===========================================================================
+
+const RUNTIME = path.join(ROOT, 'template_project', '.claude', 'ukit', 'runtime', 'resumable-run.mjs');
+
+async function claimFixture(tag) {
+  const fx = makeFixture(tag);
+  const targets = seedExecutorDelta(fx.src);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, targets));
+  return { fx, scope, targets, root: fx.dst, runtime: await import(RUNTIME) };
+}
+const receiptIn = (fx, name) => path.join(fx.base, 'receipts', `${name}.json`);
+
+test('case 8 — the documented command is fenced: a held delegated claim refuses landing, handback permits it', async () => {
+  const { fx, scope, root, runtime } = await claimFixture('c8');
+  const got = await runtime.acquireTaskClaim(root, 'TASK-C97-009', { owner: 'deleg:toolu_w1', sessionId: 's1', ttlMs: 600000, requireTermination: true });
+  assert.ok(got.ok);
+  const before = treeBytes(fx.dst);
+  const refused = landJson(['--scope', scope, '--receipt', receiptIn(fx, 'held')]);
+  assert.equal(refused.res.status, 2, refused.res.stderr);
+  assert.equal(refused.json?.reason, 'worker-not-terminated');
+  assert.equal(fs.existsSync(receiptIn(fx, 'held')), false);
+  assertBytesEqual(treeBytes(fx.dst), before, 'refused landing must not mutate the destination');
+
+  await runtime.releaseCompletedDelegation(root, 'toolu_w1', 's1');
+  const ok = landJson(['--scope', scope, '--receipt', receiptIn(fx, 'released')]);
+  assert.equal(ok.res.status, 0, ok.res.stderr);
+  assert.equal(ok.json.status, 'landed');
+});
+
+test('case 8b — an EXPIRED delegated claim still refuses landing (lease expiry is not termination)', async () => {
+  const { fx, scope, root, runtime } = await claimFixture('c8b');
+  const got = await runtime.acquireTaskClaim(root, 'TASK-C97-009', { owner: 'deleg:toolu_w2', sessionId: 's1', ttlMs: 1000, now: Date.now() - 3600000, requireTermination: true });
+  assert.ok(got.ok);
+  const r = landJson(['--scope', scope, '--receipt', receiptIn(fx, 'expired')]);
+  assert.equal(r.res.status, 2);
+  assert.equal(r.json?.reason, 'worker-not-terminated');
+});
+
+test('case 8c — corrupt claims store refuses; absent store keeps legacy behaviour', async () => {
+  const { fx, scope, root, runtime } = await claimFixture('c8c');
+  const claimsPath = runtime.taskClaimsPath(root);
+  fs.mkdirSync(path.dirname(claimsPath), { recursive: true });
+  fs.writeFileSync(claimsPath, '{not json');
+  const before = treeBytes(fx.dst);
+  const bad = landJson(['--scope', scope, '--receipt', receiptIn(fx, 'corrupt')]);
+  assert.equal(bad.res.status, 2);
+  assert.equal(bad.json?.reason, 'claims-unreadable');
+  assertBytesEqual(treeBytes(fx.dst), before, 'corrupt-store refusal must not mutate the destination');
+  fs.rmSync(claimsPath);
+  const ok = landJson(['--scope', scope, '--receipt', receiptIn(fx, 'absent')]);
+  assert.equal(ok.res.status, 0, ok.res.stderr);
+});
+
+// Deterministic race harness: the helper pauses at a named point until the test releases it.
+function spawnLandPaused(args, barrierDir) {
+  return spawn(process.execPath, [LAND, ...args], { env: { ...process.env, UKIT_LAND_BARRIER_DIR: barrierDir }, stdio: ['ignore', 'pipe', 'pipe'] });
+}
+async function waitForFile(file, ms = 20000) {
+  const end = Date.now() + ms;
+  while (!fs.existsSync(file)) {
+    if (Date.now() > end) throw new Error(`timed out waiting for ${file}`);
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+function finish(child) {
+  return new Promise((resolve) => {
+    let out = ''; let err = '';
+    child.stdout.on('data', (d) => { out += d; });
+    child.stderr.on('data', (d) => { err += d; });
+    child.on('close', (code) => resolve({ code, out, err }));
+  });
+}
+
+test('case 8d — race: authority granted between the early check and the mutation is honoured (re-checked under lock)', async () => {
+  const { fx, scope, root, runtime } = await claimFixture('c8d');
+  const barrier = path.join(fx.base, 'barrier-d');
+  fs.mkdirSync(barrier);
+  const child = spawnLandPaused(['--scope', scope, '--receipt', receiptIn(fx, 'race')], barrier);
+  const done = finish(child);
+  await waitForFile(path.join(barrier, 'pre-lock.reached'));
+  const got = await runtime.acquireTaskClaim(root, 'TASK-C97-009', { owner: 'deleg:toolu_late', sessionId: 's1', ttlMs: 600000, requireTermination: true });
+  assert.ok(got.ok, 'a worker was granted after the early check passed');
+  const before = treeBytes(fx.dst);
+  fs.writeFileSync(path.join(barrier, 'pre-lock.go'), '');
+  const result = await done;
+  assert.equal(result.code, 2, result.err);
+  assert.equal(JSON.parse(result.out).reason, 'worker-not-terminated');
+  assert.equal(fs.existsSync(receiptIn(fx, 'race')), false);
+  assertBytesEqual(treeBytes(fx.dst), before, 'stale-authority landing must not mutate the destination');
+});
+
+test('case 8e — race: no claim transition can interleave with the landing mutation (same lock)', async () => {
+  const { fx, scope, root, runtime } = await claimFixture('c8e');
+  const barrier = path.join(fx.base, 'barrier-e');
+  fs.mkdirSync(barrier);
+  fs.writeFileSync(path.join(barrier, 'pre-lock.go'), '');
+  const child = spawnLandPaused(['--scope', scope, '--receipt', receiptIn(fx, 'inlock')], barrier);
+  const done = finish(child);
+  await waitForFile(path.join(barrier, 'in-lock.reached'));
+  const blocked = await runtime.acquireTaskClaim(root, 'TASK-C97-009', { owner: 'deleg:toolu_mid', sessionId: 's1', ttlMs: 600000, requireTermination: true });
+  assert.equal(blocked.ok, false, 'a successor grant must wait while the landing holds the authority lock');
+  assert.equal(blocked.reason, 'busy');
+  fs.writeFileSync(path.join(barrier, 'in-lock.go'), '');
+  const result = await done;
+  assert.equal(result.code, 0, result.err);
+  const after = await runtime.acquireTaskClaim(root, 'TASK-C97-009', { owner: 'deleg:toolu_mid', sessionId: 's1', ttlMs: 600000, requireTermination: true });
+  assert.ok(after.ok, 'the successor can be granted once the landing finished');
+});
+
+test('case 10 — reconciliation refuses HEAD drift inside the claims lock and never mints a receipt', async () => {
+  const { fx, scope } = await claimFixture('c10');
+  const barrierDir = path.join(fx.base, 'barrier');
+  fs.mkdirSync(barrierDir);
+  fs.writeFileSync(path.join(barrierDir, 'pre-lock.go'), '');
+  const proof = path.join(fx.base, 'proof.json');
+  fs.writeFileSync(proof, JSON.stringify({ schemaVersion: 1, records: [], evidence: [] }));
+  const child = spawnLandPaused(['--reconcile-metadata', proof, '--scope', scope, '--receipt', receiptIn(fx, 'reconcile')], barrierDir);
+  const done = finish(child);
+  await waitForFile(path.join(barrierDir, 'in-lock.reached'), 3000);
+  git(fx.dst, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=T', 'commit', '--allow-empty', '-qm', 'move head during reconciliation']);
+  fs.writeFileSync(path.join(barrierDir, 'in-lock.go'), '');
+  const got = await done;
+  assert.equal(got.code, 2, got.err);
+  assert.equal(JSON.parse(got.out).reason, 'head-drift');
+  assert.equal(fs.existsSync(receiptIn(fx, 'reconcile')), false);
+});
+
+test('case 10b — separate reconciliation receipt preserves all paths and cannot authorize cleanup', async () => {
+  const fx = makeFixture('c10b');
+  const task = 'docs/AI_HANDOFF/tasks/TASK-C97-009.md';
+  fs.mkdirSync(path.dirname(path.join(fx.src, task)), { recursive: true });
+  const original = '# Task\n- Status: `ready`\n## AC\nKeep every requirement.\n';
+  fs.writeFileSync(path.join(fx.src, task), original);
+  fs.writeFileSync(path.join(fx.src, 'product.txt'), 'verified product\n');
+  git(fx.src, ['add', '-A']);
+  git(fx.src, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=T', 'commit', '-qm', 'source']);
+  fs.mkdirSync(path.dirname(path.join(fx.dst, task)), { recursive: true });
+  const extra = '\n### Recovery evidence\nIntegration is blocked.\n';
+  const progressed = original.replace('`ready`', '`blocked`') + extra;
+  fs.writeFileSync(path.join(fx.dst, task), progressed);
+  fs.writeFileSync(path.join(fx.dst, 'product.txt'), 'verified product\n');
+  git(fx.dst, ['add', '-A']);
+  git(fx.dst, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=T', 'commit', '-qm', 'retain progression']);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, [task, 'product.txt']));
+  const proof = path.join(fx.base, 'proof.json');
+  const hash = (await import('node:crypto')).createHash('sha256').update(progressed).digest('hex');
+  fs.writeFileSync(proof, JSON.stringify({ schemaVersion: 1, evidence: [{ id: 'history', kind: 'commit', commit: headOf(fx.dst), path: task, sha256: hash }], records: [{ path: task, status: { before: 'ready', after: 'blocked', evidence: 'history' }, additions: [{ text: extra, evidence: 'history' }] }] }));
+  const receipt = receiptIn(fx, 'reconciled');
+  const preflight = landJson(['--reconcile-metadata', proof, '--preflight', '--scope', scope, '--receipt', receipt]);
+  assert.equal(preflight.res.status, 0, preflight.res.stderr);
+  assert.equal(preflight.json.status, 'reconciliation-preflight');
+  assert.equal(preflight.json.receiptPath, null);
+  assert.equal(fs.existsSync(receipt), false);
+  const invalidMode = landJson(['--preflight', '--scope', scope, '--receipt', receipt]);
+  assert.equal(invalidMode.res.status, 2);
+  assert.match(invalidMode.res.stderr, /--preflight requires --reconcile-metadata/);
+  assert.equal(fs.existsSync(receipt), false);
+  assert.equal(fs.readFileSync(path.join(fx.src, task), 'utf8'), original);
+  assert.equal(fs.readFileSync(path.join(fx.dst, task), 'utf8'), progressed);
+  const outside = path.join(fx.dst, 'product.txt');
+  const parsed = JSON.parse(fs.readFileSync(proof));
+  parsed.evidence.push({ id: 'outside', kind: 'file', path: outside, sha256: (await import('node:crypto')).createHash('sha256').update(fs.readFileSync(outside)).digest('hex') });
+  fs.writeFileSync(proof, JSON.stringify(parsed));
+  const refused = landJson(['--reconcile-metadata', proof, '--preflight', '--scope', scope, '--receipt', receipt]);
+  assert.equal(refused.res.status, 2);
+  assert.equal(refused.json.reason, 'invalid-proof');
+  parsed.evidence.pop();
+  const audit = path.join(fx.base, 'PROVENANCE.md');
+  fs.writeFileSync(audit, progressed);
+  parsed.evidence.push({ id: 'audit', kind: 'file', path: audit, sha256: hash });
+  fs.writeFileSync(proof, JSON.stringify(parsed));
+  const got = landJson(['--reconcile-metadata', proof, '--scope', scope, '--receipt', receipt]);
+  assert.equal(got.res.status, 0, got.res.stderr);
+  assert.equal(got.json.status, 'reconciled');
+  const r = JSON.parse(fs.readFileSync(receipt));
+  assert.equal(r.completion, false);
+  assert.equal(r.cleanupEligible, false);
+  assert.equal(r.paths.length, 2);
+  assert.equal(r.paths.find((p) => p.path === task).kind, 'history-progression');
+  assert.equal(r.paths.find((p) => p.path === 'product.txt').kind, 'byte-identical');
+  const clean = spawnSync(process.execPath, [path.join(path.dirname(LAND), 'cleanup-task-worktree.mjs'), '--receipt', receipt, '--approval', proof], { encoding: 'utf8' });
+  assert.equal(clean.status, 2, clean.stderr);
+  assert.ok(fs.existsSync(fx.src));
+  fs.writeFileSync(path.join(fx.dst, 'product.txt'), 'mismatch\n');
+  git(fx.dst, ['add', '-A']);
+  git(fx.dst, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=T', 'commit', '-qm', 'product drift']);
+  const fresh = writeScope(path.join(fx.base, 'fresh.json'), scopeFor(fx, [task, 'product.txt']));
+  const bad = landJson(['--reconcile-metadata', proof, '--scope', fresh, '--receipt', receiptIn(fx, 'bad')]);
+  assert.equal(bad.res.status, 2);
+  assert.equal(bad.json.reason, 'reconcile-mismatch');
+});
+
+async function appliedFixture(tag) {
+  const { fx, scope, targets } = await claimFixture(tag);
+  const first = landJson(['--scope', scope, '--receipt', receiptIn(fx, 'first')]);
+  assert.equal(first.res.status, 0, first.res.stderr);
+  git(fx.dst, ['add', '-A']);
+  git(fx.dst, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=T', 'commit', '-qm', 'unreceipted landing']);
+  fs.rmSync(receiptIn(fx, 'first'));
+  const rescope = writeScope(path.join(fx.base, 'rescope.json'), scopeFor(fx, targets));
+  return { fx, targets, rescope };
+}
+
+test('case 9 — --adopt-applied: bytes already committed in the destination get an explicitly marked receipt, no mutation', async () => {
+  const { fx, targets, rescope } = await appliedFixture('c9');
+  const normal = landJson(['--scope', rescope, '--receipt', receiptIn(fx, 'normal')]);
+  assert.notEqual(normal.res.status, 0, 'a normal re-landing of committed bytes must not succeed');
+  const before = treeBytes(fx.dst);
+  const headBefore = headOf(fx.dst);
+  const got = landJson(['--adopt-applied', '--scope', rescope, '--receipt', receiptIn(fx, 'adopt')]);
+  assert.equal(got.res.status, 0, got.res.stderr);
+  assert.equal(got.json.reason, 'adopted');
+  const receipt = JSON.parse(fs.readFileSync(receiptIn(fx, 'adopt'), 'utf8'));
+  assert.equal(receipt.adoption, 'already-applied');
+  assert.equal(receipt.status, 'landed');
+  assert.deepEqual([...receipt.changedPaths].sort(), [...targets].sort());
+  assert.equal(headOf(fx.dst), headBefore);
+  assertBytesEqual(treeBytes(fx.dst), before, 'adoption must not mutate the destination');
+});
+
+test('case 9b — --adopt-applied refuses when a destination blob differs from the source snapshot', async () => {
+  const { fx, rescope } = await appliedFixture('c9b');
+  fs.writeFileSync(path.join(fx.dst, 'committed.txt'), 'diverged\n');
+  git(fx.dst, ['add', '-A']);
+  git(fx.dst, ['-c', 'user.email=t@example.invalid', '-c', 'user.name=T', 'commit', '-qm', 'diverge']);
+  const scope2 = writeScope(path.join(fx.base, 'rescope2.json'), JSON.parse(fs.readFileSync(rescope, 'utf8')));
+  const s = JSON.parse(fs.readFileSync(scope2, 'utf8'));
+  s.destinationHead = headOf(fx.dst);
+  fs.writeFileSync(scope2, JSON.stringify(s));
+  const got = landJson(['--adopt-applied', '--scope', scope2, '--receipt', receiptIn(fx, 'adopt')]);
+  assert.equal(got.res.status, 2);
+  assert.equal(got.json?.reason, 'adopt-mismatch');
+  assert.equal(fs.existsSync(receiptIn(fx, 'adopt')), false);
+});
+
+test('case 9c — --adopt-applied keeps the worker-claim fence', async () => {
+  const { fx, rescope } = await appliedFixture('c9c');
+  const runtime = await import(RUNTIME);
+  assert.ok((await runtime.acquireTaskClaim(fx.dst, 'TASK-C97-009', { owner: 'deleg:toolu_w9', sessionId: 's1', ttlMs: 600000, requireTermination: true })).ok);
+  const got = landJson(['--adopt-applied', '--scope', rescope, '--receipt', receiptIn(fx, 'adopt')]);
+  assert.equal(got.res.status, 2);
+  assert.equal(got.json?.reason, 'worker-not-terminated');
+});
+
+test('case 3f — a destination whose untracked .gitignore ignores /.ukit/ still lands (claims lock excluded without pathspec failure)', () => {
+  const fx = makeFixture('c3f');
+  fs.writeFileSync(path.join(fx.dst, '.gitignore'), '/.ukit/\n');
+  const targets = seedExecutorDelta(fx.src);
+  const scope = writeScope(path.join(fx.base, 'scope.json'), scopeFor(fx, targets));
+  const { res, json } = landJson(['--scope', scope, '--receipt', path.join(fx.base, 'receipts', 'ignored-ukit.json')]);
+  assert.equal(res.status, 0, `ignored /.ukit/ must not fail verify: ${res.stdout}${res.stderr}`);
+  assert.equal(json.status, 'landed');
 });

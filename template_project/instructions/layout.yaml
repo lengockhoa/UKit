@@ -69,6 +69,7 @@ outputs:
       - { from: core, heading: DuraOne Skill — Conditional Activation }
       - { from: core, heading: Completion Checklist }
       - { from: core, heading: Handoff Fullstack Rules }
+      - { from: core, heading: Handoff Planning Gates }
       - { from: core, heading: Compact Instructions }
     trailer: '{{codegraphSection}}'
   - target: template_project/.omp/RULES.md
@@ -143,5 +144,6 @@ outputs:
       - { from: core, heading: DuraOne Skill — Conditional Activation }
       - { from: core, heading: Completion Checklist }
       - { from: core, heading: Handoff Fullstack Rules }
+      - { from: core, heading: Handoff Planning Gates }
       - { from: core, heading: Compact Instructions }
     trailer: '{{codegraphSection}}'

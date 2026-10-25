@@ -161,7 +161,7 @@ const sha256File = (p) => crypto.createHash('sha256').update(fs.readFileSync(p))
 const RECEIPT_KEYS = [
   'schemaVersion', 'taskId', 'baseCommit', 'sourceRoot', 'destinationRoot',
   'sourceBranch', 'sourceHead', 'destinationHeadBefore', 'sourceSnapshotTree',
-  'resultTree', 'patchSha256', 'scopeSha256', 'changedPaths', 'createdAt', 'status',
+  'resultTree', 'patchSha256', 'scopeSha256', 'changedPaths', 'createdAt', 'status', 'adoption',
 ];
 const APPROVAL_KEYS = [
   'schemaVersion', 'taskId', 'receiptSha256', 'verdict', 'executorModel',

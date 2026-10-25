@@ -57,7 +57,7 @@ beforeEach(() => {
   initRepo(primary);
   const dir = path.join(primary, '.claude', 'ukit', 'runtime');
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
+  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs']) {
     fs.copyFileSync(path.join(RUNTIME, f), path.join(dir, f));
   }
   fs.writeFileSync(path.join(dir, 'execution-ledger.mjs'), '', 'utf8');

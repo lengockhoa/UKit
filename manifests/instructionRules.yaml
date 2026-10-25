@@ -349,6 +349,16 @@ rules:
     marker_in: [template_project/CLAUDE.md, template_project/AGENTS.md, CLAUDE.md, AGENTS.md]
     anchor: 'RUN.md'
     paths: [docs/AI_HANDOFF/**]
+  - id: HAND-03
+    title: Handoff planning gates are mechanical and read from disk
+    kind: supporting
+    statement: >-
+      Tasks flip needs_breakdown to ready only on a recorded validator VERDICT ok
+      plus PLAN_REVIEW Approved; ready-gate.mjs must print READY_GATE ok before
+      any flip; owner docs persist through source-snapshot.mjs; work lands
+      through land-worktree.mjs; rewrites need an amendments/rev copy
+      (amend-guard.mjs) — all bare single node commands.
+    marker_in: [template_project/AGENTS.md, AGENTS.md]
   - id: BUDGET-01
     title: Context budget per task class
     kind: critical

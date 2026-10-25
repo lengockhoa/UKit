@@ -47,6 +47,9 @@ function projDirOf(homeDir, key = 'unknown') {
   return path.join(supportDirOf(homeDir), `proj-${hash}`);
 }
 
+// Keep ordinary records fresh without changing production retention or event ordering.
+const traceEpoch = Date.now() - 60_000;
+const traceTime = (offsetMs = 0) => new Date(traceEpoch + offsetMs).toISOString();
 let seq = 0;
 function rec(overrides = {}) {
   seq += 1;
@@ -64,7 +67,7 @@ function rec(overrides = {}) {
     boot_id: 'boot-A',
     writer_id: 'writer-A',
     sequence: seq,
-    wall_time_utc: '2026-09-24T00:00:00.010Z',
+    wall_time_utc: traceTime(10),
     monotonic_ns: seq * 1_000_000,
     importance: 'normal',
     privacy_class: 'internal',
@@ -80,7 +83,7 @@ function failedTrace(traceId, projectRef = 'project-raw-A') {
     trace_id: traceId,
     span_id: `${traceId}-s1`,
     project_ref: projectRef,
-    wall_time_utc: '2026-09-24T00:00:01.000Z',
+    wall_time_utc: traceTime(1000),
     monotonic_ns: 1_000_000,
   });
   const end = rec({
@@ -89,7 +92,7 @@ function failedTrace(traceId, projectRef = 'project-raw-A') {
     span_id: `${traceId}-s1`,
     project_ref: projectRef,
     importance: 'critical',
-    wall_time_utc: '2026-09-24T00:00:02.000Z',
+    wall_time_utc: traceTime(2000),
     monotonic_ns: 2_000_000,
     payload: { operation: 'task', status: 'failed', error_code: 'MODEL_ERROR', duration_ms: 900 },
   });
@@ -102,7 +105,7 @@ function cleanTrace(traceId, projectRef = 'project-raw-A') {
     trace_id: traceId,
     span_id: `${traceId}-s1`,
     project_ref: projectRef,
-    wall_time_utc: '2026-09-24T00:00:03.000Z',
+    wall_time_utc: traceTime(3000),
     monotonic_ns: 3_000_000,
   });
   const end = rec({
@@ -110,7 +113,7 @@ function cleanTrace(traceId, projectRef = 'project-raw-A') {
     trace_id: traceId,
     span_id: `${traceId}-s1`,
     project_ref: projectRef,
-    wall_time_utc: '2026-09-24T00:00:04.000Z',
+    wall_time_utc: traceTime(4000),
     monotonic_ns: 4_000_000,
     payload: { operation: 'task', status: 'completed', duration_ms: 120 },
   });
@@ -462,7 +465,7 @@ describe('pruneSupportView — support-view retention (separate from canonical)'
   it('never touches foreign files during pruning', async () => {
     const dir = tmp('ukit-supdir-');
     fs.writeFileSync(path.join(dir, 'manifest.json'), JSON.stringify({
-      generated_at: '2026-09-24T00:00:00.000Z',
+      generated_at: traceTime(),
       redaction_version: REDACTION_VERSION,
       files: { 'records.jsonl': { sha256: 'sha256:x', bytes: 5 } },
     }));
@@ -729,7 +732,7 @@ describe('TASK-011 — anomaly + crash surfacing in projection', () => {
         boot_id: bootId,
         writer_id: 'writer-test',
         sequence: 1,
-        wall_time_utc: '2026-09-24T00:00:00.000Z',
+        wall_time_utc: traceTime(),
         importance: 'critical',
         privacy_class: 'private',
         payload: { codes: ['uncaughtException'], digest: 'sha256:abc123' },

@@ -340,7 +340,7 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
 
   beforeEach(() => {
     sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stop-coord-'));
-    ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs'].forEach(copyRuntime);
+    ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs'].forEach(copyRuntime);
     coordinatorPath = path.join(sandbox, '.claude', 'ukit', 'runtime', 'stop-coordinator.mjs');
   });
 
@@ -680,6 +680,7 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     await writeIndexMd([
       '|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|',
       '|TASK-002|b|P1|M|cancelled_superseded|-|-|tasks/TASK-002.md|',
+      '|TASK-002-R1|b-recovery|P1|M|done|-|-|tasks/TASK-002-R1.md|',
     ]);
 
     expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
@@ -691,6 +692,28 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     await writeIndexMd([
       '|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|',
       '|TASK-002|b|P1|M|ready|-|-|tasks/TASK-002.md|',
+    ]);
+
+    const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+    expect(result.kind).toBe('block');
+    expect(result.reason).toContain('index:all-done');
+    expect(result.reason).toContain('TASK-002');
+  });
+
+  it('predicate: a needs_breakdown row keeps Phase done pending — the run cannot exit over planning work', async () => {
+    // Create-gates regression (roadmap-create, 2026-10-24): tasks are born
+    // needs_breakdown and only flip to ready after validator + review. If the stop gate
+    // treated that row as finished work, a planning-only run could claim Phase: done over
+    // tasks that never became executable. Behavioural, via the real cursor evaluator —
+    // not satisfiable by prose in any doc. (FS-04: the row is needs-planning — kept
+    // open, never delivered/done, and never executor-executable.)
+    const { evaluateHandoffCursor, classifyTaskStatus } = await importCoordinator();
+    expect(classifyTaskStatus('needs_breakdown', 'TASK-002')).toBe('needs-planning');
+
+    await writeRunMd({ Phase: 'done', Next: '-', ExitPredicate: 'all(index:all-done)' });
+    await writeIndexMd([
+      '|TASK-001|a|P1|M|done|-|-|tasks/TASK-001.md|',
+      '|TASK-002|b|P1|M|needs_breakdown|-|-|tasks/TASK-002.md|',
     ]);
 
     const result = await evaluateHandoffCursor({ projectRoot: sandbox });
@@ -723,7 +746,16 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
   it('predicate: Phase blocked releases even when the predicate fails (terminal stays terminal)', async () => {
     const { evaluateHandoffCursor } = await importCoordinator();
     await writeRunMd({ Phase: 'blocked', Next: '-', ExitPredicate: 'all(index:all-done)' });
-    await writeIndexMd(['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
+    // TASK-001 is READY but depends on the blocked TASK-000 (dependencies live in the task file,
+    // not in INDEX), so no executable row remains and the blocked run stays terminal.
+    await writeIndexMd([
+      '|TASK-000|b|P1|M|blocked|-|-|tasks/TASK-000.md|',
+      '|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|',
+    ]);
+    const tasksDir = path.join(sandbox, 'docs', 'AI_HANDOFF', 'tasks');
+    await fsp.mkdir(tasksDir, { recursive: true });
+    await fsp.writeFile(path.join(tasksDir, 'TASK-000.md'), '# TASK-000\n\n## Dependencies\n\n- (none)\n', 'utf8');
+    await fsp.writeFile(path.join(tasksDir, 'TASK-001.md'), '# TASK-001\n\n## Dependencies\n\n- TASK-000\n', 'utf8');
 
     expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('none');
   });
@@ -883,7 +915,7 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     // silent so only the handoff lane can decide.
     const destDir = path.join(sandbox, '.claude', 'ukit', 'runtime');
     fs.mkdirSync(destDir, { recursive: true });
-    for (const name of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
+    for (const name of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs']) {
       fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(destDir, name));
     }
     fs.writeFileSync(path.join(destDir, 'execution-ledger.mjs'), '', 'utf8');
@@ -908,4 +940,209 @@ describe('evaluateHandoffCursor (RUN.md stop gate)', () => {
     expect(decision.policyOwner).toBe('handoff-cursor');
     expect(decision.reason).toContain('wave 2 batch 1');
   }, 30_000);
+
+  // ─── FS-04: needs_breakdown is PLANNING work, not executor work ────────────
+  // A task row with Status `needs_breakdown` has not passed validator + plan
+  // review: its actor is the planner/review gate (/ukit:handoff-create
+  // resume-gates), never the executor — handoff-implement only picks `ready`
+  // rows. Classifying it `dispatchable` made the Phase:blocked gate count it as
+  // executor-executable, so the Stop ordered "execute the executable row(s)" on
+  // the one row the executor refuses → deadlock until a liveness cap falsely
+  // released the run.
+  describe('needs_breakdown cursor-lane behaviour (FS-04)', () => {
+    it('sandbox: Phase blocked + ONLY needs_breakdown rows → advisory release naming the planner action; obligation persisted, Phase untouched', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'blocked', Next: '-' });
+      await writeIndexMd(['|TASK-001|a|P1|M|needs_breakdown|-|-|tasks/TASK-001.md|']);
+
+      const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+
+      // Defined terminal outcome: no infinite executor block, no silent completion.
+      expect(result.kind).toBe('advisory');
+      expect(result.systemMessage).toContain('TASK-001=needs_breakdown');
+      expect(result.systemMessage).toContain('/ukit:handoff-create resume-gates (validator + plan review)');
+      expect(result.systemMessage).not.toContain('execute the executable row(s)');
+      // The obligation is durable: RUN.md carries the unfinished marker (existing
+      // writer, the same `Paused: yes` contract the resume hook honours) and the
+      // Phase line is never flipped to done.
+      const run = await fsp.readFile(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+      expect(run).toMatch(/^Paused: yes$/m);
+      expect(run).toMatch(/^Phase: blocked$/m);
+    });
+
+    it('sandbox: Phase blocked + needs_breakdown AND an executable ready row → still blocks the executor, and names the planning rows', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'blocked', Next: '-' });
+      await writeIndexMd([
+        '|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|',
+        '|TASK-002|b|P1|M|needs_breakdown|-|-|tasks/TASK-002.md|',
+      ]);
+
+      const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+
+      // TASK-001 (no task file → deps fail closed) is real executor work: the run stays open.
+      expect(result.kind).toBe('block');
+      expect(result.reason).toContain('TASK-001=ready');
+      // The executable-rows list must name ONLY the executor row: TASK-002 travels in the
+      // planning note instead ("needs_breakdown row(s) (TASK-002=needs_breakdown) are NOT
+      // executor-executable"), never inside "still executable (...)".
+      expect(result.reason).toMatch(/still executable \(TASK-001=ready\)/);
+      expect(result.reason).not.toMatch(/still executable \([^)]*TASK-002/);
+      expect(result.reason).toContain('TASK-002=needs_breakdown');
+      expect(result.reason).toContain('/ukit:handoff-create resume-gates (validator + plan review)');
+    });
+
+    it('sandbox: Phase in_progress + ONLY needs_breakdown rows → block names the planner action instead of the executor Next step', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'wave 1 done', Next: 'wave 2 batch 1' });
+      await writeIndexMd(['|TASK-001|a|P1|M|needs_breakdown|-|-|tasks/TASK-001.md|']);
+
+      const result = await evaluateHandoffCursor({ projectRoot: sandbox });
+
+      expect(result.kind).toBe('block');
+      expect(result.reason).toContain('TASK-001=needs_breakdown');
+      expect(result.reason).toContain('/ukit:handoff-create resume-gates (validator + plan review)');
+      // The generic executor CONTINUE text must not order work the executor refuses.
+      expect(result.reason).not.toContain('`Next:` step exactly');
+    });
+  });
+
+  // ─── FS-05: loop-liveness releases persist the unfinished-run marker ───────
+  // When the gate releases a stop after maxStalledBlocks / maxAttemptsPerFailure
+  // while work is still open, the session may end as if the run were complete.
+  // The release must persist a durable "unfinished" marker the later resume path
+  // honours (the existing `Paused: yes` RUN.md contract), and Phase is never set
+  // to done.
+  describe('loop-liveness releases persist the unfinished-run marker (FS-05)', () => {
+    it('stalled-cursor cap release marks RUN.md `Paused: yes` (Phase untouched) and says the run is unfinished', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
+      await writeConfig({ stopGateEnabled: true, stopGateMaxStalledBlocks: 2 });
+
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('block');
+      expect((await evaluateHandoffCursor({ projectRoot: sandbox })).kind).toBe('block');
+      const third = await evaluateHandoffCursor({ projectRoot: sandbox });
+      expect(third.kind).toBe('advisory');
+      expect(third.systemMessage).toContain('unfinished');
+      const run = await fsp.readFile(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+      expect(run).toMatch(/^Paused: yes$/m);
+      expect(run).toMatch(/^Phase: I3$/m); // never `Phase: done`
+    });
+
+    it('maxAttemptsPerFailure release marks RUN.md `Paused: yes` too', async () => {
+      const { evaluateHandoffCursor } = await importCoordinator();
+      await writeRunMd({ Phase: 'I3', Cursor: 'stuck', Next: 'same step' });
+      await writeIndexMd(['|TASK-001|a|P1|M|ready|-|-|tasks/TASK-001.md|']);
+      const opts = { projectRoot: sandbox, completionKind: 'block' };
+
+      expect((await evaluateHandoffCursor(opts)).kind).toBe('block'); // failingCount 1
+      const second = await evaluateHandoffCursor(opts); // failingCount 2 >= cap 2 → release
+      expect(second.kind).toBe('advisory');
+      expect(second.systemMessage).toContain('TASK-001');
+      expect(second.systemMessage).toContain('unfinished');
+      const run = await fsp.readFile(path.join(sandbox, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+      expect(run).toMatch(/^Paused: yes$/m);
+    });
+  });
+});
+
+// ─── FS-04 unit seam: classification + goal derivation ──────────────────────
+
+describe('needs_breakdown is needs-planning, not dispatchable (FS-04)', () => {
+  it('classifyTaskStatus gives needs_breakdown its own needs-planning class', async () => {
+    const { classifyTaskStatus } = await importCoordinator();
+    expect(classifyTaskStatus('needs_breakdown', 'TASK-002')).toBe('needs-planning');
+    // Sibling review-loop statuses stay dispatchable: their actor is the executor
+    // (fix pass) or the executor's own report — the contract names only
+    // needs_breakdown as planner-gated.
+    expect(classifyTaskStatus('changes_requested', 'TASK-002')).toBe('dispatchable');
+    expect(classifyTaskStatus('needs_executor_report', 'TASK-002')).toBe('dispatchable');
+    expect(classifyTaskStatus('ready', 'TASK-002')).toBe('dispatchable');
+  });
+
+  it('deriveGoalStatus: only-needs_breakdown pending rows are BLOCKED, never COMPLETED or next-cycle', async () => {
+    const { deriveGoalStatus } = await importCoordinator();
+    const goal = deriveGoalStatus({
+      runCursor: { phase: 'blocked' },
+      tasks: [
+        { id: 'TASK-001', status: 'needs_breakdown' },
+        { id: 'TASK-002', status: 'needs_breakdown' },
+      ],
+    });
+    expect(goal.status).toBe('BLOCKED'); // run open, nothing executor-executable
+    expect(goal.nextCycle).toBe(false);
+    expect(goal.reasons.join(' ')).toContain('TASK-001');
+    // The reason must name the planning action, not an executor order.
+    expect(goal.reasons.join(' ')).toContain('/ukit:handoff-create resume-gates');
+  });
+});
+
+// ─── FS-06: module entry point ──────────────────────────────────────────────
+// Importing stop-coordinator.mjs (omp bridge, tests) must never run main():
+// with sibling runtime files missing, an import-time main() would emit a
+// fail-closed block JSON on stdout of an unrelated process. The inverse also
+// holds: a DIRECT run — including through a renamed symlink — must run main()
+// so the fail-closed blocker can never degrade to a silent release.
+
+describe('stop-coordinator.mjs entry point (FS-06)', () => {
+  let sandbox;
+  let runtimeDir;
+
+  beforeEach(() => {
+    sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-stop-entry-'));
+    runtimeDir = path.join(sandbox, '.claude', 'ukit', 'runtime');
+    fs.mkdirSync(runtimeDir, { recursive: true });
+    // Only the STATIC import graph: async-lock.mjs + handoff-task-scope.mjs.
+    // Everything else (execution-ledger, task-watchdog, …) is deliberately
+    // absent — the fail-closed path under test.
+    for (const name of ['stop-coordinator.mjs', 'async-lock.mjs', 'handoff-task-scope.mjs']) {
+      fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(runtimeDir, name));
+    }
+  });
+
+  afterEach(() => {
+    fs.rmSync(sandbox, { recursive: true, force: true });
+  });
+
+  function nodeRun(args, input = '') {
+    return spawnSync(process.execPath, args, {
+      cwd: sandbox,
+      env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox },
+      input,
+      encoding: 'utf8',
+      timeout: 20_000,
+    });
+  }
+
+  it('import prints nothing and exits 0, even with sibling runtime files missing', () => {
+    const modulePath = path.join(runtimeDir, 'stop-coordinator.mjs');
+    const result = nodeRun([
+      '-e',
+      `await import(${JSON.stringify(modulePath)}); process.stdout.write('IMPORT_RAN');`,
+    ]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('IMPORT_RAN'); // no decision JSON, no fail-closed block
+  });
+
+  it('direct node run with missing siblings emits the fail-closed block', () => {
+    const result = nodeRun([path.join(runtimeDir, 'stop-coordinator.mjs'), '--evaluate-stop']);
+    expect(result.status).toBe(0);
+    const line = String(result.stdout).split('\n').map((s) => s.trim()).find(Boolean);
+    expect(line).toBeTruthy();
+    const decision = JSON.parse(line);
+    expect(decision.decision).toBe('block');
+    expect(decision.policyOwner).toBe('fail-closed');
+  });
+
+  it('direct run through a renamed SYMLINK still emits the fail-closed block (never a silent release)', () => {
+    const linkPath = path.join(sandbox, 'stop-gate-link.mjs');
+    fs.symlinkSync(path.join(runtimeDir, 'stop-coordinator.mjs'), linkPath);
+    const result = nodeRun([linkPath, '--evaluate-stop']);
+    expect(result.status).toBe(0);
+    const line = String(result.stdout).split('\n').map((s) => s.trim()).find(Boolean);
+    expect(line).toBeTruthy();
+    const decision = JSON.parse(line);
+    expect(decision.decision).toBe('block');
+    expect(decision.policyOwner).toBe('fail-closed');
+  });
 });

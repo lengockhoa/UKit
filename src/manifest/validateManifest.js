@@ -1,7 +1,7 @@
 import path from 'node:path';
 
 const VALID_ITEM_TYPES = new Set(['command', 'skill', 'agent', 'hook', 'config', 'link']);
-const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append', 'prepend', 'merge_env_overwrite_with_backup']);
+const VALID_MERGE_STRATEGIES = new Set(['overwrite_with_backup', 'skip', 'append', 'prepend', 'merge_env_overwrite_with_backup', 'managed_template']);
 const VALID_ITEM_LEVELS = new Set(['project', 'user']);
 
 function isPlainObject(value) {
@@ -94,6 +94,30 @@ export function validateManifest(manifest) {
       errors.push(
         `${prefix}.mergeStrategy must be one of: ${Array.from(VALID_MERGE_STRATEGIES).join(', ')}`,
       );
+    }
+
+    if (item.managedChildStrategies !== undefined) {
+      // CR-13: per-child strategies for a directory sourceTemplate. Keys are paths
+      // RELATIVE to targetPath (never absolute, never escaping it) and every value
+      // must be a real strategy — a typo like `managed_templet` must fail loudly
+      // instead of silently behaving like the default (owner-preserving) strategy.
+      if (!isPlainObject(item.managedChildStrategies)) {
+        errors.push(`${prefix}.managedChildStrategies must be an object of relative child path → strategy.`);
+      } else {
+        for (const [childKey, strategy] of Object.entries(item.managedChildStrategies)) {
+          const childPrefix = `${prefix}.managedChildStrategies["${childKey}"]`;
+          if (childKey.trim() === '' || path.isAbsolute(childKey) || /^[A-Za-z]:[\\/]/.test(childKey)) {
+            errors.push(`${childPrefix} key must be a non-empty relative path.`);
+          } else if (containsPathTraversal(childKey)) {
+            errors.push(`${childPrefix} key must not contain path traversal segments.`);
+          }
+          if (!VALID_MERGE_STRATEGIES.has(strategy)) {
+            errors.push(
+              `${childPrefix} has invalid strategy '${String(strategy)}' — must be one of: ${Array.from(VALID_MERGE_STRATEGIES).join(', ')}`,
+            );
+          }
+        }
+      }
     }
 
     if (item.level !== undefined && !VALID_ITEM_LEVELS.has(item.level)) {

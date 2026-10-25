@@ -375,3 +375,34 @@ describe('validateManifest', () => {
     });
   });
 });
+
+describe('validateManifest — managedChildStrategies (CR-13)', () => {
+  const withChildren = (children) => makeManifest({
+    items: [makeItem({ sourceTemplate: 'docs/AI_HANDOFF', targetPath: 'docs/AI_HANDOFF', mergeStrategy: 'skip', managedChildStrategies: children })],
+  });
+
+  it('accepts valid managed child strategies', () => {
+    const result = validateManifest(withChildren({ 'RULES.md': 'managed_template', 'queued/README.md': 'managed_template' }));
+    expect(result.valid).toBe(true);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('rejects the typo managed_templet', () => {
+    const result = validateManifest(withChildren({ 'RULES.md': 'managed_templet' }));
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toMatch(/managed_templet/);
+  });
+
+  it('rejects non-object managedChildStrategies', () => {
+    const result = validateManifest(withChildren(['RULES.md']));
+    expect(result.valid).toBe(false);
+    expect(result.errors.join('\n')).toMatch(/must be an object/);
+  });
+
+  it('rejects absolute and escaping child paths', () => {
+    for (const key of ['/etc/passwd', '../escape.md', 'a/../../b.md', 'C:\\Windows\\x.md']) {
+      const result = validateManifest(withChildren({ [key]: 'managed_template' }));
+      expect(result.valid, `expected ${key} to be rejected`).toBe(false);
+    }
+  });
+});

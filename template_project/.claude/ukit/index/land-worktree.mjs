@@ -46,6 +46,8 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { reconcileTaskRecord } from '../runtime/task-record-reconciliation.mjs';
 
 const GIT_TIMEOUT_MS = (() => {
   const raw = Number(process.env.UKIT_LAND_GIT_TIMEOUT_MS);
@@ -57,12 +59,32 @@ const USAGE = `land-worktree.mjs — task-scoped base-relative worktree landing
 
 Usage:
   node land-worktree.mjs --scope <json-path> --receipt <new-json-path>
+  node land-worktree.mjs --adopt-applied --scope <json-path> --receipt <new-json-path>
+  node land-worktree.mjs --reconcile-metadata <proof-json> --scope <json-path> --receipt <new-json-path>
   node land-worktree.mjs --help
 
 Scope JSON (schemaVersion 1): taskId, baseCommit, sourceRoot, destinationRoot,
 sourceHead, destinationHead, targetPaths[].
 The receipt path must be a NEW file outside the source worktree and outside the
-target set. exit 0 landed/no-op; exit 2 refusal/validation; exit 1 runtime error.`;
+target set. Landing is refused (worker-not-terminated) while any delegated worker claim exists
+for the task in the destination claims store (claims-unreadable if the store cannot be read); the
+check and the landing mutation run under the same claims lock, so no claim transition can interleave.
+
+--adopt-applied reconciles a landing whose bytes are ALREADY committed in the destination HEAD
+without a receipt: nothing is applied; every delta path's blob+mode in the destination HEAD must equal
+the source snapshot (else adopt-mismatch), and the receipt is explicitly marked adoption
+"already-applied". Same worker-claim fence, scope and cleanliness checks as a normal landing.
+
+--reconcile-metadata is a separate, no-apply history comparison. Proof schemaVersion:1 holds
+records[{path,status?,additions[{text,evidence}]}] and evidence[{id,kind:"commit",commit,path,sha256}
+or {id,kind:"file",path,sha256}]. Commit evidence must be retained destination history; file evidence
+is a caller-pinned audit artifact, not independent semantic approval. Only this task record can have
+evidenced blocked-status/append-only review or recovery progression; requirements/AC/dependencies
+and existing verdict bytes remain exact. Audit provenance before supplying proof. Other delta paths
+must be byte-identical. Receipt status is reconciled, NEVER landed, completion or cleanup authority.
+Both modes retain the full scope; do not omit changed paths to make equality pass.
+
+exit 0 landed/no-op/reconciled; exit 2 refusal/validation; exit 1 runtime error.`;
 
 // --- bounded process helpers ------------------------------------------------
 
@@ -105,12 +127,14 @@ function emit(status, taskId, reason, changedPaths, receiptPath) {
 function refuse(taskId, reason, diagnostic) {
   if (diagnostic) process.stderr.write(`land-worktree: ${reason}: ${diagnostic}\n`);
   emit('refused', taskId, reason, [], null);
+  if (inClaimsLock) throw new LandExit(2);
   process.exit(2);
 }
 
 function runtimeError(taskId, reason, diagnostic) {
   if (diagnostic) process.stderr.write(`land-worktree: ${reason}: ${diagnostic}\n`);
   emit('error', taskId, reason, [], null);
+  if (inClaimsLock) throw new LandExit(1);
   process.exit(1);
 }
 
@@ -119,11 +143,21 @@ function runtimeError(taskId, reason, diagnostic) {
 const argv = process.argv.slice(2);
 let scopePath = null;
 let receiptPath = null;
+let adoptApplied = false;
+let reconciliationPath = null;
+let reconciliationPreflight = false;
 for (let i = 0; i < argv.length; i += 1) {
   const a = argv[i];
   if (a === '--help' || a === '-h') {
     process.stdout.write(`${USAGE}\n`);
     process.exit(0);
+  } else if (a === '--preflight') {
+    reconciliationPreflight = true;
+  } else if (a === '--reconcile-metadata') {
+    reconciliationPath = argv[++i];
+    if (!reconciliationPath) { process.stderr.write('land-worktree: missing reconciliation proof\n'); process.exit(2); }
+  } else if (a === '--adopt-applied') {
+    adoptApplied = true;
   } else if (a === '--scope') {
     scopePath = argv[++i];
     if (scopePath === undefined) { process.stderr.write('land-worktree: missing value for --scope\n'); process.exit(2); }
@@ -135,9 +169,43 @@ for (let i = 0; i < argv.length; i += 1) {
     process.exit(2);
   }
 }
+if (reconciliationPreflight && !reconciliationPath) {
+  process.stderr.write('land-worktree: --preflight requires --reconcile-metadata\n');
+  process.exit(2);
+}
 if (!scopePath || !receiptPath) {
   process.stderr.write(`land-worktree: --scope and --receipt are both required\n${USAGE}\n`);
   process.exit(2);
+}
+
+// Stale-worker landing authority. The trusted source is the hook-written claims store in the
+// destination project (never caller-supplied flags): while ANY delegated worker claim for the task
+// exists -- active, or expired (lease expiry is not proof the worker ended) -- landing is refused
+// (worker-not-terminated). An unreadable store or unloadable runtime refuses too (fail closed).
+// The check runs INSIDE the claims lock and the lock is held through apply+verify+receipt, so a
+// claim transition (grant/takeover/release) cannot interleave with the landing mutation.
+let inClaimsLock = false;
+class LandExit extends Error { constructor(code) { super('land-exit'); this.exitCode = code; } }
+const RUNTIME_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'runtime');
+const LAND_LOCK_BUDGET_MS = 5000;
+
+async function barrier(name) {
+  const dir = process.env.UKIT_LAND_BARRIER_DIR; // deterministic race-test hook; inert when unset
+  if (!dir) return;
+  try { fs.writeFileSync(path.join(dir, `${name}.reached`), ''); } catch { return; } // bad dir == unset
+  const go = path.join(dir, `${name}.go`);
+  const end = Date.now() + 30000;
+  while (!fs.existsSync(go) && Date.now() < end) await new Promise((r) => setTimeout(r, 10));
+}
+
+async function workerAuthorityClear(taskId, root) {
+  try {
+    const mod = await import(pathToFileURL(path.join(RUNTIME_DIR, 'resumable-run.mjs')).href);
+    const r = await mod.readTaskClaim(root, taskId);
+    if (r.unreadable) return 'claims-unreadable';
+    if (r.claimed && String(r.claim.owner || '').startsWith('deleg:')) return 'worker-not-terminated';
+    return null;
+  } catch { return 'claims-unreadable'; }
 }
 
 // --- scope validation --------------------------------------------------------
@@ -221,7 +289,7 @@ const isInsideOrEqual = (child, parent) => {
 
 // --- main --------------------------------------------------------------------
 
-function main() {
+async function main() {
   const scope = readScope();
   const { taskId, targetPaths } = scope;
   const targets = new Set(targetPaths);
@@ -361,11 +429,142 @@ function main() {
   const patchSha256 = crypto.createHash('sha256').update(patchBuf).digest('hex');
   const scopeSha256 = crypto.createHash('sha256').update(fs.readFileSync(scopePath)).digest('hex');
 
+  // Everything from here to the receipt runs under the claims lock with the authority checked
+  // inside it (fence + mutation are one critical section; see workerAuthorityClear).
+  await barrier('pre-lock');
+  const lockMod = await import(pathToFileURL(path.join(RUNTIME_DIR, 'async-lock.mjs')).href).catch(() => null);
+  const claimsMod = await import(pathToFileURL(path.join(RUNTIME_DIR, 'resumable-run.mjs')).href).catch(() => null);
+  if (!lockMod || !claimsMod) refuse(taskId, 'claims-unreadable', 'claims runtime unavailable');
+  let exitCode = 0;
+  try {
+    fs.mkdirSync(path.dirname(claimsMod.taskClaimsPath(destinationRoot)), { recursive: true });
+    const outcome = await lockMod.withAsyncLock(claimsMod.taskClaimsPath(destinationRoot), { deadlineMs: LAND_LOCK_BUDGET_MS }, async () => {
+      inClaimsLock = true;
+      try {
+        const blocked = await workerAuthorityClear(taskId, destinationRoot);
+        if (blocked) refuse(taskId, blocked, 'a delegated worker claim exists for this task');
+        await barrier('in-lock');
+        landLocked();
+      } finally { inClaimsLock = false; }
+    });
+    if (!outcome.ok) refuse(taskId, 'claims-busy', 'could not take the claims lock');
+  } catch (e) {
+    if (!(e instanceof LandExit)) throw e;
+    exitCode = e.exitCode;
+  }
+  process.exit(exitCode);
+
+  function reconcileLocked() {
+    const stable = () => {
+      if (gitText(sourceRoot, ['rev-parse', 'HEAD']).stdout.trim() !== srcHead
+        || gitText(destinationRoot, ['rev-parse', 'HEAD']).stdout.trim() !== dstHead) refuse(taskId, 'head-drift', 'HEAD moved during reconciliation');
+      checkDestinationClean(destinationRoot, targetPaths, taskId);
+      if (computeWorktreeTree(sourceRoot) !== snapshotTree) refuse(taskId, 'source-drift', 'source snapshot moved during reconciliation');
+    };
+    stable();
+    if (adoptApplied) refuse(taskId, 'invalid-proof', 'reconciliation and adoption are separate operations');
+    let proof;
+    try { proof = JSON.parse(fs.readFileSync(reconciliationPath, 'utf8')); } catch { refuse(taskId, 'invalid-proof', 'proof unreadable'); }
+    if (proof?.schemaVersion !== 1 || !Array.isArray(proof.records) || !Array.isArray(proof.evidence)) refuse(taskId, 'invalid-proof', 'invalid proof schema');
+    const evidence = new Map();
+    const evidenceRefs = [];
+    for (const e of proof.evidence) {
+      if (!e || typeof e.id !== 'string' || evidence.has(e.id) || !/^[a-f0-9]{64}$/.test(e.sha256 || '')) refuse(taskId, 'invalid-proof', 'invalid evidence identity');
+      let bytes;
+      if (e.kind === 'commit') {
+        if (!/^[a-f0-9]{40}$/.test(e.commit || '') || !targetPaths.includes(e.path)
+          || gitText(destinationRoot, ['merge-base', '--is-ancestor', e.commit, dstHead]).status !== 0) refuse(taskId, 'invalid-proof', 'evidence commit is not retained destination history');
+        const r = gitBytes(destinationRoot, ['show', `${e.commit}:${e.path}`]);
+        if (r.status !== 0) refuse(taskId, 'invalid-proof', 'evidence blob unavailable');
+        bytes = r.stdout;
+      } else if (e.kind === 'file') {
+        // File evidence is explicitly scoped to the pinned proof's audit directory.
+        // This authenticates declared bytes, not the narrative's semantic provenance.
+        try {
+          const auditDir = path.dirname(fs.realpathSync(reconciliationPath));
+          const evidencePath = fs.realpathSync(e.path);
+          if (path.dirname(evidencePath) !== auditDir || !fs.statSync(evidencePath).isFile()) refuse(taskId, 'invalid-proof', 'file evidence must be colocated with the proof in its audit directory');
+          bytes = fs.readFileSync(evidencePath);
+        } catch (e) {
+          if (e instanceof LandExit) throw e;
+          refuse(taskId, 'invalid-proof', 'evidence file unavailable');
+        }
+      } else refuse(taskId, 'invalid-proof', 'unknown evidence kind');
+      if (crypto.createHash('sha256').update(bytes).digest('hex') !== e.sha256) refuse(taskId, 'invalid-proof', 'evidence hash mismatch');
+      evidence.set(e.id, bytes.toString('utf8'));
+      evidenceRefs.push(e);
+    }
+    const records = new Map();
+    for (const r of proof.records) {
+      if (r?.path !== `docs/AI_HANDOFF/tasks/${taskId}.md` || records.has(r.path)) refuse(taskId, 'invalid-proof', 'only this exact task record may have a history progression');
+      records.set(r.path, r);
+    }
+    // The scope must describe the WHOLE delta, never omit a mismatching record.
+    if (targetPaths.length !== deltaPaths.length || targetPaths.some((p) => !deltaPaths.includes(p))) refuse(taskId, 'scope-drift', 'reconciliation scope must equal the complete source delta');
+    const rows = [];
+    for (const p of deltaPaths) {
+      const entry = (root, tree) => {
+        const r = gitText(root, ['ls-tree', '-z', tree, '--', p]);
+        if (r.status !== 0) refuse(taskId, 'reconcile-unreadable', 'tree entry unavailable');
+        const m = r.stdout.match(/^(\d+) (\w+) ([a-f0-9]+)\t/);
+        return m ? { mode: m[1], type: m[2], blob: m[3] } : null;
+      };
+      const b = entry(sourceRoot, base), s = entry(sourceRoot, snapshotTree), d = entry(destinationRoot, dstHead);
+      const row = { path: p, base: b, source: s, destination: d, result: d, kind: 'byte-identical' };
+      if (JSON.stringify(s) !== JSON.stringify(d)) {
+        const r = records.get(p);
+        if (!r || !s || !d || s.mode !== '100644' || d.mode !== s.mode || s.type !== 'blob' || d.type !== 'blob') refuse(taskId, 'reconcile-mismatch', `unexplained mismatch at ${JSON.stringify(p)}`);
+        const text = (oid) => {
+          const result = gitBytes(sourceRoot, ['cat-file', 'blob', oid]);
+          if (result.status !== 0) refuse(taskId, 'reconcile-unreadable', 'blob unavailable');
+          const decoded = result.stdout.toString('utf8');
+          if (!Buffer.from(decoded).equals(result.stdout)) refuse(taskId, 'reconcile-unreadable', 'task record is not UTF-8');
+          return decoded;
+        };
+        try { row.progression = reconcileTaskRecord(text(s.blob), text(d.blob), r, evidence); }
+        catch (e) { refuse(taskId, 'reconcile-mismatch', e.message); }
+        row.kind = 'history-progression';
+        records.delete(p);
+      }
+      rows.push(row);
+    }
+    if (records.size) refuse(taskId, 'invalid-proof', 'unused metadata proof');
+    stable();
+    const receipt = { schemaVersion: 1, receiptKind: 'metadata-reconciliation', status: 'reconciled', taskId,
+      baseCommit: base, sourceHead: srcHead, destinationHead: dstHead, sourceSnapshotTree: snapshotTree,
+      sourceRoot, destinationRoot, scopeSha256, proofSha256: crypto.createHash('sha256').update(fs.readFileSync(reconciliationPath)).digest('hex'),
+      paths: rows, evidence: evidenceRefs, completion: false, cleanupEligible: false, createdAt: new Date().toISOString() };
+    if (reconciliationPreflight) {
+      process.stdout.write(`${JSON.stringify({ ...receipt, status: 'reconciliation-preflight', receiptPath: null })}\n`);
+      return;
+    }
+    try {
+      fs.mkdirSync(path.dirname(receiptAbs), { recursive: true });
+      fs.writeFileSync(receiptAbs, `${JSON.stringify(receipt, null, 2)}\n`, { flag: 'wx' });
+    } catch (e) { runtimeError(taskId, 'receipt-write-failed', e.code || e.message); }
+    emit('reconciled', taskId, 'history-preserved', deltaPaths, receiptAbs);
+  }
+
+  function landLocked() {
+  if (reconciliationPath) {
+    reconcileLocked();
+    return;
+  }
   // A verified empty delta is a landed no-op: identity check only, no apply.
+  if (adoptApplied) {
+    for (const p of deltaPaths) {
+      if (treeEntry(sourceRoot, snapshotTree, p) !== treeEntry(destinationRoot, 'HEAD', p)) {
+        refuse(taskId, 'adopt-mismatch', `destination HEAD does not already hold the source snapshot at ${JSON.stringify(p)}`);
+      }
+    }
+    writeReceipt(receiptAbs, taskId, base, sourceRoot, destinationRoot, srcHead, dstHead, snapshotTree, computeWorktreeTree(destinationRoot), patchSha256, scopeSha256, deltaPaths);
+    emit('landed', taskId, 'adopted', deltaPaths, receiptAbs);
+    return;
+  }
   if (deltaPaths.length === 0) {
     writeReceipt(receiptAbs, taskId, base, sourceRoot, destinationRoot, srcHead, dstHead, snapshotTree, snapshotTree, patchSha256, scopeSha256, deltaPaths);
     emit('landed', taskId, 'no-op', deltaPaths, receiptAbs);
-    process.exit(0);
+    return;
   }
 
   const tmpPatch = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.patch`);
@@ -408,7 +607,7 @@ function main() {
 
   writeReceipt(receiptAbs, taskId, base, sourceRoot, destinationRoot, srcHead, dstHead, snapshotTree, dstTree, patchSha256, scopeSha256, deltaPaths);
   emit('landed', taskId, 'ok', deltaPaths, receiptAbs);
-  process.exit(0);
+  }
 }
 
 // --- helpers -----------------------------------------------------------------
@@ -436,7 +635,9 @@ function computeWorktreeTree(root) {
   const idx = path.join(os.tmpdir(), `ukit-land-${process.pid}-${crypto.randomBytes(6).toString('hex')}.index`);
   try {
     const env = { GIT_INDEX_FILE: idx };
-    for (const args of [['read-tree', 'HEAD'], ['add', '-A']]) {
+    // The claims lock this landing holds lives in the destination; it is never landed content. It is dropped from the temp index afterwards: an exclude pathspec makes `git add` fail when
+    // the destination .gitignore ignores that path.
+    for (const args of [['read-tree', 'HEAD'], ['add', '-A', '--', '.'], ['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', '.ukit/storage/runs/claims.json.lock']]) {
       const r = gitText(root, args, env);
       if (r.status !== 0) runtimeError(null, 'verify-failed', r.stderr.split('\n')[0]);
     }
@@ -483,6 +684,7 @@ function writeReceipt(absPath, taskId, base, sourceRoot, destinationRoot, srcHea
     changedPaths: changedPaths.slice(),
     createdAt: new Date().toISOString(),
     status: 'landed',
+    ...(adoptApplied ? { adoption: 'already-applied' } : {}),
   };
   try {
     fs.mkdirSync(path.dirname(absPath), { recursive: true });
@@ -495,30 +697,50 @@ function writeReceipt(absPath, taskId, base, sourceRoot, destinationRoot, srcHea
 }
 
 function checkDestinationClean(destinationRoot, targetPaths, taskId) {
-  const st = gitText(destinationRoot, ['status', '--porcelain', '-z']);
+  // --untracked-files=all enumerates every untracked file individually (no
+  // whole-directory collapse), so each tolerated entry is an exact path that
+  // verify's delta check can exclude precisely.
+  const st = gitText(destinationRoot, ['status', '--porcelain', '-z', '--untracked-files=all']);
   if (st.status !== 0) refuse(taskId, 'destination-unreadable', 'could not read the destination status');
   const entries = parsePorcelainZ(st.stdout);
-  // Protected set: every target path and every ancestor directory of a target.
-  const protectedPaths = new Set();
-  for (const t of targetPaths) {
-    protectedPaths.add(t);
-    const parts = t.split('/');
-    for (let i = 1; i < parts.length; i += 1) protectedPaths.add(parts.slice(0, i).join('/'));
-  }
-  const collides = (p) => protectedPaths.has(p) || [...protectedPaths].some((d) => p.startsWith(`${d}/`));
+  // Refuse a TRUE overlap with a target only: the target path itself, untracked
+  // content under a target path (a directory occupying the target's name), or
+  // an untracked file occupying a needed ancestor directory of a target. An
+  // entry that merely shares an ancestor directory with a target (e.g.
+  // "docs/AI_HANDOFF/RUN.md" beside "docs/AI_HANDOFF/tasks/TASK-001.md") is
+  // unrelated and tolerated.
+  const collides = (p) => targetPaths.some((t) => t === p || p.startsWith(`${t}/`) || t.startsWith(`${p}/`));
   const tolerated = new Set();
+  const dirty = [];
 
   for (const { xy, path: p } of entries) {
     if (xy === '??') {
-      // Untracked: refuse only a target-path collision; unrelated files tolerated.
       if (collides(p)) refuse(taskId, 'destination-collision', `untracked file collides with a target path: ${JSON.stringify(p)}`);
-      // `-z` disables core.quotePath, but git still prints a directory entry with
-      // a trailing slash — normalize so verify's delta set matches.
-      tolerated.add(p.endsWith('/') ? p.slice(0, -1) : p);
+      // An untracked nested repository / linked worktree (e.g. .worktrees/task-001) is
+      // reported by status as "dir/" but recorded by `git add -A` as the gitlink "dir";
+      // tolerate the gitlink spelling too so verify does not call it an unexpected landing.
+      tolerated.add(p);
+      if (p.length > 1 && p.endsWith('/')) tolerated.add(p.slice(0, -1));
     } else {
-      // Any tracked modification or staged change anywhere refuses.
-      refuse(taskId, 'destination-dirty', `tracked modification at ${JSON.stringify(p)}`);
+      // Any tracked modification or staged change anywhere refuses (FR-M4-002:
+      // "tracked-clean destination" — a patch applied over unrelated tracked
+      // edits would bake them into the verify snapshot and receipt resultTree).
+      dirty.push(p);
     }
+  }
+  if (dirty.length > 0) {
+    // Actionable refusal: name every dirty path (bounded) and the supported
+    // recovery — the owner commits or stashes those paths, or the coordinator
+    // lands into a clean destination worktree after checkpointing landed paths.
+    const listed = dirty.slice(0, 8).map((p) => JSON.stringify(p)).join(', ');
+    const more = dirty.length > 8 ? ` (+${dirty.length - 8} more)` : '';
+    refuse(
+      taskId,
+      'destination-dirty',
+      `tracked modification(s) at ${listed}${more} — the destination must be tracked-clean`
+        + ' (no uncommitted or staged tracked change anywhere). Recovery: the owner'
+        + ' commits or stashes these paths, or land into a clean destination worktree.',
+    );
   }
   return tolerated;
 }
@@ -540,4 +762,4 @@ function parsePorcelainZ(raw) {
   return out;
 }
 
-main();
+await main();

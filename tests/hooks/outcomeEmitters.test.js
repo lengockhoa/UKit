@@ -31,6 +31,7 @@ const RUNTIME_FILES = [
   'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs',
   'task-watchdog.mjs',
   'stop-coordinator.mjs',
+  'handoff-task-scope.mjs',
 ];
 
 const tmpRoots = [];

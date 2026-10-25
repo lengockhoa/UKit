@@ -2,7 +2,7 @@
 // The happy-path run uses `--variants lexical --runs 3 --surfaces inproc` to
 // stay fast; the full CLI/write-burst run is a Verification Command in the
 // task file, not a test.
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -33,12 +33,13 @@ function runBench(args, { timeoutMs = 300_000 } = {}) {
 }
 
 /** Recursive relative-path + mtime snapshot for isolation assertions. */
-function snapshotTree(root) {
+function snapshotTree(root, exclude = () => false) {
   const entries = new Map();
   const walk = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
       const abs = path.join(dir, entry.name);
       const rel = path.relative(root, abs);
+      if (exclude(rel)) continue;
       if (entry.isDirectory()) walk(abs);
       else if (entry.isFile()) entries.set(rel, fs.statSync(abs).mtimeMs);
     }
@@ -56,12 +57,44 @@ function snapshotTree(root) {
  * other path the runner could plausibly touch.
  */
 function snapshotRepoState(repoUkit) {
-  return new Map(
-    [...snapshotTree(repoUkit)].filter(([rel]) =>
-      !rel.startsWith(`storage${path.sep}cache${path.sep}`)
-      && !rel.startsWith(`storage${path.sep}backups${path.sep}`)),
-  );
+  return snapshotTree(repoUkit, (rel) =>
+    ['cache', 'backups'].some((name) => {
+      const lane = path.join('storage', name);
+      return rel === lane || rel.startsWith(`${lane}${path.sep}`);
+    }));
 }
+
+describe('repo isolation snapshot', () => {
+  it('never traverses excluded transient lanes and still observes memory/config changes', () => {
+    const root = tmpDir('ukit-bench-snapshot-');
+    const cache = path.join(root, 'storage', 'cache');
+    const backups = path.join(root, 'storage', 'backups');
+    const memory = path.join(root, 'storage', 'memory');
+    for (const dir of [cache, backups, memory]) fs.mkdirSync(dir, { recursive: true });
+    const config = path.join(root, 'storage', 'config.json');
+    fs.writeFileSync(config, '{}');
+    fs.writeFileSync(path.join(memory, 'entry.json'), '{}');
+    const readdir = fs.readdirSync.bind(fs);
+    const spy = vi.spyOn(fs, 'readdirSync').mockImplementation((dir, options) => {
+      if (dir === cache || dir === backups) throw Object.assign(new Error('transient lane vanished'), { code: 'ENOENT' });
+      return readdir(dir, options);
+    });
+    try {
+      const before = snapshotRepoState(root);
+      expect([...before.keys()].sort()).toEqual([
+        path.join('storage', 'config.json'), path.join('storage', 'memory', 'entry.json'),
+      ].sort());
+      const changed = new Date(Date.now() + 10_000);
+      fs.utimesSync(config, changed, changed);
+      expect(snapshotRepoState(root).get(path.join('storage', 'config.json'))).not.toBe(before.get(path.join('storage', 'config.json')));
+      fs.unlinkSync(path.join(memory, 'entry.json'));
+      expect(snapshotRepoState(root).has(path.join('storage', 'memory', 'entry.json'))).toBe(false);
+    } finally {
+      spy.mockRestore();
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
 
 describe('memory-bench runner', () => {
   let corpusRoot;

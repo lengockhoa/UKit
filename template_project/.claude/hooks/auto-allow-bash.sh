@@ -111,12 +111,49 @@ if [[ "$BIN_BASENAME" =~ ^(rm|sudo|dd|mkfs|shutdown|reboot|halt|poweroff|chown|k
   exit 0
 fi
 
-# W2-D02: wrapper executables launch an arbitrary operand (a command string or
-# another binary), so minting Bash(<wrapper>:*) allows anything they can run.
-# They are NOT in the token-skip list above: skipping would resolve BIN to the
-# operand token (`timeout 30 ls` → BIN=30, `ssh host ls` → BIN=host) and mint a
-# nonsense wildcard rule. Deny outright and fall back to the permission prompt.
-if [[ "$BIN_BASENAME" =~ ^(eval|nice|timeout|xargs|ssh|su|chroot|docker|sudo|doas|watch|stdbuf|noglob)$ ]]; then
+# UKIT:AUTO-ALLOW:DENYLIST:BEGIN v1
+# Single source of truth for basenames that must never be auto-minted as
+# Bash(<token>:*) allow rules. reset-auto-permissions.mjs --sanitize parses
+# these three assignments out of this block (between the BEGIN/END markers),
+# so the hook and the sanitizer share ONE definition and cannot drift. Tokens
+# are matched as whole words against the BASENAME, so `./cd` / `/bin/cd` are
+# denied exactly like `cd`.
+#
+#   UKIT_DENY_SHELL_CONSTRUCT — shell reserved words, control constructs and
+#                               compound openers (`{`, `}`, `[[`, `]]`, `!` are
+#                               already rejected by the BIN charset check
+#                               above; they are listed so the contract
+#                               survives a charset widening), plus the
+#                               `builtin` executor, which wraps ANY builtin
+#                               (eval/source included).
+#   UKIT_DENY_STATE_BUILTIN   — builtins that only mutate shell state or the
+#                               shell's own process/context (cd included —
+#                               it resolves nothing runnable). Ordinary
+#                               builtin NAME twins that are real binaries
+#                               (/usr/bin/test, /bin/echo, /usr/bin/printf,
+#                               /bin/pwd) are deliberately NOT listed — they
+#                               keep minting.
+#   UKIT_DENY_WRAPPER         — executables that launch an arbitrary operand
+#                               (W2-D02). They are NOT in the token-skip list
+#                               above: skipping would resolve BIN to the
+#                               operand token (`timeout 30 ls` → BIN=30,
+#                               `ssh host ls` → BIN=host) and mint a nonsense
+#                               wildcard rule.
+#
+# `time` is deliberately NOT denylisted: it stays in the token-skip list
+# above so `time ls` keeps resolving to the real operand binary (`ls`).
+# Denial is fail-open: the command falls back to the normal permission
+# prompt (exit 0, nothing minted).
+UKIT_DENY_SHELL_CONSTRUCT='for while until if then else elif fi do done case esac select function coproc { } [[ ]] ! builtin'
+UKIT_DENY_STATE_BUILTIN='cd pushd popd source . exec export set unset alias trap declare typeset local readonly let shopt umask ulimit wait return exit shift break continue'
+UKIT_DENY_WRAPPER='eval nice timeout xargs ssh su chroot docker sudo doas watch stdbuf noglob'
+# UKIT:AUTO-ALLOW:DENYLIST:END
+
+# Exact whole-word match on the basename (quoted token, space-padded on both
+# sides) — deny outright, nothing is minted.
+if [[ " $UKIT_DENY_SHELL_CONSTRUCT " == *" "$BIN_BASENAME" "* ]] \
+  || [[ " $UKIT_DENY_STATE_BUILTIN " == *" "$BIN_BASENAME" "* ]] \
+  || [[ " $UKIT_DENY_WRAPPER " == *" "$BIN_BASENAME" "* ]]; then
   exit 0
 fi
 
@@ -228,18 +265,39 @@ async function applyMutation() {
 
   const allow = settings.permissions.allow;
   let settingsChanged = false;
+  let usageChanged = false;
 
+  let added = false;
   if (!allow.includes(rule)) {
     allow.push(rule);
     settingsChanged = true;
+    added = true;
     await appendAudit("auto_add", { rule });
   }
 
-  const prevMeta = usage.managedRules[rule] || {};
-  usage.managedRules[rule] = {
-    firstSeen: prevMeta.firstSeen || nowUtc,
-    lastSeen: nowUtc,
-  };
+  // LA-02: provenance is recorded ONLY when the hook itself added the rule. A
+  // rule that already existed in settings.local.json is user-authored —
+  // writing a managedRules record for it falsely attributed an owner rule to
+  // UKit (reset/sanitizer would then delete it). Already-managed rules keep
+  // their lastSeen fresh for TTL pruning, and legacy records (no `added`
+  // flag) are never laundered into proven ones by mere usage.
+  const prevMeta = usage.managedRules[rule];
+  if (added) {
+    usage.managedRules[rule] = {
+      firstSeen:
+        prevMeta && typeof prevMeta === "object" && prevMeta.firstSeen
+          ? prevMeta.firstSeen
+          : nowUtc,
+      lastSeen: nowUtc,
+      added: true,
+      addedBy: "auto-allow-bash/prov2",
+    };
+    usageChanged = true;
+  } else if (prevMeta && typeof prevMeta === "object" && prevMeta.lastSeen !== nowUtc) {
+    usage.managedRules[rule] = { ...prevMeta, lastSeen: nowUtc };
+    usageChanged = true;
+  }
+  // else: the rule pre-existed with no managed record — leave it unrecorded.
 
   const managedSorted = Object.entries(usage.managedRules).sort((a, b) => {
     const ta = Date.parse(a[1]?.lastSeen || "") || 0;
@@ -251,6 +309,7 @@ async function applyMutation() {
     const evict = managedSorted.slice(maxRules);
     for (const [evictRule] of evict) {
       delete usage.managedRules[evictRule];
+      usageChanged = true;
       const idx = allow.indexOf(evictRule);
       if (idx !== -1) {
         allow.splice(idx, 1);
@@ -263,7 +322,9 @@ async function applyMutation() {
   if (settingsChanged) {
     await writeJsonAtomic(settingsPath, settings);
   }
-  await writeJsonAtomic(usagePath, usage);
+  if (usageChanged) {
+    await writeJsonAtomic(usagePath, usage);
+  }
 }
 
 (async () => {

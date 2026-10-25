@@ -38,7 +38,7 @@ describe('handoff-cursor scope', () => {
     expect(fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/INDEX.md'), 'utf8')).toMatch(/TASK-C100-001.*archived/);
   });
   it('current run genuinely finished (done / cancelled_superseded) + clean -> release; stable on repeat', async () => {
-    write('docs/AI_HANDOFF/RUN.md', RUN()); write('docs/AI_HANDOFF/INDEX.md', HEAD + row('TASK-X-1', 'done') + row('TASK-X-2', 'cancelled_superseded'));
+    write('docs/AI_HANDOFF/RUN.md', RUN()); write('docs/AI_HANDOFF/INDEX.md', HEAD + row('TASK-X-1', 'done') + row('TASK-X-2', 'cancelled_superseded') + row('TASK-X-2-R1', 'done'));
     commit();
     expect(await verdict()).toBe('none'); expect(await verdict()).toBe('none');
   });

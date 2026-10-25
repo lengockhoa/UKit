@@ -1,0 +1,75 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { withAsyncLock } from './async-lock.mjs';
+import { readTaskClaim, taskClaimsPath } from './resumable-run.mjs';
+
+const exec = promisify(execFile);
+
+// Run-owned owner authorization, not a host permission override. Agent isolation
+// remains forbidden: only the orchestrator's explicit allocation uses this path.
+export function allocationPolicy(cursor, taskId) {
+  if (!/^TASK-\d+$/.test(taskId)) throw new Error('invalid task id');
+  if (!/^Worktree-Policy:[ \t]*existing-only\b/m.test(cursor)) throw new Error('existing-only policy required');
+  const cycles = [...cursor.matchAll(/^Cycle:[ \t]*(\d+)[ \t]*$/gm)];
+  if (cycles.length !== 1) throw new Error('ambiguous cycle');
+  const cycle = cycles[0][1];
+  const entries = [...cursor.matchAll(/^Worktree-Allow:[ \t]*(\S+)[ \t]+(\S+)[ \t]+(\S+)[ \t]+(\S+)[ \t]*$/gm)].filter(m => m[1] === taskId);
+  if (!entries.length) throw new Error('task allocation not authorized');
+  if (entries.length !== 1) throw new Error('ambiguous allocation authorization');
+  const [, , branch, relativePath, authorization] = entries[0];
+  const slug = taskId.toLowerCase();
+  if (branch !== `handoff/${slug}`) throw new Error('invalid task branch');
+  if (relativePath !== `.worktrees/${slug}`) throw new Error('invalid task path');
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$/.test(authorization)) throw new Error('invalid authorization reference');
+  const scope = new RegExp(`^TaskScope:[ \\t]*cycle-${cycle}/${taskId}[ \\t]*=[ \\t]*(?:plan|queue):[a-zA-Z0-9_-]+[ \\t]*$`, 'm');
+  if (!scope.test(cursor)) throw new Error('task outside frozen scope');
+  return { taskId, branch, relativePath, authorization, cycle };
+}
+
+async function absent(file) {
+  try { await fs.lstat(file); return false; } catch (e) { if (e.code === 'ENOENT') return true; throw e; }
+}
+
+export async function allocateTaskWorktree(projectRoot, taskId, { git = null } = {}) {
+  const root = await fs.realpath(projectRoot);
+  const runGit = git ?? (async (args) => {
+    const result = await exec('git', ['-C', root, ...args], { timeout: 30_000, maxBuffer: 1024 * 1024 });
+    return result.stdout.trim();
+  });
+  const outcome = await withAsyncLock(taskClaimsPath(root), { deadlineMs: 3000 }, async () => {
+    const cursor = await fs.readFile(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8');
+    const policy = allocationPolicy(cursor, taskId);
+    const claim = await readTaskClaim(root, taskId);
+    if (claim.unreadable || claim.claimed) throw new Error('task claim present or unreadable; allocation refused');
+    const parent = path.join(root, '.worktrees');
+    if (!(await absent(parent))) {
+      const stat = await fs.lstat(parent);
+      if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error('unsafe worktree parent');
+    }
+    const destination = path.join(root, policy.relativePath);
+    if (!(await absent(destination))) throw new Error('worktree path already exists');
+    const intentDir = path.join(root, '.ukit/storage/runs/worktree-allocations');
+    await fs.mkdir(intentDir, { recursive: true });
+    if (await fs.realpath(intentDir) !== intentDir) throw new Error('unsafe allocation intent path');
+    const intentPath = path.join(intentDir, `${policy.cycle}-${taskId}.json`);
+    if (!(await absent(intentPath))) throw new Error('allocation intent already exists; inspect history, never allocate again');
+    const base = await runGit(['rev-parse', '--verify', 'HEAD']);
+    if (!/^[a-f0-9]{40,64}$/.test(base)) throw new Error('invalid base commit');
+    let branchExists = false;
+    try { await runGit(['show-ref', '--verify', '--quiet', `refs/heads/${policy.branch}`]); branchExists = true; }
+    catch (e) { if (e.code !== 1) throw e; }
+    if (branchExists) throw new Error('task branch already exists');
+    const intent = { v: 1, ...policy, claim, base, status: 'intent', ts: Date.now() };
+    const handle = await fs.open(intentPath, 'wx');
+    try { await handle.writeFile(`${JSON.stringify(intent, null, 2)}\n`); await handle.sync(); }
+    finally { await handle.close(); }
+    // Keep the exclusive intent even on failure/timeout. An ambiguous git result
+    // is recovery debt, not permission to allocate another worktree.
+    await runGit(['worktree', 'add', '-b', policy.branch, destination, base]);
+    return { ...intent, path: destination, intentPath };
+  });
+  if (!outcome.ok) throw new Error('claims busy; no allocation');
+  return outcome.value;
+}

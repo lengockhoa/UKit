@@ -22,6 +22,8 @@ Dispositions (exactly one per row):
 
 Prohibitions are confirmed exclusions: a source "must not" / "never" rule is recorded as a confirmed exclusion with its rationale. If it is enforceable in scope, it is a `feasible` or `adapted` row whose acceptance includes a referenced negative test (a test that proves the forbidden behaviour is absent). No new taxonomy is needed for this.
 
+`deferred` is never a catch-all: material the source itself marks as proposal, example, or rejected (and explicit non-goals) is recorded as `NOTES.md` entries with that kind (`proposal`/`example`/`rejected` — see Source-only notes), never squeezed into `deferred`. `deferred` means intentionally-later work and always names a queue entry; forcing non-work into it queues backlog that no cycle should ever drain.
+
 The `10` limit is a dispatch and context window, not a classification. Queued drafts carry no runnable rows; their INDEX rows are `queued_blueprint`.
 
 Footer (required, last lines of the file):
@@ -85,6 +87,14 @@ A blueprint without the line keeps the legacy fold-in behaviour. The contract is
 ## Source snapshot
 
 Before chunking, persist the original verbatim: `${OUTPUT_ROOT}SOURCE.md` holds the original path, the `sha256` of the original file's bytes (not of this wrapper or any metadata header), and an unmodified copy of those bytes. For chat or pasted input with no file, record the durable verbatim message origin (message id or transcript path plus the exact text) in place of the path. Gatherers and planners cite `SOURCE.md` lines; no model paraphrase replaces it. The reviewer starts its chain from `SOURCE.md` and re-hashes the original bytes.
+
+Write it with the deterministic helper as ONE simple command, literal paths, no `cd`, no compound — never a hand-built wrapper:
+
+```
+node .claude/ukit/index/source-snapshot.mjs <original-path> docs/AI_HANDOFF/SOURCE.md
+```
+
+(under a queued root, pass that root's SOURCE.md path). It records the origin path, the sha256 and a byte-identical copy, refuses to overwrite an existing snapshot, and `--check <snapshot> [original]` re-hashes the copy for the reviewer. If it cannot run (denial, budget), `PLAN.md` and `LEDGER.md` must state `source snapshot MISSING` explicitly — never cite only a mutable path as the source.
 
 ## Source-only notes
 

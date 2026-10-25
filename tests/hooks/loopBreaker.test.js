@@ -31,7 +31,7 @@ function transcript(entries) {
 async function setup({ ledger = '', run = null, routing = null, config = null } = {}) {
   const dir = path.join(sandbox, '.claude', 'ukit', 'runtime');
   fs.mkdirSync(dir, { recursive: true });
-  for (const f of ['stop-coordinator.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'loop-state.mjs']) {
+  for (const f of ['stop-coordinator.mjs', 'handoff-task-scope.mjs', 'task-watchdog.mjs', 'async-lock.mjs', 'handoff-intent.mjs', 'loop-state.mjs']) {
     if (fs.existsSync(path.join(RUNTIME, f))) fs.copyFileSync(path.join(RUNTIME, f), path.join(dir, f));
   }
   fs.writeFileSync(path.join(dir, 'execution-ledger.mjs'), ledger, 'utf8');

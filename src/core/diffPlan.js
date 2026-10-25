@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import YAML from 'yaml';
 import { isSymlinkTo } from './fileOps.js';
@@ -14,6 +15,49 @@ const GATEWAY_RESILIENCE_KEYS = new Set(Object.keys(GATEWAY_RESILIENCE_ENV_DEFAU
 // look identical to "missing" and the apply step would either overwrite the
 // live file atomically with no .bak (W2-C4) or crash mid-install on a 'wx'
 // create (W2-C6). Unreadable targets get a non-write action instead.
+// CR-13: managed AI_HANDOFF templates. Refresh only when the installed file is still the
+// content UKit last recorded (its sha256 in install.json); an owner-edited or legacy
+// (no recorded hash) file stays byte-identical and the new template goes to a sidecar.
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
+
+async function resolveManagedTemplateAction(entry, recordedHashes) {
+  const template = Buffer.isBuffer(entry.renderedContent) ? entry.renderedContent : Buffer.from(entry.renderedContent, 'utf8');
+  const templateHash = sha256(template);
+
+  // A symlink or non-regular target is owner content, never a managed copy we may
+  // replace: following it would read/write outside the project. lstat first so a
+  // symlink to a readable file is not mistaken for a normal managed file.
+  let lstat = null;
+  try {
+    lstat = await fs.lstat(entry.targetPath);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      return conflictResult(entry, error); // unreadable parent etc. — never treat as absent
+    }
+  }
+  if (lstat && (lstat.isSymbolicLink() || !lstat.isFile())) {
+    return conflictResult(entry, { code: lstat.isSymbolicLink() ? 'ESYMLINK' : 'ENOTFILE' });
+  }
+
+  const read = await readFileOrStatus(entry.targetPath, null);
+  if (read.status === 'missing') {
+    // ONLY a confirmed absence permits create; unreadable must never overwrite.
+    return { ...entry, exists: false, action: 'create', existingContent: null, managedHash: templateHash };
+  }
+  if (read.status !== 'ok') {
+    return conflictResult(entry, read.error);
+  }
+  const installed = read.content;
+  const installedHash = sha256(installed);
+  if (installedHash === templateHash) {
+    return { ...entry, exists: true, action: 'unchanged', existingContent: installed, managedHash: templateHash, removeSidecar: true };
+  }
+  if (recordedHashes?.get(entry.targetPath) === installedHash) {
+    return { ...entry, exists: true, action: 'update', existingContent: installed, managedHash: templateHash, removeSidecar: true };
+  }
+  return { ...entry, exists: true, action: 'sidecar', existingContent: installed, managedHash: null };
+}
+
 async function readFileOrStatus(filePath, encoding = 'utf8') {
   try {
     if (encoding === null) {
@@ -358,7 +402,7 @@ async function resolveSkipEntryAction(entry, ompOwnership = null) {
   return resolveFileAction(entry, read.content, ompOwnership);
 }
 
-export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigration = null } = {}) {
+export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigration = null, recordedManagedHashes = null } = {}) {
   // Check all entries in parallel
   const results = await Promise.all(
     plan.entries.map(async (entry) => {
@@ -369,6 +413,10 @@ export async function diffInstallPlan(plan, { ompOwnership = null, settingsMigra
 
       if (entry.mergeStrategy === 'skip') {
         return resolveSkipEntryAction(entry, ompOwnership);
+      }
+
+      if (entry.mergeStrategy === 'managed_template') {
+        return resolveManagedTemplateAction(entry, recordedManagedHashes);
       }
 
       const read = await readFileOrStatus(

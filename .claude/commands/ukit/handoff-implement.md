@@ -64,7 +64,10 @@ ones and run those instead. A stuck record that cannot resume (orphaned worktree
 contradicting reports) gets the recovery treatment: mark it `cancelled_superseded`, create
 `TASK-xxx-R1` with the same spec references/acceptance/verification, and run the
 replacement — never leave stranded work just because a record was pending.
-Only if nothing is actionable → report and stop.
+Only if nothing is actionable → report and stop, naming the gate: when INDEX has
+`needs_breakdown` tasks while PLAN.md lacks `PLAN_REVIEW: Approved`, report exactly
+`tasks not ready: <gate> -> run /ukit:handoff-create resume gates` — implementation does
+not re-plan and does not run the gates itself; the create command owns that resume path.
 
 Verify working tree state:
 ```bash
@@ -120,11 +123,20 @@ wave, never reorders it across waves.
 
 For each wave (and for each batch within it):
 
-### 3a — Create worktrees (from `$BASE`, no extra branch)
+### 3a — Create worktrees (from the `Base:` branch recorded in ACTIVE.md, no extra branch)
+For `Worktree-Policy: existing-only`, never use the raw command below or Agent isolation.
+An explicit owner exception is one RUN.md line per frozen task:
+`Worktree-Allow: TASK-003 handoff/task-003 .worktrees/task-003 owner-20261025`.
+Allocate only through `node .claude/ukit/index/allocate-task-worktree.mjs <absolute-project-root> TASK-003`.
+It records task/branch/path/current claim and immutable HEAD before allocation under the claims lock.
+An existing intent/path/branch refuses another allocation; inspect and resume the exact retained task,
+never repurpose or delete it. This exception does not authorize reviewer/investigator trees or cleanup.
+Other runs use the normal command:
 ```bash
-git worktree add -b handoff/task-xxx .worktrees/task-xxx $BASE
-# (omit -b if branch already exists)
+git worktree add -b handoff/task-xxx .worktrees/task-xxx <base-branch>
 ```
+(Omit `-b` when the branch already exists. One simple command per worktree — no variable,
+no compound; `<base-branch>` is the literal branch name read from ACTIVE.md.)
 
 ### 3b — Run tasks in parallel (one agent/session per task)
 
@@ -140,12 +152,12 @@ the task file is the slice. If they disagree, implement the spec and note it in 
 
 TDD — mandatory:
   1. Write tests from §Test Cases
-     cd .worktrees/task-xxx && <test command>
+     run <test command> from the worktree root (your cwd IS .worktrees/task-xxx — no cd)
      Confirm RED — paste the actual failing output, don't just assert it happened
      (immediately GREEN → test is wrong — flag this)
   2. Implement → run → confirm GREEN
   3. Run §Verification Commands inside the worktree:
-     cd .worktrees/task-xxx && <each verification command>
+     run <each verification command> from the worktree root — no cd, no compound
      Paste full output.
 
 DO NOT run: git add, git commit, git push — leave files as-is in worktree.
@@ -180,7 +192,8 @@ second time is what blows up the orchestrator's context window and kills the run
 ### 3c — Orchestrator: land each task's work (task-scoped, receipt-backed)
 
 Landing uses the shared helper, never an ad-hoc cp loop. `land-worktree.mjs` snapshots
-the source worktree's FINAL content relative to the immutable `$BASE` — committed
+the source worktree's FINAL content relative to the immutable `<base-branch>` head (the
+`Base:` branch recorded in ACTIVE.md) — committed
 milestone, staged, unstaged and nonignored untracked changes, with deletions, rename
 origins and binary / executable / symlink semantics — and applies that exact delta to the
 destination. It refuses (exit 2, no mutation, no receipt) on a dirty destination, a
@@ -189,37 +202,59 @@ target-path untracked collision, an out-of-scope change or identity drift.
 For each task that reported back:
 
 **PASS + EXECUTOR_MODEL present:**
-```bash
-TASK="TASK-xxx"
-WORKTREE=".worktrees/task-xxx"
 
-# Scope file: exact task-approved target paths (both rename endpoints). Written
-# outside the source worktree AND outside the target set.
-cat > ".worktrees/$TASK-scope.json" <<JSON
-{
-  "schemaVersion": 1,
-  "taskId": "$TASK",
-  "baseCommit": "$BASE",
-  "sourceRoot": "$(git -C "$WORKTREE" rev-parse --show-toplevel)",
-  "destinationRoot": "$(git rev-parse --show-toplevel)",
-  "sourceHead": "$(git -C "$WORKTREE" rev-parse HEAD)",
-  "destinationHead": "$(git rev-parse HEAD)",
-  "targetPaths": ["<each approved path>"]
-}
-JSON
+1. Write the scope file with the **Write tool** (never a shell heredoc, no variable) to
+   `docs/AI_HANDOFF/benchmark/TASK-xxx-scope.json` — every field a literal. Get each value with ONE simple
+   command and paste the printed output: `git rev-parse <base-branch>` (baseCommit),
+   `git -C .worktrees/task-xxx rev-parse --show-toplevel` (sourceRoot),
+   `git rev-parse --show-toplevel` (destinationRoot),
+   `git -C .worktrees/task-xxx rev-parse HEAD` (sourceHead), `git rev-parse HEAD`
+   (destinationHead).
+   ```json
+   {
+     "schemaVersion": 1,
+     "taskId": "TASK-xxx",
+     "baseCommit": "<base-branch head sha>",
+     "sourceRoot": "<absolute worktree root>",
+     "destinationRoot": "<absolute project root>",
+     "sourceHead": "<worktree HEAD sha>",
+     "destinationHead": "<project HEAD sha>",
+     "targetPaths": ["<each approved path>"]
+   }
+   ```
+   Scope file: exact task-approved target paths (both rename endpoints); written outside
+   the source worktree AND outside the target set. This is coordinator metadata,
+   not task implementation: keep it in the docs benchmark directory so the main-session
+   ownership guard remains intact.
+2. Land with ONE simple command, literal paths:
+   `node .claude/ukit/index/land-worktree.mjs --scope docs/AI_HANDOFF/benchmark/TASK-xxx-scope.json --receipt docs/AI_HANDOFF/benchmark/TASK-xxx-landing.json`
+   — exit 0 → landed; exit 2 → refused (untouched); exit 1 → apply/receipt failure. Landing is self-fencing: it reads the destination claims store under the claims lock held through apply+receipt, and exits 2 `worker-not-terminated` while any delegated worker claim for the task remains (handback must release it; lease expiry does not), or `claims-unreadable`/`claims-busy` (fail closed). Never fabricate a claim or receipt to pass.
+3. After each exit-0 landing, checkpoint-commit the landed paths (receipt stays outside
+   the target set) BEFORE landing the next task: the helper refuses a destination with
+   tracked modifications (destination-dirty), so uncommitted landed work would block every
+   later task in the wave.
+   ```bash
+   git add -- <landed paths>
+   git commit --only -m "checkpoint: TASK-xxx landed" -- <landed paths>
+   ```
+4. Update INDEX.md: status → pending_review (the orchestrator writes it; agents never do).
 
-node .claude/ukit/index/land-worktree.mjs \
-  --scope ".worktrees/$TASK-scope.json" \
-  --receipt "docs/AI_HANDOFF/benchmark/$TASK-landing.json"
-# exit 0 → landed; exit 2 → refused (untouched); exit 1 → apply/receipt failure.
-# After each exit-0 landing, checkpoint-commit the landed paths (receipt stays outside the target set)
-# BEFORE landing the next task: the helper refuses a destination with tracked modifications
-# (destination-dirty), so uncommitted landed work would block every later task in the wave.
-git add -- <landed paths>
-git commit --only -m "checkpoint: $TASK landed" -- <landed paths>
-
-# update INDEX.md: status → pending_review
-```
+**Already-applied / divergent-history recovery (separate from normal landing):**
+Use `--adopt-applied` only when the complete scoped source snapshot equals destination
+blob+mode. If preserved task-record history differs, do not repeat known-failing adoption,
+copy metadata, omit scope, or fabricate a landed receipt. With explicit owner authorization,
+use `--reconcile-metadata <proof-json> --preflight --scope <scope-json> --receipt <new-json>`
+for every affected full scope before applying the same command without `--preflight`.
+File evidence must be hash-pinned and colocated with the proof in its audit directory;
+hashes establish bytes, not semantic provenance: independently review that provenance.
+A receipt with `receiptKind: metadata-reconciliation`, `status: reconciled`,
+`completion:false`, `cleanupEligible:false` resolves only its verified integration-history
+debt. Verify its HEAD/snapshot/scope identities still match; retain blocked status until
+current-source independent review and the missing verification gates justify progression.
+Continue those gates on the destination source, not another byte-identical adoption attempt.
+This receipt is NEVER a normal landing, automatic pending_review/done transition, acceptance,
+cleanup authorization or archive/completion authority; those retain their separate gates.
+Preserve source worktrees and both histories, and obey any owner prohibition on cleanup.
 
 **FAIL:**
 ```bash
@@ -267,7 +302,7 @@ already on disk (task files hold the full logs, git holds the code). Do all four
    `/compact` here. If the session ends regardless, `RUN.md` plus the `SessionStart` resume
    hook bring the run back to exactly this point.
 
-Then create the next wave's worktrees from `$BASE` and repeat 3a–3c.
+Then create the next wave's worktrees from the recorded `Base:` branch and repeat 3a–3c.
 
 ## Step 4 — Finalize: verify cleanup
 
@@ -286,7 +321,7 @@ snapshot, unmerged history. Unexplained leftovers fail the gate; nothing is remo
 An eligible task is retired only through the shared, receipt-gated helper
 (`node .claude/ukit/index/cleanup-task-worktree.mjs --receipt <json> --approval <json> --apply`).
 
-All changes are committed as **one commit per wave on `$BASE`**, nothing pushed. Worktrees and
+All changes are committed as **one commit per wave on the recorded `Base:` branch**, nothing pushed. Worktrees and
 branches are retired only through the receipt-gated helper; any that remain are named in the
 retained-reason report. Set `Phase: done` in `docs/AI_HANDOFF/RUN.md` only when no task is
 still open.

@@ -517,6 +517,17 @@ entries:
     validation: [none]
     archive_policy: immutable
     notes: 2026-10-09 handoff root-cause audit (create-scope authority + Stop verification semantics)
+  - id: docs-analysis-handoff-post-3467-trace
+    path: docs/analysis/HANDOFF-POST-3467-TRACE.md
+    class: derived
+    audience: [maintainer]
+    owner: runtime
+    source_of_truth: template_project/.claude/ukit/runtime/execution-ledger.mjs
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [none]
+    archive_policy: date-rotate
+    notes: Field trace and per-host evidence for narrow post-3.4.67 task-binding and claim hardening
   - id: docs-analysis-handoff-remediation-plan
     path: docs/analysis/HANDOFF-REMEDIATION-PLAN.md
     class: archive
@@ -627,6 +638,28 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: Current owner scope, hardening evidence and remaining release obligations; not runtime state
+  - id: docs-analysis-handoff-goal-coverage
+    path: docs/analysis/HANDOFF-GOAL-COVERAGE.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-GOAL-COVERAGE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Independent requirement oracle vs current handoff state; nine coverage rows, per-host termination outcomes T1..T11, mutation-proofed coverage checker
+  - id: docs-analysis-handoff-write-boundary
+    path: docs/analysis/HANDOFF-WRITE-BOUNDARY.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-WRITE-BOUNDARY.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Native planning Write permission evidence, authorized configuration provenance and unresolved live acceptance boundaries
   - id: docs-analysis-orchestration-final-verification
     path: docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md
     class: archive

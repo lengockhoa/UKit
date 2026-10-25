@@ -1,6 +1,31 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { writeFileAtomic, writeFileExclusive, copyFileSafe, createDirectoryLink, removeLinkOnly } from './fileOps.js';
+
+// CR-13 provenance: a `<file>.ukit-new` sidecar is only UKit's when install.json
+// records its sha256 (metadata.sidecars). The filename alone proves nothing — an
+// owner-authored file at that path must never be overwritten or removed.
+const sha256Hex = (buf) => createHash('sha256').update(buf).digest('hex');
+
+// lstat-first: a symlink/non-regular sidecar is never read through or replaced.
+async function readSidecarState(sidecarPath) {
+  let stat;
+  try {
+    stat = await fs.lstat(sidecarPath);
+  } catch (error) {
+    return error?.code === 'ENOENT' ? { state: 'absent' } : { state: 'unreadable', error };
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    return { state: 'non-regular' };
+  }
+  try {
+    const bytes = await fs.readFile(sidecarPath);
+    return { state: 'file', hash: sha256Hex(bytes) };
+  } catch (error) {
+    return { state: 'unreadable', error };
+  }
+}
 
 // legacy: '.antigravity/' stays TCC-protected — Antigravity adapter removed in v2.2.0, but a
 // stale install may still have the dir and must not lose TCC protection.
@@ -80,12 +105,96 @@ export async function pruneOldBackups(backupRoot, {
   return { scanned: files.length, removed };
 }
 
-export async function applyDiffResults(diffResults, { backupRoot, projectRoot } = {}) {
+// Writes the new template beside an owner-edited managed file. Returns the recorded
+// sidecar hash when UKit created/refreshed it, or null when it was preserved as owner
+// content. Absent sidecar → exclusive create (race-safe: an appearing owner file is
+// never overwritten). Existing sidecar → update ONLY when install.json recorded its
+// current hash; otherwise preserve and report a conflict.
+async function writeManagedTemplateSidecar(sidecarPath, content, recordedSidecarHash) {
+  const bytes = Buffer.isBuffer(content) ? content : Buffer.from(content, 'utf8');
+  const nextHash = sha256Hex(bytes);
+  const state = await readSidecarState(sidecarPath);
+
+  if (state.state === 'absent') {
+    try {
+      await writeFileExclusive(sidecarPath, content);
+      return nextHash;
+    } catch (error) {
+      if (error?.code === 'EEXIST') {
+        // Lost the race to an owner file — never overwrite it.
+        console.warn(`[UKit] Warning: ${sidecarPath} appeared during install; left untouched (possible owner content).`);
+        return null;
+      }
+      throw error;
+    }
+  }
+  if (state.state === 'file' && typeof recordedSidecarHash === 'string' && recordedSidecarHash === state.hash) {
+    if (state.hash === nextHash) {
+      return nextHash; // already the current template — nothing to write
+    }
+    // Re-verify immediately before the rename: an owner edit landing between the
+    // first read and this write must not be silently replaced (TOCTOU window).
+    const recheck = await readSidecarState(sidecarPath);
+    if (recheck.state !== 'file' || recheck.hash !== recordedSidecarHash) {
+      console.warn(`[UKit] Warning: ${sidecarPath} changed during install; left untouched (possible owner content).`);
+      return null;
+    }
+    await writeFileAtomic(sidecarPath, content);
+    return nextHash;
+  }
+  // Owner-authored, owner-modified, symlink, or unreadable sidecar: keep it.
+  console.warn(
+    `[UKit] Warning: ${sidecarPath} is not UKit-managed (${state.state === 'file' ? 'content changed since UKit wrote it' : state.state}); preserved. Review it manually.`,
+  );
+  return null;
+}
+
+// Removes a sidecar only when install.json recorded the hash that is on disk now.
+// Unrecorded/owner-modified/symlink sidecars are preserved and reported.
+async function removeManagedTemplateSidecar(sidecarPath, recordedSidecarHash) {
+  const state = await readSidecarState(sidecarPath);
+  if (state.state === 'absent') {
+    return true;
+  }
+  if (state.state === 'file' && typeof recordedSidecarHash === 'string' && recordedSidecarHash === state.hash) {
+    await fs.rm(sidecarPath, { force: true });
+    return true;
+  }
+  console.warn(
+    `[UKit] Warning: keeping ${sidecarPath} — ${state.state === 'file' ? 'its content no longer matches the UKit-written copy' : `it is ${state.state}`}; remove it manually if it is no longer needed.`,
+  );
+  return false;
+}
+
+export async function applyDiffResults(diffResults, { backupRoot, projectRoot, recordedSidecarHashes = null, sidecarHashes = {} } = {}) {
   const writes = [];
   let skippedUpdates = 0;
   const skippedByAction = { create: 0, update: 0 };
 
   for (const entry of diffResults) {
+    // CR-13: owner-edited managed template — keep the file, write the new template beside it.
+    // Provenance is the recorded sidecar hash, never the filename (see writeManagedTemplateSidecar).
+    if (entry.action === 'sidecar') {
+      const sidecarPath = `${entry.targetPath}.ukit-new`;
+      const recorded = recordedSidecarHashes?.get(sidecarPath) ?? null;
+      const writtenHash = await writeManagedTemplateSidecar(sidecarPath, entry.renderedContent, recorded);
+      if (writtenHash) {
+        sidecarHashes[sidecarPath] = writtenHash;
+        console.log(`[UKit] Kept your edited ${path.basename(entry.targetPath)} unchanged; the new UKit template is at ${path.basename(sidecarPath)} — review and merge it.`);
+      } else {
+        console.log(`[UKit] Kept your edited ${path.basename(entry.targetPath)} unchanged; an owner file already exists at ${path.basename(sidecarPath)} and was preserved.`);
+      }
+      skippedUpdates += 1;
+      skippedByAction.update += 1;
+      continue;
+    }
+    if (entry.action === 'unchanged' && entry.removeSidecar) {
+      // Only a UKit-generated, unmodified sidecar is cleaned up; owner files stay.
+      await removeManagedTemplateSidecar(
+        `${entry.targetPath}.ukit-new`,
+        recordedSidecarHashes?.get(`${entry.targetPath}.ukit-new`) ?? null,
+      );
+    }
     if (entry.action !== 'create' && entry.action !== 'update') {
       continue;
     }
@@ -224,5 +333,5 @@ export async function applyDiffResults(diffResults, { backupRoot, projectRoot } 
     });
   }
 
-  return { writes, skippedUpdates, skippedByAction };
+  return { writes, skippedUpdates, skippedByAction, sidecarHashes };
 }

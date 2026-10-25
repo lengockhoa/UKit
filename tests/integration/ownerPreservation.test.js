@@ -81,6 +81,7 @@ async function collectSkipMatrix() {
   );
 
   const targets = [];
+  const managedChildren = [];
   const mappings = [];
   for (const item of items) {
     const sourceAbs = path.join(TEMPLATES_ROOT, item.sourceTemplate);
@@ -99,6 +100,13 @@ async function collectSkipMatrix() {
       const nested = await walkFiles(sourceAbs);
       for (const nestedAbs of nested) {
         const childRel = toPosix(path.relative(sourceAbs, nestedAbs));
+        // CR-13: a managedChildStrategies child is `managed_template`, not skip — it is
+        // tracked in install.json by design and covered by managedTemplateSidecar /
+        // uninstallSidecar tests. Excluded here so the skip matrix stays genuinely skip-only.
+        if (item.managedChildStrategies?.[childRel] === 'managed_template') {
+          managedChildren.push({ id: item.id, relPath: `${toPosix(item.targetPath)}/${childRel}` });
+          continue;
+        }
         targets.push({
           id: item.id,
           relPath: `${toPosix(item.targetPath)}/${childRel}`,
@@ -110,7 +118,7 @@ async function collectSkipMatrix() {
     }
   }
 
-  return { items, targets, mappings };
+  return { items, targets, managedChildren, mappings };
 }
 
 function sentinelBytes(relPath) {
@@ -175,7 +183,7 @@ async function readBufferOrNull(absPath) {
 
 describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, () => {
   it('derives the skip matrix from manifest + registry, not hardcoded paths', async () => {
-    const { items, targets, mappings } = await collectSkipMatrix();
+    const { items, targets, managedChildren, mappings } = await collectSkipMatrix();
 
     expect(items.length).toBeGreaterThan(0);
     expect(targets.length).toBeGreaterThan(0);
@@ -185,10 +193,15 @@ describe('owner-file preservation (mergeStrategy: skip)', { timeout: 120_000 }, 
       .map((mapping) => `${mapping.id}: registry '${mapping.registryPath}' merge_strategy='${mapping.registryStrategy}'`);
     expect(mappingProblems).toEqual([]);
 
-    // Snapshot pin matching SPEC §7.2 / FR-005 (15 items → 26 installed paths; the 26th is the queued/README.md handoff template).
-    // A future skip item auto-extends `targets`; update the pin alongside it.
+    // Snapshot pin: 15 skip manifest items → 26 installed paths, of which 2 are
+    // managed_template children (docs/AI_HANDOFF/RULES.md, queued/README.md) since CR-13.
+    // Decision: the skip pin counts ONLY genuinely skip targets (26 - 2 = 24). The managed
+    // children are pinned separately below and covered by the managed_template tests.
     expect(items.length).toBe(15);
-    expect(targets.length).toBe(26);
+    expect(targets.length).toBe(24);
+    expect(managedChildren.map((c) => c.relPath).sort()).toEqual(
+      ['docs/AI_HANDOFF/RULES.md', 'docs/AI_HANDOFF/queued/README.md'].sort(),
+    );
   });
 
   it('keeps pre-seeded sentinel bytes identical through install, update, and uninstall', async () => {

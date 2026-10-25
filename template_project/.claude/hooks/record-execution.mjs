@@ -22,6 +22,7 @@
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 export const hookFailClosed = false;
@@ -42,31 +43,157 @@ function parsePayload(rawInput) {
   }
 }
 
-// Goal-loop claim release: the delegation guard acquired a per-task claim on PreToolUse; the
-// tool result (success OR failure) hands the task back so it is retryable/recoverable.
-// Owner-checked inside releaseTaskClaim; any error is swallowed (TTL expiry is the backstop).
+// The run's current cycle (RUN.md `Cycle:`, normalized `cycle-NN`), passed to lease renewal so
+// a PREVIOUS cycle's ghost claim on a reused task id is never refreshed by this session's
+// activity — it expires by TTL instead of blocking the new cycle forever. No RUN.md or an
+// unparseable Cycle → null: legacy cycle-blind renewal (fail-safe, narrower of the two scopes).
+async function currentRunCycle(mod, projectRoot) {
+  try {
+    if (typeof mod.normalizeClaimCycle !== 'function') return null;
+    const runText = await fsp.readFile(path.join(projectRoot, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    return mod.normalizeClaimCycle((String(runText).match(/^Cycle:\s*(.+)$/m) || [])[1] || '');
+  } catch {
+    return null;
+  }
+}
+
+// Bump when release semantics change: a cursor written by older code may have scanned past a
+// notification it could not act on, so a version mismatch forces a cold rescan.
+const CURSOR_VERSION = 2;
+
+// Goal-loop claim release: PreToolUse acquires per-task authority. Synchronous results or
+// host-authenticated async completions hand it back; launch acknowledgements retain it.
+// Original grant fences prevent successor release; missing events leave termination unconfirmed.
 async function releaseDelegatedClaims(payload, projectRoot) {
   try {
     const mod = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'resumable-run.mjs')).href);
-    // Lease renewal: any tool event of the owning session proves its delegated agent is alive.
+    // Only Claude host queue entries with original tool identity authorize async release,
+    // never quoted prompt/tool-result text. Reconcile on later parent events if delivery
+    // raced transcript persistence. Missing transcripts leave worker termination unconfirmed.
+    if (payload.transcript_path && !payload.agent_id && !payload.agent_type) {
+      let transcript = '';
+      let progress = null;
+      const subtaskLaunches = new Map();
+      let handle;
+      try {
+        handle = await fsp.open(payload.transcript_path, 'r');
+        const stat = await handle.stat();
+        const size = stat.size;
+        const window = 1024 * 1024;
+        const cacheKey = crypto.createHash('sha256').update(`${payload.session_id}\0${path.resolve(payload.transcript_path)}`).digest('hex');
+        const cachePath = path.join(projectRoot, '.ukit/storage/cache/delegation-transcripts', `${cacheKey}.json`);
+        let previous;
+        try { previous = JSON.parse(await fsp.readFile(cachePath, 'utf8')); } catch { /* cold scan */ }
+        const valid = previous?.v === CURSOR_VERSION && previous?.dev === stat.dev && previous?.ino === stat.ino
+          && previous?.size <= size && Number.isSafeInteger(previous?.before)
+          && previous.before >= 0 && previous.before <= size;
+        // Alternate fresh-tail scans with bounded historical backfill. Only complete
+        // lines authorize release; overlap protects the line at each window boundary.
+        if (valid && Array.isArray(previous.launches)) {
+          for (const pair of previous.launches.slice(0, 4096)) {
+            if (Array.isArray(pair) && pair.length === 2 && pair.every(v => typeof v === 'string')) subtaskLaunches.set(...pair);
+          }
+        }
+        const grewPastTail = valid && size - (previous.tailSize ?? previous.size) > window;
+        const end = valid && !grewPastTail && previous.backfill && previous.before > 0 ? previous.before : size;
+        const start = Math.max(0, end - window);
+        const buffer = Buffer.alloc(Math.min(size - start, end - start + 65536));
+        const { bytesRead } = await handle.read(buffer, 0, buffer.length, start);
+        const bytes = buffer.subarray(0, bytesRead);
+        const first = start ? bytes.indexOf(10) + 1 : 0;
+        const last = bytes.lastIndexOf(10);
+        transcript = first > 0 || !start ? bytes.subarray(first, last + 1).toString('utf8') : '';
+        progress = { cachePath, value: { v: CURSOR_VERSION, dev: stat.dev, ino: stat.ino, size,
+          tailSize: end === size ? size : (previous.tailSize ?? previous.size),
+          before: end === size ? (valid && !grewPastTail ? previous.before : start) : start,
+          backfill: end === size } };
+      } catch { /* unavailable */ }
+      finally { await handle?.close().catch(() => {}); }
+      // OMP async-result exposes reusable jobId names, not the original toolCallId.
+      // A late/duplicate delivery cannot be joined safely; retain the unresolved grant.
+      const dispatch = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'plan-dispatch.mjs')).href).catch(() => null);
+      let learnedLaunch = false;
+      for (const line of transcript.split('\n')) {
+        let entry;
+        try { entry = JSON.parse(line); } catch { continue; }
+        if (payload.ukit_harness === 'omp') continue;
+        if (entry.type === 'assistant' && Array.isArray(entry.message?.content)) {
+          for (const tool of entry.message.content) {
+            if (tool.type !== 'tool_use' || !['Agent', 'Task'].includes(tool.name) || !tool.id) continue;
+            const subtaskId = dispatch?.subtaskIdFromInput(tool.input);
+            if (subtaskId && !subtaskLaunches.has(tool.id)) {
+              subtaskLaunches.set(tool.id, subtaskId);
+              learnedLaunch = true;
+            }
+          }
+        }
+        if (entry.type !== 'queue-operation' || entry.operation !== 'enqueue' || typeof entry.content !== 'string'
+          || !entry.content.trimStart().startsWith('<task-notification>')) continue;
+        for (const block of entry.content.matchAll(/<task-notification>([\s\S]*?)<\/task-notification>/g)) {
+          const id = block[1].match(/<tool-use-id>([^<>]+)<\/tool-use-id>/)?.[1]?.trim();
+          const status = block[1].match(/<status>(completed|failed|killed)<\/status>/)?.[1];
+          if (id && status) {
+            await mod.releaseCompletedDelegation(projectRoot, id, payload.session_id);
+            const subtaskId = subtaskLaunches.get(id);
+            if (subtaskId) await dispatch.completeSubtask(projectRoot, subtaskId, {
+              success: status === 'completed', toolUseId: id, sessionId: payload.session_id, authenticated: true,
+            });
+          }
+        }
+      }
+      // This cursor is scan progress only, never release authority. Publish after
+      // processing so an interrupted hook replays rather than skips handbacks.
+      if (progress) {
+        // An older launch may be discovered after its notification was scanned.
+        // Replay bounded windows with the newly learned map; never cache a status
+        // as authority or synthesize a terminal event from a launch alone.
+        if (learnedLaunch) {
+          progress.value.before = Math.max(0, progress.value.size - 1024 * 1024);
+          progress.value.backfill = true;
+        }
+        progress.value.launches = [...subtaskLaunches].slice(-4096);
+        await fsp.mkdir(path.dirname(progress.cachePath), { recursive: true });
+        const temporary = `${progress.cachePath}.${crypto.randomUUID()}.tmp`;
+        try {
+          await fsp.writeFile(temporary, JSON.stringify(progress.value));
+          await fsp.rename(temporary, progress.cachePath);
+        } finally { await fsp.unlink(temporary).catch(() => {}); }
+      }
+    }
+    // Parent activity renews leases only within the bounded recovery window.
     if (typeof mod.renewSessionClaims === 'function' && payload.session_id) {
-      await mod.renewSessionClaims(projectRoot, String(payload.session_id));
+      await mod.renewSessionClaims(projectRoot, String(payload.session_id), {
+        cycle: await currentRunCycle(mod, projectRoot),
+      });
     }
     if (payload.tool_name !== 'Agent' && payload.tool_name !== 'Task') return;
+    // Async Agent's only PostToolUse is a launch receipt, not a worker handback.
+    const response = payload.tool_response ?? payload.tool_output ?? payload.tool_result;
+    if (response?.backgroundTaskId || (response?.agentId && response?.status === 'running')
+      || (response?.async?.type === 'task' && response?.async?.state === 'running')
+      || /^\s*Async agent launched successfully/i.test(typeof response === 'string' ? response : response?.output ?? response?.stdout ?? '')) return;
     try {
       const dispatch = await import(pathToFileURL(path.join(MODULE_DIR, '..', 'ukit', 'runtime', 'plan-dispatch.mjs')).href);
       const subtaskId = dispatch.subtaskIdFromInput(payload.tool_input);
       if (subtaskId) {
         const r = payload.tool_response ?? payload.tool_output ?? payload.tool_result ?? {};
         const failed = [payload.is_error, r?.is_error, r?.isError, payload.tool_response?.isError].some((v) => v === true);
-        await dispatch.completeSubtask(projectRoot, subtaskId, { success: !failed });
+        await dispatch.completeSubtask(projectRoot, subtaskId, { success: !failed, toolUseId: payload.tool_use_id, sessionId: payload.session_id });
       }
     } catch { /* advisory */ }
     const owner = mod.delegatedClaimOwner(payload);
     if (!owner) return;
-    for (const { taskId } of mod.delegatedClaimTargets(payload.tool_input)) {
-      await mod.releaseTaskClaim(projectRoot, taskId, { owner });
-    }
+    // PreToolUse may resolve an ambiguous multi-id prompt against INDEX. At result time
+    // the index can have changed: resolve against this delegation's acquired claims instead.
+    // releaseTaskClaim rechecks owner + cycle under its lock (this snapshot grants no authority).
+    let claims = {};
+    try {
+      claims = JSON.parse(await fsp.readFile(mod.taskClaimsPath(projectRoot), 'utf8'))?.claims || {};
+    } catch { /* unambiguous targets can still release normally */ }
+    const targets = mod.delegatedClaimTargets(payload.tool_input, {
+      isKnownTask: (id) => claims[id]?.owner === owner,
+    });
+    if (targets.length) await mod.releaseCompletedDelegation(projectRoot, payload.tool_use_id, payload.session_id);
   } catch { /* advisory */ }
 }
 
@@ -90,6 +217,10 @@ async function record({ rawInput, projectRoot, env, signal, deadlineMs }) {
   }
 
   const emitted = [];
+  const response = payload.tool_response ?? payload.tool_output ?? payload.tool_result;
+  if (response?.async?.type === 'task' && response?.async?.state === 'running') {
+    emitted.push(`${JSON.stringify({ systemMessage: 'UKit: OMP async completion has no launch-unique identity; termination remains unconfirmed. TTL is not proof of worker death; successor dispatch waits for a verified terminal handback, never reusable jobId release.' })}\n`);
+  }
   const emit = (line) => emitted.push(line);
   if (typeof ledger.setLedgerMessageEmitter === 'function') {
     ledger.setLedgerMessageEmitter(emit);

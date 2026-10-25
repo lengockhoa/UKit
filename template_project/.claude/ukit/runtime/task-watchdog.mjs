@@ -136,6 +136,9 @@ export async function readState(statePath) {
     return {
       firstSeen: isPlainObject(parsed?.firstSeen) ? { ...parsed.firstSeen } : {},
       hardBlocks: isPlainObject(parsed?.hardBlocks) ? { ...parsed.hardBlocks } : {},
+      // Cycle stamp (stale-state across cycles): surfaced so the evaluator can
+      // detect anchors left by a PREVIOUS cycle on a reused task id.
+      ...(typeof parsed?.cycle === 'string' ? { cycle: parsed.cycle } : {}),
     };
   } catch {
     return { firstSeen: {}, hardBlocks: {} };
@@ -393,18 +396,37 @@ export function pickLastGreen(task) {
  *   listInProgressTasks(projectRoot))
  * @param {number} [options.lockBudgetMs] - per-acquisition lock budget; the
  *   coordinator passes a short slice so two acquisitions fit the hook deadline
+ * @param {string} [options.cycle] - the run's current cycle (`Cycle:` from RUN.md,
+ *   `cycle-NN`/`NN`). Task ids restart per cycle, so anchors recorded under a
+ *   DIFFERENT cycle say nothing about this cycle's tasks: the state's
+ *   firstSeen/hardBlocks are reset and re-stamped before evaluation. Absent or
+ *   unparseable → legacy cycle-blind behavior (state kept as-is).
  */
-export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), config = null, tasks = null, lockBudgetMs } = {}) {
+export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), config = null, tasks = null, lockBudgetMs, cycle } = {}) {
   if (!config) config = await loadConfig(path.join(projectRoot, '.ukit', 'storage', 'config.json'));
   if (!tasks) tasks = await listInProgressTasks(projectRoot);
 
   const statePath = path.join(projectRoot, '.ukit', 'storage', 'cache', 'task-watchdog', 'state.json');
   const state = await readState(statePath);
+  // Same identity rule as the claim stamps (resumable-run.mjs normalizeClaimCycle):
+  // `cycle-NN`/`NN` → `cycle-NN`, anything else → no scoping this pass.
+  const cycleMatch = String(cycle ?? '').trim().match(/^(?:cycle-)?(\d+)$/i);
+  const cycleTag = cycleMatch ? `cycle-${cycleMatch[1].padStart(2, '0')}` : null;
+  // A missing stamp (pre-upgrade state) resets too: the only legacy window is
+  // the upgrade transition, and a fresh clock under-enforces mildly where a
+  // stale one false-trips a brand-new task. Same-cycle stamps keep everything.
+  const staleCycle = cycleTag !== null && state.cycle !== cycleTag;
   const lockOptions = Number.isFinite(lockBudgetMs) ? { deadlineMs: lockBudgetMs } : {};
 
   // Anchor firstSeen via one lock-scoped read-modify-write (TASK-024 semantics).
   try {
     await mutateWatchdogState(statePath, (fresh) => {
+      if (staleCycle) {
+        // New cycle: the reused ids are NEW tasks — fresh clocks, fresh caps.
+        fresh.firstSeen = {};
+        fresh.hardBlocks = {};
+      }
+      if (cycleTag !== null) fresh.cycle = cycleTag;
       for (const task of tasks) {
         try {
           ensureFirstSeen(fresh, task.id, now);
@@ -413,7 +435,11 @@ export async function evaluateStopWatchdog({ projectRoot, now = Date.now(), conf
     }, lockOptions);
   } catch {}
 
-  const evals = evaluateBudgets({ tasks, state, now, config });
+  // A successful reset above re-anchored everything at `now`; evaluate against
+  // the reset view even if the lock failed (empty view → `now` anchors, which
+  // can only under-report, never falsely trip a fresh cycle's task).
+  const effectiveState = staleCycle ? { firstSeen: {}, hardBlocks: {} } : state;
+  const evals = evaluateBudgets({ tasks, state: effectiveState, now, config });
   const hardResults = evals.filter((r) => r.phase === 'hard');
   const softResults = evals.filter((r) => r.phase === 'soft');
 

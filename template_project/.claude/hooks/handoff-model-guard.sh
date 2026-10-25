@@ -765,9 +765,9 @@ async function createScopeGate() {
 }
 
 // Per-task execution claim (goal loop): no two executor agents run the same INDEX task, and a
-// finished task is never re-dispatched. Released by record-execution.mjs on the tool result;
-// an abandoned claim expires by TTL (stale takeover). Only lock/IO trouble degrades open —
-// an active foreign claim or a completed task is a hard, explained deny.
+// finished task is never re-dispatched. record-execution.mjs releases on synchronous handback
+// or host-authenticated async completion; lease expiry alone cannot authorize a successor.
+// A failed acquire denies dispatch without modifying the unavailable claim evidence.
 async function taskClaimGate() {
   if (process.env.TASK_CLAIM_RUN !== '1' || (toolName !== 'Agent' && toolName !== 'Task')) return;
   try {
@@ -780,6 +780,13 @@ async function taskClaimGate() {
   } catch { return; }
   const indexText = await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/INDEX.md'));
   if (!indexText) return; // no handoff cycle here
+  // Cycle identity for the claim (stale-claim across cycles): task ids restart per cycle, so
+  // the claim is stamped with the run's `Cycle:` from RUN.md — a PREVIOUS cycle's ghost claim
+  // on a reused id is then reconciled (takeover) instead of denying this cycle's dispatch,
+  // while a live same-cycle worker stays protected. No/blank Cycle → legacy cycle-blind deny.
+  const runCycle = mod.normalizeClaimCycle
+    ? mod.normalizeClaimCycle(((await readTextSafe(path.join(projectRoot, 'docs/AI_HANDOFF/RUN.md')) || '').match(/^Cycle:\s*(.+)$/m) || [])[1] || '')
+    : null;
   const rowFor = (id) => indexText.split('\n').find((line) => new RegExp(`^\\|\\s*${id}\\s*\\|`, 'i').test(line));
   const targets = mod.delegatedClaimTargets(input, { isKnownTask: (id) => Boolean(rowFor(id)) });
   const owner = mod.delegatedClaimOwner(payload);
@@ -791,9 +798,18 @@ async function taskClaimGate() {
     if (status === 'done' || status === 'cancelled' || status === 'cancelled_superseded' || status === 'archived') {
       block(`${taskId} is already ${status} in docs/AI_HANDOFF/INDEX.md — it will not be dispatched again. Pick the next open task or reopen it explicitly in INDEX.md first.`);
     }
-    const claim = await mod.acquireTaskClaim(projectRoot, taskId, { owner, sessionId: payload?.session_id || null, ttlMs: mod.DELEGATED_CLAIM_TTL_MS });
+    const claim = await mod.acquireTaskClaim(projectRoot, taskId, { owner, sessionId: payload?.session_id || null, ttlMs: mod.DELEGATED_CLAIM_TTL_MS, cycle: runCycle, requireTermination: true });
     if (!claim.ok && claim.reason === 'active-claim') {
-      block(`${taskId} is already being executed by another agent (active claim). Wait for it to finish, or pick another task; a stale claim expires on its own.`);
+      block(`${taskId} is already being executed by another agent (active claim). Wait for its verified terminal handback, or pick another task; lease expiry alone does not prove worker termination.`);
+    }
+    if (!claim.ok) {
+      block(`${taskId} claim unavailable (${claim.reason || 'acquire-failed'}) — executor not dispatched. Preserve the claim store and reconcile its availability before retrying.`);
+    }
+    if (claim.completionRecovery === 'lease-only') {
+      process.on('exit', (code) => {
+        if (code !== 0) return;
+        try { fs.writeSync(1, `${JSON.stringify({ systemMessage: `UKit: ${taskId} delegation registry full — terminal release authority unavailable; TTL alone cannot authorize a successor. Preserve evidence and reconcile worker termination.` })}\n`); } catch {}
+      });
     }
   }
 }
@@ -808,7 +824,7 @@ async function subtaskGate() {
     const dispatch = await import(require('url').pathToFileURL(path.resolve(process.env.HOOK_DIR || '.', '../ukit/runtime/plan-dispatch.mjs')).href);
     const subtaskId = dispatch.subtaskIdFromInput(input);
     if (!subtaskId) return;
-    const verdict = await dispatch.dispatchSubtask(projectRoot, subtaskId, input);
+    const verdict = await dispatch.dispatchSubtask(projectRoot, subtaskId, input, { toolUseId: payload.tool_use_id, sessionId: payload.session_id });
     if (verdict.ok) {
       const b = verdict.budget;
       if (b && (b.status === 'over-soft-budget' || b.status === 'over-cost-boundary')) {

@@ -6,7 +6,7 @@ File này BẮT BUỘC giữ structure: Goal + Test Cases + Test Files + Verific
 Mọi AI (planner / executor / reviewer) đọc và ghi vào file NÀY. Không trao đổi ngoài file.
 -->
 
-- Status: `ready`  <!-- ready | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded -->
+- Status: `needs_breakdown`  <!-- ready | needs_breakdown | in_progress | pending_review | changes_requested | critical_block | approved | approved_minor | blocked | done | cancelled_superseded. A planner writes tasks `needs_breakdown`; they flip to `ready` only after the task-budget validator verdict is ok (or a documented dismissal) AND the independent plan review is Approved -->
 - Size: `M`        <!-- S | M | L — runtime budgets key off this field; defaults to M when missing -->
 - Owner: `-`       <!-- tool đang giữ task -->
 - Reviewer: `-`    <!-- model name reviewer dùng, set ở Phase 4 -->
@@ -91,6 +91,13 @@ Format mỗi comment:
 <nội dung — câu hỏi, lưu ý, đề xuất, đẩy ngược về phase trước>
 
 Reply lùn 1 level (####). Ghi rõ "→ @planner" / "→ @executor" / "→ @reviewer" nếu có người nhận cụ thể.
+
+Planner persist verdict NGAY khi nó tồn tại: ngay sau mỗi lượt chạy task-budget validator,
+append một dòng vào thread này — `### <date> · planner · Validator: ok <YYYY-MM-DD>`
+(hoặc `### <date> · planner · Validator: dismissed <YYYY-MM-DD> — <reason>`). Bước
+flip-to-ready (sau khi plan review `Approved`) đọc các dòng đã ghi trên disk này để quyết
+định — task không có dòng `Validator:` được ghi thì giữ `needs_breakdown`, dù session còn
+nhớ verdict cũ (compaction-safe).
 -->
 
 (chưa có comment)

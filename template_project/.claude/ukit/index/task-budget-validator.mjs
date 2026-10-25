@@ -6,15 +6,29 @@
 //
 // Usage:
 //   node .claude/ukit/index/task-budget-validator.mjs <path-to-TASK-xxx.md> [criteria JSON]
+//   node .claude/ukit/index/task-budget-validator.mjs --record <path-to-TASK-xxx.md>
 //
 // Output:
 //   First stdout line: `VERDICT: ok` or `VERDICT: needs_breakdown`
 //   Then one `REASON: <criterion>: <detail>` line per reason.
+//   In --record mode: an extra `RECORD:` line — `RECORD: ok <written line>` when the
+//   `Validator: ok <YYYY-MM-DD> <tool-version>` line was appended to `## Discussion`,
+//   `RECORD: already recorded` when one already exists (idempotent), and
+//   `RECORD: not recorded — <reason>` when the verdict is not ok or the section is missing.
 //   ALWAYS exits 0 — advisory gate, must never break a pipeline.
 
 import fs from 'node:fs';
+import path from 'node:path';
 import process from 'node:process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+
+function isDirectRun() {
+  try {
+    return Boolean(process.argv[1]) && fs.realpathSync(process.argv[1]) === fs.realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
 
 const DEFAULT_CRITERIA = Object.freeze({
   maxTargetFiles: 3,
@@ -216,8 +230,80 @@ export function validateTaskFile(markdown, criteria = DEFAULT_CRITERIA) {
   };
 }
 
+function localDateStamp() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Stamp the writing tool into the recorded line (`Validator: ok 2026-10-24 ukit@3.4.67`).
+// The version comes from the installer-written `.ukit/storage/cli.json` (src/core/metadata.js
+// CLI_LOCATOR_REL); the script lives four levels under the project root regardless of cwd.
+function toolVersionStamp() {
+  try {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
+    const cli = JSON.parse(fs.readFileSync(path.join(root, '.ukit/storage/cli.json'), 'utf8'));
+    if (cli && typeof cli.version === 'string' && cli.version) return `ukit@${cli.version}`;
+  } catch {
+    // missing/corrupt locator — still record, just without a trustworthy version
+  }
+  return 'ukit@unknown';
+}
+
+// CR-08: append `Validator: ok <date> <tool-version>` at the bottom of the `## Discussion`
+// thread so the flip-to-ready step reads the verdict from disk, not from session memory
+// (compaction-safe). Preserves the file's BOM and LF/CRLF convention; refuses non-ok
+// verdicts; idempotent on an existing ok line. Returns { raw, action }.
+export function appendValidatorOkLine(raw, opts = {}) {
+  const text = typeof raw === 'string' ? raw : '';
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  // The heading match must consume its whole line terminator (\r\n or \n) — `\s*` used to
+  // swallow the \r and shift the splice point, doubling \r on CRLF files.
+  const headingMatch = /^##[ \t]+Discussion[ \t]*(?:\r?\n|$)/m.exec(text);
+  if (!headingMatch) return { raw: text, action: 'no-discussion' };
+  const afterHeading = headingMatch.index + headingMatch[0].length;
+  const rest = text.slice(afterHeading);
+  const boundaryMatch = /^##\s|^-{3,}\s*$/m.exec(rest);
+  const sectionEnd = boundaryMatch ? afterHeading + boundaryMatch.index : text.length;
+  const section = text.slice(afterHeading, sectionEnd);
+  // Only the exact tool-written shape counts as recorded; any other `Validator: ok …` line
+  // (forged 2-field, hand-typed) is non-conforming and is replaced, never treated as recorded.
+  if (/^Validator: ok \d{4}-\d{2}-\d{2} ukit@\S+[ \t\r]*$/m.test(section)) return { raw: text, action: 'already' };
+  const line = `Validator: ok ${opts.date || localDateStamp()} ${opts.toolVersion || toolVersionStamp()}`;
+  const cleaned = section
+    .split(/\r?\n/)
+    .filter((l) => !/^[ \t]*Validator: ok\b/.test(l))
+    .join(eol)
+    .replace(/\s+$/, '');
+  // When another section follows, keep one blank line before its heading.
+  const gap = boundaryMatch ? eol : '';
+  const insertion = cleaned.length > 0
+    ? `${cleaned}${eol}${line}${eol}${gap}`
+    : `${eol}${line}${eol}${gap}`;
+  return { raw: text.slice(0, afterHeading) + insertion + text.slice(sectionEnd), action: 'recorded', line };
+}
+
+// Atomic temp-file + rename so a crash mid-write can never leave a torn task file.
+function atomicWrite(file, content) {
+  const tmp = `${file}.tmp-record-${process.pid}`;
+  try {
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, file);
+    return true;
+  } catch {
+    try {
+      fs.unlinkSync(tmp);
+    } catch {
+      // nothing to clean
+    }
+    return false;
+  }
+}
+
 function main() {
-  const [, , targetPath, criteriaArg] = process.argv;
+  const [, , firstArg, secondArg] = process.argv;
+  const recordMode = firstArg === '--record';
+  const targetPath = recordMode ? secondArg : firstArg;
+  const criteriaArg = recordMode ? process.argv[4] : secondArg;
   let criteria = DEFAULT_CRITERIA;
   if (criteriaArg) {
     try {
@@ -240,9 +326,29 @@ function main() {
   for (const r of reasons) {
     console.log(`REASON: ${r.criterion}: ${r.detail}`);
   }
+  if (recordMode) {
+    if (verdict !== 'ok') {
+      console.log('RECORD: not recorded — verdict needs_breakdown (fix the reasons above, then re-run)');
+      process.exit(0);
+    }
+    const { raw, action, line } = appendValidatorOkLine(markdown);
+    if (action === 'already') {
+      console.log('RECORD: already recorded');
+      process.exit(0);
+    }
+    if (action === 'no-discussion') {
+      console.log('RECORD: not recorded — task file has no `## Discussion` section');
+      process.exit(0);
+    }
+    if (action !== 'recorded' || !atomicWrite(targetPath, raw)) {
+      console.log('RECORD: not recorded — write failed (file left unchanged)');
+      process.exit(0);
+    }
+    console.log(`RECORD: ok ${line}`);
+  }
   process.exit(0);
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+if (isDirectRun()) {
   main();
 }

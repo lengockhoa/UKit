@@ -287,6 +287,27 @@ async function evaluate(ctx) {
   const env = ctx.env || {};
   const payload = ctx.payload || {};
   const toolName = payload.tool_name;
+  // An explicit run-owned existing-only policy applies to ALL dispatches, including
+  // read-only investigators, before role/tier exemptions or host allocation can run.
+  if (toolName === 'Agent' || toolName === 'Task' || toolName === 'Bash') {
+    const root = env.CLAUDE_PROJECT_DIR || ctx.projectRoot || process.cwd();
+    let cursor = '';
+    try { cursor = fs.readFileSync(path.join(root, 'docs/AI_HANDOFF/RUN.md'), 'utf8'); } catch (e) {
+      if (e.code !== 'ENOENT') return { code: 2, stdout: '', stderr: 'Worktree dispatch policy unreadable; refusing all Agent/Task dispatches.\n' };
+    }
+    // A runner may only add this restriction, never override a run-owned one.
+    // Planning-only sessions need enforcement before a RUN cursor exists.
+    if (env.UKIT_WORKTREE_POLICY === 'existing-only' || /^Worktree-Policy:[ \t]*existing-only\b/m.test(cursor)) {
+      const input = payload.tool_input || {};
+      if (toolName === 'Bash' && /\bworktree\s+(?:add|remove|prune|move)\b/i.test(String(input.command || ''))) {
+        return { code: 2, stdout: '', stderr: 'Worktree-Policy: existing-only — direct worktree mutation refused; task exceptions require allocate-task-worktree.mjs with a run-owned authorization and exclusive intent. Removal is not authorized.\n' };
+      }
+      const branches = [input, ...(Array.isArray(input.tasks) ? input.tasks : [])];
+      if (branches.some((entry) => entry && Object.hasOwn(entry, 'isolation'))) {
+        return { code: 2, stdout: '', stderr: 'Worktree-Policy: existing-only — isolation is forbidden before dispatch; omit isolation and use retained worktrees only.\n' };
+      }
+    }
+  }
   if (toolName !== 'Bash' && !MUTATING_TOOLS.has(toolName)) return PASS;
   if (env.UKIT_HARNESS && env.UKIT_HARNESS !== 'claude-code') return PASS;
   const projectRoot = env.CLAUDE_PROJECT_DIR || ctx.projectRoot || process.cwd();

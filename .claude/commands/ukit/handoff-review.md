@@ -24,8 +24,8 @@ The human is not watching.
 loop (Step 3). Escalate only for a blocker outside the repo, or a task still failing after
 both fix rounds, and even then finish everything else first.
 
-Never pause mid-review to ask for `/compact`. Reviewer agents return ≤6 lines and write the
-full verdict to disk; a compaction request belongs at the end of the command, never inside it.
+Never pause mid-review to ask for `/compact`. Reviewer agents return bounded verdict blocks
+for the orchestrator to persist with `Edit`; a compaction request belongs at the end, never inside.
 
 Maintain `docs/AI_HANDOFF/RUN.md` (`Command: handoff-review`, `Phase:`, `Cursor:`, `Next:`)
 after every step. If it already exists with `Phase:` not `done`, this is a **continuation**:
@@ -55,7 +55,7 @@ Classify by what the diff can show. An empty diff is NOT automatically "implemen
 
 **Batch the review set — mandatory.** Read `handoff.maxParallelAgents` from `.ukit/storage/config.json`. If more `pending_review` tasks exist than that, split into consecutive batches of at most that many; finish one batch's verdicts (2a–2d, appended to each task file) before starting the next. The cap counts child workers of ONE batch/review set, summed across roles (implementers and reviewers together); the main session is outside it, and it is not a session-wide limit. It is prompt-level guidance: no hook counts children, and the host's own concurrency limit is separate.
 
-**Spawn the review panel — MANDATORY, do this before anything else:** read `modelRoles['review-panel']` from `.ukit/storage/config.json` → `modelRoles` (default `['smart','code','lite']`; omp tier aliases `@smol`/`@default`/`@slow`). For each `pending_review` task in the batch, call the Agent tool **once per panel entry** (in parallel, bounded by `handoff.maxParallelAgents`), each with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`, likewise invoked once per panel entry per task) — each member bound to its panel tier and setting `PANEL_MEMBER: <tier>` in its verdict. Reviewer agents only read the diff and append a verdict to their own task file — no worktree, no shared write target — so running them in parallel carries none of Phase 3's file-conflict risk. Do NOT review the diff yourself in the current session — this step is contracted to the panel tiers and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees. Pass each agent: the task file path, the executor's report, and the diff.
+**Spawn the review panel — MANDATORY, do this before anything else:** read `modelRoles['review-panel']` from `.ukit/storage/config.json` → `modelRoles` (default `['smart','code','lite']`; omp tier aliases `@smol`/`@default`/`@slow`). For each `pending_review` task in the batch, call the Agent tool **once per panel entry** (in parallel, bounded by `handoff.maxParallelAgents`), each with `subagent_type: "code-reviewer"` (omp: the `task` tool with `agent: "code-reviewer"`, likewise invoked once per panel entry per task) — each member bound to its panel tier and setting `PANEL_MEMBER: <tier>` in its verdict. Reviewers return the complete verdict block (≤30 lines), without shell writes; the orchestrator appends it with `Edit` to the task file, preserving prior rounds, before aggregation or status updates. No reviewer writes INDEX or task files; serial persistence avoids shared-write races. Do NOT review the diff yourself in the current session — this step is contracted to the panel tiers and MUST differ from the executor's model, which only the spawned agent's frontmatter model guarantees. Pass each agent: the task file path, the executor's report, and the diff.
 
 Degenerate panel: if `modelRoles['review-panel']` is empty or has one entry, spawn a single reviewer and require `PANEL_MEMBER: solo` in its verdict.
 
@@ -65,10 +65,10 @@ Degenerate panel: if `modelRoles['review-panel']` is empty or has one entry, spa
 tasks:
   - agent: "code-reviewer"
     name: "TASK-001-smart"
-    task: "Review docs/AI_HANDOFF/tasks/TASK-001.md per /ukit:handoff-review Step 2a-2d. PANEL_MEMBER: smart. Return at most 6 lines."
+    task: "Review docs/AI_HANDOFF/tasks/TASK-001.md per /ukit:handoff-review Step 2a-2d. PANEL_MEMBER: smart. Return the complete bounded verdict block; no file writes."
   - agent: "code-reviewer"
     name: "TASK-001-code"
-    task: "Review docs/AI_HANDOFF/tasks/TASK-001.md per /ukit:handoff-review Step 2a-2d. PANEL_MEMBER: code. Return at most 6 lines."
+    task: "Review docs/AI_HANDOFF/tasks/TASK-001.md per /ukit:handoff-review Step 2a-2d. PANEL_MEMBER: code. Return the complete bounded verdict block; no file writes."
 ```
 
 Never add fields ordinary dispatch does not support: `sourceSession` and a per-task `model` are not supported there — omp 18.12.5 batch validation rejects them deterministically (confirmed in the installed binary's validator; not advertised as a live-probe pass) — and model binding comes from agent frontmatter via `modelRoles`, never from a task field. There is no seance workaround for reviewer dispatch. A deterministic validation rejection is never retried with identical args. A retry is allowed only after a relevant argument changes — `agent`, or the `tasks[]` entry's unsupported-field set (removing `sourceSession`/`model`). Prompt reword, `read`, and `status` text are NOT relevant changes: they never make a retry legitimate and never reset the failure budget, which stays the existing `maxAttemptsPerFailure: 2`. When that budget is spent, preserve across resume — in the task's `## Discussion` or the `RUN.md` cursor — a compact normalized error (prose stripped) plus the relevant key fingerprint and the attempt count, mark that task's verification `NOT_RUN` (never `PASS` — unverified work is not verified), and continue with independent tasks. Host pre-hook rejection behavior is unknown: never assume a hook will or will not catch the same call.
@@ -118,6 +118,10 @@ EXECUTOR_MODEL: <from Executor Report>
 REVIEW_KIND: product | integration-evidence | status-only
 PANEL_MEMBER: <panel tier | solo | ->
 VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A
+  command: <exact command, or ->
+  result: <actual pass/fail counts or NOT_RUN/N/A with reason>
+TEST_PLAN_COVERAGE: all-followed | partial — <gaps> | missing — <gaps>
+NOTES: <acceptance limitations, or none>
 FINDINGS:
   critical: <file:line — what fails> | none
   important: <file:line — risk> | none
@@ -127,7 +131,7 @@ NEXT_STATUS_FOR_INDEX: approved | approved_minor | changes_requested | critical_
 
 `VERDICT:` uses the aggregator's canonical hyphen vocabulary — underscore spellings (`changes_requested`, `critical_block`, `approved_with_minor`) parse to the same verdicts, so a blocking reviewer is never dropped as unparsed. `NOT_RUN` = the required re-run never executed in your session; `FAIL` = it executed and failed; either blocks approval. `N/A` is legitimate only when this review has no executable required checks (`command: -` or none) — an `N/A` beside a declared executable `command:` counts as `NOT_RUN`. `REVIEW_KIND` comes from the Step 1 classification; it scopes only the implementation-TDD evidence (new tests + RED_OUTPUT) — required executable checks and the task's original acceptance criteria are never waived, and approving an evidence review never marks product acceptance met.
 
-Then return to the orchestrator **at most 6 lines** — the full verdict is already on disk:
+Return this routing header followed by the complete verdict block above; the orchestrator persists the block with `Edit` before reading it back and advancing 2e:
 ```
 TASK: TASK-xxx
 VERDICT: approved | approved_minor | changes_requested | critical_block
@@ -136,11 +140,11 @@ VERIFICATION_RERUN: PASS | FAIL | NOT_RUN | N/A (+ one-line reason)
 BLOCKING: <one line per critical/important finding, or "none">
 ```
 The return `VERDICT:` carries the NEXT_STATUS_FOR_INDEX vocabulary; the on-disk block's `VERDICT:` field uses the canonical hyphen vocabulary above.
-Do not paste the diff, the findings prose, or verification logs back into the orchestrator.
+Return actionable findings inside the bounded block, not the diff or raw verification logs.
 
 ### 2e — Aggregate the panel + lead bucketing
 
-Once every panel member for a task has appended its `## Reviewer Verdict`, run:
+Once the orchestrator has serially appended and read back every panel member's returned `## Reviewer Verdict`, run:
 
 ```bash
 node .claude/ukit/index/review-panel-aggregate.mjs docs/AI_HANDOFF/tasks/TASK-xxx.md
@@ -165,8 +169,8 @@ parseable blocks fail closed to `changes_requested`.
 
 Then the **lead member** (first entry in `modelRoles['review-panel']` = the judgment
 tier) applies the lead-judgment buckets to every finding — **Act on** / **Consider** /
-**Noted** / **Dismissed** — and appends a `## Panel Consensus` block to the task file
-carrying the Agreement Map and the bucketed findings. `Act on` findings feed Step 3's
+**Noted** / **Dismissed** — and returns a `## Panel Consensus` block carrying the
+Agreement Map and bucketed findings; the orchestrator appends it with `Edit` to the task file. `Act on` findings feed Step 3's
 auto-fix loop; `Consider`/`Noted`/`Dismissed` are advisory. A high-signal finding must
 not be bucketed below `Consider` without a stated reason.
 

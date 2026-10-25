@@ -270,21 +270,41 @@ describe('BUG-C23-08 stall-breaker streak erased by dedupe write', () => {
       JSON.stringify({ handoff: { fullstack: { stopGateEnabled: true, stopGateMaxStalledBlocks: 3 } } }),
     );
     const statePath = path.join(root, '.ukit', 'storage', 'cache', 'stop-coordinator', 'state.json');
+    const stalledReleases = [];
     for (let i = 0; i < 6; i += 1) {
       // `now` advances past the dedupe window so every invocation writes state —
       // the clobber path this bug lives on.
-      await runStopCoordinator({
+      const { merged } = await runStopCoordinator({
         projectRoot: root,
         payload: { hook_event_name: 'Stop', session_id: `s-${i}` },
         rawInput: '{}',
         now: 1_000_000 + i * 60_000,
       });
+      if (typeof merged?.systemMessage === 'string' && /stalled/.test(merged.systemMessage)) {
+        stalledReleases.push(i);
+      }
       const state = JSON.parse(fs.readFileSync(statePath, 'utf8'));
-      expect(state.handoff?.count ?? 0).toBeGreaterThanOrEqual(Math.min(i + 1, 6));
+      // FS-05: the cap release (count > 3) marks RUN.md `Paused: yes`; from the next
+      // invocation on, the paused advisory short-circuits before the bump, so the
+      // streak HOLDS at cap+1 instead of climbing further. The C23-08 property is
+      // that the dedupe write never ERASES or RESETS the streak: it only grows to
+      // the cap and stays, with the signature slot surviving every dedupe write.
+      expect(state.handoff?.count ?? 0).toBeGreaterThanOrEqual(Math.min(i + 1, 4));
+      expect(String(state.handoff?.signature || '')).toContain('implement');
     }
+    // The liveness release did fire, exactly at the cap.
+    expect(stalledReleases).toEqual([3]);
+    // After the release the streak holds at cap+1 (4), not 3 and not climbing further.
+    expect(JSON.parse(fs.readFileSync(statePath, 'utf8')).handoff?.count).toBe(4);
+    // FS-05: the release persisted the durable unfinished marker; Phase is untouched.
+    const runMd = fs.readFileSync(path.join(root, 'docs', 'AI_HANDOFF', 'RUN.md'), 'utf8');
+    expect(runMd).toMatch(/^Paused: yes$/m);
+    expect(runMd).toMatch(/^Phase: implement$/m);
+    // A later evaluation of the paused run releases with an advisory — stop allowed,
+    // nothing resumed, nothing reported as completed.
     const release = await evaluateHandoffCursor({ projectRoot: root, now: 2_000_000 });
     expect(release.kind).toBe('advisory');
-    expect(release.systemMessage).toMatch(/stalled|released/i);
+    expect(release.systemMessage).toMatch(/stalled|released|PAUSED/i);
   });
 });
 
