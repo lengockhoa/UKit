@@ -588,10 +588,10 @@ export async function withAsyncLock(filePath, { signal, deadlineMs = LOCK_MAX_SL
   // Abort between acquire and the critical section releases the owned lock through
   // the normal finally path and reports 'aborted' instead of running fn after the
   // caller was cancelled.
-  if (signal?.aborted) {
-    return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
-  }
   try {
+    if (signal?.aborted) {
+      return { ok: false, reason: 'aborted', waitedMs: Date.now() - startedAt };
+    }
     return { ok: true, value: await fn() };
   } finally {
     // `owned` is only true when the mkdir AND the owner stamp both succeeded, so a

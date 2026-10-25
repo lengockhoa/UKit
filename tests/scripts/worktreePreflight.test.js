@@ -12,7 +12,13 @@ import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const preflight = path.join(repoRoot, 'scripts/dev/worktree-preflight.mjs');
-const git = (args, cwd = repoRoot) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+const git = (args, cwd = fixtureRepo) => spawnSync('git', args, { cwd, encoding: 'utf8' });
+const realCommonDir = (root) => {
+  const result = git(['rev-parse', '--git-common-dir'], root);
+  if (result.status !== 0) throw new Error(`cannot identify fixture common-dir: ${result.stderr}`);
+  return fs.realpathSync(path.resolve(root, result.stdout.trim()));
+};
+const sourceWorktrees = () => git(['worktree', 'list', '--porcelain'], repoRoot).stdout;
 const run = (root, extra = []) =>
   spawnSync(process.execPath, [preflight, '--root', root, '--json', ...extra], { encoding: 'utf8', timeout: 90_000 });
 
@@ -23,23 +29,71 @@ const visibleDelta = (before, after) => {
   return after.split('\n').filter((l) => l && !seen.has(l)).map((l) => l.slice(3)).sort();
 };
 const SCAFFOLDS = ['docs/AI_HANDOFF/PLAN.md', 'docs/AI_HANDOFF/SPEC.md'];
+const MANAGED_DOCS = ['docs/AI_HANDOFF/RULES.md', 'docs/AI_HANDOFF/queued/README.md'];
 
 let sandbox;
+let fixtureRepo;
+let fixtureCommonDir;
+let originalWorktrees;
 let wt;
+const createdWorktrees = new Set();
+
+function addFixtureWorktree(root) {
+  expect(path.dirname(root)).toBe(sandbox);
+  expect(realCommonDir(fixtureRepo)).toBe(fixtureCommonDir);
+  // Track the allocation before Git runs, including a partially failed add.
+  createdWorktrees.add(root);
+  const added = git(['worktree', 'add', '--detach', root, 'HEAD']);
+  if (added.status !== 0) throw new Error(`git worktree add failed: ${added.stderr}`);
+  expect(realCommonDir(root)).toBe(fixtureCommonDir);
+  console.log(`[worktree-preflight fixture] created ${root}; common-dir ${fixtureCommonDir}`);
+  fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(root, 'node_modules'));
+}
 
 beforeAll(() => {
+  originalWorktrees = sourceWorktrees();
   sandbox = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-wt-preflight-'));
+  fixtureRepo = path.join(sandbox, 'repo');
+  fs.mkdirSync(fixtureRepo);
+  // Export tracked HEAD bytes, not the real repo's metadata, retained trees or owner delta.
+  // Binary tar must not pass through a UTF-8 string.
+  const tar = spawnSync('git', ['archive', 'HEAD'], { cwd: repoRoot, maxBuffer: 64 * 1024 * 1024 });
+  expect(tar.status).toBe(0);
+  const extracted = spawnSync('tar', ['-xf', '-', '-C', fixtureRepo], { input: tar.stdout });
+  expect(extracted.status).toBe(0);
+  expect(git(['init'], fixtureRepo).status).toBe(0);
+  fixtureCommonDir = realCommonDir(fixtureRepo);
+  expect(fixtureCommonDir).toBe(path.join(fixtureRepo, '.git'));
+  expect(fixtureCommonDir).not.toBe(realCommonDir(repoRoot));
+  // The export contains tracked files only; retain even tracked-but-ignored render outputs.
+  expect(git(['add', '--force', '.']).status).toBe(0);
+  expect(git(['-c', 'user.name=UKit Test', '-c', 'user.email=test@example.invalid', '-c', 'core.hooksPath=/dev/null', 'commit', '-m', 'fixture']).status).toBe(0);
   wt = path.join(sandbox, 'wt');
-  const added = git(['worktree', 'add', '--detach', wt, 'HEAD']);
-  if (added.status !== 0) throw new Error(`git worktree add failed: ${added.stderr}`);
-  // Dependencies are not part of this contract — link the repo's so `bin/ukit` can load.
-  fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(wt, 'node_modules'));
-});
+  addFixtureWorktree(wt);
+}, 30_000);
 
 afterAll(() => {
-  git(['worktree', 'remove', '--force', wt]);
-  git(['worktree', 'remove', '--force', path.join(sandbox, 'wt-scaffolds')]);
-  fs.rmSync(sandbox, { recursive: true, force: true });
+  if (!fixtureCommonDir) return; // Failed setup must never fall back to the real repository.
+  expect(fs.realpathSync(sandbox)).toBe(sandbox);
+  expect(realCommonDir(fixtureRepo)).toBe(fixtureCommonDir);
+  expect(fixtureCommonDir).toBe(path.join(sandbox, 'repo', '.git'));
+  for (const root of createdWorktrees) {
+    expect(path.dirname(root)).toBe(sandbox);
+    if (!fs.existsSync(root)) continue;
+    expect(fs.lstatSync(root).isSymbolicLink()).toBe(false);
+    expect(realCommonDir(root)).toBe(fixtureCommonDir);
+    const removed = git(['worktree', 'remove', '--force', root]);
+    expect(removed.status, removed.stderr).toBe(0);
+    expect(fs.existsSync(root)).toBe(false);
+  }
+  expect(git(['worktree', 'prune']).status).toBe(0); // Only the independent fixture common-dir.
+  const registrations = git(['worktree', 'list', '--porcelain']);
+  expect(registrations.status).toBe(0);
+  expect(registrations.stdout.match(/^worktree /gm)).toHaveLength(1);
+  expect(sourceWorktrees()).toBe(originalWorktrees);
+  fs.rmSync(sandbox, { recursive: true });
+  expect(fs.existsSync(sandbox)).toBe(false);
+  console.log(`[worktree-preflight fixture] cleaned sandbox ${sandbox}; source registrations unchanged`);
 });
 
 describe('worktree-preflight', () => {
@@ -57,7 +111,11 @@ describe('worktree-preflight', () => {
     expect(fs.existsSync(path.join(wt, '.claude/settings.json'))).toBe(false);
   });
 
-  it('bootstraps the worktree, reports only missing handoff scaffolds as visible writes, and never touches HOME', () => {
+  it('bootstraps the worktree, reports only missing seeds and managed sidecars as visible writes, and never touches HOME', () => {
+    const originals = new Map(MANAGED_DOCS.map((rel) => [rel, fs.readFileSync(path.join(wt, rel))]));
+    const expectedSidecars = MANAGED_DOCS.filter((rel) => !originals.get(rel).equals(
+      fs.readFileSync(path.join(wt, 'template_project', rel)),
+    )).map((rel) => `${rel}.ukit-new`);
     const before = git(VISIBLE_STATUS, wt).stdout;
     const res = run(wt);
     expect(res.status, res.stderr).toBe(0);
@@ -66,19 +124,19 @@ describe('worktree-preflight', () => {
     for (const rel of ['.claude/settings.json', '.claude/ukit/runtime/execution-ledger.mjs', '.ukit/storage/config.json', 'CLAUDE.md']) {
       expect(fs.existsSync(path.join(wt, rel)), rel).toBe(true);
     }
-    // Only gitignored paths were written, except template-owned scaffolds that this checkout's HEAD
-    // does not track (docs/AI_HANDOFF/PLAN.md, SPEC.md — `docs-ai-handoff`, mergeStrategy skip, are
-    // created when missing; handoff-clear restores them to template, never deletes them). Every such
-    // visible write must be reported truthfully by the preflight and be template-owned: nothing else.
+    // Missing skip-seeds and sidecars for differing, unrecorded managed docs are the only
+    // expected visible writes. Never normalize owner docs merely to make bootstrap look clean.
     const newVisible = visibleDelta(before, git(VISIBLE_STATUS, wt).stdout);
     expect(out.visibleWrites.slice().sort()).toEqual(newVisible);
     const missingScaffolds = SCAFFOLDS.filter((rel) => git(['ls-files', '--error-unmatch', '--', rel], wt).status !== 0);
-    expect(newVisible).toEqual(missingScaffolds.slice().sort());
+    expect(newVisible).toEqual([...missingScaffolds, ...expectedSidecars].sort());
     for (const rel of newVisible) {
-      expect(fs.readFileSync(path.join(wt, rel), 'utf8')).toBe(
-        fs.readFileSync(path.join(wt, 'template_project', rel), 'utf8'),
+      const templateRel = rel.endsWith('.ukit-new') ? rel.slice(0, -'.ukit-new'.length) : rel;
+      expect(fs.readFileSync(path.join(wt, rel))).toEqual(
+        fs.readFileSync(path.join(wt, 'template_project', templateRel)),
       );
     }
+    for (const [rel, original] of originals) expect(fs.readFileSync(path.join(wt, rel))).toEqual(original);
     if (newVisible.length > 0) expect(out.warnings.join('\n')).toMatch(/non-ignored file\(s\) missing from this checkout/);
     // install's user-level writes were redirected inside the worktree, not the real HOME.
     expect(out.home.startsWith(wt)).toBe(true);
@@ -140,15 +198,20 @@ describe('worktree-preflight', () => {
 describe('worktree-preflight — tracked handoff scaffolds', () => {
   // Regression: the 3.4.47 cycle close removed PLAN.md/SPEC.md from HEAD, so the bootstrap's
   // "only ignored files" contract broke for a reason unrelated to the preflight. With the scaffolds
-  // tracked the bootstrap must write nothing visible, and report nothing.
-  it('bootstrap writes no visible file and reports no visibleWrites when the scaffolds are tracked', () => {
+  // tracked and managed docs template-aligned, bootstrap must write nothing visible.
+  it('reports no visibleWrites with tracked scaffolds and template-aligned managed docs', () => {
     const wt2 = path.join(sandbox, 'wt-scaffolds');
-    expect(git(['worktree', 'add', '--detach', wt2, 'HEAD']).status).toBe(0);
-    fs.symlinkSync(path.join(repoRoot, 'node_modules'), path.join(wt2, 'node_modules'));
+    addFixtureWorktree(wt2);
     for (const rel of SCAFFOLDS) {
       if (fs.existsSync(path.join(wt2, rel))) continue;
       fs.copyFileSync(path.join(repoRoot, 'template_project', rel), path.join(wt2, rel));
       expect(git(['add', '--', rel], wt2).status).toBe(0); // index of the throwaway worktree only
+    }
+    // This case tests a template-aligned baseline, not preservation of legacy managed docs.
+    // Prepare only the disposable fixture; the preservation case above keeps HEAD bytes intact.
+    for (const rel of MANAGED_DOCS) {
+      fs.copyFileSync(path.join(wt2, 'template_project', rel), path.join(wt2, rel));
+      expect(git(['add', '--', rel], wt2).status).toBe(0);
     }
     const before = git(VISIBLE_STATUS, wt2).stdout;
     const res = run(wt2);

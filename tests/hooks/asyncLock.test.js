@@ -235,6 +235,34 @@ describe('async-lock withAsyncLock (TASK-028)', () => {
     await expect(fs.access(`${target}.lock`)).rejects.toThrow();
   });
 
+  it('releases its stamped lock when aborted immediately before the callback', async () => {
+    const { withAsyncLock } = await loadLockModule();
+    const target = path.join(tmpDir, 'abort-after-stamp.json');
+    const lockPath = `${target}.lock`;
+    const controller = new AbortController();
+    const realWriteFile = fs.writeFile;
+    const writeSpy = vi.spyOn(fs, 'writeFile').mockImplementation(async (filePath, ...args) => {
+      const result = await realWriteFile(filePath, ...args);
+      if (String(filePath) === path.join(lockPath, 'owner')) controller.abort();
+      return result;
+    });
+    let mutationRan = false;
+    let outcome;
+    try {
+      outcome = await withAsyncLock(target, { signal: controller.signal, deadlineMs: 1000 }, async () => {
+        mutationRan = true;
+      });
+    } finally {
+      writeSpy.mockRestore();
+    }
+
+    expect(outcome).toMatchObject({ ok: false, reason: 'aborted' });
+    expect(mutationRan).toBe(false);
+    await expect(fs.access(lockPath)).rejects.toThrow();
+    const next = await withAsyncLock(target, { deadlineMs: 0 }, async () => 'next-owner');
+    expect(next).toEqual({ ok: true, value: 'next-owner' });
+  });
+
   it('serializes 16 contenders so exactly one owner holds the lock at a time', async () => {
     const { withAsyncLock } = await loadLockModule();
     const target = path.join(tmpDir, 'contended.json');

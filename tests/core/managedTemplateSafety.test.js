@@ -92,6 +92,39 @@ describe('managed_template diff: only a confirmed absence may create', () => {
   });
 });
 
+describe('managed_template queued README bootstrap', () => {
+  it('preserves a legacy README and writes the exact shipped template to a recorded sidecar', async () => {
+    const target = path.join(tmpDir, 'docs', 'AI_HANDOFF', 'queued', 'README.md');
+    const template = await fs.readFile(new URL('../../template_project/docs/AI_HANDOFF/queued/README.md', import.meta.url));
+    const owner = Buffer.from('# Owner queue\r\nKeep this legacy admission policy.\r\n');
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, owner);
+
+    const diff = await diffInstallPlan({ entries: [managedEntry({ targetPath: target, renderedContent: template })] });
+    expect(diff[0].action).toBe('sidecar');
+    const applied = await applyDiffResults(diff, { projectRoot: tmpDir });
+
+    expect(await fs.readFile(target)).toEqual(owner);
+    expect(await fs.readFile(`${target}.ukit-new`)).toEqual(template);
+    expect(applied.sidecarHashes).toEqual({ [`${target}.ukit-new`]: sha(template) });
+  });
+
+  it('writes nothing when the queued README already matches the template without install metadata', async () => {
+    const target = path.join(tmpDir, 'docs', 'AI_HANDOFF', 'queued', 'README.md');
+    const template = await fs.readFile(new URL('../../template_project/docs/AI_HANDOFF/queued/README.md', import.meta.url));
+    await fs.mkdir(path.dirname(target), { recursive: true });
+    await fs.writeFile(target, template);
+
+    const diff = await diffInstallPlan({ entries: [managedEntry({ targetPath: target, renderedContent: template })] });
+    expect(diff[0].action).toBe('unchanged');
+    const applied = await applyDiffResults(diff, { projectRoot: tmpDir });
+
+    expect(applied.writes).toEqual([]);
+    expect(await fs.readFile(target)).toEqual(template);
+    await expect(fs.lstat(`${target}.ukit-new`)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+});
+
 describe('managed_template apply: sidecar provenance', () => {
   const sidecarEntry = (overrides = {}) => managedEntry({
     action: 'sidecar',
