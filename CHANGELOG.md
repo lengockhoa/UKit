@@ -2,6 +2,15 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.71 - 2026-10-28
+
+**F-7 intent scope, release-freeze coordination and Claude Code operation-receipt exit proof; no native-host certification.**
+
+- Classification (F-7): an inspection verb followed by an interrogative object ("review how the publish and deploy flow works", "explain why update failed") no longer lets its coordinated fragments become orders. The collapse ends at `then` or any coordinator followed by an action verb, so real orders after the question (including bare-verb, Vietnamese and adverb-interposed forms) keep their kind. Independent review probed ~490 prompt pairs against 3.4.70 with no remaining executable-to-READ_ONLY regression except intended compound-noun cases.
+- Self-improve: while `verify-release` owns a candidate fingerprint it writes a freeze marker under `.ukit/storage/`; `codeProposals` records proposals in `.ukit/storage/cache/deferred-auto-tasks.json` instead of writing `AUTO-*.md`, and writes them on the next pass after thaw. Dead-owner or expired markers are ignored; nothing is dropped.
+- Completion evidence: a clean Claude Code `PostToolUse` Bash result (`interrupted: false`, no background launch, no return-code interpretation) is the host's proof of exit 0 for git/npm operation receipts, which previously stayed `exitStatusUnproven` forever. Pipelines, interrupted results, failures and other hosts (omp, unknown) remain fail-closed.
+- Verification: full `yarn test` 698 files / 11,371 passed / 3 skipped, exit 0. Artifact unpacked-size budget raised 11,190,000 -> 11,200,000 for the new release-freeze helper (owner confirmation requested). Not addressed: wrapper test-exit masking audit, registry-consumer `operation-verification` correlation, stale-obligation reconciliation, P2 items; no live OMP/Claude host capture.
+
 ## 3.4.70 - 2026-10-26
 
 **Task-owned completion evidence and bounded reminder recovery; no native-host certification.**

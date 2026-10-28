@@ -23,10 +23,12 @@
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { activeFreeze } from '../../scripts/release/freeze.mjs';
 
 const TASKS_DIR_REL = path.join('docs', 'AI_HANDOFF', 'tasks');
 const ARCHIVE_DIR_REL = path.join('docs', 'AI_HANDOFF', 'archive');
 const ARTIFACT_REL = path.join('.ukit', 'storage', 'cache', 'failure-patterns.json');
+const DEFERRED_REL = path.join('.ukit', 'storage', 'cache', 'deferred-auto-tasks.json');
 const PLAN_REL = 'docs/plans/SELF_IMPROVE_CODE_LANE.md';
 const SIGNATURE_FIELD_RE = /signature["']?\s*:\s*(?:`([^`\n]*)`|"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)')/gi;
 const MIN_SESSIONS = 2;
@@ -294,6 +296,8 @@ export async function proposeCodeFixTasks(projectRoot, {
     const known = await scanHandoffDirs(projectRoot);
     let seq = known.maxSeq;
     let emitted = 0;
+    const frozen = dryRun ? null : activeFreeze(projectRoot);
+    const deferred = [];
 
     for (const pattern of patterns) {
       const signature = typeof pattern?.signature === 'string' ? pattern.signature : null;
@@ -344,6 +348,20 @@ export async function proposeCodeFixTasks(projectRoot, {
 
       if (dryRun) continue;
 
+      // A release verifier owns the candidate bytes: writing a task now would invalidate its fingerprint.
+      // Record the proposal (never drop it); the next pass after thaw regenerates it from the same pattern.
+      if (frozen) {
+        entry.status = 'skipped';
+        entry.reason = 'release-frozen';
+        entry.taskFile = null;
+        result.created -= 1;
+        emitted -= 1;
+        seq -= 1;
+        known.signatures.delete(signature);
+        deferred.push({ signature, fixClass: fixClass.id, targets, deferredAt: result.generatedAt, frozenBy: frozen.pid });
+        continue;
+      }
+
       try {
         await fs.mkdir(path.join(projectRoot, TASKS_DIR_REL), { recursive: true });
         await fs.writeFile(
@@ -359,6 +377,14 @@ export async function proposeCodeFixTasks(projectRoot, {
         result.created -= 1;
         emitted -= 1;
       }
+    }
+    if (deferred.length) {
+      result.deferred = deferred.length;
+      try {
+        const file = path.join(projectRoot, DEFERRED_REL);
+        await fs.mkdir(path.dirname(file), { recursive: true });
+        await fs.writeFile(file, `${JSON.stringify({ deferred }, null, 2)}\n`);
+      } catch { /* result.deferred still reports them */ }
     }
   } catch (err) {
     result.error = err?.message ?? String(err);

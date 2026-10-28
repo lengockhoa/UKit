@@ -809,6 +809,16 @@ function maskedVerificationStage(command, depth = 0) {
 // Announce through the in-proc hook emitter only (never fd 1 from library callers).
 // Host launch acknowledgement of a backgrounded Bash call (Claude Code: structured
 // `backgroundTaskId`, or the fixed "running in background" text). Structured field first.
+// Claude Code reports a non-zero Bash exit as PostToolUseFailure and never attaches an exit code to a
+// successful result, so its clean PostToolUse (a real `interrupted: false` result, no background launch, no
+// return-code interpretation such as grep's "No matches found") is the host's proof of exit 0. Any other
+// host, or a response without that exact shape, keeps the fail-closed rule.
+function hostProvesCleanBashExit(harness, payload, response) {
+  return harness === 'claude-code' && payload?.hook_event_name === 'PostToolUse'
+    && response && typeof response === 'object' && !Array.isArray(response)
+    && response.interrupted === false && !response.backgroundTaskId && !response.returnCodeInterpretation;
+}
+
 function isBackgroundLaunchAck(response) {
   if (response && typeof response === 'object' && !Array.isArray(response)) {
     if (typeof response.backgroundTaskId === 'string' && response.backgroundTaskId) return true;
@@ -3275,8 +3285,9 @@ export async function recordExecutionReceipt({
     Object.assign(receipt, bgCompletion);
   } else if (operationReceipt) {
     Object.assign(receipt, operationReceipt);
-    // An absent native exit is not successful execution, even when no error flag was supplied.
-    if (toolName === 'Bash' && exitCode === null) {
+    // An absent native exit is not successful execution, even when no error flag was supplied —
+    // except where the host's own contract carries the proof (see hostProvesCleanBashExit).
+    if (toolName === 'Bash' && exitCode === null && !hostProvesCleanBashExit(harness, payload, toolResponse)) {
       receipt.exitStatusUnproven = true;
       receipt.success = false;
     }

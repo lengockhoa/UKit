@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
+import { engageFreeze } from './freeze.mjs';
 
 const rootDir = process.cwd();
 const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
@@ -129,6 +130,8 @@ const candidate = candidateFingerprint(rootDir);
 const run = { pid: process.pid, candidate, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null };
 const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
 persistRun();
+const thaw = engageFreeze(rootDir, { candidate });
+process.on('exit', thaw);
 console.log(`[release:verify] Candidate ${candidate}; run evidence ${runDirectory}`);
 process.on('exit', (code) => {
   run.exitCode = code;

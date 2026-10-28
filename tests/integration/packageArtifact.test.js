@@ -733,7 +733,7 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   no runtime state, tests, transcripts or cache packed. Keep the packed ceiling unchanged;
     //   allow ~26 KB unpacked headroom for final release metadata.
     // Same owner decision: measured 11,176,873 unpacked; preserve all safety/runtime/docs.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_190_000);
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_200_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
