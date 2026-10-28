@@ -1,0 +1,160 @@
+UKit 3.4.70 — ROUND4 FINAL INDEPENDENT REVIEW
+
+Bạn là INDEPENDENT REVIEWER. READ_ONLY đối với canonical UKit.
+
+Đây là review candidate, KHÔNG phải yêu cầu sửa code, chạy release hay npm publish.
+
+1. Candidate binding
+
+Review packet:
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-intent-review-2Udg34
+
+Expected fingerprint:
+8c68733917c3d37362108d99c7ce4c33556f34ec1af2e388e0cdedd1d34592f0
+
+Expected SHA256SUMS manifest hash:
+c60a125a981575a9203229e8b261ed829b58243c80beb3aa8ba81478ed92ffc2
+
+Tự xác minh packet integrity, candidate fingerprint, modes, changed-file inventory, protected baseline và canonical source không drift.
+
+Nếu STALE: dừng ngay.
+
+2. Independence
+
+* Session mới, không dùng lại session implementer.
+* Underlying model phải khác implementer gpt-6.1-sol.
+* Xác minh model provenance bằng runtime/transcript metadata đáng tin cậy.
+* Không coi alias unic-sonnet, unic-opus hoặc /model là bằng chứng đầy đủ.
+* Nếu không thể chứng minh independence, báo UNPROVEN; không tự cấp APPROVED.
+
+3. Phase A — Intent, routing và Stop safety
+
+Đánh giá độc lập, không chỉ chạy lại tests có sẵn.
+
+Các lỗi P0 từng được phát hiện:
+
+A. Descriptive text bị nâng thành owner command:
+
+* The doc says: run npm publish, then git push.
+* Review docs với section Steps: 1. npm publish.
+* Checklist review có Exact final-fix owner prompt....
+* Review topic Release progress và worker snapshots.
+* Exact owner implementation prompt chứa Exact positive reproductions: với các lệnh publish được trích dẫn.
+* Descriptive section kéo dài qua blank lines.
+
+B. Vietnamese false negatives:
+
+* Sử dụng npm publish để phát hành bản 3.4.70.
+* Phát hành bằng npm publish.
+* Phát hành bản 3.4.70 lên npm.
+* Đưa bản 3.4.70 lên npm nhé.
+
+C. Unicode negation:
+
+* dùng là use.
+* đừng là prohibition.
+* su dung và dung không dấu phải được xử lý theo policy đã định, không vô tình mở quyền publish.
+
+D. Live Stop:
+
+* Session reviewer READ_ONLY từng bị gắn CODE_IMPLEMENTATION.
+* Session implementer sửa classifier từng bị gắn MIXED và đòi operation-verification/release-publication từ examples.
+* Scratch native PASS không tự chứng minh persisted live contract đã được phục hồi.
+
+Yêu cầu kiểm tra:
+
+1. Shared classifier → resolver → native router → persisted contract → execution ledger → actual Stop.
+2. Fresh-session và same-session task transitions.
+3. Review-only prompt thực sự không phát sinh write, Git hoặc publication obligations.
+4. Owner execution command thực sự vẫn phát sinh đúng obligations.
+5. Implementation thật vẫn yêu cầu write + verification.
+6. Publication intent không đồng nghĩa với authorization.
+7. Prohibition, stale/foreign receipts và no-progress Stop vẫn fail-closed.
+8. Không fake receipts, không tự reset ledger.
+9. Tìm ít nhất một số biến thể adversarial mới để kiểm tra khả năng tổng quát, tránh chỉ PASS các exact fixtures.
+
+Nếu có P0 blocker, trả CHANGES_REQUIRED và dừng Phase B.
+
+4. Phase A — Artifact
+
+Candidate mới nhất:
+
+* Packed: 3,465,930 B / budget 3,470,000 B.
+* Unpacked: 11,189,957 B / budget 11,190,000 B.
+* Unpacked headroom: chỉ 43 B.
+* Inventory: 743 entries.
+
+Kiểm tra:
+
+* Artifact gate trên chính candidate bytes.
+* Comment-only reduction có executable AST parity thật.
+* Required runtime, helpers, dependencies và adapters không bị bỏ.
+* Không thay đổi package exclusions hoặc budget.
+* Không có generated artifacts không mong muốn.
+* Version, CHANGELOG và payload đã freeze.
+* 4 mirror-only generated runtime files được bảo toàn; phân biệt 0 drift với --check exit 1.
+* Không có bước bắt buộc nào trước npm publish làm unpacked vượt budget.
+
+Nếu artifact không còn đủ headroom sau một bước bắt buộc, báo blocker; không tự tăng budget.
+
+5. Phase B — Release verifier safety
+
+Chỉ chạy khi Phase A không còn blocker.
+
+Review:
+
+* Deadline false-PASS: deadline fired phải cho effective FAIL dù native process exit 0.
+* Candidate mutation/fingerprint binding.
+* Progress snapshots và worker lifecycle.
+* Windows/macOS/Linux compatibility và termination behavior.
+* Mandatory verification coverage.
+* Receipt/ledger ownership và preservation.
+* Core600s plan.
+
+Đối với Core600s:
+
+* Xác định exact standard test selection.
+* Nếu chia phase, chứng minh union bằng selection chuẩn và intersection rỗng.
+* Không skip files/tests, không giảm mandatory coverage.
+* Mỗi phase có deadline, native exit, fail propagation và candidate binding.
+* Dựa trên duration evidence để đánh giá khả năng hoàn thành.
+* Không triển khai Core split trong review.
+
+Nếu chưa đủ chứng cứ chấp nhận Core600s, báo PLAN_BLOCKED rõ ràng.
+
+6. Restrictions
+
+* READ_ONLY canonical repo.
+* Không sửa source, docs, ledger, receipts hoặc protected files.
+* Scratch native replay được phép nếu có giới hạn.
+* Không Agent dispatch, Cron, watcher hoặc retry loop.
+* Không full verifier; allowance = 0.
+* Không npm publish, Git push/tag hoặc GitHub Release.
+* Không tăng timeout/concurrency hoặc artifact budget.
+* Không tự phê duyệt.
+* Không mở Round5.
+
+Test verification phải có native exit status đáng tin cậy; không dùng piped output làm bằng chứng PASS.
+
+7. Final report
+
+INDEPENDENCE_PROVENANCE:
+CANDIDATE_FINGERPRINT:
+PACKET_INTEGRITY:
+DESCRIPTIVE_INTENT:
+VIETNAMESE_PUBLICATION:
+REVIEW_ONLY_STOP:
+RECEIPT_AND_AUTHORIZATION:
+ARTIFACT_AND_INSTALL:
+DEADLINE_SAFETY:
+CORE600S_PLAN:
+BLOCKERS:
+VERDICT:
+MINIMUM_NEXT_ACTION:
+NPM_STATUS:
+
+Verdict chỉ được là APPROVED, APPROVED_WITH_MINOR, CHANGES_REQUIRED hoặc BLOCKED.
+
+Nếu APPROVED, báo rõ những điều kiện còn lại để owner cho phép chạy mandatory full verifier và thực hiện release.
+
+UKit 3.4.70 chỉ SHIPPED sau khi mandatory verifier PASS, npm publish thành công, Git/GitHub/npm parity, registry integrity, clean install và normal ukit update consumer PASS.

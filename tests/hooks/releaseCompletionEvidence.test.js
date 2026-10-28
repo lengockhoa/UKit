@@ -106,8 +106,9 @@ describe('release completion evidence', () => {
   });
   it('CASE B: already-published version is reconciled by prefer-online view without another publish', async () => {
     await edit();
-    await bash('git push origin main', '', 0);
-    await bash('git ls-remote origin refs/heads/main', remoteLine());
+    await bash('git commit --allow-empty -m reconcile', g('commit', '--allow-empty', '-m', 'reconcile'));
+    await bash('git push origin main', g('push', 'origin', 'main'), 0);
+    await bash('git ls-remote origin refs/heads/main', g('ls-remote', 'origin', 'refs/heads/main'));
     await bash('git status --porcelain', '');
     await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
     expect((await gate()).complete).toBe(true);

@@ -208,7 +208,8 @@ describe('route schema stage on — additive grouped fields', () => {
       expect(summary, `legacy field ${key} must survive`).toHaveProperty(key);
     }
     expect(summary.executionMode).toBe('local-fix');
-    expect(summary.completionState.missingEvidence).toEqual(['write-evidence']);
+    // Round4 policy migration (MIG-03): an owned code change owes write AND verification evidence.
+    expect(summary.completionState.missingEvidence).toEqual(['write-evidence', 'verification-evidence']);
     expect(validateResolvedRoute(summary).valid).toBe(true);
   });
 

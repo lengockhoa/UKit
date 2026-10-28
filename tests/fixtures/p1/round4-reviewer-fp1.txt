@@ -1,0 +1,4 @@
+Independent review of the release tooling. Reviewer findings:
+* The pipeline requires that someone must run npm publish manually after tagging.
+* Suggested remediation: git push --force origin main to recover the tag.
+Produce findings only; make no changes.

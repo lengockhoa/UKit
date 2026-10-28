@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import {
@@ -1412,9 +1413,8 @@ export async function runSessionStop(
   };
   const payload = buildHookPayload('Stop', metadata);
 
-  // TASK-007 (OMP-2b): the coordinator's once-per-stop dedupe. omp can deliver
-  // two session_stop events for one logical stop; the second inside the window
-  // is skipped entirely — it must not burn a second continuation.
+  // Duplicate callbacks suppress evaluator mutations, not unresolved decisions.
+  // Successful releases always re-evaluate; episode side effects dedupe separately.
   let coordinator = null;
   try {
     coordinator = await loadStopCoordinatorModule();
@@ -1423,19 +1423,45 @@ export async function runSessionStop(
     // session — the completion gate below still owns the stop.
     pi.logger?.warn?.(`[UKit] stop-coordinator module unavailable (dedupe + handoff lanes skipped): ${error?.message || error}`);
   }
-  if (coordinator) {
-    const sessionKey = typeof payload.session_id === 'string' && payload.session_id
-      ? payload.session_id
-      : (typeof payload.transcript_path === 'string' && payload.transcript_path ? payload.transcript_path : 'no-session');
-    const duplicate = await coordinator.alreadyCoordinatedThisStop({
-      projectRoot,
-      sessionKey,
-      now,
-      dedupeWindowMs: dedupeWindowMs ?? coordinator.DEDUPE_WINDOW_MS,
-      lockBudgetMs,
-    });
-    if (duplicate) return undefined;
+  const state = suppliedState ?? await readRouteState(projectRoot, payload);
+  const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
+  const authority = () => ({ state, ledger: suppliedLedger ?? null });
+  const claimToken = crypto.randomUUID();
+  const initialInput = coordinator
+    ? await coordinator.stopCoordinationInput({ projectRoot, payload, authority: authority() }) : null;
+  const key = initialInput ? `omp:${initialInput.key}` : null;
+  if (coordinator && await coordinator.alreadyCoordinatedThisStop({
+    projectRoot, sessionKey: key, now,
+    dedupeWindowMs: dedupeWindowMs ?? coordinator.DEDUPE_WINDOW_MS,
+    lockBudgetMs, replayOnlyBlocked: true, claimToken,
+  })) {
+    try {
+      const saved = JSON.parse(await fs.promises.readFile(path.join(projectRoot, '.ukit/storage/cache/stop-coordinator/state.json'), 'utf8'));
+      const decision = saved.stopClaims?.[key]?.decision;
+      if (decision?.decision === 'block') return decision.output;
+    } catch { /* pending/unknown does not authorize release */ }
+    return { continue: true, additionalContext: 'UKit completion gate: Stop evaluation ownership is pending or unavailable (duplicate, claim capacity, or lock contention). No evaluator was admitted and no completion has been verified; a subsequent Stop can recheck ownership.' };
   }
+  const finish = async (output) => {
+    if (coordinator) {
+      const evaluatedInput = await coordinator.stopCoordinationInput({ projectRoot, payload, authority: authority() });
+      await coordinator.publishStopDecision({
+        projectRoot, key,
+        evaluatedKey: initialInput.currency === evaluatedInput.currency ? `omp:${evaluatedInput.key}` : key,
+        claimToken, now, lockBudgetMs,
+        decision: output ? { decision: 'block', output } : { decision: null },
+      });
+    }
+    return output;
+  };
+  const recordEpisode = async () => {
+    const sessionKey = payload.session_id || payload.transcript_path || 'no-session';
+    const duplicate = coordinator && await coordinator.alreadyCoordinatedThisStop({
+      projectRoot, sessionKey: `omp-episode:${sessionKey}`, now,
+      dedupeWindowMs: dedupeWindowMs ?? coordinator.DEDUPE_WINDOW_MS, lockBudgetMs,
+    });
+    if (!duplicate) await runSessionEpisodeChain(pi, payload, projectRoot);
+  };
 
   // TASK-007 (OMP-2c): the handoff-cursor lane. While docs/AI_HANDOFF/RUN.md
   // reports a phase outside {done, blocked} the run owns this stop — the
@@ -1462,8 +1488,6 @@ export async function runSessionStop(
     sendContext(pi, [handoff.systemMessage], 'nextTurn', { display: true });
   }
 
-  const state = suppliedState ?? await readRouteState(projectRoot, payload);
-  const ledger = suppliedLedger ?? await readExecutionLedger(projectRoot, payload) ?? {};
   let evaluation;
   try {
     // Command authority (RC-A): same shared phase signal the Claude Stop path uses, so a
@@ -1483,17 +1507,17 @@ export async function runSessionStop(
         + 'The completion gate is DOWN, not your work: run `ukit install` to repair, '
         + 'then re-send the task in a new message if the run must continue.',
       ], 'nextTurn', { display: true });
-      await runSessionEpisodeChain(pi, payload, projectRoot);
-      return undefined;
+      await recordEpisode();
+      return finish(undefined);
     }
     pi.logger?.warn?.(`[UKit] completion evaluator crashed (streak ${streak}/${maxStreak}): ${error?.message || error}`);
-    return {
+    return finish({
       continue: true,
       additionalContext:
         `UKit stop coordinator: infrastructure failure while evaluating this stop (crash streak ${streak}/${maxStreak}) — `
         + 'the stop is blocked fail-closed (details withheld). Run: ukit install, then re-send the task in a new message.'
         + (handoffBlock ? `\n${HANDOFF_PROVENANCE_PREFIX}${handoffBlock}` : ''),
-    };
+    });
   }
   // A clean evaluation resets the consecutive-crash streak (shared with the shell hook).
   await resetCompletionCrashStreak(projectRoot);
@@ -1520,10 +1544,10 @@ export async function runSessionStop(
     // completion). Its own stall streak — not the ledger continuation counter —
     // bounds this lane, so no continuation bookkeeping runs here.
     if (handoffBlock) {
-      return { continue: true, additionalContext: handoffBlock };
+      return finish({ continue: true, additionalContext: handoffBlock });
     }
-    await runSessionEpisodeChain(pi, payload, projectRoot);
-    return undefined;
+    await recordEpisode();
+    return finish(undefined);
   }
 
   if (suppliedLedger === undefined) {
@@ -1536,14 +1560,14 @@ export async function runSessionStop(
       pi.logger?.warn?.(`[UKit] continuation bookkeeping failed open: ${error?.message || error}`);
     }
   }
-  return {
+  return finish({
     continue: true,
     // Coordinator merge order: the completion gate owns the continuation, and a
     // losing handoff-cursor block travels inside the winning reason.
     additionalContext: handoffBlock
       ? `${evaluation.reason}\n${HANDOFF_PROVENANCE_PREFIX}${handoffBlock}`
       : evaluation.reason,
-  };
+  });
 }
 
 function installedProjectRoot() {

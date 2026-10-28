@@ -8,8 +8,8 @@ import { recordExecutionReceipt } from '../../template_project/.claude/ukit/runt
 // P1 closure, through the REAL hook chain (skill-router.sh -> record -> completion-gate.sh):
 //  (1) an explicit mutation order must always route a contract (a stray consult-shaped phrase such as
 //      "có phải …?" in a long prompt must not turn it informational), and read-only asks stay unblocked;
-//  (2) a masked commit/push is only recovered by AUTHORITATIVE remote state: a standalone
-//      `git ls-remote <tracking remote> refs/heads/<branch>` whose sha equals live HEAD, clean tree.
+//  (2) every required Git mutation needs successful native exit proof, followed by authoritative
+//      remote parity with live HEAD and a clean tree. Masked/failed exits require a successful retry.
 const TEMPLATE = path.resolve('template_project/.claude');
 const CODING = 'Fix the bug in src/auth/login.js where the config merge crashes, then run the tests';
 const MIRROR = `${CODING}. Ưu tiên kiểm tra đây có phải vấn đề installed mirror hay không.`;
@@ -18,8 +18,8 @@ const SHIP = 'Fix the bug in src/auth/login.js, run the tests, then git commit a
 let root; let side; let remote; let n = 0;
 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8' }).trim();
-const run = (hook, input) => spawnSync('bash', [path.join(root, '.claude/hooks', hook)], {
-  cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOME: path.join(root, ".home-empty"), USERPROFILE: path.join(root, ".home-empty") }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
+const run = (hook, input, env = {}) => spawnSync('bash', [path.join(root, '.claude/hooks', hook)], {
+  cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root, HOME: path.join(root, ".home-empty"), USERPROFILE: path.join(root, ".home-empty"), ...env }, input: JSON.stringify(input), encoding: 'utf8', timeout: 60000 });
 const route = (sid, extra) => run('skill-router.sh', { session_id: sid, ...extra });
 const stop = (sid) => {
   fs.rmSync(path.join(root, '.ukit/storage/cache/stop-coordinator/state.json'), { force: true });
@@ -102,21 +102,59 @@ describe('issue 1: intent and task ownership', () => {
   });
 });
 
+describe('issue 3: Git-only native proof without source edits', () => {
+  it.each([{}, { stdout: '' }])('missing native exit never proves commit execution: %j', async (response) => {
+    route('G', { prompt: 'Commit the documentation' });
+    await rec('G', 'Bash', { command: 'git commit -m docs' }, response);
+    await rec('G', 'Bash', { command: 'git diff --check' }, { stdout: '', exit_code: 0 });
+    expect(blocked(stop('G'))).toBe(true);
+  });
+  it('missing native observation exit cannot verify a successful commit', async () => {
+    route('G', { prompt: 'Commit the documentation' });
+    await rec('G', 'Bash', { command: 'git commit -m docs' }, { stdout: '', exit_code: 0 });
+    await rec('G', 'Bash', { command: 'git diff --check' }, { stdout: '' });
+    expect(blocked(stop('G'))).toBe(true);
+    await rec('G', 'Bash', { command: 'git diff --check' }, { stdout: '', exit_code: 0 });
+    expect(blocked(stop('G'))).toBe(false);
+  });
+  it('bare commit/push routes an operation and closes after real Git publication', async () => {
+    route('G', { prompt: 'Commit changes and push' });
+    expect(state().routeSummary.executionContract.operationGoal.domain).toBe('git-integrity');
+    fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'n\n');
+    git('add', '-A');
+    const committed = git('commit', '-qm', 'docs update');
+    await rec('G', 'Bash', { command: 'git commit -qm "docs update"' }, { stdout: committed, exit_code: 0 });
+    const pushed = git('push', '-q', 'origin', 'main');
+    await rec('G', 'Bash', { command: 'git push -q origin main' }, { stdout: pushed, exit_code: 0 });
+    const observed = lsRemote();
+    await rec('G', 'Bash', { command: observed.command }, { stdout: observed.stdout, exit_code: 0 });
+    expect(blocked(stop('G'))).toBe(false);
+  });
+});
+
 describe('issue 2: masked commit/push needs authoritative remote proof', () => {
   const MASKED_PUSH = { command: 'git push origin main; echo done', stdout: 'done', exit_code: 0 };
-  const shipped = async (sid = 'S', { push = true } = {}) => {
+  const shipped = async (sid = 'S', { push = true, masked = false } = {}) => {
     route(sid, { prompt: SHIP });
     expect(state().routeSummary.executionContract.operationGoal.domain).toBe('git-integrity');
     await edit(sid); await verify(sid);
     git('add', '-A'); git('commit', '-qm', 'fix');
+    await rec(sid, 'Bash', { command: 'git commit -qm fix' }, { stdout: '', exit_code: 0 });
     if (push) git('push', '-q', 'origin', 'main');
-    await rec(sid, 'Bash', { command: MASKED_PUSH.command }, { stdout: MASKED_PUSH.stdout, exit_code: 0 });
+    await rec(sid, 'Bash', { command: masked ? MASKED_PUSH.command : 'git push origin main' },
+      { stdout: masked ? MASKED_PUSH.stdout : '', exit_code: 0 });
   };
   const observe = async (sid, cmd) => rec(sid, 'Bash', { command: cmd.command }, { stdout: cmd.stdout, exit_code: 0 });
 
-  it('masked push with NO recovery evidence -> BLOCK', async () => {
-    await shipped();
+  it('masked push remains blocked even with matching remote until an unmasked successful retry', async () => {
+    await shipped('S', { masked: true });
     expect(blocked(stop('S'))).toBe(true);
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(true);
+    const stdout = git('push', 'origin', 'main');
+    await rec('S', 'Bash', { command: 'git push origin main' }, { stdout, exit_code: 0 });
+    await observe('S', lsRemote());
+    expect(blocked(stop('S'))).toBe(false);
   });
   it('real push + standalone ls-remote equal to HEAD + clean tree -> ACCEPT; repeated Stop adds no debt', async () => {
     await shipped();
@@ -163,6 +201,19 @@ describe('issue 2: masked commit/push needs authoritative remote proof', () => {
     fs.writeFileSync(path.join(root, 'src/auth/login.js'), 'post-ship-unverified\n');
     await rec('S', 'Edit', { file_path: path.join(root, 'src/auth/login.js') }, 'ok');
     expect(blocked(stop('S'))).toBe(true);
+  });
+  it('an unreadable gate-time Git status cannot prove a clean tree', async () => {
+    await shipped();
+    const observation = lsRemote();
+    await rec('S', 'Bash', { command: observation.command }, { stdout: observation.stdout, exit_code: 0 });
+    const bin = path.join(side, 'bin');
+    fs.mkdirSync(bin);
+    const actualGit = execFileSync('which', ['git'], { encoding: 'utf8' }).trim();
+    fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh\nif [ "$1" = status ]; then exit 128; fi\nexec '${actualGit.replace(/'/g, "'\\''")}' "$@"\n`, { mode: 0o755 });
+    const result = run('completion-gate.sh', { session_id: 'S', hook_event_name: 'Stop', stop_hook_active: false }, {
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    });
+    expect(blocked(JSON.parse(result.stdout.trim()))).toBe(true);
   });
   it('wrong repo (not the branch tracking remote) -> BLOCK', async () => {
     await shipped();

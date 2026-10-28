@@ -183,6 +183,10 @@ function copyRuntimeTo(sandbox) {
       path.join(path.dirname(dest), sibling),
     );
   }
+  // execution-ledger.mjs statically imports the shared semantic engine from ../index/.
+  const indexDir = path.join(sandbox, '.claude', 'ukit', 'index');
+  fs.mkdirSync(indexDir, { recursive: true });
+  fs.copyFileSync(path.join(path.dirname(TEMPLATE_RUNTIME), '..', 'index', 'publication-intent.mjs'), path.join(indexDir, 'publication-intent.mjs'));
   return dest;
 }
 

@@ -140,6 +140,15 @@ async function collectMirrorOnlyPaths({ plan, projectRoot, templatesRoot }) {
   return [...new Set(mirrorOnly)].sort();
 }
 
+// Hooks write their own state under `<managed dir>/.ukit/storage/` (stop-coordinator, task-watchdog,
+// observability). That is protected runtime state, not template drift: it is reported for transparency but never
+// fails the check, is never rewritten, and is never offered for deletion. Any other unshipped file stays mirror-only.
+const RUNTIME_STATE_SEGMENT = '/.ukit/storage/';
+function splitRuntimeState(paths) {
+  const runtimeState = paths.filter((p) => `/${p}`.includes(RUNTIME_STATE_SEGMENT));
+  return { mirrorOnly: paths.filter((p) => !runtimeState.includes(p)), runtimeState };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const unknown = args.filter((arg) => arg !== '--check');
@@ -192,11 +201,11 @@ async function main() {
     .map((entry) => ({ entry, relativePath: toRelative(projectRoot, entry.targetPath) }))
     .sort((a, b) => a.relativePath.localeCompare(b.relativePath));
 
-  const mirrorOnly = await collectMirrorOnlyPaths({
+  const { mirrorOnly, runtimeState } = splitRuntimeState(await collectMirrorOnlyPaths({
     plan,
     projectRoot,
     templatesRoot: pathConfig.templatesRoot,
-  });
+  }));
 
   if (checkOnly) {
     for (const { entry, relativePath } of drift) {
@@ -205,15 +214,19 @@ async function main() {
     for (const relativePath of mirrorOnly) {
       console.log(`MIRROR-ONLY ${relativePath}`);
     }
+    for (const relativePath of runtimeState) {
+      console.log(`RUNTIME-STATE ${relativePath} (protected; not drift)`);
+    }
 
+    const stateNote = runtimeState.length ? `, ${runtimeState.length} protected runtime-state file(s) ignored` : '';
     if (drift.length === 0 && mirrorOnly.length === 0) {
-      console.log(`ukit mirror check: clean (${managedRelativePaths.size} scoped targets)`);
+      console.log(`ukit mirror check: clean (${managedRelativePaths.size} scoped targets${stateNote})`);
       return 0;
     }
 
     console.log(
       `ukit mirror check: ${drift.length} drifted, ${mirrorOnly.length} mirror-only `
-        + `(${managedRelativePaths.size} scoped targets)`,
+        + `(${managedRelativePaths.size} scoped targets${stateNote})`,
     );
     return 1;
   }

@@ -1,0 +1,81 @@
+UKit 3.4.70 — FINAL INDEPENDENT ROUND4 REVIEW
+
+Bạn là reviewer READ_ONLY, trong session mới, với underlying model khác implementer.
+
+Đầu tiên ghi rõ model ID, session ID và bằng chứng provenance. Nếu không chứng minh được khác model, vẫn có thể cung cấp findings nhưng KHÔNG tự cấp independent approval.
+
+Canonical repo: UKit.
+
+Review packet:
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-final-intent-review-8Fx3gs
+
+Expected candidate fingerprint:
+2e5df9e868c65ff52d88490cc8f089a223633c5a1bb391565eaf380907a42821
+
+SHA-256 của SHA256SUMS:
+b0bca2bb20f431e833469c1e040fb8d2775043b5d60d6b06c7559cb85368dee1
+
+Phase A — P0 acceptance first
+
+1. Verify packet/inventory/source hashes, modes, protected baseline and fresh candidate binding.
+2. Replay exact historical owner repair and authorization-review prompts on a FRESH scratch runtime, with no inherited route/ledger.
+3. Establish whether the last observed MIXED/release-publication debt was:
+    * stale contract created before the fix;
+    * genuine current false-positive;
+    * or another proven cause.
+4. Confirm:
+    * Test cases, examples and quoted commands do not issue publication orders.
+    * Real owner publication instructions still create full obligations.
+    * Fix+release preserves ordered prerequisites.
+    * Publication intent never grants authorization.
+    * Prohibited publication is not recommended.
+    * Verification receipts remain current, owned and native-verifiable.
+    * Repeated Stop without progress terminates BLOCKED/noncomplete.
+    * Review-policy advisory does not recommend evidence or actions impossible under the current authorization.
+5. Review the production source logic, not just passing fixture assertions. Pay special attention to the recently expanded scope/prohibition parser: ensure it has no dangerous false negatives for legitimate commands.
+
+If a confirmed BLOCKER exists: report CHANGES_REQUIRED with exact reproduction and stop Phase B.
+
+Phase B — Only if Phase A is clean
+
+Review existing fixes for:
+
+* Verifier deadline false-PASS.
+* Candidate/source fingerprint binding.
+* Native publication evidence and registry ownership.
+* Progress telemetry and timeout semantics.
+* Windows/macOS/Linux limitations.
+* Preservation of protected files and generated mirrors.
+* Core600s verification proposal: two disjoint test selections, exact union coverage, fail propagation and phase deadlines.
+
+Do not claim the proposed Core split is implemented or accepted if it is only documented.
+
+Restrictions
+
+* No changes to canonical repo.
+* No npm publish or Git/GitHub release.
+* No full verifier.
+* No Agent dispatch, Cron, watcher or retry loop.
+* No authorization change.
+* No Round5.
+
+Scratch replay with bounded local fixtures is permitted.
+
+Final response
+
+Report:
+
+* INDEPENDENCE_PROVENANCE
+* CANDIDATE_INTEGRITY
+* P0_INTENT
+* P0_AUTHORIZATION
+* STOP_LIVENESS
+* DEADLINE_SAFETY
+* CORE_VERIFICATION_PLAN
+* FINDINGS (BLOCKER/MAJOR/MINOR/UNPROVEN)
+* VERDICT
+* MINIMUM_NEXT_ACTION
+
+If APPROVED, identify only the remaining concrete release prerequisites. Do not initiate the full verifier.
+
+The final goal is npm 3.4.70 with mandatory PASS, registry integrity, clean installation and normal ukit update consumer PASS.

@@ -1,0 +1,185 @@
+# UKit 3.4.70 — ROUND4 VERIFIED REGRESSION CLOSURE
+
+Bạn là IMPLEMENTER. Tiếp tục Round4, không mở Round5.
+
+Independent re-review đã hoàn tất trên candidate fingerprint:
+
+`d96185503c330e4c9e1e2c9e9372806681815eb4e871741cb4e0c6ef3b1145b8`
+
+Packet baseline:
+`/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-p0-review-u10Y2O`
+
+Verdict: CHANGES_REQUIRED.
+
+Reviewer độc lập đã xác minh:
+- 1.468 unique tests PASS trong các nhóm kiểm tra.
+- 13 candidate regressions, PASS ở HEAD nhưng FAIL ở candidate.
+- 2 failures pre-existing ở HEAD.
+- Candidate integrity và artifact budget PASS.
+- Core600s plan ACCEPTABLE ở mức plan-only.
+
+## 1. Fix P0 — READ_ONLY feature-name confusion
+
+Suite: `tests/hooks/taskIntentOwnership.test.js`
+
+4 failures.
+
+Exact reproduction:
+`We need a read-only flag in the CLI`
+
+Candidate phân loại READ_ONLY nhưng HEAD phân loại CODE_IMPLEMENTATION.
+
+Root cause reviewer xác định:
+`READ_ONLY_DECLARATION` nhận `read-only` dù đó là tên feature; review-verb guard cũng tự match chữ `read` nằm trong `read-only`.
+
+Yêu cầu:
+
+- Phân biệt mode chỉ đọc của TASK với tên tính năng, option, flag, cấu hình hoặc dữ liệu.
+- Owner yêu cầu implement tính năng → CODE_IMPLEMENTATION, giữ write-evidence + verification-evidence.
+- Owner yêu cầu review/read-only thực sự → READ_ONLY.
+- Không blanket-disable READ_ONLY recognition.
+- Pin regression cho tiếng Anh, tiếng Việt, feature-name, flag-name, quoted descriptive text và genuine review requests.
+- Kiểm tra source, installed resolver và embedded hook parity.
+- Native RED → GREEN trên exact reproduction.
+
+## 2. Fix remaining hook extraction errors
+
+Suite: `tests/hooks/vietnameseCorrectSourceOrder.test.js`
+
+8 failures.
+
+Cause:
+Hook-copy test extraction thiếu shared helper, dẫn tới `publicationScope is not defined`.
+
+Yêu cầu:
+
+- Sửa test harness để thực thi đầy đủ executable classifier cùng dependencies thực tế.
+- Ưu tiên reuse helper/extraction chung, tránh mỗi test tự cắt một đoạn source không đầy đủ.
+- Giữ original behavior assertions.
+- Không skip, xóa test hoặc thay kỳ vọng chỉ để GREEN.
+- Verify source/installed/embedded parity.
+
+## 3. Fix conditional release regression
+
+Suite: `tests/hooks/conditionalRepairReleaseGate.test.js`
+
+1 failure.
+
+Reviewer xác nhận candidate làm `ordersPublication` bỏ sót enumeration của conditional release branch trong captured consumer fixture item-6.
+
+Yêu cầu:
+
+- So sánh exact fixture trên HEAD và candidate.
+- Đọc đầy đủ điều kiện kích hoạt và từng bước publication.
+- Phân biệt một conditional execution order thật với một ví dụ mô tả hoặc prohibition.
+- Giữ nguyên điều kiện: chưa đạt predicate thì không tự thực hiện publication.
+- Khi predicate đã thỏa, obligation thực sự được ghi nhận đúng.
+- Không biến conditional instruction thành unconditional authorization.
+- Pin native Stop + publication receipt regression.
+
+## 4. Separate pre-existing failures
+
+Suite:
+`tests/hooks/gateContinuationIdentity.test.js`
+
+2 failures PASS/FAIL pattern đã được reviewer chứng minh:
+- HEAD: 2 FAIL.
+- Candidate: 2 FAIL.
+
+Không gọi chúng là regression mới.
+
+Nhưng phải xác định:
+- Có thuộc mandatory full-verifier selection không?
+- Có làm release gate FAIL không?
+- Có ảnh hưởng task isolation / resume safety không?
+
+Nếu là mandatory release blocker, đề xuất minimal fix với authorization rõ, không tự bỏ qua.
+Nếu không thuộc phạm vi Round4, ghi DEFERRED kèm evidence và impact.
+
+Không làm mất coverage.
+
+## 5. READ_ONLY reviewer Stop
+
+Independent reviewer session cuối bị gắn CODE_IMPLEMENTATION và Stop đòi write-evidence.
+
+Không tự động quy kết stale state.
+
+Thực hiện bounded READ_ONLY forensic:
+- Exact authoritative review prompt.
+- Persisted contract và task fingerprint.
+- Actual live hook version/path.
+- Scratch fresh-session replay.
+- Same-session transition.
+- Task/session ownership.
+
+Nếu chứng minh được regression liên quan trực tiếp đến ba fix ở trên, sửa trong cùng phạm vi.
+Nếu chưa đủ bằng chứng, ghi UNPROVEN. Không tự reset ledger hoặc fake receipts.
+
+## 6. Verification requirements
+
+Trước khi freeze candidate:
+
+- Các 13 candidate regressions RED → GREEN.
+- Toàn bộ changed hook tests PASS.
+- Native publication/routing/Stop matrix PASS.
+- Completion durability PASS.
+- Previously reviewed targeted 485 tests PASS.
+- InstallPipeline 148 tests PASS.
+- Classifier-coupled suites đã phát hiện ngoài selection phải được đưa vào verification matrix.
+- Artifact/reference/install PASS.
+- Protected hashes và mirror parity PASS.
+- `git diff --check` PASS.
+
+Chạy native foreground verification với exit code thực, không dùng pipe để che status.
+
+Không khẳng định all tests PASS khi vẫn còn pre-existing failures chưa được xử lý.
+
+## 7. Artifact
+
+Strict budgets:
+- Packed < 3,470,000 B.
+- Unpacked < 11,190,000 B.
+
+Baseline candidate:
+- Packed 3,464,957 B.
+- Unpacked 11,188,659 B.
+- 743 entries.
+
+Không tăng budget, không bỏ runtime/helpers/dependencies/adapters.
+
+Nếu cần comment-only reduction, chứng minh executable AST parity.
+
+## 8. Release boundary
+
+Không chạy mandatory full verifier khi chưa được owner cho phép.
+
+Không thao tác distribution/remote, không tự release, không tự phê duyệt.
+Không sửa hoặc xóa ledger để làm Stop PASS.
+Không Agent dispatch, Cron hay retry loop.
+
+Sau khi targeted verification đạt:
+- Freeze source.
+- Recompute fingerprint.
+- Tạo review packet mới.
+- Đánh dấu packet cũ STALE.
+- Dừng tại independent review handoff.
+
+## Final report
+
+READ_ONLY_FEATURE_REGRESSION:
+HOOK_EXTRACTION_REGRESSION:
+CONDITIONAL_RELEASE_REGRESSION:
+PRE_EXISTING_FAILURES:
+LIVE_REVIEW_STOP:
+NATIVE_RED_TO_GREEN:
+FULL_TARGETED_SELECTION:
+ARTIFACT:
+NEW_FINGERPRINT:
+NEW_REVIEW_PACKET:
+REMAINING_RELEASE_BLOCKERS:
+INDEPENDENT_REVIEW_STATUS:
+NPM_STATUS: NOT SHIPPED
+
+Mục tiêu là đóng các lỗi đã được xác nhận, không mở rộng audit vô hạn.
+
+Sau independent APPROVED và mandatory verifier PASS, thực hiện release pipeline với mục tiêu cuối là npm stable package dùng được, registry parity, clean install và normal `ukit update` consumer PASS.

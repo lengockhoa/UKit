@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 
 // TASK-025 — Coordinate Stop decisions once.
@@ -373,7 +373,7 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
     expect(state.hardBlocks['TASK-901']).toBe(1);
   }, 30_000);
 
-  it('regression: a legacy double-registered Stop (same session, back to back) stays at one response and one mutation', async () => {
+  it('regression: a legacy double-registered Stop (same session, back to back) replays its safety response with one mutation', async () => {
     writeLedgerStub(
       `process.stdout.write('${JSON.stringify({
         decision: 'block',
@@ -388,12 +388,228 @@ describe('stop-coordinator.mjs --evaluate-stop (sandbox end-to-end)', () => {
 
     expect(first.status).toBe(0);
     expect(first.stdout.trim()).not.toBe('');
-    // Second coordinator invocation for the same Stop event is inert.
+    // Evaluator mutations are deduped; the host must still receive the block.
     expect(second.status).toBe(0);
-    expect(second.stdout.trim()).toBe('');
+    expect(JSON.parse(second.stdout).decision).toBe('block');
+    expect(JSON.parse(second.stdout).reason).toBe(JSON.parse(first.stdout).reason);
     const state = await readWatchdogState();
     expect(state.hardBlocks['TASK-901']).toBe(1);
   }, 30_000);
+
+  it.each(['workspace', 'HEAD'])('re-evaluates successful Stop after %s changes inside the dedupe window', (changed) => {
+    const git = (...args) => {
+      const result = spawnSync('git', args, { cwd: sandbox, encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+      return result.stdout.trim();
+    };
+    let originalHead;
+    if (changed === 'HEAD') {
+      git('init', '-q');
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-qm', 'baseline');
+      originalHead = git('rev-parse', 'HEAD');
+    }
+    writeLedgerStub(`import fs from 'node:fs';
+      if (fs.existsSync('changed')) process.stdout.write(JSON.stringify({ decision: 'block', reason: 'candidate changed' }));`);
+    expect(runCoordinator(stopPayload('currency')).stdout.trim()).toBe('');
+    fs.writeFileSync(path.join(sandbox, 'changed'), changed);
+    if (changed === 'HEAD') {
+      git('add', 'changed');
+      git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'new candidate');
+      expect(git('rev-parse', 'HEAD')).not.toBe(originalHead);
+    }
+    expect(firstJsonLine(runCoordinator(stopPayload('currency')).stdout)?.reason).toContain('candidate changed');
+  });
+
+  it('invalidates a cached BLOCK when tracked workspace content changes', () => {
+    const git = (...args) => {
+      const result = spawnSync('git', args, { cwd: sandbox, encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+    };
+    fs.writeFileSync(path.join(sandbox, 'candidate.txt'), 'before');
+    git('init', '-q'); git('add', 'candidate.txt');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'baseline');
+    writeLedgerStub(`import fs from 'node:fs';
+      if (fs.readFileSync('candidate.txt', 'utf8') === 'before') process.stdout.write(JSON.stringify({ decision: 'block', reason: 'old candidate' }));`);
+    expect(firstJsonLine(runCoordinator(stopPayload('blocked-currency')).stdout)?.decision).toBe('block');
+    fs.writeFileSync(path.join(sandbox, 'candidate.txt'), 'after');
+    expect(runCoordinator(stopPayload('blocked-currency')).stdout.trim()).toBe('');
+  });
+
+  it('invalidates a cached BLOCK when existing untracked candidate content changes', () => {
+    const git = (...args) => {
+      const result = spawnSync('git', args, { cwd: sandbox, encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+    };
+    git('init', '-q');
+    fs.writeFileSync(path.join(sandbox, 'baseline.txt'), 'baseline');
+    git('add', 'baseline.txt');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'baseline');
+    fs.writeFileSync(path.join(sandbox, 'candidate.txt'), 'before');
+    writeLedgerStub(`import fs from 'node:fs';
+      if (fs.readFileSync('candidate.txt', 'utf8') === 'before') process.stdout.write(JSON.stringify({ decision: 'block', reason: 'old untracked candidate' }));`);
+    const payload = stopPayload('untracked-currency');
+    expect(firstJsonLine(runCoordinator(payload).stdout)?.decision).toBe('block');
+    fs.writeFileSync(path.join(sandbox, 'candidate.txt'), 'after');
+    expect(runCoordinator(payload).stdout.trim()).toBe('');
+  });
+
+  it('invalidates cached BLOCK when an existing handoff task changes without directory metadata changing', () => {
+    const tasks = path.join(sandbox, 'docs/AI_HANDOFF/tasks');
+    fs.mkdirSync(tasks, { recursive: true });
+    fs.writeFileSync(path.join(tasks, 'TASK-901.md'), 'pending');
+    writeLedgerStub(`import fs from 'node:fs';
+      if (fs.readFileSync('docs/AI_HANDOFF/tasks/TASK-901.md', 'utf8') === 'pending') process.stdout.write(JSON.stringify({ decision: 'block', reason: 'task pending' }));`);
+    const payload = stopPayload('task-child-currency');
+    expect(firstJsonLine(runCoordinator(payload).stdout)?.reason).toContain('task pending');
+    const before = fs.statSync(tasks, { bigint: true });
+    fs.writeFileSync(path.join(tasks, 'TASK-901.md'), 'done');
+    const after = fs.statSync(tasks, { bigint: true });
+    expect(after.mtimeNs).toBe(before.mtimeNs);
+    expect(runCoordinator(payload).stdout.trim()).toBe('');
+  });
+
+  it('does not bind an evaluated BLOCK to a candidate changed during evaluation', () => {
+    const git = (...args) => {
+      const result = spawnSync('git', args, { cwd: sandbox, encoding: 'utf8' });
+      expect(result.status, result.stderr).toBe(0);
+    };
+    fs.writeFileSync(path.join(sandbox, 'candidate.txt'), 'before');
+    git('init', '-q'); git('add', 'candidate.txt');
+    git('-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '-qm', 'baseline');
+    writeLedgerStub(`import fs from 'node:fs';
+      if (fs.readFileSync('candidate.txt', 'utf8') === 'before') {
+        fs.writeFileSync('candidate.txt', 'after');
+        process.stdout.write(JSON.stringify({ decision: 'block', reason: 'evaluated old candidate' }));
+      }`);
+    const payload = stopPayload('evaluation-race');
+    expect(firstJsonLine(runCoordinator(payload).stdout)?.reason).toContain('evaluated old candidate');
+    expect(runCoordinator(payload).stdout.trim()).toBe('');
+  });
+
+  it('does not rebind old BLOCK to a receipt arriving during evaluation', () => {
+    const ledger = path.join(sandbox, '.ukit/storage/cache/exec-ledger/receipt-race.json');
+    fs.mkdirSync(path.dirname(ledger), { recursive: true });
+    fs.writeFileSync(ledger, JSON.stringify({ writeSucceeded: false }));
+    writeLedgerStub(`import fs from 'node:fs';
+      const ledgerPath = '.ukit/storage/cache/exec-ledger/receipt-race.json';
+      if (!JSON.parse(fs.readFileSync(ledgerPath, 'utf8')).writeSucceeded) {
+        fs.writeFileSync(ledgerPath, JSON.stringify({ writeSucceeded: true }));
+        process.stdout.write(JSON.stringify({ decision: 'block', reason: 'evaluated before receipt' }));
+      }`);
+    const payload = stopPayload('receipt-race');
+    expect(firstJsonLine(runCoordinator(payload).stdout)?.reason).toContain('evaluated before receipt');
+    expect(runCoordinator(payload).stdout.trim()).toBe('');
+  });
+
+  it('repeats explicit user pause without turning the second callback into a block', () => {
+    writeLedgerStub('throw new Error("pause must precede evaluation");');
+    const transcript = path.join(sandbox, 'pause.jsonl');
+    fs.writeFileSync(transcript, `${JSON.stringify({ type: 'user', message: { role: 'user', content: 'Pause the run' } })}\n`);
+    const payload = { ...stopPayload('pause-duplicate'), transcript_path: transcript };
+    for (let index = 0; index < 2; index += 1) {
+      const decision = firstJsonLine(runCoordinator(payload).stdout);
+      expect(decision?.policyOwner).toBe('user-interruption');
+      expect(decision?.decision).not.toBe('block');
+    }
+  });
+
+  it('keeps interleaved session claims independent without duplicate evaluator mutations', () => {
+    writeLedgerStub(`import fs from 'node:fs';
+      fs.appendFileSync('evaluations', 'evaluated\\n');
+      process.stdout.write(JSON.stringify({ decision: 'block', reason: 'missing proof' }));`);
+    for (const session of ['session-A', 'session-B', 'session-A']) {
+      expect(firstJsonLine(runCoordinator(stopPayload(session)).stdout)?.decision).toBe('block');
+    }
+    expect(fs.readFileSync(path.join(sandbox, 'evaluations'), 'utf8').trim().split('\n')).toHaveLength(2);
+  });
+
+  it.each([250, 2500])('concurrent callbacks cannot duplicate an evaluator running for %ims', async (delay) => {
+    writeLedgerStub(`import fs from 'node:fs';
+      fs.appendFileSync('evaluations', 'evaluated\\n');
+      fs.writeFileSync('entered', 'yes');
+      await new Promise(resolve => setTimeout(resolve, ${delay}));
+      process.stdout.write(JSON.stringify({ decision: 'block', reason: 'missing proof' }));`);
+    const payload = stopPayload('concurrent');
+    if (delay > 2000) {
+      expect(spawnSync('git', ['init', '-q'], { cwd: sandbox }).status).toBe(0);
+      fs.writeFileSync(path.join(sandbox, '.git/info/exclude'), '*\n');
+      expect(spawnSync('git', ['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--allow-empty', '-qm', 'baseline'], { cwd: sandbox }).status).toBe(0);
+    }
+    const firstArgs = delay > 2000 ? ['--input-type=module', '-e', `
+      const { runStopCoordinator } = await import(${JSON.stringify(new URL(`file://${coordinatorPath}`).href)});
+      const payload = ${JSON.stringify(payload)};
+      const result = await runStopCoordinator({ projectRoot: ${JSON.stringify(sandbox)}, payload, rawInput: JSON.stringify(payload), ledgerBudgetMs: 4000 });
+      process.stdout.write(JSON.stringify(result.merged));
+    `] : [coordinatorPath, '--evaluate-stop'];
+    const first = spawn(process.execPath, firstArgs, {
+      cwd: sandbox, env: { ...process.env, CLAUDE_PROJECT_DIR: sandbox }, stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    const settled = new Promise((resolve, reject) => {
+      let stdout = '';
+      first.stdout.on('data', chunk => { stdout += chunk; });
+      first.on('error', reject);
+      first.on('close', code => resolve({ code, stdout }));
+    });
+    first.stdin.end(JSON.stringify(payload));
+    const deadline = Date.now() + 2000;
+    while (!fs.existsSync(path.join(sandbox, 'entered')) && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    }
+    expect(fs.existsSync(path.join(sandbox, 'entered'))).toBe(true);
+    if (delay > 2000) {
+      await new Promise(resolve => setTimeout(resolve, 2100));
+      const state = JSON.parse(fs.readFileSync(path.join(sandbox, '.ukit/storage/cache/stop-coordinator/state.json'), 'utf8'));
+      expect(Object.values(state.stopClaims).some(claim => claim.pid === first.pid && !claim.decision), JSON.stringify(state)).toBe(true);
+    }
+    const duplicate = runCoordinator(payload);
+    const original = await settled;
+    expect(original.code).toBe(0);
+    expect(firstJsonLine(original.stdout)?.decision).toBe('block');
+    expect(firstJsonLine(duplicate.stdout)?.decision).toBe('block');
+    expect(fs.readFileSync(path.join(sandbox, 'evaluations'), 'utf8').trim().split('\n'), duplicate.stderr).toHaveLength(1);
+  });
+
+  it('native Stop blocks without invoking the evaluator when claim ownership is unavailable', () => {
+    writeLedgerStub(`import fs from 'node:fs'; fs.writeFileSync('unexpected-evaluation', 'ran');`);
+    const statePath = path.join(sandbox, '.ukit/storage/cache/stop-coordinator/state.json');
+    fs.mkdirSync(`${statePath}.lock`, { recursive: true });
+    fs.writeFileSync(path.join(`${statePath}.lock`, 'owner'), JSON.stringify({ pid: process.pid, token: 'held', ts: Date.now() }));
+    const result = runCoordinator(stopPayload('claim-lock-busy'));
+    expect(result.status).toBe(0);
+    expect(firstJsonLine(result.stdout)?.decision).toBe('block');
+    expect(firstJsonLine(result.stdout)?.policyOwner).toBe('stop-coordinator');
+    expect(fs.existsSync(path.join(sandbox, 'unexpected-evaluation'))).toBe(false);
+    expect(fs.existsSync(statePath)).toBe(false);
+  });
+
+  it('sessionId currency includes its actual ledger rather than the default ledger', () => {
+    const ledger = path.join(sandbox, '.ukit/storage/cache/exec-ledger/alias-ledger.json');
+    fs.mkdirSync(path.dirname(ledger), { recursive: true });
+    fs.writeFileSync(ledger, 'pending');
+    writeLedgerStub(`import fs from 'node:fs';
+      if (fs.readFileSync('.ukit/storage/cache/exec-ledger/alias-ledger.json', 'utf8') === 'pending') process.stdout.write(JSON.stringify({ decision: 'block', reason: 'pending alias receipt' }));`);
+    const payload = { hook_event_name: 'Stop', sessionId: 'alias-ledger' };
+    expect(firstJsonLine(runCoordinator(payload).stdout)?.decision).toBe('block');
+    fs.writeFileSync(ledger, 'complete');
+    expect(runCoordinator(payload).stdout.trim()).toBe('');
+  });
+
+  it('sessionId callbacks do not inherit another sessionId block', () => {
+    writeLedgerStub(`import fs from 'node:fs';
+      let input = ''; for await (const chunk of process.stdin) input += chunk;
+      const payload = JSON.parse(input);
+      if (payload.sessionId === 'alias-A') process.stdout.write(JSON.stringify({ decision: 'block', reason: 'session A missing proof' }));`);
+    expect(firstJsonLine(runCoordinator({ hook_event_name: 'Stop', sessionId: 'alias-A' }).stdout)?.decision).toBe('block');
+    expect(runCoordinator({ hook_event_name: 'Stop', sessionId: 'alias-B' }).stdout.trim()).toBe('');
+  });
+
+  it('repeats quota pause without creating an in-flight dedupe block', () => {
+    writeLedgerStub('');
+    const payload = { ...stopPayload('quota-duplicate'), error: { message: '429 rate limit exceeded' } };
+    for (let index = 0; index < 2; index += 1) {
+      expect(firstJsonLine(runCoordinator(payload).stdout)?.policyOwner).toBe('quota-pause');
+    }
+  });
 
   it('matrix: task-watchdog only (completion silent) → block owned by task-watchdog', async () => {
     writeLedgerStub(''); // silent completion evaluator (routed-complete / unrouted shape)

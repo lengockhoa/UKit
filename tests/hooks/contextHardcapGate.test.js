@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawnSync, execFile } from 'node:child_process';
+import { copyRuntimeClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'context-hardcap-gate.sh');
@@ -24,7 +25,7 @@ beforeEach(() => {
   hookPath = path.join(hookDir, 'context-hardcap-gate.sh');
   fs.copyFileSync(HOOK, hookPath);
   // Whole runtime dir: compact-threshold.mjs imports siblings (token-utils.mjs, ...).
-  fs.cpSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
+  copyRuntimeClosureSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime'));
 });
 
 afterEach(() => {

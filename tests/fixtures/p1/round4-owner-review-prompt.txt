@@ -1,0 +1,22 @@
+UKit 3.4.70 — INDEPENDENT RELEASE-CANDIDATE REVIEW
+
+Bạn là reviewer độc lập, KHÔNG phải implementer.
+
+Hãy kiểm tra candidate hiện tại trong repo UKit, đặc biệt các thay đổi Round1–4 và tài liệu docs/analysis/ROUND4-TERMINAL-CORE-DIAGNOSTICS.md.
+
+Yêu cầu:
+
+1. Ghi nhận HEAD, working-tree status, exact changed-file inventory và SHA-256 của các file cần review. Review phải gắn với đúng candidate bytes.
+2. Kiểm tra các thay đổi:
+    * Candidate fingerprint và chống false PASS khi source thay đổi.
+    * Stop/completion lifecycle và fail-closed authorization.
+    * Release progress reporter, worker snapshots, deadline metadata.
+    * Không mất mandatory coverage, không false PASS, không ghi đè owner-protected files.
+    * Cross-platform behavior, đặc biệt Windows.
+    * Tính đúng đắn và rủi ro của phương án chia Core thành hai phase.
+3. Phân loại findings theo BLOCKER / MAJOR / MINOR / UNPROVEN, kèm file, vị trí và bằng chứng. Không yêu cầu sửa những giả thuyết chưa chứng minh.
+4. Không sửa source, không chạy full verifier, không publish, không dispatch Agent và không cấp thêm quyền.
+5. Trả verdict độc lập: APPROVED / APPROVED_WITH_MINOR / CHANGES_REQUIRED / BLOCKED, kèm hash-bound review receipt.
+6. Chỉ rõ điều kiện tối thiểu còn thiếu để owner có thể cấp một lượt full verifier cuối cùng, sau đó phát hành Git/GitHub/npm và kiểm tra consumer thực tế.
+
+Ưu tiên an toàn, ít token và thời gian thực tế. Không mở thêm investigation loop.

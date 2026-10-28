@@ -5,6 +5,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readRouteState } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ledgerScript = path.join(repoRoot, 'template_project/.claude/ukit/runtime/execution-ledger.mjs');
@@ -57,7 +58,7 @@ describe('route state survives a foreign session overwriting the shared file', (
   it('--evaluate-stop evaluates (does not report "lost") when the sidecar exists', () => {
     fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
     for (const f of ['execution-ledger.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs', 'async-lock.mjs']) {
-      fs.copyFileSync(path.join(repoRoot, 'template_project/.claude/ukit/runtime', f), path.join(root, 'runtime', f));
+      copyModuleClosureSync(path.join(repoRoot, 'template_project/.claude/ukit/runtime', f), path.join(root, 'runtime', f));
     }
     fs.mkdirSync(path.dirname(sidecarPath('sess-a')), { recursive: true });
     fs.writeFileSync(sidecarPath('sess-a'), JSON.stringify(routeFor('sess-a')));

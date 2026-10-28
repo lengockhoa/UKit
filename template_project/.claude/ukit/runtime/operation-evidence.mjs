@@ -1,6 +1,14 @@
 // Adapter-normalized proof only; neither native output nor agent prose is evidence here.
 const MAX_OPERATIONS = 16;
 const validRemoteSync = (r) => Boolean(r) && typeof r === 'object' && ['remote', 'ref', 'sha'].every((k) => typeof r[k] === 'string' && r[k].length > 0 && r[k].length <= 256);
+export function githubRepository(value) {
+  const match = String(value || '').match(/^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?\/?$/);
+  return match ? match[1].toLowerCase() : null;
+}
+const validGithubView = (g) => Boolean(g) && typeof g === 'object'
+  && (g.repo === undefined || (typeof g.repo === 'string' && g.repo.length > 0 && g.repo.length <= 256))
+  && typeof g.url === 'string' && g.url.length > 0 && g.url.length <= 256
+  && ['PUBLIC', 'PRIVATE', 'INTERNAL'].includes(g.visibility);
 export function compactOperation(operation) {
   if (!operation || typeof operation !== 'object' || Array.isArray(operation)) return { invalid: true };
   const bounded = (value) => typeof value === 'string' && value.length > 0 && value.length <= 256;
@@ -13,7 +21,8 @@ export function compactOperation(operation) {
   return { domain: operation.domain, scope: operation.scope, role: operation.role, target: operation.target,
     ...(operation.state !== undefined ? { state: operation.state } : {}),
     ...(operation.presentTargets !== undefined ? { presentTargets: operation.presentTargets === null ? null : [...operation.presentTargets] } : {}),
-    complete: operation.complete === true, ...(validRemoteSync(operation.remoteSync) ? { remoteSync: { ...operation.remoteSync } } : {}) };
+    complete: operation.complete === true, ...(validRemoteSync(operation.remoteSync) ? { remoteSync: { ...operation.remoteSync } } : {}),
+    ...(validGithubView(operation.github) ? { github: { ...operation.github } } : {}) };
 }
 export function foldOperationEvidence(bank = {}, receipt, ledger) {
   const raw = receipt?.operation;
@@ -53,7 +62,13 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
     : (op.role === 'state' && op.domain === 'git-integrity' && receipt.success === true && op.complete === true
       && validRemoteSync(priorSync) && Number.isSafeInteger(priorSync.observedSequence) && priorSync.observedSequence > lastMutation)
       ? { ...priorSync } : null;
-  const proof = { success: receipt.success === true, sequence: receipt.sequence,
+  // Carry visibility through subsequent state checks only until the next mutation.
+  const priorGithub = prior.state?.operation?.github;
+  const github = validGithubView(op.github) ? { ...op.github, observedSequence: receipt.sequence }
+    : (op.role === 'state' && op.domain === 'git-integrity' && receipt.success === true && op.complete === true
+      && validGithubView(priorGithub) && Number.isSafeInteger(priorGithub.observedSequence)
+      && priorGithub.observedSequence > lastMutation) ? { ...priorGithub } : null;
+  const proof = { success: receipt.success === true, exitStatusUnproven: receipt.exitStatusUnproven === true, sequence: receipt.sequence,
     toolUseId: receipt.toolUseId, taskInstanceId: receipt.taskInstanceId,
     sessionKey: receipt.sessionKey, operation: {
       domain: op.domain, scope: op.scope, role: op.role, target: op.target,
@@ -61,6 +76,7 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
       ...(op.presentTargets !== undefined ? { presentTargets: [...op.presentTargets] } : {}),
       complete: op.complete === true,
       ...(remoteSync ? { remoteSync } : {}),
+      ...(github ? { github } : {}),
     } };
   return { ...bank, seenToolUseIds: receipt.toolUseId ? [...seen, receipt.toolUseId] : seen,
     [key]: { ...prior, [op.role]: proof } };
@@ -99,17 +115,25 @@ export function operationEvidenceStatus(goal, ledger = {}) {
     && (goal.target === null ? op.presentTargets.length === 0 : !op.presentTargets.includes(goal.target));
   const stateMatches = op?.state === goal.desiredState
     && (absent || (!Object.hasOwn(op || {}, 'presentTargets') && op?.target === goal.target));
-  if (!observation?.success || !observation.toolUseId || !Number.isSafeInteger(observation.sequence)
+  if (!observation?.success || observation.exitStatusUnproven || !observation.toolUseId || !Number.isSafeInteger(observation.sequence)
     || op.complete !== true || !stateMatches) return incomplete;
-  // Independent postcondition (masked/failed commit+push recovery): the REMOTE itself (git ls-remote, observed
-  // after every mutation attempt) must report live HEAD on this branch's own tracking remote, with a clean tree.
-  // `ledger.gitAuthority` is the gate-time local truth; without it (or on any mismatch) nothing is proven.
+  // Execute-and-verify requires a successful, exit-proven native mutation for EVERY target.
+  // Remote parity proves the resulting state, never that a masked/failed/missing operation executed.
+  const executed = proofs.every((proof) => proof?.success === true && !proof.exitStatusUnproven
+    && proof.toolUseId && Number.isSafeInteger(proof.sequence) && proof.sequence > 0
+    && observation.sequence > proof.sequence);
   const auth = ledger.gitAuthority;
-  if (goal.domain === 'git-integrity' && validRemoteSync(op.remoteSync) && auth && auth.clean === true
-    && requiredTargets.every((t) => t === 'commit' || t === 'push' || (t === 'tag' && Array.isArray(auth.tagsAtHead) && auth.tagsAtHead.length > 0))
+  // Remote parity does not prove repository visibility. Bind native GitHub state to the live remote.
+  if (goal.visibility === 'PRIVATE' && !(validGithubView(op?.github)
+    && op.github.visibility === 'PRIVATE' && githubRepository(auth?.remoteUrl) !== null
+    && githubRepository(op.github.url) === githubRepository(auth.remoteUrl))) return incomplete;
+  if (goal.domain === 'git-integrity' && executed && validRemoteSync(op.remoteSync) && auth && auth.clean === true
+    && requiredTargets.every((t) => t === 'commit' || t === 'push' || t === 'clean' || (t === 'tag' && Array.isArray(auth.tagsAtHead) && auth.tagsAtHead.length > 0))
     && attempts.every((r) => (Number.isSafeInteger(op.remoteSync.observedSequence) ? op.remoteSync.observedSequence : observation.sequence) > r.sequence)
     && op.remoteSync.sha === auth.head && op.remoteSync.ref === `refs/heads/${auth.branch}`
     && op.remoteSync.remote === auth.remote) return { complete: true, operationProof: 'remote-parity' };
+  // Push promises remote publication. No local check or missing gate-time authority can discharge it.
+  if (goal.domain === 'git-integrity' && requiredTargets.includes('push')) return incomplete;
   // A remote observation that disagrees with live local truth is divergence, not a verified state: it can never
   // be discharged by the fallback below just because a push command exited 0.
   if (goal.domain === 'git-integrity' && validRemoteSync(op.remoteSync) && auth
@@ -121,12 +145,12 @@ export function operationEvidenceStatus(goal, ledger = {}) {
     && attempts.every((proof) => Number.isSafeInteger(proof.sequence) && observation.sequence > proof.sequence)) {
     return { complete: true, operationProof: 'desired-state-only' };
   }
-  if (!proofs.every((proof) => proof?.success && proof.toolUseId && observation.toolUseId
-    && observation.sequence > proof.sequence)) return incomplete;
+  if (!executed) return incomplete;
   return { complete: true, operationProof: 'executed-and-verified' };
 }
 
 export function operationCompletionPolicy(contract, _adapterGoal, ledger) {
+  if (contract?.publication && !contract.operationGoal) return null; // Publication uses the registry-bound release-publication proof.
   const kind = String(contract?.taskKind || '').toUpperCase();
   if (!['OPERATIONAL', 'MIXED', 'CONFIGURATION'].includes(kind)
     || (kind === 'CONFIGURATION' && contract.configurationScope !== 'external')) return null;

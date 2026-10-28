@@ -17,7 +17,9 @@ let root;
 const route = (input) => spawnSync(HOOK, [], { cwd: root, env: { ...process.env, CLAUDE_PROJECT_DIR: root }, input: JSON.stringify(input), encoding: 'utf8' });
 const statePath = () => path.join(root, '.claude/ukit/skill-router-state.json');
 const shared = () => JSON.parse(fs.readFileSync(statePath(), 'utf8'));
-const tamper = (fn) => { const s = shared(); fn(s); fs.writeFileSync(statePath(), JSON.stringify(s)); };
+// These cases model contracts from the pre-versioned engine, not same-version corruption.
+// Same-version disagreements are separately required to block with invariant diagnostics.
+const tamper = (fn) => { const s = shared(); delete s.semanticIdentity; fn(s); fs.writeFileSync(statePath(), JSON.stringify(s)); };
 const toolEvent = (session) => route({ session_id: session, tool_name: 'Read', tool_input: { file_path: 'src/auth/login.js' } });
 
 beforeEach(() => {

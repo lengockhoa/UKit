@@ -2803,7 +2803,9 @@ export async function getIndexArtifactGeneratedAt() {
     expect(sharedState.fingerprint).toBe(computeStructuredRouteFingerprint(sharedState));
     expect(sharedState).not.toHaveProperty('indexGeneratedAtMs');
     expect(sharedState.routingContext.lastExplicitUserPromptText).toBe('Fix failing AdminHome test and add coverage');
-    expect(sharedState.routingContext).not.toHaveProperty('targetFile');
+    // Target is authoritative semantic identity, not disposable context detail.
+    expect(sharedState.routingContext.targetFile).toBe('src/pages/AdminHome.js');
+    expect(sharedState.semanticIdentity.targetFile).toBe(sharedState.routingContext.targetFile);
     expect(sharedState.routingContext).not.toHaveProperty('contextIntent');
     expect(sharedState.routeSummary).not.toHaveProperty('skillPaths');
     expect(sharedState.routeSummary).not.toHaveProperty('primaryTargets');
@@ -2900,9 +2902,14 @@ export async function getIndexArtifactGeneratedAt() {
       await fs.readFile(path.join(tmpDir, '.ukit', 'storage', 'cache', 'route-audit.json'), 'utf8'),
     );
 
+    // Implementation must still owe both concrete edits and verification; rescue
+    // prioritizes the missing write without discarding the verification obligation.
+    expect(sharedState.routeSummary.executionContract.completionEvidence).toEqual(
+      expect.arrayContaining(['write-evidence', 'verification-evidence']),
+    );
     expect(sharedState.routeSummary.continuationState).toMatchObject({
       required: true,
-      reasons: ['missing-write-evidence'],
+      reasons: ['missing-write-evidence', 'missing-verification-evidence'],
       repeatCount: 2,
       stuckRisk: 'elevated',
       rescueMode: 'finish-write-before-more-analysis',

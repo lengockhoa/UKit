@@ -53,8 +53,14 @@ const GIT_STATE = /^git\s+(?:fsck\b|diff\s+(?:--check|--exit-code|--quiet)\b|sta
 const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart|up|down|stop|start|build)\b|^(?:sudo\s+)?systemctl\s+(?:restart|start|stop|reload)\b|^pm2\s+(?:restart|reload|start)\b|^kubectl\s+(?:rollout|apply)\b|^launchctl\s+kickstart\b|^(?:\.\/)?(?:scripts\/)?deploy[\w.-]*(?:\s|$)|^(?:npm|yarn|pnpm)\s+(?:run\s+)?deploy\b/;
 // Authoritative remote observation: `git ls-remote <remote> refs/heads/<branch>` asks the remote itself (a local
 // tracking ref / `git status -sb` can be stale). The gate later requires that sha to equal live HEAD on the
-// branch's own tracking remote with a clean tree, so a masked commit/push is recovered without re-running it.
+// branch's own tracking remote with a clean tree; successful native mutations are required separately.
 const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
+// Native GitHub repository postcondition: `gh repo view [repo] --json url,visibility` asks GitHub itself
+// (like ls-remote asks the Git remote). Strict: unmasked single command, BOTH JSON fields present, enum
+// visibility — the gate then binds the observed url to the gate-time Git remote URL
+// (ledger.gitAuthority.remoteUrl), so a masked/public/wrong-repo reply never completes publication.
+const GH_REPO_VIEW = /^gh\s+repo\s+view(?:\s+(\S+))?\s+--json\s+([A-Za-z0-9_,]+)\s*$/;
+const GH_VISIBILITY = /^(?:PUBLIC|PRIVATE|INTERNAL)$/;
 const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
 const CURL = /^curl\s/;
 // A leading `cd <dir>;` / `cd <dir> &&` only selects the working directory: it prints nothing and the shell's
@@ -69,18 +75,30 @@ function requiredTargetOf(segment, required) {
   const tokens = segment.split(/\s+/);
   return required.find((name) => tokens.some((tok) => tok === name || tok.endsWith(`/${name}`))) || '(other)';
 }
+// Hide shell words, not separators; escaped quotes must never start a quoted span.
+function maskShellArguments(command) {
+  return command.replace(/'[^']*'|"(?:\\.|[^"\\])*"|\\./g, (word) => ' '.repeat(word.length));
+}
 export function bashOperationReceipt(rawCommand, response, transportSuccess, goal, { sessionId, harness } = {}) {
   const command = stripLeadingCd(rawCommand);
   const domain = goal?.domain;
   const scope = typeof sessionId === 'string' && sessionId.trim() ? `session:${sessionId.trim()}` : null;
   if (!['git-integrity', 'service-runtime'].includes(domain) || typeof command !== 'string') return null;
   const required = Array.isArray(goal.requiredTargets) ? goal.requiredTargets : [];
-  const bare = command.replace(/'[^']*'|"[^"]*"/g, '""');
-  const masked = /;|\n|\|\|/.test(bare) || (/\|/.test(bare) && !/\bpipefail\b/.test(command));
-  const real = command.split('&&').map((seg) => seg.trim());
+  // Preserve offsets while hiding quoted arguments: only unquoted && separates commands.
+  const bare = maskShellArguments(command);
+  // Pipelines have no per-command exit proof here; the word "pipefail" is not shell state.
+  const masked = /;|\n|\|/.test(bare.replace(/&&/g, ''));
+  const real = [];
+  let start = 0;
+  for (const separator of bare.matchAll(/&&/g)) {
+    real.push(command.slice(start, separator.index).trim());
+    start = separator.index + 2;
+  }
+  real.push(command.slice(start).trim());
   const text = responseText(response);
   const hasOutputField = typeof response === 'string' || typeof response?.stdout === 'string' || typeof response?.output === 'string';
-  let role = null; let proven = false; let target = null; let remoteSync = null;
+  let role = null; let proven = false; let target = null; let remoteSync = null; let github = null; let ghObserved = false;
   for (const seg of real) {
     // `git diff --check` is a real verification, not a dry-run mutation.
     if (!seg || /^cd\s+\S+$/.test(seg) || (DRY_RUN.test(seg.replace(/'[^']*'|"[^"]*"/g, '""'))
@@ -93,6 +111,20 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
         role = 'state';
         if (hit && hit[2] === lsRemote[2] && lsRemote[1].length <= 256 && lsRemote[2].length <= 256) {
           remoteSync = { remote: lsRemote[1], ref: hit[2], sha: hit[1] };
+          proven = true;
+        }
+      } else if (seg.match(GH_REPO_VIEW)) {
+        const ghView = seg.match(GH_REPO_VIEW);
+        role = 'state';
+        ghObserved = true;
+        const fields = ghView[2].split(',').map((f) => f.trim());
+        let parsed = null;
+        try { parsed = JSON.parse(text); } catch { parsed = null; }
+        if (hasOutputField && text.length > 0 && text.length <= 4096 && fields.includes('url') && fields.includes('visibility')
+          && parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+          && typeof parsed.url === 'string' && parsed.url.length > 0 && parsed.url.length <= 256
+          && typeof parsed.visibility === 'string' && GH_VISIBILITY.test(parsed.visibility)) {
+          github = { ...(ghView[1] ? { repo: ghView[1] } : {}), url: parsed.url, visibility: parsed.visibility };
           proven = true;
         }
       } else if (GIT_STATE.test(seg)) {
@@ -129,12 +161,18 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
   // compound/masked chain the stdout of its parts is mixed, so it can neither prove nor refute the state and
   // must not overwrite earlier authoritative evidence. (A standalone dirty status still records as failed.)
   if (domain === 'git-integrity' && role === 'state'
-    && (masked || transportSuccess !== true || real.filter((seg) => seg && !/^cd\s+\S+$/.test(seg)).length !== 1)) return null;
+    && (masked || real.filter((seg) => seg && !/^cd\s+\S+$/.test(seg)).length !== 1)) return null;
+  // A failed `gh repo view` (nonzero exit / unparseable JSON) IS an observation: it records as a FAILED
+  // state receipt (no github field) so it invalidates any earlier PRIVATE proof until a fresh successful
+  // view lands — the postcondition must hold at the LATEST check, not at some earlier one. Other git
+  // state commands keep the rule that a transport failure is unattributable and records nothing.
+  if (domain === 'git-integrity' && role === 'state' && transportSuccess !== true && !ghObserved) return null;
   const ok = transportSuccess === true && !masked && Boolean(scope) && (role === 'mutation' || proven);
   return { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness,
     ...(masked ? { exitStatusUnproven: true } : {}),
     operation: { domain, role, scope, target: role === 'state' ? null : target,
-      ...(role === 'state' ? { state: 'verified', complete: ok, ...(remoteSync && ok ? { remoteSync } : {}) } : {}) } };
+      ...(role === 'state' ? { state: 'verified', complete: ok,
+        ...(remoteSync && ok ? { remoteSync } : {}), ...(github && ok ? { github } : {}) } : {}) } };
 }
 
 // Release evidence: `npm publish` and `npm view <pkg> version` as REAL Bash tool results. The command must
@@ -147,7 +185,7 @@ const SEMVER_LINE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 export function releaseReceipt(rawCommand, response, transportSuccess) {
   if (typeof rawCommand !== 'string') return null;
   const command = stripLeadingCd(rawCommand);
-  const masked = /;|\n|\|/.test(command.replace(/'[^']*'|"[^"]*"/g, '""'));
+  const masked = /;|\n|\|/.test(maskShellArguments(command));
   const segments = command.split('&&').map((seg) => seg.trim()).filter((seg) => seg && !/^cd\s+\S+$/.test(seg));
   if (segments.length !== 1) return null;
   const [seg] = segments;

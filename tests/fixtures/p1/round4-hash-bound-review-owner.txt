@@ -1,0 +1,140 @@
+UKit 3.4.70 — ROUND4 FINAL HASH-BOUND RE-REVIEW
+
+ROLE: INDEPENDENT REVIEWER — READ_ONLY.
+
+Đây là nhiệm vụ kiểm tra candidate đã đóng băng. Không phải nhiệm vụ implementation hoặc release.
+
+Candidate
+
+Review packet:
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-p0-review-u10Y2O
+
+Expected fingerprint:
+d96185503c330e4c9e1e2c9e9372806681815eb4e871741cb4e0c6ef3b1145b8
+
+Expected manifest SHA256:
+90a1fd3e644948328500cae14fbec15f368a339e5fcf7bde990be5bd5700e1e9
+
+Predecessor candidate b47a1e4c… và tất cả packet trước đều STALE.
+
+A. Independence và candidate integrity
+
+Chứng minh reviewer chạy trong session mới và underlying model khác implementer bằng harness-recorded transcript/runtime metadata.
+
+Không dùng model alias làm bằng chứng.
+
+Verify SHA256SUMS toàn packet, recompute fingerprint độc lập, inventory, executable modes, protected hashes, HEAD và canonical drift.
+
+Nếu không đạt independence hoặc packet STALE: BLOCKED, không review tiếp.
+
+B. Review đúng P0 root causes
+
+Tập trung vào:
+
+* Descriptive content vs genuine owner commands.
+* Findings, reproduction lists, plural release nouns.
+* Prohibition và explicit current-task intent.
+* Exact remediation prompt → CODE_IMPLEMENTATION, chỉ có write + verification obligations.
+* Exact forensic review prompt → READ_ONLY, không có publication/operation/write debt.
+* Genuine publication và operation commands vẫn bị gate kiểm tra đúng.
+* Shared single-slot router state, per-session sidecars, task identity và continue/re-derive.
+* Completion durability, stale receipts và foreign task ownership.
+
+Đọc trực tiếp fixtures đã có. Không cần chép các command samples vào prompt hiện tại.
+
+Replay qua shipped native router → persisted contract → ledger → actual Stop.
+
+Kiểm tra fresh session, same-session transitions, two-session interleaving và continuation.
+
+C. Independent test verification
+
+Rerun trên candidate cuối:
+
+1. Toàn bộ 352 previously failing/reviewed changed hook tests.
+2. Native routing/Stop regressions, gồm 80-case matrix.
+3. Toàn bộ targeted selection mà implementer báo 485 PASS.
+4. Entire install pipeline mà implementer báo 148 PASS.
+5. Artifact/reference/install và docs/mirror contracts.
+
+Các selection có overlap; báo rõ số test unique, số skipped và số thực sự được chạy. Không cộng chồng counts.
+
+Quan trọng:
+
+* Không được bỏ các failing suites từng bị implementer bỏ sót.
+* Kiểm tra test extraction đã thực sự nạp executable helper.
+* Kiểm tra BOUNDARY semantics và source/installed parity.
+* Kiểm tra assertion mới ở installPipeline có đúng contract không.
+* Không coi test-green là bằng chứng nếu changed production behavior không được kiểm chứng.
+
+Yêu cầu native exit status đáng tin cậy, không dùng piped output hoặc shell wrapper để che failures.
+
+Nếu có bất kỳ mandatory targeted failure nào, báo CHANGES_REQUIRED kèm reproduction nhỏ nhất.
+
+D. Artifact và safety
+
+Verify packed/unpacked trực tiếp từ candidate:
+
+Expected packed: 3,464,957 B.
+Expected unpacked: 11,188,659 B.
+Expected entries: 743.
+
+Strict budgets không được tăng.
+
+Verify comment-only AST parity, required payload/dependencies/adapters, protected 6/6 và mirror 0 drift.
+
+Phân biệt mirror-only generated files với managed drift; không coi exit 1 là pristine PASS.
+
+E. Core plan và release readiness
+
+Review deadline false-PASS và mandatory Core600s plan bằng code/evidence hiện có.
+
+Không triển khai Core split, không chạy full verifier.
+
+Phân biệt:
+
+* Candidate source APPROVED hay CHANGES_REQUIRED.
+* Core verification plan ACCEPTABLE hay PLAN_BLOCKED.
+* Những host/platform behaviors vẫn UNPROVEN.
+
+Không yêu cầu native Windows/Linux PASS khi chưa có môi trường đó; ghi rõ giới hạn và gate còn phải chạy.
+
+F. Restrictions
+
+Không sửa canonical source, docs, configuration hoặc persisted ledger.
+
+Không tạo fabricated receipts.
+Không thay authorization/prohibition policy.
+Không dispatch agents, Cron hoặc background monitoring.
+Không chạy mandatory full verifier.
+Không thực hiện distribution, remote updates hoặc production operations.
+Không tự cấp quyền release.
+
+Scratch tests được phép, giới hạn và cách ly khỏi canonical runtime.
+
+G. Final verdict
+
+INDEPENDENCE_PROVENANCE:
+CANDIDATE_FINGERPRINT:
+PACKET_INTEGRITY:
+P0_INTENT_REVIEW:
+LIVE_STOP_REGRESSION:
+TASK_SESSION_ISOLATION:
+COMPLETION_DURABILITY:
+CHANGED_HOOK_TESTS:
+TARGETED_TESTS:
+INSTALL_PIPELINE:
+ARTIFACT_AND_AST:
+NATIVE_EXIT_EVIDENCE:
+CORE600S_PLAN:
+UNPROVEN_PLATFORM_ITEMS:
+BLOCKERS:
+
+CANDIDATE_VERDICT:
+APPROVED / APPROVED_WITH_MINOR / CHANGES_REQUIRED / BLOCKED
+
+MINIMUM_NEXT_ACTION:
+NPM_STATUS: NOT SHIPPED
+
+Nếu APPROVED, xác định rõ các điều kiện còn lại để owner cấp một lượt mandatory full verifier và hoàn tất npm release.
+
+Không mở vòng debug mới chỉ vì có một hypothetical edge case chưa được reproduce. Phân loại rõ blocker thực tế và deferred limitations.

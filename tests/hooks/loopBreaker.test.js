@@ -348,7 +348,7 @@ describe('interruption, hooks, safety, progress', () => {
     expect((await stop()).terminalOutcome).toBe('COMPLETE_AND_STOP');
   });
 
-  it('16g rapid duplicate Stop (<2 s) emits nothing: never COMPLETE, no new block, no loop state churn', async () => {
+  it('16g rapid duplicate Stop (<2 s) retains the block without loop state churn', async () => {
     await setup({ ledger: BLOCKING_LEDGER, routing: { mutationOrder: true } });
     const payload = { hook_event_name: 'Stop', session_id: 'sess-dup' };
     const call = (now, extra = {}) => coordinator.runStopCoordinator({ projectRoot: sandbox, payload: { ...payload, ...extra }, rawInput: '{}', now });
@@ -356,10 +356,10 @@ describe('interruption, hooks, safety, progress', () => {
     const first = await call(t0);
     expect(first.merged.decision).toBe('block');
     const dup = await call(t0 + 500);
-    expect(dup.merged).toBeNull(); // skipped: no decision and no terminalOutcome label at all
-    expect(dup.skip).toMatch(/duplicate Stop/);
+    expect(dup.merged).toEqual(first.merged); // silence would falsely authorize host Stop
+    expect(dup.skip).toBeNull();
     const dupActive = await call(t0 + 900, { stop_hook_active: true });
-    expect(dupActive.merged).toBeNull();
+    expect(dupActive.merged).toEqual(first.merged);
     expect(loopState().sessions['sess-dup']['Stop|completion-gate'].attemptCount).toBe(1); // dedupe does not burn the budget
     const later = await call(t0 + 5_000, { stop_hook_active: true });
     expect(later.merged.decision).toBeFalsy(); // outside the window stop_hook_active is honored

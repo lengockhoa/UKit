@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 import {
   evaluateCompletion,
   recordExecutionReceipt,
@@ -302,7 +303,7 @@ describe('--evaluate-stop emits the bug-fix INCONCLUSIVE outcome', () => {
       'observability-emit.mjs',
       'sensitive-value-scanner.mjs',
     ]) {
-      fs.copyFileSync(path.join(RUNTIME_DIR, name), path.join(projectRoot, 'runtime', name));
+      copyModuleClosureSync(path.join(RUNTIME_DIR, name), path.join(projectRoot, 'runtime', name));
     }
     fs.mkdirSync(path.join(projectRoot, '.claude/ukit'), { recursive: true });
     fs.writeFileSync(

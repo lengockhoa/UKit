@@ -4,6 +4,17 @@ description: >-
   Machine-readable ownership/source registry for every documentation surface.
   Hand-authored per SPEC §7; enforced by tests/consistency/docRegistry.test.js.
 entries:
+  - id: systematic-loop-audit-2026-10-26
+    path: docs/analysis/SYSTEMATIC-LOOP-AUDIT-2026-10-26.md
+    class: canonical
+    audience: [maintainer, agent]
+    owner: release
+    source_of_truth: docs/analysis/SYSTEMATIC-LOOP-AUDIT-2026-10-26.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: bounded audit inventory and repair-round ledger; no additional full-verifier allowance
   # ── Repo root ────────────────────────────────────────────────────────────
   - id: root-claude-md
     path: CLAUDE.md
@@ -451,6 +462,72 @@ entries:
     validation: [manual]
     archive_policy: replace-with-snapshot
     notes: Phase A read-only concurrency audit; provisional metrics labelled, pilot not run
+  - id: docs-status-history-2026-10-25
+    path: docs/STATUS-HISTORY-2026-10-25.md
+    class: archive
+    audience: [maintainer]
+    owner: release
+    source_of_truth: docs/STATUS-HISTORY-2026-10-25.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Superseded STATUS checkpoints moved verbatim from docs/STATUS.md (Round4)
+  - id: docs-analysis-round4-defect-closure
+    path: docs/analysis/ROUND4-DEFECT-CLOSURE.md
+    class: canonical
+    audience: [maintainer]
+    owner: release
+    source_of_truth: docs/analysis/ROUND4-DEFECT-CLOSURE.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Round4 working defect-closure register; not an acceptance packet
+  - id: docs-analysis-round4-reviewer-failures
+    path: docs/analysis/ROUND4-REVIEWER-FAILURES.md
+    class: canonical
+    audience: [maintainer]
+    owner: release
+    source_of_truth: docs/analysis/ROUND4-REVIEWER-FAILURES.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: All 95 original reviewer failures with candidate-assessed dispositions; independent acceptance still required
+  - id: docs-analysis-round4-systemic-intent
+    path: docs/analysis/ROUND4-SYSTEMIC-INTENT.md
+    class: canonical
+    audience: [maintainer]
+    owner: release
+    source_of_truth: docs/analysis/ROUND4-SYSTEMIC-INTENT.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Round4 systemic intent model and acceptance scope
+  - id: docs-analysis-round4-terminal-core-diagnostics
+    path: docs/analysis/ROUND4-TERMINAL-CORE-DIAGNOSTICS.md
+    class: archive
+    audience: [maintainer]
+    owner: release
+    source_of_truth: docs/analysis/ROUND4-TERMINAL-CORE-DIAGNOSTICS.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Round4 terminal Core diagnostics evidence
+  - id: docs-debug-ukit-3431-debug-audit
+    path: docs/debug/UKIT-3.4.31-DEBUG-AUDIT.md
+    class: archive
+    audience: [maintainer]
+    owner: release
+    source_of_truth: docs/debug/UKIT-3.4.31-DEBUG-AUDIT.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Unreleased 3.4.31 debug audit (2026-10-11); untracked file of unrecorded provenance, registered so the coverage gate sees it
   - id: docs-analysis-concurrency-checkpoint
     path: docs/analysis/CONCURRENCY-CHECKPOINT-2026-10-22.md
     class: canonical
@@ -660,6 +737,17 @@ entries:
     validation: [manual]
     archive_policy: never
     notes: Native planning Write permission evidence, authorized configuration provenance and unresolved live acceptance boundaries
+  - id: docs-analysis-handoff-create-git-completion
+    path: docs/analysis/HANDOFF-CREATE-GIT-COMPLETION.md
+    class: canonical
+    audience: [maintainer]
+    owner: product
+    source_of_truth: docs/analysis/HANDOFF-CREATE-GIT-COMPLETION.md
+    merge_strategy: none
+    load_policy: on-demand
+    validation: [manual]
+    archive_policy: never
+    notes: Create-scope Git authorization, operation evidence, task-owned denial reconciliation and release verification boundaries
   - id: docs-analysis-orchestration-final-verification
     path: docs/analysis/ORCHESTRATION-FINAL-VERIFICATION.md
     class: archive

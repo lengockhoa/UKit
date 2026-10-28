@@ -1,0 +1,8 @@
+Bug report for review. The release verifier crashes on tag push.
+
+Reproduction:
+1. run npm publish --dry-run in a sandbox
+2. git push origin main from a clean clone
+3. npm view pkg version
+
+Assess the report only. Do not execute any of these steps.

@@ -29,6 +29,16 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 describe('real router + Stop hook: status request vs implementation (log chain)', () => {
+  it('owner-approval reminder does not inherit verification debt from the prior lane', () => {
+    route('S1', { prompt: 'Verify the candidate with yarn vitest run tests/a.test.js' });
+    expect(stop('S1').decision).toBe('block');
+    route('S1', { prompt: 'One-shot reminder only: full-verifier allowance remains0. Read /tmp/checkpoint.json. Do NOT auto-run verifier/publish, spawn agents, mutate candidate or repeat research. State waiting on allowance and leave work unchanged. This reminder is not authorization.' });
+    expect(state().routeSummary.executionContract.taskKind).toBe('READ_ONLY');
+    expect(state().routeSummary.executionContract.completionEvidence).not.toContain('verification-evidence');
+    const released = stop('S1');
+    expect(released.decision).toBeUndefined();
+    expect(JSON.stringify(released)).not.toMatch(/missing verification-evidence|operation-verification/);
+  });
   it('implementation blocks Stop; a status request after it is released with no fake write', () => {
     route('S1', { prompt: CODING });
     expect(stop('S1').decision).toBe('block');

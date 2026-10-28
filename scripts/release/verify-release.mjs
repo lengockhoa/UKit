@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
-import { readFileSync, writeFileSync, unlinkSync, existsSync } from 'node:fs';
+import { spawn, execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync, unlinkSync, existsSync, mkdtempSync } from 'node:fs';
 import crypto from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
+import { candidateFingerprint } from './candidate-state.mjs';
 
 const rootDir = process.cwd();
 const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
@@ -76,6 +77,12 @@ const steps = [
     env: process.env,
   },
   {
+    label: 'Live documentation preflight (headers, budgets, current status)',
+    command: 'yarn',
+    args: ['vitest', 'run', 'tests/consistency/liveStateDocs.test.js', 'tests/consistency/advisorStatusDocs.test.js'],
+    env: process.env,
+  },
+  {
     label: 'Consistency suite (template<->active sync, watchdog coverage, render parity)',
     command: 'yarn',
     args: ['vitest', 'run', 'tests/consistency'],
@@ -117,17 +124,46 @@ const steps = [
   },
 ];
 
+const runDirectory = mkdtempSync(path.join(os.tmpdir(), 'ukit-release-run-'));
+const candidate = candidateFingerprint(rootDir);
+const run = { pid: process.pid, candidate, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null };
+const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
+persistRun();
+console.log(`[release:verify] Candidate ${candidate}; run evidence ${runDirectory}`);
+process.on('exit', (code) => {
+  run.exitCode = code;
+  if (run.result === 'running') run.result = 'failed';
+  run.finishedAt = new Date().toISOString();
+  persistRun();
+});
+function assertCandidate() {
+  if (candidateFingerprint(rootDir) !== candidate) {
+    console.error('[release:verify] FAILED: candidate changed during verification; no PASS applies to the current bytes.');
+    process.exit(1);
+  }
+}
+
 for (const step of steps) {
+  assertCandidate();
+  run.phase = step.label;
+  run.phaseStartedAt = new Date().toISOString();
+  run.phaseResult = null;
+  step.env = { ...step.env, UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${steps.indexOf(step)}-progress.json`) };
+  persistRun();
   console.log(`\n[release:verify] ${step.label}`);
   console.log(`[release:verify] > ${step.command} ${step.args.join(' ')}`);
 
   const exitCode = await runStep(step);
+  assertCandidate();
   if (exitCode !== 0) {
     console.error(`[release:verify] FAILED at step: ${step.label}`);
     process.exit(exitCode ?? 1);
   }
 }
 
+assertCandidate();
+run.result = 'passed';
+persistRun();
 console.log('\n[release:verify] All release checks passed.');
 
 // BUG-C22-20: bounded spawn — an armed watchdog SIGKILLs the child's whole
@@ -138,6 +174,16 @@ function spawnBounded(command, args, opts, timeoutMs) {
   child.ukitTimedOut = false;
   const watchdog = setTimeout(() => {
     child.ukitTimedOut = true;
+    // One bounded native snapshot before termination, never a polling watcher.
+    // ps contains no argv/environment (credentials); unsupported hosts record the error.
+    if (!postPublish && opts.env?.UKIT_VERIFY_PROGRESS_FILE) try {
+      const snapshot = execFileSync('ps', ['-axo', 'pid,ppid,pgid,stat,etime,time,comm'], {
+        encoding: 'utf8', timeout: 1000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],
+      });
+      writeFileSync(path.join(runDirectory, 'deadline-processes.txt'), snapshot);
+    } catch (error) {
+      writeFileSync(path.join(runDirectory, 'deadline-processes.txt'), `unavailable: ${error.code || error.message}\n`);
+    }
     try {
       process.kill(-child.pid, 'SIGKILL'); // kill the whole tree
     } catch {
@@ -157,13 +203,21 @@ function runStep({ command, args, env }) {
       stdio: 'inherit',
     }, STEP_TIMEOUT_MS);
 
-    child.on('exit', (code) => {
+    child.on('exit', (code, signal) => {
+      run.phaseResult = { pid: child.pid, nativeExitCode: code, signal,
+        terminationReason: child.ukitTimedOut ? 'phase-deadline' : signal ? 'signal' : 'native-exit',
+        elapsedMs: Date.now() - Date.parse(run.phaseStartedAt) };
+      persistRun();
       if (child.ukitTimedOut) {
-        console.error(`[release:verify] step timed out after ${STEP_TIMEOUT_MS}ms — child killed (check for a wedged ${command}/network)`);
+        console.error(`[release:verify] step timed out after ${STEP_TIMEOUT_MS}ms — child killed; phase progress: ${env.UKIT_VERIFY_PROGRESS_FILE}`);
       }
-      resolve(code ?? 1);
+      resolve(child.ukitTimedOut ? 1 : (code ?? 1));
     });
-    child.on('error', () => resolve(1));
+    child.on('error', (error) => {
+      run.phaseResult = { pid: child.pid ?? null, nativeExitCode: null, terminationReason: 'spawn-error', error: error.message };
+      persistRun();
+      resolve(1);
+    });
   });
 }
 

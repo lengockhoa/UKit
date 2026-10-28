@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { classifyTaskSemantics, applyTaskSemantics } from './route-resolver.mjs';
+import { semanticContractIdentity, ordersAdditiveChange } from './publication-intent.mjs';
 import fs from 'node:fs/promises';
 // `fsSync` aliases the SAME fs module — used ONLY by the process.on('exit')
 // audit-sidecar fold below (event loop is gone; async cannot run) and by the
@@ -4858,7 +4859,10 @@ function hasMutationOrder({ promptText = '', commandText = '' } = {}) {
     .replace(/[^\n.,;?]{0,80}\b(?:chua|duoc khong|dung khong|khong nhi|nhi|roi|a)\s*[?]?\s*$/g, ' ')
     .replace(/^(?!.*\b(?:giup|giuong|cho|ho|dum)\b)[^\n.,;?]{0,80}\b(?:khong|không)\s*[?]?\s*$/g, ' ')
     .replace(/\b(?:co|có)\s+(?:nen|can|phai)\s+[^\n?]*[?]?/g, ' ');
-  return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue);
+  return /(?<![A-Za-z0-9_])(?:implement|apply|update|modify|add|create|ship|deliver|fix|refactor|remove|delete|rename|change|write|build|make|install|run|deploy|execute|edit|sua|them|tao|xoa|doi|thay\s+the|cap\s+nhat|viet|chay|cai|chinh|trien\s+khai|cau\s+hinh)(?![A-Za-z0-9_])/.test(residue)
+      // The canonical engine is the authority on additive/imperative change orders (bo sung, bat buoc them ...)
+      // that the residue stripping above treats as obligation prose; the copies must not disagree.
+      || ordersAdditiveChange(promptText);
 }
 
 
@@ -6005,6 +6009,13 @@ function createSharedRouteState({
     ...(sessionId ? { sessionId } : {}),
     requestKey,
     taskInstanceId,
+    ...(route.routeSummary?.executionContract ? {
+      contractOrigin: 'classified',
+      semanticIdentity: semanticContractIdentity({
+        promptText: route.routingContext?.lastExplicitUserPromptText || '',
+        targetFile: route.routingContext?.targetFile || '', taskInstanceId,
+      }),
+    } : {}),
     fingerprint: buildRouteStateFingerprint(route),
     ts: Date.now(),
     source,
@@ -6038,6 +6049,7 @@ function compactRoutingContext(routingContext = {}) {
   return {
     adapter: routingContext.adapter ?? 'claude',
     lastExplicitUserPromptText: routingContext.lastExplicitUserPromptText ?? '',
+    targetFile: routingContext.targetFile ?? null,
     taskType: routingContext.taskType ?? null,
     intentMode: routingContext.intentMode ?? null,
     executionMode: routingContext.executionMode ?? null,

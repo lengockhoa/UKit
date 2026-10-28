@@ -151,18 +151,20 @@ async function preparePackedArtifact() {
 
   const [packMeta] = await getPackedFiles({ dryRun: false, packDestination });
   const tarballPath = path.join(packDestination, packMeta.filename);
-  const extractDir = path.join(tmpDir, 'extracted');
-  await fs.mkdir(extractDir, { recursive: true });
-
-  await execFileAsync('tar', ['-xzf', tarballPath, '-C', extractDir]);
-
-  packedPackageRoot = path.join(extractDir, 'package');
-  const packedNodeModulesPath = path.join(packedPackageRoot, 'node_modules');
-  await fs.symlink(
-    path.join(PACKAGE_ROOT, 'node_modules'),
-    packedNodeModulesPath,
-    process.platform === 'win32' ? 'junction' : 'dir',
-  );
+  const consumerDir = path.join(tmpDir, 'package-consumer');
+  await fs.mkdir(consumerDir);
+  await fs.writeFile(path.join(consumerDir, 'package.json'), JSON.stringify({ private: true }));
+  // Install the tarball with only its declared production graph, never checkout dependencies.
+  await execFileAsync('npm', [
+    'install', '--prefix', consumerDir, '--omit=dev', '--ignore-scripts',
+    '--no-audit', '--no-fund', '--prefer-offline', tarballPath,
+  ], {
+    cwd: tmpDir,
+    env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
+    timeout: 45_000,
+    maxBuffer: 4 * 1024 * 1024,
+  });
+  packedPackageRoot = path.join(consumerDir, 'node_modules', '@ngockhoale', 'ukit');
 
   return packedPackageRoot;
 }
@@ -176,6 +178,22 @@ async function installPackedCli({ projectDir, args = [] }) {
 }
 
 describe('release artifact smoke', { timeout: 60_000 }, () => {
+  it('resolves packed CLI dependencies without repository node_modules', async () => {
+    const artifactRoot = await preparePackedArtifact();
+    const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', `
+      import { createRequire } from 'node:module';
+      import fs from 'node:fs';
+      const require = createRequire(process.argv[1]);
+      console.log(JSON.stringify(fs.realpathSync(require.resolve('yaml'))));
+    `, path.join(artifactRoot, 'package.json')], {
+      cwd: tmpDir,
+      env: { ...process.env, NODE_PATH: '', NODE_OPTIONS: '' },
+    });
+    const resolved = JSON.parse(stdout);
+    expect(resolved.startsWith(`${await fs.realpath(tmpDir)}${path.sep}`), resolved).toBe(true);
+    expect(resolved.startsWith(`${await fs.realpath(PACKAGE_ROOT)}${path.sep}`), resolved).toBe(false);
+  });
+
   it('ships and installs the handoff planning gates and frozen-scope helpers', async () => {
     const projectDir = path.join(tmpDir, 'handoff-consumer');
     await fs.mkdir(projectDir);
@@ -248,6 +266,40 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
       const shipped = await fs.readFile(path.join(artifactRoot, 'template_project', '.claude', relativePath));
       expect(await fs.readFile(path.join(projectDir, '.claude', relativePath)), relativePath).toEqual(shipped);
     }
+  });
+
+  it('preserves exact Round4 contracts through packed install, native Stop and refresh', async () => {
+    const projectDir = path.join(tmpDir, 'semantic-consumer');
+    await fs.mkdir(projectDir);
+    await fs.writeFile(path.join(projectDir, 'package.json'), JSON.stringify({ name: 'semantic-consumer' }));
+    await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    const cases = [
+      ['round4-final-acceptance-review-owner.txt', 'READ_ONLY'],
+      ['round4-current-task-implementation-owner.txt', 'CODE_IMPLEMENTATION'],
+    ];
+    const replay = async () => {
+      for (const [fixture, kind] of cases) {
+        const prompt = await fs.readFile(path.join(PACKAGE_ROOT, 'tests/fixtures/p1', fixture), 'utf8');
+        const session_id = fixture;
+        const options = { cwd: projectDir, env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir }, maxBuffer: 4 * 1024 * 1024 };
+        // execFile rejects a nonzero native exit; semantic Stop decisions are checked separately.
+        const invoke = `import {spawnSync} from 'node:child_process'; const r=spawnSync('bash',[process.argv[1]],{input:process.argv[2],encoding:'utf8',env:process.env}); if(r.error) throw r.error; process.stdout.write(r.stdout); process.stderr.write(r.stderr); process.exit(r.status??1);`;
+        await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/skill-router.sh', JSON.stringify({ session_id, prompt })], options);
+        const state = JSON.parse(await fs.readFile(path.join(projectDir, '.claude/ukit/skill-router-state.json'), 'utf8'));
+        expect(state.routeSummary.executionContract.taskKind).toBe(kind);
+        expect(state.semanticIdentity.promptFingerprint).toBeTruthy();
+        const { stdout } = await execFileAsync(process.execPath, ['--input-type=module', '-e', invoke, '.claude/hooks/completion-gate.sh', JSON.stringify({ session_id, hook_event_name: 'Stop', stop_hook_active: false })], options);
+        const stop = stdout.trim() ? JSON.parse(stdout) : {};
+        expect(stop.reason || '').not.toMatch(/operation-verification|release-publication|invariant violation/);
+        if (kind === 'CODE_IMPLEMENTATION') {
+          expect(stop.decision).toBe('block');
+          expect(stop.reason).toContain('write-evidence');
+        }
+      }
+    };
+    await replay();
+    await installPackedCli({ projectDir, args: ['install', '--tools=none'] });
+    await replay();
   });
 
   it('keeps the packed artifact lean enough for fast one-command installs while preserving the built-in canvas font lane', async () => {
@@ -544,7 +596,9 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   --sanitize, managed_template sidecar strategy. Packed 3,418,380 (28,380 over 3,390,000); every added
     //   byte is shipped source/instructions (no stray state, duplicates or fixtures — verified against the
     //   pack file list). Raised once to 3,450,000 (~32 KB headroom); no safety code removed to fit.
-    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_450_000);
+    // 2026-10-26 owner-approved 3.4.70: 740 files, 12 intended deltas, no stray payload;
+    // measured 3,464,022 packed after identical-reader dedup. No further increase authorized.
+    expect(Number(packMeta.size ?? 0)).toBeLessThan(3_470_000);
     // + C19 wave 3: liveness hardening runtime grew the package again — transcript-tail.mjs,
     //   hook-process.mjs, async-lock.mjs, and the route-task hot-cache API. Unpacked hit
     //   6,083,374 (3,374 over the 6,080,000 set at wave 1). Raise only the unpacked ceiling
@@ -678,7 +732,8 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     //   Net +232,764 bytes vs HEAD: claim/terminal lifecycle, reconciliation, gates and adapters;
     //   no runtime state, tests, transcripts or cache packed. Keep the packed ceiling unchanged;
     //   allow ~26 KB unpacked headroom for final release metadata.
-    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_120_000);
+    // Same owner decision: measured 11,176,873 unpacked; preserve all safety/runtime/docs.
+    expect(Number(packMeta.unpackedSize ?? 0)).toBeLessThan(11_190_000);
 
     const canvasFontFiles = (packMeta.files || [])
       .map((entry) => entry.path)
@@ -715,6 +770,13 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     // module imports and which is re-included by the ordered entry after this negation
     // (see APPROVED_PACK_REINCLUSIONS).
     '!scripts/bench/**',
+    // Round4 size recovery: repo-only maintainer tooling (generator for the embedded router engine,
+    // release progress reporter, dev benchmarks/stall capture). No shipped src/bin/runtime import;
+    // referenced only by repo tests, package.json dev scripts and docs.
+    '!scripts/dev/benchmark-verification-currency.mjs',
+    '!scripts/dev/capture-omp-stall.mjs',
+    '!scripts/install/generate-semantic-engine.mjs',
+    '!scripts/release/progress-reporter.mjs',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching

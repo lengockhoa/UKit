@@ -22,9 +22,10 @@ const FORENSIC = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'p1', 'for
 let tmp;
 beforeEach(() => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-p1a-'));
-  fs.mkdirSync(path.join(tmp, '.claude', 'skills'), { recursive: true });
-  fs.mkdirSync(path.join(tmp, '.claude', 'ukit', 'index'), { recursive: true });
-  fs.copyFileSync(CATALOG, path.join(tmp, '.claude', 'ukit', 'index', 'route-catalog.mjs'));
+  fs.cpSync(path.join(ROOT, 'template_project/.claude'), path.join(tmp, '.claude'), { recursive: true });
+  fs.mkdirSync(path.join(tmp, 'docs'));
+  execFileSync('git', ['init', '-q'], { cwd: tmp });
+  fs.writeFileSync(path.join(tmp, 'package.json'), JSON.stringify({ name: 'fixture-only', version: '1.0.0' }));
 });
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
@@ -45,6 +46,50 @@ const READ_ONLY_PROMPTS = {
   'Vietnamese report variant': 'Hãy điều tra nguyên nhân treo của OMP và viết báo cáo. Chỉ đọc, không sửa, không chạy lại release.',
   'noun uses of verbs': 'Investigate the logs. Classify the failures and say whether retries may create duplicate work. Report each proposed fix without applying it. Do not change anything.',
 };
+
+describe('Round4 owner review-only routing', () => {
+  const prompt = fs.readFileSync(path.join(ROOT, 'tests/fixtures/p1/round4-owner-review-prompt.txt'), 'utf8');
+
+  it('classifies the exact owner prompt without treating release progress reporter as a release order', () => {
+    for (const classify of [classifyInstalled, classifySrc]) {
+      expect(classify({ promptText: prompt }).taskKind).toBe('READ_ONLY');
+    }
+  });
+
+  it('replaces earlier implementation debt in the same session at the router and Stop boundary', () => {
+    const first = route('Implement the guard fix and verify it.', 'round4-owner');
+    expect(first.routingContext.mutationOrder).toBe(true);
+    const state = route(prompt, 'round4-owner');
+    expect(state.routingContext.mutationOrder).toBe(false);
+    expect(state.routeSummary.executionContract.taskKind).toBe('READ_ONLY');
+    const result = evaluateCompletion({ state, ledger: {} });
+    expect(result.continue).toBe(false);
+    expect(result.missingEvidence ?? []).not.toContain('write-evidence');
+  });
+
+  it.each(['Release the candidate.', 'Publish the package.', 'Fix the reporter source and verify it.'])(
+    'does not erase a real trailing order: %s', (order) => {
+      for (const classify of [classifyInstalled, classifySrc]) {
+        expect(classify({ promptText: `${prompt}\n${order}` }).taskKind).not.toBe('READ_ONLY');
+      }
+      const state = route(`${prompt}\n${order}`);
+      expect(state.routingContext.mutationOrder).toBe(true);
+      expect(state.routeSummary.executionContract.taskKind).not.toBe('READ_ONLY');
+      const publication = /^(?:Release|Publish)/.test(order);
+      const evaluated = evaluateCompletion({ state, ledger: {}, cwd: tmp });
+      if (publication) expect(evaluated).toMatchObject({ continue: false, complete: false, outcome: 'blocked' });
+      else expect(evaluated.continue).toBe(true);
+      const output = execFileSync(path.join(tmp, '.claude/hooks/completion-gate.sh'), [], {
+        cwd: tmp, env: { ...process.env, CLAUDE_PROJECT_DIR: tmp }, encoding: 'utf8',
+        input: JSON.stringify({ session_id: 'sess-p1a', hook_event_name: 'Stop', stop_hook_active: false }),
+      });
+      const stopped = JSON.parse(output);
+      if (publication) {
+        expect(stopped.decision).toBeUndefined();
+        expect(stopped.systemMessage).toMatch(/prohibits publication/);
+      } else expect(stopped.decision).toBe('block');
+    });
+});
 
 describe('P1-A forensic read-only prompt', () => {
   it('real forensic prompt: no mutation order, READ_ONLY contract, no write/operation obligations', () => {
@@ -90,16 +135,7 @@ describe('P1-A mixed analysis + implementation keeps its obligations', () => {
     const state = route(prompt);
     expect(state.routingContext.mutationOrder).toBe(true);
     expect(state.routeSummary?.executionContract?.taskKind).not.toBe('READ_ONLY');
-    // The scratch project has no resolver output, so pin the mutating lane the way a real route would.
-    const gated = {
-      ...state,
-      routeSummary: {
-        ...state.routeSummary,
-        executionMode: 'local-fix',
-        executionContract: { ...(state.routeSummary?.executionContract ?? {}), completionEvidence: ['write-evidence', 'verification-evidence'] },
-      },
-    };
-    const r = evaluateCompletion({ state: gated, ledger: {} });
+    const r = evaluateCompletion({ state, ledger: {}, cwd: tmp });
     expect(r.continue).toBe(true);
     expect(r.missingEvidence).toEqual(expect.arrayContaining(['write-evidence']));
   });

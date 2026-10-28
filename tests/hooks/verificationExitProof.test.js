@@ -142,3 +142,36 @@ describe('verification exit-proof: timeout/cancel markers are failures, not pass
     expect(receipt.success).toBe(false);
   });
 });
+
+describe('F-4: malformed native verification payloads fail closed', () => {
+  let root;
+  beforeEach(() => {
+    root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-exit-malformed-'));
+  });
+  afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  it.each([
+    ['non-numeric exit_code string', { exit_code: 'abc', stdout: 'ok' }],
+    ['null exit_code', { exit_code: null, stdout: 'ok' }],
+    ['null exitCode', { exitCode: null, output: 'ok' }],
+    ['boolean exitCode false (coerces to 0)', { exitCode: false, output: 'ok' }],
+    ['empty-string exitCode', { exitCode: '', output: 'ok' }],
+    ['array result container', [0]],
+    ['null result container', null],
+  ])('%s never mints a passing verification receipt', async (_name, shape) => {
+    const receipt = await record(root, 'npx vitest run tests/foo.test.js', shape);
+    expect(receipt.success).toBe(false);
+    expect(receipt.exitStatusUnproven).toBe(true);
+    expect(receipt.verdict?.kind).not.toBe('test-verified');
+  });
+
+  it('controls: exit 0 passes, non-zero fails (not unproven), numeric string accepted', async () => {
+    const ok = await record(root, 'npx vitest run tests/foo.test.js', { exitCode: 0, output: 'ok' });
+    expect(ok.success).toBe(true);
+    const str = await record(root, 'npx vitest run tests/foo.test.js', { exit_code: '0', stdout: 'ok' });
+    expect(str.success).toBe(true);
+    const bad = await record(root, 'npx vitest run tests/foo.test.js', { exitCode: 1, output: 'fail' });
+    expect(bad.success).toBe(false);
+    expect(bad.exitStatusUnproven).toBeUndefined();
+  });
+});

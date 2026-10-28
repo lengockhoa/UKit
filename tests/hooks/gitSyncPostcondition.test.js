@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { bashOperationReceipt } from '../../template_project/.claude/ukit/runtime/cron-operation-adapter.mjs';
+import { bashOperationReceipt, releaseReceipt } from '../../template_project/.claude/ukit/runtime/cron-operation-adapter.mjs';
 import { foldOperationEvidence, operationEvidenceStatus } from '../../template_project/.claude/ukit/runtime/operation-evidence.mjs';
 
-// Unit level (pure evaluator). A masked commit+push mints a failed, exit-unproven mutation receipt. It is only
-// discharged by an AUTHORITATIVE remote observation (`git ls-remote`) equal to live HEAD on the tracking remote
-// with a clean tree (gate-time `gitAuthority`). `git status -sb` (local tracking ref) is never proof.
+// Unit level (pure evaluator). A masked commit+push mints a failed, exit-unproven mutation receipt.
+// Every required mutation needs a successful unmasked native receipt, followed by authoritative remote
+// parity with clean gate-time Git authority. Local tracking status alone never proves publication.
 // The full hook-chain behavior lives in completionClosure.test.js.
 const goal = { domain: 'git-integrity', target: null, desiredState: 'verified', completionSemantics: 'execute-and-verify', requiredTargets: ['commit', 'push'] };
 const ctx = { sessionId: 's1', harness: 'claude' };
@@ -26,6 +26,8 @@ function ledgerFrom(steps, gitAuthority = auth) {
   return ledger;
 }
 const MASKED_SHIP = ['git add -A && git commit -qm x && git push -q origin main; npm publish --dry-run | tail -3', '', true];
+const COMMIT = ['git commit -m docs', 'ok', true];
+const PUSH = ['git push origin main', 'ok', true];
 const ls = (sha = SHA, ref = 'refs/heads/main', remote = 'origin') => [`git ls-remote ${remote} ${ref}`, `${sha}\t${ref}\n`, true];
 const done = (steps, a) => operationEvidenceStatus(goalWithScope, ledgerFrom(steps, a));
 
@@ -40,6 +42,22 @@ describe('local Git integration postcondition', () => {
     });
     return operationEvidenceStatus({ ...localGoal, scope: 'session:s1' }, ledger);
   };
+  it.each([
+    'echo "x && git commit -m y"',
+    "echo 'x && git commit -m y'",
+  ])('quoted command text never proves execution: %s', (command) => {
+    expect(bashOperationReceipt(command, 'x && git commit -m y', true, localGoal, ctx)).toBeNull();
+    expect(local([[command, 'x && git commit -m y'], ['git diff --check', '']]).complete).toBe(false);
+  });
+  it('escaped quotes cannot hide an unquoted shell separator', () => {
+    const suffix = String.raw` \" ; printf done \"`;
+    expect(local([[`git commit -m docs${suffix}`, 'done'], ['git diff --check', '']]).complete).toBe(false);
+    expect(releaseReceipt(`npm publish${suffix}`, 'done', true)).toMatchObject({ success: false });
+  });
+  it('keeps a quoted && inside a real commit message as one command', () => {
+    expect(local([['git commit -m "docs && notes"', 'ok'], ['git diff --check', '']]))
+      .toMatchObject({ complete: true, operationProof: 'executed-and-verified' });
+  });
   it('recognizes native git diff --check after a successful local commit', () => {
     expect(local([['git commit -m integration', '[main abc1234] integration'], ['git diff --check', '']]))
       .toMatchObject({ complete: true, operationProof: 'executed-and-verified' });
@@ -49,6 +67,8 @@ describe('local Git integration postcondition', () => {
     [['git commit -m integration', 'ok']],
     [['git commit -m integration', 'ok'], ['git diff --check | cat', '']],
     [['git commit -m integration; echo ok', 'ok'], ['git diff --check', '']],
+    [['git commit -m integration | cat # pipefail', 'ok'], ['git diff --check', '']],
+    [['git commit -m integration | tee /tmp/pipefail.log', 'ok'], ['git diff --check', '']],
     [['git commit -m integration', 'ok'], ['git diff --check', 'whitespace error', false]],
   ])('missing, masked or failed native evidence stays incomplete: %j', (...steps) => {
     expect(local(steps).complete).toBe(false);
@@ -57,8 +77,28 @@ describe('local Git integration postcondition', () => {
 
 describe('git-integrity remote-parity postcondition', () => {
   it('masked ship alone stays incomplete', () => expect(done([MASKED_SHIP]).complete).toBe(false));
-  it('masked ship + ls-remote == HEAD, clean tree → complete', () =>
-    expect(done([MASKED_SHIP, ls()])).toMatchObject({ complete: true, operationProof: 'remote-parity' }));
+  it.each([
+    ['observation only', [ls()]],
+    ['masked mutation', [MASKED_SHIP, ls()]],
+    ['failed mutation', [['git commit -m docs', 'failed', false], ['git push origin main', 'failed', false], ls()]],
+    ['missing required commit', [['git push origin main', 'ok', true], ls()]],
+  ])('%s cannot be recovered by remote parity alone', (_name, steps) =>
+    expect(done(steps).complete).toBe(false));
+  it('successful native commit and push followed by remote parity complete', () =>
+    expect(done([['git commit -m docs', 'ok', true], ['git push origin main', 'ok', true], ls()]))
+      .toMatchObject({ complete: true, operationProof: 'remote-parity' }));
+  it('an unmasked successful retry can recover a failed push', () =>
+    expect(done([['git commit -m docs', 'ok', true], ['git push origin main', 'failed', false],
+      ['git push origin main', 'ok', true], ls()]).complete).toBe(true));
+  it.each([
+    ['missing authority', null, ls()],
+    ['dirty authority', { ...auth, clean: false }, ls()],
+    ['wrong remote', auth, ls(SHA, 'refs/heads/main', 'other')],
+    ['wrong SHA', auth, ls('b'.repeat(40))],
+  ])('successful mutations still require %s to be valid', (_name, authority, observation) =>
+    expect(done([COMMIT, PUSH, observation], authority).complete).toBe(false));
+  it('a local diff check cannot stand in for remote push verification', () =>
+    expect(done([COMMIT, PUSH, ['git diff --check', '', true]]).complete).toBe(false));
   it('git status -sb is never remote proof', () =>
     expect(done([MASKED_SHIP, ['git status -sb', '## main...origin/main\n', true]]).complete).toBe(false));
   it.each([
@@ -79,7 +119,7 @@ describe('git-integrity remote-parity postcondition', () => {
   ])('%s mints no state receipt, so it cannot overwrite valid proof', (n, cmd, out) => {
     const transport = !n.startsWith('transport-failed');
     expect(bashOperationReceipt(cmd, out, transport, goal, ctx)).toBeNull();
-    expect(done([MASKED_SHIP, ls(), [cmd, out, transport]])).toMatchObject({ complete: true, operationProof: 'remote-parity' });
+    expect(done([COMMIT, PUSH, ls(), [cmd, out, transport]])).toMatchObject({ complete: true, operationProof: 'remote-parity' });
   });
   it('a standalone dirty status still overrides earlier success', () =>
     expect(done([MASKED_SHIP, ls(), ['git status --porcelain', ' M a\n', true]]).complete).toBe(false));

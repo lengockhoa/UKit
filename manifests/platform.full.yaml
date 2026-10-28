@@ -1535,7 +1535,8 @@ items:
     type: config
     sourceTemplate: .claude/ukit/runtime
     targetPath: .claude/ukit/runtime
-    requires: []
+    requires:
+      - ukit-index-publication-intent-script
     mergeStrategy: overwrite_with_backup
     variables: []
     enabledByDefault: true
@@ -1856,11 +1857,22 @@ items:
     packs:
       - core
 
+  - id: ukit-index-publication-intent-script
+    type: config
+    sourceTemplate: .claude/ukit/index/publication-intent.mjs
+    targetPath: .claude/ukit/index/publication-intent.mjs
+    mergeStrategy: overwrite_with_backup
+    variables: []
+    enabledByDefault: true
+    packs:
+      - core
+
   - id: ukit-index-route-resolver-script
     type: config
     sourceTemplate: .claude/ukit/index/route-resolver.mjs
     targetPath: .claude/ukit/index/route-resolver.mjs
     requires:
+      - ukit-index-publication-intent-script
       - ukit-index-core-lib
       - ukit-index-cache-utils-script
       - ukit-index-route-catalog-script

@@ -10,6 +10,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HOOK_SH = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks', 'record-execution.sh');
@@ -179,12 +180,12 @@ describe('record-execution.mjs — runHook receipt parity with record-execution.
         { kind: 'write', success: true, toolName: 'Edit', toolUseId: 'tu-edit-1', file: 'src/a.js' },
         {
           kind: 'verification', success: true, toolName: 'Bash', toolUseId: 'tu-bash-1',
-          command: 'yarn test', exitCode: 0,
+          command: 'yarn test', exitCode: 0, sessionKey: 'sess-1',
           verdict: { kind: 'test-verified', evidence: 'yarn test', verifier: 'self', headSha: null, baseSha: null, patchId: null, ts: null },
         },
         {
           kind: 'verification', success: false, toolName: 'Bash', toolUseId: 'tu-bash-2',
-          command: 'yarn test', exitCode: 1,
+          command: 'yarn test', exitCode: 1, sessionKey: 'sess-1',
           verdict: { kind: 'failed', evidence: 'yarn test', verifier: 'self', headSha: null, baseSha: null, patchId: null, ts: null },
         },
         { kind: 'source', success: true, toolName: 'Read', toolUseId: 'tu-read-1', file: 'src/a.js' },
@@ -257,8 +258,8 @@ describe('execution-ledger.mjs — setLedgerMessageEmitter', () => {
     // Fresh ledger copy so the sweepFailureCount singleton starts at 0 and the
     // first noteSweepFailure always emits.
     const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-ledger-fx-'));
-    const ledgerCopy = path.join(fixtureDir, 'execution-ledger.mjs');
-    fs.copyFileSync(LEDGER_MJS, ledgerCopy);
+    const ledgerCopy = path.join(fixtureDir, 'runtime', 'execution-ledger.mjs');
+    copyModuleClosureSync(LEDGER_MJS, ledgerCopy);
     for (const dep of LEDGER_DEPS) {
       fs.copyFileSync(
         path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', dep),
@@ -287,8 +288,8 @@ describe('execution-ledger.mjs — setLedgerMessageEmitter', () => {
 
   it('runHook routes a forced sweep failure into returned stdout and resets the emitter', async () => {
     const fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-ledger-fx2-'));
-    const ledgerCopy = path.join(fixtureDir, 'execution-ledger.mjs');
-    fs.copyFileSync(LEDGER_MJS, ledgerCopy);
+    const ledgerCopy = path.join(fixtureDir, 'runtime', 'execution-ledger.mjs');
+    copyModuleClosureSync(LEDGER_MJS, ledgerCopy);
     for (const dep of LEDGER_DEPS) {
       fs.copyFileSync(
         path.join(REPO_ROOT, 'template_project', '.claude', 'ukit', 'runtime', dep),

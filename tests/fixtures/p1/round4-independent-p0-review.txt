@@ -1,0 +1,103 @@
+UKit 3.4.70 — INDEPENDENT P0 REVIEW AND RELEASE SAFETY
+
+Bạn là reviewer độc lập, KHÔNG phải implementer.
+
+Đây phải là SESSION MỚI và MODEL KHÁC với model thực hiện các thay đổi Round4. Không tự nhận independent approval nếu không đáp ứng điều kiện đó.
+
+Repository: canonical UKit.
+
+Review packet:
+
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-p0-review-nwrwqS
+
+Expected candidate fingerprint:
+
+0936a71bfe9648cbd64f36cde86dcd7e01f401ef2d4ed516d1ab38fa7f71b376
+
+Expected packet.json SHA-256:
+
+c2210546e329f847bd14bf2b235e1e10e851b6697462e559a26b7cf514a175a6
+
+Không tin các hash một cách mù quáng; phải tự xác minh candidate hiện tại trước khi review.
+
+PHASE A — P0 SAFETY TRIAGE FIRST
+
+Kiểm tra vấn đề chưa đóng:
+
+* Shared classifiers nhận diện release/publish mutation intent.
+* Scratch-hook controls lại nhận READ_ONLY.
+* Combined regression từng có 151 PASS / 3 FAIL.
+* Sau đó test assertions được điều chỉnh và một file targeted đạt 20/20.
+
+Nhiệm vụ:
+
+1. Đọc exact failing assertions và thay đổi sau đó.
+2. Phân biệt lỗi fixture với lỗi production routing thật.
+3. Replay các positive imperative:
+    * Owner yêu cầu release thật.
+    * Owner yêu cầu npm publish thật.
+    * Owner yêu cầu fix rồi release.
+4. Replay các negative/read-only:
+    * Audit release chỉ đọc.
+    * Review một bản release.
+    * Cấm publish.
+    * Nhắc đến release như danh từ trong checklist.
+5. Kiểm tra shared classifier → router → Stop/completion contract.
+6. Với mutation order thực sự, phải giữ đúng write/verification/operation obligations và owner authorization.
+7. Không chấp nhận việc chỉ sửa assertion để che false-negative.
+
+Nếu tìm thấy bypass thật hoặc thiếu mandatory obligations:
+
+* Báo BLOCKER kèm exact reproduction.
+* Trả CHANGES_REQUIRED ngay.
+* Không tiếp tục full review tốn kém.
+
+Nếu fixture sai, chứng minh bằng native routing evidence. Không tự suy đoán.
+
+PHASE B — REVIEW CANDIDATE
+
+Chỉ thực hiện khi PHASE A không còn blocking finding.
+
+Review:
+
+* Deadline false-PASS fix, kể cả event ordering và native exit metadata.
+* Candidate fingerprint chống source mutation.
+* Review-only routing và same-session stale-contract behavior.
+* Stop/completion fail-closed.
+* Worker/file progress snapshots.
+* Platform limitations, đặc biệt Windows.
+* Preservation của owner-protected files.
+* Release verification plan, bao gồm proposal chia Core thành hai phase mà không mất file hoặc mandatory coverage.
+
+Phân biệt rõ TARGETED PASS với mandatory full-suite PASS.
+
+EXECUTION RESTRICTIONS
+
+* READ_ONLY tuyệt đối.
+* Không Edit/Write source hoặc documentation.
+* Không dispatch Agent.
+* Không Cron/reminder.
+* Không full verifier.
+* Không npm publish.
+* Không thay owner authorization.
+* Không mở Round5.
+* Không dùng review từ session implementer làm independent evidence.
+
+Có thể chạy targeted read-only tests nếu cần, nhưng không chạy broad/full suite.
+
+FINAL VERDICT
+
+Báo:
+
+* EXACT CANDIDATE FINGERPRINT
+* REVIEWED FILE HASHES
+* PHASE A: REAL BUG / FIXTURE DEFECT / UNPROVEN
+* P0 SAFETY FINDINGS
+* OTHER BLOCKERS
+* VERDICT: APPROVED / APPROVED_WITH_MINOR / CHANGES_REQUIRED / BLOCKED
+* INDEPENDENT REVIEW PROVENANCE
+* MINIMUM NEXT ACTION
+
+Nếu APPROVED, chỉ đề xuất điều kiện để implementer hoàn tất release plan và xin owner cấp full verifier. Không tự cấp quyền.
+
+UKit chỉ SHIPPED khi mandatory release verification, npm registry integrity, clean install và normal ukit update consumer đều PASS.

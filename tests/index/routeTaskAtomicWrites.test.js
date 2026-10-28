@@ -200,6 +200,12 @@ describe('C79-11: advisory cache/state writes never lose the route', () => {
 
     const state = JSON.parse(await fs.readFile(statePath, 'utf8'));
     expect(state.source).toBe('task-route');
+    expect(state.contractOrigin).toBe('classified');
+    const { semanticContractIdentity } = await import('../../template_project/.claude/ukit/index/publication-intent.mjs');
+    expect(state.semanticIdentity).toEqual(semanticContractIdentity({
+      promptText: state.routingContext.lastExplicitUserPromptText,
+      targetFile: state.routingContext.targetFile || '', taskInstanceId: state.taskInstanceId,
+    }));
     const audit = JSON.parse(await fs.readFile(auditPath, 'utf8'));
     expect((audit.entries ?? []).some((entry) => entry.requestKey === state.requestKey)).toBe(true);
     const cache = JSON.parse(await fs.readFile(cachePath, 'utf8'));

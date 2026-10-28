@@ -5,6 +5,7 @@ import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 // stop-coordinator is imported lazily at module top so the recipe-consult path
 // (C85 TASK-014) is exercised through the real evaluator export.
@@ -99,7 +100,7 @@ describe('verification-guard playbook-finding receipts (case 5)', () => {
   async function stageGuardProject(root) {
     await fs.mkdir(path.join(root, '.claude', 'ukit', 'runtime'), { recursive: true });
     for (const file of ['execution-ledger.mjs', 'async-lock.mjs', 'token-utils.mjs', 'cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) {
-      await fs.copyFile(
+      copyModuleClosureSync(
         path.join(RUNTIME_DIR, file),
         path.join(root, '.claude', 'ukit', 'runtime', file),
       );
@@ -289,7 +290,7 @@ const RUNTIME_FILES = [
 async function stageRecipeProject(root) {
   await fs.mkdir(path.join(root, '.claude', 'ukit', 'runtime'), { recursive: true });
   for (const file of RUNTIME_FILES) {
-    await fs.copyFile(
+    copyModuleClosureSync(
       path.join(RUNTIME_DIR, file),
       path.join(root, '.claude', 'ukit', 'runtime', file),
     );

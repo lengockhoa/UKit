@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const PROJECT_ROOT = path.resolve(process.cwd());
 const TEMPLATE_HOOK = path.join(PROJECT_ROOT, 'template_project', '.claude', 'hooks', 'handoff-resume.sh');
@@ -25,7 +26,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(sandbox, '.ukit', 'storage', 'cache', 'resume-intents'), { recursive: true });
   hookPath = path.join(sandbox, '.claude', 'hooks', 'handoff-resume.sh');
   fs.copyFileSync(TEMPLATE_HOOK, hookPath);
-  fs.copyFileSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'));
+  copyModuleClosureSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime', 'execution-ledger.mjs'));
   for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(RUNTIME_SRC), dep), path.join(sandbox, '.claude', 'ukit', 'runtime', dep));
   // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(

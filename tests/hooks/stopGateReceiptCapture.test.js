@@ -110,8 +110,14 @@ describe('Stop gate receipt capture — command shapes that really ran', () => {
     await write();
     await bash('npx vitest run tests/a.test.js');
     for (let i = 0; i < 12; i += 1) await bash(`npx vitest run tests/${i}.test.js 2>&1 | tail -3`);
+    const ledger = await readExecutionLedger(root, PAYLOAD);
+    expect(ledger.verdict.kind).toBe('unproven');
+    expect(ledger.verdictHistory).toHaveLength(8);
+    expect(ledger.verdictHistory.some((v) => v.kind === 'test-verified')).toBe(true);
     expect((await verdict()).continue).toBe(false);
-  });
+    // Fourteen native receipt captures fingerprint this real Git fixture. Allow bounded
+    // external-volume contention in the full suite; no receipt/proof shortcut or mock.
+  }, 15_000);
 
   it('PASS followed by a source edit → stale/blocked', async () => {
     await write();

@@ -43,6 +43,9 @@ function makeSandbox() {
   const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-c21-'));
   fs.mkdirSync(path.join(sandbox, '.claude', 'hooks'), { recursive: true });
   fs.cpSync(RUNTIME_SRC, path.join(sandbox, '.claude', 'ukit', 'runtime'), { recursive: true });
+  // execution-ledger.mjs statically imports the shared semantic engine from ../index/.
+  fs.mkdirSync(path.join(sandbox, '.claude', 'ukit', 'index'), { recursive: true });
+  fs.copyFileSync(path.join(RUNTIME_SRC, '..', 'index', 'publication-intent.mjs'), path.join(sandbox, '.claude', 'ukit', 'index', 'publication-intent.mjs'));
   fs.mkdirSync(path.join(sandbox, '.ukit', 'storage', 'cache'), { recursive: true });
   fs.mkdirSync(path.join(sandbox, 'docs', 'AI_HANDOFF'), { recursive: true });
   return sandbox;

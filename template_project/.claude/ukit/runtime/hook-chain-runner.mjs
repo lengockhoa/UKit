@@ -12,7 +12,8 @@ import { runHookProcess, resolveHookCommand, SPAWN_UNAVAILABLE_CODES } from './h
 // Loaded dynamically so a partially-updated runtime (module missing) degrades to "no advice"
 // instead of crashing the whole fail-closed chain on a static-import error.
 let adviseOnBlock = () => '';
-try { ({ adviseOnBlock } = await import('./block-breaker.mjs')); } catch { /* advisory only */ }
+let recordAllowedSuccess = () => 0;
+try { ({ adviseOnBlock, recordAllowedSuccess } = await import('./block-breaker.mjs')); } catch { /* advisory only */ }
 // TASK-019: chain rows and direct-hook rows share one versioned schema and one
 // append API (hook-telemetry.mjs) — including safeName for session files.
 import { appendTelemetryRow, recordHookTiming, TELEMETRY_VERSION } from './hook-telemetry.mjs';
@@ -725,7 +726,56 @@ try {
     decisionShortCircuit: emitVerdict,
     stdinStageMs,
   });
+  // Allowed-success invalidation (stop-reconciliation read side): an unblocked PostToolUse
+  // chain whose tool_response is not an error proves the tool ran, so a stale exhausted
+  // denial for THAT tool in THIS session/task must not release a later stop as blocked —
+  // the condition is resolved. Best-effort and advisory: never throws, never changes
+  // the verdict of this chain.
+  try {
+    const eventPayload = JSON.parse(payloadText || '{}');
+    if (eventPayload.hook_event_name === 'PostToolUse' && eventPayload.tool_response?.is_error !== true
+      && !chain.results.some((r) => {
+        if (!r) return false;
+        if (r.code === 2) return true;
+        if (typeof r.stdout !== 'string' || !r.stdout.includes('"hookSpecificOutput"')) return false;
+        try { return JSON.parse(r.stdout)?.hookSpecificOutput?.permissionDecision === 'deny'; } catch { return false; }
+      })) {
+      const first = scriptPaths[0] ? parseScriptArg(scriptPaths[0]).scriptPath : '';
+      const root = first ? path.resolve(path.dirname(first), '../..') : (eventPayload.cwd || process.cwd());
+      recordAllowedSuccess({ projectRoot: root, payload: eventPayload });
+    }
+  } catch { /* advisory only */ }
   if (!emitVerdict) {
+    // omp-bridge aggregate mode: the block reason travels inside the aggregate's
+    // per-result stderr (the bridge's translateExecResult owns the verdict text), so
+    // the stop-and-report directive must be appended THERE — the runner's own stderr
+    // never reaches the model on this transport. Mirrors the --emit-verdict priority:
+    // a structured deny's reason first, else the exit-2 stderr. Advisory only.
+    try {
+      const blocked = chain.results.find((r) => {
+        if (!r) return false;
+        if (r.code === 2) return true;
+        if (typeof r.stdout !== 'string' || !r.stdout.includes('"hookSpecificOutput"')) return false;
+        try { return JSON.parse(r.stdout)?.hookSpecificOutput?.permissionDecision === 'deny'; } catch { return false; }
+      });
+      if (blocked) {
+        const structured = typeof blocked.stdout === 'string' && blocked.stdout.includes('"hookSpecificOutput"')
+          ? (() => { try { return JSON.parse(blocked.stdout)?.hookSpecificOutput ?? null; } catch { return null; } })()
+          : null;
+        const reason = structured?.permissionDecision === 'deny'
+          ? String(structured.permissionDecisionReason || blocked.stderr || '')
+          : String(blocked.stderr || `${blocked.scriptName} blocked (exit 2) with no reason`);
+        const advice = breakerAdvice(reason);
+        if (advice) {
+          if (structured?.permissionDecision === 'deny') {
+            structured.permissionDecisionReason = `${structured.permissionDecisionReason || ''}\n${advice}`;
+            blocked.stdout = JSON.stringify({ hookSpecificOutput: structured });
+          } else {
+            blocked.stderr = `${blocked.stderr || ''}${advice}`;
+          }
+        }
+      }
+    } catch { /* advisory only */ }
     process.stdout.write(JSON.stringify(chain));
   } else {
     // TASK-234: a script that emits a hookSpecificOutput decision JSON owns the

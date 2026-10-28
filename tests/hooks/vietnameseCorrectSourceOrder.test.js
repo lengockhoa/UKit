@@ -1,15 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import fs from 'node:fs';
-import { createRequire } from 'node:module';
+import { loadHookClassifier } from '../helpers/hookClassifier.mjs';
 import { classifyTaskSemantics as classifySrc } from '../../src/core/executionContracts.js';
 import { classifyTaskSemantics as classifyInstalled } from '../../template_project/.claude/ukit/index/route-resolver.mjs';
 import { evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
-const hook = fs.readFileSync(new URL('../../template_project/.claude/hooks/skill-router.sh', import.meta.url), 'utf8');
-const start = hook.indexOf('const NOT_A_SERVICE');
-const end = hook.indexOf('\n}\n', hook.indexOf('function applyTaskSemantics')) + 3;
-const mod = { exports: {} };
-new Function('module', 'exports', 'require', `${hook.slice(start, end)}\nmodule.exports={classifyTaskSemantics};`)(mod, mod.exports, createRequire(import.meta.url));
+const mod = { exports: loadHookClassifier() };
 
 // Original owner instruction at transcript line33155: đúng (correctly) is not đừng (do not).
 const instruction = '- Sửa đúng nguồn gây lỗi nếu xác định được; kiểm tra payload cuối cùng không có isolation ở root hoặc tasks[].';

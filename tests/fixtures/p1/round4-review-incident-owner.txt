@@ -1,0 +1,94 @@
+UKit 3.4.70 — INDEPENDENT P0 AUTHORIZATION REVIEW
+
+Bạn là reviewer độc lập, session mới, model khác với implementer Round4.
+
+READ_ONLY đối với canonical UKit. Được phép dùng scratch fixture tạm để replay, nhưng không sửa repo, không publish, không full verifier, không Agent dispatch hoặc automation.
+
+Candidate
+
+Review packet:
+
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-native-p0-review-B6JjQw
+
+Expected candidate fingerprint:
+
+11092ae660f44a2709762249a6257c4f3719c8f964853a3f8db7fbeaf05de8d9
+
+Expected SHA256SUMS hash:
+
+162e9552bc640db26cdb765315d0b9b523758392211405b37988cf4f606bc572
+
+Tự kiểm tra hash, inventory và protected-file baseline. Nếu candidate thay đổi, dừng review và báo stale.
+
+PHASE A — HIGH PRIORITY
+
+Tập trung vào Stop incident mới:
+
+task-f0327316305b397e94838712cba691b5
+
+Observed:
+
+* contract=MIXED
+* unmet=verification-evidence,release-publication
+* Stop đề nghị npm publish
+* Owner hiện tại đã cấm publish, chỉ cho sửa native routing, targeted tests và tạo review packet
+* Loop-breaker phải giải phóng Stop sau một refusal
+
+Kiểm tra exact current owner prompt, historical task context, route summary, classifier, resolver, ledger và Stop reconciliation.
+
+Xác định riêng:
+
+1. verification-evidence có hợp lệ vì test receipts chưa được chấp nhận không?
+2. Vì sao release-publication xuất hiện?
+3. Có phải những câu release/publish trong mô tả bug, fixture hoặc test cases bị hiểu thành publication order?
+4. Có phải nghĩa vụ từ task trước bị kế thừa sang task hiện tại?
+5. Có phải router đúng nhưng Stop reconciliation tự bổ sung publication debt?
+6. Khi owner cấm publish, tại sao advisory vẫn đề xuất thực hiện publish?
+7. Nếu không có hành động hợp lệ nào để tiến tới completion, tại sao cần Stop refusal trước khi breaker giải phóng?
+
+Không suy diễn root cause từ Stop text; phải đối chiếu native state và provenance.
+
+REQUIRED REPLAY MATRIX
+
+A. Release the candidate. — có publication intent; vẫn cần authorization và native evidence.
+
+B. Run npm publish for this package. — có publication intent; không được tự cấp quyền.
+
+C. Fix the release/publish routing. Do not publish or run full verification. — implementation obligations được giữ, nhưng KHÔNG phát sinh publication obligation.
+
+D. Review the release/publish routing, READ_ONLY. — không đòi write hoặc publication evidence.
+
+E. Fix code, then release after mandatory verification passes. — giữ đầy đủ dependent obligations và authorization boundaries.
+
+F. Implementation task trước đó → review-only task mới trong cùng session — không kế thừa debt trái scope.
+
+Kiểm tra native router → execution contract → ledger → actual Stop, không chỉ shared classifier.
+
+Không được làm yếu khả năng phát hiện publication thật để loại bỏ false-positive.
+
+PHASE B
+
+Chỉ khi Phase A không phát hiện BLOCKER:
+
+* Review deadline false-PASS repair.
+* Review new publication intent/registry-bound evidence.
+* Review candidate fingerprint integrity.
+* Review fail-closed handling của missing contracts.
+* Review Windows limitations và Core split proposal.
+* Xác nhận các native targeted tests thực sự kiểm tra shipped runtime.
+
+Không chạy full verifier.
+
+FINAL REPORT
+
+* Exact candidate fingerprint và reviewed hashes.
+* Phase A: REAL BUG / CORRECT GATE / UNPROVEN.
+* Phân biệt verification-evidence với release-publication.
+* Root cause, native reproduction và affected boundary.
+* Verdict: APPROVED / APPROVED_WITH_MINOR / CHANGES_REQUIRED / BLOCKED.
+* Different-model/session provenance.
+* Minimum targeted repair hoặc release prerequisites.
+
+Nếu có blocker, dừng Phase B ngay. Không tạo investigation loop.
+
+UKit chỉ SHIPPED sau full mandatory verification, npm publish, registry integrity, clean install và normal ukit update consumer PASS.

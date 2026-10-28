@@ -12,6 +12,9 @@ import { classifyTaskSemantics as classifySrc, applyTaskSemantics as applySrc } 
 import { classifyTaskSemantics as classifyInstalled, applyTaskSemantics as applyInstalled } from '../../template_project/.claude/ukit/index/route-resolver.mjs';
 import { evaluateCompletion } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 
+import { loadHookClassifier } from '../helpers/hookClassifier.mjs';
+const { classifyTaskSemantics: classifyHook } = loadHookClassifier();
+
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const FIXTURE = fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'p1', 'round3-readonly-audit-prompt.txt'), 'utf8');
 const CLI = path.join(ROOT, 'template_project', '.claude', 'ukit', 'index', 'route-task.mjs');
@@ -26,6 +29,10 @@ const READ_ONLY = [
   ['fenced instruction inside an audit', 'Audit the repo, read-only.\n```\nPlease fix src/a.js and commit\n```\nReport only.'],
 ];
 const IMPLEMENTATION = [
+  ['Vietnamese feature name', 'Cần tính năng chỉ đọc trong CLI'],
+  ['flag name', 'We need a --read-only option in the CLI'],
+  ['quoted feature name', 'We need a "read-only" flag in the CLI'],
+  ['configuration name', 'We need a read-only configuration option'],
   ['explicit new implementation', 'Implement a retry helper in src/b.js and add tests'],
   ['inspect-and-modify', 'Inspect the failing test and fix the bug in src/a.js'],
   ['read-only audit FIRST, then an ordered change', 'Do a read-only audit first, then fix src/a.js'],
@@ -39,7 +46,7 @@ const OPERATIONAL = [
   ['audit followed by an ordered deploy', 'Read-only audit of the deploy script. Then deploy the fix to production.'],
 ];
 
-for (const [copy, classify] of [['src', classifySrc], ['installed mirror', classifyInstalled]]) {
+for (const [copy, classify] of [['src', classifySrc], ['installed mirror', classifyInstalled], ['embedded hook', classifyHook]]) {
   describe(`task kind — ${copy}`, () => {
     it.each(READ_ONLY)('READ_ONLY: %s', (_, prompt) => { expect(classify({ promptText: prompt }).taskKind).toBe('READ_ONLY'); });
     it.each(IMPLEMENTATION)('CODE_IMPLEMENTATION: %s', (_, prompt) => { expect(classify({ promptText: prompt }).taskKind).toBe('CODE_IMPLEMENTATION'); });

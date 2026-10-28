@@ -407,9 +407,10 @@ describe('rollout — version + artifact + docs parity', () => {
     });
     expect(docs.status, docs.stderr || docs.stdout).toBe(0);
 
-    // Already inside a live `release:verify` (it exports UKIT_RELEASE_VERIFY_ACTIVE): re-running it here
-    // re-executes the whole ~4 min suite a second time (measured 307 s for this one test).
-    if (!NESTED && process.env.UKIT_RELEASE_VERIFY_ACTIVE !== '1') {
+    // `release:verify` is a restricted, owner-authorized lane: an ordinary `vitest run` must never start it
+    // (Round4 protocol breach, 2026-10-27). It runs here only on an explicit opt-in, and never when already
+    // inside a live verifier (UKIT_RELEASE_VERIFY_ACTIVE) or a nested run, which would repeat the ~4 min suite.
+    if (process.env.UKIT_ROLLOUT_RUN_VERIFIER === '1' && !NESTED && process.env.UKIT_RELEASE_VERIFY_ACTIVE !== '1') {
       const verify = spawnSync('yarn', ['release:verify'], {
         cwd: repoRoot,
         encoding: 'utf8',

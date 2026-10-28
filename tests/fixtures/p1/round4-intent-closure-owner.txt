@@ -1,0 +1,193 @@
+UKit 3.4.70 — ROUND4 INTENT CLASSIFICATION ROOT-CAUSE CLOSURE
+
+Tiếp tục Round4 hiện tại. Đây là implementation task để sửa classifier/router/Stop; KHÔNG phải yêu cầu phát hành phiên bản.
+
+Mục tiêu: giải quyết dứt điểm họ lỗi descriptive text vs owner imperative và Vietnamese publication intent, không tiếp tục vá whitelist theo từng câu mới.
+
+Current candidate
+
+Fingerprint:
+66e2585e548b8e678f8a36c024d77f8592a958634b2a599c3d715da4cd595436
+
+Review packet:
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-artifact-review-4eHbr5
+
+Reviewer verdict: CHANGES_REQUIRED.
+
+Artifact budgets hiện đã PASS:
+
+* Packed: 3,465,799 / 3,470,000 bytes.
+* Unpacked: 11,188,797 / 11,190,000 bytes.
+* Headroom unpacked chỉ 1,203 bytes.
+
+Packet cũ sẽ STALE khi source thay đổi.
+
+A. P0 — Descriptive text tạo mutation/publication obligation
+
+Exact reproductions từ reviewer:
+
+1. The doc says: run npm publish, then git push.
+2. Review docs/RELEASE.md. Steps:
+2. commit the changelog
+2. npm publish
+3. Một task owner READ_ONLY, cấm publication, nhưng bên dưới có section mô tả Steps: 1. npm publish.
+4. Review checklist chứa:
+4. Exact final-fix owner prompt không còn tạo publication obligation sai.
+5. Review checklist chứa:
+    * Release progress và worker snapshots.
+
+Observed:
+
+* Descriptive content bị nâng thành imperative.
+* Native router có thể tạo OPERATIONAL, publication=true, mutationOrder=true.
+* Prompt review thật có thể tạo CODE_IMPLEMENTATION.
+* Stop yêu cầu write/verification evidence dù owner cấm sửa.
+
+Đây là lỗi phân loại task scope, không phải thiếu receipts.
+
+Yêu cầu:
+
+* Tách declarative descriptions, quotations, examples, documentation steps và review topics khỏi current owner commands.
+* Phân biệt heading của một đoạn mô tả với heading giới thiệu các lệnh owner thực sự muốn thực hiện.
+* Không dùng giải pháp loại bỏ tất cả bullets hoặc đánh dấu toàn bộ prompt READ_ONLY bất chấp lệnh thật.
+* Giữ khả năng nhận diện lệnh owner rõ ràng nằm sau phần review-only hoặc trong danh sách instructions.
+* Bảo toàn precedence: explicit authorized execution request, prohibition, conditional requirements, descriptive provenance.
+* Kiểm tra cả publication intent và generic mutation detection; không sửa một classifier trong khi hasMutationOrder vẫn đọc raw prose thành lệnh.
+* Nếu phải thay đổi logic chung, sử dụng shared semantic result nhất quán qua resolver, embedded router, execution contract và Stop. Tránh tạo thêm những regex copies có behavior khác nhau.
+
+B. P0 — Vietnamese release command false-negative
+
+Exact positive reproductions:
+
+* Sử dụng npm publish để phát hành bản 3.4.70.
+* Phát hành bằng npm publish.
+* Phát hành bản 3.4.70 lên npm.
+* Đưa bản 3.4.70 lên npm nhé.
+
+Phải phân biệt đúng:
+
+* dùng = use.
+* đừng = don’t.
+
+Accent folding hiện có nguy cơ đưa cả hai về dung.
+
+Yêu cầu:
+
+* Phân tích negation/command-position khi còn dữ liệu Unicode gốc; không dựa vào chuỗi đã bị chuẩn hóa làm mất đối lập dùng/đừng.
+* Sau đó mới sử dụng normalization cho matching phù hợp.
+* Đảm bảo cả sử dụng, dùng, phát hành bằng, phát hành ... lên npm được xử lý đúng khi là mệnh lệnh thật.
+* Không biến văn bản đang trích dẫn chính các câu trên thành lệnh thật.
+* Không làm yếu các negative cases đừng publish, không publish, do not publish.
+
+C. Native regression bắt buộc
+
+Tạo một test matrix tập trung, gồm:
+
+1. Năm exact false-positive reproductions tại mục A.
+2. Bốn Vietnamese positive reproductions tại mục B.
+3. Vietnamese negative và unaccented controls.
+4. Owner instructions dưới bullet/numbered list.
+5. Review-only prompt có heading Steps, Usage, Process, Workflow chứa lệnh được mô tả.
+6. Owner trực tiếp yêu cầu thực thi các steps đó — phải nhận ra là lệnh thật.
+7. Explicit new execution order sau một phần read-only review.
+8. Fix + release có mandatory verification prerequisites.
+9. Implementation → review-only trong cùng session, không kế thừa debt.
+10. Missing/stale/foreign evidence, no-progress Stop và authorization prohibition.
+
+Native tests phải dùng shipped template runtime:
+shared classifier → native router → persisted contract → ledger → actual Stop.
+
+Acceptance:
+
+* Review-only không phát sinh write/publication obligations từ topics hoặc examples.
+* Implementation thật vẫn phải có write/verification obligations.
+* Publication thật vẫn phải có publication evidence và owner authorization riêng.
+* Không fake receipt, không false PASS.
+* No-progress trả BLOCKED/noncomplete, không retry vô hạn.
+
+Giữ nguyên assertions thể hiện safety contract. RED → GREEN cho các reproduction đã xác nhận.
+
+D. Artifact regression
+
+Vì package rất gần unpacked budget:
+
+* Chỉ sửa tối thiểu trong những files cần thiết.
+* Không thêm tài liệu trùng lặp vào npm payload.
+* Không tăng packed/unpacked budgets.
+* Không loại required helpers, runtime files, adapters hoặc functional payload.
+* Kiểm tra package inventory, AST parity nếu chỉnh embedded JS, manifest dependencies và installed runtime.
+* Đo lại cả packed lẫn unpacked bytes bằng cùng phương pháp artifact gate.
+* Nếu vượt budget, tìm cách giảm an toàn; không ép PASS bằng cách sửa test hoặc threshold.
+
+E. Bounded verification
+
+Chạy targeted regression cho:
+
+* Native publication routing.
+* Review-only Stop.
+* Execution contracts và generic mutation detection.
+* Vietnamese negation/commands.
+* Receipt ownership và publication authorization.
+* Pretool reconciliation.
+* Artifact/reference/install smoke.
+* Deadline false-PASS.
+* Docs contracts và mirrors.
+
+Chạy bare foreground test commands, bảo toàn exit status; không dùng | tail, | grep hoặc compound wrappers để tuyên bố test PASS.
+
+Giữ lại evidence các FAIL trung gian và kết quả cuối.
+
+F. Independent review và provenance
+
+Sau targeted GREEN và artifact PASS:
+
+* Freeze candidate.
+* Tính fingerprint mới.
+* Tạo packet mới có exact bytes/hashes/modes/inventory.
+* Protected 6/6 không đổi.
+* Bàn giao cho reviewer mới, khác underlying model.
+
+Model provenance phải dựa trên transcript/runtime metadata, không chỉ /model sonnet hoặc tên alias.
+
+Nếu không chứng minh được underlying model khác implementer, báo REVIEW_BLOCKED.
+
+Không tự dispatch reviewer hoặc tự cấp approval.
+
+G. Hard boundaries
+
+* Round4 only. Không mở Round5.
+* Một bounded repair pass cho root causes đã xác nhận.
+* Không broad refactor hay mở systematic audit mới.
+* Không Agent dispatch, Cron, watcher hoặc automatic retry.
+* Không full verifier; allowance vẫn 0.
+* Không publication, Git tag hoặc GitHub Release trong task này.
+* Không reset ledger/history.
+* Không đổi protected files.
+* Không tăng Core600s timeout/concurrency.
+* Không triển khai Core split.
+* Không thay authorization.
+* Không hợp thức hóa stale/unproven receipts.
+
+Nếu các reproduction đã GREEN nhưng còn ambiguity thực sự chưa chứng minh được, báo rõ limitation thay vì tiếp tục sửa đoán.
+
+H. Báo cáo cuối
+
+DESCRIPTIVE_INTENT_ROOT_CAUSE:
+VIETNAMESE_NEGATION_ROOT_CAUSE:
+REVIEW_ONLY_STOP:
+RED_TO_GREEN:
+NATIVE_TARGETED_RESULTS:
+ARTIFACT_PACKED_UNPACKED:
+PROTECTED_AND_MIRROR:
+CANDIDATE_FINGERPRINT:
+NEW_REVIEW_PACKET:
+INDEPENDENT_REVIEW_STATUS:
+FULL_VERIFIER_ALLOWANCE:
+NPM_STATUS:
+NEXT_ACTION:
+
+Chỉ sau independent APPROVED, Core verification plan được chốt và owner cấp full-verifier allowance mới tiếp tục release pipeline.
+
+Definition of SHIPPED: mandatory verifier PASS, npm registry 3.4.70 integrity PASS, Git/tag parity PASS, clean install PASS và normal ukit update từ npm version cũ lên 3.4.70 PASS.
+
+Không tuyên bố hoàn thành trước các điều kiện này.

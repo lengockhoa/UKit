@@ -112,6 +112,49 @@ describe('router stamps READ_ONLY prompts as non-mutating', () => {
   });
 });
 
+describe('descriptive acceptance-review prose is not an order', () => {
+  // Live misroute: an independent review prompt ("Verify/Validate/Check" imperatives, explicit
+  // "Do not modify canonical source") routed CODE_IMPLEMENTATION because the prose fragment
+  // "including source fixes F-3" leaked fix+source into the change-verb lane, and the goal line
+  // "…normal ukit update pass" leaked the noun "update".
+  const ACCEPTANCE_REVIEW_PROMPT = `UKit 3.4.70 — FINAL INDEPENDENT DELTA ACCEPTANCE
+
+You are the independent reviewer, not the implementer.
+
+The previous Round4 candidate was APPROVED. Since then, the implementer has closed findings F-1 through F-5, including source fixes F-3 and F-4.
+
+Perform an independent, narrowly scoped delta review:
+
+1. Verify the actual source diff, recompute the fingerprint, and confirm the candidate is unchanged during review.
+2. Validate F-1 through F-5 against their original findings and the amended packet.
+
+Review in an isolated snapshot. Do not modify canonical source, publish, push, tag, update global UKit or execute the mandatory release verifier.
+
+Return APPROVED, CHANGES_REQUIRED, or BLOCKED, with exact findings and evidence.
+
+Final product goal: npm stable @ngockhoale/ukit@3.4.70, registry parity, clean install and normal ukit update PASS.`;
+
+  it.each([
+    ['subordinator continuation fragment', 'The implementer has closed findings F-1 through F-5, including source fixes F-3 and F-4. Review the packet in an isolated snapshot. Do not modify canonical source.'],
+    ['non-imperative goal line', 'Review the candidate fingerprint. Final product goal: npm stable, registry parity, clean install and normal ukit update pass. Do not modify canonical source.'],
+    ['full acceptance-review shape', ACCEPTANCE_REVIEW_PROMPT],
+  ])('routes read-only: %s', (_name, prompt) => {
+    expect(route(prompt, 'sess-acceptance').mutationOrder).toBe(false);
+  });
+
+  it.each([
+    'Final product goal: ship it. Update the changelog and publish.',
+    'Goal: fix the login bug before the release.',
+    'Acceptance criteria: the suite passes, then update the docs to describe the flag.',
+  ])('a goal line carrying a real order stays mutating: %s', (prompt) => {
+    expect(route(prompt, 'sess-goal-order').mutationOrder).toBe(true);
+  });
+
+  it('a review sentence with an embedded real order stays mutating', () => {
+    expect(route('Review the packet including source fixes, then apply the approved patch to a.js.', 'sess-review-order').mutationOrder).toBe(true);
+  });
+});
+
 describe('completion gate evidence contract by trusted mode', () => {
   it('READ_ONLY (mutationOrder:false) with no writes: stop released first time', () => {
     const r = evaluateCompletion({ state: MUTATING_STATE({ mutationOrder: false }), ledger: {} });

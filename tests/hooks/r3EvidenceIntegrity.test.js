@@ -36,11 +36,24 @@ const PUSH = 'Run git push origin main';
 const RESTART = 'Restart the decision service and verify /v1/models returns 200';
 
 describe('R3 git operation evidence', () => {
-  it('baseline: push + clean status completes', async () => {
-    const s = route(PUSH);
-    await bash('git push origin main');
-    await bash('git status --porcelain');
-    expect(await done(s)).toBe(true);
+  it('baseline: native push + clean authority and remote parity completes', async () => {
+    const git = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-r3-remote-'));
+    try {
+      execFileSync('git', ['init', '-q', '--bare', remote]);
+      git('init', '-q', '-b', 'main');
+      git('config', 'user.name', 'UKit Test');
+      git('config', 'user.email', 'test@example.invalid');
+      fs.appendFileSync(path.join(tmp, '.git/info/exclude'), '.claude/\n.ukit/\n');
+      git('commit', '--allow-empty', '-qm', 'fixture');
+      git('remote', 'add', 'origin', remote);
+      const s = route(PUSH);
+      await bash('git push -u origin main', git('push', '-u', 'origin', 'main'));
+      await bash('git status --porcelain', git('status', '--porcelain'));
+      expect(await done(s)).toBe(false); // Local status cannot substitute for remote parity.
+      await bash('git ls-remote origin refs/heads/main', git('ls-remote', 'origin', 'refs/heads/main'));
+      expect(await done(s)).toBe(true);
+    } finally { fs.rmSync(remote, { recursive: true, force: true }); }
   });
   it('a clean status alone never proves a push', async () => {
     const s = route(PUSH);

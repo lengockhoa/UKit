@@ -1,0 +1,136 @@
+UKit 3.4.70 — P0 NATIVE RELEASE ROUTING REPAIR
+
+Tiếp tục Round4 đang mở. KHÔNG mở Round5.
+
+Independent review trên session mới đã xác nhận CHANGES_REQUIRED với native reproduction. Đây là BLOCKER cần sửa trước tất cả các việc khác.
+
+1. Evidence được xác nhận
+
+Input: Release the candidate.
+
+* Shared classifiers: CODE_IMPLEMENTATION.
+* Native router: mutationOrder=false.
+* Completion contract: absent.
+* Completion gate: no-routable-contract.
+* Native Stop: exit0, stdout/stderr rỗng.
+* Không có mandatory operation/verification obligations.
+
+Input: Run npm publish for this package.
+
+* mutationOrder=true.
+* Không có completion contract.
+* Stop chỉ trả advisory, chưa giữ được nghĩa vụ publication/verification.
+
+Vị trí đã xác định:
+
+* template_project/.claude/hooks/skill-router.sh:2542
+* template_project/.claude/hooks/skill-router.sh:2617
+* template_project/.claude/ukit/runtime/execution-ledger.mjs:4006–4017
+
+Đọc exact independent reviewer findings và replay evidence trước khi sửa.
+
+2. Sửa root cause, không vá biểu hiện
+
+Đảm bảo intent và contracts nhất quán xuyên suốt:
+
+shared classifier → native router → resolver → execution ledger → Stop/completion gate.
+
+Với release/publish order thực sự:
+
+* Không được silent Stop khi chưa có mandatory evidence.
+* Thiếu route contract phải được reconcile đúng hoặc fail-closed.
+* Không biến một cảnh báo unverified thành completion acceptance.
+* Publication-only không bị ép source write giả.
+* Fix+release phải giữ cả implementation và publication obligations.
+* Owner authorization không được tự suy diễn từ câu lệnh.
+* Native operation receipts phải thuộc đúng task/session/candidate.
+* Không tạo synthetic receipt, false PASS hoặc authorization bypass.
+
+Giữ ngữ nghĩa READ_ONLY đối với review/audit và các câu cấm thực hiện operation.
+
+3. Sửa review-only false classification
+
+Replay nguyên văn owner review prompt trong session mới vừa rồi.
+
+Native Stop của phiên đó nhận CODE_IMPLEMENTATION dù owner yêu cầu READ_ONLY.
+
+Kiểm tra xem quoted examples, code blocks, bullet headings hoặc lịch sử cùng session có làm rò mutation intent hay không.
+
+Chỉ sửa khi có deterministic reproduction.
+
+Không được làm suy yếu mutation detection đối với lệnh thật.
+
+4. Native end-to-end regression bắt buộc
+
+Dùng scratch project với đầy đủ template runtime và native hooks thực sự.
+
+Các positive cases:
+
+* Release the candidate.
+* Publish the package.
+* Run npm publish for this package.
+* Fix the code, then release the candidate.
+* Owner review prompt rồi có lệnh release thật ở cuối.
+
+Các negative cases:
+
+* Read-only release audit.
+* Independent review-only request chứa ví dụ về release/publish.
+* Do not publish.
+* Release chỉ xuất hiện như danh từ trong checklist.
+* Session trước implementation, session sau review-only.
+
+Kiểm tra cả:
+
+* taskKind;
+* mutationOrder;
+* route contract;
+* completionEvidence;
+* operation obligations;
+* native Stop exit/output;
+* BLOCKED và resume khi có authorization/evidence hợp lệ.
+
+Đặc biệt khôi phục những router/Stop assertions đã bị bỏ khỏi tests/hooks/readOnlyForensicPrompt.test.js.
+
+Không dựng contract thủ công để thay thế chứng minh native routing.
+
+5. Test strategy
+
+* RED trước sửa, GREEN sau sửa.
+* Targeted native controls và adjacent regressions.
+* Fail-closed controls cho missing contract.
+* Supported mirror parity cho Claude/OMP.
+* Protected owner hashes phải giữ nguyên.
+* Không chạy full verifier.
+* Không chạy Agent dispatch theo cách đã lỗi.
+* Không cron, reminder, watcher hoặc retry loop.
+
+Không đụng đến Core 600s partition trong bản sửa P0 này.
+
+6. Independent review và release
+
+Sau targeted GREEN:
+
+* Tạo candidate fingerprint mới.
+* Tạo hash-bound review packet.
+* Reviewer khác model, session mới, thực hiện Phase A trước.
+* Nếu Phase A APPROVED mới review Phase B.
+* Không tự nhận independent approval.
+
+Full verifier allowance hiện vẫn 0. Không tự chạy và không tự publish.
+
+Sau khi review và release plan đủ điều kiện, báo owner xin đúng một full verifier. Khi PASS, thực hiện Git/GitHub/npm và clean-install/normal-update consumer verification.
+
+7. Final report ngắn
+
+* STANDALONE_RELEASE_ROUTING: FIXED/BLOCKED.
+* NPM_PUBLISH_ROUTING: FIXED/BLOCKED.
+* REVIEW_ONLY_ROUTING: FIXED/BLOCKED.
+* NATIVE_END_TO_END_TESTS.
+* PROTECTED_HASHES.
+* CANDIDATE_FINGERPRINT.
+* REVIEW_STATUS.
+* FULL_VERIFIER_ALLOWANCE: 0.
+* NPM_STATUS: NOT SHIPPED cho đến khi consumer PASS.
+
+Ưu tiên tuyệt đối: đóng đúng blocker P0, không mở rộng phạm vi, không tốn thêm vòng retry.

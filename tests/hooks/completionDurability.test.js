@@ -193,9 +193,16 @@ describe('release postcondition (npm publish ordered)', () => {
   const upToPush = async () => {
     route('R', { prompt: RELEASE });
     await edit('R', 'b\n'); await verify('R');
+    const remote = path.join(sideDir, 'remote.git');
+    execFileSync('git', ['init', '-q', '--bare', remote]);
+    git('branch', '-M', 'main');
+    git('remote', 'add', 'origin', remote);
     git('add', '-A'); git('commit', '-qm', 'release');
-    await rec('R', 'Bash', { command: 'git push origin main' }, { stdout: 'ok', exit_code: 0 });
-    await rec('R', 'Bash', { command: 'git status --porcelain' }, { stdout: '', exit_code: 0 });
+    const pushed = git('push', '-q', '-u', 'origin', 'main');
+    await rec('R', 'Bash', { command: 'git push -q -u origin main' }, { stdout: pushed, exit_code: 0 });
+    const observed = git('ls-remote', 'origin', 'refs/heads/main');
+    await rec('R', 'Bash', { command: 'git ls-remote origin refs/heads/main' }, { stdout: observed, exit_code: 0 });
+    await rec('R', 'Bash', { command: 'git status --porcelain' }, { stdout: git('status', '--porcelain'), exit_code: 0 });
   };
   it('before publish -> BLOCK on release-publication', async () => {
     await upToPush();

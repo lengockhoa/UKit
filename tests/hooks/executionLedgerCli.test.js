@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import crypto from 'node:crypto';
 import { evaluateCompletion, recordExecutionReceipt, readExecutionLedger, readResumeIntent, writeResumeIntent, verdictCurrent } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
 import { makeGitRepo } from '../fixtures/gitRepo.js';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 // Mirror of the ledger's evidencePromptKey(): the logical request identity is the prompt
 // text hash, not the per-tool-call requestKey.
@@ -72,7 +73,7 @@ function ledgerFiles(root) {
 beforeEach(() => {
   realRoot = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-ledger-'));
   fs.mkdirSync(path.join(realRoot, 'runtime'), { recursive: true });
-  fs.copyFileSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
+  copyModuleClosureSync(ledgerScript, path.join(realRoot, 'runtime/execution-ledger.mjs'));
   for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(realRoot, 'runtime', dep));
   // execution-ledger imports its lock/journal siblings — ship the trio like installs do.
   fs.copyFileSync(
@@ -2089,7 +2090,7 @@ describe('resume intent identity', () => {
     const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-lostroute-'));
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
-      fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      copyModuleClosureSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
       for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
       fs.copyFileSync(
         path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),
@@ -2132,7 +2133,7 @@ describe('resume intent identity', () => {
     const root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-neverrouted-'));
     try {
       fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
-      fs.copyFileSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
+      copyModuleClosureSync(ledgerScript, path.join(root, 'runtime/execution-ledger.mjs'));
       for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
       fs.copyFileSync(
         path.join(repoRoot, 'template_project/.claude/ukit/runtime/token-utils.mjs'),

@@ -1,0 +1,252 @@
+UKit 3.4.70 — ROUND4 FINAL READ_ONLY CONTRACT PARITY FIX
+
+ROLE: IMPLEMENTER — bounded P0 remediation.
+
+Tiếp tục Round4. Không mở Round5.
+
+Independent review của candidate hiện tại đã được AMENDED từ APPROVED thành CHANGES_REQUIRED, do reviewer tự tái hiện Live Stop false obligation.
+
+Baseline
+
+Candidate fingerprint:
+
+fc235c3c005ab693250dd663452682f73c2cf32c9640b8e1ef485dce8317ae20
+
+Frozen review packet:
+
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-core-final-review-rvVkcB
+
+SHA256SUMS manifest:
+
+4adb8584c296bb8e87badcffe12d6a77feac238b246409c4a1014bc028710121
+
+Reviewer:
+
+* Independent underlying model: glm-5.3-flash.
+* Implementer model: gpt-6.1-sol.
+* Final verdict: CHANGES_REQUIRED.
+* Earlier APPROVED verdict was explicitly withdrawn.
+
+Do not inherit the earlier approval.
+
+1. Exact live reproduction
+
+Reviewer session:
+e6b316eb
+
+Live task:
+task-ca526ab68e437912f426fffb1b07808f
+
+Reviewer prompt captured at:
+
+/tmp/round4-review-scratch/live-reviewer-prompt.txt
+
+Verify this file exists and matches the authoritative transcript before using it.
+
+Expected:
+
+* taskKind = READ_ONLY.
+* No write-evidence.
+* No operation-verification.
+* No release-publication.
+* Actual Stop does not require code edits.
+
+Observed:
+
+Embedded skill-router:
+
+* taskKind = OPERATIONAL.
+* Bogus git-integrity operationGoal.
+* requiredTargets includes push.
+* Stop can demand operation-verification.
+
+Shared resolver:
+
+* taskKind = CODE_IMPLEMENTATION.
+
+Live Stop after reconciliation:
+
+* contract = CODE_IMPLEMENTATION.
+* unmet = write-evidence, verification-evidence.
+
+First reproduce RED on the current candidate through native shipped hooks and Stop.
+
+Save exact prompt, task identity, router state, resolver result, persisted contract, Stop result and native exit evidence.
+
+Do not reset canonical ledger.
+
+2. Root-cause fix — reviewer workflow versus source mutation
+
+Investigate declaredReadOnly in route-resolver.mjs and its embedded/source counterparts.
+
+Distinguish:
+
+* Read/review/inspect/check source.
+* Rerun tests.
+* Execute bounded scratch replay.
+* Produce review evidence.
+* Actually edit source/config/tests.
+* Execute real Git/runtime operations.
+* Publish a real package.
+
+Review operations do not become source-mutation orders merely because the prompt names code files or commands.
+
+But an explicit owner instruction to implement or modify actual project files must still create write and verification obligations, including when preceded by descriptive review context.
+
+Do not implement a blanket READ_ONLY override that suppresses genuine later implementation orders.
+
+Pin exact reviewer prompt as a permanent regression fixture.
+
+3. Fix prohibited-operation leakage
+
+Reproduce the embedded hook falsely creating requiredTargets:[“push”] from the reviewer’s prohibition list.
+
+Make operationGoal and requiredTargets derive only from genuine affirmative operations in the authoritative current task.
+
+Check Git push/tag, production operations, publication, quoted commands, negative lists and historical examples.
+
+Do not weaken verification requirements for real operations.
+
+4. Restore semantic parity
+
+For the exact authoritative prompt:
+
+* Source classifier: READ_ONLY.
+* Installed resolver: READ_ONLY.
+* Embedded router: READ_ONLY.
+* Persisted execution contract: READ_ONLY.
+* Actual Stop: no mutation, operation or publication debt.
+
+Inspect reconcileStaleContract in execution-ledger.mjs.
+
+A deterministic re-derivation from the same current-task prompt must not cause a contradictory contract because classifier implementations disagree.
+
+Preserve legitimate stale-contract recovery, task-instance identity, receipt ownership and freshness validation.
+
+Do not bypass reconciliation merely to suppress the Stop error.
+
+Prefer a shared semantic implementation or provably equivalent behavior with native parity tests.
+
+5. Required RED → GREEN matrix
+
+Use native shipped runtime, not mocked classifier results only.
+
+Mandatory scenarios:
+
+A. Exact reviewer prompt, fresh session.
+B. Implementation → reviewer, same session.
+C. Reviewer → implementation, same session.
+D. Two-session interleaving.
+E. Prohibited Git operation list.
+F. Genuine Git operation.
+G. Genuine source implementation.
+H. Genuine package publication request.
+I. Review plus scratch test execution.
+J. Review followed by a new authorized implementation instruction.
+K. Continue/resume with correct task fingerprint.
+L. Stop-time reconciliation with unchanged authoritative prompt.
+
+For each scenario record:
+
+* Source semantics.
+* Embedded semantics.
+* Task ID.
+* Persisted contract.
+* Completion evidence.
+* Actual Stop outcome.
+
+No cross-session obligation leakage.
+
+6. Preserve previously approved behavior
+
+Rerun and preserve:
+
+* 84 nativePublicationRouting cases.
+* 20 gateContinuationIdentity cases.
+* taskIntentOwnership.
+* vietnameseCorrectSourceOrder.
+* conditionalRepairReleaseGate.
+* completionDurability.
+* releaseCompletionEvidence.
+* Reviewer adversarial publication cases.
+* InstallPipeline.
+* Artifact/reference/install.
+* Docs/mirror contracts.
+
+All changed classifier-coupled suites must remain GREEN.
+
+Never change test expectations to hide a verified runtime regression.
+
+7. Candidate and artifact safety
+
+Baseline:
+
+* Packed: 3,465,140 B.
+* Unpacked: 11,189,117 B.
+* 743 entries.
+* Unpacked headroom: 883 B.
+
+Strict budgets:
+
+* Packed < 3,470,000 B.
+* Unpacked < 11,190,000 B.
+
+Do not raise budgets, change exclusions or remove functional payload.
+
+If comment-only reduction is needed, verify executable AST parity.
+
+Preserve protected 6/6 hashes.
+
+Managed mirror check currently reports 0 drift/303 targets and 4 generated extras; report exit status accurately.
+
+8. Freeze and handoff
+
+After all targeted tests PASS:
+
+1. Verify real native exits.
+2. Verify exact reviewer prompt now has no false debts.
+3. Verify implementation/publication lanes retain real obligations.
+4. Verify mirror and protected hashes.
+5. Verify npm pack JSON and artifact limits.
+6. Freeze the final candidate.
+7. Recompute fingerprint.
+8. Build a new hash-bound packet.
+9. Mark candidate fc235c3c and earlier packets STALE.
+10. Request independent DELTA re-review.
+
+The independent reviewer should focus on changed classification paths, Stop reconciliation, pinned reviewer prompt and regressions, rather than restarting the entire Round4 audit without cause.
+
+Restrictions
+
+No full verifier yet.
+No remote distribution or production operation.
+No npm publication yet.
+No Git push/tag or GitHub Release yet.
+No ledger deletion/reset.
+No fabricated receipts.
+No gate bypass.
+No agent dispatch or Cron.
+No automatic retry loop.
+No self-approval.
+
+Final report
+
+P0_ROOT_CAUSE:
+EMBEDDED_CLASSIFIER:
+SHARED_RESOLVER:
+PROHIBITION_SCOPE:
+RECONCILIATION:
+EXACT_REVIEWER_PROMPT_RED_GREEN:
+TASK_SESSION_ISOLATION:
+GENUINE_IMPLEMENTATION_CONTROLS:
+GENUINE_OPERATION_CONTROLS:
+NATIVE_TEST_RESULTS:
+ARTIFACT_PACKED_UNPACKED:
+MIRROR_AND_PROTECTED:
+NEW_FINGERPRINT:
+NEW_REVIEW_PACKET:
+REMAINING_BLOCKERS:
+INDEPENDENT_REVIEW_STATUS:
+NPM_STATUS: NOT SHIPPED
+
+Do not declare SHIPPED before mandatory verifier PASS, authorized npm stable publication, registry parity, clean install and normal consumer ukit update PASS.

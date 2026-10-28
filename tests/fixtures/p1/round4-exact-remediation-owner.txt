@@ -1,0 +1,155 @@
+UKit 3.4.70 — ROUND4 INDEPENDENT REVIEW REMEDIATION
+
+Tiếp tục Round4. Không mở Round5.
+
+Independent reviewer hợp lệ đã hoàn tất review bằng underlying model glm-5.3-flash, khác implementer gpt-6.1-sol, với verdict CHANGES_REQUIRED.
+
+Nhiệm vụ là sửa đúng các findings đã được chứng minh, không mở lại toàn bộ audit.
+
+1. Candidate baseline
+
+Previous reviewed fingerprint:
+
+71c0720eaa55584673d3b80c38be23533c9a9e76dda0dea6ab89c1dc17868f97
+
+Review packet:
+
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-live-review-mHgvdN
+
+Đây là baseline để đối chiếu, KHÔNG còn là candidate hợp lệ sau khi sửa source.
+
+Trước khi thay đổi, kiểm tra canonical HEAD, working tree và các thay đổi đang có. Không ghi đè hoặc làm mất công việc trước.
+
+2. Fix MAJOR — Vietnamese polite publication orders
+
+Independent reviewer đã native-replay và xác nhận false negative:
+
+* Hãy npm publish.
+* Vui lòng publish package lên npm.
+
+Current behavior: không tạo publication contract; Stop RELEASE dù owner có genuine publication order.
+
+Required behavior:
+
+* Nhận đúng affirmative publication intent.
+* Tạo publication obligation.
+* Actual Stop phải BLOCK khi chưa có publication evidence hợp lệ.
+* Không tự cấp quyền thực thi npm publish.
+* Không biến quoted examples, review instructions hoặc prohibition thành publication orders.
+
+Kiểm tra root cause trong publication-intent.mjs, shared classifier, resolver và embedded router.
+
+Dùng cùng một logic xử lý polite prefixes Việt như hãy, vui lòng, xin thay vì vá regex độc lập gây lệch parity.
+
+Bổ sung regression cho:
+
+* Positive polite Vietnamese commands.
+* Negative/prohibited polite commands.
+* Quoted/documented commands.
+* Genuine trailing commands sau descriptive review.
+* Unicode accented/unaccented cases.
+* Fresh session và implementation→review transition.
+
+RED → root-cause fix → GREEN bằng actual native router → persisted contract → ledger → Stop.
+
+3. Bounded MINOR regressions
+
+Kiểm tra reviewer findings:
+
+* Out of scope: chay verifier, npm publish, git push.
+* Nếu tests đỏ thì phát hành bản hotfix lên npm.
+
+Lưu exact cases thành fixtures.
+
+Xác định expected semantics và phân biệt:
+
+* Prohibited actions.
+* Conditional owner commands.
+* Merely described examples.
+
+Nếu có false obligation thực sự và root cause sửa được trong cùng phạm vi, sửa hẹp. Không blanket-ignore commands, không biến conditional statement thành unconditional authorization.
+
+Nếu cần thiết kế semantic policy rộng hơn, ghi rõ DEFERRED cùng evidence; không mở rộng Round4 vô hạn.
+
+4. Artifact safety
+
+Current artifact:
+
+* Packed: 3,465,991 B / strict limit 3,470,000 B.
+* Unpacked: 11,189,993 B / strict limit 11,190,000 B.
+* Unpacked headroom: 7 B.
+* Entries: 743.
+
+Sửa MAJOR sẽ làm thay đổi payload, phải đo lại.
+
+Không tăng budget, không thay exclusions, không bỏ required helpers, runtime, dependencies hoặc adapters.
+
+Tìm comment trùng lặp hoặc nội dung phi thực thi có thể giảm an toàn, ưu tiên tạo ít nhất khoảng 2 KB unpacked headroom nếu khả thi.
+
+Với mọi comment-only reduction trong embedded executable, chứng minh AST parity. Không đánh đổi correctness chỉ để đạt headroom.
+
+Chạy artifact/reference/install tests trên candidate cuối và kiểm tra npm pack dry-run JSON cả packed lẫn unpacked.
+
+5. Verification
+
+Chạy targeted tests có native exit status đáng tin cậy, bao gồm:
+
+* Native publication routing.
+* Review-only Stop.
+* Task transition.
+* Prohibition and authorization.
+* Receipt ownership/freshness.
+* Deadline false-PASS.
+* Artifact/reference/install.
+* Docs/mirror contracts.
+
+Không dùng piped/grep/tail output làm bằng chứng PASS.
+
+Giữ protected baseline. Đồng bộ managed mirrors; phân biệt 0 drift với mirror-only generated extras.
+
+Không sửa persisted ledger, receipt validators hoặc authorization policy để ép Stop PASS.
+
+6. Freeze and review handoff
+
+Sau khi mọi targeted gate đạt:
+
+1. git diff --check.
+2. Recompute artifact packed/unpacked.
+3. Verify protected hashes và managed mirror parity.
+4. Freeze candidate mới.
+5. Recompute fingerprint.
+6. Build new hash-bound review packet.
+7. Đánh dấu mọi packet/fingerprint trước là STALE.
+8. Dừng để independent reviewer khác underlying model re-review đúng candidate mới.
+
+Không tự approval.
+
+7. Restrictions
+
+* Không full verifier; allowance = 0.
+* Không Core600s split hoặc thay timeout/concurrency.
+* Không Agent dispatch, Cron, watcher hay retry loop.
+* Không npm publish.
+* Không Git push/tag hoặc GitHub Release.
+* Không reset/delete ledger.
+* Không mở Round5.
+* Không làm giả evidence.
+
+8. Final report
+
+ROOT_CAUSE:
+POLITE_PUBLICATION_RED_TO_GREEN:
+NEGATION_AND_CONDITIONAL_CASES:
+NATIVE_STOP_RESULTS:
+TARGETED_TESTS:
+ARTIFACT_PACKED_UNPACKED:
+PROTECTED_AND_MIRROR:
+NEW_FINGERPRINT:
+NEW_REVIEW_PACKET:
+REMAINING_BLOCKERS:
+INDEPENDENT_REVIEW_STATUS:
+NPM_STATUS: 3.4.70 NOT SHIPPED
+
+Chỉ sau independent APPROVED và owner cho phép mandatory full verifier mới được tiếp tục release pipeline.
+
+Definition of SHIPPED: mandatory verifier PASS, npm stable publish thành công, registry integrity/parity PASS, clean install PASS và normal ukit update từ phiên bản cũ PASS. GitHub Release không thay thế npm release.

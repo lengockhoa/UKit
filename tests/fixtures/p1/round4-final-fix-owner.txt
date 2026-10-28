@@ -1,0 +1,187 @@
+UKit 3.4.70 — ROUND4 P0 FINAL FIX & RELEASE READINESS
+
+Tiếp tục Round4 hiện tại. KHÔNG mở Round5, không reset ledger/history, không làm lại những việc đã PASS hợp lệ.
+
+Mục tiêu cuối cùng: UKit 3.4.70 phải được phát hành lên npm và consumer thực tế sử dụng được. Git/GitHub Release chỉ lưu source, không được coi là SHIPPED.
+
+1. Independent review đã xác nhận
+
+Reviewer khác underlying model đã được chứng minh:
+
+* Implementer: gpt-6.1-sol
+* Reviewer: glm-5.3-flash
+* Verdict: CHANGES_REQUIRED
+* Reviewed candidate fingerprint:
+    2e5df9e868c65ff52d88490cc8f089a223633c5a1bb391565eaf380907a42821
+
+Review này độc lập hợp lệ về provenance, nhưng KHÔNG phải approval.
+
+Có 2 BLOCKER, 1 MAJOR và một sự cố review-only Stop routing cần xử lý.
+
+2. BLOCKER P0 — Bỏ sót lệnh release tiếng Việt
+
+Reproduction:
+
+Phát hành bản 3.4.70 lên npm.
+
+Hiện tại:
+
+* ordersPublication=false
+* classifyTaskSemantics().publication=false
+
+Root cause: publication-intent.mjs dùng [^.]{0,60}, bị ngắt bởi dấu chấm trong version 3.4.70.
+
+Yêu cầu:
+
+* Sửa bounded parsing để nhận version có dấu chấm.
+* Thêm positive fixtures:
+    * Phát hành bản 3.4.70 lên npm.
+    * Đưa bản 3.4.70 lên npm nhé.
+    * Release version 3.4.70 to npm.
+* Chứng minh native router → execution contract → Stop giữ publication obligations.
+* Intent không tự cấp authorization.
+* Không làm hồi quy các trường hợp negation, conditional release và read-only.
+
+3. BLOCKER — Integration fixture thiếu dependency
+
+File:
+tests/hooks/pretoolBlockStopReconciliation.test.js
+
+Reviewer chạy lại và thấy 2/15 FAIL.
+
+Root cause: fixture chỉ copy runtime/*.mjs, nhưng execution-ledger.mjs đã import ../index/publication-intent.mjs.
+
+Yêu cầu:
+
+* Sửa fixture theo dependency/installation manifest chính thức.
+* Không stub hoặc mock dependency để che lỗi native.
+* Giữ nguyên assertions về BLOCKED, non-complete, receipt ownership và Stop transport.
+* Chạy chính file test này bằng bare foreground command; xác nhận native exit 0.
+* Đưa file vào targeted verification trước release.
+
+4. MAJOR — Descriptive prose tạo publication debt sai
+
+Reproduction:
+
+To verify the token, you can run \npm publish` locally.`
+
+The reviewer suggested: \run npm publish`. Do not actually run it.`
+
+Hiện bị nhận publication=true.
+
+Yêu cầu:
+
+* Không coi quoted/example/descriptive text là execution order.
+* Nhưng vẫn nhận đúng imperative thật:
+    * Run \npm publish` now.`
+    * Release the candidate.
+    * Fix the code, then release the candidate.
+* Phân biệt lệnh trực tiếp, ví dụ, phủ định, điều kiện, checklist và historical context.
+* Không dùng blanket suppression làm mất positive orders.
+* Đồng bộ shared classifier, embedded router, resolver, ledger và Stop reconciliation.
+
+5. P0 — Review-only Stop misrouting
+
+Exact reviewer session:
+34a3bbd0-8533-4531-801a-3d94d5218cdb
+
+Owner yêu cầu READ_ONLY, nhưng Stop nhận:
+
+* contract=CODE_IMPLEMENTATION
+* unmet=write-evidence,verification-evidence
+
+Yêu cầu:
+
+* Replay exact owner review prompt trên fresh task/session.
+* Truy vết route/classifier/ledger để xác định lỗi.
+* Nếu root cause được chứng minh, sửa tối thiểu.
+* Review-only không đòi write-evidence.
+* Implementation thật vẫn giữ write/verification obligations.
+* Không tạo fake receipts hoặc thay contract bằng tay.
+* Không dùng loop-breaker như cách PASS gate.
+
+6. Native regression bắt buộc
+
+Kiểm tra end-to-end bằng full shipped template runtime:
+
+* Actual Vietnamese/English release orders.
+* Actual npm publish order.
+* Fix + release.
+* Read-only review/audit.
+* Quoted commands và descriptive test cases.
+* Owner prohibition.
+* Conditional release phụ thuộc mandatory verification.
+* Same-session implementation → review-only.
+* Missing/stale/foreign receipts.
+* Missing contract và package metadata.
+* Stop BLOCK → owned evidence → resume.
+* Repeated Stop không có progress → BLOCKED/noncomplete hữu hạn.
+* Release verifier deadline false-PASS regression.
+
+RED → GREEN cho những lỗi đã tái hiện.
+
+Không chỉ chứng minh shared classifier; bắt buộc kiểm tra native router → contract → execution ledger → actual Stop.
+
+7. Giới hạn thực thi
+
+* Giữ đúng Round4, không mở Round5.
+* Tối đa một targeted repair pass cho các root causes đã chứng minh.
+* Không Agent dispatch, Cron, watcher hoặc automatic retry.
+* Không chạy full verifier; allowance hiện tại = 0.
+* Không npm publish hoặc Git/GitHub Release trong bước sửa này.
+* Không sửa protected files.
+* Không tăng timeout hoặc concurrency.
+* Không triển khai Core600s split trong bước này.
+* Không refactor unrelated code.
+* Không chỉnh test assertions để che regression.
+* Không coi targeted PASS là mandatory release PASS.
+
+Chạy kiểm thử bằng bare foreground commands, bảo toàn native exit status. Nếu gặp FAIL, chẩn đoán đúng failure trước khi chạy lại; không chạy vòng lặp vô hạn.
+
+8. Sau targeted GREEN
+
+Thực hiện:
+
+1. Kiểm tra protected 6/6, mirror drift, docs contracts, artifact integrity và whitespace.
+2. Bảo toàn executable modes, symlink targets, file hashes và candidate fingerprint.
+3. Tạo một fresh review packet, vô hiệu hóa packet cũ.
+4. Dùng reviewer khác underlying model và session mới, có provenance thật, review Phase A rồi Phase B nếu không còn blocker.
+5. Nếu reviewer phát hiện blocker mới, chỉ sửa blocker đã chứng minh; không mở rộng audit.
+6. Nếu APPROVED, chốt Core600s verification plan với exact test selection, union/intersection coverage, deadline và fail propagation.
+
+Không tự tạo independent approval.
+
+9. Release đến npm — điều kiện bắt buộc
+
+Sau khi independent review APPROVED và release plan đạt điều kiện:
+
+* Báo owner để cấp riêng đúng một lượt full verifier cuối cùng.
+* Không tự suy diễn allowance.
+* Full verifier phải PASS toàn bộ mandatory gates trên candidate đã freeze.
+* Bất kỳ native FAIL hoặc stale candidate nào đều chặn release; không skip/bypass.
+* Sau PASS và khi có authorization hợp lệ, hoàn tất commit/push, tag, GitHub Release và npm publish đúng một version.
+* Xác minh npm registry thực sự phục vụ 3.4.70, package integrity và Git/tag parity.
+* Kiểm thử clean install từ npm registry.
+* Kiểm thử consumer đang dùng version cũ chạy ukit update bình thường lên 3.4.70.
+* Xác nhận CLI, routing, runtime, owner-preserved files và adapter behavior sau update.
+
+Chỉ báo SHIPPED khi npm registry + clean install + normal update consumer đều PASS.
+
+10. Báo cáo cuối ngắn gọn
+
+P0_VIETNAMESE_RELEASE:
+PROSE_FALSE_POSITIVE:
+INTEGRATION_FIXTURE:
+REVIEW_ONLY_STOP:
+NATIVE_TARGETED_RESULTS:
+PROTECTED_MIRROR_STATUS:
+CANDIDATE_FINGERPRINT:
+INDEPENDENT_REVIEW:
+CORE_VERIFICATION_PLAN:
+FULL_VERIFIER_ALLOWANCE:
+NPM_STATUS:
+NEXT_ACTION:
+
+Không lặp lại toàn bộ lịch sử trong STATUS/WORKLOG; giữ document contracts.
+
+Ưu tiên giảm token, giảm thời gian thực và kết thúc công việc. Không kéo dài Round4 chỉ để tăng số test PASS. Mục tiêu là UKit an toàn, chính xác và phát hành được lên npm.

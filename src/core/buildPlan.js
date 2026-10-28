@@ -3,6 +3,7 @@ import path from 'node:path';
 import { selectManifestItems } from '../manifest/selectItems.js';
 import { renderTemplateString } from '../render/renderTemplate.js';
 import { UKIT_PACKAGE_NAME } from './update.js';
+import { validateModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const BINARY_TEMPLATE_EXTENSIONS = new Set([
   '.ttf',
@@ -325,6 +326,7 @@ export async function buildInstallPlan({
     }
   }
 
+  validateModuleClosureSync(planEntries);
   await downgradeSelfInstallDocOverwrites(planEntries, { templatesRoot, projectRoot });
 
   return {

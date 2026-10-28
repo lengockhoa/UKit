@@ -38,11 +38,22 @@ yarn vitest run tests/core/foo.test.js
 
 const OVER_TASK = OK_TASK.replace('- `src/foo.js` (new)', '- `a.js`\n- `b.js`\n- `c.js`\n- `d.js`');
 
-function run(args) {
-  return execFileSync(process.execPath, [VALIDATOR, ...args], { encoding: 'utf8' });
+// F-8: the validator stamps the LOCAL calendar date (localDateStamp). The CLI runs under a frozen
+// clock so these assertions never depend on the wall-clock time or on the local-vs-UTC date gap
+// (UTC+7 disagrees with UTC from 00:00 to 06:59 local). FROZEN_AT is 23:30 UTC on 2026-10-27.
+const FROZEN_AT = Date.UTC(2026, 9, 27, 23, 30, 0);
+const FREEZE_CLOCK = `data:text/javascript,${encodeURIComponent(
+  `const R = Date; globalThis.Date = class extends R { constructor(...a) { super(...(a.length ? a : [${FROZEN_AT}])); } static now() { return ${FROZEN_AT}; } };`,
+)}`;
+
+function run(args, tz) {
+  const env = tz ? { ...process.env, TZ: tz } : process.env;
+  return execFileSync(process.execPath, ['--import', FREEZE_CLOCK, VALIDATOR, ...args], { encoding: 'utf8', env });
 }
 
-const TODAY = new Date().toISOString().slice(0, 10);
+const localStamp = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// Same TZ as the child (inherited) and the same frozen instant, so the expectation is deterministic.
+const TODAY = localStamp(new Date(FROZEN_AT));
 
 describe('task-budget-validator --record <task-file> (CR-08)', () => {
   let dir;
@@ -97,6 +108,17 @@ describe('task-budget-validator --record <task-file> (CR-08)', () => {
     expect(text).toMatch(/Validator: ok /);
     // Every newline is still CRLF — no bare LF introduced by the recorder.
     expect(text.replace(/\r\n/g, '')).not.toMatch(/\n/);
+  });
+
+  it.each([
+    ['UTC', 'UTC', '2026-10-27'],
+    ['Asia/Bangkok (UTC+7) across the UTC/local midnight gap', 'Asia/Bangkok', '2026-10-28'],
+    ['America/Los_Angeles (UTC-7)', 'America/Los_Angeles', '2026-10-27'],
+  ])('F-8: records the local calendar date for %s', (_label, tz, expected) => {
+    const file = path.join(dir, `TASK-tz-${tz.replace(/\W/g, '_')}.md`);
+    fs.writeFileSync(file, OK_TASK, 'utf8');
+    run(['--record', file], tz);
+    expect(fs.readFileSync(file, 'utf8')).toMatch(new RegExp(`^Validator: ok ${expected} ukit@\\S+\\s*$`, 'm'));
   });
 
   it('leaves no temp file behind after a successful record', () => {

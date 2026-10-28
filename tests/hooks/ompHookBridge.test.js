@@ -3131,7 +3131,41 @@ describe('TASK-007: omp session_stop dedupe window and nested-agent ledger isola
       { type: 'session_stop', session_id: 'sess-d1' },
       { projectRoot: tempRoot, context: makeContext(), now: 1_000_000 + 500 },
     );
-    expect(second).toBeUndefined();
+    // Suppress duplicate bookkeeping, never the unresolved Stop decision.
+    expect(second).toEqual(first);
+    expect(readLedger().continuationCount).toBe(1);
+  });
+
+  it('re-evaluates successful Stop when owned evidence is removed inside the window', async () => {
+    seedRoutedSession();
+    const ledgerPath = path.join(tempRoot, '.ukit/storage/cache/exec-ledger/sess-d1.json');
+    fs.writeFileSync(ledgerPath, JSON.stringify({ requestKey: 'r1', continuationCount: 0, writeSucceeded: true }));
+    const { pi } = makeFakePi();
+    const event = { type: 'session_stop', session_id: 'sess-d1' };
+    expect(await runSessionStop(pi, event, { projectRoot: tempRoot, now: 1_000_000 })).toBeUndefined();
+    fs.writeFileSync(ledgerPath, JSON.stringify({ requestKey: 'r1', continuationCount: 0 }));
+    expect(await runSessionStop(pi, event, { projectRoot: tempRoot, now: 1_000_500 })).toMatchObject({ continue: true });
+    expect(readLedger().continuationCount).toBe(1);
+  });
+
+  it('re-evaluates BLOCK when owned evidence arrives inside the window', async () => {
+    seedRoutedSession();
+    const { pi } = makeFakePi();
+    const event = { type: 'session_stop', session_id: 'sess-d1' };
+    expect(await runSessionStop(pi, event, { projectRoot: tempRoot, now: 1_000_000 })).toMatchObject({ continue: true });
+    const ledgerPath = path.join(tempRoot, '.ukit/storage/cache/exec-ledger/sess-d1.json');
+    fs.writeFileSync(ledgerPath, JSON.stringify({ ...readLedger(), writeSucceeded: true }));
+    expect(await runSessionStop(pi, event, { projectRoot: tempRoot, now: 1_000_500 })).toBeUndefined();
+    expect(readLedger().continuationCount).toBe(1);
+  });
+
+  it('concurrent duplicate callbacks both block while burning one continuation', async () => {
+    seedRoutedSession();
+    const event = { type: 'session_stop', session_id: 'sess-d1' };
+    const results = await Promise.all([0, 1].map(() => runSessionStop(makeFakePi().pi, event, {
+      projectRoot: tempRoot, now: 1_000_000,
+    })));
+    for (const result of results) expect(result).toMatchObject({ continue: true });
     expect(readLedger().continuationCount).toBe(1);
   });
 

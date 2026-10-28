@@ -125,6 +125,26 @@ describe('installed mirror sync tool', { timeout: 120_000 }, () => {
     expect(stale.stdout).toContain('.claude/settings.json');
   });
 
+  it('F-3: protected runtime state under .ukit/storage is reported but is not drift, never rewritten or deleted', async () => {
+    await seedMirror();
+    const state = path.join(tmpDir, '.claude', 'ukit', 'runtime', '.ukit', 'storage', 'cache', 'task-watchdog', 'state.json');
+    await fs.mkdir(path.dirname(state), { recursive: true });
+    await fs.writeFile(state, '{"owner":"runtime"}\n', 'utf8');
+
+    const check = await runTool(['--check']);
+    expect(check.stdout).toContain('RUNTIME-STATE .claude/ukit/runtime/.ukit/storage/cache/task-watchdog/state.json');
+    expect(check.stdout).not.toMatch(/DRIFT|MIRROR-ONLY/);
+    expect(check.code).toBe(0);
+
+    await runTool([]);
+    await expect(fs.readFile(state, 'utf8')).resolves.toBe('{"owner":"runtime"}\n');
+
+    // Negative control: a stray non-state file beside it still fails the check.
+    await fs.writeFile(path.join(tmpDir, '.claude', 'ukit', 'runtime', 'stray-next-to-state.mjs'), '//x\n', 'utf8');
+    const stray = await runTool(['--check']);
+    expect(stray.code).not.toBe(0);
+    expect(stray.stdout).toContain('MIRROR-ONLY .claude/ukit/runtime/stray-next-to-state.mjs');
+  });
   it('reports a mirror-only file instead of deleting it', async () => {
     await seedMirror();
 

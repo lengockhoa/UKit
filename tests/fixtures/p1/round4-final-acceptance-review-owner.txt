@@ -1,0 +1,200 @@
+# UKit 3.4.70 — ROUND4 FINAL INDEPENDENT ACCEPTANCE REVIEW
+
+ROLE: INDEPENDENT REVIEWER — READ_ONLY.
+
+This is a candidate acceptance review, not an implementation or release-execution task.
+
+## 1. Candidate binding
+
+Fingerprint:
+
+`fc235c3c005ab693250dd663452682f73c2cf32c9640b8e1ef485dce8317ae20`
+
+Review packet:
+
+`/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-core-final-review-rvVkcB`
+
+Expected SHA256SUMS manifest hash:
+
+`4adb8584c296bb8e87badcffe12d6a77feac238b246409c4a1014bc028710121`
+
+All predecessor packets and fingerprints are STALE.
+
+Independently verify:
+- Packet manifest and hashes.
+- Candidate fingerprint, independently recomputed.
+- File inventory, modes and symlink policy.
+- Canonical source ↔ frozen packet parity.
+- Protected baseline.
+- HEAD and worktree identity.
+
+If packet or source is stale, stop with BLOCKED.
+
+## 2. Independence
+
+Use a genuinely new session, not the implementation conversation.
+
+Establish the actual underlying model identities of the reviewer and the latest implementer using trustworthy runtime/transcript metadata.
+
+Aliases or display names alone are insufficient evidence.
+
+If independence cannot be demonstrated, report INDEPENDENCE_UNPROVEN and stop without approval.
+
+## 3. Mandatory Core regression closure
+
+Independently review:
+
+`tests/hooks/gateContinuationIdentity.test.js`
+
+Previous candidate: 18 PASS / 2 FAIL.
+
+Final candidate: 20/20 PASS.
+
+New evidence: isolated HEAD archive returned 20/20 PASS, contradicting the earlier claim that the failures were pre-existing.
+
+Review:
+1. The exact errors of the two failed candidate tests.
+2. Their dependency/import paths.
+3. Why the scratch fixture required `index/publication-intent.mjs`.
+4. Whether the repaired fixture copies the actual shipped implementation.
+5. Whether continuation/task-identity assertions remain unchanged and meaningful.
+6. Whether the native 20/20 PASS is independently reproducible.
+7. Whether the result introduces any masking or test-only behavior.
+
+Do not assume either prior baseline claim is correct without checking the evidence.
+
+## 4. Live Stop P0 review
+
+Exact historical failure:
+
+Task:
+`task-b0cf325a7e7986b62b39664c70b5e401`
+
+Observed contract:
+`MIXED`
+
+Incorrect obligation:
+`release-publication`
+
+Current repair claims the heading `Release boundary` was mistakenly interpreted as an affirmative publication instruction.
+
+Independently inspect:
+- Captured authoritative owner prompt.
+- Shared publication intent classification.
+- Source and embedded classifier parity.
+- Native router and persisted execution contract.
+- Actual Stop results.
+- Same-session and cross-session task isolation.
+- Ledger ownership and receipt freshness.
+
+Required semantics:
+- The implementation task requires write and verification evidence.
+- Descriptive release boundaries do not create publication debt.
+- Genuine publication commands still create obligations.
+- Publication intent does not grant execution authorization.
+- Historical persisted state must not be presented as healed without direct evidence.
+
+Add bounded independent adversarial replay variants in scratch only. Do not modify canonical source or ledger.
+
+If a false obligation is still reproducible on the final candidate, return CHANGES_REQUIRED with a minimal reproduction.
+
+## 5. Final test and artifact integrity
+
+Implementer reports:
+- 940/940 targeted PASS across 37 files.
+- 148/148 InstallPipeline PASS.
+- Total 1,088 unique tests.
+- 84/84 native regressions PASS.
+- No skips or failures in the two final runs.
+
+Validate test selection, unique counts, true native exits and candidate binding. Rerun an independent targeted subset that covers the repaired failures and their safety controls.
+
+Check:
+- Completion durability.
+- Read-only reviewer behavior.
+- Real implementation and operation evidence requirements.
+- Positive publication intent.
+- Prohibition and conditional cases.
+- No cross-request leakage.
+- Stop receipt ownership/freshness.
+- Deadline false-PASS handling.
+
+Artifact:
+- Packed 3,465,140 B.
+- Unpacked 11,189,117 B.
+- 743 entries.
+- Strict limits remain 3,470,000 / 11,190,000 B.
+- Only 883 B unpacked headroom.
+
+Verify package contents and ensure no mandatory remaining release step changes shipped bytes beyond the budget.
+
+Protected files: expected 6/6 exact.
+
+Managed mirrors: expected 0 drift / 303 targets; 4 generated extras explain mirror-check exit 1. Do not describe this as pristine exit-0 PASS.
+
+## 6. Release verifier and Core600s readiness
+
+Review only. Do not execute mandatory full verification.
+
+Assess:
+- Exact standard mandatory test selection.
+- Core600s deadline feasibility and coverage.
+- Candidate fingerprint binding.
+- Exit/deadline propagation.
+- Worker lifecycle and progress snapshots.
+- Ledger and receipt integrity.
+- Cross-platform coverage and remaining evidence gaps.
+
+If Core600s cannot meet mandatory coverage safely, return PLAN_BLOCKED with the precise unsatisfied condition.
+
+Do not increase timeouts, reduce test selection or implement an unapproved split.
+
+## 7. Restrictions
+
+READ_ONLY canonical repo.
+
+No code, docs or config modification.
+
+No full verifier, no remote distribution, no npm publication, no Git push/tag or GitHub Release.
+
+No ledger reset, receipt fabrication, gate bypass, agent dispatch, cron, watcher or retry loop.
+
+Do not self-approve an implementation from the same conversation.
+
+Scratch replay and independent targeted verification are permitted.
+
+Do not open Round5.
+
+## 8. Final report
+
+INDEPENDENCE_PROVENANCE:
+CANDIDATE_INTEGRITY:
+HEAD_BASELINE_DISCREPANCY:
+CONTINUATION_IDENTITY:
+LIVE_STOP_ROOT_CAUSE:
+CURRENT_CANDIDATE_STOP:
+TASK_ISOLATION:
+RECEIPT_AND_AUTHORIZATION:
+NATIVE_TEST_RESULTS:
+ARTIFACT_AND_MIRROR:
+DEADLINE_SAFETY:
+CORE600S_PLAN:
+REMAINING_BLOCKERS:
+CANDIDATE_VERDICT:
+MINIMUM_NEXT_ACTION:
+READY_FOR_MANDATORY_VERIFIER:
+NPM_STATUS:
+
+Candidate verdict must be:
+- APPROVED
+- APPROVED_WITH_MINOR
+- CHANGES_REQUIRED
+- BLOCKED
+
+If APPROVED, clearly state the evidence needed for the owner to authorize mandatory full verification.
+
+If CHANGES_REQUIRED, identify only reproducible defects and exact minimal scope.
+
+No approval is inherited from predecessor packets.
+
+Definition of SHIPPED: mandatory verifier PASS, authorized npm stable publication, registry integrity/parity, clean installation and normal `ukit update` consumer verification all PASS. GitHub Release is source archival, not the delivery milestone.

@@ -75,17 +75,24 @@ describe('Stop hook: release completion (field command shapes)', () => {
     expect(blocked(stop())).toBe(false);
     expect(blocked(stop())).toBe(false);
   });
-  it('S09: BLOCK with no release evidence, then the same Stop path ACCEPTs after standalone observations', async () => {
+  it('S09: observations cannot replace native mutations; owned execution plus observations ACCEPTs', async () => {
     route(SHIP);
     fs.writeFileSync(path.join(root, 'src/a.js'), 'b\n');
     await rec('Edit', { file_path: path.join(root, 'src/a.js') });
     expect(blocked(stop())).toBe(true);
-    git('add', '-A'); git('commit', '-qm', 'fix'); git('push', '-q', 'origin', 'main'); git('tag', 'v1.2.3');
+    git('add', '-A');
+    const committed = git('commit', '-qm', 'fix');
+    git('push', '-q', 'origin', 'main'); git('tag', 'v1.2.3');
     const pre = `cd ${root}; `;
     await bash(`${pre}yarn vitest run tests/a`, 'ok');
     await bash(`${pre}npm view @x/pkg version`, '1.2.3\n');
     await bash(`${pre}git ls-remote origin refs/heads/main`, line());
     await bash(`${pre}git status --porcelain`, '');
+    expect(blocked(stop())).toBe(true);
+    const pushed = git('push', 'origin', 'main');
+    await bash(`${pre}git commit -qm fix`, committed);
+    await bash(`${pre}git push origin main`, pushed);
+    await bash(`${pre}git ls-remote origin refs/heads/main`, line());
     expect(blocked(stop())).toBe(false);
   });
   it('S03: registry serving another version -> BLOCK', async () => {
@@ -149,10 +156,9 @@ describe('Stop hook: ordered `git tag` whose command was masked', () => {
     await bash(`cd ${root}; git ls-remote origin refs/heads/main`, line());
     await bash(`cd ${root}; git status --porcelain`, '');
   };
-  it('an annotated tag that dereferences to HEAD discharges the masked tag mutation -> ACCEPT', async () => {
+  it('an annotated tag at HEAD never discharges masked native mutations', async () => {
     await prep({ tag: true });
-    expect(blocked(stop())).toBe(false);
-    expect(blocked(stop())).toBe(false);
+    expect(blocked(stop())).toBe(true);
   });
   it('no tag at HEAD -> BLOCK (a masked command alone proves nothing)', async () => {
     await prep({ tag: false });

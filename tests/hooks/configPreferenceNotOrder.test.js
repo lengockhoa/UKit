@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createRequire } from 'node:module';
+import { loadHookClassifier } from '../helpers/hookClassifier.mjs';
 import { classifyTaskSemantics as classifyInstalled } from '../../template_project/.claude/ukit/index/route-resolver.mjs';
 import { classifyTaskSemantics as classifySrc } from '../../src/core/executionContracts.js';
 
@@ -14,19 +14,7 @@ import { classifyTaskSemantics as classifySrc } from '../../src/core/executionCo
 // operations; they do not order them.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const fixture = (name) => fs.readFileSync(path.join(ROOT, 'tests', 'fixtures', 'p1', name), 'utf8');
-const hookSource = fs.readFileSync(path.join(ROOT, 'template_project', '.claude', 'hooks', 'skill-router.sh'), 'utf8');
-
-// The hook embeds a third classifier copy; load it from source so the live copy is exercised too.
-function loadHookClassifier() {
-  const start = hookSource.indexOf('const NOT_A_SERVICE');
-  const fnStart = hookSource.indexOf('function applyTaskSemantics');
-  const end = hookSource.indexOf('\n}\n', fnStart) + 3;
-  const body = `${hookSource.slice(start, end)}\nmodule.exports={classifyTaskSemantics};`;
-  const mod = { exports: {} };
-  new Function('module', 'exports', 'require', body)(mod, mod.exports, createRequire(import.meta.url));
-  return mod.exports.classifyTaskSemantics;
-}
-const classifyHook = loadHookClassifier();
+const { classifyTaskSemantics: classifyHook } = loadHookClassifier();
 const PILOT_PREFLIGHT = fixture('pilot-model-config-preflight-prompt.txt');
 
 const AUDIT = fixture('concurrency-audit-config-preference-prompt.txt');
@@ -41,10 +29,31 @@ describe.each(COPIES)('%s classifier: preference / conditional / prohibition-lis
     expect(r.operationGoal).toBeUndefined();
   });
 
-  it('real follow-up prompt (authorization boundary bullets + negative-control description) orders no operation', () => {
-    const r = classify({ promptText: BOUNDARY });
+  it('authorization boundary bullets + negative-control description alone order no operation', () => {
+    // The captured prompt also explicitly orders Push/tag in section 5. Keep that real
+    // release instruction out of this negative control, without changing the fixture.
+    const r = classify({ promptText: BOUNDARY.split('5. Release')[0] });
     expect(r.operationGoal).toBeUndefined();
     expect(['MIXED', 'OPERATIONAL', 'CONFIGURATION']).not.toContain(r.taskKind);
+  });
+
+  it('the full captured follow-up keeps its real source-fix and Push/tag order', () => {
+    const r = classify({ promptText: BOUNDARY });
+    expect(r.taskKind).toBe('MIXED');
+    expect(r.operationGoal).toMatchObject({ domain: 'git-integrity', requiredTargets: ['push'] });
+  });
+
+  it.each([
+    'READ-ONLY audit. No commit, release, publish, CI. Report only.',
+    'READ-ONLY audit. No commit, release, npm publish, CI. Report only.',
+  ])('a prohibited publication list cannot leave a bare publish tail: %s', (promptText) => {
+    expect(classify({ promptText }).taskKind).toBe('READ_ONLY');
+  });
+
+  it('a later real commit/push order survives a publication prohibition list', () => {
+    const r = classify({ promptText: 'READ-ONLY audit first. No commit, release, publish during the audit. Then commit the verified changes and push origin main.' });
+    expect(r.taskKind).toBe('OPERATIONAL');
+    expect(r.operationGoal.requiredTargets).toEqual(expect.arrayContaining(['commit', 'push']));
   });
 
   it.each([

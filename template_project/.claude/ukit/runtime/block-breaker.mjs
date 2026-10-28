@@ -10,6 +10,29 @@
 // Contract: advisory only (never changes allow/deny), fail-open (any error → '' or a short
 // visible note), off-switch `.ukit/storage/config.json` → blockBreaker.enabled=false or
 // env UKIT_BLOCK_BREAKER=0. State: `.ukit/storage/cache/block-breaker.json` (bounded).
+//
+// Stop reconciliation (task-scoped): when a denial exhausts the threshold, the entry is
+// stamped `exhaustedAt` and scoped to the CURRENT per-session route task identity (the
+// route-state sidecar's taskInstanceId, owner-verified — the same contract as
+// execution-ledger.readSessionRouteState; with no sidecar the scope falls back to
+// `session:<sid>`, never to a global/shared key, so another session's route can never
+// leak in). `readActiveExhaustedBreaker()` lets the stop-coordinator end such a run
+// truthfully (BLOCKED_AND_STOP, never COMPLETE, and never a Stop block that re-asks the
+// denied action) while a changed owner task or an expired window reads as no active
+// denial — a stale breaker never wedges a later task.
+//
+// Release is conservative and structural — there is NO reset/delete API and no guard or
+// ledger is disabled by this module: an entry stops matching only when (a) the session's
+// route moves to a different task identity, (b) its window expires (conditions moved on),
+// (c) an authoritative success for the SAME denied condition (same tool + target, explicit
+// exit-0 / is_error:false proof) is recorded, or (d) the stop-coordinator releases a Stop
+// block whose PRIMARY reason carries this exhausted obligation's FULL normalized cause
+// (strict denialCauseMatchesStopReason — no token/path overlap), owned by a releasable
+// block owner (never fail-closed/infrastructure), with no other independent obligation in
+// the merge.
+// Unsupported remediation cases stay escalated: a denial that needs an owner decision
+// (permission, credential, external service) is never auto-released — the breaker stays
+// armed and the stop reports BLOCKED/ESCALATED verbatim.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,6 +76,39 @@ function readState(file) {
   }
 }
 
+// Same sidecar filename normalization as execution-ledger.mjs safeSegment().
+function safeSegment(value) {
+  return String(value || 'default')
+    .trim()
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 96) || 'default';
+}
+
+/**
+ * Current per-session route task identity — the same storage contract and owner
+ * verification as execution-ledger.mjs `readSessionRouteState()` (sync, bounded): the
+ * per-session sidecar under `.ukit/storage/cache/route-state/`, adopted only when its
+ * embedded `session_id` equals the caller's session. Deliberately NO shared single-slot
+ * fallback: a foreign-owned or missing record returns null (the caller scopes to the
+ * session itself), so another session's task identity can never leak into this one.
+ * @returns {string|null} taskInstanceId, or null when this session has no owned route record.
+ */
+export function readSessionRouteTaskKey(projectRoot, sessionId) {
+  try {
+    const id = String(sessionId || '').trim();
+    if (!id || !projectRoot) return null;
+    const file = path.join(projectRoot, '.ukit', 'storage', 'cache', 'route-state', `${safeSegment(id)}.json`);
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!state || typeof state !== 'object') return null;
+    const owner = state.session_id ?? state.sessionId;
+    if (String(owner ?? '').trim() !== id) return null;
+    const key = state.taskInstanceId;
+    return typeof key === 'string' && key.trim() ? key.trim().slice(0, 120) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Record one block and return the advisory text to append (or '' when under threshold / off).
  * @param {{projectRoot:string, payload?:object, reason:string, now?:number}} args
@@ -80,9 +136,21 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
       if (!sigs || Object.keys(sigs).length === 0) delete state.sessions[id];
     }
     const sessions = state.sessions[sid] || (state.sessions[sid] = {});
-    const entry = sessions[sig] || (sessions[sig] = { count: 0, first: now, last: now, agents: [], tool });
+    // Task-scoped ownership: the newest denial belongs to the CURRENT route task. A
+    // session-scoped fallback (never a global key) keeps never-routed sessions bounded
+    // to themselves; a later route change simply stops matching (stale rejection).
+    const taskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
+    const entry = sessions[sig] || (sessions[sig] = { count: 0, first: now, last: now, agents: [], tool, reason: normalized });
     entry.count += 1;
     entry.last = now;
+    entry.taskKey = taskKey;
+    // Structured target of the denied action (path-like), so only the SAME condition's success can clear it.
+    const denied = authoritativeTarget({ tool_input: payload.tool_input });
+    if (denied) entry.target = denied;
+    // Pinned at the FIRST threshold crossing: from here the obligation is exhausted —
+    // the stop-coordinator may reconcile against it truthfully. (>= guards against a
+    // lowered threshold skipping the exact-equality crossing.)
+    if (entry.count >= cfg.threshold && !entry.exhaustedAt) entry.exhaustedAt = now;
     const agent = payload.agent_id || payload.agent_type;
     if (agent && !entry.agents.includes(String(agent)) && entry.agents.length < 50) entry.agents.push(String(agent));
 
@@ -114,5 +182,168 @@ export function adviseOnBlock({ projectRoot, payload = {}, reason, now = Date.no
   } catch (error) {
     // Fail open, but visibly: a silently dead breaker is how a loop goes unnoticed.
     return `\n[ukit block-breaker unavailable: ${String(error?.message || error).slice(0, 120)} — block verdict unchanged]\n`;
+  }
+}
+
+/**
+ * Conservative cause match — REPORT-ONLY (matchesStopReason field): does this Stop reason
+ * demand the SAME denied obligation the breaker recorded? True only on an affirmative match —
+ * the full normalized cause as a substring of the normalized Stop reason, or at least two
+ * distinctive tokens (≥8 chars) of the raw cause appearing in it. Release decisions must NOT
+ * use this (its token/path heuristics can over-match); they use the strict
+ * `denialCauseMatchesStopReason`. Anything ambiguous is false.
+ * @returns {boolean}
+ */
+export function denialMatchesStopReason(entry, stopReason) {
+  try {
+    const cause = String(entry?.reason || '').trim();
+    const stop = String(stopReason || '');
+    if (!cause || !stop.trim()) return false;
+    const stopNorm = normalizeBlockReason(stop);
+    const causeNorm = normalizeBlockReason(cause);
+    if (causeNorm && stopNorm && stopNorm.includes(causeNorm)) return true;
+    // Structured obligation identity: only STRUCTURED tokens (path/id-like, containing a separator,
+    // dot or digit) count as evidence — generic words such as "editable", "resolve" or "inaccessible"
+    // never identify an obligation. A PATH-LIKE token (contains '/') is a near-unique target identity:
+    // one path hit alone releases. Otherwise TWO structured tokens must both appear verbatim.
+    const structured = [...new Set(cause.split(/[^A-Za-z0-9_./-]+/).filter((t) => t.length >= 8 && /[./\-_\d]/.test(t)))];
+    if (structured.length === 0) return false;
+    const hits = structured.filter((t) => stop.includes(t));
+    return hits.some((t) => t.includes('/')) || hits.length >= 2;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * STRICT release match (the ONLY matcher a release decision may use): the denied obligation's
+ * FULL normalized cause must appear in the normalized Stop reason verbatim. No token-level,
+ * path-level or partial overlap counts — a shared path, id or word with a different demand is a
+ * different obligation and must keep the block. Anything ambiguous is false (the block stays).
+ * @returns {boolean}
+ */
+export function denialCauseMatchesStopReason(entry, stopReason) {
+  try {
+    const causeNorm = normalizeBlockReason(entry?.reason);
+    const stopNorm = normalizeBlockReason(stopReason);
+    return Boolean(causeNorm) && Boolean(stopNorm) && stopNorm.includes(causeNorm);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Allowed-success invalidation: an allowed (non-blocked) PostToolUse for a tool proves the
+ * denied condition for that tool moved on, so this session's exhausted entries for THAT tool
+ * are dropped for the current task only. Scoped: other tools, other sessions and other tasks
+ * are untouched (no blanket release, no reset API); the entry is removed, not disabled.
+ * Fail-open: any error is ignored.
+ * @param {{projectRoot:string, payload?:object, now?:number}} args
+ * @returns {number} number of exhausted entries invalidated
+ */
+// Authoritative success = the PostToolUse tool_response carries an EXPLICIT affirmative native
+// result — Bash exit_code/exitCode === 0, or an explicit is_error/isError === false on a file-shaped
+// response that names the SAME file — and is for the SAME target the denial recorded
+// (authoritativeTarget). A MISSING response proves nothing, a failed exit is not success, and an
+// empty or stdout-only object is not affirmative proof.
+function authoritativeTarget(payload) {
+  const input = payload?.tool_input || {};
+  if (typeof input.file_path === 'string' && input.file_path) return `path:${input.file_path}`;
+  return null; // Bash and others carry no comparable target: never clears (conservative).
+}
+// Missing signal is NOT success: an affirmative native result is required. Either an explicit
+// exit 0 (Bash exit_code/exitCode), or an explicit is_error:false on a file-shaped response that
+// names the SAME file the denial recorded. Empty objects and stdout-only responses never clear.
+function isAuthoritativeSuccess(payload) {
+  const resp = payload?.tool_response;
+  if (resp === undefined || resp === null || resp === '') return false;
+  if (typeof resp !== 'object' || Array.isArray(resp)) return false;
+  if (resp.is_error === true || resp.isError === true) return false;
+  if (resp.exit_code !== undefined && resp.exit_code !== 0) return false;
+  if (resp.exitCode !== undefined && resp.exitCode !== 0) return false;
+  if (resp.exit_code === 0 || resp.exitCode === 0) return true;
+  const fileInput = payload?.tool_input?.file_path;
+  const fileShaped = typeof resp.filePath === 'string' && typeof fileInput === 'string' && resp.filePath === fileInput;
+  return fileShaped && (resp.is_error === false || resp.isError === false);
+}
+export function recordAllowedSuccess({ projectRoot, payload = {} } = {}) {
+  try {
+    if (process.env.UKIT_BLOCK_BREAKER === '0' || !projectRoot) return 0;
+    const sid = payload && payload.session_id ? String(payload.session_id).slice(0, 80) : '';
+    const tool = String(payload?.tool_name || '');
+    if (!sid || !tool) return 0;
+    if (!isAuthoritativeSuccess(payload)) return 0;
+    const target = authoritativeTarget(payload);
+    if (!target) return 0;
+    const file = path.join(projectRoot, '.ukit/storage/cache/block-breaker.json');
+    const state = readState(file);
+    const sigs = state.sessions[sid];
+    if (!sigs) return 0;
+    const currentTaskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
+    let removed = 0;
+    for (const [k, entry] of Object.entries(sigs)) {
+      if (entry && entry.exhaustedAt && entry.tool === tool && entry.taskKey === currentTaskKey
+        && entry.target === target) {
+        delete sigs[k];
+        removed += 1;
+      }
+    }
+    if (removed === 0) return 0;
+    if (Object.keys(sigs).length === 0) delete state.sessions[sid];
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const tmp = `${file}.${process.pid}.tmp`;
+    fs.writeFileSync(tmp, `${JSON.stringify(state)}\n`);
+    fs.renameSync(tmp, file);
+    return removed;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The active exhausted denial for THIS session's CURRENT route task, if any — the
+ * read-side of the breaker for stop reconciliation. Matching is task/session-scoped:
+ * an entry matches only while (a) its taskKey equals the session's CURRENT route task
+ * identity (session-scoped fallback; no global fallback), (b) its last denial is inside
+ * the configured window (expiry = conditions moved on), and (c) it actually crossed the
+ * threshold (`exhaustedAt`). Under-threshold entries and other sessions' entries never
+ * match. Fail-open: any read error returns null — an unreadable breaker never changes a
+ * stop verdict, and nothing here deletes or disables state.
+ * @param {{projectRoot:string, payload?:object, now?:number, stopReason?:string}} args
+ * @returns {object|null} { tool, reason, count, first, last, exhaustedAt, taskKey, matchesStopReason }
+ */
+export function readActiveExhaustedBreaker({ projectRoot, payload = {}, now = Date.now(), stopReason = '' } = {}) {
+  try {
+    if (process.env.UKIT_BLOCK_BREAKER === '0' || !projectRoot) return null;
+    const sid = payload && payload.session_id ? String(payload.session_id).slice(0, 80) : '';
+    if (!sid) return null;
+    if (!fs.existsSync(path.join(projectRoot, '.ukit/storage'))) return null;
+    const cfg = readConfig(projectRoot);
+    if (!cfg.enabled) return null;
+    const windowMs = cfg.windowMinutes * 60_000;
+    const file = path.join(projectRoot, '.ukit/storage/cache/block-breaker.json');
+    const sigs = readState(file).sessions[sid];
+    if (!sigs) return null;
+    const currentTaskKey = readSessionRouteTaskKey(projectRoot, sid) || `session:${sid}`;
+    let best = null;
+    for (const entry of Object.values(sigs)) {
+      if (!entry || !entry.exhaustedAt) continue;
+      if (now - (entry.last || 0) > windowMs) continue;
+      if (String(entry.taskKey || '') !== currentTaskKey) continue;
+      if (!best || (entry.last || 0) > (best.last || 0)) best = entry;
+    }
+    if (!best) return null;
+    return {
+      tool: best.tool,
+      reason: String(best.reason || ''),
+      count: best.count,
+      first: best.first,
+      last: best.last,
+      exhaustedAt: best.exhaustedAt,
+      taskKey: best.taskKey,
+      matchesStopReason: stopReason ? denialMatchesStopReason(best, stopReason) : null,
+    };
+  } catch {
+    return null;
   }
 }

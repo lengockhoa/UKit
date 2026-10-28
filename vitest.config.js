@@ -17,6 +17,10 @@ export default defineConfig({
     // suite is I/O-bound, not CPU-bound, so fewer workers is strictly more stable.
     minWorkers: 1,
     maxWorkers: 3,
+    // Release-only diagnostics; ordinary test invocations retain their existing cost/output.
+    ...(process.env.UKIT_VERIFY_PROGRESS_FILE ? {
+      reporters: ['default', './scripts/release/progress-reporter.mjs'],
+    } : {}),
     exclude: [
       '**/node_modules/**',
       '**/dist/**',

@@ -66,6 +66,8 @@ beforeEach(() => {
   fs.cpSync(RUNTIME, path.join(root, '.claude/ukit/runtime'), { recursive: true });
   fs.mkdirSync(path.join(root, '.claude/ukit/index'), { recursive: true });
   fs.copyFileSync(CATALOG, path.join(root, '.claude/ukit/index/route-catalog.mjs'));
+  // The shipped ledger imports this index helper when the router consumes a marker.
+  fs.copyFileSync(path.join(path.dirname(CATALOG), 'publication-intent.mjs'), path.join(root, '.claude/ukit/index/publication-intent.mjs'));
 });
 afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 

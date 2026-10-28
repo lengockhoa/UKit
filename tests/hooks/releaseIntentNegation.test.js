@@ -8,6 +8,7 @@ import {
   recordExecutionReceipt,
   readExecutionLedger,
 } from '../../template_project/.claude/ukit/runtime/execution-ledger.mjs';
+import { classifyTaskSemantics, applyTaskSemantics } from '../../template_project/.claude/ukit/index/publication-intent.mjs';
 
 // Round 5 closure — root cause of the false `release-publication` Stop demand.
 // The Round 5 brief said "* No release, npm publish or CI." The old detector split the prompt on
@@ -108,7 +109,6 @@ describe('promptOrdersNpmPublish — positive (genuine release still gated)', ()
     'Fix the gate bug in src/a.js, commit, push to origin, tag and run npm publish, then verify the release.',
     'Sửa src/a.js, commit rồi chạy npm publish.',
     'Fix the bug in src/auth/login.js, run tests, git push origin main, then npm publish and verify the registry',
-    'Check /tmp/w-verify.out. If exit=0 continue the release workflow: git push origin main, tag, npm publish, poll the registry, verify.',
     'Do not touch other repos, run npm publish after the tests pass.',
     'Prohibitions:\n- no reset\n\nNow run npm publish.',
     'Steps:\n1. run tests\n2. npm publish\n3. verify',
@@ -160,5 +160,24 @@ describe('observed Stop event: evaluateCompletion on the real Round 5 prompt', (
     const prompt = 'Fix src/a.js and run npm publish, then verify the registry.';
     await rec('Bash', { command: 'echo "npm publish done, published 1.0.1"' }, { stdout: 'npm publish done', exit_code: 0 });
     expect((await gate(prompt)).missingEvidence).toContain('release-publication');
+  });
+});
+
+// Round4 policy change (register RIN-01, was the positive case "Check /tmp/w-verify.out. If exit=0 continue the release
+// workflow ..."): a release behind a predicate the runtime does not own is a PENDING conditional obligation, not an
+// unconditional publication order. It must still never complete: the gate blocks with `conditional-predicate` and the
+// retained publication/git actions stay unauthorized.
+describe('promptOrdersNpmPublish — conditional release behind a non-owned predicate', () => {
+  const prompt = 'Check /tmp/w-verify.out. If exit=0 continue the release workflow: git push origin main, tag, npm publish, poll the registry, verify.';
+  it('is retained as a pending, unauthorized obligation and blocks completion instead of ordering publication', () => {
+    const semantic = classifyTaskSemantics({ promptText: prompt });
+    expect(orders(prompt)).toBe(false);
+    expect(semantic.conditionalObligations.map((o) => [o.category, o.activation, o.authorization]))
+      .toEqual([['publication', 'pending', 'not-evaluated'], ['git', 'pending', 'not-evaluated']]);
+    const state = { sessionId: 's', taskInstanceId: 't', routingContext: { lastExplicitUserPromptText: prompt },
+      routeSummary: { executionContract: applyTaskSemantics({}, semantic) } };
+    const result = evaluateCompletion({ state, ledger: {}, cwd: process.cwd() });
+    expect(result.complete).toBe(false);
+    expect(result.missingEvidence).toEqual(['conditional-predicate']);
   });
 });

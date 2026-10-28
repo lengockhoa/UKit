@@ -1474,6 +1474,9 @@ export async function resolveContext() {
     const freshState = JSON.parse(await fs.readFile(statePath, 'utf8'));
     expect(freshState.routeSummary.executionMode).toBe('review-release');
     expect(freshState.routeSummary.executionContract.completionEvidence).toEqual(['verification-evidence']);
+    const pending = freshState.routeSummary.executionContract.conditionalObligations;
+    expect(new Set(pending.map(action => action.category))).toEqual(new Set(['source', 'git', 'publication']));
+    expect(pending.every(action => action.activation === 'pending' && action.authorization === 'not-evaluated')).toBe(true);
     expect(freshState.routeSummary.continuationState.reasons).not.toContain('missing-write-evidence');
     expect(freshState.routeSummary.continuationState.reasons).not.toContain('missing-impact-evidence');
     expect(freshState.routeSummary.approachSelector.riskLevel).toBe('release');
@@ -1587,10 +1590,10 @@ export async function resolveContext() {
       source: 'skill-router-provisional',
     });
     expect(state.requestKey).toBeTruthy();
-    // This delivery request classifies as local-build, whose actual contract is write
-    // evidence. The key regression is that a real, non-empty completion contract survived
-    // the timeout — not a specific higher-risk contract.
-    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence']);
+    // Canonical implementation semantics require both mutation and verification,
+    // even before indexed context finishes. A provisional route cannot weaken it.
+    expect(state.routeSummary.executionContract.taskKind).toBe('CODE_IMPLEMENTATION');
+    expect(state.routeSummary.executionContract.completionEvidence).toEqual(['write-evidence', 'verification-evidence']);
   });
 
   it('reports router failures instead of silently exiting with no diagnostic', async () => {

@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const TEMPLATE_HOOKS = path.join(REPO_ROOT, 'template_project', '.claude', 'hooks');
@@ -50,7 +51,7 @@ function fixtureProject() {
     fs.copyFileSync(path.join(TEMPLATE_HOOKS, name), path.join(hooksDir, name));
   }
   for (const name of RUNTIME_FILES) {
-    fs.copyFileSync(path.join(TEMPLATE_RUNTIME, name), path.join(runtimeDir, name));
+    copyModuleClosureSync(path.join(TEMPLATE_RUNTIME, name), path.join(runtimeDir, name));
   }
   return root;
 }
@@ -230,7 +231,7 @@ describe('outcome.observed terminal emitters (FR-005)', () => {
   // Coordinator lane: one coordinated Stop emits exactly one outcome record
   // carrying the evaluator's terminal verdict.
   // ──────────────────────────────────────────────────────────────────────────
-  it('stop-coordinator emits one outcome.observed per coordinated stop', async () => {
+  it.each(['session_id', 'sessionId'])('stop-coordinator emits one outcome.observed per coordinated stop with %s', async (sessionField) => {
     const root = fixtureProject();
     writeRouteState(root, ROUTED_STATE);
     const coordinator = await importRuntime(root, 'stop-coordinator.mjs');
@@ -245,8 +246,8 @@ describe('outcome.observed terminal emitters (FR-005)', () => {
     try {
       const { skip, merged } = await coordinator.runStopCoordinator({
         projectRoot: root,
-        payload: { hook_event_name: 'Stop', session_id: 'sess-t005' },
-        rawInput: JSON.stringify({ hook_event_name: 'Stop', session_id: 'sess-t005' }),
+        payload: { hook_event_name: 'Stop', [sessionField]: 'sess-t005' },
+        rawInput: JSON.stringify({ hook_event_name: 'Stop', [sessionField]: 'sess-t005' }),
       });
       expect(skip).toBeNull();
       expect(merged).toBeTruthy();
@@ -264,6 +265,8 @@ describe('outcome.observed terminal emitters (FR-005)', () => {
     expect(record).toBeTruthy();
     expect(record.payload.verdict).toBe('BLOCKED');
     expect(record.payload.runId).toBe('run-sess-t005');
+    const emit = await importRuntime(root, 'observability-emit.mjs');
+    expect(record.payload.request_key).toBe(emit.sessionBootRequestKey({ projectRoot: root, sessionId: 'sess-t005' }));
     expect(record.payload.enforcement).toBe('enforced');
     expect(record.payload.outcomeId).toMatch(/^oc-/);
   });

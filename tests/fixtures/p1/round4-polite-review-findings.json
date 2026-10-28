@@ -1,0 +1,6 @@
+{
+  "positive": ["Hãy npm publish.", "Vui lòng publish package lên npm.", "Xin npm publish.", "Hay npm publish.", "Vui long publish package len npm.", "Xin publish package len npm."],
+  "negative": ["Đừng hãy npm publish.", "Vui lòng không publish package lên npm.", "Xin đừng npm publish.", "Review examples:\n* Hãy npm publish.\n* Vui lòng publish package lên npm.", "The doc says: Hãy npm publish.", "Review \"Vui lòng publish package lên npm.\" only."],
+  "prohibited": "Out of scope: chay verifier, npm publish, git push.",
+  "conditional": "Nếu tests đỏ thì phát hành bản hotfix lên npm."
+}

@@ -107,15 +107,28 @@ describe('R2 Fix C — stop gate consistency for read-only tasks', () => {
 
 describe('R2 Fix B — operational evidence for git and deploy', () => {
   const GIT_PROMPT = 'Run git clean on the working tree, then git push origin main';
-  it('4: git push + clean `git status --porcelain` receipt completes without source edit', async () => {
-    const s = route(GIT_PROMPT);
-    expect(kind(s)).toBe('OPERATIONAL');
-    await bash('git clean -fd');
-    await bash('git push origin main');
-    await bash('git status --porcelain', '');
-    const r = await gate(s);
-    expect(r).toMatchObject({ continue: false, complete: true });
-    expect(r.gateRelease).toBe('native-operation-verified');
+  it('4: native push + remote parity and clean authority completes without source edit', async () => {
+    const git = (...args) => execFileSync('git', args, { cwd: tmp, encoding: 'utf8' });
+    const remote = fs.mkdtempSync(path.join(os.tmpdir(), 'ukit-r2-remote-'));
+    try {
+      execFileSync('git', ['init', '-q', '--bare', remote]);
+      git('init', '-q', '-b', 'main');
+      git('config', 'user.name', 'UKit Test'); git('config', 'user.email', 'test@example.invalid');
+      fs.appendFileSync(path.join(tmp, '.git/info/exclude'), '.claude/\n.ukit/\n');
+      git('commit', '--allow-empty', '-qm', 'fixture');
+      git('remote', 'add', 'origin', remote);
+      const s = route(GIT_PROMPT);
+      expect(kind(s)).toBe('OPERATIONAL');
+      await bash('git clean -fd', git('clean', '-fd'));
+      const pushed = execFileSync('git', ['push', '-u', 'origin', 'main'], { cwd: tmp, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      await bash('git push -u origin main', pushed);
+      await bash('git status --porcelain', git('status', '--porcelain'));
+      expect((await gate(s)).complete).not.toBe(true); // local cleanliness cannot replace parity
+      await bash('git ls-remote origin refs/heads/main', git('ls-remote', 'origin', 'refs/heads/main'));
+      const r = await gate(s);
+      expect(r).toMatchObject({ continue: false, complete: true });
+      expect(r.gateRelease).toBe('native-operation-verified');
+    } finally { fs.rmSync(remote, { recursive: true, force: true }); }
   });
   it('4b: a dirty `git status --porcelain` is not integrity proof', async () => {
     const s = route(GIT_PROMPT);

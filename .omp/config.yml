@@ -139,7 +139,7 @@ memory:
 # context-hardcap-gate blocks tool calls.
 compaction:
   enabled: true
-  thresholdTokens: 350000
+  thresholdTokens: 90000
   midTurnEnabled: true
   keepRecentTokens: 20000
 

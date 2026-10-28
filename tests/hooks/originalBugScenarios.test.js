@@ -97,10 +97,11 @@ describe('ordered mutation with no routed contract is never a silent verified st
     return execFileSync(process.execPath, [ledger, '--evaluate-stop'], { cwd: root, env: env(),
       input: JSON.stringify({ session_id: sessionId, hook_event_name: 'Stop' }), encoding: 'utf8' }).trim();
   };
-  it.each(['Implement the cron cancellation feature.', 'Fix the login bug'])('warns loudly, never blocks or verifies: %s', (prompt) => {
+  it.each(['Implement the cron cancellation feature.', 'Fix the login bug'])('blocks unproven implementation even without matching skills: %s', (prompt) => {
     const out = JSON.parse(noSkillStop(prompt));
-    expect(out.decision).toBeUndefined();
-    expect(out.systemMessage).toMatch(/no completion contract was routed/);
+    expect(out.decision).toBe('block');
+    expect(out.reason).toMatch(/write-evidence/);
+    expect(out.reason).toMatch(/verification-evidence/);
   });
   it.each(['What is UKit?', 'ok do it'])('stays silent for non-mutation prompts: %s', (prompt) => {
     expect(noSkillStop(prompt)).toBe('');

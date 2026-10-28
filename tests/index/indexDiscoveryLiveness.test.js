@@ -209,6 +209,11 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
     const root = await makeProjectDir('stalled-fallback-repo');
     await fs.writeFile(path.join(root, 'inside.js'), 'export const inside = 1;\n');
 
+    // Control elapsed time, not filesystem results: root realpath and Git must
+    // finish before this test spends the deadline on the deliberately stalled readdir.
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    let enteredReaddir;
+    const entered = new Promise((resolve) => { enteredReaddir = resolve; });
     const originalReaddir = fs.readdir;
     let releaseReaddir;
     const stalledReaddir = new Promise((resolve) => {
@@ -216,6 +221,7 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
     });
     const readdirSpy = vi.spyOn(fs, 'readdir').mockImplementation(async (...args) => {
       if (path.resolve(String(args[0])) === path.resolve(root)) {
+        enteredReaddir();
         return stalledReaddir;
       }
       return originalReaddir(...args);
@@ -223,13 +229,14 @@ describe('index discovery liveness: deadline classification (TASK-021)', () => {
 
     let outcome;
     try {
-      outcome = await observeDiscoveryOutcome(
-        discoverProjectFiles(root, { deadlineMs: 50 }),
-        500,
-      );
+      const discovery = observeDiscoveryOutcome(discoverProjectFiles(root, { deadlineMs: 50 }), 500);
+      await entered;
+      await vi.advanceTimersByTimeAsync(50);
+      outcome = await discovery;
     } finally {
       releaseReaddir([]);
       readdirSpy.mockRestore();
+      vi.useRealTimers();
     }
 
     expect(outcome.kind, 'fallback I/O must be bounded by the discovery deadline').toBe('rejected');

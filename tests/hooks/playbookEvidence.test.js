@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyModuleClosureSync } from '../../scripts/install/module-dependency-closure.mjs';
 import {
   buildPlaybookTrace,
   formatPlaybookTrace,
@@ -417,7 +418,7 @@ describe('playbook trace CLI reporting', () => {
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'ukit-playbook-cli-'));
     fs.mkdirSync(path.join(root, 'runtime'), { recursive: true });
-    fs.copyFileSync(ledgerScript, path.join(root, 'runtime', 'execution-ledger.mjs'));
+    copyModuleClosureSync(ledgerScript, path.join(root, 'runtime', 'execution-ledger.mjs'));
     for (const dep of ['cron-operation-adapter.mjs', 'operation-evidence.mjs', 'playbook-execution.mjs']) fs.copyFileSync(path.join(path.dirname(ledgerScript), dep), path.join(root, 'runtime', dep));
     fs.copyFileSync(lockScript, path.join(root, 'runtime', 'async-lock.mjs'));
     fs.mkdirSync(path.join(root, '.claude', 'ukit'), { recursive: true });

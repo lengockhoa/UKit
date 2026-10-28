@@ -1,0 +1,154 @@
+UKit 3.4.70 — ROUND4 FINAL RE-REVIEW + LIVE STOP FORENSICS
+
+Bạn là INDEPENDENT REVIEWER, READ_ONLY đối với canonical UKit.
+
+Dùng session mới, underlying model khác implementer gpt-6.1-sol, chứng minh từ runtime/transcript metadata. Không suy luận independence từ alias.
+
+Candidate cần review
+
+Fingerprint:
+
+b47a1e4cba9220b14a7898983d9c9236fe29460fa4d5922701a3ce03b1eebec2
+
+Packet:
+
+/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-round4-polite-review-Wuv4Sy
+
+Expected SHA256SUMS manifest hash:
+
+511057b0ca6f964483585bbfd21aca3e34418e1bb5d2e92b1bfd12bbd00a9bbb
+
+Tất cả packet/fingerprint trước đây STALE.
+
+PHASE A — Candidate integrity và independent re-review
+
+1. Verify SHA256SUMS, inventory, modes, HEAD và canonical↔packet drift.
+2. Recompute fingerprint độc lập, không chỉ đọc giá trị được ghi sẵn.
+3. Review root cause và fix Vietnamese polite publication:
+    * Hãy npm publish.
+    * Vui lòng publish package lên npm.
+    * Xin npm publish.
+    * Unicode accented/unaccented.
+4. Xác minh positive orders tạo publication obligation và native Stop BLOCK khi thiếu proof.
+5. Xác minh negative, quoted, documented, prohibited và review-only prompts không tạo obligation.
+6. Xác minh genuine trailing orders vẫn được nhận.
+7. Review Out-of-scope comma negation và conditional hotfix DEFERRED; đánh giá có blocker hay không.
+8. Review comment-only reduction và executable AST parity.
+9. Verify artifact budget, payload, protected files, mirror parity và native test results.
+
+Không chạy full verifier.
+
+PHASE B — LIVE STOP FORENSICS (ưu tiên cao)
+
+Canonical live Stop vẫn BLOCKED dù scratch tests PASS.
+
+Exact evidence:
+
+Task:
+task-8b8582df365bbd12d7c172d02a9142cc
+
+Contract:
+MIXED
+
+Observed:
+source-read,write-receipt,verification-receipt
+
+Unmet:
+operation-verification,release-publication
+
+Owner remediation prompt cấm npm publish, Git push/tag, full verifier và mọi release action trong vòng sửa này.
+
+Mục tiêu: tìm root cause của mismatch, không bypass gate.
+
+Điều tra bằng READ_ONLY:
+
+1. Truy xuất authoritative exact prompt của live task và đối chiếu các câu phủ định, trích dẫn, ví dụ, release instructions.
+2. Đọc task-scoped routing state, execution contract, Stop coordinator state và provenance hiện có.
+3. Xác định contract MIXED được tạo khi nào, bởi phiên bản runtime nào, cho task/session nào.
+4. Đối chiếu source canonical, installed mirror và actual hook paths đang được Claude Code sử dụng.
+5. Xác định session hiện tại có dùng runtime trước bản fix hay không.
+6. Kiểm tra có cross-request/session leakage hoặc stale contract reconciliation không.
+7. Phân biệt:
+    * A. Current prompt bị classifier nhận sai.
+    * B. Persisted contract không được thay thế đúng.
+    * C. Live hook/runtime khác candidate đang test.
+    * D. Một nguyên nhân khác có bằng chứng.
+8. Nếu có thể, replay exact prompt trong scratch root qua shipped native router → persisted contract → ledger → actual Stop.
+9. So sánh kết quả scratch với live state, giải thích mọi khác biệt.
+10. Không coi scratch PASS là bằng chứng live đã phục hồi.
+
+Đặc biệt: kiểm tra vì sao release-publication vẫn được yêu cầu dù owner cấm publish, và vì sao operation-verification xuất hiện khi không có lệnh vận hành production được phép.
+
+Không tự giả định stale state. Không tự coi Stop BLOCKED là lỗi: chỉ kết luận bug nếu obligation trái authoritative owner intent hoặc task provenance.
+
+PHASE C — Verdict và quyết định release
+
+Xuất hai verdict độc lập:
+
+CANDIDATE_VERDICT:
+
+* APPROVED
+* APPROVED_WITH_MINOR
+* CHANGES_REQUIRED
+* BLOCKED
+
+LIVE_STOP_VERDICT:
+
+* BUG_CONFIRMED
+* EXPECTED_BEHAVIOR
+* INSUFFICIENT_EVIDENCE
+
+Nếu BUG_CONFIRMED:
+
+* Root cause cụ thể.
+* Source path/line và reproduction.
+* Minimal fix scope.
+* Exact native RED regression.
+* Những gì không được thay đổi.
+
+Nếu candidate APPROVED nhưng live Stop vẫn lỗi:
+
+* Không gộp hai kết quả.
+* Không tự cho phép release.
+* Đề xuất bounded fix riêng cho Live Stop và re-review phần bị ảnh hưởng.
+
+Nếu cả candidate và live Stop đạt:
+
+* Xác định điều kiện để owner cấp đúng một mandatory full-verifier allowance.
+* Core600s vẫn plan-only; không tự triển khai split.
+* Sau full verifier PASS mới xin authorization release.
+
+Restrictions
+
+READ_ONLY canonical.
+
+Không sửa source/docs/config.
+Không reset/delete/rewrite ledger.
+Không tạo receipts giả.
+Không dispatch agents.
+Không Cron hoặc background monitoring.
+Không full verifier.
+Không npm publish.
+Không Git push/tag hoặc GitHub Release.
+Không tự sửa Stop hook để ép PASS.
+Không mở Round5.
+
+Final report
+
+INDEPENDENCE_PROVENANCE:
+CANDIDATE_INTEGRITY:
+POLITE_PUBLICATION_REVIEW:
+NEGATION_AND_CONDITIONAL_REVIEW:
+ARTIFACT_AND_AST_PARITY:
+LIVE_PROMPT_PROVENANCE:
+LIVE_CONTRACT_PROVENANCE:
+ACTUAL_RUNTIME_PATH_AND_VERSION:
+LIVE_STOP_ROOT_CAUSE:
+SCRATCH_VS_LIVE_DIFF:
+CANDIDATE_VERDICT:
+LIVE_STOP_VERDICT:
+MINIMUM_NEXT_ACTION:
+FULL_VERIFIER_AUTHORIZATION: NOT GRANTED
+NPM_STATUS: 3.4.70 NOT SHIPPED
+
+Definition of SHIPPED: npm stable published, registry integrity verified, clean npm install PASS và normal ukit update từ bản cũ PASS sau mandatory verifier và release authorization. GitHub Release chỉ là nơi lưu source.
