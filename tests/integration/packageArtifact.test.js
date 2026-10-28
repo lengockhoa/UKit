@@ -777,6 +777,12 @@ describe('release artifact smoke', { timeout: 60_000 }, () => {
     '!scripts/dev/capture-omp-stall.mjs',
     '!scripts/install/generate-semantic-engine.mjs',
     '!scripts/release/progress-reporter.mjs',
+    // 3.4.72 release gate: only the small prepublishOnly dispatcher ships. The full gate core
+    // is repo-only maintainer tooling — npm publish happens from the development checkout, and
+    // in an installed copy the shipped dispatcher fails closed with a clear refusal.
+    // (release-steps.mjs is deliberately NOT excluded: the shipped verify-release.mjs imports
+    // it, and `--post-publish` registry parity must load from installed copies.)
+    '!scripts/release/publish-guard-core.mjs',
   ]);
 
   // Ordered reinclusions: positive package.json entries declared AFTER a matching

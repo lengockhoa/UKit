@@ -8,7 +8,7 @@ import fsSync from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withAsyncLock, LOCK_MAX_SLICE_MS } from './async-lock.mjs';
-import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt } from './cron-operation-adapter.mjs';
+import { cronOperationReceipt, bashOperationReceipt, releaseOperationReceipt, preservesNativeOperationExit } from './cron-operation-adapter.mjs';
 import * as playbookExecution from './playbook-execution.mjs';
 import { operationCompletionPolicy, foldOperationEvidence, compactOperation, conditionalAbsenceGoal } from './operation-evidence.mjs';
 
@@ -705,10 +705,19 @@ function insideQuote(text, index) {
 
 const SHELL_C_WRAPPER = /(?:^|[\s;&|({])(?:ba|z|da|k)?sh\s+(?:-o\s+\w+\s+|-[a-z]+\s+)*-[a-z]*c\s+(?:'([^']*)'|"((?:[^"\\]|\\.)*)")/gi;
 
+// Keep executable substitutions visible even inside double quotes; single-quoted
+// examples are inert. Recognition only records UNPROVEN — it never executes shell text.
+function executableSubstitutions(command) {
+  return String(command || '').replace(/'[^']*'/g, '').match(/\$\([^]*?\)|`[^`]*`/g) || [];
+}
+
 function isVerificationCommand(command, depth = 0) {
   const raw = String(command || '').trim();
   if (!raw) return false;
   if (depth < 2) {
+    for (const sub of executableSubstitutions(raw)) {
+      if (isVerificationCommand(sub.slice(sub.startsWith('$(') ? 2 : 1, -1), depth + 1)) return true;
+    }
     for (const match of raw.matchAll(SHELL_C_WRAPPER)) {
       // A wrapper that is itself inside a quoted literal (`git commit -m "sh -c 'yarn test'"`) ran nothing.
       if (insideQuote(raw, match.index)) continue;
@@ -762,6 +771,7 @@ function verificationShellUnits(command) {
 
 function maskedVerificationStage(command, depth = 0) {
   const text = String(command || '').trim();
+  if (executableSubstitutions(text).length) return text;
   const units = verificationShellUnits(text);
   if (!units?.length || depth > 2) return text;
   let pipefail = false;
@@ -774,7 +784,7 @@ function maskedVerificationStage(command, depth = 0) {
     // turn the status of an earlier runner into PASS, even when it prints that status.
     if (sawRunner && units[i - 1]?.separator === ';' && !/^[)}]+$/.test(plain)) return unit.text;
     // Command position only: `vitest -t case` is an argument, not a loop.
-    if (/^(?:for|while|until|case|function|done)\b/.test(plain)) return unit.text;
+    if (/^(?:\[|(?:for|while|until|case|function|done|test|coproc|setsid)\b)/.test(plain)) return unit.text;
     // A later `exit 0`/`true`/`:` replaces the runner's status; a leading `!` inverts it.
     if (sawRunner && /^(?:exit\s+0|true|:)$/.test(plain)) return unit.text;
     if (/^!\s/.test(plain) && isVerificationCommand(unit.text)) return unit.text;
@@ -1460,18 +1470,9 @@ function appendReceipt(receipts, receipt) {
   return [...(receipts || []), compactReceipt(receipt)].slice(-MAX_RECEIPTS);
 }
 
-// TASK-026: the monotone verifiable-progress BANK. The digest used to be recomputed from
-// ledger.receipts, which appendReceipt caps at MAX_RECEIPTS by recency — so REPLAYED evidence
-// re-entered the set as older receipts evicted, moving the digest with zero new progress and
-// pinning noProgressCount at 0 forever (a stuck loop rewriting >MAX_RECEIPTS distinct targets
-// in rotation never reached VIBECODE_NO_PROGRESS_CAP). Evidence is now banked MONOTONICALLY:
-// the first successful write to a target, or the first successful run of a verification
-// command, mints a bank key that is NEVER evicted by later receipts — so a replay is a no-op
-// however much recency churn happens around it. Keys are hashed to keep the bank compact; it
-// lives for one request only (a genuinely new promptKey gets a fresh ledger). Reads are
-// deliberately excluded: an endless read-only loop must not reset an absolute liveness
-// escape. Route state is not consulted (the bank is derived from the ledger itself) so
-// journaled replays stay route-state-free.
+// TASK-026: monotone request-scoped progress bank; receipt-window eviction must never
+// turn replayed writes/verifications into new progress. Hashed keys never evict within
+// a request; reads never count. Derived from ledger alone, including journal replay.
 const EVIDENCE_BANK_KEY_LENGTH = 16;
 const BANK_FIELDS = { write: 'bankedWrites', verification: 'bankedVerifications' };
 
@@ -1688,22 +1689,11 @@ function freshLedger(payload, routeState, harness) {
   };
 }
 
-// --- TASK-027: fail-closed ledger events with a bounded lock-timeout journal -------------------
-// The ledger used to lock fail-open: when the wait expired, the read-modify-write ran
-// unlocked and parallel writers interleaved — evidence was lost exactly when the machine
-// was most contended. Every mutation now goes through recordLedgerEvent:
-//   * lock acquired  -> pending journal events are reconciled first (idempotent, by
-//     eventId), then the caller's event is applied, and ONE atomic ledger write lands.
-//     Reconciliation therefore happens inside the caller's own deadline, before its own
-//     evidence.
-//   * lock expired/aborted -> the main ledger is NEVER touched; the event is appended
-//     once to `<ledger>.journal` (JSONL, route-scoped) and reported as `journaled`.
-// Journal invariants: records are route-scoped (the sessionKey must match the journal
-// owner), idempotent (eventId deduped against ledger.journalSeen), bounded (record cap at
-// append time, bounded quarantine, bounded seen-list), and atomic per record (single
-// O_APPEND write; a torn trailing line is quarantined, never applied). Records carry
-// receipts and route metadata only — never prompt bodies or tool output; the receipt
-// whitelist below is the gate.
+// TASK-027: fail-closed ledger lock. Acquired: reconcile journal by eventId, apply,
+// atomically commit within caller deadline. Expired/aborted: never touch main ledger;
+// append once to route-scoped JSONL. Session ownership, record/quarantine/seen caps,
+// single O_APPEND records and torn-line quarantine bound replay. Whitelisted receipt
+// metadata only: never prompt bodies or tool output.
 const JOURNAL_VERSION = 1;
 const MAX_JOURNAL_SEEN = 64;
 const MAX_JOURNAL_RECORDS = 128;
@@ -2130,23 +2120,11 @@ async function drainJournal(target, { ledger, payload, signal, deadlineMs, proje
   return { ledger: next, applied, quarantined: malformed.length, commit };
 }
 
-// --- Playbook execution trace (observable progress, no LLM) ---------------------
-// A playbook is a text cue; the only durable signal of "was it followed" is the
-// receipt stream the hooks already record. This section folds that stream into
-// a bounded, deterministic `playbookTrace` record:
-//   loaded        — a Read receipt hit playbooks/<id>.md
-//   stepsDone     — receipt-derived evidence per the playbook's step map
-//   stepsSkipped  — non-essential steps on a simple/trivial route, justified
-//   outputs       — bounded list of written targets
-//   verification  — 'pending' | 'passed' | 'failed' | 'n/a'
-// No LLM call, no new store: everything derives from ledger.receipts plus the
-// route signals stamped beside them (playbookReason, taskType). The record is
-// persisted on the ledger at receipt-apply time so `ukit status` and the stop
-// message read it without re-deriving an evictable receipt window. Session and
-// request scoping are inherited from the ledger itself: a ledger only ever
-// holds its own session's receipts, and evaluateCompletion derives from the
-// same-request effective ledger, so another session's or patch's evidence can
-// never satisfy a step.
+// Playbook trace: deterministic, bounded receipt-derived progress, no LLM/new store.
+// loaded = playbook Read; stepsDone = step-map evidence; stepsSkipped = justified
+// non-essential simple/trivial work; outputs = written targets; verification =
+// pending/passed/failed/n/a. Persist at receipt-apply time to survive window eviction.
+// Ledger session/request ownership prevents another task's evidence satisfying steps.
 
 const PLAYBOOK_TRACE_EVIDENCE_MAX = 200;
 const MAX_PLAYBOOK_OUTPUTS = 8;
@@ -2332,29 +2310,14 @@ export async function playbookStatus(projectRoot, payload = {}) {
   };
 }
 
-// --- TASK-009 (BL-011): bug-fix completion floor --------------------------------
-// A green verdict on a `playbookId: bug-fix` route requires verbatim
-// `repro-before` (failing) + `repro-after` (passing) evidence receipts on the
-// SAME surface plus a named root cause in the exec-ledger — a symptom patch
-// without receipts cannot pass the gate. A defect that honest attempts cannot
-// reproduce ends INCONCLUSIVE with the attempt count and the runtime-forensics
-// follow-on named; the floor never fabricates a pass.
-//
-// Receipts may carry an explicit ARCH §Evidence Schema attestation
-// (`receipt.evidence = {class, surface, result, claim}`) — minted from
-// `payload.evidence`, `payload.tool_input.evidence`, or a leading
-// `UKIT_EVIDENCE=class=…;surface=…` env assignment on a Bash command. On a
-// bug-fix ledger the apply step additionally classifies every un-attested
-// verification receipt itself: a failed verification is a `repro-before`
-// (the old failure reproduced verbatim), and a success on a surface with a
-// recorded failure is the `repro-after` — so the live hook path produces the
-// floor without any attestation at all. Derived classes are stamped back onto
-// the receipt, which keeps them verbatim inside the receipt window.
-//
-// The bank lives in `ledger.bugFixFloor` and is monotone per request: receipts
-// evicted by the MAX_RECEIPTS window can never un-bank evidence. `seen` dedupes
-// per surface+class so replayed journal records and eval-time receipt folds
-// are idempotent.
+// TASK-009 (BL-011): bug-fix floor requires failing repro-before + passing repro-after
+// on the SAME surface and a named root cause. Unreproduced defects stay INCONCLUSIVE
+// with attempt count/forensics follow-on; no invented pass. Explicit {class,surface,
+// result,claim} evidence comes from payload/tool_input or leading UKIT_EVIDENCE env.
+// Otherwise failed verification derives repro-before; later same-surface success
+// derives repro-after. Stamp derived classes onto receipts. ledger.bugFixFloor is
+// monotone request-scoped; seen stamps make journal/eval replay idempotent despite
+// receipt-window eviction.
 const BUGFIX_PLAYBOOK_ID = 'bug-fix';
 const BUGFIX_REPRO_BEFORE = 'repro-before';
 const BUGFIX_REPRO_AFTER = 'repro-after';
@@ -3287,7 +3250,9 @@ export async function recordExecutionReceipt({
     Object.assign(receipt, operationReceipt);
     // An absent native exit is not successful execution, even when no error flag was supplied —
     // except where the host's own contract carries the proof (see hostProvesCleanBashExit).
-    if (toolName === 'Bash' && exitCode === null && !hostProvesCleanBashExit(harness, payload, toolResponse)) {
+    if (toolName === 'Bash' && (!preservesNativeOperationExit(toolInput.command)
+      || malformedNativeExitPayload(payload)
+      || (exitCode === null && !hostProvesCleanBashExit(harness, payload, toolResponse)))) {
       receipt.exitStatusUnproven = true;
       receipt.success = false;
     }
@@ -3501,7 +3466,14 @@ function evidenceSatisfied(evidence, ledger = {}, state = {}, { cwd } = {}) {
     try { return fsSync.statSync(target).isFile() && fsSync.statSync(target).size > 0; } catch { return false; }
   }
   if (evidence === 'operation-verification') {
-    return operationCompletionPolicy(scopedContract(state, ledger), null, withGitAuthority(ledger, cwd))?.complete === true;
+    const contract = scopedContract(state, ledger);
+    // Publication-only contracts have no generic native goal. A retained recipe/legacy
+    // class belongs to the same registry-bound postcondition, not an impossible null
+    // policy. Never use registry proof to discharge a real Git/service goal.
+    if (contract?.publication && !contract.operationGoal) {
+      return releasePublicationMissing(state, ledger, cwd) === null;
+    }
+    return operationCompletionPolicy(contract, null, withGitAuthority(ledger, cwd))?.complete === true;
   }
   if (evidence === 'write-evidence') {
     const expected = routeSummary.expectedSourceFiles || [];

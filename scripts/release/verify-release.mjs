@@ -5,21 +5,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { candidateFingerprint } from './candidate-state.mjs';
 import { engageFreeze } from './freeze.mjs';
+import { npmCacheDir, releaseSteps } from './release-steps.mjs';
 
 const rootDir = process.cwd();
-const npmCacheDir = path.join(os.tmpdir(), 'ukit-npm-cache');
 
-// BUG-C22-20: every spawned child carries an explicit timeout + killSignal so a
-// wedged npm/yarn child (network partition, hung credential helper) fails the
-// step instead of hanging the verifier forever. Per-step budgets: release test
-// steps are the slowest (full suite); the registry read is a single network call.
-// UKIT_VERIFY_STEP_TIMEOUT_MS overrides the step budget for tests.
 const STEP_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_STEP_TIMEOUT_MS) || 10 * 60 * 1000; // 10 min
 const REGISTRY_TIMEOUT_MS = Number(process.env.UKIT_VERIFY_REGISTRY_TIMEOUT_MS) || 60 * 1000; // 1 min
 
-// Opt-in post-publish registry-parity check (Release Policy invariant: npm and git always hold
-// the same latest version). Only meaningful AFTER `npm publish` — before publish the registry is
-// behind by definition — so it is gated behind --post-publish and never runs by default.
 const postPublish = process.argv.includes('--post-publish');
 
 if (postPublish) {
@@ -42,12 +34,8 @@ if (postPublish) {
 }
 
 
-// Single-instance guard (full verification takes ~4 min). Starting a second run while one is
-// alive (e.g. after the first was moved to the background by a tool timeout) only makes both
-// slower and flakier — wait for / read the first run's result instead.
 let lockPath = null;
 function acquireVerifyLock() {
-  // Nested runs (the release suite's own tests spawn this script) and test workers must not contend.
   if (process.env.UKIT_RELEASE_VERIFY_ACTIVE === '1' || process.env.VITEST || process.env.UKIT_VERIFY_NO_LOCK === '1') return;
   lockPath = path.join(os.tmpdir(), `ukit-release-verify-${crypto.createHash('sha1').update(rootDir).digest('hex').slice(0, 10)}.lock`);
   if (existsSync(lockPath)) {
@@ -68,66 +56,11 @@ function acquireVerifyLock() {
 
 acquireVerifyLock();
 
-// Cheap, deterministic gates FIRST (seconds): a stale instruction render or a consistency drift
-// used to surface only after the ~4 min full suite.
-const steps = [
-  {
-    label: 'Rendered instructions up to date (fix: yarn docs:render)',
-    command: 'yarn',
-    args: ['docs:render:check'],
-    env: process.env,
-  },
-  {
-    label: 'Live documentation preflight (headers, budgets, current status)',
-    command: 'yarn',
-    args: ['vitest', 'run', 'tests/consistency/liveStateDocs.test.js', 'tests/consistency/advisorStatusDocs.test.js'],
-    env: process.env,
-  },
-  {
-    label: 'Consistency suite (template<->active sync, watchdog coverage, render parity)',
-    command: 'yarn',
-    args: ['vitest', 'run', 'tests/consistency'],
-    env: process.env,
-  },
-  {
-    label: 'Artifact smoke',
-    command: 'yarn',
-    args: ['test:artifact'],
-    env: process.env,
-  },
-  {
-    label: 'Doc contracts',
-    command: 'yarn',
-    args: ['vitest', 'run', 'tests/consistency/docContracts.test.js'],
-    env: process.env,
-  },
-  {
-    // Bounded behavioral lane: runs the handoff suite in a disposable copy (never the checkout).
-    label: 'Handoff isolated lane',
-    command: 'yarn',
-    args: ['test:handoff'],
-    env: process.env,
-  },
-  {
-    label: 'Core test suite',
-    command: 'yarn',
-    args: ['test:release-core', '--bail', '5'], // stop after 5 failures instead of finishing a doomed 4 min run
-    env: process.env,
-  },
-  {
-    label: 'Local package dry-run',
-    command: 'npm',
-    args: ['pack', '--dry-run', '--json', '--cache', npmCacheDir],
-    env: {
-      ...process.env,
-      npm_config_cache: npmCacheDir,
-    },
-  },
-];
+const steps = releaseSteps;
 
 const runDirectory = mkdtempSync(path.join(os.tmpdir(), 'ukit-release-run-'));
 const candidate = candidateFingerprint(rootDir);
-const run = { pid: process.pid, candidate, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null };
+const run = { pid: process.pid, candidate, startedAt: new Date().toISOString(), phase: null, result: 'running', exitCode: null, expectedPhases: steps.length, phases: [] };
 const persistRun = () => writeFileSync(path.join(runDirectory, 'result.json'), `${JSON.stringify(run, null, 2)}\n`);
 persistRun();
 const thaw = engageFreeze(rootDir, { candidate });
@@ -152,11 +85,20 @@ for (const step of steps) {
   run.phaseStartedAt = new Date().toISOString();
   run.phaseResult = null;
   step.env = { ...step.env, UKIT_VERIFY_PROGRESS_FILE: path.join(runDirectory, `phase-${steps.indexOf(step)}-progress.json`) };
+  const candidateBefore = candidateFingerprint(rootDir);
   persistRun();
   console.log(`\n[release:verify] ${step.label}`);
   console.log(`[release:verify] > ${step.command} ${step.args.join(' ')}`);
 
   const exitCode = await runStep(step);
+  const candidateAfter = candidateFingerprint(rootDir);
+  run.phases.push({
+    label: step.label,
+    ...run.phaseResult,
+    candidateBefore,
+    candidateAfter,
+  });
+  persistRun();
   assertCandidate();
   if (exitCode !== 0) {
     console.error(`[release:verify] FAILED at step: ${step.label}`);
@@ -169,16 +111,11 @@ run.result = 'passed';
 persistRun();
 console.log('\n[release:verify] All release checks passed.');
 
-// BUG-C22-20: bounded spawn — an armed watchdog SIGKILLs the child's whole
-// process group on expiry (detached: true puts the child in its own group so
-// grandchildren like `sh -c "sleep …"` can't keep our stdio pipes open).
 function spawnBounded(command, args, opts, timeoutMs) {
   const child = spawn(command, args, { ...opts, detached: true });
   child.ukitTimedOut = false;
   const watchdog = setTimeout(() => {
     child.ukitTimedOut = true;
-    // One bounded native snapshot before termination, never a polling watcher.
-    // ps contains no argv/environment (credentials); unsupported hosts record the error.
     if (!postPublish && opts.env?.UKIT_VERIFY_PROGRESS_FILE) try {
       const snapshot = execFileSync('ps', ['-axo', 'pid,ppid,pgid,stat,etime,time,comm'], {
         encoding: 'utf8', timeout: 1000, maxBuffer: 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'],

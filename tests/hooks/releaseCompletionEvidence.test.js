@@ -328,6 +328,33 @@ describe('plain publish prompts create and keep the registry obligation (resolve
     const done = await gate();
     expect({ m: done.missingEvidence, c: done.complete }).toEqual({ m: [], c: true });
   });
+  it('publication-only operation-verification correlates owned registry proof, not a missing generic goal', async () => {
+    route('npm publish the package');
+    expect(state.routeSummary.executionContract.publication).toBe(true);
+    expect(state.routeSummary.executionContract.operationGoal).toBeFalsy();
+    // Legacy/recipe-enriched contract can still retain this class after publication became the owner.
+    state.routeSummary.executionContract.completionEvidence.push('operation-verification');
+    expect((await gate()).missingEvidence).toContain('operation-verification');
+    await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
+    const done = await gate();
+    expect(done.missingEvidence).not.toContain('operation-verification');
+    expect(done.missingEvidence).not.toContain('release-publication');
+    // Identical registry output in another task is never proof for this one.
+    state = { ...state, taskInstanceId: 'other-release-task' };
+    expect((await gate()).missingEvidence).toContain('operation-verification');
+  });
+  it('registry proof never discharges a real Git operation goal', async () => {
+    // The default fixture orders code, Git and publication, unlike publication-only routing.
+    expect(state.routeSummary.executionContract.operationGoal).toBeTruthy();
+    await bash('npm view @x/pkg version --prefer-online', '1.0.1\n');
+    expect((await gate()).missingEvidence).toContain('operation-verification');
+  });
+  it('retained publication-only operation debt rejects a wrong registry version', async () => {
+    route('npm publish the package');
+    state.routeSummary.executionContract.completionEvidence.push('operation-verification');
+    await bash('npm view @x/pkg version --prefer-online', '1.0.0\n');
+    expect((await gate()).missingEvidence).toEqual(expect.arrayContaining(['operation-verification', 'release-publication']));
+  });
   it('a registry version that differs from package.json is not proof', async () => {
     route('npm publish the package');
     await deliver({ view: '1.0.0\n' });

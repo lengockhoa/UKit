@@ -28,17 +28,22 @@ function extractReleaseSection(text, version) {
   return next ? rest.slice(0, next.index) : rest;
 }
 
-let publishMeta;
+let packMeta;
 
 beforeAll(async () => {
   const cacheDir = await fsp.mkdtemp(path.join(os.tmpdir(), 'ukit-release-cache-'));
   try {
+    // Explicitly NON-publication: `npm pack --dry-run` yields the identical version/files
+    // metadata without attempting a publish. `npm publish --dry-run` must NOT be used here —
+    // it runs package.json#prepublishOnly, which is the 3.4.72 release publish gate and
+    // refuses any publication attempt that lacks verification/review/authorization evidence
+    // (gating behavior is covered by tests/release/publishGuard.test.js).
     const { stdout } = await execFileAsync(
       'npm',
-      ['publish', '--dry-run', '--json', '--cache', cacheDir],
+      ['pack', '--dry-run', '--json', '--cache', cacheDir],
       { cwd: PACKAGE_ROOT, env: { ...process.env, npm_config_cache: cacheDir } },
     );
-    publishMeta = JSON.parse(stdout);
+    [packMeta] = JSON.parse(stdout);
   } finally {
     await fsp.rm(cacheDir, { recursive: true, force: true });
   }
@@ -60,9 +65,9 @@ describe('release truthfulness', () => {
     expect(firstHeading && firstHeading[0]).toContain(pkg.version);
   });
 
-  it('publishes exactly the package.json version and none of the test/offline instruments', () => {
-    expect(publishMeta.version).toBe(pkg.version);
-    const paths = (publishMeta.files || []).map((entry) => entry.path);
+  it('packs exactly the package.json version and none of the test/offline instruments (non-publication check)', () => {
+    expect(packMeta.version).toBe(pkg.version);
+    const paths = (packMeta.files || []).map((entry) => entry.path);
 
     expect(paths.filter((p) => p.startsWith('tests/'))).toEqual([]);
     expect(paths.filter((p) => p.startsWith('.ukit/'))).toEqual([]);

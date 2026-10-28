@@ -2,14 +2,21 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.72 - 2026-10-28
+
+- Native evidence: reject background, masked and test-expression exits as operation/verification proof; retain supported foreground controls across shared Claude Code/Codex/OMP fixtures. No live-host certification.
+- Completion: retained publication-only debt uses task-owned registry proof only without a real operation goal; unrelated Git/service duties remain enforced.
+- Self-improve: serialize deferred AUTO queue replay/merge, retain snapshots/provenance and corrupt/legacy entries, drain only written tasks; dry-run remains read-only.
+- Release recovery: bind mandatory phase exits and independent final review to unchanged candidate bytes; publish lifecycle refuses missing prerequisites. Local evidence files are integrity checks, not cryptographic identity proof. Final acceptance and isolated registry consumers remain pending; 3.4.71 incident evidence is preserved below.
+
 ## 3.4.71 - 2026-10-28
 
 **F-7 intent scope, release-freeze coordination and Claude Code operation-receipt exit proof; no native-host certification.**
 
 - Classification (F-7): an inspection verb followed by an interrogative object ("review how the publish and deploy flow works", "explain why update failed") no longer lets its coordinated fragments become orders. The collapse ends at `then` or any coordinator followed by an action verb, so real orders after the question (including bare-verb, Vietnamese and adverb-interposed forms) keep their kind. Independent review probed ~490 prompt pairs against 3.4.70 with no remaining executable-to-READ_ONLY regression except intended compound-noun cases.
-- Self-improve: while `verify-release` owns a candidate fingerprint it writes a freeze marker under `.ukit/storage/`; `codeProposals` records proposals in `.ukit/storage/cache/deferred-auto-tasks.json` instead of writing `AUTO-*.md`, and writes them on the next pass after thaw. Dead-owner or expired markers are ignored; nothing is dropped.
-- Completion evidence: a clean Claude Code `PostToolUse` Bash result (`interrupted: false`, no background launch, no return-code interpretation) is the host's proof of exit 0 for git/npm operation receipts, which previously stayed `exitStatusUnproven` forever. Pipelines, interrupted results, failures and other hosts (omp, unknown) remain fail-closed.
-- Verification: full `yarn test` 698 files / 11,371 passed / 3 skipped, exit 0. Artifact unpacked-size budget raised 11,190,000 -> 11,200,000 for the new release-freeze helper (owner confirmation requested). Not addressed: wrapper test-exit masking audit, registry-consumer `operation-verification` correlation, stale-obligation reconciliation, P2 items; no live OMP/Claude host capture.
+- Self-improve: added a verifier freeze marker and deferred AUTO queue. Later review found repeated frozen passes could overwrite queued proposals; the original no-loss claim was incorrect.
+- Completion evidence: added Claude Code clean-PostToolUse shell-exit inference. Later review found background-child attribution unsafe; shell success alone is not native-operation success. No live-host certification.
+- Verification: full `yarn test` 698 files / 11,371 passed / 3 skipped, exit 0; official verifier PASS. Unpacked budget 11,200,000 owner-approved. Published before final independent CHANGES-REQUESTED review; normal-update testing also changed the owner's global installation instead of staying isolated. 3.4.71 was published, not fully accepted. Wrapper/correlation/stale-obligation and P2 work remained open.
 
 ## 3.4.70 - 2026-10-26
 

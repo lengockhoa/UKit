@@ -42,18 +42,13 @@ export function cronOperationReceipt(toolName, input, response, transportSuccess
     operation: { domain: capability.domain, role: capability.role, scope, ...state } };
 }
 
-// R2/R3: non-source operations (git integrity, service restart + HTTP check). A Bash command is
-// proof only when it IS the checked command (not text inside echo/quotes) and its exit status
-// is the command's own: no pipe without pipefail, no `;`/newline/`||` chain that can mask it.
-// The goal names WHAT was ordered (verbs, services, probe path/status): a receipt for another
-// verb, service, repo or endpoint never discharges it, and a dry run is not the operation.
+// R2/R3: attributable native operations only; wrong targets, dry runs and masked exits never discharge goals.
 const GIT_MUTATION = /^git\s+(?:push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
 const GIT_VERB = /^git\s+(push|commit|clean|reset|merge|rebase|stash|tag|checkout|restore|pull|cherry-pick|branch)\b/;
 const GIT_STATE = /^git\s+(?:fsck\b|diff\s+(?:--check|--exit-code|--quiet)\b|status\s+(?:--porcelain|-s|--short)\b)/;
 const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart|up|down|stop|start|build)\b|^(?:sudo\s+)?systemctl\s+(?:restart|start|stop|reload)\b|^pm2\s+(?:restart|reload|start)\b|^kubectl\s+(?:rollout|apply)\b|^launchctl\s+kickstart\b|^(?:\.\/)?(?:scripts\/)?deploy[\w.-]*(?:\s|$)|^(?:npm|yarn|pnpm)\s+(?:run\s+)?deploy\b/;
-// Authoritative remote observation: `git ls-remote <remote> refs/heads/<branch>` asks the remote itself (a local
-// tracking ref / `git status -sb` can be stale). The gate later requires that sha to equal live HEAD on the
-// branch's own tracking remote with a clean tree; successful native mutations are required separately.
+// Remote authority, not stale tracking refs: gate binds sha to clean live HEAD/tracking
+// remote. Native mutation success remains a separate requirement.
 const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
 // Native GitHub repository postcondition: `gh repo view [repo] --json url,visibility` asks GitHub itself
 // (like ls-remote asks the Git remote). Strict: unmasked single command, BOTH JSON fields present, enum
@@ -66,7 +61,7 @@ const CURL = /^curl\s/;
 // A leading `cd <dir>;` / `cd <dir> &&` only selects the working directory: it prints nothing and the shell's
 // exit status is the next command's, so it must not turn an otherwise single, checked command into a "masked"
 // compound. Only ONE leading cd is dropped; any other `;`, `||`, pipe or extra segment still masks.
-const LEADING_CD = /^\s*cd\s+(?:"[^"\n]*"|'[^'\n]*'|[^\s;&|<>$`()]+)\s*(?:;|&&)\s*(?=\S)/;
+const LEADING_CD = /^\s*cd\s+(?:"[^"\n$`\\]*"|'[^'\n]*'|[^\s;&|<>$`()]+)\s*(?:;|&&)\s*(?=\S)/;
 export function stripLeadingCd(command) {
   return typeof command === 'string' ? command.replace(LEADING_CD, '') : command;
 }
@@ -79,6 +74,31 @@ function requiredTargetOf(segment, required) {
 function maskShellArguments(command) {
   return command.replace(/'[^']*'|"(?:\\.|[^"\\])*"|\\./g, (word) => ' '.repeat(word.length));
 }
+// This is a bounded attribution recognizer, not a shell parser. A native shell exit
+// proves a simple foreground command (or all commands in an && chain), never a
+// background child, pipeline, substitution, group, or status-swallowing sequence.
+export function preservesNativeOperationExit(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) return false;
+  const text = stripLeadingCd(raw).trim();
+  let quote = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '\\' && quote !== "'") { if (++i >= text.length) return false; continue; }
+    if (quote === "'") { if (c === "'") quote = null; continue; }
+    // Expansions inside double quotes still execute; never hide them as arguments.
+    if (c === '`' || (c === '$' && text[i + 1] === '(')) return false;
+    if (quote === '"') { if (c === '"') quote = null; continue; }
+    if (c === "'" || c === '"') { quote = c; continue; }
+    if (';|(){}[]\n\r'.includes(c) || c === '#') return false;
+    if (c === '&') {
+      if (text[i + 1] === '&') { i += 1; continue; }
+      if (text[i - 1] === '>' || text[i - 1] === '<' || text[i + 1] === '>') continue;
+      return false;
+    }
+  }
+  if (quote) return false;
+  return !/(?:^|&&)\s*(?:!|\.(?:\s|$)|(?:if|then|else|elif|fi|for|while|until|case|function|eval|exec|source|nohup|coproc|setsid|test|command|time|trap)\b)/.test(text);
+}
 export function bashOperationReceipt(rawCommand, response, transportSuccess, goal, { sessionId, harness } = {}) {
   const command = stripLeadingCd(rawCommand);
   const domain = goal?.domain;
@@ -88,7 +108,7 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
   // Preserve offsets while hiding quoted arguments: only unquoted && separates commands.
   const bare = maskShellArguments(command);
   // Pipelines have no per-command exit proof here; the word "pipefail" is not shell state.
-  const masked = /;|\n|\|/.test(bare.replace(/&&/g, ''));
+  const masked = !preservesNativeOperationExit(rawCommand);
   const real = [];
   let start = 0;
   for (const separator of bare.matchAll(/&&/g)) {
@@ -185,7 +205,7 @@ const SEMVER_LINE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 export function releaseReceipt(rawCommand, response, transportSuccess) {
   if (typeof rawCommand !== 'string') return null;
   const command = stripLeadingCd(rawCommand);
-  const masked = /;|\n|\|/.test(maskShellArguments(command));
+  const masked = !preservesNativeOperationExit(rawCommand);
   const segments = command.split('&&').map((seg) => seg.trim()).filter((seg) => seg && !/^cd\s+\S+$/.test(seg));
   if (segments.length !== 1) return null;
   const [seg] = segments;

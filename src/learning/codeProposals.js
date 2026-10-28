@@ -1,28 +1,17 @@
-// codeProposals.js — self-improve code lane (SELF_IMPROVE_CODE_LANE plan).
-//
-// Turns mined, recurring failure patterns into HANDOFF TASK FILES
-// (`docs/AI_HANDOFF/tasks/AUTO-<seq>.md`) — proposals for the normal
-// executor + reviewer + tests chain, never code writes or commits from
-// self-improve itself. Whitelist-only fix classes; anything outside the
-// deterministic mapping is `skipped`.
-//
-// Contracts:
-//   * NEVER THROWS — missing dirs, unreadable files, write failures →
-//     partial result, no exception escapes.
-//   * Eligible: count >= minCount (default 3) AND sessions >= 2.
-//   * Whitelist fix classes only (timeout/hang, missing-fallback,
-//     empty-output, stale-doc); unknown shapes → status 'skipped'.
-//   * Denylist: targets under src/decision/, src/core/agentRuntime/,
-//     runtimeConfig, auth/security/secret/credential/token code are never
-//     proposed.
-//   * Dedupe: a signature already carried by any `.md` in
-//     docs/AI_HANDOFF/tasks/ or docs/AI_HANDOFF/archive/ → 'duplicate'.
-//   * Cap: at most maxTasks (default 3) AUTO files per pass.
-//   * Writes are confined to docs/AI_HANDOFF/tasks/AUTO-<seq>.md via
-//     exclusive-create (`wx`); `dryRun` writes nothing.
+// codeProposals.js — self-improve code lane (SELF_IMPROVE_CODE_LANE plan):
+// mined recurring failure patterns → docs/AI_HANDOFF/tasks/AUTO-<seq>.md
+// proposals for the normal executor+reviewer+tests chain (never direct code
+// writes/commits). Contracts: never throws (failures → partial result);
+// eligible = count >= minCount(3) AND sessions >= 2; whitelist fix classes
+// (timeout/hang, missing-fallback, empty-output, stale-doc) else 'skipped';
+// denylist src/decision/, src/core/agentRuntime/, runtimeConfig,
+// auth/security/secret/credential/token targets; signature already in any
+// tasks//archive/ .md → 'duplicate'; cap maxTasks(3)/pass; writes confined to
+// AUTO-<seq>.md via `wx`; dryRun writes nothing.
 
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { withFileLock, writeFileAtomic } from '../core/fileOps.js';
 import { activeFreeze } from '../../scripts/release/freeze.mjs';
 
 const TASKS_DIR_REL = path.join('docs', 'AI_HANDOFF', 'tasks');
@@ -34,8 +23,7 @@ const SIGNATURE_FIELD_RE = /signature["']?\s*:\s*(?:`([^`\n]*)`|"((?:[^"\\\n]|\\
 const MIN_SESSIONS = 2;
 const AUTO_NAME_RE = /^AUTO-(\d+)\.md$/;
 
-// Protected lanes — the same areas keepMainModelFor guards. A mined pattern
-// pointing here is skipped, never proposed.
+// Protected lanes (same areas keepMainModelFor guards) — never proposed.
 const DENIED_TARGET_RES = [
   /^src\/decision\//,
   /^src\/core\/agentRuntime\//,
@@ -45,7 +33,7 @@ const DENIED_TARGET_RES = [
   /secret|credential|token/i,
 ];
 
-// Whitelist fix classes — bounded deterministic mapping only.
+// Whitelist — bounded deterministic mapping only.
 const FIX_CLASSES = [
   {
     id: 'timeout-hang',
@@ -74,7 +62,7 @@ function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-// Evidence haystack: signature + example commands + files, lowercased.
+// Evidence haystack: signature + commands + files, lowercased.
 function haystack(pattern) {
   return [
     pattern.signature,
@@ -83,10 +71,7 @@ function haystack(pattern) {
   ].join(' ').toLowerCase();
 }
 
-/**
- * Map a mined pattern to a whitelisted fix class.
- * @returns {{id: string, change: string}|null}
- */
+/** Map a mined pattern to a whitelisted fix class; null = none. */
 export function mapPatternToFixTarget(pattern) {
   if (!isObject(pattern)) return null;
   const hay = haystack(pattern);
@@ -96,10 +81,9 @@ export function mapPatternToFixTarget(pattern) {
   return null;
 }
 
-// W3-F4: strip ./ and resolve ../ so syntactic variants can't slip past the
-// denylist. On case-insensitive filesystems (win32/darwin) a case variant
-// names the same denied file, so the patterns are folded there — Linux keeps
-// case-sensitive matching (denylist semantics unchanged, planner note).
+// W3-F4: resolve ./ and ../ so variants can't slip past the denylist; on
+// case-insensitive filesystems (win32/darwin) case-fold the patterns (a case
+// variant names the same denied file); Linux stays case-sensitive.
 const DENY_TARGET_RES = (process.platform === 'win32' || process.platform === 'darwin')
   ? DENIED_TARGET_RES.map((re) => (re.ignoreCase ? re : new RegExp(re.source, `${re.flags}i`)))
   : DENIED_TARGET_RES;
@@ -150,7 +134,7 @@ async function listMarkdownFiles(dir, depth = 0) {
   return files;
 }
 
-// Signatures already claimed by a task/archived file + highest AUTO seq.
+// Claimed signatures (tasks+archive .md) + highest AUTO seq.
 async function scanHandoffDirs(projectRoot) {
   const signatures = new Set();
   let maxSeq = 0;
@@ -169,8 +153,7 @@ async function scanHandoffDirs(projectRoot) {
       for (const match of text.matchAll(SIGNATURE_FIELD_RE)) {
         const raw = (match[1] ?? match[2] ?? match[3] ?? '').trim();
         if (!raw) continue;
-        // JSON "…" captures may carry escapes; decode so the scanned signature
-        // equals the raw pattern.signature stored in the evidence block.
+        // decode JSON escapes so scanned signature == evidence-block pattern.signature
         let sig = raw;
         if (match[2] !== undefined) {
           try {
@@ -184,6 +167,43 @@ async function scanHandoffDirs(projectRoot) {
     }
   }
   return { signatures, maxSeq };
+}
+
+// Deferred AUTO queue — freeze-pushed-back signatures, each with the full
+// vetted pattern snapshot so a thaw replays the deferral even if the original
+// pattern vanished. Merged, never overwritten: first provenance wins; entries
+// whose task now exists drain (no duplicate AUTOs); corrupt file preserved
+// untouched, surfaced via result.error.
+function corruptQueueMessage(reason) {
+  return `deferred queue corrupt; preserved without overwrite: ${DEFERRED_REL}${reason ? ` (${reason})` : ''}`;
+}
+
+// Returns the RAW array — consumers validate; malformed content survives intact.
+async function loadDeferredQueue(projectRoot) {
+  let raw;
+  try {
+    raw = await fs.readFile(path.join(projectRoot, DEFERRED_REL), 'utf8');
+  } catch (err) {
+    if (err?.code === 'ENOENT') return { queue: [] };
+    // EACCES/EISDIR/...: corrupt, not empty.
+    return { queue: [], corrupt: true, reason: err?.code ?? String(err) };
+  }
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && Array.isArray(parsed.deferred)) return { queue: parsed.deferred };
+  } catch {
+    // corrupt — reported, never rewritten.
+  }
+  return { queue: [], corrupt: true, reason: 'malformed content' };
+}
+
+async function saveDeferredQueue(projectRoot, queue) {
+  const file = path.join(projectRoot, DEFERRED_REL);
+  if (queue.length === 0) {
+    await fs.rm(file, { force: true });
+    return;
+  }
+  await writeFileAtomic(file, `${JSON.stringify({ deferred: queue }, null, 2)}\n`);
 }
 
 function renderTaskFile({ seq, pattern, fixClass, targets, now }) {
@@ -265,15 +285,10 @@ Auto-generated by \`ukit self-improve\` at ${new Date(now).toISOString()} from m
 
 /**
  * Propose AUTO handoff task files from mined failure patterns.
- *
- * @param {string} projectRoot
- * @param {{ minCount?: number, maxTasks?: number, dryRun?: boolean,
- *   now?: number }} [options]
- * @returns {Promise<{generatedAt: string, dryRun: boolean,
- *   patternsScanned: number, eligible: number, created: number,
- *   results: Array<{signature: string, fixClass: string|null,
- *     status: 'proposed'|'duplicate'|'skipped', reason?: string,
- *     taskFile: string|null, written: boolean}>, error?: string}>}
+ * @returns {Promise<{generatedAt: string, dryRun: boolean, patternsScanned:
+ *   number, eligible: number, created: number, deferred?: number, error?: string,
+ *   results: Array<{signature: string, fixClass: string|null, status: string,
+ *   reason?: string, taskFile: string|null, written: boolean}>}>}
  */
 export async function proposeCodeFixTasks(projectRoot, {
   minCount = 3,
@@ -290,16 +305,38 @@ export async function proposeCodeFixTasks(projectRoot, {
     results: [],
   };
 
-  try {
-    const patterns = await loadPatterns(projectRoot);
-    result.patternsScanned = patterns.length;
+  // One serialized pass — read → scan → replay → task writes → queue merge —
+  // under the shared token-owned file lock: independent processes can neither
+  // lose queue entries nor double-create AUTO tasks. Fail-closed: expired
+  // wait skips the whole pass (journaled by fileOps) and surfaces an error.
+  const runPass = async () => {
+    const live = await loadPatterns(projectRoot);
+    result.patternsScanned = live.length;
     const known = await scanHandoffDirs(projectRoot);
+    const queueRead = await loadDeferredQueue(projectRoot);
+    if (queueRead.corrupt) {
+      result.error = corruptQueueMessage(queueRead.reason);
+    }
+    // Replay queued snapshots (original provenance) first, then unqueued live patterns.
+    const candidates = [];
+    if (!queueRead.corrupt) {
+      for (const entry of queueRead.queue) {
+        if (isObject(entry) && isObject(entry.pattern) && typeof entry.pattern.signature === 'string') {
+          candidates.push({ pattern: entry.pattern, origin: entry });
+        }
+      }
+    }
+    const replaySignatures = new Set(candidates.map((candidate) => candidate.pattern.signature));
+    for (const pattern of live) {
+      const signature = typeof pattern?.signature === 'string' ? pattern.signature : null;
+      if (!signature || replaySignatures.has(signature)) continue;
+      candidates.push({ pattern, origin: null });
+    }
     let seq = known.maxSeq;
     let emitted = 0;
-    const frozen = dryRun ? null : activeFreeze(projectRoot);
     const deferred = [];
 
-    for (const pattern of patterns) {
+    for (const { pattern, origin } of candidates) {
       const signature = typeof pattern?.signature === 'string' ? pattern.signature : null;
       if (!signature) continue;
       const entry = {
@@ -348,9 +385,9 @@ export async function proposeCodeFixTasks(projectRoot, {
 
       if (dryRun) continue;
 
-      // A release verifier owns the candidate bytes: writing a task now would invalidate its fingerprint.
-      // Record the proposal (never drop it); the next pass after thaw regenerates it from the same pattern.
-      if (frozen) {
+      // A release verifier owns the candidate bytes — writing now would
+      // invalidate its fingerprint. Record (never drop); regenerate after thaw.
+      const recordDeferral = (frozenBy) => {
         entry.status = 'skipped';
         entry.reason = 'release-frozen';
         entry.taskFile = null;
@@ -358,12 +395,34 @@ export async function proposeCodeFixTasks(projectRoot, {
         emitted -= 1;
         seq -= 1;
         known.signatures.delete(signature);
-        deferred.push({ signature, fixClass: fixClass.id, targets, deferredAt: result.generatedAt, frozenBy: frozen.pid });
+        // replayed entries are already queued — push/count only new deferrals.
+        if (!origin) {
+          deferred.push({
+            signature,
+            fixClass: fixClass.id,
+            targets,
+            pattern,
+            deferredAt: origin?.deferredAt ?? result.generatedAt,
+            frozenBy,
+          });
+        }
+      };
+
+      // A verifier may already be engaged — defer before touching the tree.
+      const freezeBefore = activeFreeze(projectRoot);
+      if (freezeBefore) {
+        recordDeferral(origin?.frozenBy ?? freezeBefore.pid);
         continue;
       }
 
       try {
         await fs.mkdir(path.join(projectRoot, TASKS_DIR_REL), { recursive: true });
+        // Recheck after the awaited mkdir — a verifier may engage mid-pass.
+        const freezeNow = activeFreeze(projectRoot);
+        if (freezeNow) {
+          recordDeferral(origin?.frozenBy ?? freezeNow.pid);
+          continue;
+        }
         await fs.writeFile(
           path.join(projectRoot, TASKS_DIR_REL, fileName),
           renderTaskFile({ seq, pattern, fixClass, targets, now }),
@@ -376,15 +435,64 @@ export async function proposeCodeFixTasks(projectRoot, {
         entry.written = false;
         result.created -= 1;
         emitted -= 1;
+        // undo the propose-time claim: nothing landed, so the queued entry survives.
+        known.signatures.delete(signature);
       }
     }
-    if (deferred.length) {
-      result.deferred = deferred.length;
+    if (!dryRun && !queueRead.corrupt) {
+      // Merge, never overwrite: keep earlier deferrals (first provenance
+      // wins), drain entries whose task exists, preserve malformed in place.
       try {
-        const file = path.join(projectRoot, DEFERRED_REL);
-        await fs.mkdir(path.dirname(file), { recursive: true });
-        await fs.writeFile(file, `${JSON.stringify({ deferred }, null, 2)}\n`);
-      } catch { /* result.deferred still reports them */ }
+        const fresh = await loadDeferredQueue(projectRoot);
+        if (fresh.corrupt) {
+          result.error = corruptQueueMessage(fresh.reason);
+        } else {
+          const merged = new Map(); // first wins — earlier provenance is preserved
+          for (const item of fresh.queue) {
+            if (isObject(item) && typeof item.signature === 'string' && !merged.has(item.signature)) {
+              merged.set(item.signature, item);
+            }
+          }
+          for (const item of deferred) {
+            if (!merged.has(item.signature)) merged.set(item.signature, item);
+          }
+          for (const signature of merged.keys()) {
+            if (known.signatures.has(signature)) merged.delete(signature);
+          }
+          // Rebuild: merged versions (drained dropped, on-disk dups once),
+          // malformed in place, then append deferrals not yet on disk.
+          const out = [];
+          const emittedSignatures = new Set();
+          for (const item of fresh.queue) {
+            if (isObject(item) && typeof item.signature === 'string') {
+              if (emittedSignatures.has(item.signature)) continue;
+              emittedSignatures.add(item.signature);
+              const kept = merged.get(item.signature);
+              if (kept) out.push(kept);
+            } else {
+              out.push(item);
+            }
+          }
+          for (const [signature, item] of merged) {
+            if (!emittedSignatures.has(signature)) out.push(item);
+          }
+          await saveDeferredQueue(projectRoot, out);
+          if (deferred.length) result.deferred = deferred.length;
+        }
+      } catch (err) {
+        result.error = `deferred queue save failed: ${err?.message ?? String(err)}`;
+      }
+    }
+    return true; // sentinel: "ran" vs withFileLock skip-undefined
+  };
+
+  try {
+    if (dryRun) {
+      // dryRun writes nothing — read-only, no lock (acquiring it writes state).
+      await runPass();
+    } else {
+      const ran = await withFileLock(path.join(projectRoot, DEFERRED_REL), runPass);
+      if (!ran) result.error = `deferred-queue lock busy; pass skipped: ${DEFERRED_REL}`;
     }
   } catch (err) {
     result.error = err?.message ?? String(err);

@@ -107,6 +107,17 @@ describe('verification exit-proof: unproven shapes are never journaled as passes
     ['loop trailed by a consumer', 'for f in one two; do npx vitest run $f; done; echo finished'],
     ['wrapper hides a masked inner pipe', "bash -c 'npx vitest run tests/foo.test.js | tail -1'"],
     ['nested wrapper still hides the mask', 'bash -c "bash -c \'npx vitest run tests/foo.test.js | tail -1\'"'],
+    ['test expression is not a runner', '[[ vitest == vitest ]]'],
+    ['single bracket test is not a runner', '[ vitest = vitest ]'],
+    ['test builtin is not a runner', 'test vitest = vitest'],
+    ['coprocess cannot prove runner completion', 'coproc npx vitest run tests/foo.test.js'],
+    ['detached session cannot prove runner completion', 'setsid npx vitest run tests/foo.test.js'],
+    ['subshell pipeline', '(npx vitest run tests/foo.test.js) | cat'],
+    ['conditional may skip runner', 'if false; then npx vitest run tests/foo.test.js; fi'],
+    ['brace group masks earlier runner', '{ npx vitest run tests/foo.test.js; true; }'],
+    ['substitution exit is echo exit', 'echo $(npx vitest run tests/foo.test.js)'],
+    ['double quoted substitution', 'echo "$(npx vitest run tests/foo.test.js)"'],
+    ['subshell sequential failure masked inside pipefail', 'set -o pipefail; (npx vitest run tests/foo.test.js; true) | cat'],
   ])('%s', async (_name, command) => {
     await expectUnproven(command);
   });
