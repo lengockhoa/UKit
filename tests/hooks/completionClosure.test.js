@@ -117,6 +117,31 @@ describe('issue 3: Git-only native proof without source edits', () => {
     await rec('G', 'Bash', { command: 'git diff --check' }, { stdout: '', exit_code: 0 });
     expect(blocked(stop('G'))).toBe(false);
   });
+  it.each([
+    ['claude-code', 'untracked'], ['codex', 'untracked'], ['omp', 'untracked'],
+    ['claude-code', 'tracked'], ['claude-code', 'staged'],
+  ])('history-only publication distinguishes %s / %s drift through the real gate', async (harness, drift) => {
+    const native = async (command, args) => {
+      const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      await recordExecutionReceipt({ projectRoot: root, harness, payload: {
+        session_id: 'G', cwd: root, tool_name: 'Bash', tool_input: { command },
+        tool_response: { stdout: result.stdout, stderr: result.stderr, exit_code: result.status }, tool_use_id: `t${++n}`,
+      } });
+    };
+    route('G', { prompt: 'Commit changes and push' });
+    fs.writeFileSync(path.join(root, 'docs', 'note.md'), 'n\n');
+    git('add', '-A');
+    await native('git commit -qm "docs update"', ['commit', '-qm', 'docs update']);
+    await native('git push -q origin main', ['push', '-q', 'origin', 'main']);
+    await native('git ls-remote origin refs/heads/main', ['ls-remote', 'origin', 'refs/heads/main']);
+    fs.writeFileSync(path.join(root, drift === 'untracked' ? 'scratch.md' : 'docs/note.md'), 'later\n');
+    if (drift === 'staged') git('add', 'docs/note.md');
+    await native('git status --porcelain', ['status', '--porcelain']);
+    expect(blocked(stop('G'))).toBe(drift !== 'untracked');
+    if (drift === 'untracked') expect(blocked(stop('G'))).toBe(false);
+  });
   it('bare commit/push routes an operation and closes after real Git publication', async () => {
     route('G', { prompt: 'Commit changes and push' });
     expect(state().routeSummary.executionContract.operationGoal.domain).toBe('git-integrity');

@@ -3780,15 +3780,17 @@ function gitAuthority(cwd) {
   const remote = gitOutput(['config', `branch.${branch}.remote`], cwd);
   const remoteUrl = remote ? gitOutput(['config', `remote.${remote}.url`], cwd) : null;
   // gitOutput conflates empty output with failure; cleanliness needs an explicit successful status read.
-  let clean = false;
+  let clean = false; let trackedClean = false;
   try {
-    clean = execFileSync('git', ['status', '--porcelain'], {
+    const status = execFileSync('git', ['status', '--porcelain'], {
       cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5000,
-    }).trim() === '';
+    });
+    clean = status.trim() === '';
+    trackedClean = status.split('\n').every((line) => !line || line.startsWith('?? '));
   } catch { /* an unreadable working tree is not clean */ }
   // Annotated tags are peeled by --points-at; this state corroborates successful native tag execution.
   const tagsAtHead = (gitOutput(['tag', '--points-at', 'HEAD'], cwd) || '').split('\n').map((t) => t.trim()).filter(Boolean).slice(0, 16);
-  return { head, branch, remote, remoteUrl, tagsAtHead, clean };
+  return { head, branch, remote, remoteUrl, tagsAtHead, clean, trackedClean };
 }
 function withGitAuthority(ledger, cwd) {
   const gitAuth = ledger && Object.keys(ledger).length ? gitAuthority(cwd) : null;

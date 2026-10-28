@@ -50,17 +50,12 @@ const SERVICE_MUTATION = /^(?:docker(?:\s+compose)?|docker-compose)\s+(?:restart
 // Remote authority, not stale tracking refs: gate binds sha to clean live HEAD/tracking
 // remote. Native mutation success remains a separate requirement.
 const GIT_LS_REMOTE = /^git\s+ls-remote\s+(\S+)\s+(refs\/heads\/\S+)\s*$/;
-// Native GitHub repository postcondition: `gh repo view [repo] --json url,visibility` asks GitHub itself
-// (like ls-remote asks the Git remote). Strict: unmasked single command, BOTH JSON fields present, enum
-// visibility — the gate then binds the observed url to the gate-time Git remote URL
-// (ledger.gitAuthority.remoteUrl), so a masked/public/wrong-repo reply never completes publication.
+// Native GitHub visibility needs both fields; the gate binds the observed URL to the live remote.
 const GH_REPO_VIEW = /^gh\s+repo\s+view(?:\s+(\S+))?\s+--json\s+([A-Za-z0-9_,]+)\s*$/;
 const GH_VISIBILITY = /^(?:PUBLIC|PRIVATE|INTERNAL)$/;
 const DRY_RUN = /(?:^|\s)(?:--dry-run|--check|--no-act|-n)(?:\s|=|$)/;
 const CURL = /^curl\s/;
-// A leading `cd <dir>;` / `cd <dir> &&` only selects the working directory: it prints nothing and the shell's
-// exit status is the next command's, so it must not turn an otherwise single, checked command into a "masked"
-// compound. Only ONE leading cd is dropped; any other `;`, `||`, pipe or extra segment still masks.
+// Drop one leading cd; remaining separators still mask native exit attribution.
 const LEADING_CD = /^\s*cd\s+(?:"[^"\n$`\\]*"|'[^'\n]*'|[^\s;&|<>$`()]+)\s*(?:;|&&)\s*(?=\S)/;
 export function stripLeadingCd(command) {
   return typeof command === 'string' ? command.replace(LEADING_CD, '') : command;
@@ -154,7 +149,10 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
         const wholeTree = kind !== 'status' || !/\s--\s|\s--porcelain=\S*\s+\S|(?:--porcelain|-s|--short)\s+[^\s-]/.test(seg);
         if (!wholeTree || (wanted && kind !== wanted)) continue;
         role = 'state';
-        proven = kind === 'status' ? hasOutputField && text === '' : true;
+        const historyOnly = required.length > 0 && required.every((verb) => ['commit', 'push', 'tag'].includes(verb));
+        const untrackedOnly = /^git\s+status\s+--porcelain\s*$/.test(seg)
+          && text.split('\n').every((line) => !line || line.startsWith('?? '));
+        proven = kind === 'status' ? hasOutputField && (text === '' || (historyOnly && untrackedOnly)) : true;
       } else if (GIT_VERB.test(seg) && role !== 'state') {
         role = 'mutation';
         target = seg.match(GIT_VERB)[1];
@@ -177,15 +175,10 @@ export function bashOperationReceipt(rawCommand, response, transportSuccess, goa
     }
   }
   if (!role) return null;
-  // A git STATE observation is attributable only when it is one unmasked, transport-successful command: in a
-  // compound/masked chain the stdout of its parts is mixed, so it can neither prove nor refute the state and
-  // must not overwrite earlier authoritative evidence. (A standalone dirty status still records as failed.)
+  // Mixed/masked stdout cannot prove or refute state; standalone dirty status still fails.
   if (domain === 'git-integrity' && role === 'state'
     && (masked || real.filter((seg) => seg && !/^cd\s+\S+$/.test(seg)).length !== 1)) return null;
-  // A failed `gh repo view` (nonzero exit / unparseable JSON) IS an observation: it records as a FAILED
-  // state receipt (no github field) so it invalidates any earlier PRIVATE proof until a fresh successful
-  // view lands — the postcondition must hold at the LATEST check, not at some earlier one. Other git
-  // state commands keep the rule that a transport failure is unattributable and records nothing.
+  // Failed GitHub views invalidate prior visibility; other failed Git transports mint no state proof.
   if (domain === 'git-integrity' && role === 'state' && transportSuccess !== true && !ghObserved) return null;
   const ok = transportSuccess === true && !masked && Boolean(scope) && (role === 'mutation' || proven);
   return { kind: 'operation', success: ok, transportSuccess: transportSuccess === true, harness,

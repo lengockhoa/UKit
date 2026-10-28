@@ -87,6 +87,34 @@ describe('git-integrity remote-parity postcondition', () => {
   it('successful native commit and push followed by remote parity complete', () =>
     expect(done([['git commit -m docs', 'ok', true], ['git push origin main', 'ok', true], ls()]))
       .toMatchObject({ complete: true, operationProof: 'remote-parity' }));
+  it('unrelated untracked files do not invalidate commit/push remote parity', () => {
+    expect(done([COMMIT, PUSH, ls()], { ...auth, clean: false, trackedClean: true }))
+      .toMatchObject({ complete: true, operationProof: 'remote-parity' });
+  });
+  it('untracked-only status after remote parity preserves commit/push proof', () => {
+    expect(done([COMMIT, PUSH, ls(), ['git status --porcelain', '?? notes.md\n', true]],
+      { ...auth, clean: false, trackedClean: true })).toMatchObject({ complete: true, operationProof: 'remote-parity' });
+  });
+  it('tracked or staged drift remains incomplete despite remote parity', () => {
+    expect(done([COMMIT, PUSH, ls()], { ...auth, clean: false, trackedClean: false }).complete).toBe(false);
+  });
+  it('an explicit clean obligation still requires the entire tree clean', () => {
+    const ledger = ledgerFrom([COMMIT, PUSH, ls()], { ...auth, clean: false, trackedClean: true });
+    expect(operationEvidenceStatus({ ...goalWithScope, requiredTargets: ['commit', 'push', 'clean'] }, ledger).complete).toBe(false);
+  });
+  it('an explicit clean obligation accepts native clean execution and whole-tree authority', () => {
+    const cleanGoal = { ...goalWithScope, requiredTargets: ['commit', 'push', 'clean'] };
+    expect(operationEvidenceStatus(cleanGoal, ledgerFrom([
+      COMMIT, PUSH, ['git clean -fd', '', true], ls(), ['git status --porcelain', '', true],
+    ]))).toMatchObject({ complete: true, operationProof: 'remote-parity' });
+  });
+  it('a foreign session cannot inherit valid native proof', () => {
+    const ledger = ledgerFrom([COMMIT, PUSH, ls()]);
+    expect(operationEvidenceStatus(goalWithScope, { ...ledger, sessionKey: 'foreign' }).complete).toBe(false);
+  });
+  it('remote proof observed before a later push is stale', () => {
+    expect(done([COMMIT, PUSH, ls(), PUSH], { ...auth, clean: false, trackedClean: true }).complete).toBe(false);
+  });
   it('an unmasked successful retry can recover a failed push', () =>
     expect(done([['git commit -m docs', 'ok', true], ['git push origin main', 'failed', false],
       ['git push origin main', 'ok', true], ls()]).complete).toBe(true));

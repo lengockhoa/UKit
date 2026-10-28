@@ -284,6 +284,15 @@ describe('P1-B publication identity is the immutable tag, not the moving HEAD', 
     expect((await gate()).missingEvidence).toContain('release-publication');
   });
 
+  it('untracked shipped source invalidates publication even when history parity is valid', async () => {
+    await withFilesAllowList();
+    await deliver();
+    fs.mkdirSync(path.join(tmp, 'src'), { recursive: true });
+    fs.writeFileSync(path.join(tmp, 'src', 'new-runtime.js'), 'export const added = true;\n');
+    await bash('git status --porcelain', '?? src/new-runtime.js\n');
+    expect((await gate()).missingEvidence).toContain('release-publication');
+  });
+
   it('an uncommitted edit to an unshipped file does not invalidate the publication', async () => {
     await withFilesAllowList();
     await deliver();

@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -153,9 +154,18 @@ describe('review-verdict.mjs — stage enabled', () => {
         families: { review: { stage: 'shadow' } },
       },
     });
+    // No credentials still reaches the default endpoint. Use a freshly closed
+    // loopback port so this offline fixture tests refusal, not public-network timing.
+    const server = net.createServer();
+    await new Promise((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(0, '127.0.0.1', resolve);
+    });
+    const port = server.address().port;
+    await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     const run = runCli(['--root', workRoot], {
       input: JSON.stringify({ findings: FINDINGS }),
-      env: { UKIT_TEST_HOME: homeDir },
+      env: { UKIT_TEST_HOME: homeDir, UKIT_DECISION_BASE_URL: `http://127.0.0.1:${port}` },
     });
     expect(run.status).toBe(0);
     const out = JSON.parse(run.stdout);

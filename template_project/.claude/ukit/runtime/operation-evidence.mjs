@@ -49,10 +49,7 @@ export function foldOperationEvidence(bank = {}, receipt, ledger) {
   if (receipt.toolUseId && (seen.includes(receipt.toolUseId) || Object.values(bank).some((entry) =>
     [entry?.mutation, entry?.state].some((proof) => proof?.toolUseId === receipt.toolUseId)))) return bank;
   if (receipt.toolUseId && (!bounded(receipt.toolUseId) || seen.length >= 256)) return { ...bank, overflow: true };
-  // A remote-parity observation (git ls-remote) must survive the clean-tree status check that normally follows
-  // it: both are `state` receipts under one key, so the later status used to overwrite the remote proof. The
-  // proof is stamped with the sequence it was observed at and carried over only while no mutation (failed or
-  // not) of this domain/scope was recorded after it; the gate still compares its sha to live HEAD.
+  // Carry remote parity across successful state checks only until the next mutation; gate checks live HEAD.
   const lastMutation = Object.values(bank).reduce((max, entry) => {
     const m = entry?.mutation;
     return m?.operation?.domain === op.domain && m.operation.scope === op.scope && Number.isSafeInteger(m.sequence) ? Math.max(max, m.sequence) : max;
@@ -127,15 +124,15 @@ export function operationEvidenceStatus(goal, ledger = {}) {
   if (goal.visibility === 'PRIVATE' && !(validGithubView(op?.github)
     && op.github.visibility === 'PRIVATE' && githubRepository(auth?.remoteUrl) !== null
     && githubRepository(op.github.url) === githubRepository(auth.remoteUrl))) return incomplete;
-  if (goal.domain === 'git-integrity' && executed && validRemoteSync(op.remoteSync) && auth && auth.clean === true
+  // Commit/push prove committed history; an explicit clean goal still owns the whole tree.
+  const cleanEnough = auth?.clean === true || (auth?.trackedClean === true && !requiredTargets.includes('clean'));
+  if (goal.domain === 'git-integrity' && executed && validRemoteSync(op.remoteSync) && cleanEnough
     && requiredTargets.every((t) => t === 'commit' || t === 'push' || t === 'clean' || (t === 'tag' && Array.isArray(auth.tagsAtHead) && auth.tagsAtHead.length > 0))
     && attempts.every((r) => (Number.isSafeInteger(op.remoteSync.observedSequence) ? op.remoteSync.observedSequence : observation.sequence) > r.sequence)
     && op.remoteSync.sha === auth.head && op.remoteSync.ref === `refs/heads/${auth.branch}`
     && op.remoteSync.remote === auth.remote) return { complete: true, operationProof: 'remote-parity' };
-  // Push promises remote publication. No local check or missing gate-time authority can discharge it.
+  // Push needs remote proof; divergent observations cannot fall back to local checks.
   if (goal.domain === 'git-integrity' && requiredTargets.includes('push')) return incomplete;
-  // A remote observation that disagrees with live local truth is divergence, not a verified state: it can never
-  // be discharged by the fallback below just because a push command exited 0.
   if (goal.domain === 'git-integrity' && validRemoteSync(op.remoteSync) && auth
     && (op.remoteSync.sha !== auth.head || op.remoteSync.ref !== `refs/heads/${auth.branch}`
       || (auth.remote && op.remoteSync.remote !== auth.remote))) return incomplete;

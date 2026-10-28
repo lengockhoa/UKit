@@ -57,19 +57,22 @@ function runHookHeldStdin(hookPath, { env = {}, holdMs = 60000, killAfterMs = 20
     child.stdout.on('data', (c) => { stdout += c; });
     child.stderr.on('data', (c) => { stderr += c; });
     const killer = setTimeout(() => {
+      clearTimeout(stdinCloser);
       try { child.kill('SIGKILL'); } catch {}
       resolve({ status: null, timedOut: true, stdout, stderr });
     }, killAfterMs);
     child.on('close', (code) => {
+      clearTimeout(stdinCloser);
       clearTimeout(killer);
       resolve({ status: code, timedOut: false, stdout, stderr });
     });
     child.on('error', () => {
+      clearTimeout(stdinCloser);
       clearTimeout(killer);
       resolve({ status: null, timedOut: true, stdout, stderr });
     });
     // Never end stdin — the stall is the fixture.
-    setTimeout(() => { try { child.stdin.end(); } catch {} }, holdMs);
+    const stdinCloser = setTimeout(() => { try { child.stdin.end(); } catch {} }, holdMs);
   });
 }
 
@@ -305,21 +308,26 @@ describe('D3 — session-episode.sh honors UKIT_HOOK_STAGE_MS for the stdin watc
     const fakeUkit = path.join(binDir, 'ukit');
     await fsp.writeFile(fakeUkit, '#!/bin/bash\nexit 0\n', { mode: 0o755 });
 
-    const startedAt = Date.now();
+    // Observe the real watchdog delay without conflating it with Node startup
+    // and telemetry latency under the full suite's concurrent process load.
+    const sleepLog = path.join(tmpDir, 'sleep-args');
+    await fsp.writeFile(path.join(binDir, 'sleep'),
+      '#!/bin/bash\nprintf "%s\\n" "$1" >> "$UKIT_TEST_SLEEP_LOG"\nexec /bin/sleep "$@"\n',
+      { mode: 0o755 });
     const result = await runHookHeldStdin(path.join(HOOKS_DIR, 'session-episode.sh'), {
       env: {
         CLAUDE_PROJECT_DIR: projectRoot,
         PATH: `${binDir}:${process.env.PATH}`,
         UKIT_HOOK_STAGE_MS: '300',
+        UKIT_TEST_SLEEP_LOG: sleepLog,
       },
       holdMs: 60000,
       killAfterMs: 15000,
     });
-    const elapsed = Date.now() - startedAt;
     expect(result.timedOut).toBe(false);
     expect(result.status).toBe(0);
-    // Pre-fix the watchdog slept a hardcoded 2s regardless of UKIT_HOOK_STAGE_MS.
-    expect(elapsed).toBeLessThan(1600);
+    // A hardcoded 2s watchdog fails even on an otherwise idle machine.
+    expect((await fsp.readFile(sleepLog, 'utf8')).trim().split('\n')).toContain('0.300');
   });
 });
 

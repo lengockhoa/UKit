@@ -2,6 +2,11 @@
 
 All notable changes to UKit are documented here.
 
+## 3.4.73 - 2026-10-28
+
+- Git history proof tolerates unrelated untracked files; tracked/staged drift and explicit whole-tree clean obligations remain strict. No filename exemptions.
+- Native ledger-to-Stop fixtures cover Claude Code/Codex/omp, repeated Stop and untracked shipped-source publication drift; not live-host certification.
+
 ## 3.4.72 - 2026-10-28
 
 - Native evidence: reject background, masked and test-expression exits as operation/verification proof; retain supported foreground controls across shared Claude Code/Codex/OMP fixtures. No live-host certification.
