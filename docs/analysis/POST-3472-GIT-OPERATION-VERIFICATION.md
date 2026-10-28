@@ -1,8 +1,16 @@
-# Post-3.4.72 Git operation verification — partial implementation
+# Post-3.4.72 Git operation verification — 3.4.73 released
 
 ## Scope and status
 
-New implementation task, baseline `691df982`; release 3.4.72 remains accepted and is not reopened. Current patch is NOT RELEASE-READY and NOT SHIPPED. Version remains 3.4.72. No publish attempted.
+**RELEASED_AND_REGISTRY_CONSUMER_VERIFIED — 3.4.73**, release commit `7190c996060b280abcab09b430847cb9a73a1619`, npm latest/tag/GitHub Release parity confirmed 2026-10-28. Baseline `691df982`; accepted 3.4.72 is not reopened. Historical checkpoints below retain their original failures and pending states; this section supersedes them.
+
+Final official run `/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-release-run-nsN8Xe/result.json`: all8 phases native0/null signal/native-exit, exact unchanged candidate `f1459b17dafcc1a99ff98b2ffaa6003ae3f683c65e09387a25d5090b1f3c36ec`; Core698files/11472PASS/3skip, handoff351PASS. Explicit existing900000ms phase allowance used; Core actually582940ms. No phase skipped. Artifact3464577 compressed/11199608 unpacked bytes,745entries, strict budgets unchanged.
+
+Independent snapshot review: native session `c9f12228-66f0-4d83-b788-f57fc5a082d7`, message `12c046ac-30ee-48ec-823a-961da76c627b`, timestamp2026-10-28T13:37:44.592Z, exact candidate APPROVED/zero unresolved required findings. Requested configured `unic-smart`, native observed `glm-5.3-flash`, executor `unic-opus`; serving weights unverifiable. No tools/MCP/Agent/worktree. Four optional notes retained in native review (strictness trace visibility, loopback port reuse, engine negative-control symmetry, stale historical doc header); no source change before publish. Earlier oversized snapshot and unavailable `claude-opus-5-5` calls failed without review and were retained. Genuine owner source UUID `3d3e967a-ba09-4c0b-975e-d6be2402260a` bound by unchanged publish guard, PASS before guarded npm dry-run and stable publish, both native0. Review/receipt/decision/logs under `.ukit/storage/release-3473/` and `.ukit/storage/release-guard/`.
+
+Git main/tag `v3.4.73`, published GitHub Release and npm stable/latest all3.4.73. First postpublish registry check still3.4.72 (FAIL retained); propagation reached3.4.73, no republish. Postpublish verifier PASS. Registry SHA512 integrity plus all745file inventories/bytes/executable modes match local source and release commit: `/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-3473-registry-parity-bkao9u/result.json`.
+
+Exact registry fresh3.4.73 install and actual normal `ukit update`3.4.72→3.4.73 in separate confined npm prefixes/home/projects PASS (18 native0 phases), project refreshed; owner-file hashes/modes preserved. CLI/status/index and installed three-engine native attribution controls PASS, not live-host certification or a new installed full-Git integration matrix. Consumer evidence: `/private/var/folders/ts/19rcd7fx4fs3cfl66t1vbpq00000gn/T/ukit-3473-consumers-2PgWPb/result.json`. Owner global remains3.4.71, recursive digest `ebca1ea1166ba49c5cf71bec80f5cdd52fa43becae4ff93f261c95e706792936` and bin identity unchanged. AUTO-006 retained untracked with original hash; original worktree registrations unchanged, quarantine/previous evidence untouched. No historical backlog closure claimed. This outcome update is repo-only after publication; it does not alter/reapprove/republish tagged bytes.
 
 ## Root cause and first regressions
 
