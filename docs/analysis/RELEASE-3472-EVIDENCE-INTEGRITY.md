@@ -83,6 +83,10 @@ A disposable prefix/home/project has 3.4.70 installed. Both npm prefix environme
 
 Preserve untracked AUTO-006 and existing quarantine. Approved strict limits remain compressed <3,470,000 and unpacked <11,200,000 bytes; no other increase authorized.
 
+## Post-release Stop-gate reconciliation
+
+After publication and consumer acceptance, Stop still reported `missing operation-verification` for the current MIXED task. Read-only ledger inspection confirmed owned successful native commit/push mutation records (sequences 589/591); a standalone native `git ls-remote origin refs/heads/main` recorded fresh successful parity (sequence 616) matching local `79ee37ace2bb7924c3a9c02001f1729ac5bc2f21`. The remaining predicate is gate-time `gitAuthority.clean`: installed `execution-ledger.mjs` uses unfiltered `git status --porcelain`, and `operation-evidence.mjs` requires `auth.clean === true` for push completion. The sole status entry is the explicitly protected untracked `docs/AI_HANDOFF/tasks/AUTO-006.md`. Thus scoped release/consumer acceptance is verified, but full task Stop-gate closure remains UNSATISFIED under the preservation requirement. No ledger edit, fake receipt, ignore-rule change, file removal/move or unauthorized staging is used to manufacture clean state. Resolving that requirement conflict needs separate owner scope; this release is not republished or reopened merely to appease Stop.
+
 ## Backlog reconciliation
 
 No fresh native acceptance was produced for dispatch isolation, worker attribution, unattended lifecycle, create/guidance, historical ukitcmd25 or unidentified 79/1. They remain OPEN/UNVERIFIED with existing evidence in `HANDOFF-GOAL-COVERAGE.md`, `HANDOFF-WRITE-BOUNDARY.md`, `STATUS-HISTORY-2026-10-25.md` and `ROUND4-TERMINAL-CORE-DIAGNOSTICS.md`. P2 phase-progress evidence, protected `.omp/config.yml` threshold review and general hygiene remain open. No verified roadmap/Round4 work is reopened, and no unfinished task is archived as DONE_VERIFIED.
